@@ -8,15 +8,15 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use confined_files::VaultRoot;
 use rayon::prelude::*;
 
-use crate::deliverable_file::{is_deliverable_path, DeliverableFile};
+use crate::deliverable_file::{DeliverableFile, is_deliverable_path};
 use crate::document_judgement::{
-    cited_sources, judge_document, DocumentJudgement, FolderTypes, Problem,
+    DocumentJudgement, FolderTypes, Problem, cited_sources, judge_document,
 };
-use crate::order_judgement::{order_problems, OrderProblem, WorkClaims};
+use crate::order_judgement::{OrderProblem, WorkClaims, order_problems};
 use crate::organization_document::OrganizationDocument;
-use crate::read_log::{read_log_days, read_log_sources, READ_LOG_SLUG};
+use crate::read_log::{READ_LOG_SLUG, read_log_days, read_log_sources};
 use crate::shape::{DocumentType, ORGANIZATION_DIR};
-use crate::source_text::{read_sources, SourceText};
+use crate::source_text::{SourceText, read_sources};
 
 /// A document that was read, with what the judge found in it.
 #[derive(Debug, Clone)]

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { withoutErrorEcho } from '@/features/acp-session';
 
@@ -29,9 +30,12 @@ export function useTranscriptModel({
   const transcriptItems = useMemo(() => groupEvents(withoutErrorEcho(events, error)), [events, error]);
 
   // Stable renderers: a new function per render is a new component type, which remounts every row.
+  const t = useTranslations('acpChat');
+  const copyLabel = t('codeCopy');
+  const copiedLabel = t('codeCopied');
   const markdownComponents = useMemo(
-    () => chatMarkdownComponents(knownSlugs, onHoverSlug),
-    [knownSlugs, onHoverSlug],
+    () => chatMarkdownComponents(knownSlugs, onHoverSlug, { copy: copyLabel, copied: copiedLabel }),
+    [knownSlugs, onHoverSlug, copyLabel, copiedLabel],
   );
 
   const foldedAnswerIds = useMemo(() => {

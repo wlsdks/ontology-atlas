@@ -89,6 +89,27 @@
       "limits": { "*": { "2000": 16.7, "20000": 16.7, "50000": 16.7 } }
     },
     {
+      "id": "flat-layout-settled",
+      "label": "Flat map drawn, from layoutRequested to layoutDrawn",
+      "unit": "s",
+      "command": "perf:app-open",
+      "limits": { "*": { "2000": 0.1, "20000": 1 } }
+    },
+    {
+      "id": "flat-layout-cpu",
+      "label": "CPU of the app and its WebContent across that layout",
+      "unit": "s",
+      "command": "perf:app-open",
+      "limits": { "*": { "20000": 1.5 } }
+    },
+    {
+      "id": "idle-cpu",
+      "label": "Idle CPU over 60 s, busiest of the app and its WebContent",
+      "unit": "%",
+      "command": "perf:app-open",
+      "limits": { "*": { "2000": 0.5, "20000": 0.5, "50000": 0.5 } }
+    },
+    {
       "id": "row-pick-first-frame",
       "label": "Sources home row pick, first frame",
       "unit": "ms",

@@ -1,4 +1,5 @@
 import {
+  frontmatterMargin,
   normalizeVaultSource,
   readFrontmatterEntry,
   readVaultSourceShape,
@@ -34,20 +35,25 @@ export function applyFrontmatterUpdates(
   }
   const updatedKeys = new Set<string>();
   const nextLines: string[] = [];
-  // A replaced or deleted key's block-style item lines (`  - a`) are dropped with it.
-  let swallowingBlock = false;
-  for (const line of fmLines) {
-    if (!line.trim()) {
-      if (!swallowingBlock) nextLines.push(line);
+  // Only a line at the frontmatter's margin is a key; the lines indented under a key are its
+  // value, dropped with it when it is removed or replaced by a value of its own.
+  const topLevel = frontmatterMargin();
+  let swallowedIndent: string | null = null;
+  // A key whose block is a list also owns the list items written at its own column.
+  let swallowsItems = false;
+  for (const [index, line] of fmLines.entries()) {
+    const indent = /^\s*/.exec(line)?.[0] ?? '';
+    const top = topLevel(line);
+    const ownItem = swallowsItems && swallowedIndent === indent && top !== null && /^-(\s|$)/.test(top);
+    if (top === null || ownItem) {
+      const swallowed = swallowedIndent !== null
+        && (line.trim() === '' || indent.length > swallowedIndent.length || ownItem);
+      if (!swallowed) nextLines.push(line);
       continue;
     }
-    if (/^\s+\S/.test(line)) {
-      // A retained key keeps its block, and `  child: 1` is never taken for a top-level key.
-      if (!swallowingBlock) nextLines.push(line);
-      continue;
-    }
-    swallowingBlock = false;
-    const entry = readFrontmatterEntry(line);
+    swallowedIndent = null;
+    swallowsItems = false;
+    const entry = readFrontmatterEntry(top);
     if (!entry) {
       nextLines.push(line);
       continue;
@@ -58,10 +64,12 @@ export function applyFrontmatterUpdates(
       continue;
     }
     updatedKeys.add(key);
-    swallowingBlock = entry.value === '' || /^[|>](?:[1-9][-+]?|[-+][1-9]?)?$/.test(entry.value);
     const value = updates[key];
+    const opensBlock = entry.value === '' || /^[|>](?:[1-9][-+]?|[-+][1-9]?)?$/.test(entry.value);
+    if (value === null || opensBlock) swallowedIndent = indent;
+    swallowsItems = swallowedIndent !== null && entry.value === '' && opensList(fmLines, index + 1, indent.length);
     if (value === null) continue;
-    nextLines.push(`${serializeKey(key)}: ${serializeFrontmatterValue(value)}`);
+    nextLines.push(`${indent}${serializeKey(key)}: ${serializeFrontmatterValue(value)}`);
   }
   for (const [key, value] of Object.entries(updates)) {
     if (updatedKeys.has(key)) continue;
@@ -76,6 +84,12 @@ export function applyFrontmatterUpdates(
     `---\n${nextLines.join('\n')}\n---\n\n${body}`,
     shape,
   );
+}
+
+/** Whether the first line under a key indented `indent` deep, blank lines and comments aside, is a list item. */
+function opensList(lines: string[], start: number, indent: number): boolean {
+  const first = lines.slice(start).find((line) => line.trim() !== '' && !line.trim().startsWith('#'));
+  return first !== undefined && /^\s*-(\s|$)/.test(first) && first.length - first.trimStart().length >= indent;
 }
 
 function serializeKey(key: string): string {

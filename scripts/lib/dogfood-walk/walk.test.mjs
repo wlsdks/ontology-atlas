@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
 import { describe, it } from "node:test";
 
 import { QUERY_ONTOLOGY_OPERATIONS } from "./server-contract/server-vocabularies.mjs";
-import { stderrWarnings, stepFailure } from "./run-dogfood-walk.mjs";
+import { exchange, stderrWarnings, stepFailure } from "./run-dogfood-walk.mjs";
 import {
   OPERATIONS_NOT_WALKED,
   selectTargets,
@@ -84,5 +86,56 @@ describe("dogfood walk answer checks", () => {
 
   it("ignores the connection notice on stderr and keeps any other line", () => {
     assert.deepEqual(stderrWarnings("[ontology-atlas-mcp] connected. vault=/v\n\nwarning: slow\n"), ["warning: slow"]);
+  });
+});
+
+/** A server whose answers the test writes, on a clock the test moves. */
+function fakeServer() {
+  const server = new EventEmitter();
+  server.stdin = new PassThrough();
+  server.stdout = new PassThrough();
+  server.stderr = new PassThrough();
+  server.kills = 0;
+  server.kill = () => {
+    server.kills += 1;
+    server.emit("close");
+  };
+  server.answer = async (id) => {
+    server.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id, result: {} })}\n`);
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  return server;
+}
+
+describe("dogfood walk wait for answers", () => {
+  const windowMs = 5000;
+
+  it("waits the window for each answer, so a walk longer than the window still finishes", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const server = fakeServer();
+    const walk = exchange([], windowMs, server);
+    for (const id of [10, 11, 12]) {
+      t.mock.timers.tick(windowMs - 1);
+      await server.answer(id);
+    }
+    server.emit("close");
+    const { answers, timedOut } = await walk;
+    assert.equal(timedOut, false);
+    assert.equal(server.kills, 0);
+    assert.deepEqual([...answers.keys()], [10, 11, 12]);
+  });
+
+  it("stops a server that sends no answer for the whole window", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const server = fakeServer();
+    const walk = exchange([], windowMs, server);
+    await server.answer(10);
+    t.mock.timers.tick(windowMs - 1);
+    assert.equal(server.kills, 0);
+    t.mock.timers.tick(1);
+    const { answers, timedOut } = await walk;
+    assert.equal(timedOut, true);
+    assert.equal(server.kills, 1);
+    assert.deepEqual([...answers.keys()], [10]);
   });
 });

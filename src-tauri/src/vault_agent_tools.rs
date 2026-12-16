@@ -1,32 +1,35 @@
 //! The API-key agent's tools: the bundled MCP program, the same one Claude Code and Codex run,
 //! started as a child of the app for one conversation and asked over stdio.
 //!
-//! The WebView names a tool, its arguments, the vault and the conversation; it never writes a
-//! protocol line. This module writes only `initialize` and `tools/call`, and a call whose tool is
-//! not on the allowlist is refused before a vault is resolved or a child is started. The allowlist
-//! is the server's construction profile (no delete, merge or rename) plus `get_constellation`.
-//! The server runs with write consent off: the WebView decides before each write whether it waits
-//! for the person, with the policy the ACP chat uses.
+//! The agent's turn (`llm::agent_turn`) names a tool the model chose, its arguments, the vault and
+//! the conversation; the WebView names none of them and never reads a reply. This module writes
+//! only `initialize` and `tools/call`, and a call whose tool is not on the allowlist is refused
+//! before a vault is resolved or a child is started. The allowlist is the server's construction
+//! profile (no delete, merge or rename) plus `get_constellation`. The server runs with write
+//! consent off: the WebView answers before each write whether it waits for the person, with the
+//! policy the ACP chat uses, and a write that waits is held here with its exact arguments. The
+//! card's Apply names the held write's id and this module sends what it held, nothing the WebView
+//! sends back.
 //!
 //! Every reply leaves this module cut to `REPLY_CHAR_CAP` characters and is remembered with its
-//! conversation, so `llm_chat` can record in the audit line every reply a request body carries,
-//! whatever the WebView declared. A child is killed when its conversation ends, when the same
-//! conversation names another vault, when its window reloads or closes, and when the app quits.
+//! conversation, so the audit line records every reply a request body carries. A child is killed,
+//! and its held writes forgotten, when its conversation ends, when the same conversation names
+//! another vault, when its window reloads or closes, and when the app quits.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
-use serde_json::{json, Map, Value};
+use serde_json::{Value, json};
 
 use crate::coded_error::coded;
-use crate::llm_audit::{sha256_hex, AuditToolReply};
+use crate::llm::agent_turn::protocol::ApplyHeldReply;
+use crate::llm_audit::{AuditToolReply, sha256_hex};
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -48,7 +51,7 @@ const CALL_DEADLINE: Duration = Duration::from_secs(120);
 const REMEMBERED_REPLIES: usize = 512;
 
 /// One tool as the provider sees it, verbatim from the server's surface.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VaultAgentTool {
     pub name: String,
@@ -60,15 +63,11 @@ pub struct VaultAgentTool {
     pub previews: bool,
 }
 
-/// What a call answered, as it will be sent.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// What a call answered, as it will be sent. It never crosses to the WebView.
+#[derive(Debug, Clone)]
 pub struct VaultAgentToolReply {
     pub text: String,
     pub is_error: bool,
-    /// The characters of the server's reply before the cut.
-    pub full_chars: usize,
-    pub truncated: bool,
 }
 
 static TOOLS: LazyLock<Vec<VaultAgentTool>> = LazyLock::new(load_tools);
@@ -146,7 +145,7 @@ fn client_name(agent: Option<&str>) -> String {
         .to_string()
 }
 
-fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
+pub(crate) fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
     let path = crate::agent_setup::resolve_bundled_binary()?;
     if !path.is_file() {
         return Err(coded(
@@ -243,10 +242,10 @@ impl ToolChild {
                     break;
                 }
                 // A line that is not JSON is not an answer; the server writes none.
-                if let Ok(value) = serde_json::from_slice::<Value>(&line) {
-                    if send.send(value).is_err() {
-                        break;
-                    }
+                if let Ok(value) = serde_json::from_slice::<Value>(&line)
+                    && send.send(value).is_err()
+                {
+                    break;
                 }
             }
         });
@@ -292,7 +291,13 @@ impl ToolChild {
             let row = self
                 .replies
                 .recv_timeout(left)
-                .map_err(|_| coded("tools-timed-out", method))?;
+                .map_err(|error| match error {
+                    RecvTimeoutError::Timeout => coded("tools-timed-out", method),
+                    // The reading thread ended: the server closed its output, so no answer comes.
+                    RecvTimeoutError::Disconnected => {
+                        coded("tools-unavailable", "the server ended")
+                    }
+                })?;
             if row.get("id").and_then(Value::as_u64) != Some(id) {
                 continue;
             }
@@ -351,10 +356,21 @@ impl Slot {
     }
 }
 
+/// A write the person decides on the card: the model's own arguments, kept as the compact JSON
+/// the turn read, and the vault they were meant for.
+#[derive(Debug, Clone)]
+struct HeldWrite {
+    id: String,
+    name: String,
+    arguments: String,
+    vault: PathBuf,
+}
+
 #[derive(Default)]
 pub(crate) struct Conversations {
     children: Mutex<HashMap<String, Arc<Slot>>>,
     replies: Mutex<HashMap<String, Vec<RememberedReply>>>,
+    held: Mutex<HashMap<String, Vec<HeldWrite>>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -389,7 +405,9 @@ pub(crate) fn cut_reply(text: &str) -> (String, bool) {
     }
     let kept: String = text.chars().take(REPLY_CHAR_CAP).collect();
     (
-        format!("{kept}\n[Atlas cut this reply at {REPLY_CHAR_CAP} of {total} characters. Ask for less, for example with a smaller limit.]"),
+        format!(
+            "{kept}\n[Atlas cut this reply at {REPLY_CHAR_CAP} of {total} characters. Ask for less, for example with a smaller limit.]"
+        ),
         true,
     )
 }
@@ -425,9 +443,11 @@ impl Conversations {
         let slot = Arc::clone(lock(&self.children).entry(key.clone()).or_default());
         let mut held = lock(&slot.held);
         if held.as_ref().is_some_and(|child| child.vault() != vault) {
-            // Another vault: the old child goes before a new one starts, and so do its replies.
+            // Another vault: the old child goes before a new one starts, and so do its replies
+            // and the writes it held.
             *held = None;
             lock(&self.replies).remove(&key);
+            lock(&self.held).remove(&key);
         }
         if held.is_none() {
             let started = ToolChild::start(&program()?, &vault)?;
@@ -449,15 +469,11 @@ impl Conversations {
             }
         };
         drop(held);
-        let full = reply_text(&result);
-        let full_chars = full.chars().count();
-        let (text, truncated) = cut_reply(&full);
+        let (text, _) = cut_reply(&reply_text(&result));
         self.remember(&key, name, &text);
         Ok(VaultAgentToolReply {
             is_error: result.get("isError").and_then(Value::as_bool) == Some(true),
             text,
-            full_chars,
-            truncated,
         })
     }
 
@@ -501,7 +517,70 @@ impl Conversations {
         found
     }
 
-    /// Ends a conversation: its child is killed and its replies are forgotten.
+    /// Keeps a write the turn held for the person's card; Apply sends exactly these arguments.
+    pub(crate) fn hold(
+        &self,
+        window: &str,
+        conversation: &str,
+        vault: &Path,
+        id: &str,
+        name: &str,
+        arguments: String,
+    ) {
+        lock(&self.held)
+            .entry(conversation_key(window, conversation))
+            .or_default()
+            .push(HeldWrite {
+                id: id.to_string(),
+                name: name.to_string(),
+                arguments,
+                vault: vault.to_path_buf(),
+            });
+    }
+
+    /// Drops the conversation's held writes: its next turn starts, and its card is gone.
+    pub(crate) fn forget_held(&self, window: &str, conversation: &str) {
+        lock(&self.held).remove(&conversation_key(window, conversation));
+    }
+
+    /// Sends one held write by its id, with the arguments that were held and nothing the caller
+    /// names. The id is spent first, so it cannot be applied twice, even when the send fails.
+    pub(crate) fn apply_held(
+        &self,
+        program: impl FnOnce() -> Result<Program, String>,
+        window: &str,
+        conversation: &str,
+        vault_path: &str,
+        held_id: &str,
+    ) -> Result<VaultAgentToolReply, String> {
+        let vault = crate::canonical_root(vault_path)?;
+        let key = conversation_key(window, conversation);
+        let write = {
+            let mut held = lock(&self.held);
+            let writes = held.get_mut(&key);
+            let at = writes.as_ref().and_then(|writes| {
+                writes
+                    .iter()
+                    .position(|write| write.id == held_id && write.vault == vault)
+            });
+            match (writes, at) {
+                (Some(writes), Some(at)) => writes.remove(at),
+                _ => return Err(coded("held-write-unknown", "")),
+            }
+        };
+        let arguments: Value = serde_json::from_str(&write.arguments)
+            .map_err(|_| coded("tool-arguments-invalid", &write.name))?;
+        self.call(
+            program,
+            window,
+            conversation,
+            vault_path,
+            &write.name,
+            arguments,
+        )
+    }
+
+    /// Ends a conversation: its child is killed, and its replies and held writes are forgotten.
     pub(crate) fn close(&self, window: &str, conversation: &str) {
         let key = conversation_key(window, conversation);
         let slot = lock(&self.children).remove(&key);
@@ -509,6 +588,7 @@ impl Conversations {
             slot.kill();
         }
         lock(&self.replies).remove(&key);
+        lock(&self.held).remove(&key);
     }
 
     /// Ends every conversation of a window, or of every window.
@@ -524,6 +604,7 @@ impl Conversations {
             slot.kill();
         }
         lock(&self.replies).retain(|key, _| !owned(key));
+        lock(&self.held).retain(|key, _| !owned(key));
     }
 
     #[cfg(test)]
@@ -539,7 +620,12 @@ impl Conversations {
 
 static CONVERSATIONS: LazyLock<Conversations> = LazyLock::new(Conversations::default);
 
-/// The replies a request body about to leave carries; `llm_chat` records them.
+/// The app's conversations: the agent turn runs its tool calls here.
+pub(crate) fn conversations() -> &'static Conversations {
+    &CONVERSATIONS
+}
+
+/// The replies a request body about to leave carries; its audit line records them.
 pub(crate) fn replies_sent_in(body: &str) -> Vec<AuditToolReply> {
     CONVERSATIONS.replies_in(body)
 }
@@ -548,32 +634,40 @@ pub(crate) fn close_window(window: Option<&str>) {
     CONVERSATIONS.close_window(window);
 }
 
-#[tauri::command]
-pub fn vault_agent_tools() -> Vec<VaultAgentTool> {
-    allowed_tools().to_vec()
-}
-
+/// The card's Apply: the held write named by `held_id` goes to the server as it was held. Its
+/// reply's text crosses only when the server answered with an error, for the card to show.
 #[tauri::command(async)]
-pub async fn vault_agent_tool_call(
+pub async fn vault_agent_apply_held(
     window: tauri::WebviewWindow,
     vault_path: String,
     conversation_id: String,
-    name: String,
-    arguments: Map<String, Value>,
+    held_id: String,
     agent: Option<String>,
-) -> Result<VaultAgentToolReply, String> {
+) -> Result<ApplyHeldReply, String> {
     let label = window.label().to_string();
     crate::blocking::run_blocking(move || {
-        CONVERSATIONS.call(
-            || bundled_program(agent.as_deref()),
-            &label,
-            &conversation_id,
-            &vault_path,
-            &name,
-            Value::Object(arguments),
-        )
+        CONVERSATIONS
+            .apply_held(
+                || bundled_program(agent.as_deref()),
+                &label,
+                &conversation_id,
+                &vault_path,
+                &held_id,
+            )
+            .map(applied_reply)
     })
     .await
+}
+
+pub(crate) fn applied_reply(reply: VaultAgentToolReply) -> ApplyHeldReply {
+    ApplyHeldReply {
+        is_error: reply.is_error,
+        text: if reply.is_error {
+            reply.text
+        } else {
+            String::new()
+        },
+    }
 }
 
 #[tauri::command]

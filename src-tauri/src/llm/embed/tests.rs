@@ -1,7 +1,7 @@
 use super::loopback::Resolve;
-use super::ollama::{is_embedding_only_name, PullTracker};
+use super::ollama::{PullTracker, is_embedding_only_name};
 use super::response::parse_embeddings;
-use super::transport::{route, HttpTransport, Request, StreamLimits, Transport};
+use super::transport::{HttpTransport, Request, StreamLimits, Transport, route};
 use super::*;
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};

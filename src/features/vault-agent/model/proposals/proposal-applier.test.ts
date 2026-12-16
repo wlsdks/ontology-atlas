@@ -50,7 +50,7 @@ describe('proposal-applier', () => {
     expect(port.saveDoc).toHaveBeenCalledWith(
       'capabilities/payment',
       '---\nkind: capability\ndependencies: [refund]\n---\n\n결제\n',
-      { expectedMtime: 100 },
+      { expectedText: '---\nkind: capability\n---\n\n결제\n' },
     );
   });
 
@@ -230,7 +230,7 @@ describe('proposal-applier', () => {
     expect(result.status).toBe('applied');
     expect(port.saveDoc).toHaveBeenCalledTimes(1);
     expect(port.saveDoc).toHaveBeenCalledWith('capabilities/payment', 'A1+A2', {
-      expectedMtime: 100,
+      expectedText: '---\nkind: capability\n---\n\n결제\n',
     });
   });
 
@@ -273,7 +273,7 @@ describe('proposal-applier', () => {
     expect(result.status).toBe('applied');
     expect(port.saveDoc).toHaveBeenCalledTimes(1);
     expect(port.saveDoc).toHaveBeenCalledWith('capabilities/payment', 'A1', {
-      expectedMtime: 100,
+      expectedText: '---\nkind: capability\n---\n\n결제\n',
     });
   });
 

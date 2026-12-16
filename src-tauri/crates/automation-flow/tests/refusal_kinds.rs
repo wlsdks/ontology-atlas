@@ -1,14 +1,10 @@
 //! One small file for each refusal kind the other tests do not reach, each answered with exactly
 //! that refusal (or holding it, where one fault also leaves a block unreached).
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a test fails by panicking"
-)]
+#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use automation_flow::{
-    judge, BlockId, Field, FolderKind, Refusal, ResultShape, Unreadable, MOST_BLOCKS,
+    BlockId, Field, FolderKind, MOST_BLOCKS, Refusal, ResultShape, Unreadable, judge,
 };
 
 const ORGANIZATION: FolderKind = FolderKind::Organization;
@@ -85,7 +81,10 @@ fn a_repeated_key_is_refused_at_the_top_and_in_a_block() {
         unreadable(Unreadable::NotYaml)
     );
     let repeated_field = file(
-        &[START, "  - id: post\n    kind: connect\n    action: send\n    service: chat\n    to: general\n    to: everyone\n    text: Hi\n"],
+        &[
+            START,
+            "  - id: post\n    kind: connect\n    action: send\n    service: chat\n    to: general\n    to: everyone\n    text: Hi\n",
+        ],
         &["go -> post"],
         &[],
     );
@@ -235,12 +234,30 @@ fn a_destination_refuses_a_pick_however_it_is_written() {
         }]
     };
     for (fields, field) in [
-        ("    action: send\n    service: ${think}\n    to: general\n    text: Hi\n", Field::Service),
-        ("    action: send\n    service: chat\n    to: \"${think}\"\n    text: Hi\n", Field::To),
-        ("    action: send\n    service: chat\n    to: '${think}'\n    text: Hi\n", Field::To),
-        ("    action: send\n    service: chat\n    to: |\n      ${think}\n    text: Hi\n", Field::To),
-        ("    action: send\n    service: chat\n    to: >-\n      the\n      ${think}\n    text: Hi\n", Field::To),
-        ("    action: fetch\n    service: tickets\n    from: ${think}\n", Field::From),
+        (
+            "    action: send\n    service: ${think}\n    to: general\n    text: Hi\n",
+            Field::Service,
+        ),
+        (
+            "    action: send\n    service: chat\n    to: \"${think}\"\n    text: Hi\n",
+            Field::To,
+        ),
+        (
+            "    action: send\n    service: chat\n    to: '${think}'\n    text: Hi\n",
+            Field::To,
+        ),
+        (
+            "    action: send\n    service: chat\n    to: |\n      ${think}\n    text: Hi\n",
+            Field::To,
+        ),
+        (
+            "    action: send\n    service: chat\n    to: >-\n      the\n      ${think}\n    text: Hi\n",
+            Field::To,
+        ),
+        (
+            "    action: fetch\n    service: tickets\n    from: ${think}\n",
+            Field::From,
+        ),
     ] {
         assert_eq!(refusals_of(post(fields)), picked(field), "{fields}");
     }

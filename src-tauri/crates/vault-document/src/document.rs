@@ -9,7 +9,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use crate::frontmatter::{read_block, Diagnostic, Frontmatter, Line, ReadEntry};
+use crate::frontmatter::{Diagnostic, Frontmatter, Line, ReadEntry, read_block};
 
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
@@ -61,7 +61,11 @@ struct Framed {
 #[derive(Debug, Clone)]
 struct EntrySpan {
     key: String,
+    /// The key line and every line indented under it.
     range: Range<usize>,
+    /// The part of `range` a new value replaces: the key line, and the lines under it when they
+    /// are its value (a block), not stray lines under a value written on the key line.
+    value_end: usize,
     /// Whether the reader kept the key (it refuses `__proto__` and its kind).
     kept: bool,
 }
@@ -201,8 +205,20 @@ impl Document {
         }
     }
 
-    /// The bytes of the whole lines the top-level `key` owns, for the last time it is written.
+    /// The bytes of the whole lines that go with the top-level `key`, the last time it is written:
+    /// its line and every line indented under it, which a removal takes away.
     pub fn entry_range(&self, key: &str) -> Option<Range<usize>> {
+        self.last_entry(key).map(|entry| entry.range.clone())
+    }
+
+    /// The bytes of the whole lines a new value of the top-level `key` replaces, the last time it
+    /// is written: its line, and the lines under it when they are its value.
+    pub fn value_range(&self, key: &str) -> Option<Range<usize>> {
+        self.last_entry(key)
+            .map(|entry| entry.range.start..entry.value_end)
+    }
+
+    fn last_entry(&self, key: &str) -> Option<&EntrySpan> {
         let Layout::Framed(framed) = &self.layout else {
             return None;
         };
@@ -211,7 +227,6 @@ impl Document {
             .iter()
             .rev()
             .find(|entry| entry.kept && entry.key == key)
-            .map(|entry| entry.range.clone())
     }
 
     /// Where a new key is added: the start of the closing fence line.
@@ -286,22 +301,24 @@ pub(crate) fn body_of_bytes(bytes: Vec<u8>) -> String {
 }
 
 /// The file's lines as far as the closing fence, and that fence's index among them, when the first
-/// line opens one; else the first line alone. The body's lines are never split here.
+/// line opens one; else the first line alone. The closing fence is found before any line is held,
+/// so a file that never closes holds one line however long it is, and the body is never split.
 fn frontmatter_lines(text: &str, offset: usize) -> (Vec<Line<'_>>, Option<usize>) {
     let mut each_line = Line::each_from(text, offset);
-    let mut lines: Vec<Line> = each_line.next().into_iter().collect();
-    if !lines.first().is_some_and(|first| is_fence(first.text)) {
-        return (lines, None);
+    let first: Vec<Line> = each_line.next().into_iter().collect();
+    if !first.first().is_some_and(|line| is_fence(line.text)) {
+        return (first, None);
     }
-    for line in each_line {
-        let is_closing = is_fence(line.text);
-        lines.push(line);
-        if is_closing {
-            let closing = lines.len() - 1;
-            return (lines, Some(closing));
-        }
-    }
-    (lines, None)
+    let Some(closing) = each_line
+        .position(|line| is_fence(line.text))
+        .map(|at| at + 1)
+    else {
+        return (first, None);
+    };
+    (
+        Line::each_from(text, offset).take(closing + 1).collect(),
+        Some(closing),
+    )
 }
 
 /// Where [`Document::body_range`] starts: after the closing fence line when the first line opens
@@ -331,10 +348,12 @@ fn is_fence(text: &str) -> bool {
 
 fn entry_span(entry: &ReadEntry, lines: &[Line<'_>]) -> Option<EntrySpan> {
     let first = lines.get(entry.first_line)?;
-    let last = lines.get(entry.first_line + entry.line_count - 1)?;
+    let value_last = lines.get(entry.first_line + entry.line_count - 1)?;
+    let owned_last = lines.get(entry.first_line + entry.owned_line_count - 1)?;
     Some(EntrySpan {
         key: entry.key.clone(),
-        range: first.start..last.end,
+        range: first.start..owned_last.end,
+        value_end: value_last.end,
         kept: entry.value.is_some(),
     })
 }
@@ -342,6 +361,51 @@ fn entry_span(entry: &ReadEntry, lines: &[Line<'_>]) -> Option<EntrySpan> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A file that opens a fence and never closes it holds only its first line, however many lines
+    /// follow: a line held for each would cost a large file a record per line.
+    #[test]
+    fn an_unclosed_frontmatter_holds_its_first_line_alone() {
+        let text = format!("---\n{}", "\n".repeat(100_000));
+        let (lines, closing) = frontmatter_lines(&text, 0);
+        assert_eq!(closing, None);
+        assert_eq!((lines.len(), lines.capacity()), (1, 1));
+        let closed = format!("---\n{}---\nbody\n", "a: 1\n".repeat(3));
+        let (lines, closing) = frontmatter_lines(&closed, 0);
+        assert_eq!(closing, Some(4));
+        assert_eq!(lines.len(), 5);
+        assert_eq!(Document::from_text(&text).shape(), RawShape::Unclosed);
+    }
+
+    #[test]
+    fn a_key_owns_every_line_indented_under_it_and_no_nested_key_is_an_entry() {
+        let text = "\u{feff}---\r\ntitle: Top\r\nblocks:\r\n  - id: a\r\n    title: Nested\r\n\r\n# note\r\nkind: k\r\n---\r\n";
+        let document = Document::from_text(text);
+        let range = document.entry_range("title").expect("the top-level title");
+        assert_eq!(text.get(range), Some("title: Top\r\n"));
+        let blocks = document.entry_range("blocks").expect("the list");
+        assert_eq!(
+            text.get(blocks.clone()),
+            Some("blocks:\r\n  - id: a\r\n    title: Nested\r\n")
+        );
+        assert_eq!(document.value_range("blocks"), Some(blocks));
+        assert_eq!(document.entry_range("id"), None);
+        assert_eq!(document.parts().concat(), text);
+    }
+
+    #[test]
+    fn a_new_value_replaces_a_key_line_and_leaves_the_stray_lines_under_it() {
+        let text = "---\nkind: capability\n  orphan line\n  nested: x\nslug: s\n---\n";
+        let document = Document::from_text(text);
+        let value = document.value_range("kind").expect("the kind");
+        assert_eq!(text.get(value), Some("kind: capability\n"));
+        let owned = document.entry_range("kind").expect("the kind");
+        assert_eq!(
+            text.get(owned),
+            Some("kind: capability\n  orphan line\n  nested: x\n")
+        );
+        assert_eq!(document.frontmatter().text("nested"), None);
+    }
 
     #[test]
     fn the_first_fence_after_the_opening_closes_the_frontmatter() {

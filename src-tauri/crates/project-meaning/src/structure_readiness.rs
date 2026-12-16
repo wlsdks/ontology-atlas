@@ -2,7 +2,7 @@
 //! capabilities and elements, linked, with a healthy graph and a vault that validates cleanly. The
 //! assessment keeps only `ready` and what is not.
 
-use ontology_graph::{run_query, CompiledGraph, Operation, QueryRequest, SelectionOperation};
+use ontology_graph::{CompiledGraph, Operation, QueryRequest, SelectionOperation, run_query};
 
 /// The nodes a map needs before it is a map at all.
 const NODES_TO_BE_SHAPED: usize = 3;

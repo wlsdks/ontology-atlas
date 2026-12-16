@@ -38,7 +38,6 @@
     "yearsAgo": "{count}년 전"
   },
   "projectDrawer": {
-    "ariaLabelFallback": "프로젝트 상세 정보",
     "ariaLabelWithName": "{name} 상세 정보",
     "closeAriaLabel": "닫기",
     "categoryProject": "프로젝트",

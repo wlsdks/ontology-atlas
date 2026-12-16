@@ -14,9 +14,9 @@
 
 use std::ops::ControlFlow;
 
+use quick_xml::NsReader;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::name::{NamespaceError, NamespaceResolver, QName, ResolveResult};
-use quick_xml::NsReader;
 
 use crate::markup_scan::{decode_xml_text, reference_text};
 
@@ -476,12 +476,14 @@ mod tests {
             ),
             ["<t>", "x"]
         );
-        assert!(read(
-            &one_each(MAX_DECLARATIONS_IN_SCOPE + 1),
-            Vocabulary::Word,
-            &["t"]
-        )
-        .is_empty());
+        assert!(
+            read(
+                &one_each(MAX_DECLARATIONS_IN_SCOPE + 1),
+                Vocabulary::Word,
+                &["t"]
+            )
+            .is_empty()
+        );
         // Declarations go out of scope with their element.
         let siblings: String = (0..MAX_DECLARATIONS_IN_SCOPE * 4)
             .map(|index| format!("<e xmlns:p{index}=\"urn:{index}\"/>"))

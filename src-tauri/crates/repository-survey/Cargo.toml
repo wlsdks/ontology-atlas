@@ -2,7 +2,8 @@
 name = "repository-survey"
 version = "0.1.0"
 description = "The breadth map of a repository: its size, product units, entry points and abilities to place"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 
@@ -23,9 +24,9 @@ regex = { version = "1", default-features = false, features = ["std", "perf", "u
 # A repository's configuration files keep their keys in the order written.
 indexmap = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 # Git lists ignored paths precomposed (NFC) while a disk may keep them decomposed.
-icu_normalizer = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 
 [dev-dependencies]
 tempfile = "3"

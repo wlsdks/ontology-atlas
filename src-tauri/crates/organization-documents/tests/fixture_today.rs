@@ -7,8 +7,8 @@ use std::path::Path;
 
 use confined_files::VaultRoot;
 use organization_documents::{
-    organization_certainty, organization_risks, organization_today, read_folder, AnswerCertainty,
-    FolderRead, Mine, OrganizationToday, RiskKind, Step, NEW_SHOWN,
+    AnswerCertainty, FolderRead, Mine, NEW_SHOWN, OrganizationToday, RiskKind, Step,
+    organization_certainty, organization_risks, organization_today, read_folder,
 };
 
 const TODAY: &str = "2026-12-10";
@@ -272,11 +272,13 @@ fn today_lists_promises_by_day_what_arrived_and_at_most_four_questions_of_six() 
 
     assert_eq!(today.to_ask.questions.len(), 4);
     assert_eq!(today.to_ask.total, 6);
-    assert!(today
-        .to_ask
-        .questions
-        .iter()
-        .all(|question| question.on_risk));
+    assert!(
+        today
+            .to_ask
+            .questions
+            .iter()
+            .all(|question| question.on_risk)
+    );
     let by_seat: Vec<(&str, usize)> = today
         .to_ask
         .by_seat
@@ -320,10 +322,12 @@ fn the_persons_own_seat_is_never_one_to_ask_and_reads_as_theirs() {
     // count read as the person's own while the finance lead's do not.
     let lead = "organization/roles/claims-lead";
     let today = today_of(Some(SINCE), Some(lead));
-    assert!(today
-        .risks
-        .iter()
-        .all(|risk| risk.ask.iter().all(|asked| asked.slug != lead)));
+    assert!(
+        today
+            .risks
+            .iter()
+            .all(|risk| risk.ask.iter().all(|asked| asked.slug != lead))
+    );
     assert!(today.risks.iter().any(|risk| risk.mine));
     for question in &today.to_ask.questions {
         let asks_lead = question

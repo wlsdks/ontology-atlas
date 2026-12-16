@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOntologyTree, countTreeNodes, flattenTree } from "./build-tree";
+import { buildOntologyTree, flattenTree } from "./build-tree";
 import type {
   KnowledgeGraphEdge,
   KnowledgeGraphNode,
@@ -88,12 +88,6 @@ describe("buildOntologyTree — happy path", () => {
     expect(c1.children).toHaveLength(1);
     expect(c1.children[0]!.node.id).toBe("e1");
     expect(c1.children[0]!.depth).toBe(3);
-  });
-
-  it("countTreeNodes counts all non-document nodes", () => {
-    const result = buildOntologyTree(nodes, edges);
-    // p1, d1, d2, c1, c2, e1, e2 = 7
-    expect(countTreeNodes(result.roots)).toBe(7);
   });
 
   it("flattenTree returns DFS order for indented display", () => {
@@ -259,7 +253,6 @@ it('builds and traverses a deep hierarchy without exhausting the call stack', ()
   const result = buildOntologyTree(nodes, edges);
   expect(result.warnings).toEqual([]);
   expect(result.orphans).toEqual([]);
-  expect(countTreeNodes(result.roots)).toBe(size);
   const flat = flattenTree(result.roots);
   expect(flat).toHaveLength(size);
   expect(flat.at(-1)?.depth).toBe(size - 1);

@@ -3,7 +3,7 @@
 
 mod support;
 
-use ontology_graph::{run_query, CompiledGraph, Direction, Operation, QueryRequest};
+use ontology_graph::{CompiledGraph, Direction, Operation, QueryRequest, run_query};
 use support::{compiled, node};
 
 /// A capability file whose uid is `number`, depending on the capabilities `depends_on`.

@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use hardened_git::{CommitId, GitOutput};
 
 use crate::git::{Git, NoAnswer};
-use crate::hunks::{cut, hunks, Change};
+use crate::hunks::{Change, cut, hunks};
 use crate::origins::Origins;
 use crate::payload::{ConflictCommit, ConflictFile, ConflictFileKind};
 use crate::trial::{Entry, Stages, TrialObjects};

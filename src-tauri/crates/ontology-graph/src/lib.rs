@@ -25,20 +25,20 @@ mod graph_recompiler;
 mod identity_error;
 mod query;
 
-pub use compile_answer::{compile_answer, CompileAnswer, CompileRequest, COMPILE_PAGE_MAX};
+pub use compile_answer::{COMPILE_PAGE_MAX, CompileAnswer, CompileRequest, compile_answer};
 pub use compile_issue::{CompileIssue, IssueSeverity};
 pub use compiled_graph::{
     Alias, Aliases, AmbiguousAlias, CanonicalizationAction, CompiledGraph, Edge, EdgeCounts,
     EdgeId, EdgeView, Node, NodeId, Target,
 };
-pub use graph_compiler::compile;
+pub use graph_compiler::{compile, merged_uids, valid_uid};
 pub use graph_recompiler::recompile;
 pub use identity_error::{IdentityError, IdentityFault};
 pub use query::{
-    containment_reads, is_match_nodes, match_nodes, parse_ignore_patterns, project_holdings,
-    project_scope_slugs, run as run_query, AgentBriefAnswer, Direction, LineSpan, NodeSort,
-    Operation, OutsideFacts, ProjectHoldings, ProjectMeaningAttachment, ProjectMeaningFacts,
-    QueryAnswer, QueryError, QueryRequest, SelectionArguments, SelectionOperation,
+    AgentBriefAnswer, Direction, LineSpan, NodeSort, Operation, OutsideFacts, ProjectHoldings,
+    ProjectMeaningAttachment, ProjectMeaningFacts, QueryAnswer, QueryError, QueryRequest,
+    RELATION_TYPE_VALUES, SEARCH_BUDGET_MAX, SelectionArguments, SelectionOperation,
     SelectionRequest, SourceNow, StaleSummary, UncertaintyRead, VaultValidationFacts,
-    WalkOperation, WitnessesNow, RELATION_TYPE_VALUES, SEARCH_BUDGET_MAX,
+    WalkOperation, WitnessesNow, containment_reads, is_match_nodes, match_nodes,
+    parse_ignore_patterns, project_holdings, project_scope_slugs, run as run_query,
 };

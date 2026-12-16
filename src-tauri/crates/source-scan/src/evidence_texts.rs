@@ -9,7 +9,7 @@
 use std::collections::{HashMap, HashSet};
 
 use confined_files::{
-    evidence_text, names_hidden_or_credential_file, DiskSource, ReadBudget, MAX_EVIDENCE_TEXT_BYTES,
+    DiskSource, MAX_EVIDENCE_TEXT_BYTES, ReadBudget, evidence_text, names_hidden_or_credential_file,
 };
 use hardened_git::{BlobAt, CommitId, RepoPath, Repository};
 

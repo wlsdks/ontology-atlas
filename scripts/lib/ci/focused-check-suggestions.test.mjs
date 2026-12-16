@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-import { RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
+import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { relatedMessagesCommand } from '../check-rules/i18n.mjs';
+import { LAYOUT_PROGRAM_SWEEP } from '../check-rules/map-layout.mjs';
 import { rules as SECURITY_RULES } from '../check-rules/security.mjs';
 
 import {
@@ -301,15 +302,6 @@ describe('focused check suggestions', () => {
     ]);
   });
 
-  it('wires the concurrent-ledger resolver to its runtime test and docs-vault suite', () => {
-    const result = suggestFocusedChecks(['scripts/docs-vault/resolve-docs-vault-conflicts.mjs']);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/docs-vault/resolve-docs-vault-conflicts.test.mjs',
-      'pnpm test:docs-vault',
-    ]);
-  });
-
   it('suggests the desktop static budget measurement when bundled vault data changes', () => {
     const result = suggestFocusedChecks([
       'src/entities/docs-vault/data/gateway-content.json',
@@ -580,6 +572,7 @@ describe('focused check suggestions', () => {
       'pnpm test:desktop:runtime',
       'pnpm test:desktop:bridge',
       RUST_LINT_COMMAND,
+      WINDOWS_RUST_LINT_COMMAND,
       'pnpm desktop:check',
       'pnpm test:contracts',
       // This set includes `src/views/docs-vault/**`, so the docs e2e comes with it.
@@ -650,6 +643,31 @@ describe('focused check suggestions', () => {
     assert.match(RUST_LINT_COMMAND, /cargo clippy .* -- -D warnings && cargo fmt .* --check$/);
   });
 
+  it('names the Windows Rust lint for every Rust change, not only files with an OS branch, and for its own inputs', () => {
+    for (const path of [
+      // A Windows-only branch, a Unix-only test helper, and a file with no OS branch whose helper
+      // only `cfg(unix)` callers may use: each can fail CI's Windows lint.
+      'src-tauri/crates/confined-files/src/source_probes.rs',
+      'src-tauri/crates/mcp-server/tests/vault_integrity.rs',
+      'src-tauri/crates/vault-index/src/lib.rs',
+      'src-tauri/src/acp/session.rs',
+      'src-tauri/build.rs',
+      'src-tauri/Cargo.lock',
+      'src-tauri/clippy.toml',
+      'rust-toolchain.toml',
+      'scripts/ci/lint-rust-windows.mjs',
+      'scripts/ci/windows-c-stand-in.mjs',
+      'scripts/ci/rust-test-crates.mjs',
+    ]) {
+      assert.ok(commandNames(suggestFocusedChecks([path])).includes(WINDOWS_RUST_LINT_COMMAND), path);
+    }
+    for (const path of ['src-tauri/tauri.conf.json', 'src-tauri/crates/vault-index/README.md', 'src/features/map/ui/Map.tsx']) {
+      assert.ok(!commandNames(suggestFocusedChecks([path])).includes(WINDOWS_RUST_LINT_COMMAND), path);
+    }
+    const names = commandNames(suggestFocusedChecks(['src-tauri/src/lib.rs']));
+    assert.equal(names.indexOf(WINDOWS_RUST_LINT_COMMAND), names.indexOf(RUST_LINT_COMMAND) + 1, 'the Windows lint follows the host lint');
+  });
+
   it('runs the tests of each changed crate, which clippy only compiles', () => {
     const crateTests = (paths) => commandNames(suggestFocusedChecks(paths)).filter(isRustCrateTestCommand);
     assert.deepEqual(crateTests(['src-tauri/crates/ontology-graph/src/graph_recompiler.rs']), [
@@ -675,6 +693,36 @@ describe('focused check suggestions', () => {
     };
     assert.equal(rustCrateTestRow(['src-tauri/crates/folder/src/lib.rs'], { readManifest }).command, 'cargo test --manifest-path src-tauri/Cargo.toml -p declared-name');
     assert.equal(rustCrateTestRow(['src-tauri/crates/removed/src/lib.rs'], { readManifest }), null, 'a removed crate has nothing to test');
+  });
+
+  it('reruns every Vitest file that lays the map out when a crate the layout program is built from changes', () => {
+    // CI's planner takes the same row from the same rule file, so a Rust-only change runs these locally too.
+    const sweeps = (paths) => commandNames(suggestFocusedChecks(paths)).includes(LAYOUT_PROGRAM_SWEEP);
+    for (const path of [
+      'src-tauri/crates/map-layout/src/cluster.rs',
+      'src-tauri/crates/map-layout/Cargo.toml',
+      'src-tauri/crates/site-data/src/layout.rs',
+    ]) {
+      assert.ok(sweeps([path]), path);
+    }
+    for (const path of ['src-tauri/crates/vault-index/src/lib.rs', 'src-tauri/src/lib.rs', 'src/shared/lib/cn.ts']) {
+      assert.ok(!sweeps([path]), path);
+    }
+  });
+
+  it('runs the tests of a crate whose Rust names a changed file, as a shared case table', () => {
+    const crateTests = (paths) => commandNames(suggestFocusedChecks(paths)).filter(isRustCrateTestCommand);
+    assert.deepEqual(crateTests(['tests/fixtures/project-graph-hash-cases.json']), [
+      'cargo test --manifest-path src-tauri/Cargo.toml -p project-source',
+    ]);
+    assert.deepEqual(crateTests(['tests/fixtures/frontmatter-cases.json']), [
+      'cargo test --manifest-path src-tauri/Cargo.toml -p vault-document',
+    ]);
+    assert.deepEqual(
+      crateTests(['src/features/map/ui/Map.tsx']),
+      [],
+      'a folder a Rust literal names (`src/features`) selects no crate',
+    );
   });
 
   it('points the Agents destination at the three e2e specs that drive it', () => {
@@ -1087,6 +1135,8 @@ describe('focused check suggestions', () => {
     const result = suggestFocusedChecks(['app/globals.css', 'app/styles/tokens.css']);
 
     assert.deepEqual(domainCommands(result), [
+      // The title bar's Rust test reads `--app-title-bar-height` from tokens.css.
+      'pnpm mcp:build-binary && cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas',
       'pnpm check:tokens',
       TOKEN_GATES_COMMAND,
       'pnpm exec playwright test tests/e2e/design-audits/overflow-sweep.spec.ts',

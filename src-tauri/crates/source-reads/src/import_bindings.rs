@@ -393,18 +393,18 @@ fn js_clause(imports: &mut Imports, spec: &Spec, clause: &str) {
             .and_then(|rest| rest.find('}'))
             .map(|at| open + at)
     });
-    if let (Some(open), Some(close)) = (open, close) {
-        if close > open {
-            for item in body.get(open + 1..close).unwrap_or("").split(',') {
-                let trimmed = js_trim(item);
-                let stripped = TYPE_PREFIX.replace(trimmed, "");
-                let mut pieces = AS_OR_COLON.split(&stripped).map(js_trim);
-                let imported = pieces.next().unwrap_or("");
-                let local = pieces.next().unwrap_or("");
-                if !imported.is_empty() {
-                    let name = if local.is_empty() { imported } else { local };
-                    imports.add_name(name, Some(spec), imported);
-                }
+    if let (Some(open), Some(close)) = (open, close)
+        && close > open
+    {
+        for item in body.get(open + 1..close).unwrap_or("").split(',') {
+            let trimmed = js_trim(item);
+            let stripped = TYPE_PREFIX.replace(trimmed, "");
+            let mut pieces = AS_OR_COLON.split(&stripped).map(js_trim);
+            let imported = pieces.next().unwrap_or("");
+            let local = pieces.next().unwrap_or("");
+            if !imported.is_empty() {
+                let name = if local.is_empty() { imported } else { local };
+                imports.add_name(name, Some(spec), imported);
             }
         }
     }
@@ -462,12 +462,11 @@ fn read_js(path: &str, lines: &[&str], imports: &mut Imports) {
             index += 1;
             continue;
         }
-        if let Some(required) = JS_REQUIRE.captures(trimmed) {
-            if let (Some(clause), Some(written)) = (required.get(1), required.get(2)) {
-                if let Some(spec) = imports.add_spec(js_spec(path, written.as_str())) {
-                    js_clause(imports, &spec, clause.as_str());
-                }
-            }
+        if let Some(required) = JS_REQUIRE.captures(trimmed)
+            && let (Some(clause), Some(written)) = (required.get(1), required.get(2))
+            && let Some(spec) = imports.add_spec(js_spec(path, written.as_str()))
+        {
+            js_clause(imports, &spec, clause.as_str());
         }
         index += 1;
     }

@@ -14,6 +14,7 @@ Turns the block at the top of a Markdown file into keys and values, and knows wh
 
 ## Includes
 - Scalars, inline lists, inline objects, block lists and block objects, without a YAML library.
+- One rule for which lines are keys, shared by the reader, both editors, and the git, membership and rewrite scanners (`src-tauri/crates/vault-document/src/frontmatter/margin.rs`): a top-level key starts at the frontmatter's margin, the left margin or the first key's column when every key is indented, as YAML reads a root mapping (js-yaml, which gray-matter uses, and the `yaml` package agree). A line indented past the key above it belongs to that key's value, a block list item's fields included, and is never a key of its own; under a key that has its value on its line, it is reported as not read.
 - A fixed set of keys treated as graph arrays, so a scalar written at one of them is caught rather than silently dropped later.
 - Keeping where every part of the file sits in its bytes, so an edit (`src-tauri/crates/vault-edit/src/document_edit.rs`) changes only the lines it means to and leaves every other byte as it was.
 

@@ -438,8 +438,6 @@
     "emptyBody": "代理会阅读资料，为每项业务按顺序写下步骤，并附上引文。",
     "noWorkBody": "先在组织中添加一项业务，再从资料中查找它的步骤。",
     "onlyWritten": "仅文档",
-    "keyStep": "步骤",
-    "keyGate": "途中的决定",
     "stepName": "{position}，{title}，由 {doers} 负责",
     "stepNameNoDoer": "{position}，{title}，负责方尚不知道",
     "stepNameProcessDoer": "{position}，{title}，按整个流程由 {doer} 负责，这一步未写明",

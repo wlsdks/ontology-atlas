@@ -35,7 +35,7 @@ impl Registry {
     fn entries(&self) -> MutexGuard<'_, Entries> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
-    fn prepare(&self, owner: &str, now: Instant) -> Result<String, String> {
+    pub(crate) fn prepare(&self, owner: &str, now: Instant) -> Result<String, String> {
         let mut entries = self.entries();
         // O(MAX_REQUESTS), including abandoned prepared tickets; active requests keep their slot.
         entries.requests.retain(|_, entry| {
@@ -82,7 +82,7 @@ impl Registry {
             receiver,
         })
     }
-    fn cancel(&self, owner: &str, id: &str) -> bool {
+    pub(crate) fn cancel(&self, owner: &str, id: &str) -> bool {
         let mut entries = self.entries();
         let Some(entry) = entries
             .requests
@@ -99,6 +99,14 @@ impl Registry {
             entries.requests.remove(id);
         }
         true
+    }
+    /// Whether a request holds this ticket now.
+    #[cfg(test)]
+    pub(crate) fn is_claimed(&self, owner: &str, id: &str) -> bool {
+        self.entries()
+            .requests
+            .get(id)
+            .is_some_and(|entry| entry.owner == owner && entry.receiver.is_none())
     }
     fn cancel_owner(&self, owner: Option<&str>) {
         let mut entries = self.entries();
@@ -121,9 +129,15 @@ pub(crate) fn registry() -> &'static Arc<Registry> {
 pub fn llm_chat_prepare(window: tauri::WebviewWindow) -> Result<String, String> {
     registry().prepare(window.label(), Instant::now())
 }
+/// Stop: the ticket's request ends, and an agent turn holding the ticket halts before this
+/// returns, so a Send right after it finds that turn stopping, not running.
+pub(crate) fn cancel(owner: &str, id: &str) -> bool {
+    let cancelled = registry().cancel(owner, id);
+    super::agent_turn::command::stop_turn(owner, id) || cancelled
+}
 #[tauri::command]
 pub fn llm_chat_cancel(window: tauri::WebviewWindow, request_id: String) -> bool {
-    registry().cancel(window.label(), &request_id)
+    cancel(window.label(), &request_id)
 }
 pub(crate) fn cancel_owner(owner: Option<&str>) {
     registry().cancel_owner(owner);

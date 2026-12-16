@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
+use super::OpenVaults;
 use super::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use super::search::NameFilterList;
 use super::snapshot::{GraphSnapshot, NodeKind, SnapshotMessage};
-use super::OpenVaults;
 
 fn snapshot_of(nodes: usize) -> GraphSnapshot {
     GraphSnapshot {

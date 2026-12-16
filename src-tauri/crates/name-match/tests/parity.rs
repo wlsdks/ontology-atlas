@@ -6,9 +6,9 @@
 use std::collections::{BTreeMap, HashSet};
 
 use name_match::{
-    find_hangul_match, find_similar_node_by_title, normalize_for_match, rank_project_matches,
-    DocumentIndex, MatchField, OntologyIndex, SearchDocument, SearchFilter, SearchNode,
-    SearchProject, SimilarNodeCandidate, DEFAULT_MIN_SCORE,
+    DEFAULT_MIN_SCORE, DocumentIndex, MatchField, OntologyIndex, SearchDocument, SearchFilter,
+    SearchNode, SearchProject, SimilarNodeCandidate, find_hangul_match, find_similar_node_by_title,
+    normalize_for_match, rank_project_matches,
 };
 use serde::Deserialize;
 

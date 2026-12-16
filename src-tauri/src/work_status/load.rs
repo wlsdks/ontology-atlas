@@ -4,8 +4,13 @@
 //! every tree), and four reads for the Mac. Only the previous sample is kept, in memory; arguments, environment and open files are
 //! never read, and no path reaches the page; a session's figure goes only to a pid the page sent.
 
-// Only macOS samples, so the sampler's half is unused elsewhere.
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(
+        dead_code,
+        reason = "only macOS samples, so the sampler's half is unused elsewhere"
+    )
+)]
 
 mod attribute;
 mod source;
@@ -19,10 +24,10 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use attribute::{attribute, by_session, LoadGroup, Measured, SessionLoad, WorktreeLoad};
+use attribute::{LoadGroup, Measured, SessionLoad, WorktreeLoad, attribute, by_session};
 use source::{CpuTicks, LoadSource, Pressure};
 
-use super::agent_processes::{under_agents, ProcessFacts};
+use super::agent_processes::{ProcessFacts, under_agents};
 
 /// The page asks every 5 s; an ask sooner than this answers from the last sample.
 const SAMPLE_GAP: Duration = Duration::from_secs(4);
@@ -289,10 +294,10 @@ impl Sampler {
             return None;
         }
         let session_pids = session_pids.get(..MAX_SESSION_PIDS).unwrap_or(session_pids);
-        if let Some((at, read)) = &self.last {
-            if now.saturating_duration_since(*at) < SAMPLE_GAP {
-                return Some(for_sessions(read.clone(), session_pids));
-            }
+        if let Some((at, read)) = &self.last
+            && now.saturating_duration_since(*at) < SAMPLE_GAP
+        {
+            return Some(for_sessions(read.clone(), session_pids));
         }
         let read = match sample(
             source,

@@ -2,16 +2,19 @@
 //! modified time was put back leaves the whole stamp unchanged, so neither stored rows nor the
 //! search index may answer from the stamp.
 #![cfg(target_os = "macos")]
-#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper outside a test fails the test that called it"
+)]
 
 mod common;
 
-use common::{write_corpus, TempVault};
+use common::{TempVault, write_corpus};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 use vault_index::rows::{self, Found, NewRow};
-use vault_index::{sync, Check, Progress, Searcher, Stamp};
+use vault_index::{Check, Progress, Searcher, Stamp, sync};
 
 const NS: &str = "test-entry/1";
 

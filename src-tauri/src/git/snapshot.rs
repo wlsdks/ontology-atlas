@@ -2,8 +2,9 @@ use serde::Serialize;
 use std::path::Path;
 
 use super::changes::{
-    build_change_summary, build_commit_message, find_staged_outside_vault, format_snapshot_summary,
-    get_full_porcelain_status, get_porcelain_status, ChangeEntry,
+    ChangeEntry, SnapshotCounts, build_change_summary, build_commit_message, count_by_status,
+    find_staged_outside_vault, format_snapshot_summary, get_full_porcelain_status,
+    get_porcelain_status,
 };
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{
@@ -180,16 +181,6 @@ pub struct GitSnapshotResult {
     push: Option<PushOutcome>,
 }
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SnapshotCounts {
-    added: usize,
-    modified: usize,
-    deleted: usize,
-    renamed: usize,
-    total: usize,
-}
-
 /// Adds and commits only the vault scope. No changes is `reason:"no-changes"` and
 /// a requested push still goes. `set_upstream` is the explicit "send this branch"
 /// press and is never implied by `push`.
@@ -219,13 +210,7 @@ pub fn git_snapshot(
             commit_hash: None,
             subject: None,
             summary: None,
-            counts: SnapshotCounts {
-                added: 0,
-                modified: 0,
-                deleted: 0,
-                renamed: 0,
-                total: 0,
-            },
+            counts: count_by_status(&[]),
             files: Vec::new(),
             staged_outside_vault: Vec::new(),
             push: push_outcome,
@@ -269,13 +254,7 @@ pub fn git_snapshot(
 
     let commit_hash = get_head_hash(&repo_root);
 
-    let counts = SnapshotCounts {
-        added: changes.iter().filter(|c| c.status == "added").count(),
-        modified: changes.iter().filter(|c| c.status == "modified").count(),
-        deleted: changes.iter().filter(|c| c.status == "deleted").count(),
-        renamed: changes.iter().filter(|c| c.status == "renamed").count(),
-        total: changes.len(),
-    };
+    let counts = count_by_status(&changes);
 
     // `-u` only on the explicit send-this-branch press, never because an upstream is missing.
     let push_outcome = if push.unwrap_or(false) {

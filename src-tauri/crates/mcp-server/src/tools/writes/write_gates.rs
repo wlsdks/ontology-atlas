@@ -3,11 +3,11 @@
 //! Nothing here writes.
 
 use answer_format::whitespace::trim;
+use vault_document::LoadedDocument;
 use vault_document::schema::{
     GRAPH_ARRAY_KEYS, REVIEW_NOTE_KEY, REVIEW_STATE_HUMAN_DECIDES, REVIEW_STATE_KEY,
 };
-use vault_document::LoadedDocument;
-use vault_edit::{Setting, CREATABLE_KINDS};
+use vault_edit::{CREATABLE_KINDS, Setting};
 
 use super::object_checks::{has_key, member, non_blank, optional_text_list};
 use crate::error::ToolError;
@@ -64,6 +64,11 @@ fn cannot_clear() -> ToolError {
 
 pub fn require_valid_frontmatter_patch(members: &[(String, Setting)]) -> Result<(), ToolError> {
     for (key, value) in members {
+        if let Some(shape) = value.unreadable_shape() {
+            return Err(ToolError::invalid(format!(
+                "frontmatter.{key} {shape}, which a vault file cannot hold: a frontmatter value is text, a number, a boolean, an array of those or an object of those. Flatten it, or write it as text."
+            )));
+        }
         if !GRAPH_ARRAY_KEYS.contains(&key.as_str()) || matches!(value, Setting::Null) {
             continue;
         }

@@ -3,8 +3,8 @@
 use answer_format::whitespace::trim;
 use vault_document::schema::folder_for_kind;
 
-use crate::injection_scan::{scan_for_injection, InjectionScan};
-use crate::section_class::{classify_section, Category, SectionClass};
+use crate::injection_scan::{InjectionScan, scan_for_injection};
+use crate::section_class::{Category, SectionClass, classify_section};
 use crate::sections::split_document;
 use crate::slug_choice::{next_free_slug, slugify};
 

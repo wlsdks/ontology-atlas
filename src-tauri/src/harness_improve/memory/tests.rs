@@ -600,9 +600,11 @@ fn an_index_changed_between_the_note_and_the_line_ends_with_both_files_as_before
         format!("{INDEX}- [Claude](claude.md) — written meanwhile\n")
     );
     assert_eq!(file_names(&folder), vec!["MEMORY.md"]);
-    assert!(versions_list(&versions)
-        .iter()
-        .any(|name| name.ends_with("-atlas-wide-subagent.md")));
+    assert!(
+        versions_list(&versions)
+            .iter()
+            .any(|name| name.ends_with("-atlas-wide-subagent.md"))
+    );
 }
 
 struct EditNoteAndIndex(PathBuf);
@@ -664,7 +666,9 @@ fn undo_leaves_both_files_byte_identical_also_after_a_restart() {
         let (folder, versions) = memory(&format!("undo-{name}"), index);
         let before = file_names(&folder);
         let write = keep_now(&folder, &versions, Kind::LongCall, "ko", false).unwrap();
-        super::undo(&restarted(&write), &versions).unwrap();
+        super::undo_reporting(&restarted(&write), &versions)
+            .result
+            .unwrap();
 
         assert_eq!(file_names(&folder), before, "{name}");
         if let Some(index) = index {
@@ -702,7 +706,9 @@ fn the_shared_machine_notes_keep_their_catalogue_text_and_undo_byte_identical() 
             fs::read_to_string(folder.join(kind.note_file())).unwrap(),
             note::note_contents(&text)
         );
-        super::undo(&restarted(&write), &versions).unwrap();
+        super::undo_reporting(&restarted(&write), &versions)
+            .result
+            .unwrap();
         assert_eq!(file_names(&folder), before, "{kind:?} {locale}");
         assert_eq!(
             fs::read_to_string(folder.join(MEMORY_INDEX)).unwrap(),
@@ -720,7 +726,7 @@ fn undo_removes_only_atlass_line_when_others_were_added_after_it() {
     text.push_str("- [Later](later.md) — added after\n");
     fs::write(&index_path, &text).unwrap();
 
-    super::undo(&write, &versions).unwrap();
+    super::undo_reporting(&write, &versions).result.unwrap();
     assert_eq!(
         fs::read_to_string(&index_path).unwrap(),
         format!("{INDEX}- [Later](later.md) — added after\n")
@@ -735,7 +741,7 @@ fn undo_finds_a_korean_line_saved_back_decomposed() {
     let decomposed = normal_form::decompose(&fs::read_to_string(&index_path).unwrap());
     fs::write(&index_path, &decomposed).unwrap();
 
-    super::undo(&write, &versions).unwrap();
+    super::undo_reporting(&write, &versions).result.unwrap();
     assert_eq!(
         fs::read_to_string(&index_path).unwrap(),
         normal_form::decompose(INDEX)
@@ -750,7 +756,10 @@ fn undo_of_an_edited_note_removes_only_the_line_and_says_so() {
     fs::write(&note_path, "my own words now").unwrap();
     let edited = sha(&note_path);
 
-    assert_eq!(super::undo(&write, &versions), Err(WriteError::NoteEdited));
+    assert_eq!(
+        super::undo_reporting(&write, &versions).result,
+        Err(WriteError::NoteEdited)
+    );
     assert_eq!(
         fs::read_to_string(folder.join(MEMORY_INDEX)).unwrap(),
         INDEX
@@ -765,7 +774,10 @@ fn undo_without_atlass_line_changes_nothing() {
     fs::write(folder.join(MEMORY_INDEX), "rewritten by hand\n").unwrap();
     let note = sha(&folder.join("atlas-long-session.md"));
 
-    assert_eq!(super::undo(&write, &versions), Err(WriteError::UndoChanged));
+    assert_eq!(
+        super::undo_reporting(&write, &versions).result,
+        Err(WriteError::UndoChanged)
+    );
     assert_eq!(
         fs::read_to_string(folder.join(MEMORY_INDEX)).unwrap(),
         "rewritten by hand\n"
@@ -948,16 +960,20 @@ fn a_note_edited_between_its_hash_and_its_move_is_sent_back_and_reported() {
     let write = keep_now(&folder, &versions, Kind::BigOutput, "en", false).unwrap();
     let note = folder.join("atlas-big-output.md");
 
-    let result = writes::undo_with(&write, &versions, &mut EditNoteBeforeRetire(note.clone()));
+    let result =
+        writes::undo_reporting_with(&write, &versions, &mut EditNoteBeforeRetire(note.clone()))
+            .result;
     assert_eq!(result, Err(WriteError::NoteEdited));
     assert_eq!(fs::read_to_string(&note).unwrap(), "edited in the gap");
     assert_eq!(
         fs::read_to_string(folder.join(MEMORY_INDEX)).unwrap(),
         INDEX
     );
-    assert!(!versions_list(&versions)
-        .iter()
-        .any(|name| name.ends_with("-atlas-big-output.md")));
+    assert!(
+        !versions_list(&versions)
+            .iter()
+            .any(|name| name.ends_with("-atlas-big-output.md"))
+    );
 }
 
 struct ChangeIndexAndLockVersions(PathBuf, PathBuf);
@@ -1007,7 +1023,7 @@ fn undo_moves_only_one_of_the_five_note_names() {
             ..write.clone()
         };
         assert_eq!(
-            super::undo(&forged, &versions),
+            super::undo_reporting(&forged, &versions).result,
             Err(WriteError::WriteFailed)
         );
     }
@@ -1015,7 +1031,7 @@ fn undo_moves_only_one_of_the_five_note_names() {
         fs::read_to_string(folder.join("notes.md")).unwrap(),
         "the person's"
     );
-    super::undo(&write, &versions).unwrap();
+    super::undo_reporting(&write, &versions).result.unwrap();
     assert_eq!(
         fs::read_to_string(folder.join(MEMORY_INDEX)).unwrap(),
         INDEX
@@ -1032,7 +1048,7 @@ fn undo_finds_a_japanese_line_saved_back_decomposed() {
     assert_ne!(decomposed, written);
     fs::write(&index_path, &decomposed).unwrap();
 
-    super::undo(&write, &versions).unwrap();
+    super::undo_reporting(&write, &versions).result.unwrap();
     assert_eq!(
         fs::read_to_string(&index_path).unwrap(),
         normal_form::decompose(INDEX)

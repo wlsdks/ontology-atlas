@@ -6,8 +6,8 @@
 
 use proptest::prelude::*;
 use saphyr::{LoadableYamlNode, ScalarOwned, YamlOwned};
-use vault_document::frontmatter::Value;
 use vault_document::Document;
+use vault_document::frontmatter::Value;
 
 mod support;
 
@@ -207,10 +207,10 @@ proptest! {
             let mut theirs = oracle(root, key);
             // The one dialect difference, which the app's reader and the JavaScript server share:
             // YAML keeps the final line break of a literal block, a vault value does not.
-            if let (Shape::Literal(_), Some(Said::Text(text))) = (shape, &mut theirs) {
-                if text.ends_with('\n') {
-                    text.pop();
-                }
+            if let (Shape::Literal(_), Some(Said::Text(text))) = (shape, &mut theirs)
+                && text.ends_with('\n')
+            {
+                text.pop();
             }
             prop_assert_eq!(&ours, &theirs, "key {} in\n{}", key, yaml);
             prop_assert_eq!(ours, Some(expected(shape)), "key {} in\n{}", key, yaml);

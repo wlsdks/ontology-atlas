@@ -8,8 +8,8 @@ use serde::Serialize;
 
 use crate::document_judgement::Claim;
 use crate::shape::{
-    commitment_state_rank, is_closed_state, relation, Basis, DocumentType, DUE, ENDED,
-    ENDED_WITHOUT_DATE, HELD_BY, IN, STANCES, STATE,
+    Basis, DUE, DocumentType, ENDED, ENDED_WITHOUT_DATE, HELD_BY, IN, STANCES, STATE,
+    commitment_state_rank, is_closed_state, relation,
 };
 
 /// Why a claim no longer stands.
@@ -240,13 +240,12 @@ pub(crate) fn standing_of(
     }
     for at in live(&status) {
         let Some(claim) = claim_at(at) else { continue };
-        if let (Basis::Said, Some(by)) = (claim.basis, claim.by.as_deref()) {
-            if last_word
+        if let (Basis::Said, Some(by)) = (claim.basis, claim.by.as_deref())
+            && last_word
                 .get(by)
                 .is_some_and(|newest| claim.when.as_str() < *newest)
-            {
-                set(&mut status, at, Retired::OlderWord);
-            }
+        {
+            set(&mut status, at, Retired::OlderWord);
         }
     }
     status
@@ -389,14 +388,12 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
             .filter(|(_, why)| why.is_none())
             .map(|(claim, _)| *claim)
             .collect();
-        if one_at_a_time {
-            if let Some(between) = accounts_differ(&stands) {
-                result.accounts_differ.push(AccountsDiffer {
-                    slug: document.slug.to_string(),
-                    says: says.to_string(),
-                    between,
-                });
-            }
+        if one_at_a_time && let Some(between) = accounts_differ(&stands) {
+            result.accounts_differ.push(AccountsDiffer {
+                slug: document.slug.to_string(),
+                says: says.to_string(),
+                between,
+            });
         }
         if !stands.is_empty() {
             let now: BTreeSet<String> = stands.iter().map(|claim| claim.answer.clone()).collect();
@@ -465,16 +462,15 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
                 }
             }
         }
-        if kind == DocumentType::Commitment {
-            if let Some((due, state)) =
+        if kind == DocumentType::Commitment
+            && let Some((due, state)) =
                 past_due(&standing_named(at, DUE), &standing_named(at, STATE), today)
-            {
-                result.past_due.push(PastDue {
-                    slug: document.slug.to_string(),
-                    due,
-                    state,
-                });
-            }
+        {
+            result.past_due.push(PastDue {
+                slug: document.slug.to_string(),
+                due,
+                state,
+            });
         }
     }
     result

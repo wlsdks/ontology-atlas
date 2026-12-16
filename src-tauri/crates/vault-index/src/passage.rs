@@ -624,9 +624,11 @@ mod tests {
                 (4, 4, 500)
             ]
         );
-        assert!(passages
-            .iter()
-            .all(|passage| passage.heading.as_deref() == Some("Long")));
+        assert!(
+            passages
+                .iter()
+                .all(|passage| passage.heading.as_deref() == Some("Long"))
+        );
     }
 
     #[test]
@@ -718,10 +720,11 @@ mod tests {
             passages.len() + over,
             (4 * 1024 * 1024 + 2) / MAX_PASSAGE_CHARS + 1
         );
-        assert!(passages.iter().all(|p| p
-            .heading
-            .as_ref()
-            .is_some_and(|h| h.chars().count() == MAX_HEADING_CHARS)));
+        assert!(passages.iter().all(|p| {
+            p.heading
+                .as_ref()
+                .is_some_and(|h| h.chars().count() == MAX_HEADING_CHARS)
+        }));
     }
 
     #[test]

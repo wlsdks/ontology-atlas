@@ -4,38 +4,14 @@
  * the receipt a binding mints, so binding stays an explicit act.
  */
 
-import { inferProjectSourceProposal } from "./project-source-inference.mjs";
+import {
+  inferProjectSourceProposal,
+  type ProjectSourceCandidate,
+  type ProjectSourceProposal,
+} from "./project-source-inference";
 import type { ProjectSourceReceipt } from "./project-source-receipt";
 
-type ProjectSourceCandidateMarker =
-  | "enclosing_git_repository"
-  | "ancestor_project_manifest";
-
-type ProjectSourceProposalReason =
-  | ProjectSourceCandidateMarker
-  | "no_enclosing_source";
-
-type ProjectSourceConfidence = "high" | "medium" | "low";
-
-interface ProjectSourceCandidate {
-  rootPath: string;
-  kind: "git" | "folder";
-  marker: ProjectSourceCandidateMarker;
-  ancestorDepth: number;
-  evidence: string[];
-}
-
-export interface ProjectSourceProposal {
-  contract: "projectSourceInference:v1";
-  status: "proposed" | "none";
-  candidate: ProjectSourceCandidate | null;
-  alternatives: ProjectSourceCandidate[];
-  confidence: ProjectSourceConfidence;
-  reason: ProjectSourceProposalReason;
-  supportRatio: number | null;
-  witnessSummary: ProjectSourceReceipt["witnessSummary"] | null;
-  vaultIsSourceRoot: boolean;
-}
+export type { ProjectSourceProposal };
 
 function normalizedPath(value: string): string {
   return value.replaceAll("\\", "/").replace(/\/+$/, "");
@@ -77,5 +53,5 @@ export function proposeProjectSourceFromInspection(input: {
     vaultRootPath: input.vaultRootPath,
     candidates,
     witnessSummary: input.witnessSummary ?? null,
-  }) as ProjectSourceProposal;
+  });
 }

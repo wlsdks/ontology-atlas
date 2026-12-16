@@ -2,6 +2,7 @@
 // process except to the host it is for (`http.rs`), an audit line is reserved before every send,
 // and nothing runs without a user click.
 
+pub(crate) mod agent_turn;
 pub(crate) mod chat;
 mod cloud_model;
 pub(crate) mod embed;

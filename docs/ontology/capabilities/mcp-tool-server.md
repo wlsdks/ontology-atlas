@@ -20,9 +20,11 @@ Serves canonical read and write tools over JSON-RPC and reports the discovery in
 - The construction profile advertises 15 existing tools, including bounded source analysis, small batch writes, validation, binding and finalization. It preserves the advertised schemas and composes with read-only mode to expose 10 reads.
 - Discovery filtering is separate from permission: omitted known tools remain callable under the existing read-only and consent guards. Invalid profile values refuse startup.
 - Runtime proof of the bound vault/repository and the advertised names, count and hash.
-- A `tool_retired` answer for each name the server retired, naming the call that replaces it or the agent's own command.
+- Tool annotations that state what each tool does: every read is `readOnlyHint` and `idempotentHint`, and a write that can replace or remove existing text or a binding is `destructiveHint`.
+- Six retired names hidden from `tools/list` (`get_concept`, `add_concept`, `add_relation`, `find_path`, `find_neighbors`, `list_kinds`) still run their replacement and add a text block naming it; every other retired name runs nothing and answers `tool_retired`, naming the call that replaces it or the agent's own command.
 - The first-build survey, build-depth findings, paged whole-folder checks and build-write answers described under the constraints below.
 - Write-result warnings naming containment entries that reclassification or merging could not move.
+- Graph query replies that list nodes and edges name each node once in `nodesBySlug` and stay within 48 KiB; a reply cut to fit says so in `narrowedToFit` with the narrower `nextCall`.
 
 ## Constraints: first-build answers
 - The survey is one text answer of at most 40,000 characters: a breadth map of every product unit and the abilities to place (entry points, dispatched operations, subcommands, flag groups, settings, workers, library exports and documented features, each with `path:Lline`). A repository whose flat map does not fit is listed by area, every product area named and ability rows shared across areas. Java and Kotlin contribute routes, mains, scheduled work, message listeners and class families named by their base type.

@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::ability_row::AbilityKind;
-use crate::entry_signals::{stem_of, ROUTE_LIMIT};
+use crate::entry_signals::{ROUTE_LIMIT, stem_of};
 use crate::js_pattern::js_regex;
 use crate::source_class::SourceClass;
 use crate::survey_files::SurveyFiles;

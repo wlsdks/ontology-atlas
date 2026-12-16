@@ -2,12 +2,12 @@
 //! the risks, promises, what arrived since the last look, questions to ask, drafts waiting and
 //! sources not yet read, and every standing answer's step, from `organization_documents`.
 
-use organization_documents::{is_date, read_folder, OrganizationCertainty, OrganizationToday};
+use organization_documents::{OrganizationCertainty, OrganizationToday, is_date, read_folder};
 
 use super::measures::checked_today;
 use super::open;
 use crate::coded_error::coded;
-use crate::open_vault::pool::{run_on, Pool};
+use crate::open_vault::pool::{Pool, run_on};
 
 /// The day the person last looked is not a calendar day written `YYYY-MM-DD`.
 const BAD_SINCE: &str = "organization-bad-since";

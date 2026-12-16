@@ -2,11 +2,11 @@
 //! the anchor a wiki page cites. Repository code is read through `analyze_repo_structure`.
 
 use confined_files::{
-    sha256_hex, RawSourcePath, RawSourcePathRefusal, RawSourceReadRefusal, VaultRoot,
+    RawSourcePath, RawSourcePathRefusal, RawSourceReadRefusal, VaultRoot, sha256_hex,
 };
 use raw_source_text::{
-    read_units, SourceFormat, Unit, UnitWindow, UnitsError, DEFAULT_UNIT_LIMIT, MAX_UNIT_LIMIT,
-    SOURCE_MAX_BYTES,
+    DEFAULT_UNIT_LIMIT, MAX_UNIT_LIMIT, SOURCE_MAX_BYTES, SourceFormat, Unit, UnitWindow,
+    UnitsError, read_units,
 };
 use serde::Serialize;
 
@@ -100,7 +100,7 @@ fn unreadable_document(path: &str, format: &str, error: &UnitsError) -> ToolErro
     ))
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "the arguments were checked to be whole numbers of at least one"

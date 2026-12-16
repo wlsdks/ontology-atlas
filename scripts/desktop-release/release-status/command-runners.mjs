@@ -2,7 +2,7 @@
 
 import { spawnSync } from "node:child_process";
 
-function ghBin() {
+export function ghBin() {
   return process.env.OATLAS_GH_BIN || "gh";
 }
 

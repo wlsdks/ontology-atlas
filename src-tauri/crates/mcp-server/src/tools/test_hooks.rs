@@ -1,7 +1,7 @@
 //! Tools only a test build has, to exercise what a real tool would: an unexpected stop, a call that
 //! waits for a person, and arguments as the handler receives them.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "a test build's tool writes a file the way a handler's caller sees it written"
 )]
@@ -104,7 +104,7 @@ struct Held {
     cancelled: bool,
 }
 
-#[allow(
+#[expect(
     clippy::panic,
     reason = "the point of this test-only tool is to panic inside a handler"
 )]
@@ -156,7 +156,7 @@ fn write_marker(arguments: &Arguments) -> Result<ToolOutput, ToolError> {
     ToolOutput::json(&Written { written: true })
 }
 
-#[allow(
+#[expect(
     clippy::panic,
     reason = "the point of this test-only share measurement is to panic while an audit line is written"
 )]

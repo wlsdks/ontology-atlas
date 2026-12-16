@@ -244,10 +244,8 @@ fn include_of(
     }
     let tree = node.child_by_field_name("token_tree").or_else(|| {
         let mut cursor = node.walk();
-        let found = node
-            .children(&mut cursor)
-            .find(|child| child.kind() == "token_tree");
-        found
+        node.children(&mut cursor)
+            .find(|child| child.kind() == "token_tree")
     })?;
     let body = parsed.text_of(tree);
     if !body.starts_with('(') {
@@ -336,7 +334,7 @@ fn use_paths(parsed: &ParsedSource<'_>, argument: Node<'_>) -> Result<Vec<UsePat
         match node.kind() {
             "use_list" => {
                 let mut cursor = node.walk();
-                #[allow(
+                #[expect(
                     clippy::needless_collect,
                     reason = "the children iterator cannot run backwards, and asking for each \
                               child by index costs its index"
@@ -420,7 +418,7 @@ fn segments_of(parsed: &ParsedSource<'_>, node: Node<'_>) -> Option<Vec<String>>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bounded_parse::{parse_bounded, ParseLimits};
+    use crate::bounded_parse::{ParseLimits, parse_bounded};
     use crate::source_language::SourceLanguage;
 
     fn read(source: &str) -> Vec<RustDependency> {

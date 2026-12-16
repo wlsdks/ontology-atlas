@@ -162,7 +162,8 @@ export function useProjectMutations(): ProjectMutations {
       if (!existing || !handle) throw new Error(`Project not found: "${slug}"`);
       const raw = await (await handle.getFile()).text();
       const content = replaceDescription(raw, next);
-      if (content !== raw) await vault.saveDoc(existing.slug, content, { expectedMtime: existing.mtime });
+      // The person saw the manifest's version; the text is what `content` was made from.
+      if (content !== raw) await vault.saveDoc(existing.slug, content, { expectedMtime: existing.mtime, expectedText: raw });
     },
     [mode, vault],
   );

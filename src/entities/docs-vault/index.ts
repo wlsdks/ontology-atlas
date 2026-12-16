@@ -26,12 +26,7 @@ export {
 } from './lib/local-manifest/build-local-manifest';
 export { applyVaultChanges } from './lib/local-manifest/apply-vault-changes';
 export type { LocalVaultSnapshot } from './lib/local-manifest/apply-vault-changes';
-export type {
-  LocalVaultBuild,
-  VaultBuildObserver,
-  VaultStampIndex,
-} from './lib/local-manifest/build-local-manifest';
-export type { BuiltVaultEntry } from './lib/local-manifest/md-entry';
+export type { VaultBuildObserver, VaultStampIndex } from './lib/local-manifest/build-local-manifest';
 export { VAULT_SOURCES_DIR, vaultWalkSkipsFolder } from './lib/local-manifest/walk-vault';
 export { buildLibraryModel, createLibraryModelBuilder, isBlankSource, sourceNeedsCompile } from './lib/library/vault-library';
 export type { LibraryModel, LibraryOriginalLink, LibrarySourceRow, LibraryWriteUpLink } from './lib/library/vault-library';
@@ -56,16 +51,11 @@ export {
   buildStarterDisplaySync,
   isStarterProjectDescription,
 } from './lib/projects/project-frontmatter';
-export {
-  buildNewNodeDoc,
-  VAULT_CREATED_BY_HUMAN,
-} from './lib/authoring/build-vault-markdown';
+export { buildNewNodeDoc } from './lib/authoring/build-vault-markdown';
 export {
   deriveArrivedOntology,
   deriveOntologyFromVault,
 } from './lib/derive-ontology-from-vault';
-export { createSummaryStalenessScan, daysBehind, SUMMARY_KINDS } from './lib/summary-freshness';
-export type { SummaryStaleness } from './lib/summary-freshness';
 export { borrowedDescription, deriveProjectsFromVault, writtenDescription } from './lib/projects/derive-projects-from-vault';
 export {
   computeProjectSlug,

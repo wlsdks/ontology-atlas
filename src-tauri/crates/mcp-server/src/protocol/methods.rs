@@ -6,11 +6,11 @@
 use super::Cancellation;
 use std::sync::Arc;
 
+use super::Session;
 use super::message::Params;
 use super::params::{initialize, tools_call, tools_list};
 use super::reply::{Answer, RpcError};
-use super::Session;
-use crate::dispatch::{call_tool, CallContext};
+use crate::dispatch::{CallContext, call_tool};
 use crate::surface::Surface;
 use answer_format::json::to_raw;
 use serde::Serialize;

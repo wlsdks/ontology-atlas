@@ -35,7 +35,6 @@ function runner(overrides: Partial<RoundsRunnerValue> = {}): RoundsRunnerValue {
     agentReady: true,
     agentLabel: 'Claude',
     connectors: [],
-    lastTickAt: null,
     revision: 1,
     notAllowedHere: new Set(),
     changedSinceAllowed: new Set(),

@@ -1,14 +1,12 @@
 /**
- * How a person reads the vault git record; `atlas-git-changes.ts` owns what gets recorded, a
- * contract shared with Rust, so screen copy stays free to change here. Concepts fold
+ * How a person reads the vault git record; Rust's `src-tauri/src/git/changes.rs` owns what gets
+ * recorded, so screen copy stays free to change here. Concepts fold
  * apart from other files, paths split into name and place, git plumbing is stripped, and our own
  * commit subjects are read back into plain language.
  */
 
-import type { AtlasGitChangeLike } from "./atlas-git-changes";
-
 /** A `kind` means the file is a vault node (Rust reads its frontmatter and attaches it). */
-export function splitConceptChanges<T extends AtlasGitChangeLike>(
+export function splitConceptChanges<T extends { kind?: string | null }>(
   changes: readonly T[],
 ): { concepts: T[]; others: T[] } {
   const concepts: T[] = [];

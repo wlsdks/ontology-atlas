@@ -44,6 +44,7 @@ import { LiveAnnouncer, WidgetErrorFallback, useToast } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { MapEntryLoadingVisual } from "@/shared/ui/fallbacks/map-entry-loading-visual";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
+import { TitleBarDragStrip } from "@/shared/ui/layout/title-bar-drag-strip";
 import { OPEN_SHORTCUTS_EVENT, useSurfaceRequest } from "@/shared/lib/keyboard/surface-requests";
 import { useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
 import { GestureHint } from "@/widgets/gesture-hint";
@@ -412,7 +413,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     agentDockDefaultOpen, topologyVaultReadModel, topologyGraphProjection, acpRuntimeController,
     homeWorkbenchController, topologyAuthoring, topologyPreferences, topologyIndexPresentation, codeReaderRoom
   });
-  const { agentDockOpen, runtimeChatOpen, closeVaultAgent, openVaultAgent } = topologyAgentOrchestration;
+  const { agentDockOpen, runtimeChatOpen, closeVaultAgent, openVaultAgent, openCodingAgent } = topologyAgentOrchestration;
   const askAgentFromSource = useCallback((text: string) => {
     setVaultAgentPrefill({ text, nonce: Date.now() });
     openVaultAgent();
@@ -444,7 +445,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       if(!gitVaultPath)return;
       acpRuntimeController.setInvestigationBasis({nonce:Date.now(),vaultPath:gitVaultPath,text,snapshot,projectUid,sourceRoot,label});
       acpRuntimeController.setAgentOpeningRequest({text,nonce:Date.now(),scopeKey:JSON.stringify([gitVaultPath,'meaning']),investigation});
-      openVaultAgent();
+      openCodingAgent();
     },
     onPrepare: (text,contextLabel,basis) => {
       if(basis&&gitVaultPath)acpRuntimeController.setInvestigationBasis({nonce:Date.now(),vaultPath:gitVaultPath,text,...basis,label:contextLabel});
@@ -486,11 +487,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       // The right-pinned inspector stands in by the panel's width (`app/globals.css`), so the
       // two never cover each other.
       data-agent-panel-open={agentDockOpen ? 'true' : 'false'}
-      // The coding-agent panel is sized by drag and writes nothing to `--agent-panel-width`,
-      // which the reservation reads, so the right number is filled in here. The two branches
-      // never open at once.
+      // Both docks are sized by drag to one remembered width, which the reservation reads through
+      // `--agent-panel-width`; the two branches never open at once.
       style={
-        acpDockFrameOpen || runtimeChatOpen
+        agentDockOpen || runtimeChatOpen
           ? ({ '--agent-panel-width': `${chatWidth.width}px` } as CSSProperties)
           : undefined
       }
@@ -630,6 +630,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           impactLensActive={impactMode !== "none" && selectedSlug !== null}
           selectionReframeToken={codeReaderRoom.seatToken}
         />
+        {/* The band over the ground moves the window, as every page's title bar does; the map pans
+           from below it. Right after the ground, so the chrome stays above it. */}
+        <TitleBarDragStrip place="map" />
         <TopologyInspectorSurfaces
           topologyKeyboard={topologyKeyboard}
           grayAreaOpen={grayArea.open}

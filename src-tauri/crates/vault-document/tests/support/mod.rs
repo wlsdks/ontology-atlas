@@ -2,9 +2,9 @@
 
 use std::ops::RangeInclusive;
 
+use vault_document::Document;
 use vault_document::frontmatter::{Diagnostic, Value};
 use vault_document::schema::GRAPH_ARRAY_KEYS;
-use vault_document::Document;
 
 /// A key the writer can put on a line as `key: value` without quoting.
 fn is_plain_key(key: &str) -> bool {
@@ -35,8 +35,8 @@ fn faults_outside(document: &Document, lines: &RangeInclusive<usize>) -> Vec<Dia
         .collect()
 }
 
-/// Writes `rewritten` into every key of `text` in turn, in the file's own line ending, and reads the
-/// file again. The key must hold the new value; every other key must hold what it held, in the same
+/// Writes `rewritten` into every key of `text` in turn, at the key's own column and in the file's
+/// own line ending, in place of the key and every line indented under it, and reads the file again. The key must hold the new value; every other key must hold what it held, in the same
 /// order, and the file's faults off the key's own lines must be the same ones on the same lines; on
 /// them there must be none, since what was written is a good value. The new lines are as many as the
 /// old, the rest of them comments, so that a fault on a later line stays on its line number and any
@@ -74,7 +74,12 @@ pub fn assert_a_write_changes_only_its_key(text: &str) -> usize {
         } else {
             ("rewritten", Value::Text("rewritten".to_string()))
         };
-        let mut replacement = format!("{key}: {written}{ending}");
+        let key_line = text.get(range.start..).unwrap_or_default();
+        let indentation = &key_line[..key_line.len()
+            - key_line
+                .trim_start_matches(answer_format::whitespace::is_whitespace)
+                .len()];
+        let mut replacement = format!("{indentation}{key}: {written}{ending}");
         for _ in 1..old_lines {
             replacement.push('#');
             replacement.push_str(ending);

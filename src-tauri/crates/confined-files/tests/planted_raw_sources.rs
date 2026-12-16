@@ -1,12 +1,6 @@
 //! Planted hostile `sources/` folders for `VaultRoot::read_raw_source`: what a stranger's vault can
 //! put at a name an agent asks for, and what the read must answer instead of the file.
 
-#![allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "these tests plant the files of a temporary vault, which the read then meets"
-)]
-
 use std::fs;
 use std::path::PathBuf;
 

@@ -34,13 +34,15 @@ import { leadCell, ScopeHookDetail, ScopeHookList, ScopeParityList, type Explain
 import { SECTION_OF_TAB, type HarnessSectionTab, type HarnessSetupModel } from './use-harness-setup-model';
 import type { PathStageId } from '../model/checks-path/checks-path-types';
 import { ChecksPathView } from './checks-path/ChecksPathView';
+import { HarnessInspector, HarnessListPane, HarnessPanes } from './harness-panes';
 
 const DETAIL_TITLE_ID = 'harness-item-detail-title';
 
 /** How many package scripts Checks lists before "Show all". */
 const SCRIPTS_SHOWN = 8;
 
-const PANEL = 'rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]';
+/** The tab's section fills the tab panel, so its panes run to the window's bottom edge. */
+const SECTION_FILL = 'flex min-h-0 flex-1 flex-col';
 
 const LEAD = 'text-pretty text-body text-[color:var(--color-text-secondary)]';
 
@@ -107,15 +109,14 @@ const EMPTY_KEYS = {
 /**
  * One step of the agent's loop as a Harness tab: its title and lead, the problems in it, a summary
  * (what each tool reads at session start, or its permission rules), and a table of its items by
- * group, with the selected item's evidence in the right column. The page scrolls; nothing in here
- * scrolls on its own. `columnsClassName` lays the two columns out (`HARNESS_COLUMNS`).
+ * group in the list pane, with the selected item's evidence in the docked inspector (`HarnessPanes`).
  */
 export function HarnessSectionView({
   tab,
   model,
   report,
   filter,
-  columnsClassName,
+  prelude = null,
   scopes = null,
   scopesReading = false,
   onResetFilter,
@@ -127,7 +128,8 @@ export function HarnessSectionView({
   model: HarnessSetupModel;
   report: HarnessReport;
   filter: ToolFilter;
-  columnsClassName: string;
+  /** Lines the page puts above the tab's own title (a skipped read, the first check's notice). */
+  prelude?: ReactNode;
   /** Every scope's settings files, once the app has read them; `null` lists the repository's alone. */
   scopes?: HarnessScopes | null;
   /** The first read of the other settings files is still running. */
@@ -254,9 +256,14 @@ export function HarnessSectionView({
 
   if (everythingAbsent && tab !== 'checks') {
     return (
-      <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className="flex flex-col gap-6">
-        {header}
-        <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} />
+      <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
+        <HarnessPanes columns="single">
+          <HarnessListPane>
+            {prelude}
+            {header}
+            <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} />
+          </HarnessListPane>
+        </HarnessPanes>
       </section>
     );
   }
@@ -485,7 +492,7 @@ export function HarnessSectionView({
         t={t}
       />
     ) : (
-      <p className="text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>
+      <p className="px-6 py-4 text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>
     );
 
   if (tab === 'checks') {
@@ -494,6 +501,7 @@ export function HarnessSectionView({
       <ChecksPathView
         report={report}
         header={header}
+        prelude={prelude}
         notices={problems}
         titleId={titleId}
         edit={{
@@ -519,21 +527,20 @@ export function HarnessSectionView({
   }
 
   return (
-    <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={columnsClassName}>
-      <div className="flex min-w-0 flex-col gap-5">
-        {header}
-        {outsideLine}
-        {problems}
-        {summary}
-        {table}
-      </div>
-      <aside
-        aria-labelledby={DETAIL_TITLE_ID}
-        data-testid="harness-detail-pane"
-        className={cn(PANEL, 'group/detail min-w-0 px-4.5 py-4 @container/guide-detail')}
-      >
-        {detail}
-      </aside>
+    <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
+      <HarnessPanes>
+        <HarnessListPane>
+          {prelude}
+          {header}
+          {outsideLine}
+          {problems}
+          {summary}
+          {table}
+        </HarnessListPane>
+        <HarnessInspector aria-labelledby={DETAIL_TITLE_ID} data-testid="harness-detail-pane" className="group/detail @container/guide-detail">
+          {detail}
+        </HarnessInspector>
+      </HarnessPanes>
     </section>
   );
 }

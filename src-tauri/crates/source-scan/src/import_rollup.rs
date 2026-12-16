@@ -161,10 +161,12 @@ mod tests {
         assert_eq!(stats.count, 8);
         assert_eq!(stats.product_value_count, 6);
         assert_eq!(stats.evidence.len(), EVIDENCE_LIMIT);
-        assert!(stats
-            .evidence
-            .iter()
-            .all(|row| row.source_role == SourceRole::Production));
+        assert!(
+            stats
+                .evidence
+                .iter()
+                .all(|row| row.source_role == SourceRole::Production)
+        );
         assert!(stats.evidence_limited);
         let text = serde_json::to_string(&stats.kind_counts).expect("serializes");
         assert_eq!(

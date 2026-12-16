@@ -1,8 +1,7 @@
 //! What the vault says of a few nodes is what it says of them when every node is asked about.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     reason = "this test plants the files of a temporary vault, which the read then sees"
 )]
 
@@ -10,7 +9,7 @@ use std::fs;
 
 use confined_files::VaultRoot;
 use vault_document::{
-    count_vault_issues, DocumentCache, DuplicateClaims, LoadedVault, ReferenceIndex, VaultIssues,
+    DocumentCache, DuplicateClaims, LoadedVault, ReferenceIndex, VaultIssues, count_vault_issues,
 };
 
 const FIRST_UID: &str = "11111111-1111-4111-8111-111111111111";

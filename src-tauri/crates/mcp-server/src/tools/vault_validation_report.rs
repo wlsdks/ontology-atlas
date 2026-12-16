@@ -7,24 +7,23 @@
 
 use std::sync::Arc;
 
-use build_depth::{finalize_gate, measure_build_depth, measure_with_gate, BuildDepthInput};
+use build_depth::{BuildDepthInput, finalize_gate, measure_build_depth, measure_with_gate};
 use confined_files::{DiskSource, ProbedSource, SourceFiles, SourceProbes, VaultRoot};
-use hardened_git::RepoPath;
 use meaning_findings::WITNESS_TEXT_MAX_BYTES;
 use repository_survey::Survey;
 use source_reads::ReadsUnder;
-use source_scan::place_folder;
+use source_scan::{FolderPlacementError, place_folder};
 use vault_document::{Issue, LoadedDocument, ReferenceIndex};
 use vault_validation::{
-    collect_issues, evidence_drift, evidence_drift_root_missing, list_problems, path_drift,
+    EvidenceDrift, EvidenceHistory, ProblemList, SummaryFreshness, ValidationFrame, collect_issues,
+    evidence_drift, evidence_drift_root_missing, list_problems, path_drift,
     path_drift_root_missing, path_drift_unchecked, raw_source_kind_issues, summary_freshness,
-    EvidenceDrift, EvidenceHistory, ProblemList, SummaryFreshness, ValidationFrame,
 };
 
 use super::import_scan_target::ScanTarget;
 use super::kept_checks::{Checks, ChecksAsked};
 use super::kept_survey::{kept_survey, survey_from_disk};
-use super::vault_repository::{locate, locate_from, Located};
+use super::vault_repository::{Located, locate, locate_from};
 use crate::dispatch::CallContext;
 use crate::error::ToolError;
 
@@ -62,25 +61,36 @@ fn evidence_from_history(
 ) -> Result<EvidenceDrift, ToolError> {
     Ok(
         match locate_from(context, "path_last_changes", target.root())? {
-            Located::Found(found) => {
-                let repo_scope = place_folder(&found.top_level, target.root())
-                    .map_or_else(|_| RepoPath::root(), |placed| placed.path);
-                evidence_drift(
+            // A code root that cannot be placed is not dated, never widened to the repository's
+            // top, where the cited paths name other files.
+            Located::Found(found) => match place_folder(&found.top_level, target.root()) {
+                Ok(placed) => evidence_drift(
                     documents,
                     Ok(EvidenceHistory {
                         repository: &found.repository,
                         vault_scope: &found.scope,
-                        repo_scope: &repo_scope,
+                        repo_scope: &placed.path,
                         repo_files: disk,
                         repo_root: target.source_root(),
                         kept: context.kept_history(),
                     }),
                     &found.top_level.to_string_lossy(),
-                )
-            }
+                ),
+                Err(unplaced) => {
+                    evidence_drift(documents, Err(Some(unplaced_reason(&unplaced))), "")
+                }
+            },
             Located::Missing(missing) => evidence_drift(documents, Err(Some(missing.reason())), ""),
         },
     )
+}
+
+/// Why the code root has no place below its repository's top, as the answer names it.
+fn unplaced_reason(error: &FolderPlacementError) -> &'static str {
+    match error {
+        FolderPlacementError::Outside { .. } => "repo-root-outside-repository",
+        FolderPlacementError::NotAskable { .. } => "repo-root-not-askable",
+    }
 }
 
 /// Every row of the validation and what surrounds the rows.

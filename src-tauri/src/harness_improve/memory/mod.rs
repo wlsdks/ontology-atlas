@@ -39,10 +39,6 @@ pub mod writes {
         Err(WriteError::WriteFailed)
     }
 
-    pub(crate) fn undo_with(_: &KeepWrite, _: &Path, _: &mut NoPause) -> Result<(), WriteError> {
-        Err(WriteError::WriteFailed)
-    }
-
     pub(crate) fn settle_with(
         _: &Path,
         _: &Path,
@@ -98,11 +94,6 @@ pub fn keep(
     )
 }
 
-/// Removes the index line, then moves the note into `versions` only if its bytes are Atlas's.
-pub fn undo(write: &KeepWrite, versions: &Path) -> Result<(), WriteError> {
-    writes::undo_with(write, versions, &mut writes::NoPause)
-}
-
 /// A Keep the app ended inside: what it wrote when the index holds its line, so the ledger can
 /// take it; otherwise its note moves into `versions` while its bytes are Atlas's, and `None`.
 pub fn settle(
@@ -114,7 +105,8 @@ pub fn settle(
     writes::settle_with(memory_folder, versions, kind, locale, &mut writes::NoPause)
 }
 
-/// `undo`, with the index it left when it changed the index.
+/// Removes the index line, then moves the note into `versions` only if its bytes are Atlas's;
+/// answers with the index it left when it changed the index.
 pub fn undo_reporting(write: &KeepWrite, versions: &Path) -> writes::Undone {
     writes::undo_reporting_with(write, versions, &mut writes::NoPause)
 }

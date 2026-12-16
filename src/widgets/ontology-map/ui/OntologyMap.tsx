@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { HoverAvoidRect } from "./input/topology-pointer-types";
 import type { FlatDialState, FlatRingMemoryStore } from "./loop/topology-loop-contract";
 import type { DialEvidence, DialLabels } from "../dial/dial-shapes";
@@ -31,6 +31,9 @@ import { controlClass } from '@/shared/ui/control-class';
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { measureCanvasInsets } from "../interaction/free-area";
 import type { NeuralLabels } from "./frame-draw/neural/paint-neural";
+import { askRustForFlatLayout, type FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import type { ArrangeFailure } from "./world/lifecycle/use-topology-world-lifecycle";
+import { ArrangeFailedNotice } from "./ArrangeFailedNotice";
 
 /**
  * How long the notice stays on screen: 1900 ms is enough to read one line and press the next direction, and it still disappears on its own.
@@ -160,6 +163,11 @@ export interface OntologyMapProps {
     }) => void;
   /** How many concepts the frame just painted — the bottom readout's own number. */
   onDrawnCountChange?: (drawn: number) => void;
+  /**
+   * A layout gave the map no settled picture and the arrange notice stands in place of one. A screen
+   * waiting for the map's first frame stops waiting here, since a refused first layout draws none.
+   */
+  onArrangeFailed?: () => void;
   /**
    * M-5 — semantic-zoom tier (spine → circuit → element) changed. Fires only
    * on transitions; HomePage feeds it to the corner readout so the "zoom in to
@@ -370,6 +378,11 @@ export interface OntologyMapProps {
    * mouse resets the clock.
    */
   ambientSleepDelayMs?: number;
+  /**
+   * Where the Flat map's positions come from. The app asks its Rust layout (the default); only the
+   * website's sample passes positions written ahead of time.
+   */
+  flatLayoutSource?: FlatLayoutSource;
 }
 
 export function OntologyMap(props: OntologyMapProps) {
@@ -453,6 +466,11 @@ export function OntologyMap(props: OntologyMapProps) {
     []);
 
 
+  const [arrangeFailure, setArrangeFailure] = useState<ArrangeFailure | null>(null);
+  const reportArrangeFailed = useEffectEvent(() => props.onArrangeFailed?.());
+  useEffect(() => {
+    if (arrangeFailure) reportArrangeFailed();
+  }, [arrangeFailure]);
   const { canvasRef, containerRef, readLayoutMarks, handlePointerDown, handlePointerMove, handlePointerUp, handlePointerCancel, handlePointerLeave, handleContextMenu, handleKeyDown } =
     useTopologyLoop({
       nodes,
@@ -520,6 +538,8 @@ export function OntologyMap(props: OntologyMapProps) {
       flatRingMemory: props.flatRingMemory ?? null,
       loadProgress: props.loadProgress ?? null,
       placingTierRead: props.placingTierRead ?? false,
+      flatLayoutSource: props.flatLayoutSource ?? askRustForFlatLayout,
+      onArrangeFailureChange: setArrangeFailure,
       detailPanelVisible,
       footprint,
       expand,
@@ -631,6 +651,7 @@ export function OntologyMap(props: OntologyMapProps) {
             }}>
           {walkNoticeLabel}
         </div>) : null}
+      {arrangeFailure ? <ArrangeFailedNotice code={arrangeFailure.code} onArrangeAgain={arrangeFailure.arrangeAgain} canvasRef={canvasRef}/> : null}
       {clusterHint ? (<span data-testid="topology-cluster-hint" style={{
                 position: "absolute",
                 width: 1,

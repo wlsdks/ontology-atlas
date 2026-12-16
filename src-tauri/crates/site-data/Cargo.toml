@@ -24,6 +24,8 @@ map-layout = { path = "../map-layout" }
 # `serve` answers a source's text with the reply the app's own commands give, and the hash it carries.
 raw-source-text = { path = "../raw-source-text" }
 confined-files = { path = "../confined-files" }
+# `serve` answers the map analysis record with the state the app's own command gives.
+map-analysis-record = { path = "../map-analysis-record" }
 # A `serve` request carries the file's bytes as base64. The app already links this version.
 base64 = "0.22"
 # Glyph advances and pair kerning from the font file `measure` is given, at the weight a title is
@@ -31,7 +33,7 @@ base64 = "0.22"
 ttf-parser = { version = "0.25.1", default-features = false, features = ["std", "variable-fonts", "opentype-layout"] }
 # The `measure` question and answer are JSON; both crates are already in the lock.
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 
 [lints]
 workspace = true

@@ -1,10 +1,14 @@
 //! What a call is told when it still sends an argument, a `query_ontology` operation or a
-//! `connection_info` guide this server stopped accepting. The refusal names what replaced it, so an
+//! `connection_info` guide this server stopped accepting, and the call a retired read tool runs
+//! instead ([`forwarded_read`]). The refusal names what replaced it, so an
 //! agent whose notes predate the removal learns the current call from the answer instead of from a
 //! bare "unknown argument". Each refusal is `invalid_arguments`, and each sentence is the one the
 //! script server gave; the goldens of `graph/retired-query-operations`,
 //! `survey/analyze-repo-structure-retired-parts` and `shell/connection-info-guides` hold them byte
 //! for byte.
+
+use indexmap::IndexMap;
+use serde_json::value::RawValue;
 
 use crate::arguments::Arguments;
 use crate::error::ToolError;
@@ -67,7 +71,10 @@ const RETIRED_ARGUMENTS: [(&str, &[(&str, &str)]); 2] = [
             ),
             ("fromKind", FROM_KIND),
             ("toKind", TO_KIND),
-            ("relation", "relation is retired: send the relation as type."),
+            (
+                "relation",
+                "relation is retired: send the relation as type.",
+            ),
             (
                 "includeIsolated",
                 "includeIsolated is retired with topological_order: health returns dependencyOrder, and unconnected nodes have no order.",
@@ -176,4 +183,71 @@ pub fn refuse_retired_guide(guide: &str) -> Result<(), ToolError> {
         ))),
         None => Ok(()),
     }
+}
+
+/// The call that answers a retired read tool hidden from `tools/list`: the replacement's name and
+/// the arguments the retired call means, or `None` for any other name. Each argument is carried as
+/// sent; `find_neighbors`' `includeNodes` has no counterpart, since `neighbors` always lists the
+/// nodes. The replacement checks the arguments, so a refusal names what it was given.
+pub fn forwarded_read(
+    name: &str,
+    arguments: &Arguments,
+) -> Option<Result<(&'static str, Arguments), ToolError>> {
+    let sent = |key: &str| {
+        arguments
+            .get(key)
+            .map(RawValue::get)
+            .filter(|raw| *raw != "null")
+            .map(str::to_string)
+    };
+    let carried = |keys: &[&'static str]| -> Vec<(&'static str, Option<String>)> {
+        keys.iter().map(|key| (*key, sent(key))).collect()
+    };
+    let (target, fields) = match name {
+        "get_concept" => (
+            "get_concepts",
+            vec![
+                ("slugs", sent("slug").map(|raw| format!("[{raw}]"))),
+                ("uids", sent("uid").map(|raw| format!("[{raw}]"))),
+                ("body", sent("body")),
+            ],
+        ),
+        "find_path" => (
+            "query_ontology",
+            [
+                vec![("operation", Some("\"path\"".to_string()))],
+                carried(&["from", "to", "maxHops"]),
+            ]
+            .concat(),
+        ),
+        "find_neighbors" => (
+            "query_ontology",
+            [
+                vec![
+                    ("operation", Some("\"neighbors\"".to_string())),
+                    ("slug", sent("slug")),
+                    ("includeUnresolved", Some("true".to_string())),
+                ],
+                carried(&["direction", "types", "limit"]),
+            ]
+            .concat(),
+        ),
+        "list_kinds" => ("list_concepts", vec![("limit", Some("1".to_string()))]),
+        _ => return None,
+    };
+    let mut forwarded = IndexMap::new();
+    for (key, raw) in fields {
+        let Some(raw) = raw else { continue };
+        match RawValue::from_string(raw) {
+            Ok(value) => {
+                forwarded.insert(key.to_string(), value);
+            }
+            Err(error) => {
+                return Some(Err(ToolError::failed(format!(
+                    "{name} could not pass \"{key}\" to {target}: {error}."
+                ))));
+            }
+        }
+    }
+    Some(Ok((target, Arguments::from_fields(forwarded))))
 }

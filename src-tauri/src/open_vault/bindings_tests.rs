@@ -9,8 +9,8 @@ use ts_rs::{Config, TS};
 use super::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use super::search::{
     NameFilterList, NameFilterRequest, ProjectCard, ProjectRow, ProjectSource, RankProjectsReply,
-    RankProjectsRequest, SearchEvidence, SearchField, SearchReply, SearchRequest, SearchRow,
-    SimilarTitleFound, SimilarTitleReply, SimilarTitleRequest, SEARCH_LIMIT_MAX,
+    RankProjectsRequest, SEARCH_LIMIT_MAX, SearchEvidence, SearchField, SearchReply, SearchRequest,
+    SearchRow, SimilarTitleFound, SimilarTitleReply, SimilarTitleRequest,
 };
 use super::snapshot::typescript::{GraphSnapshotJson, NodeKindName};
 use super::snapshot::{NodeKind, SNAPSHOT_BYTES_MAX, SNAPSHOT_FORMAT_VERSION};

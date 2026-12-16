@@ -1,10 +1,13 @@
 //! Throwaway repositories with worktrees, and one read of them.
 #![allow(
     dead_code,
+    reason = "each test file that shares this module uses a different part of it"
+)]
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::panic,
-    reason = "each test file uses a part, and a fixture writes files and runs the plain git"
+    reason = "a fixture writes files and runs the plain git"
 )]
 
 use std::ffi::OsString;
@@ -13,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use worktree_conflicts::{
-    read, Agent, Base, ConflictPair, Conflicts, Kept, Limits, Outcome, Request, TextRead,
+    Agent, Base, ConflictPair, Conflicts, Kept, Limits, Outcome, Request, TextRead, read,
 };
 
 pub const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -235,9 +238,12 @@ impl Repository {
     }
 
     /// A `git` found before the person's own that runs `before` first, with `"$@"` still whole.
+    /// macOS checks a new program before its first run, and on a busy machine that check alone
+    /// outlasts the time a read gives one `git`, so the stand-in runs here once, its body skipped.
     #[cfg(unix)]
     pub fn stand_in_git(&mut self, before: &str) {
         use std::os::unix::fs::PermissionsExt;
+        const FIRST_RUN: &str = "ATLAS_STAND_IN_FIRST_RUN";
         let real = Command::new("sh")
             .args(["-c", "command -v git"])
             .output()
@@ -248,10 +254,19 @@ impl Repository {
         let program = bin.join("git");
         std::fs::write(
             &program,
-            format!("#!/bin/sh\n{before}\nexec {real} \"$@\"\n"),
+            format!("#!/bin/sh\n[ -n \"${FIRST_RUN}\" ] && exit 0\n{before}\nexec {real} \"$@\"\n"),
         )
         .expect("stand-in");
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        let first_run = Command::new(&program)
+            .env(FIRST_RUN, "1")
+            .stdin(Stdio::null())
+            .output()
+            .expect("the stand-in runs");
+        assert!(
+            first_run.status.success(),
+            "the stand-in's first run failed"
+        );
         let path = std::env::var_os("PATH").unwrap_or_default();
         let folders = std::iter::once(bin).chain(std::env::split_paths(&path));
         let path = std::env::join_paths(folders).expect("PATH");

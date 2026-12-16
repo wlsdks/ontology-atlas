@@ -9,8 +9,8 @@ const INSTALLABLE_CLI: &[(&str, &str)] = &[
     ("claude-acp", "@anthropic-ai/claude-code@2.1.237"),
     ("codex-acp", "@openai/codex@0.148.0"),
     ("gemini", "@google/gemini-cli@0.73.0"),
-    ("github-copilot-cli", "@github/copilot@1.0.125"),
-    ("grok-build", "@xai-official/grok@1.0.112"),
+    ("github-copilot-cli", "@github/copilot@1.0.126"),
+    ("grok-build", "@xai-official/grok@1.0.113"),
     ("qwen-code", "@qwen-code/qwen-code@0.30.0"),
 ];
 

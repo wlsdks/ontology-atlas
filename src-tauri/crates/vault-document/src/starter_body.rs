@@ -2,8 +2,7 @@
 //! still this text, or a reworded copy of it, says nothing about the concept yet.
 
 /// The public contract for choosing a kind or a relation.
-pub const META_MODEL_REFERENCE: &str =
-    "https://github.com/wlsdks/ontology-atlas/blob/main/docs/ONTOLOGY-ATLAS-SPEC.md#2-the-five-authorable-node-kinds-and-reserved-reader-kind";
+pub const META_MODEL_REFERENCE: &str = "https://github.com/wlsdks/ontology-atlas/blob/main/docs/ONTOLOGY-ATLAS-SPEC.md#2-the-five-authorable-node-kinds-and-reserved-reader-kind";
 
 fn closing_line() -> String {
     format!("Kind and relation contract: {META_MODEL_REFERENCE}\n")

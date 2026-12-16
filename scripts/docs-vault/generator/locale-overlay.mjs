@@ -5,7 +5,7 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { importTypeScriptModule } from '../../lib/import-typescript-module.mjs';
-import { parseFrontmatter } from '../../lib/parse-frontmatter.mjs';
+import { parseFrontmatter } from '../../../src/shared/lib/vault-document/frontmatter-codec.mjs';
 
 /** Frontmatter an overlay may translate; every other key must match the English file. */
 const TRANSLATED_FRONTMATTER = new Set(['description', 'review_note']);

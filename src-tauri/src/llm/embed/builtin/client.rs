@@ -8,21 +8,23 @@ mod process;
 use super::audit::RunEnd;
 use super::infer::{self, Runtime};
 use super::protocol::{Answer, Reply, Request};
-use super::{pins, ModelStore, MODEL_NAME};
+use super::{MODEL_NAME, ModelStore, pins};
+use crate::llm::embed::turn_wait::{self, HandBack};
 use crate::llm::embed::{
-    check_passages, BuildPlan, EmbedError, EmbedSession, Embedder, MAX_BATCH_BYTES,
-    MAX_BATCH_PASSAGES,
+    BuildPlan, EmbedError, EmbedSession, Embedder, MAX_BATCH_BYTES, MAX_BATCH_PASSAGES,
+    check_passages,
 };
-use connection::{checked, from_worker, Connection, Wait};
+use connection::{Connection, Wait, checked, from_worker};
+use std::ops::{Deref, DerefMut};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
 pub(crate) use connection::{check_in_worker, convert_in_worker};
-#[cfg(test)]
-pub(crate) use process::{spawn_piped, Process, Spawned};
 pub(crate) use process::{Launch, SelfLaunch};
+#[cfg(test)]
+pub(crate) use process::{Process, Spawned, spawn_piped};
 
 /// How long each step may take before the worker is given up.
 #[derive(Debug, Clone, Copy)]
@@ -63,9 +65,6 @@ pub(crate) const LIMITS: Limits = Limits {
     exit: Duration::from_secs(2),
 };
 
-/// How often a request waiting for the worker looks again.
-const TURN_POLL: Duration = Duration::from_millis(1);
-
 /// What the screen shows; reading it never waits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum WorkerState {
@@ -93,6 +92,44 @@ fn mark_ended(state: &AtomicU64, generation: u64) {
             Ordering::SeqCst,
             Ordering::SeqCst,
         );
+    }
+}
+
+/// The worker for one request; handing it back wakes a request waiting for it.
+struct WorkerTurn<'m> {
+    slot: MutexGuard<'m, Option<Connection>>,
+    _handed_back: HandBack,
+}
+
+impl<'m> WorkerTurn<'m> {
+    fn new(slot: MutexGuard<'m, Option<Connection>>) -> Self {
+        Self {
+            slot,
+            _handed_back: HandBack,
+        }
+    }
+}
+
+impl Deref for WorkerTurn<'_> {
+    type Target = Option<Connection>;
+
+    fn deref(&self) -> &Option<Connection> {
+        &self.slot
+    }
+}
+
+impl DerefMut for WorkerTurn<'_> {
+    fn deref_mut(&mut self) -> &mut Option<Connection> {
+        &mut self.slot
+    }
+}
+
+/// The worker's lock if it is free now, never waiting for it.
+fn free_slot(worker: &Mutex<Option<Connection>>) -> Option<MutexGuard<'_, Option<Connection>>> {
+    match worker.try_lock() {
+        Ok(slot) => Some(slot),
+        Err(TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+        Err(TryLockError::WouldBlock) => None,
     }
 }
 
@@ -201,7 +238,7 @@ impl BuiltinModel {
         if self.sessions.load(Ordering::SeqCst) > 0 {
             return false;
         }
-        let mut slot = lock(&self.worker);
+        let mut slot = self.hold_worker();
         if self.sessions.load(Ordering::SeqCst) > 0 {
             return false;
         }
@@ -222,7 +259,7 @@ impl BuiltinModel {
 
     #[cfg(test)]
     pub(crate) fn worker_id(&self) -> Option<u32> {
-        let slot = lock(&self.worker);
+        let slot = self.hold_worker();
         let connection = slot.as_ref()?;
         let id = lock(&connection.process).id();
         Some(id)
@@ -232,19 +269,23 @@ impl BuiltinModel {
         *lock(&self.last_used) = Some(Instant::now());
     }
 
+    /// The worker waited for as a plain lock, outside the question-first order: for an end, a
+    /// delete or a test's look.
+    fn hold_worker(&self) -> WorkerTurn<'_> {
+        WorkerTurn::new(lock(&self.worker))
+    }
+
     /// The worker for a question, which goes before a build's next batch; `None` once
     /// `deadline` passed without it.
-    fn question_turn(&self, deadline: Instant) -> Option<MutexGuard<'_, Option<Connection>>> {
+    fn question_turn(&self, deadline: Instant) -> Option<WorkerTurn<'_>> {
         self.questions_waiting.fetch_add(1, Ordering::SeqCst);
-        let slot = loop {
-            match self.worker.try_lock() {
-                Ok(slot) => break Some(slot),
-                Err(TryLockError::Poisoned(poisoned)) => break Some(poisoned.into_inner()),
-                Err(TryLockError::WouldBlock) if Instant::now() >= deadline => break None,
-                Err(TryLockError::WouldBlock) => std::thread::sleep(TURN_POLL),
-            }
-        };
+        let slot =
+            turn_wait::wait_until_or(deadline, || free_slot(&self.worker)).map(WorkerTurn::new);
         self.questions_waiting.fetch_sub(1, Ordering::SeqCst);
+        if slot.is_none() {
+            // A build that waited for no question to be waiting may go now.
+            turn_wait::ring();
+        }
         #[cfg(test)]
         if slot.is_some() {
             lock(&self.turns).push(true);
@@ -253,34 +294,28 @@ impl BuiltinModel {
     }
 
     /// The worker for a build's start or a warm-up, after every waiting question.
-    fn turn(&self) -> MutexGuard<'_, Option<Connection>> {
+    fn turn(&self) -> WorkerTurn<'_> {
         self.build_turn(&AtomicBool::new(false))
-            .unwrap_or_else(|| lock(&self.worker))
+            .unwrap_or_else(|| self.hold_worker())
     }
 
     /// The worker for a build's batch, after every waiting question; `None` once `stop`
     /// is set while it waits, so a stopped job never waits behind a question.
-    fn build_turn(&self, stop: &AtomicBool) -> Option<MutexGuard<'_, Option<Connection>>> {
+    fn build_turn(&self, stop: &AtomicBool) -> Option<WorkerTurn<'_>> {
         #[cfg(test)]
         self.builds_waiting.fetch_add(1, Ordering::SeqCst);
-        let slot = loop {
+        let slot = turn_wait::wait_until(|| {
             if stop.load(Ordering::SeqCst) {
-                break None;
+                return Some(None);
             }
-            if self.questions_waiting.load(Ordering::SeqCst) == 0 {
-                let slot = match self.worker.try_lock() {
-                    Ok(slot) => Some(slot),
-                    Err(TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
-                    Err(TryLockError::WouldBlock) => None,
-                };
-                if let Some(slot) = slot {
-                    if self.questions_waiting.load(Ordering::SeqCst) == 0 {
-                        break Some(slot);
-                    }
-                }
+            if self.questions_waiting.load(Ordering::SeqCst) != 0 {
+                return None;
             }
-            std::thread::sleep(TURN_POLL);
-        };
+            let slot = free_slot(&self.worker)?;
+            // A question that came while the lock was taken still goes first.
+            (self.questions_waiting.load(Ordering::SeqCst) == 0).then_some(Some(slot))
+        })
+        .map(WorkerTurn::new);
         #[cfg(test)]
         self.builds_waiting.fetch_sub(1, Ordering::SeqCst);
         #[cfg(test)]
@@ -431,7 +466,7 @@ impl BuiltinModel {
         let result = match answer {
             Ok(Answer::Vectors { vectors, .. }) => checked(vectors, texts.len(), self.dimensions),
             Ok(Answer::Reply(Reply::Failed { code, detail, .. })) => {
-                return Err(from_worker(&code, detail))
+                return Err(from_worker(&code, detail));
             }
             Ok(_) => Err(EmbedError::ResponseInvalid("answer")),
             Err(Wait::Stopped) => return Err(EmbedError::Cancelled),
@@ -448,7 +483,7 @@ impl BuiltinModel {
     /// starts a worker that maps the weights between the two (Windows would refuse
     /// to remove a mapped file). Refused while a build is open.
     pub(crate) fn delete_model(&self) -> Result<(), EmbedError> {
-        let mut slot = lock(&self.worker);
+        let mut slot = self.hold_worker();
         if self.sessions.load(Ordering::SeqCst) > 0 {
             return Err(EmbedError::ModelBusy);
         }
@@ -462,7 +497,7 @@ impl BuiltinModel {
 
 impl Drop for BuiltinModel {
     fn drop(&mut self) {
-        let mut slot = lock(&self.worker);
+        let mut slot = self.hold_worker();
         self.end(&mut slot);
     }
 }
@@ -489,7 +524,7 @@ impl Drop for Session<'_> {
         if model.sessions.fetch_sub(1, Ordering::SeqCst) == 1
             && model.release_pending.load(Ordering::SeqCst)
         {
-            let mut slot = lock(&model.worker);
+            let mut slot = model.hold_worker();
             model.apply_pending(&mut slot);
         }
     }

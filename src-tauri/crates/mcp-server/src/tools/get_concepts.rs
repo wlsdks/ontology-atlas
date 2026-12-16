@@ -2,16 +2,16 @@
 //! its review and what the vault finds wrong with it. A name that opens nothing fails its own row
 //! and says where to go next; the other rows still answer.
 
-use confined_files::{raw_source_file_for_slug, SlugError, VaultRoot, VAULT_SOURCES_DIR};
+use confined_files::{SlugError, VAULT_SOURCES_DIR, VaultRoot, raw_source_file_for_slug};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use vault_document::frontmatter::{Frontmatter, Value};
 use vault_document::schema::node_uid_issue;
 use vault_document::{
-    dependency_refs, describe_body_delivery, describe_review, find_graph_references, neighbor_refs,
-    normalized_refs, relation_note_for, resolve_uid, slug_not_found_hint, suggest_similar_slugs,
-    BodyDelivery, BodyMode, Issue, LoadedDocument, LoadedVault, NamedReadError, VaultIssues,
-    VaultNames, EXCERPT_MAX_CHARS, FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS,
+    BodyDelivery, BodyMode, EXCERPT_MAX_CHARS, FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS, Issue,
+    LoadedDocument, LoadedVault, NamedReadError, VaultIssues, VaultNames, dependency_refs,
+    describe_body_delivery, describe_review, find_graph_references, neighbor_refs, normalized_refs,
+    relation_note_for, resolve_uid, slug_not_found_hint, suggest_similar_slugs,
 };
 
 use super::argument_checks::{argument, non_blank_text};
@@ -123,7 +123,11 @@ impl Serialize for Found {
             BodyMode::Excerpt => map.serialize_entry("excerpt", &self.delivery.text)?,
         }
         map.serialize_entry("bodyInfo", &self.delivery.info)?;
-        map.serialize_entry("neighbors", &Neighbors::of(frontmatter))?;
+        // An excerpt names each relation once beside the frontmatter: `outgoingEdges` without
+        // the notes `relation_notes` already holds, and no `neighbors`, which regroups the same edges.
+        if self.mode == BodyMode::Full {
+            map.serialize_entry("neighbors", &Neighbors::of(frontmatter))?;
+        }
         map.serialize_entry("outgoingEdges", &self.edges)?;
         map.serialize_entry("review", &describe_review(frontmatter, &self.body))?;
         if let Some(mtime) = self.document.modified_ms() {
@@ -292,7 +296,10 @@ impl Request<'_> {
         let edges = neighbor_refs(frontmatter)
             .into_iter()
             .map(|neighbor| Edge {
-                rationale: relation_note_for(frontmatter, &neighbor.reference, None),
+                rationale: match self.mode {
+                    BodyMode::Full => relation_note_for(frontmatter, &neighbor.reference, None),
+                    BodyMode::Excerpt => None,
+                },
                 to: neighbor.reference,
                 via: neighbor.key,
             })
@@ -396,6 +403,9 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         .into_iter()
         .map(|resolved| resolved.and_then(|resolved| request.read(&resolved, &vault_issues)))
         .collect();
+    for found in results.iter().flatten() {
+        context.served().note_document(&found.document);
+    }
     let concepts = results
         .iter()
         .zip(&selected)

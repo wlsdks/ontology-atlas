@@ -28,10 +28,10 @@ fn quantize(vector: &[f32]) -> Option<Quantized> {
     for (index, &x) in vector.iter().enumerate() {
         let unit = f64::from(x) / norm;
         int8.push(((unit / scale).round().clamp(-127.0, 127.0) as i8) as u8);
-        if unit > 0.0 {
-            if let Some(byte) = bits.get_mut(index / 8) {
-                *byte |= 1 << (index % 8);
-            }
+        if unit > 0.0
+            && let Some(byte) = bits.get_mut(index / 8)
+        {
+            *byte |= 1 << (index % 8);
         }
     }
     Some(Quantized { scale, int8, bits })

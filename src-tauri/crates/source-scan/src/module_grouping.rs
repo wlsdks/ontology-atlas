@@ -7,7 +7,7 @@
 //! `entities/x` an element, a support layer such as `utils/` is the file's own name).
 
 use crate::path_facts::PathFacts;
-use crate::source_walk::{is_module_extension, MODULE_EXTENSIONS, RUST_EXTENSION};
+use crate::source_walk::{MODULE_EXTENSIONS, RUST_EXTENSION, is_module_extension};
 use crate::workspace_packages::WorkspacePackage;
 use answer_format::collation::compare_text;
 
@@ -60,26 +60,26 @@ pub fn module_of(
     let first = parts.first().copied().unwrap_or("");
     let second = parts.get(1).copied();
     let third = parts.get(2).copied();
-    if let (Some(second), Some(third)) = (second, third) {
-        if source_folder_starts_at(first, source_folders) && exists(&[first, second, "__init__.py"])
-        {
-            let raw_name = if third == "__init__.py" {
-                second
-            } else {
-                strip_source_extension(third)
-            };
-            return non_empty(flat_python_name(raw_name)).map(|name| format!("elements/{name}"));
-        }
+    if let (Some(second), Some(third)) = (second, third)
+        && source_folder_starts_at(first, source_folders)
+        && exists(&[first, second, "__init__.py"])
+    {
+        let raw_name = if third == "__init__.py" {
+            second
+        } else {
+            strip_source_extension(third)
+        };
+        return non_empty(flat_python_name(raw_name)).map(|name| format!("elements/{name}"));
     }
-    if let Some(second) = second {
-        if exists(&[first, "__init__.py"]) {
-            let raw_name = if second == "__init__.py" {
-                first
-            } else {
-                strip_source_extension(second)
-            };
-            return non_empty(flat_python_name(raw_name)).map(|name| format!("elements/{name}"));
-        }
+    if let Some(second) = second
+        && exists(&[first, "__init__.py"])
+    {
+        let raw_name = if second == "__init__.py" {
+            first
+        } else {
+            strip_source_extension(second)
+        };
+        return non_empty(flat_python_name(raw_name)).map(|name| format!("elements/{name}"));
     }
     let next = second.filter(|_| source_folder_starts_at(first, source_folders))?;
     let folder = first;

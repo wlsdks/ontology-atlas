@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import type { useTranslations } from 'use-intl';
 
+import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
+import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
+
 import type {
   AcpAutoDecision,
   AcpEvent,
@@ -18,7 +21,7 @@ import type {
 } from '@/features/acp-session';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
-import type { ToolLabel } from '../tool-label';
+import type { ToolLabel } from '@/features/acp-session';
 import type { TurnActivityKind } from '../turn-activity';
 
 export type ChatT = ReturnType<typeof useTranslations<'acpChat'>>;
@@ -126,6 +129,12 @@ export interface AcpChatPanelProps {
   /** Only runtimes with a guard; with one entry there is nothing to choose. */
   runtimes?: ReadonlyArray<{ id: string; label: string }>;
   onRuntimeChange?: (runtimeId: string) => void;
+  /**
+   * Keys and local models the person may switch the dock to; the picker lists them under the coding
+   * agents. Picking one hands the dock to the direct conversation.
+   */
+  directAnswerers?: readonly DirectAnswerer[];
+  onChooseDirect?: (provider: ConnectionProvider) => void;
   prefillRequest?: { text: string; nonce: number } | null;
   openingRequest?: OpeningRequest | null;
   requestScopeKey?: string;

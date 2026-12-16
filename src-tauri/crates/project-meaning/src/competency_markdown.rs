@@ -23,13 +23,13 @@ use std::sync::LazyLock;
 
 use answer_format::whitespace::{is_line_terminator, trim};
 use project_source::{
-    competency_heading_starts, competency_section_end, is_persistable_evidence_reference,
-    is_persistable_path_witness, COMPETENCY_HEADING,
+    COMPETENCY_HEADING, competency_heading_starts, competency_section_end,
+    is_persistable_evidence_reference, is_persistable_path_witness,
 };
 use regex::Regex;
 
 use crate::meaning_questions::QUESTIONS;
-use crate::stored_name_shapes::{pattern, safe_opaque, safe_vault_slug, SLUG_MAX_UNITS};
+use crate::stored_name_shapes::{SLUG_MAX_UNITS, pattern, safe_opaque, safe_vault_slug};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AnswerStatus {
@@ -160,10 +160,10 @@ fn check_row(row: &AnswerRow) -> Result<(), MarkdownFault> {
     }) {
         return fail(format!("{id} relation witnesses are malformed"));
     }
-    if let Some(gap) = &row.gap {
-        if trim(gap).is_empty() || trim(gap) != gap || !gap_is_one_clean_line(gap) {
-            return fail(format!("{id} gap is malformed"));
-        }
+    if let Some(gap) = &row.gap
+        && (trim(gap).is_empty() || trim(gap) != gap || !gap_is_one_clean_line(gap))
+    {
+        return fail(format!("{id} gap is malformed"));
     }
     if row.status == AnswerStatus::Answered && row.gap.is_some() {
         return fail(format!("{id} answered row cannot declare a gap"));
@@ -403,10 +403,10 @@ fn parse_row(
             }
         }
     }
-    if let Some(gap) = &gap {
-        if witness_lines.last().copied() != Some(format!("- Gap: {gap}").as_str()) {
-            return fail(format!("{id} Gap must be the final row"));
-        }
+    if let Some(gap) = &gap
+        && witness_lines.last().copied() != Some(format!("- Gap: {gap}").as_str())
+    {
+        return fail(format!("{id} Gap must be the final row"));
     }
     if status == AnswerStatus::Answered && gap.is_some() {
         return fail(format!("{id} answered row cannot declare a gap"));

@@ -366,10 +366,12 @@ mod tests {
         let opened =
             AbsorbedFile::open(&outside, grounded(repository.path())).expect("outside opens");
         assert!(opened.is_outside_repository());
-        assert!(opened
-            .backup_path()
-            .to_string_lossy()
-            .ends_with("notes.md.pre-absorb.bak"));
+        assert!(
+            opened
+                .backup_path()
+                .to_string_lossy()
+                .ends_with("notes.md.pre-absorb.bak")
+        );
     }
 
     #[test]
@@ -402,8 +404,8 @@ mod tests {
     }
 
     #[test]
-    fn a_credential_folder_anywhere_above_a_file_refuses_it_and_a_hidden_one_only_outside_the_repository(
-    ) {
+    fn a_credential_folder_anywhere_above_a_file_refuses_it_and_a_hidden_one_only_outside_the_repository()
+     {
         let repository = folder();
         let elsewhere = folder();
         for (root, folders, outside) in [
@@ -576,7 +578,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_file_swapped_for_a_copy_after_the_read_is_not_rewritten() {
-        use crate::write_plan::{apply_all_or_nothing, ApplyOptions, PlanEntry, Reservations};
+        use crate::write_plan::{ApplyOptions, PlanEntry, Reservations, apply_all_or_nothing};
         let repository = folder();
         let file = written(repository.path(), "AGENTS.md", "# A\n");
         let opened = AbsorbedFile::open(&file, grounded(repository.path())).expect("opens");

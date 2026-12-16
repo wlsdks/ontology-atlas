@@ -10,8 +10,8 @@ use crate::folder_read::FolderRead;
 use crate::organization_document::OpenQuestion;
 use crate::shape::{Basis, DocumentType};
 use crate::signals::{
-    signals, AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand,
-    SignalDocument, Signals,
+    AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand, SignalDocument,
+    Signals, signals,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

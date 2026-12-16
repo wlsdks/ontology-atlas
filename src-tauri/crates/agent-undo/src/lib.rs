@@ -13,10 +13,10 @@ mod vault_writer;
 
 pub use undo_error::UndoError;
 pub use undo_store::{
-    ChangedFile, ChangedGroup, ConversationChanges, FileChange, RefusedGroup, TurnBegun,
-    UndoOutcome, UndoStore, KEEP_COPY_BYTES, KEEP_RECORDS_FOR_DAYS,
+    ChangedFile, ChangedGroup, ConversationChanges, FileChange, KEEP_COPY_BYTES,
+    KEEP_RECORDS_FOR_DAYS, RefusedGroup, TurnBegun, UndoOutcome, UndoStore,
 };
-pub use vault_scan::{tracks, ScanCost, BINDING_FILES};
+pub use vault_scan::{BINDING_FILES, ScanCost, tracks};
 pub use vault_writer::VaultWriter;
 
 #[cfg(test)]

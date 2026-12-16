@@ -8,7 +8,18 @@ const bar = () => document.querySelector<HTMLElement>('[data-page-header-bar]')!
 const row = () => document.querySelector<HTMLElement>('[data-page-header-row]')!;
 
 describe('PageHeaderBar', () => {
-  it('holds the title, the switcher and the actions in one title-bar-high row that moves the window', () => {
+  it('holds the title in one title-bar-high row that moves the window, the actions beside it', () => {
+    render(<PageHeaderBar frame="page" title="Agents" actions={<button type="button">New</button>} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Agents' })).toBeInTheDocument();
+    expect(bar().className).toContain('h-[var(--app-title-bar-height)]');
+    expect(bar().className).toContain('border-b');
+    // `deep`: a press on the bar's background or text drags; a press on a control does not.
+    expect(bar().getAttribute('data-tauri-drag-region')).toBe('deep');
+    expect(bar()).toContainElement(screen.getByRole('button', { name: 'New' }));
+    expect(document.querySelector('[data-page-toolbar]')).toBeNull();
+  });
+
+  it('moves the views and the actions to a toolbar row under the title bar', () => {
     render(
       <PageHeaderBar
         frame="page"
@@ -18,13 +29,14 @@ describe('PageHeaderBar', () => {
         actions={<button type="button">New</button>}
       />,
     );
-    expect(screen.getByRole('heading', { level: 1, name: 'Agents' })).toBeInTheDocument();
-    expect(bar().className).toContain('h-[var(--app-title-bar-height)]');
-    expect(bar().className).toContain('border-b');
-    // `deep`: a press on the bar's background or text drags; a press on a control does not.
-    expect(bar().getAttribute('data-tauri-drag-region')).toBe('deep');
+    const toolbar = document.querySelector<HTMLElement>('[data-page-toolbar]')!;
+    expect(toolbar.className).toContain('h-[var(--page-toolbar-height)]');
+    expect(toolbar.className).toContain('border-b');
+    expect(bar()).not.toContainElement(screen.getByRole('tablist'));
     expect(screen.getByTestId('tabs-slot')).toContainElement(screen.getByRole('tablist'));
+    expect(toolbar).toContainElement(screen.getByRole('button', { name: 'New' }));
     expect(screen.getByRole('button', { name: 'New' }).parentElement!.className).toContain('ml-auto');
+    expect(screen.getByRole('heading', { level: 1, name: 'Agents' })).toBeVisible();
   });
 
   it('maps each frame to the body inset it shares', () => {

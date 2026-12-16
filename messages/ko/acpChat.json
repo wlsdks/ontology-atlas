@@ -205,6 +205,13 @@
   "modeUnverified": "{name} · 확인 안 됨",
   "modeUnverifiedHint": "이 방식은 아직 확인 안 했어요.",
   "runtimePicker": "대화할 에이전트",
+  "runtimeGroup": {
+    "codingAgents": "내 코딩 에이전트",
+    "codingAgentsHint": "그 프로그램에서, 그 도구와 계정으로 돌아가요",
+    "directModel": "모델에 직접",
+    "directModelHint": "Atlas가 요청을 하나씩 보내고 기록에 남겨요",
+    "afterTurn": "{kind} · 이 답이 끝난 뒤"
+  },
   "tool": {
     "connect": "폴더 연결",
     "read": "지도 읽기",
@@ -368,7 +375,6 @@
     "done": "지금은 여기까지",
     "nothingLeft": "지금은 더 확인할 것이 없어요.",
     "nothingCounted": "지금은 고칠 것으로 센 항목이 없어요.",
-    "providerNote": "에이전트가 여기서 읽는 내용은 {runtime} 제공사로 전송돼요.",
     "connectSource": {
       "label": "먼저 코드 폴더 연결하기",
       "because": "이 프로젝트에 연결된 코드 폴더가 아직 없어요",
@@ -530,5 +536,10 @@
     "open": "생각 {count}개",
     "title": "에이전트의 생각",
     "close": "닫기"
+  },
+  "connection": {
+    "label": "이 대화의 연결",
+    "badge": "코딩 에이전트",
+    "note": "이 컴퓨터의 {runtime}에서 돌아가요. 읽은 내용은 {runtime}의 제공사로 가고, Atlas의 기록에는 남지 않아요."
   }
 }

@@ -4,10 +4,10 @@
 use serde::Serialize;
 
 use super::growth_candidates::{
-    dangling_references, empty_domains, external_elements, unassigned_nodes, DanglingReferenceRow,
-    ExternalElements, NodeCandidate,
+    DanglingReferenceRow, ExternalElements, NodeCandidate, dangling_references, empty_domains,
+    external_elements, unassigned_nodes,
 };
-use super::relation_recommendations::{recommend, RecommendRelationsAnswer};
+use super::relation_recommendations::{RecommendRelationsAnswer, recommend};
 use super::selection_request::UncertaintyRead;
 use crate::compiled_graph::CompiledGraph;
 use crate::query::operation_defaults::GROWTH_PLAN_LIMIT;

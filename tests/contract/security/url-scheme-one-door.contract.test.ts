@@ -70,17 +70,11 @@ describe('the ontology-atlas:// scheme has exactly one door', () => {
     expect(read('src-tauri/Info.plist')).not.toMatch(/CFBundleURLTypes/i);
   });
 
-  it('answers only the MCP install destination, and only the install parameter', () => {
+  it('hands the payload on undecoded and never logs the arriving URL', () => {
+    // The one destination and the one query key are behaviour, held by the tests in
+    // `src-tauri/src/app_shell/deep_link.rs`; these two bans are about what the source calls.
     const door = shippedBody('src-tauri/src/app_shell/deep_link.rs');
 
-    // The two rules that make this one door rather than a router. A third destination, or a
-    // second accepted query key, is the change this assertion exists to stop.
-    expect(door, 'the destination allow-list is two spellings of one word').toMatch(
-      /matches!\(destination, "mcp" \| "mcp\/"\)/,
-    );
-    expect(door, 'any query key besides install refuses the whole URL').toMatch(
-      /if key != "install"/,
-    );
     // **One level of decoding, no recursion** — the fourth CVE lesson in
     // `src/shared/lib/connectors/mcp-install-link.ts`. The doorman never opens the payload: it checks the
     // characters, caps the length, and hands it on. A decoder here would be a second place that

@@ -9,7 +9,7 @@ use std::fmt;
 use answer_format::collation::compare_text;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
-use vault_document::frontmatter::{Scalar, Value};
+use vault_document::frontmatter::Value;
 use vault_document::{LoadedDocument, ReferenceIndex, Resolution};
 
 use crate::adjacency::Adjacency;
@@ -114,21 +114,6 @@ impl Node {
     /// The body as readers see it, read from the file again when the cache did not keep it.
     pub fn body(&self) -> Result<Cow<'_, str>, vault_document::FileReadError> {
         self.document.body()
-    }
-
-    /// Where the workbench placed the node: `canvasPosition` when it holds a finite `x` and `y`.
-    pub fn canvas_position(&self) -> Option<(f64, f64)> {
-        let Some(Value::Map(members)) = self.document.frontmatter().get("canvasPosition") else {
-            return None;
-        };
-        match (members.get("x"), members.get("y")) {
-            (Some(Scalar::Number(x)), Some(Scalar::Number(y)))
-                if x.is_finite() && y.is_finite() =>
-            {
-                Some((*x, *y))
-            }
-            _ => None,
-        }
     }
 
     pub fn degree(&self) -> u32 {
@@ -322,7 +307,7 @@ impl<'a> Aliases<'a> {
         self.graph.aliases.is_empty()
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = Alias<'a>> + 'a {
+    pub fn iter(&self) -> impl Iterator<Item = Alias<'a>> + 'a + use<'a> {
         let graph = self.graph;
         graph.aliases.iter().map(move |entry| Alias {
             alias: &entry.alias,
@@ -454,16 +439,16 @@ impl CompiledGraph {
         self.skipped_non_node_count
     }
 
-    pub fn node_ids(&self) -> impl Iterator<Item = NodeId> {
+    pub fn node_ids(&self) -> impl Iterator<Item = NodeId> + use<> {
         (0..self.nodes.len()).map(NodeId::from_index)
     }
 
-    pub fn edge_ids(&self) -> impl Iterator<Item = EdgeId> {
+    pub fn edge_ids(&self) -> impl Iterator<Item = EdgeId> + use<> {
         (0..self.edges.len()).map(EdgeId::from_index)
     }
 
     /// The node `id` names. Ids come only from this graph, so one is always in range.
-    #[allow(
+    #[expect(
         clippy::indexing_slicing,
         reason = "ids are made by this graph from its own lists"
     )]
@@ -471,7 +456,7 @@ impl CompiledGraph {
         &self.nodes[id.index()]
     }
 
-    #[allow(
+    #[expect(
         clippy::indexing_slicing,
         reason = "ids are made by this graph from its own lists"
     )]

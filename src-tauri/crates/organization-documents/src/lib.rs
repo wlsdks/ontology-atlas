@@ -28,81 +28,80 @@ mod ways;
 mod write_judgement;
 
 pub use answer_certainty::{
-    organization_certainty, AnswerCertainty, DifferingAnswer, OrganizationCertainty, Step, Voice,
-    FRESH_WINDOW_DAYS,
+    AnswerCertainty, DifferingAnswer, FRESH_WINDOW_DAYS, OrganizationCertainty, Step, Voice,
+    organization_certainty,
 };
 pub use deliverable_file::{
-    is_deliverable_path, mine_of, DeliverableFile, DeliverableKind, DeliverableProblem,
-    DELIVERABLES_DIR,
+    DELIVERABLES_DIR, DeliverableFile, DeliverableKind, DeliverableProblem, is_deliverable_path,
+    mine_of,
 };
 pub use deliverables::{
-    deliverables, Cite, CitedAnswer, Deliverable, DeliverableLine, DeliverableSection,
-    Deliverables, ListedDeliverable, Mark, MarkCounts,
+    Cite, CitedAnswer, Deliverable, DeliverableLine, DeliverableSection, Deliverables,
+    ListedDeliverable, Mark, MarkCounts, deliverables,
 };
 pub use document_judgement::{
-    cited_sources, judge_document, Claim, DocumentJudgement, FolderTypes, MeasureClaim, Problem,
-    MEASURE_REFUSALS,
+    Claim, DocumentJudgement, FolderTypes, MEASURE_REFUSALS, MeasureClaim, Problem, cited_sources,
+    judge_document,
 };
 pub use folder_read::{
-    folder_types, is_organization_document, judge_folder, read_folder, FolderRead, ReadDocument,
+    FolderRead, ReadDocument, folder_types, is_organization_document, judge_folder, read_folder,
 };
 pub use folder_reading::DocumentReference;
 pub use hand_write::{
-    new_document, new_reading, new_relation, new_target, note_path, relation_choices,
-    undo_hand_write, version_of, ChangedFile, CreatedFile, FileNow, FileWrite, HandReceipt,
-    HandRefusal, HandWrite, NewDocument, NewReading, NewRelation, NewTarget, ReadingRequest,
-    RelationRequest, TargetRequest, HAND_TITLE_MAX_CHARS, HAND_WRITER, NAME_NUMBER_LIMIT,
-    NOTES_DIR,
+    ChangedFile, CreatedFile, FileNow, FileWrite, HAND_TITLE_MAX_CHARS, HAND_WRITER, HandReceipt,
+    HandRefusal, HandWrite, NAME_NUMBER_LIMIT, NOTES_DIR, NewDocument, NewReading, NewRelation,
+    NewTarget, ReadingRequest, RelationRequest, TargetRequest, new_document, new_reading,
+    new_relation, new_target, note_path, relation_choices, undo_hand_write, version_of,
 };
 pub use measures::{
-    organization_measures, MeasureCaution, MeasureReading, MeasureTarget, MeasureValue,
-    MeasureVerdict, MeasureVerdictKind, MeasuredGoal, OrganizationMeasure, OrganizationMeasures,
-    TargetBound,
+    MeasureCaution, MeasureReading, MeasureTarget, MeasureValue, MeasureVerdict,
+    MeasureVerdictKind, MeasuredGoal, OrganizationMeasure, OrganizationMeasures, TargetBound,
+    organization_measures,
 };
 pub use meeting_brief::{
-    meeting_brief, Ask, MeetingBrief, Person, Place, Promise, SaidAbout, Seat, Settle,
-    SettleReason, Side, Word,
+    Ask, MeetingBrief, Person, Place, Promise, SaidAbout, Seat, Settle, SettleReason, Side, Word,
+    meeting_brief,
 };
-pub use organization_chart::{organization_chart, OrganizationChart};
+pub use organization_chart::{OrganizationChart, organization_chart};
 pub use organization_document::{
-    my_reading_of, ClaimsField, FieldValue, OpenQuestion, OrganizationDocument, RawClaim,
-    Unreadable,
+    ClaimsField, FieldValue, OpenQuestion, OrganizationDocument, RawClaim, Unreadable,
+    my_reading_of,
 };
 pub use organization_graph::{
-    organization_graph, OrganizationGraph, OrganizationLink, OrganizationNode, HOME_RELATIONS,
+    HOME_RELATIONS, OrganizationGraph, OrganizationLink, OrganizationNode, organization_graph,
 };
-pub use organization_report::{organization_report, OrganizationReport};
+pub use organization_report::{OrganizationReport, organization_report};
 pub use overview::{
-    folder_signals, overview, Overview, OverviewAnswer, OverviewClaim, OverviewDocument,
-    OverviewRelation,
+    Overview, OverviewAnswer, OverviewClaim, OverviewDocument, OverviewRelation, folder_signals,
+    overview,
 };
 pub use process_flow::{
-    organization_flow, BasisCount, FlowArrow, FlowCommitment, FlowCondition, FlowCount, FlowGate,
-    FlowGoal, FlowLink, FlowMeasure, FlowStep, FlowTarget, FlowValue, OrganizationFlow,
-    ProcessFlow,
+    BasisCount, FlowArrow, FlowCommitment, FlowCondition, FlowCount, FlowGate, FlowGoal, FlowLink,
+    FlowMeasure, FlowStep, FlowTarget, FlowValue, OrganizationFlow, ProcessFlow, organization_flow,
 };
 pub use read_log::{
-    append_read_entry, read_log_days, read_log_sources, READ_LOG_PATH, READ_LOG_SLUG,
+    READ_LOG_PATH, READ_LOG_SLUG, append_read_entry, read_log_days, read_log_sources,
 };
 pub use risks::{
-    organization_risks, Risk, RiskKind, RiskReason, DUE_SOON_DAYS, LOAD_BEARING_LINKS,
-    LOAD_BEARING_RELATIONS, ONE_SEAT_DECISIONS,
+    DUE_SOON_DAYS, LOAD_BEARING_LINKS, LOAD_BEARING_RELATIONS, ONE_SEAT_DECISIONS, Risk, RiskKind,
+    RiskReason, organization_risks,
 };
 pub use ruling::{
-    refuse_outside_organization, restore_ruled_out, rule_claims_out, rule_out, Ruled, RulingRefusal,
+    Ruled, RulingRefusal, refuse_outside_organization, restore_ruled_out, rule_claims_out, rule_out,
 };
 pub use shape::{
-    is_date, plain_number, relation, type_of_document_slug, AnswerKind, Basis, DocumentType,
-    MeasureWord, Relation, ORGANIZATION_DIR, PART_OF, RELATIONS,
+    AnswerKind, Basis, DocumentType, MeasureWord, ORGANIZATION_DIR, PART_OF, RELATIONS, Relation,
+    is_date, plain_number, relation, type_of_document_slug,
 };
 pub use signals::{
-    signals, AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand,
-    SignalDocument, Signals,
+    AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand, SignalDocument,
+    Signals, signals,
 };
-pub use source_text::{read_sources, squash, SourceText, UnitsText};
+pub use source_text::{SourceText, UnitsText, read_sources, squash};
 pub use today::{
-    organization_today, CalmDay, Mine, NewAnswer, NewSince, OrganizationToday, SeatCount, ToAsk,
-    TodayPromise, TodayQuestion, WaitingDraft, CALM_DAYS_AHEAD, NEW_SHOWN, QUESTIONS_SHOWN,
+    CALM_DAYS_AHEAD, CalmDay, Mine, NEW_SHOWN, NewAnswer, NewSince, OrganizationToday,
+    QUESTIONS_SHOWN, SeatCount, ToAsk, TodayPromise, TodayQuestion, WaitingDraft,
+    organization_today,
 };
-pub use ways::{ways_between, NoWay, UnknownEnd, Way, WayHop, Ways, WAYS_MAX, WAY_HOPS_MAX};
-pub use write_judgement::{judge_write, CurrentFile, WriteJudgement};
+pub use ways::{NoWay, UnknownEnd, WAY_HOPS_MAX, WAYS_MAX, Way, WayHop, Ways, ways_between};
+pub use write_judgement::{CurrentFile, WriteJudgement, judge_write};

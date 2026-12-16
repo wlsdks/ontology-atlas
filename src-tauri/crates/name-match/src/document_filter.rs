@@ -2,10 +2,10 @@
 //! rule, Hangul keyboard states included), its slug or its path. Names, slug and path are
 //! prepared once per revision, so a keystroke prepares only the query.
 
+use crate::Stopped;
 use crate::node_name::{NameQuery, NodeNames};
 use crate::ontology_search::NODES_PER_CANCELLATION_CHECK;
 use crate::text::normalize_for_match;
-use crate::Stopped;
 
 /// One document as the tree filters it.
 #[derive(Debug, Clone, Default)]
@@ -120,12 +120,14 @@ mod tests {
             .collect();
         let index = DocumentIndex::new(&documents);
         let mut asked = 0;
-        assert!(index
-            .matches_until("order", || {
-                asked += 1;
-                false
-            })
-            .is_ok());
+        assert!(
+            index
+                .matches_until("order", || {
+                    asked += 1;
+                    false
+                })
+                .is_ok()
+        );
         assert_eq!(asked, 3);
         let mut asked = 0;
         let stopped = index.matches_until("order", || {

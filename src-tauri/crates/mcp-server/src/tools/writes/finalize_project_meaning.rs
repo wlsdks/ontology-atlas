@@ -11,20 +11,20 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use build_depth::{
-    competency_depth_refusals, measure_build_depth, not_mapped_lines_refusal, BuildDepthInput,
+    BuildDepthInput, competency_depth_refusals, measure_build_depth, not_mapped_lines_refusal,
 };
-use confined_files::{ModifiedTime, SourceFiles};
+use confined_files::SourceFiles;
 use meaning_findings::WITNESS_TEXT_MAX_BYTES;
 use project_meaning::{
-    finalize_meaning_receipt, parse_competency_markdown, read_meaning_assessment,
-    render_competency_answers, structure_readiness, unresolved_competency_rows,
-    with_competency_section, AnswerRow, AnswerStatus, AssessedProject, Assessment, CompetencyBlock,
-    Inventory, QuestionRow, ReceiptSubject, SourceFacts, UnresolvedRow, ValidationCounts,
-    COMPETENCY_CONTRACT, COMPETENCY_EVALUATOR, QUESTIONS,
+    AnswerRow, AnswerStatus, AssessedProject, Assessment, COMPETENCY_CONTRACT,
+    COMPETENCY_EVALUATOR, CompetencyBlock, Inventory, QUESTIONS, QuestionRow, ReceiptSubject,
+    SourceFacts, UnresolvedRow, ValidationCounts, finalize_meaning_receipt,
+    parse_competency_markdown, read_meaning_assessment, render_competency_answers,
+    structure_readiness, unresolved_competency_rows, with_competency_section,
 };
 use project_source::{
-    read_source_bindings, write_source_binding, BindingsRead, OrderedJson, SourceReceipt,
-    WitnessClaim,
+    BindingsRead, OrderedJson, SourceReceipt, WitnessClaim, read_source_bindings,
+    write_source_binding,
 };
 use regex::Regex;
 use repository_survey::Survey;
@@ -33,8 +33,8 @@ use source_reads::ReadsUnder;
 use vault_document::LoadedDocument;
 
 use super::concept_effect::effect;
-use super::connect_project_source::{binding_failure, measure_source, Measured};
-use super::expected_mtime::{modified_ms, require_current};
+use super::connect_project_source::{Measured, binding_failure, measure_source};
+use super::expected_mtime::{modified_ms, require_current_document};
 use super::patch_document::patch_document;
 use super::plain_refusal::plain_refusal;
 use super::project_source_selection::{existing_slug, missing_project};
@@ -347,10 +347,6 @@ fn competency_of(rows: &[AnswerRow], graph_hash: &str, inventory: &Inventory) ->
     }
 }
 
-fn disk_modified(document: &LoadedDocument) -> Option<ModifiedTime> {
-    document.modified_ms().map(ModifiedTime::from_milliseconds)
-}
-
 fn body_of(document: &LoadedDocument) -> Result<String, ToolError> {
     document
         .body()
@@ -402,7 +398,7 @@ fn replaced_body_documents(
         .collect()
 }
 
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "one ordered flow: every refusal precedes the first write"
 )]
@@ -439,7 +435,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     // caller's view of the file cannot overwrite an edit; a relation write just before this call
     // moves the project's mtime and is no conflict.
     if !answers_given {
-        require_current(&slug, Some(expected_mtime), disk_modified(project_document))?;
+        require_current_document(permit, &slug, Some(expected_mtime), project_document)?;
     } else {
         require_not_reserved(Some(project_document), TOOL)?;
     }
@@ -479,12 +475,12 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             return Err(plain_refusal(format!(
                 "{TOOL} blocked: current project witness inventory is unavailable ({}).",
                 unavailable.reason()
-            )))
+            )));
         }
         (None, Ok(_)) => {
             return Err(plain_refusal(format!(
                 "{TOOL} blocked: current project witness inventory is unavailable (invalid_graph_hash)."
-            )))
+            )));
         }
     };
     let Some(graph_hash) = context.graph_hash.clone() else {
@@ -529,7 +525,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                     return Err(plain_refusal(format!(
                         "{TOOL} blocked: the measured witness inventory is unavailable ({}).",
                         unavailable.reason()
-                    )))
+                    )));
                 }
             }
         }
@@ -574,7 +570,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let vault = &call.config().vault_root;
     let mut stored_body = project_body.clone();
     if answers_given && project_body != disk_body {
-        patch_document(
+        let patched = patch_document(
             permit,
             &view,
             &slug,
@@ -588,8 +584,11 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .map(body_of)
             .transpose()?
             .unwrap_or_else(|| project_body.clone());
-        // The body is on disk whatever the receipt write does, so it is logged here.
-        leave_audit_line(permit, &slug)?;
+        // The body is on disk whatever the receipt write does, so it is logged here; a body that
+        // writes back as the same bytes was not written and earns no line.
+        if patched.changed {
+            leave_audit_line(permit, &slug)?;
+        }
     }
     if let Some(measured) = &remeasured {
         #[expect(
@@ -628,7 +627,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             project_meaning_context(call, &graph, after.documents(), &slug, Some(&stored_body));
         let source = SourceFacts::of_view(&fresh.view);
         let inventory = fresh.inventory.as_ref().ok();
-        let assessment = read_meaning_assessment(
+        read_meaning_assessment(
             vault,
             &AssessedProject {
                 project_slug: &slug,
@@ -638,8 +637,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                 source: &source,
                 inventory,
             },
-        );
-        assessment
+        )
     } else {
         let source = SourceFacts::of_view(&context.view);
         read_meaning_assessment(

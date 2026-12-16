@@ -4,7 +4,7 @@
 use serde::Serialize;
 
 use crate::citable_unit::{Unit, UnitPlace};
-use crate::read_units::{cut_units, Checksums};
+use crate::read_units::{Checksums, cut_units};
 use crate::source_format::SourceFormat;
 use crate::unit_sink::UnitSink;
 use crate::units_error::UnitsError;

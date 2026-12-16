@@ -5,28 +5,37 @@
 //! [`ANALYSIS_GAP_MS`], or the first whose press id differs from the last. That read folds earlier
 //! sessions to their last line in one atomic replace; every other write is one appended line, and a
 //! fold that finds the file changed since it was read appends instead, so concurrent sessions lose
-//! no line. A line is believed only when it has the shape [`parse_line`] requires.
+//! no line. Lines are read, and the next analysis numbered, by the record's one reader
+//! ([`map_analysis_record::read_analyses`]), the one the app draws the map's chip from.
 
 use std::collections::HashSet;
 
 use answer_format::iso_time::to_iso_string;
 use answer_format::json::to_string;
 use confined_files::{Revision, VaultSidecar};
+use map_analysis_record::shapes::runtime_agent;
+use map_analysis_record::{COUNT_MAX, MapAnalysis, READ_MAX_BYTES, RECORD_FILE, read_analyses};
 use serde::Serialize;
 
-use super::agent_heartbeat::{self, PressRead};
-use super::map_analysis_lines::{fold_lines, read_analyses, COUNT_MAX};
-use super::record_shapes::runtime_agent;
-use super::write_record::{AbilityShare, AreaShare, ConceptEffect, ShareCounts, ShareMeasure};
 use super::AuditError;
+use super::agent_heartbeat::{self, PressRead};
+use super::map_analysis_fold::fold_lines;
+use super::write_record::{AbilityShare, AreaShare, ConceptEffect, ShareCounts, ShareMeasure};
 
-const RECORD_FILE: &str = "map-analysis.jsonl";
 /// A session whose next write comes later than this after its last begins a new analysis.
 const ANALYSIS_GAP_MS: i64 = 60 * 60_000;
-/// The most of the file one read takes, from its end; the app's tail read is bounded the same way.
-const READ_MAX_BYTES: u64 = 1024 * 1024;
 /// The presses one process can return to and go on counting, the most recent kept.
 const PRESSES_REMEMBERED: usize = 16;
+
+/// The share an analysis read from the record carries on into the next one.
+fn counts_of(analysis: &MapAnalysis) -> ShareCounts {
+    ShareCounts {
+        source_commit: analysis.source_commit.clone(),
+        source_dirty: analysis.source_dirty,
+        abilities: analysis.abilities,
+        areas: analysis.areas,
+    }
+}
 
 /// The analysis a process is counting into.
 struct Analysis {
@@ -165,13 +174,14 @@ impl MapAnalysisRecorder {
             .read_tail(RECORD_FILE, READ_MAX_BYTES)
             .ok()
             .flatten();
-        let analyses = read_analyses(stored.as_ref().map_or("", |tail| tail.text.as_str()), at_ms);
+        let analyses =
+            read_analyses(stored.as_ref().map_or("", |tail| tail.text.as_str()), at_ms).analyses;
         let pressed = press.and_then(|id| analyses.iter().find(|analysis| analysis.id == id));
         let counts = match &self.current {
             Some(current) => current.counts.clone(),
             None => pressed
                 .or(analyses.last())
-                .map(|analysis| analysis.counts.clone())
+                .map(counts_of)
                 .unwrap_or_default(),
         };
         let number = pressed
@@ -185,10 +195,10 @@ impl MapAnalysisRecorder {
                     .position(|held| held.press.as_deref() == Some(id))
             })
             .map(|position| self.presses.remove(position));
-        if let Some(previous) = self.current.take() {
-            if previous.press.is_some() {
-                self.presses.push(previous);
-            }
+        if let Some(previous) = self.current.take()
+            && previous.press.is_some()
+        {
+            self.presses.push(previous);
         }
         let mut next = resumed.unwrap_or_else(|| Analysis {
             id: press.map_or_else(|| (self.inputs.new_id)(), str::to_string),
@@ -300,13 +310,13 @@ impl MapAnalysisRecorder {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 
     use serde_json::Value;
 
-    use super::super::map_analysis_lines::{parse_line, ReadLine};
     use super::*;
+    use map_analysis_record::{ReadLine, parse_line};
 
     const NOW_MS: i64 = 1_790_000_000_000;
 
@@ -429,10 +439,12 @@ mod tests {
         let raw =
             std::fs::read_to_string(rig.vault.path().join(".ontology-atlas/map-analysis.jsonl"))
                 .expect("record");
-        assert!(
-            raw.starts_with(r#"{"v":1,"analysis":""#)
-                && raw.contains(r#""origin":"session","startedAt":""#),
-            "fields keep the order the readers' fixtures write them: {raw}"
+        assert_eq!(
+            raw.lines().next(),
+            Some(
+                r#"{"v":1,"analysis":"analysis-1","number":1,"session":"s-one","origin":"session","startedAt":"2026-09-21T14:13:20.000Z","at":"2026-09-21T14:13:20.000Z","agent":"claude-code","sourceCommit":"abc1234","sourceDirty":true,"abilities":{"total":10,"offMap":4},"areas":null,"concepts":{"added":2,"changed":0,"removed":0}}"#
+            ),
+            "a line keeps its bytes, in the order the readers' fixtures write them"
         );
     }
 

@@ -2,8 +2,8 @@
 //! checks it inside its loops; an outdated job stops and answers `cancelled`, so only the newest
 //! request of each kind is ever answered.
 
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use super::protocol::{OpenVaultError, RequestKind};
 

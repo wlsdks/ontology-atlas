@@ -2,7 +2,8 @@
 name = "vault-edit"
 version = "0.1.0"
 description = "The exact new text of the vault files a write changes: frontmatter lines, bodies, new nodes, references moved by a rename"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 
@@ -18,7 +19,7 @@ vault-document = { path = "../vault-document" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 thiserror = "2"
 # A reference typed decomposed (how macOS names files) still names the composed slug.
-icu_normalizer = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 
 [dev-dependencies]
 tempfile = "3"

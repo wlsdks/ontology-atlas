@@ -49,15 +49,13 @@ fn an_agent_that_launches_its_own_package_installs_the_same_pinned_version() {
         if let RegistryLaunch::Npx {
             package: launched, ..
         } = &agent.launch
-        {
-            if launched.rsplit_once('@').map(|(name, _)| name)
+            && launched.rsplit_once('@').map(|(name, _)| name)
                 == package.rsplit_once('@').map(|(name, _)| name)
-            {
-                assert_eq!(
-                    launched, package,
-                    "{id} installs one version and launches another"
-                );
-            }
+        {
+            assert_eq!(
+                launched, package,
+                "{id} installs one version and launches another"
+            );
         }
     }
 }

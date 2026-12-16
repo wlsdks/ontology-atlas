@@ -10,6 +10,11 @@ files `git status` reports as changed, and the filtered status. A folder without
 of names, sizes and times. Names are composed (NFC) and ordered by code point; no file-count cut
 applies. The vault folder inside the source is left out of both.
 
+The project graph hash orders slugs and relation lists by UTF-16 code unit, never by a collator,
+because the app (`src/shared/lib/project-source/project-source-graph-hash.ts`) and this crate
+each compare their hash with receipts the other wrote. Both run
+`tests/fixtures/project-graph-hash-cases.json`.
+
 | File | Owns |
 |---|---|
 | `src/source_inventory_limits.rs` | The version word, the depth cap, the hashed-bytes budget and the pruned folder names |

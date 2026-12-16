@@ -8,11 +8,11 @@ import { deriveOntologyFromVault } from '../derive-ontology-from-vault';
 import { applyVaultChanges, type LocalVaultSnapshot } from './apply-vault-changes';
 import type { BuiltVaultEntry } from './md-entry';
 import {
-  buildLocalManifest,
   buildLocalManifestWithEntries,
   computeLocalVaultFingerprint,
   rebuildLocalManifestIncremental,
 } from './build-local-manifest';
+import { buildLocalManifest } from './build-local-manifest.fixture';
 
 const FILE_COUNT = 200;
 

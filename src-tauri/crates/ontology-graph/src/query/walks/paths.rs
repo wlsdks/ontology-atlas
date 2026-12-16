@@ -4,11 +4,11 @@
 use serde::Serialize;
 
 use super::graph_walk::traversal_steps;
-use super::hop::{path_edges, Hop};
+use super::hop::{Hop, path_edges};
 use crate::compiled_graph::{CompiledGraph, NodeId};
 use crate::query::edge_rows::PathEdge;
 use crate::query::node_resolution::resolve;
-use crate::query::node_summary::{summaries, NodeSummary};
+use crate::query::node_summary::{NodeSummary, summaries};
 use crate::query::operation_defaults::PATH_MAX_HOPS;
 use crate::query::query_error::QueryError;
 use crate::query::relation_set::RelationSet;

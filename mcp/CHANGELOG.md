@@ -2,6 +2,57 @@
 
 ## Unreleased
 
+### Changed — graph replies fit the host, and writes do what they say (2026-12-16)
+
+- `query_ontology` `project_scope`, `reachability`, `pattern_walk`, `subgraph`,
+  `containment_tree` and `communities` list each node once in `nodesBySlug`
+  (`{<slug>: {uid, kind, title, domain?, inDegree, outDegree, path?, mtime?}}`);
+  rows and edges name nodes by slug, and their node lists are lists of slugs. A reply
+  stays within 48 KiB: past it, every cut list keeps the same number of first rows and
+  sets its `limited` or `nodeLimited`, and `narrowedToFit` (`budgetBytes`,
+  `fullBytes`, `limit`, `lists`, `next`, `nextCall`) names a narrower call, which is always smaller than the one before. On an
+  87-node vault `project_scope` answered in 158,518 characters before.
+- A `get_concepts` excerpt no longer sends `neighbors`, and its `outgoingEdges[]` are
+  `{to, via}` without `rationale`, which the frontmatter's `relation_notes` already
+  holds; `body: "full"` keeps both.
+- `patch_concept` refuses a frontmatter value nested inside a list or an object, or a
+  `null` inside one, as `invalid_arguments` before writing: the vault could not read
+  it back.
+- A frontmatter key is a line at the frontmatter's margin; a line indented under a
+  key belongs to that key's value, as YAML reads it. An indented `key:` under a block
+  list item or a block map is no longer read as a top-level key, so a file whose list
+  items repeat `title:` or `kind:` reads its own title, and in a file whose keys are
+  all indented a key after a block map is no longer read into that map. A `key:` line
+  indented under a key that has its value on the same line, as `  domain:` under
+  `kind: capability`, used to be read as a key and is now left out with a
+  `malformed-frontmatter-line` diagnostic: move it to the margin to keep it.
+- An edit lands on the line a read answers with and keeps that line's column. A
+  removal takes the key and every line indented under it, comments included; a value
+  of several lines replaces them too, and a one-line value leaves them as they are.
+- `delete_concept` (`captured`) and `merge_concepts` (`capturedFrom`) return the whole
+  removed body with `bodyInfo`, cut at the same 40,000 characters as a full read;
+  `bodyExcerpt` stays.
+- A patch whose planned text equals the file, alone or in a `patches` batch, writes
+  nothing, answers `changed: false` with the current `mtime`, and records no activity
+  line.
+- `add_relations` and `remove_relation` (`replaceWith.why`) refuse a `why` longer
+  than 300 characters, as their schemas say.
+- The hidden retired reads (`get_concept`, `find_path`, `find_neighbors`,
+  `list_kinds`) run their replacement and add a note naming it, instead of answering
+  `unknown_tool`.
+- Tool annotations state what each tool does: every read says `idempotentHint`, and
+  `patch_concept`, `finalize_project_meaning` and `connect_project_source` say
+  `destructiveHint`.
+- `connection_info({ guide: "query" })` returns the `query_ontology` guide again.
+
+### Changed — `validate_vault` lists each cited path once in linear time (2026-12-14)
+
+- `validate_vault`, `health` and the briefs that carry the validation gathered the
+  paths concepts cite by searching the list gathered so far for each one, which grew
+  with the square of the citations. A set now remembers which were seen, and the
+  order is kept. Answers are unchanged. On a 50,000-node vault in a Git repository a
+  repeated `validate_vault` takes about 350 ms of CPU, from about 1,150.
+
 ### Changed — `get_concepts` keeps the vault's names (2026-12-14)
 
 - `get_concepts` keeps the index of the vault's names, and which documents claim one

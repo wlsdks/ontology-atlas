@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use confined_files::confined_root::{ensure_vault_root, resolve_path, VaultRootError};
+use confined_files::confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 use hardened_git::Repository;
 
 use answer_format::whitespace::trim;
@@ -255,7 +255,9 @@ mod tests {
         }
         assert_eq!(
             StartupError::InvalidProfile("a\"b".to_string()).lines(),
-            ["Error: Invalid OATLAS_TOOL_PROFILE \"a\\\"b\"; use full or construction, or unset it, then restart the server."]
+            [
+                "Error: Invalid OATLAS_TOOL_PROFILE \"a\\\"b\"; use full or construction, or unset it, then restart the server."
+            ]
         );
     }
 
@@ -317,12 +319,16 @@ mod tests {
         )
         .expect_err("missing vault");
         let lines = error.lines();
-        assert!(lines
-            .first()
-            .is_some_and(|line| line.contains("vault root validation failed")));
-        assert!(lines
-            .get(1)
-            .is_some_and(|line| line.contains(r"definitely\not\here")));
+        assert!(
+            lines
+                .first()
+                .is_some_and(|line| line.contains("vault root validation failed"))
+        );
+        assert!(
+            lines
+                .get(1)
+                .is_some_and(|line| line.contains(r"definitely\not\here"))
+        );
     }
 
     #[test]
@@ -362,15 +368,16 @@ mod tests {
         assert!(config.repo_grounded);
         // Both sides resolved: on Windows a resolved path starts `\\?\`, and `starts_with` never
         // matches a path with that prefix against one without it.
-        assert!(here
-            .canonicalize()
-            .expect("the crate folder exists")
-            .starts_with(
-                config
-                    .repo_root
-                    .canonicalize()
-                    .expect("the top of the repository exists")
-            ));
+        assert!(
+            here.canonicalize()
+                .expect("the crate folder exists")
+                .starts_with(
+                    config
+                        .repo_root
+                        .canonicalize()
+                        .expect("the top of the repository exists")
+                )
+        );
         assert!(config.repo_root.join(".git").exists());
         assert_ne!(config.repo_root, here, "the crate is not the top");
     }

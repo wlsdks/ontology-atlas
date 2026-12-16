@@ -44,7 +44,8 @@ impl TempDir {
 /// starts with `\\?\`, which `git` reads as the name of another computer.
 #[allow(
     dead_code,
-    reason = "only the tests of nested repositories name a folder to git"
+    reason = "only the tests of nested repositories name a folder to git; the other test files \
+              that share this module leave it unused"
 )]
 pub fn for_git(path: &Path) -> String {
     let text = path.to_string_lossy();
@@ -53,11 +54,7 @@ pub fn for_git(path: &Path) -> String {
 
 /// The null device, for settings that must name no file.
 pub fn null_device() -> &'static str {
-    if cfg!(windows) {
-        "NUL"
-    } else {
-        "/dev/null"
-    }
+    if cfg!(windows) { "NUL" } else { "/dev/null" }
 }
 
 /// This process's environment with the person's own `git` config and editor left out, so a test
@@ -72,6 +69,39 @@ pub fn isolated_environment() -> Vec<(OsString, OsString)> {
     env.push(("GIT_CONFIG_GLOBAL".into(), null_device().into()));
     env.push(("GIT_CONFIG_NOSYSTEM".into(), "1".into()));
     env
+}
+
+/// Set only for a stand-in's first run, which then exits before its body.
+#[cfg(unix)]
+const STAND_IN_FIRST_RUN: &str = "ATLAS_STAND_IN_FIRST_RUN";
+
+/// Writes `body` as a `/bin/sh` program at `path` and returns once it has run once. macOS checks a
+/// new program before its first run, and on a busy machine that check alone outlasts the 5 s a
+/// config read is given, so the stand-in runs here, its body skipped, before a test times a run.
+#[cfg(unix)]
+#[allow(
+    dead_code,
+    reason = "only the test that counts the git a run starts plants a stand-in; the other test \
+              files that share this module leave it unused"
+)]
+pub fn write_stand_in(path: &Path, body: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::write(
+        path,
+        format!("#!/bin/sh\n[ -n \"${STAND_IN_FIRST_RUN}\" ] && exit 0\n{body}\n"),
+    )
+    .expect("the stand-in is written");
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
+        .expect("the stand-in is runnable");
+    let first_run = Command::new(path)
+        .env(STAND_IN_FIRST_RUN, "1")
+        .stdin(Stdio::null())
+        .output()
+        .expect("the stand-in runs");
+    assert!(
+        first_run.status.success(),
+        "the stand-in's first run failed"
+    );
 }
 
 /// An unhardened `git`, the weapon half of each test: it proves the fixture is live.

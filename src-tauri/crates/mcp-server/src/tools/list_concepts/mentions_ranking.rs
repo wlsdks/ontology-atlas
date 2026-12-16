@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 
-use vault_document::{search_evidence, EvidenceQuery, LoadedDocument, MatchedIn};
+use vault_document::{EvidenceQuery, LoadedDocument, MatchedIn, search_evidence};
 
 use crate::error::ToolError;
 

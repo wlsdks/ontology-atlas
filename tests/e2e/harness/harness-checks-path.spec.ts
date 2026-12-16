@@ -109,6 +109,21 @@ async function axeViolations(page: Page, selectors: string[]): Promise<string[]>
   }, selectors);
 }
 
+/** The gap a stage grid keeps between a row's cells (`CELL_GAP`, `gap-x-6`). */
+const CELL_GAP_PX = 24;
+
+/** This repository's Git hooks, workflows, check programs and scripts, as Checks reads them. */
+function repositoryFiles(): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const name of readdirSync(path.join(ROOT, ".githooks"))) files[`.githooks/${name}`] = readFileSync(path.join(ROOT, ".githooks", name), "utf8");
+  for (const name of readdirSync(path.join(ROOT, ".github/workflows")).filter((file) => /\.ya?ml$/.test(file))) {
+    files[`.github/workflows/${name}`] = readFileSync(path.join(ROOT, ".github/workflows", name), "utf8");
+  }
+  files[".github/check-programs.yml"] = readFileSync(path.join(ROOT, ".github/check-programs.yml"), "utf8");
+  files["package.json"] = readFileSync(path.join(ROOT, "package.json"), "utf8");
+  return files;
+}
+
 async function openChecks(page: Page, sourceOverrides: Record<string, string>) {
   await installHarnessRuntime(page, { sourceOverrides });
   return sourceOverrides;
@@ -118,22 +133,21 @@ const section = (page: Page) => page.locator('[data-testid="harness-section"][da
 const stage = (page: Page, id: string) => page.locator(`[role=tab][data-checks-stage="${id}"]`);
 const detail = (page: Page) => page.getByTestId("checks-detail");
 const dialog = (page: Page) => page.getByTestId("checks-detail-dialog");
+const inspector = (page: Page) => page.getByTestId("checks-inspector");
 
-/** Opens a row's detail with a click, checks the dialog holds it, then closes it with Escape. */
-async function openAndClose(page: Page, row: ReturnType<Page["locator"]>) {
+/** Selects a row with a click and checks the docked inspector shows it, with no dialog. */
+async function select(page: Page, row: ReturnType<Page["locator"]>) {
   await row.click();
-  await expect(dialog(page)).toBeVisible();
-  await expect(detail(page)).toHaveAttribute("data-checks-row-id", (await row.getAttribute("data-option-key"))!);
-  await page.keyboard.press("Escape");
+  await expect(row).toHaveAttribute("aria-current", "true");
+  await expect(inspector(page).getByTestId("checks-detail")).toHaveAttribute("data-checks-row-id", (await row.getAttribute("data-option-key"))!);
   await expect(dialog(page)).toHaveCount(0);
-  await expect(row).toBeFocused();
 }
 
 test.describe("harness checks path", () => {
   // The installed app's content security policy refuses the inline axe script the first test injects.
   test.use({ colorScheme: "dark", bypassCSP: true });
 
-  test("draws the path, opens every row and reads nothing new while Checks is drawn", async ({ page }) => {
+  test("draws the path, shows every row in the inspector and reads nothing new while Checks is drawn", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openChecks(page, SOURCE);
     await recordCommands(page);
@@ -149,12 +163,13 @@ test.describe("harness checks path", () => {
     await expect(stage(page, "pullRequest")).toHaveAttribute("aria-selected", "true");
     const rows = section(page).locator("[role=tabpanel] [data-option-key]");
     await expect(rows).toHaveCount(3);
-    for (const index of [0, 1, 2]) await openAndClose(page, rows.nth(index));
-    await rows.filter({ hasText: "Windows tests" }).focus();
-    await page.keyboard.press("Enter");
+    for (const index of [0, 1, 2]) await select(page, rows.nth(index));
+    await rows.first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(rows.nth(1)).toBeFocused();
+    await expect(detail(page)).toHaveAttribute("data-checks-row-id", (await rows.nth(1).getAttribute("data-option-key"))!);
+    await rows.filter({ hasText: "Windows tests" }).click();
     await expect(detail(page)).toContainText("Windows에서 실행되고");
-    await page.getByTestId("checks-detail-dialog").getByRole("button", { name: "닫기" }).click();
-    await expect(dialog(page)).toHaveCount(0);
     const after = await page.evaluate(() => (window as unknown as { __commands: string[] }).__commands.slice());
     expect(after.slice(before).filter((command) => !command.startsWith("plugin:event")), "Checks asks the app for nothing while it is drawn").toEqual([]);
 
@@ -204,13 +219,12 @@ test.describe("harness checks path", () => {
       expect(scroller, `${id}: the page scrolls sideways`).toBeLessThanOrEqual(0);
     }
     await stage(page, "pullRequest").click();
-    await section(page).locator("[role=tabpanel] [data-option-key]").first().click();
-    await expect(dialog(page)).toBeVisible();
-    const dialogSideways = await dialog(page).evaluate((root) =>
+    await select(page, section(page).locator("[role=tabpanel] [data-option-key]").first());
+    const inspectorSideways = await inspector(page).evaluate((root) =>
       [root, ...root.querySelectorAll("*")].filter((element) => element.scrollWidth > element.clientWidth + 1 && ["auto", "scroll", "visible"].includes(getComputedStyle(element).overflowX))
         .map((element) => `${element.tagName.toLowerCase()}.${(element.getAttribute("class") ?? "").slice(0, 60)} ${element.scrollWidth}/${element.clientWidth}`),
     );
-    expect(dialogSideways, "the dialog scrolls sideways").toEqual([]);
+    expect(inspectorSideways, "the inspector scrolls sideways").toEqual([]);
   });
 
   test("an unreadable workflow says so in place, and Read files again restores its jobs (criterion 7)", async ({ page }) => {
@@ -298,16 +312,38 @@ test.describe("harness checks path", () => {
     await expect(page.getByTestId("checks-push-last-header")).toContainText("feat/push-times");
   });
 
+  test("a row's name and what it runs keep a gap, and the band clips nothing, on every stage of this repository in both languages at 1200 and 1440", async ({ page }) => {
+    await openChecks(page, repositoryFiles());
+    await mountHarnessVault(page);
+    for (const locale of ["ko", "en"]) {
+      for (const [width, height] of [[1200, 760], [1440, 900]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`/${locale}/architecture/?view=checks`);
+        await expect(section(page)).toBeVisible({ timeout: 30_000 });
+        for (const id of ["edit", "commit", "push", "pullRequest", "merged"]) {
+          await stage(page, id).click();
+          await expect(section(page).locator(`[data-checks-stage="${id}"][aria-selected="true"]`)).toHaveCount(1);
+          const touching = await section(page).locator("[role=tabpanel] [data-option-key]").evaluateAll((rows, minGap) =>
+            rows.flatMap((row) => {
+              const cells = [...row.children].filter((cell) => cell.getBoundingClientRect().width > 0);
+              return cells.slice(1).flatMap((cell, index) => {
+                const before = cells[index]!.getBoundingClientRect();
+                const gap = cell.getBoundingClientRect().left - before.right;
+                return gap < minGap ? [`${row.getAttribute("data-option-key")}: ${Math.round(gap)}px`] : [];
+              });
+            }), CELL_GAP_PX);
+          expect(touching, `${locale} ${width} ${id}: cells closer than ${CELL_GAP_PX}px`).toEqual([]);
+          // The list pane scrolls; a child of it that clips its content must not shrink to the pane's height.
+          const clipped = await page.getByTestId("checks-path-band").evaluate((band) => band.scrollHeight - band.clientHeight);
+          expect(clipped, `${locale} ${width} ${id}: the band cuts its stages`).toBeLessThanOrEqual(0);
+        }
+      }
+    }
+  });
+
   test("captures every stage over this repository", async ({ page }) => {
     test.skip(!SHOTS, "captures only when CHECKS_PATH_SHOTS names a folder");
-    const files: Record<string, string> = {};
-    for (const name of readdirSync(path.join(ROOT, ".githooks"))) files[`.githooks/${name}`] = readFileSync(path.join(ROOT, ".githooks", name), "utf8");
-    for (const name of readdirSync(path.join(ROOT, ".github/workflows")).filter((file) => /\.ya?ml$/.test(file))) {
-      files[`.github/workflows/${name}`] = readFileSync(path.join(ROOT, ".github/workflows", name), "utf8");
-    }
-    files[".github/check-programs.yml"] = readFileSync(path.join(ROOT, ".github/check-programs.yml"), "utf8");
-    files["package.json"] = readFileSync(path.join(ROOT, "package.json"), "utf8");
-    await openChecks(page, files);
+    await openChecks(page, repositoryFiles());
     await mountHarnessVault(page);
     for (const locale of ["ko", "en"]) {
       for (const [width, height] of [[1440, 900], [1040, 720]] as const) {
@@ -319,22 +355,16 @@ test.describe("harness checks path", () => {
           await waitForAnimationsDone(page.locator("body"));
           await page.screenshot({ path: `${SHOTS}/${locale}-${id}-${width}.png` });
         }
-        await section(page).locator("[role=tabpanel] [data-option-key]").first().click();
-        await expect(dialog(page)).toBeVisible();
+        await select(page, section(page).locator("[role=tabpanel] [data-option-key]").first());
         await waitForAnimationsDone(page.locator("body"));
-        await page.screenshot({ path: `${SHOTS}/${locale}-merged-dialog-${width}.png` });
-        await page.keyboard.press("Escape");
+        await page.screenshot({ path: `${SHOTS}/${locale}-merged-detail-${width}.png` });
         await stage(page, "pullRequest").click();
-        await section(page).locator('[role=tabpanel] [data-option-key][data-checks-row="job"]').first().click();
-        await expect(dialog(page)).toBeVisible();
+        await select(page, section(page).locator('[role=tabpanel] [data-option-key][data-checks-row="job"]').first());
         await waitForAnimationsDone(page.locator("body"));
-        await page.screenshot({ path: `${SHOTS}/${locale}-pullRequest-dialog-${width}.png` });
-        await page.keyboard.press("Escape");
-        await section(page).locator('[data-checks-group="partlyLocal"] [data-option-key]').first().click();
-        await expect(dialog(page)).toBeVisible();
+        await page.screenshot({ path: `${SHOTS}/${locale}-pullRequest-detail-${width}.png` });
+        await select(page, section(page).locator('[data-checks-group="partlyLocal"] [data-option-key]').first());
         await waitForAnimationsDone(page.locator("body"));
-        await page.screenshot({ path: `${SHOTS}/${locale}-partlyLocal-dialog-${width}.png` });
-        await page.keyboard.press("Escape");
+        await page.screenshot({ path: `${SHOTS}/${locale}-partlyLocal-detail-${width}.png` });
       }
     }
   });

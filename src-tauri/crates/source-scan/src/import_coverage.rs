@@ -76,20 +76,23 @@ mod tests {
     #[test]
     fn the_sentence_about_unread_credential_files_appears_only_when_there_were_some() {
         let none = ImportCoverage::new(false, false, 0);
-        assert!(none
-            .limitations
-            .iter()
-            .all(|line| !line.contains("credential")));
+        assert!(
+            none.limitations
+                .iter()
+                .all(|line| !line.contains("credential"))
+        );
         let one = ImportCoverage::new(false, false, 1);
         let many = ImportCoverage::new(false, false, 3);
-        assert!(one
-            .limitations
-            .iter()
-            .any(|line| line.starts_with("1 source file named like a credential was not read")));
-        assert!(many
-            .limitations
-            .iter()
-            .any(|line| line.starts_with("3 source files named like a credential were not read")));
+        assert!(
+            one.limitations
+                .iter()
+                .any(|line| line.starts_with("1 source file named like a credential was not read"))
+        );
+        assert!(
+            many.limitations.iter().any(
+                |line| line.starts_with("3 source files named like a credential were not read")
+            )
+        );
         assert_eq!(one.limitations.len(), none.limitations.len() + 1);
     }
 }

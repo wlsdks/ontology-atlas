@@ -10,19 +10,19 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use name_match::wire::{self, Answer, Ask, NameList, PreparedSnapshot};
 use name_match::{
-    rank_project_matches_until, MatchField, ProjectMatchSource, SearchFilter, SearchPage,
-    SearchProject, Stopped,
+    MatchField, ProjectMatchSource, SearchFilter, SearchPage, SearchProject, Stopped,
+    rank_project_matches_until,
 };
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{InvokeBody, Request, Response};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::pool::{run_on, Pool};
+use super::OpenVaults;
+use super::pool::{Pool, run_on};
 use super::protocol::{OpenVaultError, RequestKind, RequestStamp};
 use super::requests::Cancellation;
 use super::snapshot::{GraphSnapshot, KindByName};
-use super::OpenVaults;
 
 /// The most rows one search reply carries, whatever the request asks.
 pub(crate) const SEARCH_LIMIT_MAX: u32 = 200;

@@ -10,17 +10,17 @@ use serde::Serialize;
 use source_reads::ReadsUnder;
 use vault_document::{Issue, LoadedDocument};
 
-use crate::ability_placement::{place_abilities, Placement};
-use crate::area_coverage::{measure_areas, AreaCoverage};
+use crate::ability_placement::{Placement, place_abilities};
+use crate::area_coverage::{AreaCoverage, measure_areas};
 use crate::capability_links::capability_links;
 use crate::finalize_depth::{
-    depth_from, file_lines_of, finalize_gate, BuildDepthInput, FinalizeBlock,
+    BuildDepthInput, FinalizeBlock, depth_from, file_lines_of, finalize_gate,
 };
-use crate::line_cites::{cited_lines_exist, line_cites, served_lines, CitedText};
+use crate::line_cites::{CitedText, cited_lines_exist, line_cites, served_lines};
 use crate::node_fields::{kind_of, node_path};
 use crate::not_mapped_lines::lines_to_keep;
 use crate::rule_without_read_lines::cited_lines_decide;
-use crate::survey_findings::{survey_findings, SurveyEvidence};
+use crate::survey_findings::{SurveyEvidence, survey_findings};
 
 /// Unplaced abilities one page lists.
 pub const UNPLACED_PAGE_ROWS: usize = 10;
@@ -263,14 +263,14 @@ fn map_next(coverage: &AreaCoverage<'_>) -> Vec<MapNext> {
             files: taken,
         });
     }
-    if batch.is_empty() {
-        if let Some(first) = coverage.not_mapped.first() {
-            batch.push(MapNext {
-                area: first.area.path.clone(),
-                uncovered: first.uncovered,
-                files: Vec::new(),
-            });
-        }
+    if batch.is_empty()
+        && let Some(first) = coverage.not_mapped.first()
+    {
+        batch.push(MapNext {
+            area: first.area.path.clone(),
+            uncovered: first.uncovered,
+            files: Vec::new(),
+        });
     }
     batch
 }

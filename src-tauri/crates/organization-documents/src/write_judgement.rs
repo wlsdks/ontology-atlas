@@ -12,14 +12,14 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde::Serialize;
 
-use crate::deliverable_file::{is_deliverable_path, mine_of, DELIVERABLES_DIR, MINE};
-use crate::document_judgement::{cited_sources, judge_document, Problem, MEASURE_REFUSALS};
-use crate::folder_read::{folder_types, FolderRead};
-use crate::order_judgement::{order_problems, WorkClaims};
-use crate::organization_document::{my_reading_of, OrganizationDocument, RawClaim};
+use crate::deliverable_file::{DELIVERABLES_DIR, MINE, is_deliverable_path, mine_of};
+use crate::document_judgement::{MEASURE_REFUSALS, Problem, cited_sources, judge_document};
+use crate::folder_read::{FolderRead, folder_types};
+use crate::order_judgement::{WorkClaims, order_problems};
+use crate::organization_document::{OrganizationDocument, RawClaim, my_reading_of};
 use crate::shape::{
-    type_of_document_slug, DocumentType, MeasureWord, JUDGED, ORGANIZATION_DIR, RULED_OUT, SAMPLE,
-    UNIT,
+    DocumentType, JUDGED, MeasureWord, ORGANIZATION_DIR, RULED_OUT, SAMPLE, UNIT,
+    type_of_document_slug,
 };
 use crate::source_text::SourceText;
 
@@ -132,7 +132,7 @@ pub fn judge_write(
             return WriteJudgement {
                 refused,
                 set_aside: vec![Problem::new(slug, "unreadable", reason.to_string())],
-            }
+            };
         }
     };
     let mut types = folder_types(
@@ -281,7 +281,9 @@ fn refused_unreadable(slug: &str, reason: &str) -> WriteJudgement {
         refused: vec![Problem::new(
             slug,
             "current-unreadable",
-            format!("the file on disk cannot be read, so its rulings and reading cannot be kept: {reason}"),
+            format!(
+                "the file on disk cannot be read, so its rulings and reading cannot be kept: {reason}"
+            ),
         )],
         set_aside: Vec::new(),
     }
@@ -299,7 +301,9 @@ mod tests {
         let ruling = ruled_out
             .map(|day| format!("    ruled_out: {day}\n"))
             .unwrap_or_default();
-        format!("---\ntype: decision\ntitle: Refunds\nsummary: Who approves.\nclaims:\n  - says: threshold\n    value: \"500\"\n    basis: seen\n    when: 2026-11-20\n{ruling}    source: {SOURCE}\n    quote: \"{quote}\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n{reading}")
+        format!(
+            "---\ntype: decision\ntitle: Refunds\nsummary: Who approves.\nclaims:\n  - says: threshold\n    value: \"500\"\n    basis: seen\n    when: 2026-11-20\n{ruling}    source: {SOURCE}\n    quote: \"{quote}\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n{reading}"
+        )
     }
 
     /// The codes refused, then the codes set aside.
@@ -452,7 +456,9 @@ mod tests {
     fn a_deliverable_write_that_changes_mine_is_refused_and_any_other_change_is_not() {
         const DELIVERABLE: &str = "deliverables/2026-11-25-weekly.md";
         let weekly = |line: &str, mine: &str| {
-            format!("---\ntype: weekly\ntitle: Week\nwritten: 2026-11-25\n---\n\n## Where things stand\n\n- {line}\n\n## Mine\n{mine}")
+            format!(
+                "---\ntype: weekly\ntitle: Week\nwritten: 2026-11-25\n---\n\n## Where things stand\n\n- {line}\n\n## Mine\n{mine}"
+            )
         };
         let on_disk = weekly("About 3,000 a month.", "Ask Dana first.\n");
         let judged = |text: &str, current: CurrentFile<'_>| codes(DELIVERABLE, text, current);
@@ -512,7 +518,9 @@ mod tests {
     fn a_reading_that_is_not_a_plain_number_is_refused_and_its_quote_off_by_a_word_is_set_aside() {
         const GOAL: &str = "organization/goals/faster.md";
         let goal = |value: &str, quote: &str| {
-            format!("---\ntype: goal\ntitle: Faster\nsummary: Sooner.\nclaims:\n  - says: reading\n    name: days to decide\n    value: \"{value}\"\n    basis: seen\n    when: 2026-11-20\n    source: {SOURCE}\n    quote: \"{quote}\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n")
+            format!(
+                "---\ntype: goal\ntitle: Faster\nsummary: Sooner.\nclaims:\n  - says: reading\n    name: days to decide\n    value: \"{value}\"\n    basis: seen\n    when: 2026-11-20\n    source: {SOURCE}\n    quote: \"{quote}\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n"
+            )
         };
         assert_eq!(
             codes(GOAL, &goal("14", "above 500"), CurrentFile::Absent),
@@ -537,10 +545,15 @@ mod tests {
     fn a_bad_measure_claim_already_on_disk_is_set_aside_and_one_the_write_brings_is_refused() {
         const GOAL: &str = "organization/goals/faster.md";
         let reading = |value: &str| {
-            format!("  - says: reading\n    name: days to decide\n    value: \"{value}\"\n    basis: seen\n    when: 2026-11-20\n    source: {SOURCE}\n    quote: \"above 500\"\n")
+            format!(
+                "  - says: reading\n    name: days to decide\n    value: \"{value}\"\n    basis: seen\n    when: 2026-11-20\n    source: {SOURCE}\n    quote: \"above 500\"\n"
+            )
         };
         let goal = |claims: &[String]| {
-            format!("---\ntype: goal\ntitle: Faster\nsummary: Sooner.\nclaims:\n{}---\n\n## Summary\n\n## Open questions\n\n## My reading\n", claims.concat())
+            format!(
+                "---\ntype: goal\ntitle: Faster\nsummary: Sooner.\nclaims:\n{}---\n\n## Summary\n\n## Open questions\n\n## My reading\n",
+                claims.concat()
+            )
         };
         let on_disk = goal(&[reading("about 14")]);
         let added = goal(&[reading("about 14"), reading("12")]);
@@ -580,7 +593,9 @@ mod tests {
     fn a_measure_key_written_empty_is_set_aside_as_an_empty_since_is_and_a_bad_one_refused() {
         const GOAL: &str = "organization/goals/faster.md";
         let goal = |says: &str, value: &str, extra: &str| {
-            format!("---\ntype: goal\ntitle: Faster\nsummary: Sooner.\nclaims:\n  - says: {says}\n    name: days to decide\n    value: \"{value}\"\n{extra}    basis: seen\n    when: 2026-11-20\n    source: {SOURCE}\n    quote: \"above 500\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n")
+            format!(
+                "---\ntype: goal\ntitle: Faster\nsummary: Sooner.\nclaims:\n  - says: {says}\n    name: days to decide\n    value: \"{value}\"\n{extra}    basis: seen\n    when: 2026-11-20\n    source: {SOURCE}\n    quote: \"above 500\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n"
+            )
         };
         let set_aside = |code: &str| (Vec::<String>::new(), vec![code.to_string()]);
         let refused = |code: &str| (vec![code.to_string()], Vec::<String>::new());
@@ -678,10 +693,14 @@ mod tests {
             } else {
                 format!("claims:\n{}", claims.concat())
             };
-            format!("---\ntype: work\ntitle: T\nsummary: S.\n{listed}---\n\n## Summary\n\n## Open questions\n\n## My reading\n")
+            format!(
+                "---\ntype: work\ntitle: T\nsummary: S.\n{listed}---\n\n## Summary\n\n## Open questions\n\n## My reading\n"
+            )
         };
         let link = |says: &str, to: &str| {
-            format!("  - says: {says}\n    to: organization/work/{to}\n    basis: written\n    when: 2025-06-01\n    source: {SOURCE}\n    quote: \"above 500\"\n")
+            format!(
+                "  - says: {says}\n    to: organization/work/{to}\n    basis: written\n    when: 2025-06-01\n    source: {SOURCE}\n    quote: \"above 500\"\n"
+            )
         };
         let documents = [
             ("claims", work(&[])),

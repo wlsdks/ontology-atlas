@@ -5,10 +5,10 @@
 use confined_files::VaultRoot;
 use serde::Serialize;
 
-use crate::judge::{judge, Automation};
-use crate::layout_order::{layout_order, LayoutOrder};
+use crate::judge::{Automation, judge};
+use crate::layout_order::{LayoutOrder, layout_order};
 use crate::refusal::{Refusal, Unreadable};
-use crate::sentence::{sentence_parts, SentenceParts};
+use crate::sentence::{SentenceParts, sentence_parts};
 use crate::values::FolderKind;
 
 /// The folder at the root of an opened folder that holds its automations.

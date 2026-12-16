@@ -157,12 +157,12 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src/views/home/ui/HomePage.tsx` | Composes typed domain controllers and surface components. `home/model/use-topology-*` owns graph projection, route/index navigation, authoring, source actions, selection, keyboard/tour state, and review actions; ACP hooks own startup and session orchestration. `TopologyCommandChrome`, `TopologyCanvasSurface`, `TopologyIndexSlot`, `TopologyInspectorSurfaces`, `TopologyAgentDock`, and overlay components own their respective JSX. |
 | `src/widgets/ontology-map/ui/loop/use-topology-loop.ts` | Wires camera, world, realm, interaction, and presentation state to their lifecycle hooks. Ordered frame stages own dome projection (Neural's view), world motion, physics/camera, clusters, realms, reveal, visual state, and rendering; the light stage (`light/`) prepares before the presentation stage and renders after it on its own WebGL2 canvas, which draws light only, in Flat, for an event; Neural's stage (`neural-gl/`) hands the frame's `NeuralFrame` to a three.js painter loaded on first entry to Neural, or leaves it to the canvas painter. The frame scheduler owns request/cancel, idle/yield decisions, and context recovery. Stage factories capture stable dependencies once per effect and reuse frame result objects. Viewport lifecycle and opt-in instrumentation remain separate. |
 | `src/widgets/ontology-map/dial/` | The Flat dial hosts the Flat overview, whose full map `flat-graph/` paints through `DialScene.graph`: the dial model and its per-direction domain counts, rings by dependents, order and spatial memory, layout, links and stubs, labels, ledger, placement, fit, picking and the light source; `frame/` turns the world-space scene into pooled marks per frame and paints them. It owns Flat's paint only with no realm, lens, edge (`frame/frame.ts`); otherwise the Flat pass draws on the dial's positions. |
-| `src/widgets/ontology-map/flat-graph/` | The full Flat map as an attention-lit force graph: deterministic ForceAtlas2 layout (`layout.ts`), in-session memory settled once per read (`scene.ts`), attention and its crossfade (`attention.ts`), name admission per zoom step (`names.ts`, its parts in `names/`: the sides a name may take, title blocks, lit-line and zoom-step geometry, candidate order and the admission itself), and the frame painter with pooled marks (`frame.ts`, its parts in `frame/`: shared frame state, star placement and pushes, name planning, the plan, paint and probes). The dial's world, picking and probes host it through `DialScene.graph`; scoped realms still use `dial/branches/`. |
+| `src/widgets/ontology-map/flat-graph/` | The full Flat map as an attention-lit force graph: the layout request built from the model about to be drawn and its reply read back (`flat-layout-request.ts`; the Rust `map-layout` crate places every concept), in-session memory settled once per read, whose pins travel in the next request (`scene.ts`), attention and its crossfade (`attention.ts`), name admission per zoom step (`names.ts`, its parts in `names/`: the sides a name may take, title blocks, lit-line and zoom-step geometry, candidate order and the admission itself), and the frame painter with pooled marks (`frame.ts`, its parts in `frame/`: shared frame state, star placement and pushes, name planning, the plan, paint and probes). The dial's world, picking and probes host it through `DialScene.graph`; scoped realms still use `dial/branches/`. |
 | `src/widgets/organization-map/` | The second canvas-2D painter, for an organization folder's documents only; it imports nothing from `ontology-map/` and lays out nothing. `model/` holds the node outline shared by paint and hit test (`node-shape.ts`, `hit-test.ts`), the basis stroke, placement that never moves a shown node, drag and tug offsets on the shared springs (`node-motion.ts`), focus easing and stub angles, the camera's geometry, title admission and a frame loop that sleeps at rest; `ui/` paints from `--organization-map-*` and wires pointer, wheel, pinch and keys from `shared/lib/map-canvas/`. |
 | `src/widgets/ontology-map/ui/OntologyTreeMap.tsx` | The 3D view, a canvas of its own beside the hex board and outside the flat engine's loop. `model/tree-view/` turns nodes and edges into a preorder tree with bounded fan-out (`tree-model.ts`), places it once per graph (`tree-layout.ts`), fits one scale to the shape the tree sweeps through a turn (`tree-camera.ts`), cuts each frame to a mark budget nearest first (`tree-detail.ts`), and places names (`tree-names.ts`); `tree-view/tree-paint.ts` paints the frame from `tokens/read-tree-tokens.ts`; `ui/tree-view/` owns the pose, input, keyboard and the frame loop, which runs only while something changes. |
 | `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
 | `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. |
-| `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file and process access. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate: system calls no safe crate in the graph wraps, each behind a safe function; `app-unsafe-confined.contract.test.ts` fails on `unsafe` anywhere else. |
+| `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file and process access. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file whatever its `cfg`, so neither an `allow` nor a platform hides one. |
 | `src-tauri/crates/automation-flow/` | An automation as a Markdown file (`automations/<name>.md` at a folder's root): `file_read.rs` reads the frontmatter's blocks and lines and the body's `## <id>` instructions, `judge.rs` is the one judge every writer passes and answers the automation or refusals that name the block and field, `layout_order.rs` and `sentence.rs` give the screen layers and the parts of its sentence as data, `file_write.rs` writes the one canonical form. `ready_made.rs` holds the organization folder's six ready-made automations in English and in Korean, built in from `templates/organization/automations/` and `templates/organization/ko/automations/`. The app's commands in `src-tauri/src/automations.rs` list the opened folder's files, list the ready-made ones and add one by name; an organization folder's Automations screen (`src/views/automations/ui/organization/`) draws them through `src/shared/lib/automations/`. Nothing runs an automation yet. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
@@ -222,15 +222,21 @@ to the crates the MCP server uses and to two new ones, `map-layout` and
 and deletes each TypeScript copy as it moves (decision
 `docs/records/decisions/2026-11-29-app-logic-in-rust-70acd733-6536-4bc6-9547-7b13aa167f38.md`).
 
-The Flat map still lays out in TypeScript (`flat-graph/layout.ts`). Its Rust
-replacement is built and tested but no screen calls it yet:
-`open_vault_layout` takes the model about to be drawn, its measured title
-blocks and its pins as bytes, and `map_layout::wire::answer` replies with every
-position, cluster and fitted scale. The model, the title rules and the drag
-relaxation stay in TypeScript. Outside the app, the `site-data` program answers
-the same requests through the same entry point, and measures title widths
-from the font the site ships (`node scripts/packaging/build-site-data.mjs`
-builds it; the installed app never runs it).
+The Flat map lays out in Rust. The world build makes the model about to be
+drawn, its measured title blocks and its pins in TypeScript, then awaits
+`open_vault_layout` through one client per window
+(`src/shared/lib/open-vault/flat-layout-client.ts`: numbered requests, the
+newest wins, one shared reply per picture, so the morph into Flat and the map
+never ask twice); `map_layout::wire::answer` replies with every position,
+cluster and fitted scale. The previous map stays drawn while Rust works; a
+failed or timed-out arrangement keeps it and offers Arrange again. The drag
+relaxation stays in TypeScript, on graphology, until the other layouts move.
+Outside the app, the `site-data` program answers the same requests through the
+same entry point and measures title widths from the font the site ships: it
+writes `/sample`'s committed positions (`pnpm sample:layout`), so the website
+runs no layout code, and answers the faked app runtime and the unit tests
+(`node scripts/packaging/build-site-data.mjs` builds it; the installed app
+never runs it).
 
 ### Core architecture (planned)
 
@@ -293,6 +299,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |
 | `document-absorption` | rule | library | `src-tauri/crates/document-absorption` |
+| `map-analysis-record` | rule | record | `src-tauri/crates/map-analysis-record` |
 | `map-layout` | rule | vault | `src-tauri/crates/map-layout` |
 | `meaning-findings` | rule | connected-source | `src-tauri/crates/meaning-findings` |
 | `name-match` | rule | vault | `src-tauri/crates/name-match` |
@@ -392,7 +399,11 @@ open folder's index, or every folder's when none is open.
 The folder watcher, the slow poll and vault open each start a stamp pass on a
 background thread. A schema version that differs in either direction
 discards the index and rebuilds it; a damaged file is set aside and
-rebuilt while the session continues from the vault files. The file uses WAL,
+rebuilt while the session continues from the vault files. A pass sends the
+folder's status on `vault-index-updated` as it starts, at most every 400 ms
+while its progress moves, after it changed rows (`changed`, so an open query
+asks again) and when it ends, each only when something moved; a screen reads
+`vault_index_status` once and takes the rest from there. The file uses WAL,
 so the app and another process can read at the same time. Settings › Privacy ·
 data shows the size, deletes the index and can turn it off.
 
@@ -645,7 +656,7 @@ desktop-only ability. The canonical roster is the bridge table in
 | Harness source read | `src/shared/lib/project-source/tauri-harness-source.ts`, `src-tauri/src/harness_source/` | Reads the dot directories where a harness lives |
 | Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts` | Keeps API keys in the OS credential store |
-| LLM calls | `src/shared/lib/llm-connection/tauri-llm.ts` | Sends a call from Rust, after the audit line is written |
+| LLM calls | `src/shared/lib/llm-connection/tauri-llm.ts`, `src-tauri/src/llm/agent_turn/` | Rust composes the request, writes the audit line, then sends; the agent's turn runs in Rust, and the WebView answers its gates and applies held writes by id |
 | In-app agent runtime (ACP) | `src/shared/lib/agent-chat/tauri-acp.ts` | Spawns the agent process |
 | Connector discovery | `src/shared/lib/connectors/tauri-connectors.ts` | Reads the person's own agent config files; adding one by hand also works |
 | Connector secrets | `src/shared/lib/connectors/tauri-connector-secrets.ts` | Keeps a connector token in the keychain |
@@ -686,9 +697,9 @@ waiting in a backlog.
 **What "the same data" actually guarantees.** The folder on disk is the single
 source of truth. The app opens it through an absolute path, and MCP agents read
 the same folder through the filesystem. They cannot end up reading the same
-file differently, because one contract test runs the same file through every
-parser (the screens, the document-patch codec, the scripts and the server's Rust
-reader) and the schema is written in exactly one place,
+file differently, because one fixture runs through every parser (the screens',
+the codec the document-patch preview and the scripts share, and the server's
+Rust reader) and the schema is written in exactly one place,
 `src-tauri/crates/vault-document/src/schema.rs`. Anything that has to pass
 between programs is written **inside the vault** as plain text —
 `.ontology-atlas/activity.jsonl`, `map-analysis.jsonl` (the MCP server's
@@ -1024,8 +1035,8 @@ compiler requires UID validity and uniqueness,
 includes UID and merge-owned `merged_uids` in the semantic hash, and exposes
 `uidToSlug`, `slugToUid`, and `mergedUidToSlug`. Compiled nodes and agent-facing
 node summaries carry both values. Relations, adjacency maps, edge endpoints,
-URLs, and canvas IDs remain slug-based; exact MCP identity lookup and interop
-exports use UID. JSON-LD/GraphML serialize identity as `urn:uuid:<uid>`.
+URLs, and canvas IDs remain slug-based; exact MCP identity lookup uses UID, and
+an ontology block names a node as `urn:uuid:<uid>`.
 Rename/reclassify preserve UID; merge preserves the survivor and absorbs source
 identity history. Invalid identity aborts compilation rather than producing a
 partial artifact.

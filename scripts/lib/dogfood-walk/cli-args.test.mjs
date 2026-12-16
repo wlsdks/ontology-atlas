@@ -15,7 +15,7 @@ const ROOT_PKG = JSON.parse(readFileSync("package.json", "utf-8"));
 
 describe("dogfood walk command line", () => {
   it("parses the dogfood timeout as a strict positive integer", () => {
-    assert.equal(parseDogfoodTimeoutMs(undefined), 5000);
+    assert.equal(parseDogfoodTimeoutMs(undefined), 30_000);
     assert.equal(parseDogfoodTimeoutMs("12000"), 12000);
     assert.equal(parseDogfoodTimeoutMs("1000ms"), false);
     assert.equal(parseDogfoodTimeoutMs("0"), false);

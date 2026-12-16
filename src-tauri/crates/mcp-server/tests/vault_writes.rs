@@ -2,7 +2,7 @@
 //! bytes and answers a write leaves. The oracle comparison against the script server is the
 //! differential corpus; these tests hold what no corpus case can state without the other server.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests start the program and plant and read the files a write leaves"
@@ -13,7 +13,7 @@ mod support;
 use std::time::Duration;
 
 use serde_json::Value;
-use support::{call, request, Live, INITIALIZED};
+use support::{INITIALIZED, Live, call, request};
 
 const WAIT: Duration = Duration::from_secs(10);
 
@@ -79,6 +79,31 @@ impl Vault {
 
     fn file(&self, relative: &str) -> Option<String> {
         std::fs::read_to_string(self.on_disk(relative)).ok()
+    }
+
+    /// Writes `text` and sets the file's time back: an edit inside the grain of the clock that
+    /// stamps files (about 16 ms on Windows, one tick elsewhere), which keeps the time a reader saw.
+    fn rewrite_keeping_its_time(&self, relative: &str, text: &str) {
+        let path = self.on_disk(relative);
+        let modified = std::fs::metadata(&path)
+            .and_then(|metadata| metadata.modified())
+            .expect("the file's time");
+        std::fs::write(&path, text).expect("the rewrite");
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(modified))
+            .expect("the file's time set back");
+        let now = std::fs::metadata(&path).and_then(|metadata| metadata.modified());
+        assert_eq!(now.ok(), Some(modified), "the time did not stay");
+    }
+
+    /// The `mtime` an answer gave for `slug` at `pointer`, as the number to send back.
+    fn served_mtime(answer: &Value, pointer: &str) -> f64 {
+        answer
+            .pointer(pointer)
+            .and_then(Value::as_f64)
+            .expect("an mtime")
     }
 }
 
@@ -170,7 +195,10 @@ fn a_rename_moves_the_file_and_every_reference_to_it_and_answers_with_the_keys_t
 fn a_file_that_already_has_a_device_name_is_still_a_referrer_and_can_be_renamed_and_deleted() {
     let mut vault = Vault::start();
     let referrer = |slug: &str| {
-        format!("---\nuid: 33333333-3333-4333-8333-33333333333{}\nslug: {slug}\nkind: document\ntitle: T\nrelates: [notes]\n---\n\nBody.\n", slug.len())
+        format!(
+            "---\nuid: 33333333-3333-4333-8333-33333333333{}\nslug: {slug}\nkind: document\ntitle: T\nrelates: [notes]\n---\n\nBody.\n",
+            slug.len()
+        )
     };
     vault.plant("aux.md", &referrer("aux"));
     vault.plant("con.md", &referrer("con"));
@@ -186,9 +214,11 @@ fn a_file_that_already_has_a_device_name_is_still_a_referrer_and_can_be_renamed_
         .filter_map(|update| update["slug"].as_str())
         .collect();
     assert!(updated.contains(&"aux"), "{renamed}");
-    assert!(vault
-        .file("aux.md")
-        .is_some_and(|text| text.contains("relates: [minutes]")));
+    assert!(
+        vault
+            .file("aux.md")
+            .is_some_and(|text| text.contains("relates: [minutes]"))
+    );
     assert_eq!(
         vault.call(
             "rename_concept",
@@ -318,10 +348,101 @@ fn a_stale_expected_mtime_refuses_the_write_and_says_how_to_recover() {
         r#"{"slug":"notes","body":"new","expected_mtime":5}"#,
     );
     assert_eq!(answer["errorCode"], "vault_conflict");
-    assert!(answer["error"]
-        .as_str()
-        .is_some_and(|text| text.ends_with("Re-read the doc with get_concepts to get the current expected_mtime, then retry the write.")));
+    assert!(answer["error"].as_str().is_some_and(|text| text.ends_with(
+        "Re-read the doc with get_concepts to get the current expected_mtime, then retry the write."
+    )));
     assert_eq!(vault.file("notes.md").as_deref(), Some(NOTES));
+}
+
+/// The time a read gave cannot tell an edit made inside the same tick: the bytes it gave them with
+/// can, so a body replacement made from that read never erases the edit.
+#[test]
+fn a_patch_from_a_read_is_refused_when_the_file_was_rewritten_keeping_its_time() {
+    let mut vault = Vault::start();
+    let read = vault.call("get_concepts", r#"{"slugs":["notes"]}"#);
+    let mtime = Vault::served_mtime(&read, "/concepts/0/mtime");
+    let edited = NOTES.replace("Body of the notes.", "A person's edit.");
+    vault.rewrite_keeping_its_time("notes.md", &edited);
+
+    let answer = vault.call(
+        "patch_concept",
+        &format!(r#"{{"slug":"notes","body":"The agent's body.","expected_mtime":{mtime}}}"#),
+    );
+    assert_eq!(answer["errorCode"], "vault_conflict");
+    assert_eq!(vault.file("notes.md").as_deref(), Some(edited.as_str()));
+
+    let listed = vault.call("list_concepts", r#"{}"#);
+    let row = listed["nodes"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["slug"] == "other"))
+        .expect("the other node listed");
+    let mtime = Vault::served_mtime(row, "/mtime");
+    let edited_other = OTHER.replace("Links to", "A person links to");
+    vault.rewrite_keeping_its_time("other.md", &edited_other);
+    let answer = vault.call(
+        "delete_concept",
+        &format!(r#"{{"slug":"other","confirm":true,"force":true,"expected_mtime":{mtime}}}"#),
+    );
+    assert_eq!(answer["errorCode"], "vault_conflict");
+    assert_eq!(
+        vault.file("other.md").as_deref(),
+        Some(edited_other.as_str())
+    );
+}
+
+/// A write's answer gives a time too, so the bytes it wrote are what a later write is checked against.
+#[test]
+fn a_patch_after_a_write_is_refused_when_the_file_was_rewritten_keeping_its_time() {
+    let mut vault = Vault::start();
+    let first = vault.call(
+        "patch_concept",
+        r#"{"slug":"notes","body":"The agent's first body."}"#,
+    );
+    assert_eq!(first["ok"], true, "{first}");
+    let mtime = Vault::served_mtime(&first, "/mtime");
+    let edited = vault
+        .file("notes.md")
+        .expect("the written file")
+        .replace("The agent's first body.", "A person's edit.");
+    vault.rewrite_keeping_its_time("notes.md", &edited);
+
+    let answer = vault.call(
+        "patch_concept",
+        &format!(
+            r#"{{"slug":"notes","body":"The agent's second body.","expected_mtime":{mtime}}}"#
+        ),
+    );
+    assert_eq!(answer["errorCode"], "vault_conflict");
+    assert_eq!(vault.file("notes.md").as_deref(), Some(edited.as_str()));
+}
+
+/// The rule refuses only another version: the bytes a read gave, written again at the same time,
+/// and a write's own answer both let the next write through.
+#[test]
+fn a_patch_from_the_version_it_was_given_goes_through() {
+    let mut vault = Vault::start();
+    let read = vault.call("get_concepts", r#"{"slugs":["notes"]}"#);
+    let mtime = Vault::served_mtime(&read, "/concepts/0/mtime");
+    vault.rewrite_keeping_its_time("notes.md", NOTES);
+
+    let first = vault.call(
+        "patch_concept",
+        &format!(r#"{{"slug":"notes","body":"First.","expected_mtime":{mtime}}}"#),
+    );
+    assert_eq!(first["ok"], true, "{first}");
+    let mtime = Vault::served_mtime(&first, "/mtime");
+    let second = vault.call(
+        "patch_concept",
+        &format!(
+            r#"{{"slug":"notes","frontmatter":{{"description":"Kept."}},"expected_mtime":{mtime}}}"#
+        ),
+    );
+    assert_eq!(second["ok"], true, "{second}");
+    assert!(
+        vault
+            .file("notes.md")
+            .is_some_and(|text| text.contains("First.") && text.contains("description: Kept."))
+    );
 }
 
 #[test]
@@ -357,9 +478,11 @@ fn a_delete_is_refused_while_a_reference_could_mean_the_node() {
         r#"{"slug":"capabilities/x","confirm":true}"#,
     );
     assert_eq!(answer["ok"], false);
-    assert!(answer["error"]
-        .as_str()
-        .is_some_and(|text| text.starts_with("Refusing to delete: 1 backlinks point here: other")));
+    assert!(
+        answer["error"].as_str().is_some_and(
+            |text| text.starts_with("Refusing to delete: 1 backlinks point here: other")
+        )
+    );
     assert!(vault.file("capabilities/x.md").is_some());
 }
 
@@ -474,4 +597,376 @@ fn no_write_tool_creates_changes_renames_or_deletes_an_organization_document_or_
         r#"{"slug":"notes","body":"Still written."}"#,
     );
     assert_eq!(concept["ok"], true, "{concept}");
+}
+
+/// The vault format holds a list of texts and a map of scalars, nothing deeper, and a `null` is the
+/// absence of a key: a value it cannot read back as sent is refused before any byte is written.
+#[test]
+fn a_frontmatter_value_the_vault_format_cannot_read_back_is_refused_and_nothing_is_written() {
+    let mut vault = Vault::start();
+    for frontmatter in [
+        r#"{"weird":{"a":{"b":[1,{"c":null}]}}}"#,
+        r#"{"weird":[1,{"c":2}]}"#,
+        r#"{"weird":[["a"]]}"#,
+        r#"{"weird":{"a":["b"]}}"#,
+        r#"{"weird":{"a":null}}"#,
+        r#"{"weird":["a",null]}"#,
+    ] {
+        for arguments in [
+            format!(r#"{{"slug":"notes","frontmatter":{frontmatter}}}"#),
+            format!(r#"{{"patches":[{{"slug":"notes","frontmatter":{frontmatter}}}]}}"#),
+        ] {
+            let answer = vault.call("patch_concept", &arguments);
+            assert_eq!(
+                answer["errorCode"], "invalid_arguments",
+                "{arguments}: {answer}"
+            );
+            assert!(
+                answer["error"]
+                    .as_str()
+                    .is_some_and(|text| text.starts_with("frontmatter.weird")),
+                "{arguments}: {answer}"
+            );
+        }
+    }
+    assert_eq!(vault.file("notes.md").as_deref(), Some(NOTES));
+    let flat = vault.call(
+        "patch_concept",
+        r#"{"slug":"notes","frontmatter":{"weird":{"a":"b","n":2},"tags":["x","y"]}}"#,
+    );
+    assert_eq!(flat["ok"], true, "{flat}");
+}
+
+/// A line indented under a key belongs to that key's value, so a patch of a top-level key lands
+/// on the line a read answers with, even in a file whose block lists repeat the key's name or
+/// whose keys are all indented: the read shows the new value and every other key as it was.
+#[test]
+fn a_patch_reads_back_as_made_when_nested_lines_repeat_its_key() {
+    const FOLLOW_UP: &str =
+        include_str!("../../../../templates/organization/ko/automations/promise-follow-up.md");
+    let follow_up = FOLLOW_UP.replacen(
+        "---\n",
+        "---\nuid: 66666666-6666-4666-8666-666666666666\n",
+        1,
+    );
+    let nested_domain = "---\nuid: 77777777-7777-4777-8777-777777777777\nslug: capabilities/a\nkind: capability\ntitle: A\ndomain: domains/d\nsteps:\n  - id: x\n    domain: domains/zzz\n---\n\nbody\n";
+    let all_indented = "---\n  uid: 88888888-8888-4888-8888-888888888888\n  slug: capabilities/b\n  kind: capability\n  title: Indented\n  description: Old\n---\n\nbody\n";
+    let nested_first = "---\nuid: 99999999-9999-4999-8999-999999999999\nslug: capabilities/c\nkind: capability\ntitle: C\nsteps:\n  - id: x\n    description: Nested\ndescription: Top\n---\n\nbody\n";
+    let mut vault = Vault::start();
+    vault.plant("automations/promise-follow-up.md", &follow_up);
+    vault.plant("capabilities/a.md", nested_domain);
+    vault.plant("capabilities/b.md", all_indented);
+    vault.plant("capabilities/c.md", nested_first);
+    for (slug, frontmatter, key, expected) in [
+        (
+            "automations/promise-follow-up",
+            r#"{"title":"Renamed"}"#,
+            "title",
+            Some("Renamed"),
+        ),
+        (
+            "automations/promise-follow-up",
+            r#"{"when":"weekly"}"#,
+            "when",
+            Some("weekly"),
+        ),
+        (
+            "automations/promise-follow-up",
+            r#"{"days":null}"#,
+            "days",
+            None,
+        ),
+        ("capabilities/a", r#"{"domain":null}"#, "domain", None),
+        (
+            "capabilities/b",
+            r#"{"description":null}"#,
+            "description",
+            None,
+        ),
+        (
+            "capabilities/b",
+            r#"{"description":"New"}"#,
+            "description",
+            Some("New"),
+        ),
+        (
+            "capabilities/c",
+            r#"{"description":null}"#,
+            "description",
+            None,
+        ),
+        (
+            "capabilities/c",
+            r#"{"description":"Renamed"}"#,
+            "description",
+            Some("Renamed"),
+        ),
+    ] {
+        let read = |vault: &mut Vault| {
+            let answer = vault.call("get_concepts", &format!(r#"{{"slugs":["{slug}"]}}"#));
+            answer
+                .pointer("/concepts/0/frontmatter")
+                .cloned()
+                .unwrap_or_else(|| panic!("{slug} reads: {answer}"))
+        };
+        let mut before = read(&mut vault);
+        let answer = vault.call(
+            "patch_concept",
+            &format!(r#"{{"slug":"{slug}","frontmatter":{frontmatter}}}"#),
+        );
+        assert_eq!(answer["ok"], true, "{frontmatter}: {answer}");
+        let mut after = read(&mut vault);
+        assert_eq!(
+            after.get(key),
+            expected.map(Value::from).as_ref(),
+            "{slug} {frontmatter}: {after}"
+        );
+        for side in [&mut before, &mut after] {
+            if let Some(fields) = side.as_object_mut() {
+                fields.remove(key);
+            }
+        }
+        assert_eq!(after, before, "{slug} {frontmatter} changed another key");
+    }
+    let follow_up = vault
+        .file("automations/promise-follow-up.md")
+        .unwrap_or_default();
+    assert!(
+        follow_up.contains("    title: 짧은 알림 쓰기\n    result: text\n")
+            && follow_up.contains("    when: promise-nears-due\n    days: 2\n"),
+        "the nested lines stay: {follow_up}"
+    );
+}
+
+fn capability(uid: &str, slug: &str, body: &str) -> String {
+    format!(
+        "---\nuid: {uid}\nslug: {slug}\nkind: capability\ntitle: X\ndomain: domains/d\n---\n\n{body}"
+    )
+}
+
+/// A delete and a merge answer with the whole body they removed, so `add_concepts` can put the node
+/// back; past the single-call body cap the answer says what it left out.
+#[test]
+fn a_delete_and_a_merge_give_back_the_whole_body_they_removed() {
+    let body = format!(
+        "First paragraph.\n\n## Includes\n\n- {}\n\n## Uncertainty\n\n- last line\n",
+        "long ".repeat(80)
+    );
+    let mut vault = Vault::start();
+    vault.plant(
+        "capabilities/a.md",
+        &capability(
+            "77777777-7777-4777-8777-777777777777",
+            "capabilities/a",
+            &body,
+        ),
+    );
+    vault.plant(
+        "capabilities/b.md",
+        &capability(
+            "88888888-8888-4888-8888-888888888888",
+            "capabilities/b",
+            &body,
+        ),
+    );
+    vault.plant(
+        "capabilities/c.md",
+        &capability(
+            "99999999-9999-4999-8999-999999999999",
+            "capabilities/c",
+            "c\n",
+        ),
+    );
+    let deleted = vault.call(
+        "delete_concept",
+        r#"{"slug":"capabilities/a","confirm":true}"#,
+    );
+    assert_eq!(deleted["ok"], true, "{deleted}");
+    // The body as `get_concepts` gives it: the text after the closing fence.
+    let read_body = format!("\n{body}");
+    assert_eq!(deleted["captured"]["body"], read_body.as_str());
+    assert_eq!(deleted["captured"]["bodyExcerpt"], "First paragraph.");
+    assert_eq!(deleted["captured"]["bodyInfo"]["truncated"], false);
+    for confirm in [false, true] {
+        let merged = vault.call(
+            "merge_concepts",
+            &format!(
+                r#"{{"fromSlug":"capabilities/b","intoSlug":"capabilities/c","confirm":{confirm}}}"#
+            ),
+        );
+        assert_eq!(
+            merged["capturedFrom"]["body"],
+            read_body.as_str(),
+            "{merged}"
+        );
+        assert_eq!(merged["capturedFrom"]["bodyExcerpt"], "First paragraph.");
+    }
+
+    let huge = "x".repeat(40_010);
+    vault.plant(
+        "capabilities/huge.md",
+        &capability(
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "capabilities/huge",
+            &huge,
+        ),
+    );
+    let deleted = vault.call(
+        "delete_concept",
+        r#"{"slug":"capabilities/huge","confirm":true}"#,
+    );
+    let captured = &deleted["captured"];
+    assert_eq!(captured["body"].as_str().map(str::len), Some(40_000));
+    assert_eq!(captured["bodyInfo"]["truncated"], true);
+    assert_eq!(captured["bodyInfo"]["omittedChars"], 11);
+    assert!(captured["bodyInfo"]["hint"].is_string(), "{captured}");
+}
+
+/// Every file under the vault with its bytes and time, in path order.
+fn snapshot(root: &std::path::Path) -> Vec<(String, Vec<u8>, std::time::SystemTime)> {
+    let mut files = Vec::new();
+    let mut folders = vec![root.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).expect("a folder").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                let metadata = std::fs::metadata(&path).expect("metadata");
+                files.push((
+                    path.to_string_lossy().into_owned(),
+                    std::fs::read(&path).expect("bytes"),
+                    metadata.modified().expect("a time"),
+                ));
+            }
+        }
+    }
+    files.sort_by(|left, right| left.0.cmp(&right.0));
+    files
+}
+
+/// A patch that leaves every byte as it is writes nothing: no new file time, no activity line, and
+/// `changed: false`, so another agent's `expected_mtime` stays good.
+#[test]
+fn a_patch_that_changes_nothing_writes_nothing_and_says_so() {
+    let mut vault = Vault::start();
+    let first = vault.call(
+        "patch_concept",
+        r#"{"slug":"notes","frontmatter":{"description":"Held."}}"#,
+    );
+    assert_eq!(first["changed"], true, "{first}");
+    let before = snapshot(vault.folder.path());
+    std::thread::sleep(Duration::from_millis(20));
+    for arguments in [
+        r#"{"slug":"notes","frontmatter":{"description":"Held."}}"#,
+        r#"{"slug":"notes","frontmatter":{"relates":["other"]},"body":"Body of the notes.\r\n"}"#,
+    ] {
+        let again = vault.call("patch_concept", arguments);
+        assert_eq!(again["ok"], true, "{again}");
+        assert_eq!(again["changed"], false, "{arguments}: {again}");
+        assert_eq!(again["mtime"], first["mtime"], "{again}");
+        assert_eq!(snapshot(vault.folder.path()), before, "{arguments}");
+    }
+}
+
+/// In a `patches` batch a patch that leaves every byte is not written: its row says
+/// `changed: false` with the file's own time, and only the nodes that changed leave a line.
+#[test]
+fn a_batch_writes_and_records_only_the_patches_that_change_something() {
+    let mut vault = Vault::start();
+    let first = vault.call(
+        "patch_concept",
+        r#"{"slug":"notes","frontmatter":{"description":"Held."}}"#,
+    );
+    assert_eq!(first["changed"], true, "{first}");
+    let lines_before = vault_activity(&vault).len();
+    let before = snapshot(vault.folder.path());
+    std::thread::sleep(Duration::from_millis(20));
+    let unchanged = r#"{"patches":[{"slug":"notes","frontmatter":{"description":"Held."}}]}"#;
+    let answer = vault.call("patch_concept", unchanged);
+    assert_eq!(answer["patches"][0]["changed"], false, "{answer}");
+    assert_eq!(answer["patches"][0]["mtime"], first["mtime"], "{answer}");
+    assert_eq!(snapshot(vault.folder.path()), before);
+    let mixed = r#"{"patches":[{"slug":"notes","frontmatter":{"description":"Held."}},{"slug":"other","frontmatter":{"description":"New."}}]}"#;
+    let answer = vault.call("patch_concept", mixed);
+    assert_eq!(answer["patches"][0]["changed"], false, "{answer}");
+    assert_eq!(answer["patches"][0]["mtime"], first["mtime"], "{answer}");
+    assert_eq!(answer["patches"][1]["changed"], true, "{answer}");
+    let added: Vec<String> = vault_activity(&vault)
+        .into_iter()
+        .skip(lines_before)
+        .collect();
+    assert_eq!(added.len(), 1, "{added:?}");
+    assert!(added[0].contains(r#""target":"other""#), "{added:?}");
+}
+
+/// The lines of the vault's activity log.
+fn vault_activity(vault: &Vault) -> Vec<String> {
+    vault
+        .file(".ontology-atlas/activity.jsonl")
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
+/// `why` is one sentence: the schema caps it at 300 characters, and a longer one is refused on its
+/// row before the source file is touched.
+#[test]
+fn a_why_longer_than_three_hundred_characters_is_refused() {
+    let mut vault = Vault::start();
+    vault.plant(
+        "capabilities/a.md",
+        &capability(
+            "77777777-7777-4777-8777-777777777777",
+            "capabilities/a",
+            "a\n",
+        ),
+    );
+    vault.plant(
+        "capabilities/b.md",
+        &capability(
+            "88888888-8888-4888-8888-888888888888",
+            "capabilities/b",
+            "b\n",
+        ),
+    );
+    let planted = vault.file("capabilities/a.md");
+    let row = |why: &str| {
+        format!(
+            r#"{{"relations":[{{"from":"capabilities/a","to":"capabilities/b","type":"relates","why":"{why}"}}]}}"#
+        )
+    };
+    let refused = vault.call("add_relations", &row(&"é".repeat(301)));
+    assert_eq!(
+        refused.pointer("/relations/0/errorCode"),
+        Some(&Value::from("invalid_arguments")),
+        "{refused}"
+    );
+    assert_eq!(vault.file("capabilities/a.md"), planted);
+    let kept = vault.call("add_relations", &row(&"é".repeat(300)));
+    assert_eq!(
+        kept.pointer("/relations/0/changed"),
+        Some(&Value::Bool(true)),
+        "{kept}"
+    );
+    vault.plant(
+        "capabilities/c.md",
+        &capability(
+            "99999999-9999-4999-8999-999999999999",
+            "capabilities/c",
+            "c\n",
+        ),
+    );
+    let related = vault.file("capabilities/a.md");
+    let replacement = |why: &str| {
+        format!(
+            r#"{{"from":"capabilities/a","to":"capabilities/b","type":"relates","confirm":true,"replaceWith":{{"to":"capabilities/c","type":"relates","why":"{why}"}}}}"#
+        )
+    };
+    let refused = vault.call("remove_relation", &replacement(&"é".repeat(301)));
+    assert_eq!(refused["errorCode"], "invalid_arguments", "{refused}");
+    assert_eq!(vault.file("capabilities/a.md"), related);
+    let replaced = vault.call("remove_relation", &replacement(&"é".repeat(300)));
+    assert_eq!(replaced["changed"], true, "{replaced}");
 }

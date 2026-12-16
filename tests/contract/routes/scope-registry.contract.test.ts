@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { HOME_QUERY_KEYS } from "@/shared/lib/navigation/screen-searches";
-import { VAULT_SCOPED_HOME_QUERY_KEYS } from "@/views/home/model/route-state/url-state";
+import { VAULT_SCOPED_HOME_QUERY_KEYS } from "@/views/home/model/route-state/vault-scoped-keys.fixture";
 /**
  * Registry gate for state that outlives its scope: every URL query key and persistent storage
  * key has one row. A key missing from registry or code fails; a `vault-scoped` key must be protected.
@@ -120,6 +120,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "atlas.agentAttention.systemNotification", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-activity-preferences.ts", note: "deliver background alerts as a system notification" },
   { key: "atlas.agentAttention.dock", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-activity-preferences.ts", note: "deliver background alerts on the Dock or taskbar icon" },
   { key: "ontology-atlas:agent-defaults:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-default-preferences.ts", note: "default agent and model for new conversations and automations on this computer; a folder's last choice still wins" },
+  { key: "ontology-atlas:dock-answerer", kind: "storage", scope: "global", file: "src/shared/lib/llm-connection/dock-answerer.ts", note: "who answers in the map's agent dock (coding agent, a vendor key or the local model), chosen in its picker; keys and the local model belong to this computer, not to a folder" },
   { key: "ontology-atlas:agent-defaults-change", kind: "event", scope: "global", file: "src/shared/lib/preferences/agent-default-preferences.ts", note: "Same-tab change of the agent defaults" },
   { key: "atlas.workStatus.sessionListRead", kind: "storage", scope: "global", note: "Whether Work status runs the person's Claude Code for its session list: a choice about this machine's program, not about any folder" },
   { key: "atlas.workStatus.sessionNames", kind: "storage", scope: "global", note: "Whether Work status shows each agent session's own name: a reading preference of this machine, not a fact about any folder" },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { forgetChoices, remove as removeVectors, removeModel, useVectorStatus } from '@/features/vault-vectors';
 import { formatSize } from '@/shared/lib/format-size';
@@ -9,15 +9,13 @@ import {
   syncVaultIndex,
   vaultIndexPreference,
   vaultIndexStatus,
-  type VaultIndexStatus,
 } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
+import { useVaultIndexStatus } from '@/shared/lib/vault-folder/vault-index/use-vault-index-status';
 import { probeVectors } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { harnessImproveAvailable } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { ArmedChip, SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
 import { StoredHereSettingsHarness } from './StoredHereSettingsHarness';
 import { formatStoredBytes } from './stored-bytes';
-
-const BUILDING_POLL_MS = 1000;
 
 type Outcome = 'deleted' | 'failed' | null;
 
@@ -124,28 +122,10 @@ export function StoredHereSettings() {
   const { handle } = useLocalVaultState('handle');
   const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;
   const indexSwitch = vaultIndexPreference.use();
-  const [status, setStatus] = useState<VaultIndexStatus | null>(null);
+  const { status, show: showStatus } = useVaultIndexStatus(rootPath);
   const [outcome, setOutcome] = useState<Outcome>(null);
 
-  const refresh = useCallback(async () => {
-    const next = await vaultIndexStatus(rootPath).catch(() => null);
-    setStatus(next);
-    return next;
-  }, [rootPath]);
-
-  useEffect(() => {
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const poll = async () => {
-      const next = await refresh();
-      if (!cancelled && next?.state === 'building') timer = setTimeout(() => void poll(), BUILDING_POLL_MS);
-    };
-    void poll();
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [refresh, indexSwitch]);
+  const refresh = async () => showStatus(await vaultIndexStatus(rootPath).catch(() => null));
 
   const on = indexSwitch === 'on';
   const setOn = async (next: boolean) => {

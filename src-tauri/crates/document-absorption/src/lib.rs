@@ -7,10 +7,10 @@ mod sections;
 mod slim_pointer;
 mod slug_choice;
 
-pub use absorption_plan::{plan_absorption, AbsorptionPlan, Action, PlanSummary, PlannedSection};
-pub use injection_scan::{scan_for_injection, InjectionScan};
-pub use section_class::{classify_section, Category, SectionClass};
-pub use sections::{split_document, DocumentSections, RawSection};
+pub use absorption_plan::{AbsorptionPlan, Action, PlanSummary, PlannedSection, plan_absorption};
+pub use injection_scan::{InjectionScan, scan_for_injection};
+pub use section_class::{Category, SectionClass, classify_section};
+pub use sections::{DocumentSections, RawSection, split_document};
 pub use slim_pointer::slim_pointer;
 pub use slug_choice::slugify;
 

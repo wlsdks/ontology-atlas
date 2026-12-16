@@ -1,3 +1,15 @@
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the app runs programs and reaches the network in many places; `clippy.toml`'s \
+              list holds only the agent turn's tree, which denies it again (`llm/agent_turn.rs`)"
+)]
+// `unsafe` lives only in `system_calls/`: the system calls no safe wrapper in `std` or a linked
+// crate (`rustix`, the typed `objc2` crates) can make. Anywhere else a file, process or
+// descriptor call goes through those safe crates, so the compiler refuses a new `unsafe`
+// outside that module even when it carries a `SAFETY:` comment; `unsafe_confined.rs` refuses
+// an `allow` that would reopen it and an `unsafe` under another platform's `cfg`.
+#![deny(unsafe_code)]
+
 use std::io::Write;
 use tauri::{Manager, RunEvent};
 
@@ -21,7 +33,6 @@ mod directory_handles;
 mod git;
 mod gray_area;
 mod harness_conflicts;
-#[allow(dead_code)]
 mod harness_improve;
 mod harness_scopes;
 mod harness_source;
@@ -37,6 +48,7 @@ mod project_source;
 mod rfc3339;
 mod secrets;
 mod source_text;
+#[allow(unsafe_code)]
 mod system_calls;
 #[cfg(any(target_os = "macos", test))]
 mod terminal_profiles;
@@ -44,6 +56,8 @@ mod terminal_profiles;
 mod test_folder;
 #[cfg(all(test, unix))]
 mod test_program;
+#[cfg(test)]
+mod unsafe_confined;
 mod update_install;
 mod update_offer;
 mod vault;
@@ -52,10 +66,10 @@ mod webview_verify;
 mod work_status;
 
 use acp::runtime::AcpInstallProgressState;
-use acp::session::{terminate_all_acp_sessions, AcpSessions};
+use acp::session::{AcpSessions, terminate_all_acp_sessions};
 #[cfg(desktop)]
 use app_shell::answer_deep_link;
-use app_shell::app_log::{install_panic_logger, QuietStderr};
+use app_shell::app_log::{QuietStderr, install_panic_logger};
 #[cfg(target_os = "macos")]
 use app_shell::open_file_limit::raise_open_file_limit;
 use app_shell::title_bar::place_main_window_buttons;
@@ -64,8 +78,9 @@ use app_shell::tray::install_native_tray;
 #[cfg(target_os = "macos")]
 use app_shell::window::disable_webview_frame_rate_cap;
 use app_shell::window::{
+    GEOMETRY_SOURCE_DEFAULT, GEOMETRY_SOURCE_HARNESS, GEOMETRY_SOURCE_RESTORED,
     fit_main_window_to_display, read_saved_window_state, schedule_show_main_window,
-    show_main_window, GEOMETRY_SOURCE_DEFAULT, GEOMETRY_SOURCE_HARNESS, GEOMETRY_SOURCE_RESTORED,
+    show_main_window,
 };
 pub(crate) use project_source::{run_source_git, source_digest};
 use vault::location::default_vault_parent_dir;
@@ -78,8 +93,8 @@ pub(crate) use vault::scope::{
 };
 use vault::watch::VaultWatcherState;
 use webview_verify::{
-    apply_verify_window_size, isolate_verify_webview_storage, map_entry_diagnostic,
-    WEBVIEW_VERIFY_ENV,
+    WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage,
+    map_entry_diagnostic,
 };
 pub(crate) use webview_verify::{js_string_literal, write_verify_line};
 
@@ -138,7 +153,7 @@ pub fn run() {
     raise_open_file_limit();
     install_panic_logger();
     if let Some(path) = std::env::var_os("PATH") {
-        std::env::set_var(
+        system_calls::environment::set_before_any_thread(
             "PATH",
             acp::detection::search_path::sanitized_process_path(&path),
         );
@@ -149,7 +164,7 @@ pub fn run() {
         std::path::Path::new(NVIDIA_DRIVER_PROBE),
         std::env::var_os(WEBKIT_DMABUF_ENV).as_deref(),
     ) {
-        std::env::set_var(WEBKIT_DMABUF_ENV, "1");
+        system_calls::environment::set_before_any_thread(WEBKIT_DMABUF_ENV, "1");
     }
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
     let mut context = tauri::generate_context!();
@@ -236,8 +251,9 @@ pub fn run() {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
                 library::dropped::disarm_source_drop();
                 agent_undo::end_open_turns();
-                // A reload forgets its conversations, so their tool children go with them.
-                vault_agent_tools::close_window(Some(webview.label()));
+                // A reload forgets its conversations: its requests and agent turns end, and
+                // their tool children go with them.
+                llm::agent_turn::command::end_window(Some(webview.label()));
                 webview
                     .state::<open_vault::OpenVaults>()
                     .forget_window(webview.label());
@@ -326,10 +342,10 @@ pub fn run() {
                 }
             }
 
-            if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
-                if std::env::var_os(WEBVIEW_VERIFY_ENV).is_some() {
-                    webview_verify::spawn_webview_verify(&window);
-                }
+            if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL)
+                && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
+            {
+                webview_verify::spawn_webview_verify(&window);
             }
 
             Ok(())
@@ -406,6 +422,7 @@ pub fn run() {
             source_text::read_source_outline,
             vault::recorded_unknowns::recorded_unknowns,
             vault::recorded_unknowns::recorded_unknown_counts,
+            vault::map_analysis_record::read_map_analysis_record,
             organization::organization_overview,
             organization::organization_meeting_brief,
             organization::organization_chart,
@@ -437,8 +454,7 @@ pub fn run() {
             audit_read::audit_read_finish,
             audit_read::audit_read_cancel,
             vault::write::write_vault_text_file,
-            vault_agent_tools::vault_agent_tools,
-            vault_agent_tools::vault_agent_tool_call,
+            vault_agent_tools::vault_agent_apply_held,
             vault_agent_tools::vault_agent_tools_close,
             agent_undo::agent_undo_begin_turn,
             agent_undo::agent_undo_tracks,
@@ -493,6 +509,8 @@ pub fn run() {
             llm::chat::source::source_model_capacity,
             llm::chat::source::source_briefing_chat,
             llm::chat::llm_chat,
+            llm::agent_turn::command::agent_turn,
+            llm::agent_turn::command::agent_turn_gate,
             llm::requests::llm_chat_prepare,
             llm::requests::llm_chat_cancel,
             git::status::git_status,
@@ -520,11 +538,9 @@ pub fn run() {
             git::briefing::prs::git_briefing_pull_descriptions,
             git::briefing::prs::cache::git_briefing_saved_pull_descriptions,
             git::briefing::prs::cache::git_briefing_clear_saved_pulls,
-            git::history::vault_node_revisions,
-            git::history::vault_node_revision_content,
+            git::summary_freshness::summary_freshness,
             git::evidence::git_paths_last_change,
             git::evidence::text::git_evidence_text_pairs,
-            git::evidence::bound::git_bound_evidence_dates,
             git::recheck::git_recheck_state,
             git::recheck::git_recheck_diffs,
             git::recheck::git_recheck_marks_hold,
@@ -566,12 +582,11 @@ pub fn run() {
         .expect("error while building ontology-atlas desktop app")
         .run(|app_handle, event| {
             let unfinished = shut_down(shutdown_for(&event), || {
-                llm::requests::cancel_owner(None);
+                llm::agent_turn::command::end_window(None);
                 audit_read::cancel_owner(None);
                 vault::vectors::stop_all_on_exit();
                 terminate_all_acp_sessions(app_handle);
                 acp::isolation::stop_sign_in();
-                vault_agent_tools::close_window(None);
                 if let Some(fetches) =
                     app_handle.try_state::<acp::install::adapter::AdapterFetches>()
                 {
@@ -645,9 +660,8 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             event: tauri::WindowEvent::Destroyed,
             ..
         } => {
-            llm::requests::cancel_owner(Some(&label));
+            llm::agent_turn::command::end_window(Some(&label));
             audit_read::cancel_owner(Some(&label));
-            vault_agent_tools::close_window(Some(&label));
             app_handle
                 .state::<open_vault::OpenVaults>()
                 .forget_window(&label);
@@ -682,7 +696,7 @@ mod log_tests {
 
 #[cfg(test)]
 mod shutdown_tests {
-    use super::{shut_down, shutdown_for, Shutdown};
+    use super::{Shutdown, shut_down, shutdown_for};
     use tauri::RunEvent;
 
     #[test]

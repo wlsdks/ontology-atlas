@@ -61,6 +61,10 @@ jobs:
       program_size: ${{ steps.impact.outputs.program_size }}
       unit: ${{ steps.impact.outputs.unit }}
       unit_needs_mcp: ${{ steps.impact.outputs.unit_needs_mcp }}
+      layout_program: ${{ steps.impact.outputs.layout_program }}
+      gates_needs_layout_program: ${{ steps.impact.outputs.gates_needs_layout_program }}
+      unit_needs_layout_program: ${{ steps.impact.outputs.unit_needs_layout_program }}
+      perf_needs_layout_program: ${{ steps.impact.outputs.perf_needs_layout_program }}
       unit_sharded: ${{ steps.impact.outputs.unit_sharded }}
       perf: ${{ steps.impact.outputs.perf }}
       mcp: ${{ steps.impact.outputs.mcp }}
@@ -191,6 +195,78 @@ jobs:
         if: env.USED != 'true' && env.SAVE != 'true' && needs.plan.result == 'success'
         run: echo "No planned lane starts the MCP program"
 
+  # The `site-data` program the tests that lay the Flat map out start, one process per request
+  # (`scripts/design/look/layout-program.mjs`). The gates, unit and perf lanes start beside it, and
+  # each waits for its artifact only when the plan says it lays the map out, as for `MCP program`.
+  # The key is the digest of every build input, so an exact hit is the program these sources build;
+  # only main saves it, and a pull request that changes no input restores main's.
+  layout-program:
+    name: Layout program
+    needs: plan
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    runs-on: ubuntu-latest
+    # budget: 30s on a hit; 150s on a miss (not yet measured on Linux: the same build took 60 s
+    # with the toolchain install on macOS, e2e run 49423808432, 2026-12-14)
+    timeout-minutes: 10
+    env:
+      USED: ${{ needs.plan.outputs.layout_program == 'true' }}
+      # Only main saves caches: a pull request's entries are visible to that pull request alone.
+      SAVE: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') }}
+    steps:
+      - name: Require impact plan
+        if: needs.plan.result != 'success'
+        run: |
+          echo "::error::CI impact planning failed; refusing to turn a missing verdict into green"
+          exit 1
+
+      - name: Checkout
+        if: env.USED == 'true' || env.SAVE == 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Name what the program is built from
+        id: inputs
+        if: env.USED == 'true' || env.SAVE == 'true'
+        run: echo "digest=$(node scripts/packaging/build-site-data.mjs --inputs-digest)" >> "$GITHUB_OUTPUT"
+
+      # The key is the digest alone: a program of other sources is never restored.
+      - name: Restore the built layout program
+        id: program
+        if: env.USED == 'true' || env.SAVE == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: src-tauri/target/release/site-data
+          key: site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.digest }}
+          lookup-only: ${{ env.USED != 'true' }}
+
+      - name: Install the pinned Rust toolchain
+        if: (env.USED == 'true' || env.SAVE == 'true') && steps.program.outputs.cache-hit != 'true'
+        timeout-minutes: 3
+        run: rustup toolchain install
+
+      - name: Build the layout program
+        if: (env.USED == 'true' || env.SAVE == 'true') && steps.program.outputs.cache-hit != 'true'
+        run: node scripts/packaging/build-site-data.mjs
+
+      - name: Save the built layout program
+        if: env.SAVE == 'true' && steps.program.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: src-tauri/target/release/site-data
+          key: ${{ steps.program.outputs.cache-primary-key }}
+
+      - name: Hand the layout program to the lanes
+        if: env.USED == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: layout-program
+          path: src-tauri/target/release/site-data
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Skip the layout program
+        if: env.USED != 'true' && env.SAVE != 'true' && needs.plan.result == 'success'
+        run: echo "No planned lane lays the Flat map out"
+
   # The release MCP program's size ceiling, which the gates lane plans: its fat-LTO build outlasts
   # every other gate, so it runs beside them. The release profile shares no compiled dependency with
   # the lanes' no-LTO program, so it keeps a Rust cache of its own, refreshed on main like that one.
@@ -293,6 +369,7 @@ jobs:
       CI_LANE_REPORT: ci-lane-report.jsonl
       ACTIVE: ${{ needs.plan.outputs.gates }}
       NEED_MCP: ${{ needs.plan.outputs.gates_needs_mcp }}
+      NEED_LAYOUT: ${{ needs.plan.outputs.gates_needs_layout_program }}
       CI_IMPACT_PLAN: ${{ needs.plan.outputs.plan }}
       REUSED_RUN: ${{ needs.plan.outputs.reused }}
     steps:
@@ -347,6 +424,28 @@ jobs:
       - name: Make the MCP program runnable after the checkout
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
         run: chmod +x src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+
+      # The same for the layout program, when a planned file lays the Flat map out.
+      - name: Wait for the layout program
+        if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
+        timeout-minutes: 11
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/ci/wait-for-run-artifact.mjs --repo="$GITHUB_REPOSITORY" --run-id="$GITHUB_RUN_ID"
+          --artifact=layout-program --job="Layout program" --timeout-minutes=10
+
+      - name: Download the layout program
+        if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: layout-program
+          path: src-tauri/target/release
+
+      # An artifact keeps no file mode, and the client refuses a program older than its sources.
+      - name: Make the layout program runnable after the checkout
+        if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
+        run: chmod +x src-tauri/target/release/site-data && touch src-tauri/target/release/site-data
 
       - name: Cache Rust build
         if: env.ACTIVE == 'true' && needs.plan.outputs.gates_compiles_rust == 'true'
@@ -406,6 +505,7 @@ jobs:
     runs-on: ubuntu-latest
     # The lane's former ceiling plus 15 minutes for the wait below, `MCP program`'s limit, so a build
     # that may still pass is never cut short. The work steps keep the former ceiling as their own.
+    # `Layout program` starts with `MCP program` and ends within 10 minutes, before that wait can.
     timeout-minutes: 27
     strategy:
       fail-fast: false
@@ -415,6 +515,7 @@ jobs:
       CI_LANE_REPORT: ci-lane-report.jsonl
       ACTIVE: ${{ needs.plan.outputs.unit != 'skip' && (needs.plan.outputs.unit_sharded != 'false' || matrix.shard == 1) }}
       NEED_MCP: ${{ needs.plan.outputs.unit_needs_mcp }}
+      NEED_LAYOUT: ${{ needs.plan.outputs.unit_needs_layout_program }}
       CI_IMPACT_PLAN: ${{ needs.plan.outputs.plan }}
       REUSED_RUN: ${{ needs.plan.outputs.reused }}
       VITEST_TIMINGS_FILE: ${{ github.workspace }}/vitest-timings.jsonl
@@ -474,6 +575,28 @@ jobs:
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
         run: chmod +x src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
 
+      # The same for the layout program, when a planned file lays the Flat map out.
+      - name: Wait for the layout program
+        if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
+        timeout-minutes: 11
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/ci/wait-for-run-artifact.mjs --repo="$GITHUB_REPOSITORY" --run-id="$GITHUB_RUN_ID"
+          --artifact=layout-program --job="Layout program" --timeout-minutes=10
+
+      - name: Download the layout program
+        if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: layout-program
+          path: src-tauri/target/release
+
+      # An artifact keeps no file mode, and the client refuses a program older than its sources.
+      - name: Make the layout program runnable after the checkout
+        if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
+        run: chmod +x src-tauri/target/release/site-data && touch src-tauri/target/release/site-data
+
       - name: Run affected unit and contract evidence (shard ${{ matrix.shard }}/3)
         if: env.ACTIVE == 'true'
         timeout-minutes: 11
@@ -522,11 +645,17 @@ jobs:
     name: Perf · Ratios
     needs: plan
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    # The lane's former ceiling plus 11 minutes for the wait below, the `Layout program` job's limit.
+    # The measurement step keeps the former ceiling as its own.
+    timeout-minutes: 14
     env:
       CI_LANE_REPORT: ci-lane-report.jsonl
       ACTIVE: ${{ needs.plan.outputs.perf != 'skip' }}
+      NEED_LAYOUT: ${{ needs.plan.outputs.perf_needs_layout_program }}
       CI_IMPACT_PLAN: ${{ needs.plan.outputs.plan }}
       REUSED_RUN: ${{ needs.plan.outputs.reused }}
     steps:
@@ -559,8 +688,31 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
+      # The layout program, when a measurement lays the Flat map out.
+      - name: Wait for the layout program
+        if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
+        timeout-minutes: 11
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/ci/wait-for-run-artifact.mjs --repo="$GITHUB_REPOSITORY" --run-id="$GITHUB_RUN_ID"
+          --artifact=layout-program --job="Layout program" --timeout-minutes=10
+
+      - name: Download the layout program
+        if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: layout-program
+          path: src-tauri/target/release
+
+      # An artifact keeps no file mode, and the client refuses a program older than its sources.
+      - name: Make the layout program runnable after the checkout
+        if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
+        run: chmod +x src-tauri/target/release/site-data && touch src-tauri/target/release/site-data
+
       - name: Run the performance ratios on their own runner
         if: env.ACTIVE == 'true'
+        timeout-minutes: 3
         env:
           BASE_REF: ${{ github.base_ref }}
           PLAN_BASE: ${{ needs.plan.outputs.base }}

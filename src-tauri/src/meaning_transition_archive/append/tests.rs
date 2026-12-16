@@ -99,14 +99,16 @@ fn conflicting_record_and_bad_artifact_preserve_published_bytes() {
         digest: format!("sha256:{}", digest_hex(b"proposal bytes")),
         content,
     };
-    assert!(append_meaning_transition_bundle(
-        path.clone(),
-        id.clone(),
-        name.clone(),
-        body.replace("None", "Changed"),
-        vec![bad]
-    )
-    .is_err());
+    assert!(
+        append_meaning_transition_bundle(
+            path.clone(),
+            id.clone(),
+            name.clone(),
+            body.replace("None", "Changed"),
+            vec![bad]
+        )
+        .is_err()
+    );
     assert_eq!(
         read_meaning_transition_record_text(path, id, name).unwrap(),
         body

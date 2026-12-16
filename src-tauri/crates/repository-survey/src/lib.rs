@@ -57,11 +57,11 @@ mod unit_imports;
 mod utf16_window;
 mod worker_rows;
 
-pub use ability_row::{ability_row_text, AbilityKind, AbilityRow};
+pub use ability_row::{AbilityKind, AbilityRow, ability_row_text};
 pub use ability_rows::ABILITY_LIMIT;
 pub use breadth_map::{
-    build_breadth_map, render_breadth_map, AbilityFile, AreaRow, BreadthMap, MainFile, Size,
-    Survey, SurveyRequest, UnitRow, SURVEY_RESPONSE_CHARS,
+    AbilityFile, AreaRow, BreadthMap, MainFile, SURVEY_RESPONSE_CHARS, Size, Survey, SurveyRequest,
+    UnitRow, build_breadth_map, render_breadth_map,
 };
 pub use git_ignored_paths::git_ignored_paths;
 pub use js_pattern::{is_js_space, js_regex, js_trim_end};
@@ -72,5 +72,5 @@ pub use survey_files::SurveyFiles;
 pub use survey_of_census::survey_of_census;
 pub use survey_text::{format_count, repo_line, repo_text};
 pub use unit_collection::{
-    collect_source_units, CollectOptions, Collection, ProductReading, SurveyedFile, MAX_FILES,
+    CollectOptions, Collection, MAX_FILES, ProductReading, SurveyedFile, collect_source_units,
 };

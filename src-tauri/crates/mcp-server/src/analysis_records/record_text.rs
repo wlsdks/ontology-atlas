@@ -5,7 +5,7 @@
 
 use analysis_archive_format::MAX_RECORD_BYTES;
 
-use super::analysis_record::{validate, AnalysisRecord};
+use super::analysis_record::{AnalysisRecord, validate};
 use super::record_fault::RecordFault;
 use super::record_value::RecordValue;
 

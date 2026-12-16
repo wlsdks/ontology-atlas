@@ -6,7 +6,7 @@
 //! counts; and the privacy rule reads every claim's raw words: a said or seen measure claim citing
 //! a file hides that file's name in the report.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "this test copies the fixture folder into a temporary one and edits a goal there"
 )]
@@ -16,8 +16,8 @@ use std::path::Path;
 
 use confined_files::VaultRoot;
 use organization_documents::{
-    deliverables, meeting_brief, organization_chart, organization_graph, organization_measures,
-    organization_report, overview, read_folder, FolderRead,
+    FolderRead, deliverables, meeting_brief, organization_chart, organization_graph,
+    organization_measures, organization_report, overview, read_folder,
 };
 
 const TODAY: &str = "2026-11-25";

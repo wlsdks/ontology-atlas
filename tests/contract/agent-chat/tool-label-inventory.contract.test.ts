@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import en from '../../../messages/en.json';
 import ko from '../../../messages/ko.json';
-import {
-  LABELLED_VAULT_TOOLS,
-  VAULT_TOOL_LABEL_KEYS,
-  toolLabel,
-} from '../../../src/widgets/acp-chat-panel/ui/tool-label';
+import { VAULT_TOOL_LABEL_KEYS, toolLabel } from '../../../src/features/acp-session/model/tool-calls/tool-label';
 import { advertisedToolNames } from '../server-session/tool-surface';
 
 /**
@@ -18,14 +14,6 @@ const ADVERTISED: string[] = advertisedToolNames();
 describe('the transcript has a word for every tool our server advertises', () => {
   it('has subjects at all — an empty inventory would make every check below vacuous', () => {
     expect(ADVERTISED.length).toBeGreaterThan(20);
-  });
-
-  it('labels every advertised tool', () => {
-    const missing = ADVERTISED.filter((name) => !LABELLED_VAULT_TOOLS.includes(name));
-    expect(
-      missing,
-      `these tools would print their function name in the conversation: ${missing.join(', ')}`,
-    ).toEqual([]);
   });
 
   it('resolves each advertised tool to a known label through the real reader', () => {

@@ -114,15 +114,17 @@ fn a_loopback_chat_goes_ahead_for_a_model_on_this_computer_or_a_runner_that_is_n
 #[test]
 fn a_remote_address_keeps_every_model_and_is_not_asked() {
     let asked = Cell::new(false);
-    assert!(refuse_remote_local_model(
-        "https://box.example.com:8080",
-        "gpt-oss:120b-cloud",
-        |_, _| {
-            asked.set(true);
-            Ok((200, r#"{"remote_host":"https://ollama.com:443"}"#.into()))
-        }
-    )
-    .is_ok());
+    assert!(
+        refuse_remote_local_model(
+            "https://box.example.com:8080",
+            "gpt-oss:120b-cloud",
+            |_, _| {
+                asked.set(true);
+                Ok((200, r#"{"remote_host":"https://ollama.com:443"}"#.into()))
+            }
+        )
+        .is_ok()
+    );
     assert!(!asked.get());
 
     let vault = temp_vault("chat-remote-cloud");
@@ -550,4 +552,99 @@ fn the_model_check_before_a_local_chat_is_recorded_as_a_verify_line() {
     assert_eq!(line["purpose"], "verify");
     assert_eq!(line["host"], "localhost:11434");
     assert_eq!(line["outcome"], "ok");
+}
+
+#[test]
+fn llm_chat_refuses_a_named_vendor() {
+    for vendor in ["anthropic", "openai", "gemini", "Anthropic", "unknown"] {
+        for base_url in [None, Some("http://localhost:11434".to_string())] {
+            let refused = compile_chat_base_url(vendor, base_url).unwrap_err();
+            assert!(
+                refused.starts_with("endpoint-fixed-for-provider"),
+                "{refused}"
+            );
+        }
+    }
+    assert_eq!(
+        compile_chat_base_url(LOCAL_PROVIDER, None).unwrap(),
+        LOCAL_DEFAULT_BASE_URL
+    );
+    // The refusal comes first, before a ticket, a vault or a key is read, and this module reads
+    // no key at all: the agent turn's send is the only chat that does.
+    let source = include_str!("../chat.rs");
+    let body = source
+        .split("pub async fn llm_chat(")
+        .nth(1)
+        .and_then(|rest| rest.split(") -> Result<LlmChatEcho, String> {").nth(1))
+        .unwrap();
+    assert!(
+        body.trim_start()
+            .starts_with("let base_url = compile_chat_base_url(&provider, base_url)?;")
+    );
+    assert!(!source.contains("read_secret"));
+}
+
+/// The functions of `source` (name, signature line, body), by top-level `fn` items.
+fn functions(source: &str) -> Vec<(String, String, String)> {
+    let mut found = Vec::new();
+    for (start, _) in source
+        .match_indices("\nfn ")
+        .chain(source.match_indices("\npub"))
+    {
+        let item = &source[start + 1..];
+        let signature = item.lines().next().unwrap_or_default();
+        let Some(name_at) = signature.find("fn ") else {
+            continue;
+        };
+        let name: String = signature[name_at + 3..]
+            .chars()
+            .take_while(|character| character.is_alphanumeric() || *character == '_')
+            .collect();
+        let body = item.split("\n}\n").next().unwrap_or_default();
+        found.push((name, signature.to_string(), body.to_string()));
+    }
+    found
+}
+
+#[test]
+fn nothing_here_that_sends_is_reachable_from_another_module() {
+    let source = include_str!("../chat.rs");
+    let functions = functions(source);
+    let mut sending: Vec<&str> = Vec::new();
+    // A function sends when it calls the client, or a function here that does; a fixed point.
+    loop {
+        let before = sending.len();
+        for (name, _, body) in &functions {
+            let calls_out = body.contains("send_text(") || body.contains("http::send(");
+            let calls_sender = sending.iter().any(|sender| {
+                *sender != name
+                    && ["(", ")", ","]
+                        .iter()
+                        .any(|next| body.contains(&format!("{sender}{next}")))
+            });
+            if (calls_out || calls_sender) && !sending.contains(&name.as_str()) {
+                sending.push(name);
+            }
+        }
+        if sending.len() == before {
+            break;
+        }
+    }
+    assert!(
+        sending.contains(&"llm_chat"),
+        "the scan found no sender: {sending:?}"
+    );
+    let reachable: Vec<&str> = functions
+        .iter()
+        .filter(|(name, signature, _)| {
+            sending.contains(&name.as_str()) && signature.starts_with("pub") && name != "llm_chat"
+        })
+        .map(|(name, _, _)| name.as_str())
+        .collect();
+    // Another module that sends goes through the agent turn's `send_logged`, which takes a line.
+    assert_eq!(
+        reachable,
+        Vec::<&str>::new(),
+        "senders other modules can call"
+    );
 }

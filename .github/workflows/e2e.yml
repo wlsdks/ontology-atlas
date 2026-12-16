@@ -131,14 +131,15 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The browser specs fake the app's runtime, and the fake answers a source's text from the app's own
-  # Rust code through the `site-data` program. It is built once on macOS, beside the Linux build and
-  # before a shard holds a runner, so a shard only downloads it. A cache made on a branch or a tag
-  # serves later runs of that ref; only a run dispatched on main leaves one every ref restores.
+  # The browser specs fake the app's runtime, and the fake answers a source's text and the Flat map's
+  # layout from the app's own Rust code through the `site-data` program. It is built once on macOS,
+  # beside the Linux build and before a shard or the built-folder surface holds a runner, so they only
+  # download it. A cache made on a branch or a tag serves later runs of that ref; only a run
+  # dispatched on main leaves one every ref restores.
   site-data:
     name: Source text program (macOS)
     needs: changes
-    if: ${{ needs.changes.outputs.playwright != 'skip' }}
+    if: ${{ needs.changes.outputs.playwright != 'skip' || needs.changes.outputs.static == 'true' }}
     runs-on: macos-15
     # budget: 120s (not yet measured on a runner: a cold build took 45 CPU seconds on an M5 Pro)
     timeout-minutes: 10
@@ -179,11 +180,13 @@ jobs:
   # single spec, and a runner of its own each would take a sixth macOS slot from the shards.
   surfaces:
     name: Browser surfaces (macOS)
-    needs: [changes, build]
+    needs: [changes, build, site-data]
     if: ${{ !cancelled() }}
     runs-on: macos-15
     # budget: 180s (159 s in run 45020130503, 2026-11-22; the cold path adds the bounded
-    # browser install, whose 12-minute worst case ci-bounded-network.contract.test.ts owns)
+    # browser install, whose 12-minute worst case ci-bounded-network.contract.test.ts owns).
+    # The built-folder specs land on the map, so the job also waits for `site-data`, which runs
+    # beside `build`: 27 s on a hit, 82 s on a miss (run 49423808432), against 43-58 s for `build`.
     timeout-minutes: 30
     env:
       ACTIVE: ${{ needs.changes.outputs.static == 'true' || needs.changes.outputs.web == 'true' }}
@@ -202,6 +205,10 @@ jobs:
         if: env.ACTIVE == 'true' && needs.build.result != 'success'
         run: exit 1
 
+      - name: Require the source text program
+        if: env.STATIC == 'true' && needs.site-data.result != 'success'
+        run: exit 1
+
       - name: Checkout
         if: env.ACTIVE == 'true'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -216,6 +223,18 @@ jobs:
       - name: Unpack built folders
         if: env.ACTIVE == 'true'
         run: tar -xzf "$RUNNER_TEMP/playwright-built-folders.tgz"
+
+      - name: Download the source text program
+        if: env.STATIC == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: site-data-macos
+          path: src-tauri/target/release
+
+      # An artifact keeps no file mode, and the fake refuses a program older than its sources.
+      - name: Make the source text program runnable after the checkout
+        if: env.STATIC == 'true'
+        run: chmod +x src-tauri/target/release/site-data && touch src-tauri/target/release/site-data
 
       - name: Setup Playwright
         if: env.ACTIVE == 'true'

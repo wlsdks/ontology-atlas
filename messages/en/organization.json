@@ -438,8 +438,6 @@
     "emptyBody": "The agent reads your sources and writes each piece of work's steps in order, each with its quote.",
     "noWorkBody": "Add a piece of work in Organization first; its steps are then found in the sources.",
     "onlyWritten": "Only on paper",
-    "keyStep": "A step",
-    "keyGate": "A decision on the way",
     "stepName": "{position}, {title}, done by {doers}",
     "stepNameNoDoer": "{position}, {title}, who does it is not known yet",
     "stepNameProcessDoer": "{position}, {title}, done by {doer}, as the whole process is; not stated for this step",

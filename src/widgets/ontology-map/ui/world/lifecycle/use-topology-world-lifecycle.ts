@@ -1,4 +1,7 @@
 import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
+import { failureCodeOf } from "@/shared/lib/failures/failure-code";
+import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import {
   useCallback,
@@ -41,8 +44,8 @@ import { claimFlatGraphFolder, settleFlatGraph } from "../../../flat-graph/scene
 import { readFlatGraphTokens } from "../../../flat-graph/tokens";
 import { labelFontFamily } from "../../../render/labels";
 import type { FlatGraphTokens } from "../../../flat-graph/flat-graph-shapes";
-import { createDialPlacement, dialPlacementOf, setDialPlacement, type DialPlacementState } from "../../../dial/placement";
-import type { DialLabels, DialMemory, DialWorldInput } from "../../../dial/dial-shapes";
+import { createDialPlacement, dialPlacementLine, dialPlacementOf, setDialPlacement, type DialPlacementState } from "../../../dial/placement";
+import type { DialLabels, DialMemory, DialWorld, DialWorldInput } from "../../../dial/dial-shapes";
 
 interface Dependencies {
   worldRef: RefObject<TopologyWorld | null>;
@@ -92,11 +95,43 @@ interface Dependencies {
   loadProgress: { read: number; total: number;
     } | null;
   placingTierRead: boolean;
+  flatLayoutSource: FlatLayoutSource;
+  onArrangeFailureChange: (failure: ArrangeFailure | null) => void;
 }
 
 const SIM_AFTER_ASSEMBLY_MS = 400;
 
+/**
+ * The codes a layout that gave no picture rejects with (`flat-layout-client.ts`); `cancelled` is
+ * the deadline of the page's newest request.
+ */
+const LAYOUT_FAILURE_CODES: ReadonlySet<string> = new Set(["cancelled", "layout-malformed", "layout-failed", "no-runtime"]);
+
+/** A newer request of the page outdated this layout: nothing failed, and its answer is the newer one's. */
+const OUTDATED_CODE = "outdated";
+
+/** The code a reply with the seeded placement shows: the layout ran and failed (`wire/mod.rs`). */
+const SEEDED_CODE = "layout-failed";
+
+/** A layout that gave no settled picture: its code, and the request to arrange the map again. */
+export interface ArrangeFailure {
+  code: string;
+  arrangeAgain: () => void;
+}
+
 type GraphArea = (graph: FlatGraphTokens) => { width: number; height: number } | null;
+
+/** The drawn world and the inputs it was built from. */
+interface DrawnWorld {
+  world: TopologyWorld;
+  nodes: Dependencies["nodes"];
+  edges: Dependencies["edges"];
+  structure: ExpandPreference["structure"];
+  labels: DialLabels | null;
+  arrangeAttempt: number;
+  held: number;
+  outcome: FlatLayoutReply["outcome"];
+}
 
 function dialWorldInput(labels: DialLabels | null, memory: DialMemory | null, areaOf: GraphArea): DialWorldInput | null {
   try {
@@ -153,6 +188,8 @@ export function useTopologyWorldLifecycle({
   flatRingMemory,
   loadProgress,
   placingTierRead,
+  flatLayoutSource,
+  onArrangeFailureChange,
 }: Dependencies) {
   const arriving = arrivingDocuments > 0;
   const arrivingRef = useRef(arriving);
@@ -173,6 +210,7 @@ export function useTopologyWorldLifecycle({
     if (pending && worldRef.current === pending.world && simRef.current === null) simRef.current = createForceSimulation(pending.nodes, pending.edges);
   }, [simRef, worldRef]);
   const provisionalMemoryRef = useRef<DialMemory | null>(null);
+  const drawnRef = useRef<DrawnWorld | null>(null);
 
   const rescueCameraIfEverythingOffscreen = useCallback((tokens: OntologyMapTokens) => {
     const world = worldRef.current;
@@ -315,7 +353,8 @@ export function useTopologyWorldLifecycle({
     claimSource(key);
   }, [claimSource, claimUnnamedFit]);
   const [, setBuildFailure] = useState<null>(null);
-  const latest = useLatestRef({ nodes, edges, onGraphStatsChange, onVisibleCountChange, dataSourceKey, loadProgress, applySource });
+  const [arrangeAttempt, setArrangeAttempt] = useState(0);
+  const latest = useLatestRef({ nodes, edges, onGraphStatsChange, onVisibleCountChange, dataSourceKey, loadProgress, applySource, flatLayoutSource, onArrangeFailureChange });
   useEffect(() => {
     const live = latest.current;
     const tokens = readOntologyMapTokensOrNull();
@@ -343,18 +382,47 @@ export function useTopologyWorldLifecycle({
       const pad = graph.paint.domainNamePx;
       return overviewEntryArea(size.width, size.height, overviewFitTokens(cameraTokens(tokens)), { padPx: { left: pad, right: pad, top: pad, bottom: pad } });
     };
+    const reportFailure = (failure: ArrangeFailure | null) => latest.current.onArrangeFailureChange(failure);
+    let outcome: FlatLayoutReply["outcome"] = "settled";
+    const recordingSource: FlatLayoutSource = (request) => live.flatLayoutSource(request).then((reply) => {
+      outcome = reply.outcome;
+      return reply;
+    });
+    const arrangeAgain = () => {
+      reportFailure(null);
+      setArrangeAttempt((attempt) => attempt + 1);
+    };
     let simTask: ReturnType<typeof setTimeout> | undefined;
+    const applyPlacement = (dial: DialWorld) => {
+      setDialPlacement(dial, { ...placed, progress: latest.current.loadProgress });
+      if (placed.state === "settled") ringMemory?.write(dial.scene.memory);
+      if (dial.scene.graph && outcome === "settled") settleFlatGraph(dial.model, dial.scene.graph, placed.state, labelFontFamily());
+      provisionalMemoryRef.current = placed.state === "provisional" ? dial.scene.memory : null;
+    };
+    const drawn = drawnRef.current;
+    // A read that ends on the graph the provisional map drew, with no ring held back, changes only
+    // the placement: the drawn world settles where it stands instead of being built again.
+    if (!arriving && drawn?.world === worldRef.current && drawn.world.dial && placementStateRef.current === "provisional" && drawn.held === 0
+      && drawn.outcome === "settled" && drawn.nodes === nodes && drawn.edges === edges && drawn.structure === expand.structure
+      && drawn.labels === dialLabels && drawn.arrangeAttempt === arrangeAttempt) {
+      placeDial(drawn.world.dial.model);
+      placementStateRef.current = placed.state;
+      applyPlacement(drawn.world.dial);
+      arrivingRef.current = false;
+      lastActiveMsRef.current = performance.now();
+      simTask = setTimeout(buildPendingSim, SIM_AFTER_ASSEMBLY_MS);
+      return () => clearTimeout(simTask);
+    }
     const swapIn = (world: TopologyWorld) => {
       markWorldBuilding(worldRef, false);
+      // A seeded picture is drawn only where no map was drawn yet, so the screen is never empty.
+      reportFailure(outcome === "seeded" ? { code: SEEDED_CODE, arrangeAgain } : null);
+      if (outcome === "seeded" && worldRef.current !== null) return;
       const glidingFromArrival = arrivalGlideRef.current && homingActiveRef.current;
       const firstPlacement = world.dial != null && placementStateRef.current === "reading" && placed.state !== "reading";
       placementStateRef.current = placed.state;
-      if (world.dial) {
-        setDialPlacement(world.dial, { ...placed, progress: latest.current.loadProgress });
-        if (placed.state === "settled") ringMemory?.write(world.dial.scene.memory);
-        if (world.dial.scene.graph) settleFlatGraph(world.dial.model, world.dial.scene.graph, placed.state, labelFontFamily());
-        provisionalMemoryRef.current = placed.state === "provisional" ? world.dial.scene.memory : null;
-      }
+      if (world.dial) applyPlacement(world.dial);
+      drawnRef.current = { world, nodes, edges, structure: expand.structure, labels: dialLabels, arrangeAttempt, held: placed.held, outcome };
       const previousWorld = worldRef.current;
       // The open folder's world is rebuilt as its files change, an agent's writes among them; a camera
       // still on the old overview follows to the new one, or a grown map spills past the free map.
@@ -438,24 +506,38 @@ export function useTopologyWorldLifecycle({
     };
     // The previous world stays drawn until this build swaps in; a newer input cancels it first.
     markWorldBuilding(worldRef, true);
-    const fail = (error: unknown) => setBuildFailure(() => {
-      throw error;
-    });
-    const cancel = runStepsSliced(buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialWorldInput(dialLabels, provisionalMemoryRef.current ?? stored, graphArea), placeDial), swapIn, fail);
+    // A layout that gave no picture keeps the last drawn map; only a fault of the build itself reaches the error boundary.
+    const fail = (error: unknown) => {
+      markWorldBuilding(worldRef, false);
+      const code = failureCodeOf(error);
+      if (code === OUTDATED_CODE) return;
+      if (code !== null && LAYOUT_FAILURE_CODES.has(code)) {
+        reportFailure({ code, arrangeAgain });
+        return;
+      }
+      setBuildFailure(() => {
+        throw error;
+      });
+    };
+    const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialWorldInput(dialLabels, provisionalMemoryRef.current ?? stored, graphArea), placeDial, recordingSource);
+    const cancel = runStepsSliced(steps, swapIn, fail);
     return () => {
       markWorldBuilding(worldRef, false);
       cancel();
       clearTimeout(simTask);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- Only graph and placement inputs rebuild the world; commands and progress have separate effects.
-    }, [nodes, edges, expand.structure, dialLabels, arriving, placingTierRead]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Only graph and placement inputs and Arrange again rebuild the world; commands and progress have separate effects.
+    }, [nodes, edges, expand.structure, dialLabels, arriving, placingTierRead, arrangeAttempt]);
     useEffect(() => {
         const dial = worldRef.current?.dial;
         if (!dial || placementStateRef.current === "settled")
             return;
-        setDialPlacement(dial, { ...dialPlacementOf(dial), progress: loadProgress });
-        lastActiveMsRef.current = performance.now();
-    }, [loadProgress, worldRef, lastActiveMsRef]);
+        const shown = dialPlacementOf(dial);
+        setDialPlacement(dial, { ...shown, progress: loadProgress });
+        // Only the reading line shows the count: a provisional map would repaint unchanged all read long.
+        if (dialPlacementLine(shown.state, shown.progress, dialLabels) !== dialPlacementLine(shown.state, loadProgress, dialLabels))
+            lastActiveMsRef.current = performance.now();
+    }, [loadProgress, worldRef, lastActiveMsRef, dialLabels]);
     useEffect(() => {
         if (!isWorldBuilding(worldRef)) applySource(dataSourceKey);
     }, [applySource, dataSourceKey, worldRef]);

@@ -12,6 +12,21 @@ import { readFileSync } from 'node:fs';
 export const RUST_LINT_COMMAND =
   'pnpm mcp:build-binary && cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings && cargo fmt --manifest-path src-tauri/Cargo.toml --all --check';
 
+/**
+ * The Windows half of that lint, from this computer: clippy for `x86_64-pc-windows-msvc` over the
+ * crates `windows-beta-check.yml` lints on Windows. It runs on every Rust change, as CI's does: a
+ * file with no OS branch can still leave code that only `cfg(unix)` callers use dead on Windows.
+ */
+export const WINDOWS_RUST_LINT_COMMAND = 'pnpm rust:lint:windows';
+
+const RUST_LINT_INPUTS = [
+  /^src-tauri\/(?:src|crates)\/.+\.rs$/,
+  /^src-tauri\/build\.rs$/,
+  /^src-tauri\/(?:Cargo\.(?:toml|lock)|clippy\.toml)$/,
+  /^rust-toolchain\.toml$/,
+  /^src-tauri\/crates\/[^/]+\/(?:Cargo\.toml|tests\/.+\.rs)$/,
+];
+
 const RUST_TEST = 'cargo test --manifest-path src-tauri/Cargo.toml';
 const APP_PACKAGE = 'ontology-atlas';
 const CRATE_FILE = /^src-tauri\/crates\/([^/]+)\/(?!.*\.md$)(?!clippy\.toml$).+$/;
@@ -19,35 +34,42 @@ const APP_FILE = /^src-tauri\/(?:src\/.+\.rs|build\.rs)$/;
 const PACKAGE_NAME = /^\[package\]\s*$[\s\S]*?^\s*name\s*=\s*"([^"]+)"/m;
 
 /**
- * The `cargo test` row for the workspace packages whose files changed: each file under
+ * The `cargo test` row for the workspace packages a change reaches: each file under
  * `src-tauri/crates/<folder>/` (prose and the lint file aside) selects the package its manifest
- * names, and a Rust file of the app selects the app, whose build needs the MCP sidecar first.
+ * names, a Rust file of the app selects the app, whose build needs the MCP sidecar first, and any
+ * other file selects the packages `readersOf` gives for it (`rust-named-paths.mjs`: the packages
+ * whose Rust names it, such as a shared case table).
  * Null when no package is selected. Crates that depend on a selected one are left to
  * `windows-beta-check.yml`, which tests them with the change on every OS; clippy above compiles
  * them here either way.
  */
-export function rustCrateTestRow(paths, { readManifest = (path) => readFileSync(path, 'utf8') } = {}) {
+export function rustCrateTestRow(
+  paths,
+  { readManifest = (path) => readFileSync(path, 'utf8'), readersOf = () => [] } = {},
+) {
   const packages = new Set();
   const selecting = [];
   for (const path of paths) {
     const folder = CRATE_FILE.exec(path)?.[1];
-    let name = null;
+    let names = [];
     if (folder) {
       try {
-        name = PACKAGE_NAME.exec(readManifest(`src-tauri/crates/${folder}/Cargo.toml`))?.[1] ?? null;
+        const name = PACKAGE_NAME.exec(readManifest(`src-tauri/crates/${folder}/Cargo.toml`))?.[1];
+        names = name ? [name] : [];
       } catch {
-        name = null;
+        names = [];
       }
-    } else if (APP_FILE.test(path)) name = APP_PACKAGE;
-    if (!name) continue;
-    packages.add(name);
+    } else if (APP_FILE.test(path)) names = [APP_PACKAGE];
+    else names = readersOf(path);
+    if (names.length === 0) continue;
+    for (const name of names) packages.add(name);
     selecting.push(path);
   }
   if (packages.size === 0) return null;
   const selection = [...packages].sort().map((name) => `-p ${name}`).join(' ');
   return {
     command: `${packages.has(APP_PACKAGE) ? 'pnpm mcp:build-binary && ' : ''}${RUST_TEST} ${selection}`,
-    reason: 'Rust crate changed — run the tests of each changed workspace package',
+    reason: 'Rust crate or a file its Rust names changed — run the tests of each workspace package it reaches',
     paths: selecting,
   };
 }
@@ -134,13 +156,13 @@ export const rules = [
     order: 375,
     command: RUST_LINT_COMMAND,
     reason: 'Rust source or Cargo manifest changed — a panic in a Tauri command aborts the app',
-    matches: [
-      /^src-tauri\/(?:src|crates)\/.+\.rs$/,
-      /^src-tauri\/build\.rs$/,
-      /^src-tauri\/(?:Cargo\.(?:toml|lock)|clippy\.toml)$/,
-      /^rust-toolchain\.toml$/,
-      /^src-tauri\/crates\/[^/]+\/(?:Cargo\.toml|tests\/.+\.rs)$/,
-    ],
+    matches: RUST_LINT_INPUTS,
+  },
+  {
+    order: 376,
+    command: WINDOWS_RUST_LINT_COMMAND,
+    reason: 'Rust changed — lint the code only the Windows target compiles, as CI\'s Windows lint does',
+    matches: [...RUST_LINT_INPUTS, /^scripts\/ci\/(?:lint-rust-windows|windows-c-stand-in|rust-test-crates)\.mjs$/],
   },
   {
     order: 380,
@@ -171,6 +193,12 @@ export const rules = [
       /^vite\.config\.ts$/,
     ],
   },
+  {
+    order: 315,
+    command: 'node --test scripts/desktop/check-release-ci-runs.test.mjs scripts/desktop-release/check-release-full-checks.test.mjs',
+    reason: 'the arguments, run reading or waiting both release CI-verdict gates share changed',
+    matches: [/^scripts\/desktop-release\/release-run-gate\.mjs$/],
+  },
 ];
 
 export const directTests = {
@@ -179,6 +207,9 @@ export const directTests = {
     ['scripts/brand/build-brand-raster.mjs', 'scripts/brand/build-brand-raster.test.mjs'],
     ['scripts/brand/brand-raster-page.html', 'scripts/brand/build-brand-raster.test.mjs'],
     ['scripts/brand/build-traveler-sprites.mjs', 'scripts/brand/build-brand-raster.test.mjs'],
+    ['scripts/ci/lint-rust-windows.mjs', 'scripts/ci/lint-rust-windows.test.mjs'],
+    ['scripts/ci/lint-rust-windows.test.mjs', 'scripts/ci/lint-rust-windows.test.mjs'],
+    ['scripts/ci/windows-c-stand-in.mjs', 'scripts/ci/lint-rust-windows.test.mjs'],
     ['scripts/desktop/check-desktop-readiness.mjs', 'scripts/desktop/check-desktop-readiness.test.mjs'],
     ['scripts/desktop/check-desktop-readiness.test.mjs', 'scripts/desktop/check-desktop-readiness.test.mjs'],
     ['scripts/desktop/desktop-doctor.mjs', 'scripts/desktop/desktop-doctor.test.mjs'],
@@ -189,9 +220,6 @@ export const directTests = {
     ['scripts/desktop/check-app-folder.test.mjs', 'scripts/desktop/check-app-folder.test.mjs'],
     ['scripts/verify-windows/verify-windows-app-launch.mjs', 'scripts/verify-windows/verify-windows-app-launch.test.mjs'],
     ['scripts/verify-windows/verify-windows-app-launch.test.mjs', 'scripts/verify-windows/verify-windows-app-launch.test.mjs'],
-    ['scripts/web/first-vite-deploy-guard.mjs', 'scripts/web/first-vite-deploy-guard.test.mjs'],
-    ['scripts/web/first-vite-deploy-guard.test.mjs', 'scripts/web/first-vite-deploy-guard.test.mjs'],
-    ['scripts/web/first-deploy-accepted-changes.json', 'scripts/web/first-vite-deploy-guard.test.mjs'],
     ['scripts/lib/macos-artifact/macos-dmg-layout.mjs', 'scripts/lib/macos-artifact/macos-dmg-layout.test.mjs'],
     ['scripts/lib/macos-artifact/macos-dmg-layout.test.mjs', 'scripts/lib/macos-artifact/macos-dmg-layout.test.mjs'],
     ['scripts/lib/desktop-release/redact-command.mjs', 'scripts/lib/desktop-release/redact-command.test.mjs'],

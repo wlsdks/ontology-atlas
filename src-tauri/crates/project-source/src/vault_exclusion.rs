@@ -28,10 +28,10 @@ fn comparable_path(path: &str) -> String {
         },
     };
     let mut characters: Vec<char> = unverbatim.chars().collect();
-    if let [drive, ':', ..] = characters.as_mut_slice() {
-        if drive.is_ascii_alphabetic() {
-            *drive = drive.to_ascii_lowercase();
-        }
+    if let [drive, ':', ..] = characters.as_mut_slice()
+        && drive.is_ascii_alphabetic()
+    {
+        *drive = drive.to_ascii_lowercase();
     }
     let mut text: String = characters.into_iter().collect();
     while text.len() > 1 && text.ends_with('/') && !text.ends_with(":/") {

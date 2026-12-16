@@ -91,7 +91,7 @@ const FAST_STATIC = [
 const SLOW = [
   /\bplaywright\b/,
   /\bcargo\b/,
-  /^pnpm (?:build|build:[a-z0-9:-]+|mcp:build-binary|test:contracts|test:mcp:bundle|desktop:check|dogfood:walk)(?:\s|$)/,
+  /^pnpm (?:build|build:[a-z0-9:-]+|mcp:build-binary|test:contracts|test:mcp:bundle|desktop:check|dogfood:walk|rust:lint:windows)(?:\s|$)/,
 ];
 
 /** -1: generators, 0: failed last time, 1: fast static, 2: tests, 3: slow builds, Rust and browsers. */

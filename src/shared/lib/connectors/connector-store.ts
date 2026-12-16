@@ -156,16 +156,6 @@ export function createConnectorStore(medium: ConnectorMedium): ConnectorStore {
   };
 }
 
-export function createMemoryConnectorStore(seed: string | null = null): ConnectorStore {
-  let text = seed;
-  return createConnectorStore({
-    read: async () => text,
-    write: async (next) => {
-      text = next;
-    },
-  });
-}
-
 /**
  * The store backed by the vault folder itself — the one both surfaces use, because both hold the
  * same directory handle. A missing file is an empty starting state; any other read failure stays a

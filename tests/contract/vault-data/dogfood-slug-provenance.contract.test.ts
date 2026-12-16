@@ -1,7 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
-import { VAULT_CREATED_BY_HUMAN } from "@/entities/docs-vault";
 import { folderForKind } from "@/shared/lib/vault-document/meaning-findings";
 import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
 
@@ -12,6 +11,7 @@ import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter"
  */
 
 const VAULT_ROOT = join(process.cwd(), "docs/ontology");
+const VAULT_CREATED_BY_HUMAN = "human";
 const CREATED_BY_AGENT_PREFIX = "agent:";
 
 /** Every Markdown document of the folder, dotfolders left out, as the server's reader sees it. */

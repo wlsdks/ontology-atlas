@@ -22,11 +22,10 @@ import {
 import {
   validateWikiFolder as validateFolderTs,
   wikiFolderJudgement as folderJudgementTs,
-  wikiPageCodes as wikiPageCodesTs,
   wikiPageFacts as wikiPageFactsTs,
   wikiPageProblems,
 } from '@/shared/lib/library/wiki-folder';
-import { WIKI_ADVISORY_CODES } from '@/shared/lib/library/wiki-report.mjs';
+import { WIKI_ADVISORY_CODES } from '@/shared/lib/library/wiki-report';
 
 /**
  * One format however many things write a page: the app's validators give the codes and words the
@@ -164,14 +163,13 @@ describe('wiki page facts — judging from facts equals judging from text', () =
     );
   });
 
-  it("a page's facts rebuild the problems and codes its text reports, whatever the options", () => {
+  it("a page's facts rebuild the problems its text reports, whatever the options", () => {
     const pages = [...WIKI_PAGE_CASES.map((testCase) => testCase.input), ...generated.pages.map((page) => page.raw)];
     for (const raw of pages) {
       const facts = wikiPageFactsTs(raw);
       for (const options of optionSets) {
         const expected = validateTs(raw, options).problems;
         expect(JSON.stringify(wikiPageProblems(facts, options))).toBe(JSON.stringify(expected));
-        expect(distinct(wikiPageCodesTs(facts, options))).toEqual(distinct(expected.map((p) => p.code)));
       }
     }
   });

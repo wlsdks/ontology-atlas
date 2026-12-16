@@ -77,8 +77,9 @@ export interface OntologyMapDetailPanelProps {
   /** Absent reads as no review mark: no judgment line and no review date. */
   review?: ConceptReview;
   /**
-   * Set when a `domain` or `project` containment list changed after its description was last written (derived from the summary
-   * clock scan over `vault_node_revisions`); null for other nodes and in the browser, which has no Git history. Advisory: one plain row, no fix, as the body is a human judgement.
+   * Set when a `domain` or `project` containment list changed after its description was last written (Rust's
+   * `summary_freshness` verdict); null for other nodes and in the browser, which has no Git history. Advisory: one plain row,
+   * no fix, as the body is a human judgement.
    */
   summaryStaleness?: { behindByDays: number } | null;
   summaryHistoryUnavailable?: boolean;

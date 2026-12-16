@@ -71,7 +71,7 @@ describe('ACP next-step catalog', () => {
     });
 
     it(`${locale} says the provider and the quiet line`, () => {
-      expect(t('suggest.providerNote', { runtime: 'Claude Code' })).toContain('Claude Code');
+      expect(t('connection.note', { runtime: 'Claude Code' })).toContain('Claude Code');
       expect(t('suggest.nothingLeft')).not.toContain('acpChat');
       expect(t('suggest.nothingCounted')).not.toContain('acpChat');
       expect(t('suggest.done')).not.toContain('acpChat');
