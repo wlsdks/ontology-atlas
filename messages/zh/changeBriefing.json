@@ -18,9 +18,14 @@
     "namesGoneHeader": "提到了已不存在的文件 · {count}",
     "namesGone": "正文提到 {path}，该文件已于 {date} 删除",
     "areaBehindHeader": "说明落后于它包含的内容 · {count}",
-    "areaBehind": "说明最后一次写成 {days, number} 天后，其中的概念发生了变化",
-    "movedTo": "文件不在。Git 显示它在 {date} 移到了 {to}",
-    "newSinceCheck": "上次检查后新出现"
+    "areaBehind": "说明最后一次写成 {days, number} 天后，其中的概念列表发生了变化",
+    "newSinceCheck": "上次检查后新出现",
+    "checkReading": "正在读取上次检查的结果…",
+    "checkNone": "这个文件夹还没有完成过检查，所以已不存在的文件和落后的说明不会列在这里。",
+    "scheduleCheck": "安排每晚检查",
+    "checkFailed": "无法读取上次检查的结果。请打开“自动化”并按“立即运行”。",
+    "checkFrom": "{date} 的检查结果",
+    "checkPartial": "那次检查中有 {count, number} 个概念无法确定日期，所以这里没有对照。"
   },
   "intro": "按日期或版本汇总合并到 main 的代码变更，并显示它们涉及地图上的哪些能力。",
   "project": "项目",

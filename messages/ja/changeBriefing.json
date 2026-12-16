@@ -18,9 +18,14 @@
     "namesGoneHeader": "なくなったファイルに触れている · {count}",
     "namesGone": "本文に{path}が出てきますが、このファイルは{date}に削除されました",
     "areaBehindHeader": "説明が中身より遅れている · {count}",
-    "areaBehind": "説明を最後に書いてから{days, number}日後に、中の概念が変わりました",
-    "movedTo": "ファイルなし。Gitによると{date}に{to}へ移動しました",
-    "newSinceCheck": "前回の点検から新しい"
+    "areaBehind": "説明を最後に書いてから{days, number}日後に、中の概念の一覧が変わりました",
+    "newSinceCheck": "前回の点検から新しい",
+    "checkReading": "前回の点検結果を読み込み中…",
+    "checkNone": "このフォルダーではまだ点検が終わっていないため、なくなったファイルと遅れた説明はここに出ません。",
+    "scheduleCheck": "毎晩の点検を予約",
+    "checkFailed": "前回の点検結果を読めませんでした。「自動化」を開いて「今すぐ実行」を押してください。",
+    "checkFrom": "{date}の点検結果",
+    "checkPartial": "その点検では概念{count, number}個の日付がわからなかったため、ここでは比べていません。"
   },
   "intro": "mainにマージされたコードの変更を日付・リリースごとにまとめ、マップのどの能力に触れたかを示します。",
   "project": "プロジェクト",

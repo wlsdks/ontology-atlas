@@ -18,9 +18,14 @@
     "namesGoneHeader": "없어진 파일을 언급함 · {count}",
     "namesGone": "본문에 {path} 파일이 나오는데, {date}에 지워졌어요",
     "areaBehindHeader": "설명이 담고 있는 것보다 뒤처짐 · {count}",
-    "areaBehind": "설명을 마지막으로 쓴 지 {days, number}일 뒤에 그 안의 개념이 바뀌었어요",
-    "movedTo": "파일 없음. Git을 보면 {date}에 {to} 위치로 옮겨졌어요",
-    "newSinceCheck": "지난 점검 뒤 새로 생김"
+    "areaBehind": "설명을 마지막으로 쓴 지 {days, number}일 뒤에 그 안의 개념 목록이 바뀌었어요",
+    "newSinceCheck": "지난 점검 뒤 새로 생김",
+    "checkReading": "지난 점검 결과를 읽는 중…",
+    "checkNone": "이 폴더에서 끝난 점검이 아직 없어서, 없어진 파일과 뒤처진 설명은 여기에 나오지 않아요.",
+    "scheduleCheck": "매일 밤 점검 예약하기",
+    "checkFailed": "지난 점검 결과를 읽을 수 없어요. 자동화를 열고 지금 실행을 눌러 주세요.",
+    "checkFrom": "{date} 점검 결과",
+    "checkPartial": "그 점검에서 개념 {count, number}개는 날짜를 알 수 없어서 여기서 비교하지 않았어요."
   },
   "intro": "main에 머지된 코드 변경을 날짜·릴리스별로 모으고, 지도의 어느 역량에 닿았는지 보여줘요.",
   "project": "프로젝트",
