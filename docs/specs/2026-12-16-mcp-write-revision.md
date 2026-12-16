@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: mcp
 date: 2026-12-16
-decisions: [7b5c2c49-5bd5-43a2-9b53-dc0400bace99, 13cd18ec-b8e6-415d-b593-680a8950fb5d]
+decisions: [7b5c2c49-5bd5-43a2-9b53-dc0400bace99, 13cd18ec-b8e6-415d-b593-680a8950fb5d, 7502bc60-a0da-438f-92d8-f155c097f351]
 ---
 
 # MCP writes check the revision the agent read
@@ -362,8 +362,8 @@ differs from fixing a type. Rejected: `invalid_arguments` with a limit field.
 - **No alias field.** No code in the repository branches on codes, and MCP sends tool errors for
   the model to read ([MCP 2025-11-25, Tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)).
 - **`vault_conflict` keeps its name**, so the most-documented code needs no migration.
-- **Records:** the `error.rs:22-23` contract change is decision 13cd18ec. Amending 7b5c2c49 needs
-  its own record (lead).
+- **Records:** the `error.rs:22-23` contract change is decision 13cd18ec; the amendment of 7b5c2c49 is
+  decision 7502bc60.
 
 | Situation | Today (main) | 2.16 |
 |---|---|---|
@@ -634,7 +634,7 @@ None. The version follows the 2.x precedent, and each choice above says how to r
 - 2026-12-16: review fixes.
   - The guard now covers `rename_concept` with a `newKind` body change and any existing key on disk.
   - Revisions are handed out only beside the text they certify, and unguarded write answers drop
-    `mtime`, which amends 7b5c2c49.
+    `mtime`, which amends 7b5c2c49 (decision 7502bc60).
   - The revision is the hash of the bytes committed and read, and the commit check compares the
     planned text.
   - Dropped: `legacyErrorCode` and the dry-run `ok` change.
