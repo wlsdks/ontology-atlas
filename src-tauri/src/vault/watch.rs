@@ -46,7 +46,8 @@ pub(crate) struct VaultPathChange {
 ///
 /// `changes` lists every path the walk or a sidecar reader would see differently, sorted and
 /// deduplicated. `rescan` means the paths are not the whole story — the OS dropped events, a path
-/// could not be expressed relative to the root, or the batch passed `VAULT_CHANGE_MAX_PATHS` —
+/// could not be expressed relative to the root, the batch passed `VAULT_CHANGE_MAX_PATHS`, or the
+/// watcher itself failed —
 /// and `changes` is then empty: re-read the folder. `root` is the watched folder as
 /// `start_vault_watch` returned it, so a batch from a folder the app has since left is dropped.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -119,6 +120,24 @@ fn stamp_change(root: &Path, relative: &str) -> VaultPathChange {
 }
 
 impl VaultChangeBatch {
+    /// The whole folder may differ and no path says where: the page reads it again.
+    fn rescan_of(root: &Path) -> Self {
+        Self {
+            root: root.to_string_lossy().into_owned(),
+            changes: Vec::new(),
+            rescan: true,
+        }
+    }
+
+    /// What the page is told of one answer of the watcher. A failed watcher names no path it
+    /// missed, so it asks for a rescan rather than leaving the screen to the slow poll.
+    fn from_result(root: &Path, result: &DebounceEventResult) -> Option<Self> {
+        match result {
+            Ok(events) => Self::from_events(root, events),
+            Err(_) => Some(Self::rescan_of(root)),
+        }
+    }
+
     /// `None` when nothing in the batch changes what the app reads. O(paths · depth) `lstat`s.
     pub(crate) fn from_events(root: &Path, events: &[DebouncedEvent]) -> Option<Self> {
         let mut rescan = false;
@@ -139,19 +158,14 @@ impl VaultChangeBatch {
                 }
             }
         }
-        let watched = root.to_string_lossy().into_owned();
         if rescan || paths.len() > VAULT_CHANGE_MAX_PATHS {
-            return Some(Self {
-                root: watched,
-                changes: Vec::new(),
-                rescan: true,
-            });
+            return Some(Self::rescan_of(root));
         }
         if paths.is_empty() {
             return None;
         }
         Some(Self {
-            root: watched,
+            root: root.to_string_lossy().into_owned(),
             changes: paths
                 .iter()
                 .map(|relative| stamp_change(root, relative))
@@ -208,22 +222,19 @@ pub(crate) async fn start_vault_watch(
     let watched_root = canonical.clone();
     let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
         Config::default().with_timeout(Duration::from_millis(500)),
-        move |result: DebounceEventResult| match result {
-            Ok(events) => {
-                if let Some(batch) = VaultChangeBatch::from_events(&watched_root, &events) {
-                    // Before the event, so the pass the page asks for finds these paths.
-                    super::index::note_changes(&watched_root, &batch);
-                    let _ = app_handle.emit("vault-changed", batch);
-                }
-            }
-            // A silent failure would make the vault stop changing with no clue why.
-            Err(errors) => {
+        move |result: DebounceEventResult| {
+            if let Err(errors) = &result {
                 // What the failure hid is the next index pass's to find.
                 super::index::note_watching(&watched_root, true);
                 for error in errors {
                     // `error.kind` only: the full error embeds note file names, which are meaning.
                     log::warn!("vault watcher error: {:?}", error.kind);
                 }
+            }
+            if let Some(batch) = VaultChangeBatch::from_result(&watched_root, &result) {
+                // Before the event, so the pass the page asks for finds these paths.
+                super::index::note_changes(&watched_root, &batch);
+                let _ = app_handle.emit("vault-changed", batch);
             }
         },
         NoCache,
@@ -396,6 +407,23 @@ mod tests {
             "the root's own entry is not a change"
         );
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_failed_watcher_asks_for_a_rescan_of_its_folder() {
+        use notify_debouncer_full::notify::Error;
+        let root = vault("failed");
+        for failure in [vec![Error::generic("the stream ended")], Vec::new()] {
+            assert_eq!(
+                VaultChangeBatch::from_result(&root, &Err(failure)),
+                Some(VaultChangeBatch {
+                    root: root.to_string_lossy().into_owned(),
+                    changes: Vec::new(),
+                    rescan: true
+                })
+            );
+        }
+        assert_eq!(VaultChangeBatch::from_result(&root, &Ok(Vec::new())), None);
     }
 
     #[test]

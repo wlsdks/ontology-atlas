@@ -73,7 +73,8 @@ export function deltaCeiling(knownFiles: number): number {
 export interface ChangePlan {
   upserts: Map<string, Upsert>;
   removals: Set<string>;
-  sidecarsTouched: boolean;
+  /** The hidden paths reported, unread: which of them a screen shows is the session's to say. */
+  dotPaths: string[];
 }
 
 /**
@@ -92,7 +93,7 @@ export async function planVaultChanges(
   const codeFiles = manifest.sourceFileCount ?? 0;
   const byPath = new Map<string, VaultPathChange>();
   const byFold = new Map<string, string>();
-  let sidecarsTouched = false;
+  const dotPaths: string[] = [];
   for (const change of changes) {
     const path = change.path.normalize('NFC');
     if (!isConfinedRelativePath(path)) return null;
@@ -105,7 +106,7 @@ export async function planVaultChanges(
     if ((byFold.get(fold) ?? path) !== path) return null;
     byFold.set(fold, path);
     if (parts.some((part) => part.startsWith('.'))) {
-      sidecarsTouched = true;
+      dotPaths.push(path);
       continue;
     }
     const prunedAt = parts.slice(0, -1).findIndex(isPrunedDirName);
@@ -191,5 +192,5 @@ export async function planVaultChanges(
   let size = state.byPath.size - removals.size;
   for (const path of upserts.keys()) if (!state.byPath.has(path)) size += 1;
   if (size >= VAULT_WALK_MAX_ENTRIES) return null;
-  return { upserts, removals, sidecarsTouched };
+  return { upserts, removals, dotPaths };
 }

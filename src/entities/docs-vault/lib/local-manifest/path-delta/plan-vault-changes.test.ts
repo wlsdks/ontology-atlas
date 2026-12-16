@@ -66,14 +66,14 @@ describe('planVaultChanges: which reported paths are acted on', () => {
 
   it('notes a changed sidecar or hidden path and plans no read for it', async () => {
     const result = await plan([], [file('.ontology-atlas/log.jsonl'), file('notes/.hidden.md')]);
-    expect(result).toMatchObject({ sidecarsTouched: true });
+    expect(result).toMatchObject({ dotPaths: ['.ontology-atlas/log.jsonl', 'notes/.hidden.md'] });
     expect(result!.upserts.size).toBe(0);
     expect(result!.removals.size).toBe(0);
   });
 
   it('ignores a writer temporary and anything under a pruned folder', async () => {
     const result = await plan([], [file('notes/.a.md.oatlas-tmp-123-ab-cd'), file('node_modules/pkg/readme.md')]);
-    expect(result).toMatchObject({ sidecarsTouched: false });
+    expect(result).toMatchObject({ dotPaths: [] });
     expect(result!.upserts.size).toBe(0);
   });
 

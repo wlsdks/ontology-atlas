@@ -364,7 +364,7 @@ describe('applyVaultChanges', () => {
     vault.write('.ontology-atlas/activity.jsonl', '{}');
     expect(await applyVaultChanges(vault.root(), snapshot, [vault.change('.ontology-atlas/activity.jsonl')])).toEqual({
       kind: 'unchanged',
-      sidecarsTouched: true,
+      dotPaths: ['.ontology-atlas/activity.jsonl'],
     });
   });
 
@@ -419,7 +419,7 @@ describe('applyVaultChanges', () => {
     vault.opens.clear();
     expect(await applyVaultChanges(vault.root(), snapshot, [vault.change('a.md'), vault.change('sources/s.pdf')])).toEqual({
       kind: 'unchanged',
-      sidecarsTouched: false,
+      dotPaths: [],
     });
     expect(vault.opens.size).toBe(0);
     // A raw source rewritten within the same millisecond still differs by its length.

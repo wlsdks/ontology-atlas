@@ -50,9 +50,9 @@ export interface LocalVaultSnapshot {
 }
 
 export type VaultChangeResult =
-  /** `sidecarsTouched`: a path under `.ontology-atlas/` or an agent config changed too. */
-  | { kind: 'applied'; snapshot: LocalVaultSnapshot; sidecarsTouched: boolean }
-  | { kind: 'unchanged'; sidecarsTouched: boolean }
+  /** `dotPaths`: the hidden paths the batch named, such as a file under `.ontology-atlas/`. */
+  | { kind: 'applied'; snapshot: LocalVaultSnapshot; dotPaths: readonly string[] }
+  | { kind: 'unchanged'; dotPaths: readonly string[] }
   | { kind: 'rescan' };
 
 const RESCAN: VaultChangeResult = { kind: 'rescan' };
@@ -179,8 +179,8 @@ export async function applyVaultChanges(
     // A file gone between the event and the read, or a folder that cannot be listed.
     return RESCAN;
   }
-  const { removals, sidecarsTouched } = plan;
-  if (read.length === 0 && removals.size === 0) return { kind: 'unchanged', sidecarsTouched };
+  const { removals, dotPaths } = plan;
+  if (read.length === 0 && removals.size === 0) return { kind: 'unchanged', dotPaths };
 
   // From here on nothing awaits or fails: the state moves to the new entries in one step.
   deltaStates.delete(previous.entries);
@@ -325,7 +325,7 @@ export async function applyVaultChanges(
   deltaStates.set(entries, state);
   return {
     kind: 'applied',
-    sidecarsTouched,
+    dotPaths,
     snapshot: {
       entries,
       build: {
