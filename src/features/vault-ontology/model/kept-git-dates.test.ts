@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { createFakeGitDates, pathsAskedToDate, type FakeGitDates } from '@/tests/helpers/fake-git-dates';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
