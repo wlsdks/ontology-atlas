@@ -125,7 +125,7 @@ export function shapeSignature(text) {
 }
 
 /** The part of a signature an edit that reads no existing frontmatter value reacts to. */
-export function frameSignature(text) {
+function frameSignature(text) {
   return shapeSignature(text)
     .split(' ')
     .filter((feature) => /^(?:bom|crlf|plain|closed|unclosed|lead=\d|trail=\d|empty-body)$/.test(feature))
