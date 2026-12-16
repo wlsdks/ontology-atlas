@@ -1,0 +1,302 @@
+#![expect(
+    clippy::disallowed_methods,
+    reason = "these tests start git to make the repository the check reads"
+)]
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::SystemTime;
+
+use tauri::async_runtime::block_on;
+use vault_validation::MapCheckRule;
+
+use super::*;
+use crate::harness_improve::runtime::env::Pressure;
+use crate::test_folder::TestFolder;
+use crate::vault::grants::EnforcedScope;
+
+const MARKER: &str = "PLANTED-MARKER-4c1d";
+
+/// A repository whose vault is `map/`, granted to the test's thread.
+struct Project {
+    folder: TestFolder,
+    _scope: EnforcedScope,
+}
+
+pub(super) fn git(folder: &Path, args: &[&str]) {
+    let output = Command::new("git")
+        .args(["-c", "user.name=test", "-c", "commit.gpgsign=false"])
+        .args(["-c", "user.email=test@example.invalid"])
+        .args(args)
+        .current_dir(folder)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+impl Project {
+    fn plant(name: &str) -> Self {
+        let folder = TestFolder::canonical(&format!("map-check-{name}"));
+        std::fs::create_dir_all(folder.join("map/capabilities")).unwrap();
+        std::fs::create_dir_all(folder.join("src")).unwrap();
+        let scope = EnforcedScope::granting(&[folder.join("map")]);
+        Self {
+            folder,
+            _scope: scope,
+        }
+    }
+
+    /// One concept that cites `src/a.ts` and names `src/old.ts`, which a second commit deletes
+    /// while it changes the code.
+    fn with_findings(name: &str) -> Self {
+        let project = Self::plant(name);
+        project.write("src/a.ts", "export const a = 1;\n");
+        project.write("src/old.ts", "export const old = 1;\n");
+        project.write(
+            "map/capabilities/pay.md",
+            &format!(
+                "---\nkind: capability\ntitle: Pay\npath: src/a.ts\n---\n{MARKER} began in `src/old.ts`, beside `secrets/.env`.\n"
+            ),
+        );
+        git(&project.folder, &["init", "-q", "-b", "work"]);
+        git(&project.folder, &["add", "-A"]);
+        project.commit("2026-01-01T09:00:00+00:00");
+        project.write("src/a.ts", "export const a = 2;\n");
+        git(&project.folder, &["rm", "-q", "src/old.ts"]);
+        git(&project.folder, &["add", "-A"]);
+        project.commit("2026-02-01T09:00:00+00:00");
+        project
+    }
+
+    fn commit(&self, date: &str) {
+        let output = Command::new("git")
+            .args(["-c", "user.name=test", "-c", "commit.gpgsign=false"])
+            .args(["-c", "user.email=test@example.invalid"])
+            .args(["commit", "-q", "-m", "change"])
+            .current_dir(&*self.folder)
+            .env("GIT_AUTHOR_DATE", date)
+            .env("GIT_COMMITTER_DATE", date)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+    }
+
+    fn write(&self, path: &str, text: &str) {
+        std::fs::write(self.folder.join(path), text).unwrap();
+    }
+
+    fn vault(&self) -> PathBuf {
+        self.folder.join("map")
+    }
+
+    fn run(&self) -> Result<MapCheckResult, String> {
+        self.run_as("one-run")
+    }
+
+    fn run_as(&self, id: &str) -> Result<MapCheckResult, String> {
+        let root = self.vault().to_string_lossy().into_owned();
+        block_on(run_map_check(root, id.to_string()))
+    }
+}
+
+/// Every file below `folder`, Git's own included, with its bytes and its time.
+pub(super) fn every_file(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
+    let mut found = BTreeMap::new();
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(next) = folders.pop() {
+        for entry in std::fs::read_dir(next).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                let changed = std::fs::metadata(&path).unwrap().modified().unwrap();
+                found.insert(path.clone(), (std::fs::read(&path).unwrap(), changed));
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn a_check_writes_no_file_and_its_answer_holds_no_text_of_a_document() {
+    let project = Project::with_findings("writes-nothing");
+    std::fs::create_dir_all(project.vault().join(".ontology-atlas")).unwrap();
+    project.write("map/.ontology-atlas/llm-audit.jsonl", "{\"sent\":1}\n");
+    let before = every_file(&project.folder);
+
+    let result = project.run().unwrap();
+
+    assert_eq!(every_file(&project.folder), before);
+    let answer = serde_json::to_value(&result).unwrap();
+    assert!(!answer.to_string().contains(MARKER));
+    assert!(!answer.to_string().contains(".env"));
+    // The very shape `MapCheckResult` names in `tauri-map-check.ts`.
+    assert_eq!(
+        answer,
+        serde_json::json!({
+            "outcome": "checked",
+            "branch": "work",
+            "concepts": 1,
+            "compared": 1,
+            "notDated": 0,
+            "hasCode": true,
+            "findings": [
+                {
+                    "conceptId": "capabilities/pay",
+                    "rule": "namesGoneFile",
+                    "path": "src/old.ts",
+                    "date": "2026-02-01T09:00:00.000Z",
+                    "daysBehind": null
+                },
+                {
+                    "conceptId": "capabilities/pay",
+                    "rule": "codeChanged",
+                    "path": "src/a.ts",
+                    "date": "2026-02-01T09:00:00.000Z",
+                    "daysBehind": null
+                }
+            ],
+            "totalFindings": 2,
+            "wallMs": result.wall_ms,
+            "cpuMs": result.cpu_ms
+        })
+    );
+    if cfg!(target_os = "macos") {
+        assert!(result.cpu_ms > 0, "the git runs alone cost CPU time");
+    }
+}
+
+#[test]
+fn a_folder_nobody_granted_or_that_is_gone_is_refused_before_anything_is_read() {
+    let project = Project::with_findings("ungranted");
+    let root = |path: &Path| path.to_string_lossy().into_owned();
+    let refused = block_on(run_map_check(root(&project.folder), "r".into())).unwrap_err();
+    assert_eq!(
+        refused,
+        "map-check-folder-unreadable: vault-root-not-granted"
+    );
+    let gone = block_on(run_map_check(root(&project.vault().join("x")), "r".into())).unwrap_err();
+    assert_eq!(gone, "map-check-folder-unreadable: vault-path-missing");
+}
+
+#[test]
+fn without_git_nothing_is_compared_and_before_the_first_commit_nothing_is_dated() {
+    let project = Project::plant("no-git");
+    project.write(
+        "map/capabilities/pay.md",
+        "---\nkind: capability\n---\nPay.\n",
+    );
+    let outside = project.run().unwrap();
+    assert_eq!((outside.outcome, outside.branch), (Outcome::NoGit, None));
+    assert_eq!(outside.concepts, 0);
+
+    git(&project.folder, &["init", "-q", "-b", "work"]);
+    let unborn = project.run().unwrap();
+    assert_eq!(unborn.outcome, Outcome::Checked);
+    assert_eq!(
+        (unborn.concepts, unborn.compared, unborn.not_dated),
+        (1, 0, 1)
+    );
+}
+
+#[test]
+fn a_history_git_cannot_read_is_a_coded_failure_with_gits_own_words() {
+    let project = Project::with_findings("broken");
+    let nowhere = format!("{}\n", "a".repeat(40));
+    std::fs::write(project.folder.join(".git/refs/heads/work"), nowhere).unwrap();
+    let failed = project.run().unwrap_err();
+    assert!(
+        failed.starts_with("map-check-git-failed: git log failed: fatal: "),
+        "{failed}"
+    );
+}
+
+#[test]
+fn gits_words_are_cut_and_lose_their_control_characters() {
+    let failed = git_failed(&format!("fatal:\u{1b}[31m bad\n{}", "x".repeat(10_000)));
+    assert!(failed.starts_with("map-check-git-failed: fatal: [31m bad xxx"));
+    assert!(failed.len() <= GIT_FAILED.len() + 2 + DETAIL_MAX_CHARS);
+}
+
+#[test]
+fn a_stopped_run_and_one_over_its_time_keep_nothing_and_say_which() {
+    let project = Project::with_findings("ended");
+    // Sent before the run began, as the page may; a stop for another run changes nothing.
+    stop_map_check("ended-a".into());
+    let stopped = project.run_as("ended-a").unwrap();
+    assert_eq!(stopped.outcome, Outcome::Stopped);
+    assert_eq!((stopped.concepts, stopped.findings.len()), (0, 0));
+    assert_eq!(project.run_as("ended-b").unwrap().outcome, Outcome::Checked);
+    // The stop was for one run: the id is free again.
+    assert_eq!(project.run_as("ended-a").unwrap().outcome, Outcome::Checked);
+
+    let over = check_folder(&project.vault(), Arc::default(), Duration::ZERO).unwrap();
+    assert_eq!(over.outcome, Outcome::OverTime);
+    assert_eq!((over.concepts, over.findings.len()), (0, 0));
+}
+
+#[test]
+fn past_the_bound_the_count_is_true_and_the_rows_only_this_check_finds_come_first() {
+    let finding = |rule, n: usize| MapCheckFinding {
+        rule,
+        concept_id: format!("capabilities/c{n:05}"),
+        path: "src/a.ts".into(),
+        date: None,
+        days_behind: None,
+    };
+    let mut findings: Vec<MapCheckFinding> = (0..MAX_FINDINGS)
+        .map(|n| finding(MapCheckRule::CodeChanged, n))
+        .collect();
+    findings.push(finding(MapCheckRule::NamesGoneFile, 9));
+    findings.sort_unstable();
+    let result = MapCheckResult::checked(
+        MapCheck {
+            concepts: 6_000,
+            compared: 6_000,
+            not_dated: 0,
+            has_code: true,
+            findings,
+        },
+        None,
+    );
+    assert_eq!(result.findings.len(), MAX_FINDINGS);
+    assert_eq!(result.total_findings, MAX_FINDINGS + 1);
+    assert_eq!(result.findings[0].rule, MapCheckRule::NamesGoneFile);
+}
+
+struct Reading(Option<Pressure>, Option<(f64, f64)>);
+
+impl Gauge for Reading {
+    fn pressure(&self) -> Option<Pressure> {
+        self.0
+    }
+    fn load_averages(&self) -> Option<(f64, f64)> {
+        self.1
+    }
+    fn logical_cores(&self) -> u32 {
+        8
+    }
+}
+
+#[test]
+fn a_scheduled_check_waits_two_minutes_and_for_a_computer_that_is_free() {
+    let two_minutes = 120_000;
+    let free = Reading(Some(Pressure::Normal), Some((3.9, 3.9)));
+    assert!(may_start(two_minutes, 0, Some(&free)));
+    assert!(!may_start(two_minutes - 1, 0, Some(&free)));
+    for busy in [
+        Reading(Some(Pressure::Warning), Some((0.1, 0.1))),
+        Reading(Some(Pressure::Normal), Some((4.0, 0.1))),
+        Reading(Some(Pressure::Normal), Some((0.1, 4.0))),
+        Reading(Some(Pressure::Normal), None),
+    ] {
+        assert!(!may_start(two_minutes, 0, Some(&busy)));
+    }
+    assert!(may_start(two_minutes, 0, None), "a system without a gauge");
+    assert!(!may_start(two_minutes - 1, 0, None));
+}

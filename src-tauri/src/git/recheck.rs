@@ -116,7 +116,7 @@ fn commit_place(repo_root: &Path) -> CommitPlace {
 
 /// The checked-out branch as `HEAD` names it, `None` when detached. Read as a ref, because
 /// `rev-parse --abbrev-ref` answers `heads/main` when a tag is also called `main`.
-fn checked_out_branch(repo_root: &Path) -> Option<String> {
+pub(crate) fn checked_out_branch(repo_root: &Path) -> Option<String> {
     let out = run_git(repo_root, &["symbolic-ref", "--quiet", "HEAD"]).ok()?;
     if !out.success {
         return None;
