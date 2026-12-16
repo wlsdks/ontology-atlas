@@ -125,8 +125,7 @@ Measured at `origin/main` `afc4cbb28e`.
     `home-source.ts`; 49 modules, 11,480 lines in all (Inventory).
 - **Website.** `/sample` loads the Storefront manifest and derives its graph in the visitor's
   browser (`src/views/sample-map/model/use-sample-map.ts:31-34`), then the map lays it out
-  (`ui/SampleMapStage.tsx:70`); the `/download` stage does the same with this repository's vault
-  (`src/views/download/lib/stage-graph.ts:13-19`). The site build runs no Rust
+  (`ui/SampleMapStage.tsx:70`). The site build runs no Rust
   (`.github/workflows/deploy-pages.yml:62`).
 - **API-key agent.** The loop runs in TypeScript: rounds capped at 6, 6,000 characters per tool
   reply, 40,000 vault characters per turn (`src/features/vault-agent/model/agent-turn.ts:147-152`),
@@ -188,7 +187,8 @@ The layout comes first because it is the longest wait and its proof (goldens) is
 
 ### The boundary
 
-- **One module, one client.** `src-tauri/src/open_vault/` holds the open folder for the window:
+- **One crate, one adapter, one client.** The `open-folder` crate, behind its adapter
+  `src-tauri/src/open_vault/`, holds the open folder for the window:
   its root, revision, documents (`vault-document`, which keeps frontmatter, issues and link
   targets, not text), compiled graph (`ontology-graph`), name index and last layouts.
   `src/shared/lib/open-vault/` is the only TypeScript that calls it. Request and reply types are
@@ -394,7 +394,8 @@ scan `scripts/`; the scripts that copy a vault rule are assigned below by hand. 
 its 154 move and duplicate rows are in this spec's pull request description.
 
 A module moves only if its input carries no screen size, font, `measureText`, attention, pointer,
-frame time or copy. By that rule `dial/ledger.ts`, `dial/far-counts.ts`, `dial/placement.ts`,
+frame time or copy, and its answer is not due within the frame that asks. A hook whose rule moved is
+re-filed `stays` once it holds request state only. By that rule `dial/ledger.ts`, `dial/far-counts.ts`, `dial/placement.ts`,
 `model/dome-view/strata/strata-lod.ts`, `model/board/hex-focus-plan.ts` and
 `changes/change-baseline-store.ts` stay. The change baseline stays in `localStorage`; Rust
 computes the diff against it and stores nothing.
@@ -419,9 +420,8 @@ Moving: 105 modules, 20,153 lines. Deleted as duplicates: 49 modules, 11,480 lin
 the 154 paths as `src/shared/lib/open-vault/moved-modules.json`.
 
 Each slice owns disjoint files, deletes its TypeScript copy and its tests in the same change, and
-passes `cargo test` on the macOS, Windows and Linux lanes. Slice 0 merges first; then 1, 2 and 5
-can run in parallel; 3 follows 1 and 2, because it switches their input from the WebView's
-snapshot to Rust's own; 4 follows 3; 5 waits for PR #4056 on `main`; 6 follows 1.
+passes `cargo test` on the macOS, Windows and Linux lanes. The order
+of what remains is the three rounds of the 2026-12-17 revision.
 
 0. **The shared boundary.** Owns `src-tauri/src/open_vault/pool.rs` (the three pools),
    `open_vault/mod.rs`, the request registry, command registration, every `Cargo.toml` and
@@ -441,7 +441,8 @@ snapshot to Rust's own; 4 follows 3; 5 waits for PR #4056 on `main`; 6 follows 1
 2. **Search answers in Rust.** New `src-tauri/crates/name-match/`, `open_vault/search.rs`; deletes
    the matchers and the near-title twin. Criterion 5.
 3. **Rust reads and compiles the folder.** `open_vault/session.rs` and `changes.rs` hold the open
-   folder; `open_vault_snapshot` is deleted. The derived index's row producer becomes the Rust
+   folder as adapters of `open-folder`; `open_vault_snapshot` is deleted. The derived index keeps
+   its document rows only if a reopen measures slower without them; its producer is then the Rust
    parser, named by a hash a `build.rs` takes of the parser crates' sources and their locked
    dependency versions in `Cargo.lock`, as `scripts/lib/row-producer.mjs` does today; no crate
    version names it. Lists arrive in the app's display order (Korean collation, then code units,
@@ -497,7 +498,7 @@ snapshot to Rust's own; 4 follows 3; 5 waits for PR #4056 on `main`; 6 follows 1
    It runs again after slice 3, on Rust's graph. Dark-mode stills of this repository's vault at
    1512, before and after, are attached to the pull request.
 4. **Site maps.** Given `pnpm build:site` after slice 1, when `/sample` and `/download` load, then
-   they draw from the build's JSON (125 concepts on `/sample`), the site bundle holds no
+   they draw from committed JSON that `site-data` wrote (125 concepts on `/sample`), the site bundle holds no
    `flat-graph` layout module, and a build whose sample holds no concept fails (new
    `tests/e2e/gateway/sample-map-from-build.spec.ts`).
 5. **Search.** Given 20,000 nodes and the keystroke script, then from keystroke to rows in the
@@ -758,3 +759,22 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   (`name-match/src/wire/change/tests.rs`) and from the page's own bytes
   (`open-vault-revision.test.ts`). `cargo run --release -p name-match --example change_timing` times
   both forms.
+- 2026-12-17: the owner asked for the 124 modules left to be finished now. Two go at once because
+  nothing imports their code (`kind-stats.ts`, `recent-changes.ts`). Two that were re-filed `stays`
+  on 2026-12-14 named no input of the move rule and are open again: `tree-order.ts` moves, because a
+  second collator orders the same titles differently on two surfaces, and `synth-vault.ts` leaves the
+  product for the faked runtime. `force-layout.ts` stays once it is a bounded relaxation without
+  graphology, because a drag is answered within its frame. `frontmatter-codec.mjs` is a second
+  parser inside `src/` the inventory missed; it moves to `scripts/lib/`.
+  The rest lands as three rounds, each one integration branch. (1) What needs no held folder: the
+  `open-folder` crate beside the running path, the remaining layouts and the drag, Compile's turn,
+  the documents palette and the question desk, the map's input and the `/sample` graph, the lists a
+  folder is read as, and the switches whose Rust half exists. (2) Rust's folder becomes the source:
+  the watcher hands its batch to `open-folder` in the app process, a save sends nothing from the
+  WebView and one message of changed rows to it, only Rust numbers revisions, and
+  `open_vault_snapshot` goes in the same change; then each rule's TypeScript copy. (3) The last
+  importers of the parser, and the ledger test that fails while a row is neither deleted nor
+  `stays`. Screens keep today's row shapes as a mirror they never parse, derive or sort. No slice
+  may slow a save (`pnpm perf:edit` against v2.16.0), a first open or a reopen.
+  The editor's slug rule is ported beside the MCP server's, which is a public contract and does
+  not change here.
