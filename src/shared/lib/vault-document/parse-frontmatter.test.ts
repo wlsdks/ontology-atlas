@@ -175,6 +175,13 @@ describe('buildExcerpt — markdown is flattened to readable prose', () => {
     expect(buildExcerpt('x'.repeat(500), 50).length).toBeLessThanOrEqual(51);
   });
 
+  it('never cuts an emoji in half', () => {
+    const body = `${'注'.repeat(319)}😀${'注'.repeat(40)}`;
+    expect(buildExcerpt(body)).toBe(`${'注'.repeat(319)}…`);
+    expect(buildExcerpt(`注${body}`).isWellFormed()).toBe(true);
+    expect(buildExcerpt(`${'注'.repeat(318)}😀${'注'.repeat(40)}`)).toBe(`${'注'.repeat(318)}😀…`);
+  });
+
   it('cuts at a word boundary instead of mid-word and appends an ellipsis', () => {
     const prose = '이 프로젝트의 ontology 는 비즈니스 핵심과 구현 근거를 잇는다 '.repeat(20);
     const out = buildExcerpt(prose, 60);

@@ -121,7 +121,7 @@ export function buildExcerpt(body) {
     .replace(/(?:·\s*){2,}/g, '· ') // collapse middot runs from empty cells
     .replace(/^[\s·]+|[\s·]+$/g, '') // trim leading/trailing middots
     .trim();
-  return stripped.slice(0, 320);
+  return stripped.slice(0, 320).replace(/[\uD800-\uDBFF]$/, ''); // never half a character, such as an emoji
 }
 
 // Normalises a wikilink target against the vault the document belongs to. Mirrors
