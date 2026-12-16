@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+### Changed — graph replies fit the host, and writes do what they say (2026-12-16)
+
+- `query_ontology` `project_scope`, `reachability`, `pattern_walk`, `subgraph`,
+  `containment_tree` and `communities` list each node once in `nodesBySlug`
+  (`{<slug>: {uid, kind, title, domain?, inDegree, outDegree, path?, mtime?}}`);
+  rows and edges name nodes by slug, and their node lists are lists of slugs. A reply
+  stays within 48 KiB: past it, every cut list keeps the same number of first rows and
+  sets its `limited` or `nodeLimited`, and `narrowedToFit` (`budgetBytes`,
+  `fullBytes`, `limit`, `lists`, `next`, `nextCall`) names the narrower call. On an
+  87-node vault `project_scope` answered in 158,518 characters before.
+- A `get_concepts` excerpt no longer sends `neighbors`, and its `outgoingEdges[]` are
+  `{to, via}` without `rationale`, which the frontmatter's `relation_notes` already
+  holds; `body: "full"` keeps both.
+- `patch_concept` refuses a frontmatter value nested inside a list or an object, or a
+  `null` inside one, as `invalid_arguments` before writing: the vault could not read
+  it back.
+- A frontmatter edit sets, adds or removes only keys at the left margin, so an
+  indented `key:` under a block list item is never taken for a top-level key.
+- `delete_concept` (`captured`) and `merge_concepts` (`capturedFrom`) return the whole
+  removed body with `bodyInfo`, cut at the same 40,000 characters as a full read;
+  `bodyExcerpt` stays.
+- A patch whose planned text equals the file writes nothing, answers `changed: false`
+  with the current `mtime`, and records no activity line.
+- `add_relations` refuses a `why` longer than 300 characters on its row, as its
+  schema says.
+- The hidden retired reads (`get_concept`, `find_path`, `find_neighbors`,
+  `list_kinds`) run their replacement and add a note naming it, instead of answering
+  `unknown_tool`.
+- Tool annotations state what each tool does: every read says `idempotentHint`, and
+  `patch_concept` and `finalize_project_meaning` say `destructiveHint`.
+- `connection_info({ guide: "query" })` returns the `query_ontology` guide again.
+
 ### Changed — `get_concepts` keeps the vault's names (2026-12-14)
 
 - `get_concepts` keeps the index of the vault's names, and which documents claim one
