@@ -28,8 +28,8 @@ const SUMMARY_KINDS: [&str; 2] = ["project", "domain"];
 const DAY_MS: i64 = 86_400_000;
 
 /// What Git said about the summaries' histories, kept for the app's life while the history is
-/// unchanged: at most four answers across every folder, each of at most `MAX_FRESHNESS_SLUGS`
-/// notes and their newest 40 revisions, the oldest dropped first.
+/// unchanged: at most four answers across every folder and 16 MiB together, the oldest dropped
+/// first.
 static KEPT: LazyLock<KeptHistory> = LazyLock::new(KeptHistory::default);
 
 /// The answer: whether Git could be asked at all, a verdict for each named summary whose

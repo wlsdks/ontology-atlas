@@ -25,9 +25,9 @@ use crate::node_revisions::{NodeRevisions, node_revisions};
 
 /// Answers kept per kind, the last few asked: a session asks about one or two repositories.
 const SLOTS: usize = 4;
-/// Revisions one kept answer may hold; a vault with more is read again each call, so memory is
-/// bounded by this and never by the vault.
-const MAX_KEPT_REVISIONS: usize = 100_000;
+/// Bytes the kept revision answers hold together, about 140,000 revisions; the oldest answer goes
+/// first to make room, and one larger alone is read again each call.
+const MAX_KEPT_REVISION_BYTES: usize = 16 * 1024 * 1024;
 /// Verdicts kept on whether a moved file changed only cosmetically.
 const MAX_KEPT_VERDICTS: usize = 8192;
 
@@ -47,6 +47,8 @@ struct RevisionSlot {
     scope: RepoPath,
     slugs: Vec<String>,
     revisions: Revisions,
+    /// What the slot holds, [`NodeRevisions::held_bytes`] and the slugs asked.
+    bytes: usize,
 }
 
 /// Where a moved file is compared: the folder the working files are rooted at, the commit that
@@ -86,6 +88,19 @@ fn locked(kept: &Mutex<Kept>) -> MutexGuard<'_, Kept> {
 
 fn push_slot<T>(slots: &mut Vec<T>, slot: T) {
     if slots.len() >= SLOTS {
+        slots.remove(0);
+    }
+    slots.push(slot);
+}
+
+/// [`push_slot`] that also drops the oldest until the slots, `slot` among them, hold at most
+/// `max_bytes`; a slot over it alone is not kept.
+fn push_slot_within<T>(slots: &mut Vec<T>, slot: T, bytes: fn(&T) -> usize, max_bytes: usize) {
+    let added = bytes(&slot);
+    if added > max_bytes {
+        return;
+    }
+    while slots.len() >= SLOTS || slots.iter().map(bytes).sum::<usize>() + added > max_bytes {
         slots.remove(0);
     }
     slots.push(slot);
@@ -194,22 +209,28 @@ impl KeptHistory {
             }
         }
         let revisions = Arc::new(node_revisions(repository, scope, slugs));
-        let held: usize = revisions.by_slug.values().map(Vec::len).sum();
         if let Some(state) = state.filter(|state| {
-            revisions.is_complete()
-                && held <= MAX_KEPT_REVISIONS
-                && repository.history_state().ok().as_ref() == Some(state)
+            revisions.is_complete() && repository.history_state().ok().as_ref() == Some(state)
         }) {
+            let slugs: Vec<String> = slugs.iter().map(ToString::to_string).collect();
+            let bytes = revisions.held_bytes()
+                + slugs
+                    .iter()
+                    .map(|slug| size_of::<String>() + slug.len())
+                    .sum::<usize>();
             let mut kept = locked(&self.kept);
-            push_slot(
+            push_slot_within(
                 &mut kept.revisions,
                 RevisionSlot {
                     folder: repository.folder().to_path_buf(),
                     state,
                     scope: scope.clone(),
-                    slugs: slugs.iter().map(ToString::to_string).collect(),
+                    slugs,
                     revisions: Arc::clone(&revisions),
+                    bytes,
                 },
+                |slot| slot.bytes,
+                MAX_KEPT_REVISION_BYTES,
             );
         }
         revisions
@@ -261,6 +282,28 @@ impl KeptHistory {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kept_answers_hold_at_most_the_byte_bound_and_one_past_it_alone_is_not_kept() {
+        let bytes = |slot: &usize| *slot;
+        let mut slots: Vec<usize> = Vec::new();
+        for slot in [40, 30, 20] {
+            push_slot_within(&mut slots, slot, bytes, 100);
+        }
+        assert_eq!(slots, [40, 30, 20]);
+        push_slot_within(&mut slots, 60, bytes, 100);
+        assert_eq!(slots, [20, 60], "the oldest go first until it fits");
+        push_slot_within(&mut slots, 101, bytes, 100);
+        assert_eq!(
+            slots,
+            [20, 60],
+            "an answer past the bound alone is read again"
+        );
+        for slot in [1, 1, 1, 1] {
+            push_slot_within(&mut slots, slot, bytes, 100);
+        }
+        assert_eq!(slots.len(), SLOTS);
+    }
 
     #[test]
     fn a_pinned_read_answers_its_own_ask_and_nothing_else() {

@@ -273,7 +273,7 @@ pub fn summary_freshness(
         String::new()
     } else {
         format!(
-            " Git could not be asked about the history of {} summary node(s), so those were not judged.",
+            " The history of {} summary node(s) could not be read in full, so those were not judged.",
             revisions.unread
         )
     };
@@ -310,7 +310,9 @@ mod tests {
         Revision {
             changed_at: at.to_string(),
             body: [body; 32],
-            membership: members.iter().map(ToString::to_string).collect(),
+            membership: crate::node_revisions::membership_hash(
+                &members.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            ),
         }
     }
 
