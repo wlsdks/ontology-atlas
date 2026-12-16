@@ -51,46 +51,6 @@ fn find_staged_outside_vault_dot_pathspec_never_flags() {
 }
 
 #[test]
-fn format_snapshot_summary_counts_and_slugs() {
-    let changes = vec![
-        ChangeEntry {
-            path: "docs/a.md".into(),
-            status: "added".into(),
-            kind: None,
-            slug: "a".into(),
-            renamed_from: None,
-        },
-        ChangeEntry {
-            path: "docs/b.md".into(),
-            status: "modified".into(),
-            kind: None,
-            slug: "b".into(),
-            renamed_from: None,
-        },
-    ];
-    let summary = format_snapshot_summary(&changes);
-    assert!(summary.contains("+1 concept"));
-    assert!(summary.contains("~1 updated"));
-    assert!(summary.contains("(a, b)"));
-}
-
-#[test]
-fn format_snapshot_summary_truncates_slug_list() {
-    let changes: Vec<ChangeEntry> = (0..5)
-        .map(|i| ChangeEntry {
-            path: format!("docs/n{i}.md"),
-            status: "added".into(),
-            kind: None,
-            slug: format!("n{i}"),
-            renamed_from: None,
-        })
-        .collect();
-    let summary = format_snapshot_summary(&changes);
-    assert!(summary.contains("+5 concepts"));
-    assert!(summary.contains("+2)")); // 3 shown + overflow 2
-}
-
-#[test]
 fn build_commit_message_embeds_auto_summary_for_custom_message() {
     let changes = vec![ChangeEntry {
         path: "docs/a.md".into(),
@@ -149,4 +109,113 @@ fn read_kind_slug_reads_no_further_than_the_frontmatter() {
     let (kind, slug) = read_kind_slug(&file);
     assert_eq!(kind.as_deref(), Some("element"));
     assert_eq!(slug.as_deref(), Some("reader"));
+}
+
+fn entry(status: &str, slug: &str) -> ChangeEntry {
+    ChangeEntry {
+        path: format!("docs/{slug}.md"),
+        status: status.into(),
+        kind: None,
+        slug: slug.into(),
+        renamed_from: None,
+    }
+}
+
+/// A fixture's name, its changes as (status, slug), and the line Rust must write for them.
+type SummaryCase = (&'static str, Vec<(&'static str, String)>, &'static str);
+
+/// The summary line the panel shows as the predicted subject, pinned to fixed outputs. Each
+/// row was a fixture of the removed TypeScript copy's contract.
+#[test]
+fn format_snapshot_summary_matches_the_fixed_lines() {
+    let five_added: Vec<(&str, String)> = (0..5).map(|i| ("added", format!("n{i}"))).collect();
+    let cases: Vec<SummaryCase> = vec![
+        (
+            "one added one modified",
+            vec![
+                ("added", "capabilities/foo".into()),
+                ("modified", "elements/bar".into()),
+            ],
+            "ontology snapshot: +1 concept, ~1 updated (capabilities/foo, elements/bar)",
+        ),
+        (
+            "five added (slug truncation)",
+            five_added,
+            "ontology snapshot: +5 concepts (n0, n1, n2, +2)",
+        ),
+        (
+            "rename + delete",
+            vec![("renamed", "moved".into()), ("deleted", "gone".into())],
+            "ontology snapshot: \u{2192}1 renamed, -1 removed (moved, gone)",
+        ),
+        (
+            "no changes",
+            Vec::new(),
+            "ontology snapshot: no concept changes",
+        ),
+    ];
+    for (name, rows, expected) in cases {
+        let changes: Vec<ChangeEntry> = rows
+            .iter()
+            .map(|(status, slug)| entry(status, slug))
+            .collect();
+        assert_eq!(format_snapshot_summary(&changes), expected, "{name}");
+    }
+}
+
+#[test]
+fn count_by_status_counts_each_status_and_the_total() {
+    let changes = vec![
+        entry("added", "a"),
+        entry("added", "b"),
+        entry("modified", "c"),
+        entry("deleted", "d"),
+        entry("renamed", "e"),
+    ];
+    assert_eq!(
+        count_by_status(&changes),
+        SnapshotCounts {
+            added: 2,
+            modified: 1,
+            deleted: 1,
+            renamed: 1,
+            total: 5,
+        }
+    );
+}
+
+#[test]
+fn count_by_status_is_zero_for_no_changes() {
+    assert_eq!(
+        count_by_status(&[]),
+        SnapshotCounts {
+            added: 0,
+            modified: 0,
+            deleted: 0,
+            renamed: 0,
+            total: 0,
+        }
+    );
+}
+
+/// The counts name four statuses, so every porcelain code must classify into one of them;
+/// otherwise `total` would exceed their sum.
+#[test]
+fn classify_change_returns_only_the_four_counted_statuses() {
+    let codes = [' ', 'M', 'T', 'A', 'D', 'R', 'C', 'U', '?', '!'];
+    for index in codes {
+        for worktree in codes {
+            let row = PorcelainRow {
+                index,
+                worktree,
+                path: "x".into(),
+                renamed_from: None,
+            };
+            let status = classify_change(&row);
+            assert!(
+                ["added", "modified", "deleted", "renamed"].contains(&status),
+                "{index}{worktree} -> {status}"
+            );
+        }
+    }
 }

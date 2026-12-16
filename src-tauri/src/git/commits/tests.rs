@@ -86,6 +86,41 @@ fn the_file_list_alone_carries_no_patch() {
     assert!(full.diff.contains("+changed"));
 }
 
+/// The panel's predicted subject and counts come from the reply that carries the list, so the
+/// three can never describe two different reads.
+#[test]
+fn the_diff_reply_carries_the_summary_and_counts_of_its_own_files() {
+    let scratch = Scratch::new("diff-summary");
+    fs::write(scratch.work.join("one.md"), "changed\n").unwrap();
+    fs::write(
+        scratch.work.join("two.md"),
+        "---\nslug: concepts/two\n---\n",
+    )
+    .unwrap();
+
+    let reply = git_diff(scratch.vault(), Some(false)).unwrap();
+    assert_eq!(reply.summary, format_snapshot_summary(&reply.files));
+    assert_eq!(
+        reply.summary,
+        "ontology snapshot: +1 concept, ~1 updated (one, concepts/two)"
+    );
+    assert_eq!(
+        reply.counts,
+        SnapshotCounts {
+            added: 1,
+            modified: 1,
+            deleted: 0,
+            renamed: 0,
+            total: 2,
+        }
+    );
+
+    // `git_commit_diff` answers through the same constructor, with no files.
+    let empty = diff_result(Vec::new(), String::new());
+    assert_eq!(empty.summary, "ontology snapshot: no concept changes");
+    assert_eq!(empty.counts, count_by_status(&[]));
+}
+
 #[test]
 fn a_tree_diff_past_the_cap_is_dropped_whole_and_says_so() {
     let small = diff_result(Vec::new(), "+small\n".to_string());
