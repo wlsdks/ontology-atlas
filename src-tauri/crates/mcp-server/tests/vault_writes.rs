@@ -639,3 +639,50 @@ fn a_delete_and_a_merge_give_back_the_whole_body_they_removed() {
     assert_eq!(captured["bodyInfo"]["omittedChars"], 11);
     assert!(captured["bodyInfo"]["hint"].is_string(), "{captured}");
 }
+
+/// Every file under the vault with its bytes and time, in path order.
+fn snapshot(root: &std::path::Path) -> Vec<(String, Vec<u8>, std::time::SystemTime)> {
+    let mut files = Vec::new();
+    let mut folders = vec![root.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).expect("a folder").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                let metadata = std::fs::metadata(&path).expect("metadata");
+                files.push((
+                    path.to_string_lossy().into_owned(),
+                    std::fs::read(&path).expect("bytes"),
+                    metadata.modified().expect("a time"),
+                ));
+            }
+        }
+    }
+    files.sort_by(|left, right| left.0.cmp(&right.0));
+    files
+}
+
+/// A patch that leaves every byte as it is writes nothing: no new file time, no activity line, and
+/// `changed: false`, so another agent's `expected_mtime` stays good.
+#[test]
+fn a_patch_that_changes_nothing_writes_nothing_and_says_so() {
+    let mut vault = Vault::start();
+    let first = vault.call(
+        "patch_concept",
+        r#"{"slug":"notes","frontmatter":{"description":"Held."}}"#,
+    );
+    assert_eq!(first["changed"], true, "{first}");
+    let before = snapshot(vault.folder.path());
+    std::thread::sleep(Duration::from_millis(20));
+    for arguments in [
+        r#"{"slug":"notes","frontmatter":{"description":"Held."}}"#,
+        r#"{"slug":"notes","frontmatter":{"relates":["other"]},"body":"Body of the notes.\r\n"}"#,
+    ] {
+        let again = vault.call("patch_concept", arguments);
+        assert_eq!(again["ok"], true, "{again}");
+        assert_eq!(again["changed"], false, "{arguments}: {again}");
+        assert_eq!(again["mtime"], first["mtime"], "{again}");
+        assert_eq!(snapshot(vault.folder.path()), before, "{arguments}");
+    }
+}
