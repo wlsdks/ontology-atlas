@@ -1,12 +1,77 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../../messages/ko.json";
 import type { VaultDoc, VaultManifest } from "@/entities/docs-vault";
+import { codedFailure } from "@/shared/lib/failures/failure-code";
+import type { NameFilterRequest } from "@/shared/lib/open-vault/open-vault-protocol";
+import type { NameFilterReply } from "@/shared/lib/open-vault/tauri-open-vault";
 import type { DocsTreeGroup, DocsTreeSort } from "@/widgets/docs-vault/lib/tree-order";
 import type { DocsVaultCollection } from "../../lib/docs-vault-collection";
 import type { AgentFilesUiModel } from "@/entities/agent-files";
-import { DocsSidebarBody } from "./DocsSidebarBody";
+
+/**
+ * The answering side stands in for Rust: it keeps a document whose title, Korean name or slug holds
+ * the query, answers at once unless held, and records every question.
+ */
+const answering = vi.hoisted(() => ({
+  folder: "a",
+  documents: [] as Array<{ slug: string; title: string; frontmatter?: Record<string, unknown> }>,
+  hold: false,
+  failWith: null as string | null,
+  asked: [] as Array<{ request: NameFilterRequest; answer: () => void; refuse: (code: string) => void }>,
+}));
+
+function keptBits(query: string): NameFilterReply["bits"] {
+  const bits = new Uint8Array(Math.ceil(answering.documents.length / 8));
+  answering.documents.forEach((doc, position) => {
+    const names = [doc.title, doc.slug, String(doc.frontmatter?.display_ko ?? "")];
+    if (names.some((name) => name.toLowerCase().includes(query.toLowerCase()))) bits[position >> 3] |= 1 << (position & 7);
+  });
+  return bits;
+}
+
+// The real state changes only with the insight, so the fake keeps one object per document list.
+const revisionStates = new WeakMap<object, unknown>();
+vi.mock("@/features/vault-ontology", () => ({
+  useOntologyInsight: () => ({ insight: null }),
+  useOpenVaultRevisionState: () => {
+    const known = revisionStates.get(answering.documents);
+    if (known) return known;
+    const state = {
+      status: "acknowledged",
+      revision: { identity: { openId: 1, revision: 1 }, nodes: [], documents: answering.documents, projects: [], renew: async () => false },
+    };
+    revisionStates.set(answering.documents, state);
+    return state;
+  },
+}));
+vi.mock("@/entities/vault-session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/entities/vault-session")>()),
+  useVaultSessionIdentityScope: () => answering.folder,
+}));
+vi.mock("@/shared/lib/open-vault/tauri-open-vault", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/open-vault/tauri-open-vault")>()),
+  filterOpenVaultNames: (request: NameFilterRequest) =>
+    new Promise<NameFilterReply>((resolve, reject) => {
+      const answer = () =>
+        resolve({ stamp: request.stamp, count: answering.documents.length, bits: keptBits(request.query) });
+      const refuse = (code: string) => reject(codedFailure(code));
+      answering.asked.push({ request, answer, refuse });
+      if (answering.failWith) refuse(answering.failWith);
+      else if (!answering.hold) answer();
+    }),
+}));
+
+const { DocsSidebarBody } = await import("./DocsSidebarBody");
+
+beforeEach(() => {
+  answering.folder = "a";
+  answering.hold = false;
+  answering.failWith = null;
+  answering.asked.length = 0;
+});
 
 function makeDoc(
   slug: string,
@@ -36,6 +101,20 @@ function makeManifest(docs: VaultDoc[]): VaultManifest {
   };
 }
 
+function flatTree(docs: VaultDoc[]): VaultManifest["tree"] {
+  return {
+    name: "root",
+    path: "",
+    type: "dir",
+    children: docs.map((doc) => ({ name: doc.slug, path: doc.path, type: "doc", slug: doc.slug, title: doc.title })),
+  };
+}
+
+/** The tree's one live region, which carries the count, the wait or the failure. */
+async function statusSays(text: string) {
+  await waitFor(() => expect(screen.getByTestId("docs-tree-filter-status")).toHaveTextContent(text));
+}
+
 function renderSidebar(
   docs: VaultDoc[],
   overrides: {
@@ -54,13 +133,15 @@ function renderSidebar(
   } = {},
 ) {
   const manifest = makeManifest(docs);
+  answering.documents = docs;
   if (overrides.tags) manifest.tags = overrides.tags;
   if (overrides.tree) manifest.tree = overrides.tree;
   const onSelect = vi.fn();
   const onCreateNewDoc = vi.fn();
   const onSortChange = vi.fn();
   const onGroupChange = vi.fn();
-  const view = render(
+  // A fresh element each call, so a rerender reaches the sidebar.
+  const ui = () => (
     <IntlProvider locale="ko" messages={koMessages}>
       <DocsSidebarBody
         reviewQueue={[]}
@@ -93,9 +174,10 @@ function renderSidebar(
         onGroupChange={onGroupChange}
         agentFiles={overrides.agentFiles ?? null}
       />
-    </IntlProvider>,
+    </IntlProvider>
   );
-  return { ...view, onSelect, onCreateNewDoc, onSortChange, onGroupChange };
+  const view = render(ui());
+  return { ...view, ui, onSelect, onCreateNewDoc, onSortChange, onGroupChange };
 }
 
 describe("DocsSidebarBody recently changed docs section", () => {
@@ -139,7 +221,7 @@ describe("DocsSidebarBody recently changed docs section", () => {
 });
 
 describe("DocsSidebarBody icon row search toggle and count", () => {
-  it("opens search from the toggle and shows the match count", () => {
+  it("opens search from the toggle and shows the match count", async () => {
     renderSidebar([
       makeDoc("payment", "결제 문서", new Date().toISOString()),
       makeDoc("order", "주문 문서", new Date().toISOString()),
@@ -156,12 +238,119 @@ describe("DocsSidebarBody icon row search toggle and count", () => {
       koMessages.vaultWidgets.parts.sidebar.searchPlaceholder,
     );
     fireEvent.change(search, { target: { value: "결제" } });
-    expect(screen.getByText("검색 결과 1개")).toBeInTheDocument();
+    await statusSays("검색 결과 1개");
     fireEvent.change(search, { target: { value: "결과 없는 검색어" } });
-    expect(screen.getByText("검색 결과 0개")).toBeInTheDocument();
+    await statusSays("검색 결과 0개");
   });
 
-  it("matches the visible localized name and reports the same count", () => {
+  it("draws the tree of the answered query while a newer one is out", async () => {
+    const docs = [
+      makeDoc("payment", "결제 문서", new Date().toISOString()),
+      makeDoc("order", "주문 문서", new Date().toISOString()),
+    ];
+    renderSidebar(docs, { tree: flatTree(docs) });
+    fireEvent.click(screen.getByTestId("docs-sidebar-search-toggle"));
+    const search = screen.getByPlaceholderText(koMessages.vaultWidgets.parts.sidebar.searchPlaceholder);
+    fireEvent.change(search, { target: { value: "결제" } });
+    await statusSays("검색 결과 1개");
+    answering.hold = true;
+    fireEvent.change(search, { target: { value: "주문" } });
+    const tree = screen.getByTestId("docs-vault-tree");
+    expect(tree).toHaveAttribute("data-answered-query", "결제");
+    expect(tree).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("결제 문서")).toBeInTheDocument();
+    expect(screen.queryByText("주문 문서")).not.toBeInTheDocument();
+    await act(async () => answering.asked.at(-1)?.answer());
+    expect(tree).toHaveAttribute("data-answered-query", "주문");
+    expect(screen.getByText("주문 문서")).toBeInTheDocument();
+  });
+
+  it("names the wait in the count's place after 400 ms, not before", async () => {
+    vi.useFakeTimers();
+    try {
+      answering.hold = true;
+      renderSidebar([makeDoc("payment", "결제 문서", new Date().toISOString())]);
+      fireEvent.click(screen.getByTestId("docs-sidebar-search-toggle"));
+      fireEvent.change(screen.getByPlaceholderText(koMessages.vaultWidgets.parts.sidebar.searchPlaceholder), {
+        target: { value: "결제" },
+      });
+      act(() => vi.advanceTimersByTime(399));
+      expect(screen.queryByTestId("docs-tree-filter-pending")).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByTestId("docs-tree-filter-pending")).toHaveTextContent(
+        koMessages.vaultWidgets.parts.sidebar.treeSearching,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the whole list with the failure and asks once more on Search again", async () => {
+    answering.failWith = "search-failed";
+    const docs = [
+      makeDoc("payment", "결제 문서", new Date().toISOString()),
+      makeDoc("order", "주문 문서", new Date().toISOString()),
+    ];
+    renderSidebar(docs, { tree: flatTree(docs) });
+    fireEvent.click(screen.getByTestId("docs-sidebar-search-toggle"));
+    fireEvent.change(screen.getByPlaceholderText(koMessages.vaultWidgets.parts.sidebar.searchPlaceholder), {
+      target: { value: "결제" },
+    });
+    expect(await screen.findByTestId("docs-tree-filter-failed")).toHaveTextContent("search-failed");
+    expect(screen.getByText("주문 문서")).toBeInTheDocument();
+    expect(screen.getAllByRole("status").filter((node) => node.textContent)).toHaveLength(1);
+    answering.failWith = null;
+    const askedBefore = answering.asked.length;
+    fireEvent.click(screen.getByTestId("docs-tree-filter-again"));
+    await statusSays("검색 결과 1개");
+    expect(answering.asked.length).toBe(askedBefore + 1);
+    expect(screen.queryByTestId("docs-tree-filter-failed")).not.toBeInTheDocument();
+  });
+
+  it("keeps the tag narrowing the list when the search fails", async () => {
+    answering.failWith = "search-failed";
+    const docs = [
+      makeDoc("payment", "결제 문서", new Date().toISOString()),
+      makeDoc("order", "주문 문서", new Date().toISOString()),
+    ];
+    renderSidebar(docs, { tree: flatTree(docs), activeTag: "test", tags: { test: ["order"] } });
+    fireEvent.click(screen.getByTestId("docs-sidebar-search-toggle"));
+    fireEvent.change(screen.getByPlaceholderText(koMessages.vaultWidgets.parts.sidebar.searchPlaceholder), {
+      target: { value: "결제" },
+    });
+    await screen.findByTestId("docs-tree-filter-failed");
+    expect(screen.getByText("주문 문서")).toBeInTheDocument();
+    expect(screen.queryByText("결제 문서")).not.toBeInTheDocument();
+  });
+
+  it("drops the answered tree in the commit the folder changes, and asks nothing for a cleared field", async () => {
+    const docs = [
+      makeDoc("payment", "결제 문서", new Date().toISOString()),
+      makeDoc("order", "주문 문서", new Date().toISOString()),
+    ];
+    const view = renderSidebar(docs, { tree: flatTree(docs) });
+    fireEvent.click(screen.getByTestId("docs-sidebar-search-toggle"));
+    const search = screen.getByPlaceholderText(koMessages.vaultWidgets.parts.sidebar.searchPlaceholder);
+    fireEvent.change(search, { target: { value: "결제" } });
+    await statusSays("검색 결과 1개");
+    answering.hold = true;
+    answering.folder = "b";
+    view.rerender(view.ui());
+    const tree = screen.getByTestId("docs-vault-tree");
+    expect(tree).not.toHaveAttribute("data-answered-query");
+    expect(screen.getByTestId("docs-tree-filter-status")).toHaveTextContent(/^$/);
+    expect(screen.getByText("주문 문서")).toBeInTheDocument();
+    await act(async () => answering.asked.at(-1)?.answer());
+    expect(tree).toHaveAttribute("data-answered-query", "결제");
+
+    const asked = answering.asked.length;
+    fireEvent.change(search, { target: { value: "" } });
+    expect(tree).not.toHaveAttribute("data-answered-query");
+    expect(screen.getByText("주문 문서")).toBeInTheDocument();
+    expect(answering.asked).toHaveLength(asked);
+  });
+
+  it("matches the visible localized name and reports the same count", async () => {
     renderSidebar([
       makeDoc(
         "capabilities/local-vault",
@@ -178,10 +367,10 @@ describe("DocsSidebarBody icon row search toggle and count", () => {
       { target: { value: "로컬" } },
     );
 
-    expect(screen.getAllByText("검색 결과 1개").length).toBeGreaterThan(0);
+    await statusSays("검색 결과 1개");
   });
 
-  it("keeps the search count visible with an active tag", () => {
+  it("keeps the search count visible with an active tag", async () => {
     renderSidebar([
       makeDoc("payment", "결제 문서", new Date().toISOString()),
       makeDoc("order", "결제 주문", new Date().toISOString()),
@@ -190,11 +379,11 @@ describe("DocsSidebarBody icon row search toggle and count", () => {
     fireEvent.change(screen.getByPlaceholderText(koMessages.vaultWidgets.parts.sidebar.searchPlaceholder), {
       target: { value: "결제" },
     });
-    expect(screen.getByText("검색 결과 0개")).toBeInTheDocument();
+    await statusSays("검색 결과 0개");
     expect(screen.getByText(/#test/)).toBeInTheDocument();
   });
 
-  it("counts search results within both the active tag and visible collection", () => {
+  it("counts search results within both the active tag and visible collection", async () => {
     renderSidebar([
       makeDoc("payment", "결제 문서", new Date().toISOString()),
       makeDoc("order", "결제 주문", new Date().toISOString()),
@@ -204,7 +393,7 @@ describe("DocsSidebarBody icon row search toggle and count", () => {
     fireEvent.change(screen.getByPlaceholderText(koMessages.vaultWidgets.parts.sidebar.searchPlaceholder), {
       target: { value: "결제" },
     });
-    expect(screen.getByText("검색 결과 1개")).toBeInTheDocument();
+    await statusSays("검색 결과 1개");
   });
 
   it("shows the three collection icons and switches on click", () => {

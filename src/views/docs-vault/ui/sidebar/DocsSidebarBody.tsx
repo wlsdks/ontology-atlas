@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowDownUp,
@@ -34,14 +34,63 @@ import {
   DOCS_TREE_GROUPS,
   DOCS_TREE_SORTS,
   type DocsTreeGroup,
+  type DocsTreeSearch,
   type DocsTreeSort,
-  matchesDocsTreeQuery,
 } from "@/widgets/docs-vault";
+import { useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-ontology";
+import { useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { codedFailure } from "@/shared/lib/failures/failure-code";
+import { askOnSnapshot } from "@/shared/lib/open-vault/ask-on-snapshot";
+import { replyIsCurrent } from "@/shared/lib/open-vault/reply-is-current";
+import { nextRequestNumber } from "@/shared/lib/open-vault/request-number";
+import { filterOpenVaultNames, isKeptAt } from "@/shared/lib/open-vault/tauri-open-vault";
+import { useHeldAnswer, type HeldAnswerState } from "@/shared/lib/open-vault/use-held-answer";
 import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-display-name";
 import { Chip, IconButton, RowButton, Surface, Tooltip, controlClass } from "@/shared/ui";
 import { fieldClass } from '@/shared/ui/control-class';
 import { useRovingRadioGroup } from "@/shared/lib/keyboard/use-roving-radio-group";
-import { normalizeForMatch } from "@/shared/lib/search-match/node-name-match";
+
+/**
+ * The documents tree's search: Rust answers which documents of the open folder a query matches by
+ * name, slug or path (`open_vault_name_filter`), and the last answer stays until the next one. An
+ * empty field asks nothing; the tree is then the list without a search.
+ */
+function useDocumentNameFilter(query: string): HeldAnswerState<DocsTreeSearch> {
+  const { insight } = useOntologyInsight();
+  const revisionState = useOpenVaultRevisionState(insight);
+  const folderScope = useVaultSessionIdentityScope();
+  const trimmed = query.trim();
+  const revision = revisionState.status === "acknowledged" ? revisionState.revision : null;
+  const ask = useMemo(
+    () =>
+      revision === null || trimmed === ""
+        ? null
+        : async (): Promise<DocsTreeSearch> => {
+            const { documents } = revision;
+            const reply = await askOnSnapshot(revision, async (identity) => {
+              const request = nextRequestNumber("documents-filter");
+              const answered = await filterOpenVaultNames({ stamp: { ...identity, request }, list: "documents", query: trimmed });
+              if (!replyIsCurrent(identity, request, answered.stamp)) throw codedFailure("cancelled");
+              return answered;
+            });
+            const keptSlugs = new Set<string>();
+            documents.forEach((doc, position) => {
+              if (isKeptAt(reply, position)) keptSlugs.add(doc.slug);
+            });
+            return { query: trimmed, keptSlugs };
+          },
+    [revision, trimmed],
+  );
+  const resendSnapshot = revisionState.status === "refused" ? revisionState.resendSnapshot : undefined;
+  const beforeAskAgain = useCallback(() => resendSnapshot?.(), [resendSnapshot]);
+  return useHeldAnswer({
+    input: trimmed === "" ? null : trimmed,
+    scope: folderScope,
+    ask,
+    refusal: revisionState.status === "refused" ? revisionState.code : null,
+    beforeAskAgain,
+  });
+}
 
 export interface DocsSidebarBodyProps {
   reviewQueue: ReviewQueueRow[];
@@ -218,7 +267,11 @@ export function DocsSidebarBody({
     [manifest.docs, recentNowMs],
   );
   const [recentlyChangedOpen, setRecentlyChangedOpen] = useState(false);
-  const normalizedTreeQuery = normalizeForMatch(treeQuery);
+  const isSearching = treeQuery.trim() !== "";
+  const treeSearch = useDocumentNameFilter(treeQuery);
+  const searchFailure = treeSearch.held?.status === "failed" ? treeSearch.held : null;
+  // Until a search is answered, and after it fails, the tree is the list without a search.
+  const answeredSearch = treeSearch.held?.status === "answered" ? treeSearch.held.value : null;
   // Stable Set: the tree calls `.has()` per node, and a fresh Set would invalidate its memos.
   const activeTagSlugs = useMemo(
     () =>
@@ -246,13 +299,24 @@ export function DocsSidebarBody({
       });
   }, [activeTag, tagEntries]);
   const queryMatchCount = useMemo(() => {
-    if (!normalizedTreeQuery) return manifest.docs.length;
+    if (!answeredSearch) return manifest.docs.length;
     return manifest.docs.filter((doc) =>
       visibleDocSlugs.has(doc.slug) &&
       (!activeTagSlugs || activeTagSlugs.has(doc.slug)) &&
-      matchesDocsTreeQuery(doc, normalizedTreeQuery),
+      answeredSearch.keptSlugs.has(doc.slug),
     ).length;
-  }, [manifest.docs, normalizedTreeQuery, visibleDocSlugs, activeTagSlugs]);
+  }, [manifest.docs, answeredSearch, visibleDocSlugs, activeTagSlugs]);
+  // The count's place carries the named wait; it is empty before the first answer and after a failure.
+  const countText = treeSearch.waitNamed
+    ? t("treeSearching")
+    : answeredSearch
+      ? t("treeSearchCount", { count: queryMatchCount })
+      : null;
+  const countSlot = treeSearch.waitNamed ? (
+    <span data-testid="docs-tree-filter-pending">{countText}</span>
+  ) : (
+    countText
+  );
   const collectionOptions: DocsVaultCollection[] = ["all", "guides", "ontology"];
 
   // Exclusive single selection, so `radiogroup` rather than `tablist` (see below). The container
@@ -403,9 +467,9 @@ export function DocsSidebarBody({
         {treeTools}
       </div>
       )}
-      {normalizedTreeQuery && activeTag ? (
+      {isSearching && activeTag ? (
         <p className="flex-none px-3 pt-1.5 text-caption text-[color:var(--color-text-quaternary)]">
-          {t("treeSearchCount", { count: queryMatchCount })}
+          {countSlot ?? "\u00a0"}
         </p>
       ) : null}
       {searchExpanded ? (
@@ -434,10 +498,27 @@ export function DocsSidebarBody({
           ) : null}
         </label>
       ) : null}
-      {(activeTag || normalizedTreeQuery) ? (
+      {isSearching && searchFailure ? (
+        <div data-testid="docs-tree-filter-failed" className="mx-3 mt-2 flex flex-none flex-col items-start gap-1.5 text-label text-[color:var(--color-text-secondary)]">
+          <p>{t("treeSearchFailed", { code: searchFailure.code })}</p>
+          <button
+            type="button"
+            data-testid="docs-tree-filter-again"
+            onClick={treeSearch.askAgain}
+            className={controlClass({ shape: "pill", size: "sm", tone: "secondary" })}
+          >
+            {t("treeSearchAgain")}
+          </button>
+        </div>
+      ) : null}
+      {/* The one live region: the failure, the named wait, then the answered count. */}
+      <p role="status" data-testid="docs-tree-filter-status" className="sr-only">
+        {!isSearching ? "" : searchFailure ? t("treeSearchFailed", { code: searchFailure.code }) : (countText ?? "")}
+      </p>
+      {(activeTag || isSearching) ? (
         <div className="mx-3 mt-2 flex flex-none items-center justify-between gap-2 rounded-micro border border-[color:var(--color-indigo-line-a22)] bg-[color:var(--color-indigo-a06)] px-2 py-1 text-label text-[color:var(--color-indigo-pale-a90)]">
           <span className="truncate">
-            {activeTag ? t("activeTagSummary", { tag: activeTag }) : t("treeSearchCount", { count: queryMatchCount })}
+            {activeTag ? t("activeTagSummary", { tag: activeTag }) : (countSlot ?? "\u00a0")}
           </span>
           <button
             type="button"
@@ -626,7 +707,8 @@ export function DocsSidebarBody({
             tree={manifest.tree}
             selectedSlug={selectedSlug}
             onSelect={onSelect}
-            query={treeQuery}
+            search={isSearching ? answeredSearch : null}
+            searchBehind={treeSearch.behind}
             sort={sort}
             group={group}
             activeTag={activeTag}

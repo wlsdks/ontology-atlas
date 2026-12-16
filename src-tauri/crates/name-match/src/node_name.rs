@@ -102,9 +102,19 @@ impl NodeNames {
         }
     }
 
+    /// The slot whose name is written `raw` exactly.
+    pub(crate) fn slot_written(&self, raw: &str) -> Option<usize> {
+        self.raw.iter().position(|name| name == raw)
+    }
+
     /// The name as written at `slot`, as `NameMatch::slot` gives it.
     pub fn raw(&self, slot: usize) -> &str {
         self.raw.get(slot).map(String::as_str).unwrap_or("")
+    }
+
+    /// Every name as written, the title first.
+    pub(crate) fn written(&self) -> impl Iterator<Item = &str> {
+        self.raw.iter().map(String::as_str)
     }
 
     /// The best match across every name, with the slot of the name that matched. O(k * |name| *

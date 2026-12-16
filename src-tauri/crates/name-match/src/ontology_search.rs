@@ -4,7 +4,9 @@
 //! before scoring.
 
 use std::collections::{BTreeMap, HashSet};
+use std::sync::Arc;
 
+use crate::Stopped;
 use crate::node_name::{NameQuery, NodeNames, id_search_text};
 use crate::text::{js_trim, normalize_for_match};
 
@@ -23,7 +25,9 @@ pub struct SearchNode {
     /// Every `display_<locale>` value, in the order the node lists them.
     pub display_locales: Vec<String>,
     pub summary: Option<String>,
-    pub project_ids: Vec<String>,
+    /// Each project's id is held once and shared by its members: a long id costs its length once,
+    /// however many concepts belong to the project.
+    pub project_ids: Vec<Arc<str>>,
 }
 
 /// Which field carried a match, so a row can say why it is listed.
@@ -79,7 +83,7 @@ pub struct SearchFilter {
 struct IndexedNode {
     names: NodeNames,
     kind: usize,
-    project_ids: Vec<String>,
+    project_ids: Vec<Arc<str>>,
     summary: Option<String>,
     summary_normalized: String,
     id: String,
@@ -104,19 +108,20 @@ enum Carrier {
 }
 
 impl OntologyIndex {
-    pub fn new(nodes: &[SearchNode]) -> Self {
+    /// Reads the nodes one at a time, so a caller that makes them as it goes never holds two copies.
+    pub fn new(nodes: impl IntoIterator<Item = SearchNode>) -> Self {
         let mut kinds: Vec<String> = Vec::new();
         let indexed = nodes
-            .iter()
+            .into_iter()
             .map(|node| {
                 let kind = match kinds.iter().position(|kind| *kind == node.kind) {
                     Some(position) => position,
                     None => {
-                        kinds.push(node.kind.clone());
+                        kinds.push(node.kind);
                         kinds.len() - 1
                     }
                 };
-                let summary = node.summary.clone().filter(|summary| !summary.is_empty());
+                let summary = node.summary.filter(|summary| !summary.is_empty());
                 IndexedNode {
                     names: NodeNames::new(
                         &node.title,
@@ -124,7 +129,7 @@ impl OntologyIndex {
                         node.display_locales.iter().map(String::as_str),
                     ),
                     kind,
-                    project_ids: node.project_ids.clone(),
+                    project_ids: node.project_ids,
                     summary_normalized: summary
                         .as_deref()
                         .map(normalize_for_match)
@@ -133,7 +138,7 @@ impl OntologyIndex {
                     id_normalized: normalize_for_match(&node.id),
                     id_slug: id_search_text(&node.id, "")
                         .map(|slug| (slug.to_string(), normalize_for_match(slug))),
-                    id: node.id.clone(),
+                    id: node.id,
                 }
             })
             .collect();
@@ -149,6 +154,16 @@ impl OntologyIndex {
 
     pub fn is_empty(&self) -> bool {
         self.nodes.is_empty()
+    }
+
+    /// Each node's kind and its names as written, in input order.
+    pub(crate) fn kinds_and_names(
+        &self,
+    ) -> impl Iterator<Item = (&str, impl Iterator<Item = &str>)> {
+        self.nodes.iter().map(|node| {
+            let kind = self.kinds.get(node.kind).map_or("", String::as_str);
+            (kind, node.names.written())
+        })
     }
 
     /// Per kind index, whether the filter lets the kind through; `None` lets every kind through.
@@ -169,7 +184,7 @@ impl OntologyIndex {
             || node
                 .project_ids
                 .iter()
-                .any(|project| filter.project_ids.contains(project))
+                .any(|project| filter.project_ids.contains(project.as_ref()))
     }
 
     fn carrier(node: &IndexedNode, query: &NameQuery) -> Option<(u8, Carrier)> {
@@ -287,6 +302,44 @@ impl OntologyIndex {
     }
 }
 
+impl OntologyIndex {
+    /// The map INDEX rule: whether node `position` answers the query by a name or its id slug
+    /// (the whole id when the query has a colon); the summary never counts. O(k * |name| * |query|)
+    /// for the node's k names.
+    fn matches_name_or_id(node: &IndexedNode, query: &NameQuery) -> bool {
+        if node.names.find(query).is_some() {
+            return true;
+        }
+        if query.normalized().contains(':') {
+            query.is_in(&node.id_normalized)
+        } else {
+            node.id_slug
+                .as_ref()
+                .is_some_and(|(_, slug)| query.is_in(slug))
+        }
+    }
+
+    /// Per node, in input order, whether it answers `query` by the INDEX rule; an empty query
+    /// matches nothing. One pass, O(n * k * |name| * |query|), asking `is_cancelled` before every
+    /// [`NODES_PER_CANCELLATION_CHECK`] nodes; [`Stopped`] once it answers true.
+    pub fn name_or_id_matches_until(
+        &self,
+        query: &str,
+        mut is_cancelled: impl FnMut() -> bool,
+    ) -> Result<Vec<bool>, Stopped> {
+        let query = NameQuery::new(query);
+        let empty = query.normalized().is_empty();
+        let mut matches = Vec::with_capacity(self.nodes.len());
+        for (position, node) in self.nodes.iter().enumerate() {
+            if position % NODES_PER_CANCELLATION_CHECK == 0 && is_cancelled() {
+                return Err(Stopped);
+            }
+            matches.push(!empty && Self::matches_name_or_id(node, &query));
+        }
+        Ok(matches)
+    }
+}
+
 /// A file-path-shaped title: a slash, then a final segment ending in a short extension of ASCII
 /// letters and digits. The row demotes its weight but never hides the path, its only label.
 pub fn is_path_like_title(title: &str) -> bool {
@@ -330,7 +383,7 @@ mod tests {
 
     #[test]
     fn names_outrank_summaries_which_outrank_ids_and_ties_keep_input_order() {
-        let index = OntologyIndex::new(&[
+        let index = OntologyIndex::new([
             node(
                 "capability:billing",
                 "capability",
@@ -356,7 +409,7 @@ mod tests {
 
     #[test]
     fn a_kind_filter_applies_before_scoring_and_an_empty_query_lists_in_order() {
-        let index = OntologyIndex::new(&[
+        let index = OntologyIndex::new([
             node("a", "capability", "Alpha", None),
             node("b", "domain", "Beta", None),
         ]);
@@ -375,7 +428,7 @@ mod tests {
         let nodes: Vec<SearchNode> = (0..3000)
             .map(|position| node(&format!("n:{position}"), "element", "Order", None))
             .collect();
-        let index = OntologyIndex::new(&nodes);
+        let index = OntologyIndex::new(nodes);
         let mut asked = 0;
         let page = index.search_until("order", 5, &SearchFilter::default(), || {
             asked += 1;

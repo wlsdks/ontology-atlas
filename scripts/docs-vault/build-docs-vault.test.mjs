@@ -648,6 +648,11 @@ describe('generated output freshness', () => {
   });
 });
 
+test('a generated excerpt never ends on half an emoji', async () => {
+  const { buildExcerpt } = await import('./generator/markdown-fields.mjs');
+  assert.equal(buildExcerpt(`${'注'.repeat(319)}😀 more`), '注'.repeat(319));
+});
+
 test('a generated excerpt keeps names whole while dropping emphasis', async () => {
   const { buildExcerpt } = await import('./generator/markdown-fields.mjs');
   for (const [body, expected] of excerptMarkCases) assert.equal(buildExcerpt(body), expected);

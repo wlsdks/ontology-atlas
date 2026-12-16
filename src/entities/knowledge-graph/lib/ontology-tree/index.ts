@@ -9,8 +9,8 @@ export {
   IMPACT_RELATION_TYPES,
 } from "./reachability";
 export {
-  filterTreeByQuery,
-  countMatchingTreeNodes,
+  filterTreeByMatches,
+  countMatchedTreeNodes,
   filterTreeByNodeIds,
   filterTreeExcludeKind,
 } from "./filter-tree";

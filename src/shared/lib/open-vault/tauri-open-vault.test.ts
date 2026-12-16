@@ -16,7 +16,15 @@ vi.mock('@tauri-apps/api/core', () => ({
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 
 import { decodeFlatLayoutReply } from './flat-layout-wire';
-import { requestOpenVaultLayout } from './tauri-open-vault';
+import { SNAPSHOT_BYTES_MAX, type GraphSnapshot } from './open-vault-protocol';
+import {
+  filterOpenVaultNames,
+  findSimilarOpenVaultTitle,
+  isKeptAt,
+  rankOpenVaultProjects,
+  requestOpenVaultLayout,
+  sendOpenVaultSnapshot,
+} from './tauri-open-vault';
 
 const installInvoke = (handler: Parameters<typeof installInvokeCalls>[1]) => installInvokeCalls(tauriApiMock, handler);
 
@@ -53,5 +61,87 @@ describe('requestOpenVaultLayout', () => {
 
     expect(failureCodeOf(refusal)).toBe('no-runtime');
     expect(tauriApiMock.invoke).not.toHaveBeenCalled();
+  });
+});
+
+const stamp = { openId: 2, revision: 3, request: 4 };
+
+/** The reply `encode_name_filter_reply` writes: stamp, count, then one bit per entry. */
+function nameFilterBytes(count: number, kept: number[]): ArrayBuffer {
+  const bytes = new Uint8Array(16 + Math.ceil(count / 8));
+  const view = new DataView(bytes.buffer);
+  [stamp.openId, stamp.revision, stamp.request, count].forEach((word, at) => view.setUint32(at * 4, word, true));
+  for (const position of kept) bytes[16 + (position >> 3)]! |= 1 << (position & 7);
+  return bytes.buffer;
+}
+
+describe('filterOpenVaultNames', () => {
+  it('reads one flag per entry from the reply bytes', async () => {
+    const request = { stamp, list: 'documents' as const, query: 'order' };
+    const calls = installInvoke(() => nameFilterBytes(10, [0, 8, 9]));
+
+    const reply = await filterOpenVaultNames(request);
+
+    expect(calls).toEqual([{ command: 'open_vault_name_filter', args: { request } }]);
+    expect(reply.stamp).toEqual(stamp);
+    expect(Array.from({ length: 11 }, (_, position) => isKeptAt(reply, position))).toEqual([
+      true, false, false, false, false, false, false, false, true, true, false,
+    ]);
+  });
+
+  it('refuses a reply whose length does not match its count', async () => {
+    installInvoke(() => nameFilterBytes(10, []).slice(0, 17));
+
+    const refusal = await filterOpenVaultNames({ stamp, list: 'concepts', query: 'x' }).catch((error: unknown) => error);
+
+    expect(failureCodeOf(refusal)).toBe('search-failed');
+  });
+});
+
+describe('rankOpenVaultProjects', () => {
+  it('asks by query alone: the projects stay in the snapshot Rust holds', async () => {
+    const request = { stamp, query: '원장', isHub: true, limit: 20 };
+    const calls = installInvoke(() => ({ stamp, rows: [], total: 0 }));
+
+    await rankOpenVaultProjects(request);
+
+    expect(calls).toEqual([{ command: 'open_vault_rank_projects', args: { request } }]);
+  });
+});
+
+describe('outside the app', () => {
+  it('rejects every search with no-runtime and sends nothing', async () => {
+    const refusals = await Promise.all([
+      filterOpenVaultNames({ stamp, list: 'concepts', query: 'x' }).catch((error: unknown) => error),
+      findSimilarOpenVaultTitle({ stamp, list: 'concepts', title: 'x', kind: 'domain' }).catch((error: unknown) => error),
+      rankOpenVaultProjects({ stamp, query: 'x', limit: 20 }).catch((error: unknown) => error),
+    ]);
+
+    expect(refusals.map(failureCodeOf)).toEqual(['no-runtime', 'no-runtime', 'no-runtime']);
+    expect(tauriApiMock.invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('sendOpenVaultSnapshot', () => {
+  it('refuses a snapshot past the size Rust reads, without sending it', async () => {
+    const calls = installInvoke(() => ({ openId: 1, revision: 1 }));
+    const oversized: GraphSnapshot = {
+      nodeIds: ['a'],
+      nodeKinds: ['domain'],
+      nodeNames: [[]],
+      nodeSummaries: ['a'.repeat(SNAPSHOT_BYTES_MAX)],
+      nodeProjects: [[]],
+      projectIds: [],
+      documentKinds: [],
+      documentSlugs: [],
+      documentPaths: [],
+      documentNames: [],
+      projects: [],
+    };
+
+    const refusal = await sendOpenVaultSnapshot(0, oversized).catch((error: unknown) => error);
+
+    expect(failureCodeOf(refusal)).toBe('snapshot-malformed');
+    expect(calls).toEqual([]);
   });
 });

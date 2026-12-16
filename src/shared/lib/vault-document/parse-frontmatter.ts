@@ -649,6 +649,11 @@ function dropInlineMarks(text: string): string {
     .join('');
 }
 
+/** `cut` without the first half of a character, such as an emoji, that the cut went through. */
+function wholeCharacters(cut: string): string {
+  return cut.replace(/[\uD800-\uDBFF]$/, '');
+}
+
 export function buildExcerpt(body: string, max = 320): string {
   // A raw table excerpt renders as a wall of pipes, so separator rows go and cell pipes become middots.
   const stripped = dropInlineMarks(body
@@ -666,7 +671,7 @@ export function buildExcerpt(body: string, max = 320): string {
     .trim();
   if (stripped.length <= max) return stripped;
   // Cut at the last space within max so the text never breaks mid-word.
-  const cut = stripped.slice(0, max);
+  const cut = wholeCharacters(stripped.slice(0, max));
   const lastSpace = cut.lastIndexOf(' ');
   const safe = lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut;
   return `${safe.replace(/[\s·,.:;]+$/g, '')}…`;

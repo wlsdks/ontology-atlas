@@ -6,8 +6,8 @@ import {
 } from "@/entities/knowledge-graph";
 import { type Project, projectDetailAddress } from "@/entities/project";
 import { useProjects } from "@/features/project-data-source";
-import { useOntologyInsight, useOpenVaultRevision } from "@/features/vault-ontology";
-import { useLocalVaultState } from "@/entities/vault-session";
+import { useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-ontology";
+import { useLocalVaultState, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useGlobalSearchHotkey } from "../lib/use-global-search-hotkey";
 import { GlobalSearch } from "./GlobalSearch";
@@ -49,7 +49,8 @@ export function MountedGlobalSearch({
   };
   const { insight } = useOntologyInsight();
   const nodes = insight?.nodes ?? EMPTY_NODES;
-  const searchRevision = useOpenVaultRevision(insight);
+  const revisionState = useOpenVaultRevisionState(insight);
+  const folderScope = useVaultSessionIdentityScope();
   const { projects } = useProjects();
   const { handle } = useLocalVaultState("handle");
   const textSearchRoot = handle ? getTauriVaultRootPath(handle) ?? null : null;
@@ -63,7 +64,8 @@ export function MountedGlobalSearch({
       open={open}
       onOpenChange={setOpen}
       nodes={nodes}
-      searchRevision={searchRevision}
+      revisionState={revisionState}
+      folderScope={folderScope}
       textSearchRoot={textSearchRoot}
       projects={projects}
       onSelectNode={(node) => {

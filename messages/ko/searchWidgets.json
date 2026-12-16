@@ -37,7 +37,11 @@
       "emptyNoCorpus": "아직 검색할 개념이 없어요. 파일 맨 위 정보칸에 종류를 적거나 여기서 개념을 만들면 첫 개념이 생겨요.",
       "emptyNoMatch": "이 지도에서 \"{query}\"와 일치하는 결과가 없어요.",
       "scopeFallback": "이 지도"
-    }
+    },
+    "searching": "검색하는 중…",
+    "searchFailed": "검색하지 못했어요 ({code}). 파일은 그대로예요.",
+    "projectsFailed": "프로젝트는 검색하지 못했어요 ({code}). 파일은 그대로예요.",
+    "searchAgain": "다시 검색"
   },
   "projectSearch": {
     "matchFieldName": "이름",
@@ -76,7 +80,10 @@
     "shortcutSelect": "선택",
     "shortcutClose": "닫기",
     "footerResults": "{count} 결과",
-    "footerRecent": "최근 10개 항목"
+    "footerRecent": "최근 10개 항목",
+    "searching": "검색하는 중…",
+    "searchFailed": "검색하지 못했어요 ({code}). 파일은 그대로예요.",
+    "searchAgain": "다시 검색"
   },
   "shortcuts": {
     "dialogAriaLabel": "키보드 단축키",

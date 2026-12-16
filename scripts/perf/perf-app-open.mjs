@@ -2,7 +2,7 @@
 // Opens a generated vault, or a copy of a named folder, in a local build of the macOS app and prints every budget row of
 // docs/specs/2026-11-20-performance-strategy.md against scripts/perf/budgets.json.
 // Usage: pnpm perf:app-open -- --files=2000 --files=20000 --shape=key [--vault=<dir>] [--walk=map]
-//          [--walk=library] [--vmmap] [--shots] [--check] [--build] [--cap=<s>] [--settle=<s>]
+//          [--walk=library] [--walk=search] [--vmmap] [--visible [--shots]] [--check] [--build] [--cap=<s>] [--settle=<s>]
 //          [--idle=<s>] [--clean]
 // `--vault=<dir>` also opens a copy of an existing folder (this repository's `docs/ontology`); alone,
 // it is the only folder opened.
@@ -14,11 +14,17 @@
 // probe (lib/page-probe.js) writes its report through the app's own file commands into a scratch
 // folder the harness grants; `footprint` samples the app, its WebContent process and any child
 // twice a second. WebKit has no long-task entries, so the longest task is the longest gap between
-// animation frames. The perf window floats above others without taking keyboard focus, because
-// WebKit runs no frames and suspends timers in an occluded window. `--shots` captures it every
-// 20 s. CPU time of each process is read ten times a second; the map's `layoutRequested` and
-// `layoutDrawn` marks (world-swap.ts) bound the layout's time and CPU, and after `settled` the probe
-// holds an idle window (60 s, `--idle`) in which it runs nothing itself. A missing mark exits 1.
+// animation frames. The app runs out of sight, so a person can keep working: its window is fully
+// transparent and passes clicks through, and it has no Dock or menu bar icon and never takes the
+// focus. macOS still counts the window as visible, so WebKit draws at the display's rate, which the
+// probe counts and the run prints. After a minute without a change WebKit draws it at half that rate,
+// so a run that measures frames in a walk passes `--idle=0`. `--visible` shows the window; only then
+// may `--shots` capture it every 20 s. CPU time of each process is read ten times a second; the map's
+// `layoutRequested` and `layoutDrawn` marks (world-swap.ts) bound the layout's time and CPU, and
+// after `settled` the probe holds an idle window (60 s, `--idle`) in which it runs nothing itself. A
+// missing mark exits 1, and so does a page macOS moved to the background tier.
+// `--walk=search` types names into the map's palette key by key (lib/keystroke-script.mjs) and times
+// each keystroke to the rows drawn for it (lib/search-walk.js); a keystroke never answered exits 1.
 // Run one at a time.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -26,16 +32,20 @@ import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { printBudgetTable } from './lib/budgets.mjs';
 import { childrenOf, footprintCategories, footprints, MACOS_TOOL, processName, vmmapRegions, webkitHelpers } from './lib/macos-memory.mjs';
-import { ensurePerfApp, PERF_APP_IDENTIFIER, unregisterPerfApp } from './lib/perf-app.mjs';
+import { ensurePerfApp, OUT_OF_SIGHT_ENV, PERF_APP_IDENTIFIER, runsOutOfSight, unregisterPerfApp } from './lib/perf-app.mjs';
 import { captureWindow } from '../lib/verify-macos/visual-evidence.mjs';
 import { parseOnscreenWindows, readOnscreenWindows } from '../lib/verify-macos/window-accessibility.mjs';
-import { capSeconds, cleanVaults, parseOpenArgs, PERF_WORK, prepareFolderVault, prepareVault } from './lib/vaults.mjs';
+import { searchFigures, snapshotFigures, typedQueries } from './lib/search-figures.mjs';
+import { capSeconds, cleanVaults, listVaultFiles, parseOpenArgs, PERF_WORK, prepareFolderVault, prepareVault } from './lib/vaults.mjs';
 
 if (process.platform !== 'darwin') {
   console.error('perf:app-open measures the macOS app (footprint and vmmap are macOS tools)');
   process.exit(2);
 }
-const options = parseOpenArgs(process.argv.slice(2), { walks: ['map', 'library'] });
+const options = parseOpenArgs(process.argv.slice(2), { walks: ['map', 'library', 'search'] });
+const VISIBLE = Boolean(options.extra.visible);
+if (options.extra.shots && !VISIBLE) throw new Error('--shots needs --visible: there is nothing to capture of a transparent window');
+if (!VISIBLE && !runsOutOfSight()) throw new Error('this checkout\'s app cannot run out of sight and would open a window in front of the person; apply that change first, or pass --visible');
 const HOME = join(PERF_WORK, 'app-home');
 const REPORTS = join(PERF_WORK, 'app-reports');
 const GRANTS = join(HOME, 'Library', 'Application Support', PERF_APP_IDENTIFIER, 'granted-vault-roots.json');
@@ -43,6 +53,8 @@ const INDEX = join(HOME, 'Library', 'Caches', 'dev.jinan.ontology-atlas', 'vault
 const RUNS = join(PERF_WORK, 'runs');
 const SAMPLE_MS = 500;
 const CPU_SAMPLE_MS = 100;
+/** macOS runs a process it has moved to the background tier at this scheduling priority. */
+const BACKGROUND_PRIORITY = 4;
 const IDLE_S = options.extra.idle === undefined ? 60 : Number(options.extra.idle);
 if (!Number.isFinite(IDLE_S) || IDLE_S < 0) throw new Error(`--idle must be a number of seconds, got ${options.extra.idle}`);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -73,10 +85,13 @@ const quit = async () => {
   for (let i = 0; i < 50 && child.exitCode === null; i += 1) await sleep(100);
   if (child.exitCode === null) child.kill('SIGKILL');
 };
-process.on('SIGINT', async () => {
-  await quit();
-  process.exit(130);
-});
+// Out of sight, an app left running would never be noticed, so every way to stop the run ends it.
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) {
+  process.on(signal, async () => {
+    await quit();
+    process.exit(code);
+  });
+}
 
 let broken = 0;
 const missingMarks = [];
@@ -114,6 +129,23 @@ function cpuSeconds(pids) {
   return found;
 }
 
+/** The scheduling priority of each live pid. */
+function priorities(pids) {
+  if (!pids.length) return {};
+  const out = spawnSync('/bin/ps', ['-o', 'pid=,pri=', '-p', pids.join(',')], { encoding: 'utf8' }).stdout ?? '';
+  return Object.fromEntries([...out.matchAll(/(\d+)\s+(\d+)/g)].map(([, pid, priority]) => [pid, Number(priority)]));
+}
+
+/** Seconds after launch at which macOS moved the WebView's page to the background tier, or null. */
+function demotedAt(run) {
+  const demoted = run.samples.find((sample) => run.webContent.some((pid) => sample.priority[pid] <= BACKGROUND_PRIORITY));
+  return demoted ? (demoted.t - run.launchedAt) / 1000 : null;
+}
+
+function typedQueriesOf(directory) {
+  return typedQueries(directory, listVaultFiles(directory).filter((file) => file.endsWith('.md')));
+}
+
 /** One launch: samples until the probe says its walks are done, the cap passes, or the app exits. */
 async function launch(vault, { walks, idleS, capMs, label, composition }) {
   reports.clear();
@@ -122,7 +154,7 @@ async function launch(vault, { walks, idleS, capMs, label, composition }) {
   // the app then shows its chooser instead of reopening the folder.
   mkdirSync(join(GRANTS, '..'), { recursive: true });
   writeFileSync(GRANTS, JSON.stringify([realpathSync(vault.dir), realpathSync(REPORTS)]));
-  const config = { walks, settleMs: options.settleS * 1000, idleMs: idleS * 1000, capMs, expectConcepts: vault.census, library: { capMs: 180000, settleMs: 10000 } };
+  const config = { walks, settleMs: options.settleS * 1000, idleMs: idleS * 1000, capMs, expectConcepts: vault.census, library: { capMs: 180000, settleMs: 10000 }, search: { queries: walks.includes('search') ? typedQueriesOf(vault.dir) : [] } };
   writeFileSync(join(REPORTS, 'config.json'), JSON.stringify(config));
   const before = new Set(webkitHelpers().keys());
   mkdirSync(HOME, { recursive: true });
@@ -135,6 +167,7 @@ async function launch(vault, { walks, idleS, capMs, label, composition }) {
       ONTOLOGY_ATLAS_VERIFY_WEBVIEW: '1',
       ONTOLOGY_ATLAS_VERIFY_VAULT: vault.dir,
       ONTOLOGY_ATLAS_VERIFY_WINDOW_SIZE: '1512x900',
+      ...(VISIBLE ? {} : { [OUT_OF_SIGHT_ENV]: '1' }),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -173,7 +206,7 @@ async function launch(vault, { walks, idleS, capMs, label, composition }) {
     for (const pid of kids) childNames[pid] ??= processName(pid);
     const pids = [child.pid, ...helpers.keys(), ...kids];
     const measured = footprints(pids);
-    samples.push({ t: Date.now(), byPid: Object.fromEntries([...measured].map(([pid, value]) => [pid, value])), kids });
+    samples.push({ t: Date.now(), byPid: Object.fromEntries([...measured].map(([pid, value]) => [pid, value])), priority: priorities(pids), kids });
     readReports();
     const current = latestPage();
     if (current?.marks.walksDone !== undefined) break;
@@ -308,6 +341,14 @@ async function measure(vault) {
   if (!first.page?.layouts) missingMarks.push(`${where}: the probe saw no layout marks (no PerformanceObserver for marks)`);
   else if (!layout) missingMarks.push(`${where}: no layoutRequested followed by layoutDrawn before settled`);
   if (IDLE_S > 0 && (idleStart === null || idleEnd === null)) missingMarks.push(`${where}: no idle window (idleStart/idleEnd)`);
+  const typed = searchFigures(first.page?.search?.samples);
+  if (options.walks.includes('search')) {
+    if (!typed) missingMarks.push(`${where}: the search walk typed nothing`);
+    else if (typed.unanswered > 0) missingMarks.push(`${where}: ${typed.unanswered} of ${typed.keystrokes} keystrokes were never answered`);
+  }
+  const searchNote = typed?.unanswered ? `${typed.unanswered} of ${typed.keystrokes} keystrokes never answered` : null;
+  const demoted = demotedAt(first);
+  if (demoted !== null) missingMarks.push(`${where}: macOS moved the WebView's page to the background tier ${demoted.toFixed(0)} s after launch, so the timings after that are not the app's`);
   const webContentDied = wc.length > 1 ? `${wc.length} WebContent processes in one launch (a WebView crash restarts it)` : null;
 
   const report = { shape, files, concepts: vault.nodes, vaultDir: vault.dir, first, reopen, load: loadavg() };
@@ -330,6 +371,8 @@ async function measure(vault) {
       'longest-task': first.page?.longestGap?.ms ?? null,
       'frame-p95': nav.length ? Math.max(...nav.map((s) => s.intervalP95 ?? 0)) : null,
       'row-pick-first-frame': first.page?.rowPick?.firstFrameMs ?? null,
+      'name-search-p95': { value: typed?.rows.p95 ?? null, note: searchNote },
+      'name-search-max': { value: typed?.rows.max ?? null, note: searchNote },
       'flat-layout-settled': layout ? layout.ms / 1000 : null,
       'flat-layout-cpu': { value: layoutCpuS, note: layoutCpu ? `window ${layoutCpu.windowMs} ms of CPU samples around it` : null },
       'idle-cpu': Number.isFinite(idleBusiest) ? idleBusiest : null,
@@ -342,6 +385,8 @@ async function measure(vault) {
       'loaded-first-open': crashed(first) ?? 'not loaded within the cap',
       'frame-p95': options.walks.includes('map') ? 'the map walk did not finish' : 'add --walk=map',
       'row-pick-first-frame': options.walks.includes('library') ? (first.page?.log ?? []).slice(-1)[0] ?? 'no row picked' : 'add --walk=library',
+      'name-search-p95': options.walks.includes('search') ? (crashed(first) ?? 'the search walk typed nothing') : 'add --walk=search',
+      'name-search-max': options.walks.includes('search') ? (crashed(first) ?? 'the search walk typed nothing') : 'add --walk=search',
       'flat-layout-settled': crashed(first) ?? 'missing mark: no layoutRequested then layoutDrawn',
       'flat-layout-cpu': crashed(first) ?? 'missing mark: no layoutRequested then layoutDrawn',
       'idle-cpu': IDLE_S > 0 ? (crashed(first) ?? 'missing mark: the idle window did not run') : 'the idle window is off (--idle=0)',
@@ -356,6 +401,9 @@ async function measure(vault) {
   }
   console.log(`- first open: first concepts ${fmt(seconds(first, 'firstConcepts'), 's')}, loaded ${fmt(seconds(first, 'loaded'), 's')} from the page's start; the page started ${firstPage ? ((firstPage.timeOrigin - first.launchedAt) / 1000).toFixed(1) : 'n/a'} s after launch (the verifier seeds the folder and reloads)`);
   console.log(`- reopen: first concepts ${fmt(seconds(reopen, 'firstConcepts'), 's')}, loaded ${fmt(seconds(reopen, 'loaded'), 's')}; WebView steady ${fmt(steadyMb(reopen, reopen.webContent, (at(reopen, 'settled') ?? 0) - 10000, at(reopen, 'settled') ?? 0), 'MB')}, peak ${fmt(peakMb(reopen, reopen.webContent), 'MB')}`);
+  const rate = firstPage?.frameRate;
+  const perSecond = (value) => (value === undefined ? 'n/a' : `${value} a second`);
+  console.log(`- animation frames: ${perSecond(rate?.settled)} on the settled map${options.walks.length ? `, ${perSecond(rate?.beforeWalks)} just before the walks` : ''}${VISIBLE ? '' : '; the window is out of sight'}`);
   console.log(`- frame gaps over 50 ms after first paint (first open): ${firstPage?.gapsOver50 ?? 'n/a'}; the longest ${firstPage?.longestGap ? `${firstPage.longestGap.ms} ms at ${(firstPage.longestGap.at / 1000).toFixed(1)} s${firstPage.longestGap.segment ? ` in ${firstPage.longestGap.segment}` : ''}` : 'n/a'}`);
   for (const gap of (firstPage?.gaps ?? []).slice(0, 6)) console.log(`  - ${gap.ms} ms at ${(gap.at / 1000).toFixed(1)} s${gap.segment ? ` (${gap.segment})` : ''}`);
   const layouts = first.page?.layouts;
@@ -368,6 +416,14 @@ async function measure(vault) {
     console.log(`- walk ${name}: ${s.frames} frames, interval p95 ${fmt(s.intervalP95, 'ms')} max ${fmt(s.intervalMax, 'ms')}, rAF work p95 ${fmt(s.workP95, 'ms')} max ${fmt(s.workMax, 'ms')}${s.error ? `, error ${s.error}` : ''}`);
   }
   if (firstPage?.rowPick) console.log(`- row pick ${firstPage.rowPick.label}: first frame ${fmt(firstPage.rowPick.firstFrameMs, 'ms')}, press handled in ${fmt(firstPage.rowPick.pressMs, 'ms')}`);
+  if (typed) {
+    const spread = ({ p50, p95, max }) => `p50 ${fmt(p50, 'ms')}, p95 ${fmt(p95, 'ms')}, largest ${fmt(max, 'ms')}`;
+    console.log(`- name search, ${typed.keystrokes} keystrokes: to the rows ${spread(typed.rows)}; the bridge round trip alone ${spread(typed.invoke)}; ${typed.unchanged} answer(s) left the list as it was, ${typed.unanswered} never came (WebKit's clock rounds to 1 ms)`);
+  }
+  for (const [name, run] of [['first open', first], ['reopen', reopen]]) {
+    const sent = snapshotFigures(run.page?.search?.snapshots);
+    if (sent) console.log(`- ${name}: ${sent.sends} folder snapshot(s) sent to Rust, the largest ${(sent.bytes / 1048576).toFixed(2)} MB, answered within ${sent.ms} ms; the longest frame gap across a send ${sent.longestGapMs} ms`);
+  }
   if (at(first, 'libraryNav') !== null) console.log(`- WebView peak before the Library walk ${fmt(peakMb(first, wc, at(first, 'libraryNav')), 'MB')}, by the end of it ${fmt(peakMb(first, wc), 'MB')}`);
   if (libraryMb !== null) console.log(`- WebView with the Library open ${libraryMb.toFixed(0)} MB`);
   console.log(`- processes: app ${mainPid} (peak ${fmt(mainPid ? peakMb(first, [mainPid]) : null, 'MB')}); WebKit ${Object.entries(first.helpers).map(([pid, helper]) => `${helper.kind} ${pid} (peak ${fmt(peakMb(first, [Number(pid)]), 'MB')})`).join(', ')}; children of the app: ${kids.length ? kids.map((pid) => `${first.childNames[pid] || '?'} ${pid} (peak ${fmt(peakMb(first, [pid]), 'MB')})`).join(', ') : 'none'}`);

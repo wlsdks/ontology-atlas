@@ -22,4 +22,4 @@ export { DocsVaultViewer } from './ui/DocsVaultViewer';
 export type { VaultCommand } from './model/command';
 export { PINNED_DOCS_STORAGE_PREFIX } from './lib/pinned-docs';
 export { DocsVaultTree } from './ui/DocsVaultTree';
-export { matchesDocsTreeQuery } from './lib/tree-query';
+export type { DocsTreeSearch } from './ui/DocsVaultTree';

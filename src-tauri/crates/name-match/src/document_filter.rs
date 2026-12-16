@@ -1,0 +1,141 @@
+//! The documents tree's filter: a document answers a query by one of its names (the palette's
+//! rule, Hangul keyboard states included), its slug or its path. Names, slug and path are
+//! prepared once per revision, so a keystroke prepares only the query.
+
+use crate::Stopped;
+use crate::node_name::{NameQuery, NodeNames};
+use crate::ontology_search::NODES_PER_CANCELLATION_CHECK;
+use crate::text::normalize_for_match;
+
+/// One document as the tree filters it.
+#[derive(Debug, Clone, Default)]
+pub struct SearchDocument {
+    pub slug: String,
+    pub path: String,
+    /// The title first, then every `display_<locale>` value in the order the document lists them.
+    pub names: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+struct IndexedDocument {
+    names: NodeNames,
+    slug: String,
+    path: String,
+}
+
+/// The documents with every name, slug and path normalised once.
+#[derive(Debug, Clone, Default)]
+pub struct DocumentIndex {
+    documents: Vec<IndexedDocument>,
+}
+
+impl DocumentIndex {
+    /// Reads the documents one at a time, so a caller that makes them as it goes never holds two
+    /// copies.
+    pub fn new(documents: impl IntoIterator<Item = SearchDocument>) -> Self {
+        let documents = documents
+            .into_iter()
+            .map(|document| {
+                let (title, others) = document
+                    .names
+                    .split_first()
+                    .map_or(("", &[][..]), |(title, others)| (title.as_str(), others));
+                IndexedDocument {
+                    names: NodeNames::new(title, None, others.iter().map(String::as_str)),
+                    slug: normalize_for_match(&document.slug),
+                    path: normalize_for_match(&document.path),
+                }
+            })
+            .collect();
+        Self { documents }
+    }
+
+    pub fn len(&self) -> usize {
+        self.documents.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.documents.is_empty()
+    }
+
+    /// Per document, in input order, whether it answers `query`; an empty query keeps every
+    /// document, as the tree shows all of them. One pass, O(n * (k * |name| + |slug| + |path|) *
+    /// |query|), asking `is_cancelled` before every [`NODES_PER_CANCELLATION_CHECK`] documents.
+    pub fn matches_until(
+        &self,
+        query: &str,
+        mut is_cancelled: impl FnMut() -> bool,
+    ) -> Result<Vec<bool>, Stopped> {
+        let query = NameQuery::new(query);
+        let empty = query.normalized().is_empty();
+        let mut matches = Vec::with_capacity(self.documents.len());
+        for (position, document) in self.documents.iter().enumerate() {
+            if position % NODES_PER_CANCELLATION_CHECK == 0 && is_cancelled() {
+                return Err(Stopped);
+            }
+            matches.push(
+                empty
+                    || document.names.find(&query).is_some()
+                    || query.is_in(&document.slug)
+                    || query.is_in(&document.path),
+            );
+        }
+        Ok(matches)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn document(slug: &str, names: &[&str]) -> SearchDocument {
+        SearchDocument {
+            slug: slug.into(),
+            path: format!("{slug}.md"),
+            names: names.iter().map(|name| name.to_string()).collect(),
+        }
+    }
+
+    #[test]
+    fn a_document_answers_by_a_name_its_slug_or_its_path() {
+        // "jumun" (order) is the Korean display name of the first document.
+        let index = DocumentIndex::new([
+            document(
+                "capabilities/order-flow",
+                &["Order flow", "\u{c8fc}\u{bb38}"],
+            ),
+            document("notes/billing", &["Billing"]),
+        ]);
+        let matched = |query: &str| index.matches_until(query, || false).unwrap();
+        assert_eq!(matched("flow"), [true, false]);
+        assert_eq!(matched("\u{c8fc}"), [true, false]);
+        assert_eq!(matched("notes/"), [false, true]);
+        assert_eq!(matched(".md"), [true, true]);
+        assert_eq!(matched("  "), [true, true]);
+        assert_eq!(matched("ledger"), [false, false]);
+    }
+
+    #[test]
+    fn a_filter_asks_whether_it_is_wanted_every_1024_documents() {
+        let documents: Vec<SearchDocument> = (0..2050)
+            .map(|position| document(&format!("d/{position}"), &["Order"]))
+            .collect();
+        let index = DocumentIndex::new(documents);
+        let mut asked = 0;
+        assert!(
+            index
+                .matches_until("order", || {
+                    asked += 1;
+                    false
+                })
+                .is_ok()
+        );
+        assert_eq!(asked, 3);
+        let mut asked = 0;
+        let stopped = index.matches_until("order", || {
+            asked += 1;
+            asked == 3
+        });
+        assert_eq!(stopped, Err(Stopped));
+    }
+}

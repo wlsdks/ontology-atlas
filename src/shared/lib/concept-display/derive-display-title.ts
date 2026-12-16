@@ -4,7 +4,7 @@
  * an explicit short name; (b) the part before the first " ("; (c) the title unchanged.
  * There is no maximum length: a narrow surface that needs a cap truncates this output further
  * (`views/project-detail/model/short-domain-title.ts`). Never use this for search or matching, which
- * must run against the full original title (`matchOntologyNodes`).
+ * runs against the full original title (the open-folder snapshot Rust searches).
  */
 export function deriveDisplayTitle(
   frontmatter: Record<string, unknown> | null | undefined,

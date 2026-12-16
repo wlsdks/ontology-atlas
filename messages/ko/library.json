@@ -825,7 +825,7 @@
     "showPages": "위키 문서 {count, number}개 보기",
     "showSources": "자료 {count, number}개 보기",
     "reading": "자료를 읽고 있어요<count> · {read, number}/{total, number}</count>",
-    "capped": "앞 {count, number}개만 읽음"
+    "capped": "너무 많거나 커서 일부 자료는 빠졌어요"
   },
   "conversation": {
     "open": "대화",

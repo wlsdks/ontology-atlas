@@ -208,9 +208,15 @@ The rule for new work: Rust takes every computation whose cost grows with the
 vault (reading and parsing notes, the graph, layout, search, validation),
 every rule the app and an agent must agree on, and every file access.
 TypeScript keeps rendering (canvas 2D, the WebGL2 light layer, three.js
-Neural), interaction, UI state, routing and copy. Today the app still parses,
-builds the graph and matches searches in the WebView;
-`docs/specs/2026-11-29-app-logic-in-rust.md` moves that work, slice by slice,
+Neural), interaction, UI state, routing and copy. Today the app still parses
+and builds the graph in the WebView; name search has moved. Every screen that
+searches the open folder by name (the `⌘K` palette's concept and project rows,
+a project page's palette, the map INDEX and realm ledger, the documents tree,
+and the near-title check before a create) asks Rust and draws only its answer,
+holding the last answer's rows until the next arrives (`use-held-answer.ts`).
+The WebView keeps one copy of the Hangul rule for the two callers that are not
+folder-sized: the mark inside a row already on screen and the settings list.
+`docs/specs/2026-11-29-app-logic-in-rust.md` moves the rest, slice by slice,
 to the crates the MCP server uses and to two new ones, `map-layout` and
 `name-match`, behind one typed command surface (`src-tauri/src/open_vault/`),
 and deletes each TypeScript copy as it moves (decision
@@ -866,8 +872,9 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   Only the active view mounts, and no view imports another view. The editor flushes a pending local draft on unmount; explicit
   Save and the existing mtime conflict guard still own file writes. Markdown source
   outlines preserve line anchors used by MCP citations and store no converted copy.
-  `tree-query.ts` gives the Ontology tree and its result count one locale-aware
-  name/path matcher. `LibrarySection` previews the derived Wiki path and canonical
+  Rust answers which documents the tree's search keeps
+  (`open_vault_name_filter`), so the tree and its result count share one
+  answer. `LibrarySection` previews the derived Wiki path and canonical
   section order in a modal before creation; `LibraryWorkActivityStrip` keeps the current
   receipt separate from its dismissible history surface.
 - **Rounds (2026-09-17).** `src/entities/library-round/` owns the round record, the

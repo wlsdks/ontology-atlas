@@ -47,6 +47,7 @@ mod organization;
 mod project_source;
 mod rfc3339;
 mod secrets;
+mod source_search;
 mod source_text;
 #[allow(unsafe_code)]
 mod system_calls;
@@ -92,6 +93,8 @@ pub(crate) use vault::scope::{
     ensure_inside_canonical, resolve_directory_target_inside, resolve_write_target_inside,
 };
 use vault::watch::VaultWatcherState;
+#[cfg(target_os = "macos")]
+use webview_verify::stays_out_of_sight;
 use webview_verify::{
     WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage,
     map_entry_diagnostic,
@@ -210,7 +213,8 @@ pub fn run() {
         );
     }
 
-    builder
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut app = builder
         // Outside the vault, at `Info`: what the app did, never vault content, prompts or secrets.
         .plugin(
             app_log_levels(tauri_plugin_log::Builder::new())
@@ -246,6 +250,7 @@ pub fn run() {
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(AcpSessions::default())
         .manage(open_vault::OpenVaults::default())
+        .manage(source_search::SourceSearches::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
@@ -256,6 +261,9 @@ pub fn run() {
                 llm::agent_turn::command::end_window(Some(webview.label()));
                 webview
                     .state::<open_vault::OpenVaults>()
+                    .forget_window(webview.label());
+                webview
+                    .state::<source_search::SourceSearches>()
                     .forget_window(webview.label());
             }
         })
@@ -282,10 +290,10 @@ pub fn run() {
             )?;
 
             #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Regular);
-
-            #[cfg(target_os = "macos")]
-            install_native_tray(app)?;
+            if !stays_out_of_sight() {
+                app.set_activation_policy(tauri::ActivationPolicy::Regular);
+                install_native_tray(app)?;
+            }
 
             // Before anything slow: the plugin holds a cold-start link only until a handler exists.
             #[cfg(desktop)]
@@ -417,6 +425,8 @@ pub fn run() {
             vault::read::read_vault_text_files,
             vault::read::read_vault_text_tail,
             vault::read::read_vault_binary_file,
+            source_search::search_source_units,
+            source_search::close_source_search,
             source_text::read_source_units,
             source_text::read_source_passage,
             source_text::read_source_outline,
@@ -493,6 +503,9 @@ pub fn run() {
             open_vault::open_vault_snapshot,
             open_vault::layout::open_vault_layout,
             open_vault::search::open_vault_search,
+            open_vault::search::open_vault_name_filter,
+            open_vault::search::open_vault_similar_title,
+            open_vault::search::open_vault_rank_projects,
             app_shell::app_log::log_webview_error,
             secrets::secret_set,
             secrets::secret_status,
@@ -576,25 +589,29 @@ pub fn run() {
             agent_attention::attention_window_focused,
         ])
         .build(context)
-        .expect("error while building ontology-atlas desktop app")
-        .run(|app_handle, event| {
-            let unfinished = shut_down(shutdown_for(&event), || {
-                llm::agent_turn::command::end_window(None);
-                audit_read::cancel_owner(None);
-                vault::vectors::stop_all_on_exit();
-                terminate_all_acp_sessions(app_handle);
-                acp::isolation::stop_sign_in();
-                if let Some(fetches) =
-                    app_handle.try_state::<acp::install::adapter::AdapterFetches>()
-                {
-                    fetches.terminate_all();
-                }
-            });
-            if unfinished > 0 {
-                log::warn!("exit cut {unfinished} file or keychain operation(s) short");
+        .expect("error while building ontology-atlas desktop app");
+    // Before the event loop starts: macOS activates the app at launch, before `setup` runs, and an
+    // app that is prohibited from activating gets neither the focus nor a Dock icon.
+    #[cfg(target_os = "macos")]
+    if stays_out_of_sight() {
+        app.set_activation_policy(tauri::ActivationPolicy::Prohibited);
+    }
+    app.run(|app_handle, event| {
+        let unfinished = shut_down(shutdown_for(&event), || {
+            llm::agent_turn::command::end_window(None);
+            audit_read::cancel_owner(None);
+            vault::vectors::stop_all_on_exit();
+            terminate_all_acp_sessions(app_handle);
+            acp::isolation::stop_sign_in();
+            if let Some(fetches) = app_handle.try_state::<acp::install::adapter::AdapterFetches>() {
+                fetches.terminate_all();
             }
-            on_run_event(app_handle, event);
         });
+        if unfinished > 0 {
+            log::warn!("exit cut {unfinished} file or keychain operation(s) short");
+        }
+        on_run_event(app_handle, event);
+    });
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -661,6 +678,9 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             audit_read::cancel_owner(Some(&label));
             app_handle
                 .state::<open_vault::OpenVaults>()
+                .forget_window(&label);
+            app_handle
+                .state::<source_search::SourceSearches>()
                 .forget_window(&label);
         }
         RunEvent::WindowEvent {

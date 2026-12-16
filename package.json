@@ -151,6 +151,7 @@
     "benchmark:grade": "node scripts/benchmark/benchmark-grade.mjs",
     "benchmark:lifecycle": "node scripts/benchmark/benchmark-lifecycle.mjs",
     "benchmark:scale": "node scripts/benchmark/benchmark-scale.mjs",
+    "benchmark:source-search": "node scripts/benchmark/source-search.mjs",
     "evaluate:wiki": "node scripts/benchmark/evaluate-wiki-accumulation.mjs",
     "perf:graph": "node scripts/perf/perf-graph.mjs",
     "perf:graph:check": "node scripts/perf/perf-graph.mjs --check --n=1000",

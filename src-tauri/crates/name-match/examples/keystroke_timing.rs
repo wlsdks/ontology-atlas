@@ -1,7 +1,6 @@
-//! Per-keystroke time of the palette search over the nodes and keystroke script that
-//! `tests/corpus/write-corpus.mjs --keystrokes <folder>` writes, beside the TypeScript time it
-//! prints for the same input. The script arrives on standard input, since this crate opens no
-//! file itself:
+//! Per-keystroke time of the palette search over a script of `{ nodes, keystrokes }`, nodes as
+//! the app's search reads them and keystrokes as `scripts/perf/lib/keystroke-script.mjs` types
+//! names. The script arrives on standard input, since this crate opens no file itself:
 //!   cargo run --release -p name-match --example keystroke_timing < <folder>/keystroke-script.json
 
 use std::error::Error;
@@ -56,12 +55,12 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .map(|(_, value)| value)
                 .collect(),
             summary: node.summary,
-            project_ids: node.project_ids,
+            project_ids: node.project_ids.into_iter().map(Into::into).collect(),
         })
         .collect();
 
     let started = Instant::now();
-    let index = OntologyIndex::new(&nodes);
+    let index = OntologyIndex::new(nodes);
     let build_ms = started.elapsed().as_secs_f64() * 1000.0;
     let filter = SearchFilter::default();
     for query in &keystrokes {
