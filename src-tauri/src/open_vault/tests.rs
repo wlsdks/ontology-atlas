@@ -152,25 +152,26 @@ fn a_newer_request_cancels_an_older_one_of_its_own_kind_only() {
     assert!(!documents.is_cancelled());
 }
 
-/// Project rankings have no open: each window numbers its own, and a closed window's numbers go.
+/// A ranking the old page sent just before a reload arrives after the new page has sent its folder:
+/// it names the old open, so the new page's numbers, which start at 1 again, are still the newest.
 #[test]
-fn project_rankings_are_numbered_per_window() {
+fn a_project_ranking_of_the_page_before_a_reload_never_outdates_the_new_page() {
     let vaults = OpenVaults::default();
-    let first = vaults.begin_projects("main", 3).unwrap();
-    assert!(vaults.begin_projects("other", 1).is_ok());
-    assert!(
-        !first.is_cancelled(),
-        "another window's ranking cancelled this one"
-    );
-    assert_eq!(
-        vaults.begin_projects("main", 3).err(),
-        Some(OpenVaultError::Cancelled)
-    );
-    let newer = vaults.begin_projects("main", 4).unwrap();
-    assert!(first.is_cancelled());
+    let old_page = send(&vaults, "main", 0, 1).unwrap();
     vaults.forget_window("main");
-    assert!(newer.is_cancelled());
-    assert!(vaults.begin_projects("main", 1).is_ok());
+    let late = |vaults: &OpenVaults| {
+        vaults
+            .begin_request("main", stamp(old_page, 40), RequestKind::Projects)
+            .err()
+    };
+    assert_eq!(late(&vaults), Some(OpenVaultError::StaleOpen));
+    let new_page = send(&vaults, "main", 0, 1).unwrap();
+    assert_eq!(late(&vaults), Some(OpenVaultError::StaleOpen));
+    assert!(
+        vaults
+            .begin_request("main", stamp(new_page, 1), RequestKind::Projects)
+            .is_ok()
+    );
 }
 
 #[test]

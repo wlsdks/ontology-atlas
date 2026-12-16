@@ -56,7 +56,7 @@ export function revisionStateFake() {
   if (known) return known;
   const state = {
     status: "acknowledged",
-    revision: { identity: { openId: 1, revision: 1 }, nodes: conceptAnswers.nodes, documents: [] },
+    revision: { identity: { openId: 1, revision: 1 }, nodes: conceptAnswers.nodes, documents: [], projects: [], renew: async () => false },
   };
   revisionStates.set(conceptAnswers.nodes, state);
   return state;

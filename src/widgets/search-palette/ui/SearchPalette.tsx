@@ -25,12 +25,13 @@ import { useBodyScrollLock } from '@/shared/lib/overlays/use-body-scroll-lock';
 import { projectDisplayName, type Project } from '@/entities/project';
 import { useTaxonomy } from '@/features/taxonomy';
 import { docsVaultAddress, type VaultDoc } from '@/entities/docs-vault';
+import { useOntologyInsight, useOpenVaultRevisionState } from '@/features/vault-ontology';
 import { useOpenFolderManifest, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import type { ProjectSource } from '@/shared/lib/open-vault/open-vault-protocol';
+import { askOnSnapshot } from '@/shared/lib/open-vault/ask-on-snapshot';
 import { nextRequestNumber } from '@/shared/lib/open-vault/request-number';
 import { rankOpenVaultProjects } from '@/shared/lib/open-vault/tauri-open-vault';
 import { useHeldAnswer } from '@/shared/lib/open-vault/use-held-answer';
-import { projectCardOf } from '@/shared/lib/search-match/project-card';
 import { fieldClass } from '@/shared/ui/control-class';
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 
@@ -218,27 +219,39 @@ function SearchPaletteDialog({
         .map((project) => ({ project })),
     [filteredProjects],
   );
-  // Rust ranks the cards of the chosen layer; an empty field lists the recent ones without asking.
+  // Rust ranks the folder's projects of the chosen layer; an empty field lists the recent ones without asking.
   const input = query.trim() ? JSON.stringify([query, layerFilter]) : null;
+  const revisionState = useOpenVaultRevisionState(useOntologyInsight().insight);
+  const revision = revisionState.status === 'acknowledged' ? revisionState.revision : null;
   const ask = useMemo(
     () =>
-      input === null
+      input === null || revision === null
         ? null
         : async (): Promise<ProjectAnswer> => {
-            const reply = await rankOpenVaultProjects({
-              request: nextRequestNumber('projects'),
-              query,
-              projects: filteredProjects.map(projectCardOf),
-            });
-            const results = reply.rows.slice(0, RESULT_LIMIT).flatMap((row) => {
-              const project = filteredProjects[row.project];
+            const reply = await askOnSnapshot(revision, (identity) =>
+              rankOpenVaultProjects({
+                stamp: { ...identity, request: nextRequestNumber('projects') },
+                query,
+                ...(layerFilter === 'all' ? {} : { isHub: layerFilter === 'hub' }),
+                limit: RESULT_LIMIT,
+              }),
+            );
+            const results = reply.rows.flatMap((row) => {
+              const project = revision.projects[row.project];
               return project ? [{ project, source: row.source }] : [];
             });
             return { query, results };
           },
-    [input, query, filteredProjects],
+    [input, query, layerFilter, revision],
   );
-  const search = useHeldAnswer({ input, scope: useVaultSessionIdentityScope(), ask });
+  const resendSnapshot = revisionState.status === 'refused' ? revisionState.resendSnapshot : undefined;
+  const search = useHeldAnswer({
+    input,
+    scope: useVaultSessionIdentityScope(),
+    ask,
+    refusal: revisionState.status === 'refused' ? revisionState.code : null,
+    beforeAskAgain: resendSnapshot,
+  });
   const failure = search.held?.status === 'failed' ? search.held : null;
   const answer = search.held?.status === 'answered' ? search.held.value : null;
   // Before the first answer to a typed input, the recent list it was typed over stays.

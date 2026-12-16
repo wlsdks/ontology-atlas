@@ -55,12 +55,12 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .map(|(_, value)| value)
                 .collect(),
             summary: node.summary,
-            project_ids: node.project_ids,
+            project_ids: node.project_ids.into_iter().map(Into::into).collect(),
         })
         .collect();
 
     let started = Instant::now();
-    let index = OntologyIndex::new(&nodes);
+    let index = OntologyIndex::new(nodes);
     let build_ms = started.elapsed().as_secs_f64() * 1000.0;
     let filter = SearchFilter::default();
     for query in &keystrokes {

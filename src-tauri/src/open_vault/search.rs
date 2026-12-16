@@ -1,6 +1,6 @@
-//! Name search over the open folder: the palette's ranking, the INDEX and documents tree filters
-//! and the near-title check over the snapshot of the revision a request names, and the project
-//! ranking over the cards its request carries. Every answer comes from `name_match::wire`, which
+//! Name search over the open folder: the palettes' concept and project rankings, the INDEX and
+//! documents tree filters and the near-title check, each over the snapshot of the revision a
+//! request names. Every answer comes from `name_match::wire`, which
 //! programs standing in for the app call too. Each revision's names are prepared once, on the
 //! search pool, as its snapshot arrives; a job reads them and asks its cancellation every 1,024
 //! names. No command reads a file.
@@ -9,12 +9,9 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use name_match::wire::{self, Answer, Ask, NameList, PreparedSnapshot};
-use name_match::{
-    MatchField, ProjectMatchSource, SearchFilter, SearchPage, SearchProject, Stopped,
-    rank_project_matches_until,
-};
+use name_match::{MatchField, ProjectMatchSource, ProjectPage, SearchFilter, SearchPage, Stopped};
 use serde::{Deserialize, Serialize};
-use tauri::ipc::{InvokeBody, Request, Response};
+use tauri::ipc::Response;
 #[cfg(test)]
 use ts_rs::TS;
 
@@ -28,10 +25,6 @@ use super::snapshot::{GraphSnapshot, KindByName};
 pub(crate) const SEARCH_LIMIT_MAX: u32 = 200;
 /// The longest query or title a name filter or near-title request may carry, in UTF-8 bytes.
 pub(crate) const NAME_QUERY_BYTES_MAX: u32 = 4096;
-/// The most project cards one ranking request may carry.
-pub(crate) const PROJECT_CARDS_MAX: u32 = 2000;
-/// The largest ranking request body, checked before it is parsed.
-pub(crate) const PROJECT_REQUEST_BYTES_MAX: u32 = 1024 * 1024;
 
 /// One keystroke's search: the query, the kinds and projects a row must belong to (empty lets
 /// every one through) and how many rows to return.
@@ -102,13 +95,23 @@ pub(crate) struct SearchReply {
     pub total_by_kind: BTreeMap<String, u32>,
 }
 
-/// Which list a tree filter reads: the concepts of the snapshot or its documents.
+/// Which list a tree filter or a near-title check reads: the concepts of the snapshot or its
+/// documents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum NameFilterList {
     Concepts,
     Documents,
+}
+
+impl From<NameFilterList> for NameList {
+    fn from(list: NameFilterList) -> Self {
+        match list {
+            NameFilterList::Concepts => NameList::Concepts,
+            NameFilterList::Documents => NameList::Documents,
+        }
+    }
 }
 
 impl NameFilterList {
@@ -136,13 +139,15 @@ pub(crate) struct NameFilterRequest {
     pub query: String,
 }
 
-/// The title being typed for a new concept of `kind`, compared with the snapshot's concepts of
-/// that kind; kind `other` answers nothing.
+/// The title being typed for a new concept of `kind`, compared with the snapshot's entries of that
+/// kind: its concepts, or its documents where the answer is a document to open, so a closer concept
+/// that no document defines never hides one. Kind `other` answers nothing.
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SimilarTitleRequest {
     pub stamp: RequestStamp,
+    pub list: NameFilterList,
     /// At most [`NAME_QUERY_BYTES_MAX`] bytes.
     pub title: String,
     #[cfg_attr(test, ts(type = "NodeKind"))]
@@ -152,8 +157,8 @@ pub(crate) struct SimilarTitleRequest {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[cfg_attr(test, derive(TS))]
 pub(crate) struct SimilarTitleFound {
-    /// The concept's position in the snapshot.
-    pub node: u32,
+    /// The entry's position in the list asked.
+    pub position: u32,
     /// 1 for an equal title after normalisation, otherwise the share of words in common.
     pub score: f64,
 }
@@ -167,38 +172,18 @@ pub(crate) struct SimilarTitleReply {
     pub found: Option<SimilarTitleFound>,
 }
 
-/// One project as the ranking reads it.
-#[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(test, derive(TS))]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ProjectCard {
-    pub slug: String,
-    pub name: String,
-    #[cfg_attr(test, ts(optional))]
-    pub name_en: Option<String>,
-    /// Every `display_<locale>` value.
-    pub display_names: Vec<String>,
-    #[cfg_attr(test, ts(optional))]
-    pub description: Option<String>,
-    pub tags: Vec<String>,
-    pub stack: Vec<String>,
-    #[cfg_attr(test, ts(optional))]
-    pub category: Option<String>,
-    /// Milliseconds since the epoch; ties go to the later one. Absent for a date that is not one.
-    #[cfg_attr(test, ts(optional))]
-    pub updated_at_ms: Option<f64>,
-}
-
-/// One keystroke of a project search, with every card it ranks; a newer number of the same window
-/// outdates it. At most [`PROJECT_CARDS_MAX`] cards in a body of at most
-/// [`PROJECT_REQUEST_BYTES_MAX`] bytes, sent as UTF-8 JSON bytes.
+/// One keystroke of a project search over the projects of the snapshot.
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct RankProjectsRequest {
-    pub request: u32,
+    pub stamp: RequestStamp,
     pub query: String,
-    pub projects: Vec<ProjectCard>,
+    /// Only the hubs or only the others; absent lets every project through.
+    #[cfg_attr(test, ts(optional))]
+    pub is_hub: Option<bool>,
+    /// At most [`SEARCH_LIMIT_MAX`].
+    pub limit: u32,
 }
 
 /// Which of a project's fields matched.
@@ -232,7 +217,7 @@ impl From<ProjectMatchSource> for ProjectSource {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(TS))]
 pub(crate) struct ProjectRow {
-    /// The card's position in the request.
+    /// The project's position in the snapshot's projects.
     pub project: u32,
     /// 7 exact name to 3 Hangul-aware substring, 2 description, tag, stack or category, 1 slug.
     pub score: u8,
@@ -242,13 +227,14 @@ pub(crate) struct ProjectRow {
     pub text: String,
 }
 
-/// Every matching card, best first: the screen filters the cards before it asks and cuts the
-/// rows after. An empty query answers no rows, since recency order is the screen's.
+/// The best matching projects, best first. An empty query answers no rows, since recency order is
+/// the screen's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(TS))]
 pub(crate) struct RankProjectsReply {
-    pub request: u32,
+    pub stamp: RequestStamp,
     pub rows: Vec<ProjectRow>,
+    /// Every match, not only the rows returned.
     pub total: u32,
 }
 
@@ -350,10 +336,7 @@ pub(crate) fn filter_names(
     cancellation: &Cancellation,
 ) -> Result<Vec<u8>, OpenVaultError> {
     let ask = Ask::NameFilter {
-        list: match request.list {
-            NameFilterList::Concepts => NameList::Concepts,
-            NameFilterList::Documents => NameList::Documents,
-        },
+        list: request.list.into(),
         query: request.query.clone(),
     };
     match answer_on(snapshot, &ask, cancellation)? {
@@ -372,13 +355,14 @@ pub(crate) fn filter_names(
     }
 }
 
-/// The near-title job: O(concepts * words).
+/// The near-title job: O(entries * words).
 pub(crate) fn similar_title(
     snapshot: &Arc<GraphSnapshot>,
     request: &SimilarTitleRequest,
     cancellation: &Cancellation,
 ) -> Result<SimilarTitleReply, OpenVaultError> {
     let ask = Ask::SimilarTitle {
+        list: request.list.into(),
         title: request.title.clone(),
         kind: request.kind.0,
     };
@@ -386,7 +370,7 @@ pub(crate) fn similar_title(
         Answer::SimilarTitle(found) => Ok(SimilarTitleReply {
             stamp: request.stamp,
             found: found.map(|found| SimilarTitleFound {
-                node: as_count(found.candidate),
+                position: as_count(found.candidate),
                 score: found.score,
             }),
         }),
@@ -394,49 +378,12 @@ pub(crate) fn similar_title(
     }
 }
 
-/// Reads a ranking request body: refused as `search-malformed` when it is over
-/// [`PROJECT_REQUEST_BYTES_MAX`] (before parsing), is not the request's JSON, or carries more
-/// than [`PROJECT_CARDS_MAX`] cards.
-pub(crate) fn read_project_request(body: &[u8]) -> Result<RankProjectsRequest, OpenVaultError> {
-    if body.len() > PROJECT_REQUEST_BYTES_MAX as usize {
-        return Err(OpenVaultError::SearchMalformed);
-    }
-    let request: RankProjectsRequest =
-        serde_json::from_slice(body).map_err(|_| OpenVaultError::SearchMalformed)?;
-    if request.projects.len() > PROJECT_CARDS_MAX as usize {
-        return Err(OpenVaultError::SearchMalformed);
-    }
-    Ok(request)
-}
-
-/// The ranking job: O(cards * fields * |query|), then O(m log m) over m matches.
-pub(crate) fn rank_projects(
-    request: &RankProjectsRequest,
-    cancellation: &Cancellation,
-) -> Result<RankProjectsReply, OpenVaultError> {
-    let projects: Vec<SearchProject> = request
-        .projects
-        .iter()
-        .map(|card| SearchProject {
-            slug: card.slug.clone(),
-            name: card.name.clone(),
-            name_en: card.name_en.clone(),
-            display_names: card.display_names.clone(),
-            description: card.description.clone(),
-            tags: card.tags.clone(),
-            stack: card.stack.clone(),
-            category: card.category.clone(),
-            updated_at_ms: card.updated_at_ms.unwrap_or(f64::NAN),
-        })
-        .collect();
-    cancellation.check()?;
-    let ranked =
-        rank_project_matches_until(&projects, &request.query, || cancellation.is_cancelled())
-            .map_err(|Stopped| OpenVaultError::Cancelled)?;
-    Ok(RankProjectsReply {
-        request: request.request,
-        total: as_count(ranked.len()),
-        rows: ranked
+fn project_reply_of(stamp: RequestStamp, page: ProjectPage) -> RankProjectsReply {
+    RankProjectsReply {
+        stamp,
+        total: as_count(page.total),
+        rows: page
+            .hits
             .into_iter()
             .map(|found| ProjectRow {
                 project: as_count(found.project),
@@ -446,19 +393,24 @@ pub(crate) fn rank_projects(
                 text: found.text,
             })
             .collect(),
-    })
+    }
 }
 
-/// The ranking command without Tauri: reads the body, numbers it for `window`, ranks on the search
-/// pool.
-pub(crate) async fn answer_rank_projects(
-    state: &OpenVaults,
-    window: &str,
-    body: &[u8],
+/// The ranking job: O(projects * fields * |query|), then O(m log m) over m matches.
+pub(crate) fn rank_projects(
+    snapshot: &Arc<GraphSnapshot>,
+    request: &RankProjectsRequest,
+    cancellation: &Cancellation,
 ) -> Result<RankProjectsReply, OpenVaultError> {
-    let request = read_project_request(body)?;
-    let cancellation = state.begin_projects(window, request.request)?;
-    run_on(Pool::Search, move || rank_projects(&request, &cancellation)).await
+    let ask = Ask::Projects {
+        query: request.query.clone(),
+        is_hub: request.is_hub,
+        limit: request.limit.min(SEARCH_LIMIT_MAX) as usize,
+    };
+    match answer_on(snapshot, &ask, cancellation)? {
+        Answer::Projects(page) => Ok(project_reply_of(request.stamp, page)),
+        _ => Err(OpenVaultError::SearchFailed),
+    }
 }
 
 /// Answers one keystroke of the palette with ranked rows of the revision it was asked on. Fails
@@ -496,7 +448,7 @@ pub(crate) async fn open_vault_name_filter<R: tauri::Runtime>(
     Ok(Response::new(reply))
 }
 
-/// Answers the title being typed with the one close concept of its kind, if any. Fails with a
+/// Answers the title being typed with the one close concept or document of its kind, if any. Fails with a
 /// code: `search-malformed`, `stale-open`, `stale-revision`, `cancelled` or `search-failed`.
 #[tauri::command]
 pub(crate) async fn open_vault_similar_title<R: tauri::Runtime>(
@@ -513,19 +465,20 @@ pub(crate) async fn open_vault_similar_title<R: tauri::Runtime>(
     .await?)
 }
 
-/// Ranks the project cards a request carries (UTF-8 JSON as the raw body). Fails with a code:
-/// `search-malformed`, `cancelled` (a newer number of this window, or a reload) or
-/// `search-failed`.
+/// Answers one keystroke of a palette with ranked projects of the revision it was asked on. Fails
+/// with a code: `stale-open`, `stale-revision`, `cancelled` or `search-failed`.
 #[tauri::command]
 pub(crate) async fn open_vault_rank_projects<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     state: tauri::State<'_, OpenVaults>,
-    request: Request<'_>,
+    request: RankProjectsRequest,
 ) -> Result<RankProjectsReply, String> {
-    let InvokeBody::Raw(body) = request.body() else {
-        return Err(OpenVaultError::SearchMalformed.into());
-    };
-    Ok(answer_rank_projects(&state, webview.label(), body).await?)
+    let (snapshot, cancellation) =
+        state.begin_request(webview.label(), request.stamp, RequestKind::Projects)?;
+    Ok(run_on(Pool::Search, move || {
+        rank_projects(&snapshot, &request, &cancellation)
+    })
+    .await?)
 }
 
 /// Prepares a new revision's names ahead of its first keystroke, on the search pool.

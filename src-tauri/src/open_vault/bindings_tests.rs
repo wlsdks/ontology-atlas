@@ -8,11 +8,11 @@ use ts_rs::{Config, TS};
 
 use super::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use super::search::{
-    NameFilterList, NameFilterRequest, ProjectCard, ProjectRow, ProjectSource, RankProjectsReply,
+    NameFilterList, NameFilterRequest, ProjectRow, ProjectSource, RankProjectsReply,
     RankProjectsRequest, SEARCH_LIMIT_MAX, SearchEvidence, SearchField, SearchReply, SearchRequest,
     SearchRow, SimilarTitleFound, SimilarTitleReply, SimilarTitleRequest,
 };
-use super::snapshot::typescript::{GraphSnapshotJson, NodeKindName};
+use super::snapshot::typescript::{GraphSnapshotJson, NodeKindName, ProjectCard};
 use super::snapshot::{NodeKind, SNAPSHOT_BYTES_MAX, SNAPSHOT_FORMAT_VERSION};
 
 const BINDINGS: &str = "src/shared/lib/open-vault/open-vault-protocol.ts";
@@ -48,6 +48,7 @@ fn generated_bindings() -> String {
         declaration::<RequestKind>(&config),
         declaration::<OpenVaultError>(&config),
         declaration::<NodeKindName>(&config),
+        declaration::<ProjectCard>(&config),
         declaration::<GraphSnapshotJson>(&config),
         format!("export const SNAPSHOT_FORMAT_VERSION = {SNAPSHOT_FORMAT_VERSION};\n"),
         format!("export const SNAPSHOT_BYTES_MAX = {SNAPSHOT_BYTES_MAX};\n"),
@@ -63,7 +64,6 @@ fn generated_bindings() -> String {
         declaration::<SimilarTitleRequest>(&config),
         declaration::<SimilarTitleFound>(&config),
         declaration::<SimilarTitleReply>(&config),
-        declaration::<ProjectCard>(&config),
         declaration::<RankProjectsRequest>(&config),
         declaration::<ProjectSource>(&config),
         declaration::<ProjectRow>(&config),

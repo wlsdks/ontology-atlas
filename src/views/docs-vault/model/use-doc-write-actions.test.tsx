@@ -18,18 +18,13 @@ vi.mock('@/features/vault-ontology', () => ({
     status: 'acknowledged',
     revision: {
       identity: { openId: 1, revision: 1 },
-      nodes: [
-        {
-          id: 'capability:legacy',
-          title: 'Legacy',
-          kind: 'capability',
-          projectIds: [],
-          evidenceIds: ['capabilities/legacy'],
-          lastApprovedAt: new Date(0),
-          lastApprovedBy: 'test',
-        },
+      nodes: [],
+      documents: [
+        { slug: 'capabilities/other', title: 'Other' },
+        { slug: 'capabilities/legacy', title: 'Legacy' },
       ],
-      documents: [],
+      projects: [],
+      renew: async () => false,
     },
   }),
 }));
@@ -144,7 +139,9 @@ describe('creating a document next to a concept of a near title', () => {
     await act(async () => {
       const created = result.current.handleCreateNewDocWithKind('capability', 'Legacy flows');
       const [check] = nearTitle.asked;
-      check?.answer({ stamp: check.request.stamp, found: { node: 0, score: 1 } });
+      // Asked of the documents, so a closer concept without one cannot be the answer.
+      expect(check?.request.list).toBe('documents');
+      check?.answer({ stamp: check.request.stamp, found: { position: 1, score: 1 } });
       await created;
     });
     expect(localVault.createDoc).not.toHaveBeenCalled();

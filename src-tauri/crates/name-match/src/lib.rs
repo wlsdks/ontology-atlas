@@ -25,8 +25,7 @@ pub use ontology_search::{
     SearchHit, SearchNode, SearchPage, is_path_like_title,
 };
 pub use project_search::{
-    ProjectMatch, ProjectMatchSource, SearchProject, rank_project_matches,
-    rank_project_matches_until,
+    ProjectIndex, ProjectMatch, ProjectMatchSource, ProjectPage, SearchProject,
 };
 pub use similar_title::{
     DEFAULT_MIN_SCORE, SimilarNodeCandidate, SimilarNodeMatch, find_similar_node_by_title,

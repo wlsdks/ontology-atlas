@@ -731,3 +731,13 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   scalar values alike, alone and beside a Greek sigma. WebKit on macOS 26.6 writes a sigma
   differently only beside 40 private-use characters Apple reserves (U+F870 to U+F8B8), so a search
   for such a word can now differ there.
+- 2026-12-16: snapshot format 3 adds each document's kind byte and a projects table (names,
+  description, category, tags, stack, date, hub), so `open_vault_rank_projects` takes the typed text,
+  an optional hub filter and a row limit and ranks what Rust already holds; the cards a request
+  carried, and their limits of 2,000 and 1 MiB, are gone. Sending the cards in parts was rejected: a
+  newer number cancels an older one of its kind, so the parts would wait on each other, and a
+  20,000-project folder would send about 18 MB per key. `open_vault_similar_title` names the list it
+  looks in (`concepts` or `documents`) and replies with a `position` in it. A snapshot is reused only
+  while it is the window's newest; a request refused `stale-revision` for a snapshot the page still
+  holds sends it once more and is repeated once (`ask-on-snapshot.ts`). Preparing a snapshot takes a
+  bounded multiple of its size (`name-match/tests/prepared_memory.rs`).

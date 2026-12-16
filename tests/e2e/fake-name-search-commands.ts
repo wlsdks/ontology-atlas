@@ -20,13 +20,11 @@ export const NAME_SEARCH_COMMANDS = [
   "open_vault_similar_title",
 ] as const;
 
-/** The app's limits; the last three are `src-tauri/src/open_vault/search.rs`'s, which no TypeScript reads. */
+/** The app's limits; `queryBytes` is `src-tauri/src/open_vault/search.rs`'s, which no TypeScript reads. */
 const LIMITS = {
   snapshotBytes: SNAPSHOT_BYTES_MAX,
   rows: SEARCH_LIMIT_MAX,
   queryBytes: 4096,
-  projectCards: 2000,
-  projectRequestBytes: 1024 * 1024,
 };
 
 export interface FakeNameSearch {
@@ -71,8 +69,6 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
   /** The window's open folder: `snapshot` is the number the program holds its newest revision under. */
   let open: { openId: number; revision: number; snapshot: number; newest: Map<string, number> } | null = null;
   let lastOpenId = 0;
-  /** Project rankings carry their own cards, so they are numbered per window, not per open. */
-  const newestOfWindow = new Map<string, number>();
   let refusal: OpenVaultError | null = null;
 
   const bytesOf = (args: unknown) =>
@@ -101,32 +97,14 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
     return { openId: open.openId, revision: open.revision };
   };
 
-  /** The request of a ranking body, or `null` for one the app refuses before it numbers it. */
-  const readRanking = (args: unknown): { request: number } | null => {
-    const body = bytesOf(args);
-    if (!body || body.length > limits.projectRequestBytes) return null;
-    try {
-      const request = JSON.parse(new TextDecoder().decode(body)) as { request?: unknown; projects?: unknown };
-      const isRanking = Number.isInteger(request.request) && Array.isArray(request.projects) && request.projects.length <= limits.projectCards;
-      return isRanking ? (request as { request: number }) : null;
-    } catch {
-      return null;
-    }
-  };
-
   /** What to ask and which number to hold it to, or the code the app refuses it with unasked. */
   const begin = (command: string, args: unknown) => {
-    if (command === "open_vault_rank_projects") {
-      const request = readRanking(args);
-      if (!request) return "search-malformed";
-      return { question: { command, request }, numbers: newestOfWindow, kind: command, number: request.request };
-    }
     const { request } = args as { request: Stamped };
     if (command !== "open_vault_search" && tooLong(request.query ?? request.title ?? "")) return "search-malformed";
     const { openId, revision, request: number } = request.stamp;
     if (open?.openId !== openId) return "stale-open";
     if (open.revision !== revision) return "stale-revision";
-    const asked = command === "open_vault_search" ? { ...request, limit: Math.min(request.limit ?? 0, limits.rows) } : request;
+    const asked = request.limit !== undefined ? { ...request, limit: Math.min(request.limit, limits.rows) } : request;
     return { question: { command, snapshot: open.snapshot, request: asked }, numbers: open.newest, kind: kindOf(command, request), number };
   };
 
@@ -146,7 +124,7 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
         refusal === null ? host.__askNameSearch(question) : Promise.resolve<NameSearchAnswer>({ error: refusal }),
       );
       // A newer number of the kind, or another open, outdates the request while it waits.
-      const isOutdated = numbers.get(kind) !== number || (numbers !== newestOfWindow && numbers !== open?.newest);
+      const isOutdated = numbers.get(kind) !== number || numbers !== open?.newest;
       if (isOutdated) return Promise.reject("cancelled");
       if ("error" in answered) return Promise.reject(answered.error);
       if (command !== "open_vault_name_filter") return answered.ok;

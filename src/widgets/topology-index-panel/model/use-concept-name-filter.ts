@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-ontology";
 import { useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
+import { askOnSnapshot } from "@/shared/lib/open-vault/ask-on-snapshot";
 import { replyIsCurrent } from "@/shared/lib/open-vault/reply-is-current";
 import { nextRequestNumber } from "@/shared/lib/open-vault/request-number";
 import { filterOpenVaultNames, isKeptAt } from "@/shared/lib/open-vault/tauri-open-vault";
@@ -29,14 +30,13 @@ export function useConceptNameFilter(query: string): HeldAnswerState<ConceptMatc
       revision === null || trimmed === ""
         ? null
         : async (): Promise<ConceptMatches> => {
-            const { identity, nodes } = revision;
-            const request = nextRequestNumber("index-filter");
-            const reply = await filterOpenVaultNames({
-              stamp: { openId: identity.openId, revision: identity.revision, request },
-              list: "concepts",
-              query: trimmed,
+            const { nodes } = revision;
+            const reply = await askOnSnapshot(revision, async (identity) => {
+              const request = nextRequestNumber("index-filter");
+              const answered = await filterOpenVaultNames({ stamp: { ...identity, request }, list: "concepts", query: trimmed });
+              if (!replyIsCurrent(identity, request, answered.stamp)) throw codedFailure("cancelled");
+              return answered;
             });
-            if (!replyIsCurrent(identity, request, reply.stamp)) throw codedFailure("cancelled");
             const ids = new Set<string>();
             nodes.forEach((node, position) => {
               if (isKeptAt(reply, position)) ids.add(node.id);

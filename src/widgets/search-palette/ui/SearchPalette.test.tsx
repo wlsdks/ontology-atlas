@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState, type ComponentProps } from "react";
 import {
   act,
   fireEvent,
@@ -26,6 +26,8 @@ const answering = vi.hoisted(() => ({
   hold: false,
   failWith: null as string | null,
   canned: {} as Record<string, Array<Pick<ProjectRow, "project" | "field" | "source" | "text">>>,
+  /** The projects of the snapshot Rust holds: the ones the palette was rendered with. */
+  projects: [] as Project[],
   asked: [] as Array<{ request: RankProjectsRequest; answer: () => void; refuse: (code: string) => void }>,
 }));
 
@@ -35,12 +37,12 @@ vi.mock("@/shared/lib/open-vault/tauri-open-vault", () => ({
       const query = request.query.trim().toLowerCase();
       const rows =
         answering.canned[request.query]?.map((row) => ({ ...row, score: 3 })) ??
-        request.projects.flatMap((card, project) =>
-          card.name.toLowerCase().includes(query)
+        answering.projects.flatMap((card, project) =>
+          (request.isHub === undefined || request.isHub === Boolean(card.isHub)) && card.name.toLowerCase().includes(query)
             ? [{ project, score: 7, field: "name" as const, source: "name" as const, text: card.name }]
             : [],
         );
-      const answer = () => resolve({ request: request.request, rows, total: rows.length });
+      const answer = () => resolve({ stamp: request.stamp, rows, total: rows.length });
       const refuse = (code: string) => reject(codedFailure(code));
       answering.asked.push({ request, answer, refuse });
       if (answering.failWith) refuse(answering.failWith);
@@ -53,7 +55,31 @@ vi.mock("@/entities/vault-session", async (importOriginal) => ({
   useVaultSessionIdentityScope: () => answering.folder,
 }));
 
-const { SearchPalette } = await import("./SearchPalette");
+// The real state changes only with the insight, so the fake keeps one object per project list.
+const revisionStates = new WeakMap<object, unknown>();
+vi.mock("@/features/vault-ontology", () => ({
+  useOntologyInsight: () => ({ insight: null }),
+  useOpenVaultRevisionState: () => {
+    const { projects } = answering;
+    if (!revisionStates.has(projects)) {
+      const revision = { identity: { openId: 1, revision: 1 }, nodes: [], documents: [], projects, renew: async () => false };
+      revisionStates.set(projects, { status: "acknowledged", revision });
+    }
+    return revisionStates.get(projects);
+  },
+}));
+
+const palette = await import("./SearchPalette");
+
+/** The palette as a project page mounts it: Rust holds the folder's projects. */
+function SearchPalette(props: ComponentProps<typeof palette.SearchPalette>) {
+  holdProjects(props.projects);
+  return <palette.SearchPalette {...props} />;
+}
+
+function holdProjects(projects: Project[]): void {
+  answering.projects = projects;
+}
 
 beforeEach(() => {
   answering.folder = "a";
@@ -379,6 +405,15 @@ describe("SearchPalette while Rust answers", () => {
     await act(async () => lastAsked().answer());
     expect(list()).toHaveAttribute("data-answered-query", "che");
     expect(options()).toEqual(["search-result-project-checkout"]);
+  });
+
+  it("asks for the chosen layer, so the cut to twenty rows never hides its projects", async () => {
+    renderPalette();
+    await typeAndSettle("c");
+    fireEvent.click(screen.getByRole("tab", { name: copy.layerHub }));
+    await waitFor(() => expect(lastAsked().request).toMatchObject({ query: "c", isHub: true, limit: 20 }));
+    fireEvent.click(screen.getByRole("tab", { name: copy.layerNode }));
+    await waitFor(() => expect(lastAsked().request.isHub).toBe(false));
   });
 
   it("speaks in one status region, saying nothing while behind under 400 ms", async () => {

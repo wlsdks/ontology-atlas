@@ -130,11 +130,11 @@ fn every_captured_search_filter_and_near_title_is_answered_as_the_app_answers_it
         let question = json!({
             "command": "open_vault_similar_title",
             "snapshot": 1,
-            "request": { "stamp": stamp(number), "title": probe["title"], "kind": probe["kind"] },
+            "request": { "stamp": stamp(number), "list": "concepts", "title": probe["title"], "kind": probe["kind"] },
         });
         let mut reply = json!({ "stamp": stamp(number) });
         if let Some(found) = probe["found"].as_array() {
-            reply["found"] = json!({ "node": found[0], "score": found[1].as_f64() });
+            reply["found"] = json!({ "position": found[0], "score": found[1].as_f64() });
         }
         cases.push((question, json!({ "ok": reply })));
     }
@@ -192,36 +192,32 @@ fn filter_reply(number: usize, count: usize, positions: &[Value]) -> Vec<u8> {
 }
 
 #[test]
-fn every_captured_project_search_lists_the_cards_the_app_lists_first() {
+fn every_captured_project_search_lists_the_projects_the_app_lists_for_its_layer() {
     let fixture = fixture();
-    let cards: Vec<Value> = list(&fixture["projects"])
-        .iter()
-        .map(|project| {
-            let mut card = project.clone();
-            card["displayNames"] = project["displayNames"]
-                .as_object()
-                .map_or(json!([]), |names| names.values().cloned().collect());
-            card["updatedAtMs"] = project["updatedAt"].clone();
-            card
-        })
-        .collect();
-    let searches = list(&fixture["projectCases"]);
-    let questions: Vec<Value> = searches
-        .iter()
-        .enumerate()
-        .map(|(at, case)| json!({ "command": "open_vault_rank_projects", "request": { "request": at + 1, "query": case["query"], "projects": cards } }))
-        .collect();
-    for (at, (answer, case)) in serve(&questions).iter().zip(searches).enumerate() {
+    let mut questions = vec![snapshot_line(&fixture)];
+    let mut expected: Vec<&Value> = Vec::new();
+    for case in list(&fixture["projectCases"]) {
+        for (layer, is_hub) in [("all", None), ("hub", Some(true)), ("non-hub", Some(false))] {
+            expected.push(&case["layers"][layer]);
+            let mut request =
+                json!({ "stamp": stamp(expected.len()), "query": case["query"], "limit": 20 });
+            if let Some(is_hub) = is_hub {
+                request["isHub"] = json!(is_hub);
+            }
+            questions.push(
+                json!({ "command": "open_vault_rank_projects", "snapshot": 1, "request": request }),
+            );
+        }
+    }
+    for (at, (answer, expected)) in serve(&questions)[1..].iter().zip(expected).enumerate() {
         let reply = &answer["ok"];
-        let rows = list(&reply["rows"]);
-        let first: Vec<Value> = rows
+        let rows: Vec<Value> = list(&reply["rows"])
             .iter()
-            .take(20)
             .map(|row| json!([row["project"], row["score"], row["source"], row["text"]]))
             .collect();
-        assert_eq!(json!(first), case["layers"]["all"], "{}", case["query"]);
-        assert_eq!(reply["request"], at + 1);
-        assert_eq!(reply["total"], rows.len());
+        assert_eq!(&json!(rows), expected, "{}", questions[at + 1]);
+        assert_eq!(reply["stamp"], stamp(at + 1));
+        assert!(reply["total"].as_u64().unwrap() as usize >= rows.len());
     }
 }
 
@@ -241,8 +237,8 @@ fn a_refused_question_answers_the_apps_code_and_the_last_eight_snapshots_are_hel
         filter(2),
         filter(9),
         filter(10),
-        json!({ "command": "open_vault_snapshot", "bytes": STANDARD.encode([2, 0, 0]) }),
-        json!({ "command": "open_vault_rank_projects", "request": { "request": 1, "query": "a" } }),
+        json!({ "command": "open_vault_snapshot", "bytes": STANDARD.encode([3, 0, 0]) }),
+        json!({ "command": "open_vault_rank_projects", "snapshot": 1, "request": { "stamp": stamp(1), "query": "a", "limit": 20 } }),
         json!({ "command": "open_vault_search", "snapshot": 9 }),
     ]);
     let answers = serve(&questions);
@@ -252,7 +248,7 @@ fn a_refused_question_answers_the_apps_code_and_the_last_eight_snapshots_are_hel
     assert_eq!(answers[11], answers[10]);
     assert_eq!(answers[12], json!({ "error": "snapshot-not-held" }));
     assert_eq!(answers[13], json!({ "error": "snapshot-malformed" }));
-    assert_eq!(answers[14], json!({ "error": "search-malformed" }));
+    assert_eq!(answers[14], json!({ "error": "snapshot-not-held" }));
     let no_request = answers[15]["error"].as_str().unwrap();
     assert!(
         no_request.starts_with("request-malformed: "),

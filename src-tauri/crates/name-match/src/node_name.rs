@@ -102,6 +102,11 @@ impl NodeNames {
         }
     }
 
+    /// The slot whose name is written `raw` exactly.
+    pub(crate) fn slot_written(&self, raw: &str) -> Option<usize> {
+        self.raw.iter().position(|name| name == raw)
+    }
+
     /// The name as written at `slot`, as `NameMatch::slot` gives it.
     pub fn raw(&self, slot: usize) -> &str {
         self.raw.get(slot).map(String::as_str).unwrap_or("")

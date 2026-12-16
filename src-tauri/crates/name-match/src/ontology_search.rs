@@ -4,6 +4,7 @@
 //! before scoring.
 
 use std::collections::{BTreeMap, HashSet};
+use std::sync::Arc;
 
 use crate::Stopped;
 use crate::node_name::{NameQuery, NodeNames, id_search_text};
@@ -24,7 +25,9 @@ pub struct SearchNode {
     /// Every `display_<locale>` value, in the order the node lists them.
     pub display_locales: Vec<String>,
     pub summary: Option<String>,
-    pub project_ids: Vec<String>,
+    /// Each project's id is held once and shared by its members: a long id costs its length once,
+    /// however many concepts belong to the project.
+    pub project_ids: Vec<Arc<str>>,
 }
 
 /// Which field carried a match, so a row can say why it is listed.
@@ -80,7 +83,7 @@ pub struct SearchFilter {
 struct IndexedNode {
     names: NodeNames,
     kind: usize,
-    project_ids: Vec<String>,
+    project_ids: Vec<Arc<str>>,
     summary: Option<String>,
     summary_normalized: String,
     id: String,
@@ -105,19 +108,20 @@ enum Carrier {
 }
 
 impl OntologyIndex {
-    pub fn new(nodes: &[SearchNode]) -> Self {
+    /// Reads the nodes one at a time, so a caller that makes them as it goes never holds two copies.
+    pub fn new(nodes: impl IntoIterator<Item = SearchNode>) -> Self {
         let mut kinds: Vec<String> = Vec::new();
         let indexed = nodes
-            .iter()
+            .into_iter()
             .map(|node| {
                 let kind = match kinds.iter().position(|kind| *kind == node.kind) {
                     Some(position) => position,
                     None => {
-                        kinds.push(node.kind.clone());
+                        kinds.push(node.kind);
                         kinds.len() - 1
                     }
                 };
-                let summary = node.summary.clone().filter(|summary| !summary.is_empty());
+                let summary = node.summary.filter(|summary| !summary.is_empty());
                 IndexedNode {
                     names: NodeNames::new(
                         &node.title,
@@ -125,7 +129,7 @@ impl OntologyIndex {
                         node.display_locales.iter().map(String::as_str),
                     ),
                     kind,
-                    project_ids: node.project_ids.clone(),
+                    project_ids: node.project_ids,
                     summary_normalized: summary
                         .as_deref()
                         .map(normalize_for_match)
@@ -134,7 +138,7 @@ impl OntologyIndex {
                     id_normalized: normalize_for_match(&node.id),
                     id_slug: id_search_text(&node.id, "")
                         .map(|slug| (slug.to_string(), normalize_for_match(slug))),
-                    id: node.id.clone(),
+                    id: node.id,
                 }
             })
             .collect();
@@ -170,7 +174,7 @@ impl OntologyIndex {
             || node
                 .project_ids
                 .iter()
-                .any(|project| filter.project_ids.contains(project))
+                .any(|project| filter.project_ids.contains(project.as_ref()))
     }
 
     fn carrier(node: &IndexedNode, query: &NameQuery) -> Option<(u8, Carrier)> {
@@ -369,7 +373,7 @@ mod tests {
 
     #[test]
     fn names_outrank_summaries_which_outrank_ids_and_ties_keep_input_order() {
-        let index = OntologyIndex::new(&[
+        let index = OntologyIndex::new([
             node(
                 "capability:billing",
                 "capability",
@@ -395,7 +399,7 @@ mod tests {
 
     #[test]
     fn a_kind_filter_applies_before_scoring_and_an_empty_query_lists_in_order() {
-        let index = OntologyIndex::new(&[
+        let index = OntologyIndex::new([
             node("a", "capability", "Alpha", None),
             node("b", "domain", "Beta", None),
         ]);
@@ -414,7 +418,7 @@ mod tests {
         let nodes: Vec<SearchNode> = (0..3000)
             .map(|position| node(&format!("n:{position}"), "element", "Order", None))
             .collect();
-        let index = OntologyIndex::new(&nodes);
+        let index = OntologyIndex::new(nodes);
         let mut asked = 0;
         let page = index.search_until("order", 5, &SearchFilter::default(), || {
             asked += 1;

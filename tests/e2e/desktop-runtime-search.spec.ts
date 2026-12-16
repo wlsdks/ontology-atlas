@@ -33,31 +33,27 @@ const FIXTURE = JSON.parse(readFileSync(path.join(process.cwd(), "src/shared/lib
   texts: string[];
   queries: { query: string; pages: ParityPage[]; concepts: number[]; documents: number[] }[];
   similar: { title: string; kind: string; found: [number, number] | null }[];
-  projects: ({ displayNames?: Record<string, string>; updatedAt: number } & Record<string, unknown>)[];
   projectCases: { query: string; layers: { all: [number, number, string, string][] } }[];
   bytesHex: string;
 };
 const BLANK = "/search-probe";
 const DRAWN_KINDS = ["project", "domain", "capability", "element", "other", "unknown"];
 
-type Sent = { command: string; args?: unknown; json?: unknown; hex?: string };
+type Sent = { command: string; args?: unknown; hex?: string };
 type Answered = { ok: unknown } | { refused: unknown };
 
 /**
- * Sends each command in turn through the bridge: `args` as they are, `json` as UTF-8 JSON bytes and
- * `hex` as bytes. A reply in bytes comes back as a list of numbers.
+ * Sends each command in turn through the bridge: `args` as they are and `hex` as bytes. A reply in bytes comes back as a list of numbers.
  */
 function send(page: Page, asked: Sent[]): Promise<Answered[]> {
   return page.evaluate(async (commands) => {
     const { invoke } = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args: unknown): Promise<unknown> } }).__TAURI_INTERNALS__;
     const answers: ({ ok: unknown } | { refused: unknown })[] = [];
-    for (const { command, args, json, hex } of commands) {
+    for (const { command, args, hex } of commands) {
       const body =
         hex !== undefined
           ? Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16))
-          : json !== undefined
-            ? new TextEncoder().encode(JSON.stringify(json))
-            : args;
+          : args;
       answers.push(
         await invoke(command, body).then(
           (ok) => ({ ok: ok instanceof ArrayBuffer ? [...new Uint8Array(ok)] : ok }),
@@ -92,12 +88,11 @@ const filter = (identity: OpenVaultIdentity, request: number, list: string, quer
 });
 const similar = (identity: OpenVaultIdentity, request: number, title: string, kind: string): Sent => ({
   command: "open_vault_similar_title",
-  args: { request: { stamp: { ...identity, request }, title, kind } },
+  args: { request: { stamp: { ...identity, request }, list: "concepts", title, kind } },
 });
-const cards = FIXTURE.projects.map(({ displayNames, updatedAt, ...card }) => ({ ...card, displayNames: Object.values(displayNames ?? {}), updatedAtMs: updatedAt }));
-const ranking = (request: number, query: string, projects: unknown[] = cards): Sent => ({
+const ranking = (identity: OpenVaultIdentity, request: number, query: string): Sent => ({
   command: "open_vault_rank_projects",
-  json: { request, query, projects },
+  args: { request: { stamp: { ...identity, request }, query, limit: FIXTURE.resultLimit } },
 });
 
 /** The reply bytes of a filter: the stamp and count as `u32` LE, then a bit per entry. */
@@ -146,13 +141,13 @@ test("every captured question is answered as the app answers it", async ({ page 
   const near = await send(page, FIXTURE.similar.map(({ title, kind }, at) => similar(identity, at + 1, title, kind)));
   FIXTURE.similar.forEach(({ title, found }, at) => {
     const reply = (near[at] as { ok: SimilarTitleReply }).ok;
-    expect(reply.found ? [reply.found.node, reply.found.score] : null, title).toEqual(found);
+    expect(reply.found ? [reply.found.position, reply.found.score] : null, title).toEqual(found);
   });
 
-  const ranked = await send(page, FIXTURE.projectCases.map(({ query }, at) => ranking(at + 1, query)));
+  const ranked = await send(page, FIXTURE.projectCases.map(({ query }, at) => ranking(identity, at + 1, query)));
   FIXTURE.projectCases.forEach(({ query, layers }, at) => {
     const reply = (ranked[at] as { ok: RankProjectsReply }).ok;
-    expect(reply.rows.slice(0, 20).map((row) => [row.project, row.score, row.source, row.text]), query).toEqual(layers.all);
+    expect(reply.rows.map((row) => [row.project, row.score, row.source, row.text]), query).toEqual(layers.all);
   });
 });
 
@@ -163,15 +158,15 @@ test("an older number is cancelled within its own kind, and an older revision or
     filter(identity, 2, "concepts", "atlas"),
     filter(identity, 1, "documents", "atlas"),
     search(identity, 1, "atlas"),
-    ranking(1, "ledger"),
-    ranking(1, "ledger"),
+    ranking(identity, 1, "ledger"),
+    ranking(identity, 1, "ledger"),
   ]);
   expect(answers.map((answer) => ("ok" in answer ? "answered" : answer.refused))).toEqual([
     "answered", "cancelled", "answered", "answered", "answered", "cancelled",
   ]);
 
   // Bytes 1 to 4 hold the open a snapshot continues: the same one is its next revision.
-  const continued = (openId: number): Sent => ({ command: "open_vault_snapshot", hex: `02${openId.toString(16).padStart(2, "0")}000000${FIXTURE.bytesHex.slice(10)}` });
+  const continued = (openId: number): Sent => ({ command: "open_vault_snapshot", hex: `03${openId.toString(16).padStart(2, "0")}000000${FIXTURE.bytesHex.slice(10)}` });
   expect(await sendOne(page, continued(1))).toEqual({ ok: { openId: 1, revision: 2 } });
   expect(await sendOne(page, continued(7))).toEqual({ refused: "stale-open" });
   expect(await sendOne(page, search(identity, 2, "atlas"))).toEqual({ refused: "stale-revision" });
@@ -188,18 +183,16 @@ test("a body or query past its limit is refused as malformed before it takes a n
     await send(page, [
       filter(identity, 5, "concepts", long),
       similar(identity, 5, long, "domain"),
-      ranking(5, "ledger", Array.from({ length: 2001 }, () => cards[0])),
-      { command: "open_vault_rank_projects", args: { request: 5, query: "ledger", projects: [] } },
-      { command: "open_vault_snapshot", hex: "020000" },
+      ranking(identity, 5, long),
+      { command: "open_vault_snapshot", hex: "030000" },
     ]),
   ).toEqual([
     { refused: "search-malformed" },
     { refused: "search-malformed" },
     { refused: "search-malformed" },
-    { refused: "search-malformed" },
     { refused: "snapshot-malformed" },
   ]);
-  const rows = (await send(page, [filter(identity, 1, "concepts", "a"), similar(identity, 1, "a", "domain"), ranking(1, "a"), search(identity, 1, "", DRAWN_KINDS, 5000)])) as { ok: SearchReply }[];
+  const rows = (await send(page, [filter(identity, 1, "concepts", "a"), similar(identity, 1, "a", "domain"), ranking(identity, 1, "a"), search(identity, 1, "", DRAWN_KINDS, 5000)])) as { ok: SearchReply }[];
   expect(rows.map((answer) => "ok" in answer)).toEqual([true, true, true, true]);
   expect(rows[3]!.ok.rows).toHaveLength(Math.min(200, rows[3]!.ok.total));
 });
@@ -229,7 +222,7 @@ test("a held search waits for its release, and a newer one or a new folder outda
 test("a refused search fails with the command's code until the refusal is lifted", async ({ page }) => {
   const identity = await openFolder(page);
   await refuseDesktopSearches(page, "search-failed");
-  expect(await send(page, [search(identity, 1, "atlas"), filter(identity, 1, "documents", "atlas"), ranking(1, "ledger")])).toEqual([
+  expect(await send(page, [search(identity, 1, "atlas"), filter(identity, 1, "documents", "atlas"), ranking(identity, 1, "ledger")])).toEqual([
     { refused: "search-failed" },
     { refused: "search-failed" },
     { refused: "search-failed" },

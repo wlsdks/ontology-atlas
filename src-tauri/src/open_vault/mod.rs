@@ -3,9 +3,9 @@
 //! TypeScript that calls these commands; their messages are typed in `protocol.rs`.
 //!
 //! A window's open lasts until it sends a snapshot asking for a new open, reloads or closes;
-//! any of these cancels every job of the open it replaces. A layout request and a project ranking
-//! carry their own input and are numbered per window, not per open (`layout.rs`, `search.rs`):
-//! only a reload or a closed window forgets those numbers.
+//! any of these cancels every job of the open it replaces. A layout request carries its own input
+//! and is numbered per window, not per open (`layout.rs`): only a reload or a closed window forgets
+//! that number.
 //!
 //! Known limit: a layout request the old page sent just before a reload, arriving after it, starts
 //! the new page's numbering at its own number, and the new page's lower numbers are refused as
@@ -44,7 +44,7 @@ struct OpenFolder {
 pub(crate) struct OpenVaults {
     by_window: Mutex<HashMap<String, OpenFolder>>,
     last_open_id: Mutex<u32>,
-    /// Each window's newest layout and project ranking numbers.
+    /// Each window's newest layout number.
     numbered_by_window: Mutex<HashMap<String, Arc<RequestRegistry>>>,
 }
 
@@ -128,24 +128,6 @@ impl OpenVaults {
         window: &str,
         number: u32,
     ) -> Result<Cancellation, OpenVaultError> {
-        self.begin_numbered(window, RequestKind::Layout, number)
-    }
-
-    /// [`Self::begin_layout`] for a project ranking.
-    pub(crate) fn begin_projects(
-        &self,
-        window: &str,
-        number: u32,
-    ) -> Result<Cancellation, OpenVaultError> {
-        self.begin_numbered(window, RequestKind::Projects, number)
-    }
-
-    fn begin_numbered(
-        &self,
-        window: &str,
-        kind: RequestKind,
-        number: u32,
-    ) -> Result<Cancellation, OpenVaultError> {
         let registry = Arc::clone(
             self.numbered_by_window
                 .lock()
@@ -153,7 +135,7 @@ impl OpenVaults {
                 .entry(window.to_string())
                 .or_default(),
         );
-        registry.begin(kind, number)
+        registry.begin(RequestKind::Layout, number)
     }
 
     /// The newest snapshot the window's open holds.
@@ -165,7 +147,7 @@ impl OpenVaults {
             .map(|open| Arc::clone(&open.snapshot))
     }
 
-    /// Ends the window's open and forgets its layout and ranking numbers: a reload or a closed
+    /// Ends the window's open and forgets its layout number: a reload or a closed
     /// window has nobody left to answer, and a reloaded page numbers its requests from 1 again.
     pub(crate) fn forget_window(&self, window: &str) {
         let removed = self

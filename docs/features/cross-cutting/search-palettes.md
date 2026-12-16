@@ -108,10 +108,17 @@ arrives, unless another key, a pointer press or closing came first; a row picked
 arrow or pointer opens at once. When Rust cannot answer (or 10 s pass with no
 reply, `no-answer`) the box says "Search could not run (code). Your files are
 unchanged." — a tree says "The list is shown without it." and shows the whole list
-— with a "Search again" button, until the next answer. Changing folders drops the
+— with a "Search again" button, until the next answer. When only the projects cannot
+be ranked, the `⌘K` palette keeps its concept rows and says "Projects could not be
+searched (code). Your files are unchanged." in the projects' place, and never that
+nothing matches. Rust ranks the projects of the folder it already holds, so a key
+sends the typed text alone and a folder has no project limit. When Rust has moved
+past the snapshot a search names while the page still shows it, the page sends it
+once more and asks once more; switching the language and back needs no restart.
+Changing folders drops the
 last folder's rows at once. Each box has one live region, which reads the failure,
 the wait, or the count, in that order. Before a create, the near-title check asks
-Rust too: the new-concept card keeps its hint while the next title is asked, and
+Rust too, the new-document dialog among documents and the map's card among concepts: the new-concept card keeps its hint while the next title is asked, and
 the new-document dialog waits 400 ms for it, then creates without asking.
 
 **INDEX marks where the query landed** (2026-09-19). The panel's own search field
