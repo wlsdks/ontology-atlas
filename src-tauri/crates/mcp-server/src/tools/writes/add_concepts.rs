@@ -20,6 +20,7 @@ use super::object_checks::{
     allowed_keys, member, non_blank, one_of, optional_non_blank, optional_text_list, plain_object,
 };
 use super::sent_setting::setting_of;
+use super::size_caps::{require_body_fits, require_title_fits};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{
@@ -145,6 +146,7 @@ fn new_node_of(row: &Row<'_>, created_by: String) -> Result<NewNode, ToolError> 
     let slug = non_blank(row.get("slug"), "slug")?.to_string();
     non_blank(row.get("kind"), "kind")?;
     let title = non_blank(row.get("title"), "title")?.to_string();
+    require_title_fits(row.get("title"), "title")?;
     let domain = optional_non_blank(row.get("domain"), "domain")?.map(str::to_string);
     let domains = optional_text_list(row.get("domains"), "domains", GRAPH_REF_ARRAY_MAX_ITEMS)?;
     let capabilities = optional_text_list(
@@ -156,6 +158,9 @@ fn new_node_of(row: &Row<'_>, created_by: String) -> Result<NewNode, ToolError> 
     let path = optional_non_blank(row.get("path"), "path")?.map(str::to_string);
     if row.get("body").is_some_and(|body| body.as_text().is_none()) {
         return Err(ToolError::invalid("body must be a string."));
+    }
+    if let Some(body) = row.get("body").and_then(Setting::as_text) {
+        require_body_fits(body, "", "body")?;
     }
     let kind = one_of(row.get("kind"), "kind", &CREATABLE_KINDS)?.to_string();
     if domains.is_some() && kind != "project" {

@@ -25,6 +25,7 @@ mod relation_types;
 mod remove_relation;
 mod rename_concept;
 mod sent_setting;
+mod size_caps;
 mod slug_refusal;
 mod vault_view;
 mod write_aftermath;

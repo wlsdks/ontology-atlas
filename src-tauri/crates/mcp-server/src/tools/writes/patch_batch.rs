@@ -14,6 +14,7 @@ use super::object_checks::{allowed_keys, has_key, member, non_blank, plain_objec
 use super::patch_concept::check_title;
 use super::patch_document::{apply_patches, plan_patch};
 use super::sent_setting::Sent;
+use super::size_caps::{require_replacement_fits, require_title_fits};
 use super::vault_view::VaultView;
 use super::write_aftermath::{findings_on_written, measure_coverage, share_counts, source_state};
 use super::write_gates::{require_not_reserved, require_valid_frontmatter_patch};
@@ -83,6 +84,7 @@ fn check_patch(members: &[(String, Setting)], label: &str) -> Result<Patch, Tool
         }
     };
     check_title(&keys)?;
+    require_title_fits(member(&keys, "title"), &at("frontmatter.title"))?;
     Ok(Patch {
         slug,
         keys,
@@ -124,6 +126,12 @@ fn checked_patches(arguments: &Arguments, view: &VaultView<'_>) -> Result<Vec<Pa
             )));
         }
         require_not_reserved(view.document(&node), "patch_concept")?;
+        require_replacement_fits(
+            view,
+            &patch.slug,
+            patch.body.as_deref(),
+            &format!("{label}.body"),
+        )?;
         named.push(node);
         patches.push(patch);
     }

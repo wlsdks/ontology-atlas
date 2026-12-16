@@ -329,7 +329,7 @@ fn plant_two_tails(vault: &Vault) {
     }
 }
 
-fn read_only_mode() -> Vec<Situation> {
+fn caps_and_modes() -> Vec<Situation> {
     const READ_ONLY: &[(&str, &str)] = &[("OATLAS_READ_ONLY", "1")];
     vec![
         refused(
@@ -346,6 +346,32 @@ fn read_only_mode() -> Vec<Situation> {
             "read_only",
         )
         .in_environment(READ_ONLY),
+        refused(
+            "a title over its cap",
+            "patch_concept",
+            |vault| json!({"slug": "notes", "frontmatter": {"title": "x".repeat(201)}, "expected_mtime": vault.modified_ms("vault/notes.md")}),
+            "too_large",
+        ),
+        refused(
+            "a body over its cap",
+            "patch_concept",
+            |vault| json!({"slug": "notes", "body": "x".repeat(24_577), "expected_mtime": vault.modified_ms("vault/notes.md")}),
+            "too_large",
+        ),
+        refused(
+            "a why over its cap",
+            "add_relations",
+            |_| json!({"relations": [{"from": "other", "to": "third", "type": "relates", "why": "x".repeat(301)}]}),
+            "too_large",
+        )
+        .at("/relations/0"),
+        refused(
+            "a replacement's why over its cap",
+            "remove_relation",
+            |_| json!({"from": "notes", "to": "other", "type": "relates", "confirm": true,
+                "replaceWith": {"to": "third", "type": "relates", "why": "x".repeat(301)}}),
+            "too_large",
+        ),
     ]
 }
 
@@ -445,7 +471,7 @@ fn each_situation_answers_its_one_code() {
         changed_files(),
         taken_names(),
         argument_mistakes(),
-        read_only_mode(),
+        caps_and_modes(),
         missing_things(),
     ]
     .into_iter()

@@ -35,6 +35,8 @@ pub enum ErrorCode {
     AlreadyExists,
     /// The file is not what the caller or the call itself read.
     VaultConflict,
+    /// A title, a body or a `why` over its cap.
+    TooLarge,
     /// The server runs read-only, whatever the write carries.
     ReadOnly,
     ArchitectureProfileNotFound,
@@ -205,6 +207,7 @@ mod tests {
             ErrorCode::NotFound,
             ErrorCode::AlreadyExists,
             ErrorCode::VaultConflict,
+            ErrorCode::TooLarge,
             ErrorCode::ReadOnly,
             ErrorCode::ArchitectureProfileNotFound,
             ErrorCode::ArchitectureProfileMissing,
@@ -224,6 +227,7 @@ mod tests {
                 "\"not_found\"",
                 "\"already_exists\"",
                 "\"vault_conflict\"",
+                "\"too_large\"",
                 "\"read_only\"",
                 "\"architecture_profile_not_found\"",
                 "\"architecture_profile_missing\"",

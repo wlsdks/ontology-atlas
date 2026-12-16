@@ -15,6 +15,7 @@ use super::expected_mtime::require_current;
 use super::object_checks::one_of;
 use super::patch_document::{edit_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
+use super::size_caps::require_body_fits;
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
@@ -353,6 +354,9 @@ fn change_kind(
         source_path.as_confined(),
         &source,
     )?;
+    if let Some(body) = &body {
+        require_body_fits(body, &source.body(), "body")?;
+    }
     let fields = NodeFields::from_frontmatter(source.document.frontmatter());
     let old_kind = fields.text("kind").map(str::to_string);
     if let Some(issue) = flat_slug_issue(&new_kind, &canonical_new) {
