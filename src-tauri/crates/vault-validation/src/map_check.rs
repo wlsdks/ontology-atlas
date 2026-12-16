@@ -10,10 +10,14 @@ use std::sync::Arc;
 
 use answer_format::iso_time::{parse_iso, to_iso_string};
 use confined_files::{SourceFiles, names_hidden_or_credential_file};
-use hardened_git::{CommitId, GitReadError, GitRunError, RepoPath};
+use hardened_git::{CommitId, GitReadError, GitRunError, RepoPath, Repository};
 use serde::Serialize;
-use source_scan::{DATING_WINDOW_COMMITS, Dating, WantedPath, date_paths};
+use source_scan::{
+    DATING_WINDOW_COMMITS, Dating, DatingCommit, MAX_DATED_PATHS, WantedPath, date_folder,
+    date_paths,
+};
 use vault_document::LoadedDocument;
+use vault_document::schema::KNOWN_KINDS;
 
 use crate::evidence_drift::{
     Changes, EvidenceConcept, EvidenceHistory, change_of, cosmetic_pairs, evidence_concepts,
@@ -54,7 +58,8 @@ pub struct MapCheckFinding {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapCheck {
-    /// Concepts of a kind a rule reads: project, domain, capability and element.
+    /// Documents of a concept's kind: every known kind but the vault's own README. Each has a text
+    /// that can name a file.
     pub concepts: usize,
     /// Those whose document and every cited file were dated.
     pub compared: usize,
@@ -77,7 +82,7 @@ fn askable(path: &str, scope: &RepoPath) -> Option<RepoPath> {
     RepoPath::new(path).map(|clean| scope.join(&clean))
 }
 
-/// Every document of a kind a rule reads, with the code it cites (a project cites none).
+/// Every document of a concept's kind, with the code it cites (a project or a document cites none).
 fn concepts_of(documents: &[LoadedDocument]) -> Vec<EvidenceConcept> {
     let mut concepts = evidence_concepts(documents);
     let known: HashSet<String> = concepts
@@ -87,7 +92,8 @@ fn concepts_of(documents: &[LoadedDocument]) -> Vec<EvidenceConcept> {
     for document in documents {
         let doc_path = format!("{}.md", document.slug());
         if let Some(kind) = named(document.frontmatter().text("kind"))
-            && SUMMARY_KINDS.contains(&kind)
+            && KNOWN_KINDS.contains(&kind)
+            && kind != VAULT_README
             && !known.contains(&doc_path)
         {
             concepts.push(EvidenceConcept {
@@ -108,7 +114,69 @@ fn concept_id(concept: &EvidenceConcept) -> &str {
         .unwrap_or(&concept.doc_path)
 }
 
+/// How the vault is read, not a concept in it.
+const VAULT_README: &str = "vault-readme";
+
 type ChangeByPath = HashMap<String, PathChange>;
+
+/// The date of every one of `wanted`, in order. A folder that holds more of them than one page is
+/// asked as a folder first; what that leaves open, because the folder's history is too long to be
+/// read whole, goes in pages by name with the rest.
+fn date_every(
+    repository: &Repository,
+    from: &CommitId,
+    wanted: &[WantedPath],
+) -> Result<Vec<Option<DatingCommit>>, GitReadError> {
+    let mut by_folder: HashMap<&str, Vec<(usize, WantedPath)>> = HashMap::new();
+    let mut by_name: Vec<(usize, WantedPath)> = Vec::new();
+    for (place, path) in wanted.iter().enumerate() {
+        match path.resolved.as_str().rsplit_once('/') {
+            Some((folder, _)) => by_folder.entry(folder),
+            // At the top of the repository a folder walk would read everything.
+            None => {
+                by_name.push((place, path.clone()));
+                continue;
+            }
+        }
+        .or_default()
+        .push((place, path.clone()));
+    }
+    let mut dates: Vec<Option<DatingCommit>> = vec![None; wanted.len()];
+    let mut keep = |places: Vec<usize>, dated: Vec<Option<DatingCommit>>| {
+        for (place, date) in places.into_iter().zip(dated) {
+            if let Some(slot) = dates.get_mut(place) {
+                *slot = date;
+            }
+        }
+    };
+    for (folder, held) in by_folder {
+        let crowded = held.len() > MAX_DATED_PATHS;
+        let Some(folder) = RepoPath::from_parts(folder.split('/')).filter(|_| crowded) else {
+            by_name.extend(held);
+            continue;
+        };
+        // As many commits as the folder's pages by name would read together.
+        let window = DATING_WINDOW_COMMITS * held.len().div_ceil(MAX_DATED_PATHS);
+        let (places, paths): (Vec<usize>, Vec<WantedPath>) = held.into_iter().unzip();
+        match date_folder(repository, Some(from), &folder, &paths, window) {
+            Ok(Some(dated)) => keep(places, dated),
+            Ok(None) | Err(GitReadError::Run(GitRunError::OutputTooLarge)) => {
+                by_name.extend(places.into_iter().zip(paths));
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    // The order of a map is chance; pages of neighbours cost Git the least.
+    by_name.sort_unstable_by(|(_, one), (_, other)| {
+        one.resolved.as_str().cmp(other.resolved.as_str())
+    });
+    let (places, paths): (Vec<usize>, Vec<WantedPath>) = by_name.into_iter().unzip();
+    let dated = in_pages(&paths, &|page| {
+        date_paths(repository, Some(from), page, DATING_WINDOW_COMMITS)
+    })?;
+    keep(places, dated);
+    Ok(dates)
+}
 
 /// The dates of every concept document and of every cited path, page by page.
 fn date_everything(
@@ -139,9 +207,7 @@ fn date_everything(
             });
         }
     }
-    let dated = in_pages(&wanted, &|page| {
-        date_paths(history.repository, Some(from), page, DATING_WINDOW_COMMITS)
-    })?;
+    let dated = date_every(history.repository, from, &wanted)?;
     let mut changes: Vec<(String, PathChange)> = wanted
         .into_iter()
         .zip(&dated)
@@ -279,7 +345,7 @@ fn descriptions_behind(
 /// stop: once it says so the answer is [`GitRunError::Stopped`] and no part of it is kept.
 ///
 /// O(concepts + cited and named paths) beside sorting the findings: one Git walk for each
-/// [`source_scan::MAX_DATED_PATHS`] paths, and two short runs for each project and domain.
+/// [`MAX_DATED_PATHS`] paths or crowded folder, and two short runs for each project and domain.
 pub fn check_map(
     documents: &[LoadedDocument],
     history: &EvidenceHistory<'_>,

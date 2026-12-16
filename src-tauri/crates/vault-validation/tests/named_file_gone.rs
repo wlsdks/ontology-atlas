@@ -47,6 +47,13 @@ fn only_a_file_git_says_was_deleted_is_a_finding_and_no_credential_name_is_repea
             &format!("---\nkind: capability\ntitle: {name}\n---\n{text}\n"),
         );
     }
+    // A narrative is a concept too; the vault's own README is not.
+    for (name, kind) in [("history", "document"), ("README", "vault-readme")] {
+        mapped.write(
+            &format!("map/{name}.md"),
+            &format!("---\nkind: {kind}\ntitle: {name}\n---\nIt began in `src/deleted.ts`.\n"),
+        );
+    }
     mapped.commit("2026-01-30");
     // Back on disk and not committed: Git still says deleted, and the disk decides.
     mapped.write("src/returned.ts", "export const c = 1;\n");
@@ -55,16 +62,20 @@ fn only_a_file_git_says_was_deleted_is_a_finding_and_no_credential_name_is_repea
 
     let finding = |concept: &str| MapCheckFinding {
         rule: MapCheckRule::NamesGoneFile,
-        concept_id: format!("capabilities/{concept}"),
+        concept_id: concept.to_string(),
         path: "src/deleted.ts".to_string(),
         date: Some("2026-01-20T09:00:00.000Z".to_string()),
         days_behind: None,
     };
     assert_eq!(
         check.findings,
-        [finding("names-it"), finding("names-its-lines")]
+        [
+            finding("capabilities/names-it"),
+            finding("capabilities/names-its-lines"),
+            finding("history")
+        ]
     );
-    assert_eq!((check.concepts, check.compared), (10, 10));
+    assert_eq!((check.concepts, check.compared), (11, 11));
     assert!(!check.has_code);
     let said = format!("{check:?}");
     assert!(!said.contains(".env") && !said.contains(".pem"), "{said}");

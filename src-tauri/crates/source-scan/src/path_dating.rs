@@ -75,6 +75,21 @@ pub fn date_paths(
     Ok(dated)
 }
 
+/// [`date_paths`] for any number of paths below `folder`, asked by the folder's name alone. Git
+/// compares every entry of a changed folder with every path it is asked about, so thousands of
+/// wanted files in one folder cost their square by name and one comparison each this way. `None`
+/// when `max_commits` or more touched the folder: a quiet file's commit may lie past them.
+pub fn date_folder(
+    repository: &Repository,
+    from: Option<&CommitId>,
+    folder: &RepoPath,
+    wanted: &[WantedPath],
+    max_commits: usize,
+) -> Result<Option<Vec<Option<DatingCommit>>>, GitReadError> {
+    let commits = repository.touch_history(from, std::slice::from_ref(folder), max_commits)?;
+    Ok((commits.len() < max_commits).then(|| fold_dating(wanted, &commits)))
+}
+
 /// What is known about one wanted path while the commits are read newest first.
 #[derive(Default)]
 struct Reading {
