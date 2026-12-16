@@ -174,12 +174,14 @@ impl KeptHistory {
     }
 
     /// [`node_revisions`], kept under the history state when every node was read: a run that
-    /// failed once may succeed the next time, so an answer with a gap is never the one kept.
+    /// failed or stopped once may finish the next time, so an answer with a gap is never the one
+    /// kept.
     pub fn node_revisions(
         &self,
         repository: &Repository,
         scope: &RepoPath,
         slugs: &[&str],
+        stop: &dyn Fn() -> bool,
     ) -> Revisions {
         if let Some(pinned) = self.pinned.as_ref().filter(|pinned| {
             pinned.folder == repository.folder()
@@ -208,7 +210,7 @@ impl KeptHistory {
                 return Arc::clone(&slot.revisions);
             }
         }
-        let revisions = Arc::new(node_revisions(repository, scope, slugs));
+        let revisions = Arc::new(node_revisions(repository, scope, slugs, stop));
         if let Some(state) = state.filter(|state| {
             revisions.is_complete() && repository.history_state().ok().as_ref() == Some(state)
         }) {
@@ -321,9 +323,9 @@ mod tests {
             &["domains/a", "domains/b"],
             Arc::clone(&read),
         );
-        let same = kept.node_revisions(&repository, &scope, &["domains/a", "domains/b"]);
+        let same = kept.node_revisions(&repository, &scope, &["domains/a", "domains/b"], &|| false);
         assert!(Arc::ptr_eq(&same, &read), "the pinned read, not Git again");
-        let other = kept.node_revisions(&repository, &scope, &["domains/a"]);
+        let other = kept.node_revisions(&repository, &scope, &["domains/a"], &|| false);
         assert!(!Arc::ptr_eq(&other, &read), "another ask is read");
         assert_eq!(other.unread_slugs, ["domains/a"]);
     }

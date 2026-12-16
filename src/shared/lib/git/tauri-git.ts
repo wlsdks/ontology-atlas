@@ -27,14 +27,21 @@ export interface GitSummaryFreshness {
   /** False when Git could not be asked at all, as in a folder outside a repository. */
   checked: boolean;
   verdicts: GitSummaryVerdict[];
-  /** The slugs whose history Git could not read. */
+  /** The slugs whose history was not read: Git failed, a revision was past a bound, or time ran out. */
   unavailable: string[];
 }
 
-/** Freshness verdicts for the summary notes `slugs` names, judged by Rust's rule. */
-export async function gitSummaryFreshness(vaultPath: string, slugs: string[]): Promise<GitSummaryFreshness | null> {
+/**
+ * Freshness verdicts for the summary notes `slugs` names, judged by Rust's rule. `request` rises
+ * with each call; Rust answers `cancelled` to a call a higher one for the same folder replaced.
+ */
+export async function gitSummaryFreshness(
+  vaultPath: string,
+  slugs: string[],
+  request: number,
+): Promise<GitSummaryFreshness | null> {
   const invoke = nativeInvoke();
-  return invoke ? invoke<GitSummaryFreshness>('summary_freshness', { vaultPath, slugs }) : null;
+  return invoke ? invoke<GitSummaryFreshness>('summary_freshness', { vaultPath, slugs, request }) : null;
 }
 
 /** Rust `ChangeEntry` (serde camelCase). */

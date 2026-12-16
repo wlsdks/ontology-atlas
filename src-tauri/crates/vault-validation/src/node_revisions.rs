@@ -6,6 +6,7 @@
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 use hardened_git::{BlobAt, RepoPath, Repository};
 use sha2::{Digest, Sha256};
@@ -196,8 +197,9 @@ pub struct NodeRevisions {
     /// The revisions of each node's file, newest first, for the nodes whose file has a history.
     /// A node with none is absent, never guessed.
     pub by_slug: HashMap<String, Vec<Revision>>,
-    /// How many nodes were not read (a run that failed, or a revision past a bound): their absence
-    /// says nothing, where the absence of a node read says it has no history.
+    /// How many nodes were not read (a run that failed, a revision past a bound, or a read that
+    /// stopped first): their absence says nothing, where the absence of a node read says it has
+    /// no history.
     pub unread: usize,
     /// Those nodes by slug, in the order asked, for a screen that names each one; no answer an
     /// agent reads carries it.
@@ -239,15 +241,34 @@ impl NodeRevisions {
     }
 }
 
+/// How long one read of many nodes' histories may go on, as the page's read did; the nodes not
+/// reached by then are unread.
+pub const HISTORY_READ_BUDGET: Duration = Duration::from_secs(30);
+
+/// Whether [`HISTORY_READ_BUDGET`] has passed since this was called: the `stop` of a read that
+/// nothing else ends.
+pub fn budget_spent() -> impl Fn() -> bool {
+    let deadline = Instant::now() + HISTORY_READ_BUDGET;
+    move || Instant::now() >= deadline
+}
+
 /// The revisions of each node's file for the nodes of `slugs`. `vault_scope` is where the vault
-/// lies below the top of `repository`.
+/// lies below the top of `repository`. `stop` is asked before each node; once it says so, that
+/// node and every one after it are unread.
 pub fn node_revisions(
     repository: &Repository,
     vault_scope: &RepoPath,
     slugs: &[&str],
+    stop: &dyn Fn() -> bool,
 ) -> NodeRevisions {
     let mut found = NodeRevisions::default();
-    for slug in slugs {
+    for (index, slug) in slugs.iter().enumerate() {
+        if stop() {
+            for rest in slugs.get(index..).unwrap_or_default() {
+                found.not_read(rest);
+            }
+            break;
+        }
         let Some(file) = RepoPath::new(&format!("{slug}.md")) else {
             continue;
         };

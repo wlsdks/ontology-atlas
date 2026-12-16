@@ -20,10 +20,23 @@ describe('summary freshness from one native call', () => {
   it('keys the verdicts by slug and keeps the slugs Git could not read', async () => {
     vi.mocked(gitSummaryFreshness).mockResolvedValue({ checked: true, verdicts: [verdict], unavailable: ['domains/failed'] });
     const result = await readSummaryFreshness('/vault', ['domains/failed', 'domains/probe']);
-    expect(result.verdicts.get('domains/probe')).toEqual(verdict);
-    expect([...result.unavailable]).toEqual(['domains/failed']);
+    expect(result?.verdicts.get('domains/probe')).toEqual(verdict);
+    expect([...(result?.unavailable ?? [])]).toEqual(['domains/failed']);
     expect(gitSummaryFreshness).toHaveBeenCalledOnce();
-    expect(gitSummaryFreshness).toHaveBeenCalledWith('/vault', ['domains/failed', 'domains/probe']);
+    expect(gitSummaryFreshness).toHaveBeenCalledWith('/vault', ['domains/failed', 'domains/probe'], expect.any(Number));
+  });
+
+  it('numbers each read above the last, so Rust can stop the one a newer read replaced', async () => {
+    vi.mocked(gitSummaryFreshness).mockResolvedValue({ checked: true, verdicts: [], unavailable: [] });
+    await readSummaryFreshness('/vault', ['domains/a']);
+    await readSummaryFreshness('/vault', ['domains/a']);
+    const [first, second] = vi.mocked(gitSummaryFreshness).mock.calls.map((call) => call[2]);
+    expect(second).toBeGreaterThan(first);
+  });
+
+  it('shows nothing from a read Rust cancelled, rather than calling its summaries unjudged', async () => {
+    vi.mocked(gitSummaryFreshness).mockRejectedValue('cancelled');
+    expect(await readSummaryFreshness('/vault', ['domains/a'])).toBeNull();
   });
 
   it('asks about at most 64 summaries in one request', async () => {
@@ -36,16 +49,16 @@ describe('summary freshness from one native call', () => {
   it('shows nothing for a folder outside Git or without the app runtime', async () => {
     vi.mocked(gitSummaryFreshness).mockResolvedValueOnce({ checked: false, verdicts: [], unavailable: [] });
     const outside = await readSummaryFreshness('/vault', ['domains/probe']);
-    expect([outside.verdicts.size, outside.unavailable.size]).toEqual([0, 0]);
+    expect([outside?.verdicts.size, outside?.unavailable.size]).toEqual([0, 0]);
     vi.mocked(gitSummaryFreshness).mockResolvedValueOnce(null);
     const browser = await readSummaryFreshness('/vault', ['domains/probe']);
-    expect([browser.verdicts.size, browser.unavailable.size]).toEqual([0, 0]);
+    expect([browser?.verdicts.size, browser?.unavailable.size]).toEqual([0, 0]);
   });
 
   it('leaves every asked summary unjudged when the call fails', async () => {
     vi.mocked(gitSummaryFreshness).mockRejectedValue('vault-root-not-granted');
     const result = await readSummaryFreshness('/vault', ['domains/a', 'domains/b']);
-    expect(result.verdicts.size).toBe(0);
-    expect([...result.unavailable]).toEqual(['domains/a', 'domains/b']);
+    expect(result?.verdicts.size).toBe(0);
+    expect([...(result?.unavailable ?? [])]).toEqual(['domains/a', 'domains/b']);
   });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { parseNativeError } from "@/shared/lib/desktop-shell/native-error";
 import { gitSummaryFreshness, type GitSummaryVerdict } from "@/shared/lib/git/tauri-git";
 
 export interface SummaryCandidate {
@@ -21,20 +22,28 @@ function emptyResult(): SummaryFreshnessResult {
   return { verdicts: new Map(), unavailable: new Set() };
 }
 
-/** One call judges every named summary; a call that fails leaves each asked slug unjudged. */
+/** Rises with each read, so Rust can stop a read a newer one for the same folder replaced. */
+let lastRequest = 0;
+
+/**
+ * One call judges every named summary; a call that fails leaves each asked slug unjudged, and one
+ * a newer read replaced (`cancelled`) answers `null`, which nothing shows.
+ */
 export async function readSummaryFreshness(
   vaultPath: string,
   slugs: readonly string[],
-): Promise<SummaryFreshnessResult> {
+): Promise<SummaryFreshnessResult | null> {
   const asked = slugs.slice(0, MAX_SUMMARY_SLUGS);
+  lastRequest += 1;
   try {
-    const answer = await gitSummaryFreshness(vaultPath, asked);
+    const answer = await gitSummaryFreshness(vaultPath, asked, lastRequest);
     if (!answer?.checked) return emptyResult();
     return {
       verdicts: new Map(answer.verdicts.map((verdict) => [verdict.slug, verdict])),
       unavailable: new Set(answer.unavailable),
     };
-  } catch {
+  } catch (error) {
+    if (parseNativeError(error).code === "cancelled") return null;
     return { verdicts: new Map(), unavailable: new Set(asked) };
   }
 }
@@ -55,7 +64,7 @@ export function useSummaryFreshness(
     let cancelled = false;
     void readSummaryFreshness(vaultRootPath, summarySlugsKey.split("\n"))
       .then((result) => {
-        if (!cancelled) setFetched({ key: requestKey, result });
+        if (result && !cancelled) setFetched({ key: requestKey, result });
       });
     return () => { cancelled = true; };
   }, [requestKey, vaultRootPath, summarySlugsKey]);

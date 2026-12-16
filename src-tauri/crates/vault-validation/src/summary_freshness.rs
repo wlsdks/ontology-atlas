@@ -17,7 +17,7 @@ use serde::Serialize;
 use vault_document::LoadedDocument;
 
 use crate::kept_history::KeptHistory;
-use crate::node_revisions::{Revision, contained_slugs};
+use crate::node_revisions::{Revision, budget_spent, contained_slugs};
 
 /// The kinds whose body summarises their membership; an element's prose describes one role.
 const SUMMARY_KINDS: [&str; 2] = ["project", "domain"];
@@ -267,7 +267,7 @@ pub fn summary_freshness(
             };
         }
     };
-    let revisions = kept.node_revisions(repository, scope, &summaries);
+    let revisions = kept.node_revisions(repository, scope, &summaries, &budget_spent());
     let stale = find_stale(documents, &revisions.by_slug);
     let unread = if revisions.is_complete() {
         String::new()

@@ -1,9 +1,11 @@
+use std::cell::Cell;
 use std::path::Path;
 
 use serde_json::Value;
 
 use super::{
-    MAX_FRESHNESS_SLUGS, SummaryFreshnessAnswer, days_behind, requested_slugs, summary_freshness,
+    MAX_FRESHNESS_SLUGS, NewestRequests, SummaryFreshnessAnswer, days_behind, judge,
+    requested_slugs, summary_freshness,
 };
 use crate::test_folder::TestFolder;
 use crate::vault::grants::EnforcedScope;
@@ -115,7 +117,12 @@ fn replayed(label: &str, slug: &str, kind: &str, timeline: &[Value]) -> TestFold
 
 fn asked(root: &TestFolder, slug: &str) -> SummaryFreshnessAnswer {
     let _scope = EnforcedScope::granting(std::slice::from_ref(root));
-    summary_freshness(root.to_string_lossy().to_string(), vec![slug.to_string()]).unwrap()
+    summary_freshness(
+        root.to_string_lossy().to_string(),
+        vec![slug.to_string()],
+        1,
+    )
+    .unwrap()
 }
 
 /// How the command's answer for one case differs from the verdict the table records, if it does.
@@ -239,6 +246,83 @@ fn a_folder_outside_git_is_not_checked_and_a_note_without_history_is_unavailable
 }
 
 #[test]
+fn a_request_older_than_the_newest_for_its_folder_is_cancelled_and_a_newer_one_supersedes() {
+    let newest = NewestRequests::default();
+    let vault = Path::new("/vault");
+    assert!(newest.begin(vault, 2));
+    assert!(
+        newest.begin(Path::new("/other"), 1),
+        "each folder counts its own"
+    );
+    assert!(
+        !newest.begin(vault, 1),
+        "an older request never starts reading"
+    );
+    assert!(newest.is_newest(vault, 2));
+    assert!(newest.begin(vault, 3));
+    assert!(
+        !newest.is_newest(vault, 2),
+        "the read of 2 stops before its next note"
+    );
+
+    let root = TestFolder::canonical("summary-freshness-older-request");
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&root));
+    let ask = |request| summary_freshness(root.to_string_lossy().to_string(), Vec::new(), request);
+    assert!(ask(5).is_ok());
+    assert_eq!(ask(4), Err("cancelled".to_string()));
+}
+
+/// A read a newer request replaced stops before its next note and answers `cancelled`, and what
+/// it read is not kept: the next request reads every note. The newer request is a step budget,
+/// not a second thread.
+#[test]
+fn a_superseded_read_stops_between_notes_answers_cancelled_and_keeps_nothing() {
+    let timeline: Vec<Value> = serde_json::from_str(
+        r#"[
+            { "day": 0, "body": "covers alpha", "children": ["capabilities/alpha"] },
+            { "day": 10, "body": "covers alpha", "children": ["capabilities/alpha", "capabilities/beta"] }
+        ]"#,
+    )
+    .unwrap();
+    let root = replayed(
+        "summary-freshness-superseded",
+        "domains/a",
+        "domain",
+        &timeline,
+    );
+    for slug in ["domains/b", "domains/c"] {
+        std::fs::write(
+            root.join(format!("{slug}.md")),
+            note(slug, "domain", "covers alpha", &["capabilities/alpha"]),
+        )
+        .unwrap();
+        git(&root, 20, &["add", "--", &format!("{slug}.md")]);
+        git(&root, 20, &["commit", "-q", "-m", slug]);
+    }
+    let slugs: Vec<String> = ["domains/a", "domains/b", "domains/c"]
+        .map(String::from)
+        .to_vec();
+    let asked = Cell::new(0);
+    let replaced_after_one_note = || {
+        asked.set(asked.get() + 1);
+        asked.get() > 1
+    };
+    assert_eq!(
+        judge(&root, &slugs, &replaced_after_one_note),
+        Err("cancelled".to_string())
+    );
+    assert_eq!(
+        asked.get(),
+        3,
+        "before the first note, before the second, and after the read"
+    );
+
+    let answer = judge(&root, &slugs, &|| false).unwrap();
+    assert!(answer.unavailable.is_empty(), "{answer:?}");
+    assert_eq!(answer.verdicts.len(), 1);
+}
+
+#[test]
 fn a_lag_reads_in_whole_days_rounded_half_up_and_never_zero() {
     let day = DAY_S * 1000;
     assert_eq!(days_behind(1), 1);
@@ -256,6 +340,7 @@ fn an_ungranted_folder_is_refused() {
     let refused = summary_freshness(
         elsewhere.to_string_lossy().to_string(),
         vec!["domains/shop".into()],
+        1,
     )
     .unwrap_err();
     assert!(refused.contains("vault-root-not-granted"), "{refused}");

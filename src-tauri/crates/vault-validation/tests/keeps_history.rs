@@ -138,7 +138,12 @@ fn the_revisions_of_a_node_are_kept_until_a_commit_lands_and_then_read_again() {
     let repository = Repository::at(&folder);
     let kept = KeptHistory::default();
     let revisions = |kept: &KeptHistory| {
-        kept.node_revisions(&repository, &RepoPath::root(), &["domains/billing"])
+        kept.node_revisions(
+            &repository,
+            &RepoPath::root(),
+            &["domains/billing"],
+            &|| false,
+        )
     };
     let first = revisions(&kept);
     assert_eq!(first.by_slug["domains/billing"].len(), 1);
@@ -167,7 +172,12 @@ fn an_answer_with_a_node_git_could_not_be_asked_about_is_never_kept() {
     let repository = Repository::at(&folder);
     let kept = KeptHistory::default();
     let revisions = |kept: &KeptHistory| {
-        kept.node_revisions(&repository, &RepoPath::root(), &["domains/billing"])
+        kept.node_revisions(
+            &repository,
+            &RepoPath::root(),
+            &["domains/billing"],
+            &|| false,
+        )
     };
     assert!(revisions(&kept).is_complete());
 
@@ -234,16 +244,59 @@ fn a_node_with_a_revision_past_a_bound_is_unread_and_its_neighbours_are_read() {
     let repository = Repository::at(&folder);
     let kept = KeptHistory::default();
     let slugs = ["domains/large", "domains/small", "domains/listed"];
-    let read = kept.node_revisions(&repository, &RepoPath::root(), &slugs);
+    let read = kept.node_revisions(&repository, &RepoPath::root(), &slugs, &|| false);
     assert_eq!(read.unread_slugs, ["domains/large", "domains/listed"]);
     assert_eq!(read.by_slug.keys().collect::<Vec<_>>(), ["domains/small"]);
     assert!(
         !Arc::ptr_eq(
             &read,
-            &kept.node_revisions(&repository, &RepoPath::root(), &slugs)
+            &kept.node_revisions(&repository, &RepoPath::root(), &slugs, &|| false)
         ),
         "an answer with an unread node is read again, not kept"
     );
+}
+
+/// A read that must stop (its time is up, or a newer request replaced it) stops before its next
+/// node: the nodes not reached are unread, which a screen names as unavailable, and the answer is
+/// not kept. The stop here is a step budget, not a clock.
+#[test]
+fn a_read_told_to_stop_leaves_the_nodes_not_reached_unread_and_is_not_kept() {
+    let (_scratch, folder) = repository();
+    for (name, day) in [
+        ("a", "2026-01-10"),
+        ("b", "2026-01-11"),
+        ("c", "2026-01-12"),
+    ] {
+        commit(
+            &folder,
+            &format!("domains/{name}.md"),
+            "---\nkind: domain\ncapabilities: [x]\n---\nBody\n",
+            day,
+        );
+    }
+    let repository = Repository::at(&folder);
+    let kept = KeptHistory::default();
+    let slugs = ["domains/a", "domains/b", "domains/c"];
+    let asked = std::cell::Cell::new(0);
+    let after_one_node = || {
+        asked.set(asked.get() + 1);
+        asked.get() > 1
+    };
+    let stopped = kept.node_revisions(&repository, &RepoPath::root(), &slugs, &after_one_node);
+    assert_eq!(stopped.by_slug.keys().collect::<Vec<_>>(), ["domains/a"]);
+    assert_eq!(stopped.unread_slugs, ["domains/b", "domains/c"]);
+    assert_eq!(
+        asked.get(),
+        2,
+        "asked before each node it reached, and once more"
+    );
+
+    let whole = kept.node_revisions(&repository, &RepoPath::root(), &slugs, &|| false);
+    assert!(
+        !Arc::ptr_eq(&stopped, &whole),
+        "the stopped read was not kept"
+    );
+    assert!(whole.is_complete());
 }
 
 #[test]
