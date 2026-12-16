@@ -217,11 +217,12 @@ mod since {
         fn date(
             &self,
             repository: &hardened_git::Repository,
+            from: &hardened_git::CommitId,
             wanted: &[WantedPath],
         ) -> Result<Vec<Option<DatingCommit>>, GitReadError> {
             let paths = wanted.iter().map(|path| path.key.clone()).collect();
             self.0.lock().unwrap().push(paths);
-            date_paths(repository, wanted, DATING_WINDOW_COMMITS)
+            date_paths(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
         }
     }
 
@@ -296,9 +297,10 @@ mod since {
         /// Asks until the answer stands under one history, and names what was walked for.
         fn ask(&mut self, kept: &KeptDates) -> Vec<Vec<String>> {
             let walks = Walks::default();
-            let date = |repository: &hardened_git::Repository, wanted: &[WantedPath]| {
-                walks.date(repository, wanted)
-            };
+            let date =
+                |repository: &hardened_git::Repository,
+                 from: &hardened_git::CommitId,
+                 wanted: &[WantedPath]| { walks.date(repository, from, wanted) };
             while self.ask_once(kept, &date).unwrap() {}
             walks.take()
         }
@@ -490,7 +492,7 @@ mod since {
         let (_scope, real) = granted(&[&folder]);
         let kept = KeptDates::default();
         let mut page = Page::of(&real[0], &["pay.md"], &["pay.md"]);
-        let refused = page.ask_once(&kept, &|_, _| Ok(Vec::new())).unwrap_err();
+        let refused = page.ask_once(&kept, &|_, _, _| Ok(Vec::new())).unwrap_err();
         assert!(refused.starts_with("git-repo-missing"), "{refused}");
 
         let git = |args: &[&str]| super::case_git(&folder, 1, args);
@@ -515,7 +517,7 @@ mod since {
         page.assert_equals_a_cold_read("after the first commit");
 
         std::fs::remove_dir_all(folder.join(".git")).unwrap();
-        assert!(page.ask_once(&kept, &|_, _| Ok(Vec::new())).is_err());
+        assert!(page.ask_once(&kept, &|_, _, _| Ok(Vec::new())).is_err());
     }
 
     #[test]
@@ -523,8 +525,8 @@ mod since {
         let (scratch, _scope, mut page) = shop("since-moved-midway");
         let kept = KeptDates::default();
         let reset = page
-            .ask_once(&kept, &|repository, wanted| {
-                let dates = date_paths(repository, wanted, DATING_WINDOW_COMMITS);
+            .ask_once(&kept, &|repository, from, wanted| {
+                let dates = date_paths(repository, Some(from), wanted, DATING_WINDOW_COMMITS);
                 scratch.commit("docs/pay.md", "committed while the walk ran");
                 dates
             })
@@ -532,6 +534,27 @@ mod since {
         assert!(reset && page.rows.is_empty() && page.history.is_none());
         assert_eq!(page.ask(&kept).len(), 1, "everything is read again");
         page.assert_equals_a_cold_read("after a commit during the walk");
+    }
+
+    #[test]
+    fn history_that_moves_and_comes_back_during_the_walk_keeps_the_dates_of_where_it_stands() {
+        let (scratch, _scope, mut page) = shop("since-moved-and-back");
+        scratch.git(&["checkout", "-q", "-b", "other"]);
+        scratch.commit("docs/pay.md", "on the other branch");
+        scratch.commit("src/pay.ts", "on the other branch");
+        scratch.git(&["checkout", "-q", "main"]);
+        let kept = KeptDates::default();
+        let reset = page
+            .ask_once(&kept, &|repository, from, wanted| {
+                scratch.git(&["checkout", "-q", "other"]);
+                let dates = date_paths(repository, Some(from), wanted, DATING_WINDOW_COMMITS);
+                scratch.git(&["checkout", "-q", "main"]);
+                dates
+            })
+            .unwrap();
+        assert!(!reset && page.history.is_some());
+        page.assert_equals_a_cold_read("after a checkout there and back during the walk");
+        assert_eq!(page.ask(&kept), nothing(), "and those dates are kept");
     }
 
     #[test]

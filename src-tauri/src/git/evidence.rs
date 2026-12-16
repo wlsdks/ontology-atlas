@@ -173,8 +173,8 @@ pub fn git_dates_since(
         repo_paths,
         seen_repo_paths,
     };
-    dates_since(&kept, &asked, &|repository, wanted| {
-        date_paths(repository, wanted, DATING_WINDOW_COMMITS)
+    dates_since(&kept, &asked, &|repository, from, wanted| {
+        date_paths(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
     })
 }
 
@@ -299,12 +299,12 @@ fn last_changes(
 ) -> Result<Vec<Option<DatingCommit>>, String> {
     let repository = hardened_repository(repo_root);
     let undated = || vec![None; wanted.len()];
-    match repository.head() {
-        Ok(Some(_)) => {}
+    let head = match repository.head() {
+        Ok(Some(head)) => head,
         Ok(None) => return Ok(undated()),
         Err(error) => return unreadable(error, undated),
-    }
-    match date_paths(&repository, wanted, DATING_WINDOW_COMMITS) {
+    };
+    match date_paths(&repository, Some(&head), wanted, DATING_WINDOW_COMMITS) {
         Ok(dated) => Ok(dated),
         Err(error) => unreadable(error, undated),
     }
