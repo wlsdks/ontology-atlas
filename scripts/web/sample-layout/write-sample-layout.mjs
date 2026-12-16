@@ -22,7 +22,7 @@ export const SAMPLE_LAYOUT_COMMAND = 'node scripts/web/sample-layout/write-sampl
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const LAYOUT_FOLDER = 'src/views/sample-map/lib/layout';
 const FONT = 'node_modules/pretendard/dist/public/variable/PretendardVariable.ttf';
-/** Where the Flat map's tokens are declared; the first declaration of a name wins, as in the parity test. */
+/** Where the Flat map's tokens are declared; the first declaration of a name wins. */
 const TOKEN_FILES = ['app/styles/map-graph-tokens.css', 'app/styles/tokens.css', 'app/styles/base-map-tokens.css'];
 /** The Rust the positions come from: the layout crate, and the program's measure and layout commands. */
 const PROGRAM_SOURCES = ['src-tauri/crates/map-layout', 'src-tauri/crates/site-data/src/measure.rs', 'src-tauri/crates/site-data/src/kerning.rs', 'src-tauri/crates/site-data/src/layout.rs'];

@@ -22,10 +22,10 @@ import "../atlas-map-probe";
  * and 390x844. It serves the built folders itself, on ports the system picks, and stops them after:
  *
  *   pnpm build:unless-built
- *   ATLAS_POSITIONS_DIR=<folder> pnpm exec playwright test --config tests/e2e/perf/playwright.config.ts flat-layout-positions
+ *   PLAYWRIGHT_STATIC=1 PLAYWRIGHT_PROBES=1 ATLAS_POSITIONS_DIR=<folder> pnpm exec playwright test flat-layout-positions
  *
  * One file per vault, locale and viewport: `<vault>-<locale>-<width>x<height>.json`. Without
- * `ATLAS_POSITIONS_DIR` it skips, so `pnpm perf:ui-move`, which runs this folder's probes, is unchanged.
+ * `ATLAS_POSITIONS_DIR` it skips.
  */
 const OUTPUT_DIR = process.env.ATLAS_POSITIONS_DIR;
 const ROOT = path.resolve(import.meta.dirname, "../../..");

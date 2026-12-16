@@ -710,8 +710,8 @@ fn the_same_input_gives_the_same_bytes_every_run_and_on_one_or_six_threads() {
 }
 
 /// The storefront sample at four `/sample` window sizes: the request bytes the sample writer sent
-/// and the TypeScript layout's reply in Node (`tests/fixtures/flat-layout-sample-frames/`), which
-/// the parity test (`flat-layout-parity.test.ts`) keeps equal to today's TypeScript layout.
+/// and the reply the retired TypeScript layout gave in Node
+/// (`tests/fixtures/flat-layout-sample-frames/`), kept as this test's fixed reference.
 macro_rules! sample_frame {
     ($name:literal) => {
         (
