@@ -602,6 +602,129 @@ mod since {
         assert!(rewritten.is_some() && rewritten != settled);
     }
 
+    /// The answers about a file outside must not depend on it: not on whether it is there, and not
+    /// on whether it was written.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_that_leaves_the_repository_says_nothing_about_the_file_it_leads_to() {
+        use std::os::unix::fs::symlink;
+
+        let (scratch, _scope, page) = shop("since-planted-link");
+        let outside = TestFolder::canonical("since-planted-link-outside");
+        std::fs::write(outside.join("there.txt"), "planted").unwrap();
+        for (link, target) in [
+            ("src/folder", outside.to_path_buf()),
+            ("src/file", outside.join("there.txt")),
+            ("src/dangling", outside.join("absent.txt")),
+        ] {
+            symlink(target, scratch.work.join(link)).unwrap();
+        }
+        let planted = [
+            "src/folder/there.txt",
+            "src/folder/absent.txt",
+            "src/folder",
+            "src/file",
+            "src/dangling",
+        ];
+        let kept = KeptDates::default();
+        let disk = WorkingFiles::of(&scratch.work, &kept);
+        let later = now_nanoseconds() + 2 * confined_files::SETTLE_NANOSECONDS;
+        let answers = || {
+            // The names as a page that holds rows for them sends them, with another stamp.
+            let seen = |path: &&str| SeenPath {
+                path: (*path).to_string(),
+                stamp: Some("another".to_string()),
+            };
+            let asked = DatesAsked {
+                vault_path: page.vault.clone(),
+                history: None,
+                vault_paths: Vec::new(),
+                repo_paths: Vec::new(),
+                seen_repo_paths: planted.iter().map(seen).collect(),
+            };
+            let rows = dates_since(&kept, &asked, &|repository, from, wanted| {
+                date_paths(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
+            })
+            .unwrap()
+            .rows;
+            let named = planted.iter().map(ToString::to_string).collect();
+            let batch = git_paths_last_change(page.vault.clone(), named, Vec::new()).unwrap();
+            assert_eq!((rows.len(), batch.len()), (planted.len(), planted.len()));
+            let stamps = planted.map(|path| disk.stamp_at(&RepoPath::new(path).unwrap(), later));
+            let listed = batch.iter().map(|row| (row.exists, row.is_dir));
+            let followed = rows.iter().map(|row| (facts(row), row.stamp.clone()));
+            (
+                listed.collect::<Vec<_>>(),
+                followed.collect::<Vec<_>>(),
+                stamps,
+            )
+        };
+
+        let before = answers();
+        let (listed, followed, stamps) = &before;
+        assert!(
+            listed.iter().all(|row| *row == listed[0]),
+            "a link is answered alike whatever it leads to: {listed:?}"
+        );
+        assert!(followed.iter().all(|row| *row == followed[0]));
+        assert!(stamps.iter().all(|stamp| *stamp == stamps[0]));
+        assert_eq!(
+            listed[0],
+            (true, false),
+            "not looked at, so not called gone"
+        );
+
+        std::fs::write(outside.join("there.txt"), "written again, longer").unwrap();
+        std::fs::write(outside.join("absent.txt"), "now here").unwrap();
+        assert_eq!(answers(), before, "after both files outside changed");
+    }
+
+    #[test]
+    fn a_hostile_name_the_page_says_it_holds_gets_no_row() {
+        let (scratch, _scope, page) = shop("since-hostile-seen");
+        let outside = scratch.work.join("../outside.txt");
+        std::fs::write(&outside, "planted").unwrap();
+        let absolute = std::fs::canonicalize(&outside).unwrap();
+        let hostile = [
+            "../outside.txt",
+            "src/../../outside.txt",
+            absolute.to_str().unwrap(),
+            "src\\..\\..\\outside.txt",
+            "-p",
+            "a\nb",
+            "",
+        ];
+        let asked = DatesAsked {
+            vault_path: page.vault.clone(),
+            history: None,
+            vault_paths: Vec::new(),
+            repo_paths: Vec::new(),
+            seen_repo_paths: hostile
+                .iter()
+                .map(|path| SeenPath {
+                    path: (*path).to_string(),
+                    stamp: None,
+                })
+                .collect(),
+        };
+        let answer = dates_since(&KeptDates::default(), &asked, &|_, _, _| Ok(Vec::new()));
+        assert!(answer.unwrap().rows.is_empty());
+    }
+
+    /// `PathBuf::push` starts over at a drive or a root, so a part that names one is not a name.
+    #[test]
+    fn a_part_that_is_not_one_plain_name_is_not_looked_at() {
+        let (scratch, _scope, _) = shop("since-plain-parts");
+        let at = |path: &str| entry_at(&scratch.work, &RepoPath::new(path).unwrap());
+        assert_eq!(at("."), RepoEntry::Folder);
+        assert_eq!(at("src//pay.ts"), RepoEntry::File);
+        assert_eq!(at("src/pay.ts/below.ts"), RepoEntry::Gone);
+        if cfg!(windows) {
+            assert_eq!(at("C:/Windows"), RepoEntry::Unread);
+            assert_eq!(at("src/C:"), RepoEntry::Unread);
+        }
+    }
+
     #[test]
     fn a_name_that_leaves_the_repository_gets_no_row() {
         let (_scratch, _scope, mut page) = shop("since-refused");
