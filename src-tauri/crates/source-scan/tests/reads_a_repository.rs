@@ -7,7 +7,7 @@ use confined_files::ReadBudget;
 use hardened_git::{RepoPath, Repository};
 use source_scan::{
     DATING_WINDOW_COMMITS, Dating, EvidenceFiles, EvidenceRequest, MAX_DATED_PATHS, WantedPath,
-    date_paths, read_evidence_pairs,
+    date_folder, date_paths, read_evidence_pairs,
 };
 use support::{Scratch, commit_all, write};
 
@@ -60,6 +60,34 @@ fn one_walk_dates_the_most_paths_it_will_ask_about_however_long_their_names_are(
         dated[MAX_DATED_PATHS], None,
         "the path past the cap is not asked about, though it exists"
     );
+}
+
+#[test]
+fn a_folder_walk_dates_as_the_walk_by_name_does_or_says_its_window_was_too_short() {
+    let scratch = Scratch::new("folder-walk");
+    let repo = scratch.repository("repo");
+    write(&repo, "notes/quiet.md", "quiet\n");
+    write(&repo, "notes/busy.md", "one\n");
+    commit_all(&repo, "first");
+    write(&repo, "notes/busy.md", "two\n");
+    commit_all(&repo, "second");
+    let wanted: Vec<WantedPath> = ["notes/busy.md", "notes/quiet.md", "notes/none.md"]
+        .iter()
+        .map(|name| WantedPath {
+            key: (*name).to_string(),
+            resolved: RepoPath::new(name).expect("a path"),
+            dating: Dating::FirstCommitWithPresentBytes,
+        })
+        .collect();
+    let repository = Repository::at(&repo);
+    let folder = RepoPath::new("notes").expect("a path");
+    let walk = |window| date_folder(&repository, None, &folder, &wanted, window).expect("walked");
+
+    let by_name = date_paths(&repository, None, &wanted, DATING_WINDOW_COMMITS).expect("dated");
+    assert!(by_name[0].is_some() && by_name[1].is_some() && by_name[2].is_none());
+    assert_ne!(by_name[0], by_name[1]);
+    assert_eq!(walk(3), Some(by_name));
+    assert_eq!(walk(1), None, "the quiet file lies past the window");
 }
 
 #[test]
