@@ -131,12 +131,20 @@ pub struct NodeRevisions {
     /// How many nodes Git could not be asked about (a run that failed): their absence says
     /// nothing, where the absence of a node Git answered for says it has no history.
     pub unread: usize,
+    /// Those nodes by slug, in the order asked, for a screen that names each one; no answer an
+    /// agent reads carries it.
+    pub unread_slugs: Vec<String>,
 }
 
 impl NodeRevisions {
     /// Whether every node was read, which is the only answer worth keeping for the next call.
     pub fn is_complete(&self) -> bool {
         self.unread == 0
+    }
+
+    fn not_read(&mut self, slug: &str) {
+        self.unread += 1;
+        self.unread_slugs.push(slug.to_string());
     }
 }
 
@@ -154,7 +162,7 @@ pub fn node_revisions(
         };
         let path = vault_scope.join(&file);
         let Ok(commits) = repository.file_commits(&path, MAX_REVISIONS) else {
-            found.unread += 1;
+            found.not_read(slug);
             continue;
         };
         let requests: Vec<BlobAt> = commits
@@ -165,7 +173,7 @@ pub fn node_revisions(
             })
             .collect();
         let Ok(blobs) = repository.blobs(&requests) else {
-            found.unread += 1;
+            found.not_read(slug);
             continue;
         };
         let revisions: Vec<Revision> = commits

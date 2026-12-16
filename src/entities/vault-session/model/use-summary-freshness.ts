@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { createSummaryStalenessScan, SUMMARY_KINDS, type SummaryStaleness } from "@/entities/docs-vault";
-import { gitNodeRevisionContent, gitNodeRevisions } from "@/shared/lib/git/tauri-git";
+import { gitSummaryFreshness, type GitSummaryVerdict } from "@/shared/lib/git/tauri-git";
 
 export interface SummaryCandidate {
   slug: string;
@@ -9,48 +8,35 @@ export interface SummaryCandidate {
 }
 
 export interface SummaryFreshnessResult {
-  verdicts: Map<string, SummaryStaleness>;
+  verdicts: Map<string, GitSummaryVerdict>;
   unavailable: Set<string>;
 }
+
+/** The kinds whose body summarises their members; Rust filters again, so a wrong list asks less. */
+const SUMMARY_KINDS: readonly string[] = ["project", "domain"];
+/** Bounds one request, not the work: Rust reads at most this many notes' histories. */
+const MAX_SUMMARY_SLUGS = 64;
 
 function emptyResult(): SummaryFreshnessResult {
   return { verdicts: new Map(), unavailable: new Set() };
 }
 
-const HISTORY_READ_BUDGET_MS = 30_000;
-
-/** Sequential reads bound in-flight bodies; failed or superseded scans never publish partial clocks. */
+/** One call judges every named summary; a call that fails leaves each asked slug unjudged. */
 export async function readSummaryFreshness(
   vaultPath: string,
   slugs: readonly string[],
-  isCurrent: () => boolean,
-): Promise<SummaryFreshnessResult | null> {
-  const result = emptyResult();
-  const deadline = performance.now() + HISTORY_READ_BUDGET_MS;
-  for (const slug of slugs.slice(0, 64)) {
-    if (!isCurrent()) return null;
-    try {
-      if (performance.now() >= deadline) throw new Error("git-history-timeout");
-      const references = await gitNodeRevisions(vaultPath, slug);
-      if (!isCurrent()) return null;
-      if (!references || references.length < 2) continue;
-      const scan = createSummaryStalenessScan(slug);
-      for (const reference of references) {
-        if (!isCurrent()) return null;
-        if (performance.now() >= deadline) throw new Error("git-history-timeout");
-        const content = await gitNodeRevisionContent(vaultPath, reference);
-        if (!isCurrent()) return null;
-        if (content !== null && scan.push({ slug, isoTime: reference.isoTime, content })) break;
-      }
-      const verdict = scan.finish();
-      if (verdict) result.verdicts.set(slug, verdict);
-    } catch (error) {
-      if (!isCurrent()) return null;
-      if (String(error).startsWith("git-repo-missing")) break;
-      result.unavailable.add(slug);
-    }
+): Promise<SummaryFreshnessResult> {
+  const asked = slugs.slice(0, MAX_SUMMARY_SLUGS);
+  try {
+    const answer = await gitSummaryFreshness(vaultPath, asked);
+    if (!answer?.checked) return emptyResult();
+    return {
+      verdicts: new Map(answer.verdicts.map((verdict) => [verdict.slug, verdict])),
+      unavailable: new Set(answer.unavailable),
+    };
+  } catch {
+    return { verdicts: new Map(), unavailable: new Set(asked) };
   }
-  return result;
 }
 
 /** Committed-history verdicts refresh on folder/slug changes, not on uncommitted edits. */
@@ -60,16 +46,16 @@ export function useSummaryFreshness(
 ): SummaryFreshnessResult {
   const [fetched, setFetched] = useState<{ key: string; result: SummaryFreshnessResult } | null>(null);
   const summarySlugsKey = useMemo(() => nodes
-    .filter((node) => (SUMMARY_KINDS as readonly string[]).includes(node.kind))
+    .filter((node) => SUMMARY_KINDS.includes(node.kind))
     .map((node) => node.slug).sort().join("\n"), [nodes]);
   const requestKey = vaultRootPath && summarySlugsKey ? `${vaultRootPath}\u0000${summarySlugsKey}` : null;
 
   useEffect(() => {
     if (!requestKey || !vaultRootPath) return;
     let cancelled = false;
-    void readSummaryFreshness(vaultRootPath, summarySlugsKey.split("\n"), () => !cancelled)
+    void readSummaryFreshness(vaultRootPath, summarySlugsKey.split("\n"))
       .then((result) => {
-        if (result && !cancelled) setFetched({ key: requestKey, result });
+        if (!cancelled) setFetched({ key: requestKey, result });
       });
     return () => { cancelled = true; };
   }, [requestKey, vaultRootPath, summarySlugsKey]);
