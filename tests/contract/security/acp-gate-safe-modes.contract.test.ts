@@ -32,7 +32,7 @@ describe('current adapter mode transcription', () => {
   });
 
   it('keeps the manual and plan modes in the current non-AIR Claude list', () => {
-    // v0.117.1 `buildAvailableModes` (same bytes as 0.110.0): all options enabled, no AIR kinds.
+    // v0.118.0 `buildAvailableModes` (same bytes as 0.110.0): all options enabled, no AIR kinds.
     const modes = [
       choice('default', 'Manual'),
       choice('acceptEdits', 'Accept edits'),
@@ -160,17 +160,19 @@ describe('work mode list: nothing that removes the gate is offered', () => {
  */
 const TRANSCRIBED_FROM = {
   /**
-   * 0.117.1 (`buildAvailableModes` identical to 0.108.0, last checked 2026-12-12) builds the
+   * 0.118.0 (`src/permissions/` and `session-mode.ts` byte-identical to 0.117.1, whose
+   * `buildAvailableModes` is identical to 0.108.0, last checked 2026-12-16) builds the
    * same five ids; `_meta.kind` goes only to the AIR client, so `mode-safety.ts` judges by id.
    * Ultracode is a config option Atlas never reads.
    */
-  claude: '@agentclientprotocol/claude-agent-acp@0.117.1',
+  claude: '@agentclientprotocol/claude-agent-acp@0.118.0',
   /**
-   * 2.15.0 src/AgentMode.ts (byte-identical to 2.14.1, last checked 2026-12-15)
-   * keeps readOnly and workspace-write; Atlas excludes the latter because its workspaceWrite
+   * 2.16.0 src/AgentMode.ts keeps 2.15.0's mode definitions (2.16.0 adds only the choice of a
+   * resumed session's mode, which refuses saved permissions no mode matches; last checked
+   * 2026-12-16) and keeps readOnly and workspace-write; Atlas excludes the latter because its workspaceWrite
    * sandbox permits edits before an approval.
    */
-  codexLaunch: '@agentclientprotocol/codex-acp@2.15.0',
+  codexLaunch: '@agentclientprotocol/codex-acp@2.16.0',
 };
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..', '..');
