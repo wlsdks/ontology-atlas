@@ -57,4 +57,19 @@ describe('buildOntologyChangeSet', () => {
       { key: 'path', after: 'src/two.ts' },
     ]);
   });
+
+  it('lists what a write changes, not the guards it sends', () => {
+    const changeSet = buildOntologyChangeSet('merge_concepts', {
+      fromSlug: 'capabilities/one',
+      intoSlug: 'capabilities/two',
+      confirm: true,
+      expected_revision: '0123456789abcdef',
+      expected_into_revision: 'fedcba9876543210',
+      expected_mtime: 5,
+      expected_into_mtime: 7,
+    });
+
+    const keys = changeSet.items.flatMap((item) => item.fields.map((field) => field.key));
+    expect(keys.filter((key) => key === 'confirm' || key.startsWith('expected_'))).toEqual([]);
+  });
 });

@@ -90,6 +90,7 @@
         "arguments": [
           "confirm",
           "expected_mtime",
+          "expected_revision",
           "force",
           "slug"
         ],
@@ -203,7 +204,9 @@
         "arguments": [
           "confirm",
           "expected_into_mtime",
+          "expected_into_revision",
           "expected_mtime",
+          "expected_revision",
           "fromSlug",
           "intoSlug"
         ],
@@ -218,6 +221,7 @@
         "arguments": [
           "body",
           "expected_mtime",
+          "expected_revision",
           "frontmatter",
           "patches",
           "slug"

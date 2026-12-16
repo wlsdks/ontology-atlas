@@ -11,7 +11,6 @@ use vault_edit::{NodeFields, Setting, SourceDocument};
 
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
-use super::expected_mtime::require_current;
 use super::patch_document::source_refusal;
 use super::referrer_rewrites::entered;
 use super::sent_setting;
@@ -19,13 +18,12 @@ use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
 use super::write_gates::{PreviewState, require_not_reserved};
+use super::write_guard::{NODE, Replaced, SentGuard, joined};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
-use crate::tools::argument_checks::{
-    optional_boolean, optional_non_negative_number, required_non_blank_text,
-};
-use crate::write_checkpoint::Permit;
+use crate::tools::argument_checks::{optional_boolean, required_non_blank_text};
+use crate::write_checkpoint::{Permit, UnaskedVault};
 
 const EXCERPT_CHARS: usize = 200;
 
@@ -63,11 +61,39 @@ fn referrer_row(backlink: &Backlink<'_>) -> Setting {
         .into_setting()
 }
 
+/// What the call asks for, each argument checked.
+struct Call {
+    name: String,
+    confirm: bool,
+    force: bool,
+    guard: SentGuard,
+}
+
+fn read_call(arguments: &Arguments) -> Result<Call, ToolError> {
+    Ok(Call {
+        name: required_non_blank_text(arguments, "slug")?,
+        confirm: optional_boolean(arguments, "confirm")?.unwrap_or(false),
+        force: optional_boolean(arguments, "force")?.unwrap_or(false),
+        guard: SentGuard::of(arguments, NODE)?,
+    })
+}
+
+/// The refusal of a delete that names no version it read, made before anyone is asked. `None` for a
+/// preview, and for a call that is refused for another reason after the question.
+pub fn missing_guard(vault: &UnaskedVault, arguments: &Arguments) -> Option<ToolError> {
+    let call = read_call(arguments).ok().filter(|call| call.confirm)?;
+    let slug = vault.disk_slug(&call.name)?;
+    let source = vault.source(&slug)?;
+    call.guard.missing(&slug, Some(&Replaced::File), &source)
+}
+
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
-    let name = required_non_blank_text(arguments, "slug")?;
-    let confirm = optional_boolean(arguments, "confirm")?.unwrap_or(false);
-    let force = optional_boolean(arguments, "force")?.unwrap_or(false);
-    let expected = optional_non_negative_number(arguments, "expected_mtime")?;
+    let Call {
+        name,
+        confirm,
+        force,
+        guard,
+    } = read_call(arguments)?;
     permit
         .write_path(&name)
         .map_err(|error| slug_refusal(&error))?;
@@ -81,6 +107,15 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let source = SourceDocument::read(path.as_confined(), &slug)
         .map_err(|refusal| source_refusal(&view, &slug, refusal))?;
     require_not_reserved(view.document(&slug), "delete_concept")?;
+    if confirm {
+        guard.check(
+            permit,
+            &slug,
+            Some(&Replaced::File),
+            path.as_confined(),
+            &source,
+        )?;
+    }
     let names = VaultNames::new(view.documents());
     let backlinks =
         ReferrerTable::for_target(view.documents(), &names, &slug, AmbiguousReferences::Count)
@@ -136,7 +171,6 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             names.join(", ")
         )));
     }
-    require_current(permit, &slug, expected, path.as_confined(), &source)?;
     // Built before the delete: once the file is gone, a failure here would lose the body it gives
     // back.
     let captured = captured_document(&fields, &source.body())?;
@@ -155,6 +189,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .with_some("backlinksAtDelete", (count > 0).then_some(rows))
         .with_bool("changed", true)
         .with("captured", captured)
+        .with_some("notice", joined([guard.notice()]))
         .with("postWriteMaintenance", after);
     Ok(WriteDone {
         output: output(answer)?,

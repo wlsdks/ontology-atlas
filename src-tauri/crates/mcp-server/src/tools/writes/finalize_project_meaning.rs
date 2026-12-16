@@ -435,7 +435,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     // caller's view of the file cannot overwrite an edit; a relation write just before this call
     // moves the project's mtime and is no conflict.
     if !answers_given {
-        require_current_document(permit, &slug, Some(expected_mtime), project_document)?;
+        require_current_document(permit, &slug, expected_mtime, project_document)?;
     } else {
         require_not_reserved(Some(project_document), TOOL)?;
     }

@@ -44,7 +44,7 @@ mod read_source;
 mod read_vault;
 mod reply_bytes;
 #[cfg(feature = "test-hooks")]
-mod test_hooks;
+pub(crate) mod test_hooks;
 mod validate_vault;
 mod validate_wiki;
 mod vault_facts;
@@ -58,7 +58,7 @@ pub use kept_checks::KeptChecks;
 pub use kept_for_reads::KeptForReads;
 pub use list_concepts::VaultCounts;
 pub use validate_wiki::KeptWikiChecks;
-pub use writes::connect_consent_root;
+pub use writes::{connect_consent_root, missing_guard};
 
 /// A write tool's handler. It receives the proof that the checkpoint passed, and answers with what
 /// the audit lines record, so it cannot finish without saying.

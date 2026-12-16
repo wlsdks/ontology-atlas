@@ -29,6 +29,7 @@ use super::write_gates::refuse_recheck_mark;
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::{ConflictDetails, ToolError};
+use crate::revision::Revision;
 use crate::write_checkpoint::Permit;
 
 const BATCH_ROWS_MAX: usize = 50;
@@ -273,6 +274,7 @@ fn add_one(
     let default_body =
         vault_document::starter_body::starter_body(&node.kind, &node.title).unwrap_or_default();
     let text = new_file(fields.entries(), body.unwrap_or(&default_body));
+    let revision = Revision::of(text.as_bytes());
     let file = writable.as_confined().clone();
     permit.apply(
         vec![PlanEntry::write(writable, text).expecting_absent()],
@@ -295,6 +297,7 @@ fn add_one(
         .with_text("slug", &node.slug)
         .with_bool("changed", true)
         .with_number("mtime", modified_ms(&file))
+        .with_text("revision", &revision.to_string())
         .with_texts_if_any("warnings", warnings)
         .with_texts_if_any("findings", findings)
         .into_setting();

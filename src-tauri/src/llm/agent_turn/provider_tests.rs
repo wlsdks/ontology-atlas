@@ -11,11 +11,11 @@ use super::provider::{
 };
 
 pub(super) fn catalog() -> Vec<AgentTool> {
-    let described = departures().descriptions;
+    let departures = departures();
     crate::vault_agent_tools::allowed_tools()
         .iter()
         .map(|tool| {
-            as_recorded(AgentTool::from_catalog(tool), &described)
+            as_recorded(AgentTool::from_catalog(tool), &departures)
                 .unwrap_or_else(|error| panic!("{error}"))
         })
         .collect()

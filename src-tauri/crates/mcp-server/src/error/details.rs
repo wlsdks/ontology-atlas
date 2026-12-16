@@ -4,8 +4,11 @@
 
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
+use vault_document::BodyInfo;
+use vault_document::frontmatter::Frontmatter;
 
 use super::{Details, ErrorCode, ToolError};
+use crate::revision::Revision;
 
 /// A name the agent sent and the allowed name nearest to it, when one is near enough to be a typo.
 #[derive(Debug, Serialize)]
@@ -592,6 +595,36 @@ impl ToolError {
         Self {
             details: Some(Box::new(Details::Conflict(details))),
             ..Self::new(ErrorCode::Conflict, message)
+        }
+    }
+}
+
+/// The file a refused write would have changed, as it is now: the text a full read answers and the
+/// revision of exactly that text, so the write can be made again from it.
+#[derive(Debug, Serialize)]
+pub struct CurrentDetails {
+    #[serde(rename = "currentRevision")]
+    pub revision: Revision,
+    pub current: CurrentText,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CurrentText {
+    pub frontmatter: Frontmatter,
+    pub body: String,
+    #[serde(rename = "bodyInfo")]
+    pub body_info: BodyInfo,
+}
+
+impl ToolError {
+    pub fn with_current(
+        code: ErrorCode,
+        message: impl Into<String>,
+        details: CurrentDetails,
+    ) -> Self {
+        Self {
+            details: Some(Box::new(Details::Current(details))),
+            ..Self::new(code, message)
         }
     }
 }

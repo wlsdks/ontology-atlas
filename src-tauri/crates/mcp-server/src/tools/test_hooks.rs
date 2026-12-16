@@ -6,6 +6,8 @@
     reason = "a test build's tool writes a file the way a handler's caller sees it written"
 )]
 
+use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -38,7 +40,39 @@ pub fn call(
         "__test_echo" => Some(ToolOutput::json(&Echo { echo: arguments })),
         "__test_large_answer" => Some(large_answer(arguments)),
         "__test_read_counts" => Some(read_counts(context)),
+        "__test_plant" => Some(plant_later(arguments)),
         _ => None,
+    }
+}
+
+/// A person's edit that waits for a moment inside the next write, where no test can send one.
+#[derive(serde::Deserialize)]
+struct Planted {
+    /// The file to write, below the vault.
+    path: String,
+    text: String,
+    /// `before_entry`, `after_check` or `after_commit`.
+    moment: String,
+}
+
+static PLANTED: Mutex<Option<Planted>> = Mutex::new(None);
+
+#[derive(Serialize)]
+struct Waits {
+    waits: bool,
+}
+
+fn plant_later(arguments: &Arguments) -> Result<ToolOutput, ToolError> {
+    let planted: Planted = arguments.read_all()?;
+    *PLANTED.lock().unwrap_or_else(PoisonError::into_inner) = Some(planted);
+    ToolOutput::json(&Waits { waits: true })
+}
+
+/// Makes the edit that waits for `moment`, once.
+pub fn plant(vault: &Path, moment: &str) {
+    let mut waiting = PLANTED.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(planted) = waiting.take_if(|planted| planted.moment == moment) {
+        let _ = std::fs::write(vault.join(planted.path), planted.text);
     }
 }
 
