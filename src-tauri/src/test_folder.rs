@@ -110,7 +110,7 @@ fn index_root() -> &'static Path {
             .tempdir()
             .expect("a temporary folder")
             .keep();
-        std::env::set_var(vault_index::INDEX_DIR_OVERRIDE_ENV, &root);
+        crate::system_calls::environment::set_test_index_folder(&root);
         root
     })
 }

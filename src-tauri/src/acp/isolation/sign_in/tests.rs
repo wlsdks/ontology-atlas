@@ -23,18 +23,21 @@ fn a_sign_in_runs_alone_in_a_cleared_environment_and_marks_only_a_success() {
     let config = base.join("agent-config").join("claude-acp");
     std::fs::create_dir_all(&config).expect("config folder");
 
-    // An inherited variable must not reach the sign-in, or an API key would answer for it.
-    std::env::set_var("ATLAS_SIGN_IN_PLANTED", "leaked");
+    // No inherited variable may reach the sign-in, or an API key would answer for it.
+    let dropped = crate::acp::launch::runtime_environment::inherited_names_dropped_for(
+        "claude-acp",
+        &["CLAUDE_CONFIG_DIR"],
+    );
+    let any_passed_on = crate::acp::launch::runtime_environment::any_passed_on_in_shell(&dropped);
     let checks = fake_cli(
         &base,
         &format!(
-            "[ -z \"$ATLAS_SIGN_IN_PLANTED\" ] && [ \"$CLAUDE_CONFIG_DIR\" = \"{}\" ] && [ \"$*\" = \"auth login --claudeai\" ]",
+            "! {any_passed_on} && [ \"$CLAUDE_CONFIG_DIR\" = \"{}\" ] && [ \"$*\" = \"auth login --claudeai\" ]",
             config.display()
         ),
     );
     assert_eq!(sign_in_isolated(&checks, &config, "/bin"), Ok(()));
     assert!(signed_in_here(&config));
-    std::env::remove_var("ATLAS_SIGN_IN_PLANTED");
 
     forget_signed_in_here(&config);
     let refused = fake_cli(&base, "exit 1");

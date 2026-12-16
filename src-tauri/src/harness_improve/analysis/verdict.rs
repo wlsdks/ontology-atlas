@@ -1,7 +1,7 @@
 //! A kept change's starting point and its one judgment: the sessions before the Keep, outside the
 //! trigger window and within 30 days, against the sessions after it.
 
-use super::units::{mean, units, Unit};
+use super::units::{Unit, mean, units};
 use super::{DAY_MS, WEEK_MS};
 use crate::harness_improve::contract::{
     Judgment, Kind, LedgerKeep, Proposal, SessionRow, StartingPoint, Verdict, WAIT_RULE,

@@ -189,12 +189,14 @@ fn a_pull_leaves_the_files_of_a_repository_it_starts_to_record() {
         vec!["commit", "-qm", "record"],
         vec!["push", "-q", "origin", "HEAD:main"],
     ] {
-        assert!(std::process::Command::new("git")
-            .args(&args)
-            .current_dir(&other)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            std::process::Command::new("git")
+                .args(&args)
+                .current_dir(&other)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
     scratch.git(&["config", "submodule.recurse", "true"]);
     scratch.git(&["config", "submodule.inner.active", "true"]);
@@ -202,9 +204,11 @@ fn a_pull_leaves_the_files_of_a_repository_it_starts_to_record() {
 
     git_pull(scratch.vault()).expect("the pull merges");
 
-    assert!(scratch
-        .git(&["ls-files", "-s", "inner"])
-        .contains(&recorded));
+    assert!(
+        scratch
+            .git(&["ls-files", "-s", "inner"])
+            .contains(&recorded)
+    );
     assert_eq!(
         std::fs::read_to_string(inner.join("note.md"))
             .unwrap()

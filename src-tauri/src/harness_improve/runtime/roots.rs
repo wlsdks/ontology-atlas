@@ -103,10 +103,11 @@ pub(crate) fn repo_roots(fs: &dyn ConfigFs, root: &Path) -> Vec<PathBuf> {
     };
     // The main checkout joins only from a linked worktree it lists, and only when its `.git` is
     // a real folder that is this common folder.
-    if linked && is_checkout_git(fs, &common) {
-        if let Some(main) = common.parent() {
-            add(&mut roots, main.to_path_buf());
-        }
+    if linked
+        && is_checkout_git(fs, &common)
+        && let Some(main) = common.parent()
+    {
+        add(&mut roots, main.to_path_buf());
     }
     let records = common.join("worktrees");
     let Ok(entries) = fs.read_dir(&records) else {

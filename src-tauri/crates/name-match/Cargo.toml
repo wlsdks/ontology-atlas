@@ -2,7 +2,8 @@
 name = "name-match"
 version = "0.1.0"
 description = "Search by name as the app ranks it: names, display names, summary and id, Hangul typed syllable by syllable or by initial consonants"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

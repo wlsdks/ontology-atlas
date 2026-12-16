@@ -97,8 +97,8 @@ pub(crate) struct VaultFingerprint {
 /// The vault walk's rule lives in `confined-files`, shared with the agent's program and undo; the
 /// sweep of temporary files names it from here.
 pub(super) use confined_files::{
-    vault_walk_skips_folder as vault_walk_skips_directory, VAULT_CACHE_DIR_TAG,
-    VAULT_WALK_MAX_DEPTH,
+    VAULT_CACHE_DIR_TAG, VAULT_WALK_MAX_DEPTH,
+    vault_walk_skips_folder as vault_walk_skips_directory,
 };
 
 /// Anchored at the top level: `notes/sources/a.pdf` is not a raw source.
@@ -237,9 +237,11 @@ mod tests {
         let deck = stamped.iter().find(|entry| entry.name == "deck").unwrap();
         assert_eq!((deck.last_modified, deck.size), (None, None));
         let plain = super::list_vault_directory(root_path, "sources".into(), None, None).unwrap();
-        assert!(plain
-            .iter()
-            .all(|entry| entry.size.is_none() && entry.last_modified.is_none()));
+        assert!(
+            plain
+                .iter()
+                .all(|entry| entry.size.is_none() && entry.last_modified.is_none())
+        );
     }
 
     /// The falsifier of the one walk rule: a note one of the three walks lists and another does

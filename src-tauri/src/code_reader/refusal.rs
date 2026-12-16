@@ -1,5 +1,5 @@
 use super::{HIDDEN, OUTSIDE, SECRET};
-use crate::harness_source::scope::{is_denied_name, read_class, ReadClass};
+use crate::harness_source::scope::{ReadClass, is_denied_name, read_class};
 use crate::vault::scope::normalize_relative_path;
 
 const PATH_MAX_BYTES: usize = 1024;

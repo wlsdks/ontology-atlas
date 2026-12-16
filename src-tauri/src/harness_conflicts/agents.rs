@@ -98,14 +98,14 @@ struct Asking(AgentsAtWork);
 
 impl Asking {
     fn lock(&self) -> std::sync::MutexGuard<'_, Known> {
-        self.0 .0 .0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.0.0.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 impl Drop for Asking {
     fn drop(&mut self) {
         self.lock().is_asking = false;
-        self.0 .0 .1.notify_all();
+        self.0.0.1.notify_all();
     }
 }
 

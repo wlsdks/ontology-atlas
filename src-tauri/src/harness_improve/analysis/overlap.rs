@@ -101,12 +101,12 @@ fn sweep(rows: &[&SessionRow], from: u64, to: u64) -> Swept {
                     continue;
                 };
                 let own = per_file.get(&file).copied().unwrap_or(0);
-                if let Some(command) = commands_out.get_mut(*running_id) {
-                    if total > own {
-                        command.overlap_ms = command.overlap_ms.saturating_add(span);
-                        if let Some(row) = rows.get(file) {
-                            sessions.insert(row.session8.as_str());
-                        }
+                if let Some(command) = commands_out.get_mut(*running_id)
+                    && total > own
+                {
+                    command.overlap_ms = command.overlap_ms.saturating_add(span);
+                    if let Some(row) = rows.get(file) {
+                        sessions.insert(row.session8.as_str());
                     }
                 }
             }

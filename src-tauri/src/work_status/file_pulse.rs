@@ -4,8 +4,13 @@
 //! changes under `.git`, a build folder, or a path Git ignores are not counted. One watcher serves
 //! every room, and it lives only while Work status is visible and the pulse is on.
 
-// Only macOS watches, so the watcher's half is unused elsewhere.
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(
+        dead_code,
+        reason = "only macOS watches, so the watcher's half is unused elsewhere"
+    )
+)]
 
 mod counts;
 #[cfg(target_os = "macos")]
@@ -171,10 +176,10 @@ fn watch(roots: &[PathBuf], soft_open_file_limit: u64) -> Vec<PathBuf> {
         *live = None;
         return vec![];
     }
-    if let Some(current) = live.as_ref() {
-        if current.roots == roots {
-            return current.accepted.clone();
-        }
+    if let Some(current) = live.as_ref()
+        && current.roots == roots
+    {
+        return current.accepted.clone();
     }
     *live = None;
     if roots.is_empty() {

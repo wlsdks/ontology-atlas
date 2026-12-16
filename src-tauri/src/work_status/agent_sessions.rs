@@ -6,8 +6,13 @@
 //! off; a session's id never leaves Rust, and its name is held only while the person leaves names
 //! on.
 
-// Only macOS runs the call, so its parse and half the statuses are unused elsewhere.
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(
+        dead_code,
+        reason = "only macOS runs the call, so its parse and half the statuses are unused elsewhere"
+    )
+)]
 
 #[cfg(target_os = "macos")]
 mod call;
@@ -32,7 +37,7 @@ use pace::{Pace, SeenSession};
 use parse::{ListedSession, SessionState};
 use plain_text::SessionName;
 #[cfg(target_os = "macos")]
-use session_files::{config_homes, Follower, SessionFacts, Target};
+use session_files::{Follower, SessionFacts, Target, config_homes};
 
 /// A list's start is cut to the second its process start is told in, and a clock can step.
 const START_SLACK_SECONDS: i64 = 2;

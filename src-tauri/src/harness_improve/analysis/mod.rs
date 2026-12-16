@@ -21,8 +21,8 @@ mod tests;
 use reader::read_from;
 
 use super::contract::{
-    CommandKey, ConfigFs, Findings, FindingsInput, KeepJudgment, Kind, Reason, SessionFile,
-    SessionRow, SCHEMA,
+    CommandKey, ConfigFs, Findings, FindingsInput, KeepJudgment, Kind, Reason, SCHEMA, SessionFile,
+    SessionRow,
 };
 use std::io::Read;
 

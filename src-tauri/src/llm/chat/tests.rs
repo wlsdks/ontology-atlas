@@ -114,15 +114,17 @@ fn a_loopback_chat_goes_ahead_for_a_model_on_this_computer_or_a_runner_that_is_n
 #[test]
 fn a_remote_address_keeps_every_model_and_is_not_asked() {
     let asked = Cell::new(false);
-    assert!(refuse_remote_local_model(
-        "https://box.example.com:8080",
-        "gpt-oss:120b-cloud",
-        |_, _| {
-            asked.set(true);
-            Ok((200, r#"{"remote_host":"https://ollama.com:443"}"#.into()))
-        }
-    )
-    .is_ok());
+    assert!(
+        refuse_remote_local_model(
+            "https://box.example.com:8080",
+            "gpt-oss:120b-cloud",
+            |_, _| {
+                asked.set(true);
+                Ok((200, r#"{"remote_host":"https://ollama.com:443"}"#.into()))
+            }
+        )
+        .is_ok()
+    );
     assert!(!asked.get());
 
     let vault = temp_vault("chat-remote-cloud");
@@ -575,9 +577,10 @@ fn llm_chat_refuses_a_named_vendor() {
         .nth(1)
         .and_then(|rest| rest.split(") -> Result<LlmChatEcho, String> {").nth(1))
         .unwrap();
-    assert!(body
-        .trim_start()
-        .starts_with("let base_url = compile_chat_base_url(&provider, base_url)?;"));
+    assert!(
+        body.trim_start()
+            .starts_with("let base_url = compile_chat_base_url(&provider, base_url)?;")
+    );
     assert!(!source.contains("read_secret"));
 }
 

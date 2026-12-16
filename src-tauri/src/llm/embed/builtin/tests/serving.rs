@@ -1,11 +1,11 @@
 //! The worker's serve loop and the frames it reads and writes, over OS pipes.
 
 use super::super::protocol::{
-    decode_answer, encode_request, encode_vectors, read_frame, write_frame, Answer, FrameError,
-    Reply, Request, MAX_ANSWER_BYTES, MAX_REQUEST_BYTES, PROTOCOL,
+    Answer, FrameError, MAX_ANSWER_BYTES, MAX_REQUEST_BYTES, PROTOCOL, Reply, Request,
+    decode_answer, encode_request, encode_vectors, read_frame, write_frame,
 };
 use super::super::worker::{requested, serve};
-use super::fake_worker::{vector_of, Death, FakeModels, Gate, Log};
+use super::fake_worker::{Death, FakeModels, Gate, Log, vector_of};
 use super::*;
 use std::io::{PipeReader, PipeWriter, Write as _};
 use std::thread::JoinHandle;
@@ -101,9 +101,11 @@ fn the_app_identifier_matches_the_bundle() {
         serde_json::from_str(include_str!("../../../../../tauri.conf.json")).unwrap();
     let store = super::super::worker::app_store().unwrap();
     let identifier = config["identifier"].as_str().unwrap();
-    assert!(store
-        .dir()
-        .ends_with(PathBuf::from(identifier).join("models").join("bge-m3")));
+    assert!(
+        store
+            .dir()
+            .ends_with(PathBuf::from(identifier).join("models").join("bge-m3"))
+    );
 }
 
 #[test]

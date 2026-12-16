@@ -6,7 +6,7 @@
 //! Each pool starts on its first job; rayon's idle workers sleep on a condition variable, so a
 //! pool costs no CPU between jobs.
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::OnceLock;
 
 use rayon::{ThreadPool, ThreadPoolBuilder};
@@ -104,7 +104,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{run_on, Pool, READ_THREADS, SEARCH_THREADS};
+    use super::{Pool, READ_THREADS, SEARCH_THREADS, run_on};
     use crate::open_vault::protocol::OpenVaultError;
 
     fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {

@@ -3,7 +3,7 @@
 //! in the person's folder; a Delete that fails is no delete; a `modelFailed` detail is one of six.
 
 use super::super::commands;
-use super::super::failure::{failure_detail, During, ModelFailedDetail, ModelStep};
+use super::super::failure::{During, ModelFailedDetail, ModelStep, failure_detail};
 use super::super::job::UPDATE_QUIET;
 use super::held::{shown, stopped_in_an_earlier_launch};
 use super::*;

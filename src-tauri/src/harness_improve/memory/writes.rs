@@ -4,12 +4,12 @@
 //! `RENAME_SWAP`, and swaps back when the file it took out is not the one it read. A note is moved
 //! into the versions folder only while its bytes are still Atlas's; an edited note is never moved.
 
-use super::super::contract::{unix_ms, KeepWrite, Kind, WriteError};
+use super::super::contract::{KeepWrite, Kind, WriteError, unix_ms};
 use super::index::{self, MEMORY_INDEX};
 use super::note;
 use crate::confined_files::{create_entry_atomically, create_first_free_entry_with};
 use crate::directory_handles::{
-    create_new_file_at, entry_names, open_file_at, remove_file_at, Refusal,
+    Refusal, create_new_file_at, entry_names, open_file_at, remove_file_at,
 };
 use rustix::fs::RenameFlags;
 use std::ffi::{CStr, CString};
@@ -370,21 +370,20 @@ pub(crate) fn settle_with(
     };
     let index_name = c_name(MEMORY_INDEX)?;
     let note_name = c_name(kind.note_file())?;
-    if let Some((bytes, _)) = read_entry(&folder, &index_name).map_err(failed)? {
-        if bytes
+    if let Some((bytes, _)) = read_entry(&folder, &index_name).map_err(failed)?
+        && bytes
             .split(|byte| *byte == b'\n')
             .any(|current| index::same_line(current, &line))
-        {
-            return Ok(Some(KeepWrite {
-                memory_folder: memory_folder.to_path_buf(),
-                note_file: kind.note_file().to_owned(),
-                note_sha256,
-                bytes_added: note::appended(&[], &line).len() as u64,
-                index_line: line,
-                index_version: String::new(),
-                index_sha256: index::sha256_hex(&bytes),
-            }));
-        }
+    {
+        return Ok(Some(KeepWrite {
+            memory_folder: memory_folder.to_path_buf(),
+            note_file: kind.note_file().to_owned(),
+            note_sha256,
+            bytes_added: note::appended(&[], &line).len() as u64,
+            index_line: line,
+            index_version: String::new(),
+            index_sha256: index::sha256_hex(&bytes),
+        }));
     }
     let versions_folder = open_versions(versions)?;
     match retire(&folder, &note_name, &note_sha256, &versions_folder, pause) {

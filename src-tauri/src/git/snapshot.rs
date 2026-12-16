@@ -2,8 +2,8 @@ use serde::Serialize;
 use std::path::Path;
 
 use super::changes::{
-    build_change_summary, build_commit_message, find_staged_outside_vault, format_snapshot_summary,
-    get_full_porcelain_status, get_porcelain_status, ChangeEntry,
+    ChangeEntry, build_change_summary, build_commit_message, find_staged_outside_vault,
+    format_snapshot_summary, get_full_porcelain_status, get_porcelain_status,
 };
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{

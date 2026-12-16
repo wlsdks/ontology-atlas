@@ -1,8 +1,8 @@
 use super::*;
 use crate::library::fixture_folder::{
-    discovery_cases, fixture_with_vault, plant_file, PLAN_PDF_BYTES,
+    PLAN_PDF_BYTES, discovery_cases, fixture_with_vault, plant_file,
 };
-use crate::library::source_import::{import_source_files, import_sources, ImportControl};
+use crate::library::source_import::{ImportControl, import_source_files, import_sources};
 use std::fs;
 use std::path::PathBuf;
 

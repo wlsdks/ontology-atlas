@@ -16,15 +16,15 @@ use std::collections::BTreeSet;
 
 use confined_files::VaultRoot;
 use organization_documents::{
-    append_read_entry, deliverables, judge_write, meeting_brief, overview, read_folder,
-    read_sources, refuse_outside_organization, restore_ruled_out, rule_out, CurrentFile,
-    Deliverables, MeetingBrief, OrganizationChart, OrganizationReport, Overview, RulingRefusal,
-    Unreadable, WriteJudgement, READ_LOG_PATH, READ_LOG_SLUG,
+    CurrentFile, Deliverables, MeetingBrief, OrganizationChart, OrganizationReport, Overview,
+    READ_LOG_PATH, READ_LOG_SLUG, RulingRefusal, Unreadable, WriteJudgement, append_read_entry,
+    deliverables, judge_write, meeting_brief, overview, read_folder, read_sources,
+    refuse_outside_organization, restore_ruled_out, rule_out,
 };
 use serde::Serialize;
 
 use crate::coded_error::coded;
-use crate::open_vault::pool::{run_on, Pool};
+use crate::open_vault::pool::{Pool, run_on};
 use crate::vault::create::create_vault_text_file;
 use crate::vault::scope::canonical_root;
 use crate::vault::write::write_vault_text_file_over;
@@ -487,9 +487,11 @@ mod tests {
         let ruled = rule(&folder, SLUG, "700").unwrap();
         assert_eq!(ruled, ruling(&[0], "2026-11-25"));
         let file = folder.path(&format!("{SLUG}.md"));
-        assert!(std::fs::read_to_string(&file)
-            .unwrap()
-            .contains("    ruled_out: 2026-11-25\n"));
+        assert!(
+            std::fs::read_to_string(&file)
+                .unwrap()
+                .contains("    ruled_out: 2026-11-25\n")
+        );
         assert_eq!(rule(&folder, SLUG, "700"), Ok(ruling(&[], "2026-11-25")));
         assert_eq!(restore(&folder, SLUG, &ruled), Ok(1));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), RULED_DOCUMENT);

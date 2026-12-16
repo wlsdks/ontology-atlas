@@ -4,13 +4,13 @@
 //! with the crate on every OS.
 
 use organization_documents::organization_map::{
-    find_documents, place, FindCandidate, FoundDocument, HeldPosition, OrganizationMap,
+    FindCandidate, FoundDocument, HeldPosition, OrganizationMap, find_documents, place,
 };
-use organization_documents::{organization_graph, read_folder, ways_between, Ways};
+use organization_documents::{Ways, organization_graph, read_folder, ways_between};
 
 use super::open;
 use crate::coded_error::coded;
-use crate::open_vault::pool::{run_on, Pool};
+use crate::open_vault::pool::{Pool, run_on};
 
 /// An end of a way names no document of the folder (it was removed or renamed since the map read).
 const WAY_UNKNOWN_END: &str = "organization-way-unknown-end";

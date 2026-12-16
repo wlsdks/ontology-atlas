@@ -9,7 +9,7 @@ use super::super::contract::{
 };
 use super::check::kept_kinds;
 use super::progress;
-use super::store::{repo_key, Store};
+use super::store::{Store, repo_key};
 use std::path::Path;
 
 /// The proposals that show, by net share as the findings ranked them, and how many wait after.

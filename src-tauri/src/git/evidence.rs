@@ -1,6 +1,6 @@
 use hardened_git::{GitReadError, GitRunError, RepoPath};
 use serde::Serialize;
-use source_scan::{date_paths, Dating, DatingCommit, WantedPath, DATING_WINDOW_COMMITS};
+use source_scan::{DATING_WINDOW_COMMITS, Dating, DatingCommit, WantedPath, date_paths};
 
 pub(crate) mod text;
 
