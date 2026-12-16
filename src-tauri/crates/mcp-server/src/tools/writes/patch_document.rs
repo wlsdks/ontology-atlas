@@ -17,6 +17,8 @@ use crate::write_checkpoint::Permit;
 
 pub struct Patched {
     pub minted_uid: Option<String>,
+    /// Whether the file's bytes changed: a patch that leaves every byte is not written.
+    pub changed: bool,
     /// The time the file has now.
     pub modified_ms: Option<f64>,
 }
@@ -49,6 +51,8 @@ pub struct PlannedPatch {
     entry: PlanEntry,
     file: ConfinedPath,
     pub minted_uid: Option<String>,
+    /// The patched text is the file's text as read.
+    pub unchanged: bool,
 }
 
 impl PlannedPatch {
@@ -85,6 +89,7 @@ pub fn plan_patch(
             replace_body(&text, body).map_err(|refusal| ToolError::failed(refusal.to_string()))?;
     }
     let file = writable.as_confined().clone();
+    let unchanged = text == source.raw;
     let entry = PlanEntry::write(writable, text)
         .expecting_text(source.raw.clone())
         .expecting_modified(source.modified);
@@ -92,6 +97,7 @@ pub fn plan_patch(
         entry,
         file,
         minted_uid,
+        unchanged,
     })
 }
 
@@ -117,10 +123,14 @@ pub fn patch_document(
 ) -> Result<Patched, ToolError> {
     let planned = plan_patch(permit, view, slug, patch, body, expected_mtime)?;
     let minted_uid = planned.minted_uid.clone();
+    let changed = !planned.unchanged;
     let (entry, file) = planned.into_parts();
-    apply_patches(permit, vec![entry])?;
+    if changed {
+        apply_patches(permit, vec![entry])?;
+    }
     Ok(Patched {
         minted_uid,
+        changed,
         modified_ms: modified_ms(&file),
     })
 }
