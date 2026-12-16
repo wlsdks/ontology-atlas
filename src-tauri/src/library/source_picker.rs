@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use super::source_offer::{remember_source_offer, SourceOffer};
+use super::source_offer::{SourceOffer, remember_source_offer};
 
 /// A picked file lands flat, under its own name.
 pub(super) fn remember_source_path(offer_key: String, canonical: PathBuf) {

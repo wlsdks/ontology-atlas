@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::Mutex;
 
-use super::source_import::{import_sources, ImportControl, SourceImportResult};
+use super::source_import::{ImportControl, SourceImportResult, import_sources};
 use super::source_picker::remember_source_path;
 
 /// Over the 64-byte floor, so discovery offers it.

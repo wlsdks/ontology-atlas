@@ -13,9 +13,11 @@ fn the_key_travels_only_in_its_header() {
     )
     .unwrap();
     assert!(!request.url.contains("sk-ant"));
-    assert!(request
-        .headers
-        .contains(&("x-api-key".to_string(), "sk-ant-secret-value".to_string())));
+    assert!(
+        request
+            .headers
+            .contains(&("x-api-key".to_string(), "sk-ant-secret-value".to_string()))
+    );
 }
 
 #[test]
@@ -39,13 +41,15 @@ fn a_key_with_quotes_and_backslashes_is_sent_as_written() {
 
 #[test]
 fn a_key_with_newlines_is_refused_before_any_request_is_built() {
-    assert!(verify_request(
-        "anthropic",
-        &Target::Vendor {
-            secret: "sk-ant\nheader = evil"
-        }
-    )
-    .is_err());
+    assert!(
+        verify_request(
+            "anthropic",
+            &Target::Vendor {
+                secret: "sk-ant\nheader = evil"
+            }
+        )
+        .is_err()
+    );
 }
 
 #[test]

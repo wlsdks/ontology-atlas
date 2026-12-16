@@ -219,13 +219,15 @@ fn source_recovery_preserves_the_content_grant_and_binding() {
             );
         }
         let selected = f.code.join(".").to_string_lossy().into_owned();
-        assert!(preview_gray_area_scope(
-            path.clone(),
-            "project".into(),
-            Some(selected.clone()),
-            Some(f.basis.binding_digest.clone())
-        )
-        .is_ok());
+        assert!(
+            preview_gray_area_scope(
+                path.clone(),
+                "project".into(),
+                Some(selected.clone()),
+                Some(f.basis.binding_digest.clone())
+            )
+            .is_ok()
+        );
         assert_eq!(
             preview_gray_area_scope(
                 path.clone(),
@@ -248,13 +250,15 @@ fn source_only_selection_recovers_preview_without_granting_code_writes() {
     let f = Fixture::new();
     let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&f.vault));
     crate::vault::grants::grant_source_root(&f.code);
-    assert!(preview_gray_area_scope(
-        f.vault.to_string_lossy().into_owned(),
-        "project".into(),
-        Some(f.code.to_string_lossy().into_owned()),
-        Some(f.basis.binding_digest.clone()),
-    )
-    .is_ok());
+    assert!(
+        preview_gray_area_scope(
+            f.vault.to_string_lossy().into_owned(),
+            "project".into(),
+            Some(f.code.to_string_lossy().into_owned()),
+            Some(f.basis.binding_digest.clone()),
+        )
+        .is_ok()
+    );
     assert!(resolve_binding(&f.vault, "project").is_ok());
     assert_eq!(
         crate::canonical_root(f.code.to_str().unwrap()).unwrap_err(),
@@ -265,13 +269,15 @@ fn source_only_selection_recovers_preview_without_granting_code_writes() {
 fn preview_does_not_scan_and_a_changed_approval_is_refused_before_spawning() {
     let f = Fixture::new();
     fs::write(f.code.join("src/large.ts"), vec![b'x'; 512 * 1024 + 1]).unwrap();
-    assert!(preview_gray_area_scope(
-        f.vault.to_string_lossy().into_owned(),
-        "project".into(),
-        None,
-        None
-    )
-    .is_ok());
+    assert!(
+        preview_gray_area_scope(
+            f.vault.to_string_lossy().into_owned(),
+            "project".into(),
+            None,
+            None
+        )
+        .is_ok()
+    );
     assert_eq!(
         read_gray_area_evidence(
             f.vault.to_string_lossy().into_owned(),
@@ -308,10 +314,12 @@ fn unavailable_import_scan_does_not_capture_or_publish_sensitive_authored_paths(
     }
     let source = observe_source(&f.code).unwrap();
     assert!(source.limited);
-    assert!(!source
-        .entries
-        .iter()
-        .any(|entry| entry.text.as_deref() == Some("sensitive sentinel")));
+    assert!(
+        !source
+            .entries
+            .iter()
+            .any(|entry| entry.text.as_deref() == Some("sensitive sentinel"))
+    );
     for path in [
         "certs/private.PEM",
         "src/privatekey.ts",
@@ -353,10 +361,12 @@ fn source_witnesses_refuse_ambiguous_paths_unsupported_types_and_binary_bytes() 
         assert_eq!(witness["status"], "refused", "{path}");
         assert!(witness.get("text").is_none());
     }
-    assert!(source
-        .entries
-        .iter()
-        .all(|e| e.text.as_ref().is_none_or(|t| !t.contains('\0'))));
+    assert!(
+        source
+            .entries
+            .iter()
+            .all(|e| e.text.as_ref().is_none_or(|t| !t.contains('\0')))
+    );
 }
 #[cfg(unix)]
 #[test]
@@ -366,11 +376,13 @@ fn symlinked_source_files_and_sidecars_do_not_grant_reads() {
     fs::write(&outside, "private").unwrap();
     std::os::unix::fs::symlink(&outside, f.code.join("src/link.ts")).unwrap();
     assert!(!f.current());
-    assert!(observe_source(&f.code)
-        .unwrap()
-        .entries
-        .iter()
-        .any(|e| e.path == "src/link.ts" && e.kind == "symlink" && e.text.is_none()));
+    assert!(
+        observe_source(&f.code)
+            .unwrap()
+            .entries
+            .iter()
+            .any(|e| e.path == "src/link.ts" && e.kind == "symlink" && e.text.is_none())
+    );
     let sidecar = f.vault.join(".ontology-atlas/project-sources.json");
     fs::remove_file(&sidecar).unwrap();
     std::os::unix::fs::symlink(outside, sidecar).unwrap();

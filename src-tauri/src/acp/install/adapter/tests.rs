@@ -14,7 +14,7 @@ fn npx_launch(args: &[&str]) -> AcpLaunch {
 fn held_fetch(
     runs: &Arc<AtomicUsize>,
 ) -> (
-    impl FnOnce() -> FetchOutcome + Send + 'static,
+    impl FnOnce() -> FetchOutcome + Send + 'static + use<>,
     mpsc::Sender<FetchOutcome>,
 ) {
     let (release, held) = mpsc::channel::<FetchOutcome>();
@@ -438,17 +438,21 @@ fn a_vault_or_repo_package_bin_never_reaches_the_fetch_path() {
 fn the_fetch_child_gets_the_session_s_environment_not_the_app_s() {
     let dir = crate::acp::test_support::scratch("adapter-fetch-env");
     let seen = dir.join("seen-env");
-    // A key that would change the session's auth or registry if it leaked.
-    std::env::set_var("ATLAS_ADAPTER_FETCH_PLANTED_KEY", "leaked");
+    // Each stands in for a key that would change the session's auth or registry if it leaked.
+    let dropped =
+        crate::acp::launch::runtime_environment::inherited_names_dropped_for("claude-acp", &[]);
     let program = fake_npx(&dir, &format!("/usr/bin/env > '{}'", seen.display()));
     let mut plan = plan_for(program, &dir);
     plan.launch.path_env = "/vault/node_modules/.bin:/usr/bin:/bin".to_string();
     assert_eq!(run_fetch(&plan, &|_| {}, &|_| {}), Ok(()));
     let env = std::fs::read_to_string(&seen).unwrap();
-    assert!(
-        !env.contains("ATLAS_ADAPTER_FETCH_PLANTED_KEY"),
-        "the app environment leaked:\n{env}"
-    );
+    for name in &dropped {
+        assert!(
+            !env.lines()
+                .any(|line| line.starts_with(&format!("{name}="))),
+            "the app environment leaked {name}:\n{env}"
+        );
+    }
     assert!(
         env.lines().any(|line| line == "PATH=/usr/bin:/bin"),
         "PATH kept a package bin:\n{env}"

@@ -236,7 +236,7 @@ impl<'a> Reader<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_snapshot, GraphSnapshot, NodeKind, RelationKind};
+    use super::{GraphSnapshot, NodeKind, RelationKind, decode_snapshot};
     use crate::open_vault::protocol::OpenVaultError;
 
     /// The one fixture both sides read: the TypeScript writer must produce `bytesHex` from

@@ -1,6 +1,6 @@
 //! The Mac's own counters: Mach's timebase and host statistics, and `sysctlbyname` numbers.
 
-use std::mem::{size_of, MaybeUninit};
+use std::mem::{MaybeUninit, size_of};
 use std::sync::OnceLock;
 
 /// `mach_timebase_info_data_t` in `<mach/mach_time.h>`.
@@ -11,7 +11,7 @@ struct Timebase {
 }
 
 // Declared here because `libc` marks its copies as moved to another crate.
-extern "C" {
+unsafe extern "C" {
     fn mach_host_self() -> libc::mach_port_t;
     fn mach_timebase_info(info: *mut Timebase) -> libc::kern_return_t;
 }

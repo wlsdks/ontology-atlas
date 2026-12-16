@@ -18,10 +18,10 @@ pub(crate) fn config_homes() -> Vec<PathBuf> {
         return vec![];
     };
     let mut homes = vec![home.join(".claude")];
-    if let Some(configured) = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from) {
-        if configured.is_absolute() {
-            homes.push(configured);
-        }
+    if let Some(configured) = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from)
+        && configured.is_absolute()
+    {
+        homes.push(configured);
     }
     homes.extend(terminal_profile_homes(&home));
     let mut seen = std::collections::HashSet::new();

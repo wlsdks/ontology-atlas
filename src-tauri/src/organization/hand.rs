@@ -9,16 +9,16 @@ use std::collections::HashMap;
 
 use confined_files::{RawSourcePath, RawSourceReadRefusal, VaultRoot};
 use organization_documents::{
-    new_document, new_reading, new_relation, new_target, read_folder, relation_choices,
-    undo_hand_write, DocumentType, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite,
-    ReadingRequest, RelationRequest, TargetRequest, READ_LOG_SLUG,
+    DocumentType, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite, READ_LOG_SLUG,
+    ReadingRequest, RelationRequest, TargetRequest, new_document, new_reading, new_relation,
+    new_target, read_folder, relation_choices, undo_hand_write,
 };
 use serde::Serialize;
 
-use super::{open, read_text, ReadText, FILE_CHANGED, NOT_UTF8};
+use super::{FILE_CHANGED, NOT_UTF8, ReadText, open, read_text};
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
-use crate::open_vault::pool::{run_on, Pool};
+use crate::open_vault::pool::{Pool, run_on};
 use crate::vault::create::create_vault_text_file;
 use crate::vault::scope::{canonical_root, normalize_relative_path};
 use crate::vault::write::{ensure_vault_directory, remove_vault_entry, write_vault_text_file};
@@ -51,7 +51,7 @@ fn read_file(vault: &VaultRoot, root_path: &str, path: &str) -> Result<Option<Re
         Ok(bytes) => bytes,
         Err(RawSourceReadRefusal::NotFound) => return Ok(None),
         Err(RawSourceReadRefusal::NotRegular | RawSourceReadRefusal::Changed) => {
-            return Err(coded(FILE_CHANGED, path))
+            return Err(coded(FILE_CHANGED, path));
         }
         Err(refusal) => return Err(refusal.to_string()),
     };
@@ -129,11 +129,7 @@ async fn write_one(root_path: &str, file: &PreparedFile) -> Result<Option<f64>, 
             }
             let created =
                 create_vault_text_file(root_path.to_string(), path.clone(), text.clone()).await?;
-            if created {
-                Ok(None)
-            } else {
-                Err(changed())
-            }
+            if created { Ok(None) } else { Err(changed()) }
         }
         (Some(_), Some(text)) => {
             let left = write_vault_text_file(
@@ -344,7 +340,10 @@ fn prepare_add_relation(
 /// States that `from` `says` `to`, as `basis` (`said` by the role `by`, or `seen`) on `when`, in
 /// one `sentence`, on `today`: a note under `sources/notes/`, the claim on `from` quoting it, and
 /// the read log naming it, written together.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a named field of the command the WebView sends"
+)]
 #[tauri::command]
 pub(crate) async fn organization_add_relation(
     root_path: String,
@@ -438,7 +437,10 @@ fn prepare_add_reading(
 /// `by`, or `seen`), over `sample` cases when given, in one `sentence`, on `today`: a note under
 /// `sources/notes/`, the `reading` on the goal quoting it, and the read log naming it, written
 /// together.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a named field of the command the WebView sends"
+)]
 #[tauri::command]
 pub(crate) async fn organization_add_reading(
     root_path: String,
@@ -528,7 +530,10 @@ fn prepare_set_target(
 /// `value`, judged on `judged` when given, as heard (`said` by the role `by`) or `seen` today, in
 /// one `sentence`: a note under `sources/notes/`, the target on the goal quoting it, and the read
 /// log naming it, written together. Answers as a value does: the note, the name, the receipt.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a named field of the command the WebView sends"
+)]
 #[tauri::command]
 pub(crate) async fn organization_set_target(
     root_path: String,
@@ -613,7 +618,7 @@ mod tests {
 
     use super::*;
     use crate::vault::grants::EnforcedScope;
-    use organization_documents::{overview, READ_LOG_PATH};
+    use organization_documents::{READ_LOG_PATH, overview};
     use tauri::async_runtime::block_on;
 
     const LEAD: &str = "organization/roles/claims-team-lead";
@@ -624,8 +629,13 @@ mod tests {
     /// A granted copy of the crate's fixture folder and a read log, every file dated long ago so a
     /// write made during the test always moves its modification time. Removed when dropped.
     struct Folder {
-        // Holds the folder for the test; only the Unix link tests read it.
-        #[cfg_attr(not(unix), allow(dead_code))]
+        #[cfg_attr(
+            not(unix),
+            allow(
+                dead_code,
+                reason = "holds the folder for the test; only the Unix link tests read it"
+            )
+        )]
         base: crate::test_folder::TestFolder,
         vault: PathBuf,
         _scope: EnforcedScope,
@@ -933,10 +943,12 @@ mod tests {
         .unwrap();
         assert_eq!(added.slug, "organization/systems/payment-gateway");
         let path = format!("{}.md", added.slug);
-        assert!(folder
-            .text(&path)
-            .unwrap()
-            .starts_with("---\ntype: system\n"));
+        assert!(
+            folder
+                .text(&path)
+                .unwrap()
+                .starts_with("---\ntype: system\n")
+        );
         let taken = block_on(organization_add_document(
             folder.root(),
             "system".into(),
@@ -963,10 +975,12 @@ mod tests {
             "organization/roles/\u{ACB0}\u{C81C}-\u{B2F4}\u{B2F9}"
         );
         let named_path = format!("{}.md", named.slug);
-        assert!(folder
-            .text(&named_path)
-            .unwrap()
-            .starts_with("---\ntype: role\n"));
+        assert!(
+            folder
+                .text(&named_path)
+                .unwrap()
+                .starts_with("---\ntype: role\n")
+        );
         block_on(organization_undo_hand_write(folder.root(), named.receipt)).unwrap();
         assert!(folder.text(&named_path).is_none());
 

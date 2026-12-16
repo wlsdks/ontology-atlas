@@ -15,9 +15,9 @@ use std::sync::{LazyLock, Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager};
-use worktree_conflicts::{read, Agent, Base, Conflicts, Kept, Limits, Request, TextRead};
+use worktree_conflicts::{Agent, Base, Conflicts, Kept, Limits, Request, TextRead, read};
 
-use agents::{agents_of, from_workshop, AgentsAtWork};
+use agents::{AgentsAtWork, agents_of, from_workshop};
 use answer::Answer;
 use trial_folder::TrialFolder;
 

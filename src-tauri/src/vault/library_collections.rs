@@ -139,8 +139,7 @@ mod library_collections_write_tests {
     };
 
     fn vault(label: &str) -> crate::test_folder::TestFolder {
-        let path = crate::test_folder::TestFolder::new(&format!("library-collections-{label}"));
-        path
+        crate::test_folder::TestFolder::new(&format!("library-collections-{label}"))
     }
 
     /// A vault without saved constellations is empty, not an error.
@@ -199,9 +198,11 @@ mod library_collections_write_tests {
         )
         .unwrap();
         let root_path = root.to_string_lossy().to_string();
-        assert!(read_library_collections(root_path.clone())
-            .unwrap_err()
-            .contains("1 MiB"));
+        assert!(
+            read_library_collections(root_path.clone())
+                .unwrap_err()
+                .contains("1 MiB")
+        );
         let write_error =
             match write_library_collections(root_path, None, "x".repeat(1024 * 1024 + 1)) {
                 Err(error) => error,

@@ -5,8 +5,8 @@
 use std::cell::RefCell;
 
 use super::golden_tests::{
-    assert_all, assert_case, cases, departures, golden, goldens_dir, number, strings, text,
-    WRITE_ENV,
+    WRITE_ENV, assert_all, assert_case, cases, departures, golden, goldens_dir, number, strings,
+    text,
 };
 use super::ordered_json::Json;
 use super::protocol::{
@@ -16,7 +16,7 @@ use super::protocol::{
 use super::provider::AgentTool;
 use super::provider_tests::catalog;
 use super::rounds::{
-    run_turn, Echo, Gate, Outbound, OutboundSend, Ports, SendFailure, Server, Sink, StopFlag,
+    Echo, Gate, Outbound, OutboundSend, Ports, SendFailure, Server, Sink, StopFlag, run_turn,
 };
 use super::tool_branches::{GateQuestion, ServerReply};
 
@@ -753,7 +753,9 @@ fn an_audit_blocked_wrap_up_shows_its_notice() {
             detail: None
         }
     );
-    assert!(!events
-        .iter()
-        .any(|event| matches!(event.body, AgentTurnEventBody::Notice { .. })));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event.body, AgentTurnEventBody::Notice { .. }))
+    );
 }

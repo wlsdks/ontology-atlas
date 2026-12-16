@@ -16,9 +16,9 @@ pub(crate) mod store;
 mod tests;
 pub(crate) mod view;
 
-use check::{run_check, CheckEnd};
+use check::{CheckEnd, run_check};
 use env::Env;
-use schedule::{Trigger, LOOK_MS};
+use schedule::{LOOK_MS, Trigger};
 use store::Store;
 
 use super::contract::Status;

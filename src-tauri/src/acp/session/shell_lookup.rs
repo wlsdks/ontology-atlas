@@ -580,15 +580,15 @@ fn path_reads(roots: &[PathBuf], path: &Path, expands: bool, folder_allowed: boo
     if is_folder && !folder_allowed {
         return false;
     }
-    if !is_folder {
-        if let Some(last) = names.last() {
-            if secret_word_in_file_name(last) {
-                return false;
-            }
-        }
+    if !is_folder
+        && let Some(last) = names.last()
+        && secret_word_in_file_name(last)
+    {
+        return false;
     }
     // A link may land on a secret-looking name inside a root.
-    let landed = roots
+
+    roots
         .iter()
         .find_map(|root| resolved.strip_prefix(root).ok())
         .map(|below| {
@@ -596,8 +596,7 @@ fn path_reads(roots: &[PathBuf], path: &Path, expands: bool, folder_allowed: boo
                 .components()
                 .all(|part| ordinary_name(&part.as_os_str().to_string_lossy()))
         })
-        .unwrap_or(false);
-    landed
+        .unwrap_or(false)
 }
 
 /// Resolves `.` and `..` by name; None when `..` climbs past the filesystem root.

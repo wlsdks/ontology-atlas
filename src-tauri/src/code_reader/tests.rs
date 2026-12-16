@@ -1,13 +1,18 @@
-use super::window::{window_of, WINDOW_MAX_BYTES, WINDOW_MAX_LINES};
+use super::window::{WINDOW_MAX_BYTES, WINDOW_MAX_LINES, window_of};
 use super::*;
-use crate::vault::grants::{grant_source_root, EnforcedScope};
-use serde_json::{json, Value};
+use crate::vault::grants::{EnforcedScope, grant_source_root};
+use serde_json::{Value, json};
 
 const PLANTED: &str = "sk-test-PLANTED";
 
 struct Fixture {
-    // Holds the folder for the test; only the Unix link tests read it.
-    #[cfg_attr(not(unix), allow(dead_code))]
+    #[cfg_attr(
+        not(unix),
+        allow(
+            dead_code,
+            reason = "holds the folder for the test; only the Unix link tests read it"
+        )
+    )]
     base: crate::test_folder::TestFolder,
     repo: PathBuf,
     vault: PathBuf,

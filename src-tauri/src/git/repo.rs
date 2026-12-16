@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use hardened_git::RepoPath;
-use source_scan::{place_folder, FolderPlacementError};
+use source_scan::{FolderPlacementError, place_folder};
 
 use super::runner::run_git;
 use crate::coded_error::coded;

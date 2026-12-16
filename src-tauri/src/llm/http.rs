@@ -430,7 +430,7 @@ fn bounded<T>(
         return Err(Failure::Deadline);
     }
     block_on(async move {
-        use futures_util::future::{select, Either};
+        use futures_util::future::{Either, select};
         let late = async move {
             match deadline {
                 Some(deadline) => tokio::time::sleep_until(deadline.into()).await,

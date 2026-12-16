@@ -1,5 +1,5 @@
 use super::*;
-use crate::vault::grants::{grant_source_root, EnforcedScope};
+use crate::vault::grants::{EnforcedScope, grant_source_root};
 use std::fs;
 use std::process::Command;
 

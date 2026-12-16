@@ -3,8 +3,8 @@
 
 use super::super::models::readable_model;
 use super::super::types::{VectorFailure, VectorSource};
-use super::super::{lock, Vectors};
-use super::{internal, Ended, Entry, Pass, Run, Stage, Unwinding};
+use super::super::{Vectors, lock};
+use super::{Ended, Entry, Pass, Run, Stage, Unwinding, internal};
 use std::panic::AssertUnwindSafe;
 use std::path::Path;
 use std::sync::Arc;

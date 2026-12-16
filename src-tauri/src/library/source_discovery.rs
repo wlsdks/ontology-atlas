@@ -6,11 +6,11 @@ use std::path::Path;
 use crate::canonical_source_root;
 
 use super::discovery_rules::{
-    discovery_accepts_directory, discovery_accepts_file, holds_a_code_roots_tests, lower_extension,
-    offered_only_from_open_folder, DISCOVERY_MAX_CANDIDATES, DISCOVERY_MAX_DEPTH,
-    DISCOVERY_MIN_FILE_BYTES, DISCOVERY_VAULT_OWNED_DIRS,
+    DISCOVERY_MAX_CANDIDATES, DISCOVERY_MAX_DEPTH, DISCOVERY_MIN_FILE_BYTES,
+    DISCOVERY_VAULT_OWNED_DIRS, discovery_accepts_directory, discovery_accepts_file,
+    holds_a_code_roots_tests, lower_extension, offered_only_from_open_folder,
 };
-use super::source_offer::{remember_source_offer, SourceOffer};
+use super::source_offer::{SourceOffer, remember_source_offer};
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -16,10 +16,10 @@ use super::provider::{
     Adapter, AgentTool, NormalizedResponse, NormalizedStop, Retry, Review, ToolResultPayload,
     TurnAssembly, WireExchange,
 };
-use super::scope::{counted_chars, ScopeCount, SendScope};
+use super::scope::{ScopeCount, SendScope, counted_chars};
 use super::tool_branches::{
-    failed_execution, CallEnd, CallPorts, GateQuestion, HeldWrite, ServerReply, ToolBranches,
-    ToolExecution,
+    CallEnd, CallPorts, GateQuestion, HeldWrite, ServerReply, ToolBranches, ToolExecution,
+    failed_execution,
 };
 
 /// Rounds an ordinary turn may take: the structural ceiling on autonomous runaway.
@@ -227,7 +227,7 @@ fn send_round<O: Outbound, K: Sink>(
             return Err(RoundEnd::Failed {
                 code: error_code_for(None, &message),
                 detail: None,
-            })
+            });
         }
     };
     totals.rounds += 1;

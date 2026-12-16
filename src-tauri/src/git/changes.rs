@@ -27,11 +27,11 @@ fn parse_porcelain(out: &str) -> Vec<PorcelainRow> {
             let rest = line.get(3..)?;
             let mut renamed_from = None;
             let mut path = rest.to_string();
-            if let Some(arrow) = rest.find(" -> ") {
-                if let (Some(before), Some(after)) = (rest.get(..arrow), rest.get(arrow + 4..)) {
-                    renamed_from = Some(before.to_string());
-                    path = after.to_string();
-                }
+            if let Some(arrow) = rest.find(" -> ")
+                && let (Some(before), Some(after)) = (rest.get(..arrow), rest.get(arrow + 4..))
+            {
+                renamed_from = Some(before.to_string());
+                path = after.to_string();
             }
             Some(PorcelainRow {
                 index,

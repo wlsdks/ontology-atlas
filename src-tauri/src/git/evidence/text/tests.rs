@@ -150,7 +150,9 @@ fn one_working_file_serves_every_pair_that_names_it() {
         &scratch.work,
         &[request("a.ts", &first), request("a.ts", &head)],
     );
-    assert!(pairs
-        .iter()
-        .all(|pair| pair.after.as_deref() == Some("aaaaaaaa")));
+    assert!(
+        pairs
+            .iter()
+            .all(|pair| pair.after.as_deref() == Some("aaaaaaaa"))
+    );
 }

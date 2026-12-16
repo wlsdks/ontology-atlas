@@ -1,9 +1,9 @@
-use super::{fixture, row, set, T0};
+use super::{T0, fixture, row, set};
 use crate::harness_improve::analysis::verdict::{starting_point, t_975};
-use crate::harness_improve::analysis::{findings, DAY_MS, WEEK_MS};
+use crate::harness_improve::analysis::{DAY_MS, WEEK_MS, findings};
 use crate::harness_improve::contract::{
-    Findings, FindingsInput, Judgment, KeepJudgment, KeepWrite, Kind, KindFigure, Ledger,
-    LedgerKeep, SessionRow, StartingPoint, Verdict, FIGURE_RULE, WAIT_RULE,
+    FIGURE_RULE, Findings, FindingsInput, Judgment, KeepJudgment, KeepWrite, Kind, KindFigure,
+    Ledger, LedgerKeep, SessionRow, StartingPoint, Verdict, WAIT_RULE,
 };
 
 const KIND: Kind = Kind::LongSession;

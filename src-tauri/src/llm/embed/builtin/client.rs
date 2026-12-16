@@ -8,13 +8,13 @@ mod process;
 use super::audit::RunEnd;
 use super::infer::{self, Runtime};
 use super::protocol::{Answer, Reply, Request};
-use super::{pins, ModelStore, MODEL_NAME};
+use super::{MODEL_NAME, ModelStore, pins};
 use crate::llm::embed::turn_wait::{self, HandBack};
 use crate::llm::embed::{
-    check_passages, BuildPlan, EmbedError, EmbedSession, Embedder, MAX_BATCH_BYTES,
-    MAX_BATCH_PASSAGES,
+    BuildPlan, EmbedError, EmbedSession, Embedder, MAX_BATCH_BYTES, MAX_BATCH_PASSAGES,
+    check_passages,
 };
-use connection::{checked, from_worker, Connection, Wait};
+use connection::{Connection, Wait, checked, from_worker};
 use std::ops::{Deref, DerefMut};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -22,9 +22,9 @@ use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
 pub(crate) use connection::{check_in_worker, convert_in_worker};
-#[cfg(test)]
-pub(crate) use process::{spawn_piped, Process, Spawned};
 pub(crate) use process::{Launch, SelfLaunch};
+#[cfg(test)]
+pub(crate) use process::{Process, Spawned, spawn_piped};
 
 /// How long each step may take before the worker is given up.
 #[derive(Debug, Clone, Copy)]
@@ -466,7 +466,7 @@ impl BuiltinModel {
         let result = match answer {
             Ok(Answer::Vectors { vectors, .. }) => checked(vectors, texts.len(), self.dimensions),
             Ok(Answer::Reply(Reply::Failed { code, detail, .. })) => {
-                return Err(from_worker(&code, detail))
+                return Err(from_worker(&code, detail));
             }
             Ok(_) => Err(EmbedError::ResponseInvalid("answer")),
             Err(Wait::Stopped) => return Err(EmbedError::Cancelled),

@@ -974,7 +974,7 @@ mod atomic_write_tests {
         assert_eq!(std::fs::read_to_string(&note).unwrap(), "locked text");
         assert_eq!(names_in(&vault), ["locked.md"]);
         let mut permissions = std::fs::metadata(&note).unwrap().permissions();
-        #[allow(
+        #[expect(
             clippy::permissions_set_readonly_false,
             reason = "the test cleans up its own file"
         )]

@@ -20,7 +20,9 @@ pub(super) fn fixture() -> (
     let name = format!("2026-09-14T08-00-00-000Z-{id}.md");
     let content = "proposal bytes".to_string();
     let digest = format!("sha256:{}", digest_hex(content.as_bytes()));
-    let body = format!("---\nschema: \"atlas-meaning-transition/v1\"\nevent_id: \"{id}\"\ncreated_at: \"2026-09-14T08:00:00.000Z\"\nproposal: {{\"artifact\":{{\"contentDigest\":\"{digest}\"}}}}\ncodeEvidence: {{\"diffArtifact\":null}}\n---\n## Remaining questions\n\nNone recorded.\n");
+    let body = format!(
+        "---\nschema: \"atlas-meaning-transition/v1\"\nevent_id: \"{id}\"\ncreated_at: \"2026-09-14T08:00:00.000Z\"\nproposal: {{\"artifact\":{{\"contentDigest\":\"{digest}\"}}}}\ncodeEvidence: {{\"diffArtifact\":null}}\n---\n## Remaining questions\n\nNone recorded.\n"
+    );
     let artifact = MeaningTransitionArtifactInput { digest, content };
     (root, name, body, artifact)
 }
@@ -53,21 +55,25 @@ fn unsupported_platform_refuses_every_archive_entrypoint_without_creating_files(
     let name = format!("2026-09-14T08-00-00-000Z-{id}.md");
     let content = "proposal bytes".to_string();
     let digest = format!("sha256:{}", digest_hex(content.as_bytes()));
-    let body = format!("---\nschema: \"atlas-meaning-transition/v1\"\nevent_id: \"{id}\"\ncreated_at: \"2026-09-14T08:00:00.000Z\"\nproposal: {{\"artifact\":{{\"contentDigest\":\"{digest}\"}}}}\ncodeEvidence: {{\"diffArtifact\":null}}\n---\n## Remaining questions\n\nNone recorded.\n");
+    let body = format!(
+        "---\nschema: \"atlas-meaning-transition/v1\"\nevent_id: \"{id}\"\ncreated_at: \"2026-09-14T08:00:00.000Z\"\nproposal: {{\"artifact\":{{\"contentDigest\":\"{digest}\"}}}}\ncodeEvidence: {{\"diffArtifact\":null}}\n---\n## Remaining questions\n\nNone recorded.\n"
+    );
     let artifact = || MeaningTransitionArtifactInput {
         digest: digest.clone(),
         content: content.clone(),
     };
 
     assert!(observe_meaning_transition_root(path.clone()).is_err());
-    assert!(append_meaning_transition_bundle(
-        path.clone(),
-        expected.clone(),
-        name.clone(),
-        body,
-        vec![artifact()]
-    )
-    .is_err());
+    assert!(
+        append_meaning_transition_bundle(
+            path.clone(),
+            expected.clone(),
+            name.clone(),
+            body,
+            vec![artifact()]
+        )
+        .is_err()
+    );
     assert!(read_meaning_transition_record_text(path.clone(), expected.clone(), name).is_err());
     assert!(read_meaning_transition_artifact_text(path, expected, digest).is_err());
     assert!(!root.join(".ontology-atlas").exists());

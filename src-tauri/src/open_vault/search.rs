@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::pool::{run_on, Pool};
+use super::OpenVaults;
+use super::pool::{Pool, run_on};
 use super::protocol::{OpenVaultError, RequestKind, RequestStamp};
 use super::requests::Cancellation;
 use super::snapshot::{GraphSnapshot, NodeKind};
-use super::OpenVaults;
 
 /// The most rows one reply carries, whatever the request asks.
 pub(crate) const SEARCH_LIMIT_MAX: u32 = 200;

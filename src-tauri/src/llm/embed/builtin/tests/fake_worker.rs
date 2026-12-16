@@ -1,9 +1,9 @@
 //! A worker serving a fake model, on a thread over OS pipes or in a child process.
 
 use super::super::client::{Launch, Process, Spawned};
-use super::super::infer::{expected_runtime, Runtime};
-use super::super::protocol::{encode_reply, write_frame, Reply, PROTOCOL};
-use super::super::worker::{serve, Model, Models};
+use super::super::infer::{Runtime, expected_runtime};
+use super::super::protocol::{PROTOCOL, Reply, encode_reply, write_frame};
+use super::super::worker::{Model, Models, serve};
 use super::*;
 use std::sync::atomic::AtomicUsize;
 use std::sync::{Condvar, Mutex};

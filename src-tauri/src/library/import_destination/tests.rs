@@ -4,8 +4,8 @@ use crate::library::fixture_folder::offer_as_picked;
 use crate::library::fixture_folder::{fixture_with_vault, plant_file};
 #[cfg(unix)]
 use crate::library::source_import::import_source_files;
-use crate::library::source_import::{import_sources, ImportControl};
-use crate::library::source_offer::{remember_source_offer, SourceOffer};
+use crate::library::source_import::{ImportControl, import_sources};
+use crate::library::source_offer::{SourceOffer, remember_source_offer};
 use std::fs;
 use std::path::PathBuf;
 

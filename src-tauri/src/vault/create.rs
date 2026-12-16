@@ -219,32 +219,38 @@ mod create_only_tests {
         fs::create_dir(&outside).unwrap();
         fs::write(outside.join("answer.md"), "outside original").unwrap();
         symlink(outside.join("answer.md"), vault.join("linked.md")).unwrap();
-        assert!(create_vault_text_file_after_validation(
-            vault.to_string_lossy().into_owned(),
-            "linked.md".into(),
-            "must not land".into(),
-            || {}
-        )
-        .is_err());
-        assert!(create_vault_text_file_after_validation(
-            vault.to_string_lossy().into_owned(),
-            "../outside/answer.md".into(),
-            "must not land".into(),
-            || {}
-        )
-        .is_err());
+        assert!(
+            create_vault_text_file_after_validation(
+                vault.to_string_lossy().into_owned(),
+                "linked.md".into(),
+                "must not land".into(),
+                || {}
+            )
+            .is_err()
+        );
+        assert!(
+            create_vault_text_file_after_validation(
+                vault.to_string_lossy().into_owned(),
+                "../outside/answer.md".into(),
+                "must not land".into(),
+                || {}
+            )
+            .is_err()
+        );
         let parent = vault.join("wiki/answers");
         let parked = vault.join("wiki/parked");
-        assert!(create_vault_text_file_after_validation(
-            vault.to_string_lossy().into_owned(),
-            "wiki/answers/answer.md".into(),
-            "inside complete".into(),
-            || {
-                fs::rename(&parent, &parked).unwrap();
-                symlink(&outside, &parent).unwrap();
-            }
-        )
-        .unwrap());
+        assert!(
+            create_vault_text_file_after_validation(
+                vault.to_string_lossy().into_owned(),
+                "wiki/answers/answer.md".into(),
+                "inside complete".into(),
+                || {
+                    fs::rename(&parent, &parked).unwrap();
+                    symlink(&outside, &parent).unwrap();
+                }
+            )
+            .unwrap()
+        );
         assert_eq!(
             fs::read_to_string(outside.join("answer.md")).unwrap(),
             "outside original"

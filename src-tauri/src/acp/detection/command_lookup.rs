@@ -54,11 +54,7 @@ fn parse_version(name: &str) -> Option<Vec<u64>> {
         .split('.')
         .map(|p| p.parse::<u64>().ok())
         .collect::<Option<Vec<u64>>>()?;
-    if parts.is_empty() {
-        None
-    } else {
-        Some(parts)
-    }
+    if parts.is_empty() { None } else { Some(parts) }
 }
 
 /// Order is a contract: the inherited `PATH` first; well-known locations only fill gaps.

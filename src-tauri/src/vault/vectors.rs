@@ -114,10 +114,10 @@ impl Vectors {
     /// Releases the built-in model and drops idle search copies when their time came.
     fn release_due(&self) {
         let now = self.clock.now();
-        if lock(&self.keeper).due(now) {
-            if let Some(builtin) = self.sources.builtin_if_made() {
-                builtin.release();
-            }
+        if lock(&self.keeper).due(now)
+            && let Some(builtin) = self.sources.builtin_if_made()
+        {
+            builtin.release();
         }
         for entry in self.all_entries() {
             entry.drop_idle_searcher(now);
@@ -132,11 +132,13 @@ impl Vectors {
         let vectors = Arc::downgrade(self);
         let spawned = std::thread::Builder::new()
             .name("vault-vectors-housekeeping".into())
-            .spawn(move || loop {
-                std::thread::park_timeout(std::time::Duration::from_secs(5));
-                match vectors.upgrade() {
-                    Some(vectors) => vectors.tick(),
-                    None => return,
+            .spawn(move || {
+                loop {
+                    std::thread::park_timeout(std::time::Duration::from_secs(5));
+                    match vectors.upgrade() {
+                        Some(vectors) => vectors.tick(),
+                        None => return,
+                    }
                 }
             });
         if let Err(error) = spawned {
