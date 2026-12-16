@@ -3,13 +3,19 @@
 //!
 //! A comment is a line that starts with `#`, or what follows ` #` on a line outside quotes, as YAML
 //! has it. The vault's reader takes the second kind for part of the value, so a value that is
-//! replaced takes such a comment with it. A `#` line inside a block text is text.
+//! replaced takes such a comment with it. A `#` line inside the block text of a key is text, which a
+//! read shows; one inside the block text of a map's member is taken for a comment, since no read
+//! shows it.
+
+use std::collections::{HashMap, HashSet};
 
 use answer_format::whitespace::{is_whitespace, trim};
 use vault_document::Document;
 use vault_document::frontmatter::{
     Line, block_text_end, entry_parts, indentation, is_structural, list_item, unquote,
 };
+
+use crate::work::each;
 
 /// Text a change took out of the frontmatter, and the line of the file it was on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,29 +36,25 @@ struct Comments {
 /// The comments of `before` that `after` holds no more.
 pub fn taken(before: &Document, after: &Document) -> Vec<TakenText> {
     let (old, new) = (Comments::of(before), Comments::of(after));
-    let mut held: Vec<String> = new
-        .written
-        .into_iter()
-        .map(|comment| comment.text)
-        .collect();
-    held.extend(new.quoted);
-    for text in &old.quoted {
-        remove_one(&mut held, text);
+    // How often each text is there.
+    let mut held: HashMap<&str, usize> = HashMap::new();
+    let written = new.written.iter().map(|comment| &comment.text);
+    for text in written.chain(&new.quoted) {
+        *held.entry(text).or_default() += 1;
     }
-    old.written
-        .into_iter()
-        .filter(|comment| !remove_one(&mut held, &comment.text))
-        .collect()
-}
-
-fn remove_one(texts: &mut Vec<String>, text: &str) -> bool {
-    match texts.iter().position(|held| held == text) {
-        Some(at) => {
-            texts.remove(at);
+    let mut remove_one = |text: &str| match held.get_mut(text) {
+        Some(times) if *times > 0 => {
+            *times -= 1;
             true
         }
-        None => false,
+        _ => false,
+    };
+    for text in &old.quoted {
+        remove_one(text);
     }
+    each(old.written)
+        .filter(|comment| !remove_one(&comment.text))
+        .collect()
 }
 
 /// Whether a line of `range`, the lines that go with one key, has a comment.
@@ -75,6 +77,10 @@ impl Comments {
             .get(..document.body_range().start)
             .unwrap_or_default();
         let lines = Line::all(head);
+        let keys: HashSet<usize> = document
+            .written_entries()
+            .map(|(_, range)| range.start)
+            .collect();
         let mut comments = Self::default();
         let mut index = 0;
         while let Some(line) = lines.get(index) {
@@ -91,7 +97,9 @@ impl Comments {
                 None => match entry_parts(line.text) {
                     Some((_, value)) => {
                         let depth = indentation(line.text);
-                        if let Some(end) = block_text_end(&lines, index, depth, value) {
+                        if keys.contains(&line.start)
+                            && let Some(end) = block_text_end(&lines, index, depth, value)
+                        {
                             index = end;
                             continue;
                         }

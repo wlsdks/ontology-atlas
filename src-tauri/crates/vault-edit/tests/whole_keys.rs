@@ -180,6 +180,159 @@ fn a_block_text_stays_as_read_and_is_never_replaced_or_removed() {
     }
 }
 
+/// The reader takes a member of a nested map for one beside it, so a name that comes again hides the
+/// value above it.
+#[test]
+fn a_name_that_comes_again_in_a_nested_map_refuses_the_patch_that_drops_the_first() {
+    let held = "labels:\n  name: Checkout\n  owner:\n    name: Ana\n";
+    for sent in [
+        Setting::Null,
+        Setting::text("none"),
+        members(&[("owner", "")]),
+        members(&[]),
+    ] {
+        assert_refused(held, "labels", sent, 4, "labels: ");
+    }
+    assert_set(
+        held,
+        "labels",
+        members(&[("name", "Ana"), ("owner", ""), ("sent", "x")]),
+        &format!("{held}  sent: x\n"),
+        &[],
+    );
+    // The value that a read shows is the one a patch changes, also under an entry.
+    assert_set(
+        "labels:\n  owner:\n    name: Ana\n  name: Checkout\n",
+        "labels",
+        members(&[("owner", ""), ("name", "Cart")]),
+        "labels:\n  owner:\n    name: Ana\n  name: Cart\n",
+        &[],
+    );
+}
+
+#[test]
+fn a_comment_of_a_removed_member_never_becomes_text_of_the_note_above() {
+    assert_set(
+        "relation_notes:\n  b: |\n    Long reason\n  c: short\n    # ana: ask\n  d: x\n    # bo: ask\n",
+        "relation_notes",
+        members(&[("b", "|")]),
+        "relation_notes:\n  b: |\n    Long reason\n",
+        &[(7, "# ana: ask"), (9, "# bo: ask")],
+    );
+    // Under a member of one line, or one that is written again, it stays.
+    assert_set(
+        "relation_notes:\n  b: |\n    Long reason\n  c: short\n    # ana: ask\n  d: x\n    # bo: ask\n",
+        "relation_notes",
+        members(&[("b", "|"), ("c", "new")]),
+        "relation_notes:\n  b: |\n    Long reason\n  c: new\n    # ana: ask\n    # bo: ask\n",
+        &[],
+    );
+}
+
+/// A read shows `|` for a member under another one, and a line of its text that starts with `#` looks
+/// like a comment of the file: whichever it is, it is given back.
+#[test]
+fn a_marked_line_in_the_text_of_a_nested_member_is_given_back() {
+    let held = "labels:\n  owner:\n    note: |\n      # heading\n";
+    for (sent, after) in [
+        (Setting::Null, ""),
+        (Setting::text("none"), "labels: none\n"),
+    ] {
+        assert_set(held, "labels", sent, after, &[(6, "# heading")]);
+    }
+}
+
+/// With its only member gone the lines that stay read as a list, which is not what was sent.
+#[test]
+fn a_map_whose_lines_would_read_as_a_list_is_refused() {
+    let held = "labels:\n  b: x\n  - \n  __proto__: y\n";
+    let refused = set(held, "labels", members(&[])).expect_err(held);
+    assert!(
+        matches!(refused, EditRefusal::OtherLinesChange { .. }),
+        "{refused}"
+    );
+}
+
+/// A comment under a line that is no member is not the comment of the member above that line.
+#[test]
+fn a_removed_member_takes_no_line_below_it_that_a_read_does_not_show() {
+    assert_set(
+        "labels:\n  b: |\n  c: short\n  stray words\n    # ana: ask\n",
+        "labels",
+        members(&[("b", "|")]),
+        "labels:\n  b: |\n  stray words\n    # ana: ask\n",
+        &[],
+    );
+}
+
+#[test]
+fn a_member_the_patch_leaves_out_is_gone_or_the_patch_is_refused() {
+    // The comment ends the note, so `k` is a member of its own and no text of `b`.
+    assert_refused(
+        "relation_notes:\n  b: |\n  # ana\n    k: v\n  c: x\n",
+        "relation_notes",
+        members(&[("b", "|"), ("c", "x")]),
+        4,
+        "b in relation_notes: ",
+    );
+}
+
+#[test]
+fn an_empty_bullet_is_no_text() {
+    for bullet in ["  - \n", "  -\n"] {
+        assert_set(
+            &format!("relates:\n  - b\n{bullet}"),
+            "relates",
+            names(&["b", "c"]),
+            "relates: [b, c]\n",
+            &[],
+        );
+        assert_set(
+            &format!("relates:\n  # first\n  - b\n{bullet}"),
+            "relates",
+            names(&["b", "c"]),
+            &format!("relates:\n  # first\n  - b\n  - c\n{bullet}"),
+            &[],
+        );
+    }
+    assert_set("relates:\n  - \n  - b\n", "relates", Setting::Null, "", &[]);
+    assert_set(
+        "relates:\n  # none yet\n  - \n",
+        "relates",
+        names(&["b", "c"]),
+        "relates:\n  # none yet\n  - b\n  - c\n  - \n",
+        &[],
+    );
+    assert_set(
+        "tags:\n  # none yet\n  - \n",
+        "tags",
+        names(&["b", "c"]),
+        "tags:\n  - b\n  - c\n  # none yet\n  - \n",
+        &[],
+    );
+    assert_set(
+        "labels:\n  -\n  # c\n",
+        "labels",
+        members(&[("b", "x")]),
+        "labels:\n  -\n  b: x\n  # c\n",
+        &[],
+    );
+    let held = framed("relates:\n  - \n  - b\n  -\n");
+    assert_eq!(unread_text(&Document::from_text(&held)), []);
+}
+
+/// A member keeps its own column: at the column of the first it would be text of the note above.
+#[test]
+fn a_member_is_written_at_the_column_of_the_one_it_replaces() {
+    assert_set(
+        "relation_notes:\n    a: x\n  b: |\n    text\n  c: y\n",
+        "relation_notes",
+        members(&[("a", "x"), ("b", "|"), ("c", "new"), ("d", "z")]),
+        "relation_notes:\n    a: x\n  b: |\n    text\n  c: new\n  d: z\n",
+        &[],
+    );
+}
+
 #[test]
 fn text_a_read_does_not_show_refuses_the_patch() {
     for (held, sent, line, says) in [
@@ -501,8 +654,9 @@ proptest! {
     }
 }
 
-/// The forms a line under a key can have; `W` is a word no other line holds.
-const FORMS: [&str; 12] = [
+/// The forms a line under a key can have; `W` is a word no other line holds, and a name without one
+/// comes again.
+const FORMS: [&str; 23] = [
     "  - W",
     "    - W",
     "- W",
@@ -515,6 +669,17 @@ const FORMS: [&str; 12] = [
     "    # W",
     "  W",
     "",
+    "  m: W",
+    "    m: W",
+    "  n: W",
+    "    n: W",
+    "  n: |",
+    "  n:",
+    "    n: |",
+    "      # W",
+    "  __proto__: W",
+    "  - ",
+    "  -",
 ];
 
 proptest! {
@@ -557,6 +722,21 @@ proptest! {
         let Ok(patched) = patch_frontmatter(&raw, &[KeyChange::set(key, sent.clone())]) else {
             return Ok(());
         };
+        // A patch that answers holds what was sent, and with a note sent as its text the members a read
+        // takes out of that text.
+        let after = Document::from_text(&patched.text).frontmatter().get(key).map(Setting::from);
+        match (&sent, &after) {
+            (Setting::Null, after) => prop_assert_eq!(after, &None, "{}", raw),
+            (Setting::Map(sent), Some(Setting::Map(after))) => {
+                prop_assert_eq!(sent.len(), after.len(), "{}\n{}", raw, patched.text);
+                prop_assert!(sent.iter().all(|member| after.contains(member)), "{raw}\n{}", patched.text);
+            }
+            (Setting::List(sent), Some(Setting::List(after))) => {
+                prop_assert!(sent.iter().all(|name| after.contains(name)), "{raw}\n{}", patched.text);
+                prop_assert!(after.iter().all(|name| sent.contains(name)), "{raw}\n{}", patched.text);
+            }
+            (sent, after) => prop_assert_eq!(&Some((*sent).clone()), after, "{}", raw),
+        }
         let shown = format!("{read:?}");
         for word in words.iter().filter(|word| raw.contains(*word)) {
             let is_said = patched.taken.iter().any(|taken| taken.text.contains(word));

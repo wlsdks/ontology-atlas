@@ -20,6 +20,7 @@
 //! | What moves when a node is renamed, merged or changes kind? | `backlink_rewrite.rs` |
 //! | Is a file reserved for a person? | `reservation.rs` |
 //! | A file read for editing | `source_document.rs` |
+//! | How is the work of a change counted? | `work.rs` |
 
 mod backlink_rewrite;
 mod comments;
@@ -36,6 +37,7 @@ mod setting;
 mod source_document;
 mod unread_text;
 mod value_edit;
+mod work;
 
 pub use backlink_rewrite::{
     KeptEntry, Redirect, RedirectPlan, RedirectRefusal, ReferrerUpdate, RemovedNote, Rewrite,

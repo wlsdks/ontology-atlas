@@ -7,6 +7,7 @@
 //! at all (a block text in a map, words under an item, a list where the reader finds a text) is
 //! never dropped: the patch is refused and says the line.
 
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
 
 use answer_format::whitespace::trim;
@@ -18,12 +19,16 @@ use vault_document::schema::GRAPH_ARRAY_KEYS;
 
 use crate::comments::{self, TakenText};
 use crate::document_edit::{EditRefusal, KeyChange, apply, framed};
-use crate::held_value::{BlockEntry, HeldNote, HeldValue, Written, has_text_under_its_name};
+use crate::held_value::{
+    BlockEntry, HeldNote, HeldValue, NoteLines, Written, has_text_under_its_name,
+};
 use crate::serialized_frontmatter::{entry_text, flow_value, key_text};
 use crate::setting::Setting;
+use crate::unread_text::{member_lines, shown_lines};
 use crate::value_edit::{
     Emptied, Kept, LineEdit, edit_list, emptied, only_changing, with_edits, with_key_line,
 };
+use crate::work::each;
 
 /// A file after a patch of its keys.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,7 +70,8 @@ pub fn patch_frontmatter(
             continue;
         };
         let older = lines_of_older_values(&before, key);
-        taken.retain(|comment| older.iter().all(|held| held.line != comment.line));
+        let given: HashSet<usize> = each(&older).map(|held| held.line).collect();
+        taken.retain(|comment| !given.contains(&comment.line));
         taken.extend(older);
     }
     taken.sort_by_key(|held| held.line);
@@ -158,7 +164,7 @@ impl KeyPatch<'_> {
                 self.list(&document, &held, entries, items)?
             }
             (Written::BlockMap(entries), Setting::Map(members)) => {
-                self.map(&document, &held, entries, members, read.as_ref())?
+                self.map(&document, &held, entries, members)?
             }
             (Written::FlowMap(written), Setting::Map(members)) if unread.is_some() => {
                 self.flow_map(&held, written, members, read.as_ref())?
@@ -222,11 +228,11 @@ impl KeyPatch<'_> {
             what: format!("{key}: holds text that a read does not show"),
             instead: leave_out(),
         };
-        let no_item = |entries: &[BlockEntry]| {
-            under
-                .iter()
-                .filter(|line| is_structural(line.text))
-                .find(|line| entries.iter().all(|entry| entry.line.start != line.start))
+        let value = document.frontmatter().get(key);
+        let first_not_shown = || {
+            let shown: HashSet<usize> = shown_lines(document, value, held).into_iter().collect();
+            each(under)
+                .find(|line| is_structural(line.text) && !shown.contains(&line.start))
                 .map(|line| no_entry(line.start))
         };
         let more_under = |from: usize| {
@@ -244,23 +250,15 @@ impl KeyPatch<'_> {
                 .iter()
                 .find(|entry| entry.has_lines_under)
                 .map(|entry| self.words_under(entry))
-                .or_else(|| no_item(entries)),
-            Written::BlockMap(entries) => entries
-                .iter()
-                .find_map(|entry| {
-                    if let Some(text) = self.block_text(document, entry) {
-                        return Some(text);
-                    }
-                    (!is_shown(entry, entries, read)).then(|| no_entry(entry.line.start))
-                })
-                .or_else(|| {
-                    under
-                        .iter()
-                        .find(|line| is_structural(line.text) && entry_parts(line.text).is_none())
-                        .map(|line| no_entry(line.start))
-                }),
+                .or_else(first_not_shown),
+            Written::BlockMap(entries) => {
+                let read_at = member_lines(value, under);
+                each(entries)
+                    .find_map(|entry| self.block_text(document, entry, &read_at))
+                    .or_else(first_not_shown)
+            }
             Written::FlowMap(members) => {
-                let shown = member_count(read);
+                let shown = members_of(read).len();
                 let is_whole = members.len() <= shown;
                 if is_whole {
                     more_under(1)
@@ -292,11 +290,15 @@ impl KeyPatch<'_> {
         }
     }
 
-    fn block_text(&self, document: &Document, entry: &BlockEntry) -> Option<Unread> {
+    fn block_text(
+        &self,
+        document: &Document,
+        entry: &BlockEntry,
+        read_at: &HashMap<String, usize>,
+    ) -> Option<Unread> {
         has_text_under_its_name(document, entry).then(|| {
             let shown = answer_format::json::quote(&entry.value);
-            let mut beside = self.names_under(entry);
-            beside.dedup();
+            let beside = self.names_under(entry, read_at);
             let as_read = if beside.is_empty() {
                 String::new()
             } else {
@@ -329,16 +331,16 @@ impl KeyPatch<'_> {
             })
             .filter(|name| !name.is_empty())
             .collect();
-        if let Some(entry) = entries
-            .iter()
-            .find(|entry| entry.has_lines_under && !wanted.contains(&entry.name))
+        let wanted_names: HashSet<&str> = wanted.iter().map(String::as_str).collect();
+        if let Some(entry) = each(entries)
+            .find(|entry| entry.has_lines_under && !wanted_names.contains(entry.name.as_str()))
         {
             return Err(self.refused(held, self.words_under(entry)));
         }
         let is_set = GRAPH_ARRAY_KEYS.contains(&self.key);
         let after = if is_set {
             let keep = |name: &str| {
-                if wanted.iter().any(|wanted| wanted == name) {
+                if wanted_names.contains(name) {
                     Kept::Same
                 } else {
                     Kept::Gone
@@ -384,30 +386,30 @@ impl KeyPatch<'_> {
         wanted: &[String],
     ) -> Result<String, EditRefusal> {
         let piece = |range: Range<usize>| self.text.get(range).unwrap_or_default();
-        let mut free: Vec<Option<&BlockEntry>> = entries.iter().map(Some).collect();
-        let order: Vec<Result<usize, &String>> = wanted
-            .iter()
+        // The places of each name that no name sent has taken yet.
+        let mut free: HashMap<&str, VecDeque<usize>> = HashMap::new();
+        for (at, entry) in each(entries.iter().enumerate()) {
+            free.entry(&entry.name).or_default().push_back(at);
+        }
+        let order: Vec<Result<usize, &String>> = each(wanted)
             .map(|name| {
-                let at = free
-                    .iter()
-                    .position(|entry| entry.is_some_and(|entry| entry.name == *name))
-                    .ok_or(name)?;
-                if let Some(entry) = free.get_mut(at) {
-                    *entry = None;
-                }
-                Ok(at)
+                let places = free.get_mut(name.as_str());
+                places.and_then(VecDeque::pop_front).ok_or(name)
             })
             .collect();
-        if let Some(entry) = free.iter().flatten().find(|entry| entry.has_lines_under) {
+        let goes: HashSet<usize> = free.into_values().flatten().collect();
+        if let Some((_, entry)) = each(entries.iter().enumerate())
+            .find(|(at, entry)| entry.has_lines_under && goes.contains(at))
+        {
             return Err(self.refused(held, self.words_under(entry)));
         }
         let mut above: Vec<String> = Vec::with_capacity(entries.len());
         let mut carried = String::new();
         let mut cursor = held.key_line.end;
-        for (entry, left) in entries.iter().zip(&free) {
+        for (at, entry) in each(entries.iter().enumerate()) {
             carried.push_str(piece(cursor..entry.line.start));
             cursor = entry.end;
-            if left.is_some() {
+            if goes.contains(&at) {
                 carried.push_str(piece(entry.line.end..entry.end));
                 above.push(String::new());
             } else {
@@ -415,10 +417,9 @@ impl KeyPatch<'_> {
             }
         }
         carried.push_str(piece(cursor..held.lines.end));
-        let first = entries
-            .first()
-            .map_or("", |entry| piece(entry.line.clone()));
+        let first = piece(held.first_entry_line(self.text));
         let mark = first.split('-').next().unwrap_or_default();
+        let ending = document.line_ending();
         let mut under = String::new();
         for place in order {
             match place {
@@ -431,7 +432,6 @@ impl KeyPatch<'_> {
                     );
                 }
                 Err(name) => {
-                    let ending = document.line_ending();
                     let item = flow_value(&Setting::text(name));
                     under.push_str(&format!("{mark}- {item}{ending}"));
                 }
@@ -452,56 +452,60 @@ impl KeyPatch<'_> {
         })
     }
 
-    /// The block map set to `members`, each on its own line; a new one comes last.
+    /// The block map set to `members`, each on its own line; a new one comes last. A line whose value a
+    /// read does not give (a name that comes again below) stays, beside the one that it does.
     fn map(
         &self,
         document: &Document,
         held: &HeldValue,
         entries: &[BlockEntry],
         members: &[(String, Setting)],
-        read: Option<&Setting>,
     ) -> Result<String, EditRefusal> {
         let ending = document.line_ending();
-        let wanted = |name: &str| value_of(members, name);
-        let is_as_read = |name: &str| {
-            wanted(name).is_some() && wanted(name) == read.and_then(|read| read.member(name))
+        let value = document.frontmatter().get(self.key);
+        let read = value.map(Setting::from);
+        let (read, sent) = (by_name(members_of(read.as_ref())), by_name(members));
+        let is_as_read = |name: &str| sent.contains_key(name) && sent.get(name) == read.get(name);
+        let written = self.text.get(held.lines.clone()).unwrap_or_default();
+        let lines_under = Line::all_from(written, held.lines.start);
+        let read_at = member_lines(value, lines_under.get(1..).unwrap_or_default());
+        let line_like = |line: &Range<usize>, name: &str, value: &Setting| {
+            let line = self.text.get(line.clone()).unwrap_or_default();
+            let column = line.len() - line.trim_start().len();
+            let column = line.get(..column).unwrap_or_default();
+            format!("{column}{}{ending}", member_line(name, value))
         };
-        let mark = entries.first().map_or("", |entry| {
-            let line = self.text.get(entry.line.clone()).unwrap_or_default();
-            let depth = line.len() - line.trim_start().len();
-            line.get(..depth).unwrap_or_default()
-        });
         let mut lines = Vec::new();
-        let mut named: Vec<String> = Vec::new();
+        let mut named: HashSet<String> = HashSet::new();
         let mut expected: Vec<(String, Setting)> = Vec::new();
         let mut left = 0;
-        for entry in entries {
-            let under = self.names_under(entry);
-            named.push(entry.name.clone());
+        // Whether a line put after the last entry that stays would be text of a note.
+        let mut is_under_text = false;
+        for entry in each(entries) {
+            let under = self.names_under(entry, &read_at);
+            named.insert(entry.name.clone());
             named.extend(under.iter().cloned());
-            if !is_shown(entry, entries, read) {
-                let is_older = read.and_then(|read| read.member(&entry.name)).is_some();
-                if is_older && wanted(&entry.name).is_none() {
+            if read_at.get(&entry.name) != Some(&entry.line.start) {
+                if read_at.contains_key(&entry.name) && !sent.contains_key(entry.name.as_str()) {
                     return Err(
                         self.refused(held, self.written_twice(&entry.name, entry.line.start))
                     );
                 }
                 left += 1;
+                is_under_text = is_block_indicator(&entry.value);
                 continue;
             }
             let stays = is_as_read(&entry.name) && under.iter().all(|name| is_as_read(name));
-            let block = self.block_text(document, entry);
-            let is_its_text = block.is_some()
-                && wanted(&entry.name).and_then(Setting::as_text)
-                    == Some(HeldNote::of_entry(document, entry).text.as_str())
-                && under
-                    .iter()
-                    .all(|name| wanted(name).is_none() || is_as_read(name));
-            if stays || is_its_text {
+            let block = self.block_text(document, entry, &read_at);
+            if stays
+                || (block.is_some()
+                    && self.is_its_text(document, entry, &sent, &under, &is_as_read))
+            {
                 left += 1;
+                is_under_text = is_block_indicator(&entry.value);
                 for name in std::iter::once(&entry.name).chain(&under) {
-                    if let Some(value) = read.and_then(|read| read.member(name)) {
-                        expected.push((name.clone(), value.clone()));
+                    if let Some(value) = read.get(name.as_str()) {
+                        expected.push((name.clone(), (*value).clone()));
                     }
                 }
                 continue;
@@ -522,21 +526,37 @@ impl KeyPatch<'_> {
                     },
                 ));
             }
-            let text = wanted(&entry.name).map_or_else(String::new, |value| {
-                left += 1;
-                format!("{mark}{}{ending}", member_line(&entry.name, value))
-            });
-            lines.push(LineEdit {
-                range: entry.line.clone(),
-                text,
+            lines.push(match sent.get(entry.name.as_str()) {
+                Some(value) => {
+                    left += 1;
+                    is_under_text = false;
+                    LineEdit {
+                        range: entry.line.clone(),
+                        text: line_like(&entry.line, &entry.name, value),
+                    }
+                }
+                None => LineEdit {
+                    range: entry.line.start..if is_under_text {
+                        entry.end
+                    } else {
+                        entry.line.end
+                    },
+                    text: String::new(),
+                },
             });
         }
-        let at = entries.last().map_or(held.key_line.end, |entry| entry.end);
-        for (name, value) in members.iter().filter(|(name, _)| !named.contains(name)) {
+        let (last, at) = entries.last().map_or_else(
+            || {
+                let first = held.first_entry_line(self.text);
+                (first.clone(), first.end)
+            },
+            |entry| (entry.line.clone(), entry.end),
+        );
+        for (name, value) in each(members).filter(|(name, _)| !named.contains(name)) {
             left += 1;
             lines.push(LineEdit {
                 range: at..at,
-                text: format!("{mark}{}{ending}", member_line(name, value)),
+                text: line_like(&last, name, value),
             });
         }
         let edited = with_edits(self.text, lines);
@@ -545,14 +565,34 @@ impl KeyPatch<'_> {
         } else {
             edited
         };
+        let settled: HashSet<String> = expected.iter().map(|(name, _)| name.clone()).collect();
         expected.extend(
-            members
-                .iter()
-                .filter(|(name, _)| value_of(&expected, name).is_none())
-                .cloned()
-                .collect::<Vec<_>>(),
+            each(members)
+                .filter(|(name, _)| !settled.contains(name))
+                .cloned(),
         );
         self.when(self.reads_members(&after, &expected), after)
+    }
+
+    /// Whether the text sent for `entry` is the whole of its note, with the members a read takes out
+    /// of that text left out or as read.
+    fn is_its_text(
+        &self,
+        document: &Document,
+        entry: &BlockEntry,
+        sent: &HashMap<&str, &Setting>,
+        under: &[String],
+        is_as_read: &dyn Fn(&str) -> bool,
+    ) -> bool {
+        let note = HeldNote::of_entry(document, entry);
+        note.lines == NoteLines::Block
+            && sent
+                .get(entry.name.as_str())
+                .and_then(|value| value.as_text())
+                == Some(note.text.as_str())
+            && under
+                .iter()
+                .all(|name| !sent.contains_key(name.as_str()) || is_as_read(name))
     }
 
     /// The `{ name: value }` line set to `members`, with what it holds beside its members last.
@@ -563,23 +603,20 @@ impl KeyPatch<'_> {
         members: &[(String, Setting)],
         read: Option<&Setting>,
     ) -> Result<String, EditRefusal> {
-        let mut next: Vec<String> = members
-            .iter()
+        let mut next: Vec<String> = each(members)
             .map(|(name, value)| member_line(name, value))
             .collect();
-        for member in written {
+        let read = by_name(members_of(read));
+        let mut seen: HashSet<String> = HashSet::new();
+        for member in each(written) {
             let name = entry_parts(member).map(|(name, _)| name);
-            match name.filter(|name| read.and_then(|read| read.member(name)).is_some()) {
+            match name.filter(|name| read.contains_key(name.as_str())) {
                 None => next.push(member.clone()),
+                Some(name) if seen.contains(&name) => {
+                    return Err(self.refused(held, self.written_twice(&name, held.lines.start)));
+                }
                 Some(name) => {
-                    let times = written
-                        .iter()
-                        .filter_map(|other| entry_parts(other))
-                        .filter(|(other, _)| *other == name)
-                        .count();
-                    if times > 1 {
-                        return Err(self.refused(held, self.written_twice(&name, held.lines.start)));
-                    }
+                    seen.insert(name);
                 }
             }
         }
@@ -595,10 +632,11 @@ impl KeyPatch<'_> {
     fn reads_members(&self, after: &str, expected: &[(String, Setting)]) -> bool {
         let document = Document::from_text(after);
         let read = document.frontmatter().get(self.key).map(Setting::from);
-        member_count(read.as_ref()) == expected.len()
-            && expected.iter().all(|(name, value)| {
-                read.as_ref().and_then(|read| read.member(name)) == Some(value)
-            })
+        let is_map = matches!(read, Some(Setting::Map(_)));
+        let read = by_name(members_of(read.as_ref()));
+        is_map
+            && read.len() == expected.len()
+            && each(expected).all(|(name, value)| read.get(name.as_str()) == Some(&value))
     }
 
     fn written_twice(&self, name: &str, at: usize) -> Unread {
@@ -612,29 +650,29 @@ impl KeyPatch<'_> {
         }
     }
 
-    /// The members the reader finds on the lines under `entry`, which it takes for members beside it.
-    fn names_under(&self, entry: &BlockEntry) -> Vec<String> {
+    /// The members a read gives from the lines under `entry`, as if they were beside it; `read_at` is
+    /// where each member of the map is read.
+    fn names_under(&self, entry: &BlockEntry, read_at: &HashMap<String, usize>) -> Vec<String> {
         let under = self.text.get(entry.line.end..entry.end).unwrap_or_default();
-        Line::all(under)
-            .iter()
+        Line::each_from(under, entry.line.end)
             .filter(|line| is_structural(line.text))
-            .filter_map(|line| entry_parts(line.text))
+            .filter_map(|line| Some((entry_parts(line.text)?.0, line.start)))
+            .filter(|(name, start)| read_at.get(name) == Some(start))
             .map(|(name, _)| name)
             .collect()
     }
 }
 
-fn value_of<'a>(members: &'a [(String, Setting)], name: &str) -> Option<&'a Setting> {
-    members
-        .iter()
-        .find(|(held, _)| held == name)
-        .map(|(_, value)| value)
+fn by_name(members: &[(String, Setting)]) -> HashMap<&str, &Setting> {
+    each(members)
+        .map(|(name, value)| (name.as_str(), value))
+        .collect()
 }
 
-fn member_count(read: Option<&Setting>) -> usize {
+fn members_of(read: Option<&Setting>) -> &[(String, Setting)] {
     match read {
-        Some(Setting::Map(members)) => members.len(),
-        _ => 0,
+        Some(Setting::Map(members)) => members,
+        _ => &[],
     }
 }
 
@@ -644,11 +682,4 @@ fn member_line(name: &str, value: &Setting) -> String {
 
 fn is_one_line(setting: &Setting) -> bool {
     entry_text("key", setting, "\n").is_some_and(|text| !text.contains('\n'))
-}
-
-/// Whether the value a read gives for the name of `entry` is the one on its line: the reader refuses
-/// some names, and gives the last of two members of one name.
-fn is_shown(entry: &BlockEntry, entries: &[BlockEntry], read: Option<&Setting>) -> bool {
-    let last = entries.iter().rfind(|other| other.name == entry.name);
-    last == Some(entry) && read.and_then(|read| read.member(&entry.name)).is_some()
 }

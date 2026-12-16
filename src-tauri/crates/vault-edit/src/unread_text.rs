@@ -4,6 +4,7 @@
 //! the value. One pass over the lines of each key.
 
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 use answer_format::whitespace::trim;
 use vault_document::Document;
@@ -12,7 +13,8 @@ use vault_document::frontmatter::{
 };
 
 use crate::comments::TakenText;
-use crate::held_value::{BlockEntry, HeldValue, Written, has_text_under_its_name};
+use crate::held_value::{BlockEntry, HeldValue, Written, has_text_under_its_name, is_empty_bullet};
+use crate::work::each;
 
 /// Every line of the frontmatter that holds such text, in order; a comment without the space before
 /// it, any other line as written.
@@ -23,11 +25,23 @@ pub fn unread_text(document: &Document) -> Vec<TakenText> {
         .unwrap_or_default();
     let lines = Line::all(head);
     let between_fences = 1..lines.len().saturating_sub(1);
+    // A key written again has its last lines here, which are the ones read.
+    let mut written: HashMap<&str, Range<usize>> = HashMap::new();
+    let mut repeated: HashSet<&str> = HashSet::new();
+    for (key, range) in document.written_entries() {
+        if written.insert(key, range).is_some() {
+            repeated.insert(key);
+        }
+    }
     let shown: HashSet<usize> = document
         .frontmatter()
-        .keys()
-        .filter_map(|key| HeldValue::of(document, key).map(|held| (key, held)))
-        .flat_map(|(key, held)| shown_lines(document, key, &held))
+        .iter()
+        .filter_map(|(key, value)| {
+            let range = written.remove(key.as_str())?;
+            let held = HeldValue::at(document, range, repeated.contains(key.as_str()))?;
+            Some(shown_lines(document, Some(value), &held))
+        })
+        .flatten()
         .collect();
     lines
         .iter()
@@ -45,22 +59,37 @@ pub fn unread_text(document: &Document) -> Vec<TakenText> {
         .collect()
 }
 
-/// Where each line of `key` that a read gives whole starts.
-fn shown_lines(document: &Document, key: &str, held: &HeldValue) -> Vec<usize> {
+/// Where each line of a key that a read gives whole starts, and each bullet with nothing after it,
+/// which has nothing to give; `value` is what the read gives.
+pub(crate) fn shown_lines(
+    document: &Document,
+    value: Option<&Value>,
+    held: &HeldValue,
+) -> Vec<usize> {
     let key_line = held.key_line.start;
     let written = document.raw().get(held.lines.clone()).unwrap_or_default();
     let lines = Line::all_from(written, held.lines.start);
     let under = lines.get(1..).unwrap_or_default();
+    let empty_bullets = each(under)
+        .filter(|line| is_empty_bullet(line.text))
+        .map(|line| line.start);
     match &held.written {
         Written::Blank | Written::FlowList => vec![key_line],
         Written::BlockList(entries) => std::iter::once(key_line)
-            .chain(entries.iter().map(|entry| entry.line.start))
+            .chain(each(entries).map(|entry| entry.line.start))
+            .chain(empty_bullets)
             .collect(),
         Written::BlockMap(entries) => std::iter::once(key_line)
-            .chain(shown_members(document, key, entries, under))
+            .chain(outside_texts(
+                document,
+                entries,
+                member_lines(value, under)
+                    .into_values()
+                    .chain(empty_bullets),
+            ))
             .collect(),
         Written::FlowMap(members) => {
-            let read = read_members(document, key).len();
+            let read = value.and_then(Value::as_map).map_or(0, |read| read.len());
             if members.len() <= read {
                 vec![key_line]
             } else {
@@ -68,9 +97,9 @@ fn shown_lines(document: &Document, key: &str, held: &HeldValue) -> Vec<usize> {
             }
         }
         Written::Scalar => {
-            let value = lines.first().and_then(|line| entry_parts(line.text));
+            let entry = lines.first().and_then(|line| entry_parts(line.text));
             let depth = indentation(&held.indentation);
-            let end = value
+            let end = entry
                 .and_then(|(_, value)| block_text_end(&lines, 1, depth, value))
                 .unwrap_or(1);
             lines.iter().take(end).map(|line| line.start).collect()
@@ -78,39 +107,38 @@ fn shown_lines(document: &Document, key: &str, held: &HeldValue) -> Vec<usize> {
     }
 }
 
-fn read_members<'a>(document: &'a Document, key: &str) -> HashSet<&'a str> {
-    match document.frontmatter().get(key) {
-        Some(Value::Map(members)) => members.keys().map(String::as_str).collect(),
-        _ => HashSet::new(),
-    }
+/// Where the line starts that a read gives the value of each member from: the last one of its name,
+/// also one that is written under another member.
+pub(crate) fn member_lines(value: Option<&Value>, under: &[Line<'_>]) -> HashMap<String, usize> {
+    let Some(read) = value.and_then(Value::as_map) else {
+        return HashMap::new();
+    };
+    each(under)
+        .filter(|line| is_structural(line.text))
+        .filter_map(|line| Some((entry_parts(line.text)?.0, line.start)))
+        .filter(|(name, _)| read.contains_key(name))
+        .collect()
 }
 
-/// The lines of a block map whose member a read gives. A member with a text of several lines is
-/// given back whole, also the lines of it that a read takes for members of their own.
-fn shown_members(
+/// Those of `lines` that are in no text of several lines: such a text is given back whole, also the
+/// lines of it that a read takes for members of their own.
+fn outside_texts(
     document: &Document,
-    key: &str,
     entries: &[BlockEntry],
-    under: &[Line<'_>],
+    lines: impl Iterator<Item = usize>,
 ) -> Vec<usize> {
-    let mut last: HashMap<String, usize> = HashMap::new();
-    for line in under.iter().filter(|line| is_structural(line.text)) {
-        if let Some((name, _)) = entry_parts(line.text) {
-            last.insert(name, line.start);
-        }
-    }
-    let texts: Vec<&BlockEntry> = entries
-        .iter()
+    // In the order of their lines, and none inside another.
+    let texts: Vec<Range<usize>> = each(entries)
         .filter(|entry| has_text_under_its_name(document, entry))
+        .map(|entry| entry.line.start..entry.end)
         .collect();
-    let read = read_members(document, key);
-    last.into_iter()
-        .filter(|(name, _)| read.contains(name.as_str()))
-        .map(|(_, start)| start)
+    lines
         .filter(|start| {
-            !texts
-                .iter()
-                .any(|entry| (entry.line.start..entry.end).contains(start))
+            let above = texts.partition_point(|text| text.start <= *start);
+            !above
+                .checked_sub(1)
+                .and_then(|at| texts.get(at))
+                .is_some_and(|text| text.contains(start))
         })
         .collect()
 }
