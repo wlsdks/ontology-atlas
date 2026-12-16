@@ -72,7 +72,7 @@ test.describe("the Overview reads as a map of the project", () => {
     await page.addInitScript(() => {
       const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: unknown): Promise<unknown> } }).__TAURI_INTERNALS__;
       const invoke = internals.invoke.bind(internals);
-      internals.invoke = (command, args) => (command === "git_paths_last_change" ? new Promise(() => {}) : invoke(command, args));
+      internals.invoke = (command, args) => (command === "git_dates_since" ? new Promise(() => {}) : invoke(command, args));
     });
     await mountDesktopVault(page, "ko");
     await page.goto(PROJECT_PAGE);

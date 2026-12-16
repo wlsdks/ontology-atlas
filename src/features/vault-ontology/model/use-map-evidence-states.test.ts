@@ -1,11 +1,12 @@
 import { act, renderHook } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
+import { createFakeGitDates, pathsAskedToDate, type FakeGitDates } from "@/tests/helpers/fake-git-dates";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { resetSharedEvidenceWalk, useMapEvidenceStates } from "./use-map-evidence-states";
 
 const git = vi.hoisted(() => ({
-  walk: vi.fn(),
+  since: vi.fn(),
   texts: vi.fn(),
   root: "/vault",
   docs: [] as { slug: string; frontmatter: Record<string, unknown> }[],
@@ -41,19 +42,8 @@ vi.mock("@/shared/lib/git/evidence-states", async (importOriginal) => {
     },
   };
 });
-const verdict = vi.hoisted(() => ({ judged: 0 }));
-vi.mock("@/shared/lib/git/evidence-verdict.mjs", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/shared/lib/git/evidence-verdict.mjs")>();
-  return {
-    ...actual,
-    unchangedEvidencePairs: (...args: Parameters<typeof actual.unchangedEvidencePairs>) => {
-      verdict.judged += args[0].length;
-      return actual.unchangedEvidencePairs(...args);
-    },
-  };
-});
 vi.mock("@/shared/lib/git/tauri-git", () => ({
-  gitPathsLastChange: git.walk,
+  gitDatesSince: git.since,
   gitEvidenceTextPairs: git.texts,
 }));
 
@@ -78,14 +68,25 @@ const WALK = [
   { path: "src/list.ts", exists: true, isDir: false, lastChangedAt: DOC_TIME },
 ];
 
+type Change = (typeof WALK)[number] & { lastCommit?: string };
+let repository: FakeGitDates;
+/** What the history and the working tree answer from now on, under a history of its own name. */
+function commit(changes: readonly Change[]): void {
+  repository.history = `h${Number(repository.history?.slice(1) ?? 0) + 1}`;
+  repository.documents = new Map(changes.filter((change) => change.path.endsWith(".md")).map((change) => [change.path, change]));
+  repository.code = new Map(changes.filter((change) => !change.path.endsWith(".md")).map((change) => [change.path, change]));
+}
+
 beforeEach(() => {
   resetSharedEvidenceWalk();
   git.root = "/vault";
   git.builds = 0;
   git.docs = DOCS;
   git.vault = { status: "ready", handle: { name: "vault" }, manifest: { get docs() { return git.docs; } }, lastLoadedAt: 1 };
-  git.walk.mockReset();
-  git.walk.mockResolvedValue(WALK);
+  repository = createFakeGitDates();
+  commit(WALK);
+  git.since.mockReset();
+  git.since.mockImplementation(repository.since);
   git.texts.mockReset();
   git.texts.mockResolvedValue([]);
 });
@@ -95,7 +96,7 @@ describe("useMapEvidenceStates", () => {
   const COMMITTED_WALK = WALK.map((row) => (row.path === "capabilities/pay.md" ? { ...row, lastCommit: PAY_COMMIT } : row));
 
   it("keeps a capability current when its moved file changed only in comments since its document", async () => {
-    git.walk.mockResolvedValue(COMMITTED_WALK);
+    commit(COMMITTED_WALK);
     git.texts.mockResolvedValue([
       { path: "src/pay.ts", commit: PAY_COMMIT, before: "// old\nexport const pay = 1;\n", after: "// new\nexport const pay = 1;\n" },
     ]);
@@ -106,7 +107,7 @@ describe("useMapEvidenceStates", () => {
   });
 
   it("keeps it stale when the code changed or the old file could not be read", async () => {
-    git.walk.mockResolvedValue(COMMITTED_WALK);
+    commit(COMMITTED_WALK);
     git.texts
       .mockResolvedValueOnce([{ path: "src/pay.ts", commit: PAY_COMMIT, before: "export const pay = 1;\n", after: "export const pay = 2;\n" }])
       .mockRejectedValueOnce(new Error("git-not-runnable"));
@@ -127,7 +128,7 @@ describe("useMapEvidenceStates", () => {
       { slug: "capabilities/many", frontmatter: { kind: "capability", elements: elements.map((element) => element.slug) } },
       ...elements,
     ];
-    git.walk.mockResolvedValue([
+    commit([
       { path: "capabilities/many.md", exists: true, isDir: false, lastChangedAt: DOC_TIME, lastCommit: PAY_COMMIT },
       ...files.map((path) => ({ path, exists: true, isDir: false, lastChangedAt: CODE_TIME })),
     ]);
@@ -148,26 +149,125 @@ describe("useMapEvidenceStates", () => {
     expect(changed.result.current.states.get("capability:many")).toBe("stale");
   });
 
-  it("reuses a pair's verdict while its working file is unchanged, and judges again when it changes", async () => {
-    git.walk.mockResolvedValue(COMMITTED_WALK);
+  it("reads a moved file's text again only when the file is written", async () => {
+    commit(COMMITTED_WALK);
     const reading = (after: string) => [{ path: "src/pay.ts", commit: PAY_COMMIT, before: "export const pay = 1;\n", after }];
     git.texts.mockResolvedValue(reading("// a\nexport const pay = 1;\n"));
-    const first = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
-    await waitFor(() => expect(first.result.current.states.get("capability:pay")).toBe("current"));
-    const judged = verdict.judged;
+    const map = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
+    await waitFor(() => expect(map.result.current.states.get("capability:pay")).toBe("current"));
+    const save = async (loadedAt: number) => {
+      const asks = repository.asks.length;
+      git.vault = { ...(git.vault as object), lastLoadedAt: loadedAt };
+      map.rerender();
+      await waitFor(() => expect(repository.asks.length).toBeGreaterThan(asks));
+      await act(async () => {});
+    };
 
-    // A new folder load walks again; the same working text is not normalized again.
-    git.vault = { ...(git.vault as object), lastLoadedAt: 2 };
-    first.rerender();
+    await save(2);
+    expect(git.texts).toHaveBeenCalledTimes(1);
+
+    // Written a moment ago: an equal stamp would prove nothing yet, so every save compares it.
+    repository.stamps.set("src/pay.ts", null);
+    await save(3);
     await waitFor(() => expect(git.texts).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(first.result.current.states.get("capability:pay")).toBe("current"));
-    expect(verdict.judged).toBe(judged);
+    await save(4);
+    await waitFor(() => expect(git.texts).toHaveBeenCalledTimes(3));
 
+    repository.stamps.set("src/pay.ts", "v2");
     git.texts.mockResolvedValue(reading("export const pay = 2;\n"));
-    git.vault = { ...(git.vault as object), lastLoadedAt: 3 };
-    first.rerender();
-    await waitFor(() => expect(first.result.current.states.get("capability:pay")).toBe("stale"));
-    expect(verdict.judged).toBe(judged + 1);
+    await save(5);
+    await waitFor(() => expect(map.result.current.states.get("capability:pay")).toBe("stale"));
+    await save(6);
+    expect(git.texts).toHaveBeenCalledTimes(4);
+    expect(pathsAskedToDate(repository)).toHaveLength(WALK.length);
+  });
+
+  it("reads a verdict again after history moved, since what a commit holds may read differently", async () => {
+    commit(COMMITTED_WALK);
+    git.texts.mockResolvedValue([{ path: "src/pay.ts", commit: PAY_COMMIT, before: "export const pay = 1;\n", after: "// a\nexport const pay = 1;\n" }]);
+    const map = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
+    await waitFor(() => expect(map.result.current.states.get("capability:pay")).toBe("current"));
+    commit(COMMITTED_WALK);
+    git.texts.mockResolvedValue([{ path: "src/pay.ts", commit: PAY_COMMIT, before: "export const pay = 2;\n", after: "// a\nexport const pay = 1;\n" }]);
+    act(() => void window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(map.result.current.states.get("capability:pay")).toBe("stale"));
+  });
+
+  it("asks Git to date nothing after a save and keeps the evidence object while its answer is equal", async () => {
+    const map = renderHook(() => useMapEvidenceStates({ nodes: NODES.map((each) => ({ ...each })), enabled: true }));
+    await waitFor(() => expect(map.result.current.availability).toBe("measured"));
+    const first = map.result.current;
+    for (const loadedAt of [2, 3, 4]) {
+      repository.asks.length = 0;
+      git.docs = DOCS.map((each) => ({ ...each }));
+      git.vault = { ...(git.vault as object), lastLoadedAt: loadedAt };
+      map.rerender();
+      await waitFor(() => expect(repository.asks).toHaveLength(1));
+      await act(async () => {});
+      expect(pathsAskedToDate(repository)).toEqual([]);
+      expect(map.result.current).toBe(first);
+    }
+    // A commit that touched none of these files reads everything again and changes nothing shown.
+    commit(WALK);
+    act(() => void window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(pathsAskedToDate(repository)).toHaveLength(WALK.length));
+    await act(async () => {});
+    expect(map.result.current).toBe(first);
+  });
+
+  it("shows a cited file deleted on disk although history did not move", async () => {
+    const map = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
+    await waitFor(() => expect(map.result.current.states.get("capability:list")).toBe("current"));
+    repository.code.set("src/list.ts", { path: "src/list.ts", exists: false, isDir: false, lastChangedAt: DOC_TIME });
+    repository.stamps.set("src/list.ts", "gone");
+    repository.asks.length = 0;
+    git.vault = { ...(git.vault as object), lastLoadedAt: 2 };
+    map.rerender();
+    await waitFor(() => expect(map.result.current.stalePaths.get("capability:list")?.gone).toBe(true));
+    expect(pathsAskedToDate(repository)).toEqual([]);
+  });
+
+  it("asks once more after a walk for the saves made while it ran", async () => {
+    const held: (() => void)[] = [];
+    git.since.mockImplementation((root, ask) => new Promise((resolve) => held.push(() => resolve(repository.since(root, ask)))));
+    const map = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
+    await waitFor(() => expect(held).toHaveLength(1));
+    for (const loadedAt of [2, 3, 4]) {
+      git.vault = { ...(git.vault as object), lastLoadedAt: loadedAt };
+      map.rerender();
+    }
+    await act(async () => held[0]!());
+    await waitFor(() => expect(held).toHaveLength(2));
+    // The last of those saves came with a commit, which the running walk could not know.
+    commit(WALK.map((row) => (row.path === "src/list.ts" ? { ...row, lastChangedAt: "2026-11-20T00:00:00Z" } : row)));
+    git.since.mockImplementation(repository.since);
+    await act(async () => held[1]!());
+    await waitFor(() => expect(map.result.current.states.get("capability:list")).toBe("stale"));
+  });
+
+  it("never shows dates read while history kept moving", async () => {
+    const map = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
+    await waitFor(() => expect(map.result.current.states.get("capability:list")).toBe("current"));
+    const shown = map.result.current;
+    git.since.mockResolvedValue({ history: null, reset: true, rows: [] });
+    git.since.mockClear();
+    git.vault = { ...(git.vault as object), lastLoadedAt: 2 };
+    map.rerender();
+    await waitFor(() => expect(git.since.mock.calls.length).toBeGreaterThan(1));
+    await act(async () => {});
+    const given = git.since.mock.calls.length;
+    await act(async () => {});
+    expect(git.since.mock.calls.length, "it gives up until the next ask").toBe(given);
+    expect(map.result.current).toBe(shown);
+  });
+
+  it("drops the states of a folder that is in no repository any more", async () => {
+    const map = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
+    await waitFor(() => expect(map.result.current.availability).toBe("measured"));
+    git.since.mockRejectedValue("git-repo-missing: ");
+    git.vault = { ...(git.vault as object), lastLoadedAt: 2 };
+    map.rerender();
+    await waitFor(() => expect(map.result.current.availability).toBe("unreadable"));
   });
 
   it("walks Git once for two screens reading the same folder load, and both read the same states", async () => {
@@ -175,45 +275,46 @@ describe("useMapEvidenceStates", () => {
     const page = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
     await waitFor(() => expect(map.result.current.availability).toBe("measured"));
     await waitFor(() => expect(page.result.current.availability).toBe("measured"));
-    expect(git.walk).toHaveBeenCalledTimes(1);
+    expect(repository.asks).toHaveLength(1);
     expect([...page.result.current.states]).toEqual([...map.result.current.states]);
   });
 
   it("answers a later screen with the last answer at once, then with a walk that sees a newer commit", async () => {
     const committed = WALK.map((row) => (row.path === "src/list.ts" ? { ...row, lastChangedAt: "2026-11-20T00:00:00Z" } : row));
-    git.walk.mockResolvedValueOnce(WALK).mockResolvedValueOnce(committed);
     const map = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
     await waitFor(() => expect(map.result.current.availability).toBe("measured"));
     map.unmount();
+    commit(committed);
     const page = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
     expect(page.result.current.availability).toBe("measured");
     expect(page.result.current.states.get("capability:list")).toBe("current");
     await waitFor(() => expect(page.result.current.states.get("capability:list")).toBe("stale"));
-    expect(git.walk).toHaveBeenCalledTimes(2);
   });
 
   it("never keeps a failed walk: the next screen walks again and measures", async () => {
-    git.walk.mockRejectedValueOnce(new Error("transient")).mockResolvedValueOnce(WALK);
+    git.since.mockRejectedValueOnce(new Error("transient"));
     const map = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
     await waitFor(() => expect(map.result.current.availability).toBe("unreadable"));
     map.unmount();
     const page = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
     expect(page.result.current.availability).toBe("reading");
     await waitFor(() => expect(page.result.current.availability).toBe("measured"));
-    expect(git.walk).toHaveBeenCalledTimes(2);
   });
 
   it("never shows one folder's answer for another, even when the first walk ends after the switch", async () => {
-    let finishFirst: (rows: typeof WALK) => void = () => {};
+    let finishFirst: () => void = () => {};
     const otherFolder = WALK.map((row) => (row.path === "src/list.ts" ? { ...row, lastChangedAt: "2026-11-20T00:00:00Z" } : row));
-    git.walk.mockImplementationOnce(() => new Promise((resolve) => (finishFirst = resolve))).mockResolvedValueOnce(otherFolder);
+    const firstRows = await repository.since("/vault", { history: null, vaultPaths: WALK.slice(0, 3).map((row) => row.path), repoPaths: WALK.slice(3).map((row) => row.path), seenRepoPaths: [] });
+    git.since.mockImplementationOnce(() => new Promise((resolve) => (finishFirst = () => resolve(firstRows))));
     const screen = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
+    await waitFor(() => expect(git.since).toHaveBeenCalledTimes(1));
+    commit(otherFolder);
     git.root = "/other";
     screen.rerender();
     await waitFor(() => expect(screen.result.current.states.get("capability:list")).toBe("stale"));
-    await act(async () => finishFirst(WALK));
+    await act(async () => finishFirst());
     expect(screen.result.current.states.get("capability:list")).toBe("stale");
-    expect(git.walk.mock.calls.map((call) => call[0])).toEqual(["/vault", "/other"]);
+    expect(git.since.mock.calls.map((call) => call[0])).toEqual(["/vault", "/other"]);
   });
 
   it("names the file a stale capability stands on, gone or moved with its date, and when its document last changed", async () => {
@@ -225,32 +326,12 @@ describe("useMapEvidenceStates", () => {
     expect(result.current.stalePaths.has("capability:list")).toBe(false);
   });
 
-  it("compares every document and path of a folder larger than one native walk answers", async () => {
-    const limit = 512;
-    const slugs = Array.from({ length: 600 }, (_, index) => `c${index}`);
-    git.docs = slugs.map((slug) => ({ slug: `capabilities/${slug}`, frontmatter: { kind: "capability", path: `src/${slug}.ts` } }));
-    // Like the native walk: documents first, and nothing past the limit.
-    git.walk.mockImplementation(async (_root: string, repoPaths: string[], vaultPaths: string[]) =>
-      [...vaultPaths, ...repoPaths].slice(0, limit).map((path) => ({
-        path,
-        exists: true,
-        isDir: false,
-        lastChangedAt: path.startsWith("src/") ? CODE_TIME : DOC_TIME,
-      })),
-    );
-    const { result } = renderHook(() => useMapEvidenceStates({ nodes: slugs.map(node), enabled: true }));
-    await waitFor(() => expect(result.current.availability).toBe("measured"));
-    expect(result.current.states.size).toBe(600);
-    expect([...result.current.states.values()].every((state) => state === "stale")).toBe(true);
-    for (const [, repoPaths, vaultPaths] of git.walk.mock.calls) expect(repoPaths.length + vaultPaths.length).toBeLessThanOrEqual(limit);
-  });
-
   it("names the moved file when a capability has both a moved and a gone one, as the map does", async () => {
     git.docs = [
       { slug: "capabilities/pay", frontmatter: { kind: "capability", path: "src/pay.ts", elements: ["elements/old-ledger"] } },
       { slug: "elements/old-ledger", frontmatter: { kind: "element", path: "src/gone.ts" } },
     ];
-    git.walk.mockResolvedValue([
+    commit([
       { path: "capabilities/pay.md", exists: true, isDir: false, lastChangedAt: DOC_TIME },
       { path: "src/gone.ts", exists: false, isDir: false, lastChangedAt: null },
       { path: "src/pay.ts", exists: true, isDir: false, lastChangedAt: CODE_TIME },
@@ -279,7 +360,7 @@ describe("useMapEvidenceStates", () => {
     const noFolder = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
     noFolder.rerender();
     expect(git.builds).toBe(0);
-    expect(git.walk).toHaveBeenCalledTimes(1);
+    expect(git.since).toHaveBeenCalledTimes(1);
   });
 
   it("reads as app-only and never walks while no folder is loaded", () => {
@@ -287,11 +368,11 @@ describe("useMapEvidenceStates", () => {
     const { result } = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
     expect(result.current.availability).toBe("app-only");
     expect(result.current.stalePaths.size).toBe(0);
-    expect(git.walk).not.toHaveBeenCalled();
+    expect(git.since).not.toHaveBeenCalled();
   });
 
   it("reads as unreadable when the walk fails", async () => {
-    git.walk.mockRejectedValue(new Error("no repository"));
+    git.since.mockRejectedValue(new Error("no repository"));
     const { result } = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
     await waitFor(() => expect(result.current.availability).toBe("unreadable"));
   });

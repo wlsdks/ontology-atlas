@@ -15,7 +15,8 @@ relation_notes: { elements/evidence-verdict-rule: "You asked me to turn imports 
 Dates cited source files and concept documents from their respective Git histories so a shared rule can compare evidence changes with recorded meaning.
 
 ## Includes
-- Bounded date reads with distinct vault-document and source-path maps. The native command `git_paths_last_change` (`src-tauri/src/git/evidence.rs`) dates vault documents and repository paths under the vault grant in one walk, documents first under the shared cap. The native command and the MCP server share one dater, `date_paths` in `src-tauri/crates/source-scan/src/path_dating.rs`; the server reaches it from `src-tauri/crates/vault-validation/src/evidence_drift.rs` through `kept_history.rs`.
+- Bounded date reads with distinct vault-document and source-path maps. The native commands in `src-tauri/src/git/evidence.rs` and the MCP server share one dater, `date_paths` in `src-tauri/crates/source-scan/src/path_dating.rs`; the server reaches it from `src-tauri/crates/vault-validation/src/evidence_drift.rs` through `kept_history.rs`.
+- Dates are kept while history stands. `git_dates_since` answers the map from `src-tauri/src/git/kept_dates.rs`: a save walks no history, a new path walks for that path, and a commit, checkout, rebase, graft or deepened clone reads every date again. `git_paths_last_change` dates one batch without keeping it.
 - Explicit unknowns: a branch with no commit, a path older than the window and a `git log` that cannot finish leave the date empty; only a `git` that cannot start is an error.
 
 ## Excludes
