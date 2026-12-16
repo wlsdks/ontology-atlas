@@ -167,3 +167,31 @@ fn the_desktop_walk_dates_documents_by_their_bytes_as_the_shared_cases_say() {
         );
     }
 }
+
+/// A vault folder Git cannot name (here a line break in its name) dates none of its documents:
+/// the note of the same name at the repository's top has another history. A repository path still
+/// dates, since it never went through the vault's place.
+#[cfg(unix)]
+#[test]
+fn a_vault_git_cannot_name_dates_no_document_rather_than_the_repository_tops() {
+    let scratch = crate::git::test_support::Scratch::new("evidence-unnameable");
+    std::fs::create_dir_all(scratch.work.join("domains")).unwrap();
+    scratch.commit("domains/sample.md", "the top's own note");
+    let vault = scratch.work.join("odd\nname");
+    std::fs::create_dir_all(vault.join("domains")).unwrap();
+    std::fs::write(vault.join("domains/sample.md"), "the vault's note").unwrap();
+    let vault = std::fs::canonicalize(&vault).unwrap();
+    let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+
+    let rows = git_paths_last_change(
+        vault.to_string_lossy().into_owned(),
+        vec!["one.md".into()],
+        vec!["domains/sample.md".into()],
+    )
+    .unwrap();
+    let dated: Vec<(&str, bool)> = rows
+        .iter()
+        .map(|row| (row.path.as_str(), row.last_changed_at.is_some()))
+        .collect();
+    assert_eq!(dated, [("one.md", true)]);
+}
