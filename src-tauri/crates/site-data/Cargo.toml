@@ -1,7 +1,7 @@
 [package]
 name = "site-data"
 version = "0.1.0"
-description = "The site-data program: answers a Flat layout request, measures title widths and reads a source's text outside the app, for the site build and the tests"
+description = "The site-data program: answers a Flat layout request, measures title widths, reads a source's text and searches a folder's names outside the app, for the site build and the tests"
 edition = "2021"
 license = "MIT"
 publish = false
@@ -26,6 +26,8 @@ raw-source-text = { path = "../raw-source-text" }
 confined-files = { path = "../confined-files" }
 # `serve` answers the map analysis record with the state the app's own command gives.
 map-analysis-record = { path = "../map-analysis-record" }
+# `serve` answers the open folder's name searches by the code the app's own commands call.
+name-match = { path = "../name-match" }
 # A `serve` request carries the file's bytes as base64. The app already links this version.
 base64 = "0.22"
 # Glyph advances and pair kerning from the font file `measure` is given, at the weight a title is

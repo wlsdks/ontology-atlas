@@ -5402,6 +5402,7 @@ dependencies = [
  "confined-files",
  "map-analysis-record",
  "map-layout",
+ "name-match",
  "raw-source-text",
  "serde",
  "serde_json",
