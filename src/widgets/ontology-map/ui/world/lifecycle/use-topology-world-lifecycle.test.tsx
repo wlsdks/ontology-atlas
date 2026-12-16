@@ -1,7 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { useState } from "react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { DialLabels, DialMemory } from "../../../dial/dial-shapes";
+import { dialPlacementOf } from "../../../dial/placement";
 import { isTierAssembling } from "../../../morph/tier-assembly";
 import type { FlatRingMemoryStore } from "../../loop/topology-loop-contract";
 import type { TopologyWorld } from "../topology-world";
@@ -343,35 +344,87 @@ describe("useTopologyWorldLifecycle while a large folder is still read", () => {
   const TOTAL = 50_000;
   const BATCHES = 9;
   const LABELS = { reading: (read: number, total: number) => `${read} of ${total}`, settling: () => "settling" } as unknown as DialLabels;
+  const DIAL_MODEL = { domains: [], dependents: new Map() };
+  // One array for every render: a new one is a new graph, which rebuilds the world.
+  const EDGES: never[] = [];
+  type Live = { nodes: never[]; loadProgress: { read: number; total: number } | null; arrivingDocuments: number; placingTierRead: boolean };
 
-  /** Draws the folder's first part, then reports `BATCHES` progress counts; returns how many woke the map. */
-  function wakesWhileReading(placingTierRead: boolean) {
+  function graphOf(memory: string) {
     const nodes: never[] = [];
-    builds.worlds.set(nodes, worldOf({ ring: "reading" } as unknown as DialMemory));
-    builds.dialModel = { domains: [], dependents: new Map() };
+    const world = worldOf({ ring: memory } as unknown as DialMemory);
+    (world.dial as unknown as { model: unknown }).model = DIAL_MODEL;
+    builds.worlds.set(nodes, world);
+    return { nodes, world };
+  }
+
+  /** Draws the folder's first part of `nodes`, its build placing the dial as a read with or without the capability tier. */
+  function openWhileReading(nodes: never[], placingTierRead: boolean) {
+    builds.dialInputs.length = 0;
+    builds.dialModel = DIAL_MODEL;
     const worldRef = ref<TopologyWorld | null>(null);
     const fixed = fixedRefs(worldRef);
-    const hook = renderHook((live: { loadProgress: { read: number; total: number } }) => {
-      useTopologyWorldLifecycle({ ...fixed, ...live, nodes, edges: [], dataSourceKey: "lifecycle-reading-folder", flatRingMemory: storeOf(), arrivingDocuments: TOTAL, placingTierRead, dialLabels: LABELS } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
-    }, { initialProps: { loadProgress: { read: 0, total: TOTAL } } });
+    const store = storeOf();
+    const hook = renderHook((live: Live) => {
+      useTopologyWorldLifecycle({ ...fixed, ...live, edges: EDGES, dataSourceKey: "lifecycle-reading-folder", flatRingMemory: store, dialLabels: LABELS } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+    }, { initialProps: { nodes, loadProgress: { read: 0, total: TOTAL }, arrivingDocuments: TOTAL, placingTierRead } as Live });
     turn();
-    builds.dialModel = null;
     expect(worldRef.current?.dial).toBeTruthy();
+    return { hook, fixed, worldRef, store };
+  }
+
+  /** Reports `BATCHES` read counts over the same graph; returns how many woke the map. */
+  function readBatches(opened: ReturnType<typeof openWhileReading>, nodes: never[], placingTierRead: boolean) {
     let wakes = 0;
     for (let batch = 1; batch <= BATCHES; batch += 1) {
-      fixed.lastActiveMsRef.current = -1;
-      hook.rerender({ loadProgress: { read: (batch * TOTAL) / (BATCHES + 1), total: TOTAL } });
-      if (fixed.lastActiveMsRef.current !== -1) wakes += 1;
+      opened.fixed.lastActiveMsRef.current = -1;
+      opened.hook.rerender({ nodes, loadProgress: { read: (batch * TOTAL) / (BATCHES + 1), total: TOTAL }, arrivingDocuments: TOTAL, placingTierRead });
+      turn();
+      if (opened.fixed.lastActiveMsRef.current !== -1) wakes += 1;
     }
-    hook.unmount();
     return wakes;
   }
 
+  afterEach(() => {
+    builds.dialModel = null;
+  });
+
   it("draws no frame for a read count the provisional map does not show", () => {
-    expect(wakesWhileReading(true)).toBe(0);
+    const { nodes } = graphOf("provisional");
+    const opened = openWhileReading(nodes, true);
+    expect(readBatches(opened, nodes, true)).toBe(0);
+    opened.hook.unmount();
   });
 
   it("redraws the reading line for every count it shows", () => {
-    expect(wakesWhileReading(false)).toBe(BATCHES);
+    const { nodes } = graphOf("reading");
+    const opened = openWhileReading(nodes, false);
+    expect(readBatches(opened, nodes, false)).toBe(BATCHES);
+    opened.hook.unmount();
+  });
+
+  it("builds one world for a read whose graph the first part already held, and settles it in place", () => {
+    const first = graphOf("whole-first");
+    const opened = openWhileReading(first.nodes, true);
+    readBatches(opened, first.nodes, true);
+    opened.hook.rerender({ nodes: first.nodes, loadProgress: null, arrivingDocuments: 0, placingTierRead: false });
+    turn();
+    expect(builds.dialInputs).toHaveLength(1);
+    expect(opened.worldRef.current).toBe(first.world);
+    expect(dialPlacementOf(first.world.dial!).state).toBe("settled");
+    expect(opened.store.written).toEqual([first.world.dial!.scene.memory]);
+    opened.hook.unmount();
+  });
+
+  it("builds the settled world again when the read ends on a grown graph", () => {
+    const first = graphOf("grown-first");
+    const grown = graphOf("grown-last");
+    const opened = openWhileReading(first.nodes, true);
+    readBatches(opened, first.nodes, true);
+    opened.hook.rerender({ nodes: grown.nodes, loadProgress: null, arrivingDocuments: 0, placingTierRead: false });
+    turn();
+    expect(builds.dialInputs).toHaveLength(2);
+    expect(opened.worldRef.current).toBe(grown.world);
+    expect(dialPlacementOf(grown.world.dial!).state).toBe("settled");
+    opened.hook.unmount();
   });
 });
