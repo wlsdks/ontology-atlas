@@ -62,7 +62,7 @@ pub enum EditRefusal {
     )]
     NoteOfSeveralLines { name: String },
     #[error(
-        "relation_notes: holds one note about {first} and another about {second}, which would become one name. Keep one note for both in the file, then retry."
+        "relation_notes: holds one note about {first} and another about {second}, which would become one name. Give both the same note, then retry."
     )]
     NotesMeet { first: String, second: String },
     #[error(
