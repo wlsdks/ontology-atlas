@@ -5,10 +5,10 @@ import { isContainmentRelation, isMapConcept } from "@/entities/knowledge-graph"
 import { derivationToInsight } from "@/features/vault-ontology/model/use-ontology-insight";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
+import { flatDialInput, flatMapTokens, layoutProgramSource } from "../../../../../../tests/helpers/flat-world-inputs";
 import { followVaultEdits } from "../../../../../../tests/helpers/vault-edit-sequence";
 import type { OntologyMapEdge, OntologyMapNode } from "../../OntologyMap";
 import { buildTopologyWorld, layOutTopologyWorld } from "../drained-world.fixture";
-import { flatDialInput, flatMapTokens, layoutProgramSource } from "../flat-world-inputs.fixture";
 import type { TopologyWorld } from "../topology-world";
 import { applyWorldPatch, carryNames, planWorldPatch } from "./patch-world";
 

@@ -160,7 +160,7 @@ describe('derivationToInsight', () => {
       renamed[3] = { ...renamed[3]!, title: 'Refund' };
       expect(insightOf(renamed).nodes.map((node) => node.title)).toContain('Refund');
       const grown = insightOf([...list, doc('capabilities/audit', { kind: 'capability' })]);
-      expect(grown.sourceConceptCount).toBe(before.sourceConceptCount + 1);
+      expect(grown.sourceConceptCount).toBe(before.sourceConceptCount! + 1);
       const moved = list.slice();
       moved[0] = doc('projects/shop', { kind: 'project' });
       expect(insightOf(moved).nodes.find((node) => node.id === 'domain:orders')?.projectIds).toEqual([]);

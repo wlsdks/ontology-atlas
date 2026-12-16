@@ -13,7 +13,7 @@ import { resolveDialTokens } from "../../dial/tokens";
 import type { DialMemory, DialWorldInput } from "../../dial/dial-shapes";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { buildTopologyWorld } from "./drained-world.fixture";
-import { flatDialInput, flatMapTokens, layoutProgramSource } from "./flat-world-inputs.fixture";
+import { flatDialInput, flatMapTokens, layoutProgramSource } from "../../../../../tests/helpers/flat-world-inputs";
 import { computeMagnitudeScale, type TopologyWorld, containmentLevelFor } from "./topology-world";
 import { computeDrawnSpineBounds, computeRevealedBounds } from "./framing/world-bounds";
 import { computeFoldedIds } from "./framing/density-fold";

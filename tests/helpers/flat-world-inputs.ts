@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 
-import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
-import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
+import type { FlatLayoutSource } from "../../src/shared/lib/open-vault/flat-layout-client";
+import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "../../src/shared/lib/open-vault/flat-layout-wire";
 
-import { askLayoutProgram } from "../../../../../scripts/design/look/layout-program.mjs";
-import type { DialLabels, DialMemory, DialWorldInput } from "../../dial/dial-shapes";
-import { resolveDialTokens } from "../../dial/tokens";
-import { resolveFlatGraphTokens } from "../../flat-graph/tokens";
-import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
+import { askLayoutProgram } from "../../scripts/design/look/layout-program.mjs";
+import type { DialLabels, DialMemory, DialWorldInput } from "../../src/widgets/ontology-map/dial/dial-shapes";
+import { resolveDialTokens } from "../../src/widgets/ontology-map/dial/tokens";
+import { resolveFlatGraphTokens } from "../../src/widgets/ontology-map/flat-graph/tokens";
+import type { OntologyMapTokens } from "../../src/widgets/ontology-map/tokens/read-map-tokens";
 
 const css = new Map<string, string>();
 for (const file of ["app/styles/map-graph-tokens.css", "app/styles/tokens.css", "app/styles/base-map-tokens.css", "app/styles/map-dial-tokens.css"]) {
