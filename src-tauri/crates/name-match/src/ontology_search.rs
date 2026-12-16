@@ -156,6 +156,16 @@ impl OntologyIndex {
         self.nodes.is_empty()
     }
 
+    /// Each node's kind and its names as written, in input order.
+    pub(crate) fn kinds_and_names(
+        &self,
+    ) -> impl Iterator<Item = (&str, impl Iterator<Item = &str>)> {
+        self.nodes.iter().map(|node| {
+            let kind = self.kinds.get(node.kind).map_or("", String::as_str);
+            (kind, node.names.written())
+        })
+    }
+
     /// Per kind index, whether the filter lets the kind through; `None` lets every kind through.
     fn allowed_kinds(&self, filter: &SearchFilter) -> Option<Vec<bool>> {
         (!filter.kinds.is_empty()).then(|| {

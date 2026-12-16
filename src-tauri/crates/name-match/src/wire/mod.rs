@@ -17,7 +17,8 @@ use crate::document_filter::{DocumentIndex, SearchDocument};
 use crate::ontology_search::{OntologyIndex, SearchFilter, SearchNode, SearchPage};
 use crate::project_search::{ProjectIndex, ProjectPage};
 use crate::similar_title::{
-    DEFAULT_MIN_SCORE, SimilarNodeCandidate, SimilarNodeMatch, find_similar_node_by_title_until,
+    DEFAULT_MIN_SCORE, SimilarNodeCandidate, SimilarNodeMatch, closest_name_until,
+    find_similar_node_by_title_until,
 };
 
 /// One revision's names, every name normalised once: O(total name bytes) to build, in memory
@@ -25,10 +26,8 @@ use crate::similar_title::{
 #[derive(Debug, Clone)]
 pub struct PreparedSnapshot {
     concepts: OntologyIndex,
-    /// Title and kind per concept, what the near-title check compares.
-    titles: Vec<SimilarNodeCandidate>,
     documents: DocumentIndex,
-    /// The same per document: the one compared before a document is created.
+    /// Title and kind per document, compared before a document is created.
     document_titles: Vec<SimilarNodeCandidate>,
     projects: ProjectIndex,
 }
@@ -53,8 +52,8 @@ pub enum Ask {
     /// empty query keeps none); documents by a name, the slug or the path (an empty query keeps
     /// all).
     NameFilter { list: NameList, query: String },
-    /// The one entry of `kind` whose title is equal or close to `title`: a concept, or a document,
-    /// which leaves out a concept no document defines. Kind `Other` holds kinds the snapshot cannot
+    /// The one entry of `kind` with a name equal or close to `title`: a concept by its title or any
+    /// display name, or a document by its title, which leaves out a concept no document defines. Kind `Other` holds kinds the snapshot cannot
     /// tell apart, so it answers nothing.
     SimilarTitle {
         list: NameList,
@@ -101,7 +100,6 @@ impl PreparedSnapshot {
         });
         Self {
             concepts: OntologyIndex::new(concepts),
-            titles: titles_of(&snapshot.node_kinds, &snapshot.node_names),
             documents: DocumentIndex::new(documents),
             document_titles: titles_of(&snapshot.document_kinds, &snapshot.document_names),
             projects: ProjectIndex::new(snapshot.projects.iter().cloned()),
@@ -117,7 +115,7 @@ impl PreparedSnapshot {
     }
 }
 
-/// Each entry's kind and title, which is its first name.
+/// Each document's kind and title, which is its first name.
 fn titles_of(kinds: &[NodeKind], names: &[Vec<String>]) -> Vec<SimilarNodeCandidate> {
     kinds
         .iter()
@@ -207,17 +205,23 @@ pub fn answer(
                     Ok(Answer::SimilarTitle(None))
                 };
             }
-            find_similar_node_by_title_until(
-                title,
-                kind.as_str(),
-                match list {
-                    NameList::Concepts => &prepared.titles,
-                    NameList::Documents => &prepared.document_titles,
-                },
-                None,
-                DEFAULT_MIN_SCORE,
-                is_cancelled,
-            )
+            match list {
+                NameList::Concepts => closest_name_until(
+                    title,
+                    kind.as_str(),
+                    prepared.concepts.kinds_and_names(),
+                    DEFAULT_MIN_SCORE,
+                    is_cancelled,
+                ),
+                NameList::Documents => find_similar_node_by_title_until(
+                    title,
+                    kind.as_str(),
+                    &prepared.document_titles,
+                    None,
+                    DEFAULT_MIN_SCORE,
+                    is_cancelled,
+                ),
+            }
             .map(Answer::SimilarTitle)
         }
         Ask::Projects {

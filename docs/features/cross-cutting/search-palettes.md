@@ -118,7 +118,8 @@ once more and asks once more; switching the language and back needs no restart.
 Changing folders drops the
 last folder's rows at once. Each box has one live region, which reads the failure,
 the wait, or the count, in that order. Before a create, the near-title check asks
-Rust too, the new-document dialog among documents and the map's card among concepts: the new-concept card keeps its hint while the next title is asked, and
+Rust too, the new-document dialog among document titles and the map's card among every
+name a concept is shown by, its title and each language's: the new-concept card keeps its hint while the next title is asked, and
 the new-document dialog waits 400 ms for it, then creates without asking.
 
 **INDEX marks where the query landed** (2026-09-19). The panel's own search field

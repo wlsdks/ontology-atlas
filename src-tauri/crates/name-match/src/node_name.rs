@@ -112,6 +112,11 @@ impl NodeNames {
         self.raw.get(slot).map(String::as_str).unwrap_or("")
     }
 
+    /// Every name as written, the title first.
+    pub(crate) fn written(&self) -> impl Iterator<Item = &str> {
+        self.raw.iter().map(String::as_str)
+    }
+
     /// The best match across every name, with the slot of the name that matched. O(k * |name| *
     /// |query|) for k names.
     pub fn find(&self, query: &NameQuery) -> Option<NameMatch> {
