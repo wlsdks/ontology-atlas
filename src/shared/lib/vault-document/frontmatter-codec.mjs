@@ -102,9 +102,11 @@ function frontmatterMargin() {
   };
 }
 
-/** The lines between the fences, without the blank lines before the first, which keeps its indentation. */
+/** The lines between the fences, numbered as in the file, without the blank lines at the end. */
 function frontmatterBlockLines(raw, end) {
-  return raw.slice(4, end).replace(/^\s*\n/, '').trimEnd().split('\n');
+  const lines = raw.slice(4, end).split('\n');
+  while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
+  return lines;
 }
 
 /** The first line from `start` a line indented `indent` deep does not own (`parse-frontmatter.ts`). */

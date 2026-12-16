@@ -897,5 +897,39 @@
       },
       "body": ""
     }
+  },
+  {
+    "name": "a block list whose only item is empty reads as an empty list",
+    "input": "---\nkey:\n\n- \n---\nbody",
+    "expected": {
+      "frontmatter": {
+        "key": []
+      },
+      "body": "body",
+      "diagnostics": [
+        {
+          "code": "malformed-frontmatter-line",
+          "line": 4,
+          "message": "Frontmatter line 4 must use key: value syntax."
+        }
+      ]
+    }
+  },
+  {
+    "name": "a diagnostic after blank lines at the top names its line in the file",
+    "input": "---\n\n\ntitle: T\n  kind: x\n---\n",
+    "expected": {
+      "frontmatter": {
+        "title": "T"
+      },
+      "body": "",
+      "diagnostics": [
+        {
+          "code": "malformed-frontmatter-line",
+          "line": 5,
+          "message": "Frontmatter line 5 is indented under `title:` but is not part of its value, so it is not read. To make it a key, start it where `title:` starts."
+        }
+      ]
+    }
   }
 ]
