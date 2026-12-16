@@ -404,6 +404,7 @@ function assembleOntology(docs: readonly VaultDoc[]): DerivationRun {
   const nodeAt = new Int32Array(docs.length).fill(-1);
   const nodeIdAt: string[] = new Array(docs.length);
   const warnings: string[] = [];
+  let everyDocumentHasItsNode = true;
 
   // Pass 1 registers every document node so pass 2 resolves refs instead of minting duplicates.
   let sourceConceptCount = 0;
@@ -430,6 +431,7 @@ function assembleOntology(docs: readonly VaultDoc[]): DerivationRun {
         `two documents derive the node id "${docNode.id}"; ${doc.slug} keeps its full-path id`,
       );
       docNode = { ...docNode, id: `${docNode.kind}:${doc.slug}` };
+      if (nodes.has(docNode.id)) everyDocumentHasItsNode = false;
     }
     nodeAt[at] = nodes.size;
     nodeIdAt[at] = docNode.id;
@@ -468,6 +470,7 @@ function assembleOntology(docs: readonly VaultDoc[]): DerivationRun {
   return {
     docs,
     nodeAt,
+    everyDocumentHasItsNode,
     derivation: {
       nodes: Array.from(nodes.values()),
       edges: Array.from(dedupedById.values()),
@@ -511,6 +514,8 @@ interface DerivationRun {
   docs: readonly VaultDoc[];
   derivation: VaultOntologyDerivation;
   nodeAt: Int32Array;
+  /** False when a full-path id was taken too: two documents share one node, so `nodeAt` is no place to patch. */
+  everyDocumentHasItsNode: boolean;
 }
 
 /**
@@ -569,6 +574,7 @@ function patchedFrom(run: DerivationRun, docs: readonly VaultDoc[]): DerivationR
     changed.push(at);
   }
   if (changed.length === 0) return { ...run, docs };
+  if (!run.everyDocumentHasItsNode) return null;
   const nodes = run.derivation.nodes.slice();
   for (const at of changed) {
     const before = docFacts(run.docs[at]);
@@ -581,7 +587,7 @@ function patchedFrom(run: DerivationRun, docs: readonly VaultDoc[]): DerivationR
     after.resolved = before.resolved;
     after.edges = before.edges;
   }
-  return { docs, nodeAt: run.nodeAt, derivation: { ...run.derivation, nodes } };
+  return { ...run, docs, derivation: { ...run.derivation, nodes } };
 }
 
 function deriveOntologyFromVaultUncached(manifest: VaultManifest): VaultOntologyDerivation {

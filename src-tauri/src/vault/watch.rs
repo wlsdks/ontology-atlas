@@ -8,7 +8,8 @@ use serde::Serialize;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, State};
 use vault_index::Volume;
@@ -187,11 +188,32 @@ type VaultDebouncer = Debouncer<RecommendedWatcher, NoCache>;
 /// FSEvents stream.
 struct VaultWatch {
     root: PathBuf,
+    /// Set by the watcher's first failure, after which it may never report again.
+    failed: Arc<AtomicBool>,
     #[expect(
         dead_code,
         reason = "holding it is the behaviour: dropping the debouncer stops the watcher"
     )]
     debouncer: VaultDebouncer,
+}
+
+impl VaultWatch {
+    /// A failed watcher serves no folder, so the next ask for the same one starts another.
+    fn serves(&self, root: &Path) -> bool {
+        self.root == root && !self.failed.load(Ordering::Acquire)
+    }
+}
+
+/// [`VaultChangeBatch::from_result`], remembering a failure for [`VaultWatch::serves`].
+fn batch_of(
+    root: &Path,
+    failed: &AtomicBool,
+    result: &DebounceEventResult,
+) -> Option<VaultChangeBatch> {
+    if result.is_err() {
+        failed.store(true, Ordering::Release);
+    }
+    VaultChangeBatch::from_result(root, result)
 }
 
 /// Keeps the watcher alive for the app's lifetime.
@@ -201,8 +223,8 @@ pub(crate) struct VaultWatcherState {
 }
 
 /// Emits `vault-changed` with a `VaultChangeBatch` for what a refresh reads, debounced 500ms. Idempotent per canonical
-/// root, and a replaced debouncer drops on a background thread because FSEvents
-/// teardown joins its run loop.
+/// root while its watcher works, so the page may ask again and again; a replaced debouncer drops on a
+/// background thread because FSEvents teardown joins its run loop.
 /// Deliberately `async` with no await: Tauri then runs it off the macOS main thread.
 /// Returns the canonical root every batch from this watcher names in `root`.
 #[tauri::command]
@@ -219,13 +241,15 @@ pub(crate) async fn start_vault_watch(
         .map_err(|_| "vault watcher state poisoned".to_string())?;
     if watch
         .as_ref()
-        .is_some_and(|existing| existing.root == canonical)
+        .is_some_and(|existing| existing.serves(&canonical))
     {
         log::debug!("vault watcher reused at {}", canonical.display());
         return Ok(watched);
     }
     let app_handle = app.clone();
     let watched_root = canonical.clone();
+    let failed = Arc::new(AtomicBool::new(false));
+    let has_failed = Arc::clone(&failed);
     let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
         Config::default().with_timeout(Duration::from_millis(500)),
         move |result: DebounceEventResult| {
@@ -237,7 +261,7 @@ pub(crate) async fn start_vault_watch(
                     log::warn!("vault watcher error: {:?}", error.kind);
                 }
             }
-            if let Some(batch) = VaultChangeBatch::from_result(&watched_root, &result) {
+            if let Some(batch) = batch_of(&watched_root, &has_failed, &result) {
                 // Before the event, so the pass the page asks for finds these paths.
                 super::index::note_changes(&watched_root, &batch);
                 let _ = app_handle.emit("vault-changed", batch);
@@ -265,6 +289,7 @@ pub(crate) async fn start_vault_watch(
     let watched_now = canonical.clone();
     let previous = watch.replace(VaultWatch {
         root: canonical,
+        failed,
         debouncer,
     });
     drop(watch);
@@ -432,6 +457,23 @@ mod tests {
             );
         }
         assert_eq!(VaultChangeBatch::from_result(&root, &Ok(Vec::new())), None);
+    }
+
+    #[test]
+    fn a_watcher_is_reused_for_its_folder_until_it_fails() {
+        use notify_debouncer_full::notify::Error;
+        let [root, other] = ["reused", "other"].map(vault);
+        let watch = VaultWatch {
+            root: root.to_path_buf(),
+            failed: Arc::default(),
+            debouncer: new_debouncer_opt(Config::default(), |_: DebounceEventResult| {}, NoCache)
+                .unwrap(),
+        };
+        let told = |result: DebounceEventResult| batch_of(&root, &watch.failed, &result);
+        assert_eq!(told(Ok(Vec::new())), None);
+        assert!(watch.serves(&root) && !watch.serves(&other));
+        assert!(told(Err(vec![Error::generic("the stream ended")])).is_some());
+        assert!(!watch.serves(&root), "the next ask starts another watcher");
     }
 
     /// Two files unpacked from one archive share their time, and may share their length.

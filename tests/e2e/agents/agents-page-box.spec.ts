@@ -5,7 +5,7 @@ import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-ar
 /**
  * Agents' work tabs wear the title bar's own box: the lede and the chat panel start at the bar's
  * folder name and end at the bar's right edge. With no agent found, the chat panel's empty detail
- * draws a centred stage holding Find agents again, which then leaves the bar.
+ * draws a centred stage holding Find agents again, which then leaves the toolbar row.
  */
 
 for (const width of [1440, 1920, 2560]) {
@@ -21,7 +21,7 @@ for (const width of [1440, 1920, 2560]) {
     await expect(page.locator("html.route-crossfade")).toHaveCount(0);
 
     await expect(stage.getByTestId("agents-find-again")).toBeVisible();
-    await expect(page.locator("[data-page-header-row] [data-testid='agents-find-again']")).toHaveCount(0);
+    await expect(page.locator("[data-page-toolbar] [data-testid='agents-find-again']")).toHaveCount(0);
 
     const geometry = await page.evaluate(() => {
       const crumbs = document.querySelector("[data-page-header-crumbs]")!;

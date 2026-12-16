@@ -196,7 +196,8 @@ function finiteBounds(boxes: readonly LabelBBox[]): LabelBBox {
   return bounds;
 }
 
-class BoxGrid<T> {
+/** Items filed by the cells their boxes touch, so a query meets only those near it. O(cells touched) to insert, plus the items there to query. */
+export class BoxGrid<T> {
   private readonly x0: number;
   private readonly y0: number;
   private readonly cell: number;

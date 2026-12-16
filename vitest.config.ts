@@ -279,6 +279,7 @@ const isolatedUnitFiles = [
   'src/widgets/ontology-map/ui/camera/branch-frame/graph-selection-zoom.test.ts',
   'src/widgets/ontology-map/ui/camera/branch-frame/selection-margin.test.ts',
   'src/widgets/ontology-map/ui/camera/branch-frame/target.test.ts',
+  'src/widgets/ontology-map/ui/frame-draw/labels/caption-memory.test.ts',
   'src/widgets/ontology-map/ui/frame-draw/neural/neural-frame.test.ts',
   'src/widgets/ontology-map/ui/frame-draw/neural/neural-names.test.ts',
   'src/widgets/ontology-map/ui/frame-loop/topology-dome-frame-stage.test.ts',

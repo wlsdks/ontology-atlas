@@ -53,9 +53,14 @@ fn one_utc_form(committed_at: &str) -> String {
 /// Only the first [`MAX_DATED_PATHS`] are asked; the rest are `None`, so a caller cannot make one
 /// walk read an unbounded list. A folder is touched by any file below it. The caller asks only when `HEAD` names a commit:
 /// a `git log` that fails, an unborn branch included, is an error, so a repository that cannot
-/// be read is never mistaken for a quiet one.
+/// be read is never mistaken for a quiet one. The walk starts at `from`, or at what `HEAD` names
+/// while it runs ([`Repository::touch_history`]).
+///
+/// Known limit: where both sides of a merge made the same change, the date of a path can depend on
+/// which paths are asked with it, because Git drops a side that adds nothing to the asked paths.
 pub fn date_paths(
     repository: &Repository,
+    from: Option<&CommitId>,
     wanted: &[WantedPath],
     max_commits: usize,
 ) -> Result<Vec<Option<DatingCommit>>, GitReadError> {
@@ -64,7 +69,7 @@ pub fn date_paths(
         return Ok(vec![None; wanted.len()]);
     }
     let paths: Vec<RepoPath> = asked.iter().map(|path| path.resolved.clone()).collect();
-    let commits = repository.touch_history(&paths, max_commits)?;
+    let commits = repository.touch_history(from, &paths, max_commits)?;
     let mut dated = fold_dating(asked, &commits);
     dated.resize(wanted.len(), None);
     Ok(dated)

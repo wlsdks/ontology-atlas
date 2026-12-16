@@ -250,8 +250,8 @@ pub fn run() {
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(AcpSessions::default())
         .manage(open_vault::OpenVaults::default())
-        .manage(source_search::SourceSearches::default())
         .manage(git::kept_dates::KeptDates::default())
+        .manage(source_search::SourceSearches::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {

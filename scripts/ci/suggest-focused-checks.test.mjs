@@ -596,6 +596,19 @@ describe('focused checks --slice', () => {
     }
   });
 
+  it('runs the specs that measure the page bar and its toolbar row for an edit to either', () => {
+    const ran = [];
+    runSuggestFocusedChecks({
+      argv: ['--', '--run', '--slice', 'src/shared/ui/layout/page-header-bar.tsx'],
+      stdout: { write() {} },
+      spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
+    });
+    const e2e = ran.filter((c) => c.includes('playwright test')).join(' | ');
+    for (const spec of ['library/library', 'agents/agents-page-box', 'app-shell/page-header-meta-line', 'app-shell/title-band-moves-window']) {
+      assert.ok(e2e.includes(`tests/e2e/${spec}.spec.ts`), `${spec} is missing from: ${e2e}`);
+    }
+  });
+
   it('plans no Rust lane for a slice that leaves src-tauri alone', () => {
     const output = [];
     runSuggestFocusedChecks({

@@ -160,6 +160,87 @@ fn the_revisions_of_a_node_are_kept_until_a_commit_lands_and_then_read_again() {
     assert_eq!(second.by_slug["domains/billing"].len(), 2);
 }
 
+/// `HEAD` names another branch while the read runs and the first one again before it ends, so the
+/// state is equal before and after.
+#[test]
+fn revisions_read_while_head_names_another_branch_are_those_of_the_commit_they_are_kept_under() {
+    let (_scratch, folder) = repository();
+    for (name, day) in [("a", "2026-01-10"), ("b", "2026-01-11")] {
+        commit(
+            &folder,
+            &format!("domains/{name}.md"),
+            "---\nkind: domain\n---\nBody\n",
+            day,
+        );
+    }
+    git(&folder, &["checkout", "-q", "-b", "other"]);
+    commit(
+        &folder,
+        "domains/a.md",
+        "---\nkind: domain\n---\nOther\n",
+        "2026-02-10",
+    );
+    git(&folder, &["checkout", "-q", "main"]);
+
+    let repository = Repository::at(&folder);
+    let slugs = ["domains/a", "domains/b"];
+    let asked = std::cell::Cell::new(0);
+    let there_and_back = || {
+        let branch = ["other", "main"][asked.replace(asked.get() + 1)];
+        git(&folder, &["checkout", "-q", branch]);
+        false
+    };
+    let kept = KeptHistory::default();
+    let moved = kept.node_revisions(&repository, &RepoPath::root(), &slugs, &there_and_back);
+    assert_eq!(asked.get(), slugs.len());
+    let cold =
+        KeptHistory::default().node_revisions(&repository, &RepoPath::root(), &slugs, &|| false);
+    assert_eq!(moved, cold);
+}
+
+/// The same for dates, where one `git log` is the whole read: the `git` in front of the real one
+/// switches the branch around that run alone.
+#[cfg(unix)]
+#[test]
+fn dates_read_while_head_names_another_branch_are_those_of_the_commit_they_are_kept_under() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (scratch, folder) = repository();
+    let on_main = commit(&folder, "a.ts", "export const a = 1;\n", "2026-01-10");
+    git(&folder, &["checkout", "-q", "-b", "other"]);
+    commit(&folder, "a.ts", "export const a = 2;\n", "2026-02-10");
+    git(&folder, &["checkout", "-q", "main"]);
+
+    let path = std::env::var("PATH").expect("a PATH");
+    let real = std::env::split_paths(&path)
+        .map(|place| place.join("git"))
+        .find(|program| program.is_file())
+        .expect("git on the PATH");
+    let in_front = scratch.path().join("in-front");
+    std::fs::create_dir(&in_front).expect("folder");
+    let switched = scratch.path().join("switched");
+    let script = format!(
+        "#!/bin/sh\nreal='{real}'\nfolder='{folder}'\ncase \" $* \" in\n*\" log \"*)\n  \"$real\" -C \"$folder\" symbolic-ref HEAD refs/heads/other\n  \"$real\" \"$@\"\n  ended=$?\n  \"$real\" -C \"$folder\" symbolic-ref HEAD refs/heads/main\n  : > '{switched}'\n  exit $ended;;\nesac\nexec \"$real\" \"$@\"\n",
+        real = real.display(),
+        folder = folder.display(),
+        switched = switched.display(),
+    );
+    let program = in_front.join("git");
+    std::fs::write(&program, script).expect("script");
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
+
+    let repository =
+        Repository::at(&folder).with_search_path(format!("{}:{path}", in_front.display()).into());
+    let dated = KeptHistory::default()
+        .dating(&repository, &wanted("a.ts"), DATING_WINDOW_COMMITS)
+        .expect("dated");
+    assert!(switched.exists(), "the branch moved around the walk");
+    assert_eq!(
+        dated[0].as_ref().map(|date| date.commit.as_str()),
+        Some(on_main.as_str())
+    );
+}
+
 #[test]
 fn an_answer_with_a_node_git_could_not_be_asked_about_is_never_kept() {
     let (_scratch, folder) = repository();
