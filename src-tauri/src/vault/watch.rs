@@ -1,5 +1,5 @@
 use super::scope::canonical_root;
-use super::walk::vault_change_is_visible;
+use super::walk::{file_id, vault_change_is_visible};
 use notify_debouncer_full::notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_full::{
     Config, DebounceEventResult, DebouncedEvent, Debouncer, NoCache, new_debouncer_opt,
@@ -11,6 +11,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, State};
+use vault_index::Volume;
 
 /// Past this many paths in one debounced batch, re-reading the folder is the cheaper answer.
 const VAULT_CHANGE_MAX_PATHS: usize = 10_000;
@@ -34,11 +35,13 @@ pub(crate) struct VaultPathChange {
     /// Relative to the canonical vault root, `/`-separated on every platform, valid UTF-8.
     pub(crate) path: String,
     pub(crate) kind: VaultPathKind,
-    /// Files only: milliseconds since the Unix epoch and bytes, as `vault_fingerprint` reports.
+    /// Files only: milliseconds since the Unix epoch, bytes and `file_id`, as `vault_fingerprint` reports.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) last_modified: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) size: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) file_id: Option<u64>,
 }
 
 /// The payload of `vault-changed` and the one shape a vault change takes in this app; a second
@@ -46,7 +49,8 @@ pub(crate) struct VaultPathChange {
 ///
 /// `changes` lists every path the walk or a sidecar reader would see differently, sorted and
 /// deduplicated. `rescan` means the paths are not the whole story — the OS dropped events, a path
-/// could not be expressed relative to the root, or the batch passed `VAULT_CHANGE_MAX_PATHS` —
+/// could not be expressed relative to the root, the batch passed `VAULT_CHANGE_MAX_PATHS`, or the
+/// watcher itself failed —
 /// and `changes` is then empty: re-read the folder. `root` is the watched folder as
 /// `start_vault_watch` returned it, so a batch from a folder the app has since left is dropped.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -79,12 +83,13 @@ fn millis(time: std::io::Result<std::time::SystemTime>) -> Option<u64> {
 
 /// One `lstat` per path segment: a linked folder on the way makes the path `Other`, as the walk
 /// never enters one.
-fn stamp_change(root: &Path, relative: &str) -> VaultPathChange {
+fn stamp_change(root: &Path, volume: &Volume, relative: &str) -> VaultPathChange {
     let change = |kind| VaultPathChange {
         path: relative.to_string(),
         kind,
         last_modified: None,
         size: None,
+        file_id: None,
     };
     let mut current = root.to_path_buf();
     let mut parts = relative.split('/').peekable();
@@ -112,6 +117,7 @@ fn stamp_change(root: &Path, relative: &str) -> VaultPathChange {
         return VaultPathChange {
             last_modified: millis(metadata.modified()),
             size: Some(metadata.len()),
+            file_id: file_id(volume, &metadata),
             ..change(VaultPathKind::File)
         };
     }
@@ -119,6 +125,24 @@ fn stamp_change(root: &Path, relative: &str) -> VaultPathChange {
 }
 
 impl VaultChangeBatch {
+    /// The whole folder may differ and no path says where: the page reads it again.
+    fn rescan_of(root: &Path) -> Self {
+        Self {
+            root: root.to_string_lossy().into_owned(),
+            changes: Vec::new(),
+            rescan: true,
+        }
+    }
+
+    /// What the page is told of one answer of the watcher. A failed watcher names no path it
+    /// missed, so it asks for a rescan rather than leaving the screen to the slow poll.
+    fn from_result(root: &Path, result: &DebounceEventResult) -> Option<Self> {
+        match result {
+            Ok(events) => Self::from_events(root, events),
+            Err(_) => Some(Self::rescan_of(root)),
+        }
+    }
+
     /// `None` when nothing in the batch changes what the app reads. O(paths · depth) `lstat`s.
     pub(crate) fn from_events(root: &Path, events: &[DebouncedEvent]) -> Option<Self> {
         let mut rescan = false;
@@ -139,22 +163,18 @@ impl VaultChangeBatch {
                 }
             }
         }
-        let watched = root.to_string_lossy().into_owned();
         if rescan || paths.len() > VAULT_CHANGE_MAX_PATHS {
-            return Some(Self {
-                root: watched,
-                changes: Vec::new(),
-                rescan: true,
-            });
+            return Some(Self::rescan_of(root));
         }
         if paths.is_empty() {
             return None;
         }
+        let volume = Volume::of(root);
         Some(Self {
-            root: watched,
+            root: root.to_string_lossy().into_owned(),
             changes: paths
                 .iter()
-                .map(|relative| stamp_change(root, relative))
+                .map(|relative| stamp_change(root, &volume, relative))
                 .collect(),
             rescan: false,
         })
@@ -208,22 +228,19 @@ pub(crate) async fn start_vault_watch(
     let watched_root = canonical.clone();
     let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
         Config::default().with_timeout(Duration::from_millis(500)),
-        move |result: DebounceEventResult| match result {
-            Ok(events) => {
-                if let Some(batch) = VaultChangeBatch::from_events(&watched_root, &events) {
-                    // Before the event, so the pass the page asks for finds these paths.
-                    super::index::note_changes(&watched_root, &batch);
-                    let _ = app_handle.emit("vault-changed", batch);
-                }
-            }
-            // A silent failure would make the vault stop changing with no clue why.
-            Err(errors) => {
+        move |result: DebounceEventResult| {
+            if let Err(errors) = &result {
                 // What the failure hid is the next index pass's to find.
                 super::index::note_watching(&watched_root, true);
                 for error in errors {
                     // `error.kind` only: the full error embeds note file names, which are meaning.
                     log::warn!("vault watcher error: {:?}", error.kind);
                 }
+            }
+            if let Some(batch) = VaultChangeBatch::from_result(&watched_root, &result) {
+                // Before the event, so the pass the page asks for finds these paths.
+                super::index::note_changes(&watched_root, &batch);
+                let _ = app_handle.emit("vault-changed", batch);
             }
         },
         NoCache,
@@ -339,12 +356,14 @@ mod tests {
                     kind: VaultPathKind::File,
                     last_modified: Some(1_700_000_000_000),
                     size: Some(12),
+                    file_id: Some(7),
                 },
                 VaultPathChange {
                     path: "old".into(),
                     kind: VaultPathKind::Missing,
                     last_modified: None,
                     size: None,
+                    file_id: None,
                 },
             ],
             rescan: false,
@@ -354,7 +373,7 @@ mod tests {
             serde_json::json!({
                 "root": "/Users/dana/vault",
                 "changes": [
-                    { "path": "notes/a.md", "kind": "file", "lastModified": 1_700_000_000_000u64, "size": 12 },
+                    { "path": "notes/a.md", "kind": "file", "lastModified": 1_700_000_000_000u64, "size": 12, "fileId": 7 },
                     { "path": "old", "kind": "missing" }
                 ],
                 "rescan": false
@@ -396,6 +415,76 @@ mod tests {
             "the root's own entry is not a change"
         );
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_failed_watcher_asks_for_a_rescan_of_its_folder() {
+        use notify_debouncer_full::notify::Error;
+        let root = vault("failed");
+        for failure in [vec![Error::generic("the stream ended")], Vec::new()] {
+            assert_eq!(
+                VaultChangeBatch::from_result(&root, &Err(failure)),
+                Some(VaultChangeBatch {
+                    root: root.to_string_lossy().into_owned(),
+                    changes: Vec::new(),
+                    rescan: true
+                })
+            );
+        }
+        assert_eq!(VaultChangeBatch::from_result(&root, &Ok(Vec::new())), None);
+    }
+
+    /// Two files unpacked from one archive share their time, and may share their length.
+    #[cfg(unix)]
+    #[test]
+    fn two_files_that_swap_names_are_told_apart_by_every_stamp_the_page_compares() {
+        let root = vault("swap");
+        let packed = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        for (name, text) in [("a.md", "# A"), ("b.md", "# B")] {
+            fs::write(root.join(name), text).unwrap();
+            let file = fs::File::options().write(true).open(root.join(name));
+            file.unwrap().set_modified(packed).unwrap();
+        }
+        let root_path = root.to_string_lossy().into_owned();
+        // As the event, the walk and a folder listing each answer `a.md` and `b.md`.
+        let stamps = || {
+            let without_name = |mut entry: serde_json::Value| {
+                for key in ["path", "relativePath", "name", "kind"] {
+                    entry.as_object_mut().unwrap().remove(key);
+                }
+                entry
+            };
+            let event = serde_json::to_value(batch(&root, &["a.md", "b.md"])).unwrap();
+            let walk = super::super::walk::vault_fingerprint(root_path.clone()).unwrap();
+            let mut walk = serde_json::to_value(walk).unwrap()["entries"].take();
+            walk.as_array_mut()
+                .unwrap()
+                .sort_by_key(|entry| entry["relativePath"].to_string());
+            let listing = super::super::walk::list_vault_directory(
+                root_path.clone(),
+                String::new(),
+                None,
+                Some(true),
+            );
+            let listing = serde_json::to_value(listing.unwrap()).unwrap();
+            [event["changes"].clone(), walk, listing].map(|entries| {
+                let entries = entries.as_array().unwrap().clone();
+                entries.into_iter().map(without_name).collect::<Vec<_>>()
+            })
+        };
+        let [event, walk, listing] = stamps();
+        assert_eq!((&event, &event), (&walk, &listing), "one file, one stamp");
+        assert_ne!(event[0], event[1]);
+
+        fs::rename(root.join("a.md"), root.join("held.md")).unwrap();
+        fs::rename(root.join("b.md"), root.join("a.md")).unwrap();
+        fs::rename(root.join("held.md"), root.join("b.md")).unwrap();
+
+        let swapped = [event[1].clone(), event[0].clone()];
+        assert_eq!(
+            stamps(),
+            [swapped.to_vec(), swapped.to_vec(), swapped.to_vec()]
+        );
     }
 
     #[test]

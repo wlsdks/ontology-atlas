@@ -45,9 +45,11 @@ vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", () => ({
   getTauriVaultRootPath: () => repo.vault,
 }));
 vi.mock("@/shared/lib/git/tauri-git", () => ({
-  gitPathsLastChange: async (_vaultPath: string, repoPaths: string[], vaultPaths: string[]) => {
-    const asked = new Set([...repoPaths, ...vaultPaths]);
-    return RECORDED_CHANGES.filter((change) => asked.has(change.path));
+  gitDatesSince: async (_vaultPath: string, { repoPaths, vaultPaths }: { repoPaths: string[]; vaultPaths: string[] }) => {
+    const rows = [{ paths: vaultPaths, document: true }, { paths: repoPaths, document: false }].flatMap(({ paths, document }) =>
+      RECORDED_CHANGES.filter((change) => paths.includes(change.path)).map((change) => ({ ...change, document, stamp: "recorded" })),
+    );
+    return { history: "recorded", reset: false, rows };
   },
   gitEvidenceTextPairs: async (_vaultPath: string, pairs: { path: string; commit: string }[]) =>
     pairs.map((pair) => {

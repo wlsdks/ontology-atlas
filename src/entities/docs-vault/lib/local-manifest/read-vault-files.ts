@@ -44,9 +44,11 @@ export const NATIVE_BATCH_CONCURRENCY = 8;
 interface MarkdownFile {
   text: string;
   lastModified: number;
+  /** Known only where the platform's `File` was read; the app stamps a whole walk at once. */
+  size?: number;
 }
 
-type ManifestFile = Pick<File, 'lastModified' | 'text'>;
+type ManifestFile = Pick<File, 'lastModified' | 'text'> & { size?: number };
 
 /**
  * A document the app's text read refused as not UTF-8, read once more as bytes and decoded as a
@@ -73,7 +75,7 @@ export async function manifestFile(entry: WalkEntry, nativeRoot: string | null):
 
 async function readMarkdownFile(entry: WalkEntry, nativeRoot: string | null, refusedAsNotUtf8 = false): Promise<MarkdownFile> {
   const file = refusedAsNotUtf8 && nativeRoot ? await bytesAsText(nativeRoot, entry) : await manifestFile(entry, nativeRoot);
-  return { text: await file.text(), lastModified: file.lastModified };
+  return { text: await file.text(), lastModified: file.lastModified, size: file.size };
 }
 
 export function createMarkdownReader(nativeRoot: string | null) {

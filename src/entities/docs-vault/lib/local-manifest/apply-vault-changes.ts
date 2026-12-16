@@ -50,9 +50,9 @@ export interface LocalVaultSnapshot {
 }
 
 export type VaultChangeResult =
-  /** `sidecarsTouched`: a path under `.ontology-atlas/` or an agent config changed too. */
-  | { kind: 'applied'; snapshot: LocalVaultSnapshot; sidecarsTouched: boolean }
-  | { kind: 'unchanged'; sidecarsTouched: boolean }
+  /** `dotPaths`: the hidden paths the batch named, such as a file under `.ontology-atlas/`. */
+  | { kind: 'applied'; snapshot: LocalVaultSnapshot; dotPaths: readonly string[] }
+  | { kind: 'unchanged'; dotPaths: readonly string[] }
   | { kind: 'rescan' };
 
 const RESCAN: VaultChangeResult = { kind: 'rescan' };
@@ -125,14 +125,15 @@ async function readUpserts(
       markdown.push(upsert);
       continue;
     }
-    const { lastModified, size } = upsert;
+    const { lastModified, size, fileId } = upsert;
     if (lastModified === undefined || (upsert.kind === 'source' && size === undefined)) throw new NeedsRescan();
     out.push({
       relativePath: upsert.path,
       lastModified,
+      size,
+      fileId,
       handle: await handleOf(upsert.path),
       kind: upsert.kind,
-      ...(upsert.kind === 'source' ? { bytes: size } : {}),
     });
   }
   const readMarkdown = createMarkdownReader(nativeRootPath(root));
@@ -143,7 +144,11 @@ async function readUpserts(
       batch.map(async (upsert) => ({ relativePath: upsert.path, kind: 'md' as const, handle: await handleOf(upsert.path) })),
     );
     const texts = await readMarkdown(walked);
-    return walked.map((entry, at) => buildMdEntry(entry, texts[at].text, texts[at].lastModified, internMetadata));
+    return walked.map((entry, at) => ({
+      ...buildMdEntry(entry, texts[at].text, texts[at].lastModified, internMetadata),
+      size: batch[at].size,
+      fileId: batch[at].fileId,
+    }));
   });
   for (const batch of built) out.push(...batch);
   return out;
@@ -179,8 +184,8 @@ export async function applyVaultChanges(
     // A file gone between the event and the read, or a folder that cannot be listed.
     return RESCAN;
   }
-  const { removals, sidecarsTouched } = plan;
-  if (read.length === 0 && removals.size === 0) return { kind: 'unchanged', sidecarsTouched };
+  const { removals, dotPaths } = plan;
+  if (read.length === 0 && removals.size === 0) return { kind: 'unchanged', dotPaths };
 
   // From here on nothing awaits or fails: the state moves to the new entries in one step.
   deltaStates.delete(previous.entries);
@@ -219,8 +224,8 @@ export async function applyVaultChanges(
   for (const entry of read) indexEntry(state, entry, 1);
   const newLinks = contributions([...newDocs.values(), ...rereferenced.values()], resolverOf(state));
 
-  for (const entry of before.values()) addStamp(fingerprint, entry.relativePath, entry.lastModified, -1);
-  for (const entry of read) addStamp(fingerprint, entry.relativePath, entry.lastModified, 1);
+  for (const entry of before.values()) addStamp(fingerprint, entry.relativePath, entry, -1);
+  for (const entry of read) addStamp(fingerprint, entry.relativePath, entry, 1);
 
   // Backlinks: per target, the referring documents that appeared or went away.
   const linkEdits = new Map<string, { remove: Set<string>; add: string[] }>();
@@ -325,7 +330,7 @@ export async function applyVaultChanges(
   deltaStates.set(entries, state);
   return {
     kind: 'applied',
-    sidecarsTouched,
+    dotPaths,
     snapshot: {
       entries,
       build: {

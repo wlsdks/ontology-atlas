@@ -1,11 +1,23 @@
 import type { KnowledgeProjectInsight } from "@/entities/knowledge-graph";
 import type { Project } from "@/entities/project";
-import { useMemo } from "react";
-import { buildOntologyMapGraph } from "../../lib/map-canvas/map-adapter";
+import { useMemo, useState } from "react";
+import { createKeeper, sharesItem } from "@/shared/lib/identity/keep-if-equal";
+import { buildOntologyMapGraph, keepOntologyMapGraph, type OntologyMapGraph } from "../../lib/map-canvas/map-adapter";
 import { resolveCanvasSelectedSlug } from "../../lib/selection/resolve-canvas-selection";
 import { clampSynthSize, type SynthShape, synthesizeEvidenceStates, synthesizeVaultGraph } from "../../lib/synth-vault/synth-vault";
 import type { MapEvidence } from "@/features/vault-ontology";
 import { resolveRealmNodeId, type HomeSearch } from "../route-state/url-state";
+
+interface Projected {
+  source: KnowledgeProjectInsight | null;
+  graph: OntologyMapGraph;
+}
+
+/** The last graph's lists and records wherever the new one draws the same. Graphs made from two folders share no concept and are never matched. */
+function keepProjected(previous: Projected, next: Projected): Projected {
+  if (!previous.source || !next.source || !sharesItem(previous.source.nodes, next.source.nodes)) return next;
+  return { source: next.source, graph: keepOntologyMapGraph(previous.graph, next.graph) };
+}
 
 export function useTopologyGraphProjection({
   projects,
@@ -92,9 +104,13 @@ export function useTopologyGraphProjection({
   const projectedSource = useMemo(() => synthSize !== null
     ? synthesizeVaultGraph(synthSize, { dependencies: synthDependencies, shape: synthShape })
     : insight, [insight, synthDependencies, synthShape, synthSize]);
-  const graph = useMemo(() => projectedSource
-    ? buildOntologyMapGraph(projectedSource.nodes, projectedSource.edges, { changedSlugs: freshChannelSlugs, dustySlugs })
-    : { nodes: [], edges: [] }, [dustySlugs, freshChannelSlugs, projectedSource]);
+  const [keep] = useState(() => createKeeper(keepProjected));
+  const graph = useMemo(() => keep({
+    source: projectedSource,
+    graph: projectedSource
+      ? buildOntologyMapGraph(projectedSource.nodes, projectedSource.edges, { changedSlugs: freshChannelSlugs, dustySlugs })
+      : { nodes: [], edges: [] },
+  }).graph, [dustySlugs, freshChannelSlugs, keep, projectedSource]);
   const synthEvidence = useMemo<MapEvidence | null>(() => {
     if (synthSize === null || synthStaleShare === null) return null;
     return {

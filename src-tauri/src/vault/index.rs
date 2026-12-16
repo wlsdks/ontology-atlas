@@ -836,6 +836,7 @@ mod tests {
             kind,
             last_modified: None,
             size: None,
+            file_id: None,
         }
     }
 

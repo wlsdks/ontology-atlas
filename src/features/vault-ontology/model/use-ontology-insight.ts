@@ -12,6 +12,7 @@ import {
   deriveArrivedOntology,
   type VaultOntologyDerivation,
 } from '@/entities/docs-vault';
+import { keepEqualItems, sameRecord, sharesItem } from '@/shared/lib/identity/keep-if-equal';
 import { useVaultOntology } from './use-vault-ontology';
 
 // Vault nodes carry no time information, so `lastApprovedAt` is the epoch-0 sentinel.
@@ -72,6 +73,40 @@ function projectIdsByNode(d: VaultOntologyDerivation): Map<string, string[]> {
 }
 
 const NO_PROJECTS: readonly string[] = [];
+const idOf = (item: { id: string }) => item.id;
+
+/**
+ * The insight last made per locale and slug prefix, weakly: a screen that shows it keeps it alive,
+ * and a closed folder's graph leaves with its screens.
+ */
+const lastInsight = new Map<string, WeakRef<KnowledgeProjectInsight>>();
+
+/**
+ * `next`, or what it repeats of the insight made before it for the same folder: the whole insight
+ * when a save changed nothing a screen reads, else the lists and nodes that did not change. Two
+ * folders share no node object, so one never hands its lists to the other. O(nodes + edges).
+ */
+function keepInsight(
+  d: VaultOntologyDerivation,
+  cacheKey: string,
+  byStub: WeakMap<NodeStub, KnowledgeGraphNode>,
+  next: KnowledgeProjectInsight,
+): KnowledgeProjectInsight {
+  const previous = lastInsight.get(cacheKey)?.deref();
+  let kept = next;
+  if (previous && sharesItem(previous.nodes, next.nodes)) {
+    const nodes = keepEqualItems(previous.nodes, next.nodes, idOf) as KnowledgeGraphNode[];
+    const edges = keepEqualItems(previous.edges, next.edges, idOf) as KnowledgeGraphEdge[];
+    // The kept objects answer for the new stubs too: otherwise, once every document had been saved,
+    // the next graph would share nothing with the one on screen.
+    d.nodes.forEach((stub, at) => byStub.set(stub, nodes[at]!));
+    d.edges.forEach((stub, at) => edgeByStub.set(stub, edges[at]!));
+    kept = { ...next, nodes, edges };
+    if (nodes === previous.nodes && edges === previous.edges && sameRecord(previous, kept)) return previous;
+  }
+  lastInsight.set(cacheKey, new WeakRef(kept));
+  return kept;
+}
 
 export function derivationToInsight(
   d: VaultOntologyDerivation,
@@ -134,12 +169,12 @@ export function derivationToInsight(
     return edge;
   });
 
-  return {
+  return keepInsight(d, cacheKey, cache, {
     nodes,
     edges,
     sourceConceptCount: d.sourceConceptCount,
     sourceKindCounts: d.sourceKindCounts,
-  };
+  });
 }
 
 const localInsightCache = new WeakMap<VaultOntologyDerivation, Map<string, KnowledgeProjectInsight>>();
@@ -164,10 +199,8 @@ export function useOntologyInsight(): {
   const vault = useVaultOntology();
   const locale = useLocale();
 
-  return useMemo(
-    () => ({ insight: localInsight(vault, locale), error: null }),
-    [vault, locale],
-  );
+  const insight = localInsight(vault, locale);
+  return useMemo(() => ({ insight, error: null }), [insight]);
 }
 
 export function useArrivingOntologyInsight(): KnowledgeProjectInsight | null {

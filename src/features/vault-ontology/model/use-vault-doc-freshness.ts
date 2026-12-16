@@ -2,8 +2,9 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useLocalVaultState } from '@/entities/vault-session';
 import type { VaultDoc, VaultManifest } from '@/entities/docs-vault';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
-import { gitDiff, gitPathsLastChange } from '@/shared/lib/git/tauri-git';
+import { gitDiff } from '@/shared/lib/git/tauri-git';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { askGitDates, useGitHistoryMoves } from './kept-git-dates';
 
 export function manifestToFreshnessIndex(manifest: VaultManifest): Map<string, string> {
   const map = new Map<string, string>();
@@ -50,9 +51,6 @@ export function pendingDocPaths(changedRepoPaths: readonly string[], docPaths: I
   return pending;
 }
 
-/** Dates docs by `git_paths_last_change` walk (MAX_EVIDENCE_PATHS: src-tauri/src/git/evidence.rs). */
-const GIT_WALK_PATH_LIMIT = 512;
-
 function isNodeDocument(doc: VaultDoc): boolean {
   return typeof doc.frontmatter.kind === 'string' && doc.frontmatter.kind.trim() !== '';
 }
@@ -60,12 +58,13 @@ function isNodeDocument(doc: VaultDoc): boolean {
 interface GitWalk {
   root: string;
   manifest: VaultManifest;
+  historyMoves: number;
   git: VaultDocGitState | null;
   fileDates: ReadonlyMap<string, string>;
 }
 
 let settledWalk: GitWalk | null = null;
-let pendingWalk: { root: string; manifest: VaultManifest } | null = null;
+let pendingWalk: Pick<GitWalk, 'root' | 'manifest' | 'historyMoves'> | null = null;
 const walkListeners = new Set<() => void>();
 
 function subscribeWalk(listener: () => void): () => void {
@@ -75,22 +74,22 @@ function subscribeWalk(listener: () => void): () => void {
 const settledWalkSnapshot = () => settledWalk;
 const noWalkOnServer = () => null;
 
-function requestDocGitState(root: string, manifest: VaultManifest): void {
-  if (settledWalk && settledWalk.root === root && settledWalk.manifest === manifest) return;
-  if (pendingWalk && pendingWalk.root === root && pendingWalk.manifest === manifest) return;
-  pendingWalk = { root, manifest };
+function requestDocGitState(root: string, manifest: VaultManifest, historyMoves: number): void {
+  const answers = (walk: typeof pendingWalk) =>
+    walk?.root === root && walk.manifest === manifest && walk.historyMoves === historyMoves;
+  if (answers(settledWalk) || answers(pendingWalk)) return;
+  const asked = { root, manifest, historyMoves };
+  pendingWalk = asked;
   const paths = manifest.docs.filter(isNodeDocument).map((doc) => doc.path);
   const fileDates = new Map(manifest.docs.map((doc) => [doc.path, doc.updatedAt] as const));
-  void (async (): Promise<VaultDocGitState | null> => {
+  void (async (): Promise<VaultDocGitState | null | 'still moving'> => {
     try {
-      const batches: Promise<Awaited<ReturnType<typeof gitPathsLastChange>>>[] = [];
-      for (let from = 0; from < paths.length; from += GIT_WALK_PATH_LIMIT) {
-        batches.push(gitPathsLastChange(root, [], paths.slice(from, from + GIT_WALK_PATH_LIMIT)));
-      }
-      const [changes, rows] = await Promise.all([gitDiff(root, { includePatch: false }), Promise.all(batches)]);
-      if (!changes || rows.some((batch) => batch === null)) return null;
-      const committedAt = new Map<string, string | null>();
-      for (const batch of rows) for (const row of batch ?? []) committedAt.set(row.path, row.lastChangedAt);
+      // Status first: a commit in between leaves a file dated by its file, never by the commit before.
+      const changes = await gitDiff(root, { includePatch: false });
+      if (!changes) return null;
+      const dates = await askGitDates(root, paths, []);
+      if (!dates) return 'still moving';
+      const committedAt = new Map(paths.map((path) => [path, dates.documents.get(path)?.lastChangedAt ?? null] as const));
       return { committedAt, pending: pendingDocPaths(changes.files.map((file) => file.path), paths) };
     } catch {
       // Not a repository, or Git could not run here: the files' own dates are all there is.
@@ -98,9 +97,11 @@ function requestDocGitState(root: string, manifest: VaultManifest): void {
     }
   })().then((git) => {
     // A newer read of the folder asked meanwhile; its own answer is the one to keep.
-    if (pendingWalk?.root !== root || pendingWalk.manifest !== manifest) return;
+    if (pendingWalk !== asked) return;
     pendingWalk = null;
-    settledWalk = { root, manifest, git, fileDates };
+    // As in a rebase: the dates on screen stand until the history check asks again.
+    if (git === 'still moving') return;
+    settledWalk = { ...asked, git, fileDates };
     for (const listener of walkListeners) listener();
   });
 }
@@ -118,9 +119,10 @@ export function useVaultDocDates(): VaultDocDates {
   const root = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
 
   const walk = useSyncExternalStore(subscribeWalk, settledWalkSnapshot, noWalkOnServer);
+  const historyMoves = useGitHistoryMoves(root);
   useEffect(() => {
-    if (root && manifest) requestDocGitState(root, manifest);
-  }, [root, manifest]);
+    if (root && manifest) requestDocGitState(root, manifest, historyMoves);
+  }, [root, manifest, historyMoves]);
 
   return useMemo<VaultDocDates>(() => {
     if (!manifest) return { index: EMPTY_FRESHNESS_INDEX, reading: false };

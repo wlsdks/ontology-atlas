@@ -112,7 +112,7 @@ function fixedRefs(worldRef: { current: TopologyWorld | null }) {
     cameraAngularFreqRef: ref(null), pendingSpotlightFitRef: ref(false), runSpotlightFitRef: ref(null), containerRef: ref(null),
     expand: { structure: "disc" }, previousNodeIdsRef: ref(new Set()), appearRef: ref(new Map()), bornNodeIdsRef: ref(new Set()),
     hasDependsEdgesRef: ref(false), hasContainsEdgesRef: ref(false), lastActiveMsRef: ref(0), simRef: ref(null),
-    nodeDragRef: ref(null), heatRef: ref(0), dragAffectedSetRef: ref(null), dragStartPosRef: ref(null), dragTugOffsetsRef: ref(new Map()),
+    nodeDragRef: ref(null), pointerMachineRef: ref({ pressedNodeId: null }), realmDataRef: ref(null), heatRef: ref(0), dragAffectedSetRef: ref(null), dragStartPosRef: ref(null), dragTugOffsetsRef: ref(new Map()),
     homeSpringsRef: ref(new Map()), homingActiveRef: ref(false), homeTargetOverrideRef: ref(null), previousPinnedNodeIdRef: ref(null),
     assembleOnOpen: true, arrivingDocuments: 0, fittedDataSourceKeyRef: ref(null), pendingFlatCameraRef: ref(null),
     dialLabels: null, loadProgress: null, placingTierRead: false,
@@ -426,5 +426,147 @@ describe("useTopologyWorldLifecycle while a large folder is still read", () => {
     expect(opened.worldRef.current).toBe(grown.world);
     expect(dialPlacementOf(grown.world.dial!).state).toBe("settled");
     opened.hook.unmount();
+  });
+});
+
+describe("useTopologyWorldLifecycle when the open folder is saved", () => {
+  type MapNode = { id: string; kind: string; label: string; stale?: boolean };
+  type Live = { nodes: MapNode[]; dataSourceKey?: string };
+  const FOLDER = "lifecycle-saved-folder";
+  const EDGES: never[] = [];
+  const concept = (id: string, label = id, more: Partial<MapNode> = {}): MapNode => ({ id, kind: "capability", label, ...more });
+
+  /** A list of concepts and the world a whole build makes of it, `id` standing at `x` = its place * 100. */
+  function graphOf(nodes: MapNode[], dial: unknown = null) {
+    const placed = nodes.map((node, at) => ({ ...node, stale: node.stale ?? false, x: at * 100, y: 0, homeX: at * 100, homeY: 0, parentId: null }));
+    const bounds = { minX: 0, maxX: 100, minY: 0, maxY: 0 };
+    const world = {
+      nodes: placed, nodeById: new Map(placed.map((node) => [node.id, node])), edges: [], edgeIndexByNode: new Map(), bounds, spineBounds: bounds, dial,
+    } as unknown as TopologyWorld;
+    builds.worlds.set(nodes, world);
+    return { nodes, world };
+  }
+
+  function openFolder(nodes: MapNode[]) {
+    builds.dialInputs.length = 0;
+    const worldRef = ref<TopologyWorld | null>(null);
+    const fixed = fixedRefs(worldRef);
+    const store = storeOf();
+    const hook = renderHook((live: Live) => {
+      useTopologyWorldLifecycle({ ...fixed, dataSourceKey: FOLDER, ...live, edges: EDGES, flatRingMemory: store } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+    }, { initialProps: { nodes } as Live });
+    turn();
+    const pointer = fixed.pointerMachineRef as unknown as { current: { pressedNodeId: string | null } };
+    const hand = fixed.nodeDragRef as unknown as { current: { nodeId: string } | null };
+    return { hook, fixed, worldRef, pointer, hand, builds: () => builds.dialInputs.length };
+  }
+  /** Runs the frames a waiting map looks for the release in. */
+  const frame = () => act(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  const labelsOf = (world: TopologyWorld | null) => world!.nodes.map((node) => node.label);
+
+  it("writes a new name and flag into the drawn world, builds nothing and draws a frame", () => {
+    const first = graphOf([concept("a"), concept("b")]);
+    const { hook, fixed, worldRef, hand, ...map } = openFolder(first.nodes);
+    const held = { nodeId: "a" };
+    hand.current = held;
+    fixed.lastActiveMsRef.current = -1;
+    hook.rerender({ nodes: [concept("a", "Pay"), concept("b", "b", { stale: true })] });
+    turn();
+    expect(map.builds()).toBe(1);
+    expect(worldRef.current).toBe(first.world);
+    expect(labelsOf(worldRef.current)).toEqual(["Pay", "b"]);
+    expect(worldRef.current!.nodes[1]!.stale).toBe(true);
+    expect(hand.current).toBe(held);
+    expect(fixed.lastActiveMsRef.current).not.toBe(-1);
+    hook.unmount();
+  });
+
+  it("builds whole for another folder, and for a name the drawn layout measured", () => {
+    const first = graphOf([concept("a"), concept("b")], { model: { domainById: new Map(), capabilityById: new Map() }, scene: { memory: {}, graph: null } });
+    const renamed = graphOf([concept("a", "Pay"), concept("b")]);
+    const elsewhere = graphOf([concept("a", "Pay"), concept("b")]);
+    const { hook, worldRef, ...map } = openFolder(first.nodes);
+    hook.rerender({ nodes: renamed.nodes });
+    turn();
+    expect(worldRef.current).toBe(renamed.world);
+    hook.rerender({ nodes: elsewhere.nodes, dataSourceKey: "lifecycle-another-folder" });
+    turn();
+    expect(worldRef.current).toBe(elsewhere.world);
+    expect(map.builds()).toBe(3);
+    hook.unmount();
+  });
+
+  it("builds whole for a new name while a branch is open, whose own picture measured it", () => {
+    const first = graphOf([concept("a")]);
+    const renamed = graphOf([concept("a", "Pay")]);
+    const { hook, fixed, worldRef } = openFolder(first.nodes);
+    (fixed.realmDataRef as { current: unknown }).current = {};
+    hook.rerender({ nodes: renamed.nodes });
+    turn();
+    expect(worldRef.current).toBe(renamed.world);
+    hook.unmount();
+  });
+
+  it("keeps the node in the hand until release, names it at once, and swaps only the newest map in", async () => {
+    const first = graphOf([concept("a"), concept("b")]);
+    const second = graphOf([concept("a", "Pay"), concept("b"), concept("c")]);
+    const third = graphOf([concept("a", "Pay now"), concept("b"), concept("c"), concept("d")]);
+    const { hook, fixed, worldRef, hand } = openFolder(first.nodes);
+    const held = { nodeId: "a" };
+    hand.current = held;
+    Object.assign(worldRef.current!.nodes[0]!, { x: 40, y: 30 });
+
+    hook.rerender({ nodes: second.nodes });
+    turn();
+    await frame();
+    expect(worldRef.current).toBe(first.world);
+    expect(hand.current).toBe(held);
+    expect(isWorldBuilding(worldRef)).toBe(true);
+    expect(labelsOf(worldRef.current)).toEqual(["Pay", "b"]);
+
+    hook.rerender({ nodes: third.nodes });
+    turn();
+    await frame();
+    expect(worldRef.current).toBe(first.world);
+    expect(labelsOf(worldRef.current)).toEqual(["Pay now", "b"]);
+
+    hand.current = null;
+    await frame();
+    expect(worldRef.current).toBe(third.world);
+    expect(isWorldBuilding(worldRef)).toBe(false);
+    expect([...(fixed.homeSpringsRef.current as Map<string, unknown>).keys()]).toEqual(["a"]);
+    expect(worldRef.current!.nodes[0]).toMatchObject({ x: 40, y: 30, homeX: 0, homeY: 0 });
+    hook.unmount();
+  });
+
+  it("waits while a node is pressed, before the press becomes a drag", async () => {
+    const first = graphOf([concept("a")]);
+    const grown = graphOf([concept("a"), concept("b")]);
+    const { hook, worldRef, pointer } = openFolder(first.nodes);
+    pointer.current = { pressedNodeId: "a" };
+    hook.rerender({ nodes: grown.nodes });
+    turn();
+    await frame();
+    expect(worldRef.current).toBe(first.world);
+    pointer.current = { pressedNodeId: null };
+    await frame();
+    expect(worldRef.current).toBe(grown.world);
+    hook.unmount();
+  });
+
+  it("drops a waiting map the folder moved past: the saved graph is drawn again", async () => {
+    const first = graphOf([concept("a"), concept("b")]);
+    const grown = graphOf([concept("a"), concept("b"), concept("c")]);
+    const { hook, worldRef, hand } = openFolder(first.nodes);
+    hand.current = { nodeId: "a" };
+    hook.rerender({ nodes: grown.nodes });
+    turn();
+    hook.rerender({ nodes: first.nodes.map((node) => ({ ...node })) });
+    turn();
+    hand.current = null;
+    await frame();
+    expect(worldRef.current).toBe(first.world);
+    expect(isWorldBuilding(worldRef)).toBe(false);
+    hook.unmount();
   });
 });

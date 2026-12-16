@@ -1,19 +1,9 @@
-import type { VaultManifest } from '@/entities/docs-vault';
-import { summarizeVaultValidation } from '@/shared/lib/vault-document/validate-vault-document';
+import { vaultValidationSummary, type VaultManifest } from '@/entities/docs-vault';
 
 type ValidationCounts = { errorCount: number; warningCount: number } | null;
 
-const countsByManifest = new WeakMap<VaultManifest, ValidationCounts>();
-
+/** The same problems the map's row lists, counted; null when there is none. */
 export function vaultValidationCounts(manifest: VaultManifest): ValidationCounts {
-  if (countsByManifest.has(manifest)) return countsByManifest.get(manifest) ?? null;
-  const summary = summarizeVaultValidation(
-    manifest.docs.map((doc) => ({ slug: doc.slug, frontmatter: doc.frontmatter })),
-  );
-  const counts =
-    summary.errorCount === 0 && summary.warningCount === 0
-      ? null
-      : { errorCount: summary.errorCount, warningCount: summary.warningCount };
-  countsByManifest.set(manifest, counts);
-  return counts;
+  const { errorCount, warningCount } = vaultValidationSummary(manifest);
+  return errorCount === 0 && warningCount === 0 ? null : { errorCount, warningCount };
 }

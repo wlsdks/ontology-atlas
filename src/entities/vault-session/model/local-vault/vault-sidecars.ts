@@ -13,17 +13,25 @@ import {
 } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import { parseAgentActivityLog, type AgentActivityEntry } from '@/shared/lib/agent-activity/agent-activity-log';
 import {
-  ACP_WORK_RECEIPT_FILE,
   parseAcpWorkReceipts,
   type AcpWorkReceipt,
 } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { bundledServerLaunch, inspectMcpServerLaunch, type McpServerLaunch } from '@/shared/config';
 import { readBundledMcpServer } from '@/shared/lib/desktop-shell/tauri-bundled-mcp-server';
 import {
-  emptyAgentActivityStatus,
+  AGENT_ACTIVITY_RELATIVE_PATH,
   parseAgentActivityStatus,
   type AgentActivityStatus,
 } from '../agent-activity-status';
+import {
+  ACP_WORK_RECEIPT_PATH,
+  ACTIVITY_LOG_PATH,
+  CODEX_CONFIG_PATH,
+  MCP_CONFIG_EXAMPLE_PATH,
+  MCP_CONFIG_PATH,
+  VAULT_SIDECARS,
+  type VaultSidecar,
+} from './sidecar-paths';
 
 export interface AgentConfigStatus {
   mcpJson: boolean;
@@ -50,11 +58,14 @@ async function hasRootFile(
 
 async function readTextFileIfPresent(
   handle: FileSystemDirectoryHandle,
-  fileName: string,
+  path: string,
 ): Promise<string | null> {
   try {
-    const fileHandle = await handle.getFileHandle(fileName);
-    const file = await fileHandle.getFile();
+    const folders = path.split('/');
+    const fileName = folders.pop()!;
+    let directory = handle;
+    for (const folder of folders) directory = await directory.getDirectoryHandle(folder);
+    const file = await (await directory.getFileHandle(fileName)).getFile();
     return await file.text();
   } catch {
     return null;
@@ -152,15 +163,9 @@ export function looksLikeOmotCodexToml(
 async function readAgentConfigStatus(
   handle: FileSystemDirectoryHandle,
 ): Promise<AgentConfigStatus> {
-  const mcpJsonText = await readTextFileIfPresent(handle, '.mcp.json');
-  const mcpExampleText = await readTextFileIfPresent(handle, '.mcp.json.example');
-  let codexConfigText: string | null = null;
-  try {
-    const codexDir = await handle.getDirectoryHandle('.codex');
-    codexConfigText = await readTextFileIfPresent(codexDir, 'config.toml');
-  } catch {
-    codexConfigText = null;
-  }
+  const mcpJsonText = await readTextFileIfPresent(handle, MCP_CONFIG_PATH);
+  const mcpExampleText = await readTextFileIfPresent(handle, MCP_CONFIG_EXAMPLE_PATH);
+  const codexConfigText = await readTextFileIfPresent(handle, CODEX_CONFIG_PATH);
   return {
     mcpJson: mcpJsonText !== null,
     codexConfig: codexConfigText !== null,
@@ -175,14 +180,7 @@ async function readAgentConfigStatus(
 async function readAgentActivityStatus(
   handle: FileSystemDirectoryHandle,
 ): Promise<AgentActivityStatus> {
-  let activityDir: FileSystemDirectoryHandle;
-  try {
-    activityDir = await handle.getDirectoryHandle('.ontology-atlas');
-  } catch {
-    return emptyAgentActivityStatus();
-  }
-  const raw = await readTextFileIfPresent(activityDir, 'agent-activity.json');
-  return parseAgentActivityStatus(raw);
+  return parseAgentActivityStatus(await readTextFileIfPresent(handle, AGENT_ACTIVITY_RELATIVE_PATH));
 }
 
 /**
@@ -217,21 +215,35 @@ export function structurallyEqualStatus(a: unknown, b: unknown): boolean {
   return keys.every((key) => structurallyEqualStatus(left[key], right[key]));
 }
 
-export async function readVaultSidecarStatuses(handle: FileSystemDirectoryHandle): Promise<{
+export interface VaultSidecarStatuses {
   agentConfigStatus: AgentConfigStatus;
   agentActivityStatus: AgentActivityStatus;
   agentActivityLog: AgentActivityEntry[];
   acpWorkReceipts: AcpWorkReceipt[];
   mapAnalysisRecord: MapAnalysisRecordState;
-}> {
-  const [agentConfigStatus, agentActivityStatus, agentActivityLog, acpWorkReceipts, mapAnalysisRecord] = await Promise.all([
-    readAgentConfigStatus(handle),
-    readAgentActivityStatus(handle),
-    readAgentActivityLog(handle),
-    readAcpWorkReceipts(handle),
-    readMapAnalysisRecord(handle),
-  ]);
-  return { agentConfigStatus, agentActivityStatus, agentActivityLog, acpWorkReceipts, mapAnalysisRecord };
+}
+
+const SIDECAR_READERS: {
+  [Sidecar in VaultSidecar]: (handle: FileSystemDirectoryHandle) => Promise<VaultSidecarStatuses[Sidecar]>;
+} = {
+  agentConfigStatus: readAgentConfigStatus,
+  agentActivityStatus: readAgentActivityStatus,
+  agentActivityLog: readAgentActivityLog,
+  acpWorkReceipts: readAcpWorkReceipts,
+  mapAnalysisRecord: readMapAnalysisRecord,
+};
+
+/** Reads the named states and no other file; only the fixed paths of `SIDECAR_PATHS` are opened. */
+export async function readVaultSidecars(
+  handle: FileSystemDirectoryHandle,
+  sidecars: readonly VaultSidecar[],
+): Promise<Partial<VaultSidecarStatuses>> {
+  const read = await Promise.all(sidecars.map(async (sidecar) => [sidecar, await SIDECAR_READERS[sidecar](handle)]));
+  return Object.fromEntries(read) as Partial<VaultSidecarStatuses>;
+}
+
+export async function readVaultSidecarStatuses(handle: FileSystemDirectoryHandle): Promise<VaultSidecarStatuses> {
+  return (await readVaultSidecars(handle, VAULT_SIDECARS)) as VaultSidecarStatuses;
 }
 
 const ACTIVITY_LOG_SHOWN_ENTRIES = 50;
@@ -240,8 +252,8 @@ async function readAgentActivityLog(handle: FileSystemDirectoryHandle): Promise<
   try {
     const rootPath = getTauriVaultRootPath(handle);
     const raw = rootPath
-      ? await readTauriVaultTextTail(rootPath, '.ontology-atlas/activity.jsonl', ACTIVITY_LOG_SHOWN_ENTRIES)
-      : await readTextFileIfPresent(await handle.getDirectoryHandle('.ontology-atlas'), 'activity.jsonl');
+      ? await readTauriVaultTextTail(rootPath, ACTIVITY_LOG_PATH, ACTIVITY_LOG_SHOWN_ENTRIES)
+      : await readTextFileIfPresent(handle, ACTIVITY_LOG_PATH);
     return raw ? parseAgentActivityLog(raw, { limit: ACTIVITY_LOG_SHOWN_ENTRIES }) : [];
   } catch {
     return [];
@@ -264,13 +276,8 @@ async function readMapAnalysisRecord(handle: FileSystemDirectoryHandle): Promise
 }
 
 async function readAcpWorkReceipts(handle: FileSystemDirectoryHandle): Promise<AcpWorkReceipt[]> {
-  try {
-    const directory = await handle.getDirectoryHandle('.ontology-atlas');
-    const raw = await readTextFileIfPresent(directory, ACP_WORK_RECEIPT_FILE);
-    return raw ? parseAcpWorkReceipts(raw) : [];
-  } catch {
-    return [];
-  }
+  const raw = await readTextFileIfPresent(handle, ACP_WORK_RECEIPT_PATH);
+  return raw ? parseAcpWorkReceipts(raw) : [];
 }
 
 async function writeRootFileIfMissing(
