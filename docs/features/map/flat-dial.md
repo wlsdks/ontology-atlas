@@ -250,16 +250,19 @@ middle is taken, the caption of a line drawn whole slides along it to the clear
 place nearest the middle, at most one row beside it; a line with no clear place
 shows none. Every caption that fits at its middle is placed before any slides,
 and at most 24 captions are drawn and 24 look along their lines in one frame, so
-on a hub with hundreds of lines some lines that have room go without. A concept's
-line stands for its relations toward the far concept and the symmetric ones
-back, so a dependency, an `is_a` and a `related_to` on one pair all show; a
-domain's line stands for the domain's own `depends_on` relations on the far
-domain and on its concepts, and its members' relations get none there. A
-relation two lines stand for while the selection moves is captioned once.
+on a hub with hundreds of lines some lines that have room go without. A caption
+holds its place from frame to frame while that place stays clear, through zoom
+and pan, even once the middle frees. When something takes the place, the caption
+fades out where it stood and comes in at a new one that has stayed clear for
+120 ms, on the clock the names fade by; under reduced motion it changes at
+once. A concept's line stands for its relations toward the far concept and the
+symmetric ones back, so a dependency, an `is_a` and a `related_to` on one pair
+all show; a domain's line stands for the domain's own `depends_on` relations on
+the far domain and on its concepts, and its members' relations get none there.
+A relation two lines stand for while the selection moves is captioned once.
 Flat keeps painting the frame, so selecting with the dock open moves the star
-exactly as with it closed. A recorded reason
-(`relation_notes`) does not reach the map's edges yet, so lines carry no mark
-for it.
+exactly as with it closed. A recorded reason (`relation_notes`) does not reach
+the map's edges yet, so lines carry no mark for it.
 
 A lit line whose far end is gone from the free map, its centre under the panel
 or past the edge, ends at an exit tag: that concept's name and an arrow, on the

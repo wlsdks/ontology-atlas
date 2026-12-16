@@ -4,11 +4,17 @@ export type CaptionReservation = LabelBBox & { sunk?: boolean };
 interface Point { x: number; y: number }
 /** A drawn line's quadratic curve, its ends and its control point. */
 interface CaptionLine { a: Point; c: Point; b: Point }
-/** Where a caption may stand: how far along its line, 0.5 its middle, and how many rows beside it. */
-interface CaptionSeat { along: number; row: number }
-/** `x`, `y` is the line's middle. With `line` the caption may slide along it when no place at the middle is clear. */
-export interface RelationCaption { edgeId: string; text: string; x: number; y: number; priority: number; normal?: Point; line?: CaptionLine }
-export type PlacedRelationCaption = Omit<RelationCaption, 'normal' | 'line'> & LabelBBox;
+/** Where a caption stands: how far along its line, 0.5 its middle, and how many rows beside it. */
+export interface CaptionSeat { along: number; row: number }
+/**
+ * `x`, `y` is the line's middle. A caption that `slides` may stand along `line` when no place at the
+ * middle is clear, and `held` is the seat it took the frame before.
+ */
+export interface RelationCaption { edgeId: string; text: string; x: number; y: number; priority: number; normal?: Point; line?: CaptionLine; slides?: boolean; held?: CaptionSeat }
+/** A caption that is `leaving` lost its seat this frame and goes from where it stands. */
+export interface PlacedRelationCaption extends LabelBBox { edgeId: string; text: string; x: number; y: number; priority: number; seat: CaptionSeat; leaving: boolean }
+/** A caption as drawn, whole unless `ink` says less. */
+export type DrawnRelationCaption = PlacedRelationCaption & { ink?: number };
 
 const MIDDLE = 0.5;
 /** The seats at a line's middle: the line itself first, then the rows beside it. */
@@ -52,9 +58,10 @@ export function captionWithinFlatBudget(edge: {
 }
 
 /**
- * Places captions by priority, at most `CAPTIONS_PER_FRAME`. Each takes a seat at its line's middle, and
- * only then do `SLIDES_PER_FRAME` of those left look along their line, so none slides into another's
- * middle. O(marks + candidates x marks near a caption).
+ * Places captions by priority, at most `CAPTIONS_PER_FRAME`. Each keeps its `held` seat while that is
+ * clear; where it is not, the caption is `leaving`, or looks again at once when nothing `fades`. The rest
+ * take a seat at their line's middle, and only then do `SLIDES_PER_FRAME` of those left look along their
+ * line, so none slides into another's middle. O(marks + candidates x marks near a caption).
  */
 export function placeRelationCaptions(
   candidates: readonly RelationCaption[],
@@ -62,6 +69,7 @@ export function placeRelationCaptions(
   safe: { left: number; right: number; top: number; bottom: number },
   measure: (text: string) => number,
   height: number,
+  { fades = true }: { fades?: boolean } = {},
 ): PlacedRelationCaption[] {
   const placed: PlacedRelationCaption[] = [];
   const inSafe = { minX: safe.left, minY: safe.top, maxX: safe.right, maxY: safe.bottom };
@@ -81,23 +89,36 @@ export function placeRelationCaptions(
     tried.minY = tried.y - height / 2;
     tried.maxY = tried.y + height / 2;
   };
+  const standing = ({ edgeId, text, priority }: RelationCaption, seat: CaptionSeat, leaves = false): PlacedRelationCaption => ({ edgeId, text, priority, ...tried, seat, leaving: leaves });
   const takeFirstClear = (caption: RelationCaption, seats: readonly CaptionSeat[]): boolean => {
     const width = widthOf(caption);
     for (const seat of seats) {
       if (seat.row !== 0 && !caption.normal) continue;
       tryAt(caption, seat, width);
       if (!clear(tried)) continue;
-      const { edgeId, text, priority } = caption;
-      placed.push({ edgeId, text, priority, ...tried });
+      placed.push(standing(caption, seat));
       return true;
     }
     return false;
   };
 
-  const sliding: RelationCaption[] = [];
+  const leaving: PlacedRelationCaption[] = [];
+  const seatless: RelationCaption[] = [];
   for (const caption of candidates.toSorted((a, b) => b.priority - a.priority || (a.edgeId < b.edgeId ? -1 : a.edgeId > b.edgeId ? 1 : 0))) {
+    if (!caption.held) {
+      seatless.push(caption);
+      continue;
+    }
+    tryAt(caption, caption.held, widthOf(caption));
+    if ((caption.slides || caption.held.along === MIDDLE) && clear(tried)) placed.push(standing(caption, caption.held));
+    else if (fades) leaving.push(standing(caption, caption.held, true));
+    else seatless.push(caption);
+  }
+  placed.unshift(...leaving);
+  const sliding: RelationCaption[] = [];
+  for (const caption of seatless) {
     if (placed.length >= CAPTIONS_PER_FRAME) return placed;
-    if (!takeFirstClear(caption, SEATS_AT_MIDDLE) && caption.line && sliding.length < SLIDES_PER_FRAME) sliding.push(caption);
+    if (!takeFirstClear(caption, SEATS_AT_MIDDLE) && caption.slides && sliding.length < SLIDES_PER_FRAME) sliding.push(caption);
   }
   for (const caption of sliding) {
     if (placed.length >= CAPTIONS_PER_FRAME) break;

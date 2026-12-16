@@ -63,7 +63,7 @@ describe("captions on the Flat focus lines", () => {
   it("lets a caption leave its line's middle only once the line is drawn whole", () => {
     const edges = [edge("dep", "capability:a", "capability:b", "depends_on")];
     const slides = (reach: number) =>
-      focusLineCaptions([line("needs:capability:a>capability:b", RIGHT.a, RIGHT.b, reach)], "capability:a", (key) => lineRelations(key, edges, captionsOf(edges), null)).map((caption) => caption.line !== undefined);
+      focusLineCaptions([line("needs:capability:a>capability:b", RIGHT.a, RIGHT.b, reach)], "capability:a", (key) => lineRelations(key, edges, captionsOf(edges), null)).map((caption) => caption.slides);
     expect(slides(0.8)).toEqual([false]);
     expect(slides(1)).toEqual([true]);
   });

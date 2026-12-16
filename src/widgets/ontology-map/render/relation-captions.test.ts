@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { underCollation } from '../../../../tests/helpers/under-collation';
-import { captionNormal, captionWithinFlatBudget, placeRelationCaptions, relationCaptionText, SLIDES_PER_FRAME, type RelationCaption } from './relation-captions';
+import { captionNormal, captionWithinFlatBudget, placeRelationCaptions, relationCaptionText, SLIDES_PER_FRAME, type PlacedRelationCaption, type RelationCaption } from './relation-captions';
 
 interface Box { minX: number; minY: number; maxX: number; maxY: number }
 const meets = (a: Box, b: Box) => a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
@@ -70,25 +70,62 @@ describe('map relation meaning captions', () => {
     const caption = { edgeId: 'depends', text: 'depends on', x: 200, y: 100, priority: 4, normal: captionNormal(line.a, line.b) };
     const name = { minX: 160, maxX: 240, minY: 40, maxY: 160 };
     expect(placeRelationCaptions([caption], [name], safe, measure, 20)).toEqual([]);
-    const [slid] = placeRelationCaptions([{ ...caption, line }], [name], safe, measure, 20);
+    const [slid] = placeRelationCaptions([{ ...caption, line, slides: true }], [name], safe, measure, 20);
     expect(slid).toMatchObject({ edgeId: 'depends', x: 125, y: 100, minX: 91, maxX: 159 });
     expect(slid).not.toHaveProperty('line');
-    const [middle] = placeRelationCaptions([{ ...caption, line }], [{ ...name, minY: 40, maxY: 85 }], safe, measure, 20);
+    const [middle] = placeRelationCaptions([{ ...caption, line, slides: true }], [{ ...name, minY: 40, maxY: 85 }], safe, measure, 20);
     expect(middle).toMatchObject({ x: 200, y: 100 });
-    expect(placeRelationCaptions([{ ...caption, line }], [{ minX: 0, maxX: 400, minY: 40, maxY: 160 }], safe, measure, 20)).toEqual([]);
+    expect(placeRelationCaptions([{ ...caption, line, slides: true }], [{ minX: 0, maxX: 400, minY: 40, maxY: 160 }], safe, measure, 20)).toEqual([]);
+  });
+  describe('for a caption that stood somewhere the frame before', () => {
+    const safe = { left: 0, right: 400, top: 0, bottom: 200 };
+    const measure = (text: string) => text.length * 6;
+    const line = { a: { x: 50, y: 100 }, c: { x: 200, y: 100 }, b: { x: 350, y: 100 } };
+    const caption = { edgeId: 'depends', text: 'depends on', x: 200, y: 100, priority: 4, normal: captionNormal(line.a, line.b), line, slides: true };
+    const held = { along: 0.75, row: 0 };
+    const onHeldSeat = { minX: 260, maxX: 290, minY: 90, maxY: 110 };
+
+    it('keeps its place while that place stays clear, even once the middle is free', () => {
+      const [kept] = placeRelationCaptions([{ ...caption, held }], [], safe, measure, 20);
+      expect(kept).toMatchObject({ x: 275, y: 100, seat: held, leaving: false });
+    });
+    it('keeps its place ahead of a newcomer that ranks before it', () => {
+      const newcomer = { ...caption, edgeId: 'a newcomer', x: 275, y: 100, line: undefined, normal: undefined, priority: 5 };
+      const placed = placeRelationCaptions([newcomer, { ...caption, held }], [], safe, measure, 20);
+      expect(placed.map((item) => item.edgeId)).toEqual(['depends']);
+    });
+    it('leaves from where it stands when a mark takes its place, and no other caption comes there meanwhile', () => {
+      const other = { ...caption, edgeId: 'other', x: 275, y: 130, line: undefined, normal: { x: 0, y: -1 } };
+      const placed = placeRelationCaptions([{ ...caption, held }, other], [onHeldSeat, { minX: 240, maxX: 310, minY: 121, maxY: 139 }], safe, measure, 20);
+      expect(placed[0]).toMatchObject({ edgeId: 'depends', x: 275, y: 100, seat: held, leaving: true });
+      expect(placed[1]).toMatchObject({ edgeId: 'other', leaving: false });
+      expect(placed[1]!.minY).toBeGreaterThanOrEqual(placed[0]!.maxY);
+    });
+    it('takes its new place at once where nothing fades', () => {
+      const placed = placeRelationCaptions([{ ...caption, held }], [onHeldSeat], safe, measure, 20, { fades: false });
+      expect(placed).toHaveLength(1);
+      expect(placed[0]).toMatchObject({ x: 200, y: 100, seat: { along: 0.5, row: 0 }, leaving: false });
+    });
+    it('leaves a place along a line that is no longer drawn whole', () => {
+      const [placed] = placeRelationCaptions([{ ...caption, slides: false, held }], [], safe, measure, 20);
+      expect(placed).toMatchObject({ seat: held, leaving: true });
+    });
   });
   it('slides without moving or dropping a caption that fits at its middle, in 2,000 random scenes', () => {
     const random = randomFrom(12345);
     const seen = { fitting: 0, slid: 0 };
     for (let scene = 0; scene < 2000; scene += 1) {
       const { captions, marks, safe } = randomScene(random, 3 + Math.floor(random() * 14), 30 + Math.floor(random() * 170));
-      const place = (slides: boolean) => placeRelationCaptions(captions.map(({ line, ...caption }) => (slides ? { ...caption, line } : caption)), marks, safe, (text) => text.length * 6.2, 20);
+      const place = (slides: boolean, held?: readonly PlacedRelationCaption[]) => placeRelationCaptions(
+        captions.map((caption) => ({ ...caption, slides, held: held?.find((item) => item.edgeId === caption.edgeId)?.seat })), marks, safe, (text) => text.length * 6.2, 20);
       const fitting = place(false);
       const placed = place(true);
       for (const caption of fitting) expect(placed.find((item) => item.edgeId === caption.edgeId), `scene ${scene}`).toEqual(caption);
       for (const [i, caption] of placed.entries()) {
         expect([...marks, ...placed.slice(i + 1)].some((box) => meets(caption, box)), `scene ${scene}: ${caption.edgeId} stands clear`).toBe(false);
       }
+      const byId = (items: readonly PlacedRelationCaption[]) => items.toSorted((a, b) => a.edgeId.localeCompare(b.edgeId));
+      expect(byId(place(true, placed)), `scene ${scene}: the next frame holds every seat`).toEqual(byId(placed));
       seen.fitting += fitting.length;
       seen.slid += placed.length - fitting.length;
     }
@@ -100,7 +137,7 @@ describe('map relation meaning captions', () => {
     // One line per 100 px of height: all but the last are covered whole, the last only at its middle.
     const drawnBehind = (covered: number) => {
       const lines = Array.from({ length: covered + 1 }, (_, i) => ({ a: { x: 50, y: 50 + i * 100 }, c: { x: 200, y: 50 + i * 100 }, b: { x: 350, y: 50 + i * 100 } }));
-      const captions = lines.map((line, i) => ({ edgeId: `line ${String(i).padStart(3, '0')}`, text: 'depends on', ...line.c, priority: 4, normal: captionNormal(line.a, line.b), line }));
+      const captions = lines.map((line, i) => ({ edgeId: `line ${String(i).padStart(3, '0')}`, text: 'depends on', ...line.c, priority: 4, normal: captionNormal(line.a, line.b), line, slides: true }));
       const marks = lines.map((line, i) => ({ minX: i < covered ? 0 : 160, maxX: i < covered ? 400 : 240, minY: line.a.y - 49, maxY: line.a.y + 49 }));
       return placeRelationCaptions(captions, marks, safe, (text) => text.length * 6, 20).length;
     };

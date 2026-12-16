@@ -1,6 +1,6 @@
 import type { Box, Point } from "../../dial/dial-shapes";
 import { inkUnder } from "../attention";
-import { FLAT_MOTION } from "../motion";
+import { ARRIVAL_STEP_MS, FLAT_MOTION, inkToward } from "../motion";
 import { nameBlockDraws, nameBlockEnd } from "../names";
 import { type PlacedName } from "../names/placed-name";
 import { FLAT_TIER_TIMING, tierNameAlpha } from "../../morph/tier-assembly";
@@ -15,9 +15,6 @@ import { DRAWN_INK, names, L, type DrawnName, MARK_STEP_MAX_MS, NAME_REST_PX, RO
 
 // A module-local name: see `F` in ./state.
 const F = frameState;
-
-/** The step a name that starts to arrive takes in its first frame: one 60 Hz frame. */
-const NAME_FIRST_STEP_MS = 1000 / 60;
 
 /** A name waits for its mark: it fades in once the first open has nearly set its concept down. */
 function nameLanded(id: string): number {
@@ -120,8 +117,8 @@ function drawnNameInk(row: DrawnName, target: number): number {
     const continuing = row.frame === F.frame - 1;
     if (continuing || row.offScreen !== F.frame - 1) {
       const from = continuing ? row.alpha : 0;
-      const stepMs = continuing ? Math.min(Math.max(0, F.now - row.at), MARK_STEP_MAX_MS) : NAME_FIRST_STEP_MS;
-      alpha = target > from ? Math.min(target, from + stepMs / FLAT_MOTION.riseMs) : Math.max(target, from - stepMs / FLAT_MOTION.exitMs);
+      const stepMs = continuing ? Math.min(Math.max(0, F.now - row.at), MARK_STEP_MAX_MS) : ARRIVAL_STEP_MS;
+      alpha = inkToward(from, target, stepMs);
     }
   }
   if (alpha !== target) F.lagging = true;
