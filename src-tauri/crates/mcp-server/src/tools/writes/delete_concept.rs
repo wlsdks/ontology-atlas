@@ -3,7 +3,10 @@
 //! it only says what it would do.
 
 use confined_files::PlanEntry;
-use vault_document::{AmbiguousReferences, Backlink, ReferrerTable, VaultNames, summary_excerpt};
+use vault_document::{
+    AmbiguousReferences, Backlink, BodyMode, FULL_BODY_MAX_CHARS, ReferrerTable, VaultNames,
+    describe_body_delivery, summary_excerpt,
+};
 use vault_edit::{NodeFields, Setting, SourceDocument};
 
 use super::answer_fields::{Fields, output};
@@ -11,6 +14,7 @@ use super::concept_effect::effect;
 use super::expected_mtime::require_current;
 use super::patch_document::source_refusal;
 use super::referrer_rewrites::entered;
+use super::sent_setting;
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
@@ -24,6 +28,23 @@ use crate::tools::argument_checks::{
 use crate::write_checkpoint::Permit;
 
 const EXCERPT_CHARS: usize = 200;
+
+/// What a delete or a merge removed, for `add_concepts` to recreate: the frontmatter and the body,
+/// whole up to the cap `get_concepts` uses for one body, with `bodyInfo` saying what was left out.
+pub(super) fn captured_document(fields: &NodeFields, body: &str) -> Result<Setting, ToolError> {
+    let hint = format!(
+        "The body passed the {FULL_BODY_MAX_CHARS}-char single-call cap, so only its start is here; the rest is in the file's version history (git)."
+    );
+    let delivery = describe_body_delivery(body, BodyMode::Full, FULL_BODY_MAX_CHARS, Some(&hint));
+    let info = serde_json::to_string(&delivery.info)
+        .map_err(|error| ToolError::failed(error.to_string()))?;
+    Ok(Fields::new()
+        .with("frontmatter", Setting::Map(fields.entries().to_vec()))
+        .with_text("bodyExcerpt", &summary_excerpt(body, EXCERPT_CHARS))
+        .with_text("body", &delivery.text)
+        .with("bodyInfo", sent_setting::parse(&info)?)
+        .into_setting())
+}
 
 /// One referrer as a delete reports it: which node, and through what.
 fn referrer_row(backlink: &Backlink<'_>) -> Setting {
@@ -116,6 +137,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         )));
     }
     require_current(permit, &slug, expected, path.as_confined(), &source)?;
+    // Built before the delete: once the file is gone, a failure here would lose the body it gives
+    // back.
+    let captured = captured_document(&fields, &source.body())?;
     permit.apply(
         vec![entered(
             PlanEntry::delete(path.clone()),
@@ -126,11 +150,6 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     )?;
     let after = post_write_maintenance(permit.context(), &[]);
     let counts = counts_after(permit)?;
-    let excerpt = summary_excerpt(&source.body(), EXCERPT_CHARS);
-    let captured = Fields::new()
-        .with("frontmatter", Setting::Map(fields.entries().to_vec()))
-        .with_text("bodyExcerpt", &excerpt)
-        .into_setting();
     let answer = head(true, false, &PreviewState::of(false, false, Vec::new()))
         .with_some("forced", (count > 0).then_some(Setting::Bool(true)))
         .with_some("backlinksAtDelete", (count > 0).then_some(rows))

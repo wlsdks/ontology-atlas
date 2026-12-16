@@ -64,6 +64,11 @@ fn cannot_clear() -> ToolError {
 
 pub fn require_valid_frontmatter_patch(members: &[(String, Setting)]) -> Result<(), ToolError> {
     for (key, value) in members {
+        if let Some(shape) = value.unreadable_shape() {
+            return Err(ToolError::invalid(format!(
+                "frontmatter.{key} {shape}, which a vault file cannot hold: a frontmatter value is text, a number, a boolean, an array of those or an object of those. Flatten it, or write it as text."
+            )));
+        }
         if !GRAPH_ARRAY_KEYS.contains(&key.as_str()) || matches!(value, Setting::Null) {
             continue;
         }

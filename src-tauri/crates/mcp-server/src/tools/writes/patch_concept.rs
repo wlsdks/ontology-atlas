@@ -80,7 +80,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let answer = Fields::new()
         .with_bool("ok", true)
         .with_text("slug", &slug)
-        .with_bool("changed", true)
+        .with_bool("changed", patched.changed)
         .with_number("mtime", patched.modified_ms)
         .with_some(
             "mintedUid",
@@ -88,6 +88,12 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         )
         .with_some("notice", notice.as_deref().map(Setting::text))
         .with_texts_if_any("findings", findings);
+    if !patched.changed {
+        return Ok(WriteDone {
+            output: output(answer)?,
+            record: WriteRecord::Nothing,
+        });
+    }
     let documents = VaultView::read(permit)?;
     let coverage = measure_coverage(context, documents.documents());
     let counts = share_counts(coverage.as_ref(), source_state(context));

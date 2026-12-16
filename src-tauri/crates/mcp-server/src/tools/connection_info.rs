@@ -125,3 +125,22 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
             .map(String::as_str),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A topic the `guide` enum offers and no text answers would hand the agent an empty reply
+    /// where a tool description sent it for the rules.
+    #[test]
+    fn every_guide_topic_has_its_text() {
+        let guides = guides();
+        for topic in &guides.topics {
+            assert!(
+                guides.texts.get(topic).is_some_and(|text| !text.is_empty()),
+                "guide topic {topic} has no text"
+            );
+        }
+        assert_eq!(guides.texts.len(), guides.topics.len());
+    }
+}

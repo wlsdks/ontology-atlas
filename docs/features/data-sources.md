@@ -59,8 +59,10 @@ draw as soon as the folder opens.
   frontmatter; MCP `add_relations` takes a `why` per row and writes relation + note in
   one frontmatter write; `rename_concept` rewrites note keys (collision:
   existing new-key note wins). The read side returns the same sentence as an
-  optional `rationale` on `get_concepts` rows' `outgoingEdges[]` and on
-  `query_ontology` path/impact rows (omitted when none is stored). The
+  optional `rationale` on `get_concepts` rows' `outgoingEdges[]` when read
+  with `body: "full"` (an excerpt leaves it to the frontmatter's
+  `relation_notes`) and on `query_ontology` path/impact rows (omitted when
+  none is stored). The
   validator flags a value that swallowed the next entry
   (`swallowed-relation-note`) and a key naming no declared relation
   (`orphaned-relation-note`).

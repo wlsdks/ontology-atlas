@@ -1,10 +1,13 @@
 //! The goldens the TypeScript loop recorded (`goldens/typescript/`), read in their own key order,
 //! and the cases where the Rust runner departs from them on purpose (`goldens/rust-departures.json`).
-//! A listed case is held to its departure, every other case to the TypeScript golden.
+//! A listed case is held to its departure, every other case to the TypeScript golden. A tool's
+//! description the MCP surface rewrote is one departure for every recording: the runner is given
+//! the recorded description back, so every body and count is held to the golden unchanged.
 
 use std::path::{Path, PathBuf};
 
 use super::ordered_json::{self, Json};
+use super::provider::AgentTool;
 
 pub(super) const WRITE_ENV: &str = "ATLAS_WRITE_AGENT_TURN_GOLDENS";
 const DEPARTURES: &str = "rust-departures.json";
@@ -76,34 +79,156 @@ pub(super) struct Departure {
     pub changes: Vec<Json>,
 }
 
-pub(super) fn parse_departures(file: &Json) -> Vec<Departure> {
-    file.get("departures")
-        .and_then(Json::as_array)
-        .unwrap_or_default()
+/// For one tool, a description in its entry (its own, or an argument's) as recorded and as the
+/// MCP surface now writes it.
+#[derive(Debug, Clone)]
+pub(super) struct DescriptionDeparture {
+    pub tool: String,
+    pub reason: String,
+    pub from: String,
+    pub to: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub(super) struct Departures {
+    pub cases: Vec<Departure>,
+    pub descriptions: Vec<DescriptionDeparture>,
+}
+
+pub(super) fn parse_departures(file: &Json) -> Departures {
+    let entries = |key: &str| {
+        file.get(key)
+            .and_then(Json::as_array)
+            .unwrap_or_default()
+            .to_vec()
+    };
+    let reason = |entry: &Json| {
+        entry
+            .get("reason")
+            .and_then(Json::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
+    let descriptions = entries("toolDescriptions")
+        .iter()
+        .map(|entry| DescriptionDeparture {
+            tool: text(entry, "tool"),
+            reason: reason(entry),
+            from: text(entry, "from"),
+            to: text(entry, "to"),
+        })
+        .collect();
+    let cases = entries("departures")
         .iter()
         .map(|entry| Departure {
             file: text(entry, "file"),
             case: text(entry, "case"),
-            reason: entry
-                .get("reason")
-                .and_then(Json::as_str)
-                .unwrap_or_default()
-                .to_string(),
+            reason: reason(entry),
             changes: entry
                 .get("changes")
                 .and_then(Json::as_array)
                 .unwrap_or_default()
                 .to_vec(),
         })
-        .collect()
+        .collect();
+    Departures {
+        cases,
+        descriptions,
+    }
 }
 
-pub(super) fn departures() -> Vec<Departure> {
+pub(super) fn departures() -> Departures {
     let path = goldens_dir().join(DEPARTURES);
     if !path.exists() {
-        return Vec::new();
+        return Departures::default();
     }
     parse_departures(&read_json(&path))
+}
+
+fn quoted(text: &str) -> String {
+    ordered_json::to_text(&Json::str(text))
+}
+
+/// `body` with the description `from` written as `to` inside each entry of the departure's tool, both
+/// as JSON strings. Every adapter writes an entry as `"name":<tool>,"description":` and the next
+/// entry starts at the next `"name":"`. O(length of `body`).
+fn swap_description(body: &str, departure: &DescriptionDeparture) -> String {
+    let entry_start = format!("\"name\":{},\"description\":", quoted(&departure.tool));
+    let (from, to) = (quoted(&departure.from), quoted(&departure.to));
+    let mut swapped = String::with_capacity(body.len());
+    let mut rest = body;
+    while let Some(start) = rest.find(&entry_start) {
+        let after_start = start + entry_start.len();
+        let end = rest[after_start..]
+            .find("\"name\":\"")
+            .map_or(rest.len(), |next| after_start + next);
+        swapped.push_str(&rest[..start]);
+        swapped.push_str(&rest[start..end].replace(&from, &to));
+        rest = &rest[end..];
+    }
+    swapped.push_str(rest);
+    swapped
+}
+
+/// A recorded request body as the surface now writes it: each description departure's `from` in
+/// its tool's entry written as `to`.
+pub(super) fn as_sent_now(body: &str, departures: &[DescriptionDeparture]) -> String {
+    departures.iter().fold(body.to_string(), |body, departure| {
+        swap_description(&body, departure)
+    })
+}
+
+/// Whether a string in `value` holds the departure's recorded description in its tool's entry.
+fn records_description(value: &Json, departure: &DescriptionDeparture) -> bool {
+    match value {
+        Json::String(text) => swap_description(text, departure) != *text,
+        Json::Array(items) => items
+            .iter()
+            .any(|item| records_description(item, departure)),
+        Json::Object(entries) => entries
+            .iter()
+            .any(|(_, item)| records_description(item, departure)),
+        Json::Null | Json::Bool(_) | Json::Number(_) => false,
+    }
+}
+
+/// Writes `from` for each string of `value` that is exactly `to`; gives how many.
+fn put_back(value: &mut Json, to: &str, from: &str) -> usize {
+    match value {
+        Json::String(text) if text == to => {
+            *text = from.to_string();
+            1
+        }
+        Json::Array(items) => items.iter_mut().map(|item| put_back(item, to, from)).sum(),
+        Json::Object(entries) => entries
+            .iter_mut()
+            .map(|(_, item)| put_back(item, to, from))
+            .sum(),
+        _ => 0,
+    }
+}
+
+/// `tool` as the goldens recorded it: each description a departure names for it, which the surface
+/// now writes as `to`, put back as the recorded `from`. Refused when the tool no longer says `to`
+/// exactly once, so a departure cannot outlive the description it states.
+pub(super) fn as_recorded(
+    mut tool: AgentTool,
+    departures: &[DescriptionDeparture],
+) -> Result<AgentTool, String> {
+    for departure in departures.iter().filter(|d| d.tool == tool.name) {
+        let mut found = put_back(&mut tool.parameters, &departure.to, &departure.from);
+        if tool.description == departure.to {
+            tool.description = departure.from.clone();
+            found += 1;
+        }
+        if found != 1 {
+            return Err(format!(
+                "{} says the departure's `to` {found} times, not once: {:?}",
+                tool.name, departure.to
+            ));
+        }
+    }
+    Ok(tool)
 }
 
 enum Step {
@@ -181,13 +306,13 @@ fn apply_change(case: &mut Json, change: &Json) -> Result<(), String> {
 
 /// The golden case with every departure that names it applied.
 pub(super) fn apply_departures(
-    all: &[Departure],
+    all: &Departures,
     file: &str,
     key: &str,
     case: &Json,
 ) -> Result<Json, String> {
     let mut expected = case.clone();
-    for departure in all.iter().filter(|d| d.file == file && d.case == key) {
+    for departure in all.cases.iter().filter(|d| d.file == file && d.case == key) {
         for change in &departure.changes {
             apply_change(&mut expected, change)
                 .map_err(|error| format!("{file} {key}: {error}"))?;
@@ -197,10 +322,27 @@ pub(super) fn apply_departures(
 }
 
 /// Each departure names a case that exists, every change lands, and the case it describes
-/// differs from the TypeScript golden.
-pub(super) fn check_departures(all: &[Departure], goldens: &dyn Fn(&str) -> Json) -> Vec<String> {
+/// differs from the TypeScript golden; each description departure changes a recorded description.
+pub(super) fn check_departures(all: &Departures, goldens: &dyn Fn(&str) -> Json) -> Vec<String> {
     let mut problems = Vec::new();
-    for departure in all {
+    for departure in &all.descriptions {
+        let name = format!("{} description", departure.tool);
+        if departure.reason.trim().is_empty() {
+            problems.push(format!("{name}: no reason"));
+        }
+        let recorded = GOLDEN_FILES.iter().any(|file| {
+            cases(&goldens(file))
+                .iter()
+                .any(|case| records_description(case, departure))
+        });
+        if !recorded {
+            problems.push(format!("{name}: names no recorded description"));
+        }
+        if departure.from == departure.to {
+            problems.push(format!("{name}: changes nothing"));
+        }
+    }
+    for departure in &all.cases {
         if !GOLDEN_FILES.contains(&departure.file.as_str()) {
             problems.push(format!("{}: no such golden file", departure.file));
             continue;
@@ -284,7 +426,7 @@ pub(super) fn first_difference(expected: &Json, actual: &Json, path: &str) -> Op
 
 /// Compares the fields the Rust code computed with the golden case, departures applied.
 pub(super) fn assert_case(
-    all: &[Departure],
+    all: &Departures,
     file: &str,
     case: &Json,
     computed: Vec<(&str, Json)>,
@@ -327,14 +469,49 @@ fn a_departure_naming_no_recorded_case_is_refused() {
             {"file":"next-steps.json","case":"no-marker","reason":"r","changes":[{"path":"result.body","value":"그냥 답이에요."}]},
             {"file":"missing.json","case":"no-marker","reason":"r","changes":[]},
             {"file":"next-steps.json","case":"no-marker","changes":[{"path":"result.body","value":"x"}]}
+        ],"toolDescriptions":[
+            {"tool":"get_concepts","reason":"r","from":"never recorded","to":"x"},
+            {"tool":"no_such_tool","from":"never recorded","to":"x"}
         ]}"#,
     )
     .unwrap();
     let problems = check_departures(&parse_departures(&planted), &golden);
-    assert_eq!(problems.len(), 5, "{problems:#?}");
-    assert!(problems[0].contains("has no case no-such-case"));
-    assert!(problems[1].contains("no key nowhere"));
-    assert!(problems[2].contains("changes nothing"));
-    assert!(problems[3].contains("no such golden file"));
-    assert!(problems[4].contains("no reason"));
+    assert_eq!(problems.len(), 8, "{problems:#?}");
+    assert!(problems[0].contains("get_concepts description: names no recorded description"));
+    assert!(problems[1].contains("no_such_tool description: no reason"));
+    assert!(problems[2].contains("no_such_tool description: names no recorded description"));
+    assert!(problems[3].contains("has no case no-such-case"));
+    assert!(problems[4].contains("no key nowhere"));
+    assert!(problems[5].contains("changes nothing"));
+    assert!(problems[6].contains("no such golden file"));
+    assert!(problems[7].contains("no reason"));
+}
+
+#[test]
+fn a_tool_is_given_back_only_the_description_a_departure_states() {
+    let departure = |to: &str| DescriptionDeparture {
+        tool: "read".to_string(),
+        reason: "r".to_string(),
+        from: "Reads one.".to_string(),
+        to: to.to_string(),
+    };
+    let tool = |description: &str, argument: &str| AgentTool {
+        name: "read".to_string(),
+        description: description.to_string(),
+        parameters: Json::object(vec![(
+            "properties",
+            Json::object(vec![(
+                "slug",
+                Json::object(vec![("description", Json::str(argument))]),
+            )]),
+        )]),
+        read_only: true,
+        previews: false,
+    };
+    let own = as_recorded(tool("Reads two.", "A slug."), &[departure("Reads two.")]).unwrap();
+    assert_eq!(own, tool("Reads one.", "A slug."));
+    let argument = as_recorded(tool("Reads.", "Reads two."), &[departure("Reads two.")]).unwrap();
+    assert_eq!(argument, tool("Reads.", "Reads one."));
+    assert!(as_recorded(tool("Reads three.", "A slug."), &[departure("Reads two.")]).is_err());
+    assert!(as_recorded(tool("Reads two.", "Reads two."), &[departure("Reads two.")]).is_err());
 }

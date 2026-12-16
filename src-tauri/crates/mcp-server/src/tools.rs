@@ -1,6 +1,6 @@
 //! The tool handlers. A tool joins the server by adding its name to [`call`] (a read tool) or to
 //! [`write_handler`] (a write tool); a tool absent from them is, in the release build, absent from
-//! dispatch.
+//! dispatch. A retired read tool hidden from `tools/list` runs the read that replaced it.
 //!
 //! [`write_handler`] matches every [`WriteTool`] by name, with no catch-all, so a tool added to that
 //! list does not compile until this file says whether it is ported.
@@ -8,8 +8,10 @@
 use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
 use crate::audit::WriteDone;
-use crate::dispatch::CallContext;
+use crate::dispatch::{CallContext, normalize_tool_arguments};
 use crate::error::ToolError;
+use crate::retired_arguments::forwarded_read;
+use crate::surface::Surface;
 use crate::write_checkpoint::Permit;
 use crate::write_tool::WriteTool;
 
@@ -71,6 +73,16 @@ pub fn call(
     #[cfg(feature = "test-hooks")]
     if let Some(result) = test_hooks::call(context, name, arguments) {
         return Some(result);
+    }
+    if let Some(forwarded) = forwarded_read(name, arguments) {
+        return Some(forwarded.and_then(|(target, arguments)| {
+            let arguments = normalize_tool_arguments(Surface::embedded(), Some(arguments), target)?;
+            call(context, target, &arguments).unwrap_or_else(|| {
+                Err(ToolError::failed(format!(
+                    "{name} forwards to {target}, which this build does not handle."
+                )))
+            })
+        }));
     }
     match name {
         "connection_info" => Some(connection_info::call(context, arguments)),

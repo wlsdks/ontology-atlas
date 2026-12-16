@@ -7,6 +7,7 @@ use vault_edit::{
     normalized_references, refs_for, typed_containment, without_target,
 };
 
+use super::add_relations::check_why_length;
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::expected_mtime::require_current;
@@ -202,6 +203,7 @@ fn replace_relation(
     if member(members, "why").is_some_and(|why| why.as_text().is_none()) {
         return Err(ToolError::invalid("replaceWith.why must be a string."));
     }
+    check_why_length(member(members, "why"), "replaceWith.why")?;
     let confirm = optional_boolean(arguments, "confirm")?.unwrap_or(false);
     let expected = optional_non_negative_number(arguments, "expected_mtime")?;
     let old_requested = relation_type(Some(&Setting::text(&old_type_text)), "type")?;

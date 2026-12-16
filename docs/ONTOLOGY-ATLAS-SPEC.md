@@ -452,8 +452,10 @@ Semantics a conformant implementation MUST keep:
   into a pseudo-key (`swallowed-relation-note`, §6). Rename, remove, and replace
   MUST carry the note with the edge.
 - A Level 1 reader exposes the note as the optional `rationale` string of the
-  compiled edge and of every path or edge answer (`get_concepts` rows' `outgoingEdges[]`,
-  `query_ontology` path and impact rows). The
+  compiled edge and of every path or edge answer (`get_concepts` rows' `outgoingEdges[]`
+  when read with `body: "full"`, `query_ontology` path and impact rows); a
+  `get_concepts` excerpt leaves it out, since the row's frontmatter already
+  carries `relation_notes`. The
   key is omitted when no note is stored; it is never `null` and never
   generated. `query_ontology` grades a dependency with a note
   `declared_with_rationale` and one without `review_required`; neither grade

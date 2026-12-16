@@ -57,6 +57,15 @@ struct Framed {
     body_start: usize,
 }
 
+/// A line the reader took a top-level key from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyLine {
+    /// The line's number in the file, counted from 1.
+    pub number: usize,
+    /// Whether the key starts at the left margin, where an edit can land.
+    pub at_margin: bool,
+}
+
 /// A top-level key and the bytes of the whole lines it owns.
 #[derive(Debug, Clone)]
 struct EntrySpan {
@@ -64,6 +73,9 @@ struct EntrySpan {
     range: Range<usize>,
     /// Whether the reader kept the key (it refuses `__proto__` and its kind).
     kept: bool,
+    /// Whether the key line starts at the left margin. The reader also takes an indented
+    /// `key: value` under a block list's item as a key, but an edit must not land there.
+    at_margin: bool,
 }
 
 impl Document {
@@ -201,7 +213,8 @@ impl Document {
         }
     }
 
-    /// The bytes of the whole lines the top-level `key` owns, for the last time it is written.
+    /// The bytes of the whole lines the top-level `key` owns, for the last time it is written at
+    /// the left margin.
     pub fn entry_range(&self, key: &str) -> Option<Range<usize>> {
         let Layout::Framed(framed) = &self.layout else {
             return None;
@@ -210,8 +223,25 @@ impl Document {
             .entries
             .iter()
             .rev()
-            .find(|entry| entry.kept && entry.key == key)
+            .find(|entry| entry.kept && entry.at_margin && entry.key == key)
             .map(|entry| entry.range.clone())
+    }
+
+    /// Every line the reader took `key` from, in file order; the last is the one a read answers
+    /// with.
+    pub fn key_lines(&self, key: &str) -> Vec<KeyLine> {
+        let Layout::Framed(framed) = &self.layout else {
+            return Vec::new();
+        };
+        framed
+            .entries
+            .iter()
+            .filter(|entry| entry.kept && entry.key == key)
+            .map(|entry| KeyLine {
+                number: line_number(&self.raw, entry.range.start),
+                at_margin: entry.at_margin,
+            })
+            .collect()
     }
 
     /// Where a new key is added: the start of the closing fence line.
@@ -329,6 +359,13 @@ fn is_fence(text: &str) -> bool {
     })
 }
 
+/// The number, counted from 1, of the line that starts at byte `start`.
+fn line_number(raw: &str, start: usize) -> usize {
+    raw.get(..start)
+        .map_or(0, |before| before.matches('\n').count())
+        + 1
+}
+
 fn entry_span(entry: &ReadEntry, lines: &[Line<'_>]) -> Option<EntrySpan> {
     let first = lines.get(entry.first_line)?;
     let last = lines.get(entry.first_line + entry.line_count - 1)?;
@@ -336,12 +373,51 @@ fn entry_span(entry: &ReadEntry, lines: &[Line<'_>]) -> Option<EntrySpan> {
         key: entry.key.clone(),
         range: first.start..last.end,
         kept: entry.value.is_some(),
+        at_margin: !first
+            .text
+            .starts_with(answer_format::whitespace::is_whitespace),
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_edit_finds_only_a_key_written_at_the_left_margin() {
+        let text = "---\ntitle: Top\nblocks:\n  - id: a\n    title: Nested\n---\n";
+        let document = Document::from_text(text);
+        let range = document.entry_range("title").expect("the top-level title");
+        assert_eq!(text.get(range), Some("title: Top\n"));
+        assert_eq!(document.entry_range("id"), None);
+        let nested_only = Document::from_text("---\nblocks:\n  - id: a\n    when: x\n---\n");
+        assert_eq!(nested_only.entry_range("when"), None);
+    }
+
+    #[test]
+    fn the_lines_a_key_is_read_from_say_which_sit_at_the_left_margin() {
+        let text =
+            "\u{feff}---\r\nsteps:\r\n  - id: a\r\n    title: Nested\r\ntitle: Top\r\n---\r\n";
+        let document = Document::from_text(text);
+        assert_eq!(
+            document.key_lines("title"),
+            vec![
+                KeyLine {
+                    number: 4,
+                    at_margin: false
+                },
+                KeyLine {
+                    number: 5,
+                    at_margin: true
+                },
+            ]
+        );
+        assert_eq!(document.key_lines("absent"), Vec::new());
+        assert_eq!(
+            Document::from_text("title: a\n").key_lines("title"),
+            Vec::new()
+        );
+    }
 
     #[test]
     fn the_first_fence_after_the_opening_closes_the_frontmatter() {

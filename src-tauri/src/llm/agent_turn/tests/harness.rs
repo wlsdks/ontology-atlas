@@ -12,10 +12,13 @@ use serde_json::Value;
 use tauri::ipc::{Channel, InvokeResponseBody};
 
 use super::super::command::{Deps, answer_gate, drive};
-use super::super::golden_tests::{apply_departures, case_key, cases, departures, golden, text};
+use super::super::golden_tests::{
+    apply_departures, as_sent_now, case_key, cases, departures, golden, text,
+};
 use super::super::ordered_json::{self, Json};
 use super::super::outbound::{Keys, Network, Transport};
 use super::super::protocol::{AgentTurnRequest, GateAnswer, ProviderName};
+use super::super::scope::counted_chars;
 use crate::llm::http::{self, Answer, Call, Failure, Route, Stop};
 use crate::llm::requests;
 use crate::llm_audit::AuditReservation;
@@ -369,13 +372,22 @@ impl Recorded {
         )
     }
 
-    /// `(body, declared scope)` of each send the TypeScript loop made.
+    /// `(body, declared scope)` of each send the TypeScript loop made, with the descriptions the
+    /// surface has rewritten since (`as_sent_now`), so `promptChars` counts the body sent.
     pub(super) fn sends(&self) -> Vec<(String, Value)> {
+        let described = departures().descriptions;
         self.list(&["sends"])
             .iter()
             .map(|send| {
+                let recorded = text(send, "body");
+                let body = as_sent_now(&recorded, &described);
                 let scope = ordered_json::to_text(send.get("scope").unwrap());
-                (text(send, "body"), serde_json::from_str(&scope).unwrap())
+                let mut scope: Value = serde_json::from_str(&scope).unwrap();
+                if let Some(chars) = scope["promptChars"].as_u64() {
+                    let chars = chars as usize + counted_chars(&body) - counted_chars(&recorded);
+                    scope["promptChars"] = Value::from(chars);
+                }
+                (body, scope)
             })
             .collect()
     }
