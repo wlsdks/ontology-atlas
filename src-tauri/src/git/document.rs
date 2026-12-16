@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::fs;
-use vault_document::frontmatter::unquote;
+use vault_document::frontmatter::{Margin, unquote};
 
 use super::changes::{classify_change, get_porcelain_status};
 use super::classify::first_nonempty_line;
@@ -168,11 +168,15 @@ fn read_identity(raw: &str) -> DocumentIdentity {
     if lines.next().map(|l| l.trim_end()) != Some("---") {
         return identity;
     }
+    let mut margin = Margin::default();
     for line in lines {
         let trimmed = line.trim_end();
         if trimmed == "---" {
             break;
         }
+        let Some(line) = margin.top_level(line) else {
+            continue;
+        };
         if let Some(rest) = line.strip_prefix("uid:") {
             let value = unquote(rest.trim());
             if !value.is_empty() {

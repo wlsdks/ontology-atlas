@@ -113,10 +113,9 @@ One release, 2.16.0, built in five slices on main after the MCP audit batch (#46
     contains a starter phrase (`regenerated_starter`, `:262-288`).
 - Same-key scalar patches are last-writer-wins. T5 kept a concurrent new key, but `title`,
   `summary_*`, `display_*` and `status` hold a person's prose.
-- A frontmatter edit changes only keys at the left margin. A nested value, or an edit of a key the
-  vault reads from an indented line (`EditRefusal::IndentedKey`), is refused as the existing
-  `invalid_arguments` (`write_gates.rs:65-71`, `vault-edit/src/document_edit.rs:46-73`,
-  `patch_document.rs:35-39`; #4628).
+- A frontmatter edit changes only keys at the frontmatter's margin, the keys the vault reads; a
+  line indented under a key is part of its value. A nested value is refused as the existing
+  `invalid_arguments` (`write_gates.rs:65-71`; #4628).
 - Finalize requires `expected_mtime` (`finalize_project_meaning.rs:412-414`) and skips it when
   `answers` is given (`:434-439`), so any number passes (audit finding 12).
 - Titles and bodies have no size cap (finding 8). A `why` over 300 characters is refused as
@@ -238,9 +237,10 @@ absent witness is accepted, and any read can refresh the witness without showing
   the in-call window described in Today.
 - Rejected: SHA-1, which we do not use and which is weaker, and BLAKE3 or xxHash, which would add a
   second hash and a new crate for no measured need.
-- The guard does not depend on `EditRefusal::IndentedKey`. A fix in progress makes both
-  frontmatter readers margin-only and may retire that refusal. The revision hashes the whole
-  file, and "a key that exists on disk" in the guard table is whatever the vault reads back.
+- The guard does not depend on which lines are keys: both frontmatter readers take only margin
+  lines as keys, and the refusal of an edit to a key read from an indented line is retired. The
+  revision hashes the whole file, and "a key that exists on disk" in the guard table is whatever
+  the vault reads back.
 
 **Encoding.** The first 16 lowercase hex characters (64 bits). The token is compared only with the
 same file's bytes, so the odds of a false match are 2^-64 per write. Schema:

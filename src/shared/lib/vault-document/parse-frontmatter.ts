@@ -103,6 +103,130 @@ function decodeDoubleQuoted(value: string): string {
     escaped === 'n' ? '\n' : escaped === 't' ? '\t' : escaped);
 }
 
+/** How many whitespace characters `text` starts with. */
+function indentationOf(text: string): number {
+  return text.length - text.replace(/^\s+/, '').length;
+}
+
+/** Whether a line counts for the frontmatter's shape: it is neither blank nor a comment. */
+function isStructural(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed !== '' && !trimmed.startsWith('#');
+}
+
+/**
+ * The frontmatter's margin, found one line at a time, the rule of `margin.rs` in the vault-document
+ * crate: a line starts a top-level entry when no structural line above it is indented less. Each
+ * call takes the next line and returns it without its indentation when it starts one, else null.
+ */
+export function frontmatterMargin(): (line: string) => string | null {
+  let least: number | null = null;
+  return (line) => {
+    if (!isStructural(line)) return null;
+    const depth = indentationOf(line);
+    if (least !== null && depth > least) return null;
+    least = depth;
+    return line.replace(/^\s+/, '');
+  };
+}
+
+/** The lines between the fences, numbered as in the file, without the blank lines at the end. */
+function frontmatterBlockLines(raw: string, end: number): string[] {
+  const lines = raw.slice(4, end).split('\n');
+  while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
+  return lines;
+}
+
+/**
+ * The index of the first line from `start` that a line indented `indent` deep does not own: the next
+ * structural line indented no deeper, except, with `itemsAtIndent`, a list item at `indent`.
+ */
+function blockEnd(lines: string[], start: number, indent: number, itemsAtIndent: boolean): number {
+  for (let j = start; j < lines.length; j += 1) {
+    if (!isStructural(lines[j])) continue;
+    const depth = indentationOf(lines[j]);
+    if (depth < indent || (depth === indent && !(itemsAtIndent && /^\s*-\s/.test(lines[j])))) return j;
+  }
+  return lines.length;
+}
+
+/**
+ * The index after the last line in `start..end` that goes with a key indented `indent` deep: a
+ * structural line, or a comment indented past the key; `start` when there is none.
+ */
+function ownedEnd(lines: string[], start: number, end: number, indent: number): number {
+  for (let j = end - 1; j >= start; j -= 1) {
+    if (isStructural(lines[j]) || (lines[j].trim() !== '' && indentationOf(lines[j]) > indent)) return j + 1;
+  }
+  return start;
+}
+
+function pushLineWithoutEntry(diagnostics: FrontmatterDiagnostic[], line: string, number: number): void {
+  if (/^\s+-\s+/.test(line)) {
+    diagnostics.push({
+      code: 'malformed-frontmatter-line',
+      line: number,
+      message: `Frontmatter list item on line ${number} has no parent key.`,
+    });
+  } else if (isStructural(line)) {
+    diagnostics.push({
+      code: 'malformed-frontmatter-line',
+      line: number,
+      message: `Frontmatter line ${number} must use key: value syntax.`,
+    });
+  }
+}
+
+/** A line under a top-level line that is not part of its value, reported as `block.rs` reports it. */
+function pushUnread(diagnostics: FrontmatterDiagnostic[], line: string, number: number, key: string | null): void {
+  if (!isStructural(line) || line.trim().startsWith(':')) return;
+  if (/^\s+-\s+/.test(line) || !readFrontmatterEntry(line)) {
+    pushLineWithoutEntry(diagnostics, line, number);
+  } else if (key !== null) {
+    diagnostics.push({
+      code: 'malformed-frontmatter-line',
+      line: number,
+      message: `Frontmatter line ${number} is indented under \`${key}:\` but is not part of its value, so it is not read. To make it a key, start it where \`${key}:\` starts.`,
+    });
+  }
+}
+
+/**
+ * The items of a block list in `lines[start..end]`, and the lines it does not read. A line indented past
+ * the first item continues the item above it, and so does a deeper `- ` line once one has.
+ */
+function readBlockList(lines: string[], start: number, end: number): { items: string[]; unread: number[] } {
+  const items: string[] = [];
+  const unread: number[] = [];
+  let firstIndent: number | null = null;
+  let continuing = false;
+  for (let j = start; j < end; j += 1) {
+    if (!isStructural(lines[j])) continue;
+    const nested = firstIndent !== null && indentationOf(lines[j]) > firstIndent;
+    const item = continuing && nested ? null : lines[j].match(/^\s*-\s+(.+)$/);
+    if (item) {
+      firstIndent ??= indentationOf(lines[j]);
+      items.push(unquote(item[1].trim()));
+      continuing = false;
+    } else {
+      if (!nested) unread.push(j);
+      continuing = true;
+    }
+  }
+  return { items, unread };
+}
+
+/** The first structural line under a key indented `indent` deep, when it says a block follows. */
+function peekIndentedKind(lines: string[], start: number, indent: number): 'list' | 'object' | null {
+  for (let j = start; j < lines.length; j += 1) {
+    if (!isStructural(lines[j])) continue;
+    const depth = indentationOf(lines[j]);
+    if (/^\s*-\s+/.test(lines[j]) && depth >= indent) return 'list';
+    return depth > indent ? 'object' : null;
+  }
+  return null;
+}
+
 export function parseFrontmatter(input: string): ParsedFrontmatter {
   // Normalise BOM and CRLF on the read path only. CRLF leaves `\r` that breaks the block-list match
   // and empties lists; a BOM defeats `startsWith('---')` so `kind:` vanishes.
@@ -110,102 +234,97 @@ export function parseFrontmatter(input: string): ParsedFrontmatter {
   if (!raw.startsWith('---')) return { frontmatter: {}, body: raw };
   const end = raw.indexOf('\n---', 3);
   if (end === -1) return { frontmatter: {}, body: raw };
-  const block = raw.slice(4, end).trim();
   const body = raw.slice(end + 4).replace(/^\r?\n/, '');
   const frontmatter: Record<string, unknown> = {};
   const diagnostics: FrontmatterDiagnostic[] = [];
-  const lines = block.split('\n');
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (line.trim().startsWith(':')) continue;
-    const entry = readFrontmatterEntry(line);
-    if (!entry) {
-      const trimmed = line.trim();
-      if (/^\s+-\s+/.test(line)) {
-        diagnostics.push({
-          code: 'malformed-frontmatter-line',
-          line: i + 2,
-          message: `Frontmatter list item on line ${i + 2} has no parent key.`,
-        });
-      } else if (trimmed && !trimmed.startsWith('#')) {
-        diagnostics.push({
-          code: 'malformed-frontmatter-line',
-          line: i + 2,
-          message: `Frontmatter line ${i + 2} must use key: value syntax.`,
-        });
-      }
-      continue;
-    }
-    const { key, value } = entry;
+  const lines = frontmatterBlockLines(raw, end);
+  // A top-level line owns every line indented under it (`frontmatterMargin`); the loop visits the next.
+  let i = 0;
+  while (i < lines.length) {
+    i = readEntryAt(lines, i, frontmatter, diagnostics);
+  }
+  const result: ParsedFrontmatter = { frontmatter, body };
+  if (diagnostics.length > 0) result.diagnostics = diagnostics;
+  return result;
+}
 
-    // **Check for a block scalar before classifying the value.** The value of
-    // `definition: |` is `"|"`, not an empty string, so putting this inside the
-    // empty-value branch would make it unreachable.
-    const scalarIndicator = /^[|>](?:[1-9][-+]?|[-+][1-9]?)?$/.exec(value);
-    if (scalarIndicator) {
-      const read = readBlockScalar(lines, i + 1, scalarIndicator[0]);
-      assignParsedKey(frontmatter, key, read.value, diagnostics, i + 2);
-      pushGraphArrayDiagnostic(diagnostics, key, i + 2, read.value);
-      i = read.next - 1;
-      continue;
-    }
-    if (value === '') {
+/** Reads the top-level line `lines[i]` and the lines under it; returns the index after them. */
+function readEntryAt(
+  lines: string[],
+  i: number,
+  frontmatter: Record<string, unknown>,
+  diagnostics: FrontmatterDiagnostic[],
+): number {
+  const line = lines[i];
+  if (!isStructural(line)) return i + 1;
+  const indent = indentationOf(line);
+  const stray = line.trim().startsWith(':');
+  const entry = stray ? null : readFrontmatterEntry(line);
+  if (!entry) {
+    if (!stray) pushLineWithoutEntry(diagnostics, line, i + 2);
+    const end = blockEnd(lines, i + 1, indent, false);
+    for (let j = i + 1; j < end; j += 1) pushUnread(diagnostics, lines[j], j + 2, null);
+    return ownedEnd(lines, i + 1, end, indent);
+  }
+  const { key, value } = entry;
 
-      // Block mode — a following `  -` means a list, `  childKey:` an object.
-      const lookahead = peekIndentedKind(lines, i + 1);
-      if (lookahead === 'list') {
-        const items: string[] = [];
-        let j = i + 1;
-        while (j < lines.length) {
-          const dashMatch = lines[j].match(/^\s*-\s+(.+)$/);
-          if (!dashMatch) break;
-          items.push(unquote(dashMatch[1].trim()));
-          j += 1;
+  // **Check for a block scalar before classifying the value.** The value of
+  // `definition: |` is `"|"`, not an empty string, so putting this inside the
+  // empty-value branch would make it unreachable.
+  const scalarIndicator = /^[|>](?:[1-9][-+]?|[-+][1-9]?)?$/.exec(value);
+  if (scalarIndicator) {
+    const end = blockEnd(lines, i + 1, indent, false);
+    const read = readBlockScalar(lines, i + 1, end, indent, scalarIndicator[0]);
+    assignParsedKey(frontmatter, key, read.value, diagnostics, i + 2);
+    pushGraphArrayDiagnostic(diagnostics, key, i + 2, read.value);
+    for (let j = read.next; j < end; j += 1) pushUnread(diagnostics, lines[j], j + 2, key);
+    return ownedEnd(lines, read.next, end, indent);
+  }
+  if (value === '') {
+    // Block mode — a following `  -` means a list, `  childKey:` an object.
+    const lookahead = peekIndentedKind(lines, i + 1, indent);
+    if (lookahead === 'list') {
+      const end = blockEnd(lines, i + 1, indent, true);
+      const { items, unread } = readBlockList(lines, i + 1, end);
+      assignParsedKey(frontmatter, key, items, diagnostics, i + 2);
+      for (const j of unread) pushUnread(diagnostics, lines[j], j + 2, key);
+      return ownedEnd(lines, i + 1, end, indent);
+    }
+    if (lookahead === 'object') {
+      const end = blockEnd(lines, i + 1, indent, false);
+      const mapping: Record<string, ParsedScalar> = {};
+      for (let j = i + 1; j < end; j += 1) {
+        if (!isStructural(lines[j])) continue;
+        const child = readMappingMember(lines[j], diagnostics, j + 2);
+        if (child) {
+          pushQuotedScalarDiagnostic(diagnostics, child.key, j + 2, child.value);
+          assignParsedKey(mapping, child.key, parseScalar(child.value), diagnostics, j + 2);
         }
-        assignParsedKey(frontmatter, key, items, diagnostics, i + 2);
-        i = j - 1;
-        continue;
       }
-      if (lookahead === 'object') {
-        const mapping: Record<string, ParsedScalar> = {};
-        let j = i + 1;
-        while (j < lines.length) {
-          if (!/^\s+/.test(lines[j]) || !lines[j].trim()) break;
-          const child = readMappingMember(lines[j], diagnostics, j + 2);
-          if (child) {
-            pushQuotedScalarDiagnostic(diagnostics, child.key, j + 2, child.value);
-            assignParsedKey(mapping, child.key, parseScalar(child.value), diagnostics, j + 2);
-          }
-          j += 1;
-        }
-        assignParsedKey(frontmatter, key, mapping, diagnostics, i + 2);
-        pushGraphArrayDiagnostic(diagnostics, key, i + 2, mapping);
-        i = j - 1;
-        continue;
-      }
-      assignParsedKey(frontmatter, key, '', diagnostics, i + 2);
-      pushGraphArrayDiagnostic(diagnostics, key, i + 2, '');
-      continue;
+      assignParsedKey(frontmatter, key, mapping, diagnostics, i + 2);
+      pushGraphArrayDiagnostic(diagnostics, key, i + 2, mapping);
+      return ownedEnd(lines, i + 1, end, indent);
     }
+    assignParsedKey(frontmatter, key, '', diagnostics, i + 2);
+    pushGraphArrayDiagnostic(diagnostics, key, i + 2, '');
+    return ownedEnd(lines, i + 1, blockEnd(lines, i + 1, indent, false), indent);
+  }
 
-    if (value.startsWith('[') && value.endsWith(']')) {
-      assignParsedKey(frontmatter, key, parseInlineList(value), diagnostics, i + 2);
-      continue;
-    }
-    if (value.startsWith('{') && value.endsWith('}')) {
-      const inlineObject = parseInlineObject(value, diagnostics, i + 2);
-      assignParsedKey(frontmatter, key, inlineObject, diagnostics, i + 2);
-      pushGraphArrayDiagnostic(diagnostics, key, i + 2, inlineObject);
-      continue;
-    }
+  if (value.startsWith('[') && value.endsWith(']')) {
+    assignParsedKey(frontmatter, key, parseInlineList(value), diagnostics, i + 2);
+  } else if (value.startsWith('{') && value.endsWith('}')) {
+    const inlineObject = parseInlineObject(value, diagnostics, i + 2);
+    assignParsedKey(frontmatter, key, inlineObject, diagnostics, i + 2);
+    pushGraphArrayDiagnostic(diagnostics, key, i + 2, inlineObject);
+  } else {
     pushQuotedScalarDiagnostic(diagnostics, key, i + 2, value);
     const topLevelScalar = parseScalar(value);
     assignParsedKey(frontmatter, key, topLevelScalar, diagnostics, i + 2);
     pushGraphArrayDiagnostic(diagnostics, key, i + 2, topLevelScalar);
   }
-  const result: ParsedFrontmatter = { frontmatter, body };
-  if (diagnostics.length > 0) result.diagnostics = diagnostics;
-  return result;
+  const end = blockEnd(lines, i + 1, indent, false);
+  for (let j = i + 1; j < end; j += 1) pushUnread(diagnostics, lines[j], j + 2, key);
+  return ownedEnd(lines, i + 1, end, indent);
 }
 
 /**
@@ -270,17 +389,6 @@ function pushQuotedScalarDiagnostic(
         : 'opens a quote the value never closes, so the quote is read as literal text') +
       `. Close the quote or remove it${fix}`,
   });
-}
-
-function peekIndentedKind(
-  lines: string[],
-  start: number,
-): 'list' | 'object' | null {
-  if (start >= lines.length) return null;
-  const next = lines[start];
-  if (/^\s*-\s+/.test(next)) return 'list';
-  if (/^\s+\S/.test(next) && !next.trim().startsWith('#')) return 'object';
-  return null;
 }
 
 function parseInlineList(raw: string): string[] {
@@ -619,25 +727,27 @@ export function restoreVaultSourceShape(text: string, shape: VaultSourceShape): 
 function readBlockScalar(
   lines: string[],
   start: number,
+  end: number,
+  keyIndent: number,
   indicator: string,
 ): { value: string; next: number } {
   const fold = indicator.startsWith('>');
   const chomp = indicator.includes('-') ? 'strip' : indicator.includes('+') ? 'keep' : 'clip';
   const collected: string[] = [];
   let j = start;
-  // An explicit indicator (`|2-`) fixes the base indent; otherwise the first non-blank line
-  // decides. The writer emits the digit when that line starts with whitespace.
+  // An explicit indicator (`|2-`) fixes the base indent, counted from the key's column; otherwise
+  // the first non-blank line decides. The writer emits the digit when that line starts with whitespace.
   const explicitIndent = /[1-9]/.exec(indicator);
-  let baseIndent: number | null = explicitIndent ? Number(explicitIndent[0]) : null;
-  while (j < lines.length) {
+  let baseIndent: number | null = explicitIndent ? keyIndent + Number(explicitIndent[0]) : null;
+  while (j < end) {
     const line = lines[j];
     if (line.trim() === '') {
       collected.push('');
       j += 1;
       continue;
     }
-    const indent = line.length - line.replace(/^\s+/, '').length;
-    if (indent === 0) break;
+    const indent = indentationOf(line);
+    if (indent <= keyIndent) break;
     if (baseIndent === null) baseIndent = indent;
     if (indent < baseIndent) break;
     collected.push(line.slice(baseIndent));

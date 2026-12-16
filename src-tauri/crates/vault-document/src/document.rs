@@ -57,25 +57,17 @@ struct Framed {
     body_start: usize,
 }
 
-/// A line the reader took a top-level key from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct KeyLine {
-    /// The line's number in the file, counted from 1.
-    pub number: usize,
-    /// Whether the key starts at the left margin, where an edit can land.
-    pub at_margin: bool,
-}
-
 /// A top-level key and the bytes of the whole lines it owns.
 #[derive(Debug, Clone)]
 struct EntrySpan {
     key: String,
+    /// The key line and every line indented under it.
     range: Range<usize>,
+    /// The part of `range` a new value replaces: the key line, and the lines under it when they
+    /// are its value (a block), not stray lines under a value written on the key line.
+    value_end: usize,
     /// Whether the reader kept the key (it refuses `__proto__` and its kind).
     kept: bool,
-    /// Whether the key line starts at the left margin. The reader also takes an indented
-    /// `key: value` under a block list's item as a key, but an edit must not land there.
-    at_margin: bool,
 }
 
 impl Document {
@@ -213,9 +205,20 @@ impl Document {
         }
     }
 
-    /// The bytes of the whole lines the top-level `key` owns, for the last time it is written at
-    /// the left margin.
+    /// The bytes of the whole lines that go with the top-level `key`, the last time it is written:
+    /// its line and every line indented under it, which a removal takes away.
     pub fn entry_range(&self, key: &str) -> Option<Range<usize>> {
+        self.last_entry(key).map(|entry| entry.range.clone())
+    }
+
+    /// The bytes of the whole lines a new value of the top-level `key` replaces, the last time it
+    /// is written: its line, and the lines under it when they are its value.
+    pub fn value_range(&self, key: &str) -> Option<Range<usize>> {
+        self.last_entry(key)
+            .map(|entry| entry.range.start..entry.value_end)
+    }
+
+    fn last_entry(&self, key: &str) -> Option<&EntrySpan> {
         let Layout::Framed(framed) = &self.layout else {
             return None;
         };
@@ -223,25 +226,7 @@ impl Document {
             .entries
             .iter()
             .rev()
-            .find(|entry| entry.kept && entry.at_margin && entry.key == key)
-            .map(|entry| entry.range.clone())
-    }
-
-    /// Every line the reader took `key` from, in file order; the last is the one a read answers
-    /// with.
-    pub fn key_lines(&self, key: &str) -> Vec<KeyLine> {
-        let Layout::Framed(framed) = &self.layout else {
-            return Vec::new();
-        };
-        framed
-            .entries
-            .iter()
-            .filter(|entry| entry.kept && entry.key == key)
-            .map(|entry| KeyLine {
-                number: line_number(&self.raw, entry.range.start),
-                at_margin: entry.at_margin,
-            })
-            .collect()
+            .find(|entry| entry.kept && entry.key == key)
     }
 
     /// Where a new key is added: the start of the closing fence line.
@@ -359,23 +344,15 @@ fn is_fence(text: &str) -> bool {
     })
 }
 
-/// The number, counted from 1, of the line that starts at byte `start`.
-fn line_number(raw: &str, start: usize) -> usize {
-    raw.get(..start)
-        .map_or(0, |before| before.matches('\n').count())
-        + 1
-}
-
 fn entry_span(entry: &ReadEntry, lines: &[Line<'_>]) -> Option<EntrySpan> {
     let first = lines.get(entry.first_line)?;
-    let last = lines.get(entry.first_line + entry.line_count - 1)?;
+    let value_last = lines.get(entry.first_line + entry.line_count - 1)?;
+    let owned_last = lines.get(entry.first_line + entry.owned_line_count - 1)?;
     Some(EntrySpan {
         key: entry.key.clone(),
-        range: first.start..last.end,
+        range: first.start..owned_last.end,
+        value_end: value_last.end,
         kept: entry.value.is_some(),
-        at_margin: !first
-            .text
-            .starts_with(answer_format::whitespace::is_whitespace),
     })
 }
 
@@ -384,39 +361,33 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_edit_finds_only_a_key_written_at_the_left_margin() {
-        let text = "---\ntitle: Top\nblocks:\n  - id: a\n    title: Nested\n---\n";
+    fn a_key_owns_every_line_indented_under_it_and_no_nested_key_is_an_entry() {
+        let text = "\u{feff}---\r\ntitle: Top\r\nblocks:\r\n  - id: a\r\n    title: Nested\r\n\r\n# note\r\nkind: k\r\n---\r\n";
         let document = Document::from_text(text);
         let range = document.entry_range("title").expect("the top-level title");
-        assert_eq!(text.get(range), Some("title: Top\n"));
+        assert_eq!(text.get(range), Some("title: Top\r\n"));
+        let blocks = document.entry_range("blocks").expect("the list");
+        assert_eq!(
+            text.get(blocks.clone()),
+            Some("blocks:\r\n  - id: a\r\n    title: Nested\r\n")
+        );
+        assert_eq!(document.value_range("blocks"), Some(blocks));
         assert_eq!(document.entry_range("id"), None);
-        let nested_only = Document::from_text("---\nblocks:\n  - id: a\n    when: x\n---\n");
-        assert_eq!(nested_only.entry_range("when"), None);
+        assert_eq!(document.parts().concat(), text);
     }
 
     #[test]
-    fn the_lines_a_key_is_read_from_say_which_sit_at_the_left_margin() {
-        let text =
-            "\u{feff}---\r\nsteps:\r\n  - id: a\r\n    title: Nested\r\ntitle: Top\r\n---\r\n";
+    fn a_new_value_replaces_a_key_line_and_leaves_the_stray_lines_under_it() {
+        let text = "---\nkind: capability\n  orphan line\n  nested: x\nslug: s\n---\n";
         let document = Document::from_text(text);
+        let value = document.value_range("kind").expect("the kind");
+        assert_eq!(text.get(value), Some("kind: capability\n"));
+        let owned = document.entry_range("kind").expect("the kind");
         assert_eq!(
-            document.key_lines("title"),
-            vec![
-                KeyLine {
-                    number: 4,
-                    at_margin: false
-                },
-                KeyLine {
-                    number: 5,
-                    at_margin: true
-                },
-            ]
+            text.get(owned),
+            Some("kind: capability\n  orphan line\n  nested: x\n")
         );
-        assert_eq!(document.key_lines("absent"), Vec::new());
-        assert_eq!(
-            Document::from_text("title: a\n").key_lines("title"),
-            Vec::new()
-        );
+        assert_eq!(document.frontmatter().text("nested"), None);
     }
 
     #[test]
