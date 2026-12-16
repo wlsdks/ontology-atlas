@@ -4,23 +4,24 @@
 //!
 //! A row's guard is compared with its source as the call found it, so an earlier row of the call never
 //! makes a later one stale. Another program's edit between two rows is kept, but nobody has read it, so
-//! from then on the call answers no time and no revision for that source.
+//! from then on the call answers no time and no revision for that source. A `why` over another note the
+//! file held needs the guard; one over a note an earlier row of the call wrote does not.
 
 use answer_format::whitespace::trim;
 use indexmap::IndexMap;
 use vault_edit::{
-    NodeFields, Setting, SourceDocument, exists, key_patch, normalized_references, refs_for,
-    typed_containment,
+    EditRefusal, Kept, NodeFields, RelationEdit, Setting, SourceDocument, edit_notes,
+    edit_relation, edit_text, exists, notes_about, typed_containment,
 };
 
 use super::answer_fields::{Answer, Fields, failed_row, output};
 use super::concept_effect::effect;
 use super::object_checks::{allowed_keys, member, non_blank, plain_object};
-use super::patch_document::{OpenedNode, Patched, plan_patch, write_patch};
-use super::relation_notes::{notes_of, notes_value, set_note};
+use super::patch_document::{OpenedNode, Patched, entry_refusal, plan_text, write_patch};
+use super::relation_notes::{note_to_set, replaced_note, texts_of};
 use super::relation_types::{containment_notice, key_of, kind_of, relation_type};
 use super::sent_setting::setting_of;
-use super::size_caps::require_why_fits;
+use super::size_caps::{Refused, require_why_fits};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::findings_on_written;
@@ -145,7 +146,12 @@ fn add_relation(
         .or_else(|refusal| non_blank(member(members, "type"), "type").and(Err(refusal)))?;
     let at = batch_row.map_or_else(String::new, |row| format!("{row}."));
     let guard = SentGuard::of_row(members, &at)?;
-    require_why_fits(member(members, "why"), &format!("{at}why"))?;
+    let refused_whole = if batch_row.is_some() {
+        Refused::Row
+    } else {
+        Refused::Call
+    };
+    require_why_fits(member(members, "why"), &format!("{at}why"), refused_whole)?;
     let view = VaultView::read(permit)?;
     let canonical_from = view.resolve(from)?;
     let canonical_to = view.resolve(to)?;
@@ -211,7 +217,10 @@ fn add_relation(
         .filter(|why| !why.is_empty())
         .map(str::to_string);
 
-    let (patch, wrote_notice) = if key == "domain" {
+    let raw = &opened.source.raw;
+    let refused = |refusal: EditRefusal| entry_refusal(&canonical_from, &refusal);
+    let mut removed_note = None;
+    let (text, wrote_notice) = if key == "domain" {
         if exists(&fields, "domain", &canonical_to, &resolver) {
             return Ok(RelationRow {
                 row: unchanged(None),
@@ -227,11 +236,10 @@ fn add_relation(
             )));
         }
         (
-            vec![("domain".to_string(), Setting::text(&canonical_to))],
+            edit_text(raw, "domain", Some(&canonical_to)).map_err(refused)?,
             None,
         )
     } else {
-        let existing = refs_for(&fields, key);
         let already = exists(&fields, key, &canonical_to, &resolver)
             || (typed.is_some() && exists(&fields, "contains", &canonical_to, &resolver));
         if already {
@@ -248,23 +256,40 @@ fn add_relation(
                 "why is required and must be nonblank for a new depends_on relation. Explain the stable semantic dependency after explicit human approval.",
             ));
         }
-        let mut next = existing;
-        next.push(Setting::text(&canonical_to));
-        let Setting::List(next) = normalized_references(&next) else {
-            return Err(ToolError::failed("a relation list could not be built"));
+        let edit = RelationEdit {
+            remove: None,
+            add: Some(&canonical_to),
         };
-        let mut patch = key_patch(&fields, key, next);
+        let mut text = edit_relation(raw, key, &edit, &resolver).map_err(refused)?;
         if let Some(why) = &why {
-            let mut notes = notes_of(&fields);
-            set_note(&mut notes, &canonical_to, why);
-            patch.push(("relation_notes".to_string(), notes_value(notes)));
+            let held = notes_about(&opened.source.document, &canonical_to, &resolver);
+            if let Some(replaced) = replaced_note(&held, &canonical_to, why) {
+                let before = notes_about(&known.found.document, &canonical_to, &resolver);
+                // A note an earlier row of this call wrote is the caller's own, while nobody else
+                // has changed the file since the call read it.
+                let is_the_calls = known.ours.is_some() && texts_of(&before) != texts_of(&held);
+                let refusal = match batch_row {
+                    _ if is_the_calls => None,
+                    Some(row) if guard.is_sent() && known.ours.is_none() => {
+                        Some(guard.stale_row(row, &canonical_from))
+                    }
+                    Some(row) => guard.missing_row(row, &canonical_from, &replaced),
+                    None => guard.missing(&canonical_from, Some(&replaced), &opened.source),
+                };
+                if let Some(refusal) = refusal {
+                    return Err(refusal);
+                }
+            }
+            let place = note_to_set(&held, &canonical_to);
+            let name = place.map_or(canonical_to.as_str(), |note| note.name.as_str());
+            removed_note = place
+                .filter(|note| note.text != *why)
+                .and_then(|note| texts_of(std::slice::from_ref(note)));
+            text = edit_notes(&text, &|_: &str| Kept::Same, Some((name, why))).map_err(refused)?;
         }
-        (patch, notice)
+        (text, notice)
     };
-    let patched = write_patch(
-        permit,
-        plan_patch(&view, &canonical_from, opened, &patch, None)?,
-    )?;
+    let patched = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
     known.left_by(&patched);
     let left = known.tokens_of(&guard);
     let findings = if batch_row.is_some() {
@@ -278,6 +303,7 @@ fn add_relation(
         .with_text("from", &canonical_from)
         .with_text("to", &canonical_to)
         .with_text("type", relation)
+        .with_some("removedRationale", removed_note.map(Setting::Text))
         .with_number("mtime", left.mtime)
         .with_some("revision", left.revision.map(revision_text))
         .with_some("notice", joined([wrote_notice, guard.notice()]))

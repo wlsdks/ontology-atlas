@@ -13,11 +13,13 @@ decisions: [7b5c2c49-5bd5-43a2-9b53-dc0400bace99, 13cd18ec-b8e6-415d-b593-680a89
 of the SHA-256 of its exact bytes. A token is handed out only beside the text it certifies.
 
 - **Guard required:** a write that replaces content an agent could have read stale needs
-  `expected_revision`. That covers a body, an existing key's value, a delete, the absorbed side of
-  a merge, a rename over a file or with a new body, and finalize without `answers`.
+  `expected_revision`. That covers a body, an existing key's value, a relation's note, a delete, the
+  absorbed side of a merge, a rename over a file, with a new body or with another `domain`, and
+  finalize once the project has answers.
 - **No guard or a stale one:** nothing is written. The refusal comes before any consent card and
   carries the current revision with the whole current text, so one retry succeeds without another
   read.
+- **A body longer than a full read shows** (40,000 characters) is never replaced, guard or not.
 - **Unguarded writes** (adding a key, anchored relation edits, creates) answer no token at all,
   neither a `revision` nor an `mtime`.
 - **`expected_mtime`** stays accepted, with a notice.
@@ -259,7 +261,8 @@ others verify.
 **Who hands out a revision.** Only answers that show the text it certifies:
 
 - `get_concepts` with `body:"full"`. A body cut at the 40,000-character delivery cap still gets
-  one: the text and the token are read at the same moment.
+  one, for the writes that leave the body alone. No guard lets a write replace or finalize such a
+  body, because its end was never shown; the refusal is `too_large` and says what still works.
 - `guard_required` and `vault_conflict` refusals on one file, which carry the whole text;
 - the `merge_concepts` dry run, as `fromRevision` beside `capturedFrom`;
 - the `delete_concept` dry run, beside a `captured` that R2 adds to it, the same whole body the
@@ -272,8 +275,8 @@ lets stale text through (review finding 2b).
 
 The same rule covers `mtime` in write answers. An unguarded write, the no-op patch
 (`patch_document.rs:140-149`) included, answers neither `revision` nor `mtime` (§9.3.4). This amends 7b5c2c49, which made every
-write answer carry `mtime`. Read rows keep `mtime` for `list_concepts(since)`. Finalize with
-`answers` returns no revision.
+write answer carry `mtime`. Read rows keep `mtime` for `list_concepts(since)`. The first
+`answers` of a project return no revision.
 
 **Batches.** A guard in `patches` or `relations` is compared with the file as the call found it,
 so the call's own earlier rows never make a later row stale.
@@ -289,15 +292,30 @@ so the call's own earlier rows never make a later row stale.
 | `merge_concepts` with `confirm: true` | from required; into optional | from is deleted; into gets key edits |
 | `rename_concept` with `overwrite: true` | `expected_target_revision` required | replaces the target |
 | `rename_concept` with `newKind` whose `bodyAction` is `replaced_explicitly` or `regenerated_starter` | `expected_revision` required | replaces the body (`:262-288`, `:374-388`) |
-| `rename_concept` without overwrite and without a body change | optional | moves the current bytes |
+| `rename_concept` with `newKind` that changes or drops a held `domain` | `expected_revision` required | the key is replaced like any other; the preview's `warnings` name it |
+| `rename_concept` without overwrite and without either change | optional | moves the current bytes |
 | `finalize_project_meaning` without `answers` | required | certifies the reviewed body |
-| `finalize_project_meaning` with `answers` | optional, not compared | anchored on `## Competency answers` (`:434-439`) |
-| `add_relations`, `remove_relation` | optional | anchored on one list item |
+| `finalize_project_meaning` with `answers`, when the body has a `## Competency answers` section | required | replaces answers a person may have corrected |
+| `finalize_project_meaning` with the first `answers` | optional, not compared | no section exists, so no text is replaced |
+| `add_relations` with a `why`, `remove_relation` with `replaceWith`, when another note or `domain` goes | required | a note is a person's prose; the answer gives it back as `removedRationale` |
+| `add_relations`, `remove_relation` otherwise | optional | anchored on the lines of one edge |
 | `add_concepts`, dry runs | none | a create must not exist; a dry run writes nothing |
 
-An optional guard that is sent is compared, except in finalize with `answers`, whose answer says it
+An optional guard that is sent is compared, except beside the first `answers`, whose answer says it
 was not. The schema drops finalize's `required`. This closes finding 12: where the guard proves
 something it is required and compares bytes, and elsewhere nothing is demanded.
+
+**What an anchored edit may touch.** Adding, removing, renaming or merging one edge changes the
+lines of that edge. The reader carries no comments, notes of several lines or text in another form,
+so a key is never written again from what the reader gave.
+
+- Kept as written: comments, every other entry, a note of several lines (it moves with its edge, and
+  goes whole, given back in the answer, when its edge is removed), and a value that is not a list
+  when an edge is only removed or renamed.
+- Refused, with the file named and no file changed: an entry added where text or a map stands in the
+  place of a list, or text in the place of the notes; the removal of an item with lines under it; a
+  new `why` over a note of several lines; two different notes that a merge or rename would make one.
+- A patch skips a key that has the value already. The order of a list is part of its value.
 
 **Order of checks.** Arguments come first, then `write_path` and `SourceDocument::read`. Only then
 can a write tell whether a guard is required, because that depends on the values on disk.
@@ -441,16 +459,17 @@ row shows them as they are.
 
 | Key | Where | English |
 |---|---|---|
-| `guard_required` | one file | `{slug} needs expected_revision: this call replaces {its body\|{key} on disk\|the file}. It is at revision {rev} now, and its whole text is in current. If your change still fits that text, send the same call with expected_revision: "{rev}".` |
+| `guard_required` | one file | `{slug} needs expected_revision: this call replaces {its body\|{key} on disk\|the file}. It is at revision {rev} now, and its whole text is in current (over 40,000 characters: "its text, the body cut at 40,000 characters, is in current"). If your change still fits that text, send the same call with expected_revision: "{rev}".` |
 | `guard_required` | `patches` | `{n} patches replace text on disk and need expected_revision: patches[{i}] ({slug}), ... Nothing was changed. Read them with get_concepts({slugs:[...], body:"full"}) and send each revision it returns.` |
 | `vault_conflict` | one file; replaces `RECOVERY_AFTER_CONFLICT` (`write_checkpoint.rs:217-218`) | `{slug} changed after revision {sent}; it is at {rev} now. Nothing was changed. Its whole text is in current: merge your change into it, then send the call again with expected_revision: "{rev}".` |
 | `vault_conflict` | `patches` | `patches[{i}] ({slug}) changed after the revision it sent. Nothing was changed. Read the changed nodes with get_concepts({slugs:[...], body:"full"}), merge your changes into them, and send the patches again with the revisions it returns.` |
 | `too_large` body | patch, add, rename | `body is {n} bytes; a node body holds at most 24,576 bytes (UTF-8), or no more than it holds now. Nothing was written. Move detail into linked nodes with add_concepts and keep this body to what defines the node.` |
+| `too_large` unseen body | a body over 40,000 characters that a patch, rename or finalize would replace or certify | `{slug} has a body of {n} characters and a read shows the first 40,000, so this call replaces its body without the rest having been read. Nothing was changed.` and what still works |
 | `too_large` title | patch, add | `title is {n} characters; a title holds at most 200. Nothing was written. Put the longer wording in the body.` |
 | `too_large` why | add_relations, remove_relation (`replaceWith.why`) | `{row}.why is {n} characters; a why holds at most 300. Nothing was written. Keep the reason to one or two sentences.` |
 | notice | `expected_mtime` sent | `expected_mtime compares times and can miss an edit that keeps the time. Read the node with get_concepts(body:"full") and send its revision as expected_revision.` |
 | notice | both sent | `expected_mtime was not compared: expected_revision decides when both are sent.` |
-| notice | finalize with answers | `expected_revision was not compared: with answers, only the ## Competency answers section is replaced, so edits elsewhere in the file are kept.` |
+| notice | finalize with the first answers | `expected_revision was not compared: the body had no ## Competency answers section, so the answers replaced no text.` |
 | `read_only` | any write | `{tool} changes files, and this server runs read-only (OATLAS_READ_ONLY). Nothing was written. Read tools still answer.` |
 
 R5 rewrites the app's `detail.briefPrompt` in en, ko, ja and zh in the same release, because the
@@ -501,7 +520,7 @@ All Rust tests run with the `test-hooks` feature, and the planted edits use the 
 
 1. **Same-instant red.** For every "required" row of the guard table (`body`, an existing key,
    `patches`, delete, merge, rename with `overwrite`, rename with `newKind` in both body actions,
-   finalize without `answers`), the file is edited after the read, then its `st_mtime_ns` is
+   finalize without `answers` and over existing ones), the file is edited after the read, then its `st_mtime_ns` is
    restored, or set 0.4 ms later.
    - Sending the read's `expected_revision` answers `vault_conflict`.
    - The planted line survives, where 2.15.3 erases it, and where main's `expected_mtime` erases
@@ -534,8 +553,11 @@ All Rust tests run with the `test-hooks` feature, and the planted edits use the 
    - A 201-character title and a 301-character `why` answer `too_large`, as does a 24,577-byte body
      (8,193 Hangul syllables) replacing a smaller one. Nothing is written.
    - At exactly the cap, the write succeeds.
-   - On a hand-written 40 KB node, a guarded body edit that shrinks it by one byte succeeds, and so
+   - On a hand-written 30 KB node, a guarded body edit that shrinks it by one byte succeeds, and so
      does a frontmatter key add.
+   - On a node whose body is over 40,000 characters, a body replacement answers `too_large` without a
+     guard, with its revision and with its `mtime`, before any card; a guarded key patch succeeds
+     (`write_revision.rs`).
    - Checked by `src-tauri/crates/mcp-server/tests/write_size_caps.rs`.
 6. **Code-mapping table.** One table-driven test plants every row of the C table and asserts
    `errorCode` and `ok`.
@@ -659,3 +681,12 @@ None. The version follows the 2.x precedent, and each choice above says how to r
 - 2026-12-16: `targetRevision` after an overwrite needs the source's matched guard too. The target's
   guard says nothing about the text that replaces it, and a token answered for it would let the next
   write erase an edit to the source that nobody read.
+- 2026-12-16: security review of the batch. Each item erased a person's text with `ok:true`.
+  - A body cut at 40,000 characters was certified as read. It is no longer replaced or finalized,
+    whichever guard is sent; acceptance criterion 5 uses a 30 KB node.
+  - The guard also covers the `domain` a `newKind` changes or drops, the note a `why` replaces, and
+    finalize with `answers` over a section that exists. The last replaces "optional, not compared"
+    and its notice (lead's decision, the safe side); a first finalize is unchanged.
+  - Relation edits, renames and merges change the lines of their own edge, or are refused, where they
+    wrote the key again from parsed values.
+  - A patch skips keys that have the value already.

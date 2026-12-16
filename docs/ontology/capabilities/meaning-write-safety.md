@@ -15,7 +15,7 @@ relation_notes: { elements/vault-file-store: You asked for element nodes named b
 Lets a change land in the vault files without silently erasing a concurrent edit, and asks the person for consent before a write takes effect.
 
 ## Includes
-- The revision guard: a write that replaces text names the revision of the bytes its author read (`expected_revision`), and is refused when the file holds others or when none was sent. The older `expected_mtime` still works.
+- The revision guard: a write that replaces text names the revision of the bytes its author read (`expected_revision`), and is refused when the file holds others or when none was sent. Text is a body, a key's value, a relation's note or the project's answers. The older `expected_mtime` still works.
 - The consent checkpoint an agent's write waits at when `OATLAS_WRITE_CONSENT` is on, answered allow or reject; with no way to ask, or no yes, nothing is written.
 - One write lock per session, so two approved writes to one concept run one after the other.
 

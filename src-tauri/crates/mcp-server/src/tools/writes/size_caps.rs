@@ -14,6 +14,23 @@ const TITLE_MAX_CHARS: usize = 200;
 const WHY_MAX_CHARS: usize = 300;
 const BODY_MAX_BYTES: usize = 24_576;
 
+/// What a refusal leaves unwritten: the whole call, or one row of a batch whose other rows may have
+/// been written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refused {
+    Call,
+    Row,
+}
+
+impl Refused {
+    fn says(self) -> &'static str {
+        match self {
+            Self::Call => "Nothing was written.",
+            Self::Row => "This row was not written.",
+        }
+    }
+}
+
 fn too_large(message: String) -> ToolError {
     ToolError::new(ErrorCode::TooLarge, message)
 }
@@ -25,7 +42,7 @@ fn chars_over(text: Option<&Setting>, max: usize) -> Option<usize> {
 }
 
 /// `1234567` as `1,234,567`.
-fn grouped(number: usize) -> String {
+pub fn grouped(number: usize) -> String {
     let digits = number.to_string();
     let mut text = String::with_capacity(digits.len() + digits.len() / 3);
     for (index, digit) in digits.chars().enumerate() {
@@ -38,22 +55,32 @@ fn grouped(number: usize) -> String {
 }
 
 /// Refuses a title over the cap; `name` is the argument as the call wrote it, here and below.
-pub fn require_title_fits(title: Option<&Setting>, name: &str) -> Result<(), ToolError> {
+pub fn require_title_fits(
+    title: Option<&Setting>,
+    name: &str,
+    refused: Refused,
+) -> Result<(), ToolError> {
     match chars_over(title, TITLE_MAX_CHARS) {
         None => Ok(()),
         Some(count) => Err(too_large(format!(
-            "{name} is {} characters; a title holds at most {TITLE_MAX_CHARS}. Nothing was written. Put the longer wording in the body.",
-            grouped(count)
+            "{name} is {} characters; a title holds at most {TITLE_MAX_CHARS}. {} Put the longer wording in the body.",
+            grouped(count),
+            refused.says()
         ))),
     }
 }
 
-pub fn require_why_fits(why: Option<&Setting>, name: &str) -> Result<(), ToolError> {
+pub fn require_why_fits(
+    why: Option<&Setting>,
+    name: &str,
+    refused: Refused,
+) -> Result<(), ToolError> {
     match chars_over(why, WHY_MAX_CHARS) {
         None => Ok(()),
         Some(count) => Err(too_large(format!(
-            "{name} is {} characters; a why holds at most {WHY_MAX_CHARS}. Nothing was written. Keep the reason to one or two sentences.",
-            grouped(count)
+            "{name} is {} characters; a why holds at most {WHY_MAX_CHARS}. {} Keep the reason to one or two sentences.",
+            grouped(count),
+            refused.says()
         ))),
     }
 }
@@ -65,15 +92,21 @@ fn body_bytes(body: &str) -> usize {
 
 /// Refuses a body over the cap that is also longer than `held`, the body it replaces (empty for a
 /// new node).
-pub fn require_body_fits(body: &str, held: &str, name: &str) -> Result<(), ToolError> {
+pub fn require_body_fits(
+    body: &str,
+    held: &str,
+    name: &str,
+    refused: Refused,
+) -> Result<(), ToolError> {
     let bytes = body_bytes(body);
     if bytes <= BODY_MAX_BYTES || bytes <= body_bytes(held) {
         return Ok(());
     }
     Err(too_large(format!(
-        "{name} is {} bytes; a node body holds at most {} bytes (UTF-8), or no more than it holds now. Nothing was written. Move detail into linked nodes with add_concepts and keep this body to what defines the node.",
+        "{name} is {} bytes; a node body holds at most {} bytes (UTF-8), or no more than it holds now. {} Move detail into linked nodes with add_concepts and keep this body to what defines the node.",
         grouped(bytes),
-        grouped(BODY_MAX_BYTES)
+        grouped(BODY_MAX_BYTES),
+        refused.says()
     )))
 }
 
@@ -94,7 +127,7 @@ pub fn require_replacement_fits(
     let held = document
         .body()
         .map_err(|error| ToolError::failed(error.to_string()))?;
-    require_body_fits(body, &held, name)
+    require_body_fits(body, &held, name, Refused::Call)
 }
 
 #[cfg(test)]

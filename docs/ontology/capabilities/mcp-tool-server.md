@@ -34,7 +34,8 @@ Serves canonical read and write tools over JSON-RPC and reports the discovery in
 - Build writes answer with each row's `ok`, `slug` and `changed` plus one findings line per kind of finding on what was just written, with no absolute path and no maintenance plan. A new row adds `mtime` and `revision`; a patch or relation write adds its token only when the call itself was guarded by `expected_revision` or `expected_mtime`.
 
 ## Constraints: what a write refuses
-- A write that replaces text needs `expected_revision`, the first 16 hex characters of the SHA-256 of the file's bytes, which a read answers only beside the whole text. Without it the answer is `guard_required`, before any consent card; a changed file is `vault_conflict`. Both carry the text now on disk for one file. `expected_mtime` still works, with a notice.
+- A write that replaces text needs `expected_revision`, the first 16 hex characters of the SHA-256 of the file's bytes, which a read answers only beside the whole text. Without it the answer is `guard_required`, before any consent card; a changed file is `vault_conflict`. Both carry the text now on disk for one file. `expected_mtime` still works, with a notice. A body over 40,000 characters, which a read cuts, is not replaced or finalized at all.
+- A relation edit, rename or merge changes the lines of its own edge. Where that would lose text a reader does not give back, it is refused, names the file and writes nothing.
 - A title over 200 characters, a relation's `why` over 300, or a body over 24,576 bytes that grows the node is refused as `too_large`.
 - Each `errorCode` has one meaning; `mcp/README.md` lists them with the repair each asks for.
 - No write tool creates, edits, renames or deletes a file under `organization/` or `deliverables/`, in any letter case and any vault: they are not concepts, and only the app writes them, judging each write first. Reads are unchanged.

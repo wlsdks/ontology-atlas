@@ -1121,33 +1121,408 @@ fn a_finalize_without_a_guard_is_refused_before_anyone_is_asked_and_one_retry_su
     assert_eq!(answer.get("notice"), None, "{answer}");
 }
 
-/// With `answers` only the server's own section is replaced, so an old guard refuses nothing, and the
-/// answer says it was not compared.
+/// A person corrects an answer, or the definition, after the agent read the file: the next answers
+/// are refused, and go through on the revision the refusal gives.
 #[test]
-fn a_finalize_with_answers_keeps_an_edit_and_says_the_guard_was_not_compared() {
-    for guard in ["expected_revision", "expected_mtime"] {
+fn a_finalize_over_answers_already_there_needs_the_revision_of_the_text_it_read() {
+    let (mut vault, _code) = finalizable(true);
+    let read = vault.revision("shop");
+    vault.edit_as("shop", Duration::ZERO, |text| {
+        text.replace("- Gap: not read", "- Gap: a person's words")
+    });
+    let corrected = vault.file("shop");
+    let again = json!({"projectSlug": "shop", "answers": open_answers("still not read")});
+
+    let missing = vault.run("finalize_project_meaning", &again, |_| {});
+    let answer = missing.structured();
+    assert_eq!(answer["errorCode"], "guard_required", "{answer}");
+    assert_eq!(missing.questions, 0, "no card was shown");
+    let error = answer["error"].as_str().unwrap_or_default();
+    assert!(
+        error.contains("this call replaces its ## Competency answers section"),
+        "{error}"
+    );
+    let stale = vault.call(
+        "finalize_project_meaning",
+        &with(again.clone(), json!({"expected_revision": read})),
+    );
+    assert_eq!(stale["errorCode"], "vault_conflict", "{stale}");
+    let by_time = vault.call(
+        "finalize_project_meaning",
+        &with(again.clone(), json!({"expected_mtime": 5})),
+    );
+    assert_eq!(by_time["errorCode"], "vault_conflict", "{by_time}");
+    let body = stale["current"]["body"].as_str().unwrap_or_default();
+    assert!(body.contains("a person's words"), "{stale}");
+    assert_eq!(vault.file("shop"), corrected);
+
+    let written = vault.call(
+        "finalize_project_meaning",
+        &with(
+            again,
+            json!({"expected_revision": stale["currentRevision"]}),
+        ),
+    );
+    assert_eq!(written["ok"], true, "{written}");
+    assert_eq!(written.get("notice"), None, "{written}");
+    assert_eq!(written["revision"], vault.hash_on_disk("shop"), "{written}");
+    let text = vault.file("shop").expect("the project");
+    assert!(text.contains("still not read"), "{text}");
+}
+
+/// The first answers of a project replace no text, so they need no guard, and an old one refuses
+/// nothing: the answer says it was not compared.
+#[test]
+fn the_first_answers_of_a_project_need_no_guard() {
+    for guard in [None, Some("expected_revision"), Some("expected_mtime")] {
         let (mut vault, _code) = finalizable(false);
-        let read = vault.full_read("shop");
-        edit_the_definition(&vault, Duration::from_secs(2));
-        let sent = match guard {
-            "expected_revision" => &read["revision"],
-            _ => &read["mtime"],
-        };
-        let answer = vault.call(
-            "finalize_project_meaning",
-            &json!({"projectSlug": "shop", "answers": open_answers("still not read"), guard: sent}),
-        );
+        vault.edit_as("shop", Duration::from_secs(2), |text| {
+            let end = text.find("\n## Competency answers").unwrap_or(text.len());
+            format!("{}{PLANTED}\n", text.get(..end).unwrap_or_default())
+        });
+        let mut first = json!({"projectSlug": "shop", "answers": open_answers("not read yet")});
+        if let Some(guard) = guard {
+            let old = match guard {
+                "expected_revision" => json!("0123456789abcdef"),
+                _ => json!(5),
+            };
+            first = with(first, json!({guard: old}));
+        }
+        let answer = vault.call("finalize_project_meaning", &first);
         assert_eq!(answer["ok"], true, "{answer}");
-        assert_eq!(
-            answer["notice"],
-            format!(
-                "{guard} was not compared: with answers, only the ## Competency answers section is replaced, so edits elsewhere in the file are kept."
-            )
-        );
+        let notice = guard.map(|guard| {
+            json!(format!(
+                "{guard} was not compared: the body had no ## Competency answers section, so the answers replaced no text."
+            ))
+        });
+        assert_eq!(answer.get("notice"), notice.as_ref(), "{answer}");
         assert_eq!(answer.get("revision"), None, "{answer}");
         let text = vault.file("shop").expect("the project");
-        assert!(text.contains(PLANTED) && text.contains("still not read"));
+        assert!(
+            text.contains(PLANTED) && text.contains("not read yet"),
+            "{text}"
+        );
     }
+}
+
+/// A full read cuts a body past 40,000 characters, so its text sent back would erase the rest. No
+/// guard makes that right; a key still changes.
+#[test]
+fn a_body_longer_than_a_read_shows_is_never_replaced() {
+    let lines: Vec<String> = (0..2200)
+        .map(|number| format!("person line {number} with words"))
+        .collect();
+    let long = other().replace(
+        "Body of other",
+        &format!("{}\nBody of other", lines.join("\n")),
+    );
+    type Call = fn(Value) -> Value;
+    let calls: [(&str, Call); 3] = [
+        ("patch_concept", |guard| {
+            with(json!({"slug": "other", "body": "The agent's body."}), guard)
+        }),
+        (
+            "patch_concept",
+            |guard| json!({"patches": [with(json!({"slug": "other", "body": "The agent's body."}), guard)]}),
+        ),
+        ("rename_concept", |guard| {
+            with(
+                json!({"oldSlug": "other", "newKind": "project", "body": "The agent's body.", "confirm": true}),
+                guard,
+            )
+        }),
+    ];
+    for (tool, arguments) in calls {
+        let mut vault = Vault::asking();
+        std::fs::write(vault.path("other"), &long).expect("plant");
+        let read = vault.full_read("other");
+        assert_eq!(read["bodyInfo"]["truncated"], true);
+        for guard in [
+            json!({}),
+            json!({"expected_revision": read["revision"]}),
+            json!({"expected_mtime": read["mtime"]}),
+        ] {
+            let outcome = vault.run(tool, &arguments(guard), |_| {});
+            let answer = outcome.structured();
+            assert_eq!(answer["errorCode"], "too_large", "{tool}: {answer}");
+            assert_eq!(outcome.questions, 0, "{tool}: no card was shown");
+            let error = answer["error"].as_str().unwrap_or_default();
+            assert!(
+                error.contains("40,000") && error.contains("patch_concept with frontmatter alone"),
+                "{error}"
+            );
+            assert_eq!(vault.file("other").as_deref(), Some(long.as_str()));
+        }
+    }
+
+    let mut vault = Vault::start();
+    std::fs::write(vault.path("other"), &long).expect("plant");
+    let key = json!({"slug": "other", "frontmatter": {"status": "final"}});
+    let refused = vault.call("patch_concept", &key);
+    assert_eq!(refused["errorCode"], "guard_required", "{refused}");
+    let error = refused["error"].as_str().unwrap_or_default();
+    assert!(
+        error.contains("and its text, the body cut at 40,000 characters, is in current"),
+        "{error}"
+    );
+    let written = vault.call(
+        "patch_concept",
+        &with(
+            key,
+            json!({"expected_revision": refused["currentRevision"]}),
+        ),
+    );
+    assert_eq!(written["ok"], true, "{written}");
+    assert!(
+        vault
+            .file("other")
+            .is_some_and(|text| text.contains("person line 2199 "))
+    );
+}
+
+/// A finalize stands for the body too: it certifies it, or replaces answers a read may have cut.
+#[test]
+fn a_finalize_stands_for_no_body_a_read_cuts() {
+    let (mut vault, _code) = finalizable(false);
+    vault.edit_as("shop", Duration::ZERO, |text| {
+        text.replace("Body of shop.", &"Person's words. ".repeat(3000))
+    });
+    let before = vault.file("shop");
+    let revision = vault.revision("shop");
+    for answers in [json!({}), json!({"answers": open_answers("not read")})] {
+        let call = with(
+            json!({"projectSlug": "shop", "expected_revision": revision}),
+            answers,
+        );
+        let answer = vault.call("finalize_project_meaning", &call);
+        assert_eq!(answer["errorCode"], "too_large", "{answer}");
+        assert_eq!(vault.file("shop"), before);
+    }
+}
+
+/// `domain` is the one key a change of kind takes away or replaces beside the kind it names.
+#[test]
+fn a_change_of_kind_that_loses_the_domain_needs_the_guard_and_its_preview_says_so() {
+    let held = node(
+        '4',
+        "capabilities/x",
+        "domain: domains/a\n  # moved here in May\n",
+    )
+    .replace("kind: document", "kind: capability");
+    for (arguments, says) in [
+        (
+            json!({"oldSlug": "capabilities/x", "newKind": "document"}),
+            "domain: \"domains/a\" goes: a document keeps no domain.",
+        ),
+        (
+            json!({"oldSlug": "capabilities/x", "newKind": "capability", "domain": "domains/b"}),
+            "domain: \"domains/a\" is replaced by \"domains/b\".",
+        ),
+    ] {
+        let mut vault = Vault::asking();
+        std::fs::create_dir(vault.folder.path().join("capabilities")).expect("folder");
+        std::fs::write(vault.path("capabilities/x"), &held).expect("plant");
+        let preview = vault.call(
+            "rename_concept",
+            &with(arguments.clone(), json!({"confirm": false})),
+        );
+        assert_eq!(preview["warnings"], json!([says]), "{preview}");
+        let confirmed = with(arguments, json!({"confirm": true}));
+        let refused = vault.run("rename_concept", &confirmed, |_| {});
+        let answer = refused.structured();
+        assert_eq!(answer["errorCode"], "guard_required", "{answer}");
+        assert_eq!(refused.questions, 0, "no card was shown");
+        assert_eq!(answer["current"]["frontmatter"]["domain"], "domains/a");
+        assert_eq!(vault.file("capabilities/x").as_deref(), Some(held.as_str()));
+        let written = vault.call(
+            "rename_concept",
+            &with(
+                confirmed,
+                json!({"expected_revision": answer["currentRevision"]}),
+            ),
+        );
+        assert_eq!(written["ok"], true, "{written}");
+        assert_eq!(written["warnings"], json!([says]), "{written}");
+        assert!(
+            vault
+                .file("capabilities/x")
+                .is_some_and(|text| text.contains("  # moved here in May\n"))
+        );
+    }
+    // The domain it has already is no change of it.
+    let mut vault = Vault::start();
+    std::fs::create_dir(vault.folder.path().join("capabilities")).expect("folder");
+    std::fs::write(vault.path("capabilities/x"), &held).expect("plant");
+    let kept = vault.call(
+        "rename_concept",
+        &json!({"oldSlug": "capabilities/x", "newKind": "element", "domain": "domains/a", "confirm": true}),
+    );
+    assert_eq!(kept["ok"], true, "{kept}");
+}
+
+/// A note says why a person drew an edge, so a `why` in its place is a replacement like any other.
+#[test]
+fn a_why_over_another_note_needs_the_guard_and_the_answer_gives_the_old_note_back() {
+    let said = "ana decided this on Monday";
+    let held = format!("relates: [other]\nrelation_notes: {{ other: {said}, third: {said} }}\n");
+    let replacing = |to: &str, why: Value| {
+        with(
+            json!({"from": "notes", "to": "other", "type": "relates", "confirm": true}),
+            json!({"replaceWith": with(json!({"to": to, "type": "relates"}), why)}),
+        )
+    };
+    let why = json!({"why": "the agent's why"});
+    for (name, arguments, gone) in [
+        (
+            "another why for the edge",
+            replacing("other", why.clone()),
+            said.to_string(),
+        ),
+        (
+            "a why for a node that has a note",
+            replacing("third", why.clone()),
+            format!("{said}\n{said}"),
+        ),
+    ] {
+        let mut vault = Vault::asking();
+        std::fs::write(vault.path("notes"), node('1', "notes", &held)).expect("plant");
+        let before = vault.file("notes");
+        let refused = vault.run("remove_relation", &arguments, |_| {});
+        let answer = refused.structured();
+        assert_eq!(answer["errorCode"], "guard_required", "{name}: {answer}");
+        assert_eq!(refused.questions, 0, "{name}: no card was shown");
+        assert_eq!(vault.file("notes"), before, "{name}");
+        let preview = vault.call(
+            "remove_relation",
+            &with(arguments.clone(), json!({"confirm": false})),
+        );
+        assert_eq!(preview["removedRationale"], gone, "{name}: {preview}");
+        let written = vault.call(
+            "remove_relation",
+            &with(
+                arguments,
+                json!({"expected_revision": answer["currentRevision"]}),
+            ),
+        );
+        assert_eq!(written["ok"], true, "{name}: {written}");
+        assert_eq!(written["removedRationale"], gone, "{name}: {written}");
+    }
+
+    let mut vault = Vault::start();
+    std::fs::write(vault.path("notes"), node('1', "notes", &held)).expect("plant");
+    let before = vault.file("notes");
+    let row = json!({"from": "notes", "to": "third", "type": "relates", "why": "the agent's why"});
+    let beside = json!({"from": "third", "to": "notes", "type": "relates", "why": "new"});
+    let answer = vault.call("add_relations", &json!({"relations": [row, beside]}));
+    let refused = &answer["relations"][0];
+    assert_eq!(refused["errorCode"], "guard_required", "{answer}");
+    assert_eq!(
+        refused["error"],
+        "relations[0] (notes) needs expected_revision: this row replaces its note about third. This row changed nothing. Read the node with get_concepts({slugs:[\"notes\"], body:\"full\"}) and send the row again with the revision it returns."
+    );
+    assert_eq!(answer["relations"][1]["ok"], true, "{answer}");
+    assert_eq!(vault.file("notes"), before);
+    let revision = vault.revision("notes");
+    let row = with(row, json!({"expected_revision": revision}));
+    let written = vault.call("add_relations", &json!({"relations": [row]}));
+    assert_eq!(written["relations"][0]["ok"], true, "{written}");
+    assert_eq!(written["relations"][0]["removedRationale"], said);
+}
+
+/// The note an earlier row of the same call wrote is the caller's own; one another program wrote
+/// between the rows is not, whatever guard the row sends.
+#[test]
+fn a_later_row_replaces_the_note_of_an_earlier_one_and_no_other() {
+    let rows = |guard: Value| {
+        let row = |to: &str, relation: &str, why: &str| {
+            with(
+                json!({"from": "notes", "to": to, "type": relation, "why": why}),
+                guard.clone(),
+            )
+        };
+        json!({"relations": [row("other", "relates", "first"), row("other", "depends_on", "second")]})
+    };
+    let mut vault = Vault::start();
+    let answer = vault.call("add_relations", &rows(json!({})));
+    assert_eq!(answer["relations"][1]["ok"], true, "{answer}");
+
+    for guarded in [false, true] {
+        let mut vault = Vault::start();
+        let guard = if guarded {
+            json!({"expected_revision": vault.revision("notes")})
+        } else {
+            json!({})
+        };
+        let edited = node('1', "notes", "relation_notes: { other: a person's why }\n");
+        vault.plant("notes", "after-commit", &edited);
+        let answer = vault.call("add_relations", &rows(guard));
+        assert!(vault.plants_made());
+        let code = if guarded {
+            "vault_conflict"
+        } else {
+            "guard_required"
+        };
+        assert_eq!(answer["relations"][1]["errorCode"], code, "{answer}");
+        assert_eq!(vault.file("notes").as_deref(), Some(edited.as_str()));
+    }
+}
+
+/// One node has one domain, so a relation turned into `domain` replaces the one it holds.
+#[test]
+fn a_relation_turned_into_another_domain_needs_the_guard() {
+    let mut vault = Vault::start();
+    let held = node('1', "notes", "domain: third\nrelates: [other]\n");
+    std::fs::write(vault.path("notes"), &held).expect("plant");
+    let answer = vault.call(
+        "remove_relation",
+        &json!({"from": "notes", "to": "other", "type": "relates", "confirm": true,
+            "replaceWith": {"to": "other", "type": "domain"}}),
+    );
+    assert_eq!(answer["errorCode"], "guard_required", "{answer}");
+    assert_eq!(vault.file("notes").as_deref(), Some(held.as_str()));
+}
+
+/// Writing the value a key has again would lose the comments in its lines, so it writes nothing. A
+/// list in another order is another value: the order is what a person wrote.
+#[test]
+fn a_key_set_to_the_value_it_has_keeps_its_lines() {
+    let held = node(
+        '1',
+        "notes",
+        "relates:\n  # the deck depends on this order\n  - other\n  - third\n",
+    );
+    let mut vault = Vault::start();
+    std::fs::write(vault.path("notes"), &held).expect("plant");
+    for frontmatter in [
+        json!({"relates": ["other", "third"]}),
+        json!({"relates": ["third", "other"], "title": "notes"}),
+    ] {
+        let answer = vault.call(
+            "patch_concept",
+            &json!({"slug": "notes", "frontmatter": frontmatter}),
+        );
+        assert_eq!(answer["ok"], true, "{answer}");
+        assert_eq!(answer["changed"], false, "{answer}");
+        assert_eq!(vault.file("notes").as_deref(), Some(held.as_str()));
+    }
+    let beside = vault.call(
+        "patch_concept",
+        &json!({"patches": [{"slug": "notes", "frontmatter": {"relates": ["other", "third"], "added": "v"}}]}),
+    );
+    assert_eq!(beside["ok"], true, "{beside}");
+    assert_eq!(
+        vault.file("notes"),
+        Some(held.replace("  - third\n", "  - third\nadded: v\n"))
+    );
+
+    let unsorted = held.replace("  - other\n  - third\n", "  - third\n  - other\n");
+    std::fs::write(vault.path("notes"), &unsorted).expect("plant");
+    let answer = vault.call(
+        "patch_concept",
+        &json!({"slug": "notes", "frontmatter": {"relates": ["other", "third"]}}),
+    );
+    assert_eq!(answer["errorCode"], "guard_required", "{answer}");
+    assert_eq!(vault.file("notes").as_deref(), Some(unsorted.as_str()));
 }
 
 /// What a guarded rename leaves is text its caller read: the moved file, and the file that replaced

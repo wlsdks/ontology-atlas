@@ -8,7 +8,7 @@ use vault_edit::NameResolver;
 
 use crate::error::{MissingNodeDetails, ToolError};
 use crate::tools::get_concepts::raw_source_issue;
-use crate::write_checkpoint::Permit;
+use crate::write_checkpoint::{Permit, UnaskedVault};
 
 const SIMILAR_SLUGS_SHOWN: usize = 3;
 
@@ -24,6 +24,14 @@ impl<'p> VaultView<'p> {
         Ok(Self {
             root: permit.vault(),
             loaded,
+        })
+    }
+
+    /// The vault before a person is asked; `None` when the write itself will say why it cannot be read.
+    pub fn before_asking(vault: &'p UnaskedVault<'_>) -> Option<Self> {
+        Some(Self {
+            root: vault.root(),
+            loaded: vault.documents()?,
         })
     }
 

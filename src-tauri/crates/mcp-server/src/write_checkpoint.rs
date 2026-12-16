@@ -75,9 +75,18 @@ impl UnaskedVault<'_> {
         self.root.canonical_disk_slug(name)
     }
 
+    pub fn root(&self) -> &VaultRoot {
+        &self.root
+    }
+
+    /// Every document of the vault; `None` when one cannot be read, which the write itself says.
+    pub fn documents(&self) -> Option<LoadedVault> {
+        LoadedVault::load(&self.root, self.context.documents()).ok()
+    }
+
     /// The slug `name` means by the rule every reference follows; `None` when it means no node or two.
     pub fn meant_slug(&self, name: &str) -> Option<String> {
-        let loaded = LoadedVault::load(&self.root, self.context.documents()).ok()?;
+        let loaded = self.documents()?;
         ReferenceIndex::new(loaded.documents())
             .resolve_typed(&self.root, name)
             .ok()

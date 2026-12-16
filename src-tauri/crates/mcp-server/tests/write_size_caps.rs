@@ -117,7 +117,13 @@ fn assert_refused(calls: Vec<(&'static str, Value, &'static str)>, says: &[&str]
         assert_eq!(failure["ok"], false, "{tool}: {answer:?}");
         assert_eq!(answer.is_error, at.is_empty(), "{tool}: {answer:?}");
         let message = failure["error"].as_str().unwrap_or_default();
-        for part in says.iter().chain(&["Nothing was written."]) {
+        // Other rows of a batch may have been written, so a refused row speaks for itself alone.
+        let unwritten = if at.is_empty() {
+            "Nothing was written."
+        } else {
+            "This row was not written."
+        };
+        for part in says.iter().chain(&[unwritten]) {
             assert!(
                 message.contains(part),
                 "{tool} does not say {part}: {message}"
@@ -225,7 +231,7 @@ fn a_refusal_in_a_batch_names_the_row_and_the_field_that_is_too_large() {
 #[test]
 fn a_hand_written_node_over_the_cap_takes_a_shorter_body_and_key_patches_but_no_longer_body() {
     let head = NOTES.strip_suffix("Short.\n").expect("the frontmatter");
-    let body = format!("{}\n", "y".repeat(40 * 1024));
+    let body = format!("{}\n", "y".repeat(30 * 1024));
     let mut vault = Vault::start(&[("notes.md", &format!("{head}{body}"))], &[]);
     let mtime = vault.modified_ms("vault/notes.md");
 
