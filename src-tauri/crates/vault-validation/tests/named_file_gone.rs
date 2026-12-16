@@ -97,3 +97,33 @@ fn a_file_missing_from_the_folder_whose_newest_commit_did_not_delete_it_is_no_fi
     mapped.commit("2026-01-11");
     assert_eq!(mapped.check().findings.len(), 1);
 }
+
+/// A concept that cites a file and repeats its name in its text is listed once for it.
+#[test]
+fn a_gone_file_a_concept_both_cites_and_names_is_one_row() {
+    let mapped = Mapped::new();
+    for name in ["cited", "named"] {
+        mapped.write(&format!("src/{name}.ts"), "export const a = 1;\n");
+    }
+    mapped.write(
+        "map/capabilities/pay.md",
+        "---\nkind: capability\ntitle: Pay\npath: src/cited.ts\n---\n(src/cited.ts) and [it](src/named.ts).\n",
+    );
+    mapped.commit("2026-01-10");
+    mapped.remove("src/cited.ts");
+    mapped.remove("src/named.ts");
+    mapped.commit("2026-01-20");
+    let rows: Vec<(MapCheckRule, String)> = mapped
+        .check()
+        .findings
+        .into_iter()
+        .map(|finding| (finding.rule, finding.path))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (MapCheckRule::NamesGoneFile, "src/named.ts".to_string()),
+            (MapCheckRule::CitedFileGone, "src/cited.ts".to_string()),
+        ]
+    );
+}

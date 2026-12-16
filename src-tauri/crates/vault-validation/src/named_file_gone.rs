@@ -10,10 +10,11 @@ use source_scan::DATING_WINDOW_COMMITS;
 use crate::history_pages::in_pages;
 
 const MAX_NAMED_BYTES: usize = 256;
-const CLOSING_MARKS: [char; 5] = ['.', ',', ':', ';', ')'];
+const OPENING_MARKS: [char; 6] = ['(', '[', '<', '"', '\'', '*'];
+const CLOSING_MARKS: [char; 10] = ['.', ',', ':', ';', ')', ']', '>', '"', '\'', '*'];
 
-/// The paths `body` names, as often as it names them: text between spaces and backticks, without a
-/// `:L12-L30` suffix and closing marks. One with a hidden or credential part is left out here, so
+/// The paths `body` names, as often as it names them: text between spaces and backticks, or the
+/// target of a Markdown link, without a `:L12-L30` suffix and the marks around it. One with a hidden or credential part is left out here, so
 /// no caller can ask Git about it or repeat it. O(body).
 pub(crate) fn named_files(body: &str) -> impl Iterator<Item = &str> {
     body.split(|letter: char| letter == '`' || letter.is_whitespace())
@@ -21,6 +22,8 @@ pub(crate) fn named_files(body: &str) -> impl Iterator<Item = &str> {
 }
 
 fn named_file(token: &str) -> Option<&str> {
+    let token = token.rsplit_once("](").map_or(token, |(_, target)| target);
+    let token = token.trim_start_matches(OPENING_MARKS);
     let path =
         without_line_suffix(token.trim_end_matches(CLOSING_MARKS)).trim_end_matches(CLOSING_MARKS);
     if path.len() > MAX_NAMED_BYTES {
@@ -112,10 +115,18 @@ mod tests {
             "`src/a.ts`:L12",
             // A particle written against the closing backtick, as Korean and Japanese do.
             "`src/a.ts`\u{c758}",
+            "(src/a.ts:L12-L30)",
+            "\"src/a.ts\",",
+            "**src/a.ts**",
+            "<src/a.ts>",
+            "[src/a.ts]",
+            "[rules](src/a.ts).",
+            "[the rules](src/a.ts:L12)",
         ] {
             assert_eq!(named(text), ["src/a.ts"], "{text}");
         }
         assert_eq!(named("src/a.ts:Lx"), ["src/a.ts:Lx"], "no line suffix");
+        assert_eq!(named("src/(app)/[id].ts"), ["src/(app)/[id].ts"]);
     }
 
     #[test]

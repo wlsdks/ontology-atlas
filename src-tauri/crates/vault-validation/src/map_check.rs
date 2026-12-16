@@ -426,6 +426,16 @@ pub fn check_map(
     if history.repository.is_stopped() {
         return Err(GitRunError::Stopped.into());
     }
+    // One gone file is one row a concept: a citation already says what its text repeats.
+    let cited_gone: HashSet<(String, String)> = findings
+        .iter()
+        .filter(|finding| finding.rule == MapCheckRule::CitedFileGone)
+        .map(|finding| (finding.concept_id.clone(), finding.path.clone()))
+        .collect();
+    findings.retain(|finding| {
+        finding.rule != MapCheckRule::NamesGoneFile
+            || !cited_gone.contains(&(finding.concept_id.clone(), finding.path.clone()))
+    });
     findings.sort_unstable();
     Ok(MapCheck {
         concepts: count,
