@@ -425,7 +425,22 @@ jobs:
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
         run: chmod +x src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
 
-      # The same for the layout program, when a planned file lays the Flat map out.
+      - name: Cache Rust build
+        if: env.ACTIVE == 'true' && needs.plan.outputs.gates_compiles_rust == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          shared-key: mcp-program-linux
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # `licenses:check` and `notice:check` run `cargo metadata` side by side; without this step both
+      # auto-install the `rust-toolchain.toml` channel at once and one fails renaming the other's download.
+      - name: Install the pinned Rust toolchain
+        if: env.ACTIVE == 'true' && needs.plan.outputs.gates_uses_cargo == 'true'
+        run: rustup toolchain install
+
+      # The same for the layout program, when a planned gate lays the Flat map out. It comes after the
+      # Rust cache, whose restore replaces `src-tauri/target` and would take the program away.
       - name: Wait for the layout program
         if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
         timeout-minutes: 11
@@ -446,20 +461,6 @@ jobs:
       - name: Make the layout program runnable after the checkout
         if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
         run: chmod +x src-tauri/target/release/site-data && touch src-tauri/target/release/site-data
-
-      - name: Cache Rust build
-        if: env.ACTIVE == 'true' && needs.plan.outputs.gates_compiles_rust == 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          shared-key: mcp-program-linux
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      # `licenses:check` and `notice:check` run `cargo metadata` side by side; without this step both
-      # auto-install the `rust-toolchain.toml` channel at once and one fails renaming the other's download.
-      - name: Install the pinned Rust toolchain
-        if: env.ACTIVE == 'true' && needs.plan.outputs.gates_uses_cargo == 'true'
-        run: rustup toolchain install
 
       - name: Run planned type, lint, and documentation gates
         if: env.ACTIVE == 'true'
