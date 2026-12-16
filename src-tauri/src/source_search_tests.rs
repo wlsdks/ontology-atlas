@@ -328,6 +328,37 @@ fn source_search_refuses_a_file_over_the_limit_and_leaves_out_the_files_after_it
 }
 
 #[test]
+fn source_search_leaves_out_a_file_with_too_much_text_and_says_so_without_reading_it_again() {
+    let lines = "a\n".repeat(raw_source_text::WHOLE_READ_MAX_UNITS + 1);
+    let library = Library::new(&[("sources/a.txt", &lines), ("sources/b.txt", "a fee\n")]);
+    library.settle();
+    let paths = ["sources/a.txt", "sources/b.txt"];
+    for typed in ["a", "a f"] {
+        let reply = library.ask(&library.request(typed, &paths)).unwrap();
+        // The files after it are searched.
+        let found: Vec<usize> = reply.hits.iter().map(|hit| hit.file).collect();
+        assert_eq!((reply.capped, found), (true, vec![1]));
+        // Known without its text, so the next keystroke does not read it.
+        assert_eq!(library.kept_paths(), paths);
+    }
+    let reply = library.ask(&library.request("a", &paths[1..])).unwrap();
+    assert!(!reply.capped);
+}
+
+#[test]
+fn source_search_sends_only_the_part_of_a_long_line_around_the_words() {
+    let line = format!("{}Fee{}", "x ".repeat(600_000), "정 ".repeat(300_000));
+    let library = Library::new(&[("sources/a.json", &line)]);
+    let reply = library
+        .ask(&library.request("fee", &["sources/a.json"]))
+        .unwrap();
+    let unit = &reply.hits[0].unit;
+    assert_eq!((unit.anchor.as_str(), reply.hits[0].matches), ("l1", 1));
+    assert!(unit.text.contains("x Fee정 "));
+    assert!(serde_json::to_vec(&reply).unwrap().len() < raw_source_text::EXCERPT_MAX_BYTES + 200);
+}
+
+#[test]
 fn source_search_keeps_a_settled_file_and_never_answers_from_a_version_that_changed() {
     let library = Library::new(&[("sources/a.txt", "fee one\n"), ("sources/b.txt", "fee\n")]);
     let paths = ["sources/a.txt", "sources/b.txt"];

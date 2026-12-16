@@ -30,6 +30,16 @@ describe("the search caption's window", () => {
     expect(windowed).not.toMatch(/^…[a-z]/);
   });
 
+  it("shows the same of a long passage from the part of it the app sends", () => {
+    // `EXCERPT_LEAD_BYTES` in `raw-source-text`'s `searchable_units.rs`: 256 bytes before the phrase, three a syllable.
+    const before = "정산 ".repeat(400);
+    const passage = `${before}T+2${" later".repeat(600)}`;
+    const sent = passage.slice(before.length - 85, before.length + 1200);
+    const drawn = captionWindow(passage, "t+2");
+    expect(drawn.startsWith("…")).toBe(true);
+    expect(captionWindow(sent, "t+2").slice(0, 600)).toBe(drawn.slice(0, 600));
+  });
+
   it("stands down when nothing was typed, or the phrase is not in the line", () => {
     expect(captionWindow(RECORD, "")).toBe(RECORD);
     expect(captionWindow(RECORD, "chargeback")).toBe(RECORD);

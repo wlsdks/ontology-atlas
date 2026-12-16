@@ -7,7 +7,6 @@ use serde::Serialize;
 
 use crate::source_format::{SourceFormat, extension_of};
 use crate::units_error::UnitsError;
-use crate::zip_archive::ArchiveFault;
 
 /// The largest file a source's text is read from, in bytes: by a screen, by the MCP server's
 /// `read_source` and by the organization folder's quote check. The sentence a screen shows for
@@ -86,11 +85,10 @@ pub fn reply_for<T>(
 }
 
 fn code_of(error: &UnitsError) -> &'static str {
-    match error {
-        UnitsError::WholePastBudget
-        | UnitsError::RowPastBudget { .. }
-        | UnitsError::Archive(ArchiveFault::PastUnpackBudget { .. }) => TEXT_TOO_LARGE,
-        UnitsError::Archive(_) | UnitsError::MissingPart { .. } => DAMAGED,
+    if error.is_too_much() {
+        TEXT_TOO_LARGE
+    } else {
+        DAMAGED
     }
 }
 
@@ -103,6 +101,7 @@ fn on_one_line(error: &UnitsError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::zip_archive::ArchiveFault;
     use crate::{PassageState, read_source_outline, read_source_passage, read_whole_source};
 
     #[test]

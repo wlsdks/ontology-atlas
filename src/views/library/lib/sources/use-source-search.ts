@@ -38,7 +38,7 @@ interface SourceSearchHit {
   /** The place that anchor names, in the extractor's own precision. */
   label: PassageLabel;
   /**
-   * The unit's text, verbatim and whole.
+   * The unit's text, verbatim: whole, or of a long one the 2 KB around the match.
    *
    * A hard-wrapped line ends mid-sentence — line 11 of the fixture policy runs on into
    * "Bank transfers settle same day when" — and this is the file's own words, so it is

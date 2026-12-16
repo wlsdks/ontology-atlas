@@ -22,7 +22,7 @@ mod zip_archive;
 pub use citable_unit::{Unit, UnitKind, UnitPlace};
 pub use office_xml::{PartStop, StopReason};
 pub use read_units::{CitableUnits, read_units};
-pub use searchable_units::{SearchableUnits, UnitMatches, UnitNeedle};
+pub use searchable_units::{EXCERPT_MAX_BYTES, SearchableUnits, UnitMatches, UnitNeedle};
 pub use source_format::SourceFormat;
 pub use source_outline::{OutlineHeading, OutlineSheet, SourceOutline, read_source_outline};
 pub use source_passage::{PassageState, SourcePassage, read_source_passage};

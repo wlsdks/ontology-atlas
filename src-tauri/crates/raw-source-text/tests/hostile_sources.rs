@@ -3,8 +3,9 @@
 
 use miniz_oxide::deflate::compress_to_vec;
 use raw_source_text::{
-    ArchiveFault, PassageState, SourceFormat, SourceRefusal, UnitWindow, UnitsError,
-    WHOLE_READ_MAX_UNITS, read_source_outline, read_source_passage, read_units, read_whole_source,
+    ArchiveFault, PassageState, SearchableUnits, SourceFormat, SourceRefusal, UnitNeedle,
+    UnitWindow, UnitsError, WHOLE_READ_MAX_UNITS, read_source_outline, read_source_passage,
+    read_units, read_whole_source,
 };
 
 /// One ZIP entry: `declared` is the size the headers claim, `data` the inflated bytes.
@@ -295,6 +296,31 @@ fn a_row_of_cells_naming_one_big_string_is_refused_and_a_row_outside_the_window_
         .map(|unit| unit.anchor.as_str())
         .collect();
     assert_eq!((units.unit_count, anchors), (2, vec!["s1r2"]));
+}
+
+#[test]
+fn a_search_refuses_a_small_workbook_that_repeats_one_string_past_its_limit() {
+    let search = |cells| {
+        let archive = workbook_of_one_big_shared_string(1, cells);
+        SearchableUnits::read("sources/rates.xlsx", &archive).map(|units| {
+            let found = units.find(&UnitNeedle::new("7")).expect("the second row");
+            (found.count, found.first.anchor)
+        })
+    };
+    assert_eq!(search(19).expect("text within it"), (1, "s1r2".to_string()));
+    for (cells, why) in [
+        (21, UnitsError::SearchPastLimit),
+        (
+            300,
+            UnitsError::RowPastBudget {
+                anchor: "s1r1".to_string(),
+            },
+        ),
+    ] {
+        let refused = search(cells).expect_err("text past it");
+        assert_eq!(refused, why);
+        assert!(refused.is_too_much());
+    }
 }
 
 const WORD: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";

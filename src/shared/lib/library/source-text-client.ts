@@ -90,7 +90,7 @@ export interface FoundSource {
   file: number;
   /** How many of its units hold the needle. */
   matches: number;
-  /** The first of them, verbatim and whole. */
+  /** The first of them, verbatim; of a text or heading over 2 KB, the part around the needle or its beginning. */
   unit: SourceUnit;
 }
 
@@ -103,7 +103,7 @@ export interface SourceSearchProgress {
 /** The whole answer, whatever progress said before it. */
 export interface SourceSearchReply {
   hits: FoundSource[];
-  /** The files had grown past what one search reads, and the last ones were left out. */
+  /** Files were left out: the last ones, when they had grown past what one search reads, or one with more text than it takes from a file. */
   capped: boolean;
 }
 

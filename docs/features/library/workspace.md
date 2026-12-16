@@ -437,7 +437,10 @@ every width, and Escape does the same thing.
 also looks inside the sources the vault index does not read (PDF, CSV, DOCX and the rest; at most
 200 files and 20 MB, in path order). `search_source_units` (`src-tauri/src/source_search.rs`) reads
 the files on the first keystroke, inside the granted folder, and answers each file's first passage
-and how many passages hold the words, in any letter case; the files' text never reaches the screen.
+and how many passages hold the words, in any letter case. Of a file's text only that passage reaches
+the screen, and of a passage over 2 KB only the part around the words. A file gives at most 20 MiB of
+text and three times its own size; a workbook that unpacks past that is left out, and the same notice
+as for the 20 MB limit says files were left out.
 While files are still being read the rows say so and the count grows; a later keystroke leaves the
 last answer drawn until the next one lands. The app keeps the text, lower-cased and at most 64 MiB,
 until the field is emptied, the Library is left, another folder opens or the window closes, and
