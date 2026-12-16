@@ -227,23 +227,49 @@ fn unsafe_code_is_written_only_under_system_calls() {
 }
 
 /// A write to the environment is sound only where nothing else reads it at that moment, which
-/// its callers' place shows: startup in `lib.rs`, the test index folder's `OnceLock`.
+/// its callers' place shows: startup in `lib.rs` before Tauri starts a thread, the test index
+/// folder's `OnceLock`. Only the writers' own file is exempt, not the whole confined folder.
 #[test]
 fn each_environment_write_is_called_only_from_its_one_place() {
+    const WRITERS_FILE: &str = "system_calls/environment.rs";
     let sources = crate_sources();
-    for (writer, place) in [
-        ("set_before_any_thread", "lib.rs"),
-        ("set_test_index_folder", "test_folder.rs"),
-    ] {
-        let callers: Vec<String> = sites(&sources, writer)
+    let callers_of = |writer: &str| -> Vec<(String, usize)> {
+        sites(&sources, writer)
             .into_iter()
-            .filter(|site| !site.starts_with(CONFINED_FOLDER))
-            .map(|site| site.split(':').next().unwrap().to_string())
-            .collect();
-        assert!(!callers.is_empty(), "{writer} is called");
-        assert!(
-            callers.iter().all(|file| file == place),
-            "{writer}: {callers:?}"
-        );
-    }
+            .filter(|site| !site.starts_with(WRITERS_FILE))
+            .map(|site| {
+                let (file, line) = site.rsplit_once(':').unwrap();
+                (file.to_string(), line.parse().unwrap())
+            })
+            .collect()
+    };
+
+    let startup = callers_of("set_before_any_thread");
+    let (_, lib) = sources
+        .iter()
+        .find(|(name, _)| name == "lib.rs")
+        .expect("lib.rs is read");
+    let first_thread_line = lib
+        .lines()
+        .position(|line| without_spaces(line).contains("tauri::Builder::default()"))
+        .map(|index| index + 1)
+        .expect("lib.rs builds Tauri");
+    assert_eq!(
+        startup.len(),
+        2,
+        "PATH and the Linux renderer flag: {startup:?}"
+    );
+    assert!(
+        startup
+            .iter()
+            .all(|(file, line)| file == "lib.rs" && *line < first_thread_line),
+        "set_before_any_thread runs in lib.rs before line {first_thread_line}: {startup:?}"
+    );
+
+    let tests = callers_of("set_test_index_folder");
+    assert!(!tests.is_empty(), "set_test_index_folder is called");
+    assert!(
+        tests.iter().all(|(file, _)| file == "test_folder.rs"),
+        "set_test_index_folder: {tests:?}"
+    );
 }

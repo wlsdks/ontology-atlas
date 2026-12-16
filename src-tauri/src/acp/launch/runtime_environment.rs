@@ -101,9 +101,14 @@ pub(crate) fn inherited_names_dropped_for(
 
 /// A shell command that succeeds when any of `names` reached it in its environment. It reads
 /// the environment, not shell variables, which a shell may set itself under the same name.
+/// It first finds `PATH`, which every session has, and ends the script with status 3 when it
+/// cannot, so a missing `env` or `grep` fails the test instead of reading as "none passed".
 #[cfg(all(test, unix))]
 pub(crate) fn any_passed_on_in_shell(names: &[String]) -> String {
-    format!("/usr/bin/env | /usr/bin/grep -qE '^({})='", names.join("|"))
+    format!(
+        "{{ /usr/bin/env | /usr/bin/grep -q '^PATH=' || exit 3; /usr/bin/env | /usr/bin/grep -qE '^({})='; }}",
+        names.join("|")
+    )
 }
 
 /// Measured: both adapters start through npx under the snapshot's cutoff.
