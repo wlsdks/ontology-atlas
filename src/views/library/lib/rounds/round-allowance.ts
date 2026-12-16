@@ -1,4 +1,4 @@
-import { roundFingerprint, type RoundRecord } from "@/entities/library-round";
+import { roundFingerprint, type ScheduleRecord } from "@/entities/library-round";
 import type { MachineApprovals } from "@/shared/lib/connectors/machine-approvals";
 
 const NO_IDS: ReadonlySet<string> = new Set();
@@ -8,7 +8,7 @@ const NO_IDS: ReadonlySet<string> = new Set();
  * their definition changed. An empty result is the shared `NO_IDS` set, so it keeps its identity.
  */
 export function unallowedRoundIds(
-  rounds: readonly RoundRecord[],
+  rounds: readonly ScheduleRecord[],
   approvals: Pick<MachineApprovals, "approves" | "allowed">,
   rootPath: string | null,
 ): { notAllowedHere: ReadonlySet<string>; changedSinceAllowed: ReadonlySet<string> } {

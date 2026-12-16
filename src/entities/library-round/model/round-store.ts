@@ -1,49 +1,50 @@
-import { isNotFoundError, openVaultSidecar } from '@/shared/lib/vault-folder/vault-sidecar';
-
 import {
+  type MapCheckSchedule,
   type RoundRecord,
   type RoundState,
+  type RoundStateParse,
+  type ScheduleRecord,
   emptyRoundState,
+  parseMapCheckState,
   parseRoundState,
   serializeRoundState,
 } from './round-record';
+import { type SidecarFile, openSidecarFile } from './sidecar-file';
 
 /**
- * `.ontology-atlas/rounds.json`, local to this Mac. Like `connector-store.ts`, every mutation
- * re-reads first and a malformed file is never overwritten.
+ * `.ontology-atlas/rounds.json` and `map-check-schedule.json`, local to this Mac. Like
+ * `connector-store.ts`, every mutation re-reads first and a malformed file is never overwritten.
  */
 
 const ROUNDS_VAULT_FILE = 'rounds.json';
+const MAP_CHECK_SCHEDULE_FILE = 'map-check-schedule.json';
 
-export interface RoundMedium {
-  read(): Promise<string | null>;
-  write(text: string): Promise<void>;
-}
+type RoundReadResult<Schedule extends ScheduleRecord> = {
+  status: 'ok' | 'missing' | 'malformed' | 'unavailable';
+  state: RoundState<Schedule>;
+};
 
-type RoundReadResult =
-  | { status: 'ok' | 'missing'; state: RoundState }
-  | { status: 'malformed' | 'unavailable'; state: RoundState };
+type RoundWriteResult<Schedule extends ScheduleRecord> = {
+  status: 'saved' | 'blocked_malformed' | 'blocked_unavailable' | 'write_failed';
+  state: RoundState<Schedule>;
+};
 
-type RoundWriteResult =
-  | { status: 'saved'; state: RoundState }
-  | { status: 'blocked_malformed' | 'blocked_unavailable' | 'write_failed'; state: RoundState };
-
-export interface RoundStore {
-  read(): Promise<RoundReadResult>;
+export interface RoundStore<Schedule extends ScheduleRecord = RoundRecord> {
+  read(): Promise<RoundReadResult<Schedule>>;
   /** Replaces the whole state; every mutation replaces what was just read. */
-  save(state: RoundState): Promise<RoundWriteResult>;
-  upsert(round: RoundRecord): Promise<RoundWriteResult>;
-  remove(id: string): Promise<RoundWriteResult>;
+  save(state: RoundState<Schedule>): Promise<RoundWriteResult<Schedule>>;
+  upsert(round: Schedule): Promise<RoundWriteResult<Schedule>>;
+  remove(id: string): Promise<RoundWriteResult<Schedule>>;
   /** Re-reads first; an unknown id saves unchanged. */
-  patch(id: string, change: Partial<RoundRecord> | ((current: RoundRecord) => Partial<RoundRecord>)): Promise<RoundWriteResult>;
+  patch(id: string, change: Partial<Schedule> | ((current: Schedule) => Partial<Schedule>)): Promise<RoundWriteResult<Schedule>>;
   /** Records when the window went hidden, unless an absence is open. */
-  markAway(at: string): Promise<RoundWriteResult>;
+  markAway(at: string): Promise<RoundWriteResult<Schedule>>;
   /** Closes the open absence into `lastAway`; none open saves unchanged. */
-  markBack(at: string): Promise<RoundWriteResult>;
+  markBack(at: string): Promise<RoundWriteResult<Schedule>>;
 }
 
 /** The newest moment the state proves the app was awake; an older `awayFrom` is stale. */
-function lastKnownActivity(state: RoundState): number | null {
+function lastKnownActivity(state: RoundState<ScheduleRecord>): number | null {
   let latest: number | null = null;
   const consider = (value: string | undefined) => {
     if (!value) return;
@@ -56,7 +57,7 @@ function lastKnownActivity(state: RoundState): number | null {
 }
 
 /** An on-disk absence starts no earlier than the app was last awake. */
-function clampAbsenceStart(state: RoundState, awayFrom: string, at: string, bornAt: number): string {
+function clampAbsenceStart(state: RoundState<ScheduleRecord>, awayFrom: string, at: string, bornAt: number): string {
   const opened = Date.parse(awayFrom);
   const floor = lastKnownActivity(state) ?? bornAt;
   if (Number.isFinite(opened) && opened >= floor) return awayFrom;
@@ -65,7 +66,18 @@ function clampAbsenceStart(state: RoundState, awayFrom: string, at: string, born
   return new Date(Number.isFinite(returned) ? Math.min(floor, returned) : floor).toISOString();
 }
 
-export function createRoundStore(medium: RoundMedium): RoundStore {
+export function createRoundStore(file: SidecarFile): RoundStore {
+  return createScheduleStore(file, parseRoundState);
+}
+
+export function createMapCheckStore(file: SidecarFile): RoundStore<MapCheckSchedule> {
+  return createScheduleStore(file, parseMapCheckState);
+}
+
+function createScheduleStore<Schedule extends ScheduleRecord>(
+  file: SidecarFile,
+  parse: (text: string | null) => RoundStateParse<Schedule>,
+): RoundStore<Schedule> {
   /* An `awayFrom` this process did not write may be left by a crash, so its start is clamped;
    * one opened here is exact. */
   const bornAt = Date.now();
@@ -78,27 +90,26 @@ export function createRoundStore(medium: RoundMedium): RoundStore {
     return run;
   };
 
-  const readCurrent = async (): Promise<RoundReadResult> => {
+  const readCurrent = async (): Promise<RoundReadResult<Schedule>> => {
     let text: string | null;
     try {
-      text = await medium.read();
+      text = await file.read();
     } catch {
       return { status: 'unavailable', state: emptyRoundState() };
     }
-    const parsed = parseRoundState(text);
-    return { status: parsed.status, state: parsed.state };
+    return parse(text);
   };
 
-  const write = async (state: RoundState): Promise<RoundWriteResult> => {
+  const write = async (state: RoundState<Schedule>): Promise<RoundWriteResult<Schedule>> => {
     try {
-      await medium.write(serializeRoundState(state));
+      await file.write(serializeRoundState(state));
       return { status: 'saved', state };
     } catch {
       return { status: 'write_failed', state };
     }
   };
 
-  const mutate = (change: (state: RoundState) => RoundState): Promise<RoundWriteResult> =>
+  const mutate = (change: (state: RoundState<Schedule>) => RoundState<Schedule>): Promise<RoundWriteResult<Schedule>> =>
     enqueue(async () => {
       const current = await readCurrent();
       if (current.status === 'malformed') return { status: 'blocked_malformed', state: current.state };
@@ -134,7 +145,7 @@ export function createRoundStore(medium: RoundMedium): RoundStore {
         if (!state.awayFrom) return state;
         const from = openedHere ? state.awayFrom : clampAbsenceStart(state, state.awayFrom, at, bornAt);
         openedHere = false;
-        const next: RoundState = { ...state, lastAway: { from, to: at } };
+        const next: RoundState<Schedule> = { ...state, lastAway: { from, to: at } };
         delete next.awayFrom;
         return next;
       }),
@@ -153,24 +164,9 @@ export function createMemoryRoundStore(seed: string | null = null): RoundStore &
 }
 
 export function createVaultFileRoundStore(handle: FileSystemDirectoryHandle): RoundStore {
-  const sidecar = (create: boolean) => openVaultSidecar(handle, { create });
-  return createRoundStore({
-    read: async () => {
-      try {
-        const directory = await sidecar(false);
-        const file = await directory.getFileHandle(ROUNDS_VAULT_FILE);
-        return await (await file.getFile()).text();
-      } catch (error) {
-        if (isNotFoundError(error)) return null;
-        throw error;
-      }
-    },
-    write: async (text) => {
-      const directory = await sidecar(true);
-      const file = await directory.getFileHandle(ROUNDS_VAULT_FILE, { create: true });
-      const writable = await file.createWritable();
-      await writable.write(text);
-      await writable.close();
-    },
-  });
+  return createRoundStore(openSidecarFile(handle, ROUNDS_VAULT_FILE));
+}
+
+export function createVaultFileMapCheckStore(handle: FileSystemDirectoryHandle): RoundStore<MapCheckSchedule> {
+  return createMapCheckStore(openSidecarFile(handle, MAP_CHECK_SCHEDULE_FILE));
 }

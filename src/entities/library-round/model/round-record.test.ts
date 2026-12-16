@@ -83,6 +83,7 @@ describe('an edit that widens what this Mac allowed', () => {
     expect(roundWidens(round({ onStale: 'mark' }), round({ onStale: 'redraft' }))).toBe(true);
     expect(roundWidens(round({ kind: 'consistency' }), { ...service, cadence: { every: 'hour' } })).toBe(true);
     expect(roundWidens(service, { ...service, limit: 50 })).toBe(true);
+    expect(roundWidens({ ...round(), kind: 'mapCheck' }, round({ kind: 'ontology' }))).toBe(true);
     expect(roundWidens(round({ kind: 'ontology' }), round({ kind: 'recheck' }))).toBe(true);
     expect(roundWidens(round({ kind: 'recheck' }), round({ kind: 'recheck', limit: 11 }))).toBe(true);
     expect(roundWidens(round({ kind: 'recheck', limit: 20 }), round({ kind: 'recheck', limit: 5 }))).toBe(false);

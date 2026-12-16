@@ -8,9 +8,9 @@ const ROUND_STORE_VERSION = 1 as const;
 const ROUND_KINDS = ['consistency', 'service', 'ontology', 'recheck'] as const;
 export type RoundKind = (typeof ROUND_KINDS)[number];
 
-/** The Ontology lane's kinds: a read-only check, and a recheck that commits its marks. */
-export function isOntologyRoundKind(kind: RoundKind | undefined): boolean {
-  return kind === 'ontology' || kind === 'recheck';
+/** The Ontology lane's kinds: a read-only check, a recheck that commits its marks, and the map check. */
+export function isOntologyRoundKind(kind: ScheduleRecord['kind'] | undefined): boolean {
+  return kind === 'ontology' || kind === 'recheck' || kind === 'mapCheck';
 }
 
 export type RoundOnStale = 'mark' | 'redraft';
@@ -74,9 +74,20 @@ export interface RoundRecord {
   nextDueAt: string;
 }
 
-export interface RoundState {
+/**
+ * The nightly map check's schedule, a type of its own so that `rounds.json` cannot be given one: an
+ * older build reads that file as malformed for one kind it does not know, and stops every schedule.
+ */
+export interface MapCheckSchedule extends Omit<RoundRecord, 'kind'> {
+  kind: 'mapCheck';
+}
+
+/** Anything the clock runs, whichever file holds it. */
+export type ScheduleRecord = RoundRecord | MapCheckSchedule;
+
+export interface RoundState<Schedule extends ScheduleRecord = RoundRecord> {
   v: typeof ROUND_STORE_VERSION;
-  rounds: RoundRecord[];
+  rounds: Schedule[];
   /** When the window last went hidden, moved into `lastAway` on return. */
   awayFrom?: string;
   /** The last completed absence, spanned by "since you left". */
@@ -168,14 +179,14 @@ export function nextDueAt(cadence: RoundCadence, from: Date): Date {
   return next;
 }
 
-export function dueOnThisClock(round: RoundRecord, now: Date): string {
+export function dueOnThisClock(round: ScheduleRecord, now: Date): string {
   const stored = Date.parse(round.nextDueAt);
   if (!Number.isFinite(stored) || stored <= now.getTime()) return round.nextDueAt;
   if (nextDueAt(round.cadence, new Date(stored - 1)).getTime() === stored) return round.nextDueAt;
   return nextDueAt(round.cadence, now).toISOString();
 }
 
-export function isRoundDue(round: RoundRecord, now: Date): boolean {
+export function isRoundDue(round: ScheduleRecord, now: Date): boolean {
   if (!round.enabled) return false;
   const due = Date.parse(round.nextDueAt);
   return Number.isFinite(due) && due <= now.getTime();
@@ -216,7 +227,7 @@ function readPlaces(value: unknown): RoundPlace[] | null {
 }
 
 /** The places a record describes, including older records: the whole vault plus the legacy connector. */
-export function roundPlaces(round: RoundRecord): RoundPlace[] {
+export function roundPlaces(round: ScheduleRecord): RoundPlace[] {
   if (round.places && round.places.length > 0) return round.places;
   const places: RoundPlace[] = [{ kind: 'vault', paths: [] }];
   if (round.kind === 'service' && round.connectorId && round.connectorName) {
@@ -255,7 +266,7 @@ function canonicalPlace(place: RoundPlace): Record<string, unknown> {
       };
 }
 
-export function roundFingerprint(round: RoundRecord): string {
+export function roundFingerprint(round: ScheduleRecord): string {
   return JSON.stringify({
     v: 1,
     kind: round.kind,
@@ -276,7 +287,8 @@ const isUnderFolder = (path: string, folder: string) => {
 
 const turnsPerWeek = (cadence: RoundCadence) => ('daily' in cadence ? (cadence.weekdaysOnly ? 5 : 7) : 7 * turnsPerDay(cadence));
 
-export function roundWidens(before: RoundRecord, after: RoundRecord): boolean {
+export function roundWidens(before: ScheduleRecord, after: ScheduleRecord): boolean {
+  if (before.kind === 'mapCheck' && after.kind !== 'mapCheck') return true;
   if (turnsPerWeek(after.cadence) > turnsPerWeek(before.cadence)) return true;
   if (before.kind !== 'service' && after.kind === 'service') return true;
   if (before.kind === 'consistency' && after.kind === 'consistency' && before.onStale === 'mark' && after.onStale !== 'mark') return true;
@@ -312,17 +324,18 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
-function readRound(value: unknown): RoundRecord | null {
+function readSchedule<Schedule extends ScheduleRecord>(value: unknown, kinds: readonly Schedule['kind'][]): Schedule | null {
   const record = asRecord(value);
   if (!record) return null;
   if (typeof record.id !== 'string' || typeof record.name !== 'string') return null;
-  if (!ROUND_KINDS.includes(record.kind as RoundKind)) return null;
+  const kind = kinds.find((known) => known === record.kind);
+  if (!kind) return null;
   if (!isValidCadence(record.cadence)) return null;
   if (typeof record.createdAt !== 'string' || typeof record.nextDueAt !== 'string') return null;
-  const round: RoundRecord = {
+  const round: ScheduleRecord = {
     id: record.id,
     name: record.name,
-    kind: record.kind as RoundKind,
+    kind,
     cadence: record.cadence,
     enabled: record.enabled === true,
     createdAt: record.createdAt,
@@ -336,20 +349,38 @@ function readRound(value: unknown): RoundRecord | null {
   const places = readPlaces(record.places);
   if (places && places.length > 0) round.places = places;
   if (typeof record.lastPassAt === 'string') round.lastPassAt = record.lastPassAt;
-  return round;
+  return round as Schedule;
 }
 
-export type RoundStateParse =
-  | { status: 'ok'; state: RoundState }
-  | { status: 'missing'; state: RoundState }
-  | { status: 'malformed'; state: RoundState };
+export interface RoundStateParse<Schedule extends ScheduleRecord = RoundRecord> {
+  status: 'ok' | 'missing' | 'malformed';
+  state: RoundState<Schedule>;
+}
 
-export function emptyRoundState(): RoundState {
+export function emptyRoundState(): RoundState<never> {
   return { v: ROUND_STORE_VERSION, rounds: [] };
 }
 
 /** A malformed file is reported, not repaired, so the store never overwrites a hand edit. */
 export function parseRoundState(text: string | null): RoundStateParse {
+  return parseScheduleState<RoundRecord>(text, ROUND_KINDS);
+}
+
+/** The id goes into every ledger line of the check, whose size is bounded. */
+const MAX_MAP_CHECK_ID = 200;
+
+/** `.ontology-atlas/map-check-schedule.json`: the same shape as `rounds.json`, holding map checks only. */
+export function parseMapCheckState(text: string | null): RoundStateParse<MapCheckSchedule> {
+  const parsed = parseScheduleState<MapCheckSchedule>(text, ['mapCheck']);
+  return parsed.state.rounds.some((schedule) => schedule.id.length > MAX_MAP_CHECK_ID)
+    ? { status: 'malformed', state: emptyRoundState() }
+    : parsed;
+}
+
+function parseScheduleState<Schedule extends ScheduleRecord>(
+  text: string | null,
+  kinds: readonly Schedule['kind'][],
+): RoundStateParse<Schedule> {
   if (text === null || text.trim() === '') return { status: 'missing', state: emptyRoundState() };
   let parsed: unknown;
   try {
@@ -361,13 +392,13 @@ export function parseRoundState(text: string | null): RoundStateParse {
   if (!record || record.v !== ROUND_STORE_VERSION || !Array.isArray(record.rounds)) {
     return { status: 'malformed', state: emptyRoundState() };
   }
-  const rounds: RoundRecord[] = [];
+  const rounds: Schedule[] = [];
   for (const entry of record.rounds) {
-    const round = readRound(entry);
+    const round = readSchedule(entry, kinds);
     if (!round) return { status: 'malformed', state: emptyRoundState() };
     rounds.push(round);
   }
-  const state: RoundState = { v: ROUND_STORE_VERSION, rounds };
+  const state: RoundState<Schedule> = { v: ROUND_STORE_VERSION, rounds };
   if (typeof record.awayFrom === 'string') state.awayFrom = record.awayFrom;
   const away = asRecord(record.lastAway);
   if (away && typeof away.from === 'string' && typeof away.to === 'string') {
@@ -376,8 +407,8 @@ export function parseRoundState(text: string | null): RoundStateParse {
   return { status: 'ok', state };
 }
 
-export function serializeRoundState(state: RoundState): string {
-  const out: RoundState = { v: ROUND_STORE_VERSION, rounds: state.rounds };
+export function serializeRoundState(state: RoundState<ScheduleRecord>): string {
+  const out: RoundState<ScheduleRecord> = { v: ROUND_STORE_VERSION, rounds: state.rounds };
   if (state.awayFrom) out.awayFrom = state.awayFrom;
   if (state.lastAway) out.lastAway = state.lastAway;
   return JSON.stringify(out, null, 2) + '\n';
