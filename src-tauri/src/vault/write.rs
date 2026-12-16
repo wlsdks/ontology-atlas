@@ -96,7 +96,7 @@ mod unix_checks {
         name: &CStr,
         expected: &[u8],
     ) -> io::Result<bool> {
-        use crate::directory_handles::{open_file_at, Refusal};
+        use crate::directory_handles::{Refusal, open_file_at};
         match open_file_at(parent, name) {
             Ok(file) => super::file_holds_bytes(file, expected),
             Err((Refusal::Missing | Refusal::Link | Refusal::NotAFolder, _)) => Ok(false),
@@ -988,7 +988,7 @@ mod atomic_write_tests {
     /// can, so only the bytes tell it apart; a longer text and a deleted file are refused too.
     #[test]
     fn a_save_from_a_kept_text_is_refused_when_the_file_holds_another_at_the_rename() {
-        use super::{write_vault_bytes_after_validation, WriteChecks};
+        use super::{WriteChecks, write_vault_bytes_after_validation};
         use crate::test_folder::rewrite_keeping_its_time;
         let vault = scratch("kept-text");
         std::fs::create_dir_all(&vault).unwrap();
@@ -1034,7 +1034,7 @@ mod atomic_write_tests {
     #[cfg(unix)]
     #[test]
     fn a_link_to_a_file_holding_the_text_read_is_a_conflict_at_the_rename() {
-        use super::{write_vault_bytes_after_validation, WriteChecks};
+        use super::{WriteChecks, write_vault_bytes_after_validation};
         let base = scratch("kept-text-link");
         let vault = base.join("vault");
         std::fs::create_dir_all(&vault).unwrap();
@@ -1075,7 +1075,7 @@ mod atomic_write_tests {
     #[cfg(unix)]
     #[test]
     fn a_fifo_at_the_name_is_a_conflict_and_the_save_returns() {
-        use super::{write_vault_bytes_after_validation, WriteChecks};
+        use super::{WriteChecks, write_vault_bytes_after_validation};
         let vault = scratch("kept-text-fifo");
         std::fs::create_dir_all(&vault).unwrap();
         let note = vault.join("note.md");
