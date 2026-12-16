@@ -13,7 +13,7 @@ use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::expected_mtime::require_current;
 use super::object_checks::one_of;
-use super::patch_document::source_refusal;
+use super::patch_document::{edit_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
@@ -202,7 +202,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             &next_text,
             &[KeyChange::set("slug", Setting::text(&new_slug))],
         )
-        .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
+        .map_err(edit_refusal)?;
     }
     let mut entries: Vec<PlanEntry> = Vec::new();
     let target_entry =
@@ -438,11 +438,9 @@ fn change_kind(
             }
         }
     }
-    let mut next_text = edit_frontmatter(&source.raw, &changes)
-        .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
+    let mut next_text = edit_frontmatter(&source.raw, &changes).map_err(edit_refusal)?;
     if let Some(body) = &next_body {
-        next_text = replace_body(&next_text, body)
-            .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
+        next_text = replace_body(&next_text, body).map_err(edit_refusal)?;
     }
     let mut entries: Vec<PlanEntry> = Vec::new();
     let write_entry =

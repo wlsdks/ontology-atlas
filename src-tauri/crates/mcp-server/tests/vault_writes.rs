@@ -521,39 +521,84 @@ fn a_frontmatter_value_the_vault_format_cannot_read_back_is_refused_and_nothing_
     assert_eq!(flat["ok"], true, "{flat}");
 }
 
-/// An indented `key: value` under a block list belongs to that list's item, not to the top level:
-/// a patch sets, adds and removes only the keys written at the left margin.
+/// The vault reads an indented `key: value` as a top-level key, the last one written winning,
+/// while a patch edits only lines at the left margin. A set or remove that the read would not see
+/// is refused with the line, so no answer says `changed: true` for a line no read showed.
 #[test]
-fn a_patch_changes_only_top_level_keys_and_leaves_a_nested_key_of_the_same_name_alone() {
+fn a_patch_is_refused_when_the_vault_reads_its_key_from_an_indented_line() {
     const FOLLOW_UP: &str =
         include_str!("../../../../templates/organization/ko/automations/promise-follow-up.md");
-    let planted = FOLLOW_UP.replacen(
+    let follow_up = FOLLOW_UP.replacen(
         "---\n",
         "---\nuid: 66666666-6666-4666-8666-666666666666\n",
         1,
     );
+    let nested_domain = "---\nuid: 77777777-7777-4777-8777-777777777777\nslug: capabilities/a\nkind: capability\ntitle: A\ndomain: domains/d\nsteps:\n  - id: x\n    domain: domains/zzz\n---\n\nbody\n";
+    let all_indented = "---\n  uid: 88888888-8888-4888-8888-888888888888\n  slug: capabilities/b\n  kind: capability\n  title: Indented\n  description: Old\n---\n\nbody\n";
+    let nested_first = "---\nuid: 99999999-9999-4999-8999-999999999999\nslug: capabilities/c\nkind: capability\ntitle: C\nsteps:\n  - id: x\n    description: Nested\ndescription: Top\n---\n\nbody\n";
     let mut vault = Vault::start();
-    vault.plant("automations/promise-follow-up.md", &planted);
-    let answer = vault.call(
-        "patch_concept",
-        r#"{"slug":"automations/promise-follow-up","frontmatter":{"title":"Renamed note","when":"weekly","days":null}}"#,
-    );
-    assert_eq!(answer["ok"], true, "{answer}");
-    let written = vault
-        .file("automations/promise-follow-up.md")
-        .expect("the file");
-    let top_title = planted
-        .lines()
-        .find(|line| line.starts_with("title: "))
-        .expect("a top-level title");
-    let expected = planted
-        .replacen(&format!("{top_title}\n"), "title: Renamed note\n", 1)
-        .replacen(
-            "  - ask -> post\n---\n",
-            "  - ask -> post\nwhen: weekly\n---\n",
-            1,
+    vault.plant("automations/promise-follow-up.md", &follow_up);
+    vault.plant("capabilities/a.md", nested_domain);
+    vault.plant("capabilities/b.md", all_indented);
+    vault.plant("capabilities/c.md", nested_first);
+    for (slug, frontmatter, line) in [
+        (
+            "automations/promise-follow-up",
+            r#"{"title":"Renamed"}"#,
+            14,
+        ),
+        ("automations/promise-follow-up", r#"{"when":"weekly"}"#, 7),
+        ("automations/promise-follow-up", r#"{"days":null}"#, 8),
+        ("capabilities/a", r#"{"domain":null}"#, 9),
+        ("capabilities/b", r#"{"description":null}"#, 6),
+        ("capabilities/b", r#"{"description":"New"}"#, 6),
+        ("capabilities/c", r#"{"description":null}"#, 8),
+    ] {
+        let before = vault.file(&format!("{slug}.md"));
+        for arguments in [
+            format!(r#"{{"slug":"{slug}","frontmatter":{frontmatter}}}"#),
+            format!(r#"{{"patches":[{{"slug":"{slug}","frontmatter":{frontmatter}}}]}}"#),
+        ] {
+            let answer = vault.call("patch_concept", &arguments);
+            let refusal = answer.pointer("/patches/0").unwrap_or(&answer);
+            assert_eq!(
+                refusal["errorCode"], "invalid_arguments",
+                "{arguments}: {answer}"
+            );
+            let message = refusal["error"].as_str().unwrap_or_default();
+            assert!(
+                message.contains(&format!("line {line}")) && message.contains("indented"),
+                "{arguments}: {answer}"
+            );
+            assert_eq!(vault.file(&format!("{slug}.md")), before, "{arguments}");
+        }
+    }
+    for (slug, frontmatter, key, value) in [
+        (
+            "capabilities/c",
+            r#"{"description":"Renamed"}"#,
+            "description",
+            "Renamed",
+        ),
+        (
+            "automations/promise-follow-up",
+            r#"{"description":"Follows a promise up."}"#,
+            "description",
+            "Follows a promise up.",
+        ),
+    ] {
+        let answer = vault.call(
+            "patch_concept",
+            &format!(r#"{{"slug":"{slug}","frontmatter":{frontmatter}}}"#),
         );
-    assert_eq!(written, expected);
+        assert_eq!(answer["changed"], true, "{answer}");
+        let read = vault.call("get_concepts", &format!(r#"{{"slugs":["{slug}"]}}"#));
+        assert_eq!(
+            read.pointer(&format!("/concepts/0/frontmatter/{key}")),
+            Some(&Value::from(value)),
+            "{read}"
+        );
+    }
 }
 
 fn capability(uid: &str, slug: &str, body: &str) -> String {
@@ -687,6 +732,47 @@ fn a_patch_that_changes_nothing_writes_nothing_and_says_so() {
     }
 }
 
+/// In a `patches` batch a patch that leaves every byte is not written: its row says
+/// `changed: false` with the file's own time, and only the nodes that changed leave a line.
+#[test]
+fn a_batch_writes_and_records_only_the_patches_that_change_something() {
+    let mut vault = Vault::start();
+    let first = vault.call(
+        "patch_concept",
+        r#"{"slug":"notes","frontmatter":{"description":"Held."}}"#,
+    );
+    assert_eq!(first["changed"], true, "{first}");
+    let lines_before = vault_activity(&vault).len();
+    let before = snapshot(vault.folder.path());
+    std::thread::sleep(Duration::from_millis(20));
+    let unchanged = r#"{"patches":[{"slug":"notes","frontmatter":{"description":"Held."}}]}"#;
+    let answer = vault.call("patch_concept", unchanged);
+    assert_eq!(answer["patches"][0]["changed"], false, "{answer}");
+    assert_eq!(answer["patches"][0]["mtime"], first["mtime"], "{answer}");
+    assert_eq!(snapshot(vault.folder.path()), before);
+    let mixed = r#"{"patches":[{"slug":"notes","frontmatter":{"description":"Held."}},{"slug":"other","frontmatter":{"description":"New."}}]}"#;
+    let answer = vault.call("patch_concept", mixed);
+    assert_eq!(answer["patches"][0]["changed"], false, "{answer}");
+    assert_eq!(answer["patches"][0]["mtime"], first["mtime"], "{answer}");
+    assert_eq!(answer["patches"][1]["changed"], true, "{answer}");
+    let added: Vec<String> = vault_activity(&vault)
+        .into_iter()
+        .skip(lines_before)
+        .collect();
+    assert_eq!(added.len(), 1, "{added:?}");
+    assert!(added[0].contains(r#""target":"other""#), "{added:?}");
+}
+
+/// The lines of the vault's activity log.
+fn vault_activity(vault: &Vault) -> Vec<String> {
+    vault
+        .file(".ontology-atlas/activity.jsonl")
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
 /// `why` is one sentence: the schema caps it at 300 characters, and a longer one is refused on its
 /// row before the source file is touched.
 #[test]
@@ -727,4 +813,23 @@ fn a_why_longer_than_three_hundred_characters_is_refused() {
         Some(&Value::Bool(true)),
         "{kept}"
     );
+    vault.plant(
+        "capabilities/c.md",
+        &capability(
+            "99999999-9999-4999-8999-999999999999",
+            "capabilities/c",
+            "c\n",
+        ),
+    );
+    let related = vault.file("capabilities/a.md");
+    let replacement = |why: &str| {
+        format!(
+            r#"{{"from":"capabilities/a","to":"capabilities/b","type":"relates","confirm":true,"replaceWith":{{"to":"capabilities/c","type":"relates","why":"{why}"}}}}"#
+        )
+    };
+    let refused = vault.call("remove_relation", &replacement(&"é".repeat(301)));
+    assert_eq!(refused["errorCode"], "invalid_arguments", "{refused}");
+    assert_eq!(vault.file("capabilities/a.md"), related);
+    let replaced = vault.call("remove_relation", &replacement(&"é".repeat(300)));
+    assert_eq!(replaced["changed"], true, "{replaced}");
 }

@@ -137,6 +137,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         )));
     }
     require_current(&slug, expected, source.modified)?;
+    // Built before the delete: once the file is gone, a failure here would lose the body it gives
+    // back.
+    let captured = captured_document(&fields, &source.body())?;
     permit.apply(
         vec![entered(
             PlanEntry::delete(path.clone()),
@@ -147,7 +150,6 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     )?;
     let after = post_write_maintenance(permit.context(), &[]);
     let counts = counts_after(permit)?;
-    let captured = captured_document(&fields, &source.body())?;
     let answer = head(true, false, &PreviewState::of(false, false, Vec::new()))
         .with_some("forced", (count > 0).then_some(Setting::Bool(true)))
         .with_some("backlinksAtDelete", (count > 0).then_some(rows))

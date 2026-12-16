@@ -29,6 +29,19 @@ const ROW_KEYS: [&str; 5] = ["from", "to", "type", "why", "expected_mtime"];
 /// The schema's `maxLength` for `why`, counted in characters as JSON Schema counts them.
 const WHY_MAX_CHARS: usize = 300;
 
+/// Refuses a `why` longer than the schema allows; `name` is the argument as the call wrote it.
+pub fn check_why_length(why: Option<&Setting>, name: &str) -> Result<(), ToolError> {
+    if why
+        .and_then(Setting::as_text)
+        .is_some_and(|why| why.chars().count() > WHY_MAX_CHARS)
+    {
+        return Err(ToolError::invalid(format!(
+            "{name} must be at most {WHY_MAX_CHARS} characters: one sentence saying why the relation holds."
+        )));
+    }
+    Ok(())
+}
+
 pub fn expected_mtime_of(value: Option<&Setting>) -> Result<Option<f64>, ToolError> {
     match value {
         None => Ok(None),
@@ -78,14 +91,7 @@ fn add_relation(
     let requested = relation_type(member(members, "type"), "type")
         .or_else(|refusal| non_blank(member(members, "type"), "type").and(Err(refusal)))?;
     let expected = expected_mtime_of(member(members, "expected_mtime"))?;
-    if member(members, "why")
-        .and_then(Setting::as_text)
-        .is_some_and(|why| why.chars().count() > WHY_MAX_CHARS)
-    {
-        return Err(ToolError::invalid(format!(
-            "why must be at most {WHY_MAX_CHARS} characters: one sentence saying why the relation holds."
-        )));
-    }
+    check_why_length(member(members, "why"), "why")?;
     let view = VaultView::read(permit)?;
     let canonical_from = view.resolve(from)?;
     let canonical_to = view.resolve(to)?;
