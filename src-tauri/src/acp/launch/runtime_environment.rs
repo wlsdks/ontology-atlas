@@ -69,7 +69,7 @@ fn sanitized_runtime_environment(
 /// names are plain words: what an inherited API key would be, without writing to the
 /// environment. Left out: `PATH`, which is replaced, `set_by_the_command`, and what a shell
 /// sets itself.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) fn inherited_names_dropped_for(
     runtime_id: &str,
     set_by_the_command: &[&str],
@@ -101,7 +101,7 @@ pub(crate) fn inherited_names_dropped_for(
 
 /// A shell command that succeeds when any of `names` reached it in its environment. It reads
 /// the environment, not shell variables, which a shell may set itself under the same name.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) fn any_passed_on_in_shell(names: &[String]) -> String {
     format!("/usr/bin/env | /usr/bin/grep -qE '^({})='", names.join("|"))
 }
