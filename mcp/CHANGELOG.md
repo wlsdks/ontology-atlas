@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed — `validate_vault` lists each cited path once in linear time (2026-12-14)
+
+- `validate_vault`, `health` and the briefs that carry the validation gathered the
+  paths concepts cite by searching the list gathered so far for each one, which grew
+  with the square of the citations. A set now remembers which were seen, and the
+  order is kept. Answers are unchanged. On a 50,000-node vault in a Git repository a
+  repeated `validate_vault` takes about 350 ms of CPU, from about 1,150.
+
 ### Changed — `get_concepts` keeps the vault's names (2026-12-14)
 
 - `get_concepts` keeps the index of the vault's names, and which documents claim one
