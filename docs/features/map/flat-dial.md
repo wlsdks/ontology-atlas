@@ -90,7 +90,10 @@ boxes measured whenever the camera measures the panels.
 
 Names are admitted per zoom step without collision: the project, every domain
 block, then capabilities by dependency degree, then element names once
-elements are far enough apart. Zooming in keeps a resting name on the side the
+elements are far enough apart. A resting capability's name tries beside its
+disc, then under and over it; with none clear it slides half a row up or down
+beside the disc, but only once every name has had its own row, so a slid name
+never takes the place another name needed. Zooming in keeps a resting name on the side the
 step below gave it, and drops it only where no side is clear of another name,
 as when its dot passes under a domain title; it never overprints to stay.
 Names are held apart from one another at both ends of the zoom step and its

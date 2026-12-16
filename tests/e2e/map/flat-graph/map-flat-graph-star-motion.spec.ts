@@ -28,7 +28,8 @@ type Sample = { t: number; drawn: number; zoom: number; w: number; h: number; ma
  * The resting overview a fresh load draws with the dock closed: these title and caption rows, and a
  * capability name count within the bounds. A load lays the map out from the text it measures, so
  * wider text moves the fit and the count from load to load; a round trip keeps a load's count.
- * Measured: 17 on every macOS load, 14 to 18 with a 2 % wider measure, 13 to 19 on Linux CI.
+ * Measured 2026-12-16 on macOS: 22 on every load, 20 to 23 with the measure 4 % narrower to 6 %
+ * wider; Linux CI has set up to two names apart from macOS.
  */
 const OVERVIEW_TITLES: readonly string[] = [
   "domain domain:agent-access",
@@ -42,7 +43,7 @@ const OVERVIEW_TITLES: readonly string[] = [
   "units domain:meaning-layer",
 ];
 const OVERVIEW_CAPABILITY_NAMES: Record<string, { fewest: number; most: number }> = {
-  "1410x840": { fewest: 12, most: 20 },
+  "1410x840": { fewest: 12, most: 25 },
 };
 
 /** A domain's census and reach rows share one slot under its name, so their cross-fade is no crossing. */

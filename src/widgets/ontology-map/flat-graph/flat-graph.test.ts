@@ -7,7 +7,7 @@ import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.man
 import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import { buildConnections, groupConnectionsByRole, isContainmentRelation } from "@/entities/knowledge-graph";
-import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
+import { decodeFlatLayoutReply, encodeFlatLayoutRequest, type FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
 import { askLayoutProgramSync } from "../../../../scripts/design/look/layout-program.mjs";
@@ -32,7 +32,7 @@ import { capabilityLinePaths, lineClearancePx, openedElements } from "./open";
 import { admittedNames, nameBlockClear, nameBlockDraws, nameBlockEnd, selectedDiscRadius } from "./names";
 import { leaderSegment, linePolylines, segmentCrossesBox } from "./names/lit-lines";
 import { type PlacedName } from "./names/placed-name";
-import { chooseSide } from "./names/sides";
+import { chooseSide, ROW_SIDES } from "./names/sides";
 import { domainTitleBlocks, hubBlockReachPx, reachText } from "./names/titles";
 import { stepScale, zoomStep } from "./names/zoom-step";
 import { claimFlatGraphFolder, flatGraphPins, flatGraphScene, settleFlatGraph } from "./scene";
@@ -1210,5 +1210,46 @@ describe("resting capability names in a small window", () => {
       unnamed.push(...capabilities.filter((id) => !admitted.ids.has(id)).map((id) => `${id} at ${width}px`));
     }
     expect(unnamed).toEqual([]);
+  });
+});
+
+describe("resting capability names on the sample's overview", () => {
+  /** `/sample`'s committed English answers, per window: the positions the website draws there. */
+  const frames = (JSON.parse(readFileSync(join(process.cwd(), "src/views/sample-map/lib/layout/storefront.en.json"), "utf8")) as {
+    frames: Record<string, Omit<FlatLayoutReply, "requestNumber" | "outcome" | "durationUs" | "positions"> & { positions: [string, number, number][] }>;
+  }).frames;
+  const model = vaultModel(STOREFRONT);
+  const request = toFlatLayoutRequest(model, circularDomainOrder(model, null).order, TOKENS.layout, null, null, 1);
+
+  /** The names admitted at rest where the overview's camera fits a window's answer, its zoom floor standing there. */
+  function restingNamesAt(window: string) {
+    const answer = frames[window]!;
+    const fitted = fromFlatLayoutReply({ ...answer, requestNumber: 1, outcome: "settled", durationUs: 0, positions: new Map(answer.positions.map(([id, x, y]) => [id, { x, y }])) }, request);
+    const t = TOKENS.paint;
+    const e = fitted.extent;
+    const { areaWidthPx, areaHeightPx } = answer.fittedAt!;
+    const scale = Math.min(areaWidthPx! / (e.maxX - e.minX), areaHeightPx! / (e.maxY - e.minY));
+    const growth = zoomGrowth(stepScale(zoomStep(scale, t.zoomStepsPerOctave), t.zoomStepsPerOctave) / scale, t);
+    const radius = (id: string) => (id === model.projectId ? graphDiscRadiusPx("project", 0, t, growth) : model.domainById.has(id) ? graphDiscRadiusPx("domain", 0, t, growth)
+      : capabilityDiscRadiusPx(fitted, model.domainOf.get(id) ?? ORPHAN_ROOM, model.capabilityById.get(id)?.elementIds.length ?? 0, t, scale, growth));
+    const admitted = admittedNames({
+      model, layout: fitted, tokens: t, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth,
+      elementLabel: () => null, staleByDomain: null, lit: null, focusId: null, attentionKey: "rest", agentFocusId: null, selected: false,
+      named: new Set(), reach: null, lines: [], discRadius: radius, elementSpacingPx: 0, hubCaption: null, zoomFloorScale: scale,
+    });
+    return { admitted, overlaps: overlapping(admitted.names, fitted, scale) };
+  }
+
+  it("names a capability whose row sides are all taken half a row up or down beside its disc, over no other name", () => {
+    // Sign-up stands beside both: one's name would run over its disc or its name, the other's over a neighbour's disc or out of the map.
+    const { admitted, overlaps } = restingNamesAt("1512x982");
+    expect(["capability:membership-tier", "capability:account-closure"].filter((id) => !admitted.ids.has(id))).toEqual([]);
+    expect(overlaps).toEqual([]);
+  });
+
+  it("slides a name only once every name has had its row, so a slid name takes no row another name needed", () => {
+    // Address Book ranks first and has no row side clear; slid up beside its disc it would cover Membership Tier's one row side.
+    const { admitted } = restingNamesAt("1280x800");
+    expect(admitted.sides.get("capability:membership-tier")).toBeLessThan(ROW_SIDES);
   });
 });
