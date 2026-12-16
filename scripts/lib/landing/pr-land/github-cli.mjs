@@ -5,9 +5,10 @@
 
 import { execFileSync } from 'node:child_process';
 
+import { IDLE_JOBS_TITLE, jobsOfIdleNotice } from '../../../ci/rust-impact.mjs';
 import { FAILING_SPEC_TITLE } from '../../../ci/run-playwright-ci.mjs';
 import { QUEUE_LABEL, TRAIN_HISTORY_LIMIT, queueOrder } from '../landing-train.mjs';
-import { NO_FULL_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind } from './main-health.mjs';
+import { NO_FULL_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind, unrunJobs } from './main-health.mjs';
 
 const TRAIN_TITLE_SEARCHES = ['chore(merge):', 'chore(train): land'];
 
@@ -119,6 +120,31 @@ export function createGithub(slug, run = ghRun) {
   const ok = (args) => typeof run(args, { allowFailure: true }) === 'string';
   const writeBlob = (body) => json(['api', '-X', 'POST', `repos/${slug}/git/blobs`, '-f', `content=${JSON.stringify(body)}`, '-f', 'encoding=utf-8']).sha;
   const [owner, name] = slug.split('/');
+  /**
+   * A workflow run's jobs on its latest attempt, each step list counted, for telling a job no
+   * runner took from one that ran; `null` when unreadable.
+   */
+  const listRunJobs = (runId) => {
+    const jobs = read(['api', `repos/${slug}/actions/runs/${runId}/jobs?filter=latest&per_page=100`,
+      '--jq', '[.jobs[] | {id, name, status, conclusion, runner_name, steps: ((.steps // []) | length), failed_steps: [(.steps // [])[] | select(.conclusion == "failure") | .name]}]']);
+    return Array.isArray(jobs.value) ? jobs.value : null;
+  };
+  /**
+   * A red run on main with `unrunJobs` when jobs no runner took are all its red; its plan job's
+   * notice names the ones that had nothing to check. A run whose jobs cannot be read stays as it is.
+   */
+  const withUnrunJobs = (red, planJob) => {
+    const jobs = Number.isSafeInteger(red.databaseId) ? listRunJobs(red.databaseId) : null;
+    if (!jobs) return red;
+    let unrun = unrunJobs({ jobs });
+    const plan = planJob && unrun?.length > 0 ? jobs.find((job) => job.name === planJob) : null;
+    if (plan) {
+      const notices = read(['api', `repos/${slug}/check-runs/${plan.id}/annotations`,
+        '--jq', `[.[] | select(.title == "${IDLE_JOBS_TITLE}") | .message]`]).value;
+      if (Array.isArray(notices) && notices.length > 0) unrun = unrunJobs({ jobs, idleJobs: jobsOfIdleNotice(notices[0]) });
+    }
+    return unrun === null ? red : { ...red, unrunJobs: unrun };
+  };
 
   return {
     slug,
@@ -190,9 +216,9 @@ export function createGithub(slug, run = ghRun) {
      * The newest verdict of a check on main, among runs of the events it names. A run may be
      * cancelled, so the verdict can sit behind a cancelled one. With `fullBrowser`, a run counts
      * only by what its shards uploaded (`fullBrowserRunKind`), and a red one carries the spec files
-     * its shards annotated as failing.
+     * its shards annotated as failing. Any other red run carries the jobs it never ran (`withUnrunJobs`).
      */
-    readMainRun: (workflow, events, { fullBrowser = false } = {}) => {
+    readMainRun: (workflow, events, { fullBrowser = false, planJob = null } = {}) => {
       // `gh run list` filters by one event at most, so several are read unfiltered and kept here.
       const eventFilter = events.length === 1 ? ['--event', events[0]] : [];
       // A release dispatches its whole browser run on its tag, whose commit was main's head, so the
@@ -201,7 +227,7 @@ export function createGithub(slug, run = ghRun) {
       const out = run(['run', 'list', '--workflow', workflow, ...eventFilter, ...branchFilter,
         // Other branches' dispatches share the browser page now that it is filtered here, not by GitHub.
         '--limit', fullBrowser ? '100' : '5',
-        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,url,event'], { allowFailure: true });
+        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,url,databaseId,event'], { allowFailure: true });
       if (typeof out !== 'string') return null;
       let rows;
       try {
@@ -210,7 +236,10 @@ export function createGithub(slug, run = ghRun) {
       } catch {
         return null;
       }
-      if (!fullBrowser) return rows.find((row) => row.conclusion && row.conclusion !== 'cancelled') ?? null;
+      if (!fullBrowser) {
+        const newest = rows.find((row) => row.conclusion && row.conclusion !== 'cancelled') ?? null;
+        return newest?.conclusion === 'failure' ? withUnrunJobs(newest, planJob) : newest;
+      }
       const finished = rows.filter((row) => ['success', 'failure'].includes(row.conclusion) && Number.isSafeInteger(row.databaseId)
         // Read artifacts only for a run long enough to have run specs, or one that went red.
         && (row.conclusion === 'failure' || Date.parse(row.updatedAt) - Date.parse(row.createdAt) >= MAIN_FULL_RUN_MIN_MS));
@@ -295,15 +324,7 @@ export function createGithub(slug, run = ghRun) {
       const count = read(['api', `repos/${slug}/actions/runs/${runId}/jobs?per_page=1`, '--jq', '.total_count']);
       return Number.isInteger(count.value) ? count.value : null;
     },
-    /**
-     * A workflow run's jobs on its latest attempt, each step list counted, for telling a job no
-     * runner took from one that ran; `null` when unreadable.
-     */
-    listRunJobs: (runId) => {
-      const jobs = read(['api', `repos/${slug}/actions/runs/${runId}/jobs?filter=latest&per_page=100`,
-        '--jq', '[.jobs[] | {id, name, status, conclusion, runner_name, steps: ((.steps // []) | length), failed_steps: [(.steps // [])[] | select(.conclusion == "failure") | .name]}]']);
-      return Array.isArray(jobs.value) ? jobs.value : null;
-    },
+    listRunJobs,
     /** Which attempt a workflow run is on: 1 until someone reran it. `null` when unreadable. */
     readRunAttempt: (runId) => {
       const run = read(['api', `repos/${slug}/actions/runs/${runId}`]);
