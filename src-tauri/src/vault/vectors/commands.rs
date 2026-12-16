@@ -10,10 +10,10 @@ use super::models::model_name;
 use super::types::{
     BuiltinProbe, RunnerProbe, RunnerReach, VectorFound, VectorProbe, VectorSource, VectorStatus,
 };
-use super::{app, bind, Vectors};
+use super::{Vectors, app, bind};
 use crate::blocking::run_blocking;
 use crate::llm::embed::builtin::ModelStore;
-use crate::llm::embed::{check_runner, runner_embedding_models, EmbedError};
+use crate::llm::embed::{EmbedError, check_runner, runner_embedding_models};
 use crate::vault::index::granted_root;
 use std::path::Path;
 use std::sync::Arc;

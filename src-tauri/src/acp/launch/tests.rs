@@ -124,16 +124,18 @@ fn launch_reports_which_half_is_missing() {
         read_text: &read,
         login_ok: &|_, _, _, _| None,
     };
-    assert!(resolve_launch(
-        "claude-acp",
-        None,
-        Some(path_env.as_os_str()),
-        &probe,
-        None,
-        None
-    )
-    .unwrap_err()
-    .starts_with("cli-missing:"));
+    assert!(
+        resolve_launch(
+            "claude-acp",
+            None,
+            Some(path_env.as_os_str()),
+            &probe,
+            None,
+            None
+        )
+        .unwrap_err()
+        .starts_with("cli-missing:")
+    );
 
     let cli_only: HashSet<PathBuf> = [test_bin("claude")].into_iter().collect();
     let (is_exec, list, read) = probe_with(&cli_only, &dirs);

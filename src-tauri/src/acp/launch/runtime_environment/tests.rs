@@ -1,7 +1,7 @@
 use super::*;
 use crate::acp::detection::login_probe::LOGIN_PROBE;
-use crate::acp::launch::npx_cache::npx_launch_package;
 use crate::acp::launch::AcpLaunch;
+use crate::acp::launch::npx_cache::npx_launch_package;
 use crate::acp::registry::registry_agent;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -223,9 +223,11 @@ fn unmeasured_runtimes_keep_their_own_npm_settings() {
     assert!(npx_hardening_flags("gemini").is_empty());
     let mut command = std::process::Command::new("npx");
     apply_runtime_environment(&mut command, "gemini", "/atlas/verified/bin");
-    assert!(command
-        .get_envs()
-        .all(|(key, _)| !key.to_string_lossy().starts_with("npm_config_")));
+    assert!(
+        command
+            .get_envs()
+            .all(|(key, _)| !key.to_string_lossy().starts_with("npm_config_"))
+    );
     let flagged = AcpLaunch {
         program: PathBuf::from("/usr/local/bin/npx"),
         args: vec![

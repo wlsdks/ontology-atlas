@@ -17,7 +17,7 @@ fn unix_name(value: &std::ffi::OsStr) -> Result<std::ffi::CString, String> {
 /// Opens each component with `openat(O_NOFOLLOW)` from `/`, or a parent swapped to
 /// a link after inspection would redirect the write.
 pub(crate) fn open_absolute_directory_no_follow(path: &Path) -> Result<fs::File, String> {
-    use crate::directory_handles::{open_folder_no_follow, FolderOpening, WalkError};
+    use crate::directory_handles::{FolderOpening, WalkError, open_folder_no_follow};
 
     open_folder_no_follow(path, FolderOpening::Listable).map_err(|error| match error {
         WalkError::NotAbsolute => String::from("native write root must be absolute"),
@@ -37,7 +37,7 @@ pub(crate) fn open_or_create_relative_directory(
     relative_path: &Path,
     create_mode: libc::mode_t,
 ) -> Result<fs::File, String> {
-    use crate::directory_handles::{open_folder_at, FolderOpening};
+    use crate::directory_handles::{FolderOpening, open_folder_at};
 
     let mut current = root
         .try_clone()
@@ -80,7 +80,7 @@ pub(crate) fn open_relative_directory(
     root: &fs::File,
     relative_path: &Path,
 ) -> Result<Option<fs::File>, String> {
-    use crate::directory_handles::{open_folder_at, FolderOpening, Refusal};
+    use crate::directory_handles::{FolderOpening, Refusal, open_folder_at};
 
     let mut current = root.try_clone().map_err(|error| error.to_string())?;
     for component in relative_path.components() {
@@ -144,7 +144,7 @@ pub(crate) fn read_entry_text(
     parent: &fs::File,
     file_name: &std::ffi::CStr,
 ) -> Result<Option<String>, String> {
-    use crate::directory_handles::{open_file_at, Refusal};
+    use crate::directory_handles::{Refusal, open_file_at};
     use std::io::Read;
 
     let file = match open_file_at(parent, file_name) {
@@ -308,7 +308,7 @@ pub(crate) fn write_entry_atomically_with_guard<T>(
             Err(_) => {
                 return Err(String::from(
                     "temporary file name contained an unsupported NUL byte",
-                ))
+                ));
             }
         };
         match create_new_file_at(parent, temporary_name.as_c_str(), create_mode) {

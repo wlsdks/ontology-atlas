@@ -1,4 +1,4 @@
-use super::super::download::{checked_url, part_path, OPEN_RUN};
+use super::super::download::{OPEN_RUN, checked_url, part_path};
 use super::super::fetch::{ContentRange, Head};
 use super::super::pins;
 use super::fake::*;
@@ -23,12 +23,13 @@ fn downloads_through_an_allowed_redirect_after_its_start_line() {
     );
     assert!(!part_path(&dir, &f.weights.0).exists());
     assert!(!dir.join(OPEN_RUN).exists());
-    assert!(fake
-        .lines_at_request
-        .lock()
-        .unwrap()
-        .iter()
-        .all(|&n| n == 1));
+    assert!(
+        fake.lines_at_request
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|&n| n == 1)
+    );
     let last = progress.last().unwrap();
     assert_eq!(
         (last.stage, last.done, last.total),
@@ -328,10 +329,12 @@ fn a_link_planted_as_the_partial_file_is_replaced_not_followed() {
         fs::read(dir.join("pytorch_model.bin")).unwrap(),
         f.weights.1
     );
-    assert!(!fs::symlink_metadata(dir.join("tokenizer.json"))
-        .unwrap()
-        .file_type()
-        .is_symlink());
+    assert!(
+        !fs::symlink_metadata(dir.join("tokenizer.json"))
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
     fs::remove_dir_all(&vault).ok();
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(outside.parent().unwrap()).ok();

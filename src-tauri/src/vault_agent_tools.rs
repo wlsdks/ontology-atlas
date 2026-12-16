@@ -20,16 +20,16 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::coded_error::coded;
 use crate::llm::agent_turn::protocol::ApplyHeldReply;
-use crate::llm_audit::{sha256_hex, AuditToolReply};
+use crate::llm_audit::{AuditToolReply, sha256_hex};
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -242,10 +242,10 @@ impl ToolChild {
                     break;
                 }
                 // A line that is not JSON is not an answer; the server writes none.
-                if let Ok(value) = serde_json::from_slice::<Value>(&line) {
-                    if send.send(value).is_err() {
-                        break;
-                    }
+                if let Ok(value) = serde_json::from_slice::<Value>(&line)
+                    && send.send(value).is_err()
+                {
+                    break;
                 }
             }
         });
@@ -291,7 +291,13 @@ impl ToolChild {
             let row = self
                 .replies
                 .recv_timeout(left)
-                .map_err(|_| coded("tools-timed-out", method))?;
+                .map_err(|error| match error {
+                    RecvTimeoutError::Timeout => coded("tools-timed-out", method),
+                    // The reading thread ended: the server closed its output, so no answer comes.
+                    RecvTimeoutError::Disconnected => {
+                        coded("tools-unavailable", "the server ended")
+                    }
+                })?;
             if row.get("id").and_then(Value::as_u64) != Some(id) {
                 continue;
             }
@@ -399,7 +405,9 @@ pub(crate) fn cut_reply(text: &str) -> (String, bool) {
     }
     let kept: String = text.chars().take(REPLY_CHAR_CAP).collect();
     (
-        format!("{kept}\n[Atlas cut this reply at {REPLY_CHAR_CAP} of {total} characters. Ask for less, for example with a smaller limit.]"),
+        format!(
+            "{kept}\n[Atlas cut this reply at {REPLY_CHAR_CAP} of {total} characters. Ask for less, for example with a smaller limit.]"
+        ),
         true,
     )
 }

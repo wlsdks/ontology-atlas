@@ -1,11 +1,11 @@
 //! The Measures screen's one read (`docs/specs/2026-12-05-organization-measures.md`): each goal's
 //! measures, their readings, verdict and cautions on `today`, from `organization_documents`.
 
-use organization_documents::{is_date, read_folder, OrganizationMeasures};
+use organization_documents::{OrganizationMeasures, is_date, read_folder};
 
 use super::open;
 use crate::coded_error::coded;
-use crate::open_vault::pool::{run_on, Pool};
+use crate::open_vault::pool::{Pool, run_on};
 
 /// `today` is not a calendar day written `YYYY-MM-DD`, so no verdict can be dated against it.
 const BAD_TODAY: &str = "organization-bad-today";

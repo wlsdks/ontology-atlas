@@ -201,6 +201,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     let mut pages_beside_nodes = 0;
     let mut nodes: Vec<ConceptRow<'_>> = Vec::new();
     for (document, found) in ranked.iter().skip(offset).take(limit) {
+        context.served().note_document(document);
         let mut row = ConceptRow::of(document);
         if let Some(found) = found {
             row = row.with_mention(found.is_node, found.matched_in, found.score);

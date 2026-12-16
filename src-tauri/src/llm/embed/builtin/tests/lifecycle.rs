@@ -1,10 +1,10 @@
 //! The app's side of the worker, against a fake worker on a thread.
 
 use super::super::client::{
-    check_in_worker, convert_in_worker, BuiltinModel, Launch, Limits, WorkerState,
+    BuiltinModel, Launch, Limits, WorkerState, check_in_worker, convert_in_worker,
 };
-use super::super::protocol::{encode_reply, encode_vectors, Reply, MAX_ANSWER_BYTES};
-use super::fake_worker::{vector_of, Log, ScriptedLaunch, ThreadLaunch, DIMENSIONS};
+use super::super::protocol::{MAX_ANSWER_BYTES, Reply, encode_reply, encode_vectors};
+use super::fake_worker::{DIMENSIONS, Log, ScriptedLaunch, ThreadLaunch, vector_of};
 use super::*;
 use crate::llm::embed::turn_wait;
 

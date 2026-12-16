@@ -49,7 +49,9 @@ fn metadata(id: u64) -> Page {
     )
 }
 fn link(id: u64, page: usize, size: usize) -> String {
-    format!("<https://api.github.com/repositories/{id}/pulls?state=all&sort=updated&direction=desc&per_page={size}&page={page}>; rel=\"next\"")
+    format!(
+        "<https://api.github.com/repositories/{id}/pulls?state=all&sort=updated&direction=desc&per_page={size}&page={page}>; rel=\"next\""
+    )
 }
 
 #[test]
@@ -478,50 +480,58 @@ fn cursor_cannot_cross_window_or_scope_and_cannot_retry_an_oversized_page_unchan
     let mut state = scan();
     state.retry_smaller_only = true;
     let id = save_scan(state.clone()).unwrap();
-    assert!(take_scan(
-        &id,
-        "other-window",
-        &state.identity,
-        &state.snapshot,
-        &state.repository,
-        state.start,
-        state.end,
-        true
-    )
-    .is_err());
-    assert!(take_scan(
-        &id,
-        &state.owner,
-        &state.identity,
-        &state.snapshot,
-        &state.repository,
-        state.start,
-        state.end,
-        false
-    )
-    .is_err());
-    assert!(take_scan(
-        &id,
-        &state.owner,
-        &state.identity,
-        &state.snapshot,
-        &state.repository,
-        state.start,
-        state.end,
-        true
-    )
-    .is_ok());
-    assert!(take_scan(
-        &id,
-        &state.owner,
-        &state.identity,
-        &state.snapshot,
-        &state.repository,
-        state.start,
-        state.end,
-        true
-    )
-    .is_err());
+    assert!(
+        take_scan(
+            &id,
+            "other-window",
+            &state.identity,
+            &state.snapshot,
+            &state.repository,
+            state.start,
+            state.end,
+            true
+        )
+        .is_err()
+    );
+    assert!(
+        take_scan(
+            &id,
+            &state.owner,
+            &state.identity,
+            &state.snapshot,
+            &state.repository,
+            state.start,
+            state.end,
+            false
+        )
+        .is_err()
+    );
+    assert!(
+        take_scan(
+            &id,
+            &state.owner,
+            &state.identity,
+            &state.snapshot,
+            &state.repository,
+            state.start,
+            state.end,
+            true
+        )
+        .is_ok()
+    );
+    assert!(
+        take_scan(
+            &id,
+            &state.owner,
+            &state.identity,
+            &state.snapshot,
+            &state.repository,
+            state.start,
+            state.end,
+            true
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -611,10 +621,12 @@ fn transport_uses_an_explicit_anonymous_get_without_redirects_or_proxy() {
     assert_eq!(call.redirects, Redirects::Refuse);
     assert!(call.https_only);
     assert_eq!(call.max_body, 2_097_152);
-    assert!(!call
-        .headers
-        .iter()
-        .any(|(name, _)| name.eq_ignore_ascii_case("authorization")));
+    assert!(
+        !call
+            .headers
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("authorization"))
+    );
 }
 
 #[test]
@@ -794,7 +806,18 @@ fn live_public_atlas_period_scan_reports_first_hand_coverage() {
         |path, limit, deadline| fetch(path, limit, deadline, &cancelled),
         &cancelled,
     );
-    println!("status={} reason={:?} attempted_requests={} body_bytes={} scanned={} distinct={} returned={} omissions={} moving_list_uncertain={}", out.status, out.reason, out.attempted_requests, out.parsed_json_body_bytes, out.scanned, out.observed_distinct, out.versions.len(), out.omitted.len(), out.moving_list_uncertain);
+    println!(
+        "status={} reason={:?} attempted_requests={} body_bytes={} scanned={} distinct={} returned={} omissions={} moving_list_uncertain={}",
+        out.status,
+        out.reason,
+        out.attempted_requests,
+        out.parsed_json_body_bytes,
+        out.scanned,
+        out.observed_distinct,
+        out.versions.len(),
+        out.omitted.len(),
+        out.moving_list_uncertain
+    );
     assert_ne!(out.status, "unavailable");
     assert!(!out.versions.is_empty());
     assert!(out.attempted_requests <= PAGES_PER_ACTION + 1);

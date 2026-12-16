@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use crate::hangul::{
-    chosung_key, contains_hangul, find_typed_syllables, is_chosung_query, HangulMatchRange,
+    HangulMatchRange, chosung_key, contains_hangul, find_typed_syllables, is_chosung_query,
 };
 use memchr::memmem::Finder;
 

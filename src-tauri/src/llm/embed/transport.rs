@@ -3,8 +3,8 @@
 // addresses. No redirect is followed, and the caller refuses any 3xx.
 
 use super::super::http::{self, Call, Failure, Flow, Receive, Route, Stop};
-use super::loopback::Pin;
 use super::EmbedError;
+use super::loopback::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 

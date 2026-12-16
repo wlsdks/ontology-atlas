@@ -57,7 +57,7 @@ pub(crate) fn place_main_window_buttons(_app: &AppHandle) {}
 
 #[cfg(test)]
 mod tests {
-    use super::{window_button_origin, TITLE_BAR_HEIGHT_PT};
+    use super::{TITLE_BAR_HEIGHT_PT, window_button_origin};
 
     #[test]
     fn each_button_centre_sits_on_the_bar_centre_line() {

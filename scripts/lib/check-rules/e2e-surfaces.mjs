@@ -136,6 +136,18 @@ export const rules = [
     ],
   },
   {
+    order: 885,
+    command: 'pnpm exec playwright test tests/e2e/app-shell/title-band-moves-window.spec.ts',
+    reason: "what a press on the window's title band reaches changed, on the maps or on a page's bar",
+    matches: [
+      /^src\/shared\/ui\/layout\/(?:title-bar-drag-strip|page-header-bar)\.tsx$/,
+      /^src\/views\/home\/ui\/HomePage\.tsx$/,
+      /^src\/views\/organization-map\/ui\/OrganizationMapPage\.tsx$/,
+      /^src\/widgets\/app-nav-rail\/ui\/AppNavRail\.tsx$/,
+      /^tests\/e2e\/app-shell\/title-band-moves-window\.spec\.ts$/,
+    ],
+  },
+  {
     order: 1020,
     // A route is the input of three gates: the decision ledger (`decisions:check`), accessibility
     // classification (`audited-route-coverage`), and the two ratchets that measure contrast.

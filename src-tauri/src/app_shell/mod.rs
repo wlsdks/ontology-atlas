@@ -115,7 +115,7 @@ pub(crate) fn reveal_in_file_manager(_path: &Path) -> Result<(), String> {
 /// walk runs on its own thread because this callback is on the main thread.
 pub(crate) fn answer_drag_drop(app: &AppHandle, event: &tauri::DragDropEvent) {
     use crate::library::dropped::{
-        begin_armed_drop, drop_armed, offer_drop, SourceDropEvent, SOURCE_DROP_EVENT,
+        SOURCE_DROP_EVENT, SourceDropEvent, begin_armed_drop, drop_armed, offer_drop,
     };
     use tauri::Emitter;
 

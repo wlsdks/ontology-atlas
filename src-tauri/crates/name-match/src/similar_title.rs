@@ -8,8 +8,8 @@
 use std::collections::HashSet;
 
 use answer_format::whitespace::collapse_whitespace;
-use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
 use icu_properties::CodePointMapData;
+use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
 
 /// Higher than the read hint's 0.3: this warns while the person types, and false alarms teach
 /// people to ignore it.

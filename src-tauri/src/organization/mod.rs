@@ -4,7 +4,7 @@
 //! each answer is (`today.rs`), the deliverables and each one judged line by line, the judge of an
 //! agent's write, a person's ruling and its Undo, and the read log. The rules
 //! are `organization_documents`; reads run on the folder's read pool, and every write goes
-//! through the path a person's save takes, checked against the version that was read.
+//! through the path a person's save takes, checked against the text that was read.
 
 pub(crate) mod flow;
 pub(crate) mod hand;
@@ -16,18 +16,18 @@ use std::collections::BTreeSet;
 
 use confined_files::VaultRoot;
 use organization_documents::{
-    append_read_entry, deliverables, judge_write, meeting_brief, overview, read_folder,
-    read_sources, refuse_outside_organization, restore_ruled_out, rule_out, CurrentFile,
-    Deliverables, MeetingBrief, OrganizationChart, OrganizationReport, Overview, RulingRefusal,
-    Unreadable, WriteJudgement, READ_LOG_PATH, READ_LOG_SLUG,
+    CurrentFile, Deliverables, MeetingBrief, OrganizationChart, OrganizationReport, Overview,
+    READ_LOG_PATH, READ_LOG_SLUG, RulingRefusal, Unreadable, WriteJudgement, append_read_entry,
+    deliverables, judge_write, meeting_brief, overview, read_folder, read_sources,
+    refuse_outside_organization, restore_ruled_out, rule_out,
 };
 use serde::Serialize;
 
 use crate::coded_error::coded;
-use crate::open_vault::pool::{run_on, Pool};
+use crate::open_vault::pool::{Pool, run_on};
 use crate::vault::create::create_vault_text_file;
 use crate::vault::scope::canonical_root;
-use crate::vault::write::write_vault_text_file;
+use crate::vault::write::write_vault_text_file_over;
 
 /// The file changed on disk between the read a write was made from and the write: read again.
 const FILE_CHANGED: &str = "organization-file-changed";
@@ -40,25 +40,16 @@ fn open(root_path: &str) -> Result<VaultRoot, String> {
     VaultRoot::open(&root).map_err(|error| error.to_string())
 }
 
-/// A file's text and the modification time (whole milliseconds) a write is checked against.
-struct ReadText {
-    text: String,
-    last_modified: f64,
-}
-
 /// The text of the vault file `slug` names, `None` when nothing is there. A file that is not
 /// UTF-8 is refused, so no write is ever made from a lossy reading of it.
-fn read_text(vault: &VaultRoot, slug: &str) -> Result<Option<ReadText>, String> {
+fn read_text(vault: &VaultRoot, slug: &str) -> Result<Option<String>, String> {
     let file = vault.read_path(slug).map_err(|error| error.to_string())?;
     let Some(snapshot) = file.read_snapshot().map_err(|error| error.to_string())? else {
         return Ok(None);
     };
-    let last_modified = snapshot.stamp.modified_whole_milliseconds() as f64;
-    let text = String::from_utf8(snapshot.bytes).map_err(|_| coded(NOT_UTF8, slug))?;
-    Ok(Some(ReadText {
-        text,
-        last_modified,
-    }))
+    String::from_utf8(snapshot.bytes)
+        .map(Some)
+        .map_err(|_| coded(NOT_UTF8, slug))
 }
 
 /// What is at the vault path `path` before a write, read for the write judge. A file that is
@@ -105,31 +96,31 @@ fn ruling_error(refusal: RulingRefusal) -> String {
 }
 
 /// A write prepared from one read: the new text, the claims it changes (`None` for a write that
-/// is not a ruling), and the version of the file it was made from (`None` for a file that was not
+/// is not a ruling), and the text of the file it was made from (`None` for a file that was not
 /// there).
 struct PreparedWrite {
     relative_path: String,
     text: String,
     claims: Option<Vec<usize>>,
-    read_version: Option<f64>,
+    read: Option<String>,
 }
 
-/// Writes `prepared` when it changes anything, refusing it when the file is no longer the version
+/// Writes `prepared` when it changes anything, refusing it when the file no longer holds the text
 /// it was made from. Answers the claims it changed.
 async fn write_prepared(root_path: String, prepared: PreparedWrite) -> Result<Vec<usize>, String> {
     let PreparedWrite {
         relative_path,
         text,
         claims,
-        read_version,
+        read,
     } = prepared;
     if claims.as_ref().is_some_and(Vec::is_empty) {
         return Ok(Vec::new());
     }
     let changed_on_disk = || coded(FILE_CHANGED, &relative_path);
-    match read_version {
-        Some(version) => {
-            write_vault_text_file(root_path, relative_path.clone(), text, Some(version))
+    match read {
+        Some(before) => {
+            write_vault_text_file_over(root_path, relative_path.clone(), text, before)
                 .await
                 .map_err(|error| {
                     if error.starts_with("Vault conflict") {
@@ -268,7 +259,7 @@ fn prepare_rule(
     let folder_text = folder
         .document(slug)
         .map(|document| document.document.raw.as_str());
-    if folder_text != Some(read.text.as_str()) {
+    if folder_text != Some(read.as_str()) {
         return Err(coded(FILE_CHANGED, format!("{slug}.md")));
     }
     let ruled = rule_out(&folder, slug, says, answer, today).map_err(ruling_error)?;
@@ -276,7 +267,7 @@ fn prepare_rule(
         relative_path: format!("{slug}.md"),
         text: ruled.text,
         claims: Some(ruled.claims),
-        read_version: Some(read.last_modified),
+        read: Some(read),
     })
 }
 
@@ -291,12 +282,12 @@ fn prepare_restore(
     refuse_outside_organization(slug).map_err(ruling_error)?;
     let read = read_text(vault, slug)?
         .ok_or_else(|| ruling_error(RulingRefusal::NoDocument(slug.to_string())))?;
-    let restored = restore_ruled_out(slug, &read.text, claims, on).map_err(ruling_error)?;
+    let restored = restore_ruled_out(slug, &read, claims, on).map_err(ruling_error)?;
     Ok(PreparedWrite {
         relative_path: format!("{slug}.md"),
         text: restored.text,
         claims: Some(restored.claims),
-        read_version: Some(read.last_modified),
+        read: Some(read),
     })
 }
 
@@ -310,14 +301,9 @@ fn prepare_log_entry(
     let read = read_text(vault, READ_LOG_SLUG)?;
     Ok(PreparedWrite {
         relative_path: READ_LOG_PATH.to_string(),
-        text: append_read_entry(
-            read.as_ref().map(|read| read.text.as_str()),
-            at,
-            sources,
-            writer,
-        ),
+        text: append_read_entry(read.as_deref(), at, sources, writer),
         claims: None,
-        read_version: read.map(|read| read.last_modified),
+        read,
     })
 }
 
@@ -390,6 +376,7 @@ mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::*;
+    use crate::test_folder::rewrite_keeping_its_time;
     use crate::vault::grants::EnforcedScope;
     use tauri::async_runtime::block_on;
 
@@ -500,9 +487,11 @@ mod tests {
         let ruled = rule(&folder, SLUG, "700").unwrap();
         assert_eq!(ruled, ruling(&[0], "2026-11-25"));
         let file = folder.path(&format!("{SLUG}.md"));
-        assert!(std::fs::read_to_string(&file)
-            .unwrap()
-            .contains("    ruled_out: 2026-11-25\n"));
+        assert!(
+            std::fs::read_to_string(&file)
+                .unwrap()
+                .contains("    ruled_out: 2026-11-25\n")
+        );
         assert_eq!(rule(&folder, SLUG, "700"), Ok(ruling(&[], "2026-11-25")));
         assert_eq!(restore(&folder, SLUG, &ruled), Ok(1));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), RULED_DOCUMENT);
@@ -553,6 +542,8 @@ mod tests {
         );
     }
 
+    /// Each change keeps the file's time, as one inside the clock's grain does: only the text the
+    /// write was made from can see it.
     #[test]
     fn a_change_between_the_read_and_the_write_is_refused_not_overwritten() {
         let folder = Folder::plant("changed");
@@ -561,7 +552,10 @@ mod tests {
         let edited_by_an_agent = RULED_DOCUMENT.replace("title: Threshold", "title: Limit");
 
         let prepared = prepare_rule(&vault, SLUG, "threshold", "700", "2026-11-25").unwrap();
-        std::fs::write(folder.path(&format!("{SLUG}.md")), &edited_by_an_agent).unwrap();
+        rewrite_keeping_its_time(
+            &folder.path(&format!("{SLUG}.md")),
+            edited_by_an_agent.as_bytes(),
+        );
         assert_eq!(
             block_on(write_prepared(folder.root(), prepared)),
             Err(changed.clone())
@@ -579,7 +573,10 @@ mod tests {
                 .as_slice(),
         );
         let prepared = prepare_restore(&vault, SLUG, &[0], "2026-11-25").unwrap();
-        std::fs::write(folder.path(&format!("{SLUG}.md")), &edited_by_an_agent).unwrap();
+        rewrite_keeping_its_time(
+            &folder.path(&format!("{SLUG}.md")),
+            edited_by_an_agent.as_bytes(),
+        );
         assert_eq!(
             block_on(write_prepared(folder.root(), prepared)),
             Err(changed)

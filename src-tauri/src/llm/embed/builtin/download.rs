@@ -3,12 +3,12 @@
 // SHA-256 is renamed into place. A run's start line precedes its first request, and
 // a run left without its close line is closed before anything else happens.
 
-use super::super::audit::{self, Download, RunEnd};
 use super::super::EmbedError;
+use super::super::audit::{self, Download, RunEnd};
 use super::disk::{hash_prefix, remove_if_present, remove_link, store_error, write_synced};
 use super::fetch::{Fetch, Head, Sink};
 use super::pins::{self, PinnedFile};
-use super::{Progress, Stage, DOWNLOAD_SOURCE};
+use super::{DOWNLOAD_SOURCE, Progress, Stage};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
@@ -363,7 +363,7 @@ impl Downloader<'_> {
                 }
                 // The body ended short; a later run resumes from here.
                 None if transfer.have < file.bytes => {
-                    break Err(EmbedError::Request("ended-early".into()))
+                    break Err(EmbedError::Request("ended-early".into()));
                 }
                 None => break Ok(()),
             }

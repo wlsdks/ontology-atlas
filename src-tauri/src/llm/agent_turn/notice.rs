@@ -1,9 +1,9 @@
 //! A failed send becomes one error code by its status or by the code Rust's send put in front of
 //! its message, never by prose, so an unwritable audit file is never read as a network failure.
 
+use super::super::AUDIT_BLOCKED_PREFIX;
 use super::super::cloud_model::{CLOUD_MODEL_REFUSED, CLOUD_MODEL_UNCONFIRMED};
 use super::super::http::TIMED_OUT_PREFIX;
-use super::super::AUDIT_BLOCKED_PREFIX;
 use super::protocol::TurnErrorCode;
 
 /// The code for a send that answered `status` (when it answered) with `message`, its body or

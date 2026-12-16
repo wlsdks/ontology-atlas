@@ -1,7 +1,7 @@
 //! Env values, headers and permission rules never leave the disk; unparsable text projects to "".
 
 use super::scope::ReadClass;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 pub(super) fn project(class: ReadClass, text: &str) -> String {
     match class {

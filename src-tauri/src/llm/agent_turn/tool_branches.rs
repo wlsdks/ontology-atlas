@@ -103,10 +103,10 @@ pub(crate) fn slugs_in_reply(text: &str) -> Vec<String> {
         match slug_value_at(text, start + marker.len()) {
             Some((escaped, end)) => {
                 // A slug cut in half by the reply limit was not read whole.
-                if let Some(Json::String(slug)) = ordered_json::parse(&format!("\"{escaped}\"")) {
-                    if !slugs.contains(&slug) {
-                        slugs.push(slug);
-                    }
+                if let Some(Json::String(slug)) = ordered_json::parse(&format!("\"{escaped}\""))
+                    && !slugs.contains(&slug)
+                {
+                    slugs.push(slug);
                 }
                 from = end;
             }
@@ -152,10 +152,10 @@ fn target_of(args: &Json) -> String {
         }
     }
     for key in ["slugs", "concepts", "relations"] {
-        if let Some(Json::Array(items)) = args.get(key) {
-            if !items.is_empty() {
-                return format!("{} {key}", items.len());
-            }
+        if let Some(Json::Array(items)) = args.get(key)
+            && !items.is_empty()
+        {
+            return format!("{} {key}", items.len());
         }
     }
     String::new()

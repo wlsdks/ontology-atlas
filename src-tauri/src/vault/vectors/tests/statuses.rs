@@ -58,12 +58,16 @@ fn no_status_event_carries_vault_text_other_than_a_relative_path() {
         .filter_map(|(_, status)| status.current_path.clone())
         .collect();
     assert!(!paths.is_empty());
-    assert!(paths
-        .iter()
-        .all(|path| path.starts_with("wiki/page-") && path.ends_with(".md")));
-    assert!(events
-        .iter()
-        .all(|(root_path, _)| root_path == &root.to_string_lossy()));
+    assert!(
+        paths
+            .iter()
+            .all(|path| path.starts_with("wiki/page-") && path.ends_with(".md"))
+    );
+    assert!(
+        events
+            .iter()
+            .all(|(root_path, _)| root_path == &root.to_string_lossy())
+    );
     cleanup(&root);
 }
 

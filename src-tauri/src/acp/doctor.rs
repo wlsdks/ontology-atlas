@@ -272,10 +272,10 @@ pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), Stri
         // One preparation path fixes all three, so a separate fix cannot drift from it; a stale
         // mirror is removed first, or the preparation finds it already matching and keeps it.
         "config-dir" | "credentials-link" | "shadow-keychain" => {
-            if check_id == "shadow-keychain" {
-                if let Some(dir) = isolated_dir(ctx) {
-                    acp::isolation::remove_shadow_credentials(&dir);
-                }
+            if check_id == "shadow-keychain"
+                && let Some(dir) = isolated_dir(ctx)
+            {
+                acp::isolation::remove_shadow_credentials(&dir);
             }
             acp::isolation::prepare_isolated_config(
                 ctx.runtime_id,
@@ -525,13 +525,17 @@ mod tests {
         let base_temp = tempfile::tempdir().expect("a temporary folder");
         let base = base_temp.path().join("atlas-doctor-a");
         let c = ctx(&base, None);
-        assert!(repair(&c, "login")
-            .unwrap_err()
-            .starts_with("repair-failed:no-sign-in"));
+        assert!(
+            repair(&c, "login")
+                .unwrap_err()
+                .starts_with("repair-failed:no-sign-in")
+        );
         assert!(repair(&c, "cli").unwrap_err().starts_with("not-repairable"));
-        assert!(repair(&c, "made-up")
-            .unwrap_err()
-            .starts_with("not-repairable"));
+        assert!(
+            repair(&c, "made-up")
+                .unwrap_err()
+                .starts_with("not-repairable")
+        );
     }
 
     #[test]

@@ -10,13 +10,13 @@
 
 use std::time::{Duration, Instant};
 
-use map_layout::wire::{answer, WireError, WIRE_VERSION};
+use map_layout::wire::{WIRE_VERSION, WireError, answer};
 use tauri::ipc::{InvokeBody, Request, Response};
 
-use super::pool::{run_on, Pool};
+use super::OpenVaults;
+use super::pool::{Pool, run_on};
 use super::protocol::OpenVaultError;
 use super::requests::Cancellation;
-use super::OpenVaults;
 
 /// One cap for the app and the site's layout program; the worst body and its peak are measured
 /// beside it in `map_layout::wire`.

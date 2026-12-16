@@ -5,7 +5,7 @@
 //! opened or listed, nothing is written and nothing is run. Format 1 is parsed by the page
 //! (`src/widgets/harness-setup/model/checks-path/push-times.ts`).
 
-use super::open::{read_tail_below, OpenFailure};
+use super::open::{OpenFailure, read_tail_below};
 use crate::harness_improve::contract::{ConfigFs, Reason};
 use crate::harness_improve::runtime::roots::common_dir;
 use serde::Serialize;
@@ -95,10 +95,10 @@ pub(super) fn read_push_times(fs: &dyn ConfigFs, repository: &Path) -> PushTimes
 /// a character; that torn last line is the page's to skip, so it must not make the whole record
 /// invalid. Bytes that are not UTF-8 before the end stay as they are, and read as invalid.
 fn whole_characters(mut bytes: Vec<u8>) -> Vec<u8> {
-    if let Err(error) = std::str::from_utf8(&bytes) {
-        if error.error_len().is_none() {
-            bytes.truncate(error.valid_up_to());
-        }
+    if let Err(error) = std::str::from_utf8(&bytes)
+        && error.error_len().is_none()
+    {
+        bytes.truncate(error.valid_up_to());
     }
     bytes
 }

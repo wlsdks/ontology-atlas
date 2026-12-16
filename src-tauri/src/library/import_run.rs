@@ -10,7 +10,7 @@ use super::file_hashing::copy_hashing;
 use super::import_destination::{name_taken, split_destination, split_stem_and_extension};
 use super::source_copy::copy_source_into;
 use super::source_import::SourceImportResult;
-use super::source_offer::{open_offered_file, SourceOffer};
+use super::source_offer::{SourceOffer, open_offered_file};
 
 pub(super) struct ImportRun<'a> {
     pub(super) root_path: &'a str,

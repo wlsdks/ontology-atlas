@@ -169,9 +169,11 @@ fn no_planted_text_leaves_any_improve_store() {
             .iter()
             .find(|figure| figure["kind"] == "overlap")
             .expect("an overlap figure");
-        assert!(overlap["figure"]
-            .as_f64()
-            .is_some_and(|minutes| minutes > 0.0));
+        assert!(
+            overlap["figure"]
+                .as_f64()
+                .is_some_and(|minutes| minutes > 0.0)
+        );
         let waiting = session["figures"]
             .as_array()
             .expect("figures")
