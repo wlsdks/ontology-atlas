@@ -60,6 +60,31 @@ const drawnNames = (page: Page) =>
 
 const FIRST_CAPABILITIES = DOMAINS.flatMap((d) => [`${d}-1`, `${d}-2`]).sort();
 
+/** The map canvas's backing width and centre pixel, read through a copy so the read never gives the canvas a context. */
+const canvasCentre = (page: Page) =>
+  page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="ontology-map-canvas"]');
+    if (!canvas) return null;
+    const copy = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    copy.drawImage(canvas, Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1, 0, 0, 1, 1);
+    return { width: canvas.width, rgba: [...copy.getImageData(0, 0, 1, 1).data] };
+  });
+
+/** The centre pixel once the canvas's backing width has left `width`: a resize restarts the bitmap. */
+const centreAfterResize = (page: Page, width: number) =>
+  canvasCentre(page).then((centre) => (centre && centre.width !== width ? centre.rgba : "not resized yet"));
+
+/** The map's ground, `--map-canvas-bg-near`, as one canvas pixel. */
+const mapGround = (page: Page) =>
+  page.evaluate(() => {
+    const copy = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    copy.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--map-canvas-bg-near").trim();
+    copy.fillRect(0, 0, 1, 1);
+    return [...copy.getImageData(0, 0, 1, 1).data];
+  });
+
+const OPAQUE_BLACK = [0, 0, 0, 255];
+
 async function openShop(page: Page): Promise<void> {
   await countDraws(page);
   await installDesktopRailRuntime(page, vault(), undefined, { replaceFixture: true, writable: true });
@@ -125,6 +150,27 @@ test("a change that arrives while the first layout is asked ends in one draw on 
   await releaseDesktopReads(page);
   await expect.poll(() => drawnNames(page)).toEqual([...FIRST_CAPABILITIES, added].sort());
   expect(await draws(page), "one draw, of the newest graph").toBe(drawn + 1);
+});
+
+test("a map with no layout drawn yet shows its ground, never black, while asked, resized and refused", async ({ page }) => {
+  await openShop(page);
+  await holdDesktopReads(page, [FLAT_LAYOUTS]);
+  await page.getByTestId("first-run-open").click();
+  await expect.poll(() => layoutsAsked(page), { message: "the first map asks its layout", timeout: 60_000 }).toBeGreaterThan(0);
+  const ground = await mapGround(page);
+  expect(ground, "the map's ground is a colour, not black").not.toEqual(OPAQUE_BLACK);
+  await expect.poll(async () => (await canvasCentre(page))?.rgba, "the canvas shows the ground while the layout is asked").toEqual(ground);
+
+  const askedWidth = (await canvasCentre(page))!.width;
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await expect.poll(() => centreAfterResize(page, askedWidth), "a resize while the layout is asked keeps the ground").toEqual(ground);
+
+  await refuseDesktopLayouts(page, "layout-failed");
+  await releaseDesktopReads(page);
+  await expect(page.getByTestId("map-arrange-failed"), "the refused first layout shows its notice").toBeVisible({ timeout: 30_000 });
+  const refusedWidth = (await canvasCentre(page))!.width;
+  await page.setViewportSize({ width: 1512, height: 982 });
+  await expect.poll(() => centreAfterResize(page, refusedWidth), "a resize under the notice keeps the ground").toEqual(ground);
 });
 
 test("a first layout refused on the way back from Library hands the map its notice, not the wait, and asks no more", async ({ page }) => {
