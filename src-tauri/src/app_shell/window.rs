@@ -284,6 +284,9 @@ fn show_main_window_unseen(app: &AppHandle) {
             && let Ok(ns_window) = window.ns_window()
         {
             crate::system_calls::macos::unseen_window::order_front_unseen(ns_window);
+            let _ = window.with_webview(|platform_webview| {
+                crate::system_calls::macos::webview::keep_page_awake(&platform_webview);
+            });
         }
     });
 }
