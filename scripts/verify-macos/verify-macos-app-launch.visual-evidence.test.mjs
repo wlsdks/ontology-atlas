@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   classifyVisualEvidenceBlocker,
@@ -14,7 +16,7 @@ test("validateCapturableWindowRows requires at least one successful window captu
   assert.equal(
     validateCapturableWindowRows([
       { id: 1, ownerName: "Ontology Atlas", ok: false, stderr: "could not create image from window" },
-      { id: 2, ownerName: "Ontology Atlas", ok: true, method: "bounds-region", stderr: "", bytes: 2048 },
+      { id: 2, ownerName: "Ontology Atlas", ok: true, method: "window-id", stderr: "", bytes: 2048 },
     ]),
     null,
   );
@@ -38,7 +40,7 @@ test("classifyVisualEvidenceBlocker explains foreground and blank-capture failur
         { ok: false, stderr: "window-id: could not create image from window", artifactPath: null },
         {
           ok: false,
-          stderr: "full-screen: image appears blank or black (nonDarkRatio 0)",
+          stderr: "window-id: image appears blank or black (nonDarkRatio 0)",
           artifactPath: null,
         },
       ],
@@ -58,7 +60,7 @@ test("classifyVisualEvidenceBlocker explains foreground and blank-capture failur
     classifyVisualEvidenceBlocker({
       activation: { frontmost: true },
       captureRows: [
-        { ok: false, stderr: "full-screen: image appears blank or black (nonDarkRatio 0)", artifactPath: null },
+        { ok: false, stderr: "window-id: image appears blank or black (nonDarkRatio 0)", artifactPath: null },
       ],
     }),
     "screen-capture-returned-blank-image",
@@ -145,8 +147,8 @@ test("formatWindowDiagnosticsPayload includes capture and Accessibility evidence
           sharingState: 1,
           alpha: 1,
           ok: false,
-          method: "bounds-region",
-          stderr: "window-id: could not create image from window; bounds-region: could not create image from rect",
+          method: "window-id",
+          stderr: "window-id: could not create image from window",
           bytes: 0,
         },
       ],
@@ -184,8 +186,8 @@ test("formatWindowDiagnosticsPayload includes capture and Accessibility evidence
           sharingState: 1,
           alpha: 1,
           ok: false,
-          method: "bounds-region",
-          stderr: "window-id: could not create image from window; bounds-region: could not create image from rect",
+          method: "window-id",
+          stderr: "window-id: could not create image from window",
           bytes: 0,
           artifactPath: null,
         },
@@ -211,7 +213,7 @@ test("collectWindowDiagnostics can keep best-effort visual diagnostics when Acce
           sharingState: 1,
           alpha: 1,
           ok: false,
-          method: "bounds-region",
+          method: "window-id",
           stderr: "window-id: could not create image from window",
           bytes: 0,
         },
@@ -229,49 +231,13 @@ test("collectWindowDiagnostics can keep best-effort visual diagnostics when Acce
           sharingState: 1,
           alpha: 1,
           ok: false,
-          method: "bounds-region",
+          method: "window-id",
           stderr: "window-id: could not create image from window",
           bytes: 0,
           artifactPath: null,
         },
       ],
     },
-  );
-});
-
-test("formatWindowDiagnosticsPayload records full-screen visual evidence fallback rows", () => {
-  assert.deepEqual(
-    formatWindowDiagnosticsPayload({
-      pids: [101],
-      windows: [],
-      accessibilityRows: [],
-      captureRows: [
-        {
-          id: null,
-          ownerName: "desktop",
-          sharingState: null,
-          alpha: null,
-          ok: true,
-          method: "full-screen",
-          stderr: "",
-          bytes: 4096,
-          artifactPath: "/tmp/ontology-atlas-full-screen.png",
-        },
-      ],
-    }).captureRows,
-    [
-      {
-        windowNumber: null,
-        ownerName: "desktop",
-        sharingState: null,
-        alpha: null,
-        ok: true,
-        method: "full-screen",
-        stderr: "",
-        bytes: 4096,
-        artifactPath: "/tmp/ontology-atlas-full-screen.png",
-      },
-    ],
   );
 });
 
@@ -306,4 +272,21 @@ test("validateVisualEvidenceStats rejects blank or low-contrast screenshots", ()
     }),
     /too little visible contrast/,
   );
+});
+
+test("no script captures a display or a region, only a window by its id", () => {
+  const files = execFileSync("git", ["ls-files", "script", "scripts", "src-tauri", ".codex", ".claude", ".agents"], { encoding: "utf8" })
+    .split("\n")
+    .filter((file) => /\.(mjs|js|ts|sh|rs|swift|toml)$/.test(file) && !file.endsWith(".test.mjs"));
+  const captures = files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((line, index) => ({ at: `${file}:${index + 1}`, line }))
+      .filter(({ line }) => /["'`]screencapture["'`]\s*,|^\s*screencapture\s|CGDisplayCreateImage|CGWindowListCreateImage/.test(line)));
+  assert.deepEqual(
+    captures.filter(({ line }) => !line.includes('["-x", "-l", String(target.id)')),
+    [],
+    "a display or a region may show whatever the person has open",
+  );
+  assert.ok(captures.length > 0, "the window capture itself was not found, so this test reads nothing");
 });
