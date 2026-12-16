@@ -1,12 +1,31 @@
 //! WKWebView caps `requestAnimationFrame` at 60 fps through the private
 //! `PreferPageRenderingUpdatesNear60FPSEnabled` feature; the private `_features` API lifts it for
-//! ProMotion. WebKit publishes no API for this, so it is reached with `msg_send!`.
+//! ProMotion, and turns App Nap off for a measured page. WebKit publishes no API for either, so they
+//! are reached with `msg_send!`.
 
 use objc2::runtime::{AnyClass, AnyObject, Bool};
 use objc2::{msg_send, sel};
 
 /// Turns the 60 fps cap off on `platform_webview`, or leaves it and logs why.
 pub(crate) fn lift_frame_rate_cap(platform_webview: &tauri::webview::PlatformWebview) {
+    turn_off_feature(
+        platform_webview,
+        "PreferPageRenderingUpdatesNear60FPSEnabled",
+    );
+}
+
+/// Keeps App Nap off `platform_webview`'s page process, or leaves it and logs why. WebKit otherwise
+/// lets macOS nap a page whose window has not changed for a while, even with
+/// `inactiveSchedulingPolicy` set to none: its process drops to the background tier and draws at
+/// half the display's rate.
+pub(crate) fn keep_page_awake(platform_webview: &tauri::webview::PlatformWebview) {
+    turn_off_feature(
+        platform_webview,
+        "PageVisibilityBasedProcessSuppressionEnabled",
+    );
+}
+
+fn turn_off_feature(platform_webview: &tauri::webview::PlatformWebview, name: &str) {
     // SAFETY: `inner()` is the live WKWebView this closure runs on, on the main thread; every
     // object answered is checked for null before use, and each private selector is asked
     // `respondsToSelector:` before it is sent, so a removed API is skipped, not called.
@@ -34,7 +53,7 @@ pub(crate) fn lift_frame_rate_cap(platform_webview: &tauri::webview::PlatformWeb
         ];
         if !class_responds.as_bool() || !instance_responds.as_bool() {
             log::warn!(
-                "[frame-rate-cap] WKPreferences private feature API unavailable; staying at default frame pacing"
+                "[webview-feature] WKPreferences private feature API unavailable; {name} stays on"
             );
             return;
         }
@@ -57,20 +76,16 @@ pub(crate) fn lift_frame_rate_cap(platform_webview: &tauri::webview::PlatformWeb
                 continue;
             }
             let key_str = std::ffi::CStr::from_ptr(utf8).to_string_lossy();
-            if key_str == "PreferPageRenderingUpdatesNear60FPSEnabled" {
+            if key_str == name {
                 let _: () = msg_send![
                     &*preferences,
                     _setEnabled: Bool::NO,
                     forFeature: &*feature
                 ];
-                log::info!(
-                    "[frame-rate-cap] disabled PreferPageRenderingUpdatesNear60FPSEnabled — WebView follows display refresh rate"
-                );
+                log::info!("[webview-feature] turned off {name}");
                 return;
             }
         }
-        log::warn!(
-            "[frame-rate-cap] PreferPageRenderingUpdatesNear60FPSEnabled feature not found; staying at default frame pacing"
-        );
+        log::warn!("[webview-feature] {name} not found; WebKit's default stays");
     }
 }
