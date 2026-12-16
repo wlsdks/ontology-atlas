@@ -71,6 +71,7 @@ describe('keys at the frontmatter margin', () => {
     '---\nkind: k\nblocks:\n- id: a\n  title: Nested\n- id: b\ntitle: T\n---\n\nBody',
     '---\ndescription: |\n  Some text.\nlabels:\n  en: Map\n  # ko: later\nkind: k\n---\n\nBody',
     '---\ndescription: |\n  Some text.\nlabels:\n  # later\nkind: k\n---\n\nBody',
+    '---\ndescription: This capability does X and\n  continues on the next line.\ntitle: T\n---\n\nBody',
   ];
   const changes: Array<[string, string | string[] | null]> = [
     ['title', 'New'],
@@ -80,6 +81,8 @@ describe('keys at the frontmatter margin', () => {
     ['blocks', ['x']],
     ['blocks', null],
     ['labels', null],
+    ['description', 'one\ntwo'],
+    ['kind', 'a\nb'],
   ];
   const without = (frontmatter: Record<string, unknown>, key: string) =>
     Object.fromEntries(Object.entries(frontmatter).filter(([held]) => held !== key));

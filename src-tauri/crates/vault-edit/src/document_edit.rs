@@ -80,7 +80,14 @@ fn apply(text: &str, change: &KeyChange) -> String {
         }
         return current;
     };
-    let edited = match document.value_range(key) {
+    // A value of several lines is a block, which would take the stray lines under a one-line
+    // value as its text, so it replaces them too.
+    let replaced = if lines.contains(ending) {
+        document.entry_range(key)
+    } else {
+        document.value_range(key)
+    };
+    let edited = match replaced {
         Some(range) => {
             let indentation = leading_whitespace(text.get(range.start..).unwrap_or_default());
             let replacement = format!("{}{ending}", indented(&lines, indentation, ending));
@@ -236,6 +243,7 @@ mod tests {
             "---\ndescription: |\n  one\n  two\ntitle: T\n---\n",
             "---\ndescription: |\n  Some text.\nlabels:\n  en: Map\n  # ko: later\nkind: k\n---\n",
             "---\ndescription: |\n  Some text.\nlabels:\n  # later\nkind: k\n---\n",
+            "---\ndescription: This capability does X and\n  continues on the next line.\ntitle: T\n---\n",
         ];
         let changes = [
             ("title", Setting::text("New")),
@@ -244,6 +252,7 @@ mod tests {
             ("description", Setting::Null),
             ("labels", Setting::texts(["x"])),
             ("labels", Setting::Null),
+            ("kind", Setting::text("a\nb")),
         ];
         for file in files {
             for (key, value) in &changes {
