@@ -1,11 +1,39 @@
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SimilarTitleReply, SimilarTitleRequest } from '@/shared/lib/open-vault/open-vault-protocol';
 
 const localVault = vi.hoisted(() => ({
   fileHandles: new Map<string, { getFile(): Promise<File> }>(),
   saveDoc: vi.fn(async () => {}),
+  createDoc: vi.fn(async () => {}),
 }));
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }));
+const nearTitle = vi.hoisted(() => ({
+  asked: [] as Array<{ request: SimilarTitleRequest; answer: (reply: SimilarTitleReply) => void; refuse: (code: string) => void }>,
+}));
+
+vi.mock('@/features/vault-ontology', () => ({
+  useOntologyInsight: () => ({ insight: null }),
+  useOpenVaultRevisionState: () => ({
+    status: 'acknowledged',
+    revision: {
+      identity: { openId: 1, revision: 1 },
+      nodes: [],
+      documents: [
+        { slug: 'capabilities/other', title: 'Other' },
+        { slug: 'capabilities/legacy', title: 'Legacy' },
+      ],
+      projects: [],
+      renew: async () => false,
+    },
+  }),
+}));
+vi.mock('@/shared/lib/open-vault/tauri-open-vault', () => ({
+  findSimilarOpenVaultTitle: (request: SimilarTitleRequest) =>
+    new Promise<SimilarTitleReply>((answer, refuse) => {
+      nearTitle.asked.push({ request, answer, refuse });
+    }),
+}));
 
 vi.mock('@/entities/vault-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/vault-session')>()),
@@ -38,7 +66,7 @@ function renderActions() {
     useDocWriteActions({
       address: { writeAddress: vi.fn(), generalDocsAddress: '/docs/' } as never,
       vault: { manifest: { docs: [doc], backlinkSources: {} }, docsBySlug: new Map([[SLUG, doc]]), selectedSlug: SLUG, selectedDoc: doc } as never,
-      src: { recentKey: 'local', setRecentSlugs: vi.fn(), setPinnedSlugs: vi.fn() } as never,
+      src: { recentKey: 'local', rememberRecent: vi.fn(), setRecentSlugs: vi.fn(), setPinnedSlugs: vi.fn() } as never,
       appTouchedSlugsRef: { current: new Set<string>() } as never,
       access: { canEditCurrent: true } as never,
       setAdvancedOpen: vi.fn(),
@@ -77,5 +105,59 @@ describe('inserting a table of contents', () => {
     expect(slug).toBe(SLUG);
     expect(next.match(/<!-- toc:start -->/g)).toHaveLength(1);
     expect(options).toEqual({ expectedText: raw });
+  });
+});
+
+describe('creating a document next to a concept of a near title', () => {
+  beforeEach(() => {
+    toast.show.mockClear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    nearTitle.asked.length = 0;
+    localVault.createDoc.mockClear();
+  });
+
+  it('writes the document without asking once 400 ms pass with no answer', async () => {
+    vi.useFakeTimers();
+    const { result } = renderActions();
+    let refusal: string | undefined = 'pending';
+    await act(async () => {
+      const created = result.current.handleCreateNewDocWithKind('capability', 'Legacy flow');
+      await vi.advanceTimersByTimeAsync(399);
+      expect(localVault.createDoc).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      refusal = await created;
+    });
+    expect(refusal).toBeUndefined();
+    expect(localVault.createDoc).toHaveBeenCalledTimes(1);
+    expect(result.current.pendingSimilarDoc).toBeNull();
+  });
+
+  it('asks to open the existing document when Rust finds one within 400 ms', async () => {
+    const { result } = renderActions();
+    await act(async () => {
+      const created = result.current.handleCreateNewDocWithKind('capability', 'Legacy flows');
+      const [check] = nearTitle.asked;
+      // Asked of the documents, so a closer concept without one cannot be the answer.
+      expect(check?.request.list).toBe('documents');
+      check?.answer({ stamp: check.request.stamp, found: { position: 1, score: 1 } });
+      await created;
+    });
+    expect(localVault.createDoc).not.toHaveBeenCalled();
+    expect(result.current.pendingSimilarDoc?.match).toEqual({ slug: SLUG, title: 'Legacy' });
+  });
+
+  it('creates with no error text when the check fails', async () => {
+    const { result } = renderActions();
+    let refusal: string | undefined = 'pending';
+    await act(async () => {
+      const created = result.current.handleCreateNewDocWithKind('capability', 'Legacy flow');
+      nearTitle.asked[0]?.refuse('search-failed');
+      refusal = await created;
+    });
+    expect(refusal).toBeUndefined();
+    expect(toast.show).not.toHaveBeenCalledWith(expect.anything(), 'error');
+    expect(localVault.createDoc).toHaveBeenCalledTimes(1);
   });
 });

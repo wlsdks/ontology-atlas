@@ -9,7 +9,7 @@ routes: []
 # Search palettes
 
 ### Search palettes (separate by design)
-- **`⌘K` `SearchPalette`** — a project page's own palette: projects ranked on the shared `rankProjectMatches` ladder (the global palette's) + top vault docs match (3) + recent (5) + Layer filter (All / Hub / Node)
+- **`⌘K` `SearchPalette`** — a project page's own palette: projects ranked by Rust on the global palette's ladder (`open_vault_rank_projects`) + top vault docs match (3) + recent (5) + Layer filter (All / Hub / Node)
 - **`⌘K` `MountedGlobalSearch`** — ontology nodes + projects unified (`cmdk`-based, kind/project filter chips, virtualized). The map mounts its own (a pick selects on the canvas); every other screen with the rail gets the shell's (`ShellKeyboardSurfaces`, 2026-09-26), mounted on the first ⌘K. Only the map's mount (`onMap`) calls itself "Search this map"; elsewhere the dialog is named for what it searches ("Search concepts"; a project is one), and its empty state and footer name the loaded project, or "this folder" when there are several. Shift is accepted and changes nothing, so the shortcut sheet lists ⌘K once. The ontology documents workspace keeps ⌘K for its unified palette.
 - Both palettes share keyboard: `↑↓` navigate · `↵` select · `Esc` close. A project palette accepts these keys from its first visible mount, including Escape during its opening motion.
 
@@ -53,7 +53,8 @@ substrings only, so the two things a Korean typist does first found nothing on t
 Storefront sample: initials alone (the four consonants of a four-syllable
 capability), and any name mid-syllable — which every Korean word passes through,
 because the IME emits one jamo at a time, so the list blinked empty on most
-keystrokes. `shared/lib/search-match/hangul-match` adds exactly two rules, no general fuzziness:
+keystrokes. The name matcher (Rust's `name-match` crate since 2026-12-15; before, a
+TypeScript copy) adds exactly two rules, no general fuzziness:
 consonant initials matched in order with spaces ignored on both sides, and a trailing
 partial syllable whose jamo must prefix the syllable it lands on, or that syllable plus
 the next one's initial, which a two-set keyboard shows as a final until a vowel moves it
@@ -63,10 +64,10 @@ These rank **below** every literal name tier and above a description match, so a
 that really contains what was typed still wins. The match is marked in the row, including when it spans a
 space, and a description match now opens at the match with a leading ellipsis rather
 than highlighting past the truncation — measured live: rows whose mark rendered
-outside its own box went from 1-2 per English query to 0. The per-node name index is
-built once and kept (`WeakMap`), which also took a plain query over 12,000 nodes from
-243 ms to 29.8 ms; `node-name-match.test.ts` holds that a repeated query builds
-nothing.
+outside its own box went from 1-2 per English query to 0. The WebView keeps the same
+two rules in `shared/lib/search-match/hangul-match` only to cut the mark inside a row
+already listed and to filter the fixed list of settings; both copies answer the
+parity corpus in `src-tauri/crates/name-match/tests/fixtures/parity-corpus.json`.
 
 **Every result row says what it matched** (2026-09-19). Matching deliberately looks
 wider than the row draws — every one of a concept's names (the canonical `title` and
@@ -91,9 +92,35 @@ and the `⌘K` palette on the same screen, and the docs tree has a third field; 
 kept its own match rule. Measured on the Storefront sample: INDEX answered "no matching
 concept" to a chosung query and to a half-typed syllable that the palette resolved
 against the same vault, and it pulled every element for the word "element" because it
-compared the whole `kind:slug`. All three now call `findNameMatch` and `idSearchText`
-in `shared/lib/search-match/node-name-match`, which is the single contract; the palette's ranking
-stays its own, because only it ranks. `nameIncludes` retired with its last caller.
+compared the whole `kind:slug`. All three now ask Rust: the palette ranks with
+`open_vault_search`, and INDEX and the docs tree ask `open_vault_name_filter` which
+entries a query keeps, so every box answers from one matcher and no TypeScript copy
+ranks or filters the folder.
+
+**Every search box draws only the last answer** (2026-12-15). Since Rust answers,
+an answer can arrive after the next key. Each name search (the `⌘K` palette, a
+project page's palette, INDEX and the realm ledger, the documents tree) keeps the
+rows, marks and count of its last answer until the typed text is answered, marks
+its list `aria-busy`, and never draws a reply to an older query. Behind for 400 ms,
+it says "Searching…" in the count's place, or in the empty slot when no row is
+listed. Enter pressed on an unanswered query opens the answer's first row when it
+arrives, unless another key, a pointer press or closing came first; a row picked by
+arrow or pointer opens at once. When Rust cannot answer (or 10 s pass with no
+reply, `no-answer`) the box says "Search could not run (code). Your files are
+unchanged." — a tree says "The list is shown without it." and shows the whole list
+— with a "Search again" button, until the next answer. When only the projects cannot
+be ranked, the `⌘K` palette keeps its concept rows and says "Projects could not be
+searched (code). Your files are unchanged." in the projects' place, and never that
+nothing matches. Rust ranks the projects of the folder it already holds, so a key
+sends the typed text alone and a folder has no project limit. When Rust has moved
+past the snapshot a search names while the page still shows it, the page sends it
+once more and asks once more; switching the language and back needs no restart.
+Changing folders drops the
+last folder's rows at once. Each box has one live region, which reads the failure,
+the wait, or the count, in that order. Before a create, the near-title check asks
+Rust too, the new-document dialog among document titles and the map's card among every
+name a concept is shown by, its title and each language's: the new-concept card keeps its hint while the next title is asked, and
+the new-document dialog waits 400 ms for it, then creates without asking.
 
 **INDEX marks where the query landed** (2026-09-19). The panel's own search field
 filtered 125 concepts down to two and marked nothing in either, on an 11px label,

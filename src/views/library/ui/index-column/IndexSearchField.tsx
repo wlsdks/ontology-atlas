@@ -96,7 +96,7 @@ export function IndexSearchField({
           className={`text-caption text-[color:var(--color-text-quaternary)] [word-break:keep-all] ${INDEX_TEXT_LINE}`}
         >
           <IndexGlyph />
-          {t("search.capped", { count: search.plannedCount })}
+          {t("search.capped")}
         </p>
       ) : null}
     </div>

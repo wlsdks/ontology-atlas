@@ -37,7 +37,11 @@
       "emptyNoCorpus": "还没有可搜索的概念。在文件顶部写上类型，或在这里创建概念，第一个概念就会出现。",
       "emptyNoMatch": "此地图中没有与“{query}”匹配的结果。",
       "scopeFallback": "此地图"
-    }
+    },
+    "searching": "正在搜索…",
+    "searchFailed": "无法搜索（{code}）。你的文件没有改动。",
+    "projectsFailed": "无法搜索项目（{code}）。你的文件没有改动。",
+    "searchAgain": "重新搜索"
   },
   "projectSearch": {
     "matchFieldName": "名称",
@@ -76,7 +80,10 @@
     "shortcutSelect": "选择",
     "shortcutClose": "关闭",
     "footerResults": "{count} 条结果",
-    "footerRecent": "最近 10 项"
+    "footerRecent": "最近 10 项",
+    "searching": "正在搜索…",
+    "searchFailed": "无法搜索（{code}）。你的文件没有改动。",
+    "searchAgain": "重新搜索"
   },
   "shortcuts": {
     "dialogAriaLabel": "键盘快捷键",

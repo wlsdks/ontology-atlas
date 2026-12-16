@@ -175,23 +175,32 @@ fn row_number(number: Option<String>) -> Option<String> {
     number.filter(|number| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
+const CELL_SEPARATOR: &str = " | ";
+
 /// The text of a row of cells: each collapsed, the empty ones at the end already dropped, the rest
 /// joined with ` | `. Only a row inside the window is ever joined.
 fn row_text(cells: &[Cow<'_, str>]) -> String {
-    let collapsed: Vec<String> = cells
-        .iter()
-        .map(|cell| collapse_whitespace(trim(cell)))
-        .collect();
-    let joined = collapsed.join(" | ");
-    trim(&joined).to_string()
+    // In one buffer: a row may hold as many megabytes as a read unpacks.
+    let mut joined = String::new();
+    for (at, cell) in cells.iter().enumerate() {
+        if at > 0 {
+            joined.push_str(CELL_SEPARATOR);
+        }
+        joined.push_str(&collapse_whitespace(trim(cell)));
+    }
+    let text = trim(&joined);
+    if text.len() == joined.len() {
+        return joined;
+    }
+    text.to_string()
 }
 
 /// The characters of a row before its cells are joined, counted with the separators. A row past
 /// what one read may unpack is refused, however many cells name the same shared string.
 fn row_size(cells: &[Cow<'_, str>]) -> usize {
-    const SEPARATOR: usize = " | ".len();
     cells.iter().fold(0_usize, |size, cell| {
-        size.saturating_add(cell.len()).saturating_add(SEPARATOR)
+        size.saturating_add(cell.len())
+            .saturating_add(CELL_SEPARATOR.len())
     })
 }
 
@@ -205,8 +214,12 @@ fn offer_row(
     if row.cells.is_empty() {
         return ControlFlow::Continue(());
     }
-    if row_size(&row.cells) > UNPACK_BUDGET_BYTES {
+    let size = row_size(&row.cells);
+    if size > UNPACK_BUDGET_BYTES {
         return ControlFlow::Break(UnitsError::RowPastBudget { anchor: anchor() });
+    }
+    if !collector.has_room_for(size) {
+        return ControlFlow::Continue(());
     }
     collector.offer(|| Unit {
         anchor: anchor(),

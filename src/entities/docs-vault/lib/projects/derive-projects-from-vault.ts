@@ -1,9 +1,9 @@
 import { readDisplayNames, type Project } from '@/entities/project';
 import { buildExcerpt } from '@/shared/lib/vault-document/parse-frontmatter';
-import type { VaultDoc, VaultManifest } from '../../model/vault-manifest';
+import type { VaultDoc } from '../../model/vault-manifest';
 import { computeProjectSlug, isProjectVaultDoc } from './project-slug';
 
-export function deriveProjectsFromVault(manifest: VaultManifest): Project[] {
+export function deriveProjectsFromVault(manifest: { docs: readonly VaultDoc[] }): Project[] {
   const projects: Project[] = [];
   for (const doc of manifest.docs) {
     if (!isProjectVaultDoc(doc)) continue;

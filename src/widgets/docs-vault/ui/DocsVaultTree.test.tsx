@@ -3,7 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 import koMessages from '../../../../messages/ko.json';
 import type { VaultDoc, VaultTreeNode } from '@/entities/docs-vault';
-import { DocsVaultTree } from './DocsVaultTree';
+import { DocsVaultTree, type DocsTreeSearch } from './DocsVaultTree';
 
 const tree: VaultTreeNode = {
   name: 'root',
@@ -37,13 +37,13 @@ const tree: VaultTreeNode = {
 function renderTree({
   selectedSlug = 'README',
   activeTagSlugs,
-  query,
+  search,
   visibleDocSlugs,
   docsBySlug,
 }: {
   selectedSlug?: string | null;
   activeTagSlugs?: Set<string>;
-  query?: string;
+  search?: DocsTreeSearch;
   visibleDocSlugs?: Set<string>;
   docsBySlug?: Map<string, VaultDoc>;
 } = {}) {
@@ -54,7 +54,7 @@ function renderTree({
         tree={tree}
         selectedSlug={selectedSlug}
         onSelect={onSelect}
-        query={query}
+        search={search}
         activeTag={activeTagSlugs ? 'archive' : null}
         activeTagSlugs={activeTagSlugs}
         visibleDocSlugs={visibleDocSlugs}
@@ -99,45 +99,26 @@ describe('DocsVaultTree', () => {
     expect(screen.getByRole('button', { name: 'Old Note' })).toBeInTheDocument();
   });
 
-  it('filters records by title, slug, or path and opens matching folders', () => {
-    renderTree({ selectedSlug: 'README', query: 'old-note' });
+  it('keeps the documents the answered search kept and opens the folders that lead to them', () => {
+    const docsBySlug = new Map<string, VaultDoc>(
+      [
+        ['README', 'README', 'README.md'],
+        ['archive/old-note', 'Old Note', 'archive/old-note.md'],
+      ].map(([slug, title, path]) => [slug, { slug, path, title, tags: [], frontmatter: {}, updatedAt: '', linksOut: [] }]),
+    );
+    renderTree({ selectedSlug: 'README', search: { query: 'old', keptSlugs: new Set(['archive/old-note']) }, docsBySlug });
 
     expect(screen.queryByRole('button', { name: 'README' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /archive/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Old Note' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation')).toHaveAttribute('data-answered-query', 'old');
   });
 
-  it('matches the localized title shown on screen and keeps canonical aliases searchable', () => {
-    const docsBySlug = new Map<string, VaultDoc>([
-      [
-        'archive/old-note',
-        {
-          slug: 'archive/old-note',
-          path: 'archive/old-note.md',
-          title: 'Old Note',
-          tags: [],
-          frontmatter: { display_ko: '로컬 볼트 및 데이터소스 관리' },
-          updatedAt: '',
-          linksOut: [],
-        },
-      ],
-    ]);
-    const { rerender } = renderTree({ query: '로컬', docsBySlug });
+  it('keeps a row with no manifest document by its own name or path against the answered query', () => {
+    renderTree({ selectedSlug: 'README', search: { query: 'old-note', keptSlugs: new Set() } });
 
-    expect(screen.getByRole('button', { name: '로컬 볼트 및 데이터소스 관리' })).toBeVisible();
-
-    rerender(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <DocsVaultTree
-          tree={tree}
-          selectedSlug="README"
-          onSelect={vi.fn()}
-          query="archive/old-note"
-          docsBySlug={docsBySlug}
-        />
-      </IntlProvider>,
-    );
-    expect(screen.getByRole('button', { name: '로컬 볼트 및 데이터소스 관리' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'README' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Old Note' })).toBeInTheDocument();
   });
 
   it('selects a visible source record', () => {

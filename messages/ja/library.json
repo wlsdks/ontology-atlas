@@ -825,7 +825,7 @@
     "showPages": "Wikiページ{count, number}件を表示",
     "showSources": "資料{count, number}件を表示",
     "reading": "資料を読み込み中<count> · {read, number}/{total, number}</count>",
-    "capped": "最初の{count, number}件のみ読み込み"
+    "capped": "件数・サイズの上限を超えた資料は検索していません"
   },
   "conversation": {
     "open": "会話",

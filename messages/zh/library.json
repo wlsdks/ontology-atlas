@@ -825,7 +825,7 @@
     "showPages": "显示 {count} 个 Wiki 页面",
     "showSources": "显示 {count} 份来源",
     "reading": "正在读取来源 <count> · {read, number}/{total, number}</count>",
-    "capped": "仅读取前 {count, number} 个"
+    "capped": "部分来源因数量或大小超出上限，未搜索"
   },
   "conversation": {
     "open": "对话",

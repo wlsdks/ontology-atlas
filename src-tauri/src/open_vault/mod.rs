@@ -4,8 +4,8 @@
 //!
 //! A window's open lasts until it sends a snapshot asking for a new open, reloads or closes;
 //! any of these cancels every job of the open it replaces. A layout request carries its own input
-//! and is numbered per window, not per open (`layout.rs`): only a reload or a closed window
-//! forgets those numbers.
+//! and is numbered per window, not per open (`layout.rs`): only a reload or a closed window forgets
+//! that number.
 //!
 //! Known limit: a layout request the old page sent just before a reload, arriving after it, starts
 //! the new page's numbering at its own number, and the new page's lower numbers are refused as
@@ -44,8 +44,8 @@ struct OpenFolder {
 pub(crate) struct OpenVaults {
     by_window: Mutex<HashMap<String, OpenFolder>>,
     last_open_id: Mutex<u32>,
-    /// Each window's newest layout request number.
-    layouts_by_window: Mutex<HashMap<String, Arc<RequestRegistry>>>,
+    /// Each window's newest layout number.
+    numbered_by_window: Mutex<HashMap<String, Arc<RequestRegistry>>>,
 }
 
 impl OpenVaults {
@@ -129,7 +129,7 @@ impl OpenVaults {
         number: u32,
     ) -> Result<Cancellation, OpenVaultError> {
         let registry = Arc::clone(
-            self.layouts_by_window
+            self.numbered_by_window
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .entry(window.to_string())
@@ -147,8 +147,8 @@ impl OpenVaults {
             .map(|open| Arc::clone(&open.snapshot))
     }
 
-    /// Ends the window's open and forgets its layout numbers: a reload or a closed window has
-    /// nobody left to answer, and a reloaded page numbers its layouts from 1 again.
+    /// Ends the window's open and forgets its layout number: a reload or a closed
+    /// window has nobody left to answer, and a reloaded page numbers its requests from 1 again.
     pub(crate) fn forget_window(&self, window: &str) {
         let removed = self
             .by_window
@@ -158,19 +158,20 @@ impl OpenVaults {
         if let Some(removed) = removed {
             removed.requests.close();
         }
-        let layouts = self
-            .layouts_by_window
+        let numbered = self
+            .numbered_by_window
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(window);
-        if let Some(layouts) = layouts {
-            layouts.close();
+        if let Some(numbered) = numbered {
+            numbered.close();
         }
     }
 }
 
-/// Takes one revision's graph from the WebView as the bytes `snapshot.rs` reads and answers
-/// with the identity it is now known by. Decoding runs on the read pool.
+/// Takes one revision's names from the WebView as the bytes `snapshot.rs` reads and answers with
+/// the identity it is now known by. Decoding runs on the read pool; a body over
+/// `SNAPSHOT_BYTES_MAX` is refused as `snapshot-malformed` before it is read.
 #[tauri::command]
 pub(crate) async fn open_vault_snapshot(
     webview: tauri::Webview,
@@ -184,7 +185,7 @@ pub(crate) async fn open_vault_snapshot(
     let message = run_on(Pool::Read, move || decode_snapshot(&body)).await?;
     let identity = state.accept_snapshot(webview.label(), message)?;
     if let Some(snapshot) = state.snapshot_of(webview.label()) {
-        search::prepare_name_index(snapshot);
+        search::prepare_names(snapshot);
     }
     Ok(identity)
 }

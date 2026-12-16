@@ -1,4 +1,5 @@
 import {
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -8,7 +9,7 @@ import {
 import { ChevronDown, CornerUpRight, Search } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import {
-  filterTreeByQuery,
+  filterTreeByMatches,
   type DomainCensusRow,
   type OntologyTreeNode,
 } from "@/entities/knowledge-graph";
@@ -22,6 +23,8 @@ import {
   resolveActiveRowId,
   sidewaysRowId,
 } from "../lib/roving-tabindex";
+import { useConceptNameFilter } from "../model/use-concept-name-filter";
+import { IndexSearchSlot } from "./IndexSearchSlot";
 import { TopologyIndexTreeRow } from "./TopologyIndexTreeRow";
 import { fieldClass } from '@/shared/ui/control-class';
 
@@ -96,12 +99,15 @@ export function TopologyRealmLedger({
     () => new Set(childRoots.map((child) => child.node.id)),
   );
   const [boundaryOpen, setBoundaryOpen] = useState(false);
-  const trimmedQuery = query.trim();
-  const isFiltering = trimmedQuery.length > 0;
+  const isFiltering = query.trim().length > 0;
+  const search = useConceptNameFilter(query);
+  // Until a search is answered, and after it fails, the tree is the list without a search.
+  const matches = isFiltering && search.held?.status === "answered" ? search.held.value : null;
+  const isFiltered = matches !== null;
 
   const visibleRoots = useMemo(
-    () => (isFiltering ? filterTreeByQuery(childRoots, trimmedQuery) : childRoots),
-    [childRoots, isFiltering, trimmedQuery],
+    () => (matches ? filterTreeByMatches(childRoots, matches.ids) : childRoots),
+    [childRoots, matches],
   );
 
   const toggleOpen = (nodeId: string) => {
@@ -112,7 +118,7 @@ export function TopologyRealmLedger({
       return next;
     });
   };
-  const isOpen = (nodeId: string) => isFiltering || openIds.has(nodeId);
+  const isOpen = (nodeId: string) => isFiltered || openIds.has(nodeId);
 
   // The same roving tabindex contract as the INDEX tree (same widget, same tree pattern).
   const treeRef = useRef<HTMLElement>(null);
@@ -120,7 +126,7 @@ export function TopologyRealmLedger({
   const orderedRowIds = useMemo(
     () => flattenVisibleRowIds(visibleRoots, isOpen),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visibleRoots, openIds, isFiltering],
+    [visibleRoots, openIds, isFiltered],
   );
   const resolvedActiveRowId = resolveActiveRowId(orderedRowIds, activeRowId, selectedId);
 
@@ -130,6 +136,17 @@ export function TopologyRealmLedger({
       if (htmlElement.dataset.indexRow === nodeId) htmlElement.focus();
     });
   };
+
+  // A row that leaves the tree while it holds focus hands focus to the tree's entry row.
+  const treeHeldFocusRef = useRef(false);
+  useLayoutEffect(() => {
+    const tree = treeRef.current;
+    if (!tree || !treeHeldFocusRef.current || tree.contains(document.activeElement)) return;
+    if (document.activeElement !== document.body || !resolvedActiveRowId) return;
+    tree.querySelectorAll<HTMLElement>("[data-index-row]").forEach((row) => {
+      if (row.dataset.indexRow === resolvedActiveRowId) row.focus();
+    });
+  }, [visibleRoots, resolvedActiveRowId]);
 
   const handleTreeKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     const key = event.key;
@@ -145,6 +162,7 @@ export function TopologyRealmLedger({
   };
 
   const handleTreeFocus = (event: ReactFocusEvent<HTMLElement>) => {
+    treeHeldFocusRef.current = true;
     const rowElement = (event.target as HTMLElement).closest?.("[data-index-row]") as HTMLElement | null;
     const id = rowElement?.dataset.indexRow;
     if (id && id !== activeRowId) setActiveRowId(id);
@@ -228,13 +246,24 @@ export function TopologyRealmLedger({
         />
       </div>
 
+      {isFiltering ? (
+        <IndexSearchSlot search={search} countText={null} nothingMatched={visibleRoots.length === 0} emptyLabel={labels.emptyHint} />
+      ) : null}
+
       <nav
         ref={treeRef}
         role="tree"
         aria-label={labels.label}
         data-testid="topology-realm-tree"
+        data-answered-query={matches?.query}
+        aria-busy={search.behind}
         onKeyDown={handleTreeKeyDown}
         onFocusCapture={handleTreeFocus}
+        onBlurCapture={(event) => {
+          // A removed row loses focus to nothing (`relatedTarget` null) and keeps the hand-over armed.
+          const next = event.relatedTarget as Node | null;
+          if (next && !event.currentTarget.contains(next)) treeHeldFocusRef.current = false;
+        }}
         className="min-h-0 flex-1 space-y-px overflow-y-auto"
       >
         {visibleRoots.length === 0 ? (
@@ -256,7 +285,7 @@ export function TopologyRealmLedger({
               activeRowId={resolvedActiveRowId}
               changedSlugs={changedSlugs}
               domainCensus={domainCensus}
-              query={trimmedQuery || undefined}
+              query={matches?.query}
               labels={{
                 capabilitiesShort: labels.capabilitiesShort,
                 elementsShort: labels.elementsShort,

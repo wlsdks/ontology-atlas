@@ -80,6 +80,8 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'organization/hand.rs', fn: 'organization_add_reading', because: 'reads the organization folder and the sources it cites, then writes three files' },
   { file: 'organization/hand.rs', fn: 'organization_set_target', because: 'reads the organization folder and the sources it cites, then writes three files' },
   { file: 'organization/hand.rs', fn: 'organization_undo_hand_write', because: 'reads and rewrites or removes the files of a hand write' },
+  { file: 'source_search.rs', fn: 'search_source_units', because: 'reads and folds up to 200 sources of 20 MiB in all' },
+  { file: 'source_search.rs', fn: 'close_source_search', because: 'frees up to 64 MiB of kept text' },
   { file: 'source_text.rs', fn: 'read_source_units', because: 'reads and unpacks a source up to 100 MiB' },
   { file: 'source_text.rs', fn: 'read_source_passage', because: 'reads and unpacks a source up to 100 MiB' },
   { file: 'source_text.rs', fn: 'read_source_outline', because: 'reads and unpacks a source up to 100 MiB' },
@@ -129,6 +131,11 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'library/reveal.rs', fn: 'reveal_vault_file', because: 'waits on the file manager, over D-Bus on Linux' },
   { file: 'vault/location.rs', fn: 'open_vault_in_finder', because: 'waits on the file manager, over D-Bus on Linux' },
   { file: 'open_vault/layout.rs', fn: 'open_vault_layout', because: 'lays out up to 11,000 concepts, 0.35 s measured at 20,000 files' },
+  { file: 'open_vault/mod.rs', fn: 'open_vault_snapshot', because: 'decodes a snapshot body of up to 32 MiB' },
+  { file: 'open_vault/search.rs', fn: 'open_vault_search', because: 'ranks every concept of the open folder' },
+  { file: 'open_vault/search.rs', fn: 'open_vault_name_filter', because: 'matches every concept or document of the open folder' },
+  { file: 'open_vault/search.rs', fn: 'open_vault_similar_title', because: 'compares the title with every concept of its kind' },
+  { file: 'open_vault/search.rs', fn: 'open_vault_rank_projects', because: 'scores every project of the open folder' },
   { file: 'app_shell/app_log.rs', fn: 'reveal_app_log_dir', because: 'waits on the file manager, over D-Bus on Linux' },
 ];
 

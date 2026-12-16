@@ -1,7 +1,7 @@
-// Answers the app's source-text commands and its map analysis record read in a faked app runtime
-// from the code the app runs: one `site-data serve` process per Node process (a Playwright worker,
+// Answers the app's source-text commands, its source search and its map analysis record read in a
+// faked app runtime from the code the app runs: one `site-data serve` process per Node process (a Playwright worker,
 // a `pnpm ui:look` audit), started on the first question and ended when this process ends. No
-// reader is written here.
+// reader is written here. The name searches (`search-program.mjs`) ask the same process.
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,8 +11,9 @@ import { siteDataProgramPath, siteDataRefusal } from "../../packaging/build-site
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 /**
- * A native command and its arguments, with the file itself instead of the folder it is in.
- * @typedef {{ command: string, relativePath: string, anchor?: string, mtimeMs: number, content: string | number[] }} SourceTextRequest
+ * A native command and its arguments, with the file itself instead of the folder it is in; the source
+ * search is asked one file at a time.
+ * @typedef {{ command: string, relativePath: string, anchor?: string, needle?: string, mtimeMs: number, content: string | number[] }} SourceTextRequest
  * `ok` is the command's reply and `error` the string it fails with.
  * @typedef {{ ok: unknown } | { error: string }} SourceTextAnswer
  */
@@ -24,7 +25,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
  */
 export function startSourceTextProgram(root) {
   const refusal = siteDataRefusal(root);
-  if (refusal) throw new Error(`The faked app reads a source's text with the app's Rust code, and ${refusal}`);
+  if (refusal) throw new Error(`The faked app reads sources and searches names with the app's Rust code, and ${refusal}`);
   const child = spawn(siteDataProgramPath(root), ["serve"], { stdio: ["pipe", "pipe", "inherit"] });
   const waiting = [];
   let ended = null;
@@ -55,13 +56,18 @@ export function startSourceTextProgram(root) {
   });
 
   return {
-    /** @param {SourceTextRequest} request @returns {Promise<SourceTextAnswer>} */
+    /**
+     * One question, written as its line; `content`, when it has any, travels as base64 `bytes`.
+     * @param {SourceTextRequest | { command: string, [field: string]: unknown }} request
+     * @returns {Promise<SourceTextAnswer>}
+     */
     ask({ content, ...request }) {
       if (ended) return Promise.reject(ended);
+      const line = content === undefined ? request : { ...request, bytes: Buffer.from(content).toString("base64") };
       child.stdout.ref();
       return new Promise((resolve, reject) => {
         waiting.push({ resolve, reject });
-        child.stdin.write(`${JSON.stringify({ ...request, bytes: Buffer.from(content).toString("base64") })}\n`);
+        child.stdin.write(`${JSON.stringify(line)}\n`);
       });
     },
     /** Resolves once the program has ended. */
@@ -77,14 +83,19 @@ export function startSourceTextProgram(root) {
 
 let program = null;
 
-/** @param {SourceTextRequest} request */
-async function readSourceText(request) {
+/**
+ * Asks the one program of this Node process, starting it on the first question.
+ * @param {SourceTextRequest | { command: string, [field: string]: unknown }} request
+ * @returns {Promise<SourceTextAnswer>}
+ */
+export async function askServeProgram(request) {
   try {
     program ??= startSourceTextProgram(ROOT);
     return await program.ask(request);
   } catch (error) {
-    // The screen under test would show this as a file it cannot read and the spec would time out on
-    // something else, so it is thrown here as well: the test, or the look, fails with this sentence.
+    // The screen under test would show this as a file it cannot read or a search that failed, and the
+    // spec would time out on something else, so it is thrown here as well: the test, or the look,
+    // fails with this sentence.
     queueMicrotask(() => {
       throw error;
     });
@@ -102,5 +113,5 @@ const served = new WeakSet();
 export async function serveSourceText(page) {
   if (served.has(page)) return;
   served.add(page);
-  await page.exposeFunction("__readSourceText", readSourceText);
+  await page.exposeFunction("__readSourceText", askServeProgram);
 }

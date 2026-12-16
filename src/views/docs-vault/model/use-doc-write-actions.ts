@@ -11,10 +11,19 @@ import {
   deriveDocumentDetail,
   planKindChangeReferrers,
   type FrontmatterUpdateValue,
+  type VaultDoc,
 } from '@/entities/docs-vault';
+import {
+  useOntologyInsight,
+  useOpenVaultRevisionState,
+  type OpenVaultRevision,
+} from '@/features/vault-ontology';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
-import { findSimilarNodeByTitle, type SimilarNodeMatch } from '@/shared/lib/search-match/similar-node-title';
+import { askOnSnapshot } from '@/shared/lib/open-vault/ask-on-snapshot';
+import { replyIsCurrent } from '@/shared/lib/open-vault/reply-is-current';
+import { nextRequestNumber } from '@/shared/lib/open-vault/request-number';
+import { findSimilarOpenVaultTitle } from '@/shared/lib/open-vault/tauri-open-vault';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { useToast } from '@/shared/ui';
@@ -54,6 +63,38 @@ export interface DocFrontmatterPatch {
 }
 
 const REFERRER_NAMES_SHOWN = 3;
+
+/** How long Create waits for the near-title check before it writes without it. */
+export const NEAR_TITLE_WAIT_MS = 400;
+
+/** An existing document whose concept has a title equal or close to the new one. */
+export interface SimilarDocMatch {
+  slug: string;
+  title: string;
+}
+
+/**
+ * The concept of `kind` Rust finds equal or close to `title`, if it answers within `waitMs`. The
+ * hint is advisory: a failure, a refused snapshot or a late reply is no match, and creating proceeds.
+ */
+function similarDocumentWithin(
+  revision: OpenVaultRevision | null,
+  title: string,
+  kind: NewDocKind,
+  waitMs: number,
+): Promise<VaultDoc | null> {
+  if (!revision) return Promise.resolve(null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), waitMs);
+  });
+  const asked = askOnSnapshot(revision, async (identity) => {
+    const request = nextRequestNumber('similar-title');
+    const reply = await findSimilarOpenVaultTitle({ stamp: { ...identity, request }, list: 'documents', title, kind });
+    return replyIsCurrent(identity, request, reply.stamp) && reply.found ? (revision.documents[reply.found.position] ?? null) : null;
+  }).catch(() => null);
+  return Promise.race([asked, late]).finally(() => clearTimeout(timer));
+}
 
 // An updater can run during render, so the write goes to a microtask.
 function storeSlugListSoon(storageKey: string, slugs: readonly string[]): void {
@@ -109,6 +150,8 @@ export function useDocWriteActions({
   const { recentKey, rememberRecent, setRecentSlugs, setPinnedSlugs, stored } = src;
   const { canEditCurrent } = access;
   const localVault = useLocalVault('fileHandles');
+  const revisionState = useOpenVaultRevisionState(useOntologyInsight().insight);
+  const searchRevision = revisionState.status === 'acknowledged' ? revisionState.revision : null;
   const referrerListName = useReferrerListName();
   const t = useTranslations('docsVault');
   const locale = useLocale();
@@ -254,7 +297,7 @@ export function useDocWriteActions({
   const [pendingSimilarDoc, setPendingSimilarDoc] = useState<{
     slug: string;
     markdown: string;
-    match: SimilarNodeMatch;
+    match: SimilarDocMatch;
   } | null>(null);
   const commitCreateDoc = useCallback(
     async (slug: string, markdown: string) => {
@@ -276,14 +319,10 @@ export function useDocWriteActions({
       if (manifest.docs.some((d) => d.slug === slug)) {
         return t('dialog.renameAlreadyExists', { slug });
       }
-      const candidates = manifest.docs.map((d) => ({
-        slug: d.slug,
-        title: d.title,
-        kind: String((d.frontmatter as Record<string, unknown> | undefined)?.kind ?? ''),
-      }));
-      const match = findSimilarNodeByTitle(title, kind, candidates);
-      if (match) {
-        setPendingSimilarDoc({ slug, markdown, match });
+      const similar = await similarDocumentWithin(searchRevision, title, kind, NEAR_TITLE_WAIT_MS);
+      const similarDoc = similar ? manifest.docs.find((d) => d.slug === similar.slug) : undefined;
+      if (similarDoc) {
+        setPendingSimilarDoc({ slug, markdown, match: { slug: similarDoc.slug, title: similarDoc.title } });
         return;
       }
       try {
@@ -293,7 +332,7 @@ export function useDocWriteActions({
       }
       return undefined;
     },
-    [manifest, commitCreateDoc, createFailedText, t],
+    [manifest, commitCreateDoc, createFailedText, t, searchRevision],
   );
   const openPendingSimilarDoc = useCallback(() => {
     if (!pendingSimilarDoc) return;

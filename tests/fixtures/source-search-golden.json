@@ -1,0 +1,1071 @@
+{
+ "recordedFrom": "useSourceSearch (src/views/library/lib/sources/use-source-search.ts) at e91d4287c7, which lower-cased and matched in the WebView, over the units site-data serve read from these files, on 2026-12-16",
+ "files": [
+  {
+   "path": "sources/회의록-2026.txt",
+   "base64": "IyDsoJXsgrAg7ZqM7J2Y66GdCgrsubTrk5wg7KCV7IKw7J2AIFQrMiDsmIHsl4XsnbwuCuqzhOyijOydtOyytOuKlCDri7nsnbwg7KCV7IKwLCBGZWVzIOuzhOuPhC4KCuqysOyglTog7KCV7IKwIOyjvOq4sOulvCDsnKDsp4DtlZzri6QuCg=="
+  },
+  {
+   "path": "sources/Fees.csv",
+   "base64": "TWV0aG9kLFJlZ2lvbixOb3RlCkNhcmRfRG9tZXN0aWMsS1IsVCsyCmJhbmtfdHJhbnNmZXIsS1IsIlNhbWUgRGF5CndoZW4gRkVFUyBjbGVhciIKd2lyZSxVUywiIiJRdW90ZWQiIiBmZWVzIgo="
+  },
+  {
+   "path": "sources/case.txt",
+   "base64": "xLBzdGFuYnVsIG9maXNpOiDEsE1aQSB2ZSDEscWfxLFrDQrOn86Uzp/OoyDOo86RzqMsIM6RzqMuIM6jIM6jzpnOk86czpENClN0cmHDn2UgU1RSQVNTRSDhup4gw58NCsOcQkVSV0VJU1VORyDDvGJlciDDhHJnZXINCsi6IGJhciBhbmQg4rGlIGJhcg0KMjczIEsgaXMgbm90IDI3MyBLOyDDhSBpcyBub3Qgw4UNCseFIMeGIMeEDQrvvKHvvKLvvKMg772B772C772DDQrtlZzquIAgTkZEOiDhhIzhhaXhhrzhhInhhaHhhqsNCu2VnOq4gCBORkM6IOygleyCsA0KRW1vamkg8J+YgCBGZWVzIPCfmIANCtCf0KDQmNCS0JXQoiwg0JzQuNGADQrhjqAg6q2wIOGykCDhg5Ag8JCQgPCQkKgg6p6zDQpmZWVzIEZFRVMgRmVlcyBmRWVT"
+  },
+  {
+   "path": "sources/README.MD",
+   "base64": "IyBSZWFkIG1lCgpGZWVzIGFyZSBpbiB0aGUgQ1NWLgo="
+  },
+  {
+   "path": "sources/notes.md",
+   "base64": "RmVlcyBpbiBhIE1hcmtkb3duIG5vdGUsIHdoaWNoIHRoZSB2YXVsdCBpbmRleCBzZWFyY2hlcy4K"
+  },
+  {
+   "path": "sources/page.html",
+   "base64": "PGh0bWw+PHNjcmlwdD52YXIgZmVlcyA9IDE8L3NjcmlwdD48aDE+RmVlcyAmYW1wOyBUZXJtczwvaDE+PHA+7KCV7IKwIOyjvOq4sCBUKzI8L3A+PC9odG1sPg=="
+  },
+  {
+   "path": "sources/plan.docx",
+   "base64": "UEsDBBQAAAAIAAAAAACdBla6NAEAAAgDAAARAAAAd29yZC9kb2N1bWVudC54bWzNksFOAyEQhl9lwtmWtgdjNt1temk8mlQfgLLTshFmENiu+/bCbtSLejAevPyEMHz88zPb3auzcMUQO6ZarJcrAUia244utXh6PCzuBMSkqFWWCWsxYhS7ZjtULeveISXIAIrVUAuTkq+kjNqgU3HJHimfnTk4lfI2XOTAofWBNcaY+c7KzWp1K53qSBTkiduxrL5IKDLRq+iVzk/7gBHDFUWzB+KEcMIMR1A0gkFVLINKoKxdbmW+2xQNk/oPrH+YwP6YRoswVFdla3E/314LOVfPNbOD5qhzJ98Df/J56EJMEAvg7y3B5nem9tBT99KjHYGUwxYi6pR/H5LJ6bk+O35G9GCqyfhi81/SPKJmauc4b2AwnTbg1FhmAU4cAg+5BYTzFLoibTh8ZV2+D5r8HOLmDVBLAQIUABQAAAAIAAAAAACdBla6NAEAAAgDAAARAAAAAAAAAAAAAAAAAAAAAAB3b3JkL2RvY3VtZW50LnhtbFBLBQYAAAAAAQABAD8AAABjAQAAAAA="
+  },
+  {
+   "path": "sources/rates.xlsx",
+   "base64": "UEsDBBQAAAAIAAAAAAAEwmIgVwAAAIsAAAAPAAAAeGwvd29ya2Jvb2sueG1ssynPL8pOys/PtrMpzkhNLSmG0gp5ibmptkqBpYlFJalFOZVKCmBhzxRbJUMlhSKrTCCjyDPFUEkfVUNQamJxfp5Ccn5KajGSHiMkPUYgPfow2/ThDgAAUEsDBBQAAAAIAAAAAAD5YEMNRgAAAI8AAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHOzCUrNSSzJzM8rzsgsKLazQeYqeKbYKhV5phgqKYQkFqWnltgqlecXZRdnpKaWFOuDKUO9itwcJX3s+oxw6zOC6dNHtR8AUEsDBBQAAAAIAAAAAABTRZhzMQAAAEEAAAAUAAAAeGwvc2hhcmVkU3RyaW5ncy54bWyzKS4usbMpzrSzKbErLE0sKkktstEHiuiDhCDCKZnFBaUlqcXx+QWpeakpCGl9kF4AUEsDBBQAAAAIAAAAAAClotz/mgAAAGcBAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sfZBbCsMgEEW3EvwvRg0lH5OBPjZQuoIQhEpLAipm+x2lTCKl/VLnco+HgXXxz/CwNiKU4zrGEcEva+MHoQTClC8nJZo4iEDvhC3IhCCnT3beZ4ozSQwGaQbpAnLzy832Hj3NXUCIqFt9PNyoTiIyjzZ+LifslGZ2cbr8QtWMysOwh/nrQV99e+RyQtP37FGxOyHJerdEue32DVBLAwQUAAAACAAAAAAAcopb1IYAAAAhAQAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQyLnhtbLMpzy/KLs5ITS2xswFTLokliXY2RfnlCkW2SoZKdjbJIIajoZJCia1SZl5OZl5qcEkRUDyz2M6mxK4oNbE4Py8+OT8l1UYfaIY+SFg/GarNCZe23NTEvMy8dFQt+kBb4VYbwa02wmGGoYGeCTY7can3L8lILVJIK0osTcFmrz6S9/URoQIAUEsBAhQAFAAAAAgAAAAAAATCYiBXAAAAiwAAAA8AAAAAAAAAAAAAAAAAAAAAAHhsL3dvcmtib29rLnhtbFBLAQIUABQAAAAIAAAAAAD5YEMNRgAAAI8AAAAaAAAAAAAAAAAAAAAAAIQAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUABQAAAAIAAAAAABTRZhzMQAAAEEAAAAUAAAAAAAAAAAAAAAAAAIBAAB4bC9zaGFyZWRTdHJpbmdzLnhtbFBLAQIUABQAAAAIAAAAAAClotz/mgAAAGcBAAAYAAAAAAAAAAAAAAAAAGUBAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWxQSwECFAAUAAAACAAAAAAAcopb1IYAAAAhAQAAGAAAAAAAAAAAAAAAAAA1AgAAeGwvd29ya3NoZWV0cy9zaGVldDIueG1sUEsFBgAAAAAFAAUAUwEAAPECAAAAAA=="
+  },
+  {
+   "path": "sources/broken.docx",
+   "base64": "bm90IGEgWklQIGZpbGUsIG9ubHkgaXRzIG5hbWUgYW5kIEZlZXM="
+  },
+  {
+   "path": "sources/scan.pdf",
+   "base64": "JVBERi0xLjcgRmVlcw=="
+  },
+  {
+   "path": "sources/quiet.log",
+   "base64": "bm90aGluZyB0byBzZWUKaGVyZSBlaXRoZXIK"
+  },
+  {
+   "path": "sources/blank.txt",
+   "base64": "CiAK"
+  },
+  {
+   "path": "sources/힣-ledger.csv",
+   "bytes": 20971521
+  },
+  {
+   "path": "sources/힣힣-after.txt",
+   "base64": "RmVlcyBhZnRlciB0aGUgbGltaXQgYXJlIG5vdCByZWFkLgo="
+  }
+ ],
+ "listed": "The sizes the folder listing gave. 힣-ledger.csv is one byte past the 20 MiB a search may read, so neither it nor the file after it was read.",
+ "read": [
+  "sources/Fees.csv",
+  "sources/README.MD",
+  "sources/blank.txt",
+  "sources/broken.docx",
+  "sources/case.txt",
+  "sources/page.html",
+  "sources/plan.docx",
+  "sources/quiet.log",
+  "sources/rates.xlsx",
+  "sources/scan.pdf",
+  "sources/회의록-2026.txt"
+ ],
+ "capped": true,
+ "queries": [
+  {
+   "typed": "정산",
+   "needle": "정산",
+   "passageCount": 6,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l10",
+     "label": {
+      "kind": "line",
+      "number": 10
+     },
+     "text": "한글 NFC: 정산",
+     "matches": 1
+    },
+    {
+     "path": "sources/page.html",
+     "anchor": "l2",
+     "label": {
+      "kind": "line",
+      "number": 2
+     },
+     "text": "정산 주기 T+2",
+     "matches": 1
+    },
+    {
+     "path": "sources/회의록-2026.txt",
+     "anchor": "l1",
+     "label": {
+      "kind": "line",
+      "number": 1
+     },
+     "text": "# 정산 회의록",
+     "matches": 4
+    }
+   ]
+  },
+  {
+   "typed": "회의",
+   "needle": "회의",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/회의록-2026.txt",
+     "anchor": "l1",
+     "label": {
+      "kind": "line",
+      "number": 1
+     },
+     "text": "# 정산 회의록",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "Fees",
+   "needle": "fees",
+   "passageCount": 7,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l11",
+     "label": {
+      "kind": "line",
+      "number": 11
+     },
+     "text": "Emoji 😀 Fees 😀",
+     "matches": 2
+    },
+    {
+     "path": "sources/Fees.csv",
+     "anchor": "r3",
+     "label": {
+      "kind": "record",
+      "number": 3
+     },
+     "text": "bank_transfer,KR,\"Same Day\nwhen FEES clear\"",
+     "matches": 2
+    },
+    {
+     "path": "sources/page.html",
+     "anchor": "l1",
+     "label": {
+      "kind": "line",
+      "number": 1
+     },
+     "text": "Fees & Terms",
+     "matches": 1
+    },
+    {
+     "path": "sources/README.MD",
+     "anchor": "l3",
+     "label": {
+      "kind": "line",
+      "number": 3
+     },
+     "text": "Fees are in the CSV.",
+     "matches": 1
+    },
+    {
+     "path": "sources/회의록-2026.txt",
+     "anchor": "l4",
+     "label": {
+      "kind": "line",
+      "number": 4
+     },
+     "text": "계좌이체는 당일 정산, Fees 별도.",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "FEES",
+   "needle": "fees",
+   "passageCount": 7,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l11",
+     "label": {
+      "kind": "line",
+      "number": 11
+     },
+     "text": "Emoji 😀 Fees 😀",
+     "matches": 2
+    },
+    {
+     "path": "sources/Fees.csv",
+     "anchor": "r3",
+     "label": {
+      "kind": "record",
+      "number": 3
+     },
+     "text": "bank_transfer,KR,\"Same Day\nwhen FEES clear\"",
+     "matches": 2
+    },
+    {
+     "path": "sources/page.html",
+     "anchor": "l1",
+     "label": {
+      "kind": "line",
+      "number": 1
+     },
+     "text": "Fees & Terms",
+     "matches": 1
+    },
+    {
+     "path": "sources/README.MD",
+     "anchor": "l3",
+     "label": {
+      "kind": "line",
+      "number": 3
+     },
+     "text": "Fees are in the CSV.",
+     "matches": 1
+    },
+    {
+     "path": "sources/회의록-2026.txt",
+     "anchor": "l4",
+     "label": {
+      "kind": "line",
+      "number": 4
+     },
+     "text": "계좌이체는 당일 정산, Fees 별도.",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": " t+2 ",
+   "needle": "t+2",
+   "passageCount": 3,
+   "hits": [
+    {
+     "path": "sources/Fees.csv",
+     "anchor": "r2",
+     "label": {
+      "kind": "record",
+      "number": 2
+     },
+     "text": "Card_Domestic,KR,T+2",
+     "matches": 1
+    },
+    {
+     "path": "sources/page.html",
+     "anchor": "l2",
+     "label": {
+      "kind": "line",
+      "number": 2
+     },
+     "text": "정산 주기 T+2",
+     "matches": 1
+    },
+    {
+     "path": "sources/회의록-2026.txt",
+     "anchor": "l3",
+     "label": {
+      "kind": "line",
+      "number": 3
+     },
+     "text": "카드 정산은 T+2 영업일.",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "T",
+   "needle": "t",
+   "passageCount": 19,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l1",
+     "label": {
+      "kind": "line",
+      "number": 1
+     },
+     "text": "İstanbul ofisi: İMZA ve ışık",
+     "matches": 3
+    },
+    {
+     "path": "sources/Fees.csv",
+     "anchor": "r1",
+     "label": {
+      "kind": "record",
+      "number": 1
+     },
+     "text": "Method,Region,Note",
+     "matches": 4
+    },
+    {
+     "path": "sources/page.html",
+     "anchor": "l1",
+     "label": {
+      "kind": "line",
+      "number": 1
+     },
+     "text": "Fees & Terms",
+     "matches": 2
+    },
+    {
+     "path": "sources/plan.docx",
+     "anchor": "p1",
+     "label": {
+      "kind": "unheaded"
+     },
+     "text": "A note before any heading at all.",
+     "matches": 4
+    },
+    {
+     "path": "sources/quiet.log",
+     "anchor": "l1",
+     "label": {
+      "kind": "line",
+      "number": 1
+     },
+     "text": "nothing to see",
+     "matches": 2
+    },
+    {
+     "path": "sources/rates.xlsx",
+     "anchor": "s1r1",
+     "label": {
+      "kind": "sheet-row",
+      "sheet": "Quarterly",
+      "row": 1
+     },
+     "text": "quarter | disputes_opened",
+     "matches": 2
+    },
+    {
+     "path": "sources/README.MD",
+     "anchor": "l3",
+     "label": {
+      "kind": "line",
+      "number": 3
+     },
+     "text": "Fees are in the CSV.",
+     "matches": 1
+    },
+    {
+     "path": "sources/회의록-2026.txt",
+     "anchor": "l3",
+     "label": {
+      "kind": "line",
+      "number": 3
+     },
+     "text": "카드 정산은 T+2 영업일.",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "é",
+   "needle": "é",
+   "passageCount": 0,
+   "hits": []
+  },
+  {
+   "typed": "İ",
+   "needle": "i̇",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l1",
+     "label": {
+      "kind": "line",
+      "number": 1
+     },
+     "text": "İstanbul ofisi: İMZA ve ışık",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "istanbul",
+   "needle": "istanbul",
+   "passageCount": 0,
+   "hits": []
+  },
+  {
+   "typed": "İstanbul",
+   "needle": "i̇stanbul",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l1",
+     "label": {
+      "kind": "line",
+      "number": 1
+     },
+     "text": "İstanbul ofisi: İMZA ve ışık",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "I",
+   "needle": "i",
+   "passageCount": 16,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l1",
+     "label": {
+      "kind": "line",
+      "number": 1
+     },
+     "text": "İstanbul ofisi: İMZA ve ışık",
+     "matches": 4
+    },
+    {
+     "path": "sources/Fees.csv",
+     "anchor": "r1",
+     "label": {
+      "kind": "record",
+      "number": 1
+     },
+     "text": "Method,Region,Note",
+     "matches": 3
+    },
+    {
+     "path": "sources/plan.docx",
+     "anchor": "p1",
+     "label": {
+      "kind": "unheaded"
+     },
+     "text": "A note before any heading at all.",
+     "matches": 4
+    },
+    {
+     "path": "sources/quiet.log",
+     "anchor": "l1",
+     "label": {
+      "kind": "line",
+      "number": 1
+     },
+     "text": "nothing to see",
+     "matches": 2
+    },
+    {
+     "path": "sources/rates.xlsx",
+     "anchor": "s1r1",
+     "label": {
+      "kind": "sheet-row",
+      "sheet": "Quarterly",
+      "row": 1
+     },
+     "text": "quarter | disputes_opened",
+     "matches": 2
+    },
+    {
+     "path": "sources/README.MD",
+     "anchor": "l3",
+     "label": {
+      "kind": "line",
+      "number": 3
+     },
+     "text": "Fees are in the CSV.",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "ΟΔΟΣ",
+   "needle": "οδος",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l2",
+     "label": {
+      "kind": "line",
+      "number": 2
+     },
+     "text": "ΟΔΟΣ ΣΑΣ, ΑΣ. Σ ΣΙΓΜΑ",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "οδοσ",
+   "needle": "οδοσ",
+   "passageCount": 0,
+   "hits": []
+  },
+  {
+   "typed": "σ",
+   "needle": "σ",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l2",
+     "label": {
+      "kind": "line",
+      "number": 2
+     },
+     "text": "ΟΔΟΣ ΣΑΣ, ΑΣ. Σ ΣΙΓΜΑ",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "Σ",
+   "needle": "σ",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l2",
+     "label": {
+      "kind": "line",
+      "number": 2
+     },
+     "text": "ΟΔΟΣ ΣΑΣ, ΑΣ. Σ ΣΙΓΜΑ",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "ς",
+   "needle": "ς",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l2",
+     "label": {
+      "kind": "line",
+      "number": 2
+     },
+     "text": "ΟΔΟΣ ΣΑΣ, ΑΣ. Σ ΣΙΓΜΑ",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "Σιγμα",
+   "needle": "σιγμα",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l2",
+     "label": {
+      "kind": "line",
+      "number": 2
+     },
+     "text": "ΟΔΟΣ ΣΑΣ, ΑΣ. Σ ΣΙΓΜΑ",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "ẞ",
+   "needle": "ß",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l3",
+     "label": {
+      "kind": "line",
+      "number": 3
+     },
+     "text": "Straße STRASSE ẞ ß",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "ß",
+   "needle": "ß",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l3",
+     "label": {
+      "kind": "line",
+      "number": 3
+     },
+     "text": "Straße STRASSE ẞ ß",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "strasse",
+   "needle": "strasse",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l3",
+     "label": {
+      "kind": "line",
+      "number": 3
+     },
+     "text": "Straße STRASSE ẞ ß",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "Ü",
+   "needle": "ü",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l4",
+     "label": {
+      "kind": "line",
+      "number": 4
+     },
+     "text": "ÜBERWEISUNG über Ärger",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "Ⱥ",
+   "needle": "ⱥ",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l5",
+     "label": {
+      "kind": "line",
+      "number": 5
+     },
+     "text": "Ⱥ bar and ⱥ bar",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "K",
+   "needle": "k",
+   "passageCount": 5,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l1",
+     "label": {
+      "kind": "line",
+      "number": 1
+     },
+     "text": "İstanbul ofisi: İMZA ve ışık",
+     "matches": 2
+    },
+    {
+     "path": "sources/Fees.csv",
+     "anchor": "r2",
+     "label": {
+      "kind": "record",
+      "number": 2
+     },
+     "text": "Card_Domestic,KR,T+2",
+     "matches": 2
+    },
+    {
+     "path": "sources/plan.docx",
+     "anchor": "h:scope-2",
+     "label": {
+      "kind": "heading",
+      "title": "Scope 2"
+     },
+     "text": "A uniquely named section that must keep h:scope-2.",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "K",
+   "needle": "k",
+   "passageCount": 5,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l1",
+     "label": {
+      "kind": "line",
+      "number": 1
+     },
+     "text": "İstanbul ofisi: İMZA ve ışık",
+     "matches": 2
+    },
+    {
+     "path": "sources/Fees.csv",
+     "anchor": "r2",
+     "label": {
+      "kind": "record",
+      "number": 2
+     },
+     "text": "Card_Domestic,KR,T+2",
+     "matches": 2
+    },
+    {
+     "path": "sources/plan.docx",
+     "anchor": "h:scope-2",
+     "label": {
+      "kind": "heading",
+      "title": "Scope 2"
+     },
+     "text": "A uniquely named section that must keep h:scope-2.",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "Å",
+   "needle": "å",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l6",
+     "label": {
+      "kind": "line",
+      "number": 6
+     },
+     "text": "273 K is not 273 K; Å is not Å",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "Å",
+   "needle": "å",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l6",
+     "label": {
+      "kind": "line",
+      "number": 6
+     },
+     "text": "273 K is not 273 K; Å is not Å",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "ǆ",
+   "needle": "ǆ",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l7",
+     "label": {
+      "kind": "line",
+      "number": 7
+     },
+     "text": "ǅ ǆ Ǆ",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "Ａ",
+   "needle": "ａ",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l8",
+     "label": {
+      "kind": "line",
+      "number": 8
+     },
+     "text": "ＡＢＣ ａｂｃ",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "정산",
+   "needle": "정산",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l9",
+     "label": {
+      "kind": "line",
+      "number": 9
+     },
+     "text": "한글 NFD: 정산",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "😀",
+   "needle": "😀",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l11",
+     "label": {
+      "kind": "line",
+      "number": 11
+     },
+     "text": "Emoji 😀 Fees 😀",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "привет",
+   "needle": "привет",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l12",
+     "label": {
+      "kind": "line",
+      "number": 12
+     },
+     "text": "ПРИВЕТ, Мир",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "Ꭰ",
+   "needle": "ꭰ",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l13",
+     "label": {
+      "kind": "line",
+      "number": 13
+     },
+     "text": "Ꭰ ꭰ Ა ა 𐐀𐐨 Ꭓ",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "ა",
+   "needle": "ა",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l13",
+     "label": {
+      "kind": "line",
+      "number": 13
+     },
+     "text": "Ꭰ ꭰ Ა ა 𐐀𐐨 Ꭓ",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "𐐨",
+   "needle": "𐐨",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l13",
+     "label": {
+      "kind": "line",
+      "number": 13
+     },
+     "text": "Ꭰ ꭰ Ა ა 𐐀𐐨 Ꭓ",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": ",",
+   "needle": ",",
+   "passageCount": 8,
+   "hits": [
+    {
+     "path": "sources/case.txt",
+     "anchor": "l2",
+     "label": {
+      "kind": "line",
+      "number": 2
+     },
+     "text": "ΟΔΟΣ ΣΑΣ, ΑΣ. Σ ΣΙΓΜΑ",
+     "matches": 2
+    },
+    {
+     "path": "sources/Fees.csv",
+     "anchor": "r1",
+     "label": {
+      "kind": "record",
+      "number": 1
+     },
+     "text": "Method,Region,Note",
+     "matches": 4
+    },
+    {
+     "path": "sources/plan.docx",
+     "anchor": "h:scope-3",
+     "label": {
+      "kind": "heading",
+      "title": "Scope"
+     },
+     "text": "Second scope, which may not borrow the first anchor.",
+     "matches": 1
+    },
+    {
+     "path": "sources/회의록-2026.txt",
+     "anchor": "l4",
+     "label": {
+      "kind": "line",
+      "number": 4
+     },
+     "text": "계좌이체는 당일 정산, Fees 별도.",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "\"",
+   "needle": "\"",
+   "passageCount": 2,
+   "hits": [
+    {
+     "path": "sources/Fees.csv",
+     "anchor": "r3",
+     "label": {
+      "kind": "record",
+      "number": 3
+     },
+     "text": "bank_transfer,KR,\"Same Day\nwhen FEES clear\"",
+     "matches": 2
+    }
+   ]
+  },
+  {
+   "typed": "\"same day\nwhen",
+   "needle": "\"same day\nwhen",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/Fees.csv",
+     "anchor": "r3",
+     "label": {
+      "kind": "record",
+      "number": 3
+     },
+     "text": "bank_transfer,KR,\"Same Day\nwhen FEES clear\"",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "2026",
+   "needle": "2026",
+   "passageCount": 2,
+   "hits": [
+    {
+     "path": "sources/rates.xlsx",
+     "anchor": "s1r2",
+     "label": {
+      "kind": "sheet-row",
+      "sheet": "Quarterly",
+      "row": 2
+     },
+     "text": "2026-Q1 | 412",
+     "matches": 2
+    }
+   ]
+  },
+  {
+   "typed": "no such words anywhere",
+   "needle": "no such words anywhere",
+   "passageCount": 0,
+   "hits": []
+  },
+  {
+   "typed": "scope",
+   "needle": "scope",
+   "passageCount": 6,
+   "hits": [
+    {
+     "path": "sources/plan.docx",
+     "anchor": "h:scope-1",
+     "label": {
+      "kind": "heading",
+      "title": "Scope"
+     },
+     "text": "Scope",
+     "matches": 6
+    }
+   ]
+  },
+  {
+   "typed": "card",
+   "needle": "card",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/Fees.csv",
+     "anchor": "r2",
+     "label": {
+      "kind": "record",
+      "number": 2
+     },
+     "text": "Card_Domestic,KR,T+2",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "quoted",
+   "needle": "quoted",
+   "passageCount": 1,
+   "hits": [
+    {
+     "path": "sources/Fees.csv",
+     "anchor": "r5",
+     "label": {
+      "kind": "record",
+      "number": 5
+     },
+     "text": "wire,US,\"\"\"Quoted\"\" fees\"",
+     "matches": 1
+    }
+   ]
+  },
+  {
+   "typed": "ÿ",
+   "needle": "ÿ",
+   "passageCount": 0,
+   "hits": []
+  },
+  {
+   "typed": "%PDF",
+   "needle": "%pdf",
+   "passageCount": 0,
+   "hits": []
+  }
+ ]
+}

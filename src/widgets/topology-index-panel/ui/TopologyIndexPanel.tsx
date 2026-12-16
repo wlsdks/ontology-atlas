@@ -1,6 +1,8 @@
 import {
   useId,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -12,9 +14,9 @@ import { Link } from '@/shared/ui/routing/link';
 import { controlClass, IconButton } from "@/shared/ui";
 import { TabBar } from "@/shared/ui/controls/tab-bar";
 import {
+  countMatchedTreeNodes,
+  filterTreeByMatches,
   filterTreeByNodeIds,
-  filterTreeByQuery,
-  countMatchingTreeNodes,
   type DomainCensusRow,
   type OntologyTreeBuildResult,
 } from "@/entities/knowledge-graph";
@@ -28,6 +30,8 @@ import {
   resolveActiveRowId,
   sidewaysRowId,
 } from "../lib/roving-tabindex";
+import { useConceptNameFilter } from "../model/use-concept-name-filter";
+import { IndexSearchSlot } from "./IndexSearchSlot";
 import type { IndexAddConcept } from "./TopologyIndexAddRow";
 import { type IndexAddLabels, TopologyIndexTreeRow } from "./TopologyIndexTreeRow";
 import { fieldClass } from '@/shared/ui/control-class';
@@ -159,7 +163,8 @@ export interface TopologyIndexPanelProps {
 
 /**
  * INDEX: the left panel floating over the topology map with `--topology-index-*` tokens; `TopologyIndexTab`
- * is its collapsed form. Search reuses `filterTreeByQuery` so ancestor-keeping cannot drift between surfaces.
+ * is its collapsed form. Rust answers which concepts a search matches (`useConceptNameFilter`), and the
+ * tree folds to them with `filterTreeByMatches`, as the realm ledger does.
  */
 export function TopologyIndexPanel({
   searchQuery,
@@ -244,23 +249,26 @@ export function TopologyIndexPanel({
     if (onLensChange) onLensChange(next);
     else setLensLocal(next);
   };
-  const trimmedQuery = query.trim();
-  const isFiltering = trimmedQuery.length > 0;
-  const lensActive = !isFiltering && lens === "recent" && recentChanges !== null;
+  const isFiltering = query.trim().length > 0;
+  const search = useConceptNameFilter(query);
+  // Until a search is answered, and after it fails, the tree is the list without a search.
+  const matches = isFiltering && search.held?.status === "answered" ? search.held.value : null;
+  const isSearchApplied = matches !== null;
+  const lensActive = !isSearchApplied && lens === "recent" && recentChanges !== null;
   const visibleRoots = useMemo(() => {
-    if (isFiltering) return filterTreeByQuery(treeResult.roots, trimmedQuery);
+    if (matches) return filterTreeByMatches(treeResult.roots, matches.ids);
     if (lensActive && recentChanges) return filterTreeByNodeIds(treeResult.roots, recentChanges.ids);
     return treeResult.roots;
-  }, [treeResult.roots, isFiltering, trimmedQuery, lensActive, recentChanges]);
+  }, [treeResult.roots, matches, lensActive, recentChanges]);
   const matchCount = useMemo(
-    () => isFiltering ? countMatchingTreeNodes(treeResult.roots, trimmedQuery) : 0,
-    [treeResult.roots, isFiltering, trimmedQuery],
+    () => (matches ? countMatchedTreeNodes(treeResult.roots, matches.ids) : 0),
+    [treeResult.roots, matches],
   );
 
   // Search and the lens show every narrowed row open; a toggle there would silently change the
   // open set the tree returns to.
   const toggleOpen = (nodeId: string) => {
-    if (isFiltering || lensActive) return;
+    if (isSearchApplied || lensActive) return;
     setTreeOpenState((current) => {
       const next = new Set(current.openIds);
       if (next.has(nodeId)) next.delete(nodeId);
@@ -268,7 +276,7 @@ export function TopologyIndexPanel({
       return { ...current, openIds: next };
     });
   };
-  const isOpen = (nodeId: string) => isFiltering || lensActive || openIds.has(nodeId);
+  const isOpen = (nodeId: string) => isSearchApplied || lensActive || openIds.has(nodeId);
 
   // Roving tabindex over the visible rows (the same `isOpen` as the auto-expansion); arrow keys are
   // handled on the tree container.
@@ -277,17 +285,26 @@ export function TopologyIndexPanel({
   const [activeRowId, setActiveRowId] = useState<string | null>(null);
   const orderedRowIds = useMemo(
     () => flattenVisibleRowIds(visibleRoots, isOpen),
-    // isOpen closes over openIds/isFiltering/lensActive — its sources are the deps.
+    // isOpen closes over openIds/isSearchApplied/lensActive — its sources are the deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visibleRoots, openIds, isFiltering, lensActive],
+    [visibleRoots, openIds, isSearchApplied, lensActive],
   );
   const selectionHolderId = useMemo(
     () => (selectedId ? closedAncestorHolding(visibleRoots, selectedId, isOpen) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visibleRoots, selectedId, openIds, isFiltering, lensActive],
+    [visibleRoots, selectedId, openIds, isSearchApplied, lensActive],
   );
   const resolvedActiveRowId = resolveActiveRowId(orderedRowIds, activeRowId, selectionHolderId ?? selectedId);
   const tabStopRowId = tabStopFor(resolvedActiveRowId);
+
+  // A row that leaves the tree while it holds focus hands focus to the tree's entry row.
+  const treeRef = useRef<HTMLDivElement | null>(null);
+  const treeHeldFocusRef = useRef(false);
+  useLayoutEffect(() => {
+    const tree = treeRef.current;
+    if (!tree || !treeHeldFocusRef.current || tree.contains(document.activeElement)) return;
+    if (document.activeElement === document.body && resolvedActiveRowId) focusRow(resolvedActiveRowId);
+  }, [visibleRoots, resolvedActiveRowId, focusRow]);
 
   const handleTreeKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     const key = event.key;
@@ -304,6 +321,7 @@ export function TopologyIndexPanel({
 
   // Align the active row to wherever focus lands, so the entry point is the row focused last.
   const handleTreeFocus = (event: ReactFocusEvent<HTMLElement>) => {
+    treeHeldFocusRef.current = true;
     const rowElement = (event.target as HTMLElement).closest?.("[data-index-row]") as HTMLElement | null;
     const id = rowElement?.dataset.indexRow;
     if (id && id !== activeRowId) setActiveRowId(id);
@@ -457,10 +475,13 @@ export function TopologyIndexPanel({
         />
       </div>
 
-      {isFiltering && matchCount > 0 ? (
-        <p role="status" className="mb-3 shrink-0 text-label leading-label text-[color:var(--map-panel-text-secondary)]">
-          {labels.searchMatches}: {matchCount}
-        </p>
+      {isFiltering ? (
+        <IndexSearchSlot
+          search={search}
+          countText={`${labels.searchMatches}: ${matchCount}`}
+          nothingMatched={visibleRoots.length === 0}
+          emptyLabel={labels.emptyHint}
+        />
       ) : null}
 
       {recentChanges ? (
@@ -521,11 +542,19 @@ export function TopologyIndexPanel({
         className="flex min-h-0 shrink flex-col"
       >
       <div
+        ref={treeRef}
         role="tree"
         aria-label={labels.label}
         data-testid="topology-index-tree"
+        data-answered-query={matches?.query}
+        aria-busy={search.behind}
         onKeyDown={handleTreeKeyDown}
         onFocusCapture={handleTreeFocus}
+        onBlurCapture={(event) => {
+          // A removed row loses focus to nothing (`relatedTarget` null) and keeps the hand-over armed.
+          const next = event.relatedTarget as Node | null;
+          if (next && !event.currentTarget.contains(next)) treeHeldFocusRef.current = false;
+        }}
         // min-h 24 keeps the tree from collapsing to 0 in a short window beside the first-run card.
         className="min-h-24 shrink overflow-y-auto"
         style={{
@@ -534,7 +563,7 @@ export function TopologyIndexPanel({
         }}
       >
         {visibleRoots.length === 0 ? (
-          <p role={isFiltering ? "status" : undefined} className="py-2 text-label text-[color:var(--map-panel-text-quaternary)]">
+          <p className="py-2 text-label text-[color:var(--map-panel-text-quaternary)]">
             {lensActive ? labels.recentEmptyHint : labels.emptyHint}
           </p>
         ) : (
@@ -560,9 +589,9 @@ export function TopologyIndexPanel({
                   agentAttributedNodeId={recentChanges?.agentAttributedNodeId ?? null}
                   domainCensus={domainCensus}
                   projectCount={projectCount}
-                  query={trimmedQuery || undefined}
+                  query={matches?.query}
                   labels={labels}
-                  onAddInGroup={isFiltering || lensActive ? undefined : onAddInGroup}
+                  onAddInGroup={isSearchApplied || lensActive ? undefined : onAddInGroup}
                   addLabels={labels.add}
                 />
               </div>
