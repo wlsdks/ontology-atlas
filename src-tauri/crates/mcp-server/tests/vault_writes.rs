@@ -555,3 +555,87 @@ fn a_patch_changes_only_top_level_keys_and_leaves_a_nested_key_of_the_same_name_
         );
     assert_eq!(written, expected);
 }
+
+fn capability(uid: &str, slug: &str, body: &str) -> String {
+    format!(
+        "---\nuid: {uid}\nslug: {slug}\nkind: capability\ntitle: X\ndomain: domains/d\n---\n\n{body}"
+    )
+}
+
+/// A delete and a merge answer with the whole body they removed, so `add_concepts` can put the node
+/// back; past the single-call body cap the answer says what it left out.
+#[test]
+fn a_delete_and_a_merge_give_back_the_whole_body_they_removed() {
+    let body = format!(
+        "First paragraph.\n\n## Includes\n\n- {}\n\n## Uncertainty\n\n- last line\n",
+        "long ".repeat(80)
+    );
+    let mut vault = Vault::start();
+    vault.plant(
+        "capabilities/a.md",
+        &capability(
+            "77777777-7777-4777-8777-777777777777",
+            "capabilities/a",
+            &body,
+        ),
+    );
+    vault.plant(
+        "capabilities/b.md",
+        &capability(
+            "88888888-8888-4888-8888-888888888888",
+            "capabilities/b",
+            &body,
+        ),
+    );
+    vault.plant(
+        "capabilities/c.md",
+        &capability(
+            "99999999-9999-4999-8999-999999999999",
+            "capabilities/c",
+            "c\n",
+        ),
+    );
+    let deleted = vault.call(
+        "delete_concept",
+        r#"{"slug":"capabilities/a","confirm":true}"#,
+    );
+    assert_eq!(deleted["ok"], true, "{deleted}");
+    // The body as `get_concepts` gives it: the text after the closing fence.
+    let read_body = format!("\n{body}");
+    assert_eq!(deleted["captured"]["body"], read_body.as_str());
+    assert_eq!(deleted["captured"]["bodyExcerpt"], "First paragraph.");
+    assert_eq!(deleted["captured"]["bodyInfo"]["truncated"], false);
+    for confirm in [false, true] {
+        let merged = vault.call(
+            "merge_concepts",
+            &format!(
+                r#"{{"fromSlug":"capabilities/b","intoSlug":"capabilities/c","confirm":{confirm}}}"#
+            ),
+        );
+        assert_eq!(
+            merged["capturedFrom"]["body"],
+            read_body.as_str(),
+            "{merged}"
+        );
+        assert_eq!(merged["capturedFrom"]["bodyExcerpt"], "First paragraph.");
+    }
+
+    let huge = "x".repeat(40_010);
+    vault.plant(
+        "capabilities/huge.md",
+        &capability(
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "capabilities/huge",
+            &huge,
+        ),
+    );
+    let deleted = vault.call(
+        "delete_concept",
+        r#"{"slug":"capabilities/huge","confirm":true}"#,
+    );
+    let captured = &deleted["captured"];
+    assert_eq!(captured["body"].as_str().map(str::len), Some(40_000));
+    assert_eq!(captured["bodyInfo"]["truncated"], true);
+    assert_eq!(captured["bodyInfo"]["omittedChars"], 11);
+    assert!(captured["bodyInfo"]["hint"].is_string(), "{captured}");
+}
