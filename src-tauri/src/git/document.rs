@@ -158,8 +158,8 @@ pub struct GitRestoreResult {
 struct DocumentIdentity {
     uid: Option<String>,
     slug: Option<String>,
-    /// Whether `merged_uids` lists a uid, which the vault resolves to this document.
-    merged_uids: bool,
+    /// The uids `merged_uids` lists as the graph resolves them to this document.
+    merged_uids: Vec<String>,
 }
 
 /// Read by the vault's own reader, so the guard sees what the vault reads: a key written twice
@@ -177,9 +177,7 @@ fn read_identity(raw: &str) -> DocumentIdentity {
     DocumentIdentity {
         uid: declared("uid"),
         slug: declared("slug"),
-        merged_uids: frontmatter
-            .list("merged_uids")
-            .is_some_and(|uids| !uids.is_empty()),
+        merged_uids: ontology_graph::merged_uids(frontmatter),
     }
 }
 
@@ -198,8 +196,14 @@ fn identity_difference(current: &DocumentIdentity, source: &DocumentIdentity) ->
             source.slug.as_deref().unwrap_or("(none)")
         ));
     }
-    if current.merged_uids && !source.merged_uids {
-        return Some("merged_uids would be dropped".into());
+    let dropped: Vec<&str> = current
+        .merged_uids
+        .iter()
+        .filter(|uid| !source.merged_uids.contains(uid))
+        .map(String::as_str)
+        .collect();
+    if !dropped.is_empty() {
+        return Some(format!("merged_uids would drop {}", dropped.join(", ")));
     }
     None
 }

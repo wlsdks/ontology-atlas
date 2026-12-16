@@ -87,7 +87,7 @@ fn identity_guard_names_the_field_that_would_change() {
     let pre_merge = "---\nuid: u-1111\nslug: domains/orders\n---\n";
     assert_eq!(
         identity_difference(&read_identity(now), &read_identity(pre_merge)).as_deref(),
-        Some("merged_uids would be dropped")
+        Some("merged_uids would drop u-2222")
     );
     assert_eq!(
         identity_difference(&read_identity("# a"), &read_identity("# b")),
@@ -117,6 +117,36 @@ fn a_uid_or_slug_written_as_a_number_or_a_boolean_is_no_declared_identity() {
     assert_eq!(
         read_identity("---\nuid: 7\nslug: false\n---\n"),
         DocumentIdentity::default()
+    );
+}
+
+/// The graph resolves every uid `merged_uids` lists, trimmed, to this document, so a restore may
+/// add merged uids but must keep each one the file lists now.
+#[test]
+fn a_restore_that_drops_any_merged_uid_is_refused() {
+    let now = "---\nuid: u-1\nmerged_uids: [m1, m2]\n---\n";
+    let swapped = "---\nuid: u-1\nmerged_uids: [zz]\n---\n";
+    assert_eq!(
+        identity_difference(&read_identity(now), &read_identity(swapped)).as_deref(),
+        Some("merged_uids would drop m1, m2")
+    );
+    let one_left = "---\nuid: u-1\nmerged_uids:\n  - \" m2 \"\n---\n";
+    assert_eq!(
+        identity_difference(&read_identity(now), &read_identity(one_left)).as_deref(),
+        Some("merged_uids would drop m1")
+    );
+    let more = "---\nuid: u-1\nmerged_uids: [m2, m3, \" m1 \"]\n---\n";
+    assert_eq!(
+        identity_difference(&read_identity(now), &read_identity(more)),
+        None
+    );
+    let blank = "---\nuid: u-1\nmerged_uids: [\" \"]\n---\n";
+    assert_eq!(
+        identity_difference(
+            &read_identity(blank),
+            &read_identity("---\nuid: u-1\n---\n")
+        ),
+        None
     );
 }
 
@@ -234,9 +264,7 @@ fn the_identity_guard_reads_what_the_vault_reader_reads_on_every_short_frontmatt
         DocumentIdentity {
             uid: scalar("uid"),
             slug: scalar("slug"),
-            merged_uids: frontmatter
-                .list("merged_uids")
-                .is_some_and(|uids| !uids.is_empty()),
+            merged_uids: ontology_graph::merged_uids(frontmatter),
         }
     };
     let mut bodies: Vec<Vec<&str>> = vec![Vec::new()];

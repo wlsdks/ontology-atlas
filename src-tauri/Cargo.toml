@@ -187,6 +187,9 @@ analysis-archive-format = { path = "crates/analysis-archive-format" }
 # The map's summary-freshness verdicts (`src/git/summary_freshness.rs`): the rule `validate_vault`
 # answers with, so the map and an agent judge a summary alike.
 vault-validation = { path = "crates/vault-validation" }
+# The graph's reading of `merged_uids`, which the restore guard keeps (`src/git/document.rs`), so a
+# restore never drops a uid the graph resolves; a workspace crate whose dependencies are linked.
+ontology-graph = { path = "crates/ontology-graph" }
 # The map analysis record's place and reader (`src/vault/map_analysis_record.rs`), the one the MCP
 # server numbers analyses with.
 map-analysis-record = { path = "crates/map-analysis-record" }

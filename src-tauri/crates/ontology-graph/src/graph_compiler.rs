@@ -11,7 +11,7 @@ use rayon::slice::ParallelSliceMut;
 use answer_format::collation::{compare_text, sort_key, sort_text_by};
 use answer_format::utf16;
 use answer_format::whitespace::trim;
-use vault_document::frontmatter::{DiagnosticCode, Value};
+use vault_document::frontmatter::{DiagnosticCode, Frontmatter, Value};
 use vault_document::schema::{GRAPH_ARRAY_KEYS, is_node_uid};
 use vault_document::{
     LoadedDocument, Names, ReferenceIndex, Resolution, SlugList, neighbor_refs, normalized_refs,
@@ -524,7 +524,16 @@ pub(crate) fn edges_of<'a>(
 }
 
 pub(crate) fn node_of(document: &LoadedDocument) -> Node {
-    let frontmatter = document.frontmatter();
+    Node::new(
+        document,
+        merged_uids(document.frontmatter()),
+        document.modified_ms().unwrap_or(0.0),
+    )
+}
+
+/// The uids `merged_uids:` lists as the graph resolves them to the node: trimmed, without empty
+/// ones, sorted and once each.
+pub fn merged_uids(frontmatter: &Frontmatter) -> Vec<String> {
     let mut merged_uids: Vec<String> = frontmatter
         .list("merged_uids")
         .unwrap_or_default()
@@ -534,5 +543,5 @@ pub(crate) fn node_of(document: &LoadedDocument) -> Node {
         .collect();
     merged_uids.sort_by(|left, right| utf16::compare(left, right));
     merged_uids.dedup();
-    Node::new(document, merged_uids, document.modified_ms().unwrap_or(0.0))
+    merged_uids
 }
