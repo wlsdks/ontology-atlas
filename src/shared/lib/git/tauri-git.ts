@@ -22,6 +22,32 @@ export async function gitNodeRevisions(vaultPath: string, slug: string): Promise
   return invoke ? invoke<GitNodeRevisionRef[]>('vault_node_revisions', { vaultPath, slugs: [slug] }) : null;
 }
 
+/** Rust `SummaryVerdict`: a summary note whose membership moved after its description. */
+export interface GitSummaryVerdict {
+  slug: string;
+  bodyChangedAt: string;
+  membershipChangedAt: string;
+  behindByMs: number;
+  /** `max(1, round(behindByMs / day))`, computed in Rust. */
+  daysBehind: number;
+  childCount: number;
+}
+
+/** Rust `SummaryFreshnessAnswer`. */
+export interface GitSummaryFreshness {
+  /** False when Git could not be asked at all, as in a folder outside a repository. */
+  checked: boolean;
+  verdicts: GitSummaryVerdict[];
+  /** The slugs whose history Git could not read. */
+  unavailable: string[];
+}
+
+/** Freshness verdicts for the summary notes `slugs` names, judged by Rust's rule. */
+export async function gitSummaryFreshness(vaultPath: string, slugs: string[]): Promise<GitSummaryFreshness | null> {
+  const invoke = nativeInvoke();
+  return invoke ? invoke<GitSummaryFreshness>('summary_freshness', { vaultPath, slugs }) : null;
+}
+
 export async function gitNodeRevisionContent(vaultPath: string, reference: GitNodeRevisionRef): Promise<string | null> {
   const invoke = nativeInvoke();
   return invoke ? invoke<string | null>('vault_node_revision_content', {
@@ -164,12 +190,25 @@ export interface GitFetchResult {
   summary: string;
 }
 
+/** Rust `SnapshotCounts`: the changes of one diff by status. */
+export interface GitChangeCounts {
+  added: number;
+  modified: number;
+  deleted: number;
+  renamed: number;
+  total: number;
+}
+
 /** Rust `GitDiffResult`. */
 export interface GitDiffResult {
   count: number;
   files: GitChangeEntry[];
   diff: string;
   tooLarge: boolean;
+  /** The snapshot subject Rust predicts for `files`; absent on a bridge that does not send it yet. */
+  summary?: string;
+  /** `files` by status, from the same reply; absent on a bridge that does not send it yet. */
+  counts?: GitChangeCounts;
 }
 
 /** Rust `GitPullResult`. */
