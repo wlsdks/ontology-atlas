@@ -354,9 +354,7 @@ export function useDocWriteActions({
       const head = stripped.slice(0, insertAfter);
       const body = stripped.slice(insertAfter);
       const next = `${head}${tocBlock}\n\n${body}`;
-      await localVault.saveDoc(selectedSlug, next, {
-        expectedMtime: file.lastModified,
-      });
+      await localVault.saveDoc(selectedSlug, next, { expectedText: raw });
     } catch (error) {
       toast.show(
         error instanceof VaultConflictError

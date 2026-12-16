@@ -17,6 +17,10 @@ impl TauriTextFile {
     pub(crate) fn last_modified(&self) -> i128 {
         self.last_modified
     }
+
+    pub(crate) fn text(&self) -> &str {
+        &self.text
+    }
 }
 
 #[tauri::command(async)]
@@ -365,7 +369,9 @@ mod tests {
             root,
             "old.md".into(),
             "# saved".into(),
+            None,
             Some(expected as f64),
+            None,
         ))
         .unwrap();
         assert_eq!(std::fs::read_to_string(&note).unwrap(), "# saved");

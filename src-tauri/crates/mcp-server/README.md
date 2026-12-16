@@ -15,6 +15,7 @@ a request, then `src/dispatch.rs` for the checks every call passes.
 | `src/tools/writes/` | One file per write tool, and what they share: the vault as a write reads it (`vault_view`), the refusals every writer makes (`write_gates`, `slug_refusal`, `object_checks`), the one patch path (`patch_document`), the answer parts (`write_aftermath`, `answer_fields`, `referrer_rewrites`) |
 | `src/write_tool.rs` | `WriteTool`, the closed list of tools that change a vault; a unit test holds it equal to the generated surface |
 | `src/write_checkpoint.rs` | `Permit`: read-only mode, then (unless a preview) consent and the session's write lock, then the vault and the all-or-nothing apply. A write handler is a function of a permit, and `clippy.toml` refuses a write made around it |
+| `src/served_versions.rs` | The version (time and SHA-256) of each file the session last gave a time for or wrote, so an `expected_mtime` it gave is checked against those bytes: an edit inside the clock's grain keeps the time |
 | `src/consent/` | The question a person is asked before a write (`elicitation/create`): its text per tool, the answer read, and every refusal in words |
 | `src/audit/` | What a finished write adds to `.ontology-atlas/activity.jsonl` and `map-analysis.jsonl`, through `confined-files`' `VaultSidecar` |
 | `src/analysis_records/` | The analysis records in `.ontology-atlas/analyses`: one record read whole, judged against its format and digests (see its own README) |

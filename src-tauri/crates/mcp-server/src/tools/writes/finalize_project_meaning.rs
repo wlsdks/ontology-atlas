@@ -13,7 +13,7 @@ use std::sync::LazyLock;
 use build_depth::{
     BuildDepthInput, competency_depth_refusals, measure_build_depth, not_mapped_lines_refusal,
 };
-use confined_files::{ModifiedTime, SourceFiles};
+use confined_files::SourceFiles;
 use meaning_findings::WITNESS_TEXT_MAX_BYTES;
 use project_meaning::{
     AnswerRow, AnswerStatus, AssessedProject, Assessment, COMPETENCY_CONTRACT,
@@ -34,7 +34,7 @@ use vault_document::LoadedDocument;
 
 use super::concept_effect::effect;
 use super::connect_project_source::{Measured, binding_failure, measure_source};
-use super::expected_mtime::{modified_ms, require_current};
+use super::expected_mtime::{modified_ms, require_current_document};
 use super::patch_document::patch_document;
 use super::plain_refusal::plain_refusal;
 use super::project_source_selection::{existing_slug, missing_project};
@@ -347,10 +347,6 @@ fn competency_of(rows: &[AnswerRow], graph_hash: &str, inventory: &Inventory) ->
     }
 }
 
-fn disk_modified(document: &LoadedDocument) -> Option<ModifiedTime> {
-    document.modified_ms().map(ModifiedTime::from_milliseconds)
-}
-
 fn body_of(document: &LoadedDocument) -> Result<String, ToolError> {
     document
         .body()
@@ -439,7 +435,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     // caller's view of the file cannot overwrite an edit; a relation write just before this call
     // moves the project's mtime and is no conflict.
     if !answers_given {
-        require_current(&slug, Some(expected_mtime), disk_modified(project_document))?;
+        require_current_document(permit, &slug, Some(expected_mtime), project_document)?;
     } else {
         require_not_reserved(Some(project_document), TOOL)?;
     }

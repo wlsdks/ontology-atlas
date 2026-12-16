@@ -48,7 +48,11 @@ function renderAuthoring(
 ) {
   const toast = { show: vi.fn(), dismiss: vi.fn() };
   const fileHandle = {
-    getFile: async () => ({ text: async () => RAW, lastModified: 1000 }),
+    getFile: async () => ({
+      text: async () => RAW,
+      arrayBuffer: async () => new TextEncoder().encode(RAW).buffer,
+      lastModified: 1000,
+    }),
   } as unknown as FileSystemFileHandle;
   const manifest = {
     version: "1",
@@ -116,6 +120,24 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
     ).rejects.toBeInstanceOf(VaultConflictError);
     expect(toast.show).toHaveBeenCalledWith("explanationEdit.conflict", "error");
     expect(toast.show).not.toHaveBeenCalledWith("explanationEdit.error", "error");
+  });
+
+  it("saves the explanation and a concept edit checked against the text each was made from", async () => {
+    const saveDoc = vi.fn(async () => {});
+    const { result } = renderAuthoring(saveDoc);
+    await waitFor(() => expect(result.current.nodeBody?.slug).toBe("capabilities/doctor"));
+
+    await act(async () => {
+      await result.current.saveNodeExplanation("New body.");
+    });
+    await act(async () => {
+      await result.current.saveConceptDescription("A doctor.");
+    });
+
+    expect(saveDoc.mock.calls.map((call) => (call as unknown[])[2])).toEqual([
+      { expectedText: RAW },
+      { expectedMtime: 1000, expectedText: RAW },
+    ]);
   });
 
   it("keeps the generic sentence for a failure that is not a conflict", async () => {

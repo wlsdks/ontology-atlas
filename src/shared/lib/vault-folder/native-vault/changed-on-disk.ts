@@ -1,9 +1,10 @@
 /**
  * A native save refused because the file is no longer the version it was made from: another
- * editor, a sync client or an agent wrote it after the app read it. The Rust writer checks the read's
- * `lastModified` right before its rename and answers with the vault conflict sentence the MCP
- * server uses (`confined_files::VaultConflict`); this is that answer as a value, so the vault's
- * writers can raise their own conflict error with the slug they know.
+ * editor, a sync client or an agent wrote it after the app read it. The Rust writer checks the
+ * file's bytes against the text the save was made from right before its rename and answers with
+ * the vault conflict sentence the MCP server uses (`confined_files::VaultConflict`); this is that
+ * answer as a value, so the vault's writers can raise their own conflict error with the slug they
+ * know. `expectedMtime` is `NaN` when the save was checked by its text, which carries no time.
  */
 export class ChangedOnDiskError extends Error {
   readonly relativePath: string;
