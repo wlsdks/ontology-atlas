@@ -78,8 +78,9 @@ Create only explicitly approved ones through `add_concepts`.
 ## 4. Cite the original URL
 
 The generated frontmatter `source:` points at the local temporary file, not the
-wiki. Fetch each written node with its mtime, then append a source citation with
-`patch_concept` and `expected_mtime`:
+wiki. Read each written node with `get_concepts` and `body: "full"`, then append a
+source citation to that body with `patch_concept`, its `revision` sent as
+`expected_revision`:
 
 ```text
 > Source: <page title> — <URL>. Absorbed via /ontology-extract.

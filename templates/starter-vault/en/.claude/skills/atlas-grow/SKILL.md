@@ -25,7 +25,8 @@ Do not relay the candidates as they arrive. Each one must survive three tests.
    bound, `analyze_repo_structure` and `infer_imports` supply the evidence.
 - **Is it already here** — search first with
    `list_concepts({ mentions: '<name>' })`. If it exists, do not create a second one; fill
-   the existing node with `patch_concept` (pass `expected_mtime`).
+   the existing node with `patch_concept` (pass the `revision` of a full
+   `get_concepts` read as `expected_revision`).
 - **Does it carry meaning** — an element needs a reason beyond its location.
    One node per file is not a map, it is a file listing.
 

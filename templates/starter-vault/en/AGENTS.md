@@ -24,7 +24,11 @@ node here keeps an English `title`, so a node whose `title` repeats its
 search.
 
 **Write through the same server** — `add_concepts` · `add_relations` ·
-`patch_concept` (pass `expected_mtime`) · `rename_concept` · `merge_concepts`.
+`patch_concept` · `rename_concept` · `merge_concepts`. Before you change or
+remove text that is already there, read the node with
+`get_concepts({ slugs: ['<slug>'], body: 'full' })` and pass the `revision` it
+returns as `expected_revision`. If the write is refused because the file
+changed, merge your change into the text the refusal shows, then send it again.
 A file written by hand has no `uid:`, and one missing `uid:` fails the whole
 graph compile.
 
