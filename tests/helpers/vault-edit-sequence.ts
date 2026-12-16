@@ -20,6 +20,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const START_MS = Date.UTC(2026, 0, 1);
 /** The oldest seeded file's age, past the 30 days after which a concept can read as dusty. */
 const SEED_AGE_DAYS = 120;
+/** The time every file of an unpacked archive or a checkout shares; some seeded files have it. */
+const ARCHIVE_MS = START_MS - 60 * DAY_MS;
 /** The most edits one debounced watcher batch merges here. */
 const MOST_EDITS_PER_BATCH = 5;
 
@@ -58,7 +60,7 @@ const RELATION_KEYS = ['capabilities', 'elements', 'relates', 'dependencies', 'c
 interface EditContext {
   random: Random;
   vault: MemoryVault;
-  /** Each save's time. Strictly later than the last one, as a watcher tells two saves apart by it. */
+  /** Each save's time: mostly later than the last one, sometimes equal to it or earlier. */
   now(): number;
 }
 
@@ -307,12 +309,22 @@ export async function followVaultEdits(
 ): Promise<void> {
   const random = seededRandom(seed);
   const vault = new MemoryVault();
+  vault.reportsFileIds = true;
   let clockMs = START_MS;
-  const context: EditContext = { random, vault, now: () => (clockMs += 1 + random.int(60_000)) };
+  let lastSaveMs = START_MS;
+  const now = () => {
+    const roll = random.next();
+    if (roll < 0.15) return lastSaveMs;
+    if (roll < 0.3) return (lastSaveMs -= random.int(DAY_MS));
+    clockMs += 1 + random.int(60_000);
+    return (lastSaveMs = clockMs);
+  };
+  const context: EditContext = { random, vault, now };
   for (let at = 0; at < files; at += 1) {
     const kind = KINDS[at % KINDS.length];
     const text = conceptText(context, kind, `${random.pick(NAMES)} ${at}`);
-    vault.write(freePath(context, kind), text, START_MS - random.int(SEED_AGE_DAYS * DAY_MS));
+    const savedAt = random.next() < 0.3 ? ARCHIVE_MS : START_MS - random.int(SEED_AGE_DAYS * DAY_MS);
+    vault.write(freePath(context, kind), text, savedAt);
   }
   let snapshot: LocalVaultSnapshot = await buildLocalManifestWithEntries(vault.root());
 
@@ -345,7 +357,7 @@ export async function followVaultEdits(
     }));
     const result = await applyVaultChanges(vault.root(), snapshot, changes);
     if (result.kind === 'applied') snapshot = result.snapshot;
-    if (result.kind === 'rescan') snapshot = await rebuildLocalManifestIncremental(vault.root(), snapshot.entries);
+    if (result.kind === 'rescan') snapshot = await rebuildLocalManifestIncremental(vault.root(), snapshot.entries, vault.stamps());
     await checkStep(step, operations, result.kind === 'rescan' ? 'walk' : result.kind);
     clockMs += random.int(DAY_MS);
   }

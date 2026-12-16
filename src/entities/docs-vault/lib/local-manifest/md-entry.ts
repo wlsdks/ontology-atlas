@@ -8,6 +8,7 @@ import { citesReadLines } from '@/shared/lib/vault-document/line-cite';
 import { hasDefinitionProse, meaningFindings } from '@/shared/lib/vault-document/meaning-findings';
 import { notMappedAreas } from '@/shared/lib/vault-document/not-mapped-areas';
 import { extractProjectMeaningEvidencePaths } from '@/shared/lib/project-source/project-meaning-evidence';
+import type { FileStamp } from './vault-fingerprint';
 import type { WalkEntry } from './walk-vault';
 import type { VaultDoc } from '../../model/vault-manifest';
 
@@ -90,12 +91,11 @@ export function backlinkTargets(doc: VaultDoc, resolve: RefResolver): Set<string
   return targets;
 }
 
-export interface BuiltVaultEntry {
+/** Its stamp is the one taken before the file was read, so it is never newer than the text. */
+export interface BuiltVaultEntry extends FileStamp {
   relativePath: string;
-  lastModified: number;
   handle: FileSystemFileHandle;
   kind: 'md' | 'image' | 'source';
-  bytes?: number;
   doc?: VaultDoc;
 }
 

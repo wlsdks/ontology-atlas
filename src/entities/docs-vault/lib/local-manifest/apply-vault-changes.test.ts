@@ -364,7 +364,7 @@ describe('applyVaultChanges', () => {
     vault.write('.ontology-atlas/activity.jsonl', '{}');
     expect(await applyVaultChanges(vault.root(), snapshot, [vault.change('.ontology-atlas/activity.jsonl')])).toEqual({
       kind: 'unchanged',
-      sidecarsTouched: true,
+      dotPaths: ['.ontology-atlas/activity.jsonl'],
     });
   });
 
@@ -419,7 +419,7 @@ describe('applyVaultChanges', () => {
     vault.opens.clear();
     expect(await applyVaultChanges(vault.root(), snapshot, [vault.change('a.md'), vault.change('sources/s.pdf')])).toEqual({
       kind: 'unchanged',
-      sidecarsTouched: false,
+      dotPaths: [],
     });
     expect(vault.opens.size).toBe(0);
     // A raw source rewritten within the same millisecond still differs by its length.
@@ -432,6 +432,25 @@ describe('applyVaultChanges', () => {
     vault.write('notes/b.md', '# B');
     const withNotes = await buildLocalManifestWithEntries(vault.root());
     expect((await applyVaultChanges(vault.root(), withNotes, [vault.change('notes')])).kind).toBe('unchanged');
+  });
+
+  it.each([
+    ['of one length, by their file ids', '# B', true],
+    ['of two lengths, where the system gives no file id', '# B, longer', false],
+  ])('reads two files with one modified time after they swapped names: %s', async (_what, second, reportsFileIds) => {
+    const vault = new MemoryVault();
+    vault.reportsFileIds = reportsFileIds;
+    vault.write('a.md', '# A', 1);
+    vault.write('b.md', second, 1);
+    const paths = ['a.md', 'b.md'];
+    const opened = await buildLocalManifestWithEntries(vault.root());
+    const known = (await applyVaultChanges(vault.root(), opened, paths.map((path) => vault.change(path))));
+    const snapshot = known.kind === 'applied' ? known.snapshot : opened;
+    vault.rename('a.md', 'held.md');
+    vault.rename('b.md', 'a.md');
+    vault.rename('held.md', 'b.md');
+    const next = await applied(await applyVaultChanges(vault.root(), snapshot, paths.map((path) => vault.change(path))));
+    expect(next.build.manifest.docs.map((doc) => doc.title)).toEqual([second.slice(2), 'A']);
   });
 
   it('treats an Atlas writer\'s temporary file as nothing, even in a folder that holds source code', async () => {

@@ -17,12 +17,13 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint', () => 
   nativeVaultFingerprint: (rootPath: string) => nativeVaultFingerprint(rootPath),
 }));
 
-const { buildLocalManifestWithEntries, rebuildLocalManifestIncremental } = await import('./build-local-manifest');
+const { buildLocalManifestWithEntries, computeLocalVaultFingerprintWithStamps, rebuildLocalManifestIncremental } = await import('./build-local-manifest');
 const { buildLocalManifest } = await import('./build-local-manifest.fixture');
 
 interface FakeFile {
   text: string;
   lastModified: number;
+  fileId?: number;
 }
 
 function makeRoot(
@@ -105,6 +106,8 @@ const stampsFor = (files: Record<string, FakeFile>) => ({
   entries: Object.entries(files).map(([relativePath, f]) => ({
     relativePath,
     lastModified: f.lastModified,
+    size: f.text.length,
+    fileId: f.fileId,
   })),
   truncated: false,
   prunedDirs: [],
@@ -114,6 +117,10 @@ const stampsFor = (files: Record<string, FakeFile>) => ({
 beforeEach(() => {
   nativeVaultFingerprint.mockReset();
   readTauriVaultTextFile.mockReset().mockResolvedValue(null);
+});
+
+beforeEach(() => {
+  nativeVaultFingerprint.mockResolvedValue(stampsFor(FILES));
 });
 
 describe('incremental rebuild with native stamps skips unchanged files', () => {
@@ -128,7 +135,7 @@ describe('incremental rebuild with native stamps skips unchanged files', () => {
       ...FILES,
       'capabilities/b.md': { text: node('capabilities/b', 'B2'), lastModified: 999 },
     };
-    nativeVaultFingerprint.mockResolvedValue(stampsFor(changed));
+    nativeVaultFingerprint.mockClear().mockResolvedValue(stampsFor(changed));
 
     const opens = new Map<string, number>();
     const result = await rebuildLocalManifestIncremental(
@@ -170,6 +177,30 @@ describe('incremental rebuild with native stamps skips unchanged files', () => {
     const opens = new Map<string, number>();
     await rebuildLocalManifestIncremental(makeRoot(added, opens, '/vault'), seed.entries);
     expect([...opens.keys()]).toEqual(['capabilities/e.md']);
+  });
+
+  it('opens two files that share a time and a length after they swapped names, and no other', async () => {
+    const unpacked: Record<string, FakeFile> = {
+      ...FILES,
+      'capabilities/a.md': { text: node('capabilities/x', 'A'), lastModified: 200, fileId: 1 },
+      'capabilities/b.md': { text: node('capabilities/x', 'B'), lastModified: 200, fileId: 2 },
+    };
+    nativeVaultFingerprint.mockResolvedValue(stampsFor(unpacked));
+    const seed = await buildLocalManifestWithEntries(makeRoot(unpacked, new Map(), '/vault'));
+    const swapped = {
+      ...unpacked,
+      'capabilities/a.md': unpacked['capabilities/b.md'],
+      'capabilities/b.md': unpacked['capabilities/a.md'],
+    };
+    nativeVaultFingerprint.mockResolvedValue(stampsFor(swapped));
+    const checked = await computeLocalVaultFingerprintWithStamps(makeRoot(swapped, new Map(), '/vault'));
+    expect(checked.fingerprint).not.toBe(seed.build.fingerprint);
+
+    const opens = new Map<string, number>();
+    const { build } = await rebuildLocalManifestIncremental(makeRoot(swapped, opens, '/vault'), seed.entries, checked.nativeStamps);
+    expect([...opens.keys()].sort()).toEqual(['capabilities/a.md', 'capabilities/b.md']);
+    expect(build.manifest.docs.slice(0, 2).map((doc) => doc.title)).toEqual(['B', 'A']);
+    expect(build.fingerprint).toBe(checked.fingerprint);
   });
 
   /** The web has no batch API, so it opens each file to read its mtime. */

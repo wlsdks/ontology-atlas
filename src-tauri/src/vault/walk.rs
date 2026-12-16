@@ -3,18 +3,21 @@ use serde::Serialize;
 use std::fs;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
+use vault_index::Volume;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TauriVaultEntry {
     name: String,
     kind: String,
-    /// Files only, with `with_stamps`: the directory entry's mtime (ms) and length, so a caller
-    /// can tell a changed file from an unchanged one without reading it.
+    /// Files only, with `with_stamps`: the directory entry's mtime (ms), length and [`file_id`], so a
+    /// caller can tell a changed file from an unchanged one without reading it.
     #[serde(skip_serializing_if = "Option::is_none")]
     last_modified: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     size: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file_id: Option<u64>,
 }
 
 #[cfg(test)]
@@ -35,6 +38,7 @@ pub(crate) fn list_vault_directory(
     with_stamps: Option<bool>,
 ) -> Result<Vec<TauriVaultEntry>, String> {
     let dir = resolve_existing_inside(&root_path, &relative_path)?;
+    let volume = (with_stamps == Some(true)).then(|| Volume::of(&dir));
     let entries = fs::read_dir(dir).map_err(|err| err.to_string())?;
     let mut out = Vec::new();
     for entry in entries {
@@ -52,27 +56,33 @@ pub(crate) fn list_vault_directory(
         } else {
             continue;
         };
-        let (last_modified, size) = if with_stamps == Some(true) && kind == "file" {
-            // `DirEntry::metadata` does not follow a link; a file gone since the listing is skipped.
-            let Ok(metadata) = entry.metadata() else {
-                continue;
-            };
-            (signed_millis(&metadata), Some(metadata.len()))
-        } else {
-            (None, None)
+        let (last_modified, size, file_id) = match &volume {
+            Some(volume) if kind == "file" => {
+                // `DirEntry::metadata` does not follow a link; a file gone since the listing is skipped.
+                let Ok(metadata) = entry.metadata() else {
+                    continue;
+                };
+                (
+                    signed_millis(&metadata),
+                    Some(metadata.len()),
+                    file_id(volume, &metadata),
+                )
+            }
+            _ => (None, None, None),
         };
         out.push(TauriVaultEntry {
             name: entry.file_name().to_string_lossy().to_string(),
             kind: kind.into(),
             last_modified,
             size,
+            file_id,
         });
     }
     out.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(out)
 }
 
-/// Path and mtime only, never content.
+/// Path and stamp only, never content.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct VaultStamp {
@@ -81,6 +91,8 @@ pub(super) struct VaultStamp {
     last_modified: i64,
     /// From directory metadata; reading the file would undo this command's purpose.
     size: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file_id: Option<u64>,
 }
 
 /// Truncation and pruning are returned, not hidden.
@@ -162,6 +174,21 @@ pub(super) fn listed_metadata(file: &confined_files::WalkedFile<'_>) -> Option<f
     file.entry.metadata().ok()
 }
 
+/// The file's number on its volume, which a rename carries along: it tells two files apart that share
+/// a time and a size and swapped names. Only where the volume vouches for the file (`Stamp`), since a
+/// FAT or network volume may renumber a file between two looks; never on Windows, which needs an open.
+#[cfg(unix)]
+pub(super) fn file_id(volume: &Volume, metadata: &fs::Metadata) -> Option<u64> {
+    use std::os::unix::fs::MetadataExt;
+    let vouched = volume.stamp_listed(metadata)?.ctime_ns != 0;
+    vouched.then(|| metadata.ino())
+}
+
+#[cfg(not(unix))]
+pub(super) fn file_id(_volume: &Volume, _metadata: &fs::Metadata) -> Option<u64> {
+    None
+}
+
 /// The modified time in whole milliseconds since the epoch, rounded down, so a file from before
 /// 1970 has a negative time instead of failing the walk. `None` where the system keeps none.
 pub(super) fn signed_millis(metadata: &fs::Metadata) -> Option<i64> {
@@ -180,6 +207,7 @@ pub(super) fn signed_millis(metadata: &fs::Metadata) -> Option<i64> {
 /// gone between the listing and its stamp is left out, as the next walk would leave it.
 pub(super) fn walk_vault_stamps(root: &Path) -> Result<VaultFingerprint, String> {
     let mut entries = Vec::new();
+    let volume = Volume::of(root);
     let outcome = confined_files::walk_vault_files(root, &mut |file| {
         let Some(metadata) = listed_metadata(&file) else {
             return;
@@ -188,6 +216,7 @@ pub(super) fn walk_vault_stamps(root: &Path) -> Result<VaultFingerprint, String>
             relative_path: file.relative.to_string(),
             last_modified: signed_millis(&metadata).unwrap_or(0),
             size: metadata.len(),
+            file_id: file_id(&volume, &metadata),
         });
     })
     .map_err(|err| err.to_string())?;
@@ -199,7 +228,7 @@ pub(super) fn walk_vault_stamps(root: &Path) -> Result<VaultFingerprint, String>
     })
 }
 
-/// Paths and mtimes only, in one call instead of reading every body across IPC. The
+/// Paths and stamps only, in one call instead of reading every body across IPC. The
 /// walk rules must match TS exactly or fingerprints diverge; the contract
 /// test `tests/contract/vault-format/vault-walk-rules.contract.test.ts` holds both.
 #[tauri::command(async)]

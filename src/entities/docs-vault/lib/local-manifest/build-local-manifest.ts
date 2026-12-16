@@ -28,6 +28,8 @@ import {
   addStamp,
   fingerprintFromEntries,
   fingerprintText,
+  sameStamp,
+  type FileStamp,
   type FingerprintSum,
 } from './vault-fingerprint';
 import { vaultSourceFile } from './vault-source-file';
@@ -50,7 +52,7 @@ export interface LocalVaultBuild {
   imageHandles: Map<string, FileSystemFileHandle>;
   /** Raw sources under `sources/`; opened only on a person's explicit request, never by the build. */
   sourceHandles: Map<string, FileSystemFileHandle>;
-  /** Multiset hash of `${path}@${mtime}` stamps; an equal `computeLocalVaultFingerprint` skips a rebuild. */
+  /** Multiset hash of every file's stamp; an equal `computeLocalVaultFingerprint` skips a rebuild. */
   fingerprint: string;
 }
 
@@ -117,6 +119,7 @@ export async function computeLocalVaultFingerprint(
       return {
         relativePath: entry.relativePath,
         lastModified: file.lastModified,
+        size: file.size,
       };
     },
   );
@@ -139,7 +142,7 @@ function aggregateBuild(
   const stamps: FingerprintSum = { count: 0, a: 0, b: 0 };
 
   for (const entry of entries) {
-    addStamp(stamps, entry.relativePath, entry.lastModified, 1);
+    addStamp(stamps, entry.relativePath, entry, 1);
     if (entry.kind === 'image') {
       imageHandles.set(entry.relativePath, entry.handle);
       continue;
@@ -229,16 +232,20 @@ export interface VaultBuildObserver {
 
 type WalkInfo = { truncated: boolean; prunedDirs: string[]; skippedNoteDirs?: string[]; sourceFileCount?: number };
 
+/** An image or a raw source, from its stamp alone: in the app `getFile()` would transfer its bytes. */
 async function stampedEntry(entry: WalkEntry, stamps: VaultStampIndex | null): Promise<BuiltVaultEntry> {
-  const stamp = stamps?.get(entry.relativePath);
-  if (entry.kind === 'source') {
-    const { lastModified, bytes } = stamp
-      ? { lastModified: stamp.lastModified, bytes: stamp.size }
-      : await sourceStampFromHandle(entry.handle);
-    return { relativePath: entry.relativePath, lastModified, bytes, handle: entry.handle, kind: 'source' };
-  }
-  const lastModified = stamp ? stamp.lastModified : (await entry.handle.getFile()).lastModified;
-  return { relativePath: entry.relativePath, lastModified, handle: entry.handle, kind: 'image' };
+  const { relativePath, handle, kind } = entry;
+  const { lastModified, size, fileId } = stamps?.get(relativePath) ?? fileStamp(await handle.getFile());
+  return { relativePath, lastModified, size, fileId, handle, kind };
+}
+
+function fileStamp({ lastModified, size }: { lastModified: number; size?: number }): FileStamp {
+  return { lastModified, size };
+}
+
+/** The entry keeps the time of the read its text came from; size and file id are the stamp's. */
+function withStamp(entry: BuiltVaultEntry, stamp: Partial<FileStamp> | undefined): BuiltVaultEntry {
+  return { ...entry, size: stamp?.size, fileId: stamp?.fileId };
 }
 
 async function collectEntries(
@@ -247,7 +254,8 @@ async function collectEntries(
   concurrency = VAULT_READ_CONCURRENCY,
   observer: VaultBuildObserver = {},
 ): Promise<BuiltVaultEntry[]> {
-  const walked = await walkVault(root);
+  // Stamped before any body is read, so a file edited meanwhile keeps the older stamp and is read again.
+  const [walked, stamps] = await Promise.all([walkVault(root), nativeStampIndex(root)]);
   walkInfo.truncated = walked.truncated;
   walkInfo.prunedDirs = walked.prunedDirs;
   walkInfo.skippedNoteDirs = walked.skippedNoteDirs;
@@ -255,9 +263,6 @@ async function collectEntries(
   const files = walked.entries;
   const nativeRoot = nativeRootPath(root);
   const internMetadata = createMetadataStringPool();
-  const stamps = files.some((entry) => entry.kind !== 'md')
-    ? await nativeStampIndex(root)
-    : null;
   const readMarkdown = createMarkdownReader(nativeRoot);
   const tiers = files.map(readTier);
   const rows = nativeRoot && APP_ENTRY_ROWS ? createRowSource(APP_ENTRY_ROWS, nativeRoot, files, tiers, internMetadata) : null;
@@ -286,13 +291,15 @@ async function collectEntries(
         const markdown = unit.filter((index) => files[index].kind === 'md');
         const stored = rows && markdown.length > 0 ? await rows.take(markdown) : [];
         const unread = markdown.filter((index, at) => {
-          results[index] = stored[at];
-          return stored[at] === undefined;
+          const entry = stored[at];
+          if (entry) results[index] = withStamp(entry, stamps?.get(entry.relativePath));
+          return entry === undefined;
         });
         const texts = unread.length > 0 ? await readMarkdown(unread.map((index) => files[index])) : [];
         unread.forEach((index, at) => {
-          const built = buildMdEntry(files[index], texts[at].text, texts[at].lastModified, internMetadata);
-          results[index] = built;
+          const { text, lastModified, size } = texts[at];
+          const built = buildMdEntry(files[index], text, lastModified, internMetadata);
+          results[index] = withStamp(built, stamps?.get(built.relativePath) ?? { size });
           rows?.keep(index, built);
         });
         for (const index of unit) {
@@ -308,13 +315,6 @@ async function collectEntries(
   }
   rows?.finish(!walked.truncated);
   return results as BuiltVaultEntry[];
-}
-
-async function sourceStampFromHandle(
-  handle: FileSystemFileHandle,
-): Promise<{ lastModified: number; bytes: number }> {
-  const file = await handle.getFile();
-  return { lastModified: file.lastModified, bytes: file.size };
 }
 
 export async function buildLocalManifestWithEntries(
@@ -345,15 +345,13 @@ export async function rebuildLocalManifestIncremental(
   const nativeRoot = nativeRootPath(root);
   const prevByPath = new Map(previous.map((e) => [e.relativePath, e] as const));
   const nativeStamps: VaultStampIndex | null = providedStamps ?? (await nativeStampIndex(root));
-  const reused = (entry: WalkEntry, lastModified: number): BuiltVaultEntry | null => {
+  const reused = (entry: WalkEntry, stamp: FileStamp): BuiltVaultEntry | null => {
     const prev = prevByPath.get(entry.relativePath);
-    return prev && prev.kind === entry.kind && prev.lastModified === lastModified
-      ? { ...prev, handle: entry.handle }
-      : null;
+    return prev && prev.kind === entry.kind && sameStamp(prev, stamp) ? { ...prev, handle: entry.handle } : null;
   };
   const known: Array<BuiltVaultEntry | null> = files.map((entry) => {
     const nativeStamp = nativeStamps?.get(entry.relativePath);
-    return nativeStamp === undefined ? null : reused(entry, nativeStamp.lastModified);
+    return nativeStamp === undefined ? null : reused(entry, nativeStamp);
   });
   const readMarkdown = createMarkdownReader(nativeRoot);
   const pending = nativeRoot
@@ -366,24 +364,26 @@ export async function rebuildLocalManifestIncremental(
   await mapPooled(batches, NATIVE_BATCH_CONCURRENCY, async (batch) => {
     const texts = await readMarkdown(batch.map((index) => files[index]));
     batch.forEach((index, at) => {
-      const { text, lastModified } = texts[at];
-      known[index] = reused(files[index], lastModified) ?? buildMdEntry(files[index], text, lastModified, internMetadata);
+      const { text, lastModified, size } = texts[at];
+      const stamp = nativeStamps?.get(files[index].relativePath);
+      known[index] =
+        (stamp ? null : reused(files[index], { lastModified, size })) ??
+        withStamp(buildMdEntry(files[index], text, lastModified, internMetadata), stamp ?? { size });
     });
   });
   const readOne = async (index: number): Promise<BuiltVaultEntry> => {
     const entry = files[index];
     const settled = known[index];
     if (settled) return settled;
-    if (entry.kind === 'source' || (entry.kind === 'image' && nativeStamps?.has(entry.relativePath))) {
-      return stampedEntry(entry, nativeStamps);
-    }
+    const stamp = nativeStamps?.get(entry.relativePath);
+    if (entry.kind === 'source' || (entry.kind === 'image' && stamp)) return stampedEntry(entry, nativeStamps);
     const file = await manifestFile(entry, nativeRoot);
-    const unchanged = reused(entry, file.lastModified);
+    const unchanged = stamp ? null : reused(entry, fileStamp(file));
     if (unchanged) return unchanged;
     if (entry.kind === 'image') {
-      return { relativePath: entry.relativePath, lastModified: file.lastModified, handle: entry.handle, kind: 'image' };
+      return { relativePath: entry.relativePath, ...fileStamp(file), handle: entry.handle, kind: 'image' };
     }
-    return buildMdEntry(entry, await file.text(), file.lastModified, internMetadata);
+    return withStamp(buildMdEntry(entry, await file.text(), file.lastModified, internMetadata), stamp ?? fileStamp(file));
   };
   const entries = await mapPooled(files.map((_, index) => index), readConcurrency, readOne);
   return { build: aggregateBuild(entries, root.name, walkInfo), entries };

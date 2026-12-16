@@ -5,9 +5,11 @@ export interface NativeVaultStamp {
   lastModified: number;
   /** Bytes, carried with the mtime: the library list shows it, and asking separately walks twice. */
   size: number;
+  /** The system's number for the file, which moves with it on a rename; absent on Windows. */
+  fileId?: number;
 }
 
-/** Paths, mtimes and sizes only, in one call; `null` outside Tauri, which has no batch API. */
+/** Paths and stamps only, in one call; `null` outside Tauri, which has no batch API. */
 export async function nativeVaultFingerprint(
   rootPath: string,
 ): Promise<{ entries: NativeVaultStamp[]; truncated: boolean; prunedDirs: string[]; skippedNoteDirs: string[] } | null> {
