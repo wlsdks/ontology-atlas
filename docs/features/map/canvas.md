@@ -8,7 +8,7 @@ routes: [/topology]
 
 # Canvas
 
-#### Canvas (`ontology-map` — custom canvas-2D engine; Flat positions come from the dial, and Graphology ForceAtlas2 moves concepts only while one is dragged)
+#### Canvas (`ontology-map` — custom canvas-2D engine; Flat positions come from the app's Rust layout, and Graphology ForceAtlas2 moves concepts only while one is dragged)
 
 The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
 

@@ -129,6 +129,7 @@ checks:
   verify-windows-verify-windows-app-launch: node scripts/verify-windows/verify-windows-app-launch.mjs
   vitest-on-reached-unit-files: vitest run on the unit files the change reaches
   vitest-related-run-passwithnotests-exclude-tests-contra-ba0cbb1f: vitest related --run --passWithNoTests --exclude=tests/contract/** messages/en.json messages/ja.json messages/ko.json messages/zh.json
+  vitest-related-run-passwithnotests-exclude-tests-contra-c0d0a92d: vitest related --run --passWithNoTests --exclude=tests/contract/** scripts/design/look/layout-program.mjs
   vitest-run-project-contract-node-project-contract-node-aea76e99: vitest run --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks
   vitest-run-src-shared-lib-cn-test-ts-tests-contract-vau-351be16d: vitest run src/shared/lib/cn.test.ts tests/contract/vault-format/vault-schema.contract.test.ts
   vitest-run-tests-contract-agent-instructions-design-bui-b8db537e: vitest run tests/contract/agent-instructions/design-build-recipe.contract.test.ts
@@ -290,6 +291,7 @@ programs:
       - test-security
       - vitest-on-reached-unit-files
       - vitest-related-run-passwithnotests-exclude-tests-contra-ba0cbb1f
+      - vitest-related-run-passwithnotests-exclude-tests-contra-c0d0a92d
       - vitest-run-project-contract-node-project-contract-node-aea76e99
       - vitest-run-src-shared-lib-cn-test-ts-tests-contract-vau-351be16d
       - vitest-run-tests-contract-agent-instructions-design-bui-b8db537e

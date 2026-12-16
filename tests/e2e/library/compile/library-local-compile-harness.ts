@@ -1,4 +1,5 @@
 import { answerSourceText } from "../../answer-source-text";
+import { answerFlatLayouts } from "../../fake-layout-command";
 import type { Page } from "@playwright/test";
 
 /**
@@ -571,6 +572,7 @@ export async function installLocalCompileHarness(
     },
   );
   await answerSourceText(page);
+  await answerFlatLayouts(page);
 
   return {
     snapshot: (currentPage) =>

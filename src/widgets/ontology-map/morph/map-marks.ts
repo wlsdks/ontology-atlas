@@ -1,3 +1,5 @@
+import { codedFailure } from "@/shared/lib/failures/failure-code";
+import { askRustForFlatLayout, type FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import type { ExpandStructure } from "@/shared/lib/preferences/expand-preferences";
 import type { MapLayoutMark, MapLayoutMarkShape, MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { lastDialFrame } from "../dial/frame/frame";
@@ -22,7 +24,9 @@ import { computeOverviewCameraTarget, overviewEntryArea } from "../ui/camera/tar
 import { lastDrawnNodeAlphas } from "../ui/frame-draw/topology-frame-draw";
 import { overviewBoundsFor, overviewFitTokens } from "../ui/camera/topology-overview-fit";
 import { readOntologyMapTokensOrNull } from "../tokens/topology-read-tokens";
-import { buildTopologyWorld, type TopologyWorld, type WorldNodeKind } from "../ui/world/topology-world";
+import { layoutSizeOf } from "../ui/camera/use-topology-viewport-lifecycle";
+import { runStepsSliced, type LayoutSteps } from "../ui/world/lifecycle/run-steps-sliced";
+import { buildTopologyWorldSteps, type TopologyWorld, type WorldNodeKind } from "../ui/world/topology-world";
 import { computeFoldedIds } from "../ui/world/framing/density-fold";
 import { dialOverviewFit } from "../ui/world/framing/dial-world-framing";
 import { isSpineNode } from "../ui/world/geometry/spine-node";
@@ -192,6 +196,31 @@ function readDialTokensOrNull(): DialTokens | null {
   }
 }
 
+/**
+ * The map's own layout client, so a prediction and the map's build of one picture share one
+ * request (`flat-layout-client.ts`); a seeded picture is not the one the map will settle on.
+ */
+const settledFlatLayout: FlatLayoutSource = (request) =>
+  askRustForFlatLayout(request).then((reply) => {
+    if (reply.outcome !== "settled") throw codedFailure("layout-failed", "the layout answered its seeded placement");
+    return reply;
+  });
+
+/** Runs `steps` as the map's world build runs them, sliced on this thread; an abort stops them. */
+function layOutPredictedWorld(steps: LayoutSteps<TopologyWorld>, signal: AbortSignal): Promise<TopologyWorld> {
+  return new Promise((resolve, reject) => {
+    try {
+      const cancel = runStepsSliced(steps, resolve, reject);
+      signal.addEventListener("abort", () => {
+        cancel();
+        reject(signal.reason);
+      }, { once: true });
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
+
 function predictOntologyMapMarks({
   nodes,
   edges,
@@ -202,6 +231,7 @@ function predictOntologyMapMarks({
   expandedParents,
   dialLabels,
   dialMemory,
+  signal,
 }: {
   nodes: readonly OntologyMapNode[];
   edges: readonly OntologyMapEdge[];
@@ -212,35 +242,41 @@ function predictOntologyMapMarks({
   expandedParents: ReadonlySet<string>;
   dialLabels?: DialLabels | null;
   dialMemory?: DialMemory | null;
-}): MapLayoutMark[] | null {
+  signal: AbortSignal;
+}): Promise<MapLayoutMark[]> | null {
   const box = host.getBoundingClientRect();
   if (box.width <= 0 || box.height <= 0 || nodes.length === 0) return null;
   const dialTokens = readDialTokensOrNull();
   const graphTokens = readFlatGraphTokensOrNull();
   const fitTokens = overviewFitTokens(measuredCameraTokens(host, tokens));
   const pad = graphTokens?.paint.domainNamePx ?? 0;
-  const graphAreaPx = graphTokens ? overviewEntryArea(box.width, box.height, fitTokens, { padPx: { left: pad, right: pad, top: pad, bottom: pad } }) : null;
-  const world = buildTopologyWorld(nodes, edges, tokens, expandStructure, dialTokens ? { graph: graphTokens, graphAreaPx, labels: dialLabels ?? null, tokens: dialTokens, measureText: createMeasureText(), rememberOrder: false, memory: dialMemory ?? null } : null);
-  const bounds = overviewBoundsFor(overviewFit, world, tokens, expandedParents, null);
-  const target = computeOverviewCameraTarget(
-    bounds,
-    box.width,
-    box.height,
-    fitTokens, world.nodes.length, dialOverviewFit(world));
-  const camera: CameraAxes = {
-    x: { value: target.tx, velocity: 0 },
-    y: { value: target.ty, velocity: 0 },
-    scale: { value: target.tscale, velocity: 0 },
-  };
-  if (world.dial && dialTokens) return dialMarks(world, world.dial, dialTokens, graphTokens, camera, box.width, box.height, tokens);
-  const folded = computeFoldedIds(world, expandedParents);
-  const drawn = (id: string) => {
-    const node = world.nodeById.get(id);
-    if (!node) return false;
-    if (folded.has(id)) return false;
-    return isSpineNode(node) || (node.parentId !== null && expandedParents.has(node.parentId));
-  };
-  return ontologyMapMarks({ world, camera, width: box.width, height: box.height, tokens, alphaOf: (id) => (drawn(id) ? 1 : 0), domeFrame: null });
+  // The layout size, as the map measures its own viewport, so both ask for one picture.
+  const size = layoutSizeOf(host, box);
+  const graphAreaPx = graphTokens ? overviewEntryArea(size.width, size.height, fitTokens, { padPx: { left: pad, right: pad, top: pad, bottom: pad } }) : null;
+  const dialInput = dialTokens ? { graph: graphTokens, graphAreaPx, labels: dialLabels ?? null, tokens: dialTokens, measureText: createMeasureText(), rememberOrder: false, memory: dialMemory ?? null } : null;
+  const steps = buildTopologyWorldSteps(nodes, edges, tokens, expandStructure, dialInput, null, settledFlatLayout);
+  return layOutPredictedWorld(steps, signal).then((world) => {
+    const bounds = overviewBoundsFor(overviewFit, world, tokens, expandedParents, null);
+    const target = computeOverviewCameraTarget(
+      bounds,
+      box.width,
+      box.height,
+      fitTokens, world.nodes.length, dialOverviewFit(world));
+    const camera: CameraAxes = {
+      x: { value: target.tx, velocity: 0 },
+      y: { value: target.ty, velocity: 0 },
+      scale: { value: target.tscale, velocity: 0 },
+    };
+    if (world.dial && dialTokens) return dialMarks(world, world.dial, dialTokens, graphTokens, camera, box.width, box.height, tokens);
+    const folded = computeFoldedIds(world, expandedParents);
+    const drawn = (id: string) => {
+      const node = world.nodeById.get(id);
+      if (!node) return false;
+      if (folded.has(id)) return false;
+      return isSpineNode(node) || (node.parentId !== null && expandedParents.has(node.parentId));
+    };
+    return ontologyMapMarks({ world, camera, width: box.width, height: box.height, tokens, alphaOf: (id) => (drawn(id) ? 1 : 0), domeFrame: null });
+  });
 }
 
 export interface MapLayoutTargetInput {
@@ -255,7 +291,11 @@ export interface MapLayoutTargetInput {
   dialMemory?: DialMemory | null;
 }
 
-export function predictMapLayoutTarget(view: MapLayoutView, input: MapLayoutTargetInput, host: HTMLCanvasElement): MapLayoutTarget | null {
+/**
+ * The marks of `view` as it will open on `host`. Hex answers at once; Flat waits for the map's own
+ * layout and rejects with its code when that gives no settled picture. `signal` stops a wait.
+ */
+export function predictMapLayoutTarget(view: MapLayoutView, input: MapLayoutTargetInput, host: HTMLCanvasElement, signal: AbortSignal): MapLayoutTarget | Promise<MapLayoutTarget | null> | null {
   const tokens = readOntologyMapTokensOrNull();
   if (!tokens) return null;
   const { nodes, edges } = input;
@@ -264,6 +304,7 @@ export function predictMapLayoutTarget(view: MapLayoutView, input: MapLayoutTarg
     const marks = hexTokens ? predictHexMarks({ nodes, edges, prior: input.hexPlacement, host, tokens: hexTokens, relief: input.hexRelief }) : null;
     return marks && hexTokens ? { marks, ground: hexTokens.ground } : null;
   }
-    const marks = view === "flat" ? predictOntologyMapMarks({ ...input, host, tokens }) : null;
-  return marks ? { marks, ground: tokens.canvasBgNear } : null;
+  if (view !== "flat") return null;
+  const marks = predictOntologyMapMarks({ ...input, host, tokens, signal });
+  return marks ? marks.then((placed) => ({ marks: placed, ground: tokens.canvasBgNear })) : null;
 }
