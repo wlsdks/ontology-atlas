@@ -825,7 +825,7 @@
     "showPages": "Show {count, plural, one {# wiki page} other {# wiki pages}}",
     "showSources": "Show {count, plural, one {# source} other {# sources}}",
     "reading": "Reading the sources<count> · {read, number}/{total, number}</count>",
-    "capped": "read the first {count, number} only"
+    "capped": "some sources were left out: too many or too large"
   },
   "conversation": {
     "open": "Conversation",

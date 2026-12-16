@@ -8,9 +8,12 @@ use ts_rs::{Config, TS};
 
 use super::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use super::search::{
-    SEARCH_LIMIT_MAX, SearchEvidence, SearchField, SearchReply, SearchRequest, SearchRow,
+    NameFilterList, NameFilterRequest, ProjectRow, ProjectSource, RankProjectsReply,
+    RankProjectsRequest, SEARCH_LIMIT_MAX, SearchEvidence, SearchField, SearchReply, SearchRequest,
+    SearchRow, SimilarTitleFound, SimilarTitleReply, SimilarTitleRequest,
 };
-use super::snapshot::{GraphSnapshot, NodeKind, RelationKind, SNAPSHOT_FORMAT_VERSION};
+use super::snapshot::typescript::{GraphSnapshotJson, NodeKindName, ProjectCard};
+use super::snapshot::{NodeKind, SNAPSHOT_BYTES_MAX, SNAPSHOT_FORMAT_VERSION};
 
 const BINDINGS: &str = "src/shared/lib/open-vault/open-vault-protocol.ts";
 const WRITE_ENV: &str = "OPEN_VAULT_WRITE_BINDINGS";
@@ -44,18 +47,27 @@ fn generated_bindings() -> String {
         declaration::<RequestStamp>(&config),
         declaration::<RequestKind>(&config),
         declaration::<OpenVaultError>(&config),
-        declaration::<NodeKind>(&config),
-        declaration::<RelationKind>(&config),
-        declaration::<GraphSnapshot>(&config),
+        declaration::<NodeKindName>(&config),
+        declaration::<ProjectCard>(&config),
+        declaration::<GraphSnapshotJson>(&config),
         format!("export const SNAPSHOT_FORMAT_VERSION = {SNAPSHOT_FORMAT_VERSION};\n"),
-        kind_table("NODE_KINDS", "NodeKind", &NodeKind::ALL),
-        kind_table("RELATION_KINDS", "RelationKind", &RelationKind::ALL),
+        format!("export const SNAPSHOT_BYTES_MAX = {SNAPSHOT_BYTES_MAX};\n"),
+        kind_table("NODE_KINDS", "NodeKind", &NodeKind::ALL.map(NodeKind::as_str)),
         declaration::<SearchRequest>(&config),
         declaration::<SearchField>(&config),
         declaration::<SearchEvidence>(&config),
         declaration::<SearchRow>(&config),
         declaration::<SearchReply>(&config),
         format!("export const SEARCH_LIMIT_MAX = {SEARCH_LIMIT_MAX};\n"),
+        declaration::<NameFilterList>(&config),
+        declaration::<NameFilterRequest>(&config),
+        declaration::<SimilarTitleRequest>(&config),
+        declaration::<SimilarTitleFound>(&config),
+        declaration::<SimilarTitleReply>(&config),
+        declaration::<RankProjectsRequest>(&config),
+        declaration::<ProjectSource>(&config),
+        declaration::<ProjectRow>(&config),
+        declaration::<RankProjectsReply>(&config),
     ]
     .join("\n")
     .lines()

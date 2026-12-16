@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { KnowledgeGraphNode } from "../../model";
-import { normalizeForMatch } from "@/shared/lib/search-match/node-name-match";
 import { buildOntologyTree } from "./build-tree";
 import {
-  countMatchingTreeNodes,
+  countMatchedTreeNodes,
+  filterTreeByMatches,
   filterTreeByNodeIds,
-  filterTreeByQuery,
   filterTreeExcludeKind,
-  knowledgeNodeMatchesQuery,
 } from "./filter-tree";
 
 const APPROVED_AT = new Date("2026-04-27T00:00:00Z");
@@ -31,255 +29,65 @@ function withParent(n: KnowledgeGraphNode): KnowledgeGraphNode {
   return { ...n };
 }
 
-describe("filterTreeByQuery", () => {
-  // root
-  // ├─ child-1 (capability)
-  // │  └─ grand-1 (element)
-  // └─ child-2 (capability)
-  const nodes = [
-    node("root", "프로젝트", "project"),
-    withParent(node("child-1", "로그인")),
-    withParent(node("grand-1", "세션", "element")),
-    withParent(node("child-2", "로그아웃")),
-  ];
-  const edges = [
-    {
-      id: "e1",
-      from: "root",
-      to: "child-1",
-      type: "contains",
-      projectIds: [],
-      evidenceIds: [],
-      lastApprovedAt: APPROVED_AT,
-      lastApprovedBy: "test",
-    },
-    {
-      id: "e2",
-      from: "child-1",
-      to: "grand-1",
-      type: "contains",
-      projectIds: [],
-      evidenceIds: [],
-      lastApprovedAt: APPROVED_AT,
-      lastApprovedBy: "test",
-    },
-    {
-      id: "e3",
-      from: "root",
-      to: "child-2",
-      type: "contains",
-      projectIds: [],
-      evidenceIds: [],
-      lastApprovedAt: APPROVED_AT,
-      lastApprovedBy: "test",
-    },
-  ];
-  const tree = buildOntologyTree(nodes, edges);
+const contains = (id: string, from: string, to: string) => ({
+  id,
+  from,
+  to,
+  type: "contains",
+  projectIds: [],
+  evidenceIds: [],
+  lastApprovedAt: APPROVED_AT,
+  lastApprovedBy: "test",
+});
 
-  it("returns the input roots for an empty query", () => {
-    const r = filterTreeByQuery(tree.roots, "");
-    expect(r).toEqual(tree.roots);
-  });
+// root
+// ├─ child-1 (capability)
+// │  └─ grand-1 (element)
+// └─ child-2 (capability)
+const searchTree = buildOntologyTree(
+  [
+    node("root", "Project", "project"),
+    withParent(node("child-1", "Login")),
+    withParent(node("grand-1", "Session", "element")),
+    withParent(node("child-2", "Logout")),
+  ],
+  [contains("e1", "root", "child-1"), contains("e2", "child-1", "grand-1"), contains("e3", "root", "child-2")],
+);
 
-  it("keeps matches and their ancestors and drops siblings", () => {
-    const r = filterTreeByQuery(tree.roots, "로그인");
+describe("filterTreeByMatches", () => {
+  it("keeps the matches and the ancestors leading to them, and drops their siblings", () => {
+    const r = filterTreeByMatches(searchTree.roots, new Set(["child-1"]));
     expect(r).toHaveLength(1);
-    expect(r[0]?.children).toHaveLength(1); // Only child-1; child-2 (logout) is excluded.
-    expect(r[0]?.children[0]?.node.id).toBe("child-1");
-  });
-
-  it("keeps ancestors of a matching descendant", () => {
-    const r = filterTreeByQuery(tree.roots, "세션");
-    expect(r).toHaveLength(1); // root
-    expect(r[0]?.children).toHaveLength(1); // child-1
-    expect(r[0]?.children[0]?.children).toHaveLength(1); // grand-1
-    expect(r[0]?.children[0]?.children[0]?.node.id).toBe("grand-1");
+    expect(r[0]?.children.map((child) => child.node.id)).toEqual(["child-1"]);
   });
 
   it("keeps every descendant of a match", () => {
-    const r = filterTreeByQuery(tree.roots, "로그인");
-    // child-1 matches, so its descendant grand-1 is kept for context.
-    expect(r[0]?.children[0]?.children).toHaveLength(1);
+    const r = filterTreeByMatches(searchTree.roots, new Set(["child-1"]));
+    expect(r[0]?.children[0]?.children.map((child) => child.node.id)).toEqual(["grand-1"]);
+  });
+
+  it("keeps the whole path down to a matched descendant", () => {
+    const r = filterTreeByMatches(searchTree.roots, new Set(["grand-1"]));
+    expect(r[0]?.node.id).toBe("root");
+    expect(r[0]?.children.map((child) => child.node.id)).toEqual(["child-1"]);
     expect(r[0]?.children[0]?.children[0]?.node.id).toBe("grand-1");
   });
 
-  it("returns an empty array without matches", () => {
-    const r = filterTreeByQuery(tree.roots, "xyzqwerty");
-    expect(r).toHaveLength(0);
-  });
-
-  it("matches a slug such as 'mcp-server'", () => {
-    // A slug search must not come back empty, or it reads as "not in this tree".
-    const slugNodes = [
-      node("root", "프로젝트", "project"),
-      withParent(node("capability:mcp-server", "MCP Server (32 tools)")),
-    ];
-    const slugEdges = [
-      {
-        id: "e",
-        from: "root",
-        to: "capability:mcp-server",
-        type: "contains",
-        projectIds: [],
-        evidenceIds: [],
-        lastApprovedAt: APPROVED_AT,
-        lastApprovedBy: "test",
-      },
-    ];
-    const slugTree = buildOntologyTree(slugNodes, slugEdges);
-    const r = filterTreeByQuery(slugTree.roots, "mcp-server");
-    expect(r).toHaveLength(1);
-    expect(r[0]?.children[0]?.node.id).toBe("capability:mcp-server");
-  });
-
-  it("matches case-insensitively", () => {
-    const enNodes = [
-      node("root", "ROOT", "project"),
-      withParent(node("c1", "AUTH-LOGIN")),
-    ];
-    const enEdges = [
-      {
-        id: "e",
-        from: "root",
-        to: "c1",
-        type: "contains",
-        projectIds: [],
-        evidenceIds: [],
-        lastApprovedAt: APPROVED_AT,
-        lastApprovedBy: "test",
-      },
-    ];
-    const enTree = buildOntologyTree(enNodes, enEdges);
-    const r = filterTreeByQuery(enTree.roots, "auth");
-    expect(r).toHaveLength(1);
-    expect(r[0]?.children).toHaveLength(1);
+  it("returns an empty tree when nothing matched", () => {
+    expect(filterTreeByMatches(searchTree.roots, new Set())).toEqual([]);
+    expect(filterTreeByMatches(searchTree.roots, new Set(["ghost"]))).toEqual([]);
   });
 });
 
-describe("knowledgeNodeMatchesQuery", () => {
-  const n = node("capability:mcp-server", "MCP Server");
-  it("matches a lowercase title or id slug", () => {
-    expect(knowledgeNodeMatchesQuery(n, "mcp")).toBe(true); // title
-    expect(knowledgeNodeMatchesQuery(n, "server")).toBe(true);
-    expect(knowledgeNodeMatchesQuery(n, "mcp-server")).toBe(true); // id slug
+describe("countMatchedTreeNodes", () => {
+  it("counts the matched rows, not the ancestors kept for structure", () => {
+    expect(countMatchedTreeNodes(searchTree.roots, new Set(["child-1", "child-2"]))).toBe(2);
+    expect(countMatchedTreeNodes(searchTree.roots, new Set(["grand-1"]))).toBe(1);
   });
 
-  it("does not match the kind prefix of an id", () => {
-    // Matching the kind prefix would pull in every node of that kind; a pasted whole id still matches.
-    expect(knowledgeNodeMatchesQuery(n, "capability")).toBe(false);
-    expect(knowledgeNodeMatchesQuery(n, "capability:mcp")).toBe(true);
-  });
-
-  it("matches initial-consonant and half-typed Hangul queries like the palette", () => {
-    const cart = node("capability:cart", "장바구니");
-    expect(knowledgeNodeMatchesQuery(cart, "ㅈㅂㄱㄴ")).toBe(true);
-    expect(knowledgeNodeMatchesQuery(cart, "장바ㄱ")).toBe(true);
-    expect(knowledgeNodeMatchesQuery(cart, "ㅈㅁㅅ")).toBe(false);
-  });
-  it("returns false for no match or an empty query", () => {
-    expect(knowledgeNodeMatchesQuery(n, "zzz")).toBe(false);
-    expect(knowledgeNodeMatchesQuery(n, "")).toBe(false);
-  });
-
-  it("matches a display name fully or partly", () => {
-    const localized = node("capability:place-order", "Place Order", "capability", {
-      display: "주문 접수",
-      displayLocales: { ko: "주문 접수", en: "Order Intake" },
-    });
-
-    expect(knowledgeNodeMatchesQuery(localized, normalizeForMatch("주문 접수"))).toBe(true);
-    expect(knowledgeNodeMatchesQuery(localized, normalizeForMatch("접수"))).toBe(true);
-  });
-
-  it("matches display_ko and display_en in any locale", () => {
-    const localized = node("capability:payments", "Payment Processing", "capability", {
-      display: "결제 처리",
-      displayLocales: { ko: "결제 처리", en: "Payments" },
-    });
-
-    expect(knowledgeNodeMatchesQuery(localized, normalizeForMatch("결제 처리"))).toBe(true);
-    expect(knowledgeNodeMatchesQuery(localized, normalizeForMatch("payments"))).toBe(true);
-  });
-
-  it("still matches canonical title and id when display names exist", () => {
-    const localized = node("capability:place-order", "Place Order", "capability", {
-      display: "주문 접수",
-      displayLocales: { ko: "주문 접수", en: "Order Intake" },
-    });
-
-    expect(knowledgeNodeMatchesQuery(localized, normalizeForMatch("place order"))).toBe(true);
-    expect(knowledgeNodeMatchesQuery(localized, normalizeForMatch("place-order"))).toBe(true);
-  });
-});
-
-describe("countMatchingTreeNodes", () => {
-  const nodes = [
-    node("root", "프로젝트", "project"),
-    withParent(node("child-1", "로그인")),
-    withParent(node("grand-1", "세션", "element")),
-    withParent(node("child-2", "로그아웃")),
-  ];
-  const edges = [
-    { id: "e1", from: "root", to: "child-1", type: "contains", projectIds: [], evidenceIds: [], lastApprovedAt: APPROVED_AT, lastApprovedBy: "test" },
-    { id: "e2", from: "child-1", to: "grand-1", type: "contains", projectIds: [], evidenceIds: [], lastApprovedAt: APPROVED_AT, lastApprovedBy: "test" },
-    { id: "e3", from: "root", to: "child-2", type: "contains", projectIds: [], evidenceIds: [], lastApprovedAt: APPROVED_AT, lastApprovedBy: "test" },
-  ];
-  const tree = buildOntologyTree(nodes, edges);
-
-  it("counts 0 for an empty query", () => {
-    expect(countMatchingTreeNodes(tree.roots, "")).toBe(0);
-    expect(countMatchingTreeNodes(tree.roots, "   ")).toBe(0);
-  });
-
-  it("counts only matching nodes, not ancestors", () => {
-    // Ancestors kept for structure are not matches.
-    expect(countMatchingTreeNodes(tree.roots, "로그")).toBe(2);
-    expect(countMatchingTreeNodes(tree.roots, "세션")).toBe(1);
-  });
-
-  it("counts 0 without matches", () => {
-    expect(countMatchingTreeNodes(tree.roots, "xyzqwerty")).toBe(0);
-  });
-
-  it("counts display-name matches with the filter's matcher, excluding ancestors", () => {
-    const localizedNodes = [
-      node("project:shop", "Shop", "project", {
-        display: "상점",
-        displayLocales: { ko: "상점", en: "Shop" },
-      }),
-      withParent(node("domain:orders", "Orders", "domain", {
-        display: "주문",
-        displayLocales: { ko: "주문", en: "Orders" },
-      })),
-      withParent(node("capability:place-order", "Place Order", "capability", {
-        display: "주문 접수",
-        displayLocales: { ko: "주문 접수", en: "Order Intake" },
-      })),
-      withParent(node("domain:payments", "Payments", "domain", {
-        display: "결제",
-        displayLocales: { ko: "결제", en: "Payments" },
-      })),
-    ];
-    const localizedEdges = [
-      { id: "e-project-orders", from: "project:shop", to: "domain:orders", type: "contains", projectIds: [], evidenceIds: [], lastApprovedAt: APPROVED_AT, lastApprovedBy: "test" },
-      { id: "e-orders-intake", from: "domain:orders", to: "capability:place-order", type: "contains", projectIds: [], evidenceIds: [], lastApprovedAt: APPROVED_AT, lastApprovedBy: "test" },
-      { id: "e-project-payments", from: "project:shop", to: "domain:payments", type: "contains", projectIds: [], evidenceIds: [], lastApprovedAt: APPROVED_AT, lastApprovedBy: "test" },
-    ];
-    const localizedTree = buildOntologyTree(localizedNodes, localizedEdges);
-
-    const exact = filterTreeByQuery(localizedTree.roots, "주문 접수");
-    expect(exact).toHaveLength(1);
-    expect(exact[0]?.node.id).toBe("project:shop");
-    expect(exact[0]?.children.map((child) => child.node.id)).toEqual(["domain:orders"]);
-    expect(exact[0]?.children[0]?.children[0]?.node.id).toBe("capability:place-order");
-
-    const normalizedPartial = normalizeForMatch("주문");
-    const directMatchCount = localizedNodes.filter((candidate) =>
-      knowledgeNodeMatchesQuery(candidate, normalizedPartial),
-    ).length;
-    expect(directMatchCount).toBe(2);
-    expect(countMatchingTreeNodes(localizedTree.roots, "주문")).toBe(directMatchCount);
-    expect(countMatchingTreeNodes(localizedTree.roots, "Order Intake")).toBe(1);
+  it("counts 0 for a set of no row in the tree", () => {
+    expect(countMatchedTreeNodes(searchTree.roots, new Set())).toBe(0);
+    expect(countMatchedTreeNodes(searchTree.roots, new Set(["ghost"]))).toBe(0);
   });
 });
 

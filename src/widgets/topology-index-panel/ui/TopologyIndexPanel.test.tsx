@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -6,10 +7,11 @@ import {
 } from "@testing-library/react";
 import type React from "react";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildOntologyTree } from "@/entities/knowledge-graph/lib/ontology-tree";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { TopologyIndexPanel } from "./TopologyIndexPanel";
+import { waitFor } from "@/tests/helpers/wait-for";
+import { conceptAnswers } from "../model/concept-answers.fixture";
 
 // No router or IntlProvider mounts here; the link is an anchor whose href names the address it
 // opens. The rows read the screen's language through `shared/lib/locale-text/latin-eyebrow`.
@@ -30,6 +32,23 @@ vi.mock("@/features/first-run-starter", () => ({
     return <>{props.children}</>;
   },
 }));
+
+// Rust answers which concepts a search keeps; the fixture stands in for it (`concept-answers.fixture.ts`).
+vi.mock("@/features/vault-ontology", async () => {
+  const { revisionStateFake } = await import("../model/concept-answers.fixture");
+  return { useOntologyInsight: () => ({ insight: null }), useOpenVaultRevisionState: revisionStateFake };
+});
+vi.mock("@/entities/vault-session", async () => {
+  const { conceptAnswers: answers } = await import("../model/concept-answers.fixture");
+  return { useVaultSessionIdentityScope: () => answers.folder };
+});
+vi.mock("@/shared/lib/open-vault/tauri-open-vault", async (importOriginal) => {
+  const { filterConceptNamesFake } = await import("../model/concept-answers.fixture");
+  return {
+    ...(await importOriginal<typeof import("@/shared/lib/open-vault/tauri-open-vault")>()),
+    filterOpenVaultNames: filterConceptNamesFake,
+  };
+});
 
 // The block import module is stubbed for the same reason (`BlockImportModule.test.tsx`).
 const blockImportMounted = vi.hoisted(() => ({ current: 0 }));
@@ -93,14 +112,25 @@ const labels = {
   tidyHeading: "To tidy",
 };
 
+const FIXTURE_NODES = [
+  makeNode("project:root", "project", "ontology-atlas"),
+  makeNode("domain:onboarding", "domain", "Onboarding & UX"),
+  makeNode("capability:mcp-server", "capability", "MCP Server"),
+  makeNode("capability:cli-entry", "capability", "CLI Developer Entry"),
+  makeNode("element:agent-brief", "element", "Agent Brief"),
+];
+
+const { TopologyIndexPanel } = await import("./TopologyIndexPanel");
+
+beforeEach(() => {
+  conceptAnswers.reset(FIXTURE_NODES);
+});
+
+/** The search slot's one live region, which carries the count, the wait or the failure. */
+const searchStatus = () => screen.getByTestId("index-filter-status");
+
 function buildFixtureTree() {
-  const nodes = [
-    makeNode("project:root", "project", "ontology-atlas"),
-    makeNode("domain:onboarding", "domain", "Onboarding & UX"),
-    makeNode("capability:mcp-server", "capability", "MCP Server"),
-    makeNode("capability:cli-entry", "capability", "CLI Developer Entry"),
-    makeNode("element:agent-brief", "element", "Agent Brief"),
-  ];
+  const nodes = FIXTURE_NODES;
   const edges = [
     makeEdge("e1", "project:root", "domain:onboarding"),
     makeEdge("e2", "domain:onboarding", "capability:mcp-server"),
@@ -546,7 +576,7 @@ describe("TopologyIndexPanel", () => {
     expect(onSelect).toHaveBeenCalledWith("domain:onboarding");
   });
 
-  it("search narrows the tree and auto-reveals matches without manual expand", () => {
+  it("search narrows the tree and auto-reveals matches without manual expand", async () => {
     const treeResult = buildFixtureTree();
     render(
       <TopologyIndexPanel
@@ -569,19 +599,143 @@ describe("TopologyIndexPanel", () => {
       target: { value: "agent brief" },
     });
 
-    // The matched leaf and its ancestors stay visible: filterTreeByQuery keeps ancestors.
+    // The matched leaf and its ancestors stay visible: filterTreeByMatches keeps ancestors.
+    await waitFor(() => expect(searchStatus()).toHaveTextContent("Matching concepts: 1"));
     expect(screen.getByText("Agent Brief")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Matching concepts: 1");
     expect(screen.getByText("MCP Server")).toBeInTheDocument();
     // sibling capability with no matching descendant is pruned out.
     expect(screen.queryByText("CLI Developer Entry")).not.toBeInTheDocument();
     fireEvent.change(search, { target: { value: "no such concept" } });
-    expect(screen.getByRole("status")).toHaveTextContent(labels.emptyHint);
+    await waitFor(() => expect(searchStatus()).toHaveTextContent(labels.emptyHint));
+    const asked = conceptAnswers.asked.length;
     fireEvent.change(search, { target: { value: "" } });
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("index-filter-status")).not.toBeInTheDocument();
+    expect(screen.getByText("Onboarding & UX")).toBeInTheDocument();
+    expect(conceptAnswers.asked).toHaveLength(asked);
   });
 
-  it("Escape in the search field with a query clears it and stops the keypress (search-scoped, not a canvas deselect)", () => {
+  it("draws the rows of the answered query while a newer one is out", async () => {
+    render(
+      <TopologyIndexPanel
+        treeResult={buildFixtureTree()}
+        totalConcepts={4}
+        totalRelations={3}
+        domainCount={1}
+        changedSlugs={new Set()}
+        selectedId={null}
+        onSelect={() => {}}
+        onCollapse={() => {}}
+        labels={labels}
+      />,
+    );
+    const search = screen.getByTestId("topology-index-search");
+    fireEvent.change(search, { target: { value: "agent" } });
+    await waitFor(() => expect(searchStatus()).toHaveTextContent("Matching concepts: 1"));
+    conceptAnswers.hold = true;
+    fireEvent.change(search, { target: { value: "cli" } });
+    const tree = screen.getByTestId("topology-index-tree");
+    expect(tree).toHaveAttribute("data-answered-query", "agent");
+    expect(tree).toHaveAttribute("aria-busy", "true");
+    const row = (id: string) => document.querySelector(`[data-index-row="${id}"]`);
+    expect(row("element:agent-brief")).not.toBeNull();
+    expect(row("capability:cli-entry")).toBeNull();
+    await act(async () => conceptAnswers.asked.at(-1)?.answer());
+    expect(tree).toHaveAttribute("data-answered-query", "cli");
+    expect(tree).toHaveAttribute("aria-busy", "false");
+    await waitFor(() => expect(row("element:agent-brief")).toBeNull());
+    expect(row("capability:cli-entry")).not.toBeNull();
+  });
+
+  it("names the wait under the field after 400 ms of the first search, not before", () => {
+    vi.useFakeTimers();
+    try {
+      conceptAnswers.hold = true;
+      render(
+        <TopologyIndexPanel
+          treeResult={buildFixtureTree()}
+          totalConcepts={4}
+          totalRelations={3}
+          domainCount={1}
+          changedSlugs={new Set()}
+          selectedId={null}
+          onSelect={() => {}}
+          onCollapse={() => {}}
+          labels={labels}
+        />,
+      );
+      fireEvent.change(screen.getByTestId("topology-index-search"), { target: { value: "agent" } });
+      // Until the first answer the tree is the whole list.
+      expect(screen.getByText("Onboarding & UX")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(399));
+      expect(screen.queryByTestId("index-filter-pending")).not.toBeInTheDocument();
+      expect(searchStatus()).toHaveTextContent("");
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByTestId("index-filter-pending")).toHaveTextContent("searching");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the whole tree with the failure, and Search again asks once more", async () => {
+    conceptAnswers.failWith = "search-failed";
+    render(
+      <TopologyIndexPanel
+        treeResult={buildFixtureTree()}
+        totalConcepts={4}
+        totalRelations={3}
+        domainCount={1}
+        changedSlugs={new Set()}
+        selectedId={null}
+        onSelect={() => {}}
+        onCollapse={() => {}}
+        labels={labels}
+      />,
+    );
+    fireEvent.change(screen.getByTestId("topology-index-search"), { target: { value: "agent" } });
+    expect(await screen.findByTestId("index-filter-failed")).toHaveTextContent("searchFailed");
+    expect(screen.getByTestId("topology-index-tree")).not.toHaveAttribute("data-answered-query");
+    expect(screen.getByText("Onboarding & UX")).toBeInTheDocument();
+    conceptAnswers.failWith = null;
+    const askedBefore = conceptAnswers.asked.length;
+    fireEvent.click(screen.getByTestId("index-filter-again"));
+    await waitFor(() => expect(searchStatus()).toHaveTextContent("Matching concepts: 1"));
+    expect(conceptAnswers.asked.length).toBe(askedBefore + 1);
+    expect(screen.queryByTestId("index-filter-failed")).not.toBeInTheDocument();
+  });
+
+  it("drops the answered rows in the commit the folder changes, and folds to the new folder's answer", async () => {
+    const tree = buildFixtureTree();
+    // A fresh element each time, so the rerender reaches the panel.
+    const panel = () => (
+      <TopologyIndexPanel
+        treeResult={tree}
+        totalConcepts={4}
+        totalRelations={3}
+        domainCount={1}
+        changedSlugs={new Set()}
+        selectedId={null}
+        onSelect={() => {}}
+        onCollapse={() => {}}
+        labels={labels}
+      />
+    );
+    const view = render(panel());
+    fireEvent.change(screen.getByTestId("topology-index-search"), { target: { value: "agent" } });
+    await waitFor(() => expect(searchStatus()).toHaveTextContent("Matching concepts: 1"));
+    conceptAnswers.hold = true;
+    conceptAnswers.folder = "b";
+    view.rerender(panel());
+    const drawn = screen.getByTestId("topology-index-tree");
+    expect(drawn).not.toHaveAttribute("data-answered-query");
+    expect(document.querySelectorAll("mark")).toHaveLength(0);
+    expect(searchStatus()).toHaveTextContent(/^$/);
+    expect(screen.getByText("Onboarding & UX")).toBeInTheDocument();
+    await act(async () => conceptAnswers.asked.at(-1)?.answer());
+    expect(drawn).toHaveAttribute("data-answered-query", "agent");
+    expect(searchStatus()).toHaveTextContent("Matching concepts: 1");
+  });
+
+  it("Escape in the search field with a query clears it and stops the keypress (search-scoped, not a canvas deselect)", async () => {
     const treeResult = buildFixtureTree();
     render(
       <TopologyIndexPanel
@@ -601,15 +755,16 @@ describe("TopologyIndexPanel", () => {
     fireEvent.change(input, { target: { value: "agent brief" } });
     expect(input.value).toBe("agent brief");
     // the filter is active — sibling with no match is pruned
-    expect(screen.queryByText("CLI Developer Entry")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("CLI Developer Entry")).not.toBeInTheDocument());
 
     const windowHandler = vi.fn();
     window.addEventListener("keydown", windowHandler);
     const notPrevented = fireEvent.keyDown(input, { key: "Escape", bubbles: true });
     window.removeEventListener("keydown", windowHandler);
 
-    // query cleared, filter released
+    // query cleared, filter and its line released
     expect(input.value).toBe("");
+    expect(screen.queryByTestId("index-filter-status")).not.toBeInTheDocument();
     // the keypress was consumed — the window-level topology Esc ladder never sees it
     expect(windowHandler).not.toHaveBeenCalled();
     // fireEvent returns false when preventDefault was called
@@ -1327,13 +1482,14 @@ describe("TopologyIndexPanel marks a hidden selection instead of opening the tre
     expect(markedRows()).toEqual(["domain:onboarding"]);
   });
 
-  it("returns the rows open before typing once a search is cleared, a pick from it included", () => {
+  it("returns the rows open before typing once a search is cleared, a pick from it included", async () => {
     render(<Selecting />);
     const search = screen.getByTestId("topology-index-search");
     const before = openRows();
     expect(before, "at rest the project is open and its domains closed").toEqual(["project:root"]);
 
     fireEvent.change(search, { target: { value: "Agent Brief" } });
+    await waitFor(() => expect(rowOf("element:agent-brief")).not.toBeNull());
     fireEvent.click(rowOf("domain:onboarding")!.querySelector("button")!);
     fireEvent.click(rowOf("element:agent-brief")!);
     fireEvent.change(search, { target: { value: "" } });

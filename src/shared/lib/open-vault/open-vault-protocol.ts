@@ -20,31 +20,42 @@ export type RequestStamp = { openId: number, revision: number, request: number, 
 
 /**
  * The requests a newer one of the same kind cancels. A request of one kind never cancels
- * another kind, so typing never restarts the layout.
+ * another kind, so typing never restarts the layout, and the INDEX filter and the documents tree
+ * filter, which can be on screen together, never cancel each other. Layouts carry their own input
+ * and are numbered per window; the others per open.
  */
-export type RequestKind = "layout" | "search";
+export type RequestKind = "layout" | "search" | "index-filter" | "documents-filter" | "similar-title" | "projects";
 
 /**
  * Every way an open-folder command fails. A command rejects with the code alone, which the
  * screen localizes (`coded_error.rs`).
  */
-export type OpenVaultError = "snapshot-malformed" | "stale-open" | "stale-revision" | "cancelled" | "layout-malformed" | "layout-failed" | "search-failed" | "read-failed";
+export type OpenVaultError = "snapshot-malformed" | "stale-open" | "stale-revision" | "cancelled" | "layout-malformed" | "layout-failed" | "search-failed" | "search-malformed" | "read-failed";
 
 /**
- * A node's kind; in a snapshot one byte, its position in `NODE_KINDS` (Rust: `NodeKind::ALL`).
- * `Other` is a kind the vault format does not name.
+ * A concept's kind; in a snapshot one byte, its position in [`NodeKind::ALL`] (TypeScript:
+ * `NODE_KINDS`). `Other` is a kind the vault format does not name; `Unknown` a concept a relation
+ * names and no file defines.
  */
-export type NodeKind = "project" | "domain" | "capability" | "element" | "document" | "vault-readme" | "other";
+export type NodeKind = "project" | "domain" | "capability" | "element" | "document" | "vault-readme" | "other" | "unknown";
 
 /**
- * A relation's kind; in a snapshot one byte, its position in `RELATION_KINDS` (Rust:
- * `RelationKind::ALL`).
+ * One project as the ranking reads it.
  */
-export type RelationKind = "contains" | "belongs_to" | "depends_on" | "implements" | "uses" | "describes" | "related_to" | "is_a" | "other";
+export type ProjectCard = { slug: string, name: string, nameEn?: string,
+/**
+ * Every `display_<locale>` value.
+ */
+displayNames: Array<string>, description?: string, tags: Array<string>, stack: Array<string>, category?: string,
+/**
+ * Milliseconds since the epoch; ties go to the later one. Absent for a date that is not
+ * one, which counts as the oldest.
+ */
+updatedAtMs?: number, isHub: boolean, };
 
 /**
- * The graph of one revision. Every array of a node has one entry per node, every array of a
- * relation one per relation.
+ * The names of one revision. Every concept array has one entry per concept, every document
+ * array one per document, `projects` one per project the palettes list.
  */
 export type GraphSnapshot = { nodeIds: Array<string>, nodeKinds: Array<NodeKind>,
 /**
@@ -54,15 +65,18 @@ nodeNames: Array<Array<string>>, nodeSummaries: Array<string>,
 /**
  * Positions in the project ids.
  */
-nodeProjects: Array<Array<number>>, projectIds: Array<string>, relationFrom: Array<number>, relationTo: Array<number>, relationKinds: Array<RelationKind>, };
+nodeProjects: Array<Array<number>>, projectIds: Array<string>, documentKinds: Array<NodeKind>, documentSlugs: Array<string>, documentPaths: Array<string>,
+/**
+ * The title first, then every `display_<locale>` value.
+ */
+documentNames: Array<Array<string>>, projects: Array<ProjectCard>, };
 
-export const SNAPSHOT_FORMAT_VERSION = 1;
+export const SNAPSHOT_FORMAT_VERSION = 3;
+
+export const SNAPSHOT_BYTES_MAX = 33554432;
 
 /** A kind's byte in a snapshot is its position here. */
-export const NODE_KINDS: readonly NodeKind[] = ["project", "domain", "capability", "element", "document", "vault-readme", "other"];
-
-/** A kind's byte in a snapshot is its position here. */
-export const RELATION_KINDS: readonly RelationKind[] = ["contains", "belongs_to", "depends_on", "implements", "uses", "describes", "related_to", "is_a", "other"];
+export const NODE_KINDS: readonly NodeKind[] = ["project", "domain", "capability", "element", "document", "vault-readme", "other", "unknown"];
 
 /**
  * One keystroke's search: the query, the kinds and projects a row must belong to (empty lets
@@ -75,7 +89,7 @@ export type SearchRequest = { stamp: RequestStamp, query: string, kinds: Array<N
 limit: number, };
 
 /**
- * Which part of a node carried the match.
+ * Which part of a node or project carried the match.
  */
 export type SearchField = "name" | "summary" | "id";
 
@@ -110,3 +124,87 @@ total: number,
 totalByKind: Partial<Record<NodeKind, number>>, };
 
 export const SEARCH_LIMIT_MAX = 200;
+
+/**
+ * Which list a tree filter or a near-title check reads: the concepts of the snapshot or its
+ * documents.
+ */
+export type NameFilterList = "concepts" | "documents";
+
+/**
+ * One keystroke of a tree filter. The reply is bytes: the stamp as three `u32` LE, a `u32`
+ * entry count, then one bit per entry of the list, lowest bit first. A concept is kept by a
+ * name or its id slug (an empty query keeps none); a document by a name, its slug or its path
+ * (an empty query keeps all). Numbered as an `index-filter` for the concepts and a
+ * `documents-filter` for the documents, so one filter never cancels the other.
+ */
+export type NameFilterRequest = { stamp: RequestStamp, list: NameFilterList,
+/**
+ * At most [`NAME_QUERY_BYTES_MAX`] bytes.
+ */
+query: string, };
+
+/**
+ * The title being typed for a new concept of `kind`, compared with the snapshot's entries of that
+ * kind: its concepts, or its documents where the answer is a document to open, so a closer concept
+ * that no document defines never hides one. Kind `other` answers nothing.
+ */
+export type SimilarTitleRequest = { stamp: RequestStamp, list: NameFilterList,
+/**
+ * At most [`NAME_QUERY_BYTES_MAX`] bytes.
+ */
+title: string, kind: NodeKind, };
+
+export type SimilarTitleFound = {
+/**
+ * The entry's position in the list asked.
+ */
+position: number,
+/**
+ * 1 for an equal title after normalisation, otherwise the share of words in common.
+ */
+score: number, };
+
+export type SimilarTitleReply = { stamp: RequestStamp, found?: SimilarTitleFound, };
+
+/**
+ * One keystroke of a project search over the projects of the snapshot.
+ */
+export type RankProjectsRequest = { stamp: RequestStamp, query: string,
+/**
+ * Only the hubs or only the others; absent lets every project through.
+ */
+isHub?: boolean,
+/**
+ * At most [`SEARCH_LIMIT_MAX`].
+ */
+limit: number, };
+
+/**
+ * Which of a project's fields matched.
+ */
+export type ProjectSource = "name" | "nameEn" | "description" | "tags" | "stack" | "category" | "slug";
+
+export type ProjectRow = {
+/**
+ * The project's position in the snapshot's projects.
+ */
+project: number,
+/**
+ * 7 exact name to 3 Hangul-aware substring, 2 description, tag, stack or category, 1 slug.
+ */
+score: number, field: SearchField, source: ProjectSource,
+/**
+ * The name or field text as written.
+ */
+text: string, };
+
+/**
+ * The best matching projects, best first. An empty query answers no rows, since recency order is
+ * the screen's.
+ */
+export type RankProjectsReply = { stamp: RequestStamp, rows: Array<ProjectRow>,
+/**
+ * Every match, not only the rows returned.
+ */
+total: number, };

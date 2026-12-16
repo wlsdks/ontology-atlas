@@ -1,7 +1,7 @@
 /**
  * The name a document is called in the current UI language: the single rule for resolving
- * `display_<locale>`. For rendering only; never use it for matching, which belongs to
- * `shared/lib/search-match/node-name-match`.
+ * `display_<locale>`. For rendering only; never use it for matching, which Rust does over every
+ * name a concept carries (`src-tauri/crates/name-match`).
  */
 
 export function hasBrokenTextEncoding(value: string): boolean {

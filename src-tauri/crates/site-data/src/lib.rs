@@ -6,8 +6,8 @@
 //! site-data layout --seeded   the same request answered with the seeded placement
 //! site-data measure --font <file>
 //!                             a JSON list of texts on stdin, their widths in px on stdout
-//! site-data serve             one JSON question about a source's text per line on stdin, one JSON
-//!                             answer per line on stdout, until stdin closes
+//! site-data serve             one JSON question per line on stdin, about a source's text or the open
+//!                             folder's names, one JSON answer per line on stdout, until stdin closes
 //! ```
 //!
 //! `serve` answers every line, a refused or malformed one with its error, and exits 0 at the end.
@@ -17,6 +17,7 @@
 mod kerning;
 mod layout;
 pub mod measure;
+mod name_search;
 mod serve;
 
 use std::io::{BufReader, Read, Write};

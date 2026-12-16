@@ -7,7 +7,7 @@ import fixture from './snapshot-fixture.json';
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 describe('encodeOpenVaultSnapshot', () => {
-  /** The Rust reader's test (`snapshot.rs`) turns the same bytes back into the same graph. */
+  /** The Rust reader's test (`open_vault/snapshot.rs`) turns the same bytes back into the same names. */
   it('writes the bytes the Rust reader reads for the shared fixture', () => {
     expect(hex(encodeOpenVaultSnapshot(fixture.openId, fixture.snapshot as GraphSnapshot))).toBe(fixture.bytesHex);
   });
@@ -20,10 +20,12 @@ describe('encodeOpenVaultSnapshot', () => {
       nodeSummaries: [],
       nodeProjects: [],
       projectIds: [],
-      relationFrom: [],
-      relationTo: [],
-      relationKinds: [],
+      documentKinds: [],
+      documentSlugs: [],
+      documentPaths: [],
+      documentNames: [],
+      projects: [],
     };
-    expect(hex(encodeOpenVaultSnapshot(0, empty))).toBe('01' + '00'.repeat(16));
+    expect(hex(encodeOpenVaultSnapshot(0, empty))).toBe('03' + '00'.repeat(20));
   });
 });

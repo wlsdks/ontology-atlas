@@ -1,6 +1,6 @@
-import { normalizeForMatch } from "@/shared/lib/search-match/node-name-match";
+import { normalizeForMatch } from "@/shared/lib/search-match/normalize-for-match";
 import { snippetAroundFirstMatch } from "@/shared/lib/search-match/highlight-match";
-import type { SearchMatchEvidence } from "./match";
+import type { SearchMatchEvidence } from "./search-rows";
 
 /**
  * What a result row puts in its trailing column; `kind` is also written

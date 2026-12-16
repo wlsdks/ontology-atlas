@@ -82,6 +82,7 @@ const FAMILY: [(&str, &[&str]); 24] = [
         &[
             "answer-format",
             "icu_normalizer",
+            "memchr",
             "miniz_oxide",
             "quick-xml",
             "serde",

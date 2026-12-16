@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildOntologyTree } from "@/entities/knowledge-graph/lib/ontology-tree";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { TopologyRealmLedger, type RealmBoundaryRow } from "./TopologyRealmLedger";
+import { waitFor } from "@/tests/helpers/wait-for";
+import { conceptAnswers } from "../model/concept-answers.fixture";
+import type { RealmBoundaryRow } from "./TopologyRealmLedger";
 
 // The block export action needs its own vault and i18n context and is tested in
 // `RealmBlockExportAction.test.tsx`, so it is stubbed.
@@ -19,6 +21,25 @@ vi.mock("@/features/ontology-blocks", () => ({
     return null;
   },
 }));
+
+// Rust answers which concepts a search keeps; the fixture stands in for it (`concept-answers.fixture.ts`).
+vi.mock("@/features/vault-ontology", async () => {
+  const { revisionStateFake } = await import("../model/concept-answers.fixture");
+  return { useOntologyInsight: () => ({ insight: null }), useOpenVaultRevisionState: revisionStateFake };
+});
+vi.mock("@/entities/vault-session", async () => {
+  const { conceptAnswers: answers } = await import("../model/concept-answers.fixture");
+  return { useVaultSessionIdentityScope: () => answers.folder };
+});
+vi.mock("@/shared/lib/open-vault/tauri-open-vault", async (importOriginal) => {
+  const { filterConceptNamesFake } = await import("../model/concept-answers.fixture");
+  return {
+    ...(await importOriginal<typeof import("@/shared/lib/open-vault/tauri-open-vault")>()),
+    filterOpenVaultNames: filterConceptNamesFake,
+  };
+});
+
+const { TopologyRealmLedger } = await import("./TopologyRealmLedger");
 
 function makeNode(id: string, kind: string, title?: string): KnowledgeGraphNode {
   return {
@@ -51,6 +72,10 @@ const nodes = [
   makeNode("E1", "element", "Canvas"),
 ];
 const edges = [makeEdge("P", "D1"), makeEdge("D1", "C1"), makeEdge("C1", "E1")];
+
+beforeEach(() => {
+  conceptAnswers.reset(nodes);
+});
 // The subtree is navigated directly to keep this test free of a views-layer import.
 const subtree = buildOntologyTree(nodes, edges).roots[0].children[0];
 
@@ -176,11 +201,22 @@ describe("TopologyRealmLedger", () => {
     expect(screen.queryByTestId("topology-realm-boundary-jump")).toBeNull();
   });
 
-  it("filters the realm tree by the scoped search", () => {
+  it("filters the realm tree by the scoped search", async () => {
     renderLedger();
     fireEvent.change(screen.getByTestId("topology-realm-search"), {
       target: { value: "zzz-no-match" },
     });
-    expect(screen.getByTestId("topology-realm-tree")).toHaveTextContent("No matches");
+    await waitFor(() => expect(screen.getByTestId("topology-realm-tree")).toHaveTextContent("No matches"));
+    expect(screen.getByTestId("index-filter-status")).toHaveTextContent("No matches");
+  });
+
+  it("keeps the whole realm with the failure line when the search cannot run", async () => {
+    conceptAnswers.failWith = "search-failed";
+    renderLedger();
+    fireEvent.change(screen.getByTestId("topology-realm-search"), { target: { value: "Canvas" } });
+    expect(await screen.findByTestId("index-filter-failed")).toBeInTheDocument();
+    expect(screen.getByTestId("index-filter-again")).toBeInTheDocument();
+    expect(screen.getByTestId("topology-realm-tree")).not.toHaveAttribute("data-answered-query");
+    expect(document.querySelector('[data-index-row="C1"]')).not.toBeNull();
   });
 });

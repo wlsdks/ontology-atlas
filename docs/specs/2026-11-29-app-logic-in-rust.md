@@ -679,6 +679,26 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   was removed unwired and a drag change needs its own motion proof; graphology therefore stays in
   `package.json` until slice 6, and item (4) of the 2026-12-10 revision is superseded. Gap G1
   (CPU at 20,000 over 1.5 s) stays open.
+- 2026-12-15: name search moves to Rust ahead of round 5, split in two. Round 1 (this one) is every
+  name search over the open folder; round 2 is the documents palette's ranker, the Library source
+  search and the question desk, which have no Rust code yet, and takes criterion 5's body-search
+  clause. Four commands answer round 1, all called from `tauri-open-vault.ts`:
+  `open_vault_search` (unchanged), `open_vault_rank_projects`, `open_vault_name_filter` (a bit per
+  concept or document) and `open_vault_similar_title`. Snapshot format 2 adds kind `unknown` and a
+  documents table (slug, path, names), so the palette's "unknown" chip answers. The TypeScript
+  matchers and their fallback are deleted (`match.ts`, `match-projects.ts`, `node-name-match.ts`,
+  `similar-node-title.ts`, `tree-query.ts`); three rows are re-filed `stays`: `hangul-match`
+  (the mark inside a listed row and the settings list), `match-reason` (row copy) and `filter-tree`
+  (folds the drawn tree to Rust's matches). `use-source-search` is re-filed with round 2. Every
+  search surface follows one state table: hold the last answer's rows until the typed input is
+  answered (`aria-busy`, `data-answered-query`); after 400 ms behind, say "Searching…" in the
+  count's place; a remembered Enter opens the answer's first row; a failure, or no reply in 10 s
+  (`no-answer`), is held until the next answer with "Search again"; a folder change drops the rows.
+  This adds strings beyond the two above, in all four locales: `searchWidgets.globalSearch` and
+  `searchWidgets.projectSearch` `searching`, `searchFailed`, `searchAgain` ("Search could not run
+  ({code}). Your files are unchanged."); `topology.index` the same three; and
+  `vaultWidgets.parts.sidebar` `treeSearching`, `treeSearchFailed` ("Search could not run ({code}).
+  The list is shown without it."), `treeSearchAgain`.
 - 2026-12-16: round 4, Tier B: three modules moved to Rust. The Git panel's predicted subject and
   counts come in `git_diff`'s own reply (`atlas-git-changes.ts` deleted); summary freshness is one
   `summary_freshness` command judged by `vault_validation`'s rule (`summary-freshness.ts`, and the
@@ -702,3 +722,22 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   validator, has no production caller and is kept as the public spec's reference; (5) seven slice
   4 modules import slice 3's `parse-frontmatter.ts` and three run inside its reader `md-entry.ts`,
   so the frontmatter parser's deletion is the last step of slice 4, not of slice 3.
+- 2026-12-16: slice 2's Library source search moved to Rust. `search_source_units` reads, folds and
+  matches the sources and answers each file's first passage and its count; `use-source-search.ts`
+  keeps the plan, phases and progress and is re-filed `stays`. Over 200 generated files of 20 MiB the
+  first keystroke sent the WebView 38,265,865 bytes of text and now sends 16,194, and no later
+  keystroke matches on the WebView's thread. Held to 44 queries recorded from the hook before it
+  changed (`tests/fixtures/source-search-golden.json`). Rust and V8 lower-case all 1,112,064 Unicode
+  scalar values alike, alone and beside a Greek sigma. WebKit on macOS 26.6 writes a sigma
+  differently only beside 40 private-use characters Apple reserves (U+F870 to U+F8B8), so a search
+  for such a word can now differ there.
+- 2026-12-16: snapshot format 3 adds each document's kind byte and a projects table (names,
+  description, category, tags, stack, date, hub), so `open_vault_rank_projects` takes the typed text,
+  an optional hub filter and a row limit and ranks what Rust already holds; the cards a request
+  carried, and their limits of 2,000 and 1 MiB, are gone. Sending the cards in parts was rejected: a
+  newer number cancels an older one of its kind, so the parts would wait on each other, and a
+  20,000-project folder would send about 18 MB per key. `open_vault_similar_title` names the list it
+  looks in (`concepts` or `documents`) and replies with a `position` in it. A snapshot is reused only
+  while it is the window's newest; a request refused `stale-revision` for a snapshot the page still
+  holds sends it once more and is repeated once (`ask-on-snapshot.ts`). Preparing a snapshot takes a
+  bounded multiple of its size (`name-match/tests/prepared_memory.rs`).

@@ -118,6 +118,22 @@
       "limits": { "*": { "2000": 300, "20000": 300, "50000": 300 } }
     },
     {
+      "id": "name-search-p95",
+      "label": "Palette: keystroke to its rows, p95",
+      "unit": "ms",
+      "command": "perf:app-open",
+      "walk": "search",
+      "limits": { "*": { "20000": 5 } }
+    },
+    {
+      "id": "name-search-max",
+      "label": "Palette: keystroke to its rows, the largest",
+      "unit": "ms",
+      "command": "perf:app-open",
+      "walk": "search",
+      "limits": { "*": { "20000": 16 } }
+    },
+    {
       "id": "mcp-read-p95",
       "label": "MCP read call p95",
       "unit": "ms",

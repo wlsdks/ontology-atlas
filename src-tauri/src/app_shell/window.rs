@@ -1,4 +1,4 @@
-use crate::webview_verify::apply_verify_window_size;
+use crate::webview_verify::{apply_verify_window_size, stays_out_of_sight};
 use crate::{MAIN_WINDOW_LABEL, write_verify_line};
 use std::fs;
 use std::time::Duration;
@@ -260,6 +260,11 @@ fn sanitize_window_geometry(
 }
 
 pub(crate) fn show_main_window(app: &AppHandle) {
+    if stays_out_of_sight() {
+        #[cfg(target_os = "macos")]
+        show_main_window_unseen(app);
+        return;
+    }
     #[cfg(target_os = "macos")]
     let _ = app.show();
 
@@ -268,6 +273,22 @@ pub(crate) fn show_main_window(app: &AppHandle) {
         let _ = window.show();
         let _ = window.set_focus();
     }
+}
+
+/// Shows the window to WebKit and to nobody else; see `unseen_window`.
+#[cfg(target_os = "macos")]
+fn show_main_window_unseen(app: &AppHandle) {
+    let main = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(window) = main.get_webview_window(MAIN_WINDOW_LABEL)
+            && let Ok(ns_window) = window.ns_window()
+        {
+            crate::system_calls::macos::unseen_window::order_front_unseen(ns_window);
+            let _ = window.with_webview(|platform_webview| {
+                crate::system_calls::macos::webview::keep_page_awake(&platform_webview);
+            });
+        }
+    });
 }
 
 /// The plugin writes physical pixels, so a 2x-panel size would exceed a 1x display.

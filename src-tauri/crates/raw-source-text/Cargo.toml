@@ -20,6 +20,8 @@ miniz_oxide = "0.8.9"
 # prefix. The app already links 0.41 (plist, through tauri) with no features; its one dependency is
 # memchr, so it adds no crate. MIT.
 quick-xml = "0.41.0"
+# The search over a source's kept text. Already linked, under quick-xml. Unlicense or MIT.
+memchr = "2"
 # `NFKD` for the heading names an anchor is made of; the same pin as `vault-document`.
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 serde = { version = "1", features = ["derive"] }

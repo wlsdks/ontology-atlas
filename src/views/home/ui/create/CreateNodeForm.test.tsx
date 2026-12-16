@@ -1,10 +1,40 @@
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
 import type { ComponentProps } from "react";
-import { CreateNodeForm } from "./CreateNodeForm";
+import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import type { OpenVaultRevisionState } from "@/features/vault-ontology";
+import type { SimilarTitleReply, SimilarTitleRequest } from "@/shared/lib/open-vault/open-vault-protocol";
 import koMessages from "../../../../../messages/ko.json";
+
+const refund: KnowledgeGraphNode = {
+  id: "capability:refund",
+  title: "환불 처리",
+  kind: "capability",
+  projectIds: [],
+  evidenceIds: [],
+  lastApprovedAt: new Date(0),
+  lastApprovedBy: "test",
+};
+const revisionState: { current: OpenVaultRevisionState } = {
+  current: { status: "acknowledged", revision: { identity: { openId: 1, revision: 1 }, nodes: [refund], documents: [], projects: [], renew: async () => false } },
+};
+const asked: Array<{ request: SimilarTitleRequest; answer: (reply: SimilarTitleReply) => void; refuse: (code: string) => void }> = [];
+
+vi.mock("@/features/vault-ontology", () => ({
+  useOntologyInsight: () => ({ insight: null }),
+  useOpenVaultRevisionState: () => revisionState.current,
+}));
+vi.mock("@/entities/vault-session", () => ({ useVaultSessionIdentityScope: () => "folder" }));
+vi.mock("@/shared/lib/open-vault/tauri-open-vault", () => ({
+  findSimilarOpenVaultTitle: (request: SimilarTitleRequest) =>
+    new Promise<SimilarTitleReply>((answer, refuse) => {
+      asked.push({ request, answer, refuse });
+    }),
+}));
+
+const { CreateNodeForm } = await import("./CreateNodeForm");
 
 const COPY = koMessages.topology.createNode;
 
@@ -16,7 +46,6 @@ function renderCard(overrides: Partial<ComponentProps<typeof CreateNodeForm>> = 
       { value: "domains/auth", label: "인증" },
       { value: "domains/billing", label: "결제" },
     ],
-    existingConcepts: [{ slug: "capability:refund", title: "환불 처리", kind: "capability" }],
     primaryLocale: "ko",
     secondaryLocale: "en",
     onCreate: vi.fn(async () => true),
@@ -33,6 +62,10 @@ function renderCard(overrides: Partial<ComponentProps<typeof CreateNodeForm>> = 
 }
 
 describe("CreateNodeForm", () => {
+  beforeEach(() => {
+    asked.length = 0;
+  });
+
   it("disables create while the name is empty", () => {
     renderCard();
     expect(screen.getByTestId("create-node-submit")).toBeDisabled();
@@ -97,11 +130,34 @@ describe("CreateNodeForm", () => {
     expect(parent).toHaveValue("결제");
   });
 
-  it("names an existing concept of the same kind and opens it instead", () => {
+  it("names the concept Rust finds of the same kind and opens it instead", async () => {
     const props = renderCard();
     fireEvent.change(screen.getByTestId("create-node-title"), { target: { value: "환불 처리" } });
+    expect(asked[0]?.request).toMatchObject({ title: "환불 처리", kind: "capability" });
+    await act(async () => asked[0]?.answer({ stamp: asked[0].request.stamp, found: { position: 0, score: 1 } }));
     fireEvent.click(screen.getByText(COPY.openSimilar));
     expect(props.onOpenExisting).toHaveBeenCalledWith("capability:refund");
+  });
+
+  it("keeps the last hint while the next title is asked, and drops it with the title", async () => {
+    renderCard();
+    const field = screen.getByTestId("create-node-title");
+    fireEvent.change(field, { target: { value: "환불 처리" } });
+    await act(async () => asked[0]?.answer({ stamp: asked[0].request.stamp, found: { position: 0, score: 1 } }));
+    fireEvent.change(field, { target: { value: "환불 처리하기" } });
+    expect(screen.getByText(COPY.openSimilar)).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: "" } });
+    expect(screen.queryByText(COPY.openSimilar)).not.toBeInTheDocument();
+  });
+
+  it("draws no hint and no error when the check fails, and still creates", async () => {
+    const props = renderCard();
+    fireEvent.change(screen.getByTestId("create-node-title"), { target: { value: "환불 처리" } });
+    await act(async () => asked[0]?.refuse("search-failed"));
+    expect(screen.queryByText(COPY.openSimilar)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("create-node-submit"));
+    await waitFor(() => expect(props.onCreate).toHaveBeenCalledTimes(1));
   });
 
   it("refuses a name only in the other language", () => {
