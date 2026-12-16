@@ -12,7 +12,7 @@ import type { useTopologySceneControls } from "../../model/map-canvas/use-topolo
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
 
 import type { MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
-import { cancelMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
+import { cancelMapNavigation, completeMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
 import { WidgetErrorFallback } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
@@ -197,11 +197,12 @@ export function TopologyMapRenderer({
     parentOf: () => containmentParents(nodes, edges),
     anchorId: canvasSelectedSlug ?? null,
     degreeOf: () => conceptDegrees(edges),
-    targetFor: (to) => (host) =>
+    targetFor: (to) => (host, signal) =>
       to === "3d" ? predictTreeTarget(nodes, edges, host) : predictMapLayoutTarget(
         to,
         { nodes, edges, hexPlacement: readHexPlacement(vaultIdentity), hexRelief: readHexRelief(), expandStructure: expand.structure, overviewFit, expandedParents, dialLabels, dialMemory: flatRingMemory.current() },
         host,
+        signal,
       ),
     frameRef,
   });
@@ -321,6 +322,7 @@ export function TopologyMapRenderer({
             onPaneClick={clear}
             onVisibleCountChange={setTopologyVisibleCount}
             onDrawnCountChange={onDrawnCountChange}
+            onArrangeFailed={() => completeMapNavigation(mapEntryTicket)}
             onGraphStatsChange={handleTopologyGraphStatsChange}
             onContextMenuNode={handleContextMenuNode}
             onContextMenuPane={canCreateNode ? () => openCreateNode() : undefined}

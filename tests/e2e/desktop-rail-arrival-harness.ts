@@ -15,6 +15,7 @@ import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
 import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
+import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
 
 /**
  * The faked app runtime: the installed app's native bridge (`window.__TAURI_INTERNALS__`) answered
@@ -76,6 +77,11 @@ import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "
  * analysis record (`read_map_analysis_record`) is read by the same program: only a folder without
  * the file is answered here, as `absent`. Without the
  * program, or with one older than its sources, the test fails with the command that builds it.
+ *
+ * The Flat map's layout: `open_vault_layout` is answered by the app's own Rust code too, as every
+ * fake answers it (`fake-layout-command.ts`). A spec holds every layout
+ * answer with `holdDesktopReads(page, [FLAT_LAYOUTS])` and makes them fail with
+ * `refuseDesktopLayouts`.
  *
  * Documents reaching `sources/`: `options.proposeSources` makes `discover_source_candidates`
  * propose the served folder's own documents (its name, depth and size rules, as the native walk
@@ -154,6 +160,15 @@ index 1111111..2222222 100644
  # Order
 +One more sentence of meaning.
 `;
+
+/**
+ * Put in `holdDesktopReads`' list to hold every `open_vault_layout` answer until
+ * `releaseDesktopReads`, as a held path holds its reads. No vault-relative path looks like it.
+ */
+export const FLAT_LAYOUTS = "<open_vault_layout>";
+
+/** The codes `open_vault_layout` refuses a request with (`OpenVaultError`). */
+export type LayoutRefusalCode = "cancelled" | "layout-malformed" | "layout-failed";
 
 /** When one path last changed, as the native `git_paths_last_change` walk answers it. */
 type ReadSourceText = (request: SourceTextRequest) => Promise<SourceTextAnswer>;
@@ -294,6 +309,7 @@ export async function installDesktopRailRuntime(
 ): Promise<void> {
   await seedFirstRunSeen(page);
   await serveSourceText(page);
+  await serveFakeLayoutCommand(page);
   const served = options.replaceFixture ? { ...extraFiles } : { ...FIXTURE_VAULT, ...extraFiles };
   const proposed = options.proposeSources ? documentsTheWalkProposes(served) : [];
   const externalFiles = {
@@ -331,6 +347,7 @@ export async function installDesktopRailRuntime(
       holdReadsUntilReleased?: string[];
       sourceCandidates: { relativePath: string; name: string; extension: string; size: number }[];
       refuseImportsNamed: string;
+      layoutHold: string;
     }) => {
       const { root, latency, files, commits, pending, diff } = input;
       let held = new Set(input.holdReadsUntilReleased ?? []);
@@ -713,6 +730,15 @@ export async function installDesktopRailRuntime(
         return results;
       };
 
+      /** `open_vault_layout` (`fake-layout-command.ts`), held with the paths and slowed as every answer is. */
+      const layOut = (args: unknown): Promise<ArrayBuffer> =>
+        (window as unknown as FakeLayoutWindow).__fakeLayoutCommand.layOut(args, (ask) =>
+          afterHeldReads([input.layoutHold], ask).then(async (answered) => {
+            await slow(null);
+            return answered;
+          }),
+        );
+
       /** `read_vault_text_files` answers framed bytes; see `src/shared/lib/vault-folder/vault-text-frames.ts`. */
       const textFrames = (reads: { relativePath: string; text: string | null; error: string | null; lastModified: number }[]): ArrayBuffer => {
         const utf8 = new TextEncoder();
@@ -950,6 +976,8 @@ export async function installDesktopRailRuntime(
               return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
             });
           }
+          case "open_vault_layout":
+            return layOut(args);
           case "read_map_analysis_record": {
             if (!target) return gone();
             // The one fixed file Rust reads (`map_analysis_record::RECORD_PATH`); the page names no path.
@@ -1238,6 +1266,7 @@ export async function installDesktopRailRuntime(
       holdReadsUntilReleased: options.holdReadsUntilReleased ? [...options.holdReadsUntilReleased] : undefined,
       sourceCandidates: proposed.map(({ relativePath, name, extension, size }) => ({ relativePath, name, extension, size })),
       refuseImportsNamed: options.refuseImportsNamed ?? "",
+      layoutHold: FLAT_LAYOUTS,
     },
   );
 }
@@ -1465,6 +1494,14 @@ export async function refuseDesktopWrites(page: Page, patterns: readonly RegExp[
     (sources) => (window as unknown as DesktopFakeWindow).__desktopFake.failWrites(sources),
     patterns.map((pattern) => pattern.source),
   );
+}
+
+/**
+ * Makes every later `open_vault_layout` answer fail with `code`, as the app's command fails, until
+ * a call with `null`; numbering, holds and latency stay as they are.
+ */
+export async function refuseDesktopLayouts(page: Page, code: LayoutRefusalCode | null): Promise<void> {
+  await page.evaluate((refusal) => (window as unknown as FakeLayoutWindow).__fakeLayoutCommand.refuse(refusal), code);
 }
 
 /** One folder the app has opened before, as its recent list records it. */

@@ -7,6 +7,7 @@ import { ambientSleepFactor } from "../../model/ambient/ambient-sleep";
 import { shouldSkipFrame } from "../../model/ambient/idle-gate";
 import { projectDomeEdgeControl } from '../../model/dome-view/dome-edge';
 import { neuralTractsFor } from "../frame-draw/neural/paint-neural";
+import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
 import { createStillFrame } from "../frame-cache/still-frame";
 import { createCameraFrameStage } from "./topology-camera-frame-stage";
 import { createClusterFrameStage } from "./topology-cluster-frame-stage";
@@ -75,6 +76,15 @@ export function useTopologyFrameLoop(configuration: Configuration) {
     const runRevealFrameStage = createRevealFrameStage(configuration.revealFrameStage);
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
+    // An opaque canvas shows black from its context and every resize until painted, and no frame is
+    // drawn before the first layout answers; until then it shows the ground the map is laid on.
+    const paintGroundWithoutWorld = () => {
+      const ground = worldRef.current === null ? readOntologyMapTokensOrNull()?.canvasBgNear : undefined;
+      if (ground === undefined) return;
+      ctx.fillStyle = ground;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    };
+    paintGroundWithoutWorld();
 
     let handle = 0;
     let cancelled = false;
@@ -174,6 +184,8 @@ export function useTopologyFrameLoop(configuration: Configuration) {
       const bumped = lastActiveMsRef.current !== gateActiveMs;
       const frameState = runFrameGate(now);
       gateActiveMs = lastActiveMsRef.current;
+      // The gate commits a resize first, which restarts the bitmap black.
+      paintGroundWithoutWorld();
       if (frameState === FRAME_ASLEEP) {
         still.release();
         return;

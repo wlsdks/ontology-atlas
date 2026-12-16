@@ -1,9 +1,8 @@
 import type { DialChordLight, Point } from "../../dial/dial-shapes";
 import { FLAT_LINE_BITS } from "../attention";
-import { directItemId } from "../layout";
+import { directItemId, type FlatGraphCluster, type FlatGraphItem } from "../flat-graph-shapes";
 import { arcPathInto, graphDiscRadiusPx, litLineTrimsInto, smoothstep, sunk, type RestArc } from "../marks";
 import type { GraphMotion } from "../motion";
-import type { FlatGraphCluster, FlatGraphItem } from "../flat-graph-shapes";
 import { endAtFar } from "./exit-tags";
 import { hueOf, loadMarkInk, ownerInkShare, ownerStepBack, loadGlowShare, screenOf, fanShare, alongSpoke, screenAt, onScreen, discRadius, dotRadius, segmentOnScreen, lensHidden } from "./place";
 import { crowdClear } from "./push-crowd";

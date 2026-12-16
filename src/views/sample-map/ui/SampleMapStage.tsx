@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'r
 import { useTranslations } from 'use-intl';
 import { Button } from '@/shared/ui/controls/button';
 import { WaitStage } from '@/shared/ui/status/wait-stage';
+import type { FlatLayoutSource } from '@/shared/lib/open-vault/flat-layout-client';
 import { adoptBodyLabelFont, bodyLabelFontSettled, OntologyMap } from '@/widgets/ontology-map';
 import type { SampleMapGraph } from '../lib/sample-map-graph';
 import { useSampleMap } from '../model/use-sample-map';
 import { SampleConceptPanel } from './SampleConceptPanel';
 
-/** Longest the map waits for its label font: names size the layout, but a slow font must not hold the sample. */
+/** Longest the map waits for its label font: a slow font must not hold the sample. */
 const LABEL_FONT_WAIT_MS = 1_000;
 
 /**
@@ -22,7 +23,7 @@ export function SampleMapStage() {
       data-map-chrome="none"
       className="relative min-h-[max(28rem,calc(100dvh-22rem))] flex-1 overflow-hidden border-t border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]"
     >
-      {sample.status === 'ready' ? <SampleMap graph={sample.graph} /> : null}
+      {sample.status === 'ready' ? <SampleMap graph={sample.graph} layout={sample.layout} /> : null}
       {sample.status === 'loading' ? <MapWait /> : null}
       {sample.status === 'failed' ? <MapFailed onRetry={sample.retry} /> : null}
     </div>
@@ -49,7 +50,7 @@ function MapFailed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function SampleMap({ graph }: { graph: SampleMapGraph }) {
+function SampleMap({ graph, layout }: { graph: SampleMapGraph; layout: FlatLayoutSource }) {
   const tCanvas = useTranslations('topology.canvas');
   const tWalk = useTranslations('topologyWidgets.keyboardWalk');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -69,6 +70,7 @@ function SampleMap({ graph }: { graph: SampleMapGraph }) {
     // The map is a canvas with its own key walk; this only listens for the key that closes the panel.
     <div className="absolute inset-0" onKeyDown={closeOnEscape}>
       <OntologyMap
+        {...{ flatLayoutSource: layout }}
         nodes={graph.nodes}
         edges={graph.edges}
         focus={{ selectedSlug: facts ? facts.id : null }}
@@ -86,8 +88,8 @@ function SampleMap({ graph }: { graph: SampleMapGraph }) {
 }
 
 /**
- * Holds the map until the label font settles: names size the layout, and a layout measured in another
- * face is laid out again, so a map drawn early would move every mark after its first frame.
+ * Holds the map until the label font settles, so the first frame draws its names in the face they
+ * stay in.
  */
 function useLabelFontReady(graph: SampleMapGraph): boolean {
   const labels = useMemo(() => graph.nodes.map((node) => node.label).join(' '), [graph]);

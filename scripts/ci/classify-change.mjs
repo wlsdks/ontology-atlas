@@ -17,6 +17,7 @@ import { verifyReviewedMainPush } from './reviewed-main-push.mjs';
 import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
+import { LAYOUT_CRATES, LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP } from '../lib/check-rules/map-layout.mjs';
 
 import {
   CI_PLANNER_SURFACE_PATTERNS,
@@ -426,6 +427,7 @@ function unitPlan({ paths, existingPaths, deletedPaths, suggestions, full }) {
       knip: true,
       extraCommands: [],
       needsMcp: true,
+      needsLayoutProgram: testsReachingLayoutProgram(readTestReach()).size > 0,
     };
   }
 
@@ -456,6 +458,12 @@ function unitPlan({ paths, existingPaths, deletedPaths, suggestions, full }) {
     paths.some((path) => !isGenerated(path) && matchesAny(path, ROOT_VITEST_INPUTS)) ||
     (graphPaths.length > 0 && reach.testsReaching(graphPaths).unit.length > 0);
   const changed = new Set(paths);
+  // A superset of what the lane runs: every unit file a changed file reaches, generated or not.
+  const layout = layoutProgramUse({
+    paths,
+    reached: reach.testsReaching(existingPaths).unit,
+    layoutTests: testsReachingLayoutProgram(reach),
+  });
   const extraCommands = unique(
     rows
       .map((row) => row.command)
@@ -464,6 +472,8 @@ function unitPlan({ paths, existingPaths, deletedPaths, suggestions, full }) {
           command !== 'pnpm knip' &&
           command !== 'pnpm test:contracts' &&
           exactContractFiles(command).length === 0 &&
+          // The layout rule's sweep (`check-rules/map-layout.mjs`) runs once a file lays the map out.
+          (command !== LAYOUT_PROGRAM_SWEEP || layout.rerun) &&
           // The sharded `vitest run --changed` already selects every suite importing a changed
           // file; a row naming only changed files would repeat it unsharded on shard 1.
           !(affected && coversOnly(vitestFileArguments(command), changed)),
@@ -481,7 +491,28 @@ function unitPlan({ paths, existingPaths, deletedPaths, suggestions, full }) {
     knip,
     extraCommands,
     needsMcp: contract !== 'skip' || knip,
+    needsLayoutProgram: mode !== 'skip' && layout.needed,
   };
+}
+
+/**
+ * How a change uses the layout program: `rerun` every test in `layoutTests` (a crate it is built
+ * from changed), and whether the lane `needed` the program for those or for a test in `reached`.
+ * O(paths + reached).
+ */
+export function layoutProgramUse({ paths, reached, layoutTests }) {
+  if (layoutTests.size === 0) return { rerun: false, needed: false };
+  const rerun = paths.some((path) => matchesAny(path, LAYOUT_CRATES));
+  return { rerun, needed: rerun || reached.some((test) => layoutTests.has(test)) };
+}
+
+/**
+ * The Vitest unit files that lay the Flat map out through the program, directly or through a
+ * helper. A contract reaches the client only by reading the faked runtime or `ui:look`, which the
+ * unit lane never starts, so none is counted.
+ */
+function testsReachingLayoutProgram(reach) {
+  return new Set(reach.testsReaching([LAYOUT_PROGRAM_CLIENT]).unit);
 }
 
 /**
@@ -841,7 +872,8 @@ export function validatePlan(plan) {
     typeof unit.affected !== 'boolean' ||
     !['skip', 'focused', 'full'].includes(unit.contract) ||
     typeof unit.knip !== 'boolean' ||
-    typeof unit.needsMcp !== 'boolean'
+    typeof unit.needsMcp !== 'boolean' ||
+    typeof unit.needsLayoutProgram !== 'boolean'
   ) {
     reject('unit verdict');
   }
@@ -850,7 +882,7 @@ export function validatePlan(plan) {
   if (unit.contractFiles.some((path) => !/^tests\/contract\/(?:vault-format|design-tokens|agent-chat|security|desktop|control-adoption|layout|routes|controls|harness|agent-instructions|mcp|analysis|architecture|brand|vault-data|map|typography|messages|ci-gates|cli|library|copy|motion|settings|release\/)?[A-Za-z0-9._/-]+\.test\.ts$/.test(path))) {
     reject('unsafe contract file');
   }
-  if (unit.mode === 'skip' && (unit.affected || unit.contract !== 'skip' || unit.knip || unit.extraCommands.length > 0)) {
+  if (unit.mode === 'skip' && (unit.affected || unit.contract !== 'skip' || unit.knip || unit.extraCommands.length > 0 || unit.needsLayoutProgram)) {
     reject('unit skip contains work');
   }
   if (unit.mode === 'affected' && !unit.affected) reject('affected unit mode has no graph work');
@@ -982,6 +1014,8 @@ function emit(plan, base = null) {
     program_size: programSizePlanned(plan),
     unit: unit.mode,
     unit_needs_mcp: unit.needsMcp,
+    // Whether the unit lane lays the Flat map out, so the `Layout program` job builds it.
+    unit_needs_layout_program: unit.needsLayoutProgram,
     unit_sharded: unitUsesAllShards(unit),
     // The exact commit every lane compares with, so a lane never re-reads a moved branch.
     base: base && /^[a-f0-9]{40}$/.test(base) ? base : '',

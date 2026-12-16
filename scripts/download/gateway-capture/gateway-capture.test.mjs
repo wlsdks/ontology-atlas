@@ -7,7 +7,8 @@ import { judgeEvidence, movedEvidencePairs, unchangedEvidencePairs } from '../..
 import { FAKE_ORGANIZATION_ROOT, FAKE_SOURCE_ROOT, FAKE_STORE_ROOT, FAKE_VAULT_ROOT, MTIME, REPO, VAULT_DIR, sha256, shownRepository } from './capture-context.mjs';
 import { listDirectory, readText, realPath } from './fake-filesystem.mjs';
 import { organizationAnswers, organizationFolder } from './organization-folder.mjs';
-import { vaultTextFrames } from './native-bridge.mjs';
+import { makeBridge, vaultTextFrames } from './native-bridge.mjs';
+import wireCases from '../../../tests/fixtures/flat-layout-wire-cases.json' with { type: 'json' };
 import { changeEntry, evidenceTextPairs, gitHistory, lastChange, relativeTime } from './repo-history.mjs';
 import { PAGES, wikiPage } from './sample-library.mjs';
 import { STORE_CODE_FIRST } from './store-code.mjs';
@@ -68,6 +69,23 @@ describe('git history shaping', () => {
     assert.equal(relativeTime('2026-09-21T09:00:00Z'), '3 days ago');
     assert.equal(relativeTime('2026-09-17T09:00:00Z'), '1 week ago');
     assert.equal(relativeTime('2026-09-03T09:00:00Z'), '3 weeks ago');
+  });
+});
+
+describe('the Flat map layout', () => {
+  /** Bytes 6 to 9 of a reply hold the layout's duration on this computer (`flat-layout-wire.ts`). */
+  const withoutDuration = (bytes) => {
+    const copy = Buffer.from(bytes);
+    copy.fill(0, 6, 10);
+    return copy.toString('hex');
+  };
+
+  it('answers open_vault_layout with the reply the app gives, laid out by the app\'s Rust code', async () => {
+    const bridge = makeBridge(new Map(), new Set());
+    for (const wire of wireCases.requests) {
+      const answer = await bridge('open_vault_layout', { base64: Buffer.from(wire.hex, 'hex').toString('base64') });
+      assert.equal(withoutDuration(answer.binary), withoutDuration(Buffer.from(wire.reply.hex, 'hex')), wire.name);
+    }
   });
 });
 
