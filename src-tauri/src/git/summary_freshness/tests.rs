@@ -1,0 +1,251 @@
+use std::path::Path;
+
+use serde_json::Value;
+
+use super::{
+    MAX_FRESHNESS_SLUGS, SummaryFreshnessAnswer, days_behind, requested_slugs, summary_freshness,
+};
+use crate::test_folder::TestFolder;
+use crate::vault::grants::EnforcedScope;
+
+/// `base` of the table, in seconds since the epoch, as Git takes a date.
+const TABLE_BASE_S: i64 = 1_785_542_400;
+const DAY_S: i64 = 86_400;
+
+fn table() -> Value {
+    let table: Value = serde_json::from_str(include_str!(
+        "../../../../tests/fixtures/summary-freshness-cases.json"
+    ))
+    .unwrap();
+    assert_eq!(
+        table["base"], "2026-08-01T00:00:00Z",
+        "TABLE_BASE_S names it"
+    );
+    table
+}
+
+fn git(root: &Path, day: i64, args: &[&str]) {
+    let at = format!("@{} +0000", TABLE_BASE_S + day * DAY_S);
+    let out = std::process::Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .env("GIT_AUTHOR_DATE", &at)
+        .env("GIT_COMMITTER_DATE", &at)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+fn note(slug: &str, kind: &str, body: &str, children: &[&str]) -> String {
+    let list = if children.is_empty() {
+        String::new()
+    } else {
+        format!("\ncapabilities: [{}]", children.join(", "))
+    };
+    format!("---\nslug: {slug}\nkind: {kind}{list}\n---\n{body}\n")
+}
+
+fn strings(value: &Value) -> Vec<&str> {
+    value
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item.as_str().unwrap())
+        .collect()
+}
+
+/// A fresh repository holding the vault at its top, with one commit per step of `timeline`. A
+/// step that writes the same bytes again is a commit that leaves the file out of its history,
+/// as Git can record no other.
+fn replayed(label: &str, slug: &str, kind: &str, timeline: &[Value]) -> TestFolder {
+    let root = TestFolder::canonical(label);
+    for setting in [
+        ["init", "-q", "-b", "main"].as_slice(),
+        &["config", "user.email", "test@example.invalid"],
+        &["config", "user.name", "atlas test"],
+        &["config", "commit.gpgsign", "false"],
+        &["config", "core.autocrlf", "false"],
+    ] {
+        git(&root, 0, setting);
+    }
+    let file = format!("{slug}.md");
+    std::fs::create_dir_all(root.join(&file).parent().unwrap()).unwrap();
+    for step in timeline {
+        let day = step["day"].as_i64().unwrap();
+        let text = note(
+            slug,
+            kind,
+            step["body"].as_str().unwrap(),
+            &strings(&step["children"]),
+        );
+        std::fs::write(root.join(&file), text).unwrap();
+        git(&root, day, &["add", "--", &file]);
+        git(
+            &root,
+            day,
+            &["commit", "-q", "--allow-empty", "-m", &format!("day {day}")],
+        );
+    }
+    root
+}
+
+fn asked(root: &TestFolder, slug: &str) -> SummaryFreshnessAnswer {
+    let _scope = EnforcedScope::granting(std::slice::from_ref(root));
+    summary_freshness(root.to_string_lossy().to_string(), vec![slug.to_string()]).unwrap()
+}
+
+#[test]
+fn every_recorded_summary_freshness_case_is_judged_as_recorded() {
+    let table = table();
+    let slug = table["slug"].as_str().unwrap();
+    for (index, case) in table["cases"].as_array().unwrap().iter().enumerate() {
+        let name = case["name"].as_str().unwrap();
+        let timeline = case["timeline"].as_array().unwrap();
+        let root = replayed(
+            &format!("summary-freshness-case-{index}"),
+            slug,
+            case["kind"].as_str().unwrap(),
+            timeline,
+        );
+        let answer = asked(&root, slug);
+        assert!(answer.checked, "{name}: checked");
+        assert!(answer.unavailable.is_empty(), "{name}: read");
+        let recorded = &case["verdict"];
+        if recorded.is_null() {
+            assert!(answer.verdicts.is_empty(), "{name}: {:?}", answer.verdicts);
+            continue;
+        }
+        let [verdict] = answer.verdicts.as_slice() else {
+            panic!("{name}: one verdict, got {:?}", answer.verdicts);
+        };
+        assert_eq!(verdict.slug, recorded["slug"].as_str().unwrap(), "{name}");
+        assert_eq!(
+            verdict.behind_by_ms,
+            recorded["behindByMs"].as_i64().unwrap(),
+            "{name}"
+        );
+        assert_eq!(
+            verdict.days_behind,
+            days_behind(verdict.behind_by_ms),
+            "{name}"
+        );
+        let mut members = strings(&timeline.last().unwrap()["children"]);
+        members.dedup();
+        assert_eq!(verdict.child_count, members.len(), "{name}");
+    }
+}
+
+/// The page judged a summary by its newest commit alone; this rule reads the kind and members
+/// from the file on disk and the two clocks from the history. A member added and not committed
+/// moves no clock, so the verdict and its lag stand, and it is counted among the members.
+#[test]
+fn a_membership_edit_not_yet_committed_moves_no_clock_but_is_counted() {
+    let slug = "domains/sample";
+    let timeline: Vec<Value> = serde_json::from_str(
+        r#"[
+            { "day": 0, "body": "covers alpha", "children": ["capabilities/alpha"] },
+            { "day": 10, "body": "covers alpha", "children": ["capabilities/alpha", "capabilities/beta"] }
+        ]"#,
+    )
+    .unwrap();
+    let root = replayed("summary-freshness-uncommitted", slug, "domain", &timeline);
+    std::fs::write(
+        root.join(format!("{slug}.md")),
+        note(
+            slug,
+            "domain",
+            "covers alpha",
+            &[
+                "capabilities/alpha",
+                "capabilities/beta",
+                "capabilities/gamma",
+            ],
+        ),
+    )
+    .unwrap();
+    let answer = asked(&root, slug);
+    let [verdict] = answer.verdicts.as_slice() else {
+        panic!("one verdict, got {:?}", answer.verdicts);
+    };
+    assert_eq!(verdict.behind_by_ms, 10 * DAY_S * 1000);
+    assert_eq!(verdict.days_behind, 10);
+    assert_eq!(verdict.body_changed_at, "2026-08-01T00:00:00.000Z");
+    assert_eq!(verdict.membership_changed_at, "2026-08-11T00:00:00.000Z");
+    assert_eq!(
+        verdict.child_count, 3,
+        "the page's newest-commit rule counted 2"
+    );
+}
+
+#[test]
+fn a_folder_outside_git_is_not_checked_and_a_note_without_history_is_unavailable() {
+    let outside = TestFolder::canonical("summary-freshness-outside");
+    std::fs::create_dir_all(outside.join("domains")).unwrap();
+    std::fs::write(
+        outside.join("domains/shop.md"),
+        note("domains/shop", "domain", "text", &["a"]),
+    )
+    .unwrap();
+    assert_eq!(
+        asked(&outside, "domains/shop"),
+        SummaryFreshnessAnswer::default()
+    );
+
+    let unborn = TestFolder::canonical("summary-freshness-unborn");
+    git(&unborn, 0, &["init", "-q", "-b", "main"]);
+    std::fs::create_dir_all(unborn.join("domains")).unwrap();
+    std::fs::write(
+        unborn.join("domains/shop.md"),
+        note("domains/shop", "domain", "text", &["a"]),
+    )
+    .unwrap();
+    let answer = asked(&unborn, "domains/shop");
+    assert!(answer.checked);
+    assert!(answer.verdicts.is_empty());
+    assert_eq!(answer.unavailable, ["domains/shop"]);
+}
+
+#[test]
+fn a_lag_reads_in_whole_days_rounded_half_up_and_never_zero() {
+    let day = DAY_S * 1000;
+    assert_eq!(days_behind(1), 1);
+    assert_eq!(days_behind(day / 2 - 1), 1);
+    assert_eq!(days_behind(day + day / 2 - 1), 1);
+    assert_eq!(days_behind(day + day / 2), 2);
+    assert_eq!(days_behind(14 * day), 14);
+}
+
+#[test]
+fn an_ungranted_folder_is_refused() {
+    let vault = TestFolder::canonical("summary-freshness-vault");
+    let elsewhere = TestFolder::canonical("summary-freshness-elsewhere");
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+    let refused = summary_freshness(
+        elsewhere.to_string_lossy().to_string(),
+        vec!["domains/shop".into()],
+    )
+    .unwrap_err();
+    assert!(refused.contains("vault-root-not-granted"), "{refused}");
+}
+
+#[test]
+fn only_note_names_up_to_the_cap_are_asked_about_each_once() {
+    let mut slugs: Vec<String> = [
+        "../outside",
+        "/root",
+        "a\\b",
+        "",
+        "domains/shop",
+        "domains/shop",
+    ]
+    .map(String::from)
+    .to_vec();
+    slugs.extend((0..MAX_FRESHNESS_SLUGS).map(|n| format!("node-{n:03}")));
+    let asked = requested_slugs(&slugs);
+    assert_eq!(asked.first(), Some(&"domains/shop"));
+    assert_eq!(asked.len(), MAX_FRESHNESS_SLUGS - 5);
+}

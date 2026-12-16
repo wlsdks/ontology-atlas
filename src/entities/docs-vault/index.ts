@@ -56,8 +56,6 @@ export {
   deriveArrivedOntology,
   deriveOntologyFromVault,
 } from './lib/derive-ontology-from-vault';
-export { createSummaryStalenessScan, daysBehind, SUMMARY_KINDS } from './lib/summary-freshness';
-export type { SummaryStaleness } from './lib/summary-freshness';
 export { borrowedDescription, deriveProjectsFromVault, writtenDescription } from './lib/projects/derive-projects-from-vault';
 export {
   computeProjectSlug,

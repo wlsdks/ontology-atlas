@@ -1,0 +1,253 @@
+{
+  "about": "Summary-freshness timelines and the verdict the script server (git/stale-parent.mjs) gave each on 2026-11-28. Each timeline lists the revisions of one note oldest first; day counts from base. src-tauri/src/git/summary_freshness/tests.rs commits each into a fresh repository and asks the app command.",
+  "base": "2026-08-01T00:00:00Z",
+  "slug": "domains/sample",
+  "cases": [
+    {
+      "name": "membership moved after the prose",
+      "kind": "domain",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "covers alpha",
+          "children": [
+            "capabilities/alpha"
+          ]
+        },
+        {
+          "day": 10,
+          "body": "covers alpha",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
+          ]
+        }
+      ],
+      "verdict": {
+        "slug": "domains/sample",
+        "behindByMs": 864000000
+      }
+    },
+    {
+      "name": "prose re-written after the membership moved",
+      "kind": "domain",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "covers alpha",
+          "children": [
+            "capabilities/alpha"
+          ]
+        },
+        {
+          "day": 4,
+          "body": "covers alpha",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
+          ]
+        },
+        {
+          "day": 6,
+          "body": "covers alpha and beta",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
+          ]
+        }
+      ],
+      "verdict": null
+    },
+    {
+      "name": "one commit changed both, which is a re-judgement",
+      "kind": "domain",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "covers alpha",
+          "children": [
+            "capabilities/alpha"
+          ]
+        },
+        {
+          "day": 7,
+          "body": "covers alpha and beta",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
+          ]
+        }
+      ],
+      "verdict": null
+    },
+    {
+      "name": "a removal counts the same as an addition",
+      "kind": "domain",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "covers both",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
+          ]
+        },
+        {
+          "day": 5,
+          "body": "covers both",
+          "children": [
+            "capabilities/alpha"
+          ]
+        }
+      ],
+      "verdict": {
+        "slug": "domains/sample",
+        "behindByMs": 432000000
+      }
+    },
+    {
+      "name": "a reordered containment array is not a change",
+      "kind": "domain",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "text",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
+          ]
+        },
+        {
+          "day": 11,
+          "body": "text",
+          "children": [
+            "capabilities/beta",
+            "capabilities/alpha"
+          ]
+        }
+      ],
+      "verdict": null
+    },
+    {
+      "name": "a duplicate member is not a change",
+      "kind": "domain",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "text",
+          "children": [
+            "capabilities/alpha"
+          ]
+        },
+        {
+          "day": 9,
+          "body": "text",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/alpha"
+          ]
+        }
+      ],
+      "verdict": null
+    },
+    {
+      "name": "nothing moved at all",
+      "kind": "domain",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "text",
+          "children": [
+            "capabilities/alpha"
+          ]
+        },
+        {
+          "day": 20,
+          "body": "text",
+          "children": [
+            "capabilities/alpha"
+          ]
+        }
+      ],
+      "verdict": null
+    },
+    {
+      "name": "a project is a summary kind too",
+      "kind": "project",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "holds one domain",
+          "children": [
+            "domains/alpha"
+          ]
+        },
+        {
+          "day": 14,
+          "body": "holds one domain",
+          "children": [
+            "domains/alpha",
+            "domains/beta"
+          ]
+        }
+      ],
+      "verdict": {
+        "slug": "domains/sample",
+        "behindByMs": 1209600000
+      }
+    },
+    {
+      "name": "an element is not a summary kind",
+      "kind": "element",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "text",
+          "children": [
+            "capabilities/alpha"
+          ]
+        },
+        {
+          "day": 14,
+          "body": "text",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
+          ]
+        }
+      ],
+      "verdict": null
+    },
+    {
+      "name": "a summary node holding nothing",
+      "kind": "domain",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "text",
+          "children": []
+        },
+        {
+          "day": 14,
+          "body": "other text",
+          "children": []
+        }
+      ],
+      "verdict": null
+    },
+    {
+      "name": "a single revision cannot separate the clocks",
+      "kind": "domain",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "text",
+          "children": [
+            "capabilities/alpha"
+          ]
+        }
+      ],
+      "verdict": null
+    }
+  ]
+}

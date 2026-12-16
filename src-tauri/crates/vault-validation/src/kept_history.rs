@@ -65,10 +65,19 @@ struct Kept {
     verdicts: HashMap<VerdictKey, (FileStamp, bool)>,
 }
 
+/// One read handed back as it is: see [`KeptHistory::answering`].
+struct Pinned {
+    folder: PathBuf,
+    scope: RepoPath,
+    slugs: Vec<String>,
+    revisions: Revisions,
+}
+
 /// The kept answers of one session.
 #[derive(Default)]
 pub struct KeptHistory {
     kept: Mutex<Kept>,
+    pinned: Option<Pinned>,
 }
 
 fn locked(kept: &Mutex<Kept>) -> MutexGuard<'_, Kept> {
@@ -83,6 +92,28 @@ fn push_slot<T>(slots: &mut Vec<T>, slot: T) {
 }
 
 impl KeptHistory {
+    /// A history that answers [`Self::node_revisions`] for exactly `slugs` in `scope` of
+    /// `repository` with `revisions`, a read the caller already made, whatever state the history
+    /// is in by then; any other ask is read as usual and kept for this value only. A rule asked
+    /// after the read then judges the very read whose gaps the caller names, and Git is not run
+    /// again, even when the read has a gap and so was not kept.
+    pub fn answering(
+        repository: &Repository,
+        scope: &RepoPath,
+        slugs: &[&str],
+        revisions: Revisions,
+    ) -> Self {
+        Self {
+            kept: Mutex::default(),
+            pinned: Some(Pinned {
+                folder: repository.folder().to_path_buf(),
+                scope: scope.clone(),
+                slugs: slugs.iter().map(ToString::to_string).collect(),
+                revisions,
+            }),
+        }
+    }
+
     /// [`date_paths`], kept under the history state. Asked again, with the same repository, paths
     /// and window, it is answered without running `git log`.
     pub fn dating(
@@ -135,6 +166,17 @@ impl KeptHistory {
         scope: &RepoPath,
         slugs: &[&str],
     ) -> Revisions {
+        if let Some(pinned) = self.pinned.as_ref().filter(|pinned| {
+            pinned.folder == repository.folder()
+                && pinned.scope == *scope
+                && pinned
+                    .slugs
+                    .iter()
+                    .map(String::as_str)
+                    .eq(slugs.iter().copied())
+        }) {
+            return Arc::clone(&pinned.revisions);
+        }
         let state = repository.history_state().ok();
         if let Some(state) = &state {
             let kept = locked(&self.kept);
@@ -213,5 +255,33 @@ impl KeptHistory {
             kept.verdicts.clear();
         }
         kept.verdicts.insert(key, (stamp, unchanged));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pinned_read_answers_its_own_ask_and_nothing_else() {
+        let missing = std::env::temp_dir().join("kept-history-pinned-no-repository");
+        let repository = Repository::at(&missing);
+        let scope = RepoPath::root();
+        let read = Arc::new(NodeRevisions {
+            unread: 1,
+            unread_slugs: vec!["domains/b".to_string()],
+            ..NodeRevisions::default()
+        });
+        let kept = KeptHistory::answering(
+            &repository,
+            &scope,
+            &["domains/a", "domains/b"],
+            Arc::clone(&read),
+        );
+        let same = kept.node_revisions(&repository, &scope, &["domains/a", "domains/b"]);
+        assert!(Arc::ptr_eq(&same, &read), "the pinned read, not Git again");
+        let other = kept.node_revisions(&repository, &scope, &["domains/a"]);
+        assert!(!Arc::ptr_eq(&other, &read), "another ask is read");
+        assert_eq!(other.unread_slugs, ["domains/a"]);
     }
 }
