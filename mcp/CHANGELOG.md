@@ -21,9 +21,14 @@
 - A frontmatter key is a line at the frontmatter's margin; a line indented under a
   key belongs to that key's value, as YAML reads it. An indented `key:` under a block
   list item or a block map is no longer read as a top-level key, so a file whose list
-  items repeat `title:` or `kind:` reads its own title, and a file whose keys are all
-  indented reads its keys. An edit lands on the line a read answers with, keeps that
-  line's column, and a removal takes the lines indented under the key with it.
+  items repeat `title:` or `kind:` reads its own title, and in a file whose keys are
+  all indented a key after a block map is no longer read into that map. A `key:` line
+  indented under a key that has its value on the same line, as `  domain:` under
+  `kind: capability`, used to be read as a key and is now left out with a
+  `malformed-frontmatter-line` diagnostic: move it to the margin to keep it.
+- An edit lands on the line a read answers with and keeps that line's column. A
+  removal takes the key and every line indented under it, comments included; a value
+  of several lines replaces them too, and a one-line value leaves them as they are.
 - `delete_concept` (`captured`) and `merge_concepts` (`capturedFrom`) return the whole
   removed body with `bodyInfo`, cut at the same 40,000 characters as a full read;
   `bodyExcerpt` stays.
