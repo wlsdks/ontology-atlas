@@ -1,0 +1,22 @@
+[package]
+name = "map-analysis-record"
+version = "0.1.0"
+description = "The map analysis record of a vault: where it is kept and how its lines are read, for the server that writes it, the app that shows it and the site-data program the browser tests ask"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "record"
+
+[dependencies]
+# The record state is sent to the page as JSON in today's field names.
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1.0.157"
+
+[lints]
+workspace = true
