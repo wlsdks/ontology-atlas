@@ -247,12 +247,14 @@ export function admit(
     const s = leaderSegment(n, Math.abs(n.dx) - tokens.nameGapPx, tokens.namePadPx);
     return glyphs.some((b) => segmentCrossesBox(at.x + s.x0 / scale, at.y + s.y0 / scale, at.x + s.x1 / scale, at.y + s.y1 / scale, b));
   });
-  const tryPlace = (cand: Candidate, force: boolean, mayOverprint = force) => {
+  /** Places `cand`'s name, trying only its first `sideCount` sides, in their order. */
+  const tryPlace = (cand: Candidate, force: boolean, mayOverprint = force, sideCount = Infinity) => {
     const at = anchor(cand.id);
     const all = cand.tries();
+    const own = sideCount < all.length ? all.slice(0, sideCount) : all;
     const kept = held?.get(cand.id);
     // A name the step below placed tries that side first, so names do not trade sides and crowd one another out.
-    const tries = kept !== undefined && kept > 0 && kept < all.length ? [all[kept]!, ...all.slice(0, kept), ...all.slice(kept + 1)] : all;
+    const tries = kept !== undefined && kept > 0 && kept < own.length ? [own[kept]!, ...own.slice(0, kept), ...own.slice(kept + 1)] : own;
     const lit = polylines.length > 0 && input.lit!.has(cand.id);
     const yields = input.lit !== null && cand.id !== input.focusId && cand.id !== input.agentFocusId;
     const keepsOffTitles = cand.id === selectedId || (cand.element && input.lit !== null);
@@ -515,7 +517,7 @@ export function admit(
   if (fan) for (const cand of pending.filter((c) => fan.offsets.has(c.id)).sort((a, b) => fan.offsets.get(a.id)!.y - fan.offsets.get(b.id)!.y)) if (!ids.has(cand.id)) tryPlace(cand, true);
   for (const cand of pending) if (!ids.has(cand.id) && input.named.has(cand.id) && ahead(cand)) tryPlace(cand, true);
   if (starDomain !== null) placeStarMembers();
-  if (input.lit !== null) for (const cand of pending) if (!ids.has(cand.id) && !cand.element && input.lit.has(cand.id) && !isStarMember(input, cand.id)) tryPlace(cand, false);
+  if (input.lit !== null) for (const cand of pending) if (!ids.has(cand.id) && !cand.element && input.lit.has(cand.id) && !isStarMember(input, cand.id)) tryPlace(cand, false, false, cand.rowSides);
   for (const cand of pending) if (!ids.has(cand.id) && input.named.has(cand.id)) tryPlace(cand, true);
   // A folded star is a mass: at rest it names only its most connected few, and a folded orphan group none.
   const folded = (roomKey: string) => crowdShare(layout, roomKey, tokens, lowest, input.growth) < 1;
@@ -538,7 +540,15 @@ export function admit(
     if (ids.has(cand.id) || (ceiling && !ceiling.has(cand.id))) continue;
     const forced = cand.id === input.focusId || cand.id === input.agentFocusId;
     if (!forced && overBudget(cand)) continue;
-    tryPlace(cand, forced);
+    tryPlace(cand, forced, forced, forced ? Infinity : cand.rowSides);
+    if (ids.has(cand.id)) countName(cand.id);
+  }
+  // A resting capability its row left unnamed slides half a row up or down beside its disc, only once
+  // every name has had its row, so a slid name never takes a place another name's row needed.
+  // O(unnamed capabilities × sides × cells touched).
+  for (const cand of pending) {
+    if (ids.has(cand.id) || cand.rowSides === Infinity || (ceiling && !ceiling.has(cand.id)) || overBudget(cand)) continue;
+    tryPlace(cand, false);
     if (ids.has(cand.id)) countName(cand.id);
   }
   if (polylines.length > 0) {
