@@ -1,7 +1,7 @@
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
-use vault_document::frontmatter::unquote;
+use vault_document::frontmatter::{Margin, unquote};
 
 use super::classify::first_nonempty_line;
 use super::runner::run_git;
@@ -117,6 +117,7 @@ pub(super) fn read_kind_slug(abs_path: &Path) -> KindSlug {
     }
     let mut kind = None;
     let mut slug = None;
+    let mut margin = Margin::default();
     for line in lines {
         let Ok(line) = line else {
             return (None, None);
@@ -125,6 +126,9 @@ pub(super) fn read_kind_slug(abs_path: &Path) -> KindSlug {
         if trimmed == "---" {
             break;
         }
+        let Some(line) = margin.top_level(&line) else {
+            continue;
+        };
         if let Some(rest) = line.strip_prefix("kind:") {
             let value = unquote(rest.trim());
             if !value.is_empty() {

@@ -30,13 +30,9 @@ pub fn source_refusal(view: &VaultView<'_>, slug: &str, refusal: SourceRefusal) 
     }
 }
 
-/// A line edit refused: an indented key the vault reads as top-level is the caller's to move,
-/// an unclosed frontmatter the file's fault.
+/// A line edit refused: an unclosed frontmatter is the file's fault, not the caller's.
 pub fn edit_refusal(refusal: EditRefusal) -> ToolError {
-    match refusal {
-        EditRefusal::IndentedKey { .. } => ToolError::invalid(refusal.to_string()),
-        EditRefusal::Unclosed => ToolError::failed(refusal.to_string()),
-    }
+    ToolError::failed(refusal.to_string())
 }
 
 /// The changes a patch makes to the lines of a file: `null` removes a key, anything else sets it.

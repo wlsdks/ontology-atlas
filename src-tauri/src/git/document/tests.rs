@@ -95,6 +95,22 @@ fn identity_guard_names_the_field_that_would_change() {
 }
 
 #[test]
+fn the_identity_guard_reads_the_keys_at_the_frontmatter_margin_only() {
+    let now = "---\nuid: 11111111\nslug: domains/orders\n---\n";
+    let nested =
+        "---\nuid: 11111111\nslug: domains/orders\nsteps:\n  - id: a\n    uid: 99999999\n---\n";
+    assert_eq!(
+        identity_difference(&read_identity(now), &read_identity(nested)),
+        None
+    );
+    let indented = "---\n  uid: 11111111\n  slug: domains/order\n---\n";
+    assert_eq!(
+        identity_difference(&read_identity(now), &read_identity(indented)).as_deref(),
+        Some("slug domains/orders -> domains/order")
+    );
+}
+
+#[test]
 fn a_document_that_cannot_be_read_stops_the_restore() {
     // A read failing for any reason but absence means the guard never ran.
     let dir_temp = tempfile::tempdir().expect("a temporary folder");

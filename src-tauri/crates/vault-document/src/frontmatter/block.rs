@@ -3,6 +3,9 @@
 //! The shapes are the ones a vault holds: `key: scalar`, `key: [a, b]`, `key: { x: 1 }`, a block
 //! list under `key:`, a block mapping under `key:` and a `|` or `>` block scalar. A line that is
 //! none of them is a diagnostic, never a refusal: the node still loads with what could be read.
+//!
+//! A top-level key starts at the frontmatter's margin ([`super::Margin`]); a line indented past
+//! the key above it belongs to that key's value, as YAML nests it, and is never a key of its own.
 
 use answer_format::whitespace::{is_line_terminator, is_whitespace, trim};
 use indexmap::IndexMap;
@@ -12,6 +15,7 @@ use super::diagnostic::Diagnostic;
 use super::entry_line::{EntryLine, read_entry};
 use super::inline::split_top_level;
 use super::line::Line;
+use super::margin::{indentation, is_structural};
 use super::quoting::{QuoteFault, parse_scalar, quote_fault, suggested_value, unquote};
 use super::value::{Scalar, Value};
 use crate::schema::GRAPH_ARRAY_KEYS;
@@ -23,10 +27,13 @@ const UNSAFE_KEYS: [&str; 3] = ["__proto__", "constructor", "prototype"];
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReadEntry {
     pub key: String,
-    /// Index of the key's line among the lines read, and how many lines the entry covers: the key
-    /// line and the indented lines that belong to it.
+    /// Index of the key's line among the lines read.
     pub first_line: usize,
+    /// The lines a new value replaces: the key line, and every line indented under it when the
+    /// key opens a block (no value on its line, or `|` or `>`).
     pub line_count: usize,
+    /// The lines that go with the key: the key line and every line indented under it.
+    pub owned_line_count: usize,
     /// `None` for a key the reader refuses.
     pub value: Option<Value>,
 }
@@ -109,113 +116,147 @@ fn characters(text: &str) -> impl Iterator<Item = (usize, char)> + '_ {
     })
 }
 
+/// The index of the first line from `start` that a line indented `indent` deep does not own: the
+/// next structural line indented no deeper. With `items_at_indent`, a list item at `indent` is
+/// still owned: a block list written at its key's own column.
+fn block_end(lines: &[Line<'_>], start: usize, indent: usize, items_at_indent: bool) -> usize {
+    (start..lines.len())
+        .find(|&at| {
+            let text = text_at(lines, at);
+            let depth = indentation(text);
+            is_structural(text)
+                && (depth < indent
+                    || (depth == indent && !(items_at_indent && list_marker_rest(text).is_some())))
+        })
+        .unwrap_or(lines.len())
+}
+
+/// The index after the last structural line in `start..end`, or `start` when there is none: the
+/// blank lines and comments after it are not the entry's.
+fn owned_end(lines: &[Line<'_>], start: usize, end: usize) -> usize {
+    (start..end)
+        .rev()
+        .find(|&at| is_structural(text_at(lines, at)))
+        .map_or(start, |at| at + 1)
+}
+
+/// The first structural line under a key indented `indent` deep, when it says a block follows: a
+/// block list or a block mapping.
+fn nested_kind(lines: &[Line<'_>], start: usize, indent: usize) -> Option<Nested> {
+    let first = (start..lines.len()).find(|&at| is_structural(text_at(lines, at)))?;
+    let text = text_at(lines, first);
+    let depth = indentation(text);
+    if list_marker_rest(text).is_some() && depth >= indent {
+        return Some(Nested::List);
+    }
+    (depth > indent).then_some(Nested::Mapping)
+}
+
 #[derive(PartialEq, Eq)]
 enum Nested {
     List,
     Mapping,
 }
 
-/// What the line after a key with no value says follows: a block list, a block mapping or nothing.
-fn nested_kind(lines: &[Line<'_>], start: usize) -> Option<Nested> {
-    let next = lines.get(start)?.text;
-    if list_marker_rest(next).is_some() {
-        return Some(Nested::List);
-    }
-    let indented_content = starts_with_whitespace(next) && !trim(next).is_empty();
-    (indented_content && !trim(next).starts_with('#')).then_some(Nested::Mapping)
-}
-
 fn read_entry_at(lines: &[Line<'_>], index: usize, block: &mut ReadBlock) -> usize {
     let text = text_at(lines, index);
-    if trim(text).starts_with(':') {
+    if !is_structural(text) {
         return index + 1;
     }
-    let Some(EntryLine { key, value }) = read_entry(text) else {
-        report_line_without_entry(text, number(index), &mut block.diagnostics);
-        return index + 1;
+    let indent = indentation(text);
+    let entry = if trim(text).starts_with(':') {
+        None
+    } else {
+        read_entry(text)
+    };
+    let Some(EntryLine { key, value }) = entry else {
+        if !trim(text).starts_with(':') {
+            report_line_without_entry(text, number(index), &mut block.diagnostics);
+        }
+        let end = block_end(lines, index + 1, indent, false);
+        report_unread(lines, index + 1..end, None, &mut block.diagnostics);
+        return owned_end(lines, index + 1, end);
     };
     let line_number = number(index);
     if let Some(indicator) = BlockIndicator::of(&value) {
-        let scalar = read_block_scalar(lines, index + 1, &indicator);
+        let end = block_end(lines, index + 1, indent, false);
+        let scalar = read_block_scalar(
+            lines.get(..end).unwrap_or_default(),
+            index + 1,
+            indent,
+            &indicator,
+        );
+        let owned = owned_end(lines, scalar.next, end);
+        let span = EntryLines::block(index, owned);
         block.finish_entry(
-            key,
+            key.clone(),
             Value::Text(scalar.text),
-            index,
-            scalar.next,
+            span,
             line_number,
             true,
         );
-        return scalar.next;
+        report_unread(lines, scalar.next..end, Some(&key), &mut block.diagnostics);
+        return owned;
     }
     if value.is_empty() {
-        return match nested_kind(lines, index + 1) {
+        return match nested_kind(lines, index + 1, indent) {
             Some(Nested::List) => {
-                let (items, next) = read_block_list(lines, index + 1);
-                block.finish_entry(key, Value::List(items), index, next, line_number, false);
-                next
+                let end = block_end(lines, index + 1, indent, true);
+                let (items, unread) = read_block_list(lines, index + 1, end);
+                let owned = owned_end(lines, index + 1, end);
+                let span = EntryLines::block(index, owned);
+                block.finish_entry(key.clone(), Value::List(items), span, line_number, false);
+                for at in unread {
+                    report_unread(lines, at..at + 1, Some(&key), &mut block.diagnostics);
+                }
+                owned
             }
             Some(Nested::Mapping) => {
-                let (members, next) = read_block_mapping(lines, index + 1, &mut block.diagnostics);
-                block.finish_entry(
-                    key,
-                    Value::Map(Box::new(members)),
-                    index,
-                    next,
-                    line_number,
-                    true,
-                );
-                next
+                let end = block_end(lines, index + 1, indent, false);
+                let members = read_block_mapping(lines, index + 1, end, &mut block.diagnostics);
+                let owned = owned_end(lines, index + 1, end);
+                let span = EntryLines::block(index, owned);
+                block.finish_entry(key, Value::Map(Box::new(members)), span, line_number, true);
+                owned
             }
             None => {
-                block.finish_entry(
-                    key,
-                    Value::Text(String::new()),
-                    index,
-                    index + 1,
-                    line_number,
-                    true,
-                );
+                let span = EntryLines::block(index, index + 1);
+                block.finish_entry(key, Value::Text(String::new()), span, line_number, true);
                 index + 1
             }
         };
     }
-    if value.starts_with('[') && value.ends_with(']') && value.chars().count() >= 2 {
-        let inner = value.get(1..value.len() - 1).unwrap_or_default();
-        let items = split_top_level(inner, ',', false)
-            .into_iter()
-            .map(|part| unquote(trim(part)))
-            .filter(|item| !item.is_empty())
-            .collect();
-        block.finish_entry(
-            key,
-            Value::List(items),
-            index,
-            index + 1,
-            line_number,
-            false,
-        );
-        return index + 1;
-    }
-    if value.starts_with('{') && value.ends_with('}') && value.chars().count() >= 2 {
-        let members = read_inline_mapping(&value, line_number, &mut block.diagnostics);
-        block.finish_entry(
-            key,
-            Value::Map(Box::new(members)),
-            index,
-            index + 1,
-            line_number,
-            true,
-        );
-        return index + 1;
-    }
-    report_quote_fault(&key, line_number, &value, &mut block.diagnostics);
-    let scalar = match parse_scalar(&value) {
-        Scalar::Text(text) => Value::Text(text),
-        Scalar::Number(number) => Value::Number(number),
-        Scalar::Bool(flag) => Value::Bool(flag),
+    let (scalar, check_relation) =
+        if value.starts_with('[') && value.ends_with(']') && value.chars().count() >= 2 {
+            let inner = value.get(1..value.len() - 1).unwrap_or_default();
+            let items = split_top_level(inner, ',', false)
+                .into_iter()
+                .map(|part| unquote(trim(part)))
+                .filter(|item| !item.is_empty())
+                .collect();
+            (Value::List(items), false)
+        } else if value.starts_with('{') && value.ends_with('}') && value.chars().count() >= 2 {
+            let members = read_inline_mapping(&value, line_number, &mut block.diagnostics);
+            (Value::Map(Box::new(members)), true)
+        } else {
+            report_quote_fault(&key, line_number, &value, &mut block.diagnostics);
+            let scalar = match parse_scalar(&value) {
+                Scalar::Text(text) => Value::Text(text),
+                Scalar::Number(number) => Value::Number(number),
+                Scalar::Bool(flag) => Value::Bool(flag),
+            };
+            (scalar, true)
+        };
+    let end = block_end(lines, index + 1, indent, false);
+    let owned = owned_end(lines, index + 1, end);
+    let span = EntryLines {
+        first_line: index,
+        next: index + 1,
+        owned_next: owned,
     };
-    block.finish_entry(key, scalar, index, index + 1, line_number, true);
-    index + 1
+    block.finish_entry(key.clone(), scalar, span, line_number, check_relation);
+    report_unread(lines, index + 1..end, Some(&key), &mut block.diagnostics);
+    owned
 }
 
 fn report_line_without_entry(text: &str, line_number: usize, diagnostics: &mut Vec<Diagnostic>) {
@@ -227,37 +268,81 @@ fn report_line_without_entry(text: &str, line_number: usize, diagnostics: &mut V
     }
 }
 
-fn read_block_list(lines: &[Line<'_>], start: usize) -> (Vec<String>, usize) {
-    let mut items = Vec::new();
-    let mut next = start;
-    while let Some(item) = lines.get(next).and_then(|line| list_item(line.text)) {
-        items.push(unquote(trim(item)));
-        next += 1;
+/// Reports each line in `range` that sits under a top-level line but is not part of its value:
+/// under `key`, a `key: value` line is said to be no key; any other line is reported as it would
+/// be at the top level.
+fn report_unread(
+    lines: &[Line<'_>],
+    range: std::ops::Range<usize>,
+    key: Option<&str>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for at in range {
+        let text = text_at(lines, at);
+        if !is_structural(text) || trim(text).starts_with(':') {
+            continue;
+        }
+        if is_indented_list_item(text) || read_entry(text).is_none() {
+            report_line_without_entry(text, number(at), diagnostics);
+        } else if let Some(key) = key {
+            diagnostics.push(Diagnostic::indented_under(number(at), key));
+        }
     }
-    (items, next)
 }
 
-/// The members of an indented block under a key. Deeper lines are members of the same mapping, not
-/// nested ones: the vault holds no nesting.
+/// The items of a block list in `lines[start..end]`, and the lines it does not read: its `- `
+/// lines are its items. A line indented past the first item continues the item above it, and so
+/// does a deeper `- ` line once one has; the vault holds no nesting, so such lines are not read
+/// and not reported. Any other line is unread.
+fn read_block_list(lines: &[Line<'_>], start: usize, end: usize) -> (Vec<String>, Vec<usize>) {
+    let mut items = Vec::new();
+    let mut unread = Vec::new();
+    let mut first_indent = None;
+    let mut continuing = false;
+    for at in start..end {
+        let text = text_at(lines, at);
+        if !is_structural(text) {
+            continue;
+        }
+        let nested = first_indent.is_some_and(|first| indentation(text) > first);
+        match list_item(text).filter(|_| !(continuing && nested)) {
+            Some(item) => {
+                first_indent.get_or_insert_with(|| indentation(text));
+                items.push(unquote(trim(item)));
+                continuing = false;
+            }
+            None => {
+                if !nested {
+                    unread.push(at);
+                }
+                continuing = true;
+            }
+        }
+    }
+    (items, unread)
+}
+
+/// The members of the block under a key, `lines[start..end]`. Deeper lines are members of the same
+/// mapping, not nested ones: the vault holds no nesting.
 fn read_block_mapping(
     lines: &[Line<'_>],
     start: usize,
+    end: usize,
     diagnostics: &mut Vec<Diagnostic>,
-) -> (IndexMap<String, Scalar>, usize) {
+) -> IndexMap<String, Scalar> {
     let mut members = IndexMap::new();
-    let mut next = start;
-    while let Some(line) = lines.get(next) {
-        if !starts_with_whitespace(line.text) || trim(line.text).is_empty() {
-            break;
+    for at in start..end {
+        let text = text_at(lines, at);
+        if !is_structural(text) {
+            continue;
         }
-        let line_number = number(next);
-        if let Some(member) = read_mapping_member(line.text, line_number, diagnostics) {
+        let line_number = number(at);
+        if let Some(member) = read_mapping_member(text, line_number, diagnostics) {
             report_quote_fault(&member.key, line_number, &member.value, diagnostics);
             insert_member(&mut members, member, line_number, diagnostics);
         }
-        next += 1;
     }
-    (members, next)
+    members
 }
 
 fn read_inline_mapping(
@@ -339,19 +424,40 @@ fn report_quote_fault(
     });
 }
 
+/// The lines of one entry, as indexes among the lines read.
+struct EntryLines {
+    first_line: usize,
+    /// After the lines a new value replaces.
+    next: usize,
+    /// After every line that goes with the key.
+    owned_next: usize,
+}
+
+impl EntryLines {
+    /// A key that opens a block: its value is every line under it.
+    fn block(first_line: usize, next: usize) -> Self {
+        Self {
+            first_line,
+            next,
+            owned_next: next,
+        }
+    }
+}
+
 impl ReadBlock {
-    /// Records an entry that ended before line `next`. `check_relation` is whether a value that is
-    /// not a list is reported for a relation key.
+    /// Records an entry. `check_relation` is whether a value that is not a list is reported for a
+    /// relation key.
     fn finish_entry(
         &mut self,
         key: String,
         value: Value,
-        first_line: usize,
-        next: usize,
+        lines: EntryLines,
         line_number: usize,
         check_relation: bool,
     ) {
-        let line_count = next.saturating_sub(first_line).max(1);
+        let first_line = lines.first_line;
+        let line_count = lines.next.saturating_sub(first_line).max(1);
+        let owned_line_count = lines.owned_next.saturating_sub(first_line).max(line_count);
         if UNSAFE_KEYS.contains(&key.as_str()) {
             self.diagnostics
                 .push(Diagnostic::unsafe_key(line_number, &key));
@@ -359,6 +465,7 @@ impl ReadBlock {
                 key,
                 first_line,
                 line_count,
+                owned_line_count,
                 value: None,
             });
             return;
@@ -376,6 +483,7 @@ impl ReadBlock {
             key,
             first_line,
             line_count,
+            owned_line_count,
             value: Some(value),
         });
     }

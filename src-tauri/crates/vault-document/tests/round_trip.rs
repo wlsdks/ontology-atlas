@@ -110,6 +110,12 @@ fn planted_shapes_round_trip_and_read_as_a_person_would() {
         ),
         2
     );
+    assert_eq!(
+        support::assert_a_write_changes_only_its_key(
+            "---\n  title: A\n  blocks:\n    - id: a\n      title: Nested\n  kind: domain\n---\n"
+        ),
+        3
+    );
     // CRLF is kept in the file and gone from what is read of it.
     let crlf = Document::from_text("---\r\nkind: domain\r\n---\r\nBody\r\n");
     assert_eq!(crlf.line_ending(), "\r\n");

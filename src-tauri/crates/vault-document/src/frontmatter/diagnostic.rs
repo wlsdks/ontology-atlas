@@ -51,6 +51,15 @@ impl Diagnostic {
         )
     }
 
+    pub(super) fn indented_under(line: usize, key: &str) -> Self {
+        Self::malformed_line(
+            line,
+            format!(
+                "Frontmatter line {line} is indented under `{key}:` but is not part of its value, so it is not read. To make it a key, start it where `{key}:` starts."
+            ),
+        )
+    }
+
     pub(super) fn unsafe_key(line: usize, key: &str) -> Self {
         Self::malformed_line(
             line,

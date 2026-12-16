@@ -150,3 +150,21 @@ fn read_kind_slug_reads_no_further_than_the_frontmatter() {
     assert_eq!(kind.as_deref(), Some("element"));
     assert_eq!(slug.as_deref(), Some("reader"));
 }
+
+#[test]
+fn read_kind_slug_takes_the_keys_at_the_frontmatter_margin_only() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let nested = dir.path().join("nested.md");
+    fs::write(
+        &nested,
+        "---\nslug: s\nsteps:\n  - id: a\n    kind: action\n---\n",
+    )
+    .unwrap();
+    assert_eq!(read_kind_slug(&nested), (None, Some("s".to_string())));
+    let indented = dir.path().join("indented.md");
+    fs::write(&indented, "---\n  kind: capability\n  slug: s\n---\n").unwrap();
+    assert_eq!(
+        read_kind_slug(&indented),
+        (Some("capability".to_string()), Some("s".to_string()))
+    );
+}

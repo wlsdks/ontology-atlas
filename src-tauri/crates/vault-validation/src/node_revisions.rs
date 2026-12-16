@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use hardened_git::{BlobAt, RepoPath, Repository};
 use sha2::{Digest, Sha256};
-use vault_document::frontmatter::Frontmatter;
+use vault_document::frontmatter::{Frontmatter, Margin};
 
 /// The keys through which a parent holds what is below it.
 pub const CONTAINMENT_KEYS: [&str; 4] = ["contains", "capabilities", "elements", "domains"];
@@ -76,12 +76,16 @@ fn is_line_break(character: char) -> bool {
     matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
-/// The members of the first line that reads `key: [a, b]`, with one quote taken off either end of
-/// each. A list written one entry to a line is not read.
+/// The members of the first top-level line that reads `key: [a, b]`, with one quote taken off
+/// either end of each. A list written one entry to a line is not read.
 fn inline_members(frontmatter: &str, key: &str) -> Vec<String> {
     let marker = format!("{key}:");
+    let mut margin = Margin::default();
     for line in frontmatter.split(is_line_break) {
-        let Some(rest) = line.strip_prefix(marker.as_str()) else {
+        let Some(rest) = margin
+            .top_level(line)
+            .and_then(|line| line.strip_prefix(marker.as_str()))
+        else {
             continue;
         };
         let Some(list) = rest.trim_start_matches([' ', '\t']).strip_prefix('[') else {
@@ -205,6 +209,20 @@ mod tests {
         );
         assert_ne!(first.body, rewritten.body);
         assert_eq!(first.membership, rewritten.membership);
+    }
+
+    #[test]
+    fn members_come_from_the_top_level_key_and_never_from_a_nested_one() {
+        let nested = revision_of(
+            "t".into(),
+            "---\nsteps:\n  - id: x\n    capabilities: [z]\ncapabilities: [a]\n---\n",
+        );
+        assert_eq!(nested.membership, ["a"]);
+        let indented = revision_of(
+            "t".into(),
+            "---\n  kind: domain\n  capabilities: [a]\n---\n",
+        );
+        assert_eq!(indented.membership, ["a"]);
     }
 
     #[test]

@@ -751,5 +751,151 @@
         }
       ]
     }
+  },
+  {
+    "name": "an indented key under a block list item belongs to the item, and the list goes on past it",
+    "input": "---\ntitle: Top\nkind: capability\nsteps:\n  - title: Send notes\n    kind: action\n  - title: Check\n---\n",
+    "expected": {
+      "frontmatter": {
+        "title": "Top",
+        "kind": "capability",
+        "steps": [
+          "title: Send notes",
+          "title: Check"
+        ]
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "an indented key under a block map is a member of the map across a comment and a blank line",
+    "input": "---\ntitle: Top\nlabels:\n  # names\n  en: Map\n\n  title: Nested\n---\n",
+    "expected": {
+      "frontmatter": {
+        "title": "Top",
+        "labels": {
+          "en": "Map",
+          "title": "Nested"
+        }
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "a uniformly indented frontmatter reads its keys at its own margin",
+    "input": "---\n  title: Indented\n  labels:\n    en: Map\n  tags:\n    - a\n  kind: capability\n---\nbody",
+    "expected": {
+      "frontmatter": {
+        "title": "Indented",
+        "labels": {
+          "en": "Map"
+        },
+        "tags": [
+          "a"
+        ],
+        "kind": "capability"
+      },
+      "body": "body"
+    }
+  },
+  {
+    "name": "indented keys before their margin twin add no key",
+    "input": "---\nsteps:\n  - id: a\n    title: Nested\n    owner: someone\ntitle: Top\n---\n",
+    "expected": {
+      "frontmatter": {
+        "steps": [
+          "id: a"
+        ],
+        "title": "Top"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "an indented key after its margin twin does not override it",
+    "input": "---\ntitle: Top\nsteps:\n  - id: a\n    title: Nested\n---\n",
+    "expected": {
+      "frontmatter": {
+        "title": "Top",
+        "steps": [
+          "id: a"
+        ]
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "a block scalar holding title and kind lines keeps them as text",
+    "input": "---\ntitle: Real\nsteps:\n  - text: |\n      title: Fake\n      kind: element\n---\n",
+    "expected": {
+      "frontmatter": {
+        "title": "Real",
+        "steps": [
+          "text: |"
+        ]
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "a line under a block scalar shallower than its text is no key and is diagnosed",
+    "input": "---\ntitle: Real\nnotes: |\n    deep text\n  title: Fake\n---\n",
+    "expected": {
+      "frontmatter": {
+        "title": "Real",
+        "notes": "deep text"
+      },
+      "body": "",
+      "diagnostics": [
+        {
+          "code": "malformed-frontmatter-line",
+          "line": 5,
+          "message": "Frontmatter line 5 is indented under `notes:` but is not part of its value, so it is not read. To make it a key, start it where `notes:` starts."
+        }
+      ]
+    }
+  },
+  {
+    "name": "an indented key under a key that has its value is no key and is diagnosed",
+    "input": "---\nkind: capability\n  domain: domains/auth\ntitle: T\n---\n",
+    "expected": {
+      "frontmatter": {
+        "kind": "capability",
+        "title": "T"
+      },
+      "body": "",
+      "diagnostics": [
+        {
+          "code": "malformed-frontmatter-line",
+          "line": 3,
+          "message": "Frontmatter line 3 is indented under `kind:` but is not part of its value, so it is not read. To make it a key, start it where `kind:` starts."
+        }
+      ]
+    }
+  },
+  {
+    "name": "an explicit indentation digit counts from the column of its key",
+    "input": "---\n  notes: |2-\n      text\n  kind: capability\n---\n",
+    "expected": {
+      "frontmatter": {
+        "notes": "  text",
+        "kind": "capability"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "a list written at its key column keeps its items past their nested lines",
+    "input": "---\nkind: capability\nblocks:\n- id: a\n  kind: start\n- id: b\n---\n",
+    "expected": {
+      "frontmatter": {
+        "kind": "capability",
+        "blocks": [
+          "id: a",
+          "id: b"
+        ]
+      },
+      "body": ""
+    }
   }
 ]

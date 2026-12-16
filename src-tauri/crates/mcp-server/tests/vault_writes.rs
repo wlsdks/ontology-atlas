@@ -637,11 +637,11 @@ fn a_frontmatter_value_the_vault_format_cannot_read_back_is_refused_and_nothing_
     assert_eq!(flat["ok"], true, "{flat}");
 }
 
-/// The vault reads an indented `key: value` as a top-level key, the last one written winning,
-/// while a patch edits only lines at the left margin. A set or remove that the read would not see
-/// is refused with the line, so no answer says `changed: true` for a line no read showed.
+/// A line indented under a key belongs to that key's value, so a patch of a top-level key lands
+/// on the line a read answers with, even in a file whose block lists repeat the key's name or
+/// whose keys are all indented: the read shows the new value and every other key as it was.
 #[test]
-fn a_patch_is_refused_when_the_vault_reads_its_key_from_an_indented_line() {
+fn a_patch_reads_back_as_made_when_nested_lines_repeat_its_key() {
     const FOLLOW_UP: &str =
         include_str!("../../../../templates/organization/ko/automations/promise-follow-up.md");
     let follow_up = FOLLOW_UP.replacen(
@@ -657,64 +657,85 @@ fn a_patch_is_refused_when_the_vault_reads_its_key_from_an_indented_line() {
     vault.plant("capabilities/a.md", nested_domain);
     vault.plant("capabilities/b.md", all_indented);
     vault.plant("capabilities/c.md", nested_first);
-    for (slug, frontmatter, line) in [
+    for (slug, frontmatter, key, expected) in [
         (
             "automations/promise-follow-up",
             r#"{"title":"Renamed"}"#,
-            14,
+            "title",
+            Some("Renamed"),
         ),
-        ("automations/promise-follow-up", r#"{"when":"weekly"}"#, 7),
-        ("automations/promise-follow-up", r#"{"days":null}"#, 8),
-        ("capabilities/a", r#"{"domain":null}"#, 9),
-        ("capabilities/b", r#"{"description":null}"#, 6),
-        ("capabilities/b", r#"{"description":"New"}"#, 6),
-        ("capabilities/c", r#"{"description":null}"#, 8),
-    ] {
-        let before = vault.file(&format!("{slug}.md"));
-        for arguments in [
-            format!(r#"{{"slug":"{slug}","frontmatter":{frontmatter}}}"#),
-            format!(r#"{{"patches":[{{"slug":"{slug}","frontmatter":{frontmatter}}}]}}"#),
-        ] {
-            let answer = vault.call("patch_concept", &arguments);
-            let refusal = answer.pointer("/patches/0").unwrap_or(&answer);
-            assert_eq!(
-                refusal["errorCode"], "invalid_arguments",
-                "{arguments}: {answer}"
-            );
-            let message = refusal["error"].as_str().unwrap_or_default();
-            assert!(
-                message.contains(&format!("line {line}")) && message.contains("indented"),
-                "{arguments}: {answer}"
-            );
-            assert_eq!(vault.file(&format!("{slug}.md")), before, "{arguments}");
-        }
-    }
-    for (slug, frontmatter, key, value) in [
+        (
+            "automations/promise-follow-up",
+            r#"{"when":"weekly"}"#,
+            "when",
+            Some("weekly"),
+        ),
+        (
+            "automations/promise-follow-up",
+            r#"{"days":null}"#,
+            "days",
+            None,
+        ),
+        ("capabilities/a", r#"{"domain":null}"#, "domain", None),
+        (
+            "capabilities/b",
+            r#"{"description":null}"#,
+            "description",
+            None,
+        ),
+        (
+            "capabilities/b",
+            r#"{"description":"New"}"#,
+            "description",
+            Some("New"),
+        ),
+        (
+            "capabilities/c",
+            r#"{"description":null}"#,
+            "description",
+            None,
+        ),
         (
             "capabilities/c",
             r#"{"description":"Renamed"}"#,
             "description",
-            "Renamed",
-        ),
-        (
-            "automations/promise-follow-up",
-            r#"{"description":"Follows a promise up."}"#,
-            "description",
-            "Follows a promise up.",
+            Some("Renamed"),
         ),
     ] {
+        let read = |vault: &mut Vault| {
+            let answer = vault.call("get_concepts", &format!(r#"{{"slugs":["{slug}"]}}"#));
+            answer
+                .pointer("/concepts/0/frontmatter")
+                .cloned()
+                .unwrap_or_else(|| panic!("{slug} reads: {answer}"))
+        };
+        let mut before = read(&mut vault);
         let answer = vault.call(
             "patch_concept",
             &format!(r#"{{"slug":"{slug}","frontmatter":{frontmatter}}}"#),
         );
-        assert_eq!(answer["changed"], true, "{answer}");
-        let read = vault.call("get_concepts", &format!(r#"{{"slugs":["{slug}"]}}"#));
+        assert_eq!(answer["ok"], true, "{frontmatter}: {answer}");
+        let mut after = read(&mut vault);
         assert_eq!(
-            read.pointer(&format!("/concepts/0/frontmatter/{key}")),
-            Some(&Value::from(value)),
-            "{read}"
+            after.get(key),
+            expected.map(Value::from).as_ref(),
+            "{slug} {frontmatter}: {after}"
         );
+        for side in [&mut before, &mut after] {
+            if let Some(fields) = side.as_object_mut() {
+                fields.remove(key);
+            }
+        }
+        assert_eq!(after, before, "{slug} {frontmatter} changed another key");
     }
+    let follow_up = vault
+        .file("automations/promise-follow-up.md")
+        .unwrap_or_default();
+    assert!(
+        follow_up.contains("    title: 짧은 알림 쓰기\n    result: text\n")
+            && follow_up.contains("    when: promise-nears-due\n    days: 2\n"),
+        "the nested lines stay: {follow_up}"
+    );
 }
 
 fn capability(uid: &str, slug: &str, body: &str) -> String {

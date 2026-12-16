@@ -10,6 +10,7 @@ mod inline;
 mod javascript_number;
 mod key;
 mod line;
+mod margin;
 mod quoting;
 mod value;
 
@@ -19,6 +20,7 @@ pub use diagnostic::{Diagnostic, DiagnosticCode};
 pub use javascript_number::to_number as javascript_number;
 pub use key::Key;
 pub use line::Line;
+pub use margin::Margin;
 pub use quoting::unquote;
 pub use value::{Scalar, Value};
 
