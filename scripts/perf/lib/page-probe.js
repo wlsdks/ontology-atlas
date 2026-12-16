@@ -184,11 +184,11 @@
     return { pairs: pairs.slice(-100), cancelled, pending: requested === null ? null : tenth(requested) };
   }
 
-  /** Frames a second over `ms` of the settled map: a throttled WebView would make every frame figure a lie. */
-  async function frameRate(ms) {
+  /** Counts frames over `ms` into `frameRate[when]`: a throttled WebView would make every frame figure a lie. */
+  async function frameRate(when, ms) {
     const from = { frames: state.frames, at: now() };
     await wait(ms);
-    state.frameRate = { frames: state.frames - from.frames, ms: Math.round(now() - from.at) };
+    state.frameRate = { ...state.frameRate, [when]: Math.round((state.frames - from.frames) / ((now() - from.at) / 1000)) };
   }
 
   /** Runs nothing of the probe's own for `ms`: no frames, no screen reads, no reports. */
@@ -500,13 +500,14 @@
     await wait(config.settleMs ?? 15000);
     mark('settled');
     post();
-    if (!hidden()) await frameRate(3000);
+    if (!hidden()) await frameRate('settled', 3000);
     if (config.idleMs) {
       if (hidden()) note('idle window in a hidden page: WebKit throttles it, so its CPU is not the visible map at rest');
       await idle(config.idleMs);
       post();
     }
     if (hidden()) note('walks skipped: the page is hidden (screen locked or window covered), so it runs no frames');
+    if (config.walks?.length && !hidden()) await frameRate('beforeWalks', 1500);
     for (const walk of hidden() ? [] : config.walks ?? []) {
       mark(`${walk}Start`);
       try {

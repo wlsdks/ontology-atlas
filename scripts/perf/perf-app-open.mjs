@@ -17,10 +17,12 @@
 // animation frames. The app runs out of sight, so a person can keep working: its window is fully
 // transparent and passes clicks through, and it has no Dock or menu bar icon and never takes the
 // focus. macOS still counts the window as visible, so WebKit draws at the display's rate, which the
-// probe counts and the run prints. `--visible` shows it; only then may `--shots` capture it every
-// 20 s. CPU time of each process is read ten times a second; the map's `layoutRequested` and
-// `layoutDrawn` marks (world-swap.ts) bound the layout's time and CPU, and after `settled` the probe
-// holds an idle window (60 s, `--idle`) in which it runs nothing itself. A missing mark exits 1.
+// probe counts and the run prints. After a minute without a change WebKit draws it at half that rate,
+// so a run that measures frames in a walk passes `--idle=0`. `--visible` shows the window; only then
+// may `--shots` capture it every 20 s. CPU time of each process is read ten times a second; the map's
+// `layoutRequested` and `layoutDrawn` marks (world-swap.ts) bound the layout's time and CPU, and
+// after `settled` the probe holds an idle window (60 s, `--idle`) in which it runs nothing itself. A
+// missing mark exits 1, and so does a page macOS moved to the background tier.
 // `--walk=search` types names into the map's palette key by key (lib/keystroke-script.mjs) and times
 // each keystroke to the rows drawn for it (lib/search-walk.js); a keystroke never answered exits 1.
 // Run one at a time.
@@ -51,6 +53,8 @@ const INDEX = join(HOME, 'Library', 'Caches', 'dev.jinan.ontology-atlas', 'vault
 const RUNS = join(PERF_WORK, 'runs');
 const SAMPLE_MS = 500;
 const CPU_SAMPLE_MS = 100;
+/** macOS runs a process it has moved to the background tier at this scheduling priority. */
+const BACKGROUND_PRIORITY = 4;
 const IDLE_S = options.extra.idle === undefined ? 60 : Number(options.extra.idle);
 if (!Number.isFinite(IDLE_S) || IDLE_S < 0) throw new Error(`--idle must be a number of seconds, got ${options.extra.idle}`);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -125,6 +129,19 @@ function cpuSeconds(pids) {
   return found;
 }
 
+/** The scheduling priority of each live pid. */
+function priorities(pids) {
+  if (!pids.length) return {};
+  const out = spawnSync('/bin/ps', ['-o', 'pid=,pri=', '-p', pids.join(',')], { encoding: 'utf8' }).stdout ?? '';
+  return Object.fromEntries([...out.matchAll(/(\d+)\s+(\d+)/g)].map(([, pid, priority]) => [pid, Number(priority)]));
+}
+
+/** Seconds after launch at which macOS moved the WebView's page to the background tier, or null. */
+function demotedAt(run) {
+  const demoted = run.samples.find((sample) => run.webContent.some((pid) => sample.priority[pid] <= BACKGROUND_PRIORITY));
+  return demoted ? (demoted.t - run.launchedAt) / 1000 : null;
+}
+
 function typedQueriesOf(directory) {
   return typedQueries(directory, listVaultFiles(directory).filter((file) => file.endsWith('.md')));
 }
@@ -189,7 +206,7 @@ async function launch(vault, { walks, idleS, capMs, label, composition }) {
     for (const pid of kids) childNames[pid] ??= processName(pid);
     const pids = [child.pid, ...helpers.keys(), ...kids];
     const measured = footprints(pids);
-    samples.push({ t: Date.now(), byPid: Object.fromEntries([...measured].map(([pid, value]) => [pid, value])), kids });
+    samples.push({ t: Date.now(), byPid: Object.fromEntries([...measured].map(([pid, value]) => [pid, value])), priority: priorities(pids), kids });
     readReports();
     const current = latestPage();
     if (current?.marks.walksDone !== undefined) break;
@@ -330,6 +347,8 @@ async function measure(vault) {
     else if (typed.unanswered > 0) missingMarks.push(`${where}: ${typed.unanswered} of ${typed.keystrokes} keystrokes were never answered`);
   }
   const searchNote = typed?.unanswered ? `${typed.unanswered} of ${typed.keystrokes} keystrokes never answered` : null;
+  const demoted = demotedAt(first);
+  if (demoted !== null) missingMarks.push(`${where}: macOS moved the WebView's page to the background tier ${demoted.toFixed(0)} s after launch, so the timings after that are not the app's`);
   const webContentDied = wc.length > 1 ? `${wc.length} WebContent processes in one launch (a WebView crash restarts it)` : null;
 
   const report = { shape, files, concepts: vault.nodes, vaultDir: vault.dir, first, reopen, load: loadavg() };
@@ -383,7 +402,8 @@ async function measure(vault) {
   console.log(`- first open: first concepts ${fmt(seconds(first, 'firstConcepts'), 's')}, loaded ${fmt(seconds(first, 'loaded'), 's')} from the page's start; the page started ${firstPage ? ((firstPage.timeOrigin - first.launchedAt) / 1000).toFixed(1) : 'n/a'} s after launch (the verifier seeds the folder and reloads)`);
   console.log(`- reopen: first concepts ${fmt(seconds(reopen, 'firstConcepts'), 's')}, loaded ${fmt(seconds(reopen, 'loaded'), 's')}; WebView steady ${fmt(steadyMb(reopen, reopen.webContent, (at(reopen, 'settled') ?? 0) - 10000, at(reopen, 'settled') ?? 0), 'MB')}, peak ${fmt(peakMb(reopen, reopen.webContent), 'MB')}`);
   const rate = firstPage?.frameRate;
-  console.log(`- animation frames on the settled map: ${rate ? `${(rate.frames / (rate.ms / 1000)).toFixed(0)} a second over ${(rate.ms / 1000).toFixed(1)} s` : 'n/a'}${VISIBLE ? '' : ', the window out of sight'}`);
+  const perSecond = (value) => (value === undefined ? 'n/a' : `${value} a second`);
+  console.log(`- animation frames: ${perSecond(rate?.settled)} on the settled map${options.walks.length ? `, ${perSecond(rate?.beforeWalks)} just before the walks` : ''}${VISIBLE ? '' : '; the window is out of sight'}`);
   console.log(`- frame gaps over 50 ms after first paint (first open): ${firstPage?.gapsOver50 ?? 'n/a'}; the longest ${firstPage?.longestGap ? `${firstPage.longestGap.ms} ms at ${(firstPage.longestGap.at / 1000).toFixed(1)} s${firstPage.longestGap.segment ? ` in ${firstPage.longestGap.segment}` : ''}` : 'n/a'}`);
   for (const gap of (firstPage?.gaps ?? []).slice(0, 6)) console.log(`  - ${gap.ms} ms at ${(gap.at / 1000).toFixed(1)} s${gap.segment ? ` (${gap.segment})` : ''}`);
   const layouts = first.page?.layouts;
