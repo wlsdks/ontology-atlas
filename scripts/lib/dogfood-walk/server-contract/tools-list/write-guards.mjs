@@ -105,6 +105,25 @@ export function writeGuardsSchemaFailure(tools) {
     return 'merge_concepts.expected_into_mtime conflict guard schema drift';
   }
 
+  const REVISION_GUARDS = [
+    ['patch_concept', ['properties', 'expected_revision']],
+    ['patch_concept', ['properties', 'patches', 'items', 'properties', 'expected_revision']],
+    ['delete_concept', ['properties', 'expected_revision']],
+    ['merge_concepts', ['properties', 'expected_revision']],
+    ['merge_concepts', ['properties', 'expected_into_revision']],
+    ['rename_concept', ['properties', 'expected_revision']],
+    ['rename_concept', ['properties', 'expected_target_revision']],
+    ['finalize_project_meaning', ['properties', 'expected_revision']],
+    ['remove_relation', ['properties', 'expected_revision']],
+    ['add_relations', ['properties', 'relations', 'items', 'properties', 'expected_revision']],
+  ];
+  for (const [toolName, argumentPath] of REVISION_GUARDS) {
+    const guard = propertyAt(tools.find((candidate) => candidate?.name === toolName), argumentPath);
+    if (guard?.type !== 'string' || guard?.pattern !== '^[0-9a-f]{16}$') {
+      return `${toolName}.${argumentPath.at(-1)} revision guard schema drift`;
+    }
+  }
+
   const addRelations = tools.find((candidate) => candidate?.name === 'add_relations');
   const rowExpectedMtime = propertyAt(addRelations, [
     'properties',

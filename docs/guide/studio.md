@@ -62,7 +62,7 @@ Before the map writes a file, Atlas checks that the file has not changed since y
 
 - The relation editor says "Could not write. Check whether the file changed, then try again."
 - A body edit keeps your text and tells you that the file was changed elsewhere first. Saving again replaces that version with your text.
-- MCP write tools accept `expected_mtime`. If it does not match, the write fails instead of overwriting.
+- An MCP write tool that replaces text needs the revision the agent read (`expected_revision`). If the file has changed since, nothing is written.
 
 No hidden drafts or review queue sit behind these screens. A proposal exists only on screen until you confirm it. Once it is written, the Markdown file is the only version.
 

@@ -6,27 +6,28 @@ use confined_files::{PlanEntry, WritablePath};
 use vault_document::schema::flat_slug_issue;
 use vault_edit::{
     CREATABLE_KINDS, KeyChange, NodeFields, Redirect, Setting, SourceDocument, edit_frontmatter,
-    plan_redirect, replace_body,
+    edit_text, plan_redirect, replace_body,
 };
 
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
-use super::expected_mtime::require_current;
 use super::object_checks::one_of;
-use super::patch_document::{edit_refusal, source_refusal};
+use super::patch_document::{edit_refusal, entry_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
+use super::size_caps::{Refused, require_body_fits};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
 use super::write_gates::{PreviewState, require_not_reserved};
+use super::write_guard::{NODE, OVERWRITTEN, Replaced, SentGuard, joined};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
-use crate::error::{ConflictDetails, ToolError};
+use crate::error::{NameClashDetails, ToolError};
+use crate::revision::Revision;
 use crate::tools::argument_checks::{
-    argument, optional_boolean, optional_non_blank_text, optional_non_negative_number,
-    required_non_blank_text,
+    argument, optional_boolean, optional_non_blank_text, required_non_blank_text,
 };
-use crate::write_checkpoint::Permit;
+use crate::write_checkpoint::{Permit, UnaskedVault};
 
 fn path_text(path: &WritablePath) -> String {
     path.as_path().display().to_string()
@@ -43,17 +44,27 @@ fn preview_fields(state: &PreviewState) -> Fields {
         )
 }
 
-pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
-    let old_slug = required_non_blank_text(arguments, "oldSlug")?;
-    if arguments.get("newKind").is_some() {
-        let overwrite = optional_boolean(arguments, "overwrite")?.unwrap_or(false);
-        if overwrite {
-            return Err(ToolError::invalid(
-                "overwrite must not be combined with newKind: a kind change never replaces an existing file.",
-            ));
-        }
-        return change_kind(permit, arguments, &old_slug);
+/// What a call without `newKind` asks for, each argument checked.
+struct Move {
+    old_slug: String,
+    new_slug: String,
+    confirm: bool,
+    overwrite: bool,
+    guard: SentGuard,
+    target_guard: SentGuard,
+}
+
+fn refuse_unused_target_guard(guard: &SentGuard) -> Result<(), ToolError> {
+    if guard.is_sent() {
+        return Err(ToolError::invalid(
+            "expected_target_revision applies only with overwrite: true; it must be omitted from any other rename.",
+        ));
     }
+    Ok(())
+}
+
+fn read_move(arguments: &Arguments) -> Result<Move, ToolError> {
+    let old_slug = required_non_blank_text(arguments, "oldSlug")?;
     for name in ["domain", "body"] {
         if arguments.get(name).is_some() {
             return Err(ToolError::invalid(format!(
@@ -69,18 +80,66 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let new_slug = required_non_blank_text(arguments, "newSlug")?;
     let confirm = optional_boolean(arguments, "confirm")?.unwrap_or(false);
     let overwrite = optional_boolean(arguments, "overwrite")?.unwrap_or(false);
-    let expected = optional_non_negative_number(arguments, "expected_mtime")?;
+    let guard = SentGuard::of(arguments, NODE)?;
+    let target_guard = SentGuard::of(arguments, OVERWRITTEN)?;
+    if !overwrite {
+        refuse_unused_target_guard(&target_guard)?;
+    }
     if old_slug == new_slug {
-        return Err(ToolError::new(
-            crate::error::ErrorCode::Conflict,
-            "oldSlug and newSlug are identical.",
-        ));
+        return Err(ToolError::invalid("oldSlug and newSlug are identical."));
     }
     if old_slug.to_lowercase() == new_slug.to_lowercase() {
-        return Err(ToolError::failed(format!(
+        return Err(ToolError::invalid(format!(
             "oldSlug and newSlug differ only in letter case (\"{old_slug}\" → \"{new_slug}\"). On macOS and Windows those are the same file, so this rename would delete the document instead of renaming it. Rename through a different name first (for example \"{new_slug}-tmp\"), then to \"{new_slug}\"."
         )));
     }
+    Ok(Move {
+        old_slug,
+        new_slug,
+        confirm,
+        overwrite,
+        guard,
+        target_guard,
+    })
+}
+
+/// The refusal of a rename that replaces a file, a body or a `domain:` and names no version of it, made before
+/// anyone is asked. `None` for a preview, for a call that replaces no text, and for one that is
+/// refused for another reason after the question.
+pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<ToolError> {
+    if arguments.get("newKind").is_some() {
+        let call = read_kind_change(arguments)
+            .ok()
+            .filter(|call| call.confirm)?;
+        let slug = vault.meant_slug(&call.slug)?;
+        let source = vault.source(&slug)?;
+        let change = NextBody::of(&call, &slug, &source).ok()?;
+        let replaced = change.replaced(&NextDomain::of(&call, &source));
+        return call.guard.missing(&slug, replaced.as_ref(), &source);
+    }
+    let call = read_move(arguments)
+        .ok()
+        .filter(|call| call.confirm && call.overwrite)?;
+    vault.source(&vault.disk_slug(&call.old_slug)?)?;
+    let target = vault
+        .disk_slug(&call.new_slug)
+        .filter(|target| *target == call.new_slug)?;
+    call.target_guard
+        .missing(&target, Some(&Replaced::File), &vault.source(&target)?)
+}
+
+pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
+    if arguments.get("newKind").is_some() {
+        return change_kind(permit, read_kind_change(arguments)?);
+    }
+    let Move {
+        old_slug,
+        new_slug,
+        confirm,
+        overwrite,
+        guard,
+        target_guard,
+    } = read_move(arguments)?;
     let view = VaultView::read(permit)?;
     let Some(disk_old) = view.disk_slug(&old_slug) else {
         return Err(view.not_found("Source slug does not exist in vault", &old_slug, false));
@@ -98,22 +157,25 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .disk_slug(&new_slug)
         .filter(|target| *target != new_slug)
     {
-        return Err(ToolError::failed(format!(
-            "Target slug \"{new_slug}\" collides with existing \"{target}\" — the names differ only in letter case, which is the same file on macOS and Windows. Choose a different name or rename that document out of the way first."
-        )));
+        return Err(ToolError::new(
+            crate::error::ErrorCode::AlreadyExists,
+            format!(
+                "Target slug \"{new_slug}\" collides with existing \"{target}\" — the names differ only in letter case, which is the same file on macOS and Windows. Choose a different name or rename that document out of the way first."
+            ),
+        ));
     }
     let target_exists = view.root().slug_exists(&new_slug);
     if !overwrite && target_exists {
-        return Err(ToolError::conflict_with(
+        return Err(ToolError::name_taken(
             format!(
                 "Target slug already exists: \"{new_slug}\". Pass overwrite: true to replace it."
             ),
-            ConflictDetails {
+            NameClashDetails {
                 subject: "Target slug already exists",
                 slug: new_slug.clone(),
                 recovery_tools: vec!["rename_concept"],
                 overwrite_option: Some("overwrite"),
-                ..ConflictDetails::default()
+                ..NameClashDetails::default()
             },
         ));
     }
@@ -140,13 +202,21 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     ) {
         return Err(ToolError::failed(issue));
     }
-    require_current(
-        permit,
-        &disk_old,
-        expected,
-        source_path.as_confined(),
-        &source,
-    )?;
+    match &target {
+        Some(target) => target_guard.check(
+            permit,
+            &new_slug,
+            confirm.then_some(&Replaced::File),
+            target_path.as_confined(),
+            target,
+        )?,
+        None => {
+            if let Some(refusal) = target_guard.gone(&new_slug) {
+                return Err(refusal);
+            }
+        }
+    }
+    guard.check(permit, &disk_old, None, source_path.as_confined(), &source)?;
     let replaced: Vec<String> = if overwrite {
         vec![new_slug.clone()]
     } else {
@@ -188,6 +258,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .with_bool("moved", false)
             .with("backlinkUpdates", updates)
             .with_texts_if_any("warnings", notes)
+            .with_some("notice", joined([guard.notice()]))
             .with_text(
                 "message",
                 &format!("dry-run — pass confirm:true to actually move the file and redirect {total} backlinks."),
@@ -210,6 +281,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         )
         .map_err(edit_refusal)?;
     }
+    // The new file holds the old one's text, so its revision is answered only to a caller that read
+    // that: a guard on the replaced file says nothing of it.
+    let left = guard.answered(Revision::of(next_text.as_bytes()));
     let mut entries: Vec<PlanEntry> = Vec::new();
     let target_entry =
         PlanEntry::write(target_path.clone(), next_text).as_open_as(source_path.as_path());
@@ -243,6 +317,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .with("backlinkUpdates", updates)
         .with_texts_if_any("warnings", notes)
         .with_bool("changed", true)
+        .with_some("targetRevision", left)
+        .with_some("notice", joined([guard.notice()]))
         .with("postWriteMaintenance", after);
     Ok(WriteDone {
         output: output(answer)?,
@@ -287,11 +363,25 @@ fn looks_like_generated_starter(body: &str, kind: &str) -> bool {
     markers.iter().any(|marker| lowered.contains(marker))
 }
 
-fn change_kind(
-    permit: &Permit<'_>,
-    arguments: &Arguments,
-    slug: &str,
-) -> Result<WriteDone, ToolError> {
+/// What a call with `newKind` asks for, each argument checked.
+struct KindChange {
+    slug: String,
+    new_kind: String,
+    new_slug: Option<String>,
+    confirm: bool,
+    guard: SentGuard,
+    /// `Some(None)` is a `domain` sent as `null`, which takes the key away.
+    domain: Option<Option<String>>,
+    body: Option<String>,
+}
+
+fn read_kind_change(arguments: &Arguments) -> Result<KindChange, ToolError> {
+    let slug = required_non_blank_text(arguments, "oldSlug")?;
+    if optional_boolean(arguments, "overwrite")?.unwrap_or(false) {
+        return Err(ToolError::invalid(
+            "overwrite must not be combined with newKind: a kind change never replaces an existing file.",
+        ));
+    }
     let new_kind_value = argument(arguments, "newKind")?;
     let new_kind_setting = new_kind_value.as_ref().map(|value| match value {
         serde_json::Value::String(text) => Setting::text(text),
@@ -304,24 +394,148 @@ fn change_kind(
     let new_kind = one_of(new_kind_setting.as_ref(), "newKind", &CREATABLE_KINDS)?.to_string();
     let new_slug = optional_non_blank_text(arguments, "newSlug")?;
     let confirm = optional_boolean(arguments, "confirm")?.unwrap_or(false);
-    let expected = optional_non_negative_number(arguments, "expected_mtime")?;
-    let domain_arg = argument(arguments, "domain")?;
-    let domain = match &domain_arg {
-        None | Some(serde_json::Value::Null) => None,
-        Some(value) => Some(crate::tools::argument_checks::non_blank_text(
-            value, "domain",
-        )?),
+    let guard = SentGuard::of(arguments, NODE)?;
+    refuse_unused_target_guard(&SentGuard::of(arguments, OVERWRITTEN)?)?;
+    let domain = match argument(arguments, "domain")? {
+        None => None,
+        Some(serde_json::Value::Null) => Some(None),
+        Some(value) => Some(Some(crate::tools::argument_checks::non_blank_text(
+            &value, "domain",
+        )?)),
     };
     let body = match argument(arguments, "body")? {
         None => None,
         Some(serde_json::Value::String(text)) => Some(text),
         Some(_) => return Err(ToolError::invalid("body must be a string.")),
     };
-    if matches!(new_kind.as_str(), "capability" | "element") && domain.is_none() {
+    if matches!(new_kind.as_str(), "capability" | "element") && !matches!(domain, Some(Some(_))) {
         return Err(ToolError::failed(format!(
             "domain is required when changing the kind to \"{new_kind}\"."
         )));
     }
+    Ok(KindChange {
+        slug,
+        new_kind,
+        new_slug,
+        confirm,
+        guard,
+        domain,
+        body,
+    })
+}
+
+/// What a change of kind does to the body: the caller's, another starter, or none.
+enum NextBody {
+    Sent(String),
+    Starter(Option<String>),
+    Kept,
+}
+
+impl NextBody {
+    /// The body `call` leaves in `source`, the file of `slug`, or why it cannot have the new kind.
+    fn of(call: &KindChange, slug: &str, source: &SourceDocument) -> Result<Self, ToolError> {
+        let held = source.body();
+        if let Some(body) = &call.body {
+            require_body_fits(body, &held, "body", Refused::Call)?;
+        }
+        let new_slug = call.new_slug.as_deref().unwrap_or(slug);
+        if let Some(issue) = flat_slug_issue(&call.new_kind, new_slug) {
+            return Err(ToolError::failed(issue));
+        }
+        if let Some(body) = &call.body {
+            return Ok(Self::Sent(body.clone()));
+        }
+        let fields = NodeFields::from_frontmatter(source.document.frontmatter());
+        if !looks_like_generated_starter(&held, fields.text("kind").unwrap_or_default()) {
+            return Ok(Self::Kept);
+        }
+        let title = fields
+            .text("title")
+            .filter(|title| !title.is_empty())
+            .unwrap_or_else(|| new_slug.rsplit('/').next().unwrap_or(new_slug));
+        Ok(Self::Starter(vault_document::starter_body::starter_body(
+            &call.new_kind,
+            title,
+        )))
+    }
+
+    /// The `bodyAction` an answer names.
+    fn action(&self) -> &'static str {
+        match self {
+            Self::Sent(_) => "replaced_explicitly",
+            Self::Starter(_) => "regenerated_starter",
+            Self::Kept => "preserved",
+        }
+    }
+
+    fn text(&self) -> Option<&str> {
+        match self {
+            Self::Sent(body) => Some(body),
+            Self::Starter(body) => body.as_deref(),
+            Self::Kept => None,
+        }
+    }
+
+    /// What the call replaces of the file beside its kind and slug: the body, or else the `domain:`
+    /// it changes or takes away.
+    fn replaced(&self, domain: &NextDomain<'_>) -> Option<Replaced> {
+        if !matches!(self, Self::Kept) {
+            return Some(Replaced::Body);
+        }
+        domain
+            .replaces()
+            .then(|| Replaced::Keys(vec!["domain".to_string()]))
+    }
+}
+
+/// The `domain:` a node holds and the one a change of kind leaves it.
+struct NextDomain<'a> {
+    held: Option<String>,
+    next: Option<&'a str>,
+}
+
+impl<'a> NextDomain<'a> {
+    fn of(call: &'a KindChange, source: &SourceDocument) -> Self {
+        let keeps_domain = matches!(call.new_kind.as_str(), "capability" | "element");
+        Self {
+            held: source
+                .document
+                .frontmatter()
+                .get("domain")
+                .map(vault_document::frontmatter::Value::display_text),
+            next: call
+                .domain
+                .as_ref()
+                .and_then(|domain| domain.as_deref())
+                .filter(|_| keeps_domain),
+        }
+    }
+
+    /// The held domain, when the change takes it away or puts another in its place.
+    fn lost(&self) -> Option<&str> {
+        self.held
+            .as_deref()
+            .filter(|held| !answer_format::whitespace::trim(held).is_empty())
+            .filter(|held| self.next != Some(*held))
+    }
+
+    fn replaces(&self) -> bool {
+        self.lost().is_some()
+    }
+
+    /// What an answer says of a domain that is lost, in the preview too.
+    fn warning(&self, new_kind: &str) -> Option<String> {
+        let lost = self.lost()?;
+        Some(match self.next {
+            Some(next) => format!("domain: \"{lost}\" is replaced by \"{next}\"."),
+            None => format!("domain: \"{lost}\" goes: a {new_kind} keeps no domain."),
+        })
+    }
+}
+
+fn change_kind(permit: &Permit<'_>, call: KindChange) -> Result<WriteDone, ToolError> {
+    let slug = call.slug.as_str();
+    let new_kind = &call.new_kind;
     let view = VaultView::read(permit)?;
     let canonical_old = view.resolve(slug)?;
     require_not_reserved(
@@ -331,7 +545,10 @@ fn change_kind(
     let Some(canonical_old) = canonical_old else {
         return Err(view.not_found("Source slug does not exist in vault", slug, false));
     };
-    let canonical_new = new_slug.clone().unwrap_or_else(|| canonical_old.clone());
+    let canonical_new = call
+        .new_slug
+        .clone()
+        .unwrap_or_else(|| canonical_old.clone());
     let source_path = permit
         .write_path(&canonical_old)
         .map_err(|error| slug_refusal(&error))?;
@@ -340,52 +557,31 @@ fn change_kind(
         .map_err(|error| slug_refusal(&error))?;
     if canonical_new != canonical_old && view.root().slug_exists(&canonical_new) {
         return Err(ToolError::new(
-            crate::error::ErrorCode::Conflict,
+            crate::error::ErrorCode::AlreadyExists,
             format!("Target slug already exists: \"{canonical_new}\"."),
         ));
     }
     let source = SourceDocument::read(source_path.as_confined(), &canonical_old)
         .map_err(|refusal| source_refusal(&view, &canonical_old, refusal))?;
-    require_current(
+    let next_body = NextBody::of(&call, &canonical_old, &source)?;
+    let next_domain = NextDomain::of(&call, &source);
+    let replaced = next_body.replaced(&next_domain);
+    // Refused in the preview too: no guard makes it possible.
+    if let Some(refusal) = replaced
+        .as_ref()
+        .and_then(|replaced| replaced.of_unseen_text(&canonical_old, &source))
+    {
+        return Err(refusal);
+    }
+    call.guard.check(
         permit,
         &canonical_old,
-        expected,
+        replaced.as_ref().filter(|_| call.confirm),
         source_path.as_confined(),
         &source,
     )?;
     let fields = NodeFields::from_frontmatter(source.document.frontmatter());
     let old_kind = fields.text("kind").map(str::to_string);
-    if let Some(issue) = flat_slug_issue(&new_kind, &canonical_new) {
-        return Err(ToolError::failed(issue));
-    }
-    let title = fields
-        .text("title")
-        .filter(|title| !title.is_empty())
-        .map_or_else(
-            || {
-                canonical_new
-                    .rsplit('/')
-                    .next()
-                    .unwrap_or(&canonical_new)
-                    .to_string()
-            },
-            str::to_string,
-        );
-    let source_body = source.body();
-    let (next_body, body_action) = match &body {
-        Some(body) => (Some(body.clone()), "replaced_explicitly"),
-        None if looks_like_generated_starter(
-            &source_body,
-            old_kind.as_deref().unwrap_or_default(),
-        ) =>
-        {
-            (
-                vault_document::starter_body::starter_body(&new_kind, &title),
-                "regenerated_starter",
-            )
-        }
-        None => (None, "preserved"),
-    };
     let kind_changes = old_kind.as_deref() != Some(new_kind.as_str());
     let rewrites_referrers = canonical_new != canonical_old || kind_changes;
     let plan = if rewrites_referrers {
@@ -402,58 +598,56 @@ fn change_kind(
     } else {
         vault_edit::RedirectPlan::default()
     };
-    let notes = warnings(&plan, Some(&new_kind), &canonical_old);
-    let dry_run = !confirm;
+    let mut notes = warnings(&plan, Some(new_kind), &canonical_old);
+    notes.extend(next_domain.warning(new_kind));
+    let dry_run = !call.confirm;
     let uid = fields.text("uid").map(Setting::text);
-    let build = |ok: bool, dry: bool, changed: bool, extra: Option<Setting>| {
-        let mut answer = Fields::new()
-            .with_bool("ok", ok)
-            .with_bool("dryRun", dry)
-            .with_bool("changed", changed);
-        if let Setting::Map(preview) =
-            preview_fields(&PreviewState::of(dry, true, Vec::new())).into_setting()
-        {
-            for (key, value) in preview {
-                answer = answer.with(&key, value);
+    let build =
+        |ok: bool, dry: bool, changed: bool, left: Option<Setting>, extra: Option<Setting>| {
+            let mut answer = Fields::new()
+                .with_bool("ok", ok)
+                .with_bool("dryRun", dry)
+                .with_bool("changed", changed);
+            if let Setting::Map(preview) =
+                preview_fields(&PreviewState::of(dry, true, Vec::new())).into_setting()
+            {
+                for (key, value) in preview {
+                    answer = answer.with(&key, value);
+                }
             }
-        }
-        answer
-            .with_some("uid", uid.clone())
-            .with_text("oldSlug", &canonical_old)
-            .with_text("newSlug", &canonical_new)
-            .with_some("oldKind", old_kind.as_deref().map(Setting::text))
-            .with_text("newKind", &new_kind)
-            .with_text("sourcePath", &path_text(&source_path))
-            .with_text("targetPath", &path_text(&target_path))
-            .with_text("bodyAction", body_action)
-            .with("backlinkUpdates", backlink_updates(&plan))
-            .with_texts_if_any("warnings", notes.clone())
-            .with_some("postWriteMaintenance", extra)
-    };
+            answer
+                .with_some("uid", uid.clone())
+                .with_text("oldSlug", &canonical_old)
+                .with_text("newSlug", &canonical_new)
+                .with_some("oldKind", old_kind.as_deref().map(Setting::text))
+                .with_text("newKind", new_kind)
+                .with_text("sourcePath", &path_text(&source_path))
+                .with_text("targetPath", &path_text(&target_path))
+                .with_text("bodyAction", next_body.action())
+                .with("backlinkUpdates", backlink_updates(&plan))
+                .with_texts_if_any("warnings", notes.clone())
+                .with_some("targetRevision", left)
+                .with_some("notice", joined([call.guard.notice()]))
+                .with_some("postWriteMaintenance", extra)
+        };
     if dry_run {
         return Ok(WriteDone {
-            output: output(build(false, true, false, None))?,
+            output: output(build(false, true, false, None, None))?,
             record: WriteRecord::Nothing,
         });
     }
-    let mut changes = vec![KeyChange::set("kind", Setting::text(&new_kind))];
+    let mut changes = vec![KeyChange::set("kind", Setting::text(new_kind))];
     let declared = fields.text("slug");
     if declared.is_none_or(|held| answer_format::whitespace::trim(held) == canonical_old) {
         changes.push(KeyChange::set("slug", Setting::text(&canonical_new)));
     }
-    let keeps_domain = matches!(new_kind.as_str(), "capability" | "element");
-    match (&domain, keeps_domain) {
-        (Some(domain), true) => changes.push(KeyChange::set("domain", Setting::text(domain))),
-        _ => {
-            if domain_arg == Some(serde_json::Value::Null) || !keeps_domain {
-                changes.push(KeyChange::remove("domain"));
-            }
-        }
-    }
     let mut next_text = edit_frontmatter(&source.raw, &changes).map_err(edit_refusal)?;
-    if let Some(body) = &next_body {
+    next_text = edit_text(&next_text, "domain", next_domain.next)
+        .map_err(|refusal| entry_refusal(&canonical_old, &refusal))?;
+    if let Some(body) = next_body.text() {
         next_text = replace_body(&next_text, body).map_err(edit_refusal)?;
     }
+    let left = call.guard.answered(Revision::of(next_text.as_bytes()));
     let mut entries: Vec<PlanEntry> = Vec::new();
     let write_entry =
         PlanEntry::write(target_path.clone(), next_text).as_open_as(source_path.as_path());
@@ -477,7 +671,7 @@ fn change_kind(
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&canonical_new));
     let counts = counts_after(permit)?;
     Ok(WriteDone {
-        output: output(build(true, false, true, Some(after)))?,
+        output: output(build(true, false, true, left, Some(after)))?,
         record: WriteRecord::Wrote {
             activity: ActivityContent {
                 target: canonical_new.clone(),

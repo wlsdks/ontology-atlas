@@ -86,9 +86,10 @@ never edits the map on its own.
 You, a teammate and an agent may all edit the same file. Atlas never
 overwrites a change silently:
 
-- When an agent passes the `expected_mtime` it read, the MCP write tools
-  refuse to overwrite a file that changed since. The agent has to read it again
-  and retry. Without it, the write goes through.
+- An MCP write tool replaces or deletes text only when the agent sends the
+  revision of the file it read (`expected_revision`). If the file changed since,
+  nothing is written: the agent gets the text as it is now, works its change into
+  it and tries again.
 - When the app applies a proposed change to a document that just changed, it
   writes nothing and says so.
 

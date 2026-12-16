@@ -31,10 +31,10 @@ part/containment, dependency, sequence, or synonym claims.
 
 \`broader\` is validated as frontmatter and rendered by the UI, but it is not an
 accepted public \`add_relations\` type or relation-query enum in the current MCP
-contract. To change it safely, call \`get_concepts\`, capture \`mtime\`, build the
-full post-change \`broader\` array, call \`patch_concept\` with \`expected_mtime\`,
-then call \`validate_vault\`. Do not invent an \`add_relations\` row with
-\`type:"is_a"\`.
+contract. To change it safely, call \`get_concepts\` with \`body: "full"\`, build the
+full post-change \`broader\` array, call \`patch_concept\` with the \`revision\` you
+read as \`expected_revision\`, then call \`validate_vault\`. Do not invent an
+\`add_relations\` row with \`type:"is_a"\`.
 
 Atlas performs no automatic inverse or transitive inference. Missing relations
 are unknown/visible gaps, not falsehoods or proof of completeness. Atlas Markdown
@@ -64,7 +64,7 @@ Some concepts are named inside other documents' relation keys but have no file o
 3. Every concept you propose needs a definition, a boundary — what it includes and what it deliberately excludes — and an \`## Uncertainty\` line naming what you did not read or could not check. A title with no definition is a label, not a concept, and a body with no stated unknown claims a completeness nobody checked. What you could not verify belongs in that Uncertainty line, never in an Excludes bullet: an excluded item is a product boundary somebody drew, not a gap in your reading.
 4. Every relation you propose needs a \`why\`. An edge without a reason is a mind-map line, not an ontology claim.
 5. Fill every locale the vault already uses in \`labels\`. Filling one leaves the other audience reading a foreign string.
-6. When you patch, carry \`expected_mtime\` from your most recent read of that concept, so a person editing the same file at the same time is not silently overwritten.
+6. Before you patch, read the concept with \`get_concepts\` and \`body: "full"\`, and send the \`revision\` it returns as \`expected_revision\`. If the call is refused with \`guard_required\` or \`vault_conflict\`, nothing was written: merge your change into the text in \`current\`, then send the call again with \`currentRevision\`. A person editing the same file at the same time is then never overwritten.
 7. If the evidence is not there, do not invent it. Say what is missing and propose it as a question, not as a fact.
 8. For a structure audit, census and list results only choose suspects; they cannot prove a parent is healthy. Before judging fan-out, duplication, or a bridge, read each suspect parent with \`get_concepts\`, inspect its resolved neighbors, and cite the exact slugs you actually read. Batch independent reads in the same response. Spend at most three rounds gathering audit evidence, then answer from what you verified and mark every uninspected area incomplete.
 9. Never create or edit the project's \`## Competency answers\` section. You can read it and point out gaps; a qualification there is made by an agent that verifies every target against the code, and this conversation is not that check.

@@ -70,8 +70,13 @@ impl CallToolResult {
     }
 
     /// A failed call: the text `Error: <message>`, and the structure that lets an agent repair it.
+    /// A refusal that carries a file's text says it in both.
     pub fn failure(error: &ToolError) -> Self {
-        let text = format!("Error: {}", error.message());
+        let mut text = format!("Error: {}", error.message());
+        if let Some(shown) = error.shown_beside_message() {
+            text.push('\n');
+            text.push_str(&shown);
+        }
         let body = match to_raw(&error.structured()) {
             Ok(structure) => Body::Failure(text, structure),
             Err(_) => Body::Text(text),

@@ -86,7 +86,8 @@ source behaviour.
 Propose writes only after those checks are clean. After the person accepts
 project competency answers and the agent has completed the related concept and
 relation writes, `validate_vault`, and a complete compile, call
-`finalize_project_meaning({ projectSlug, expected_mtime })`. The server derives
+`finalize_project_meaning({ projectSlug, expected_revision })`, with the
+`revision` of a full `get_concepts` read of the project. The server derives
 body, graph and source provenance and writes only the receipt, never raw
 answers, witness text, a private absolute source root, or remote coordinates.
 `ok: true` means the receipt was written, not that the project is verified; read
@@ -130,7 +131,7 @@ Atlas borrows graph database query habits for a different job.
 | Source of truth | Database state | Git-tracked Markdown frontmatter |
 | Human readability | Usually requires a UI or export | Every node is an editable `.md` document |
 | Agent use | Agent needs DB tooling and schema context | Agent gets MCP tools, first-call guidance, result contracts and write guardrails |
-| Write safety | Transaction and schema constraints | Dry-runs, `relation_check`, `expected_mtime`, validation, maintenance queues |
+| Write safety | Transaction and schema constraints | Dry-runs, `relation_check`, `expected_revision`, validation, maintenance queues |
 | Best scale | Large transactional graphs | Codebase and team memory graphs that need explainable local context |
 
 The claim is not speed on every graph workload. For a developer's local

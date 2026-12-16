@@ -6,5 +6,9 @@
 {"id":4,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"elements/cart","newKind":"capability","newSlug":"capabilities/cart-again","domain":"domains/order","confirm":true}}}
 {"id":5,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"capabilities/checkout","newKind":"nonsense","confirm":true}}}
 {"id":6,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"capabilities/checkout","newKind":"domain","domain":null,"body":"now a domain","confirm":true}}}
-{"id":7,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"capabilities/nonexistent","newKind":"element","confirm":true}}}
-{"id":8,"method":"tools/call","params":{"name":"validate_vault","arguments":{"limit":3}}}
+{"id":7,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"capabilities/checkout","newKind":"domain","domain":null,"body":"now a domain","confirm":true,"expected_revision":"$REVISION(capabilities/checkout.md)"}}}
+{"id":8,"method":"tools/call","params":{"name":"add_concepts","arguments":{"concepts":[{"slug":"elements/starter","kind":"element","title":"Starter"}]}}}
+{"id":9,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"elements/starter","newKind":"document","confirm":true}}}
+{"id":10,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"elements/starter","newKind":"document","confirm":true,"expected_revision":"$REVISION(elements/starter.md)"}}}
+{"id":11,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"capabilities/nonexistent","newKind":"element","confirm":true}}}
+{"id":12,"method":"tools/call","params":{"name":"validate_vault","arguments":{"limit":3}}}

@@ -24,7 +24,8 @@ description: 글에서 개념 뽑기. 회의록·기획서·PR 설명에서 개�
 - `list_concepts({ mentions: '<이름>' })` — 이 이름이든 다른 이름이든 이미 들어와 있나
 
 있으면 **새로 만들지 않는다.** 둘 중 하나를 한다 —
-`patch_concept`(`expected_mtime` 함께)로 내용을 채우거나, 관계만 더한다.
+`get_concepts`(`body: 'full'`)로 읽은 `revision` 을 `expected_revision` 으로 넘겨
+`patch_concept` 로 내용을 채우거나, 관계만 더한다.
 
 3. **글에 없는 것은 만들지 않는다**
 

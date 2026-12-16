@@ -41,7 +41,7 @@ fn quoted(text: &str) -> String {
     format!("\"{}\"", escape_quoted(text))
 }
 
-fn key_text(key: &str) -> String {
+pub(crate) fn key_text(key: &str) -> String {
     if has_syntax_or_edge_space(key) {
         quoted(key)
     } else {
@@ -49,7 +49,7 @@ fn key_text(key: &str) -> String {
     }
 }
 
-fn flow_value(setting: &Setting) -> String {
+pub(crate) fn flow_value(setting: &Setting) -> String {
     match setting {
         Setting::Null => "null".to_string(),
         Setting::Bool(flag) => flag.to_string(),

@@ -10,7 +10,6 @@ use project_source::{
 };
 use serde::Serialize;
 
-use super::plain_refusal::plain_refusal;
 use super::project_source_selection::{SourceSelection, select_source_folder};
 use super::vault_view::VaultView;
 use crate::answer::ToolOutput;
@@ -83,7 +82,7 @@ pub fn sent_flag(arguments: &Arguments, key: &str) -> Option<bool> {
 
 /// What a failed binding write tells the agent, in the words of each tool that writes one.
 pub fn binding_failure(tool: &str, failure: BindingWriteFailure) -> ToolError {
-    plain_refusal(match failure {
+    ToolError::failed(match failure {
         BindingWriteFailure::UnsafePath => format!(
             "{tool} blocked: {SOURCE_STATE_RELATIVE_PATH} is behind an unsafe sidecar path. repair: true cannot bypass a symlink or junction boundary."
         ),
@@ -178,12 +177,12 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let selection = select_source_folder(context, permit.vault(), view.documents(), arguments)?;
     let repair = sent_flag(arguments, "repair") == Some(true);
     if matches!(selection.bindings, BindingsRead::Malformed) && !repair {
-        return Err(plain_refusal(format!(
+        return Err(ToolError::failed(format!(
             "connect_project_source blocked: {SOURCE_STATE_RELATIVE_PATH} is malformed. Inspect it, then re-run with repair: true to discard and rewrite it."
         )));
     }
     let Some(graph_hash) = selection.scope.graph_hash.as_deref() else {
-        return Err(plain_refusal(
+        return Err(ToolError::failed(
             "connect_project_source blocked: the project scope is incomplete.",
         ));
     };
@@ -191,7 +190,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let claims = derive_witness_claims(slug, &selection.scope.documents);
     let measured =
         measure_source(context, slug, graph_hash, &selection.root, &claims).map_err(|error| {
-            plain_refusal(format!(
+            ToolError::failed(format!(
                 "connect_project_source could not measure \"{}\": {error}",
                 selection.root.display()
             ))

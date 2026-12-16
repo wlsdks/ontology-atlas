@@ -7,6 +7,8 @@
     reason = "each integration test file compiles this module and uses part of it"
 )]
 
+pub mod vault;
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};

@@ -74,7 +74,7 @@ without consent fills the vault with hallucinated meaning.
 | Candidate | Tool |
 |---|---|
 | New node | `add_concepts({ concepts: [{ slug, kind, title, domain?, body? }] })` |
-| Existing node | `patch_concept(slug, body?, frontmatter?, expected_mtime)` |
+| Existing node | `patch_concept(slug, body?, frontmatter?, expected_revision)`, with the `revision` of a `get_concepts` read with `body: "full"` |
 | Relation only | `add_relations({ relations: [{ from, to, type, why }] })` |
 
 Put every approved candidate of one batch in a single call. Cite the source in

@@ -1,75 +1,123 @@
 //! `add_relations` (and the retired `add_relation`): draw edges between nodes that exist. An edge
 //! and the reason for it are written in one change to the source node's frontmatter, so a failure
 //! cannot leave a relation with no reason or a reason with no relation.
+//!
+//! A row's guard is compared with its source as the call found it, so an earlier row of the call never
+//! makes a later one stale. Another program's edit between two rows is kept, but nobody has read it, so
+//! from then on the call answers no time and no revision for that source. A `why` over another note the
+//! file held needs the guard; one over a note an earlier row of the call wrote does not.
 
 use answer_format::whitespace::trim;
+use indexmap::IndexMap;
 use vault_edit::{
-    NodeFields, Setting, SourceDocument, exists, key_patch, normalized_references, refs_for,
-    typed_containment,
+    EditRefusal, Kept, NodeFields, RelationEdit, Setting, SourceDocument, edit_notes,
+    edit_relation, edit_text, exists, notes_about, typed_containment,
 };
 
 use super::answer_fields::{Answer, Fields, failed_row, output};
 use super::concept_effect::effect;
-use super::expected_mtime::modified_ms;
 use super::object_checks::{allowed_keys, member, non_blank, plain_object};
-use super::patch_document::{patch_document, source_refusal};
-use super::relation_notes::{notes_of, notes_value, set_note};
+use super::patch_document::{OpenedNode, Patched, entry_refusal, plan_text, write_patch};
+use super::relation_notes::{note_to_set, replaced_note, texts_of};
 use super::relation_types::{containment_notice, key_of, kind_of, relation_type};
 use super::sent_setting::setting_of;
+use super::size_caps::{Refused, require_why_fits};
+use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::findings_on_written;
 use super::write_gates::{require_graph_node, require_not_reserved};
+use super::write_guard::{REVISION, SentGuard, TIME, joined, revision_of};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
+use crate::revision::Revision;
 use crate::write_checkpoint::Permit;
 
 const BATCH_ROWS_MAX: usize = 50;
-const ROW_KEYS: [&str; 5] = ["from", "to", "type", "why", "expected_mtime"];
-/// The schema's `maxLength` for `why`, counted in characters as JSON Schema counts them.
-const WHY_MAX_CHARS: usize = 300;
+const ROW_KEYS: [&str; 6] = ["from", "to", "type", "why", REVISION, TIME];
 
-/// Refuses a `why` longer than the schema allows; `name` is the argument as the call wrote it.
-pub fn check_why_length(why: Option<&Setting>, name: &str) -> Result<(), ToolError> {
-    if why
-        .and_then(Setting::as_text)
-        .is_some_and(|why| why.chars().count() > WHY_MAX_CHARS)
-    {
-        return Err(ToolError::invalid(format!(
-            "{name} must be at most {WHY_MAX_CHARS} characters: one sentence saying why the relation holds."
-        )));
-    }
-    Ok(())
+/// One source node as the call has known it, from the first row that names it.
+struct KnownSource {
+    found: SourceDocument,
+    /// The text the call last read or left, while nobody else changed the file in between.
+    ours: Option<Revision>,
+    /// Whether a row's guard matched the file as the call found it, and whether one compared bytes.
+    proven: bool,
+    proven_by_bytes: bool,
+    changed: bool,
+    modified_ms: Option<f64>,
 }
 
-pub fn expected_mtime_of(value: Option<&Setting>) -> Result<Option<f64>, ToolError> {
-    match value {
-        None => Ok(None),
-        Some(Setting::Number(number)) if number.is_finite() && *number >= 0.0 => Ok(Some(*number)),
-        Some(_) => Err(ToolError::invalid(
-            "expected_mtime must be a non-negative finite number.",
-        )),
-    }
+/// The tokens a guarded answer gives for a file: the time it has and the revision of its text.
+#[derive(Default)]
+struct Tokens {
+    mtime: Option<f64>,
+    revision: Option<Revision>,
 }
 
-/// The time a guarded call is given back: only when the caller proved it had read the file.
-fn guarded_mtime(
-    expected: Option<f64>,
-    read: Option<f64>,
-    current: Option<f64>,
-) -> Option<Setting> {
-    match (expected, read, current) {
-        (Some(expected), Some(read), Some(current))
-            if !vault_time(expected).differs_from(vault_time(read)) =>
-        {
-            Some(Setting::Number(current))
+impl KnownSource {
+    fn first_seen(source: &SourceDocument) -> Self {
+        Self {
+            found: source.clone(),
+            ours: Some(revision_of(source)),
+            proven: false,
+            proven_by_bytes: false,
+            changed: false,
+            modified_ms: source.modified_ms(),
         }
-        _ => None,
+    }
+
+    /// A later row read `source`: any text but the one the call left is another program's.
+    fn read_again(&mut self, source: &SourceDocument) {
+        self.ours = self.ours.filter(|ours| *ours == revision_of(source));
+        self.modified_ms = source.modified_ms();
+    }
+
+    fn matched(&mut self, guard: &SentGuard) {
+        self.proven |= guard.is_sent();
+        self.proven_by_bytes |= guard.compares_bytes();
+    }
+
+    fn left_by(&mut self, patched: &Patched) {
+        self.changed |= patched.changed;
+        self.modified_ms = patched.modified_ms;
+        self.ours = self.ours.map(|_| patched.revision);
+    }
+
+    /// What the call may answer of the file now: nothing once it holds text the caller never read.
+    fn tokens(&self) -> Tokens {
+        match self.ours {
+            Some(ours) if self.proven => Tokens {
+                mtime: self.modified_ms,
+                revision: self.proven_by_bytes.then_some(ours),
+            },
+            _ => Tokens::default(),
+        }
+    }
+
+    /// The tokens of the row that sent `guard`.
+    fn tokens_of(&self, guard: &SentGuard) -> Tokens {
+        let known = self.tokens();
+        Tokens {
+            mtime: known.mtime.filter(|_| guard.is_sent()),
+            revision: known.revision.filter(|_| guard.compares_bytes()),
+        }
     }
 }
 
-fn vault_time(milliseconds: f64) -> confined_files::ModifiedTime {
-    confined_files::ModifiedTime::from_milliseconds(milliseconds)
+/// The sources the rows of one call have named, by slug, in the order they were first named.
+#[derive(Default)]
+struct KnownSources(IndexMap<String, KnownSource>);
+
+impl KnownSources {
+    fn read(&mut self, slug: &str, source: &SourceDocument) -> &mut KnownSource {
+        let known = self
+            .0
+            .entry(slug.to_string())
+            .or_insert_with(|| KnownSource::first_seen(source));
+        known.read_again(source);
+        known
+    }
 }
 
 pub struct RelationRow {
@@ -80,18 +128,30 @@ pub struct RelationRow {
     pub why: Option<String>,
 }
 
+fn revision_text(revision: Revision) -> Setting {
+    Setting::text(revision.to_string())
+}
+
+/// `batch_row` names the row of a batch (`relations[2]`); the retired `add_relation` has none.
 fn add_relation(
     permit: &Permit<'_>,
+    sources: &mut KnownSources,
     members: &[(String, Setting)],
-    batch_row: bool,
+    batch_row: Option<&str>,
 ) -> Result<RelationRow, ToolError> {
     let context = permit.context();
     let from = non_blank(member(members, "from"), "from")?;
     let to = non_blank(member(members, "to"), "to")?;
     let requested = relation_type(member(members, "type"), "type")
         .or_else(|refusal| non_blank(member(members, "type"), "type").and(Err(refusal)))?;
-    let expected = expected_mtime_of(member(members, "expected_mtime"))?;
-    check_why_length(member(members, "why"), "why")?;
+    let at = batch_row.map_or_else(String::new, |row| format!("{row}."));
+    let guard = SentGuard::of_row(members, &at)?;
+    let refused_whole = if batch_row.is_some() {
+        Refused::Row
+    } else {
+        Refused::Call
+    };
+    require_why_fits(member(members, "why"), &format!("{at}why"), refused_whole)?;
     let view = VaultView::read(permit)?;
     let canonical_from = view.resolve(from)?;
     let canonical_to = view.resolve(to)?;
@@ -120,15 +180,24 @@ fn add_relation(
     };
     // A file no write tool may change is refused for that first, so the agent is not told to
     // give it a `kind:`.
-    let writable = permit
+    permit
         .write_path(&canonical_from)
-        .map_err(|error| super::slug_refusal::slug_refusal(&error))?;
+        .map_err(|error| slug_refusal(&error))?;
     require_graph_node(view.document(&canonical_from), &canonical_from, "Source")?;
     require_graph_node(view.document(&canonical_to), &canonical_to, "Target")?;
-    let source = SourceDocument::read(writable.as_confined(), &canonical_from)
-        .map_err(|refusal| source_refusal(&view, &canonical_from, refusal))?;
-    let fields = NodeFields::from_frontmatter(source.document.frontmatter());
+    let opened = OpenedNode::open(permit, &view, &canonical_from)?;
+    let known = sources.read(&canonical_from, &opened.source);
+    match batch_row {
+        Some(row) if guard.is_stale(permit, opened.file(), &known.found) => {
+            return Err(guard.stale_row(row, &canonical_from));
+        }
+        Some(_) => {}
+        None => guard.check(permit, &canonical_from, None, opened.file(), &known.found)?,
+    }
+    known.matched(&guard);
+    let fields = NodeFields::from_frontmatter(opened.source.document.frontmatter());
     let resolver = view.references();
+    let found = known.tokens_of(&guard);
     let unchanged = |notice: Option<&String>| {
         Fields::new()
             .with_bool("ok", true)
@@ -137,11 +206,9 @@ fn add_relation(
             .with_text("from", &canonical_from)
             .with_text("to", &canonical_to)
             .with_text("type", relation)
-            .with_some(
-                "mtime",
-                guarded_mtime(expected, source.modified_ms(), source.modified_ms()),
-            )
-            .with_some("notice", notice.map(Setting::text))
+            .with_number("mtime", found.mtime)
+            .with_some("revision", found.revision.map(revision_text))
+            .with_some("notice", joined([notice.cloned(), guard.notice()]))
             .into_setting()
     };
     let why = member(members, "why")
@@ -150,7 +217,10 @@ fn add_relation(
         .filter(|why| !why.is_empty())
         .map(str::to_string);
 
-    let (patch, wrote_notice) = if key == "domain" {
+    let raw = &opened.source.raw;
+    let refused = |refusal: EditRefusal| entry_refusal(&canonical_from, &refusal);
+    let mut removed_note = None;
+    let (text, wrote_notice) = if key == "domain" {
         if exists(&fields, "domain", &canonical_to, &resolver) {
             return Ok(RelationRow {
                 row: unchanged(None),
@@ -166,11 +236,10 @@ fn add_relation(
             )));
         }
         (
-            vec![("domain".to_string(), Setting::text(&canonical_to))],
+            edit_text(raw, "domain", Some(&canonical_to)).map_err(refused)?,
             None,
         )
     } else {
-        let existing = refs_for(&fields, key);
         let already = exists(&fields, key, &canonical_to, &resolver)
             || (typed.is_some() && exists(&fields, "contains", &canonical_to, &resolver));
         if already {
@@ -187,21 +256,43 @@ fn add_relation(
                 "why is required and must be nonblank for a new depends_on relation. Explain the stable semantic dependency after explicit human approval.",
             ));
         }
-        let mut next = existing;
-        next.push(Setting::text(&canonical_to));
-        let Setting::List(next) = normalized_references(&next) else {
-            return Err(ToolError::failed("a relation list could not be built"));
+        let edit = RelationEdit {
+            remove: None,
+            add: Some(&canonical_to),
         };
-        let mut patch = key_patch(&fields, key, next);
+        let mut text = edit_relation(raw, key, &edit, &resolver).map_err(refused)?;
         if let Some(why) = &why {
-            let mut notes = notes_of(&fields);
-            set_note(&mut notes, &canonical_to, why);
-            patch.push(("relation_notes".to_string(), notes_value(notes)));
+            let held = notes_about(&opened.source.document, &canonical_to, &resolver);
+            if let Some(replaced) = replaced_note(&held, &canonical_to, why) {
+                let before = notes_about(&known.found.document, &canonical_to, &resolver);
+                // A note an earlier row of this call wrote is the caller's own, while nobody else
+                // has changed the file since the call read it.
+                let is_the_calls = known.ours.is_some() && texts_of(&before) != texts_of(&held);
+                let refusal = match batch_row {
+                    _ if is_the_calls => None,
+                    Some(row) if guard.is_sent() && known.ours.is_none() => {
+                        Some(guard.stale_row(row, &canonical_from))
+                    }
+                    Some(row) => guard.missing_row(row, &canonical_from, &replaced),
+                    None => guard.missing(&canonical_from, Some(&replaced), &opened.source),
+                };
+                if let Some(refusal) = refusal {
+                    return Err(refusal);
+                }
+            }
+            let place = note_to_set(&held, &canonical_to);
+            let name = place.map_or(canonical_to.as_str(), |note| note.name.as_str());
+            removed_note = place
+                .filter(|note| note.text != *why)
+                .and_then(|note| texts_of(std::slice::from_ref(note)));
+            text = edit_notes(&text, &|_: &str| Kept::Same, Some((name, why))).map_err(refused)?;
         }
-        (patch, notice)
+        (text, notice)
     };
-    let patched = patch_document(permit, &view, &canonical_from, &patch, None, expected)?;
-    let findings = if batch_row {
+    let patched = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
+    known.left_by(&patched);
+    let left = known.tokens_of(&guard);
+    let findings = if batch_row.is_some() {
         Vec::new()
     } else {
         findings_on_written(context, std::slice::from_ref(&canonical_from))
@@ -212,11 +303,10 @@ fn add_relation(
         .with_text("from", &canonical_from)
         .with_text("to", &canonical_to)
         .with_text("type", relation)
-        .with_some(
-            "mtime",
-            expected.and(patched.modified_ms).map(Setting::Number),
-        )
-        .with_some("notice", wrote_notice.as_deref().map(Setting::text))
+        .with_some("removedRationale", removed_note.map(Setting::Text))
+        .with_number("mtime", left.mtime)
+        .with_some("revision", left.revision.map(revision_text))
+        .with_some("notice", joined([wrote_notice, guard.notice()]))
         .with_texts_if_any("findings", findings)
         .into_setting();
     Ok(RelationRow {
@@ -270,6 +360,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         )));
     }
     let context = permit.context();
+    let mut sources = KnownSources::default();
     let mut results: Vec<Setting> = Vec::new();
     let mut done: Vec<Option<RelationRow>> = Vec::new();
     for (index, raw) in raw_rows.iter().enumerate() {
@@ -277,7 +368,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         let parsed = setting_of(raw)?;
         let outcome = plain_object(&parsed, &label).and_then(|members| {
             allowed_keys(members, &label, &ROW_KEYS)?;
-            add_relation(permit, members, true)
+            add_relation(permit, &mut sources, members, Some(&label))
         });
         match outcome {
             Ok(row) => {
@@ -296,25 +387,14 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     }
     let wrote: Vec<&RelationRow> = done.iter().flatten().collect();
     let ok_rows = wrote.len();
-    // A row's own `mtime` goes stale when a later row writes the same source, so the batch also
-    // returns each touched source's time after the last row, for a source whose first changed row
-    // was guarded by `expected_mtime`.
-    let mut guarded: Vec<(String, bool)> = Vec::new();
-    for row in wrote.iter().filter(|row| row.changed) {
-        if !guarded.iter().any(|(from, _)| *from == row.from) {
-            let proven = matches!(row.row.member("mtime"), Some(Setting::Number(_)));
-            guarded.push((row.from.clone(), proven));
-        }
-    }
-    let view = VaultView::read(permit)?;
+    // A row's own tokens go stale when a later row writes the same source, so the batch also returns
+    // those each guarded source has after the last row.
     let mut mtimes: Vec<(String, Setting)> = Vec::new();
-    for (from, proven) in &guarded {
-        let at = view
-            .document(from)
-            .and_then(|document| modified_ms(document.file()));
-        if let (true, Some(at)) = (proven, at) {
-            mtimes.push((from.clone(), Setting::Number(at)));
-        }
+    let mut revisions: Vec<(String, Setting)> = Vec::new();
+    for (slug, source) in sources.0.iter().filter(|(_, source)| source.changed) {
+        let Tokens { mtime, revision } = source.tokens();
+        mtimes.extend(mtime.map(|at| (slug.clone(), Setting::Number(at))));
+        revisions.extend(revision.map(|now| (slug.clone(), revision_text(now))));
     }
     let mut touched: Vec<String> = Vec::new();
     for row in wrote.iter().filter(|row| row.changed) {
@@ -328,6 +408,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .with_some(
             "mtimes",
             (!mtimes.is_empty()).then_some(Setting::Map(mtimes)),
+        )
+        .with_some(
+            "revisions",
+            (!revisions.is_empty()).then_some(Setting::Map(revisions)),
         )
         .with_texts_if_any("findings", findings);
     let out = output(answer)?;
@@ -371,7 +455,7 @@ pub fn call_one(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone,
             members.push((key.to_string(), setting_of(raw)?));
         }
     }
-    let row = add_relation(permit, &members, false)?;
+    let row = add_relation(permit, &mut KnownSources::default(), &members, None)?;
     let relation_type = member(&members, "type")
         .and_then(Setting::as_text)
         .unwrap_or_default();

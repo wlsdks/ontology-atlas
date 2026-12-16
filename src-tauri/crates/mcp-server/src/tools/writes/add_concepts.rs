@@ -20,6 +20,7 @@ use super::object_checks::{
     allowed_keys, member, non_blank, one_of, optional_non_blank, optional_text_list, plain_object,
 };
 use super::sent_setting::setting_of;
+use super::size_caps::{Refused, require_body_fits, require_title_fits};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{
@@ -28,7 +29,8 @@ use super::write_aftermath::{
 use super::write_gates::refuse_recheck_mark;
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
-use crate::error::{ConflictDetails, ToolError};
+use crate::error::{NameClashDetails, ToolError};
+use crate::revision::Revision;
 use crate::write_checkpoint::Permit;
 
 const BATCH_ROWS_MAX: usize = 50;
@@ -132,6 +134,8 @@ fn duplicate_title_warning(known: &[KnownTitle], title: &str, slug: &str) -> Opt
 
 struct Row<'a> {
     members: &'a [(String, Setting)],
+    /// What a refusal of the row leaves unwritten.
+    refused: Refused,
 }
 
 impl Row<'_> {
@@ -145,6 +149,7 @@ fn new_node_of(row: &Row<'_>, created_by: String) -> Result<NewNode, ToolError> 
     let slug = non_blank(row.get("slug"), "slug")?.to_string();
     non_blank(row.get("kind"), "kind")?;
     let title = non_blank(row.get("title"), "title")?.to_string();
+    require_title_fits(row.get("title"), "title", row.refused)?;
     let domain = optional_non_blank(row.get("domain"), "domain")?.map(str::to_string);
     let domains = optional_text_list(row.get("domains"), "domains", GRAPH_REF_ARRAY_MAX_ITEMS)?;
     let capabilities = optional_text_list(
@@ -156,6 +161,9 @@ fn new_node_of(row: &Row<'_>, created_by: String) -> Result<NewNode, ToolError> 
     let path = optional_non_blank(row.get("path"), "path")?.map(str::to_string);
     if row.get("body").is_some_and(|body| body.as_text().is_none()) {
         return Err(ToolError::invalid("body must be a string."));
+    }
+    if let Some(body) = row.get("body").and_then(Setting::as_text) {
+        require_body_fits(body, "", "body", row.refused)?;
     }
     let kind = one_of(row.get("kind"), "kind", &CREATABLE_KINDS)?.to_string();
     if domains.is_some() && kind != "project" {
@@ -251,17 +259,17 @@ fn add_one(
         .write_path(&node.slug)
         .map_err(|error| slug_refusal(&error))?;
     if writable.as_confined().exists() {
-        return Err(ToolError::conflict_with(
+        return Err(ToolError::name_taken(
             format!(
-                "Doc already exists at \"{}\". To update fields, use patch_concept(slug, frontmatter, body, expected_mtime). To rename, use rename_concept(oldSlug, newSlug). Never delete-then-add: that loses backlinks.",
+                "Doc already exists at \"{}\". To change it, read it with get_concepts(body:\"full\") and send that revision to patch_concept as expected_revision. To rename, use rename_concept(oldSlug, newSlug). Never delete-then-add: that loses backlinks.",
                 node.slug
             ),
-            ConflictDetails {
+            NameClashDetails {
                 subject: "Doc already exists",
                 slug: node.slug.clone(),
                 recovery_tools: vec!["patch_concept", "rename_concept"],
                 avoid_tools: vec!["delete_concept"],
-                ..ConflictDetails::default()
+                ..NameClashDetails::default()
             },
         ));
     }
@@ -273,6 +281,7 @@ fn add_one(
     let default_body =
         vault_document::starter_body::starter_body(&node.kind, &node.title).unwrap_or_default();
     let text = new_file(fields.entries(), body.unwrap_or(&default_body));
+    let revision = Revision::of(text.as_bytes());
     let file = writable.as_confined().clone();
     permit.apply(
         vec![PlanEntry::write(writable, text).expecting_absent()],
@@ -295,6 +304,7 @@ fn add_one(
         .with_text("slug", &node.slug)
         .with_bool("changed", true)
         .with_number("mtime", modified_ms(&file))
+        .with_text("revision", &revision.to_string())
         .with_texts_if_any("warnings", warnings)
         .with_texts_if_any("findings", findings)
         .into_setting();
@@ -308,14 +318,14 @@ fn add_one(
 
 fn duplicate_in_batch(index: usize, slug: &str, first: usize) -> ToolError {
     let first_seen = format!("concepts[{first}]");
-    ToolError::conflict_with(
+    ToolError::name_repeated(
         format!("concepts[{index}] duplicate slug in input batch; first seen at {first_seen}"),
-        ConflictDetails {
+        NameClashDetails {
             row_name: Some(format!("concepts[{index}]")),
             subject: "Duplicate slug in input batch",
             slug: slug.to_string(),
             first_seen_at: Some(first_seen),
-            ..ConflictDetails::default()
+            ..NameClashDetails::default()
         },
     )
 }
@@ -349,7 +359,10 @@ fn batch_row(
         }
         add_one(
             permit,
-            &Row { members },
+            &Row {
+                members,
+                refused: Refused::Row,
+            },
             vault_locales,
             &TitlePool::Batch(known),
         )
@@ -478,7 +491,10 @@ pub fn call_one(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone,
     drop(view);
     let landed = add_one(
         permit,
-        &Row { members: &members },
+        &Row {
+            members: &members,
+            refused: Refused::Call,
+        },
         &vault_locales,
         &TitlePool::Vault,
     )?;

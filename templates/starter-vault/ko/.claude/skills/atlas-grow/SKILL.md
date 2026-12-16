@@ -24,7 +24,8 @@ description: 다음 한 걸음. 이 볼트에 무엇을 더하면 값이 가장 
    `list_concepts({ mentions })` 로 확인한다. 코드 폴더가 묶여 있으면
    `analyze_repo_structure` · `infer_imports` 가 근거를 준다.
 - **이미 있는가** — `list_concepts({ mentions: '<이름>' })` 로 먼저 찾는다.
-   있으면 새로 만들지 말고 그것을 `patch_concept`(`expected_mtime` 함께)로 채운다.
+   있으면 새로 만들지 말고 그것을 `patch_concept` 로 채운다. `get_concepts`(`body: 'full'`)가
+   준 `revision` 을 `expected_revision` 으로 함께 넘긴다.
 - **뜻이 있는가** — 자리 말고 다른 이유가 있어야 element 다. 파일 하나마다
    노드 하나를 만들면 그건 지도가 아니라 파일 목록이다.
 

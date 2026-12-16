@@ -20,6 +20,7 @@ use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
 use crate::dispatch::CallContext;
 use crate::error::{MissingNodeDetails, RowFailure, ToolError};
+use crate::revision::Revision;
 
 const MAXIMUM_SELECTORS: usize = 50;
 const NOT_A_NODE: &str = "This doc is not a graph node — it has no `kind:`, so it has no relations, no UID, and never appears on the map. Ordinary markdown (meeting notes, memos, drafts) lives in the same folder by design. Cite it as a note, not as graph evidence. To promote it, add a `kind:` or use absorb_document.";
@@ -133,6 +134,12 @@ impl Serialize for Found {
         if let Some(mtime) = self.document.modified_ms() {
             map.serialize_entry("mtime", &mtime)?;
         }
+        // Only beside the text it names: an excerpt that gave it would let a body read earlier be
+        // replaced as if it had been read again. A body cut at the cap has one for its keys; no write
+        // takes it for the body (`write_guard`).
+        if self.mode == BodyMode::Full {
+            map.serialize_entry("revision", &Revision::from(self.document.digest()))?;
+        }
         if !self.warnings.is_empty() {
             map.serialize_entry("warnings", &self.warnings)?;
         }
@@ -215,6 +222,13 @@ fn uid_not_found(uid: &str) -> ToolError {
     )
 }
 
+/// What a body cut at the cap says of the rest.
+pub(super) fn full_body_hint() -> String {
+    format!(
+        "Body exceeds the {FULL_BODY_MAX_CHARS}-char single-call cap — read the file directly for the remainder. Its frontmatter can be patched; its body cannot be replaced."
+    )
+}
+
 /// Why a slug could not be opened as a file, as the sentence an agent has always been given.
 fn unopenable(error: &NamedReadError) -> ToolError {
     match error {
@@ -250,7 +264,7 @@ impl Request<'_> {
             Selector::Slug => self
                 .names
                 .resolve_typed(self.root, self.documents, &text)
-                .map_err(|ambiguous| ToolError::failed(ambiguous.to_string()))?,
+                .map_err(|ambiguous| ToolError::invalid(ambiguous.to_string()))?,
             Selector::Uid => {
                 if let Some(issue) = node_uid_issue(Some(&Value::Text(text.clone()))) {
                     return Err(ToolError::invalid(issue));
@@ -305,9 +319,7 @@ impl Request<'_> {
             })
             .collect();
         let hint = match self.mode {
-            BodyMode::Full => format!(
-                "Body exceeds the {FULL_BODY_MAX_CHARS}-char single-call cap — read the file directly for the remainder."
-            ),
+            BodyMode::Full => full_body_hint(),
             BodyMode::Excerpt => format!(
                 "Only the first prose paragraph was returned. Call get_concepts({{ slugs: [\"{slug}\"], body: \"full\" }}) for the whole body (definition / evidence / confidence / in-scope-out-of-scope sections live there)."
             ),

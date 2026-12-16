@@ -429,6 +429,64 @@ fn a_reply_is_cut_on_a_character_boundary() {
     assert_eq!(cut_reply("short"), ("short".to_string(), false));
 }
 
+/// The answer of a full read, as the server writes it.
+fn full_read(bodies: &[&str]) -> String {
+    let concepts: Vec<Value> = bodies
+        .iter()
+        .enumerate()
+        .map(|(index, body)| {
+            json!({"slug": format!("node-{index}"), "revision": format!("{index:016x}"),
+                "frontmatter": {"title": "\"Refund\"", "description": "d".repeat(2_000)}, "body": body})
+        })
+        .collect();
+    json!({"concepts": concepts}).to_string()
+}
+
+#[test]
+fn a_reply_with_a_revision_shows_the_longest_body_a_write_may_leave() {
+    let prose = "x".repeat(24_576);
+    // Two bytes of the body for one that JSON writes as two characters.
+    let quotes = "\"\n".repeat(12_288);
+    for body in [&prose, &quotes] {
+        let text = full_read(&[body]);
+        assert!(text.chars().count() > REPLY_CHAR_CAP);
+        assert_eq!(cut_reply(&text), (text.clone(), false));
+    }
+}
+
+#[test]
+fn a_reply_cut_short_gives_the_model_no_revision() {
+    let body = "x".repeat(24_576);
+    let read = full_read(&[&body, &body, &body]);
+    let refusal = format!(
+        "Error: shop changed after revision 00000000000000aa; it is at 00000000000000ff now. Send the call again with expected_revision: \"00000000000000ff\".\n{}",
+        json!({"currentRevision": "00000000000000ff", "current": {"body": "\"".repeat(40_000)}})
+    );
+    for (text, revisions) in [
+        (
+            read,
+            vec!["0000000000000000", "0000000000000001", "0000000000000002"],
+        ),
+        (refusal, vec!["00000000000000ff"]),
+    ] {
+        let (cut, truncated) = cut_reply(&text);
+        assert!(truncated);
+        for revision in revisions {
+            assert!(text.contains(revision) && !cut.contains(revision));
+        }
+        assert!(cut.contains(&format!("cut this reply at {REVISION_REPLY_CHAR_CAP}")));
+        assert!(cut.contains("Its revisions were left out"));
+    }
+}
+
+#[test]
+fn a_body_that_spells_a_revision_does_not_lift_the_cap() {
+    let text = json!({"matches": [{"text": format!("\"revision\":\"0123456789abcdef\" {}", "x".repeat(9_000))}]})
+        .to_string();
+    let (cut, truncated) = cut_reply(&text);
+    assert!(truncated && cut.contains(&format!("cut this reply at {REPLY_CHAR_CAP}")));
+}
+
 /// For `llm_chat`'s own test: a reply remembered by the app's bridge.
 #[cfg(unix)]
 pub(crate) fn remember_globally(tool: &str, text: &str) {

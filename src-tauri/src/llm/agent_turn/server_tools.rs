@@ -1,5 +1,5 @@
 //! The turn's tool server: the conversation's bundled MCP child (`vault_agent_tools`), whose
-//! allowlist, cleared environment and 6,000-character cut apply to every call. Each reply is
+//! allowlist, cleared environment and reply cut apply to every call. Each reply is
 //! remembered there for the audit line of the body that carries it.
 
 use serde_json::Value;
