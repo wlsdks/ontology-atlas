@@ -8,6 +8,7 @@ mod ordered_json;
 mod pinned_citation;
 mod probe_error;
 mod project_graph_hash;
+mod screen_source;
 mod source_bindings;
 mod source_digest;
 mod source_folder_inference;
@@ -29,6 +30,15 @@ pub use ordered_json::OrderedJson;
 pub use pinned_citation::pinned_citation_verifier;
 pub use probe_error::ProbeError;
 pub use project_graph_hash::project_graph_hash;
+pub use screen_source::{
+    DeclaredSource, ProjectSourceActionId, ProjectSourceBinding, ProjectSourceBindings,
+    ProjectSourceCurrentness, ProjectSourceFailure, ProjectSourceGap, ProjectSourceGapId,
+    ProjectSourceMeasurement, ProjectSourceNextAction, ProjectSourceReadStatus,
+    ProjectSourceReading, ProjectSourceRepair, ProjectSourceScope, ProjectSourceStatus,
+    ProjectSourceView, ProposalConfidence, ProposalSupport, ProposedProjectSource, ScopeDocument,
+    declared_source, measure_project_source, propose_project_source, read_project_source,
+    read_project_source_bindings,
+};
 pub use source_bindings::{
     BindingWriteFailure, BindingsRead, NewBinding, Removal, SOURCE_STATE_RELATIVE_PATH,
     StoredBinding, read_source_bindings, remove_source_bindings, write_source_binding,
@@ -51,6 +61,7 @@ pub use source_receipt::{
 pub use source_receipt_view::{LiveWitnessCheck, SourceView, read_source_view, sanitize_receipt};
 pub use source_vocabulary::{SOURCE_ACTION_IDS, SOURCE_GAP_IDS, is_action_id, is_gap_id};
 pub use source_witnesses::{
-    WitnessClaim, derive_witness_claims, derive_witness_claims_with_body, normalized_witness_path,
+    LooseElement, WitnessClaim, derive_witness_claims, derive_witness_claims_with_body,
+    normalized_witness_path,
 };
 pub use vault_exclusion::{excluded_vault_folder, filter_status, vault_folder_inside};

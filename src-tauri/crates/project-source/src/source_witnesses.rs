@@ -8,7 +8,7 @@ use std::sync::LazyLock;
 
 use answer_format::whitespace::trim;
 use regex::Regex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use vault_document::LoadedDocument;
 
 use crate::competency_evidence::competency_evidence_paths;
@@ -34,6 +34,15 @@ pub struct WitnessClaim {
     pub node_slug: String,
     pub role: &'static str,
     pub path: String,
+}
+
+/// An element a concept lists that has no note: the map draws it under the title the list gives it.
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LooseElement {
+    pub id: String,
+    pub title: String,
 }
 
 /// A `\`-free, `./`-free, root-free spelling of a witness path.
@@ -154,6 +163,25 @@ pub fn derive_witness_claims_with_body(
     documents: &[&LoadedDocument],
     project_body: Option<&str>,
 ) -> Vec<WitnessClaim> {
+    derive_claims(project_slug, documents, &[], project_body)
+}
+
+/// The claims of the documents and of the elements drawn without a note, which the app's receipts
+/// hold because its map draws them.
+pub(crate) fn derive_screen_claims(
+    project_slug: &str,
+    documents: &[&LoadedDocument],
+    loose: &[LooseElement],
+) -> Vec<WitnessClaim> {
+    derive_claims(project_slug, documents, loose, None)
+}
+
+fn derive_claims(
+    project_slug: &str,
+    documents: &[&LoadedDocument],
+    loose: &[LooseElement],
+    project_body: Option<&str>,
+) -> Vec<WitnessClaim> {
     let mut claims = Claims {
         claims: Vec::new(),
         seen: HashSet::new(),
@@ -219,6 +247,16 @@ pub fn derive_witness_claims_with_body(
                 document.slug(),
                 "implementation",
                 title,
+            );
+        }
+    }
+    for element in loose {
+        if looks_like_code_path(&element.title) {
+            claims.add(
+                format!("{}:path", element.id),
+                &element.id,
+                "implementation",
+                &element.title,
             );
         }
     }

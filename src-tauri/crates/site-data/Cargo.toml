@@ -28,6 +28,11 @@ confined-files = { path = "../confined-files" }
 map-analysis-record = { path = "../map-analysis-record" }
 # `serve` answers the open folder's name searches by the code the app's own commands call.
 name-match = { path = "../name-match" }
+# `serve` answers a project's connected code by the code the app's own commands call.
+project-source = { path = "../project-source" }
+# The folder those answers read is laid out from the files a request carries and removed after it.
+# MIT or Apache-2.0, already in the lock; this program is never shipped.
+tempfile = "3"
 # A `serve` request carries the file's bytes as base64. The app already links this version.
 base64 = "0.22"
 # Glyph advances and pair kerning from the font file `measure` is given, at the weight a title is

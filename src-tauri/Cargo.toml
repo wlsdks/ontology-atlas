@@ -85,6 +85,8 @@ confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 # Writes the TypeScript copy of the open-folder messages from their Rust types
 # (`open_vault/bindings_tests.rs`); MIT. A test dependency only, so the app ships without it.
 ts-rs = "12.0.1"
+# Writes the TypeScript of the connected-code answers (`project_source/screen_tests.rs`).
+project-source = { path = "crates/project-source", features = ["bindings"] }
 # `float_roundtrip` reads every number of `map-layout`'s goldens back to the exact double the
 # TypeScript writer printed (`open_vault/layout_tests.rs`); test builds only, no new crate.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
@@ -180,6 +182,9 @@ map-layout = { path = "crates/map-layout" }
 worktree-conflicts = { path = "crates/worktree-conflicts" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
+# The moment a receipt is dated with, as every receipt writes it (`project_source/screen.rs`);
+# already linked through `project-source`, so no new crate.
+answer-format = { path = "crates/answer-format" }
 # The palette's name search over the open folder (`open_vault/search.rs`).
 name-match = { path = "crates/name-match" }
 # Where the analysis records are kept and what a record file is called, which `mcp-server` reads by too.

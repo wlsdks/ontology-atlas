@@ -11,6 +11,7 @@
 //! {"command":"read_source_outline","relativePath":…,"mtimeMs":…,"bytes":…}
 //! {"command":"search_source_units","relativePath":…,"mtimeMs":…,"bytes":…,"needle":"fees"}
 //! {"command":"read_map_analysis_record","bytes":…}
+//! {"command":"read_project_source","files":{"shop.md":"LS0t…"},"projectSlug":"shop","scope":…,"inspection":…}
 //! ```
 //!
 //! The app searches many files a request; here it is one file a line, answered with its part of the
@@ -34,11 +35,16 @@ use base64::Engine;
 use raw_source_text::{read_source_outline, read_source_passage, read_whole_source};
 use serde::{Deserialize, Serialize};
 
+use self::project_source::{
+    answer_bindings, answer_measurement, answer_proposal, answer_reading, MeasureAsked,
+    ProjectAsked, SentFiles,
+};
 use self::source_text::{answer_map_analysis_record, answer_read, answer_search, SentFile};
 use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
 };
 
+mod project_source;
 mod source_text;
 
 /// The line is not JSON, names no command here, or lacks an argument.
@@ -87,6 +93,14 @@ enum Request {
         snapshot: u32,
         request: RankProjectsRequest,
     },
+    #[serde(rename = "read_project_source_bindings")]
+    ProjectSourceBindings { files: SentFiles },
+    #[serde(rename = "read_project_source")]
+    ProjectSource(ProjectAsked),
+    #[serde(rename = "propose_project_source")]
+    ProposeProjectSource(ProjectAsked),
+    #[serde(rename = "measure_project_source")]
+    MeasureProjectSource(MeasureAsked),
 }
 
 #[derive(Debug, Serialize)]
@@ -135,6 +149,10 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots) -> serde_json::Result
         Ok(Request::RankProjects { snapshot, request }) => {
             answered(snapshots.rank_projects(snapshot, request))
         }
+        Ok(Request::ProjectSourceBindings { files }) => answered(answer_bindings(&files)),
+        Ok(Request::ProjectSource(asked)) => answered(answer_reading(asked)),
+        Ok(Request::ProposeProjectSource(asked)) => answered(answer_proposal(asked)),
+        Ok(Request::MeasureProjectSource(asked)) => answered(answer_measurement(asked)),
         Err(error) => malformed(&error),
     }
 }
