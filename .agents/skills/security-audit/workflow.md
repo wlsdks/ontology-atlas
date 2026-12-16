@@ -26,7 +26,8 @@ builds its inventory with commands, never from memory.
 - **MCP server.** Input: tool arguments an agent sends after reading injected
   text, vault and repository file content, `absorb_document` input. Reach: a
   path outside the granted root (`..`, a symlink, an absolute path), a process
-  or shell string, a write without approval or an `expected_mtime` guard, the
+  or shell string, a write without approval, a write that replaces text without an
+  `expected_revision` guard, the
   network. Inventory: every path-typed tool argument, and every `spawn`,
   `exec`, `fetch`, `realpath` and `resolve` call under `src-tauri/crates/mcp-server/src`.
 - **Tauri desktop.** Input: anything the WebView can send to a command, deep

@@ -133,9 +133,10 @@ few groups:
 - **Check:** `validate_vault` and `compile_ontology` report broken references
   and missing parts.
 
-Every write lands as a Markdown change. When the agent passes the
-`expected_mtime` it read, a write tool refuses to overwrite a file that has
-changed on disk since then. Without it, the write goes through.
+Every write lands as a Markdown change. Before a write tool replaces or deletes
+text, the agent has to send the revision of the file it read
+(`expected_revision`). If the agent never read the file, or the file has changed
+since, the tool writes nothing and hands back the text as it is now.
 
 ## What you still decide
 

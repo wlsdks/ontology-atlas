@@ -90,11 +90,11 @@
 > Explain how ontology-atlas MCP's write tools detect external editor changes by users, and what arguments each tool accepts.
 
 **Correct answer:**
-- mtime-based — each `get_concepts` row returns `mtime` (ms), all write tools (`patch_concept` / `delete_concept` / `add_relations` rows / `rename_concept` / `merge_concepts`) accept optional `expected_mtime`.
-- Mismatch throws `VaultConflictError`.
-- Documented in `mcp/CHANGELOG.md` (R11) and `capabilities/mcp-conflict-guard`.
+- Revision-based — a `get_concepts` read with `body: "full"` returns `revision` (a hash of the file's bytes); `patch_concept`, `delete_concept`, `merge_concepts` and `rename_concept` need it as `expected_revision` when they replace or remove text, and `add_relations` rows accept it. The older `expected_mtime` still works.
+- No guard answers `guard_required`, a mismatch `vault_conflict`, and nothing is written.
+- Documented in `mcp/README.md` (Write guards) and `capabilities/mcp-conflict-guard`.
 
-**Score axis emphasis:** correctness (lists all 5 write tools, names mtime mechanism), subjective utility.
+**Score axis emphasis:** correctness (lists all 5 write tools, names the revision mechanism), subjective utility.
 
 ---
 
