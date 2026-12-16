@@ -1,9 +1,11 @@
 //! The note kept beside an edge in `relation_notes`: what a write would replace of it, and what an
 //! answer says of a note that goes.
 
-use vault_edit::HeldNote;
+use vault_edit::{HeldNote, TakenText};
 
+use super::removed_file::{numbered, too_much_to_give_back};
 use super::write_guard::Replaced;
+use crate::error::ToolError;
 
 /// What sending `why` about `target` replaces of `held`, the notes the node has about it: `None`
 /// when there is none, or when it says the same.
@@ -28,4 +30,17 @@ pub fn texts_of(notes: &[HeldNote]) -> Option<String> {
         .filter(|text| !text.is_empty())
         .collect();
     (!texts.is_empty()).then(|| texts.join("\n"))
+}
+
+/// What the answer says, in a preview too, of the comments that go with a note of `slug`.
+pub fn comments_notice(slug: &str, taken: &[TakenText]) -> Result<Option<String>, ToolError> {
+    if let Some(refusal) = too_much_to_give_back(slug, taken) {
+        return Err(refusal);
+    }
+    Ok((!taken.is_empty()).then(|| {
+        format!(
+            "The note that goes takes the comments below out of {slug}.md. Tell the human, or keep what still matters in another note.\n{}",
+            numbered(taken)
+        )
+    }))
 }

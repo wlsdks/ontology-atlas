@@ -13,6 +13,7 @@ use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::patch_document::source_refusal;
 use super::referrer_rewrites::entered;
+use super::removed_file::{too_much_before_asking, unread_notice};
 use super::sent_setting;
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
@@ -84,7 +85,9 @@ pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<
     let call = read_call(arguments).ok().filter(|call| call.confirm)?;
     let slug = vault.disk_slug(&call.name)?;
     let source = vault.source(&slug)?;
-    call.guard.missing(&slug, Some(&Replaced::File), &source)
+    call.guard
+        .missing(&slug, Some(&Replaced::File), &source)
+        .or_else(|| too_much_before_asking(&call.guard, &slug, &source))
 }
 
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
@@ -116,6 +119,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             &source,
         )?;
     }
+    let unread = unread_notice(&slug, &source)?;
     let names = VaultNames::new(view.documents());
     let backlinks =
         ReferrerTable::for_target(view.documents(), &names, &slug, AmbiguousReferences::Count)
@@ -160,6 +164,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .with("backlinks", rows)
             .with("captured", captured_document(&fields, &source.body())?)
             .with_text("revision", &revision_of(&source).to_string())
+            .with_some("notice", joined([unread]))
             .with_text("message", &message);
         return Ok(WriteDone {
             output: output(answer)?,
@@ -191,7 +196,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .with_some("backlinksAtDelete", (count > 0).then_some(rows))
         .with_bool("changed", true)
         .with("captured", captured)
-        .with_some("notice", joined([guard.notice()]))
+        .with_some("notice", joined([guard.notice(), unread]))
         .with("postWriteMaintenance", after);
     Ok(WriteDone {
         output: output(answer)?,

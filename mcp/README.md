@@ -1048,6 +1048,32 @@ gives back (lines under a list item, text where a list belongs, two different
 notes that a merge would make one), the write is refused, names the file, and
 changes no file.
 
+`patch_concept` sets whole keys and loses no more. In a list or map that holds
+comments, each entry that stays keeps its lines. A comment that goes, because it
+stood after a value the patch replaced or its key was removed, is given back in
+`notice` with the file and its line: tell the person, or keep what still matters in
+the body. Text that a read cannot show refuses the patch and names the line: a map
+member of several lines (read as `"|"`; send it as read to keep it), words under a
+list item, a list that is read as one line of text, and a member whose name comes
+again below it, also in a nested map. A value a read shows whole, such as
+`relates: b, c`, is replaced as any other.
+
+`delete_concept`, `merge_concepts` (the absorbed file) and `rename_concept` with
+`overwrite: true` (the replaced file) remove that text with the file, so the
+preview and the confirmed answer both give it back in `notice`, line by line.
+Where what a write takes out is over 40,000 characters, no answer could carry it:
+the call answers `too_large`, names the file, and changes nothing. The rows of
+`patches` share one answer, so they share that cap.
+A delete and a merge answer the removed body in `captured` and `capturedFrom`, cut
+at 40,000 characters. A rename answers no body: its `notice` names the replaced
+file and says that the body is then only in Git history, as last committed.
+
+`remove_relation`, with or without `replaceWith`, leaves a comment under the note it
+removes in the file, unless the note is a `|` text or the one then above the comment
+is, of which it would become a line. That comment goes too, and the preview and the
+confirmed answer give it back in `notice` with its line. A merge or a rename that
+removes a note gives such a comment back in `warnings`.
+
 `expected_mtime` and, for a merge's survivor, `expected_into_mtime` are the
 older guards by file time. They still satisfy a required guard, except
 `expected_target_revision`, which has no older form, and the answer
@@ -1076,7 +1102,7 @@ Each `errorCode` has one meaning, so the code names the repair.
 | `vault_conflict` | The file is not the one that was read: a stale guard, or an edit while the call was writing | Merge into the text on disk, then send the call again |
 | `already_exists` | A slug, rename target or backup name is taken | Patch that node, or choose another name |
 | `invalid_arguments` | The call itself is wrong: a type, two identical slugs, a repeated row, `slug` beside `patches`, an ambiguous or unsafe slug | Fix the call |
-| `too_large` | A title, `why` or body is over its cap, or the body to replace is longer than a full read shows | Shorten it, or split it into linked nodes; patch keys of the longer body |
+| `too_large` | A title, `why` or body is over its cap, the body to replace is longer than a full read shows, or the unread frontmatter text a write takes out is longer than an answer carries | Shorten it, or split it into linked nodes; patch keys of the longer body; leave the unread text to the person |
 | `read_only` | The server runs with `OATLAS_READ_ONLY` | Stop; no write runs in this session |
 | `not_found` | No file has that slug | Look the slug up |
 | `tool_error` | Anything else, such as a file that cannot be read | Follow the message |

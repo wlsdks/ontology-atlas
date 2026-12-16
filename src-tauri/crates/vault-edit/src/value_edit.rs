@@ -6,14 +6,20 @@
 //! A list or map on the line of its key (`[a, b]`, `{ a: b }`) holds nothing beside its entries, so
 //! that line is written again, a list in its one order.
 
+use std::collections::HashSet;
+
 use answer_format::collation::compare_text;
 use vault_document::Document;
+use vault_document::frontmatter::{Line, block_text_end, is_block_indicator, is_structural};
 
+use crate::comments::TakenText;
 use crate::document_edit::{EditRefusal, KeyChange, apply, framed};
 use crate::held_value::{BlockEntry, HeldNote, HeldValue, NOTES_KEY, NoteLines, Written};
+use crate::key_patch::PatchedFrontmatter;
 use crate::node_fields::normalized_references;
 use crate::serialized_frontmatter::{flow_value, key_text};
 use crate::setting::Setting;
+use crate::work::each;
 
 /// What an edit makes of a name an entry has.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,13 +38,13 @@ pub enum Emptied {
 }
 
 /// Bytes of the file and what replaces them.
-struct LineEdit {
-    range: std::ops::Range<usize>,
-    text: String,
+pub(crate) struct LineEdit {
+    pub range: std::ops::Range<usize>,
+    pub text: String,
 }
 
 /// `text` with `edits` made; they do not overlap, and those at one place keep their order.
-fn with_edits(text: &str, mut edits: Vec<LineEdit>) -> String {
+pub(crate) fn with_edits(text: &str, mut edits: Vec<LineEdit>) -> String {
     edits.sort_by_key(|edit| edit.range.start);
     let mut edited = String::with_capacity(text.len());
     let mut cursor = 0;
@@ -52,7 +58,7 @@ fn with_edits(text: &str, mut edits: Vec<LineEdit>) -> String {
 }
 
 /// `text` with the line of the key rewritten as `key: value` and every line under it kept.
-fn with_key_line(text: &str, held: &HeldValue, key: &str, value: &str) -> String {
+pub(crate) fn with_key_line(text: &str, held: &HeldValue, key: &str, value: &str) -> String {
     let ending = Document::from_text(text).line_ending();
     with_edits(
         text,
@@ -64,7 +70,7 @@ fn with_key_line(text: &str, held: &HeldValue, key: &str, value: &str) -> String
 }
 
 /// `text`, in which `key` has no entry left, without the key or with the empty `value` on its line.
-fn emptied(text: &str, key: &str, value: &str, when: Emptied) -> String {
+pub(crate) fn emptied(text: &str, key: &str, value: &str, when: Emptied) -> String {
     let document = Document::from_text(text);
     let Some(held) = HeldValue::of(&document, key) else {
         return text.to_string();
@@ -82,7 +88,7 @@ fn emptied(text: &str, key: &str, value: &str, when: Emptied) -> String {
 }
 
 /// `after` when it differs from `before` in what it reads under `key` alone.
-fn only_changing(before: &str, after: String, key: &str) -> Result<String, EditRefusal> {
+pub(crate) fn only_changing(before: &str, after: String, key: &str) -> Result<String, EditRefusal> {
     let (old, new) = (Document::from_text(before), Document::from_text(&after));
     let others = |document: &Document| -> Vec<(String, Setting)> {
         document
@@ -147,9 +153,9 @@ pub fn edit_list(
                     Kept::Gone => {}
                 }
             }
-            let added: Vec<String> = add
-                .iter()
-                .filter(|name| !names.contains(name))
+            let held_names: HashSet<&String> = names.iter().collect();
+            let added: Vec<String> = each(add)
+                .filter(|name| !held_names.contains(name))
                 .cloned()
                 .collect();
             names.extend(added);
@@ -163,7 +169,7 @@ pub fn edit_list(
             }
         }
         Written::BlockList(entries) => {
-            let Some(edits) = block_list_edits(&text, key, entries, keep, add)? else {
+            let Some(edits) = block_list_edits(&text, key, &held, entries, keep, add)? else {
                 return Ok(raw.to_string());
             };
             let edited = with_edits(&text, edits.lines);
@@ -195,15 +201,15 @@ struct BlockListEdits {
 fn block_list_edits(
     text: &str,
     key: &str,
+    held: &HeldValue,
     entries: &[BlockEntry],
     keep: &dyn Fn(&str) -> Kept,
     add: &[String],
 ) -> Result<Option<BlockListEdits>, EditRefusal> {
     let ending = Document::from_text(text).line_ending();
-    let indentation = entries.first().map_or("", |entry| {
-        let line = text.get(entry.line.clone()).unwrap_or_default();
-        line.split('-').next().unwrap_or_default()
-    });
+    let first = held.first_entry_line(text);
+    let line = text.get(first.clone()).unwrap_or_default();
+    let indentation = line.split('-').next().unwrap_or_default();
     let item = |name: &str| {
         format!(
             "{indentation}- {}{ending}",
@@ -212,25 +218,26 @@ fn block_list_edits(
     };
     let mut lines: Vec<LineEdit> = Vec::new();
     let mut kept: Vec<(String, &BlockEntry)> = Vec::new();
-    let unmoved: Vec<&str> = entries
-        .iter()
+    let mut kept_names: HashSet<String> = HashSet::new();
+    let unmoved: HashSet<&str> = each(entries)
         .filter(|entry| keep(&entry.name) == Kept::Same)
         .map(|entry| entry.name.as_str())
         .collect();
-    for entry in entries {
+    for entry in each(entries) {
         let name = match keep(&entry.name) {
             Kept::Same => {
+                kept_names.insert(entry.name.clone());
                 kept.push((entry.name.clone(), entry));
                 continue;
             }
-            Kept::As(name) => Some(name).filter(|name| {
-                !unmoved.contains(&name.as_str()) && !kept.iter().any(|(held, _)| held == name)
-            }),
+            Kept::As(name) => Some(name)
+                .filter(|name| !unmoved.contains(name.as_str()) && !kept_names.contains(name)),
             Kept::Gone => None,
         };
         let replacement = match name {
             Some(name) => {
                 let line = item(&name);
+                kept_names.insert(name.clone());
                 kept.push((name, entry));
                 line
             }
@@ -247,9 +254,8 @@ fn block_list_edits(
             text: replacement,
         });
     }
-    let mut added: Vec<&String> = add
-        .iter()
-        .filter(|name| !kept.iter().any(|(held, _)| held == *name))
+    let mut added: Vec<&String> = each(add)
+        .filter(|name| !kept_names.contains(*name))
         .collect();
     added.sort_by(|left, right| compare_text(left, right));
     added.dedup();
@@ -258,27 +264,22 @@ fn block_list_edits(
     }
     let in_order = kept.is_sorted_by(|(left, _), (right, _)| compare_text(left, right).is_le());
     let left = kept.len() + added.len();
-    for name in added {
+    let start = if kept.is_empty() {
+        first.start
+    } else {
+        start_of_comments_above(text, first.start)
+    };
+    for name in each(added) {
         let before = if in_order {
-            kept.iter()
-                .rev()
-                .find(|(held, _)| compare_text(held, name).is_le())
+            kept.partition_point(|(held, _)| compare_text(held, name).is_le())
+                .checked_sub(1)
+                .and_then(|at| kept.get(at))
         } else {
             kept.last()
         };
         // After the entry it follows and what sits under it, so a comment above the next one stays
         // with that one; first in the list, where the list starts.
-        let at = before.map_or_else(
-            || {
-                let first = entries.first().map_or(0, |entry| entry.line.start);
-                if kept.is_empty() {
-                    first
-                } else {
-                    start_of_comments_above(text, first)
-                }
-            },
-            |(_, entry)| entry.end,
-        );
+        let at = before.map_or(start, |(_, entry)| entry.end);
         lines.push(LineEdit {
             range: at..at,
             text: item(name),
@@ -368,16 +369,22 @@ fn member_text(name: &str, text: &str) -> String {
 }
 
 /// `raw` with each note kept as `keep` says and, with `set`, the note about that name holding that
-/// text. Two different notes never become one, and a note of several lines is never replaced.
+/// text. Two different notes never become one, and a note of several lines is never replaced. The
+/// comments that go with a note are given back.
 pub fn edit_notes(
     raw: &str,
     keep: &dyn Fn(&str) -> Kept,
     set: Option<(&str, &str)>,
-) -> Result<String, EditRefusal> {
+) -> Result<PatchedFrontmatter, EditRefusal> {
     let text = framed(raw)?;
     let document = Document::from_text(&text);
+    let nothing_taken = |text: String| PatchedFrontmatter {
+        text,
+        taken: Vec::new(),
+    };
+    let mut taken = Vec::new();
     let Some(held) = HeldValue::of(&document, NOTES_KEY) else {
-        return Ok(match set {
+        return Ok(nothing_taken(match set {
             None => raw.to_string(),
             Some((name, note)) => apply(
                 &text,
@@ -386,7 +393,7 @@ pub fn edit_notes(
                     Setting::Map(vec![(name.to_string(), Setting::text(note))]),
                 ),
             ),
-        });
+        }));
     };
     let after = match (&held.written, set) {
         (Written::Blank, Some((name, note))) => with_key_line(
@@ -397,7 +404,7 @@ pub fn edit_notes(
         ),
         (Written::FlowMap(members), _) => {
             let Some(members) = flow_members(members, keep, set)? else {
-                return Ok(raw.to_string());
+                return Ok(nothing_taken(raw.to_string()));
             };
             if members.is_empty() {
                 emptied(&text, NOTES_KEY, "{}", Emptied::NoKey)
@@ -411,9 +418,9 @@ pub fn edit_notes(
             }
         }
         (Written::BlockMap(entries), _) => {
-            let (lines, left) = block_note_edits(&text, &document, entries, keep, set)?;
+            let (lines, left) = block_note_edits(&text, &document, entries, keep, set, &mut taken)?;
             if lines.is_empty() {
-                return Ok(raw.to_string());
+                return Ok(nothing_taken(raw.to_string()));
             }
             let edited = with_edits(&text, lines);
             if left == 0 {
@@ -422,7 +429,7 @@ pub fn edit_notes(
                 edited
             }
         }
-        (_, None) => return Ok(raw.to_string()),
+        (_, None) => return Ok(nothing_taken(raw.to_string())),
         (_, Some(_)) => {
             return Err(EditRefusal::AnotherShape {
                 key: NOTES_KEY.to_string(),
@@ -431,7 +438,33 @@ pub fn edit_notes(
             });
         }
     };
-    only_changing(&text, after, NOTES_KEY)
+    let text = only_changing(&text, after, NOTES_KEY)?;
+    Ok(PatchedFrontmatter { text, taken })
+}
+
+/// The comments on the lines of a note that go with it: those under its line, or under its block
+/// text, in which a line that starts with `#` is text.
+fn comments_under(document: &Document, entry: &BlockEntry) -> Vec<TakenText> {
+    let raw = document.raw();
+    let written = raw.get(entry.line.start..entry.end).unwrap_or_default();
+    let above = raw.get(..entry.line.start).unwrap_or_default();
+    let first = above.matches('\n').count() + 1;
+    let lines = Line::all(written);
+    let depth = lines.first().map_or(0, |line| {
+        vault_document::frontmatter::indentation(line.text)
+    });
+    let after_note = block_text_end(&lines, 1, depth, &entry.value).unwrap_or(1);
+    lines
+        .iter()
+        .enumerate()
+        .skip(after_note)
+        .map(|(index, line)| (index, answer_format::whitespace::trim(line.text)))
+        .filter(|(_, text)| !text.is_empty() && !is_structural(text))
+        .map(|(index, text)| TakenText {
+            line: first + index,
+            text: text.to_string(),
+        })
+        .collect()
 }
 
 /// The members of a `{ name: text }` line after the edit, or `None` when they are as they were. A
@@ -481,13 +514,15 @@ fn renamed(line: &str, name: &str) -> String {
     format!("{}: {value}", key_text(name))
 }
 
-/// The line changes of a block of notes, and how many notes it has after them.
+/// The line changes of a block of notes, and how many notes it has after them; `taken` gets the
+/// comments that go.
 fn block_note_edits(
     text: &str,
     document: &Document,
     entries: &[BlockEntry],
     keep: &dyn Fn(&str) -> Kept,
     set: Option<(&str, &str)>,
+    taken: &mut Vec<TakenText>,
 ) -> Result<(Vec<LineEdit>, usize), EditRefusal> {
     let ending = document.line_ending();
     let indentation = entries.first().map_or_else(
@@ -507,17 +542,25 @@ fn block_note_edits(
     let mut lines: Vec<LineEdit> = Vec::new();
     let mut left = 0;
     let mut is_set = false;
+    let mut is_under_text = false;
     for (entry, edit) in entries.iter().zip(&after) {
+        let is_block = is_block_indicator(&entry.value);
         let Some(edit) = edit else {
-            // A block text goes whole; a comment under a one-line note stays.
-            let is_block = vault_document::frontmatter::is_block_indicator(&entry.value);
-            let end = if is_block { entry.end } else { entry.line.end };
+            // A block text goes whole. A comment under a one-line note stays, unless the note that is
+            // then above it is a block text, of which it would become a line.
+            let end = if is_block || is_under_text {
+                taken.extend(comments_under(document, entry));
+                entry.end
+            } else {
+                entry.line.end
+            };
             lines.push(LineEdit {
                 range: entry.line.start..end,
                 text: String::new(),
             });
             continue;
         };
+        is_under_text = is_block;
         left += 1;
         let mut line = None;
         if let Some((name, note)) = set.filter(|(name, _)| *name == edit.name) {
