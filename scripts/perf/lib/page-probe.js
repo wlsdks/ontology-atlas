@@ -1,7 +1,7 @@
 // In-page probe for perf:app-open (a <script> the perf build adds to every page). It records frame
 // gaps, long tasks, load milestones, the map's layout marks and walk segments, holds an idle window
-// in which it runs nothing itself, and drives the map and Library walks with synthetic input, so
-// every run takes the same walk.
+// in which it runs nothing itself, and drives the map, Library and name-search walks with synthetic
+// input, so every run takes the same walk (`search-walk.js` holds the last one's timing).
 // The app build replaces `__PERF_PROBE_COLLECTOR__` with the folder the harness reads reports from.
 (() => {
   if (window.__perfProbe) return;
@@ -98,6 +98,7 @@
         state.maxGap = gap;
         state.maxGapAt = last;
       }
+      window.__perfSearch?.frame(last, t);
       if (gap > LONG_GAP_MS) keepGap({ at: Math.round(last), ms: Math.round(gap), segment: segment?.name ?? null });
     }
     last = t;
@@ -181,6 +182,13 @@
       }
     }
     return { pairs: pairs.slice(-100), cancelled, pending: requested === null ? null : tenth(requested) };
+  }
+
+  /** Frames a second over `ms` of the settled map: a throttled WebView would make every frame figure a lie. */
+  async function frameRate(ms) {
+    const from = { frames: state.frames, at: now() };
+    await wait(ms);
+    state.frameRate = { frames: state.frames - from.frames, ms: Math.round(now() - from.at) };
   }
 
   /** Runs nothing of the probe's own for `ms`: no frames, no screen reads, no reports. */
@@ -408,6 +416,15 @@
     return state.rowPick;
   }
 
+  /** Types the harness's keystrokes into the palette; `search-walk.js` times each one. */
+  async function walkSearch({ queries = [] } = {}) {
+    let failed = null;
+    await inSegment('search', () => window.__perfSearch.walk(queries, { nextFrame, wait, until }).catch((error) => {
+      failed = error;
+    }));
+    if (failed) throw failed;
+  }
+
   function read() {
     const fp = firstPaint();
     // Past `walksDone` the harness runs `vmmap`, which suspends this process: that stop is not the app's.
@@ -437,6 +454,8 @@
       loafs: state.loafs,
       segments: state.segments,
       rowPick: state.rowPick ?? null,
+      frameRate: state.frameRate ?? null,
+      search: window.__perfSearch?.read() ?? null,
       layouts: state.layoutMarks === null ? null : layoutPairs(),
       jsHeapMb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null,
       visibility: document.visibilityState,
@@ -448,7 +467,7 @@
   const expect = (count) => {
     expectConcepts = count;
   };
-  window.__perfProbe = { mark, read, walkMap, walkLibrary, note, expect };
+  window.__perfProbe = { mark, read, walkMap, walkLibrary, walkSearch, note, expect };
 
   if (!posting) return;
   // In the app the probe reports through the app's own file commands into a folder the harness
@@ -481,6 +500,7 @@
     await wait(config.settleMs ?? 15000);
     mark('settled');
     post();
+    if (!hidden()) await frameRate(3000);
     if (config.idleMs) {
       if (hidden()) note('idle window in a hidden page: WebKit throttles it, so its CPU is not the visible map at rest');
       await idle(config.idleMs);
@@ -492,6 +512,7 @@
       try {
         if (walk === 'map') await walkMap();
         else if (walk === 'library') await walkLibrary(config.library ?? {});
+        else if (walk === 'search') await walkSearch(config.search ?? {});
       } catch (error) {
         note(`${walk} walk failed: ${error && error.message ? error.message : error}`);
       }

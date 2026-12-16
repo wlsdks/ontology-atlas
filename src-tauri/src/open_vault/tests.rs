@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use super::OpenVaults;
 use super::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
+use super::search::NameFilterList;
 use super::snapshot::{GraphSnapshot, NodeKind, SnapshotMessage};
 
 fn snapshot_of(nodes: usize) -> GraphSnapshot {
@@ -100,21 +101,76 @@ fn a_request_on_an_older_revision_or_another_open_is_refused() {
 
 #[test]
 fn a_newer_request_cancels_an_older_one_of_its_own_kind_only() {
+    for newer_kind in RequestKind::ALL {
+        let vaults = OpenVaults::default();
+        let open = send(&vaults, "main", 0, 1).unwrap();
+        let older: Vec<_> = RequestKind::ALL
+            .iter()
+            .map(|&kind| {
+                let (_, cancellation) = vaults.begin_request("main", stamp(open, 1), kind).unwrap();
+                (kind, cancellation)
+            })
+            .collect();
+        let (_, newer) = vaults
+            .begin_request("main", stamp(open, 2), newer_kind)
+            .unwrap();
+        assert!(!newer.is_cancelled());
+        for (kind, cancellation) in older {
+            assert_eq!(
+                cancellation.is_cancelled(),
+                kind == newer_kind,
+                "a {newer_kind:?} request moved a {kind:?} one"
+            );
+        }
+    }
+    // The two tree filters can be on screen together, so they must never share a kind.
+    assert_ne!(
+        NameFilterList::Concepts.request_kind(),
+        NameFilterList::Documents.request_kind(),
+        "the INDEX filter and the documents filter share a kind"
+    );
     let vaults = OpenVaults::default();
     let open = send(&vaults, "main", 0, 1).unwrap();
-    let (_, layout) = vaults
-        .begin_request("main", stamp(open, 1), RequestKind::Layout)
+    let (_, index) = vaults
+        .begin_request(
+            "main",
+            stamp(open, 1),
+            NameFilterList::Concepts.request_kind(),
+        )
         .unwrap();
-    let (_, first_search) = vaults
-        .begin_request("main", stamp(open, 1), RequestKind::Search)
+    let (_, documents) = vaults
+        .begin_request(
+            "main",
+            stamp(open, 2),
+            NameFilterList::Documents.request_kind(),
+        )
         .unwrap();
-    let (_, second_search) = vaults
-        .begin_request("main", stamp(open, 2), RequestKind::Search)
-        .unwrap();
-    assert!(first_search.is_cancelled());
-    assert_eq!(first_search.check(), Err(OpenVaultError::Cancelled));
-    assert!(!second_search.is_cancelled());
-    assert!(!layout.is_cancelled(), "a keystroke restarted the layout");
+    assert!(
+        !index.is_cancelled(),
+        "a documents filter cancelled the INDEX filter"
+    );
+    assert!(!documents.is_cancelled());
+}
+
+/// Project rankings have no open: each window numbers its own, and a closed window's numbers go.
+#[test]
+fn project_rankings_are_numbered_per_window() {
+    let vaults = OpenVaults::default();
+    let first = vaults.begin_projects("main", 3).unwrap();
+    assert!(vaults.begin_projects("other", 1).is_ok());
+    assert!(
+        !first.is_cancelled(),
+        "another window's ranking cancelled this one"
+    );
+    assert_eq!(
+        vaults.begin_projects("main", 3).err(),
+        Some(OpenVaultError::Cancelled)
+    );
+    let newer = vaults.begin_projects("main", 4).unwrap();
+    assert!(first.is_cancelled());
+    vaults.forget_window("main");
+    assert!(newer.is_cancelled());
+    assert!(vaults.begin_projects("main", 1).is_ok());
 }
 
 #[test]

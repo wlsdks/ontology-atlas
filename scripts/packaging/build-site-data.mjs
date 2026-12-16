@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Builds the `site-data` program (`src-tauri/crates/site-data`), which answers Flat layout requests,
- * measures title widths and reads a source's text for the site build and the tests. The installed app
- * never runs it.
+ * measures title widths, reads a source's text and searches an open folder's names for the site build
+ * and the tests. The installed app never runs it.
  *
  *   node scripts/packaging/build-site-data.mjs
  *   node scripts/packaging/build-site-data.mjs --inputs-digest

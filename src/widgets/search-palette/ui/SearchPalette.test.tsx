@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import {
+  act,
   fireEvent,
   render as rtlRender,
   screen,
@@ -8,11 +9,59 @@ import {
   within,
 } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@/entities/project";
+import { codedFailure } from "@/shared/lib/failures/failure-code";
+import type { ProjectRow, RankProjectsReply, RankProjectsRequest } from "@/shared/lib/open-vault/open-vault-protocol";
 import { FixedLocalVault, type FixedVault } from "@/tests/helpers/fixed-local-vault";
 import enMessages from "../../../../messages/en.json";
-import { SearchPalette } from "./SearchPalette";
+
+/**
+ * The answering side stands in for Rust with canned replies: `canned` answers a query as written,
+ * any other query keeps the cards whose name holds it. It answers at once unless `hold` is set,
+ * refuses with `failWith`, and records every ranking.
+ */
+const answering = vi.hoisted(() => ({
+  folder: "a",
+  hold: false,
+  failWith: null as string | null,
+  canned: {} as Record<string, Array<Pick<ProjectRow, "project" | "field" | "source" | "text">>>,
+  asked: [] as Array<{ request: RankProjectsRequest; answer: () => void; refuse: (code: string) => void }>,
+}));
+
+vi.mock("@/shared/lib/open-vault/tauri-open-vault", () => ({
+  rankOpenVaultProjects: (request: RankProjectsRequest) =>
+    new Promise<RankProjectsReply>((resolve, reject) => {
+      const query = request.query.trim().toLowerCase();
+      const rows =
+        answering.canned[request.query]?.map((row) => ({ ...row, score: 3 })) ??
+        request.projects.flatMap((card, project) =>
+          card.name.toLowerCase().includes(query)
+            ? [{ project, score: 7, field: "name" as const, source: "name" as const, text: card.name }]
+            : [],
+        );
+      const answer = () => resolve({ request: request.request, rows, total: rows.length });
+      const refuse = (code: string) => reject(codedFailure(code));
+      answering.asked.push({ request, answer, refuse });
+      if (answering.failWith) refuse(answering.failWith);
+      else if (!answering.hold) answer();
+    }),
+}));
+
+vi.mock("@/entities/vault-session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/entities/vault-session")>()),
+  useVaultSessionIdentityScope: () => answering.folder,
+}));
+
+const { SearchPalette } = await import("./SearchPalette");
+
+beforeEach(() => {
+  answering.folder = "a";
+  answering.hold = false;
+  answering.failWith = null;
+  answering.canned = {};
+  answering.asked.length = 0;
+});
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
@@ -118,7 +167,7 @@ describe("SearchPalette", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
-  it("finds a project by Korean initials or its stack and labels the field that matched", () => {
+  it("labels the field Rust says matched, its name or its stack", async () => {
     const cart = {
       slug: "cart",
       name: "장바구니",
@@ -131,23 +180,216 @@ describe("SearchPalette", () => {
       createdAt: new Date("2026-04-01T00:00:00Z"),
       updatedAt: new Date("2026-04-20T00:00:00Z"),
     } as unknown as Project;
+    answering.canned = {
+      "ㅈㅂㄱㄴ": [{ project: 0, field: "name", source: "name", text: "장바구니" }],
+      react: [{ project: 0, field: "summary", source: "stack", text: "React" }],
+    };
     render(<SearchPalette open onClose={() => {}} projects={[cart]} onSelect={() => {}} />);
     const input = screen.getByRole("textbox", { name: "Project search" });
     const row = () => screen.getByRole("option", { name: /장바구니/ });
 
     fireEvent.change(input, { target: { value: "ㅈㅂㄱㄴ" } });
-    expect(within(row()).getByText("Name")).toBeInTheDocument();
+    await waitFor(() => expect(within(row()).getByText("Name")).toBeInTheDocument());
 
     fireEvent.change(input, { target: { value: "react" } });
-    expect(within(row()).getByText("Stack")).toBeInTheDocument();
+    await waitFor(() => expect(within(row()).getByText("Stack")).toBeInTheDocument());
   });
 
-  it("marks the part of the name that Korean initials matched", () => {
+  it("marks the part of the name that Korean initials matched", async () => {
+    answering.canned = { "ㅈㅂㄱㄴ": [{ project: 0, field: "name", source: "name", text: "장바구니 담기" }] };
     const cart = { slug: "cart", name: "장바구니 담기", description: "", tags: [], stack: [], updatedAt: new Date() };
     render(<SearchPalette open onClose={() => {}} projects={[cart as unknown as Project]} onSelect={() => {}} />);
     fireEvent.change(screen.getByRole("textbox", { name: "Project search" }), { target: { value: "ㅈㅂㄱㄴ" } });
 
-    const option = screen.getByRole("option", { name: /장바구니/ });
+    const option = await screen.findByRole("option", { name: /장바구니/ });
     expect(within(option).getByText("장바구니").tagName).toBe("MARK");
+  });
+});
+
+/**
+ * Everything drawn belongs to the last answer: while a newer query is out the rows stay, the wait
+ * is named after 400 ms, Enter is remembered, a failure is held with a way to ask again.
+ */
+describe("SearchPalette while Rust answers", () => {
+  const copy = enMessages.searchWidgets.projectSearch;
+  const card = (slug: string, name: string, day: number) =>
+    ({ slug, name, description: "", tags: [], stack: [], updatedAt: new Date(Date.UTC(2026, 3, day)) }) as unknown as Project;
+  const projects = [card("cart", "Cart", 1), card("checkout", "Checkout", 2), card("catalog", "Catalog", 3)];
+  const field = () => screen.getByRole("textbox", { name: "Project search" });
+  const list = () => screen.getByTestId("project-search-list");
+  const status = () => screen.getByTestId("project-search-status");
+  const options = () => within(list()).queryAllByRole("option").map((row) => row.id);
+  const lastAsked = () => answering.asked.at(-1)!;
+
+  function renderPalette(onSelect = vi.fn()) {
+    render(<SearchPalette open onClose={() => {}} projects={projects} onSelect={onSelect} />);
+    return onSelect;
+  }
+
+  async function typeAndSettle(value: string) {
+    fireEvent.change(field(), { target: { value } });
+    await waitFor(() => expect(list()).toHaveAttribute("aria-busy", "false"));
+  }
+
+  it("keeps the answered rows while a newer query is out, and never draws an older reply after it", async () => {
+    renderPalette();
+    await typeAndSettle("c");
+    answering.hold = true;
+    fireEvent.change(field(), { target: { value: "ca" } });
+    fireEvent.change(field(), { target: { value: "che" } });
+
+    expect(list()).toHaveAttribute("data-answered-query", "c");
+    expect(list()).toHaveAttribute("aria-busy", "true");
+    expect(options()).toHaveLength(3);
+    expect(screen.queryByText(copy.headingRecent)).toBeNull();
+
+    const [older, newer] = answering.asked.slice(-2);
+    await act(async () => newer?.answer());
+    await act(async () => older?.answer());
+    expect(list()).toHaveAttribute("data-answered-query", "che");
+    expect(options()).toEqual(["search-result-project-checkout"]);
+  });
+
+  it("names the wait in the count's place at 400 ms from falling behind, unmoved by a later key", async () => {
+    vi.useFakeTimers();
+    try {
+      renderPalette();
+      answering.hold = true;
+      fireEvent.change(field(), { target: { value: "c" } });
+      act(() => vi.advanceTimersByTime(300));
+      fireEvent.change(field(), { target: { value: "ca" } });
+      act(() => vi.advanceTimersByTime(99));
+      expect(screen.queryByTestId("project-search-pending")).toBeNull();
+      expect(status()).toHaveTextContent(/^$/);
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByTestId("project-search-pending")).toHaveTextContent(copy.searching);
+      expect(status()).toHaveTextContent(copy.searching);
+      await act(async () => lastAsked().answer());
+      expect(screen.queryByTestId("project-search-pending")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  describe("Enter pressed before the answer", () => {
+    it("opens the first row of the answer once it arrives, and nothing before", async () => {
+      const onSelect = renderPalette();
+      answering.hold = true;
+      fireEvent.change(field(), { target: { value: "che" } });
+      fireEvent.keyDown(window, { key: "Enter" });
+      expect(onSelect).not.toHaveBeenCalled();
+      await act(async () => lastAsked().answer());
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onSelect).toHaveBeenCalledWith("checkout");
+    });
+
+    it("is forgotten on the next key", async () => {
+      const onSelect = renderPalette();
+      answering.hold = true;
+      fireEvent.change(field(), { target: { value: "che" } });
+      fireEvent.keyDown(window, { key: "Enter" });
+      fireEvent.keyDown(window, { key: "c" });
+      await act(async () => lastAsked().answer());
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it("opens a held row picked by arrow at once", async () => {
+      const onSelect = renderPalette();
+      await typeAndSettle("c");
+      answering.hold = true;
+      fireEvent.change(field(), { target: { value: "ca" } });
+      fireEvent.keyDown(window, { key: "ArrowDown" });
+      fireEvent.keyDown(window, { key: "Enter" });
+      expect(onSelect).toHaveBeenCalledWith("checkout");
+    });
+
+    it("ignores an Enter that ends an IME composition", async () => {
+      const onSelect = renderPalette();
+      answering.hold = true;
+      fireEvent.change(field(), { target: { value: "che" } });
+      fireEvent.keyDown(window, { key: "Enter", isComposing: true });
+      await act(async () => lastAsked().answer());
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it("opens nothing when the answer is a failure or has no rows", async () => {
+      const onSelect = renderPalette();
+      answering.hold = true;
+      fireEvent.change(field(), { target: { value: "che" } });
+      fireEvent.keyDown(window, { key: "Enter" });
+      await act(async () => lastAsked().refuse("search-failed"));
+      fireEvent.change(field(), { target: { value: "zzz" } });
+      fireEvent.keyDown(window, { key: "Enter" });
+      await act(async () => lastAsked().answer());
+      answering.hold = false;
+      await typeAndSettle("che");
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+  });
+
+  it("holds a failure with its code until the next answer, asking once per input", async () => {
+    renderPalette();
+    answering.failWith = "search-failed";
+    fireEvent.change(field(), { target: { value: "che" } });
+    expect(await screen.findByTestId("project-search-failed")).toHaveTextContent("search-failed");
+    expect(answering.asked).toHaveLength(1);
+    expect(options()).toEqual([]);
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(status()).toHaveTextContent("search-failed");
+
+    answering.failWith = null;
+    answering.hold = true;
+    fireEvent.change(field(), { target: { value: "chec" } });
+    expect(answering.asked).toHaveLength(2);
+    expect(screen.getByTestId("project-search-failed")).toBeInTheDocument();
+    await act(async () => lastAsked().answer());
+    expect(screen.queryByTestId("project-search-failed")).toBeNull();
+    expect(options()).toEqual(["search-result-project-checkout"]);
+  });
+
+  it("asks once more on Search again and puts focus back in the field", async () => {
+    renderPalette();
+    answering.failWith = "search-failed";
+    fireEvent.change(field(), { target: { value: "che" } });
+    const again = await screen.findByTestId("project-search-again");
+    answering.failWith = null;
+    again.focus();
+    fireEvent.click(again);
+    expect(answering.asked).toHaveLength(2);
+    expect(document.activeElement).toBe(field());
+    await waitFor(() => expect(options()).toEqual(["search-result-project-checkout"]));
+  });
+
+  it("drops the answered rows in the commit the folder changes", async () => {
+    const palette = () => (
+      <FixedLocalVault vault={{ status: "idle", manifest: null } as unknown as FixedVault}>
+        <IntlProvider locale="en" messages={enMessages}>
+          <SearchPalette open onClose={() => {}} projects={projects} onSelect={() => {}} />
+        </IntlProvider>
+      </FixedLocalVault>
+    );
+    const view = rtlRender(palette());
+    await typeAndSettle("che");
+    answering.hold = true;
+    answering.folder = "b";
+    view.rerender(palette());
+    expect(list()).not.toHaveAttribute("data-answered-query");
+    expect(document.querySelectorAll("mark")).toHaveLength(0);
+    expect(screen.queryByText("zzz")).toBeNull();
+    await act(async () => lastAsked().answer());
+    expect(list()).toHaveAttribute("data-answered-query", "che");
+    expect(options()).toEqual(["search-result-project-checkout"]);
+  });
+
+  it("speaks in one status region, saying nothing while behind under 400 ms", async () => {
+    renderPalette();
+    await typeAndSettle("c");
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(status()).toHaveTextContent("3");
+    answering.hold = true;
+    fireEvent.change(field(), { target: { value: "zzz" } });
+    expect(status()).toHaveTextContent(/^$/);
+    await act(async () => lastAsked().answer());
+    expect(status()).toHaveTextContent("zzz");
   });
 });

@@ -11,6 +11,9 @@ use answer_format::whitespace::collapse_whitespace;
 use icu_properties::CodePointMapData;
 use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
 
+use crate::Stopped;
+use crate::ontology_search::NODES_PER_CANCELLATION_CHECK;
+
 /// Higher than the read hint's 0.3: this warns while the person types, and false alarms teach
 /// people to ignore it.
 pub const DEFAULT_MIN_SCORE: f64 = 0.6;
@@ -81,11 +84,28 @@ pub fn find_similar_node_by_title(
     exclude_slug: Option<&str>,
     min_score: f64,
 ) -> Option<SimilarNodeMatch> {
+    find_similar_node_by_title_until(title, kind, candidates, exclude_slug, min_score, || false)
+        .unwrap_or(None)
+}
+
+/// [`find_similar_node_by_title`], asking `is_cancelled` before every
+/// [`NODES_PER_CANCELLATION_CHECK`] candidates; [`Stopped`] once it answers true.
+pub fn find_similar_node_by_title_until(
+    title: &str,
+    kind: &str,
+    candidates: &[SimilarNodeCandidate],
+    exclude_slug: Option<&str>,
+    min_score: f64,
+    mut is_cancelled: impl FnMut() -> bool,
+) -> Result<Option<SimilarNodeMatch>, Stopped> {
     if normalize_title(title).is_empty() || kind.is_empty() {
-        return None;
+        return Ok(None);
     }
     let mut best: Option<SimilarNodeMatch> = None;
     for (position, candidate) in candidates.iter().enumerate() {
+        if position % NODES_PER_CANCELLATION_CHECK == 0 && is_cancelled() {
+            return Err(Stopped);
+        }
         if candidate.kind != kind {
             continue;
         }
@@ -106,7 +126,7 @@ pub fn find_similar_node_by_title(
             });
         }
     }
-    best
+    Ok(best)
 }
 
 #[cfg(test)]

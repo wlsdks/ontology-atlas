@@ -679,6 +679,26 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   was removed unwired and a drag change needs its own motion proof; graphology therefore stays in
   `package.json` until slice 6, and item (4) of the 2026-12-10 revision is superseded. Gap G1
   (CPU at 20,000 over 1.5 s) stays open.
+- 2026-12-15: name search moves to Rust ahead of round 5, split in two. Round 1 (this one) is every
+  name search over the open folder; round 2 is the documents palette's ranker, the Library source
+  search and the question desk, which have no Rust code yet, and takes criterion 5's body-search
+  clause. Four commands answer round 1, all called from `tauri-open-vault.ts`:
+  `open_vault_search` (unchanged), `open_vault_rank_projects`, `open_vault_name_filter` (a bit per
+  concept or document) and `open_vault_similar_title`. Snapshot format 2 adds kind `unknown` and a
+  documents table (slug, path, names), so the palette's "unknown" chip answers. The TypeScript
+  matchers and their fallback are deleted (`match.ts`, `match-projects.ts`, `node-name-match.ts`,
+  `similar-node-title.ts`, `tree-query.ts`); three rows are re-filed `stays`: `hangul-match`
+  (the mark inside a listed row and the settings list), `match-reason` (row copy) and `filter-tree`
+  (folds the drawn tree to Rust's matches). `use-source-search` is re-filed with round 2. Every
+  search surface follows one state table: hold the last answer's rows until the typed input is
+  answered (`aria-busy`, `data-answered-query`); after 400 ms behind, say "Searching…" in the
+  count's place; a remembered Enter opens the answer's first row; a failure, or no reply in 10 s
+  (`no-answer`), is held until the next answer with "Search again"; a folder change drops the rows.
+  This adds strings beyond the two above, in all four locales: `searchWidgets.globalSearch` and
+  `searchWidgets.projectSearch` `searching`, `searchFailed`, `searchAgain` ("Search could not run
+  ({code}). Your files are unchanged."); `topology.index` the same three; and
+  `vaultWidgets.parts.sidebar` `treeSearching`, `treeSearchFailed` ("Search could not run ({code}).
+  The list is shown without it."), `treeSearchAgain`.
 - 2026-12-16: round 4, Tier B: three modules moved to Rust. The Git panel's predicted subject and
   counts come in `git_diff`'s own reply (`atlas-git-changes.ts` deleted); summary freshness is one
   `summary_freshness` command judged by `vault_validation`'s rule (`summary-freshness.ts`, and the

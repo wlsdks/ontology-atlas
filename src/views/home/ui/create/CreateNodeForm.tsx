@@ -1,7 +1,14 @@
 import { type KeyboardEvent, type Ref, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
+import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import { useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-ontology";
+import { codedFailure } from "@/shared/lib/failures/failure-code";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
-import { findSimilarNodeByTitle, type SimilarNodeCandidate } from "@/shared/lib/search-match/similar-node-title";
+import { replyIsCurrent } from "@/shared/lib/open-vault/reply-is-current";
+import { nextRequestNumber } from "@/shared/lib/open-vault/request-number";
+import { findSimilarOpenVaultTitle } from "@/shared/lib/open-vault/tauri-open-vault";
+import { useHeldAnswer } from "@/shared/lib/open-vault/use-held-answer";
 import { Button, CloseButton, RowButton, SimilarNodeWarning } from "@/shared/ui";
 import { fieldLabel } from "@/shared/ui/control-class";
 import { Input } from "@/shared/ui/fields/input";
@@ -35,11 +42,42 @@ const KIND_MEANING_KEY: Record<CreateNodeKind, string> = {
 /** Enough matches to pick from without the card growing past the map's panel height. */
 const PARENT_MATCHES_SHOWN = 5;
 
+/**
+ * The concept of `kind` Rust finds equal or close to the title being typed
+ * (`open_vault_similar_title`). The last answer stays while the next is asked; the hint is advisory,
+ * so a failure or a refused snapshot shows nothing.
+ */
+function useSimilarConcept(title: string, kind: CreateNodeKind): KnowledgeGraphNode | null {
+  const { insight } = useOntologyInsight();
+  const revisionState = useOpenVaultRevisionState(insight);
+  const folderScope = useVaultSessionIdentityScope();
+  const trimmed = title.trim();
+  const revision = revisionState.status === "acknowledged" ? revisionState.revision : null;
+  const ask = useMemo(
+    () =>
+      revision === null || trimmed === ""
+        ? null
+        : async (): Promise<KnowledgeGraphNode | null> => {
+            const { identity, nodes } = revision;
+            const request = nextRequestNumber("similar-title");
+            const reply = await findSimilarOpenVaultTitle({
+              stamp: { openId: identity.openId, revision: identity.revision, request },
+              title: trimmed,
+              kind,
+            });
+            if (!replyIsCurrent(identity, request, reply.stamp)) throw codedFailure("cancelled");
+            return reply.found ? (nodes[reply.found.node] ?? null) : null;
+          },
+    [revision, trimmed, kind],
+  );
+  const { held } = useHeldAnswer({ input: trimmed === "" ? null : `${kind}:${trimmed}`, scope: folderScope, ask });
+  return held?.status === "answered" ? held.value : null;
+}
+
 export function CreateNodeForm({
   defaultKind,
   defaultParent,
   parentOptions,
-  existingConcepts,
   primaryLocale,
   secondaryLocale,
   onCreate,
@@ -50,7 +88,6 @@ export function CreateNodeForm({
   defaultKind: CreateNodeKind;
   defaultParent: string;
   parentOptions: readonly { value: string; label: string }[];
-  existingConcepts: readonly SimilarNodeCandidate[];
   primaryLocale: string;
   secondaryLocale: string;
   onCreate: (input: CreateNodeInput, options: { keepOpen: boolean }) => Promise<boolean>;
@@ -75,10 +112,7 @@ export function CreateNodeForm({
   const canCreate = !primaryEmpty && !creating;
   const hasParent = KINDS_WITH_PARENT.has(kind);
   const parentLabel = parentOptions.find((option) => option.value === parent)?.label ?? "";
-  const similar = useMemo(
-    () => findSimilarNodeByTitle(title, kind, existingConcepts),
-    [existingConcepts, kind, title],
-  );
+  const similar = useSimilarConcept(title, kind);
   const parentMatches = useMemo(() => {
     if (parentQuery === null) return [];
     const needle = parentQuery.trim().toLocaleLowerCase();
@@ -174,10 +208,10 @@ export function CreateNodeForm({
           />
           {similar ? (
             <SimilarNodeWarning
-              message={t("similarExists", { name: similar.title })}
+              message={t("similarExists", { name: similar.display ?? similar.title })}
               openLabel={t("openSimilar")}
               createAnywayLabel={t("createAnyway")}
-              onOpen={() => onOpenExisting(similar.slug)}
+              onOpen={() => onOpenExisting(similar.id)}
               onCreateAnyway={() => void submit(false)}
             />
           ) : null}

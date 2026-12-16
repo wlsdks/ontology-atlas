@@ -17,6 +17,8 @@ import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
 import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
 import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
 import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
+import { NAME_SEARCH_COMMANDS, serveFakeNameSearch, type FakeNameSearchWindow } from "./fake-name-search-commands";
+import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
 /**
  * The faked app runtime: the installed app's native bridge (`window.__TAURI_INTERNALS__`) answered
@@ -84,6 +86,11 @@ import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-sourc
  * fake answers it (`fake-layout-command.ts`). A spec holds every layout
  * answer with `holdDesktopReads(page, [FLAT_LAYOUTS])` and makes them fail with
  * `refuseDesktopLayouts`.
+ *
+ * Name searches: `open_vault_snapshot` and the palette's, INDEX's, documents tree's and create
+ * form's questions are answered by the app's own Rust code (`fake-name-search-commands.ts`), with
+ * the app's rules for an open, a revision and a request number. A spec holds their answers with
+ * `holdDesktopReads(page, NAME_SEARCHES)` and makes them fail with `refuseDesktopSearches`.
  *
  * Documents reaching `sources/`: `options.proposeSources` makes `discover_source_candidates`
  * propose the served folder's own documents (its name, depth and size rules, as the native walk
@@ -168,6 +175,12 @@ index 1111111..2222222 100644
  * `releaseDesktopReads`, as a held path holds its reads. No vault-relative path looks like it.
  */
 export const FLAT_LAYOUTS = "<open_vault_layout>";
+
+/**
+ * Put in `holdDesktopReads`' list to hold every name search's answer until `releaseDesktopReads`;
+ * one of them alone holds that command's. A snapshot still answers, so the folder opens.
+ */
+export const NAME_SEARCHES: readonly string[] = NAME_SEARCH_COMMANDS.map((command) => `<${command}>`);
 
 /** The codes `open_vault_layout` refuses a request with (`OpenVaultError`). */
 export type LayoutRefusalCode = "cancelled" | "layout-malformed" | "layout-failed";
@@ -313,6 +326,7 @@ export async function installDesktopRailRuntime(
   await serveSourceText(page);
   await serveFakeSourceSearch(page);
   await serveFakeLayoutCommand(page);
+  await serveFakeNameSearch(page);
   const served = options.replaceFixture ? { ...extraFiles } : { ...FIXTURE_VAULT, ...extraFiles };
   const proposed = options.proposeSources ? documentsTheWalkProposes(served) : [];
   const externalFiles = {
@@ -738,6 +752,17 @@ export async function installDesktopRailRuntime(
         (window as unknown as FakeLayoutWindow).__fakeLayoutCommand.layOut(args, (ask) =>
           afterHeldReads([input.layoutHold], ask).then(async (answered) => {
             await slow(null);
+            return answered;
+          }),
+        );
+
+      /** The name commands (`fake-name-search-commands.ts`), each held by `<command>`. */
+      const nameSearch = (window as unknown as FakeNameSearchWindow).__fakeNameSearch;
+      const searchNames = (command: string, args: unknown): Promise<unknown> =>
+        nameSearch.invoke(command, args, (ask) =>
+          afterHeldReads([`<${command}>`], ask).then(async (answered) => {
+            // The program's answer is a later task already; a timer would wait on a paused page clock.
+            if (latency > 0) await slow(null);
             return answered;
           }),
         );
@@ -1247,7 +1272,7 @@ export async function installDesktopRailRuntime(
         },
         invoke(command, args = {}) {
           calls.push({ command, at: Math.round(performance.now()) });
-          const handled = answer(command, args);
+          const handled = nameSearch.answers(command) ? searchNames(command, args) : answer(command, args);
           // An unknown command must reject rather than hang: a pending promise would be
           // indistinguishable from a slow machine and would make every measurement below a lie.
           return handled ?? Promise.reject(new Error(`unstubbed native command: ${command}`));
@@ -1518,6 +1543,14 @@ export async function refuseDesktopWrites(page: Page, patterns: readonly RegExp[
  */
 export async function refuseDesktopLayouts(page: Page, code: LayoutRefusalCode | null): Promise<void> {
   await page.evaluate((refusal) => (window as unknown as FakeLayoutWindow).__fakeLayoutCommand.refuse(refusal), code);
+}
+
+/**
+ * Makes every later name search (`NAME_SEARCHES`) fail with `code`, as the app's commands fail,
+ * until a call with `null`; numbering, holds and latency stay as they are.
+ */
+export async function refuseDesktopSearches(page: Page, code: OpenVaultError | null): Promise<void> {
+  await page.evaluate((refusal) => (window as unknown as FakeNameSearchWindow).__fakeNameSearch.refuse(refusal), code);
 }
 
 /** One folder the app has opened before, as its recent list records it. */

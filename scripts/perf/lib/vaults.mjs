@@ -81,7 +81,7 @@ export function cleanVaults() {
 }
 
 /** The files of a vault, relative and sorted. */
-function listVaultFiles(directory) {
+export function listVaultFiles(directory) {
   const out = [];
   const visit = (folder, prefix) => {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
