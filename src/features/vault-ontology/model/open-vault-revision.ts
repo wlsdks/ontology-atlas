@@ -4,16 +4,11 @@ import type { KnowledgeGraphNode, KnowledgeProjectInsight } from '@/entities/kno
 import type { Project } from '@/entities/project';
 import { useLocalVaultState, useVaultIdentityScope } from '@/entities/vault-session';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
-import { readDisplayLocales } from '@/shared/lib/locale-text/locale-display-name';
-import {
-  NODE_KINDS,
-  type GraphSnapshot,
-  type NodeKind,
-  type OpenVaultIdentity,
-} from '@/shared/lib/open-vault/open-vault-protocol';
 import type { HeldSnapshot } from '@/shared/lib/open-vault/ask-on-snapshot';
-import { sendOpenVaultSnapshot } from '@/shared/lib/open-vault/tauri-open-vault';
-import { projectCardOf } from '@/shared/lib/search-match/project-card';
+import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
+import { sendOpenVaultChange, sendOpenVaultSnapshot } from '@/shared/lib/open-vault/tauri-open-vault';
+
+import { changeBetween, graphSnapshotOf, type SnapshotLists } from './open-vault-snapshot';
 
 /** One revision Rust holds of the open folder: the lists its replies index by position. */
 export interface OpenVaultRevision extends HeldSnapshot {
@@ -34,57 +29,6 @@ export type OpenVaultRevisionState =
   | { status: 'refused'; code: string; resendSnapshot: () => void };
 
 type SendOutcome = { status: 'acknowledged'; revision: OpenVaultRevision } | { status: 'refused'; code: string };
-
-const KNOWN_NODE_KINDS: ReadonlySet<string> = new Set(NODE_KINDS);
-
-/** Every name search matches, the title first, then the display name and each locale's name. */
-function namesOf(node: KnowledgeGraphNode): string[] {
-  const names = [node.title];
-  if (node.display !== undefined) names.push(node.display);
-  for (const name of Object.values(node.displayLocales ?? {})) names.push(name);
-  return names;
-}
-
-/** What the documents tree matches by name: the title, then every `display_<locale>`. */
-function documentNamesOf(doc: VaultDoc): string[] {
-  return [doc.title, ...Object.values(readDisplayLocales(doc.frontmatter) ?? {})];
-}
-
-function nodeKindOf(kind: unknown): NodeKind {
-  return typeof kind === 'string' && KNOWN_NODE_KINDS.has(kind) ? (kind as NodeKind) : 'other';
-}
-
-/** The insight's concepts, the documents and the projects, O(nodes + documents + projects). */
-export function graphSnapshotOf(
-  insight: KnowledgeProjectInsight,
-  documents: readonly VaultDoc[],
-  projects: readonly Project[],
-): GraphSnapshot {
-  const projectIds: string[] = [];
-  const projectPosition = new Map<string, number>();
-  const positionOfProject = (id: string) => {
-    let position = projectPosition.get(id);
-    if (position === undefined) {
-      position = projectIds.length;
-      projectIds.push(id);
-      projectPosition.set(id, position);
-    }
-    return position;
-  };
-  return {
-    nodeIds: insight.nodes.map((node) => node.id),
-    nodeKinds: insight.nodes.map((node) => nodeKindOf(node.kind)),
-    nodeNames: insight.nodes.map(namesOf),
-    nodeSummaries: insight.nodes.map((node) => node.summary ?? ''),
-    nodeProjects: insight.nodes.map((node) => node.projectIds.map(positionOfProject)),
-    projectIds,
-    documentKinds: documents.map((doc) => nodeKindOf(doc.frontmatter?.kind)),
-    documentSlugs: documents.map((doc) => doc.slug),
-    documentPaths: documents.map((doc) => doc.path),
-    documentNames: documents.map(documentNamesOf),
-    projects: projects.map(projectCardOf),
-  };
-}
 
 /** What one snapshot is made of. */
 interface SnapshotSource {
@@ -119,15 +63,80 @@ function newestOf({ insight, documents, folderScope }: SnapshotSource): Send | n
   return isSame ? newest : null;
 }
 
-/** Hands Rust one snapshot as the next revision of this window's open: its identity, or the refusal's code. */
-async function deliver(source: SnapshotSource, projects: readonly Project[]): Promise<OpenVaultIdentity | string> {
-  const { insight, documents, folderScope } = source;
-  const openId = windowOpen.folderScope === folderScope ? windowOpen.openId : 0;
+/** What Rust holds of this window's open: the lists its newest revision was made of. */
+interface Held {
+  identity: OpenVaultIdentity;
+  lists: SnapshotLists;
+  /** Each project id sent since the last whole snapshot, and its position there. */
+  projectIds: ReadonlyMap<string, number>;
+  wholeBytes: number;
+  /** The bytes of every change sent since that snapshot. */
+  changeBytes: number;
+}
+
+/** `null` until a whole snapshot is taken, and after any refusal: the next send is then whole. */
+let held: Held | null = null;
+
+const projectsByDocument = new WeakMap<VaultDoc, readonly Project[]>();
+
+/** The projects `documents` describe, each made once per document, so an unchanged one is the same object. */
+function projectsOf(documents: readonly VaultDoc[]): Project[] {
+  return documents.flatMap((doc) => {
+    let projects = projectsByDocument.get(doc);
+    if (!projects) projectsByDocument.set(doc, (projects = deriveProjectsFromVault({ docs: [doc] })));
+    return projects;
+  });
+}
+
+let delivery: Promise<unknown> = Promise.resolve();
+
+/**
+ * Hands Rust the next revision of this window's open: its identity, or the refusal's code. Behind
+ * every earlier delivery, since a change is made against what Rust holds by then.
+ */
+function deliver(source: SnapshotSource, projects: readonly Project[], isWhole = false): Promise<OpenVaultIdentity | string> {
+  const delivered = delivery.then(async () => {
+    const lists = { nodes: source.insight.nodes, documents: source.documents, projects };
+    return (isWhole ? null : await deliverChange(source.folderScope, lists)) ?? deliverWhole(source.folderScope, lists);
+  });
+  delivery = delivered.catch(() => undefined);
+  return delivered;
+}
+
+/** `null` when the folder has to go whole: nothing is held to change, too much changed, or Rust refused. */
+async function deliverChange(folderScope: string, lists: SnapshotLists): Promise<OpenVaultIdentity | null> {
+  const base = held;
+  if (!base || windowOpen.folderScope !== folderScope || windowOpen.openId !== base.identity.openId) return null;
+  held = null;
   try {
-    const identity = await sendOpenVaultSnapshot(openId, graphSnapshotOf(insight, documents, projects));
-    if (!identity) return 'no-runtime';
-    windowOpen = { folderScope, openId: identity.openId };
-    return identity;
+    const difference = changeBetween(base, lists);
+    if (difference === 'same') {
+      held = { ...base, lists };
+      return base.identity;
+    }
+    // The changes so far cost a whole snapshot; a new one also lets go of project ids no concept names.
+    if (difference === 'whole' || base.changeBytes > base.wholeBytes) return null;
+    const sent = await sendOpenVaultChange(base.identity, difference.change);
+    if (!sent) return null;
+    held = { ...base, lists, projectIds: difference.projectIds, identity: sent.identity, changeBytes: base.changeBytes + sent.bytes };
+    return sent.identity;
+  } catch (error) {
+    if (failureCodeOf(error) === 'stale-open') windowOpen = { folderScope, openId: 0 };
+    return null;
+  }
+}
+
+async function deliverWhole(folderScope: string, lists: SnapshotLists): Promise<OpenVaultIdentity | string> {
+  const openId = windowOpen.folderScope === folderScope ? windowOpen.openId : 0;
+  held = null;
+  try {
+    const snapshot = graphSnapshotOf(lists);
+    const sent = await sendOpenVaultSnapshot(openId, snapshot);
+    if (!sent) return 'no-runtime';
+    windowOpen = { folderScope, openId: sent.identity.openId };
+    const projectIds = new Map(snapshot.projectIds.map((id, position) => [id, position]));
+    held = { identity: sent.identity, lists, projectIds, wholeBytes: sent.bytes, changeBytes: 0 };
+    return sent.identity;
   } catch (error) {
     const code = failureCodeOf(error) ?? 'snapshot-malformed';
     // Rust no longer knows this open: the next send asks for a new one.
@@ -136,7 +145,7 @@ async function deliver(source: SnapshotSource, projects: readonly Project[]): Pr
   }
 }
 
-/** The revision Rust answered `identity` for; a renewal sends the same snapshot again under its next identity. */
+/** The revision Rust answered `identity` for; a renewal sends the same folder again, whole, under its next identity. */
 function revisionOf(source: SnapshotSource, projects: readonly Project[], identity: OpenVaultIdentity): OpenVaultRevision {
   let renewing: Promise<boolean> | null = null;
   const revision: OpenVaultRevision = {
@@ -147,7 +156,7 @@ function revisionOf(source: SnapshotSource, projects: readonly Project[], identi
     renew() {
       const isHeld = () => newest?.outcome?.status === 'acknowledged' && newest.outcome.revision === revision;
       if (!isHeld()) return Promise.resolve(false);
-      renewing ??= deliver(source, projects).then((answered) => {
+      renewing ??= deliver(source, projects, true).then((answered) => {
         renewing = null;
         if (typeof answered !== 'string') {
           revision.identity = answered;
@@ -163,7 +172,7 @@ function revisionOf(source: SnapshotSource, projects: readonly Project[], identi
 }
 
 function send(source: SnapshotSource): Promise<SendOutcome> {
-  const projects = deriveProjectsFromVault({ docs: source.documents });
+  const projects = projectsOf(source.documents);
   const sent = deliver(source, projects).then(
     (answered): SendOutcome =>
       typeof answered === 'string'

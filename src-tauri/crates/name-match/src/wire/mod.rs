@@ -1,10 +1,15 @@
 //! What the open folder's name commands answer, written once for the app and every program that
 //! stands in for it: a snapshot's bytes in ([`snapshot`]), a question asked of it, the answer
 //! out. The app keeps one [`PreparedSnapshot`] per revision and calls [`answer`]; a caller that
-//! holds only the bytes calls [`answer_snapshot`], which prepares them first.
+//! holds only the bytes calls [`answer_snapshot`], which prepares them first. A revision that
+//! differs little from the one before it comes as a change of it ([`change`]).
 
+mod change;
+mod size;
 mod snapshot;
 
+pub use change::{ChangeHead, SNAPSHOT_CHANGE_VERSION, change_head};
+use snapshot::ConceptRow;
 pub use snapshot::{
     GraphSnapshot, NodeKind, SNAPSHOT_BYTES_MAX, SNAPSHOT_ENTRIES_MAX, SNAPSHOT_FORMAT_VERSION,
     SNAPSHOT_STRINGS_MAX, SnapshotMalformed, SnapshotMessage, decode_snapshot,
@@ -16,20 +21,23 @@ use crate::Stopped;
 use crate::document_filter::{DocumentIndex, SearchDocument};
 use crate::ontology_search::{OntologyIndex, SearchFilter, SearchNode, SearchPage};
 use crate::project_search::{ProjectIndex, ProjectPage};
-use crate::similar_title::{
-    DEFAULT_MIN_SCORE, SimilarNodeCandidate, SimilarNodeMatch, closest_name_until,
-    find_similar_node_by_title_until,
-};
+use crate::similar_title::{DEFAULT_MIN_SCORE, SimilarNodeMatch, closest_name_until};
+use size::{SnapshotSize, size_of};
 
 /// One revision's names, every name normalised once: O(total name bytes) to build, in memory
-/// within a fixed multiple of the body (`tests/prepared_memory.rs`).
+/// within a fixed multiple of the body (`tests/prepared_memory.rs`). A change makes the next
+/// revision beside this one, sharing every row that did not change, so a job that still reads this
+/// one keeps it whole.
 #[derive(Debug, Clone)]
 pub struct PreparedSnapshot {
     concepts: OntologyIndex,
     documents: DocumentIndex,
-    /// Title and kind per document, compared before a document is created.
-    document_titles: Vec<SimilarNodeCandidate>,
+    document_kinds: Vec<NodeKind>,
     projects: ProjectIndex,
+    /// What the concept rows name their projects by, as positions.
+    project_ids: Vec<Arc<str>>,
+    /// What a whole body of this revision takes, which the caps of a body also hold a change to.
+    size: SnapshotSize,
 }
 
 /// Which list a name filter or near-title check reads.
@@ -101,8 +109,10 @@ impl PreparedSnapshot {
         Self {
             concepts: OntologyIndex::new(concepts),
             documents: DocumentIndex::new(documents),
-            document_titles: titles_of(&snapshot.document_kinds, &snapshot.document_names),
+            document_kinds: snapshot.document_kinds.clone(),
             projects: ProjectIndex::new(snapshot.projects.iter().cloned()),
+            project_ids,
+            size: size_of(snapshot),
         }
     }
 
@@ -113,61 +123,51 @@ impl PreparedSnapshot {
     pub fn document_count(&self) -> usize {
         self.documents.len()
     }
-}
 
-/// Each document's kind and title, which is its first name.
-fn titles_of(kinds: &[NodeKind], names: &[Vec<String>]) -> Vec<SimilarNodeCandidate> {
-    kinds
-        .iter()
-        .zip(names)
-        .map(|(kind, names)| SimilarNodeCandidate {
-            slug: String::new(),
-            title: names.first().cloned().unwrap_or_default(),
-            kind: kind.as_str().to_string(),
-        })
-        .collect()
+    pub fn project_count(&self) -> usize {
+        self.projects.len()
+    }
 }
 
 fn text_at(texts: &[String], position: usize) -> String {
     texts.get(position).cloned().unwrap_or_default()
 }
 
+fn concept(snapshot: &GraphSnapshot, project_ids: &[Arc<str>], position: usize) -> SearchNode {
+    let row = ConceptRow {
+        id: text_at(&snapshot.node_ids, position),
+        names: snapshot
+            .node_names
+            .get(position)
+            .cloned()
+            .unwrap_or_default(),
+        summary: text_at(&snapshot.node_summaries, position),
+        projects: snapshot
+            .node_projects
+            .get(position)
+            .cloned()
+            .unwrap_or_default(),
+    };
+    let kind = snapshot.node_kinds.get(position).copied();
+    search_node(kind.unwrap_or(NodeKind::Other), row, project_ids)
+}
+
 /// A concept as the search reads it: the first name is the title, the others its display names
 /// in the order the WebView listed them.
-fn concept(snapshot: &GraphSnapshot, project_ids: &[Arc<str>], position: usize) -> SearchNode {
-    let names = snapshot
-        .node_names
-        .get(position)
-        .map(Vec::as_slice)
-        .unwrap_or_default();
-    let (title, display_locales) = match names.split_first() {
-        Some((title, others)) => (title.clone(), others.to_vec()),
-        None => (String::new(), Vec::new()),
-    };
-    let member_of = snapshot
-        .node_projects
-        .get(position)
-        .into_iter()
-        .flatten()
-        .filter_map(|&project| project_ids.get(project as usize).cloned())
-        .collect();
+fn search_node(kind: NodeKind, row: ConceptRow, project_ids: &[Arc<str>]) -> SearchNode {
+    let mut names = row.names.into_iter();
     SearchNode {
-        id: text_at(&snapshot.node_ids, position),
-        kind: snapshot
-            .node_kinds
-            .get(position)
-            .map_or(NodeKind::Other, |&kind| kind)
-            .as_str()
-            .to_string(),
-        title,
+        id: row.id,
+        kind: kind.as_str().to_string(),
+        title: names.next().unwrap_or_default(),
         display: None,
-        display_locales,
-        summary: snapshot
-            .node_summaries
-            .get(position)
-            .filter(|summary| !summary.is_empty())
-            .cloned(),
-        project_ids: member_of,
+        display_locales: names.collect(),
+        summary: Some(row.summary).filter(|summary| !summary.is_empty()),
+        project_ids: row
+            .projects
+            .iter()
+            .filter_map(|&project| project_ids.get(project as usize).cloned())
+            .collect(),
     }
 }
 
@@ -213,11 +213,14 @@ pub fn answer(
                     DEFAULT_MIN_SCORE,
                     is_cancelled,
                 ),
-                NameList::Documents => find_similar_node_by_title_until(
+                NameList::Documents => closest_name_until(
                     title,
                     kind.as_str(),
-                    &prepared.document_titles,
-                    None,
+                    prepared
+                        .document_kinds
+                        .iter()
+                        .map(|kind| kind.as_str())
+                        .zip(prepared.documents.titles()),
                     DEFAULT_MIN_SCORE,
                     is_cancelled,
                 ),

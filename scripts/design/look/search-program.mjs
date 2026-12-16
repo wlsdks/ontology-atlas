@@ -14,9 +14,10 @@ const NAME_COMMANDS = new Set([
 ]);
 
 /**
- * A command as the page sends it: a snapshot body as base64, or a request with the number the
+ * A command as the page sends it: a snapshot body as base64, a change with the number of the
+ * snapshot it changes as `base`, or a request with the number the
  * program gave the snapshot it is asked on.
- * @typedef {{ command: string, bytes?: string, snapshot?: number, request?: unknown }} NameSearchQuestion
+ * @typedef {{ command: string, bytes?: string, base?: number, snapshot?: number, request?: unknown }} NameSearchQuestion
  * `ok` is the command's reply, a name filter's as base64; `error` the code it fails with.
  * @typedef {{ ok: unknown } | { error: string }} NameSearchAnswer
  */

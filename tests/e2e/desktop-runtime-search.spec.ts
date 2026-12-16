@@ -176,6 +176,38 @@ test("an older number is cancelled within its own kind, and an older revision or
   expect(await sendOne(page, search({ openId: 2, revision: 1 }, 1, "atlas"))).toHaveProperty("ok");
 });
 
+test("a change makes the next revision of the one it names, and any other is refused with that one whole", async ({ page }) => {
+  const shared = JSON.parse(readFileSync(path.join(process.cwd(), "src/shared/lib/open-vault/snapshot-fixture.json"), "utf8")) as {
+    bytesHex: string;
+    change: { bytesHex: string; after: { nodeIds: string[] } };
+  };
+  const u32 = (value: number) => `${value.toString(16).padStart(2, "0")}000000`;
+  /** The fixtures name open 3; byte 0 is the format, then the open, then a change's base revision. */
+  const whole = (openId: number): Sent => ({ command: "open_vault_snapshot", hex: `03${u32(openId)}${shared.bytesHex.slice(10)}` });
+  const change = (openId: number, revision: number, cut = 0): Sent => {
+    const rest = shared.change.bytesHex.slice(18);
+    return { command: "open_vault_snapshot", hex: `83${u32(openId)}${u32(revision)}${rest.slice(0, rest.length - 2 * cut)}` };
+  };
+  const found = async (revision: number, request: number) => {
+    const answered = await sendOne(page, search({ openId: 1, revision }, request, "ledger"));
+    return (answered as { ok: SearchReply }).ok.rows.map((row) => row.node);
+  };
+
+  expect(await sendOne(page, change(1, 1))).toEqual({ refused: "stale-open" });
+  expect(await sendOne(page, whole(0))).toEqual({ ok: { openId: 1, revision: 1 } });
+  expect(await found(1, 1)).toEqual([]);
+  expect(await send(page, [change(2, 1), change(1, 2), change(1, 1, 1)])).toEqual([
+    { refused: "stale-open" },
+    { refused: "stale-revision" },
+    { refused: "snapshot-malformed" },
+  ]);
+  expect(await found(1, 2)).toEqual([]);
+
+  expect(await sendOne(page, change(1, 1))).toEqual({ ok: { openId: 1, revision: 2 } });
+  expect(await found(2, 3)).toEqual([shared.change.after.nodeIds.indexOf("elements/ledger")]);
+  expect(await sendOne(page, change(1, 1))).toEqual({ refused: "stale-revision" });
+});
+
 test("a body or query past its limit is refused as malformed before it takes a number", async ({ page }) => {
   const identity = await openFolder(page);
   const long = "a".repeat(4097);

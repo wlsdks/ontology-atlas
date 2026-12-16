@@ -1,14 +1,15 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { deriveOntologyFromVault, vaultValidationSummary, type VaultManifest, type VaultOntologyDerivation } from '@/entities/docs-vault';
+import { deriveOntologyFromVault, deriveProjectsFromVault, vaultValidationSummary, type VaultManifest, type VaultOntologyDerivation } from '@/entities/docs-vault';
 import { applyVaultChanges } from '@/entities/docs-vault/lib/local-manifest/apply-vault-changes';
 import { buildLocalManifestWithEntries } from '@/entities/docs-vault/lib/local-manifest/build-local-manifest';
 import { computeAdaptiveRecentChanges, computeVaultHealth, type KnowledgeProjectInsight } from '@/entities/knowledge-graph';
-import { graphSnapshotOf } from '@/features/vault-ontology/model/open-vault-revision';
+import { changeBetween, graphSnapshotOf, type SnapshotLists } from '@/features/vault-ontology/model/open-vault-snapshot';
 import { derivationToInsight } from '@/features/vault-ontology/model/use-ontology-insight';
 import { manifestToConceptFacts } from '@/features/vault-ontology/model/use-vault-concept-facts';
 import { manifestToFreshnessIndex } from '@/features/vault-ontology/model/use-vault-doc-freshness';
 import { encodeOpenVaultSnapshot } from '@/shared/lib/open-vault/encode-snapshot';
+import { encodeOpenVaultChange } from '@/shared/lib/open-vault/encode-snapshot-change';
 import { vaultValidationCounts } from '@/widgets/app-settings-menu/model/vault-validation-counts';
 import { editOf, EDIT_KINDS, summaryOf } from '../../../../scripts/perf/lib/edit-walk.mjs';
 import { scaleVaultFiles } from '../../../../scripts/perf/lib/vaults.mjs';
@@ -37,6 +38,9 @@ interface Screens {
 
 type Took = Map<string, number>;
 
+/** What the search holds of the save before. */
+let searchable: Parameters<typeof changeBetween>[0] = { lists: { nodes: [], documents: [], projects: [] }, projectIds: new Map() };
+
 /** Runs every step of a save on `manifest` in the app's order and notes each one's milliseconds. */
 function followSave(manifest: VaultManifest, nowMs: number, took: Took): Screens {
   const timed = <T>(step: string, run: () => T): T => {
@@ -53,7 +57,13 @@ function followSave(manifest: VaultManifest, nowMs: number, took: Took): Screens
   const dates = timed('10 file dates', () => manifestToFreshnessIndex(manifest));
   const dusty = timed('10 dusty set', () => deriveDustySlugs(insight.nodes, dates, nowMs));
   const map = timed('11 map nodes and edges', () => buildOntologyMapGraph(insight.nodes, insight.edges, { dustySlugs: dusty }));
-  timed('14 search snapshot, made and encoded', () => encodeOpenVaultSnapshot(1, graphSnapshotOf(insight)));
+  const lists: SnapshotLists = { nodes: insight.nodes, documents: manifest.docs, projects: deriveProjectsFromVault(manifest) };
+  timed('14 search names, the whole folder', () => encodeOpenVaultSnapshot(1, graphSnapshotOf(lists)));
+  timed('14 search names, what changed', () => {
+    const difference = changeBetween(searchable, lists);
+    return typeof difference === 'string' ? null : encodeOpenVaultChange({ openId: 1, revision: 1 }, difference.change);
+  });
+  searchable = { lists, projectIds: new Map(graphSnapshotOf(lists).projectIds.map((id, at) => [id, at])) };
   timed('15 concept facts', () => manifestToConceptFacts(manifest));
   timed('15 recent changes', () => computeAdaptiveRecentChanges(insight.nodes, dates, nowMs));
   return { manifest, graph, insight, dates, dusty, map };

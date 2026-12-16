@@ -1,5 +1,6 @@
 //! What one snapshot body may take once decoded and prepared: a fixed multiple of its bytes,
-//! whatever the body holds, so the body's own size cap bounds the memory.
+//! whatever the body holds, so the body's own size cap bounds the memory. A change takes that for
+//! its own bytes and a few words for each row of the folder, and a forged one next to nothing.
 #![allow(
     clippy::indexing_slicing,
     clippy::unwrap_used,
@@ -9,7 +10,10 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
-use name_match::wire::{PreparedSnapshot, SNAPSHOT_FORMAT_VERSION, decode_snapshot};
+use name_match::wire::{
+    PreparedSnapshot, SNAPSHOT_CHANGE_VERSION, SNAPSHOT_ENTRIES_MAX, SNAPSHOT_FORMAT_VERSION,
+    decode_snapshot,
+};
 
 /// The most bytes held at once while a body is decoded and prepared, for one byte of it.
 const PEAK_PER_BODY_BYTE: usize = 40;
@@ -44,13 +48,16 @@ unsafe impl GlobalAlloc for CountingAllocator {
 #[global_allocator]
 static COUNTING: CountingAllocator = CountingAllocator;
 
-/// The peak this thread held above what it held before, while the body was decoded and prepared.
-fn peak_of(body: &[u8]) -> usize {
+/// The peak this thread held above what it held before, while `work` ran.
+fn peak_during<T>(work: impl FnOnce() -> T) -> usize {
     let before = LIVE.with(Cell::get);
     PEAK.with(|peak| peak.set(before));
-    let message = decode_snapshot(body).unwrap();
-    std::hint::black_box(PreparedSnapshot::new(&message.snapshot));
+    std::hint::black_box(work());
     PEAK.with(Cell::get) - before
+}
+
+fn peak_of(body: &[u8]) -> usize {
+    peak_during(|| PreparedSnapshot::new(&decode_snapshot(body).unwrap().snapshot))
 }
 
 struct Body(Vec<u8>);
@@ -197,4 +204,53 @@ fn a_prepared_snapshot_stays_within_a_fixed_multiple_of_its_body() {
         }
     }
     assert!(over.is_empty(), "{}", over.join("\n"));
+}
+
+/// The most bytes a change may take for each row the folder already has: one pointer, one size and
+/// one kind byte, for the new revision beside the old one.
+const PEAK_PER_HELD_ROW: usize = 24;
+
+/// One change: the counts of its added ids and of each list's splices, then plain `u32`s.
+fn change(numbers: &[u32], rows: &[u8]) -> Vec<u8> {
+    let mut body = vec![SNAPSHOT_CHANGE_VERSION];
+    for number in [1, 1].iter().chain(numbers) {
+        body.extend(number.to_le_bytes());
+    }
+    body.extend(rows);
+    body
+}
+
+#[test]
+fn a_change_takes_memory_for_itself_and_a_forged_one_is_refused_before_any() {
+    let count = 20_000;
+    let mut held = Body::new(0, 0, count, 0);
+    for at in 0..count {
+        held.text(&format!("notes/{at}"));
+        held.text(&format!("notes/{at}.md"));
+        held.texts(&[format!("Note {at}")]);
+    }
+    let base = PreparedSnapshot::new(&decode_snapshot(&held.0).unwrap().snapshot);
+
+    let mut row = Body(vec![4]);
+    row.text("notes/7");
+    row.text("notes/7.md");
+    row.texts(&["Renamed".to_string()]);
+    let renamed = change(&[0, 0, 1, 7, 1, 1, 0], &row.0);
+    let peak = peak_during(|| base.changed(&renamed).unwrap());
+    let bound = PEAK_PER_HELD_ROW * count + PEAK_PER_BODY_BYTE * renamed.len();
+    assert!(peak <= bound, "one renamed document took {peak} bytes");
+
+    let entries = u32::try_from(SNAPSHOT_ENTRIES_MAX).unwrap();
+    for forged in [
+        change(&[u32::MAX, 0, 0, 0], &[]),
+        change(&[0, u32::MAX, 0, 0], &[]),
+        change(&[0, 1, 0, 0, u32::MAX, 0, 0], &[]),
+        // Within the cap of rows, but the bytes for them are not there.
+        change(&[0, 0, 1, 0, 0, entries - 20_000, 0], &row.0),
+        change(&[0, 0, 0, 1, 0, 0, entries], &row.0),
+        change(&[0, 0, 1, 7, 1, 1, 0], &[4, 0xff, 0xff, 0xff, 0xff]),
+    ] {
+        let peak = peak_during(|| assert!(base.changed(&forged).is_err()));
+        assert!(peak <= 1024, "a forged change took {peak} bytes");
+    }
 }

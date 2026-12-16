@@ -94,18 +94,18 @@ export function encodeOpenVaultSnapshot(openId: number, snapshot: GraphSnapshot)
 }
 
 /** A project's single texts in the order the format lists them, an absent one empty. */
-function projectTexts(project: ProjectCard): string[] {
+export function projectTexts(project: ProjectCard): string[] {
   return [project.slug, project.name, project.nameEn ?? '', project.description ?? '', project.category ?? ''];
 }
 
 /** A project's lists in the order the format lists them. */
-function projectLists(project: ProjectCard): string[][] {
+export function projectLists(project: ProjectCard): string[][] {
   return [project.displayNames, project.tags, project.stack];
 }
 
 const NODE_KIND_BYTES = new Map<NodeKind, number>(NODE_KINDS.map((kind, byte) => [kind, byte]));
 
-function kindByte(kind: NodeKind): number {
+export function kindByte(kind: NodeKind): number {
   const byte = NODE_KIND_BYTES.get(kind);
   if (byte === undefined) throw new Error(`open vault snapshot: unknown kind ${String(kind)}`);
   return byte;

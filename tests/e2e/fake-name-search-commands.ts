@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { serveNameSearch, type NameSearchAnswer, type NameSearchQuestion } from "../../scripts/design/look/search-program.mjs";
-import { SEARCH_LIMIT_MAX, SNAPSHOT_BYTES_MAX, type OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
+import { SEARCH_LIMIT_MAX, SNAPSHOT_BYTES_MAX, SNAPSHOT_CHANGE_VERSION, type OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
 /**
  * The open folder's name commands for a faked app runtime: `open_vault_snapshot` and the four of
@@ -20,11 +20,12 @@ export const NAME_SEARCH_COMMANDS = [
   "open_vault_similar_title",
 ] as const;
 
-/** The app's limits; `queryBytes` is `src-tauri/src/open_vault/search.rs`'s, which no TypeScript reads. */
+/** The app's limits and the first byte of a change; `queryBytes` is `src-tauri/src/open_vault/search.rs`'s, which no TypeScript reads. */
 const LIMITS = {
   snapshotBytes: SNAPSHOT_BYTES_MAX,
   rows: SEARCH_LIMIT_MAX,
   queryBytes: 4096,
+  changeVersion: SNAPSHOT_CHANGE_VERSION,
 };
 
 export interface FakeNameSearch {
@@ -85,8 +86,21 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
   const acceptSnapshot = async (args: unknown, wait: (ask: () => Promise<NameSearchAnswer>) => Promise<NameSearchAnswer>) => {
     const body = bytesOf(args);
     if (!body || body.length > limits.snapshotBytes) return Promise.reject("snapshot-malformed");
-    const answered = await wait(() => host.__askNameSearch({ command: SNAPSHOT, bytes: base64Of(body) }));
+    const isChange = body[0] === limits.changeVersion;
+    /** Why a change does not fit what the window holds, asked before it is read and before it is kept. */
+    const misfit = () => {
+      const head = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      if (open?.openId !== head.getUint32(1, true)) return "stale-open";
+      return open.revision === head.getUint32(5, true) ? null : "stale-revision";
+    };
+    if (isChange && body.length < 9) return Promise.reject("snapshot-malformed");
+    const early = isChange ? misfit() : null;
+    if (early) return Promise.reject(early);
+    const base = isChange ? { base: open?.snapshot } : {};
+    const answered = await wait(() => host.__askNameSearch({ command: SNAPSHOT, bytes: base64Of(body), ...base }));
     if ("error" in answered) return Promise.reject(answered.error);
+    const late = isChange ? misfit() : null;
+    if (late) return Promise.reject(late);
     const { snapshot, openId } = answered.ok as { snapshot: number; openId: number };
     if (openId === 0) open = { openId: (lastOpenId += 1), revision: 1, snapshot, newest: new Map() };
     else if (open?.openId !== openId) return Promise.reject("stale-open");

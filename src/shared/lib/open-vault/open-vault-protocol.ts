@@ -73,6 +73,9 @@ documentNames: Array<Array<string>>, projects: Array<ProjectCard>, };
 
 export const SNAPSHOT_FORMAT_VERSION = 3;
 
+/** The first byte of a change, which no whole snapshot starts with. */
+export const SNAPSHOT_CHANGE_VERSION = 131;
+
 export const SNAPSHOT_BYTES_MAX = 33554432;
 
 /** A kind's byte in a snapshot is its position here. */

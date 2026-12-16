@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use name_match::SearchProject;
 use serde::Deserialize;
@@ -7,7 +6,7 @@ use serde::Deserialize;
 use super::{
     NAME_QUERY_BYTES_MAX, NameFilterList, NameFilterRequest, ProjectSource, RankProjectsReply,
     RankProjectsRequest, SEARCH_LIMIT_MAX, SearchField, SearchRequest, SimilarTitleRequest,
-    filter_names, prepared_of, rank_projects, search_snapshot, similar_title,
+    filter_names, rank_projects, search_snapshot, similar_title,
 };
 use crate::open_vault::OpenVaults;
 use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
@@ -212,15 +211,6 @@ fn a_newer_search_cancels_an_older_one_before_it_answers() {
         search_snapshot(&snapshot, &older, &older_cancellation),
         Err(OpenVaultError::Cancelled)
     );
-}
-
-#[test]
-fn a_revision_prepares_its_names_once() {
-    let first = Arc::new(shop());
-    let again = prepared_of(&first);
-    assert!(Arc::ptr_eq(&again, &prepared_of(&first)));
-    let next = Arc::new(shop());
-    assert!(!Arc::ptr_eq(&again, &prepared_of(&next)));
 }
 
 fn stamp_of(identity: OpenVaultIdentity, request: u32) -> RequestStamp {

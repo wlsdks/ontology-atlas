@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use crate::Stopped;
 use crate::node_name::{NameQuery, NodeNames, id_search_text};
+use crate::splice::{Splice, spliced};
 use crate::text::{js_trim, normalize_for_match};
 
 const SUMMARY_SCORE: u8 = 2;
@@ -92,11 +93,43 @@ struct IndexedNode {
     id_slug: Option<(String, String)>,
 }
 
+impl IndexedNode {
+    /// `kinds` is the index's table of kinds, which a kind not seen before joins.
+    fn new(node: SearchNode, kinds: &mut Vec<String>) -> Self {
+        let kind = match kinds.iter().position(|kind| *kind == node.kind) {
+            Some(position) => position,
+            None => {
+                kinds.push(node.kind);
+                kinds.len() - 1
+            }
+        };
+        let summary = node.summary.filter(|summary| !summary.is_empty());
+        Self {
+            names: NodeNames::new(
+                &node.title,
+                node.display.as_deref(),
+                node.display_locales.iter().map(String::as_str),
+            ),
+            kind,
+            project_ids: node.project_ids,
+            summary_normalized: summary
+                .as_deref()
+                .map(normalize_for_match)
+                .unwrap_or_default(),
+            summary,
+            id_normalized: normalize_for_match(&node.id),
+            id_slug: id_search_text(&node.id, "")
+                .map(|slug| (slug.to_string(), normalize_for_match(slug))),
+            id: node.id,
+        }
+    }
+}
+
 /// The nodes with every name, summary and id prepared once, so a keystroke prepares only the query.
 #[derive(Debug, Clone)]
 pub struct OntologyIndex {
     kinds: Vec<String>,
-    nodes: Vec<IndexedNode>,
+    nodes: Vec<Arc<IndexedNode>>,
 }
 
 #[derive(Clone, Copy)]
@@ -110,42 +143,34 @@ enum Carrier {
 impl OntologyIndex {
     /// Reads the nodes one at a time, so a caller that makes them as it goes never holds two copies.
     pub fn new(nodes: impl IntoIterator<Item = SearchNode>) -> Self {
-        let mut kinds: Vec<String> = Vec::new();
-        let indexed = nodes
+        let mut kinds = Vec::new();
+        let nodes = nodes
             .into_iter()
-            .map(|node| {
-                let kind = match kinds.iter().position(|kind| *kind == node.kind) {
-                    Some(position) => position,
-                    None => {
-                        kinds.push(node.kind);
-                        kinds.len() - 1
-                    }
-                };
-                let summary = node.summary.filter(|summary| !summary.is_empty());
-                IndexedNode {
-                    names: NodeNames::new(
-                        &node.title,
-                        node.display.as_deref(),
-                        node.display_locales.iter().map(String::as_str),
-                    ),
-                    kind,
-                    project_ids: node.project_ids,
-                    summary_normalized: summary
-                        .as_deref()
-                        .map(normalize_for_match)
-                        .unwrap_or_default(),
-                    summary,
-                    id_normalized: normalize_for_match(&node.id),
-                    id_slug: id_search_text(&node.id, "")
-                        .map(|slug| (slug.to_string(), normalize_for_match(slug))),
-                    id: node.id,
-                }
-            })
+            .map(|node| Arc::new(IndexedNode::new(node, &mut kinds)))
+            .collect();
+        Self { kinds, nodes }
+    }
+
+    /// This index with the runs of `splices` replaced by `added`: only those are prepared, every
+    /// other node is shared with this one.
+    pub(crate) fn spliced(&self, splices: &[Splice], added: Vec<SearchNode>) -> Self {
+        let mut kinds = self.kinds.clone();
+        let added = added
+            .into_iter()
+            .map(|node| Arc::new(IndexedNode::new(node, &mut kinds)))
             .collect();
         Self {
             kinds,
-            nodes: indexed,
+            nodes: spliced(&self.nodes, splices, added),
         }
+    }
+
+    /// How many nodes this index prepared itself, rather than sharing them with `base`.
+    #[cfg(test)]
+    pub(crate) fn prepared_since(&self, base: &Self) -> usize {
+        let held: HashSet<_> = base.nodes.iter().map(Arc::as_ptr).collect();
+        let is_new = |node: &&Arc<IndexedNode>| !held.contains(&Arc::as_ptr(node));
+        self.nodes.iter().filter(is_new).count()
     }
 
     pub fn len(&self) -> usize {
