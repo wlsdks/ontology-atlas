@@ -1,10 +1,16 @@
 import type { DialModel } from "../../dial/dial-shapes";
 import type { OpenedElements } from "../open";
-import { byId } from "../seed";
-import { fannedNames, sideNames } from "./sides";
+import { byId } from "../id-order";
+import { fannedNames, restsBeside, ROW_SIDES, sideNames } from "./sides";
 import type { NameInput, PlacedName } from "./placed-name";
 
-export interface Candidate { id: string; element: boolean; tries: () => PlacedName[][] }
+export interface Candidate {
+  id: string;
+  element: boolean;
+  tries: () => PlacedName[][];
+  /** How many of `tries` a pass that gives every name its row first may take: a resting capability's row sides, else all. */
+  rowSides: number;
+}
 
 export function candidates(input: NameInput, degree: ReadonlyMap<string, number>, scale: number, fan: OpenedElements | null): Candidate[] {
   const { model, layout, tokens } = input;
@@ -24,10 +30,11 @@ export function candidates(input: NameInput, degree: ReadonlyMap<string, number>
   // how connected they are. Radii are compared to the half pixel, the step a reader can see.
   const size = (id: string) => Math.round(input.discRadius(id) * 2);
   const rank = (a: { id: string }, b: { id: string }) => size(b.id) - size(a.id) || (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0) || byId(a.id, b.id);
-  const capCandidate = (c: { id: string; label: string }): Candidate => ({ id: c.id, element: false, tries: () => sideNames(input, c.id, "capability", c.label) });
+  const rowSidesOf = (id: string) => (restsBeside(input, id) ? ROW_SIDES : Infinity);
+  const capCandidate = (c: { id: string; label: string }): Candidate => ({ id: c.id, element: false, tries: () => sideNames(input, c.id, "capability", c.label), rowSides: rowSidesOf(c.id) });
   const showElements = input.elementSpacingPx >= input.tokens.elementNameSpacingPx;
   const elementIds = showElements ? [...model.capabilityOf.keys(), ...model.domains.flatMap((d) => d.directElementIds)].filter((id) => layout.positions.has(id)).sort(byId) : [];
-  const elementCandidate = (id: string): Candidate => ({ id, element: true, tries: () => {
+  const elementCandidate = (id: string): Candidate => ({ id, element: true, rowSides: Infinity, tries: () => {
     const label = input.elementLabel(id);
     const offset = fan?.offsets.get(id);
     return !label ? [] : offset ? fannedNames(input, id, label, offset) : sideNames(input, id, "element", label);
@@ -38,7 +45,7 @@ export function candidates(input: NameInput, degree: ReadonlyMap<string, number>
   const litElements = namesElements ? [...lit!].filter((id) => model.capabilityOf.has(id) || (model.domainOf.has(id) && !model.domainById.has(id) && !model.capabilityById.has(id))).filter((id) => layout.positions.has(id) && (id === input.focusId || standsClear(id))).sort((a, b) => (a === input.focusId ? -1 : b === input.focusId ? 1 : byId(a, b))) : [];
   const rest = caps.filter((c) => !lit?.has(c.id)).sort(rank);
   const orphans = layout.orphanIds.filter((id) => !lit || lit.has(id)).map((id): Candidate => ({
-    id, element: false, tries: () => { const label = input.elementLabel(id); return label ? sideNames(input, id, "capability", label) : []; },
+    id, element: false, rowSides: rowSidesOf(id), tries: () => { const label = input.elementLabel(id); return label ? sideNames(input, id, "capability", label) : []; },
   }));
   const agent = input.agentFocusId;
   const agentCandidate: Candidate[] = agent === null || !layout.positions.has(agent) || model.domainById.has(agent) || agent === model.projectId ? []

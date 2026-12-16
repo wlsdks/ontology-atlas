@@ -22,8 +22,9 @@ meaning to source evidence. Structural health is not accepted meaning.
   Another renderer needs a decision.
 - New work that grows with the vault, a rule the app and agents share, or a
   file access goes in Rust; TypeScript keeps rendering, interaction, UI
-  state, routing and copy. The WebView still parses, lays out and searches
-  until `docs/specs/2026-11-29-app-logic-in-rust.md` moves them; add no new
+  state, routing and copy. The Flat map lays out in Rust; the WebView still
+  parses, searches and lays out the other views until
+  `docs/specs/2026-11-29-app-logic-in-rust.md` moves them; add no new
   TypeScript copy, nor a new graphology use.
 - MCP internals split by responsibility.
 - State is React/URL/in-memory; IndexedDB stores only the vault handle. The

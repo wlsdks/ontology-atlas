@@ -247,12 +247,18 @@ export function admit(
     const s = leaderSegment(n, Math.abs(n.dx) - tokens.nameGapPx, tokens.namePadPx);
     return glyphs.some((b) => segmentCrossesBox(at.x + s.x0 / scale, at.y + s.y0 / scale, at.x + s.x1 / scale, at.y + s.y1 / scale, b));
   });
-  const tryPlace = (cand: Candidate, force: boolean, mayOverprint = force) => {
+  /**
+   * Places `cand`'s name on one of `which` of its sides, in their order: a resting capability's row
+   * sides, the sides past them that slide it half a row, or all. A side `keepsOff` accepts is not free.
+   */
+  const tryPlace = (cand: Candidate, force: boolean, mayOverprint = force, which: "all" | "row" | "slid" = "all", keepsOff: ((at: Point, group: readonly PlacedName[]) => boolean) | null = null) => {
     const at = anchor(cand.id);
     const all = cand.tries();
+    const from = which === "slid" ? cand.rowSides : 0;
+    const own = which === "row" ? all.slice(0, cand.rowSides) : all.slice(from);
     const kept = held?.get(cand.id);
     // A name the step below placed tries that side first, so names do not trade sides and crowd one another out.
-    const tries = kept !== undefined && kept > 0 && kept < all.length ? [all[kept]!, ...all.slice(0, kept), ...all.slice(kept + 1)] : all;
+    const tries = kept !== undefined && kept > from && kept < from + own.length ? [all[kept]!, ...own.filter((group) => group !== all[kept])] : own;
     const lit = polylines.length > 0 && input.lit!.has(cand.id);
     const yields = input.lit !== null && cand.id !== input.focusId && cand.id !== input.agentFocusId;
     const keepsOffTitles = cand.id === selectedId || (cand.element && input.lit !== null);
@@ -273,7 +279,8 @@ export function admit(
     // tested against names there alone.
     const fanned = fan?.offsets.has(cand.id) === true;
     const onWords = (group: readonly PlacedName[]) => fanned ? group.some((n) => words.hitsAtCentre(at, n.box)) : hits(words, at, group);
-    const free = (group: readonly PlacedName[]) => within(group) && !group.some((n) => discs.hits(worldBox(at, n.box, scale))) && !onWords(group) && (!keepsOffTitles || offTitles(at, group, titleGap)) && offRing(group) && leaderClear(group) && offDiscs(group);
+    const free = (group: readonly PlacedName[]) => within(group) && !group.some((n) => discs.hits(worldBox(at, n.box, scale))) && !onWords(group) && (!keepsOffTitles || offTitles(at, group, titleGap)) && offRing(group) && leaderClear(group) && offDiscs(group)
+      && !(keepsOff?.(at, group) ?? false);
     // A fanned name keeps its own row over a resting dot of another capability's; its row is the fan's, laid out for it alone.
     const offStarDots = (group: readonly PlacedName[]) => free(group) && (fanned || !group.some((n) => starDots.hits(worldBox(at, n.box, scale))));
     // A fanned name crossed by a lit line keeps its row and draws on its backing; other names look for a side the line leaves.
@@ -507,15 +514,16 @@ export function admit(
   };
   // The focus wins over every name, then its fan's elements, then capabilities over elements.
   const ahead = (cand: Candidate) => cand.id === input.focusId || !cand.element;
-  // A name the step below showed stays wherever a side is clear of names; with none it goes, and still counts against its star.
-  if (seed) for (const cand of pending) if (seed.ids.has(cand.id)) tryPlace(cand, true, false);
+  // A name the step below showed stays wherever a side is clear of names, its side there first, and on
+  // its row if it stood there; with none it goes, and still counts against its star.
+  if (seed) for (const cand of pending) if (seed.ids.has(cand.id)) tryPlace(cand, true, false, (seed.sides.get(cand.id) ?? 0) < cand.rowSides ? "row" : "all");
   for (const cand of pending) if (!ids.has(cand.id) && cand.id === input.focusId) tryPlace(cand, true);
   // The fan's rows are laid out for its own elements' names, which have no other row: they go next.
   // Top row first, so a name that leaves its row for the next takes room no earlier row needed.
   if (fan) for (const cand of pending.filter((c) => fan.offsets.has(c.id)).sort((a, b) => fan.offsets.get(a.id)!.y - fan.offsets.get(b.id)!.y)) if (!ids.has(cand.id)) tryPlace(cand, true);
   for (const cand of pending) if (!ids.has(cand.id) && input.named.has(cand.id) && ahead(cand)) tryPlace(cand, true);
   if (starDomain !== null) placeStarMembers();
-  if (input.lit !== null) for (const cand of pending) if (!ids.has(cand.id) && !cand.element && input.lit.has(cand.id) && !isStarMember(input, cand.id)) tryPlace(cand, false);
+  if (input.lit !== null) for (const cand of pending) if (!ids.has(cand.id) && !cand.element && input.lit.has(cand.id) && !isStarMember(input, cand.id)) tryPlace(cand, false, false, "row");
   for (const cand of pending) if (!ids.has(cand.id) && input.named.has(cand.id)) tryPlace(cand, true);
   // A folded star is a mass: at rest it names only its most connected few, and a folded orphan group none.
   const folded = (roomKey: string) => crowdShare(layout, roomKey, tokens, lowest, input.growth) < 1;
@@ -538,8 +546,33 @@ export function admit(
     if (ids.has(cand.id) || (ceiling && !ceiling.has(cand.id))) continue;
     const forced = cand.id === input.focusId || cand.id === input.agentFocusId;
     if (!forced && overBudget(cand)) continue;
-    tryPlace(cand, forced);
+    tryPlace(cand, forced, forced, forced ? "all" : "row");
     if (ids.has(cand.id)) countName(cand.id);
+  }
+  // Only then may a resting capability its row left unnamed slide half a row up or down beside its
+  // disc, in rank order, off every row side of a capability ranked above it left unnamed: a slid name
+  // keeps its place as the zoom grows; only the step it slides in is checked against larger rows.
+  const rowsWanted = new Occupancy<Box & { at: Point; name: PlacedName }>(CELL_PX / lowest);
+  const wantsRow = (cand: Candidate) => {
+    const at = anchor(cand.id);
+    for (const group of cand.tries().slice(0, cand.rowSides)) for (const name of group) rowsWanted.add({ ...span(at, name.box), at, name });
+  };
+  const onWantedRow = (at: Point, group: readonly PlacedName[]) => group.some((n) => rowsWanted.some(span(at, n.box), (o) => takesSide(at, [n], o.at, [o.name])));
+  // A folded star's budget goes to its largest capabilities: its slides stop at the first one left unnamed.
+  // O(unnamed capabilities × sides × (cells touched + wanted rows filed there)).
+  const stalled = new Set<string>();
+  for (const cand of pending) {
+    if (ids.has(cand.id) || cand.rowSides === Infinity) continue;
+    const star = starOf(cand.id);
+    const foldedStar = star !== null && folded(star) ? star : null;
+    const maySlide = !(foldedStar !== null && stalled.has(foldedStar)) && !(ceiling && !ceiling.has(cand.id)) && !overBudget(cand);
+    if (maySlide) tryPlace(cand, false, false, "slid", onWantedRow);
+    if (ids.has(cand.id)) {
+      countName(cand.id);
+      continue;
+    }
+    wantsRow(cand);
+    if (foldedStar !== null) stalled.add(foldedStar);
   }
   if (polylines.length > 0) {
     for (const n of names) if (input.lit!.has(n.id) && crossed(anchor(n.id), [n])) n.backed = true;

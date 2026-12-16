@@ -38,7 +38,14 @@ The layout is deterministic: the domain order and positions come from
 the folder's content and the free map's size alone, so a folder draws the same
 picture however fast or in whatever batches its files were read, whichever map
 showed before it, and whether the product font arrived before or after the
-read. ForceAtlas2 places domains around the hub, each
+read. The app's Rust layout (the `map-layout` crate) places them; while it
+works the map drawn before stays on screen, and only a fully placed picture
+replaces it. When an arrangement fails or runs out of time, the map keeps what it
+drew and a notice in the free map offers Arrange again; when the layout gave
+only its seeded placement and nothing was drawn yet, that placement is drawn
+under the notice.
+`/sample` draws positions the same layout wrote ahead of time. ForceAtlas2
+places domains around the hub, each
 sized by the footprint its capabilities and elements need. A second pass places
 each domain's capabilities with partner domains as weak far anchors, so a
 capability leans toward the domains it depends on yet stays nearer its own
@@ -83,7 +90,13 @@ boxes measured whenever the camera measures the panels.
 
 Names are admitted per zoom step without collision: the project, every domain
 block, then capabilities by dependency degree, then element names once
-elements are far enough apart. Zooming in keeps a resting name on the side the
+elements are far enough apart. A resting capability's name tries beside its
+disc, then under and over it; with none clear it slides half a row up or down
+beside the disc, but only once every name has had its own row, and off every row
+side a larger capability still unnamed could take in the step it slides in. A folded
+star slides none of its names past a larger one of its own left unnamed. A
+smaller name whose only row side a slid name covers may wait for a later step.
+Zooming in keeps a resting name on the side the
 step below gave it, and drops it only where no side is clear of another name,
 as when its dot passes under a domain title; it never overprints to stay.
 Names are held apart from one another at both ends of the zoom step and its

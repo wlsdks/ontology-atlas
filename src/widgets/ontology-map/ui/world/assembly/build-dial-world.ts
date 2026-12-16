@@ -14,18 +14,31 @@ import { layoutDial } from "../../../dial/layout";
 import { circularDomainOrder, rememberDialOrder, rememberedDialOrder } from "../../../dial/order";
 import type { DialModel, DialWorld, DialWorldInput } from "../../../dial/dial-shapes";
 import { domainTitleBlocks, hubBlockReachPx } from "../../../flat-graph/names/titles";
-import type { LayoutSteps } from "../../../flat-graph/layout";
-import { buildFlatGraphSceneSteps, flatGraphPins } from "../../../flat-graph/scene";
+import { fromFlatLayoutReply, toFlatLayoutRequest } from "../../../flat-graph/flat-layout-request";
+import { flatGraphPins, flatGraphScene } from "../../../flat-graph/scene";
+import { awaitStep, type LayoutSteps } from "../lifecycle/run-steps-sliced";
 import { labelFontFamily } from "../../../render/labels";
+import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import type { OntologyMapEdge, OntologyMapNode } from "../../OntologyMap";
 
 const DIAL_KINDS: ReadonlySet<string> = new Set(["project", "domain", "capability", "element"]);
 
+/**
+ * The number a request is built with: the app's client renumbers every request it sends
+ * (`flat-layout-client.ts`), and any other source answers the number it is given.
+ */
+const UNNUMBERED = 0;
+
+/**
+ * The dial world of the map's concepts. With graph tokens and a layout source the Flat graph is
+ * laid out by the source, the steps waiting for its reply; without a source it is drawn as the dial.
+ */
 export function* buildDialWorld(
   nodes: readonly OntologyMapNode[],
   edges: readonly OntologyMapEdge[],
   input: DialWorldInput,
-  placeDial: ((model: DialModel) => DialModel) | null): LayoutSteps<DialWorld | null> {
+  placeDial: ((model: DialModel) => DialModel) | null,
+  flatLayoutSource: FlatLayoutSource | null = null): LayoutSteps<DialWorld | null> {
   const treeNodes: TreeInputNode[] = [];
   for (const n of nodes) if (DIAL_KINDS.has(n.kind)) treeNodes.push({ id: n.id, label: n.label, kind: n.kind });
   if (!treeNodes.some((n) => n.kind === "domain")) return null;
@@ -39,7 +52,7 @@ export function* buildDialWorld(
   const built = buildDialModel({ tree, dependencies, flows, elementIds, relates: rollRelatesCapabilityPairs(tree, treeEdges), direct: directRelations(treeEdges) });
   const model = placeDial ? placeDial(built) : built;
   const remember = input.rememberOrder && model.domains.length > 0;
-  if (input.graph) {
+  if (input.graph && flatLayoutSource) {
     yield;
     const paint = input.graph.paint;
     const face = labelFontFamily();
@@ -48,7 +61,11 @@ export function* buildDialWorld(
     yield;
     const compactTitles = domainTitleBlocks(title, "name");
     yield;
-    const scene = yield* buildFlatGraphSceneSteps(model, input.graph.layout, flatGraphPins(model, face), { areaPx: input.graphAreaPx ?? null, titles, compactTitles, capDiscPx: paint.capDiscMaxPx, hubPx: hubBlockReachPx({ model, tokens: paint }) });
+    const frame = { areaPx: input.graphAreaPx ?? null, titles, compactTitles, capDiscPx: paint.capDiscMaxPx, hubPx: hubBlockReachPx({ model, tokens: paint }) };
+    const { order } = circularDomainOrder(model, null);
+    const request = toFlatLayoutRequest(model, order, input.graph.layout, flatGraphPins(model, face), frame, UNNUMBERED);
+    const reply = yield* awaitStep(flatLayoutSource(request));
+    const scene = flatGraphScene(order, input.graph.layout, fromFlatLayoutReply(reply, request));
     if (remember) rememberDialOrder(scene.order);
     const pad = paint.domainNamePx;
     return { model, scene, overviewPadPx: { left: pad, right: pad, top: pad, bottom: pad }, labels: input.labels };

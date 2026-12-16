@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { relatedMessagesCommand } from '../check-rules/i18n.mjs';
+import { LAYOUT_PROGRAM_SWEEP } from '../check-rules/map-layout.mjs';
 import { rules as SECURITY_RULES } from '../check-rules/security.mjs';
 
 import {
@@ -692,6 +693,21 @@ describe('focused check suggestions', () => {
     };
     assert.equal(rustCrateTestRow(['src-tauri/crates/folder/src/lib.rs'], { readManifest }).command, 'cargo test --manifest-path src-tauri/Cargo.toml -p declared-name');
     assert.equal(rustCrateTestRow(['src-tauri/crates/removed/src/lib.rs'], { readManifest }), null, 'a removed crate has nothing to test');
+  });
+
+  it('reruns every Vitest file that lays the map out when a crate the layout program is built from changes', () => {
+    // CI's planner takes the same row from the same rule file, so a Rust-only change runs these locally too.
+    const sweeps = (paths) => commandNames(suggestFocusedChecks(paths)).includes(LAYOUT_PROGRAM_SWEEP);
+    for (const path of [
+      'src-tauri/crates/map-layout/src/cluster.rs',
+      'src-tauri/crates/map-layout/Cargo.toml',
+      'src-tauri/crates/site-data/src/layout.rs',
+    ]) {
+      assert.ok(sweeps([path]), path);
+    }
+    for (const path of ['src-tauri/crates/vault-index/src/lib.rs', 'src-tauri/src/lib.rs', 'src/shared/lib/cn.ts']) {
+      assert.ok(!sweeps([path]), path);
+    }
   });
 
   it('runs the tests of a crate whose Rust names a changed file, as a shared case table', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
-import { buildTopologyWorld } from "../topology-world";
+import { buildTopologyWorld } from "../drained-world.fixture";
 import type { OntologyMapEdge, OntologyMapNode } from "../../OntologyMap";
 import { buildRealmRuntimeData, realmCameraTarget, realmVisibleBounds } from "./topology-realm-runtime";
 import { DENSITY_GATE_THRESHOLD } from "../../../model/layout/density-gate";

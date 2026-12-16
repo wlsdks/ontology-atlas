@@ -199,3 +199,25 @@ export interface FlatGraphPins {
   compactTitles: boolean;
   seeds: ReadonlyMap<string, Point>;
 }
+
+/** The title scales a picture was fitted at, in the area it was fitted to. */
+export interface FittedScales {
+  worldPerPx: number;
+  memberWorldPerPx: number;
+  areaWidthPx: number | undefined;
+  areaHeightPx: number | undefined;
+}
+
+export interface FittedLayout extends FlatGraphLayout {
+  fittedAt?: FittedScales;
+}
+
+/** Pins whose `fittedAt` is set cover every domain, so the rebuild places once at those scales. */
+export interface RememberedPins extends FlatGraphPins {
+  fittedAt?: FittedScales | null;
+}
+
+/** The item holding a domain's elements outside any capability. */
+export function directItemId(domainId: string): string {
+  return `${domainId}::direct`;
+}

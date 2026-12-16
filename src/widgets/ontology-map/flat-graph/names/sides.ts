@@ -53,6 +53,21 @@ export function memberNameReachPx(input: { tokens: Pick<FlatGraphPaintTokens, "n
   return t.nameGapPx + input.measureText(label, font(FONT_WEIGHT.emphasis, t.capNamePx, input.fontFamily));
 }
 
+/** Whether `id`'s name takes the sides a name at rest tries: neither the selection, a name the lit picture asks for, nor an open star's member. */
+export function restsBeside(input: Pick<NameShape, "model" | "openStarId" | "named" | "selected" | "focusId">, id: string): boolean {
+  return !(input.selected && id === input.focusId) && !input.named.has(id) && !isStarMember(input, id);
+}
+
+/** Where a name stands on its disc's row, in the order it tries them. */
+const ROW_PLACES = ["right", "left", "below", "above"] as const;
+
+/**
+ * How many of a resting capability's sides stand on its disc's row. Its sides past them slide its
+ * name half a row up or down beside the disc, which admission tries only once every name has had its
+ * row (`admit`).
+ */
+export const ROW_SIDES = ROW_PLACES.length;
+
 export function sideNames(input: NameShape, id: string, role: "capability" | "element", text: string): PlacedName[][] {
   const { tokens: t, measureText, fontFamily } = input;
   if (input.selected && id === input.focusId) return selectedNames(input, id, role, text);
@@ -69,29 +84,31 @@ export function sideNames(input: NameShape, id: string, role: "capability" | "el
   ];
   const below = x + px / 2;
   const centred = (dy: number): PlacedName[] => [{ id, role, text, font: f, dx: 0, dy, align: "center", box: { minX: -w / 2 - t.namePadPx, maxX: w / 2 + t.namePadPx, minY: dy - half, maxY: dy + half } }];
-  const onRow = [...sides, centred(below), centred(-below)];
-  // At rest a capability tries beside its disc first, then under and over it: a star squeezed by a
-  // small window still names every capability with a side clear, rather than dropping it.
-  if (!input.named.has(id) && !isStarMember(input, id)) return role === "capability" ? onRow : sides;
+  const rowSide = { right: sides[0]!, left: sides[1]!, below: centred(below), above: centred(-below) };
+  const onRow = ROW_PLACES.map((place) => rowSide[place]);
   const rise = px + t.namePadPx * 2;
   const diagonal = (side: 1 | -1, dy: number, leader = true): PlacedName[] => [{
     id, role, text, font: f, dx: side * x, dy, align: side === 1 ? "left" : "right",
     box: { minX: side === 1 ? x - t.namePadPx : -x - w - t.namePadPx, maxX: side === 1 ? x + w + t.namePadPx : -x + t.namePadPx, minY: dy - half, maxY: dy + half },
     ...(leader ? { leader: true } : {}),
   }];
+  // Half a row up or down a name still sits beside its disc, so it needs no leader.
+  const slid = () => [diagonal(1, -rise / 2, false), diagonal(-1, -rise / 2, false), diagonal(1, rise / 2, false), diagonal(-1, rise / 2, false)];
+  // At rest a capability tries beside its disc first, then under and over it, then half a row up or
+  // down beside it: a star squeezed by a small window still names every capability with a side clear,
+  // rather than dropping it.
+  if (restsBeside(input, id)) return role === "capability" ? [...onRow, ...slid()] : sides;
   // Only a selection's far end leaves its row: a pointed-at name must stay under the pointer.
   if (!input.selected || id === input.focusId) return onRow;
   const offRow = [diagonal(1, -rise), diagonal(-1, -rise), diagonal(1, rise), diagonal(-1, rise)];
   if (!isStarMember(input, id)) return [...onRow, ...offRow];
-  // Half a row up or down a name still sits beside its disc, so it needs no leader.
-  const slid = [diagonal(1, -rise / 2, false), diagonal(-1, -rise / 2, false), diagonal(1, rise / 2, false), diagonal(-1, rise / 2, false)];
   // Below or above, a name may also end at its disc's right edge or start at its left edge, out of a neighbour's way.
   const flush = (dy: number, edge: 1 | -1): PlacedName[] => [{
     id, role, text, font: f, dx: edge * r, dy, align: edge === 1 ? "right" : "left",
     box: { minX: edge === 1 ? r - w - t.namePadPx : -r - t.namePadPx, maxX: edge === 1 ? r + t.namePadPx : -r + w + t.namePadPx, minY: dy - half, maxY: dy + half },
   }];
   const alongRow = [flush(below, 1), flush(below, -1), flush(-below, 1), flush(-below, -1)];
-  return [...onRow, ...slid, ...alongRow, ...offRow];
+  return [...onRow, ...slid(), ...alongRow, ...offRow];
 }
 
 /**

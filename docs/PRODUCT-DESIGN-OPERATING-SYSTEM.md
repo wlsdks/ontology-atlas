@@ -153,8 +153,10 @@ The current renderer contract stands:
 
 - `ontology-map` owns canvas-2D rendering, camera, hit testing, and visible
   frame work;
-- Graphology owns graph data and ForceAtlas2 inputs;
-- ForceAtlas2 owns bounded layout work;
+- the Rust `map-layout` crate owns the Flat map's layout, asked once per
+  picture through `open_vault_layout`;
+- Graphology's ForceAtlas2 owns only the bounded relaxation while a concept is
+  dragged;
 - DOM overlays own readable ontology cards, evidence, and MCP handoff.
 
 Sigma.js is retired. `nodeReducer` and `edgeReducer` history is not
