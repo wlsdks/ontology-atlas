@@ -117,9 +117,11 @@ function blockEnd(lines, start, indent, itemsAtIndent) {
   return lines.length;
 }
 
-/** The index after the last structural line in `start..end`, or `start` when there is none. */
-function ownedEnd(lines, start, end) {
-  for (let j = end - 1; j >= start; j -= 1) if (isStructural(lines[j])) return j + 1;
+/** The index after the last line in `start..end` that goes with a key indented `indent` deep. */
+function ownedEnd(lines, start, end, indent) {
+  for (let j = end - 1; j >= start; j -= 1) {
+    if (isStructural(lines[j]) || (lines[j].trim() !== '' && indentationOf(lines[j]) > indent)) return j + 1;
+  }
   return start;
 }
 
@@ -225,7 +227,7 @@ function readEntryAt(lines, i, frontmatter, diagnostics) {
     if (!stray) pushLineWithoutEntry(diagnostics, line, i + 2);
     const end = blockEnd(lines, i + 1, indent, false);
     for (let j = i + 1; j < end; j += 1) pushUnread(diagnostics, lines[j], j + 2, null);
-    return ownedEnd(lines, i + 1, end);
+    return ownedEnd(lines, i + 1, end, indent);
   }
   const { key, value } = entry;
   // Before classifying the value: `definition: |` has the value "|", so this
@@ -238,7 +240,7 @@ function readEntryAt(lines, i, frontmatter, diagnostics) {
       pushGraphArrayDiagnostic(diagnostics, key, i + 2, read.value);
     }
     for (let j = read.next; j < end; j += 1) pushUnread(diagnostics, lines[j], j + 2, key);
-    return ownedEnd(lines, read.next, end);
+    return ownedEnd(lines, read.next, end, indent);
   }
   if (value === '') {
     const lookahead = peekIndentedKind(lines, i + 1, indent);
@@ -247,7 +249,7 @@ function readEntryAt(lines, i, frontmatter, diagnostics) {
       const { items, unread } = readBlockList(lines, i + 1, end);
       assignParsedKey(frontmatter, key, items, diagnostics, i + 2);
       for (const j of unread) pushUnread(diagnostics, lines[j], j + 2, key);
-      return ownedEnd(lines, i + 1, end);
+      return ownedEnd(lines, i + 1, end, indent);
     }
     if (lookahead === 'object') {
       const end = blockEnd(lines, i + 1, indent, false);
@@ -263,12 +265,12 @@ function readEntryAt(lines, i, frontmatter, diagnostics) {
       if (assignParsedKey(frontmatter, key, mapping, diagnostics, i + 2)) {
         pushGraphArrayDiagnostic(diagnostics, key, i + 2, mapping);
       }
-      return ownedEnd(lines, i + 1, end);
+      return ownedEnd(lines, i + 1, end, indent);
     }
     if (assignParsedKey(frontmatter, key, '', diagnostics, i + 2)) {
       pushGraphArrayDiagnostic(diagnostics, key, i + 2, '');
     }
-    return i + 1;
+    return ownedEnd(lines, i + 1, blockEnd(lines, i + 1, indent, false), indent);
   }
   if (value.startsWith('[') && value.endsWith(']')) {
     const items = splitTopLevel(value.slice(1, -1), ',')
@@ -300,7 +302,7 @@ function readEntryAt(lines, i, frontmatter, diagnostics) {
   }
   const end = blockEnd(lines, i + 1, indent, false);
   for (let j = i + 1; j < end; j += 1) pushUnread(diagnostics, lines[j], j + 2, key);
-  return ownedEnd(lines, i + 1, end);
+  return ownedEnd(lines, i + 1, end, indent);
 }
 
 function pushGraphArrayDiagnostic(diagnostics, key, line, value) {

@@ -131,12 +131,16 @@ fn block_end(lines: &[Line<'_>], start: usize, indent: usize, items_at_indent: b
         .unwrap_or(lines.len())
 }
 
-/// The index after the last structural line in `start..end`, or `start` when there is none: the
-/// blank lines and comments after it are not the entry's.
-fn owned_end(lines: &[Line<'_>], start: usize, end: usize) -> usize {
+/// The index after the last line in `start..end` that goes with a key indented `indent` deep: a
+/// structural line, or a comment indented past the key; `start` when there is none. The blank
+/// lines and shallower comments after it are not the entry's.
+fn owned_end(lines: &[Line<'_>], start: usize, end: usize, indent: usize) -> usize {
     (start..end)
         .rev()
-        .find(|&at| is_structural(text_at(lines, at)))
+        .find(|&at| {
+            let text = text_at(lines, at);
+            is_structural(text) || (!trim(text).is_empty() && indentation(text) > indent)
+        })
         .map_or(start, |at| at + 1)
 }
 
@@ -175,7 +179,7 @@ fn read_entry_at(lines: &[Line<'_>], index: usize, block: &mut ReadBlock) -> usi
         }
         let end = block_end(lines, index + 1, indent, false);
         report_unread(lines, index + 1..end, None, &mut block.diagnostics);
-        return owned_end(lines, index + 1, end);
+        return owned_end(lines, index + 1, end, indent);
     };
     let line_number = number(index);
     if let Some(indicator) = BlockIndicator::of(&value) {
@@ -186,7 +190,7 @@ fn read_entry_at(lines: &[Line<'_>], index: usize, block: &mut ReadBlock) -> usi
             indent,
             &indicator,
         );
-        let owned = owned_end(lines, scalar.next, end);
+        let owned = owned_end(lines, scalar.next, end, indent);
         let span = EntryLines::block(index, owned);
         block.finish_entry(
             key.clone(),
@@ -203,7 +207,7 @@ fn read_entry_at(lines: &[Line<'_>], index: usize, block: &mut ReadBlock) -> usi
             Some(Nested::List) => {
                 let end = block_end(lines, index + 1, indent, true);
                 let (items, unread) = read_block_list(lines, index + 1, end);
-                let owned = owned_end(lines, index + 1, end);
+                let owned = owned_end(lines, index + 1, end, indent);
                 let span = EntryLines::block(index, owned);
                 block.finish_entry(key.clone(), Value::List(items), span, line_number, false);
                 for at in unread {
@@ -214,15 +218,17 @@ fn read_entry_at(lines: &[Line<'_>], index: usize, block: &mut ReadBlock) -> usi
             Some(Nested::Mapping) => {
                 let end = block_end(lines, index + 1, indent, false);
                 let members = read_block_mapping(lines, index + 1, end, &mut block.diagnostics);
-                let owned = owned_end(lines, index + 1, end);
+                let owned = owned_end(lines, index + 1, end, indent);
                 let span = EntryLines::block(index, owned);
                 block.finish_entry(key, Value::Map(Box::new(members)), span, line_number, true);
                 owned
             }
             None => {
-                let span = EntryLines::block(index, index + 1);
+                let end = block_end(lines, index + 1, indent, false);
+                let owned = owned_end(lines, index + 1, end, indent);
+                let span = EntryLines::block(index, owned);
                 block.finish_entry(key, Value::Text(String::new()), span, line_number, true);
-                index + 1
+                owned
             }
         };
     }
@@ -248,7 +254,7 @@ fn read_entry_at(lines: &[Line<'_>], index: usize, block: &mut ReadBlock) -> usi
             (scalar, true)
         };
     let end = block_end(lines, index + 1, indent, false);
-    let owned = owned_end(lines, index + 1, end);
+    let owned = owned_end(lines, index + 1, end, indent);
     let span = EntryLines {
         first_line: index,
         next: index + 1,

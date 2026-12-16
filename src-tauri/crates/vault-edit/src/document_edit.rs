@@ -234,6 +234,8 @@ mod tests {
             "---\n  title: T\nkind: k\n  nested: n\ndescription: d\n---\n",
             "---\nkind: capability\n  description: stray\ntitle: T\n---\n",
             "---\ndescription: |\n  one\n  two\ntitle: T\n---\n",
+            "---\ndescription: |\n  Some text.\nlabels:\n  en: Map\n  # ko: later\nkind: k\n---\n",
+            "---\ndescription: |\n  Some text.\nlabels:\n  # later\nkind: k\n---\n",
         ];
         let changes = [
             ("title", Setting::text("New")),
@@ -241,6 +243,7 @@ mod tests {
             ("description", Setting::text("line one\nline two")),
             ("description", Setting::Null),
             ("labels", Setting::texts(["x"])),
+            ("labels", Setting::Null),
         ];
         for file in files {
             for (key, value) in &changes {
