@@ -1,0 +1,90 @@
+use std::fs;
+use std::path::Path;
+
+#[cfg(unix)]
+use agent_file_scan::{HookStatus, ScanStage, SkipReason};
+use serde_json::json;
+
+use super::scan_bound;
+use crate::vault::grants::{EnforcedScope, grant_source_root};
+
+#[cfg(unix)]
+const SECRET: &str = "sk-test-SECRET";
+
+fn put(root: &Path, relative: &str, content: &str) {
+    let path = root.join(relative);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, content).unwrap();
+}
+
+/// A repository holding its ontology in `ontology/`, bound as the project `shop`.
+fn repository(base: &Path) -> (std::path::PathBuf, std::path::PathBuf) {
+    let repo = base.join("repo");
+    let vault = repo.join("ontology");
+    fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
+    let root = repo.to_string_lossy();
+    let id = crate::source_digest(&[b"folder", root.as_bytes()]);
+    let row = json!({"projectSlug":"shop","sourceId":id,"rootPath":root,"kind":"folder","boundAt":"2026-12-17","receipt":{"projectSlug":"shop","sourceId":id,"sourceKind":"folder"}});
+    let sidecar = json!({"contractVersion":1,"bindings":[row]});
+    put(
+        &vault,
+        ".ontology-atlas/project-sources.json",
+        &sidecar.to_string(),
+    );
+    (repo, vault)
+}
+
+#[cfg(unix)]
+#[test]
+fn scans_the_bound_repository_and_keeps_secrets_on_the_disk() {
+    let base = crate::test_folder::TestFolder::canonical("agent-files-scan");
+    let (repo, vault) = repository(&base);
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+    grant_source_root(&repo);
+    put(&repo, "AGENTS.md", "# Guide\n");
+    put(&repo, ".claude/rules/a.md", "---\npaths: src/**\n---\n");
+    put(&repo, ".claude/hooks/guard.sh", "#!/bin/sh\n");
+    put(&repo, ".claude/hooks/.env", SECRET);
+    put(&repo, ".env", SECRET);
+    put(&repo, "README.md", SECRET);
+    put(&repo, "src/index.ts", SECRET);
+    let settings = json!({"env":{"TOKEN":SECRET},"hooks":{"PreToolUse":[{"hooks":[{"command":"bash .claude/hooks/guard.sh"}]}]}});
+    put(&repo, ".claude/settings.json", &settings.to_string());
+    fs::write(repo.join(".claude/rules/b.md"), [0_u8, 1, 2]).unwrap();
+
+    let mut stages = Vec::new();
+    let scan = scan_bound(&vault.to_string_lossy(), "shop", |step| {
+        stages.push(step.stage)
+    })
+    .unwrap();
+
+    let paths: Vec<_> = scan.files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "AGENTS.md",
+            ".claude/settings.json",
+            ".claude/rules/a.md",
+            ".claude/hooks/guard.sh"
+        ]
+    );
+    let reply = serde_json::to_string(&scan).unwrap();
+    assert!(!reply.contains(SECRET), "{reply}");
+    assert_eq!(scan.top_level_folders, ["src"]);
+    assert_eq!(scan.skipped.len(), 1);
+    assert_eq!(scan.skipped[0].path, ".claude/rules/b.md");
+    assert_eq!(scan.skipped[0].reason, SkipReason::NotText);
+    assert_eq!(scan.hook_groups[0].hooks[0].status, HookStatus::Wired);
+    assert_eq!(stages.first(), Some(&ScanStage::Roots));
+    assert_eq!(stages.last(), Some(&ScanStage::Hooks));
+}
+
+#[test]
+fn refuses_a_project_with_no_binding() {
+    let base = crate::test_folder::TestFolder::canonical("agent-files-unbound");
+    let (repo, vault) = repository(&base);
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+    grant_source_root(&repo);
+    let refusal = scan_bound(&vault.to_string_lossy(), "other", |_| {}).unwrap_err();
+    assert_eq!(refusal, "harness-binding-ambiguous");
+}

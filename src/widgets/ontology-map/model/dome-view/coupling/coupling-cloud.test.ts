@@ -38,7 +38,7 @@ function domainOf(nodes: readonly DomeInputNode[]) {
 describe('the Neural coupling cloud', () => {
   it.each([2, 4, 11, 20])('keeps %i clusters in their reach, apart, and clear of the loose group', (domains) => {
     const { nodes, edges } = vault(domains * 18, domains);
-    const model = buildDomeModel(nodes, { arrangement: 'coupling', edges });
+    const model = buildDomeModel(nodes, edges);
     const clusterOf = domainOf(nodes);
     const domainIds = nodes.filter((node) => node.kind === 'domain').map((node) => node.id).sort();
     const members = new Map(domainIds.map((id) => [id, 0]));

@@ -9,7 +9,6 @@ import type { FootprintInk } from "@/shared/lib/map-canvas/footprint-glyph";
 import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
 import type { FootprintPreference } from "@/shared/lib/preferences/footprint-preferences";
 import type { DomeNodeFrame } from "../../model/dome-view/runtime";
-import type { DomeViewKind } from "../../model/dome-view/dome-shapes";
 import type { DomeLightFrame } from "../../render/dome-view/dome-light";
 import type { TierRevealConfig } from "../../model/visibility/tier-visibility";
 import type { CanvasBackgroundVariant } from "../../render/grid";
@@ -131,27 +130,6 @@ export interface FrameDrawParams {
   clusterBarLabels?: ClusterBarLabels | null;
   domeFrame?: ReadonlyMap<string, DomeNodeFrame> | null;
   domeRamp?: number;
-  domeRings?: readonly {
-    kind: DomeViewKind;
-    a: number;
-    points: readonly {
-      wx: number;
-      wy: number;
-      u: number;
-    }[];
-    label?: {
-      wx: number;
-      wy: number;
-    } | null;
-  }[] | null;
-  domeRingAlpha?: number;
-  tierNameBoxes?: readonly {
-    minX: number;
-    maxX: number;
-    minY: number;
-    maxY: number;
-  }[] | null;
-  domeTierRaisedKind?: DomeViewKind | null;
   domeControlFor?: ((edge: WorldEdge) => {
     x: number;
     y: number;

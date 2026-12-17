@@ -29,8 +29,8 @@ pub const SNAPSHOT_CHANGE_VERSION: u8 = SNAPSHOT_FORMAT_VERSION | 0x80;
 
 /// A kind, an empty id and summary, and no names and projects.
 const CONCEPT_BYTES_MIN: usize = 1 + 4 * 4;
-/// A kind, an empty slug and path, and no names.
-const DOCUMENT_BYTES_MIN: usize = 1 + 3 * 4;
+/// A kind, an empty slug, path and summary, and no names and tags.
+const DOCUMENT_BYTES_MIN: usize = 1 + 5 * 4;
 
 /// The revision a change is made of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -11,7 +11,7 @@ const bars = process.env.MAP_PERF_BARS === "1";
 const SCENARIOS = [
   { name: "rest", band: "regions", R: 0, bar: 4.0 },
   { name: "floors", band: "regions", R: 15, bar: 8.3 },
-  { name: "pips", band: "pips", R: 36, bar: 8.3 },
+  { name: "tiles", band: "tiles", R: 36, bar: 8.3 },
   { name: "names", band: "names", R: 56, bar: 8.3 },
 ] as const;
 

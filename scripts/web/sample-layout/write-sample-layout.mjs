@@ -3,7 +3,7 @@
 // carries no layout code and its build needs no Rust:
 //   node scripts/web/sample-layout/write-sample-layout.mjs           writes every locale's file
 //   node scripts/web/sample-layout/write-sample-layout.mjs --check   exits 1 when a file is stale
-// For each locale it builds the request the map sends (`sample-map-graph.ts`, the world build's model
+// For each locale it builds the request the map sends (the graph `pnpm sample:graph` wrote, the world build's model
 // and title blocks, `flat-layout-request.ts`) through Vite, measures the titles as Chromium's canvas
 // does from `site-data measure` in the Pretendard file the site ships, and lays out every frame of
 // `sample-layout-frames.ts` with `site-data layout`. It reads repository files only and writes only the positions files. `--check`
@@ -34,8 +34,7 @@ const DIAL_KINDS = new Set(['project', 'domain', 'capability', 'element']);
 const SAMPLE_LAYOUT_MODULES = Object.freeze({
   frames: '/src/views/sample-map/lib/layout/sample-layout-frames.ts',
   source: '/src/views/sample-map/lib/layout/sample-flat-layout-source.ts',
-  docsVault: '/src/entities/docs-vault/index.ts',
-  graph: '/src/views/sample-map/lib/sample-map-graph.ts',
+  graph: '/src/views/sample-map/lib/graph/sample-graph-file.ts',
   tree: '/src/widgets/ontology-map/model/containment-tree.ts',
   dialModel: '/src/widgets/ontology-map/dial/dial-model.ts',
   order: '/src/widgets/ontology-map/dial/order.ts',
@@ -115,9 +114,7 @@ const keyOf = (text, font) => `${font}\u0000${text}`;
  * Rust sources, this writer and the file format, so it changes whenever the written positions could.
  */
 export async function planSampleLayout(modules, locale, root = ROOT) {
-  const sample = await modules.docsVault.bundledSamples.load('storefront', locale);
-  if (!sample) throw new Error(`the storefront sample did not load for ${locale}; run \`pnpm docs-vault:build\``);
-  const graph = modules.graph.buildSampleMapGraph(modules.docsVault.deriveOntologyFromVault(sample.manifest), locale);
+  const graph = modules.graph.sampleMapGraph(await modules.graph.loadSampleGraph(locale));
   if (graph.nodes.length === 0) throw new Error('samples/storefront holds no concept, so /sample would draw an empty map');
   const model = dialModelOf(modules, graph.nodes, graph.edges);
   const { order } = modules.order.circularDomainOrder(model, null);

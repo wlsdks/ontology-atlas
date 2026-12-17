@@ -3,12 +3,13 @@ import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { FilePlus2, SearchX } from "lucide-react";
 
-import { candidateKey, formatSourceBytes, type SourceCandidate } from "@/entities/docs-vault";
+import { formatSourceBytes } from "@/entities/docs-vault";
+import type { SourceCandidate, SourceDiscoveryReport } from "@/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import { Button, Checkbox, Chip, CloseButton, Dialog, EmptyState } from "@/shared/ui";
 import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
-import type { DiscoveryOutcome } from "../lib/sources/discover-sources";
+import { candidateKey } from "../lib/sources/declined-candidates";
 
 /**
  * Candidates a person approves before anything is copied: blocking, every box unticked. Rows show
@@ -20,7 +21,7 @@ export interface FindDocumentsDialogProps {
   open: boolean;
   onClose: () => void;
   /** Null while the walk is still running. */
-  outcome: DiscoveryOutcome | null;
+  outcome: SourceDiscoveryReport | null;
   /** The walked folders' names, never their paths, for the title and the empty line. */
   folders: string;
   /** Candidates already refused on this machine, and hidden from the list. */

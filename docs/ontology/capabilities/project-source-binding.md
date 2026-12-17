@@ -17,12 +17,12 @@ Binds a project node to the local code folder it describes, and measures how man
 
 ## Includes
 - Connecting, re-measuring, and disconnecting the folder a project speaks about.
-- A missing-path repair in the map opens the exact current concept and safe relative path. Stale, duplicate, missing or foreign targets require remeasurement; copied repair handoffs exclude the absolute source root (`src/features/project-source-binding/model/project-source-repair.ts`, `src/shared/lib/project-source/project-source-receipt.ts`).
+- A missing-path repair in the map opens the exact current concept and safe relative path. Stale, duplicate, missing or foreign targets require remeasurement; copied repair handoffs exclude the absolute source root (`src-tauri/crates/project-source/src/screen_source.rs`).
 - A receipt of how many declared paths resolved, written without the absolute folder path leaving the machine.
 
 ## Evidence
 - `src-tauri/crates/mcp-server/src/tools/writes/connect_project_source.rs` writes a source binding only on `confirm: true`, and `src-tauri/crates/project-source/src/source_bindings.rs` never treats a binding file that does not parse as empty.
-- `src/shared/lib/project-source/project-source-receipt.ts` compares the recorded graph hash, source identity, fingerprint and revision with the current observation.
+- `src-tauri/crates/project-source/src/screen_source.rs` compares the recorded graph hash, source identity, fingerprint and revision with the current observation.
 
 ## Excludes
 - Copying, importing, or mirroring the code into the vault; only the binding is recorded.

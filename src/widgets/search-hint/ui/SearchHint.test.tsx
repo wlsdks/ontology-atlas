@@ -63,17 +63,18 @@ describe("SearchHint", () => {
 
   it("names the map-view picker and describes the current map view in its tooltip", async () => {
     window.localStorage.setItem("atlas.appearance.view3d", "on");
+    window.localStorage.setItem("atlas.appearance.map-arrangement", "coupling");
 
     render(<SearchHint onOpenSearch={vi.fn()} onRelayout={vi.fn()} />);
 
     const picker = screen.getByTestId("topology-view-3d");
-    expect(picker).toHaveAccessibleName("Map view: 3D");
+    expect(picker).toHaveAccessibleName("Map view: Neural");
     fireEvent.focus(picker);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Choose a map view. Current: 3D.");
-    // With 3D on, the chip names the view: the indigo tint alone cannot
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Choose a map view. Current: Neural.");
+    // With Neural on, the chip names the view: the indigo tint alone cannot
     // say which view this is once the labels fade and the choice survives a reload.
-    expect(picker).toHaveTextContent("3D");
-    expect(picker).toHaveAttribute("data-map-view", "3d");
+    expect(picker).toHaveTextContent("Neural");
+    expect(picker).toHaveAttribute("data-map-view", "neural");
   });
 
   it("hands focus back to the map-view chip without its tooltip, which would take the map's next Escape", async () => {

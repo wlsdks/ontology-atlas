@@ -34,8 +34,8 @@ function parseSourceRangeCitation(value: string): string | null {
 }
 
 /**
- * Browser mirror of the MCP persisted-competency evidence extractor. Keep the
- * two implementations pinned with the project-source-connect contract test.
+ * The page's copy of `competency_evidence.rs` (`src-tauri/crates/project-source`); the
+ * project-source-connect contract test pins it.
  */
 export function extractProjectMeaningEvidencePaths(body: unknown): string[] {
   if (typeof body !== "string") return [];

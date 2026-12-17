@@ -22,14 +22,24 @@ fn table() -> (i64, Vec<Value>) {
     (now_ms, cases)
 }
 
+/// The table states the counts; `share_answers.rs` holds the share worked out of them.
+fn without_shares(mut analyses: Value, case: &str) -> Value {
+    for analysis in analyses.as_array_mut().unwrap() {
+        let share = analysis.as_object_mut().unwrap().remove("share").unwrap();
+        assert_eq!(share.is_null(), analysis["abilities"].is_null(), "{case}");
+    }
+    analyses
+}
+
 #[test]
 fn every_case_reads_as_the_table_states() {
     let (now_ms, cases) = table();
     for case in cases {
         let name = case["name"].as_str().unwrap();
         let read = read_analyses(case["text"].as_str().unwrap(), now_ms);
+        let analyses = without_shares(json!(read.analyses), name);
         assert_eq!(
-            json!({ "analyses": read.analyses, "broken": read.broken }),
+            json!({ "analyses": analyses, "broken": read.broken }),
             case["expected"],
             "{name}"
         );
@@ -45,7 +55,7 @@ fn a_case_is_absent_without_a_file_unreadable_without_an_analysis_and_read_with_
     );
     for case in cases {
         let name = case["name"].as_str().unwrap();
-        let state = serde_json::to_value(MapAnalysisRecordState::from_text(
+        let mut state = serde_json::to_value(MapAnalysisRecordState::from_text(
             Some(case["text"].as_str().unwrap()),
             now_ms,
         ))
@@ -56,6 +66,9 @@ fn a_case_is_absent_without_a_file_unreadable_without_an_analysis_and_read_with_
         } else {
             json!({ "kind": "read", "analyses": analyses, "readAtMs": now_ms })
         };
+        if let Some(analyses) = state.get_mut("analyses") {
+            *analyses = without_shares(analyses.take(), name);
+        }
         assert_eq!(state, expected, "{name}");
     }
 }

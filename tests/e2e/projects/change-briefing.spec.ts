@@ -284,7 +284,7 @@ test('starts from a cold native launch and reads source history without opening 
   await installBriefingRuntime(page);
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto('/en/');
-  await page.getByRole('link', { name: new RegExp(`^${en.navRail.changes}`) }).click();
+  await page.getByRole('link', { name: new RegExp(`^${en.gitBriefing.title}`) }).click();
   await expect(page.locator('[data-tabbar=primary]')).toHaveCount(0);
   await expect(page).toHaveURL(/\/changes/);
   await page.getByRole('button', { name: en.gitBriefing.connectRepository, exact: true }).click();

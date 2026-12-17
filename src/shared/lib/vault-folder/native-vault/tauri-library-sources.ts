@@ -1,6 +1,7 @@
 import { Channel } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
+import type { DiscoverySkipReason, SourceDiscoveryReport } from './source-discovery-protocol';
 import { getTauriInvoke } from './tauri-vault-runtime';
 
 /**
@@ -74,14 +75,12 @@ export async function revealTauriSourcesFolder(rootPath: string): Promise<boolea
   return true;
 }
 
-export type TauriSourceSkipReason = 'secretName' | 'licence' | 'notDocument';
-
 export interface TauriDropOffer {
   /** Each `path` is the string to send back; `relativePath` is where it lands under `sources/`. */
   files: { path: string; relativePath: string; size: number }[];
   /** The first thousand skipped files; `skippedCounts` counts every one. */
-  skipped: { relativePath: string; reason: TauriSourceSkipReason }[];
-  skippedCounts: Record<TauriSourceSkipReason, number>;
+  skipped: { relativePath: string; reason: DiscoverySkipReason }[];
+  skippedCounts: Record<DiscoverySkipReason, number>;
   totalBytes: number;
   truncated: boolean;
   /** Dropped folders refused whole because they are, or hold, an open folder. */
@@ -121,40 +120,11 @@ export function subscribeTauriSourceDrop(
   };
 }
 
-export interface TauriSourceDiscoveryRoot {
-  rootPath: string;
-  label: string;
-  skipRelative?: string[];
-  /** The open folder: the only root whose Markdown is offered. */
-  openFolder?: boolean;
-}
-
-interface TauriSourceCandidate {
-  rootPath: string;
-  rootLabel: string;
-  relativePath: string;
-  name: string;
-  extension: string;
-  size: number;
-  mtime: number;
-}
-
-export interface TauriSourceDiscoveryReport {
-  candidates: TauriSourceCandidate[];
-  truncated: boolean;
-  unreadableRoots: string[];
-}
-
 /**
- * Proposes documents from roots a person already granted — **metadata only**. Nothing is
- * opened and nothing is copied; the person picks from the list first.
+ * Proposes documents of the open folder and of its projects' code folders that are not in the folder
+ * yet. Nothing is copied; the person picks from the list first. `label` names the open folder.
  */
-export async function discoverTauriSourceCandidates(
-  roots: readonly TauriSourceDiscoveryRoot[],
-): Promise<TauriSourceDiscoveryReport | null> {
+export async function discoverTauriSourceCandidates(vaultPath: string, label: string): Promise<SourceDiscoveryReport | null> {
   const invoke = getTauriInvoke();
-  if (!invoke) return null;
-  return invoke<TauriSourceDiscoveryReport>('discover_source_candidates', {
-    roots: roots.map((root) => ({ ...root, skipRelative: root.skipRelative ?? [] })),
-  });
+  return invoke ? invoke<SourceDiscoveryReport>('discover_source_candidates', { vaultPath, label }) : null;
 }

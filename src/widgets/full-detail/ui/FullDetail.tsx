@@ -15,10 +15,7 @@ import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { truncateMiddlePath } from "@/shared/lib/concept-display/truncate-middle-path";
 import { stripDuplicateHeading } from "@/shared/lib/vault-document/strip-duplicate-heading";
-import {
-  formatProjectSourceHandoff,
-  type ProjectSourceView,
-} from "@/shared/lib/project-source/project-source-receipt";
+import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-protocol";
 import { CloseButton, controlClass, LastEditSubjectRow, useToast } from "@/shared/ui";
 import {
   NodeExplanationEdit,
@@ -183,7 +180,7 @@ export function FullDetail({
         kind: node.kind,
       });
     return node.kind === "project" && projectSource
-      ? `${nodeChain}\n\n${formatProjectSourceHandoff(projectSource)}`
+      ? `${nodeChain}\n\n${projectSource.handoff}`
       : nodeChain;
   }, [node.agentSlug, node.slug, node.documented, node.kind, step, projectSource]);
 

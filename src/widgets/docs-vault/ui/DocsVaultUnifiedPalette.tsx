@@ -17,7 +17,8 @@ import {
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { docsVaultAddress, type VaultDoc } from '@/entities/docs-vault';
 import { IconButton, LiveAnnouncer, controlClass } from '@/shared/ui';
-import { searchDocs, type DocsSearchMatch } from '../lib/search';
+import type { DocumentMatch } from '../lib/document-rows';
+import { useDocumentRows } from '../lib/use-document-rows';
 import { useVaultTextSearch } from '../lib/use-vault-text-search';
 import type { VaultIndexStatus } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 import { githubBlobUrl } from '../lib/resolve-doc-link';
@@ -44,7 +45,8 @@ interface Props {
   onTagSelect: (tag: string) => void;
   initialQuery?: string;
   getDocAddress?: (slug: string) => AppAddress;
-  getDocContent?: (slug: string) => Promise<string>;
+  /** Whether the open folder's file text can be searched; Rust reads the files. */
+  searchesFileText?: boolean;
 }
 
 // One id rule for the listbox option and the input's aria-activedescendant (WAI-ARIA combobox).
@@ -151,7 +153,7 @@ export function DocsVaultUnifiedPalette({
   onTagSelect,
   initialQuery = '',
   getDocAddress = (slug) => docsVaultAddress({ slug }),
-  getDocContent,
+  searchesFileText = false,
 }: Props) {
   const t = useTranslations('vaultWidgets.palette');
   const locale = useLocale();
@@ -165,7 +167,8 @@ export function DocsVaultUnifiedPalette({
 
   const trimmedQuery = query.trim();
   const docQuery = trimmedQuery.startsWith('>') || trimmedQuery.startsWith('#') ? '' : trimmedQuery;
-  const { bodyIndex, status: indexStatus } = useVaultTextSearch({ query: docQuery, docs, getDocContent });
+  const { hits: textHits, status: indexStatus } = useVaultTextSearch({ query: docQuery, enabled: searchesFileText });
+  const documentMatches = useDocumentRows({ query: docQuery, listed: docs, textHits });
 
   const bySlug = useMemo(() => {
     const m = new Map<string, VaultDoc>();
@@ -357,9 +360,9 @@ export function DocsVaultUnifiedPalette({
       return { rows: out, sections };
     }
 
-    // Mixed mode: documents first, commands as support; the body tier stays below any title hit
-    // (search.ts).
-    const docMatches: DocsSearchMatch[] = searchDocs(trimmed, docs, 15, bodyIndex);
+    // Mixed mode: documents first, commands as support; Rust keeps the body tier below any title
+    // hit (`name_match::document_rank`).
+    const docMatches: DocumentMatch[] = documentMatches;
     const docRows: PaletteRow[] = docMatches.map((m) => {
       // Draw the screen-language name like the map popover; when it differs from the canonical
       // title, the offsets are wrong, so that row drops the emphasis.
@@ -429,8 +432,7 @@ export function DocsVaultUnifiedPalette({
   }, [
     query,
     commands,
-    docs,
-    bodyIndex,
+    documentMatches,
     bySlug,
     pinnedSlugs,
     recentSlugs,

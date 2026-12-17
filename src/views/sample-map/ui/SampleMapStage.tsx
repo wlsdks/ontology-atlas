@@ -4,7 +4,7 @@ import { Button } from '@/shared/ui/controls/button';
 import { WaitStage } from '@/shared/ui/status/wait-stage';
 import type { FlatLayoutSource } from '@/shared/lib/open-vault/flat-layout-client';
 import { adoptBodyLabelFont, bodyLabelFontSettled, OntologyMap } from '@/widgets/ontology-map';
-import type { SampleMapGraph } from '../lib/sample-map-graph';
+import type { SampleMapGraph } from '../lib/graph/sample-graph-file';
 import { useSampleMap } from '../model/use-sample-map';
 import { SampleConceptPanel } from './SampleConceptPanel';
 

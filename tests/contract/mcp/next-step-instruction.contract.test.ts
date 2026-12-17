@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { NEXT_STEP_MAX_CHARS, splitNextStep } from '@/features/vault-agent/model/next-step';
 import { PRODUCT_DISCIPLINE } from '@/features/vault-agent/model/system-prompt';
+import { NEXT_STEP_MAX_CHARS } from '@/shared/lib/llm-connection/agent-turn-protocol';
 
 /**
- * `next-step.ts` lifts the `NEXT:` line verbatim onto a chip, so only the `PRODUCT_DISCIPLINE`
- * instruction shapes it. The cap it quotes is read from the enforcing code and the example is run
- * through the real splitter; no sentence is pinned.
+ * The app's runner (`src-tauri/src/llm/agent_turn/next_step.rs`) lifts the `NEXT:` line onto a chip,
+ * so only the `PRODUCT_DISCIPLINE` instruction shapes it. The cap it quotes is the runner's own, and
+ * the example must fit the chip whole; no sentence is pinned.
  */
 
 /** The paragraph that governs the chip. Isolated so a failure names the right thing. */
@@ -25,18 +25,13 @@ describe('NEXT: instruction requires one sentence a person can send as it is', (
   });
 
   /**
-   * The example is the only part a model copies literally, so it must survive the
-   * real pipeline: the splitter has to recognise it, and the result has to obey
-   * every rule the same paragraph states.
+   * The example is the only part a model copies literally, so it must reach the chip unshortened and
+   * obey every rule the same paragraph states.
    */
   it('the example inside the instruction passes its own rule', () => {
-    const example = /`(NEXT: [^`]+)`/.exec(INSTRUCTION ?? '')?.[1];
-    expect(example, 'the instruction has no NEXT: example').toBeDefined();
-
-    const { nextStep } = splitNextStep(`Some answer.\n\n${example}`);
-    expect(nextStep, 'splitNextStep does not pick up the example').toBeTruthy();
+    const nextStep = /`NEXT: ([^`]+)`/.exec(INSTRUCTION ?? '')?.[1];
+    expect(nextStep, 'the instruction has no NEXT: example').toBeDefined();
     expect(nextStep!.length).toBeLessThanOrEqual(NEXT_STEP_MAX_CHARS);
-    expect(nextStep, 'the example was truncated and got an ellipsis').not.toContain('…');
     expect(nextStep).not.toContain('[[');
     // One sentence: exactly one terminator, and it ends the line.
     expect(nextStep!.replace(/[.?!]$/, '')).not.toMatch(/[.?!]/);

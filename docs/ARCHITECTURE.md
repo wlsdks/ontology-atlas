@@ -159,7 +159,6 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src/widgets/ontology-map/dial/` | The Flat dial hosts the Flat overview, whose full map `flat-graph/` paints through `DialScene.graph`: the dial model and its per-direction domain counts, rings by dependents, order and spatial memory, layout, links and stubs, labels, ledger, placement, fit, picking and the light source; `frame/` turns the world-space scene into pooled marks per frame and paints them. It owns Flat's paint only with no realm, lens, edge (`frame/frame.ts`); otherwise the Flat pass draws on the dial's positions. |
 | `src/widgets/ontology-map/flat-graph/` | The full Flat map as an attention-lit force graph: the layout request built from the model about to be drawn and its reply read back (`flat-layout-request.ts`; the Rust `map-layout` crate places every concept), in-session memory settled once per read, whose pins travel in the next request (`scene.ts`), attention and its crossfade (`attention.ts`), name admission per zoom step (`names.ts`, its parts in `names/`: the sides a name may take, title blocks, lit-line and zoom-step geometry, candidate order and the admission itself), and the frame painter with pooled marks (`frame.ts`, its parts in `frame/`: shared frame state, star placement and pushes, name planning, the plan, paint and probes). The dial's world, picking and probes host it through `DialScene.graph`; scoped realms still use `dial/branches/`. |
 | `src/widgets/organization-map/` | The second canvas-2D painter, for an organization folder's documents only; it imports nothing from `ontology-map/` and lays out nothing. `model/` holds the node outline shared by paint and hit test (`node-shape.ts`, `hit-test.ts`), the basis stroke, placement that never moves a shown node, drag and tug offsets on the shared springs (`node-motion.ts`), focus easing and stub angles, the camera's geometry, title admission and a frame loop that sleeps at rest; `ui/` paints from `--organization-map-*` and wires pointer, wheel, pinch and keys from `shared/lib/map-canvas/`. |
-| `src/widgets/ontology-map/ui/OntologyTreeMap.tsx` | The 3D view, a canvas of its own beside the hex board and outside the flat engine's loop. `model/tree-view/` turns nodes and edges into a preorder tree with bounded fan-out (`tree-model.ts`), places it once per graph (`tree-layout.ts`), fits one scale to the shape the tree sweeps through a turn (`tree-camera.ts`), cuts each frame to a mark budget nearest first (`tree-detail.ts`), and places names (`tree-names.ts`); `tree-view/tree-paint.ts` paints the frame from `tokens/read-tree-tokens.ts`; `ui/tree-view/` owns the pose, input, keyboard and the frame loop, which runs only while something changes. |
 | `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
 | `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. |
 | `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file and process access. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file whatever its `cfg`, so neither an `allow` nor a platform hides one. |
@@ -177,7 +176,7 @@ Atlas has several instruction channels, each with a different runtime boundary:
 | Channel | Instruction owner | Delivery and scope |
 |---|---|---|
 | Vault conversation | `src/features/vault-agent/model/system-prompt.ts` (`buildSystemPrompt`) | `use-vault-agent.ts` passes the assembled text to the provider as `system`; `AgentPromptText` displays that same value. This agent reads the vault and proposes changes for review. |
-| Local wiki Compile | `src/features/vault-agent/model/compile/compile-system-prompt.ts` (`buildCompileSystemPrompt`) | `use-local-compile.ts` supplies the turn-specific system text for source reading and wiki proposals. This is a separate task from ontology construction. |
+| Local wiki Compile | `src-tauri/src/llm/agent_turn/compile/model_text.rs` (`system_prompt`) | The app's Compile turn supplies the turn-specific system text for source reading and wiki proposals. This is a separate task from ontology construction. |
 | ACP coding agent | `src/features/acp-session/model/runtime-wiring/vault-handoff-prompt.ts` (`vaultHandoffPrompt`) | `acp-client.ts` supplies `_meta.systemPrompt.append` on the Claude adapter path. This augments that agent's own instructions; it does not replace them or establish universal ACP support. |
 | External MCP client | `src-tauri/crates/mcp-server/surface/instructions.txt` | The program sends it in the MCP initialization response, as written. The receiving host controls their inclusion and placement in model context. |
 
@@ -233,8 +232,10 @@ failed or timed-out arrangement keeps it and offers Arrange again. The drag
 relaxation stays in TypeScript, on graphology, until the other layouts move.
 Outside the app, the `site-data` program answers the same requests through the
 same entry point and measures title widths from the font the site ships: it
-writes `/sample`'s committed positions (`pnpm sample:layout`), so the website
-runs no layout code, and answers the faked app runtime and the unit tests
+writes `/sample`'s committed graph from `samples/storefront`
+(`pnpm sample:graph`) and its committed positions (`pnpm sample:layout`), so
+that page reads no vault and runs no layout code, and answers the faked app
+runtime and the unit tests
 (`node scripts/packaging/build-site-data.mjs` builds it; the installed app
 never runs it).
 
@@ -295,15 +296,19 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
+| `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |
 | `document-absorption` | rule | library | `src-tauri/crates/document-absorption` |
+| `folder-views` | rule | vault | `src-tauri/crates/folder-views` |
 | `map-analysis-record` | rule | record | `src-tauri/crates/map-analysis-record` |
 | `map-layout` | rule | vault | `src-tauri/crates/map-layout` |
+| `map-model` | rule | vault | `src-tauri/crates/map-model` |
 | `meaning-findings` | rule | connected-source | `src-tauri/crates/meaning-findings` |
 | `name-match` | rule | vault | `src-tauri/crates/name-match` |
 | `ontology-graph` | rule | vault | `src-tauri/crates/ontology-graph` |
+| `open-folder` | rule | vault | `src-tauri/crates/open-folder` |
 | `organization-documents` | rule | organization | `src-tauri/crates/organization-documents` |
 | `project-meaning` | rule | connected-source | `src-tauri/crates/project-meaning` |
 | `project-source` | rule | connected-source | `src-tauri/crates/project-source` |
@@ -541,9 +546,9 @@ over its default limit; `hookEventStep` in `entities/agent-files` is the one hoo
 `useHarnessSetupModel` applies the tool chip, and `HarnessSectionView` draws one section tab: its
 problems block, one table grouped by kind and the selected row's detail with an 8-line excerpt
 and Show all; marks, cause chain and config preview are pure modules in `lib/`.
-It reads files only, through the installed app's read-only harness commands
-(`src-tauri/src/harness_source/`), which serve only the connected repository's allowlisted harness
-files, and a refused read is named instead of drawing a shorter list.
+It reads files only, through the installed app's one read-only scan (`scan_agent_files`: the
+`agent-file-scan` crate over `src-tauri/src/harness_source/`), which reads only the connected
+repository's allowlisted harness files, and a refused read is named instead of drawing a shorter list.
 The retired `/ontology/insights?tab=harness` address replaces itself with
 `/architecture/?view=overview`, keeping the other flags and adding no history entry, and so lands on
 Context. The measured/null availability contract, scanner, join, and write
@@ -653,10 +658,10 @@ desktop-only ability. The canonical roster is the bridge table in
 | Vault absolute path | `src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts` | Returns an object shaped like a folder handle over native commands, and carries the absolute path |
 | Git | `src/shared/lib/git/tauri-git.ts` | Runs Git for the vault's history and snapshots |
 | Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/src/gray_area.rs` | Inspects the bound code root |
-| Harness source read | `src/shared/lib/project-source/tauri-harness-source.ts`, `src-tauri/src/harness_source/` | Reads the dot directories where a harness lives |
+| Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/src/agent_files/`, `src-tauri/src/harness_source/` | Scans the dot directories where a harness lives, in one command |
 | Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts` | Keeps API keys in the OS credential store |
-| LLM calls | `src/shared/lib/llm-connection/tauri-llm.ts`, `src-tauri/src/llm/agent_turn/` | Rust composes the request, writes the audit line, then sends; the agent's turn runs in Rust, and the WebView answers its gates and applies held writes by id |
+| LLM calls | `src/shared/lib/llm-connection/tauri-agent-turn.ts`, `src-tauri/src/llm/agent_turn/` | Rust composes the request, writes the audit line, then sends; the agent's turn and Compile's run in Rust, and the WebView answers its gates and applies held writes by id |
 | In-app agent runtime (ACP) | `src/shared/lib/agent-chat/tauri-acp.ts` | Spawns the agent process |
 | Connector discovery | `src/shared/lib/connectors/tauri-connectors.ts` | Reads the person's own agent config files; adding one by hand also works |
 | Connector secrets | `src/shared/lib/connectors/tauri-connector-secrets.ts` | Keeps a connector token in the keychain |
@@ -837,7 +842,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   folder through both walkers and the derivation, so neither file kind can become a node
   by accident.
 - Local Compile has its own source read, existing-Wiki read and proposal catalogue in
-  `src/features/vault-agent/model/compile/compile-tool-catalog.ts`. Existing Markdown reaches
+  `src-tauri/src/llm/agent_turn/compile/tools.json`, run by the app. Existing Markdown reaches
   the model as untrusted context, with sequential coverage and a current snapshot
   receipt required for replacement. Raw-source reads alone supply citation provenance.
   `use-local-compile.ts` rechecks consented before text and timestamp before handing the
@@ -1105,9 +1110,9 @@ The first run offers only local create/open paths and the workbench rail stays
 hidden until a local manifest, or the first part of one, exists. No page of the
 website reads a folder or a manifest, so this state exists only in the app (and
 in a test browser that installs the faked app runtime). The one bundled map is
-`/sample`, a read-only page of the website (`src/views/sample-map`) that imports
-the Storefront sample the build generates with `pnpm docs-vault:build`; the
-app's route tree has no `/sample`, like `/overview` and `/download`.
+`/sample`, a read-only page of the website (`src/views/sample-map`) that loads
+the graph `pnpm sample:graph` wrote from `samples/storefront`; the app's route
+tree has no `/sample`, like `/overview` and `/download`.
 
 ## Routes
 

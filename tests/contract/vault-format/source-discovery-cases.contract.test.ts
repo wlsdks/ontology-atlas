@@ -4,8 +4,11 @@ import {
   DISCOVERY_MIN_FILE_BYTES,
   discoveryAcceptsDirectory,
   discoveryAcceptsFile,
+  discoveryExtension,
+  discoveryOffersNote,
+  discoveryVaultOwns,
 } from '../../e2e/source-discovery-rules';
-import { discoveryExtension } from '@/entities/docs-vault/lib/library/source-candidate';
+import offered from '../../../src-tauri/src/library/source_discovery/fixtures/offered-sources.json';
 import discoveryCases from '../../fixtures/source-discovery-cases.json';
 
 /** The TypeScript rules judge the shared table as the Rust walk does (`tests.rs` under `src-tauri/src/library/`). */
@@ -99,4 +102,15 @@ describe('the shared discovery table (tests/fixtures/source-discovery-cases.json
       expect(offeredByTheRules(row), row.path).toBe(false);
     }
   });
+});
+
+it('offers from the open folder what the app offers, with nothing brought in yet', () => {
+  const open = Object.entries(offered.open).filter(([path, text]) => {
+    const parts = path.split('/');
+    return parts.slice(0, -1).every((_, at) => discoveryAcceptsDirectory(parts.slice(0, at + 1).join('/')))
+      && !discoveryVaultOwns(path) && discoveryOffersNote(path, text)
+      && discoveryAcceptsFile(parts.at(-1)!) && text.length >= DISCOVERY_MIN_FILE_BYTES;
+  });
+  const recorded = offered.offered.filter((key) => key.startsWith('/open\0')).map((key) => key.slice('/open\0'.length));
+  expect(open.map(([path]) => path).filter((path) => !offered.imported.includes(path)).sort()).toEqual(recorded);
 });

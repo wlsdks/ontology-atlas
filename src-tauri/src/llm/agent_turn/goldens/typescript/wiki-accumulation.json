@@ -5,11 +5,204 @@
     "wiki-receipt-N": "A Wiki read's receipt, minted by `crypto.randomUUID` in production; here the Nth receipt minted in a case, counting from 1 in each case.",
     "$utf16": "A string holding a lone UTF-16 surrogate is written as {\"$utf16\": [code units]}: JSON readers outside JavaScript refuse such a string, and its exact code units are the behaviour."
   },
+  "inputs": {
+    "distractors": [
+      {
+        "slug": "wiki/orchard-00",
+        "title": "Orchard cultivar 0",
+        "raw": "---\ntitle: Orchard cultivar 0\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-0.md]\nstatus: draft\nsummary: Orchard cultivar 0\n---\n\n## Summary\n\nApple cultivar 0 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 0 grows beside pear trees. [[src:sources/orchard-0.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-01",
+        "title": "Orchard cultivar 1",
+        "raw": "---\ntitle: Orchard cultivar 1\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-1.md]\nstatus: draft\nsummary: Orchard cultivar 1\n---\n\n## Summary\n\nApple cultivar 1 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 1 grows beside pear trees. [[src:sources/orchard-1.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-02",
+        "title": "Orchard cultivar 2",
+        "raw": "---\ntitle: Orchard cultivar 2\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-2.md]\nstatus: draft\nsummary: Orchard cultivar 2\n---\n\n## Summary\n\nApple cultivar 2 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 2 grows beside pear trees. [[src:sources/orchard-2.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-03",
+        "title": "Orchard cultivar 3",
+        "raw": "---\ntitle: Orchard cultivar 3\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-3.md]\nstatus: draft\nsummary: Orchard cultivar 3\n---\n\n## Summary\n\nApple cultivar 3 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 3 grows beside pear trees. [[src:sources/orchard-3.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-04",
+        "title": "Orchard cultivar 4",
+        "raw": "---\ntitle: Orchard cultivar 4\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-4.md]\nstatus: draft\nsummary: Orchard cultivar 4\n---\n\n## Summary\n\nApple cultivar 4 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 4 grows beside pear trees. [[src:sources/orchard-4.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-05",
+        "title": "Orchard cultivar 5",
+        "raw": "---\ntitle: Orchard cultivar 5\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-5.md]\nstatus: draft\nsummary: Orchard cultivar 5\n---\n\n## Summary\n\nApple cultivar 5 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 5 grows beside pear trees. [[src:sources/orchard-5.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-06",
+        "title": "Orchard cultivar 6",
+        "raw": "---\ntitle: Orchard cultivar 6\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-6.md]\nstatus: draft\nsummary: Orchard cultivar 6\n---\n\n## Summary\n\nApple cultivar 6 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 6 grows beside pear trees. [[src:sources/orchard-6.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-07",
+        "title": "Orchard cultivar 7",
+        "raw": "---\ntitle: Orchard cultivar 7\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-7.md]\nstatus: draft\nsummary: Orchard cultivar 7\n---\n\n## Summary\n\nApple cultivar 7 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 7 grows beside pear trees. [[src:sources/orchard-7.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-08",
+        "title": "Orchard cultivar 8",
+        "raw": "---\ntitle: Orchard cultivar 8\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-8.md]\nstatus: draft\nsummary: Orchard cultivar 8\n---\n\n## Summary\n\nApple cultivar 8 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 8 grows beside pear trees. [[src:sources/orchard-8.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-09",
+        "title": "Orchard cultivar 9",
+        "raw": "---\ntitle: Orchard cultivar 9\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-9.md]\nstatus: draft\nsummary: Orchard cultivar 9\n---\n\n## Summary\n\nApple cultivar 9 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 9 grows beside pear trees. [[src:sources/orchard-9.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-10",
+        "title": "Orchard cultivar 10",
+        "raw": "---\ntitle: Orchard cultivar 10\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-10.md]\nstatus: draft\nsummary: Orchard cultivar 10\n---\n\n## Summary\n\nApple cultivar 10 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 10 grows beside pear trees. [[src:sources/orchard-10.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-11",
+        "title": "Orchard cultivar 11",
+        "raw": "---\ntitle: Orchard cultivar 11\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-11.md]\nstatus: draft\nsummary: Orchard cultivar 11\n---\n\n## Summary\n\nApple cultivar 11 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 11 grows beside pear trees. [[src:sources/orchard-11.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-12",
+        "title": "Orchard cultivar 12",
+        "raw": "---\ntitle: Orchard cultivar 12\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-12.md]\nstatus: draft\nsummary: Orchard cultivar 12\n---\n\n## Summary\n\nApple cultivar 12 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 12 grows beside pear trees. [[src:sources/orchard-12.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-13",
+        "title": "Orchard cultivar 13",
+        "raw": "---\ntitle: Orchard cultivar 13\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-13.md]\nstatus: draft\nsummary: Orchard cultivar 13\n---\n\n## Summary\n\nApple cultivar 13 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 13 grows beside pear trees. [[src:sources/orchard-13.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-14",
+        "title": "Orchard cultivar 14",
+        "raw": "---\ntitle: Orchard cultivar 14\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-14.md]\nstatus: draft\nsummary: Orchard cultivar 14\n---\n\n## Summary\n\nApple cultivar 14 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 14 grows beside pear trees. [[src:sources/orchard-14.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-15",
+        "title": "Orchard cultivar 15",
+        "raw": "---\ntitle: Orchard cultivar 15\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-15.md]\nstatus: draft\nsummary: Orchard cultivar 15\n---\n\n## Summary\n\nApple cultivar 15 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 15 grows beside pear trees. [[src:sources/orchard-15.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-16",
+        "title": "Orchard cultivar 16",
+        "raw": "---\ntitle: Orchard cultivar 16\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-16.md]\nstatus: draft\nsummary: Orchard cultivar 16\n---\n\n## Summary\n\nApple cultivar 16 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 16 grows beside pear trees. [[src:sources/orchard-16.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-17",
+        "title": "Orchard cultivar 17",
+        "raw": "---\ntitle: Orchard cultivar 17\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-17.md]\nstatus: draft\nsummary: Orchard cultivar 17\n---\n\n## Summary\n\nApple cultivar 17 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 17 grows beside pear trees. [[src:sources/orchard-17.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-18",
+        "title": "Orchard cultivar 18",
+        "raw": "---\ntitle: Orchard cultivar 18\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-18.md]\nstatus: draft\nsummary: Orchard cultivar 18\n---\n\n## Summary\n\nApple cultivar 18 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 18 grows beside pear trees. [[src:sources/orchard-18.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-19",
+        "title": "Orchard cultivar 19",
+        "raw": "---\ntitle: Orchard cultivar 19\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-19.md]\nstatus: draft\nsummary: Orchard cultivar 19\n---\n\n## Summary\n\nApple cultivar 19 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 19 grows beside pear trees. [[src:sources/orchard-19.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-20",
+        "title": "Orchard cultivar 20",
+        "raw": "---\ntitle: Orchard cultivar 20\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-20.md]\nstatus: draft\nsummary: Orchard cultivar 20\n---\n\n## Summary\n\nApple cultivar 20 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 20 grows beside pear trees. [[src:sources/orchard-20.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-21",
+        "title": "Orchard cultivar 21",
+        "raw": "---\ntitle: Orchard cultivar 21\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-21.md]\nstatus: draft\nsummary: Orchard cultivar 21\n---\n\n## Summary\n\nApple cultivar 21 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 21 grows beside pear trees. [[src:sources/orchard-21.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-22",
+        "title": "Orchard cultivar 22",
+        "raw": "---\ntitle: Orchard cultivar 22\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-22.md]\nstatus: draft\nsummary: Orchard cultivar 22\n---\n\n## Summary\n\nApple cultivar 22 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 22 grows beside pear trees. [[src:sources/orchard-22.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-23",
+        "title": "Orchard cultivar 23",
+        "raw": "---\ntitle: Orchard cultivar 23\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-23.md]\nstatus: draft\nsummary: Orchard cultivar 23\n---\n\n## Summary\n\nApple cultivar 23 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 23 grows beside pear trees. [[src:sources/orchard-23.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-24",
+        "title": "Orchard cultivar 24",
+        "raw": "---\ntitle: Orchard cultivar 24\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-24.md]\nstatus: draft\nsummary: Orchard cultivar 24\n---\n\n## Summary\n\nApple cultivar 24 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 24 grows beside pear trees. [[src:sources/orchard-24.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-25",
+        "title": "Orchard cultivar 25",
+        "raw": "---\ntitle: Orchard cultivar 25\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-25.md]\nstatus: draft\nsummary: Orchard cultivar 25\n---\n\n## Summary\n\nApple cultivar 25 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 25 grows beside pear trees. [[src:sources/orchard-25.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-26",
+        "title": "Orchard cultivar 26",
+        "raw": "---\ntitle: Orchard cultivar 26\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-26.md]\nstatus: draft\nsummary: Orchard cultivar 26\n---\n\n## Summary\n\nApple cultivar 26 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 26 grows beside pear trees. [[src:sources/orchard-26.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-27",
+        "title": "Orchard cultivar 27",
+        "raw": "---\ntitle: Orchard cultivar 27\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-27.md]\nstatus: draft\nsummary: Orchard cultivar 27\n---\n\n## Summary\n\nApple cultivar 27 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 27 grows beside pear trees. [[src:sources/orchard-27.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-28",
+        "title": "Orchard cultivar 28",
+        "raw": "---\ntitle: Orchard cultivar 28\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-28.md]\nstatus: draft\nsummary: Orchard cultivar 28\n---\n\n## Summary\n\nApple cultivar 28 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 28 grows beside pear trees. [[src:sources/orchard-28.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-29",
+        "title": "Orchard cultivar 29",
+        "raw": "---\ntitle: Orchard cultivar 29\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-29.md]\nstatus: draft\nsummary: Orchard cultivar 29\n---\n\n## Summary\n\nApple cultivar 29 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 29 grows beside pear trees. [[src:sources/orchard-29.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-30",
+        "title": "Orchard cultivar 30",
+        "raw": "---\ntitle: Orchard cultivar 30\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-30.md]\nstatus: draft\nsummary: Orchard cultivar 30\n---\n\n## Summary\n\nApple cultivar 30 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 30 grows beside pear trees. [[src:sources/orchard-30.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-31",
+        "title": "Orchard cultivar 31",
+        "raw": "---\ntitle: Orchard cultivar 31\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-31.md]\nstatus: draft\nsummary: Orchard cultivar 31\n---\n\n## Summary\n\nApple cultivar 31 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 31 grows beside pear trees. [[src:sources/orchard-31.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-32",
+        "title": "Orchard cultivar 32",
+        "raw": "---\ntitle: Orchard cultivar 32\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-32.md]\nstatus: draft\nsummary: Orchard cultivar 32\n---\n\n## Summary\n\nApple cultivar 32 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 32 grows beside pear trees. [[src:sources/orchard-32.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-33",
+        "title": "Orchard cultivar 33",
+        "raw": "---\ntitle: Orchard cultivar 33\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-33.md]\nstatus: draft\nsummary: Orchard cultivar 33\n---\n\n## Summary\n\nApple cultivar 33 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 33 grows beside pear trees. [[src:sources/orchard-33.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-34",
+        "title": "Orchard cultivar 34",
+        "raw": "---\ntitle: Orchard cultivar 34\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-34.md]\nstatus: draft\nsummary: Orchard cultivar 34\n---\n\n## Summary\n\nApple cultivar 34 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 34 grows beside pear trees. [[src:sources/orchard-34.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      },
+      {
+        "slug": "wiki/orchard-35",
+        "title": "Orchard cultivar 35",
+        "raw": "---\ntitle: Orchard cultivar 35\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/orchard-35.md]\nstatus: draft\nsummary: Orchard cultivar 35\n---\n\n## Summary\n\nApple cultivar 35 grows beside pear trees.\n\n## Facts\n\n- Apple cultivar 35 grows beside pear trees. [[src:sources/orchard-35.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Check fruit ripeness before picking.\n\n## Not in sources\n"
+      }
+    ]
+  },
   "cases": [
     {
       "name": "dated-release",
       "locale": "en",
       "target": "sources/approval.md",
+      "page": {
+        "slug": "wiki/research/release-date",
+        "title": "Release research",
+        "raw": "---\ntitle: Release research\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/release.md]\nstatus: draft\nsummary: Release research\n---\n\n## Summary\n\nThe Zephyr release is planned for September 15.\n\n## Facts\n\n- The Zephyr release is planned for September 15. [[src:sources/release.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Human note: Check the support roster before launch.\n\n## Not in sources\n"
+      },
+      "sources": {
+        "sources/release.md": "# Zephyr launch plan\n\nOn September 1, the Zephyr release was planned for September 15.\n",
+        "sources/approval.md": "# Zephyr release approval\n\nOn September 10, Mira approved moving the Zephyr release to September 22 because review needed another week.\n"
+      },
       "retrieval": {
         "candidates": [
           {
@@ -196,6 +389,15 @@
       "name": "unresolved-retention-ko",
       "locale": "ko",
       "target": "sources/operations.md",
+      "page": {
+        "slug": "wiki/research/audit-retention",
+        "title": "감사로그 연구",
+        "raw": "---\ntitle: 감사로그 연구\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/design.md]\nstatus: draft\nsummary: 감사로그 연구\n---\n\n## Summary\n\n감사로그는 30일 보관한다.\n\n## Facts\n\n- 감사로그는 30일 보관한다. [[src:sources/design.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- 사람 메모: 외부 감사 일정은 지수에게 확인할 것.\n\n## Not in sources\n"
+      },
+      "sources": {
+        "sources/design.md": "# 감사로그 설계\n\n감사로그는 30일 보관한다. 이 문서에는 승인자와 결정일이 없다.\n",
+        "sources/operations.md": "# 감사로그 운영 메모\n\n감사로그의 보관기간은 90일이다. 이 메모에는 승인자와 결정일이 없다.\n"
+      },
       "retrieval": {
         "candidates": [
           {
@@ -379,6 +581,15 @@
       "name": "older-arrives-last",
       "locale": "en",
       "target": "sources/early-budget.md",
+      "page": {
+        "slug": "wiki/research/lumen-budget",
+        "title": "Lumen budget research",
+        "raw": "---\ntitle: Lumen budget research\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/approved-budget.md]\nstatus: draft\nsummary: Lumen budget research\n---\n\n## Summary\n\nLumen has an approved budget of USD 15000.\n\n## Facts\n\n- Lumen has an approved budget of USD 15000. [[src:sources/approved-budget.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Human note: Keep the accessibility review in scope.\n\n## Not in sources\n"
+      },
+      "sources": {
+        "sources/approved-budget.md": "# Lumen budget decision\n\nOn September 9, Ada approved a Lumen budget of USD 15000, replacing the September 1 draft.\n",
+        "sources/early-budget.md": "# Lumen budget draft\n\nThe September 1 draft proposes a Lumen budget of USD 10000. It is not approved.\n"
+      },
       "retrieval": {
         "candidates": [
           {

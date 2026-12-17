@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Which Rust workspace crates run their tests on Linux alone and which on macOS and Windows, as
- * `-p <crate>` arguments for `cargo test`.
+ * `-p <crate>` arguments for `cargo nextest run` and `cargo test`.
  *
  *   node scripts/ci/rust-test-crates.mjs --set=portable    # Linux: crates whose code is the same on every OS
  *   node scripts/ci/rust-test-crates.mjs --set=platform    # macOS and Windows: the app and every other crate

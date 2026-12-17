@@ -1,25 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { buildWikiRetrievalIndex, isWikiPage, sourceNeedsCompile, type LibrarySourceRow, type WikiRetrievalPage } from "@/entities/docs-vault";
+import { isWikiPage, sourceNeedsCompile, type LibrarySourceRow } from "@/entities/docs-vault";
 import { isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
 import { useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
-import { llmChat, llmChatErrorMessage } from "@/shared/lib/llm-connection/tauri-llm";
-import { LOCAL_PROVIDER } from "@/shared/lib/llm-connection/tauri-secrets";
+import type { TurnErrorCode } from "@/shared/lib/llm-connection/agent-turn-protocol";
+import { llmChatErrorMessage } from "@/shared/lib/llm-connection/tauri-llm";
 
-import { runTurn, startTurn } from "../agent-loop";
-import { compileAdapter } from "./compile-adapter";
 import { buildCompileConsentCard, type CompileConsentCard } from "./compile-consent-card";
-import { createCompileExecutor } from "./compile-executor";
-import { buildCompileSystemPrompt } from "./compile-system-prompt";
-import { COMPILE_ROUND_CAP, COMPILE_SOURCES_PER_TURN, COMPILE_TOOLS } from "./compile-tool-catalog";
+import { COMPILE_SOURCES_PER_TURN, READABLE_SOURCE_FORMATS, type CompileTurnEnd } from "./compile-turn-protocol";
+import { runCompileTurn } from "./run-compile-turn";
 import { applyProposal } from "../proposals/proposal-applier";
-import type { SourceReadEntry, SourceReadPort } from "./source-read-port";
-import { classifySourceFormat } from "./source-text";
-import type { AgentTurn, ToolCallRecord } from "../agent-turn";
+import type { ToolCallRecord } from "../turn-view";
 
 /**
  * Compile run by the model on this computer, apart from `use-vault-agent.ts`'s ontology
- * conversation. Writes go only through `applyProposal` from `allow()`.
+ * conversation. The app runs the turn and proposes pages. Writes go only through `applyProposal` from `allow()`.
  */
 
 type LocalCompileStatus = "idle" | "running" | "waiting" | "applying" | "written" | "failed";
@@ -28,7 +23,7 @@ export interface LocalCompileSession {
   status: LocalCompileStatus;
   /** Transient vault identity captured when this compile turn started, never the later current vault. */
   originVaultScope: string | null;
-  turn: AgentTurn | null;
+  turn: { id: string } | null;
   card: CompileConsentCard | null;
   errorMessage: string | null;
   refreshErrorMessage: string | null;
@@ -53,28 +48,17 @@ export interface UseLocalCompileArgs {
   vaultRoot: string | null;
   endpoint: { baseUrl: string; model: string } | null;
   sources: readonly LibrarySourceRow[];
-  wikiPages?: ReadonlyMap<string, WikiRetrievalPage>;
   labels: {
     createFile: (path: string) => string;
     modifyFile: (path: string) => string;
   };
 }
 
-async function hashReadBytes(bytes: ArrayBuffer): Promise<string | null> {
-  // Same measurement and honest null as `use-library-model.ts`: a page that cannot record
-  // what it read is refused rather than written with an empty `source_hash`.
-  if (typeof crypto === "undefined" || !crypto.subtle) return null;
-  try {
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
-    return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  } catch {
-    return null;
-  }
-}
+let turnSeq = 0;
 
 /** Waiting sources this route can open; a PDF is left out, and the shelf points it at a coding agent. */
 export function opensLocally(row: LibrarySourceRow): boolean {
-  return classifySourceFormat(row.format) === "readable";
+  return READABLE_SOURCE_FORMATS.includes(row.format.trim().toLowerCase().replace(/^\./, ""));
 }
 
 export function selectLocalCompileTargets(
@@ -88,14 +72,13 @@ export function useLocalCompile({
   vaultRoot,
   endpoint,
   sources,
-  wikiPages,
   labels,
 }: UseLocalCompileArgs): LocalCompileSession {
-  const vault = useLocalVault("fileHandles", "manifest", "sourceHandles");
+  const vault = useLocalVault("fileHandles", "manifest");
   const vaultSessionScope = useVaultSessionIdentityScope();
   const [status, setStatus] = useState<LocalCompileStatus>("idle");
   const [originVaultScope, setOriginVaultScope] = useState<string | null>(null);
-  const [turn, setTurn] = useState<AgentTurn | null>(null);
+  const [turn, setTurn] = useState<LocalCompileSession["turn"]>(null);
   const [card, setCard] = useState<CompileConsentCard | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [refreshErrorMessage, setRefreshErrorMessage] = useState<string | null>(null);
@@ -111,42 +94,17 @@ export function useLocalCompile({
     [sources, vault.manifest],
   );
 
-  const sourcePort: SourceReadPort = useMemo(() => {
-    const entries: SourceReadEntry[] = sources.map((row) => ({
-      path: row.path,
-      name: row.name,
-      format: row.format,
-      bytes: row.bytes,
-    }));
-    return {
-      sources: entries,
-      async readSourceBytes(path) {
-        const handle = vault.sourceHandles.get(path);
-        if (!handle) return null;
-        return (await handle.getFile()).arrayBuffer();
-      },
-      async hashSource(_path, bytes) {
-        // Whole-file sha256, never the capped slice, or a new page would read stale on landing.
-        return hashReadBytes(bytes);
-      },
-    };
-  }, [sources, vault.sourceHandles]);
-
+  /** The page as it is when Allow is pressed, to compare with what the card showed. */
   const readExistingPage = useCallback(
     async (slug: string) => {
       const handle = vault.fileHandles.get(slug);
-      if (!handle) {
-        if (vault.manifest?.docs.some((candidate) => candidate.slug === slug)) {
-          throw new Error(`Could not open ${slug}.md`);
-        }
-        return null;
-      }
-      // Absence permits create-only; a failed read does not. Both text and timestamp
-      // must describe this snapshot, even when the folder's manifest has not refreshed.
+      if (!handle) return null;
+      // Both text and timestamp must describe this snapshot, even when the folder's manifest has
+      // not refreshed.
       const file = await handle.getFile();
       return { text: await file.text(), mtime: file.lastModified };
     },
-    [vault.fileHandles, vault.manifest],
+    [vault.fileHandles],
   );
 
   const stop = useCallback(() => {
@@ -172,91 +130,51 @@ export function useLocalCompile({
       setWrittenPaths([]);
       setToolActivity(null);
 
-      const wikiIndex = buildWikiRetrievalIndex(vault.manifest?.docs ?? [], wikiPages);
-      const executor = createCompileExecutor({
-        sourcePort,
-        model: endpoint.model,
-        now: () => new Date(),
-        readExistingPage,
-        pageCap: COMPILE_SOURCES_PER_TURN,
-        findRelatedPages: wikiIndex.search,
-        wikiSlugs: vault.manifest?.docs.filter((doc) => isWikiPage(doc) && !isWikiFurnitureSlug(doc.slug)).map((doc) => doc.slug) ?? [],
-      });
       const controller = new AbortController();
       abortRef.current = controller;
 
-      const started = startTurn({
-        text: brief,
-        screenContext: {
-          focusedSlug: null,
-          focusedTitle: null,
-          focusedKind: null,
-          lenses: [],
-          projectTitle: null,
-          visibleNodeCount: 0,
-        },
-      });
-      setTurn(started);
+      turnSeq += 1;
+      setTurn({ id: `compile-${turnSeq}` });
 
       try {
-        const result = await runTurn(
-          {
-            adapter: compileAdapter,
-            tools: COMPILE_TOOLS,
-            roundCap: COMPILE_ROUND_CAP,
-            system: buildCompileSystemPrompt({ model: endpoint.model, targets: turnTargets,
-              reviewPages: [...new Set(sources.filter((row) => turnTargets.includes(row.path)).flatMap((row) => row.reviewPages ?? []))],
-            }),
+        const end = await runCompileTurn({
+          turn: {
+            vaultPath: vaultRoot,
+            baseUrl: endpoint.baseUrl,
             model: endpoint.model,
-            notices: COMPILE_NOTICES,
-            async execute(call) {
-              setToolActivity({
-                id: call.id,
-                name: call.name,
-                args: call.args,
-                phase: "active",
-                outcome: null,
-              });
-              const result = await executor.execute(call);
-              if (!controller.signal.aborted) setToolActivity({
-                id: call.id,
-                name: call.name,
-                args: call.args,
-                phase: "complete",
-                outcome: result.outcome,
-              });
-              return result;
-            },
-            async send({ body, scope, question, model }) {
-              const echo = await llmChat({
-                signal: controller.signal,
-                provider: LOCAL_PROVIDER,
-                vaultPath: vaultRoot,
-                model,
-                question,
-                body,
-                scope,
-                baseUrl: endpoint.baseUrl,
-              });
-              if (!echo) throw new Error('desktop_bridge_unavailable');
-              return echo;
-            },
+            brief,
+            targets: turnTargets,
+            reviewPages: [...new Set(sources.filter((row) => turnTargets.includes(row.path)).flatMap((row) => row.reviewPages ?? []))],
+            sources: sources.map(({ path, format }) => ({ path, format })),
+            pages: (vault.manifest?.docs ?? [])
+              .filter((doc) => isWikiPage(doc) && !isWikiFurnitureSlug(doc.slug))
+              .map(({ slug, title }) => ({ slug, title })),
           },
-          started,
-          { signal: controller.signal, onProgress: (progress) => {
-            if (!controller.signal.aborted) setTurn(progress);
-          } },
-        );
+          signal: controller.signal,
+          onEvent(event) {
+            if (event.kind !== "toolCall" && event.kind !== "toolResult") return;
+            setToolActivity({
+              id: event.callId,
+              name: event.name,
+              args: event.args,
+              phase: event.kind === "toolCall" ? "active" : "complete",
+              outcome: event.kind === "toolCall" ? null : event.outcome,
+            });
+          },
+        });
 
         if (controller.signal.aborted) return;
-        setTurn(result.turn);
-        if (result.turn.status === "failed") {
-          const notices = result.turn.events.filter((event) => event.kind === "notice");
-          setErrorMessage(notices.at(-1)?.text ?? COMPILE_NOTICES.failed);
+        if (!end) throw new Error("desktop_bridge_unavailable");
+        if (end.kind === "cancelled") {
+          setStatus("idle");
+          return;
+        }
+        if (end.kind === "failed") {
+          setErrorMessage(failureMessage(end));
           setStatus("failed");
           return;
         }
-        const built = buildCompileConsentCard(executor.proposals(), {
+        const built = buildCompileConsentCard(end.proposals, {
           // A save point belongs to the surfaces that own Git, as in `use-vault-agent.ts`; the card
           // says none was taken.
           vaultIsGit: false,
@@ -273,7 +191,7 @@ export function useLocalCompile({
         if (abortRef.current === controller) abortRef.current = null;
       }
     },
-    [endpoint, labels, readExistingPage, sourcePort, sources, targets, vault.manifest, vaultRoot, vaultSessionScope, wikiPages],
+    [endpoint, labels, sources, targets, vault.manifest, vaultRoot, vaultSessionScope],
   );
 
   const allow = useCallback(async () => {
@@ -342,19 +260,18 @@ export function useLocalCompile({
   return { status, originVaultScope, turn, card, errorMessage, refreshErrorMessage, writtenPaths, targets, toolActivity, run, allow, dismiss, stop };
 }
 
-/** English: the model may see these as instructions, and `system-prompt.ts` keeps that channel English. */
-const COMPILE_NOTICES = {
-  roundCap: "It ran out of rounds. What it proposed before that is below.",
-  noToolCall: ({ round, cap }: { round: number; cap: number }) =>
-    `It answered at round ${round} of ${cap} without opening a single file.`,
-  aborted: "Stopped.",
-  networkFailed: "The runner could not be reached.",
-  timedOut: "The runner took too long to answer.",
-  rateLimited: "The runner refused another request just now.",
+const COMPILE_FAILURES: Record<TurnErrorCode, string> = {
+  "network-failed": "The runner could not be reached.",
+  "timed-out": "The runner took too long to answer.",
+  "rate-limited": "The runner refused another request just now.",
   rejected: "The runner rejected the request.",
-  auditBlocked: "The audit log could not be written, so nothing was sent.",
-  cloudModel: "This model runs on Ollama's servers, so nothing was sent.",
-  cloudModelUnconfirmed: "The runner did not confirm the model runs on this computer, so nothing was sent.",
-  providerRefused: "The runner refused to answer.",
+  "audit-blocked": "The audit log could not be written, so nothing was sent.",
+  "cloud-model": "This model runs on Ollama's servers, so nothing was sent.",
+  "cloud-model-unconfirmed": "The runner did not confirm the model runs on this computer, so nothing was sent.",
+  "provider-refused": "The runner refused to answer.",
   failed: "The turn failed.",
 };
+
+function failureMessage({ code, detail }: Extract<CompileTurnEnd, { kind: "failed" }>): string {
+  return detail === null ? COMPILE_FAILURES[code] : `${COMPILE_FAILURES[code]} (${detail})`;
+}

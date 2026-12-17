@@ -6,21 +6,10 @@ import { describe, it } from 'node:test';
 
 import { formatSampleLayoutFile, isSampleLayoutStale, planSampleLayout } from './write-sample-layout.mjs';
 
-/** The modules `planSampleLayout` reads, holding a sample whose graph is `graph`. */
-function modulesHolding(sample, graph) {
-  return {
-    docsVault: { bundledSamples: { load: async () => sample }, deriveOntologyFromVault: () => ({}) },
-    graph: { buildSampleMapGraph: () => graph },
-  };
-}
-
 describe('planning the /sample positions', () => {
   it('refuses a sample with no concept, which would draw an empty map', async () => {
-    await assert.rejects(planSampleLayout(modulesHolding({ manifest: {} }, { nodes: [], edges: [] }), 'en'), /holds no concept/);
-  });
-
-  it('refuses a sample that did not load, naming the command that builds it', async () => {
-    await assert.rejects(planSampleLayout(modulesHolding(null, null), 'ko'), /pnpm docs-vault:build/);
+    const graph = { loadSampleGraph: async () => ({}), sampleMapGraph: () => ({ nodes: [], edges: [] }) };
+    await assert.rejects(planSampleLayout({ graph }, 'en'), /holds no concept/);
   });
 });
 

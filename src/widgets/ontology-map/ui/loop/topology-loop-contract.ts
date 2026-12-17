@@ -6,7 +6,6 @@ import type {
 import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
 import type { FootprintPreference } from "@/shared/lib/preferences/footprint-preferences";
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
-import type { MapArrangement } from "@/shared/lib/preferences/map-view-preferences";
 import type { RefObject } from "react";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import type { DialFrameSummary } from "../../dial/frame/frame";
@@ -14,7 +13,6 @@ import type { DialEvidence, DialLabels, DialMemory } from "../../dial/dial-shape
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
 import type { NeuralImpact } from "../../model/dome-view/neural/neural-impact";
 import type { SelectionSource } from "../../model/camera/flat-selection-camera";
-import { type TierNameAnchor } from "../../model/dome-view/strata/tier-names";
 import { type TierRevealConfig, type ZoomTier } from "../../model/visibility/tier-visibility";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
 import type { HoverAvoidRect } from "../input/topology-pointer-types";
@@ -88,13 +86,6 @@ export interface UseTopologyLoopArgs {
    * the canvas instead of restating the zoom tier's rule.
    */
   onDrawnCountChange?: (drawn: number) => void;
-  /**
-   * Where each Strata tier name stands this frame, beside its plane's rim, in canvas
-   * CSS px (`model/dome-view/strata/tier-names.ts`). Emitted only when a name moved by more than half a
-   * pixel, so an idle frame does not re-render the overlay, and `null` whenever the
-   * arrangement is not Strata or its rings are not up yet.
-   */
-  onDomeTierAnchorsChange?: (anchors: readonly TierNameAnchor[] | null) => void;
 
   /**
    * The semantic-zoom altitude tier changed (spine → circuit → element). Fires
@@ -206,12 +197,10 @@ export interface UseTopologyLoopArgs {
    */
   canvasBackground?: CanvasBackground;
   /**
-   * Opt-in 3D view: lit Strata or the relation-driven Neural cloud (`model/dome-view/`). Draw, hit
-   * testing, DOM anchors and the inspection hook read the same frame map. Omitted keeps 2D.
+   * Opt-in Neural view: the relation-driven cloud (`model/dome-view/`). Draw, hit testing, DOM
+   * anchors and the inspection hook read the same frame map. Omitted keeps 2D.
    */
   view3d?: boolean;
-  /** Which 3D structure is drawn — Strata or the coupling (Neural) cloud. */
-  mapArrangement?: MapArrangement;
   /**
    * Node id to evidence state from `shared/lib/git/evidence-states.ts`. Absent id is unknown; null means
    * nothing was measured. It decides how much each node emits.
@@ -219,7 +208,6 @@ export interface UseTopologyLoopArgs {
   domeEvidence?: ReadonlyMap<string, "current" | "stale" | "unknown"> | null;
   /** The words Neural paints on its canvas. */
   neuralLabels?: NeuralLabels | null;
-  onHiddenDependenciesChange?: (count: number) => void;
   /** 3D reframe input: is the detail panel covering the viewport (`OntologyMap` JSDoc). */
   detailPanelVisible?: boolean;
   /** Footprint appearance settings. Omitted or `null` draws no footprints. */

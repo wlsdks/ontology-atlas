@@ -10,15 +10,15 @@ import {
   countDeskReadablePages,
   countDeskWikiPages,
   deskBriefEvidence,
+  deskPageBits,
   deskSearchPrefixes,
-  planDeskSourceReads,
   questionDeskListingVersion,
-  searchDesk,
   type DeskCitation,
   type DeskClaim,
   type LibraryPageFacts,
 } from '@/features/library';
-import type { SourceUnit } from '@/shared/lib/library/source-text-client';
+import { useOntologyInsight, useOpenVaultRevisionState, type OpenVaultRevision } from '@/features/vault-ontology';
+import type { DeskProgress } from '@/shared/lib/open-vault/open-vault-protocol';
 import type { VectorFound } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { Button, Chip } from '@/shared/ui';
@@ -26,7 +26,7 @@ import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { EXIT_TRANSITION, MOTION, OVERLAY_RISE, OVERLAY_SETTLED } from '@/shared/motion';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
-import { readSourcesUnits } from '../../lib/sources/read-sources-units';
+import { askQuestionDesk } from '../../lib/questions/ask-question-desk';
 import { DeskCoverageInfo } from './desk/DeskCoverageInfo';
 import { DeskEntry } from './desk/DeskEntry';
 import { DeskJevConsent, useDeskJev } from './desk/DeskJev';
@@ -62,6 +62,9 @@ interface DeskMeaningAnswer {
   /** Passages left out because their file changed, by the app or by the desk's own read. */
   staleDropped: number;
 }
+
+/** How long a question waits for Rust to hold the folder's revision, as long as search by meaning may take. */
+const REVISION_WAIT_MS = 10_000;
 
 /** What the slot under the field holds: the person's own trail, or a search's results. */
 const ENTRY = { slot: 'entry' } as const;
@@ -119,25 +122,55 @@ export function LibraryQuestionDesk({
   const [readCount, setReadCount] = useState(0);
   const [expandedFor, setExpandedFor] = useState<number | null>(null);
   const searchId = useRef(0);
-  const sourceUnitsByStamp = useRef(new Map<string, SourceUnit[]>());
   const questionField = useRef<HTMLInputElement>(null);
   const jev = useDeskJev({ pageFacts, sources, hashes, vaultRoot, vaultScope });
   const meaningSearch = useVectorSearch(vaultRoot, docs.length, visible);
   // The trail waits for the line above it, whose box would otherwise push it down once drawn.
   const lineSettled = useVectorStatusArrived(vaultRoot);
+  const revisionState = useOpenVaultRevisionState(useOntologyInsight().insight);
+  const revisionNow = useLatestRef(revisionState);
+  const revisionArrived = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    revisionArrived.current?.();
+  }, [revisionState]);
 
   useEffect(() => () => { searchId.current += 1; }, []);
 
   // Both read every page and source: worked out when the listing changes, not on each render.
   const listingVersion = useMemo(() => questionDeskListingVersion(docs, sources), [docs, sources]);
   const readablePages = useMemo(() => countDeskReadablePages(docs, pageFacts), [docs, pageFacts]);
-  const claimsBySlug = useMemo(() => new Map([...pageFacts].map(([slug, facts]) => [slug, facts.claims] as const)), [pageFacts]);
   const listedSources = useMemo(() => new Set(sources.map((source) => source.path)), [sources]);
   const fresh = result !== null && result.listingVersion === listingVersion
     && result.readPages === readablePages;
   const outdated = result !== null && !fresh;
   const slot = useDeskSwap(result ? RESULTS : ENTRY, reducedMotion);
 
+  /*
+   * The revision Rust holds for the folder, waited for while it is on its way and sent once more if
+   * refused; `null` once the question changed or none came within the time a question may take.
+   */
+  const heldRevision = async (id: number): Promise<OpenVaultRevision | null> => {
+    const deadline = performance.now() + REVISION_WAIT_MS;
+    let resent = false;
+    while (id === searchId.current) {
+      const state = revisionNow.current;
+      if (state.status === 'acknowledged') return state.revision;
+      if (state.status === 'refused') {
+        if (resent) return null;
+        resent = true;
+        state.resendSnapshot();
+      }
+      const left = deadline - performance.now();
+      if (left <= 0) return null;
+      await new Promise<void>((resolve) => {
+        revisionArrived.current = resolve;
+        setTimeout(resolve, left);
+      });
+    }
+    return null;
+  };
+
+  const askAgainAfterUpdate = useRef<(id: number) => void>(() => undefined);
   const search = async (again = false) => {
     const asked = question.trim();
     if (!asked || reading || jev.sending) return;
@@ -146,58 +179,43 @@ export function LibraryQuestionDesk({
     setReading(true);
     setReadCount(0);
     const searchedVersion = listingVersion;
-    const plan = planDeskSourceReads(sources);
-    const stamp = (source: LibrarySourceRow) => JSON.stringify([vaultScope, source.path, source.mtime, source.bytes]);
-    const currentStamps = new Set(plan.map(stamp));
-    for (const key of sourceUnitsByStamp.current.keys()) if (!currentStamps.has(key)) sourceUnitsByStamp.current.delete(key);
-    /* The units this search read, which also give the sentences of passages found by meaning. */
-    const unitsByPath = new Map<string, readonly SourceUnit[]>();
-    let unreadableSources = 0;
-    let changedSources = 0;
-    /* Asked beside the word search; the list waits for both, and the app ends a question at 10 s. */
+    /* Asked beside Rust's read; the list waits for both, and the app ends a question at 10 s. */
     const askedByMeaning = meaningSearch.ask(asked, deskSearchPrefixes([
       ...docs.filter((doc) => doc.slug.startsWith('wiki/')).map((doc) => `${doc.slug}.md`),
       ...sources.map((source) => source.path),
     ]));
     try {
-      const uncached: LibrarySourceRow[] = [];
-      for (const source of plan) {
-        const cached = sourceUnitsByStamp.current.get(stamp(source));
-        if (!cached) uncached.push(source);
-        else if (cached.length === 0) unreadableSources += 1;
-        else unitsByPath.set(source.path, cached);
-      }
-      setReadCount(plan.length - uncached.length);
-      await readSourcesUnits({
+      const revision = vaultRoot === null ? null : await heldRevision(id);
+      if (revision === null || vaultRoot === null || id !== searchId.current) return;
+      const desk = {
         rootPath: vaultRoot,
-        sources: uncached,
-        wanted: () => id === searchId.current,
-        onRead: (source, read) => {
-          if (read && read.mtimeMs !== source.mtime) {
-            changedSources += 1;
-          } else {
-            if (read) sourceUnitsByStamp.current.set(stamp(source), read.units);
-            if (read?.units.length) unitsByPath.set(source.path, read.units);
-            else unreadableSources += 1;
-          }
-          setReadCount((count) => count + 1);
-        },
-      });
-      const found = askedByMeaning ? await askedByMeaning : null;
+        ...deskPageBits(revision.documents, docs, pageFacts),
+        sources: sources.map(({ path, bytes, mtime }) => ({ path, bytes, mtime })),
+      };
+      const onProgress = ({ read }: DeskProgress) => {
+        if (id === searchId.current) setReadCount(read);
+      };
+      /* Rust reads the pages and sources while meaning searches, then asks over what it kept. */
+      const [found] = await Promise.all([
+        askedByMeaning ?? null,
+        askQuestionDesk(revision, desk, onProgress).catch(() => null),
+      ]);
       if (id !== searchId.current) return;
-      const searched = searchDesk({
-        question: asked, docs, claimsBySlug, searchedSources: new Set(plan.map((source) => source.path)),
-        sourceUnitsByPath: unitsByPath, meaningHits: found?.state === 'ok' ? found.hits : null,
-      });
+      const meaningHits = found?.state === 'ok'
+        ? { meaning: found.hits.map(({ path, lineStart, lineEnd, score }) => ({ path, lineStart, lineEnd, score })) }
+        : {};
+      const reply = await askQuestionDesk(revision, { ...desk, question: asked, ...meaningHits }, onProgress);
+      const searched = reply.found;
+      if (id !== searchId.current || !searched) return;
       const { leads, terms } = searched;
       /* A report cost an agent turn: it leaves with the rows it answered, when the new rows arrive. */
       onInvalidateReport();
       setResult({
         question: asked, searchId: id, listingVersion: searchedVersion,
-        leads, terms, reasons: searched.meaningDropped !== null,
-        readPages: searched.readPages, totalPages: searched.totalPages, omittedClaims: searched.omittedClaims,
-        plannedSources: plan.length, totalSources: sources.length, unreadableSources,
-        changedSources, omittedSources: searched.omittedSources,
+        leads, terms, reasons: searched.meaningDropped !== undefined,
+        readPages: searched.readPages, totalPages: countDeskWikiPages(docs), omittedClaims: searched.omittedClaims,
+        plannedSources: reply.plannedSources, totalSources: sources.length, unreadableSources: reply.unreadableSources,
+        changedSources: reply.changedSources, omittedSources: searched.omittedSources,
         meaning: found ? {
           state: found.state, failure: found.failure, filesReady: found.filesReady, filesTotal: found.filesTotal,
           staleDropped: found.staleDropped + (searched.meaningDropped ?? 0),
@@ -206,16 +224,20 @@ export function LibraryQuestionDesk({
       if (!again && leads.length === 0 && found?.state === 'ok' && found.staleDropped > 0 && found.busy) {
         void meaningSearch.afterJob().then(() => askAgainAfterUpdate.current(id));
       }
+    } catch {
+      /* A newer question outdated this one, or Rust could not read the folder: the last list stays. */
     } finally {
       if (id === searchId.current) setReading(false);
     }
   };
 
   /* An empty list that left out passages of changed files is asked once more when their update ends. */
-  const askAgainAfterUpdate = useLatestRef((id: number) => {
-    if (id !== searchId.current || result?.searchId !== id || result.leads.length > 0) return;
-    if (reading || turnRunning || jev.sending || report?.searchId === id) return;
-    void search(true);
+  useEffect(() => {
+    askAgainAfterUpdate.current = (id: number) => {
+      if (id !== searchId.current || result?.searchId !== id || result.leads.length > 0) return;
+      if (reading || turnRunning || jev.sending || report?.searchId === id) return;
+      void search(true);
+    };
   });
 
   /*

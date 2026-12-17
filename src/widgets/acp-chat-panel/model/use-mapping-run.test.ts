@@ -14,13 +14,14 @@ import {
   type MappingRunDriver,
   type MappingSessionPort,
 } from './use-mapping-run';
-import { widestProjectLine } from '@/shared/lib/vault-document/mapping-share';
 
 const FOLDER = '/Users/probe/launch';
 const OTHER = '/Users/probe/atlas';
 const KEY = `mapping:${FOLDER}`;
 
-const one = (uncovered: number, total = 120): MappingFigures => ({ abilitiesUncovered: uncovered, abilitiesTotal: total });
+/** No rule here reads the share, so it never says one. */
+const UNREAD = { mapped: 0, total: 0, percent: 0 };
+const one = (uncovered: number, total = 120): MappingFigures => ({ abilitiesUncovered: uncovered, abilitiesTotal: total, share: UNREAD });
 
 const mapping = () => folderMappingRun(workRuns.read(), FOLDER);
 
@@ -562,17 +563,6 @@ describe('the figures a request ends with', () => {
     await run.end('cancelled');
     expect(run.readProject).not.toHaveBeenCalled();
     expect(folderMappingRun(workRuns.read(), FOLDER)).toMatchObject({ phase: 'stopped', stopReason: 'switched', now: one(96) });
-  });
-});
-
-describe('the project a run reads', () => {
-  it('is the one with the most abilities off the map, never a sum of several', () => {
-    expect(widestProjectLine([
-      { project: 'billing', figures: one(30, 200) },
-      { project: 'empty', figures: null },
-      { project: 'loans', figures: one(90, 150) },
-    ])).toEqual({ project: 'loans', figures: one(90, 150) });
-    expect(widestProjectLine([{ project: 'empty', figures: null }])).toBeNull();
   });
 });
 

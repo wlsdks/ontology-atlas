@@ -1,0 +1,161 @@
+import { useId, useState } from 'react';
+import { useLocale, useTranslations } from 'use-intl';
+import { Check, ChevronDown, ChevronRight } from 'lucide-react';
+import { cn } from '@/shared/lib/cn';
+import { Chip, RowButton } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import type { RecheckRow } from '../../model/recheck';
+import { canMarkStillTrue, rowKey, type TierName, type TriageGroup, type TriageTier } from '../../model/recheck-triage';
+import type { BoardNotice, PressPlace, RecheckBoard, ScopedPress } from '../../model/use-recheck-board';
+import { shortDate, useGroupTitle, useKindLabel, useRowLine } from './recheck-copy';
+import { NoticeLine } from './NoticeLine';
+
+/** Rows a group shows before Show more. */
+const ROWS_SHOWN = 6;
+/** Names a closed group's header previews. */
+const PEEK_NAMES = 3;
+
+const CARD = 'overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]';
+/** Name, plain line capped near 40 characters so the row's action stays near its text, and the action. */
+const ROW_GRID = 'grid grid-cols-[minmax(7.5rem,12.5rem)_minmax(0,40ch)_auto] items-center gap-3';
+
+export const singleScope = (row: RecheckRow) => `row:${rowKey(row)}`;
+
+export interface TierProps {
+  tier: TriageTier;
+  board: RecheckBoard;
+  selectedKey: string | null;
+  onSelect: (row: RecheckRow) => void;
+}
+
+/** One tier: its heading and note, then a card per group, and the cards of groups every row of which was settled here. */
+export function TriageTierSection({ tier, board, selectedKey, onSelect }: TierProps) {
+  const t = useTranslations('changeBriefing.recheck');
+  const headingId = useId();
+  const groupMeta = useGroupMeta();
+  const titleOf = useGroupTitle();
+  const shownKeys = new Set(tier.groups.map((group) => group.key));
+  const settledOnly = Object.entries(board.presses).filter(([, press]) => press.place.tier === tier.tier && !shownKeys.has(press.place.groupKey));
+  if (tier.groups.length === 0 && settledOnly.length === 0) return null;
+  const firstChange = tier.groups.find((group) => group.kind === 'change')?.key;
+  return <section aria-labelledby={headingId} data-testid={`recheck-tier-${tier.tier}`} className="space-y-2">
+    <div className="space-y-1">
+      <h3 id={headingId} className="text-title font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">
+        {t(tier.tier === 'first' ? 'firstHeader' : 'tidyHeader', { count: tier.count })}
+      </h3>
+      <p className="text-label text-[color:var(--color-text-tertiary)]">{t(tier.tier === 'first' ? 'firstNote' : 'tidyNote')}</p>
+    </div>
+    <div className="space-y-2">
+      {tier.groups.map((group) => <GroupCard key={group.key} tier={tier.tier} group={group} board={board} selectedKey={selectedKey} onSelect={onSelect}
+        title={titleOf(group)} meta={groupMeta(group)} defaultOpen={tier.tier === 'first' && (group.kind === 'reason' || group.key === firstChange)} />)}
+      {settledOnly.map(([scope, press]) => <div key={scope} className={CARD}>
+        <DoneLine scope={scope} press={press} board={board} title={scope === press.place.groupKey ? press.place.title : press.names.join(', ')} meta={scope === press.place.groupKey ? press.place.meta : ''} />
+        <NoticeFor notice={board.notices[scope]} />
+      </div>)}
+    </div>
+  </section>;
+}
+
+function useGroupMeta(): (group: TriageGroup) => string {
+  const t = useTranslations('changeBriefing.recheck');
+  const locale = useLocale();
+  const kind = useKindLabel();
+  return (group) => group.kind === 'change' && group.committedAt
+    ? t('causeMeta', { kind: kind(group.type), date: shortDate(locale, new Date(group.committedAt)) })
+    : '';
+}
+
+function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, defaultOpen }: {
+  tier: TierName; group: TriageGroup; board: RecheckBoard; selectedKey: string | null; onSelect: (row: RecheckRow) => void;
+  title: string; meta: string; defaultOpen: boolean;
+}) {
+  const t = useTranslations('changeBriefing.recheck');
+  const tDigest = useTranslations('changeDigest');
+  const rowLine = useRowLine(board.areaOf);
+  const listId = useId();
+  const [open, setOpen] = useState(defaultOpen);
+  const [showAll, setShowAll] = useState(false);
+  const place: PressPlace = { groupKey: group.key, tier, title, meta };
+  const markable = group.rows.filter(canMarkStillTrue);
+  const bulk = tier === 'tidy' && markable.length > 0 && board.canWrite;
+  const presses = Object.entries(board.presses).filter(([, press]) => press.place.groupKey === group.key);
+  const edited = new Set(Object.values(board.notices).flatMap((notice) => (notice.kind === 'edited' ? notice.keys : [])));
+  const rows = showAll ? group.rows : group.rows.slice(0, ROWS_SHOWN);
+  const showsCount = group.kind === 'change' || group.kind === 'gone';
+  return <div data-testid="recheck-group" data-group-kind={group.kind} data-reason={group.reason} className={CARD}>
+    <div className="flex min-h-10 items-center gap-2 pr-3">
+      <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}
+        className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 pl-3 text-left outline-offset-[-2px]">
+        {open ? <ChevronDown size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]" />
+          : <ChevronRight size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]" />}
+        {group.reason === 'raised' ? <span aria-hidden className="size-2 flex-none rounded-full bg-[color:var(--color-status-warning)]" /> : null}
+        <span data-testid="recheck-group-title" className="truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{title}</span>
+        {meta ? <span className="flex-none whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]">{meta}</span> : null}
+        <span className="min-w-0 flex-1 truncate text-right text-label text-[color:var(--color-text-quaternary)]">
+          {open ? null : group.rows.slice(0, PEEK_NAMES).map((row) => row.name).join(', ')}
+        </span>
+        {showsCount ? <span className="flex-none font-mono text-label tabular-nums text-[color:var(--color-text-secondary)]">{group.rows.length}</span> : null}
+      </button>
+      {bulk ? <Chip size="sm" data-testid="recheck-all-still-true" disabled={board.busy.has(group.key)} hoverSurface="lift" hoverInk="strong"
+        onClick={() => board.settle(group.key, markable, place)}>{t('allStillTrue', { count: markable.length })}</Chip> : null}
+    </div>
+    {presses.map(([scope, press]) => <DoneLine key={scope} scope={scope} press={press} board={board} title={scope === group.key ? title : press.names.join(', ')} meta="" />)}
+    {presses.map(([scope]) => <NoticeFor key={scope} notice={board.notices[scope]} />)}
+    {presses.some(([scope]) => scope === group.key) ? null : <NoticeFor notice={board.notices[group.key]} />}
+    {open ? <ul id={listId} className="border-t border-[color:var(--color-border-soft)]">
+      {rows.map((row) => <li key={rowKey(row)} className="border-t border-[color:var(--color-border-soft)] first:border-t-0">
+        <TriageRow row={row} line={rowLine(row)} selected={selectedKey === rowKey(row)} edited={edited.has(rowKey(row))} board={board} place={place} onSelect={onSelect} />
+      </li>)}
+      {!showAll && group.rows.length > ROWS_SHOWN ? <li className="border-t border-[color:var(--color-border-soft)]">
+        <RowButton size="sm" tone="default" hoverInk="strong" className="min-h-8 pl-9 text-label" onClick={() => setShowAll(true)}>
+          {tDigest('more', { count: group.rows.length - ROWS_SHOWN })}
+        </RowButton>
+      </li> : null}
+    </ul> : null}
+  </div>;
+}
+
+function TriageRow({ row, line, selected, edited, board, place, onSelect }: {
+  row: RecheckRow; line: string; selected: boolean; edited: boolean; board: RecheckBoard; place: PressPlace; onSelect: (row: RecheckRow) => void;
+}) {
+  const t = useTranslations('changeBriefing.recheck');
+  const scope = singleScope(row);
+  const markable = canMarkStillTrue(row) && board.canWrite;
+  return <div data-testid="recheck-row" data-reason={row.reason} data-selected={selected || undefined}
+    className={cn('group/row relative pr-3', selected && 'bg-[color:var(--color-indigo-a16)]')}>
+    <div className={cn(ROW_GRID, 'min-h-[2.125rem]')}>
+      <RowButton aria-pressed={selected} hoverSurface="lift" onClick={() => onSelect(row)}
+        className="col-span-2 grid min-h-[2.125rem] grid-cols-subgrid items-center gap-3 pl-9 text-left">
+        <span className="truncate text-body text-[color:var(--color-text-primary)]" title={row.name}>{row.name}</span>
+        <span className="truncate text-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]" title={row.path ?? line}>{line}</span>
+      </RowButton>
+      <span className="justify-self-end">
+        {markable ? <Chip size="sm" data-testid="recheck-still-true" aria-label={t('stillTrueLabel', { concept: row.name })} disabled={board.busy.has(scope)}
+          hoverSurface="lift" hoverInk="strong"
+          className={cn(!selected && 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100')}
+          onClick={() => board.settle(scope, [row], place)}>{t('stillTrue')}</Chip> : null}
+      </span>
+    </div>
+    {edited ? <p className="pb-2 pl-9 text-label text-[color:var(--color-text-secondary)]">{t('skippedEdited')}</p> : null}
+    <NoticeFor notice={board.notices[scope]} />
+  </div>;
+}
+
+/** A press that settled rows here: what it marked, with the Undo that takes it back. */
+function DoneLine({ scope, press, board, title, meta }: { scope: string; press: ScopedPress; board: RecheckBoard; title: string; meta: string }) {
+  const t = useTranslations('changeBriefing.recheck');
+  return <div data-testid="recheck-settled" className="flex min-h-10 items-center gap-2.5 border-t border-[color:var(--color-border-soft)] px-3 first:border-t-0">
+    <span aria-hidden className="flex size-3.5 flex-none items-center justify-center rounded-full bg-[color:var(--color-status-success)] text-[color:var(--color-text-on-accent)]">
+      <Check size={ICON_SIZE.sm - 2} strokeWidth={3} />
+    </span>
+    <span className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">{title}</span>
+    {meta ? <span className="flex-none text-label text-[color:var(--color-text-tertiary)]">{meta}</span> : null}
+    <span className="min-w-0 flex-1 truncate text-right text-label text-[color:var(--color-text-tertiary)]" role="status">{t('settled', { count: press.rows.length })}</span>
+    <Chip size="sm" data-testid="recheck-undo" disabled={board.busy.has(scope)} hoverSurface="lift" hoverInk="strong" onClick={() => board.undo(scope)}>{t('undo')}</Chip>
+  </div>;
+}
+
+function NoticeFor({ notice }: { notice: BoardNotice | undefined }) {
+  if (!notice || notice.kind === 'edited') return null;
+  return <NoticeLine notice={notice} className="px-3 pb-2 pl-9" />;
+}

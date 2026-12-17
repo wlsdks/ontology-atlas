@@ -18,7 +18,6 @@ import { Surface } from '@/shared/ui';
 
 import { useTaskMeaningReview } from '../model/use-task-meaning-review';
 import {
-  mappingShare,
   mayOpenRunRequest,
   useFolderMappingFigures,
   useMappingRun,
@@ -547,7 +546,7 @@ export function AcpChatPanelBody({
     },
     figures: figuresReader,
     request: (figures, part) => {
-      const share = mappingShare(figures);
+      const share = figures?.share;
       const text = share
         ? t('suggest.mapArea.prompt', share)
         : requestWithoutCount(t('suggest.mapArea.prompt', { mapped: 0, total: 0, percent: 0 }));

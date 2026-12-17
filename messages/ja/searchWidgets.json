@@ -174,7 +174,7 @@
       "copyDocUrl": "現在の文書のURLをクリップボードにコピー",
       "tagFilter": "タグチップをクリックしてツリーを絞り込み",
       "modeToggle": "モードの切り替え：そのモードの文書だけを表示",
-      "goTo_changes": "変更へ移動",
+      "goTo_changes": "再確認へ移動",
       "goTo_workStatus": "作業室へ移動",
       "goTo_unknowns": "不明点へ移動",
       "goTo_today": "今日へ移動",
@@ -219,8 +219,12 @@
     "view3dChoice": {
       "flat": "フラット",
       "hex": "ヘックス",
-      "3d": "3D",
       "coupling": "神経網"
+    },
+    "view3dHint": {
+      "flat": "どう作られ、何が何に頼っているか",
+      "hex": "どこがまだコードと合っているか",
+      "coupling": "これを変えると何が揺らぐか"
     },
     "mapViewAriaLabel": "マップの表示",
     "view3dPickerHelp": "マップの表示を選びます。現在：{view}。",

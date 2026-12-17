@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import en from "../../../../../messages/en.json";
 import type { VaultDoc } from "@/entities/docs-vault";
-import { deskPageClaims, deskWordLeads, questionTerms } from "@/features/library/lib/questions/desk-search";
+import type { DeskClaim } from "@/features/library";
+import { askDeskThroughRust } from "@/tests/helpers/question-desk-through-rust";
 import { DocsVaultViewer } from "@/widgets/docs-vault";
 import { claimSentence } from "../../ui/questions/desk/DeskLeadRow";
 import { findClaimBlock } from "./reader-landing";
@@ -20,12 +21,11 @@ const CLAIM_B = "Bravo: the return label is free for members. [[src:sources/retu
 
 /** Renders the page as the reader does, then finds the block a desk row for its "free label" claim marks. */
 async function pressedBlock(raw: string, pick: (lines: number[]) => number = (lines) => lines[0]!) {
-  const { claims } = deskWordLeads({
-    terms: questionTerms("free return label members"),
-    docs: [page],
-    claimsBySlug: new Map([[page.slug, deskPageClaims(raw)]]),
-    sourceUnitsByPath: new Map(),
+  const reply = await askDeskThroughRust([page], { [page.path]: { text: raw, mtimeMs: 1 } }, {
+    stamp: { openId: 1, revision: 1, request: 1 }, rootPath: "/fixture", pages: btoa(String.fromCharCode(1)), sources: [],
+    question: "free return label members",
   });
+  const claims: DeskClaim[] = (reply.found?.leads ?? []).flatMap((lead) => (lead.kind === "claim" ? [lead.claim] : []));
   const line = pick(claims.map((one) => one.line));
   const claim = claims.find((each) => each.line === line)!;
   const { container } = render(

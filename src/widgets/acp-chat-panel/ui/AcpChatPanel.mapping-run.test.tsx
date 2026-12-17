@@ -40,6 +40,11 @@ vi.mock('@/shared/lib/vault-folder/vault-text-reader', () => ({
   createVaultTextReader: () => async (docs: readonly unknown[]) => docs.map(() => (vault.unreadable ? null : projectNote())),
 }));
 
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record', async (original) => ({
+  ...(await original<typeof import('@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record')>()),
+  widestMappedShare: (await import('@/tests/helpers/mapped-share-program')).askWidestMappedShare,
+}));
+
 const GRANTED = { root: { rootPath: '/vault' }, fileHandles: new Map() };
 
 vi.mock('@/entities/vault-session', async (original) => {

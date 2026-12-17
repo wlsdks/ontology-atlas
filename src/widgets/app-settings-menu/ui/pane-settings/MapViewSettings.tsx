@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { armMapLayoutMorph, type MapLayoutView } from '@/shared/lib/map-canvas/map-layout-morph-store';
@@ -7,11 +6,8 @@ import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
 import { SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
 
-/** Every view in segment order. Hex and the 3D tree are listed only while one of them is current. */
-const VIEW_ORDER: readonly MapLayoutView[] = ['flat', 'hex', '3d', 'neural'];
-
-/** The views this row offers, as the map's View menu does; a link or an older stored choice still opens the others. */
-const OFFERED: ReadonlySet<MapLayoutView> = new Set(['flat', 'neural']);
+/** Every view in segment order, the order of the map's View menu. */
+const VIEW_ORDER: readonly MapLayoutView[] = ['flat', 'hex', 'neural'];
 
 /** Moves the map as its own view picker does, so the layout morphs rather than jumps. */
 function chooseMapView(next: MapLayoutView) {
@@ -20,17 +16,13 @@ function chooseMapView(next: MapLayoutView) {
 }
 
 /**
- * The map's view and the Hex relief: the same stored values the map's own controls write. A view
- * no longer offered keeps its segment while this pane stays open once it has been current, so
- * arrowing off Hex can come back; the relief row shows only while Hex is the view.
+ * The map's view and the Hex relief: the same stored values the map's own controls write. The
+ * relief row shows only while Hex is the view.
  */
 export function MapViewSettings() {
   const t = useTranslations('settingsGathered');
   const view = useMapView();
   const relief = useHexRelief();
-  const [kept, setKept] = useState<MapLayoutView | null>(null);
-  if (!OFFERED.has(view) && kept !== view) setKept(view);
-  const views = VIEW_ORDER.filter((choice) => OFFERED.has(choice) || choice === view || choice === kept);
   return (
     <SettingsGroup label={t('mapView.group')} testId="app-settings-map-view-group">
       <SettingsRow
@@ -44,7 +36,7 @@ export function MapViewSettings() {
             value={view}
             onChange={chooseMapView}
             testId="app-settings-map-view"
-            options={views.map((choice) => ({
+            options={VIEW_ORDER.map((choice) => ({
               value: choice,
               label: t(`mapView.viewOption.${choice}`),
               testId: `app-settings-map-view-${choice}`,

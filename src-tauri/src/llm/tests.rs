@@ -28,8 +28,8 @@ fn no_command_here_hands_the_key_back_to_the_webview() {
     assert_eq!(
         signatures.len(),
         9,
-        "only the vault/source connection probes, chat, the agent turn and its gate, and request \
-         prepare/cancel"
+        "only the vault/source connection probes, the source briefing, the agent turn and its \
+         gate, the Compile turn, and request prepare/cancel"
     );
     let allowed = [
         ("fn secret_verify(", "Result<LlmVerifyResult, String>"),
@@ -39,7 +39,7 @@ fn no_command_here_hands_the_key_back_to_the_webview() {
             "Result<SourceModelCapacity, String>",
         ),
         ("fn source_briefing_chat(", "Result<LlmChatEcho, String>"),
-        ("fn llm_chat(", "Result<LlmChatEcho, String>"),
+        ("fn compile_turn(", "Result<CompileTurnEnd, String>"),
         ("fn agent_turn(", "Result<(), String>"),
         ("fn agent_turn_gate(", ") -> bool"),
         ("fn llm_chat_prepare(", "Result<String, String>"),

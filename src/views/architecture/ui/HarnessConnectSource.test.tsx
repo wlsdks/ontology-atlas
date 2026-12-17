@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { noteText, projectSourceProgram } from '@/tests/helpers/project-source-program';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
@@ -30,53 +31,24 @@ const inspection: ProjectSourceInspection = {
   files: ['src/play.ts'],
 };
 
+const VAULT_PATH = '/private/work/music/docs/ontology';
+const vaultHandle = { name: 'music' } as FileSystemDirectoryHandle;
+
 vi.mock('@/features/vault-ontology', () => ({
   useOntologyInsight: () => ({ insight: { nodes }, error: null }),
 }));
 
-/** A folder handle that keeps only the `.ontology-atlas` sidecar files a binding writes. */
-function sidecarOnlyHandle(): FileSystemDirectoryHandle {
-  const files = new Map<string, string>();
-  let sidecarDirectoryExists = false;
-  const missing = () => new DOMException('not found', 'NotFoundError');
-  return {
-    getDirectoryHandle: async (_name: string, options?: { create?: boolean }) => {
-      if (!sidecarDirectoryExists && !options?.create) throw missing();
-      sidecarDirectoryExists = true;
-      return {
-        getFileHandle: async (name: string, fileOptions?: { create?: boolean }) => {
-          if (!files.has(name) && !fileOptions?.create) throw missing();
-          return {
-            getFile: async () => {
-              if (!files.has(name)) throw missing();
-              return { text: async () => files.get(name)! };
-            },
-            createWritable: async () => {
-              let text = '';
-              return { write: async (chunk: string) => { text += chunk; }, close: async () => { files.set(name, text); } };
-            },
-          };
-        },
-      };
-    },
-  } as unknown as FileSystemDirectoryHandle;
-}
-
-function runtime(overrides: Partial<ProjectSourceRuntime>): ProjectSourceRuntime {
-  return {
-    pickRoot: async () => inspection.rootPath,
-    inspect: async () => inspection,
-    rootPathOf: () => null,
-    now: () => '2026-08-02T12:00:00.000Z',
-    restoreFocus: () => {},
-    ...overrides,
-  };
+/** The app's commands over the document above, answered by the Rust the app runs. */
+function runtime(overrides: Partial<ProjectSourceRuntime>, inspect = async (_rootPath: string): Promise<ProjectSourceInspection | null> => inspection): ProjectSourceRuntime {
+  const files = new Map(docs.map((doc) => [doc.path, noteText(doc.frontmatter)]));
+  const { read, propose, measure } = projectSourceProgram({ files, inspect });
+  return { pickRoot: async () => inspection.rootPath, rootPathOf: () => VAULT_PATH, read, propose, measure, restoreFocus: () => {}, ...overrides };
 }
 
 function renderStage(input: { projectSlug: string | null; runtime: ProjectSourceRuntime; onConnected?: () => void }) {
   return render(
     <IntlProvider locale="ko" messages={koMessages}>
-      <HarnessConnectSource vaultHandle={sidecarOnlyHandle()} projectSlug={input.projectSlug} docs={docs} onConnected={input.onConnected ?? (() => {})} runtime={input.runtime} />
+      <HarnessConnectSource vaultHandle={vaultHandle} projectSlug={input.projectSlug} docs={docs} onConnected={input.onConnected ?? (() => {})} runtime={input.runtime} />
     </IntlProvider>,
   );
 }
@@ -85,7 +57,7 @@ describe('the Harness tab with no connected repository', () => {
   it('names the repository that holds the opened folder and connects it in one press', async () => {
     const pickRoot = vi.fn(async () => inspection.rootPath);
     const onConnected = vi.fn();
-    renderStage({ projectSlug: 'music', onConnected, runtime: runtime({ pickRoot, rootPathOf: () => '/private/work/music/docs/ontology' }) });
+    renderStage({ projectSlug: 'music', onConnected, runtime: runtime({ pickRoot }) });
 
     const connect = await screen.findByTestId('harness-connect-found');
     expect(connect).toHaveTextContent('music');
@@ -98,7 +70,7 @@ describe('the Harness tab with no connected repository', () => {
   it('opens the folder picker in place when no repository holds the opened folder', async () => {
     const pickRoot = vi.fn(async () => inspection.rootPath);
     const onConnected = vi.fn();
-    renderStage({ projectSlug: 'music', onConnected, runtime: runtime({ pickRoot }) });
+    renderStage({ projectSlug: 'music', onConnected, runtime: runtime({ pickRoot }, async (rootPath) => (rootPath === VAULT_PATH ? { ...inspection, rootPath, kind: 'folder' } : inspection)) });
 
     const pick = await screen.findByTestId('harness-connect-pick');
     await waitFor(() => expect(pick).toBeEnabled());
@@ -112,7 +84,7 @@ describe('the Harness tab with no connected repository', () => {
   it('says so and keeps both ways open when the folder cannot be measured', async () => {
     const inspect = vi.fn(async (rootPath: string) => (rootPath === inspection.rootPath ? null : inspection));
     const onConnected = vi.fn();
-    renderStage({ projectSlug: 'music', onConnected, runtime: runtime({ inspect, rootPathOf: () => '/private/work/music/docs/ontology' }) });
+    renderStage({ projectSlug: 'music', onConnected, runtime: runtime({}, inspect) });
 
     fireEvent.click(await screen.findByTestId('harness-connect-found'));
 

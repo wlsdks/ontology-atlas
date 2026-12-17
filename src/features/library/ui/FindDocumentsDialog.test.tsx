@@ -3,7 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
 import messages from '../../../../messages/en.json';
-import type { SourceCandidate } from '@/entities/docs-vault';
+import type { SourceCandidate } from '@/shared/lib/vault-folder/native-vault/source-discovery-protocol';
 import { FindDocumentsDialog, type FindDocumentsDialogProps } from './FindDocumentsDialog';
 
 const candidate = (relativePath: string): SourceCandidate => ({

@@ -1,5 +1,6 @@
 import { ABILITIES_ONE_REQUEST_REACHES, estimateRequests, type MappingRequestResult } from '@/shared/lib/vault-document/mapping-estimate';
 import type { NotMappedAreas } from '@/shared/lib/vault-document/not-mapped-areas';
+import type { MappedShare } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 
 import type { TurnRunLine, TurnWorkReport } from './turn-run';
 import type { WorkRunCardState } from './work-run';
@@ -19,7 +20,10 @@ export type MappingStopReason = 'press' | 'cancelled' | 'message' | 'noProgress'
  * The summary line of the run's project note. A folder with several projects runs on one, the one
  * with the most abilities off the map at the press; display, progress and estimate all read it.
  */
-export type MappingFigures = Pick<NotMappedAreas, 'abilitiesUncovered' | 'abilitiesTotal'>;
+export interface MappingFigures extends Pick<NotMappedAreas, 'abilitiesUncovered' | 'abilitiesTotal'> {
+  /** The same counts as a share of what was found, as every surface states it. */
+  share: MappedShare;
+}
 
 /** `usageLimit` is `readAcpTrouble(error).kind === 'limit'`, the classifier behind `acpChat.trouble.limit`. */
 export type MappingTurnOutcome = { kind: 'completed' } | { kind: 'cancelled' } | { kind: 'failed'; usageLimit: boolean };
@@ -228,6 +232,11 @@ export function afterRequest(run: MappingRun, end: MappingRequestEnd): MappingRu
 /** True when a request has heard nothing from the agent for the limit; a permission wait has no clock. */
 export function silentTooLong(run: MappingRun, now: number): boolean {
   return run.phase === 'running' && now - run.heardAt >= MAPPING_SILENCE_LIMIT_MS;
+}
+
+/** What the run's project line says now, or said at the press; null when no line was read. */
+export function mappedShare(run: MappingRun): MappedShare | null {
+  return (run.now ?? run.start)?.share ?? null;
 }
 
 /** Abilities on the map over those found, within 0..1; null before any line was read or for one that cannot be true. */

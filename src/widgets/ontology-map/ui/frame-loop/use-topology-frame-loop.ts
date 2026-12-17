@@ -65,8 +65,8 @@ export function useTopologyFrameLoop(configuration: Configuration) {
     const domeEdgeControlForFrame = (edge: WorldEdge) => {
       const dome = domeRuntimeRef.current;
       const world = worldRef.current;
-      const tracts = dome !== null && world !== null && dome.model.arrangement === "coupling" ? neuralTractsFor(world, dome.frame, dome.frameEpoch) : null;
-      return dome === null ? null : projectDomeEdgeControl(edge, dome.frame, dome.model.arrangement, cameraRef.current.scale.value, reducedMotionRef.current ? undefined : neuralRampRef.current, tracts);
+      const tracts = dome !== null && world !== null ? neuralTractsFor(world, dome.frame, dome.frameEpoch) : null;
+      return dome === null ? null : projectDomeEdgeControl(edge, dome.frame, cameraRef.current.scale.value, reducedMotionRef.current ? undefined : neuralRampRef.current, tracts);
     };
     const runDomeFrameStage = createDomeFrameStage(configuration.domeFrameStage);
     const runWorldMotionFrameStage = createWorldMotionFrameStage(configuration.worldMotionFrameStage);

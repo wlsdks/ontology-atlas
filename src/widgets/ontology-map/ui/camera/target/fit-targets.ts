@@ -141,7 +141,7 @@ export function domeFitFreeHalfSize(
 }
 
 /**
- * The cone's own fit: fill the free canvas, not the safe rect, since the overview fit's static insets
+ * The cloud's own fit: fill the free canvas, not the safe rect, since the overview fit's static insets
  * describe the 2D map. Free canvas = canvas minus measured panels (`interaction/free-area.ts`) minus
  * the `insets` bands; `nodeRadiusPx` is subtracted (`DOME_NODE_PX`). No padding beyond `fill`.
  */
@@ -150,9 +150,9 @@ export function computeDomeFitCameraTarget(
   bounds: { minX: number; minY: number; maxX: number; maxY: number },
   viewportWidth: number,
   viewportHeight: number,
-  /** Live panel obstruction plus the cone's own top/bottom bands, in screen px. */
+  /** Live panel obstruction plus the cloud's own top/bottom bands, in screen px. */
   insets: { left: number; right: number; top: number; bottom: number },
-  /** Half the widest disc the cone draws, in screen px. */
+  /** Half the widest disc the cloud draws, in screen px. */
   nodeRadiusPx: number,
   tokens: Pick<OntologyMapTokens, "cameraScaleMax" | "cameraScaleMin"> & { domeFitFill: number },
 ): CameraTarget {

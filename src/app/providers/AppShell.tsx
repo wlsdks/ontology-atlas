@@ -32,6 +32,7 @@ import {
   turnScreen,
   isTurnActive,
   libraryRingRun,
+  mappedShare,
   mappingFraction,
   type MappingRun,
   useMeaningProgress,
@@ -41,7 +42,6 @@ import {
   WorkRunSeat,
 } from "@/features/work-run";
 import { AgentAttentionWatcher } from "@/features/agent-attention";
-import { mappingShare } from "@/shared/lib/vault-document/mapping-share";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
 import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, destinationsForVaultShape, EXAMPLE_DESTINATIONS, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
@@ -429,7 +429,7 @@ function mappingRailRun(run: MappingRun | null): RailWorkRun | null {
         destination: "map",
         state: "running",
         fraction: Math.round(fraction * RING_STEPS) / RING_STEPS,
-        percent: mappingShare(run.now ?? run.start)?.percent,
+        percent: mappedShare(run)?.percent,
       };
   }
   return run.card === "closed" ? null : { destination: "map", state: "finished", count: 1 };

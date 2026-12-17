@@ -36,9 +36,9 @@ test('the map view chosen in settings is the map\'s, and the map\'s own pick sho
   const chip = page.getByTestId('topology-view-3d');
   await expect(chip).toHaveAttribute('data-map-view', 'flat', { timeout: 60_000 });
 
-  // The sheet offers what the View menu offers: Flat and Neural, and no Hex relief row.
+  // The sheet offers what the View menu offers: Flat, Hex and Neural, and no Hex relief row off Hex.
   await openSheetAt(page, 'map');
-  await expect(page.getByTestId('app-settings-map-view').getByRole('radio')).toHaveCount(2);
+  await expect(page.getByTestId('app-settings-map-view').getByRole('radio')).toHaveCount(3);
   await expect(page.getByTestId('app-settings-hex-relief-row')).toHaveCount(0);
   await expect(changedMark(page, 'map-view')).toHaveCount(0);
   await page.getByTestId('app-settings-map-view-neural').click();
@@ -56,7 +56,7 @@ test('the map view chosen in settings is the map\'s, and the map\'s own pick sho
   await closeSheet(page);
 });
 
-test('a Hex board opened from an address keeps its segment and relief row in settings until left', async ({ page }) => {
+test('a Hex board opened from an address shows its relief row in settings until left', async ({ page }) => {
   await installDesktopRailRuntime(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/en/?guides=off&view=hex');
@@ -81,15 +81,16 @@ test('a Hex board opened from an address keeps its segment and relief row in set
   await page.getByTestId('app-settings-changed-open-map-view').click();
   await page.getByRole('button', { name: 'Reset Map view to its default' }).click();
   await expect(page.getByTestId('app-settings-map-view-flat')).toHaveAttribute('aria-checked', 'true');
-  // Leaving Hex takes its relief row at once; its segment stays until the sheet closes.
+  // Leaving Hex takes its relief row at once; its segment stays, as it always does.
   await expect(page.getByTestId('app-settings-hex-relief-row')).toHaveCount(0);
   await expect(page.getByTestId('app-settings-map-view-hex')).toHaveAttribute('aria-checked', 'false');
   await closeSheet(page);
   await expect(chip).toHaveAttribute('data-map-view', 'flat');
 
   await openSheetAt(page, 'map');
-  await expect(page.getByTestId('app-settings-map-view').getByRole('radio')).toHaveCount(2);
-  await expect(page.getByTestId('app-settings-map-view-hex')).toHaveCount(0);
+  await expect(page.getByTestId('app-settings-map-view').getByRole('radio')).toHaveCount(3);
+  await expect(page.getByTestId('app-settings-map-view-hex')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('app-settings-hex-relief-row')).toHaveCount(0);
   await closeSheet(page);
 });
 

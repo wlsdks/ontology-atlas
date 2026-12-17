@@ -13,9 +13,7 @@ import {
 import { looksLikeCodePath } from '@/shared/lib/concept-display/humanize-code-path-title';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 
-import { deriveProjectSourceWitnesses } from '@/features/project-source-binding/lib/project-source-witnesses';
-import { buildProjectSourceReceipt } from '@/shared/lib/project-source/project-source-receipt';
-
+import { noteText, projectSourceProgram } from '../../helpers/project-source-program';
 import { callServerTools } from '../server-session/call-server-tool';
 
 /**
@@ -113,35 +111,32 @@ describe('target help names exactly the relations an impact query follows', () =
 describe('code-location help: each listed path is checked against the connected code folder', () => {
   // Both verdicts occur, so the page's filter and the witness filter are compared on each.
   const ELEMENTS = ['src/b.ts', 'packages/core/index', 'notes/guide.md', 'elements/role', 'capabilities/x', 'readme.md', 'src/a b.ts'];
-  const docs = [
-    { slug: 'project', frontmatter: { kind: 'project', title: 'Project' }, body: '' },
-    { slug: 'capabilities/a', frontmatter: { kind: 'capability', title: 'A', path: 'src/a.ts', elements: ELEMENTS }, body: '' },
-  ];
-  const nodes = [
-    { id: 'project:project', kind: 'project', title: 'Project', projectIds: [], agentSlug: 'project' },
-    { id: 'capability:a', kind: 'capability', title: 'A', projectIds: ['project'], agentSlug: 'capabilities/a' },
-  ];
-  const witnesses = deriveProjectSourceWitnesses({ projectSlug: 'project', nodes: nodes as never, docs: docs as never });
-  const witnessed = witnesses.map((witness) => witness.path);
-  const receipt = (files: string[]) =>
-    buildProjectSourceReceipt({
-      projectSlug: 'project',
-      probe: { sourceId: 'source', kind: 'git', revision: 'r1', fingerprint: 'f1', dirty: false, files, truncated: false },
-      witnesses,
-      graphHash: 'graph',
-      measuredAt: '2026-01-01T00:00:00.000Z',
+  const DECLARED = ['src/a.ts', ...ELEMENTS.filter(looksLikeCodePath)];
+  const scope = { documents: [{ slug: 'project', nodes: 1 }, { slug: 'capabilities/a', nodes: 1 }], loose: [] };
+  const measured = async (files: string[]) => {
+    const program = projectSourceProgram({
+      files: new Map([
+        ['project.md', noteText({ kind: 'project', title: 'Project' })],
+        ['capabilities/a.md', noteText({ kind: 'capability', title: 'A', path: 'src/a.ts', elements: ELEMENTS })],
+      ]),
+      inspect: async (rootPath) => ({ rootPath, sourceId: 'source', kind: 'git', revision: 'r1', fingerprint: 'f1', dirty: false, truncated: false, files }),
     });
+    const answer = await program.measure({ vaultPath: '/vault', projectSlug: 'project', scope, rootPath: '/code' });
+    if (answer.kind !== 'measured') throw new Error(answer.failure);
+    const stored = JSON.parse(program.files.get('.ontology-atlas/project-sources.json')!) as { bindings: { receipt: { witnesses: { path: string }[] } }[] };
+    return { view: answer.reading.view, witnessed: stored.bindings[0]!.receipt.witnesses.map((witness) => witness.path) };
+  };
 
-  it('witnesses `path:` and exactly the `elements:` entries the page lists under the help', () => {
+  it('witnesses `path:` and exactly the `elements:` entries the page lists under the help', async () => {
     expect(new Set(ELEMENTS.map(looksLikeCodePath)).size).toBe(2);
-    expect(witnessed.sort()).toEqual(['src/a.ts', ...ELEMENTS.filter(looksLikeCodePath)].sort());
+    expect((await measured(DECLARED)).witnessed.sort()).toEqual([...DECLARED].sort());
   });
 
-  it('a missing path leaves the document for review; all present confirms it', () => {
-    const missing = receipt(witnessed.filter((path) => path !== 'src/b.ts'));
-    expect(missing.status).toBe('review_required');
-    expect(missing.topGap).toEqual({ id: 'declared_source_path_missing', nodeSlug: 'capabilities/a' });
-    expect(receipt(witnessed).status).toBe('verified_current');
+  it('a missing path leaves the document for review; all present confirms it', async () => {
+    const { view } = await measured(DECLARED.filter((path) => path !== 'src/b.ts'));
+    expect(view.status).toBe('review_required');
+    expect(view.topGap).toEqual({ id: 'declared_source_path_missing', nodeSlug: 'capabilities/a' });
+    expect((await measured(DECLARED)).view.status).toBe('verified_current');
   });
 });
 

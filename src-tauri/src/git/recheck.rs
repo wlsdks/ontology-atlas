@@ -16,6 +16,7 @@ use crate::code_reader::refusal::path_refusal;
 use crate::vault::scope::{normalize_relative_path, resolve_existing_inside};
 use crate::vault::write::{ensure_vault_directory_blocking, write_vault_text_file_blocking};
 
+pub mod causes;
 #[cfg(test)]
 mod tests;
 

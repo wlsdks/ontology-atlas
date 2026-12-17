@@ -17,7 +17,6 @@ import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-r
 
 import { MeaningEditorPanel } from "@/features/ontology-meaning-editor";
 import { useMapEvidenceStates } from "@/features/vault-ontology";
-import { formatProjectSourceHandoff } from "@/shared/lib/project-source/project-source-receipt";
 import { Dialog, Surface, controlClass } from "@/shared/ui";
 import { morphName, runMorph } from "@/shared/motion/shared-element";
 import { OntologyMapClusterHoverCard, OntologyMapContextMenu, OntologyMapDetailPanel, OntologyMapEdgeHoverCard, OntologyMapEdgePanel } from "@/widgets/ontology-map";
@@ -409,7 +408,7 @@ export function TopologyInspectorSurfaces({
               updatedAtLabel={panelDatasheetModel.updatedAtLabel}
               mtimeConflict={panelDatasheetModel.mtimeConflict}
               handoffText={projectSource.view
-                ? `${panelDatasheetModel.handoffText}\n\n${formatProjectSourceHandoff(projectSource.view)}`
+                ? `${panelDatasheetModel.handoffText}\n\n${projectSource.view.handoff}`
                 : panelDatasheetModel.handoffText}
               documentAddress={panelDatasheetModel.documentAddress}
               meaningEditAddress={panelDatasheetModel.meaningEditAddress}

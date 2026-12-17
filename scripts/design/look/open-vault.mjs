@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { loadDesktopHarness, openFolderInApp, waitForAppScreen } from "../../lib/desktop-app/open-folder-in-app.mjs";
+import { gitHistoryStubScripts } from "./git-history-stub.mjs";
 import { nativeStubScripts } from "./native-stubs.mjs";
 import { runSteps } from "./steps.mjs";
 
@@ -39,6 +40,7 @@ export default async function openVault(page, { url, route }) {
   const files = vaultDir ? readVaultFiles(vaultDir) : (await loadDesktopHarness()).storefrontFiles();
   await openFolderInApp(page, files, { baseUrl: url, locale: routeLocale(route) });
   for (const { script, arg } of await nativeStubScripts(files)) await page.addInitScript(script, arg);
+  for (const { script, arg } of vaultDir ? gitHistoryStubScripts(vaultDir, files) : []) await page.addInitScript(script, arg);
 
   await page.goto(`${url}${route}`, { waitUntil: "networkidle" });
   // The folder is read again on this load; the screen is ready once that folder is open.

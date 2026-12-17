@@ -11,6 +11,18 @@ pub fn text(number: f64) -> String {
     }
 }
 
+/// `part` of `whole` in whole percent: rounded half up, and 100 only when nothing is missing.
+/// `None` without a whole. O(1).
+pub fn percent(part: u64, whole: u64) -> Option<u8> {
+    if whole == 0 {
+        return None;
+    }
+    let (part, whole) = (u128::from(part.min(whole)), u128::from(whole));
+    let rounded = (200 * part + whole) / (2 * whole);
+    let ceiling = if part < whole { 99 } else { 100 };
+    u8::try_from(rounded.min(ceiling)).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

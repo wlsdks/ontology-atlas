@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   createLibraryModelBuilder,
-  createWikiTermIntern,
   type LibraryModel,
   type VaultDoc,
   type VaultSourceFile,
@@ -265,10 +264,6 @@ export function useLibraryModel({
   const [pageReadRound, setPageReadRound] = useState(0);
   const readingPages = useRef(false);
   const pageReadGeneration = useRef(0);
-  // One term table per open folder, so a term shared by many pages is kept once.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const termIntern = useMemo(() => createWikiTermIntern(), [vaultScope]);
-
   // A run for a folder that is no longer open, or a hidden library, stops at its next batch.
   useEffect(() => () => {
     pageReadGeneration.current += 1;
@@ -302,7 +297,7 @@ export function useLibraryModel({
             const text = texts[index];
             if (text === null || text === undefined) continue;
             const { slug, stamp } = chunk[index]!;
-            unpublished.set(stamp, await withAnswerHash(slug, text, libraryPageFacts(text, termIntern)));
+            unpublished.set(stamp, await withAnswerHash(slug, text, libraryPageFacts(text)));
           }
           const batchDue = performance.now() - publishedAt >= SOURCE_HASH_PUBLISH_MS &&
             unpublished.size * PAGE_TEXT_BATCH_SHARE >= shownCount;
@@ -320,7 +315,7 @@ export function useLibraryModel({
         if (!isCurrent() || inputsMoved) setPageReadRound((round) => round + 1);
       }
     })();
-  }, [cacheFacts, enabled, fileHandles, latestFileHandles, latestPageInputs, latestFactsByStamp, pageInputs, pageReadRound, termIntern, vaultRootPath]);
+  }, [cacheFacts, enabled, fileHandles, latestFileHandles, latestPageInputs, latestFactsByStamp, pageInputs, pageReadRound, vaultRootPath]);
 
   // The folder's concepts, so a `describes:` entry whose concept is gone is reported here as
   // `validate_wiki` reports it.

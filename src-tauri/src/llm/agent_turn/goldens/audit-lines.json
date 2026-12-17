@@ -1,5 +1,5 @@
 {
-  "about": "The audit lines of typescript/turns.json's tool-call-and-citation, for local over a loopback model and for anthropic: the lines the WebView's loop wrote through chat_with for its recorded sends, which the Rust runner writes too (agent_turn/tests.rs). `at` and `durationMs` are dropped and the loopback model's address is <loopback>. Written with ATLAS_WRITE_AGENT_TURN_GOLDENS=1; compared without it.",
+  "about": "The audit lines of typescript/turns.json's tool-call-and-citation, for local over a loopback model and for anthropic, as the Rust runner writes them (agent_turn/tests.rs): the lines the WebView's loop wrote for the same sends while it composed them. `at` and `durationMs` are dropped and the loopback model's address is <loopback>. Written with ATLAS_WRITE_AGENT_TURN_GOLDENS=1; compared without it.",
   "cases": [
     {
       "lines": [

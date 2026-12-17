@@ -7,7 +7,7 @@ display_en: Vault conversation agent
 display_ko: 온톨로지 대화 에이전트
 domain: domains/agent-access
 elements: [elements/agent-proposal-applier, elements/agent-system-prompt, elements/agent-tool-catalog, elements/llm-provider-adapter]
-path: src/features/vault-agent/model/agent-loop.ts
+path: src-tauri/src/llm/agent_turn/command.rs
 created_by: "agent:claude-code"
 relation_notes: { elements/agent-system-prompt: You asked for element nodes named by role under the capability that uses them; the instruction Atlas gives its own agent is this role., elements/agent-proposal-applier: "You asked for element nodes named by role under the capability that uses them; Compile's wiki proposals reach disk only through this applier.", elements/llm-provider-adapter: "You asked me to turn imports I actually witnessed into dependencies: the scan shows agent-loop.ts importing provider-adapter.ts.", elements/agent-tool-catalog: "The conversation's tools come only from the app: the turn in src-tauri/src/llm/agent_turn/ lists them to the model through server_tools.rs and sends every call through it, so without it the agent has no tools." }
 dependencies: [elements/agent-tool-catalog, elements/llm-provider-adapter]

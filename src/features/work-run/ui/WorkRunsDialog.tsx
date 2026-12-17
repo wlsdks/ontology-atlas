@@ -20,8 +20,8 @@ import { RollingCount } from './RollingCount';
 import { MeaningRunMoru, WorkRunMoru } from './WorkRunMoru';
 import { useMeaningRunCopy, type MeaningFigure } from './use-meaning-run-copy';
 import { useCheckDoor, useMapConversationDoor, useOpenScheduledRun, useTurnDoor } from './use-run-doors';
-import { mappingCounts, useMappingRunCopy, usePacedLine } from './use-mapping-run-copy';
-import type { MappingRun } from '../model/mapping-run';
+import { useMappingRunCopy, usePacedLine } from './use-mapping-run-copy';
+import { mappedShare, type MappingRun } from '../model/mapping-run';
 
 const PANE_MARKS: WorkRunMarks = {
   page: (name) => <span className="font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{name}</span>,
@@ -48,7 +48,7 @@ export function WorkRunsDialog({ open, runs, onClose }: { open: boolean; runs: r
   const items: TabBarItem[] = [...runs].reverse().map((entry) => {
     if (entry.kind === 'turn') return { key: entry.key, label: entry.run.agent, testId: 'work-runs-tab' };
     if (entry.kind === 'mapping') {
-      return { key: entry.key, label: t('mapping.title'), testId: 'work-runs-tab', count: mappingCounts(entry.run)?.mapped, countTitle: t('mapping.tabCount') };
+      return { key: entry.key, label: t('mapping.title'), testId: 'work-runs-tab', count: mappedShare(entry.run)?.mapped, countTitle: t('mapping.tabCount') };
     }
     if (entry.kind === 'meaning') {
       return { key: entry.key, label: t('meaning.title'), testId: 'work-runs-tab', count: meaningFiles, countTitle: t('meaning.filesPrepared') };
