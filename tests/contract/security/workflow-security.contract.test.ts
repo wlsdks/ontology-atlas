@@ -764,11 +764,11 @@ describe("workflow security contract", () => {
     expect(writePermissionsByJob(pages)).toEqual({ deploy: ["pages", "id-token"] });
   });
 
-  it("grants actions: write only to the cache prune job, which runs main's one script on a timer or by hand", () => {
+  it("grants actions: write only to the cache prune and lost-job rerun jobs, each running main's one script", () => {
     const grantsActionsWrite = all
       .filter(({ source }) => /^\s+actions: write\s*$/m.test(commentless(source)))
       .map(({ name }) => name);
-    expect(grantsActionsWrite).toEqual(["cache-prune.yml"]);
+    expect(grantsActionsWrite).toEqual(["cache-prune.yml", "rerun-lost-jobs.yml"]);
     const prune = all.find((w) => w.name === "cache-prune.yml")!.source;
     expect(cachePruneProblems(prune)).toEqual([]);
     const planted: [string, string][] = [
@@ -794,7 +794,56 @@ describe("workflow security contract", () => {
     expect(planted.filter(([, source]) => source === prune).map(([label]) => label), "a plant that changed nothing").toEqual([]);
     expect(planted.filter(([, source]) => cachePruneProblems(source).length === 0).map(([label]) => label)).toEqual([]);
   });
+
+  it("reruns lost jobs only from a finished run's event, holding no more than actions: write, and runs main's one script", () => {
+    const rerun = all.find((w) => w.name === "rerun-lost-jobs.yml")!.source;
+    expect(rerunLostJobsProblems(rerun)).toEqual([]);
+    const planted: [string, string][] = [
+      ["a pull-request trigger", rerun.replace("on:\n", "on:\n  pull_request:\n")],
+      ["a workflow-wide permission", rerun.replace("permissions: {}\n", "permissions:\n  contents: read\n")],
+      ["a further write", rerun.replace("      contents: read\n", "      contents: write\n")],
+      ["a second command", rerun.replace("--run=\"$RUN_ID\"\n", "--run=\"$RUN_ID\"\n      - run: pnpm install\n")],
+      ["the triggering run's code checked out", rerun.replace("          ref: main\n", "          ref: ${{ github.event.workflow_run.head_sha }}\n")],
+      ["a token left in git config", rerun.replace("          persist-credentials: false\n", "")],
+      ["a third-party action", rerun.replace("uses: actions/checkout@", "uses: example-org/checkout@")],
+      ["a secret as the token", rerun.replace("GH_TOKEN: ${{ github.token }}", "GH_TOKEN: ${{ secrets.X }}")],
+      ["no sparse checkout", rerun.replace("          sparse-checkout: scripts/ci\n", "")],
+      ["a run attempt past the first", rerun.replace(" && github.event.workflow_run.run_attempt == 1", "")],
+      ["a run title in the command", rerun.replace("RUN_ID: ${{ github.event.workflow_run.id }}", "RUN_ID: ${{ github.event.workflow_run.display_title }}")],
+    ];
+    expect(planted.filter(([, source]) => source === rerun).map(([label]) => label), "a plant that changed nothing").toEqual([]);
+    expect(planted.filter(([, source]) => rerunLostJobsProblems(source).length === 0).map(([label]) => label)).toEqual([]);
+  });
 });
+
+/** The second job holding `actions: write`: started only when a listed run finishes, it runs main's rerun script and nothing else. */
+function rerunLostJobsProblems(source: string): string[] {
+  const problems: string[] = [];
+  const check = (ok: boolean, problem: string) => {
+    if (!ok) problems.push(problem);
+  };
+  const same = (actual: unknown, expected: unknown) => JSON.stringify(actual) === JSON.stringify(expected);
+  const text = commentless(source);
+  check(same(keysAt(text, 0), ["name", "on", "permissions", "concurrency", "jobs"]), `workflow keys are ${keysAt(text, 0).join(", ")}`);
+  const triggerBlock = /^on:\n((?: {2,}.*\n|\s*\n)*)/m.exec(text)?.[1] ?? "";
+  check(same([...triggerBlock.matchAll(/^ {2}([a-z_]+):/gm)].map((match) => match[1]), ["workflow_run"]), "starts on something other than a finished run");
+  check(/^permissions: \{\}$/m.test(source), "the workflow-wide token is not empty");
+  check(JSON.stringify(writePermissionsByJob(source)) === JSON.stringify({ rerun: ["actions"] }), "a job other than rerun writes, or rerun writes more than runs");
+  const header = jobHeader(source, "rerun");
+  check(/^    permissions:\n      actions: write\n      contents: read\n    timeout/m.test(header), "rerun holds more than actions: write and contents: read");
+  check(/^    if: github\.event\.workflow_run\.conclusion == 'failure' && github\.event\.workflow_run\.run_attempt == 1$/m.test(header), "rerun runs on something other than a failed first attempt");
+  const block = jobBlock(source, "rerun");
+  check(/^\s+persist-credentials: false$/m.test(block), "the checkout keeps the token in git config");
+  check(JSON.stringify(shellScripts(block)) === JSON.stringify(['node scripts/ci/rerun-lost-jobs.mjs --run="$RUN_ID"']), "rerun runs more than the one script");
+  const steps = stepsOf(commentless(block));
+  check(same(steps.map(stepKeys), [["uses", "with"], ["name", "run", "env"]]), "rerun runs other than a checkout then the one script");
+  check(same([...text.matchAll(/uses: (\S+)/g)].map((match) => match[1]), ["actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"]), "an action other than the pinned checkout");
+  check(same([...(steps[0] ?? "").matchAll(/^ {10}(\S+):/gm)].map((match) => match[1]), ["ref", "sparse-checkout", "persist-credentials"]), "the checkout takes more than main, its sparse path and the credential switch");
+  check(/^ {10}ref: main$/m.test(steps[0] ?? ""), "the checkout fetches the triggering run's code instead of main");
+  check(/^ {10}sparse-checkout: scripts\/ci$/m.test(steps[0] ?? ""), "the checkout fetches more than scripts/ci");
+  check(/\n {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {10}RUN_ID: \$\{\{ github\.event\.workflow_run\.id \}\}\n*$/.test(steps[1] ?? ""), "the script's environment is more than the job token and the run id");
+  return problems;
+}
 
 /** The one job holding `actions: write`: what may start it, what it may hold, and the one thing it runs. */
 function cachePruneProblems(source: string): string[] {

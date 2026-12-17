@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { component, fakeWorld, runConductor, called } from './fake-github.mjs';
-import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, unrunJobs } from './main-health.mjs';
+import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, startWholeRunIfDue, unrunJobs, wholeRunDue } from './main-health.mjs';
 import { createGithub } from './github-cli.mjs';
 import { runPrLand } from '../../../landing/pr-land.mjs';
 import { JOB_OF_OUTPUT, PLAN_JOB, idleJobsNotice } from '../../../ci/rust-impact.mjs';
@@ -318,4 +318,25 @@ describe('a post-merge run whose red is jobs no runner took', () => {
     assert.match(health(windows.planJob), /failed on 2026-12-15 .*are red on main/);
     assert.ok(!calls.some((call) => call.includes('/annotations')));
   });
+});
+
+test('a landing starts a whole browser run only when none is in flight and the newest is a day old', () => {
+  const now = Date.parse('2026-12-18T12:00:00Z');
+  assert.equal(wholeRunDue({ newest: null, inFlight: false, nowMs: now }), true);
+  assert.equal(wholeRunDue({ newest: { createdAt: '2026-12-17T11:59:00Z' }, inFlight: false, nowMs: now }), true);
+  assert.equal(wholeRunDue({ newest: { createdAt: '2026-12-17T13:00:00Z' }, inFlight: false, nowMs: now }), false);
+  assert.equal(wholeRunDue({ newest: null, inFlight: true, nowMs: now }), false);
+});
+
+test('an unreadable run list starts nothing, and a due run is dispatched once', () => {
+  const started = [];
+  const deps = (inFlight) => ({
+    now: () => Date.parse('2026-12-18T12:00:00Z'),
+    log: () => {},
+    gh: { wholeBrowserRunInFlight: () => inFlight, readMainRun: () => null, startWholeBrowserRun: () => started.push('e2e') > 0 },
+  });
+  assert.equal(startWholeRunIfDue(deps(null)), false);
+  assert.equal(startWholeRunIfDue(deps(true)), false);
+  assert.equal(startWholeRunIfDue(deps(false)), true);
+  assert.deepEqual(started, ['e2e']);
 });

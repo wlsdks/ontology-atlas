@@ -9,7 +9,7 @@ export const MAIN_RUN_CHECKS = [
     name: 'whole browser run',
     // No landing lane runs a browser spec, so the newest whole run on main is where a screen defect a
     // merge brought in is announced, and the release browser gate refuses a stable release over it.
-    // A dispatch starts it now; runs from the retired schedule still count until a newer one exists.
+    // The nightly schedule starts it, and a landing starts one when the schedule has not for a day.
     events: ['schedule', 'workflow_dispatch'],
     wholeBrowserRun: true,
     red: 'merging continues, but a stable release of that commit cannot publish until the specs are fixed or quarantined with this run as evidence',
@@ -117,4 +117,24 @@ export function mainBrowserNotes(deps) {
   const check = MAIN_RUN_CHECKS.find((row) => row.wholeBrowserRun);
   const run = readCheckRun(deps, check);
   return run?.conclusion === 'failure' ? [describeMainRun(check, run, deps.now())] : [];
+}
+
+/** How old main's newest whole browser run may grow before a landing starts one: GitHub may skip a nightly schedule. */
+export const WHOLE_RUN_EVERY_MS = 24 * 60 * 60_000;
+
+/** Whether a landing should start a whole browser run on main: none in flight, and none started within a day. */
+export function wholeRunDue({ newest, inFlight, nowMs }) {
+  if (inFlight) return false;
+  return !newest || nowMs - Date.parse(newest.createdAt) >= WHOLE_RUN_EVERY_MS;
+}
+
+/** Starts a whole browser run on main when one is due; a failure to read or start leaves it to the schedule. */
+export function startWholeRunIfDue(deps) {
+  const check = MAIN_RUN_CHECKS.find((row) => row.wholeBrowserRun);
+  const inFlight = deps.gh.wholeBrowserRunInFlight?.();
+  if (inFlight === null || inFlight === undefined) return false;
+  if (!wholeRunDue({ newest: readCheckRun(deps, check), inFlight, nowMs: deps.now() })) return false;
+  if (!deps.gh.startWholeBrowserRun?.()) return false;
+  deps.log('started a whole browser run on main: the newest is over a day old, so a stale spec surfaces before a release');
+  return true;
 }

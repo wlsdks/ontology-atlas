@@ -760,14 +760,14 @@ test('the forbidden-pattern and loaded-message contracts run before every merge'
   assert.ok(buildImpactPlan({ files: ['README.md'] }).lanes.unit.contractFiles.includes('tests/contract/copy/label-decoration.contract.test.ts'));
 });
 
-test('both workflows run exhaustively only by hand, isolated from ordinary push cancellation', async () => {
+test('checks runs exhaustively only by hand, the browser suite also nightly as a whole dispatch, both isolated from push cancellation', async () => {
   const { readFileSync } = await import('node:fs');
   const read = (name) => readFileSync(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), 'utf8');
-  for (const name of ['checks', 'e2e']) {
-    // A schedule is best-effort on GitHub, so exhaustive runs are dispatched: `docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`.
-    assert.doesNotMatch(read(name), /^  schedule:/m);
-    assert.match(read(name), /^  workflow_dispatch:/m);
-  }
+  for (const name of ['checks', 'e2e']) assert.match(read(name), /^  workflow_dispatch:/m);
+  // A schedule is best-effort on GitHub, so Checks is dispatched; the browser suite's nightly run has a landing fallback: `docs/records/decisions/2026-12-18-nightly-whole-browser-run-on-main-29c6a102-5a6b-4c8f-b1b8-d9f65afd365f.md`.
+  assert.doesNotMatch(read('checks'), /^  schedule:/m);
+  assert.match(read('e2e'), /^  schedule:/m);
+  assert.match(read('e2e'), /--event="\$\{EVENT_NAME\/schedule\/workflow_dispatch\}"/);
   const checks = read('checks');
   assert.match(checks, /PUSH_BEFORE: \$\{\{ github\.event\.before \}\}/);
   const group = checks.split('\n').find((line) => line.startsWith('  group:'));
