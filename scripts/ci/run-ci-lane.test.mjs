@@ -303,7 +303,7 @@ test('lint runs beside the serial commands and its failure still fails the lane'
 });
 
 /*
- * The Linux gates runner has no GTK headers, so `cargo test` on the Tauri crate cannot build
+ * The Linux gates runner has no GTK headers, so the Tauri crate's Rust tests cannot build
  * there; the bridge contract belongs to hosts with a Tauri toolchain and must leave the gates lane
  * elsewhere, and only it.
  */

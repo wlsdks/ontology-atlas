@@ -8,9 +8,9 @@
  *   node scripts/packaging/build-mcp-binary.mjs --skip-verify       # build only
  *   node scripts/packaging/build-mcp-binary.mjs --debug             # CI test jobs only, see below
  *
- * `--debug` places a debug build instead. A CI job that only runs `cargo test` or `cargo clippy`
+ * `--debug` places a debug build instead. A CI job that only runs the Rust tests or `cargo clippy`
  * needs the file to exist, because Tauri's `externalBin` makes every cargo call on the app check for
- * it, and a debug build reuses the dependencies `cargo test` compiles anyway where a release build
+ * it, and a debug build reuses the dependencies the test build compiles anyway where a release build
  * (one codegen unit, fat LTO) compiles all of them a second time. Nothing ships a debug program.
  *
  * Fail-closed: right after the build, the placed program is spawned for an `initialize`,
@@ -62,7 +62,7 @@ if (argv.includes('--help') || argv.includes('-h')) {
       '',
       `  --target        ${PROGRAM_TARGET_TRIPLES.join(' | ')} (default: host)`,
       '  --skip-verify   build without spawning the result',
-      '  --debug         place a debug build, for CI jobs that only run cargo test or clippy',
+      '  --debug         place a debug build, for CI jobs that only run the Rust tests or clippy',
     ].join('\n'),
   );
   process.exit(0);

@@ -97,7 +97,7 @@ sleeping.
 Check in two speeds. While editing, run only what answers in seconds: the
 touched file's tests, `tsc` on its project, `cargo check -p <crate>` and that
 crate's tests. Run the slow checks once, after a slice's edits are done:
-browser specs, `cargo test --workspace`, release builds, the app rebuild and
+browser specs, `pnpm rust:test --workspace`, release builds, the app rebuild and
 motion recordings. When one fails, fix it and rerun that check alone, not the
 batch. The integration tree and CI run the browser suite again, so a slice runs
 its mapped specs once.
