@@ -152,10 +152,6 @@
       "seconds": 28.953,
       "tests": 3
     },
-    "changes-releases.spec.ts": {
-      "seconds": 86.5,
-      "tests": 4
-    },
     "code-reader-motion.spec.ts": {
       "seconds": 89.796,
       "tests": 3
