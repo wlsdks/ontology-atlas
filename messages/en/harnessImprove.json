@@ -460,5 +460,8 @@
   "shell": {
     "line": "Improve checks Claude Code's records on this Mac · keeps numbers only, sends nothing",
     "open": "Open Improve"
+  },
+  "sessionFiles": {
+    "open": "Open these sessions"
   }
 }

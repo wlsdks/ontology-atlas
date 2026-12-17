@@ -715,5 +715,74 @@
     "mcp-servers": "Atlas reads only the server names in this file. It does not read the rest, so the rest is not shown here.",
     "toml-mcp-headers": "Atlas reads only the lines that name an MCP server in this file. It does not read the rest, so the rest is not shown here.",
     "package-scripts": "Atlas reads only the scripts entry in this file. It does not read the rest, so the rest is not shown here."
+  },
+  "sessionFiles": {
+    "open": "Session files",
+    "openHint": "This project's agent conversations and temporary files",
+    "title": "Session files",
+    "about": "Atlas lists this project's Claude Code and Codex conversations and Claude Code's temporary files on this Mac. It reads a conversation only when you open it, shows it only here, and sends nothing anywhere. Moving items to the Trash is the only change it makes.",
+    "tabs": {
+      "conversations": "Conversations · {size}",
+      "temporary": "Temporary files · {size}"
+    },
+    "counting": "Counting temporary files · {count} so far",
+    "countingNote": "With many files this takes a few seconds. You can read the conversations meanwhile.",
+    "sort": {
+      "size": "Largest first",
+      "recent": "Latest first"
+    },
+    "row": {
+      "untitled": "{tool} conversation",
+      "meta": "{tool} · {branch} · {when} · {size}",
+      "inUse": "In use",
+      "inUseConversation": "Written in the last 30 minutes, or its session is still running. Atlas leaves it alone.",
+      "inUseTemporary": "Changed in the last day, or after a running Claude Code or Codex started. It may belong to a running session, so Atlas leaves it alone.",
+      "unreadable": "Can't be read",
+      "open": "Open",
+      "reveal": "Show in Finder"
+    },
+    "temporary": {
+      "scratchpad": "Scratchpad {id}",
+      "taskOutput": "Background task output · {title}",
+      "other": "Other temporary files · {size}. Atlas does not move these."
+    },
+    "otherProjects": "Other projects hold {size} in {count, plural, one {# conversation} other {# conversations}}. Only this project's are listed here.",
+    "selectAll": "Select all not in use",
+    "move": {
+      "action": "Move to Trash · {count, plural, one {# item} other {# items}}, {size}",
+      "question": "Move {count, plural, one {# item} other {# items}} ({size}) to the Trash? Claude Code and Codex cannot resume a moved conversation until you put it back from the Trash. The space returns when you empty the Trash.",
+      "confirm": "Move to Trash",
+      "cancel": "Keep them",
+      "moving": "Moving {done} of {count}",
+      "done": "Moved {count, plural, one {# item} other {# items}} ({size}) to the Trash. Empty the Trash to free the space.",
+      "leftChanged": "{count, plural, one {# item stayed where it was} other {# items stayed where they were}}: changed or came into use after Atlas listed them. The list has been read again.",
+      "failed": "macOS did not move {count, plural, one {# item} other {# items}} to the Trash, so they stay where they were. Nothing was deleted. Try again, or move them yourself with Show in Finder."
+    },
+    "reader": {
+      "back": "Back to the list",
+      "you": "You",
+      "tools": "Used {count, plural, one {# tool} other {# tools}}: {names}",
+      "summarized": "The conversation up to here was summarized",
+      "hiddenSecret": "(hidden: looks like a key or password)",
+      "cut": "(the rest of this message is not shown: {count} more characters)",
+      "range": "Messages {from} to {to} of {total}",
+      "next": "Show the next {count}",
+      "note": "Read from the file on this Mac. Tool inputs and results are not shown.",
+      "subagents": "{count, plural, one {# subagent run is} other {# subagent runs are}} not shown here.",
+      "reading": "Reading the conversation · {done} of {total}",
+      "gone": "This conversation is no longer where Atlas found it; it may have been moved or removed. Go back to the list to read it again.",
+      "unreadable": "macOS did not let Atlas open this conversation file. The file is unchanged. Check its permissions in Finder, then try again."
+    },
+    "empty": {
+      "conversations": "No Claude Code or Codex conversations for this project on this Mac yet.",
+      "temporary": "No Claude Code temporary files on this Mac."
+    },
+    "listFailed": "Atlas could not read the session folders, so nothing is listed. Nothing was changed. Try again.",
+    "tryAgain": "Try again",
+    "unsupported": "Session files works on macOS only. On Windows and Linux Atlas cannot see which agent sessions are running, so it cannot tell which files are safe to move. Claude Code keeps your conversations in the .claude folder in your home folder.",
+    "filter": {
+      "shownFor": "Shown for {count, plural, one {# session} other {# sessions}} from Improve",
+      "showAll": "Show all"
+    }
   }
 }

@@ -437,5 +437,9 @@
     "ungrantedBody": "Choose {name} once on this computer to see which agent works in each worktree and what it changes.",
     "chooseNamed": "Choose {name}",
     "chooseOther": "Choose another repository"
+  },
+  "sessionFiles": {
+    "open": "Open conversation",
+    "hosted": "Atlas does not open the conversation of a session it hosts."
   }
 }

@@ -460,5 +460,8 @@
   "shell": {
     "line": "개선이 이 Mac의 Claude Code 기록을 점검해요 · 숫자만 남기고 보내지 않아요",
     "open": "개선 보기"
+  },
+  "sessionFiles": {
+    "open": "이 세션들 열기"
   }
 }
