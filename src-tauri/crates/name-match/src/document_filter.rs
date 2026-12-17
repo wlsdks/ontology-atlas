@@ -26,13 +26,25 @@ pub struct SearchDocument {
 #[derive(Debug, Clone)]
 struct IndexedDocument {
     names: NodeNames,
-    slug: String,
-    path: String,
+    /// Normalised; the slug as written when normalising leaves it as it is.
+    slug: Arc<str>,
+    /// Normalised; the path as written when normalising leaves it as it is.
+    path: Arc<str>,
     /// The path as written, which a caller reads the file by.
-    file: Box<str>,
+    file: Arc<str>,
     /// The slug as written, which the question desk orders and names claims by.
-    written_slug: Box<str>,
+    written_slug: Arc<str>,
     ranked: RankedFields,
+}
+
+/// `written` normalised, sharing it when that changes nothing.
+fn normalised(written: &Arc<str>) -> Arc<str> {
+    let normal = normalize_for_match(written);
+    if *normal == **written {
+        Arc::clone(written)
+    } else {
+        normal.into()
+    }
 }
 
 /// The documents with every name, slug and path normalised once.
@@ -46,13 +58,15 @@ fn prepared(document: SearchDocument) -> Arc<IndexedDocument> {
         .names
         .split_first()
         .map_or(("", &[][..]), |(title, others)| (title.as_str(), others));
+    let written_slug: Arc<str> = document.slug.as_str().into();
+    let file: Arc<str> = document.path.as_str().into();
     Arc::new(IndexedDocument {
-        ranked: RankedFields::of(&document),
+        ranked: RankedFields::of(&document, &written_slug),
         names: NodeNames::new(title, None, others.iter().map(String::as_str)),
-        slug: normalize_for_match(&document.slug),
-        path: normalize_for_match(&document.path),
-        file: document.path.into_boxed_str(),
-        written_slug: document.slug.into_boxed_str(),
+        slug: normalised(&written_slug),
+        path: normalised(&file),
+        file,
+        written_slug,
     })
 }
 
