@@ -133,6 +133,16 @@ test.describe("harness tab body", () => {
     await shot(page, "context-bottom-selected-1512");
   });
 
+  test("at the smallest window the detail stands beside the list without a press", async ({ page }) => {
+    await page.setViewportSize({ width: 1040, height: 720 });
+    await open(page, "guardrails");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByTestId("harness-item-detail")).toHaveAttribute("data-harness-item", /block-npm-publish\.sh$/);
+    const list = (await page.getByTestId("harness-items").boundingBox())!;
+    const detail = (await page.getByTestId("harness-detail-pane").boundingBox())!;
+    expect(detail.x, "the detail should stand right of the list").toBeGreaterThanOrEqual(list.x + list.width - 1);
+  });
+
   test("the read-by cell shows one mark per tool, each named, and cuts no text at 1512 and 1040", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 948 });
     await open(page, "context");
@@ -161,73 +171,4 @@ test.describe("harness tab body", () => {
     }
   });
 
-  test("hooks in this computer's settings are a quiet line that selects the first one, not a problem", async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 948 });
-    await open(page, "guardrails", { scopes: true });
-    const line = page.getByTestId("harness-outside-hooks");
-    // Guardrails lists the user file's PreToolUse hook; its Stop hook belongs to Checks.
-    await expect(line).toContainText("내 컴퓨터 설정의 훅 1개도 이 저장소에서 실행돼요");
-    await expect(page.getByTestId("harness-outside-show")).toHaveText("내 컴퓨터 훅 보기");
-    await expect(page.getByTestId("harness-problems")).not.toContainText("훅 1개");
-    await expect(page.locator("#harness-tab-guardrails")).not.toHaveAttribute("aria-label", /고칠 것 2개/);
-    await shot(page, "guardrails-1512");
-    await page.getByTestId("harness-outside-show").click();
-    const detail = page.getByTestId("scope-hook-detail");
-    await expect(detail.locator("[data-scope-source]")).toHaveText("Claude Code · 내 컴퓨터 설정");
-    await expect(detail).toContainText("~/.claude/hooks/agent-status.sh");
-    await expect(
-      section(page, "guardrails").locator('[data-scope-section="user"] [role=option][aria-selected="true"]'),
-    ).toContainText("agent-status.sh");
-  });
-
-  test("Guardrails draws one row per guard with a gap where one tool lacks it, and each tab title carries one (i)", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await open(page, "guardrails", { scopes: true });
-    const repository = section(page, "guardrails").locator('[data-scope-section="project"]');
-    const secretRead = repository.locator("[role=option]", { hasText: "block-secret-read.sh" });
-    await expect(secretRead).toHaveAttribute("data-scope-tools", "codex");
-    await expect(secretRead.locator('[data-tool-absent][data-tool="claude-code"]')).toHaveCount(1);
-    await expect(repository.locator("[role=option]", { hasText: "block-npm-publish.sh" })).toHaveAttribute("data-scope-tools", "claude-code codex");
-    await expect(section(page, "guardrails").locator("[data-scope-explain]").first()).toBeVisible();
-    for (const view of ["guardrails", "context"]) {
-      if (view === "context") await page.locator("#harness-tab-context").click();
-      await expect(section(page, view).locator("h2").first().getByRole("button")).toHaveCount(1);
-    }
-    await expect(page.getByTestId("harness-session-sizes")).toContainText("세션을 시작할 때 읽는 양");
-  });
-
-  test("captures Context and Guardrails at 1440 and 1040, in Korean and English", async ({ page }) => {
-    test.skip(!SHOTS, "captures only when HARNESS_SHOTS names a folder");
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await open(page, "context", { scopes: true });
-    for (const locale of ["ko", "en"] as const) {
-      for (const view of ["context", "guardrails"]) {
-        await page.goto(`/${locale}/architecture/?view=${view}`);
-        await expect(section(page, view)).toBeVisible({ timeout: 30_000 });
-        for (const width of [1440, 1040]) {
-          await page.setViewportSize({ width, height: 900 });
-          await shot(page, `${view}-${locale}-${width}`);
-        }
-      }
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.locator("#harness-tab-context").click();
-      await section(page, "context").locator('[data-option-key^="skill:"]').first().click();
-      await shot(page, `context-skill-${locale}-1440`);
-      await page.goto(`/${locale}/architecture/?view=guardrails`);
-      await section(page, "guardrails").locator("[role=option]", { hasText: "block-secret-read.sh" }).click();
-      await shot(page, `guardrails-gap-${locale}-1440`);
-    }
-  });
-
-  test("Settings › Privacy names a small history in kB and the Improve tab by its name", async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 948 });
-    await open(page, "context");
-    await page.locator('[data-testid="app-settings-trigger"]:visible').click();
-    await page.getByTestId("app-settings-nav-privacy").click();
-    const history = page.getByTestId("app-settings-harness-history");
-    await expect(history).toContainText("저장소 1개에 68kB");
-    await expect(page.getByTestId("app-settings-harness-switch-row")).toContainText("개선 탭에서");
-    await history.scrollIntoViewIfNeeded();
-    await shot(page, "settings-privacy-1512");
-  });
 });

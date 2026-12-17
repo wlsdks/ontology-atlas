@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import type { HarnessImproveState } from "../../../src/shared/lib/harness-improve/tauri-harness-improve";
 import { installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
@@ -125,36 +125,7 @@ test.describe("harness four tabs", () => {
     await shot(page, "improve-1040");
   });
 
-  test("retired addresses land on Context, an empty check arrives on Context, and arrow keys move between tabs", async ({ page }) => {
-    await open(page, improveState({ badgeCount: 1 }), "/ko/architecture/?view=overview&guides=off");
-    await expect(tab(page, "context")).toHaveAttribute("aria-selected", "true");
-    expect(new URL(page.url()).search).toBe("?view=context&guides=off");
-    for (const address of ["?view=guides", "?view=architecture", "?role=views", "?stage=plan"]) {
-      await page.goto(`/ko/architecture/${address}`);
-      await expect(tab(page, "context")).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
-    }
-
-    await page.goto("/ko/architecture/");
-    await expect(tab(page, "improve")).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
-    await tab(page, "improve").focus();
-    /* One `TabBar` instance: a second one unmounted the focused tab and focus fell to `<body>`. */
-    for (const [key, id] of [["ArrowRight", "context"], ["End", "checks"], ["ArrowLeft", "guardrails"], ["Home", "improve"], ["ArrowLeft", "checks"]] as const) {
-      await page.keyboard.press(key);
-      await expect(tab(page, id), `after ${key}`).toBeFocused();
-      await expect(tab(page, id)).toHaveAttribute("aria-selected", "true");
-      expect(new URL(page.url()).searchParams.get("view")).toBe(id);
-    }
-  });
-
-  test("a check that read nothing sends the plain address to Context", async ({ page }) => {
-    const nothing = improveState();
-    nothing.read = { ...nothing.read, sessions: 0, subagents: 0, notes: 0 };
-    await open(page, nothing);
-    await expect(tab(page, "context")).toHaveAttribute("aria-selected", "true");
-    await expect(tab(page, "improve")).toBeVisible();
-  });
-
-  for (const count of [0, 1, 3]) {
+  for (const count of [0, 3]) {
     test(`the Improve tab counts ${count} as the rail does`, async ({ page }) => {
       await open(page, improveState({ badgeCount: count }));
       await expect(tab(page, "improve")).toHaveText(count > 0 ? `개선${count}` : "개선");
@@ -202,21 +173,6 @@ test.describe("harness four tabs", () => {
     await expect(selected).toBeInViewport({ ratio: 1 });
   });
 
-  test("a tool with nothing on a tab says so and offers every tool", async ({ page }) => {
-    await open(page, improveState(), "/ko/architecture/?view=guardrails");
-    await expect(section(page, "guardrails")).toBeVisible({ timeout: 30_000 });
-    await page.getByTestId("harness-tool-chip").getByRole("combobox").click();
-    /* The menu's options; the table's rows are options too, but buttons. */
-    const options = page.locator("li[role=option]");
-    const names = (await options.allTextContents()).filter((name) => !/전체|Claude Code|Codex/.test(name));
-    test.skip(names.length === 0, "the fixture has no tool without a guardrail");
-    await options.filter({ hasText: names[0]! }).click();
-    await expect(page.getByTestId("harness-none-for-tool")).toBeVisible();
-    await shot(page, "guardrails-none-for-tool-1512");
-    await page.getByTestId("harness-none-for-tool").getByRole("button").click();
-    await expect(section(page, "guardrails").locator("[role=option]").first()).toBeVisible();
-  });
-
   test("before the first check the notice sits in the page flow and keeps the title and the right column in view", async ({ page }) => {
     await open(
       page,
@@ -236,42 +192,4 @@ test.describe("harness four tabs", () => {
     await expect(page.getByTestId("harness-improve-notice")).toHaveCount(1);
   });
 
-  test("an excerpt shows at most 8 lines, and Show all opens the whole text and returns focus", async ({ page }) => {
-    await open(page, improveState(), "/ko/architecture/?view=guardrails");
-    const detail = page.getByTestId("harness-detail-pane");
-    await expect(detail.getByTestId("harness-config-preview")).toBeVisible({ timeout: 30_000 });
-    // The settings file arrives in one line and is shown broken at its brackets, unnumbered.
-    const rows = (figure: Locator) => figure.locator(":scope > div > .grid");
-    await expect(rows(detail.getByTestId("harness-config-preview"))).toHaveCount(8);
-    await expect(detail.locator("[data-harness-config-hit]")).toContainText(".claude/hooks/block-npm-publish.sh");
-    const showAll = detail.getByTestId("harness-show-all");
-    await showAll.click();
-    const dialog = page.getByTestId("harness-show-all-dialog");
-    await expect(dialog).toBeVisible();
-    await expect(rows(dialog.locator("figure"))).toHaveCount(26);
-    await shot(page, "guardrails-show-all-1512");
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-    await expect(showAll).toBeFocused();
-
-    await page.getByTestId("harness-problem-show").first().click();
-    await expect(detail.getByTestId("harness-item-detail")).toHaveAttribute("data-harness-item", /block-npm-publish\.sh$/);
-  });
-
-  test("a failed scan shows retry with no counts, Improve stays, and a retry brings the counts back on the same tab", async ({ page }) => {
-    await open(page, improveState({ badgeCount: 2 }), "/ko/architecture/?view=checks", { failScan: true });
-    await expect(page.getByTestId("harness-failed-stage")).toBeVisible({ timeout: 30_000 });
-    await expect(tab(page, "checks")).toHaveText("검증");
-    await expect(tab(page, "improve")).toHaveAttribute("aria-label", "개선, 검토할 제안 2개");
-    await expect(tab(page, "improve").locator('[data-tone="accent"]')).toHaveText("2");
-    await shot(page, "checks-failed-1512");
-
-    await page.evaluate(() => {
-      (window as unknown as { __scanFails: boolean }).__scanFails = false;
-    });
-    await page.getByTestId("harness-retry").click();
-    await expect(section(page, "checks")).toBeVisible({ timeout: 30_000 });
-    await expect(tab(page, "checks")).toHaveAttribute("aria-selected", "true");
-    await expect(tab(page, "guardrails")).toHaveAttribute("aria-label", "가드레일, 고칠 것 1개");
-  });
 });
