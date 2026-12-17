@@ -3,6 +3,7 @@ mod cancellation;
 #[cfg(unix)]
 use super::request::ANTHROPIC_CHAT_URL;
 use super::*;
+use crate::llm::local_endpoint::LOCAL_DEFAULT_BASE_URL;
 use crate::llm::tests::temp_vault;
 use std::cell::Cell;
 use std::fs;
@@ -377,7 +378,7 @@ fn a_local_chat_cannot_hold_the_panel_for_three_minutes() {
     };
     let (_sender, mut receiver) = tokio::sync::oneshot::channel();
     let started = std::time::Instant::now();
-    let result = send_chat_cancellable(&request, Duration::from_millis(300), &mut receiver);
+    let result = send_chat(&request, Duration::from_millis(300), &mut receiver);
     let waited = started.elapsed();
     let error = result.err().expect("a silent model gave an answer");
     assert!(error.starts_with("timed-out:"), "{error}");
@@ -536,52 +537,8 @@ fn a_local_turn_carrying_bridge_replies_refuses_a_cloud_model_and_logs_them_for_
 }
 
 #[test]
-fn the_model_check_before_a_local_chat_is_recorded_as_a_verify_line() {
-    let vault = temp_vault("chat-show-audited");
-    let answer = show_audited(
-        &vault,
-        "http://localhost:11434/api/show",
-        "{\"model\":\"qwen3:8b\"}",
-        |_, _| Ok((200, "{}".into())),
-    )
-    .unwrap();
-    assert_eq!(answer.0, 200);
-    let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    assert_eq!(raw.lines().count(), 1, "one check, one line");
-    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
-    assert_eq!(line["purpose"], "verify");
-    assert_eq!(line["host"], "localhost:11434");
-    assert_eq!(line["outcome"], "ok");
-}
-
-#[test]
-fn llm_chat_refuses_a_named_vendor() {
-    for vendor in ["anthropic", "openai", "gemini", "Anthropic", "unknown"] {
-        for base_url in [None, Some("http://localhost:11434".to_string())] {
-            let refused = compile_chat_base_url(vendor, base_url).unwrap_err();
-            assert!(
-                refused.starts_with("endpoint-fixed-for-provider"),
-                "{refused}"
-            );
-        }
-    }
-    assert_eq!(
-        compile_chat_base_url(LOCAL_PROVIDER, None).unwrap(),
-        LOCAL_DEFAULT_BASE_URL
-    );
-    // The refusal comes first, before a ticket, a vault or a key is read, and this module reads
-    // no key at all: the agent turn's send is the only chat that does.
-    let source = include_str!("../chat.rs");
-    let body = source
-        .split("pub async fn llm_chat(")
-        .nth(1)
-        .and_then(|rest| rest.split(") -> Result<LlmChatEcho, String> {").nth(1))
-        .unwrap();
-    assert!(
-        body.trim_start()
-            .starts_with("let base_url = compile_chat_base_url(&provider, base_url)?;")
-    );
-    assert!(!source.contains("read_secret"));
+fn this_module_reads_no_key() {
+    assert!(!include_str!("../chat.rs").contains("read_secret"));
 }
 
 /// The functions of `source` (name, signature line, body), by top-level `fn` items.
@@ -631,13 +588,13 @@ fn nothing_here_that_sends_is_reachable_from_another_module() {
         }
     }
     assert!(
-        sending.contains(&"llm_chat"),
+        sending.contains(&"send_chat"),
         "the scan found no sender: {sending:?}"
     );
     let reachable: Vec<&str> = functions
         .iter()
         .filter(|(name, signature, _)| {
-            sending.contains(&name.as_str()) && signature.starts_with("pub") && name != "llm_chat"
+            sending.contains(&name.as_str()) && signature.starts_with("pub")
         })
         .map(|(name, _, _)| name.as_str())
         .collect();

@@ -53,7 +53,7 @@ fork.
 | Code reader | `src/shared/lib/project-source/tauri-code-reader.ts`, `src-tauri/src/code_reader/` | reads the bound code folder, which lies outside the vault folder |
 | Agent settings scopes | `src/shared/lib/harness-scopes/tauri-harness-scopes.ts`, `src-tauri/src/harness_scopes/` | opens home and dot folders (fourth exception below) |
 | Jev evidence check (experimental) | `src/shared/lib/llm-connection/tauri-jev.ts`, `src-tauri/src/jev.rs` | sits on the models tab |
-| LLM call | `src/shared/lib/llm-connection/tauri-llm.ts`, `src-tauri/src/llm/agent_turn/` | the user's own key or local model, opt-in, each send in the local audit log; Rust runs the agent's turn, composing each request and writing its line before the send, and the key never leaves Rust; `llm_chat` serves only a local model |
+| LLM call | `src/shared/lib/llm-connection/tauri-agent-turn.ts`, `src-tauri/src/llm/agent_turn/` | the user's own key or local model, opt-in, each send in the local audit log; Rust runs the agent's turn and Compile's, composing each request and writing its line before the send, and the key never leaves Rust; no chat command takes a composed body or a scope from the WebView |
 | Agent setup | `src/shared/lib/desktop-shell/tauri-bundled-mcp-server.ts` | writes the absolute path of the bundled server into the agent's config |
 | ACP runtime | `src/shared/lib/agent-chat/tauri-acp.ts`, `src-tauri/src/acp/` | launches the agent program; an externally launched agent can still attach |
 | Connector discovery | `src/shared/lib/connectors/tauri-connectors.ts`, `src-tauri/src/connectors.rs` | reads the person's agent config files (first exception below); adding one by hand also works and the list lives in the vault |

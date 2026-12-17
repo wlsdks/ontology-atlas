@@ -519,7 +519,6 @@ pub fn run() {
             llm::verify::source_model_verify,
             llm::chat::source::source_model_capacity,
             llm::chat::source::source_briefing_chat,
-            llm::chat::llm_chat,
             llm::agent_turn::command::agent_turn,
             llm::agent_turn::command::agent_turn_gate,
             llm::agent_turn::compile::command::compile_turn,

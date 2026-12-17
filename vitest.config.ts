@@ -247,8 +247,6 @@ const isolatedUnitFiles = [
   'src/shared/lib/harness-improve/tauri-harness-improve.test.ts',
   'src/shared/lib/llm-connection/llm-audit-summary.test.ts',
   'src/shared/lib/llm-connection/tauri-agent-turn.test.ts',
-  'src/shared/lib/llm-connection/tauri-llm-cancellation.test.ts',
-  'src/shared/lib/llm-connection/tauri-llm.test.ts',
   'src/shared/lib/locale-text/calendar-days.test.ts',
   'src/shared/lib/locale-text/format-date.test.ts',
   'src/shared/lib/navigation/map-navigation-pending.test.ts',

@@ -39,7 +39,6 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'harness_improve/runtime/commands.rs', fn: 'harness_improve_delete_history', because: 'deletes the ledger, findings and versions of every repository' },
   { file: 'harness_scopes/mod.rs', fn: 'read_harness_scopes', because: 'reads up to 11 settings files and runs git' },
   { file: 'project_source/mod.rs', fn: 'inspect_project_source', because: 'walks and hashes up to 4000 files / 32 MiB' },
-  { file: 'llm/chat.rs', fn: 'llm_chat', because: 'waits on the network for a model round trip' },
   { file: 'llm/agent_turn/command.rs', fn: 'agent_turn', because: 'runs a whole agent turn: model round trips, tool calls and the gates between them' },
   { file: 'llm/agent_turn/compile/command.rs', fn: 'compile_turn', because: 'runs a whole Compile turn: model round trips and folder reads' },
   { file: 'vault_agent_tools.rs', fn: 'vault_agent_apply_held', because: 'starts the tool server and waits on a write, bounded at 120s' },
