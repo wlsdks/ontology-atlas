@@ -59,7 +59,7 @@ fork.
 | Connector discovery | `src/shared/lib/connectors/tauri-connectors.ts`, `src-tauri/src/connectors.rs` | reads the person's agent config files (first exception below); adding one by hand also works and the list lives in the vault |
 | Connector secrets | `src/shared/lib/connectors/tauri-connector-secrets.ts`, `src-tauri/src/connectors/secrets.rs` | Rust resolves the token into the outgoing ACP line, so the WebView never holds it |
 | Connector runtimes | `src/shared/lib/connectors/tauri-connector-runtimes.ts`, `resolve_connector_runtimes` in `src-tauri/src/connectors/runtimes.rs` | typed absolute path of a fixed allow-list of runtimes |
-| Folder watch | `start_vault_watch` in `src-tauri/src/vault/watch.rs`, `TauriVaultWatchBridge.tsx` | the OS watcher reports changed paths; a slow reread (`APP_SAFETY_POLL`) catches what it misses |
+| Folder watch | `watch_folder` in `src-tauri/src/vault/watch.rs` (from `open_vault_start` and `start_vault_watch`), `src-tauri/src/open_vault/changes.rs`, `TauriVaultWatchBridge.tsx` | the OS watcher hands changed paths to the folder Rust holds, inside the app, which sends the page only the changed rows; a batch past 10,000 paths or with dropped events comes as `reset` and the folder again; `vault-changed` still reaches the page; a slow reread (`APP_SAFETY_POLL`) catches what it misses |
 | Library sources | `src/shared/lib/vault-folder/native-vault/tauri-library-sources.ts`, `src-tauri/src/library/` | Rust hashes whole scans so files do not cross IPC |
 | Discovery outside the folder | `discover_source_candidates` in `src-tauri/src/library/source_discovery.rs` | a bound project root is an absolute path |
 | Reveal a file in Finder | `reveal_vault_file` in `src-tauri/src/library/reveal.rs` | hands over the granted file; reveal, never launch |
@@ -77,9 +77,10 @@ gate and record, in `.claude/rules/surface-exceptions.md`; Workshop's in
 
 ### Folder watch is latency, not a missing ability
 
-The app applies the changed paths the OS watcher's `vault-changed` event
-carries (0.45–0.61 s from save to map end to end, measured 2026-11-19, most of
-it the watcher's 500 ms debounce; a burst past a fifth of the vault walks it).
+The folder Rust holds applies the changed paths the OS watcher reports and
+sends the page the changed rows (0.45–0.61 s from save to map end to end on the
+page's earlier path, measured 2026-11-19, most of it the watcher's 500 ms
+debounce; a burst past 10,000 paths lists the folder again and sends it whole).
 Underneath it a reread every 60 s and one on window focus catch network drives,
 a watcher that failed to start and events the OS dropped. Gate the event-driven
 invariant, never milliseconds. Never claim "instant"; prefer "updates

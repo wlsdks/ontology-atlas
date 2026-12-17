@@ -15,6 +15,7 @@ use crate::held_rows::HeldRows;
 use crate::message::{FolderEvent, FolderFailure, FolderMessage, RowChanges};
 use crate::names::Names;
 use crate::parts::{parts_of, row_count};
+use crate::rows::DocumentRow;
 use crate::splices::position;
 
 /// Past one row in this many, a folder sent again costs the WebView no more than its changes.
@@ -83,6 +84,14 @@ impl OpenFolder {
 
     pub fn revision(&self) -> u32 {
         self.revision
+    }
+
+    /// The notes of the revision held, in the app's order; none before the first read ends or
+    /// after a failure.
+    pub fn notes(&self) -> &[Arc<DocumentRow>] {
+        self.held
+            .as_ref()
+            .map_or(&[], |folder| folder.rows.notes.as_slice())
     }
 
     /// The graph an agent is answered from, of exactly the revision held.
