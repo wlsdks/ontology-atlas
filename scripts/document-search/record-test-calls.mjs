@@ -13,21 +13,27 @@ export const TEST_FILES = [
   'src/features/library/lib/questions/question-desk.test.ts',
 ];
 
-export async function recordTestCalls(root) {
+export function recordTestCalls(root) {
+  return recordCalls(root, TEST_FILES);
+}
+
+/** Every call the unit tests in `files` make of the two searches, arguments and answer, in test order. */
+export async function recordCalls(root, files) {
   const scratch = mkdtempSync(path.join(tmpdir(), 'document-search-calls-'));
   const out = path.join(scratch, 'calls.jsonl');
   process.env.DOCUMENT_SEARCH_CALLS = out;
   const { startVitest } = await import('vitest/node');
   // The repository's projects set their own setup files, so this run is configured alone.
-  const vitest = await startVitest('test', TEST_FILES.map((file) => path.join(root, file)), {
+  const vitest = await startVitest('test', files.map((file) => path.join(root, file)), {
     root,
     config: false,
     environment: 'jsdom',
+    globals: true,
     run: true,
     watch: false,
     reporters: ['dot'],
     fileParallelism: false,
-    setupFiles: [path.join(root, 'scripts/document-search/record-calls.setup.ts')],
+    setupFiles: [path.join(root, 'vitest.setup.ts'), path.join(root, 'scripts/document-search/record-calls.setup.ts')],
   }, { resolve: { tsconfigPaths: true } });
   await vitest?.close();
   try {
