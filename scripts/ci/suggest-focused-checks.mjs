@@ -205,9 +205,13 @@ export const STATIC_BUILD_PAYS_OFF_AT_SPECS = 3;
 
 /**
  * Specs that assert markup only the build writes, so the dev server cannot pass them: the sample
- * page's size line is the prerender's census (`SampleMapPage`).
+ * page's size line is the prerender's census (`SampleMapPage`), and an app address's own HTML is the
+ * prerendered app-only page.
  */
-const SPECS_THAT_READ_THE_BUILT_SITE = new Set(['tests/e2e/web-surface-smoke.spec.ts']);
+const SPECS_THAT_READ_THE_BUILT_SITE = new Set([
+  'tests/e2e/web-surface-smoke.spec.ts',
+  'tests/e2e/gateway/app-address-in-a-browser.spec.ts',
+]);
 
 /**
  * A slice builds nothing: the build is a repo-wide lane the integration tree runs once. So a spec

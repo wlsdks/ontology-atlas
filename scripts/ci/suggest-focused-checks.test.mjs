@@ -388,6 +388,7 @@ describe('where the merged e2e run renders', () => {
     ['three specs pay for one static build', ['a', 'b', 'c'], 'pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests/e2e/a.spec.ts tests/e2e/b.spec.ts tests/e2e/c.spec.ts'],
     ['a spec that reads the built site runs there even alone', ['web-surface-smoke'], 'pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests/e2e/web-surface-smoke.spec.ts'],
     ['and takes a dev-server neighbour with it', ['a', 'web-surface-smoke'], 'pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests/e2e/a.spec.ts tests/e2e/web-surface-smoke.spec.ts'],
+    ['an app address read without scripts runs there too', ['gateway/app-address-in-a-browser'], 'pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests/e2e/gateway/app-address-in-a-browser.spec.ts'],
   ];
   for (const [name, ids, expected] of CASES) {
     it(name, () => {
