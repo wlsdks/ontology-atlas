@@ -270,6 +270,15 @@ struct Child {
     entry: ChildEntry,
 }
 
+// Windows' listing entry carries the file's facts; boxing it would cost an allocation per entry of
+// every walk, while these live only for one folder's listing.
+#[cfg_attr(
+    windows,
+    expect(
+        clippy::large_enum_variant,
+        reason = "a folder's entries are held only while it is walked"
+    )
+)]
 enum ChildEntry {
     Disk(DirEntry),
     Held(Option<FileStamp>),
