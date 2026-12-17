@@ -254,18 +254,17 @@ fn only_visible_markdown_inside_the_vault_is_read() {
     write_note(&root, ".hidden/note.md", b"hidden", 1);
     write_note(&root, "notes.txt", b"plain", 1);
     write_note(&root, "id_rsa.md", b"key", 1);
-    let mut refused = vec![
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(base.join("outside.md"), root.join("link.md")).unwrap();
+    let refused = [
         "../outside.md",
         "/etc/hosts",
         ".hidden/note.md",
         "notes.txt",
         "id_rsa.md",
-    ];
-    #[cfg(unix)]
-    {
-        std::os::unix::fs::symlink(base.join("outside.md"), root.join("link.md")).unwrap();
-        refused.push("link.md");
-    }
+    ]
+    .into_iter()
+    .chain(cfg!(unix).then_some("link.md"));
     for path in refused {
         let reply = run(&root, vec![asked("x", Some(path))]);
         assert_eq!(
