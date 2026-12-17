@@ -5,7 +5,7 @@ import { SPRING, springVisualMs } from "@/shared/motion/spring";
 import { MOTION } from "@/shared/motion/tokens";
 import { chooseLayoutSwitch, containmentParents, planLayoutMorph, sampleLayoutMorph } from "./layout-morph";
 
-const VIEWS: readonly MapLayoutView[] = ["flat", "hex", "3d", "neural"];
+const VIEWS: readonly MapLayoutView[] = ["flat", "hex", "neural"];
 
 const mark = (id: string, x: number, y: number, extra: Partial<MapLayoutMark> = {}): MapLayoutMark => ({
   id,
@@ -45,20 +45,11 @@ describe("chooseLayoutSwitch", () => {
     }
   });
 
-  it("ghosts every switch to or from 3D, into 3D at any vault size", () => {
-    for (const other of ["flat", "hex"] as const) {
-      expect(chooseLayoutSwitch({ ...base, from: "3d", to: other })).toBe("ghost");
-      for (const conceptCount of [2000, 10000]) expect(chooseLayoutSwitch({ ...base, conceptCount, from: other, to: "3d" })).toBe("ghost");
-    }
-  });
-
   it("leaves flat and Neural to the map engine's own morph, and crossfades every other switch into or out of Neural", () => {
     expect(chooseLayoutSwitch({ ...base, from: "flat", to: "neural" })).toBe("native");
     expect(chooseLayoutSwitch({ ...base, from: "neural", to: "flat" })).toBe("native");
-    for (const other of ["hex", "3d"] as const) {
-      expect(chooseLayoutSwitch({ ...base, from: other, to: "neural" })).toBe("fade");
-      expect(chooseLayoutSwitch({ ...base, from: "neural", to: other })).toBe("fade");
-    }
+    expect(chooseLayoutSwitch({ ...base, from: "hex", to: "neural" })).toBe("fade");
+    expect(chooseLayoutSwitch({ ...base, from: "neural", to: "hex" })).toBe("fade");
     expect(chooseLayoutSwitch({ ...base, from: "hex", to: "neural", fromOverlay: true })).toBe("fade");
   });
 

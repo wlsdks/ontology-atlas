@@ -1,4 +1,4 @@
-import { DOME_PLANE, TAU } from '../cone-layout';
+import { DOME_PLANE, TAU } from '../dome-seed';
 import { MOMENTUM_TAU_MS } from '../../motion-physics';
 import type { DomeCoord, DomeModel, DomeViewKind } from '../dome-shapes';
 
@@ -10,10 +10,9 @@ export const DOME_PITCH_DEFAULT = 0.85;
 /** The yaw a dome opens at, before anyone turns it. */
 export const DOME_YAW_DEFAULT = 0.55;
 /**
- * Pitch stays between 0.15 and 0.95 rad, always looking down: from below a tier disc reverses
- * the level order, edge-on the discs collapse into one line, and near the top the height
- * that carries the tier is lost. `resistDomePitch` gives the walls a rubber band. Dissent is
- * in the decision fragment "The 3D map drops the Cone".
+ * Pitch stays between 0.15 and 0.95 rad, always looking down: from below the kinds' order
+ * reverses, edge-on the cloud collapses into a band, and near the top its height is lost.
+ * `resistDomePitch` gives the walls a rubber band.
  */
 export const DOME_PITCH_MAX = 0.95;
 export const DOME_PITCH_MIN = 0.15;

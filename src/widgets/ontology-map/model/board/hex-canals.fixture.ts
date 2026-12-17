@@ -1,5 +1,5 @@
-import type { HexBoardLayout } from "./hex-board";
-import { HexRouter, type HexLattice, type HexRoute } from "./hex-router";
+import type { HexBoardLayout, HexLattice } from "./hex-board-shapes";
+import { HexRouter, type HexRoute } from "./routes/hex-routes";
 
 /** Every canal routed at once with the board's canal penalty, the order the map lays them in slices. */
 export function layCanals(

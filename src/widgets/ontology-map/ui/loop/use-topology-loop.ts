@@ -43,10 +43,7 @@ import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
 import {
   DEFAULT_MAP_NAVIGATION_SPEED,
 } from "@/shared/lib/preferences/map-navigation-speed-preferences";
-import { DEFAULT_MAP_ARRANGEMENT } from "@/shared/lib/preferences/map-view-preferences";
-import type { DomeViewKind } from "../../model/dome-view/dome-shapes";
 import type { SelectionSource } from "../../model/camera/flat-selection-camera";
-import { createStrataLodState, type StrataLodState } from "../../model/dome-view/strata/strata-lod";
 import { DEFAULT_TIER_REVEAL } from "../../model/visibility/tier-visibility";
 import type { TopologyPointerHandlers } from "../input/topology-pointer-types";
 
@@ -64,8 +61,6 @@ export type UseTopologyLoopResult = TopologyPointerHandlers & {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   containerRef: RefObject<HTMLDivElement | null>;
   handleKeyDown: (event: ReactKeyboardEvent<HTMLCanvasElement>) => void;
-  raiseDomeTier: (kind: DomeViewKind | null) => void;
-  setDomeTierNameWidths: (widths: Readonly<Record<string, number>>) => void;
   readLayoutMarks: () => MapLayoutMark[];
 };
 
@@ -74,16 +69,16 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     nodes: givenNodes, edges: givenEdges, focusedSlug, emphasizedNeighborSlug = null, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine",
     fitViewToken, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0,
     constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken = 0, onSelectEdge, onHoverEdge, onSelect,
-    onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange, onDomeTierAnchorsChange,
+    onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange,
     onZoomTierChange, onContextMenuNode, onContextMenuPane,
     agentFocusNodeId = null, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null,
     selectedEdge = null, previewEdge = null, expandedParents = EMPTY_EXPANDED_SET, onToggleCluster,
     onHoverCluster, realmRootId = null, onEnterRealm, realmEnterButtonRef, realmCaption = null,
     visitedTrail = EMPTY_TRAIL, trailLensActiveRef, clusterBarLabels = null,
     trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal = DEFAULT_TIER_REVEAL,
-    glyphSet = "geometric", canvasBackground = "dot", view3d = false, mapArrangement = DEFAULT_MAP_ARRANGEMENT, detailPanelVisible = false, footprint = null,
+    glyphSet = "geometric", canvasBackground = "dot", view3d = false, detailPanelVisible = false, footprint = null,
     expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
-    onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange, onHiddenDependenciesChange,
+    onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange,
     relationCaptions, flatRingMemory = null, loadProgress = null, placingTierRead = false,
     flatLayoutSource, onArrangeFailureChange,
   } = args;
@@ -140,14 +135,10 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     previousPinnedNodeIdRef,
   } = useTopologyWorldState();
   const {
-    view3dRef, pendingFlatCameraRef, neuralRampRef, mapArrangementRef, domeRuntimeRef, domeWorldSourceRef, domeModelBuildRef,
-    domeFocusPendingRef, domeFitPendingRef, domeFitDurationRef, flatFitPendingRef, onDomeTierAnchorsChangeRef,
-    domeTierRaisedKindRef, domeTierAnchorsSentRef, domeTierNameWidthsRef,
-    domeFitInsetsRef,
+    view3dRef, pendingFlatCameraRef, neuralRampRef, domeRuntimeRef, domeWorldSourceRef, domeModelBuildRef,
+    domeFocusPendingRef, domeFitPendingRef, domeFitDurationRef, flatFitPendingRef,
   } = useTopologyDomeState({
     view3d,
-    mapArrangement,
-    onDomeTierAnchorsChange,
   });
   const {
     lastActiveCausesRef, idleDebugEnabledRef, lastFrameTimeRef, navYieldUntilRef, reducedMotionRef,
@@ -192,7 +183,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   const { cameraTokens, domeFitTarget, beginCameraTween } = useTopologyCameraPolicy({
     canvasRef,
     panelInsetsRef,
-    domeFitInsetsRef,
     reducedMotionRef,
     cameraTweenRef,
     cameraRef,
@@ -206,8 +196,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onZoomTierChange,
     onDrawnCountChangeRef,
     onDrawnCountChange,
-    onDomeTierAnchorsChangeRef,
-    onDomeTierAnchorsChange,
     onHoverEdgeRef,
     onHoverEdge,
     onEnterRealmRef,
@@ -237,9 +225,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     glyphSet,
   });
   useTopologyDomeTransitions({
-    mapArrangementRef,
-    mapArrangement,
-    domeWorldSourceRef,
     lastActiveMsRef,
     view3dRef,
     view3d,
@@ -277,7 +262,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     relationCaptions,
   });
   const domeEvidenceRef = useRef<ReadonlyMap<string, "current" | "stale" | "unknown"> | null>(domeEvidence ?? null);
-  const domeLodRef = useRef<StrataLodState>(createStrataLodState());
   const neuralLabelsRef = useRef(neuralLabels);
   useEffect(() => {
     neuralLabelsRef.current = neuralLabels;
@@ -297,11 +281,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     dial.onChange = onFlatDialChange;
     lastActiveMsRef.current = performance.now();
   }, [dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange, lastActiveMsRef]);
-  const onHiddenDependenciesChangeRef = useRef(onHiddenDependenciesChange);
-  const hiddenDependenciesSentRef = useRef(-1);
-  useEffect(() => {
-    onHiddenDependenciesChangeRef.current = onHiddenDependenciesChange;
-  }, [onHiddenDependenciesChange]);
   useTopologyClusterExpansion({
     previousExpandedParentsRef,
     expandedParents,
@@ -598,7 +577,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       domeRuntimeRef,
       domeWorldSourceRef,
       domeModelBuildRef,
-      mapArrangementRef,
       domeFitPendingRef,
       domeFitDurationRef,
       flatFitPendingRef,
@@ -765,7 +743,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       view3dRef,
       realmTransitionRef,
       domeFocusPendingRef,
-      bgPointerRef,
       growthReplayRef,
       growthReplayAppearRef,
       endGrowthReplay,
@@ -782,7 +759,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       trailBrushPropRef,
       panelHoverPropRef,
             neuralRampRef,
-      mapArrangementRef,
       drawnTrailLensRef,
       trailLensRampRef,
       visitedTrailRef,
@@ -792,7 +768,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       spotlightIdsRef,
       idleDebugEnabledRef,
       lastActiveCausesRef,
-      domeLodRef,
     },
     presentationFrameStage: {
             domeRuntimeRef,
@@ -853,20 +828,11 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       depthDotPatternsRef,
       expandPrefRef,
       getClusterBarLabels,
-      mapArrangementRef,
-      domeTierRaisedKindRef,
       drawnTrailLensRef,
       drawnNodeCountRef,
       onDrawnCountChangeRef,
-      domeTierAnchorsSentRef,
-      onDomeTierAnchorsChangeRef,
-      domeTierNameWidthsRef,
-      domeFitInsetsRef,
       domeEvidenceRef,
       neuralLabelsRef,
-      domeLodRef,
-      onHiddenDependenciesChangeRef,
-      hiddenDependenciesSentRef,
       flatDialRef,
     },
   });
@@ -947,7 +913,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       previewEdgeHeldRef,
       domeRuntimeRef,
       domeModelBuildRef,
-      domeLodRef,
       neuralRampRef,
       reducedMotionRef,
       appearRef,
@@ -982,19 +947,8 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     },
   });
 
-  const raiseDomeTier = useCallback((kind: DomeViewKind | null) => {
-    if (domeTierRaisedKindRef.current === kind) return;
-    domeTierRaisedKindRef.current = kind;
-    lastActiveMsRef.current = performance.now();
-  }, [domeTierRaisedKindRef, lastActiveMsRef]);
-
-  const setDomeTierNameWidths = useCallback((widths: Readonly<Record<string, number>>) => {
-    domeTierNameWidthsRef.current = widths;
-    lastActiveMsRef.current = performance.now();
-  }, [domeTierNameWidthsRef, lastActiveMsRef]);
-
   const readLayoutMarks = useCallback(
     () => readOntologyMapMarks({ worldRef, cameraRef, viewportRef, domeRuntimeRef }), [cameraRef, domeRuntimeRef, viewportRef, worldRef]);
 
-  return { canvasRef, containerRef, raiseDomeTier, setDomeTierNameWidths, readLayoutMarks, ...handlers, ...wrappedHandlers };
+  return { canvasRef, containerRef, readLayoutMarks, ...handlers, ...wrappedHandlers };
 }

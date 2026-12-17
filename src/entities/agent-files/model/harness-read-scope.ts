@@ -119,8 +119,3 @@ export function harnessListClass(path: string): HarnessListClass {
   if (!parts.some((part) => part.startsWith('.'))) return 'listable';
   return LIST_TREES.some((tree) => clean === tree || under(clean, tree)) ? 'listable' : 'not-allowed';
 }
-
-export function isReadableHarnessPath(path: string): boolean {
-  const readClass = harnessReadClass(path);
-  return readClass !== 'not-allowed' && readClass !== 'denied' && readClass !== 'invalid';
-}

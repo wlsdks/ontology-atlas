@@ -33,7 +33,7 @@ pub struct SimilarNodeMatch {
     pub score: f64,
 }
 
-fn is_word_character(character: char) -> bool {
+pub(crate) fn is_word_character(character: char) -> bool {
     let category = CodePointMapData::<GeneralCategory>::new().get(character);
     GeneralCategoryGroup::Letter.contains(category)
         || GeneralCategoryGroup::Number.contains(category)

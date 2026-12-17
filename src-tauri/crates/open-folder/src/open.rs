@@ -1,0 +1,227 @@
+//! One open of a folder: the messages it sends and the revision each belongs to. The caller runs
+//! one call at a time and keeps the batches that come meanwhile for after it.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use confined_files::VaultRoot;
+use name_match::wire::PreparedSnapshot;
+use ontology_graph::CompiledGraph;
+
+use crate::agent_graph::{AgentGraph, AgentGraphError};
+use crate::changed_paths::PathBatch;
+use crate::folder::{Folder, FolderError, Reading};
+use crate::held_rows::HeldRows;
+use crate::message::{FolderEvent, FolderFailure, FolderMessage, RowChanges};
+use crate::names::Names;
+use crate::parts::{parts_of, row_count};
+use crate::splices::position;
+
+/// Past one row in this many, a folder sent again costs the WebView no more than its changes.
+const RESET_SHARE: usize = 8;
+/// A change this small is always told as one, however small the folder.
+const CHANGED_ROWS_ALWAYS_TOLD: usize = 2_000;
+/// Progress goes out once in this many notes: a read tells of every step it takes.
+const PROGRESS_NOTES: usize = 1_000;
+
+/// Sets a read aside: the window opened another folder, reloaded or closed.
+#[derive(Debug, Default)]
+pub struct Cancellation(AtomicBool);
+
+impl Cancellation {
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::Release);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
+}
+
+/// Who an open tells. One that can hear no more cancels the open.
+pub trait Receiver: Send {
+    fn message(&mut self, message: FolderMessage);
+
+    /// Every name of `revision`, prepared for the name searches; told before the message that moves
+    /// the page to it, so a page never asks about a revision that has none.
+    fn names(&mut self, _revision: u32, _names: &Arc<PreparedSnapshot>) {}
+}
+
+impl<F: FnMut(FolderMessage) + Send> Receiver for F {
+    fn message(&mut self, message: FolderMessage) {
+        self(message);
+    }
+}
+
+pub struct OpenFolder {
+    open_id: u32,
+    revision: u32,
+    root: VaultRoot,
+    /// `None` until the first read ends, and after a failure.
+    held: Option<Folder>,
+    /// Of the folder held, at its revision.
+    names: Option<Names>,
+    agent_graph: AgentGraph,
+}
+
+impl OpenFolder {
+    /// Nothing is read yet. `open_id` is the caller's, new for every open of a window.
+    pub fn new(root: VaultRoot, open_id: u32) -> Self {
+        Self {
+            open_id,
+            revision: 1,
+            root,
+            held: None,
+            names: None,
+            agent_graph: AgentGraph::default(),
+        }
+    }
+
+    pub fn open_id(&self) -> u32 {
+        self.open_id
+    }
+
+    pub fn revision(&self) -> u32 {
+        self.revision
+    }
+
+    /// The graph an agent is answered from, of exactly the revision held.
+    pub fn agent_graph(&mut self) -> Result<&CompiledGraph, AgentGraphError> {
+        let folder = self.held.as_ref().ok_or(AgentGraphError::NotHeld)?;
+        self.agent_graph.of(&self.root, &folder.rows.notes)
+    }
+
+    /// Reads the folder and sends its rows as they arrive, then `ready`. Runs on the threads of the
+    /// rayon pool it is called in. O(bytes of the notes).
+    pub fn open(&mut self, cancellation: &Cancellation, receiver: &mut dyn Receiver) {
+        let (open_id, revision) = (self.open_id, self.revision);
+        let message = |event| FolderMessage {
+            open_id,
+            revision,
+            event,
+        };
+        let mut told = None;
+        let read = Folder::read(
+            self.root.clone(),
+            &|| cancellation.is_cancelled(),
+            &mut |reading| match reading {
+                Reading::Progress { read, total } => {
+                    let is_due = told.is_none_or(|told| {
+                        read >= told + PROGRESS_NOTES || (read == total && read > told)
+                    });
+                    if is_due {
+                        told = Some(read);
+                        receiver.message(message(FolderEvent::Progress {
+                            read: position(read),
+                            total: position(total),
+                        }));
+                    }
+                }
+                Reading::Rows(changes) => {
+                    for part in parts_of(*changes) {
+                        receiver.message(message(FolderEvent::Rows(part)));
+                    }
+                }
+            },
+        );
+        match read {
+            Ok(folder) => {
+                let names = Names::of(&folder.rows);
+                receiver.names(revision, &names.prepared);
+                receiver.message(message(FolderEvent::Ready));
+                self.names = Some(names);
+                self.held = Some(folder);
+            }
+            Err(error) => self.fail(error, receiver),
+        }
+    }
+
+    /// Reads what the batch names and sends one change under the next revision, or the whole
+    /// folder when that is as cheap to take. A batch that changes nothing sends nothing.
+    pub fn apply(
+        &mut self,
+        batch: &PathBatch,
+        cancellation: &Cancellation,
+        receiver: &mut dyn Receiver,
+    ) {
+        let Some(folder) = &mut self.held else {
+            return;
+        };
+        match folder.apply(batch, &|| cancellation.is_cancelled()) {
+            Ok(None) => {}
+            Ok(Some(changes)) => {
+                self.revision = self.revision.wrapping_add(1);
+                self.names = self
+                    .names
+                    .as_ref()
+                    .map(|names| names.after(&changes, &folder.rows));
+                let changed = row_count(&changes);
+                let is_too_large = changed > CHANGED_ROWS_ALWAYS_TOLD
+                    && changed * RESET_SHARE > folder.rows.row_count();
+                self.tell_names(receiver);
+                if is_too_large {
+                    self.send_whole(receiver);
+                    return;
+                }
+                for part in parts_of(changes) {
+                    self.send(FolderEvent::Changed(part), receiver);
+                }
+            }
+            Err(error) => self.fail(error, receiver),
+        }
+    }
+
+    /// Sends the folder again under a new revision, for a page that missed a message. After a
+    /// failure the folder is read again.
+    pub fn resync(&mut self, cancellation: &Cancellation, receiver: &mut dyn Receiver) {
+        self.revision = self.revision.wrapping_add(1);
+        if self.held.is_some() {
+            self.tell_names(receiver);
+            self.send_whole(receiver);
+        } else {
+            self.send(FolderEvent::Reset, receiver);
+            self.open(cancellation, receiver);
+        }
+    }
+
+    /// Ends the open after a panic in one of its calls, whose rows may be half moved.
+    pub fn give_up(&mut self, receiver: &mut dyn Receiver) {
+        self.fail(FolderError::Failed(FolderFailure::ReadFailed), receiver);
+    }
+
+    fn tell_names(&self, receiver: &mut dyn Receiver) {
+        if let Some(names) = &self.names {
+            receiver.names(self.revision, &names.prepared);
+        }
+    }
+
+    fn send(&self, event: FolderEvent, receiver: &mut dyn Receiver) {
+        receiver.message(FolderMessage {
+            open_id: self.open_id,
+            revision: self.revision,
+            event,
+        });
+    }
+
+    fn send_whole(&self, receiver: &mut dyn Receiver) {
+        let rows = self
+            .held
+            .as_ref()
+            .map_or_else(RowChanges::default, |folder| {
+                folder.rows.changes_from(&HeldRows::default())
+            });
+        self.send(FolderEvent::Reset, receiver);
+        for part in parts_of(rows) {
+            self.send(FolderEvent::Rows(part), receiver);
+        }
+        self.send(FolderEvent::Ready, receiver);
+    }
+
+    fn fail(&mut self, error: FolderError, receiver: &mut dyn Receiver) {
+        self.held = None;
+        self.names = None;
+        if let FolderError::Failed(error) = error {
+            self.send(FolderEvent::Failed { error }, receiver);
+        }
+    }
+}

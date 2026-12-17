@@ -1,24 +1,9 @@
-import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
-
 import { type NativeErrorLookup, nativeErrorMessage } from '../desktop-shell/native-error';
 
-/** Native model transport keeps credentials and audit writes in Rust; the web has no transport. */
-
-interface LlmToolRef {
-  name: string;
-  target: string;
-}
-
 /**
- * What was actually sent — **measured values only.** An estimate here makes the
- * on-screen footer and the audit line lie at the same time.
+ * What a model send answers the WebView. No function here sends: the app composes every request and
+ * writes its audit line (`src-tauri/src/llm/`), and a page only starts a turn or a briefing.
  */
-export interface LlmChatScope {
-  nodes: string[];
-  promptChars: number;
-  vaultChars: number;
-  tools: LlmToolRef[];
-}
 
 /** Rust `LlmChatEcho` (serde camelCase). */
 export interface LlmChatEcho {
@@ -29,75 +14,9 @@ export interface LlmChatEcho {
   loggedAt: string;
 }
 
-const cancelledRequests = new Map<string, Set<Promise<void>>>();
-
-function rejectAborted(signal?: AbortSignal): void {
-  if (signal?.aborted) throw signal.reason ?? new DOMException('The request was cancelled.', 'AbortError');
-}
-
-/** A replacement waits for canceled native sends to finish their same-vault audit cleanup. */
-export async function llmChat(args: {
-  provider: string;
-  vaultPath: string;
-  model: string;
-  /** The user's own words that opened this turn; the same value rides every round trip. */
-  question: string | null;
-  body: string;
-  scope: LlmChatScope;
-  /** Address branch only: Rust rejects it beside a named vendor, whose key must not reach another host. */
-  baseUrl?: string | null;
-  signal?: AbortSignal;
-}): Promise<LlmChatEcho | null> {
-  const invoke = nativeInvoke();
-  if (!invoke) return null;
-  rejectAborted(args.signal);
-  while (cancelledRequests.has(args.vaultPath)) {
-    await Promise.all(cancelledRequests.get(args.vaultPath) ?? []);
-    rejectAborted(args.signal);
-  }
-  let requestId: string | null = null;
-  let cancellation: Promise<unknown> | null = null;
-  let settle!: () => void;
-  const settled = new Promise<void>((resolve) => { settle = resolve; });
-  const cancel = () => {
-    if (requestId && !cancellation) {
-      cancellation = invoke('llm_chat_cancel', { requestId }).catch(() => undefined);
-    }
-    return cancellation;
-  };
-  const onAbort = () => {
-    const pending = cancelledRequests.get(args.vaultPath) ?? new Set<Promise<void>>();
-    pending.add(settled);
-    cancelledRequests.set(args.vaultPath, pending);
-    void cancel();
-  };
-  args.signal?.addEventListener('abort', onAbort, { once: true });
-  try {
-    requestId = await invoke<string>('llm_chat_prepare');
-    rejectAborted(args.signal);
-    return await invoke<LlmChatEcho>('llm_chat', {
-      requestId,
-      provider: args.provider,
-      vaultPath: args.vaultPath,
-      model: args.model,
-      question: args.question,
-      body: args.body,
-      scope: args.scope,
-      baseUrl: args.baseUrl ?? null,
-    });
-  } finally {
-    args.signal?.removeEventListener('abort', onAbort);
-    await cancel();
-    const pending = cancelledRequests.get(args.vaultPath);
-    pending?.delete(settled);
-    if (pending?.size === 0) cancelledRequests.delete(args.vaultPath);
-    settle();
-  }
-}
-
 /**
  * Rust answers `<code>: <English detail>` (`src-tauri/src/coded_error.rs`). Without a lookup the payload
- * is untouched: the agent loop recognises a failed turn by its `audit-blocked:` or `timed-out:` prefix.
+ * is untouched.
  */
 export function llmChatErrorMessage(error: unknown, lookup?: NativeErrorLookup): string {
   return nativeErrorMessage(error, lookup);

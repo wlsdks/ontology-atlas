@@ -6,93 +6,20 @@ import { seedFirstRunSeen } from "../../first-run-seed";
 import {
   installLocalCompileHarness,
   LOCAL_COMPILE_CORRECTION,
+  LOCAL_COMPILE_ENDPOINT,
   LOCAL_COMPILE_EXISTING_WIKI,
   LOCAL_COMPILE_NOTE,
   LOCAL_COMPILE_RETAINED,
   LOCAL_COMPILE_RETAINED_PATH,
   LOCAL_COMPILE_SOURCE,
   LOCAL_COMPILE_SOURCE_PATH,
+  LOCAL_COMPILE_VAULT_ROOT,
   LOCAL_COMPILE_WIKI_PATH,
   type LocalCompileHarness,
   type LocalCompileHarnessSnapshot,
 } from "./library-local-compile-harness";
+import { compileTurnPlayerState } from "../../../helpers/compile-turn-player";
 import { openWikiPlace } from "../wiki-place";
-
-/** Parse only the OpenAI-shaped response fields the local adapter consumes. */
-function proposalArgs(snapshot: LocalCompileHarnessSnapshot): Record<string, unknown> {
-  const response = snapshot.responses.find((entry) => {
-    if (!entry.body || typeof entry.body !== "object" || Array.isArray(entry.body)) return false;
-    const choices = (entry.body as { choices?: unknown }).choices;
-    const choice = Array.isArray(choices) ? choices[0] : null;
-    const message =
-      choice && typeof choice === "object" && !Array.isArray(choice)
-        ? (choice as { message?: unknown }).message
-        : null;
-    const toolCalls =
-      message && typeof message === "object" && !Array.isArray(message)
-        ? (message as { tool_calls?: unknown }).tool_calls
-        : null;
-    return Array.isArray(toolCalls) && toolCalls.some((call) => {
-      if (!call || typeof call !== "object" || Array.isArray(call)) return false;
-      const fn = (call as { function?: unknown }).function;
-      return Boolean(
-        fn && typeof fn === "object" && !Array.isArray(fn) &&
-          (fn as { name?: unknown }).name === "propose_wiki_page",
-      );
-    });
-  })?.body;
-  if (!response || typeof response !== "object" || Array.isArray(response)) {
-    throw new Error("The local harness did not receive a proposal response.");
-  }
-  const choices = (response as { choices?: unknown }).choices;
-  const choice = Array.isArray(choices) ? choices[0] : null;
-  const message =
-    choice && typeof choice === "object" && !Array.isArray(choice)
-      ? (choice as { message?: unknown }).message
-      : null;
-  const toolCalls =
-    message && typeof message === "object" && !Array.isArray(message)
-      ? (message as { tool_calls?: unknown }).tool_calls
-      : null;
-  const toolCall = Array.isArray(toolCalls) ? toolCalls[0] : null;
-  const fn =
-    toolCall && typeof toolCall === "object" && !Array.isArray(toolCall)
-      ? (toolCall as { function?: unknown }).function
-      : null;
-  const rawArguments =
-    fn && typeof fn === "object" && !Array.isArray(fn)
-      ? (fn as { arguments?: unknown }).arguments
-      : null;
-  if (typeof rawArguments !== "string") {
-    throw new Error("The local harness proposal response had no function arguments.");
-  }
-  return JSON.parse(rawArguments) as Record<string, unknown>;
-}
-
-function responseToolNames(snapshot: LocalCompileHarnessSnapshot): string[] {
-  return snapshot.responses.flatMap((entry) => {
-    const response = entry.body;
-    if (!response || typeof response !== "object" || Array.isArray(response)) return [];
-    const choices = (response as { choices?: unknown }).choices;
-    const choice = Array.isArray(choices) ? choices[0] : null;
-    const message =
-      choice && typeof choice === "object" && !Array.isArray(choice)
-        ? (choice as { message?: unknown }).message
-        : null;
-    const toolCalls =
-      message && typeof message === "object" && !Array.isArray(message)
-        ? (message as { tool_calls?: unknown }).tool_calls
-        : null;
-    if (!Array.isArray(toolCalls)) return [];
-    return toolCalls.flatMap((call) => {
-      if (!call || typeof call !== "object" || Array.isArray(call)) return [];
-      const fn = (call as { function?: unknown }).function;
-      if (!fn || typeof fn !== "object" || Array.isArray(fn)) return [];
-      const name = (fn as { name?: unknown }).name;
-      return typeof name === "string" ? [name] : [];
-    });
-  });
-}
 
 async function openLocalCompile(page: Page, selectPage = false, options: Parameters<typeof installLocalCompileHarness>[1] = {}): Promise<LocalCompileHarness> {
   await seedFirstRunSeen(page);
@@ -146,12 +73,11 @@ async function openLocalCompile(page: Page, selectPage = false, options: Paramet
       await page.locator("body").ariaSnapshot(),
     );
   }
-  // The stubbed loopback responses are immediate, so React may commit the waiting card before
-  // a browser frame paints the transient running state. The request trace is the stable proof
-  // that the real local path started; the card assertion below proves its rendered end state.
+  // The recorded turn plays at once, so React may commit the waiting card before a browser frame
+  // paints the transient running state. The request is the stable proof that the turn started.
   await expect
-    .poll(async () => (await harness.snapshot(page)).requests.length, { timeout: 30_000 })
-    .toBeGreaterThan(0);
+    .poll(async () => (await compileTurnPlayerState(page)).requests.length, { timeout: 30_000 })
+    .toBe(1);
   return harness;
 }
 
@@ -256,8 +182,8 @@ test.describe("local Compile carries existing Wiki context safely", () => {
         'sources/z-c.md': 'Outside this bounded turn.',
       } });
       const snapshot = await harness.snapshot(page);
-      const { messages } = JSON.parse(snapshot.requests[0]!.rawBody) as { messages: Array<{ role: string; content: string }> };
-      const request = messages.find((message) => message.role === 'user')?.content ?? '';
+      const { brief: request, targets } = (await compileTurnPlayerState(page)).requests[0]!;
+      expect(targets).toEqual([LOCAL_COMPILE_SOURCE_PATH]);
       expect(request).toContain('model:probe-model');
       expect(request).not.toContain(`agent:${detectedRuntime}`);
       expect(request).toContain('read_source_text');
@@ -326,42 +252,15 @@ test.describe("local Compile carries existing Wiki context safely", () => {
       expect(await preview.textContent()).toBe(proposedText);
     }
 
-    // The private correction exists only in the mounted Wiki fixture. It is absent from the
-    // first two requests and appears only after the actual read_wiki_page result is carried.
-    await expect
-      .poll(async () => (await harness.snapshot(page)).requests.length, { timeout: 30_000 })
-      .toBe(6);
-    const trace = await harness.snapshot(page);
-    const chatCalls = trace.calls.filter((call) => call.method === "llm_chat");
-    expect(chatCalls).toHaveLength(6);
-    for (const call of chatCalls) {
-      expect(call.params).toMatchObject({
-        provider: "local",
-        baseUrl: "http://127.0.0.1:11434/v1",
-        model: "probe-model",
-      });
-    }
-    expect(responseToolNames(trace)).toEqual([
-      "read_source_text",
-      "read_wiki_page",
-      "read_wiki_page",
-      "read_wiki_page",
-      "propose_wiki_page",
-    ]);
-    expect(trace.requests[0]?.rawBody).not.toContain(LOCAL_COMPILE_NOTE);
-    expect(trace.requests[1]?.rawBody).not.toContain(LOCAL_COMPILE_NOTE);
-    expect(trace.requests[2]?.rawBody).toContain(LOCAL_COMPILE_NOTE);
-    expect(trace.requests[2]?.rawBody).toContain(LOCAL_COMPILE_WIKI_PATH);
-    expect(trace.receipt).toBeTruthy();
-    expect(trace.requests.some((request) => request.rawBody.includes(String(trace.receipt)))).toBe(true);
-
-    const args = proposalArgs(trace);
-    expect(args.slug).toBe("records");
-    expect(args.receipt).toEqual(trace.receipt);
-    expect(String((args.not_in_sources as string[])[0])).toContain(LOCAL_COMPILE_NOTE);
-    expect(JSON.stringify(args.facts)).toContain("14 days");
-    expect(JSON.stringify(args.facts)).toContain("Morgan");
-    expect(JSON.stringify(args.open_questions)).toContain("migrated");
+    const [request] = (await compileTurnPlayerState(page)).requests;
+    expect(request).toMatchObject({
+      vaultPath: LOCAL_COMPILE_VAULT_ROOT,
+      ...LOCAL_COMPILE_ENDPOINT,
+      targets: [LOCAL_COMPILE_SOURCE_PATH],
+    });
+    // The private note stands only in the Wiki file: the screen hands the app no page text, and
+    // `compile/stream_tests.rs` proves it leaves only once the model has read that page.
+    expect(JSON.stringify(request)).not.toContain(LOCAL_COMPILE_NOTE);
 
     await page.getByTestId("library-local-compile-allow").click();
     await expect(page.getByTestId("library-local-compile-written")).toBeVisible({

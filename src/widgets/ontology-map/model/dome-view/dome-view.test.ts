@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { VaultManifest } from "@/entities/docs-vault";
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 
 import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import { worldToScreen } from "../../ui/camera/topology-camera-math";
-import { computeDomeFitCameraTarget } from "../../ui/camera/target/fit-targets";
 import { findCouplingGroups } from "./coupling/coupling-groups";
-import { DOME_PLANE } from "./cone-layout";
+import { DOME_PLANE } from "./dome-seed";
 import { CLOUD_ITERATIONS } from "./coupling/coupling-cloud";
 import {
   DOME_ASSEMBLE_TOTAL_MS,
@@ -20,15 +16,12 @@ import {
   domeTierProgress,
   setDomeFolding,
   updateDomeFrame,
-  domeRingSampleCount,
 } from "./frame";
 import {
   DOME_EDGE_DEVICE_WIDTH_FLOOR,
   domeEdgeMinWidthPx,
   DOME_NODE_PX,
   DOME_HALO_MAX_PX,
-  DOME_RING_ALPHA,
-  DOME_RING_SAMPLES,
   DOME_DETAIL_FADE_END,
   DOME_DETAIL_FADE_START,
   domeEdgeFogAlpha,
@@ -37,8 +30,6 @@ import {
   domeFogAlpha,
   domeHaloPx,
   domeLineWidthFactor,
-  DOME_STRATA_RING_ALPHA,
-  domeRingAlphaFor,
 } from "./ink";
 import { beginDomeModelBuild } from "./model-build";
 import { buildDomeModel } from "./dome-model.fixture";
@@ -82,8 +73,7 @@ import {
   settleDomeRuntimeOffscreen,
   type DomeRuntime,
 } from "./runtime";
-import { buildStrataTargets } from "./strata/strata";
-import { type DomeCoord, type DomeInputNode, type DomeViewKind } from "./dome-shapes";
+import { type DomeInputNode, type DomeViewKind } from "./dome-shapes";
 
 const cam = (x: number, y: number, scale: number): CameraAxes => ({
   x: { value: x, velocity: 0 },
@@ -106,7 +96,7 @@ const NODES: readonly DomeInputNode[] = [
 ];
 
 describe("dome-view heights and angles carry type facts", () => {
-  it("lowers the ring height for deeper kinds: project at the apex, element at the floor", () => {
+  it("lowers the seed plane for deeper kinds: project at the apex, element at the floor", () => {
     expect(DOME_PLANE.project.y).toBeGreaterThan(DOME_PLANE.domain.y);
     expect(DOME_PLANE.domain.y).toBeGreaterThan(DOME_PLANE.capability.y);
     expect(DOME_PLANE.capability.y).toBeGreaterThan(DOME_PLANE.element.y);
@@ -171,7 +161,7 @@ describe("dome-view frame map equals worldToScreen, one source for draw and hit"
       expect(via.x).toBeCloseTo(want.x, 9);
       expect(via.y).toBeCloseTo(want.y, 9);
       // The drawn radius is `DOME_NODE_PX[kind] × perspective` screen pixels at any zoom, so
-      // fitting the cone bigger buys spacing, not ink.
+      // fitting the cloud bigger buys spacing, not ink.
       expect(off.s * BASE_R * CAM_SCALE).toBeCloseTo(DOME_NODE_PX[n.kind] * direct.s, 9);
       expect(off.a).toBe(1);
       expect(off.u).toBeGreaterThanOrEqual(0);
@@ -344,7 +334,7 @@ describe("dome-view physics: inertia, rubber band and spring", () => {
     expect(split).toBeCloseTo(oneStep, 12);
   });
 
-  it("pitch is clamped to 0.15–0.95 rad: the lit planes are always seen from above", () => {
+  it("pitch is clamped to 0.15–0.95 rad: the cloud is always seen from above", () => {
     // A tier disc seen from below reverses the level order and an edge-on disc loses it, so
     // both are walls; the dissent is in the decision fragment.
     expect(DOME_PITCH_MIN).toBe(0.15);
@@ -509,57 +499,6 @@ describe("far-side detail ramp folds only the extra strokes of the back hemisphe
   });
 });
 
-describe("latitude rings are a coordinate system, not data", () => {
-  const nodes: DomeInputNode[] = [
-    { id: "p", kind: "project", x: 0, y: 0, parentId: null },
-    { id: "d", kind: "domain", x: 100, y: 0, parentId: "p" },
-    { id: "c", kind: "capability", x: 120, y: 40, parentId: "d" },
-    { id: "e", kind: "element", x: 140, y: 80, parentId: "c" },
-  ];
-
-  it("rings are the cone floor circles of the model: a single chain (p to d to c to e) has only the project floor", () => {
-    const runtime = createDomeRuntime(buildDomeModel(nodes));
-    runtime.rampClock = DOME_ASSEMBLE_TOTAL_MS;
-    updateDomeFrame(runtime, nodes, () => 10);
-    // d and c have one child each, radius 0 and no base circle; only the project's ring.
-    expect(runtime.rings).toHaveLength(1);
-    expect(runtime.rings[0].kind).toBe("domain");
-    expect(runtime.rings[0].points).toHaveLength(DOME_RING_SAMPLES);
-    expect(runtime.rings[0].a).toBeGreaterThan(0.99);
-  });
-
-  it("scales the sample count with the radius, floor 12 and ceiling DOME_RING_SAMPLES", () => {
-    expect(domeRingSampleCount(DOME_PLANE.domain.r)).toBe(DOME_RING_SAMPLES);
-    expect(domeRingSampleCount(1)).toBe(12);
-    expect(domeRingSampleCount(40)).toBeGreaterThan(12);
-    expect(domeRingSampleCount(40)).toBeLessThan(DOME_RING_SAMPLES);
-  });
-
-  it("varies depth within one ring, or the ring gives no depth cue", () => {
-    const runtime = createDomeRuntime(buildDomeModel(nodes));
-    runtime.rampClock = DOME_ASSEMBLE_TOTAL_MS;
-    updateDomeFrame(runtime, nodes, () => 10);
-    const us = runtime.rings[0].points.map((point) => point.u);
-    expect(Math.max(...us) - Math.min(...us)).toBeGreaterThan(0.2);
-    // Clamped on the node frame's scale, or the fog falls differently on the two.
-    for (const u of us) {
-      expect(u).toBeGreaterThanOrEqual(0);
-      expect(u).toBeLessThanOrEqual(1);
-    }
-  });
-
-  it("draws no ring at assembly ramp 0, so none in 2D", () => {
-    const runtime = createDomeRuntime(buildDomeModel(nodes));
-    runtime.rampClock = 0;
-    updateDomeFrame(runtime, nodes, () => 10);
-    for (const ring of runtime.rings) expect(ring.a).toBeLessThanOrEqual(0);
-  });
-
-  it("keeps ring ink below data ink, so the coordinate system never competes for attention", () => {
-    expect(DOME_RING_ALPHA).toBeLessThan(0.5);
-  });
-});
-
 describe("tier twist uses one function for hand and program", () => {
   const zero = () => ({ project: 0, domain: 0, capability: 0, element: 0 });
 
@@ -582,7 +521,7 @@ describe("tier twist uses one function for hand and program", () => {
   });
 
   /*
-   * Program pose moves (reframe, Recenter) must twist the rings too, or the same rotation
+   * Program pose moves (reframe, Recenter) must twist the tiers too, or the same rotation
    * looks like a different object depending on who started it.
    */
   it("twists on program motion too, but weaker than by hand", () => {
@@ -819,17 +758,12 @@ describe("coupling cloud lets relations decide positions", () => {
     return Math.hypot(a.px - b.px, a.py - b.py, a.pz - b.pz);
   };
 
-  it("defaults to ownership, the plain dome without the option", () => {
-    expect(buildDomeModel(nodes).arrangement).toBe("ownership");
-  });
-
   /*
    * The cloud reads as a different shape only when connection decides height too; pinning
    * tier heights again turns this red.
    */
   it("releases height from the kind plane, where the shape departs from the dome", () => {
-    const cloud = buildDomeModel(nodes, { arrangement: "coupling", edges });
-    expect(cloud.arrangement).toBe("coupling");
+    const cloud = buildDomeModel(nodes, edges);
     const offPlane = nodes.filter((n) => {
       const c = cloud.coords.get(n.id)!;
       return Math.abs(c.py - DOME_PLANE[n.kind].y) > 1;
@@ -840,14 +774,14 @@ describe("coupling cloud lets relations decide positions", () => {
   });
 
   it("places members of one group closer than members of different groups", () => {
-    const cloud = buildDomeModel(nodes, { arrangement: "coupling", edges });
+    const cloud = buildDomeModel(nodes, edges);
     const within = (dist(cloud, "a2", "a3") + dist(cloud, "b2", "b3")) / 2;
     const across = (dist(cloud, "a2", "b2") + dist(cloud, "a3", "b3")) / 2;
     expect(within, `within group ${within.toFixed(1)}, across groups ${across.toFixed(1)}`).toBeLessThan(across);
   });
 
   it("leaves no overlap, so repulsion does work", () => {
-    const cloud = buildDomeModel(nodes, { arrangement: "coupling", edges });
+    const cloud = buildDomeModel(nodes, edges);
     for (const a of nodes) {
       for (const b of nodes) {
         if (a.id >= b.id) continue;
@@ -857,7 +791,7 @@ describe("coupling cloud lets relations decide positions", () => {
   });
 
   it("keeps the clusters' centre near the spin axis, or a small rotation swings the cloud off screen", () => {
-    const cloud = buildDomeModel(nodes, { arrangement: "coupling", edges });
+    const cloud = buildDomeModel(nodes, edges);
     const hearts = nodes.filter((node) => node.kind === "domain").map((node) => cloud.coords.get(node.id)!);
     expect(hearts.length).toBeGreaterThan(1);
     const mx = hearts.reduce((sum, c) => sum + c.px, 0) / hearts.length;
@@ -866,15 +800,15 @@ describe("coupling cloud lets relations decide positions", () => {
   });
 
   it("keeps the radius on the dome scale, so camera fit and fog apply alike to both layouts", () => {
-    const cloud = buildDomeModel(nodes, { arrangement: "coupling", edges });
+    const cloud = buildDomeModel(nodes, edges);
     let maxR = 0;
     for (const c of cloud.coords.values()) maxR = Math.max(maxR, Math.hypot(c.px, c.py, c.pz));
     expect(maxR).toBeCloseTo(DOME_FIT_RADIUS, 6);
   });
 
   it("is deterministic: the same input gives the same bytes (no randomness)", () => {
-    const a = buildDomeModel(nodes, { arrangement: "coupling", edges });
-    const b = buildDomeModel(nodes, { arrangement: "coupling", edges });
+    const a = buildDomeModel(nodes, edges);
+    const b = buildDomeModel(nodes, edges);
     for (const [id, coordsA] of a.coords) {
       const coordsB = b.coords.get(id)!;
       expect(coordsB.px).toBe(coordsA.px);
@@ -883,9 +817,9 @@ describe("coupling cloud lets relations decide positions", () => {
     }
   });
 
-  it("keeps the ownership layout without relations, having no ground to move it", () => {
+  it("keeps the seed layout without relations, having no ground to move it", () => {
     const plain = buildDomeModel(nodes);
-    const cloud = buildDomeModel(nodes, { arrangement: "coupling", edges: [] });
+    const cloud = buildDomeModel(nodes, []);
     for (const [id, c] of plain.coords) {
       expect(cloud.coords.get(id)).toEqual(c);
     }
@@ -894,114 +828,6 @@ describe("coupling cloud lets relations decide positions", () => {
   it("fixes the iteration count, or each machine draws a different picture", () => {
     expect(CLOUD_ITERATIONS).toBeGreaterThan(50);
   });
-
-  it("draws no latitude ring for the cloud, which has no such coordinate system", () => {
-    const runtime = createDomeRuntime(buildDomeModel(nodes, { arrangement: "coupling", edges }));
-    runtime.rampClock = DOME_ASSEMBLE_TOTAL_MS;
-    updateDomeFrame(runtime, nodes, () => 10);
-    expect(runtime.rings).toHaveLength(0);
-  });
-
-
-});
-
-describe("cone tree places children on a circle directly below the parent", () => {
-  const tree: DomeInputNode[] = [
-    { id: "p", kind: "project", x: 0, y: 0, parentId: null },
-    { id: "d-big", kind: "domain", x: 0, y: 0, parentId: "p" },
-    { id: "d-mid", kind: "domain", x: 0, y: 0, parentId: "p" },
-    { id: "d-one", kind: "domain", x: 0, y: 0, parentId: "p" },
-    ...Array.from({ length: 6 }, (_, i) => ({ id: `c-big-${i}`, kind: "capability" as const, x: 0, y: 0, parentId: "d-big" })),
-    ...Array.from({ length: 2 }, (_, i) => ({ id: `c-mid-${i}`, kind: "capability" as const, x: 0, y: 0, parentId: "d-mid" })),
-    { id: "c-one", kind: "capability", x: 0, y: 0, parentId: "d-one" },
-    ...Array.from({ length: 9 }, (_, i) => ({ id: `e-big-0-${i}`, kind: "element" as const, x: 0, y: 0, parentId: "c-big-0" })),
-    { id: "e-one", kind: "element", x: 0, y: 0, parentId: "c-one" },
-    { id: "e-direct", kind: "element", x: 0, y: 0, parentId: "d-mid" },
-    { id: "e-lost", kind: "element", x: 0, y: 0, parentId: "nowhere" },
-  ];
-  const horizontal = (a: { px: number; pz: number }, b: { px: number; pz: number }) => Math.hypot(a.px - b.px, a.pz - b.pz);
-
-  it("keeps children within the parent (px, pz) circle, directly below rather than in a sector", () => {
-    const m = buildDomeModel(tree);
-    for (const n of tree) {
-      if (n.parentId === null || n.parentId === "nowhere") continue;
-      const parent = m.coords.get(n.parentId)!;
-      const at = m.coords.get(n.id)!;
-      // Within the widest base times the stagger of the parent, except a domain on the project ring.
-      expect(horizontal(at, parent)).toBeLessThanOrEqual((n.kind === "domain" ? DOME_PLANE.domain.r : 64 * 1.12) + 1e-9);
-      // Height stays one value per kind, the in-plane drag contract.
-      expect(at.py).toBe(DOME_PLANE[n.kind].y);
-    }
-  });
-
-  it("an only child is a stem: the parent (px, pz) with no floor circle", () => {
-    const m = buildDomeModel(tree);
-    expect(horizontal(m.coords.get("c-one")!, m.coords.get("d-one")!)).toBeCloseTo(0, 9);
-    expect(horizontal(m.coords.get("e-one")!, m.coords.get("c-one")!)).toBeCloseTo(0, 9);
-    expect(m.circles.some((c) => c.kind === "capability" && Math.abs(c.cx - m.coords.get("d-one")!.px) < 1e-9 && Math.abs(c.cz - m.coords.get("d-one")!.pz) < 1e-9)).toBe(false);
-  });
-
-  it("gives one floor circle per parent with two or more children; the project floor is the domain ring", () => {
-    const m = buildDomeModel(tree);
-    const domainRing = m.circles.filter((c) => c.kind === "domain");
-    expect(domainRing).toHaveLength(1);
-    expect(domainRing[0].r).toBe(DOME_PLANE.domain.r);
-    expect(m.circles.filter((c) => c.kind === "capability")).toHaveLength(2);
-    const elementBases = m.circles.filter((c) => c.kind === "element");
-    expect(elementBases).toHaveLength(1);
-    const cBig0 = m.coords.get("c-big-0")!;
-    expect(elementBases[0].cx).toBeCloseTo(cBig0.px, 9);
-    expect(elementBases[0].cz).toBeCloseTo(cBig0.pz, 9);
-    expect(elementBases[0].y).toBe(DOME_PLANE.element.y);
-    for (const c of m.circles) expect(c.r).toBeGreaterThan(0);
-  });
-
-  it("sizes a domain sector by its subtree, so a larger domain gets a wider angle", () => {
-    const m = buildDomeModel(tree);
-    const bearing = (id: string) => {
-      const c = m.coords.get(id)!;
-      return Math.atan2(c.pz, c.px);
-    };
-    const gap = (a: number, b: number) => {
-      const d = Math.abs(a - b) % (Math.PI * 2);
-      return d > Math.PI ? Math.PI * 2 - d : d;
-    };
-    // Sorted by id: d-big, d-mid, d-one; the big domain's neighbours sit farther from it.
-    expect(gap(bearing("d-big"), bearing("d-mid"))).toBeGreaterThan(gap(bearing("d-mid"), bearing("d-one")));
-  });
-
-  it("keeps sibling cones apart: floor circles are farther apart than their radii sum", () => {
-    const m = buildDomeModel(tree);
-    const bases = m.circles.filter((c) => c.kind === "capability");
-    for (let i = 0; i < bases.length; i += 1) {
-      for (let j = i + 1; j < bases.length; j += 1) {
-        const d = Math.hypot(bases[i].cx - bases[j].cx, bases[i].cz - bases[j].cz);
-        expect(d).toBeGreaterThan(bases[i].r + bases[j].r);
-      }
-    }
-  });
-
-  it("keeps the footprint inside the old floor ring, so camera fit, fog and handle contracts hold", () => {
-    const m = buildDomeModel(tree);
-    for (const c of m.coords.values()) {
-      expect(Math.hypot(c.px, c.pz)).toBeLessThanOrEqual(DOME_FIT_RADIUS * 1.1);
-    }
-  });
-
-  it("gives a node whose parent is outside the model a hashed bearing on its own plane, dropping none", () => {
-    const m = buildDomeModel(tree);
-    const lost = m.coords.get("e-lost")!;
-    expect(lost.py).toBe(DOME_PLANE.element.y);
-    expect(Math.hypot(lost.px, lost.pz)).toBeCloseTo(DOME_PLANE.element.r, 6);
-  });
-
-  it("is deterministic: the same input keeps coordinates and floor circles", () => {
-    const a = buildDomeModel(tree);
-    const b = buildDomeModel(tree);
-    expect([...a.coords.entries()]).toEqual([...b.coords.entries()]);
-    expect(a.circles).toEqual(b.circles);
-  });
-
 
 });
 
@@ -1027,7 +853,7 @@ describe("layout morph moves nodes instead of cutting", () => {
     runtime.rampClock = DOME_ASSEMBLE_TOTAL_MS;
     updateDomeFrame(runtime, nodes, () => 10, 0);
     const before = drawnOffset(runtime, "c2");
-    const cloud = buildDomeModel(nodes, { arrangement: "coupling", edges });
+    const cloud = buildDomeModel(nodes, edges);
     beginDomeMorph(runtime, cloud, 1000, 750);
     expect(runtime.morph).not.toBeNull();
     updateDomeFrame(runtime, nodes, () => 10, 1000 + 375);
@@ -1041,29 +867,12 @@ describe("layout morph moves nodes instead of cutting", () => {
     expect(dist(mid, after)).toBeLessThan(dist(before, after));
   });
 
-  it("fades the old floor circles out and the new ones in during the morph", () => {
-    const runtime = createDomeRuntime(buildDomeModel(nodes));
-    runtime.rampClock = DOME_ASSEMBLE_TOTAL_MS;
-    updateDomeFrame(runtime, nodes, () => 10, 0);
-    const treeRings = runtime.rings.length;
-    expect(treeRings).toBeGreaterThan(0);
-    beginDomeMorph(runtime, buildDomeModel(nodes, { arrangement: "coupling", edges }), 1000, 750);
-    updateDomeFrame(runtime, nodes, () => 10, 1000 + 375);
-    // The cloud has no rings, so every ring drawn is a fading tree ring.
-    expect(runtime.rings).toHaveLength(treeRings);
-    for (const ring of runtime.rings) {
-      expect(ring.a).toBeGreaterThan(0);
-      expect(ring.a).toBeLessThan(1);
-    }
-    updateDomeFrame(runtime, nodes, () => 10, 1000 + 750);
-    expect(runtime.rings).toHaveLength(0);
-  });
-
   it("a duration of 0 is a cut, for reduced motion", () => {
     const runtime = createDomeRuntime(buildDomeModel(nodes));
-    beginDomeMorph(runtime, buildDomeModel(nodes, { arrangement: "coupling", edges }), 1000, 0);
+    const cloud = buildDomeModel(nodes, edges);
+    beginDomeMorph(runtime, cloud, 1000, 0);
     expect(runtime.morph).toBeNull();
-    expect(runtime.model.arrangement).toBe("coupling");
+    expect(runtime.model).toBe(cloud);
   });
 });
 
@@ -1127,8 +936,8 @@ describe("cloud relaxation slices give the same bytes when cut inside the pair l
   const edges = Array.from({ length: 90 }, (_, i) => ({ sourceId: `c${i % 60}`, targetId: `c${(i * 7 + 3) % 60}` }));
 
   it("gives the same coordinates run in many tiny budgets as run at once", () => {
-    const whole = buildDomeModel(nodes, { arrangement: "coupling", edges });
-    const build = beginDomeModelBuild(nodes, { arrangement: "coupling", edges });
+    const whole = buildDomeModel(nodes, edges);
+    const build = beginDomeModelBuild(nodes, edges);
     let calls = 0;
     while (!build.step!(0.02)) {
       calls += 1;
@@ -1156,9 +965,9 @@ describe("the cloud past the exact pair ceiling", () => {
     const members = new Map<number, number>();
     for (const group of findCouplingGroups(nodes.map((node) => node.id), edges)) members.set(group, (members.get(group) ?? 0) + 1);
     expect(Math.max(...members.values()), "a community past the exact ceiling repels on its own octree").toBeGreaterThan(400);
-    const whole = buildDomeModel(nodes, { arrangement: "coupling", edges });
-    const again = buildDomeModel(nodes, { arrangement: "coupling", edges });
-    const build = beginDomeModelBuild(nodes, { arrangement: "coupling", edges });
+    const whole = buildDomeModel(nodes, edges);
+    const again = buildDomeModel(nodes, edges);
+    const build = beginDomeModelBuild(nodes, edges);
     let calls = 1;
     while (!build.step!(0.5)) calls += 1;
     expect(calls).toBeGreaterThan(10);
@@ -1170,7 +979,7 @@ describe("the cloud past the exact pair ceiling", () => {
   });
 
   it("can be drawn before its first step and moves toward the final cloud as iterations finish", () => {
-    const build = beginDomeModelBuild(nodes, { arrangement: "coupling", edges });
+    const build = beginDomeModelBuild(nodes, edges);
     const seed = new Map([...build.model.coords].map(([id, coord]) => [id, { ...coord }]));
     expect(seed.size).toBe(nodes.length);
     expect(Math.max(...[...seed.values()].map((c) => Math.hypot(c.px, c.py, c.pz)))).toBeCloseTo(DOME_FIT_RADIUS, 6);
@@ -1179,249 +988,8 @@ describe("the cloud past the exact pair ceiling", () => {
     while (!done && !moved()) done = build.step!(0.5);
     expect(done).toBe(false);
     while (!build.step!(Number.POSITIVE_INFINITY));
-    const final = buildDomeModel(nodes, { arrangement: "coupling", edges });
+    const final = buildDomeModel(nodes, edges);
     for (const [id, coord] of final.coords) expect(build.model.coords.get(id)).toEqual(coord);
-  });
-});
-
-describe("Strata — four labelled planes, and drops that cannot cross", () => {
-  it("keeps capability discs separate at the narrow sample-vault fit", () => {
-    const graph = deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest);
-    const firstParent = new Map<string, string>();
-    const lastParent = new Map<string, string>();
-    for (const edge of graph.edges) {
-      if (edge.type !== "contains") continue;
-      if (!firstParent.has(edge.to)) firstParent.set(edge.to, edge.from);
-      lastParent.set(edge.to, edge.from);
-    }
-    const kindOf = new Map(graph.nodes.map((node) => [node.id, node.kind]));
-    const domainOf = (start: string | undefined): string | null => {
-      const seen = new Set<string>();
-      let id = start;
-      while (id !== undefined && !seen.has(id)) {
-        if (kindOf.get(id) === "domain") return id;
-        seen.add(id);
-        id = firstParent.get(id);
-      }
-      return null;
-    };
-    const nodes: DomeInputNode[] = graph.nodes.map((node) => ({
-      id: node.id, kind: node.kind as DomeViewKind, x: 0, y: 0,
-      parentId: (domainOf(lastParent.get(node.id)) === domainOf(node.id)
-        ? lastParent.get(node.id) : firstParent.get(node.id)) ?? null,
-    }));
-    const model = buildDomeModel(nodes, {
-      arrangement: "strata",
-      edges: graph.edges.map((edge) => ({ sourceId: edge.from, targetId: edge.to })),
-    });
-    const bounds = domeWorldBounds(model, 0.55, DOME_PITCH_DEFAULT)!;
-    const target = computeDomeFitCameraTarget(bounds, 976, 720,
-      { left: 324, right: 60, top: 104, bottom: 46 }, 12,
-      { cameraScaleMin: 0.24, cameraScaleMax: 2.6, domeFitFill: 0.98 });
-    const discs = nodes.filter((node) => node.kind === "capability").map((node) => {
-      const point = projectDomeCoord(model, model.coords.get(node.id)!, 0.55, DOME_PITCH_DEFAULT);
-      return { id: node.id, x: point.wx * target.tscale, y: point.wy * target.tscale, radius: DOME_NODE_PX.capability * point.s };
-    });
-    expect(discs.length).toBeGreaterThan(1);
-    for (let i = 0; i < discs.length; i += 1) {
-      for (let j = i + 1; j < discs.length; j += 1) {
-        const a = discs[i];
-        const b = discs[j];
-        expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.id} overlaps ${b.id}`).toBeGreaterThanOrEqual(a.radius + b.radius);
-      }
-    }
-  });
-
-  const tree: DomeInputNode[] = [
-    { id: "p", kind: "project", x: 0, y: 0, parentId: null },
-    { id: "d-a", kind: "domain", x: -200, y: 0, parentId: "p" },
-    { id: "d-b", kind: "domain", x: 200, y: 0, parentId: "p" },
-    { id: "c-a1", kind: "capability", x: -260, y: 120, parentId: "d-a" },
-    { id: "c-a2", kind: "capability", x: -180, y: 200, parentId: "d-a" },
-    { id: "c-b1", kind: "capability", x: 240, y: 140, parentId: "d-b" },
-    { id: "e-a1", kind: "element", x: -300, y: 260, parentId: "c-a1" },
-    { id: "e-b1", kind: "element", x: 280, y: 240, parentId: "c-b1" },
-    { id: "e-loose", kind: "element", x: 40, y: 380, parentId: null },
-  ];
-  const bearing = (c: DomeCoord) => Math.atan2(c.pz, c.px);
-  const radius = (c: DomeCoord) => Math.hypot(c.px, c.pz);
-
-  it("puts height on the tier and nothing else — no per-parent nesting", () => {
-    const { coords } = buildStrataTargets(tree);
-    for (const node of tree) {
-      expect(coords.get(node.id)!.py).toBe(DOME_PLANE[node.kind].y);
-    }
-  });
-
-  it("gives an only child its parent's whole sector, so the drop is exactly vertical", () => {
-    const chain: DomeInputNode[] = [
-      { id: "p", kind: "project", x: 0, y: 0, parentId: null },
-      { id: "d", kind: "domain", x: 0, y: 0, parentId: "p" },
-      { id: "c", kind: "capability", x: 0, y: 0, parentId: "d" },
-      { id: "e", kind: "element", x: 0, y: 0, parentId: "c" },
-    ];
-    const { coords } = buildStrataTargets(chain);
-    const d = bearing(coords.get("d")!);
-    expect(bearing(coords.get("c")!)).toBeCloseTo(d, 12);
-    expect(bearing(coords.get("e")!)).toBeCloseTo(d, 12);
-    expect(radius(coords.get("p")!)).toBe(0);
-  });
-
-  it("keeps a whole subtree inside its own arc, so two domains never share a bearing band", () => {
-    const { coords } = buildStrataTargets(tree);
-    // Bearings from the walk start (−π/2), so an arc straddling ±π is one interval.
-    const arc = (id: string) => (bearing(coords.get(id)!) + Math.PI / 2 + Math.PI * 4) % (Math.PI * 2);
-    const spanOf = (rootId: string) => {
-      const seen: number[] = [];
-      const walk = (id: string) => {
-        seen.push(arc(id));
-        for (const child of tree.filter((n) => n.parentId === id)) walk(child.id);
-      };
-      walk(rootId);
-      return { min: Math.min(...seen), max: Math.max(...seen) };
-    };
-    const a = spanOf("d-a");
-    const b = spanOf("d-b");
-    expect(a.max).toBeLessThan(b.min);
-  });
-
-  it("draws no two containment drops that cross, seen from above", () => {
-    const { coords } = buildStrataTargets(tree);
-    const drops = tree
-      .filter((n) => n.parentId !== null && coords.has(n.parentId))
-      .map((n) => {
-        const a = coords.get(n.parentId!)!;
-        const b = coords.get(n.id)!;
-        return { ax: a.px, az: a.pz, bx: b.px, bz: b.pz, ids: [n.parentId!, n.id] };
-      });
-    const side = (px: number, pz: number, qx: number, qz: number, rx: number, rz: number) =>
-      Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px));
-    let crossings = 0;
-    for (let i = 0; i < drops.length; i += 1) {
-      for (let j = i + 1; j < drops.length; j += 1) {
-        const s = drops[i];
-        const t = drops[j];
-        // Drops sharing a node meet there by construction; meeting is not crossing.
-        if (s.ids.some((id) => t.ids.includes(id))) continue;
-        const d1 = side(s.ax, s.az, s.bx, s.bz, t.ax, t.az);
-        const d2 = side(s.ax, s.az, s.bx, s.bz, t.bx, t.bz);
-        const d3 = side(t.ax, t.az, t.bx, t.bz, s.ax, s.az);
-        const d4 = side(t.ax, t.az, t.bx, t.bz, s.bx, s.bz);
-        if (d1 !== d2 && d3 !== d4) crossings += 1;
-      }
-    }
-    expect(drops.length).toBeGreaterThan(5);
-    expect(crossings).toBe(0);
-  });
-
-  it("drops an unparented node onto its plane's outer rim, outside where placed nodes sit", () => {
-    const { coords } = buildStrataTargets(tree);
-    expect(radius(coords.get("e-loose")!)).toBeCloseTo(DOME_PLANE.element.r, 9);
-    expect(radius(coords.get("e-a1")!)).toBeLessThan(DOME_PLANE.element.r);
-  });
-
-  it("emits one named ring per populated plane, and none for a level this vault does not have", () => {
-    const { circles } = buildStrataTargets(tree);
-    expect(circles.map((c) => c.kind)).toEqual(["project", "domain", "capability", "element"]);
-    for (const circle of circles) {
-      expect(circle.named).toBe(true);
-      expect(circle.cx).toBe(0);
-      expect(circle.cz).toBe(0);
-      expect(circle.y).toBe(DOME_PLANE[circle.kind].y);
-    }
-    expect(circles[0].r).toBeGreaterThan(0);
-    const noElements = buildStrataTargets(tree.filter((n) => n.kind !== "element"));
-    expect(noElements.circles.map((c) => c.kind)).toEqual(["project", "domain", "capability"]);
-  });
-
-  it("is deterministic — the same vault draws the same picture", () => {
-    const first = buildStrataTargets(tree);
-    const second = buildStrataTargets([...tree].reverse());
-    for (const node of tree) {
-      expect(second.coords.get(node.id)).toEqual(first.coords.get(node.id));
-    }
-  });
-
-  it("interleaves a crowded parent's children on two radii rather than fusing them on one", () => {
-    const crowded: DomeInputNode[] = [
-      { id: "p", kind: "project", x: 0, y: 0, parentId: null },
-      { id: "d", kind: "domain", x: 0, y: 0, parentId: "p" },
-      ...Array.from({ length: 12 }, (_, i) => ({
-        id: `c-${i}`,
-        kind: "capability" as const,
-        x: 0,
-        y: 0,
-        parentId: "d",
-      })),
-    ];
-    const { coords } = buildStrataTargets(crowded);
-    const radii = new Set(
-      Array.from({ length: 12 }, (_, i) => radius(coords.get(`c-${i}`)!).toFixed(6)),
-    );
-    expect(radii.size).toBe(2);
-  });
-
-  it("orders siblings by the barycenter of their relations, so dependency arcs stop crossing", () => {
-    /*
-     * In id order the two arcs cross once; the barycenter sweep swaps the left pair within
-     * its sector so they nest (circular one-sided crossing reduction, Bachmaier, IEEE TVCG
-     * 13(3), 2007).
-     */
-    const pair: DomeInputNode[] = [
-      { id: "p", kind: "project", x: 0, y: 0, parentId: null },
-      { id: "d-a", kind: "domain", x: 0, y: 0, parentId: "p" },
-      { id: "d-b", kind: "domain", x: 0, y: 0, parentId: "p" },
-      { id: "c-a1", kind: "capability", x: 0, y: 0, parentId: "d-a" },
-      { id: "c-a2", kind: "capability", x: 0, y: 0, parentId: "d-a" },
-      { id: "c-b1", kind: "capability", x: 0, y: 0, parentId: "d-b" },
-      { id: "c-b2", kind: "capability", x: 0, y: 0, parentId: "d-b" },
-    ];
-    const relations = [
-      { sourceId: "c-a1", targetId: "c-b1" },
-      { sourceId: "c-a2", targetId: "c-b2" },
-    ];
-    const crosses = (coords: ReadonlyMap<string, DomeCoord>): boolean => {
-      const side = (p: DomeCoord, q: DomeCoord, r: DomeCoord) =>
-        Math.sign((q.px - p.px) * (r.pz - p.pz) - (q.pz - p.pz) * (r.px - p.px));
-      const [e1, e2] = relations.map((r) => [coords.get(r.sourceId)!, coords.get(r.targetId)!] as const);
-      return (
-        side(e1[0], e1[1], e2[0]) !== side(e1[0], e1[1], e2[1]) &&
-        side(e2[0], e2[1], e1[0]) !== side(e2[0], e2[1], e1[1])
-      );
-    };
-    expect(crosses(buildStrataTargets(pair).coords), "the id order is the crossing one").toBe(true);
-    expect(crosses(buildStrataTargets(pair, relations).coords)).toBe(false);
-    const { coords } = buildStrataTargets(pair, relations);
-    const arc = (id: string) =>
-      (Math.atan2(coords.get(id)!.pz, coords.get(id)!.px) + Math.PI / 2 + Math.PI * 4) % (Math.PI * 2);
-    expect(Math.max(arc("c-a1"), arc("c-a2"))).toBeLessThan(Math.min(arc("c-b1"), arc("c-b2")));
-  });
-
-
-
-  it("gives its plane rings their own base opacity, and leaves the cone's bases on theirs", () => {
-    expect(domeRingAlphaFor("strata")).toBe(DOME_STRATA_RING_ALPHA);
-    // At full ink the ellipses read as the subject rather than the stage.
-    expect(DOME_STRATA_RING_ALPHA).toBeLessThan(1);
-    expect(domeRingAlphaFor("ownership")).toBe(DOME_RING_ALPHA);
-    expect(domeRingAlphaFor("coupling")).toBe(DOME_RING_ALPHA);
-  });
-
-  it("names its plane rings and leaves the cone's bases unnamed", () => {
-    const strata = buildDomeModel(tree, { arrangement: "strata" });
-    const runtime = createDomeRuntime(strata);
-    runtime.rampClock = DOME_ASSEMBLE_TOTAL_MS;
-    updateDomeFrame(runtime, tree, () => 8);
-    const named = runtime.rings.filter((r) => r.label !== null);
-    expect(named.map((r) => r.kind)).toEqual(["project", "domain", "capability", "element"]);
-    for (const ring of named) {
-      // The screen-rightmost sample, stable under rotation.
-      expect(ring.label!.wx).toBe(Math.max(...ring.points.map((p) => p.wx)));
-    }
-    const coneRuntime = createDomeRuntime(buildDomeModel(tree, { arrangement: "ownership" }));
-    coneRuntime.rampClock = DOME_ASSEMBLE_TOTAL_MS;
-    updateDomeFrame(coneRuntime, tree, () => 8);
-    expect(coneRuntime.rings.every((r) => r.label === null)).toBe(true);
   });
 });
 
@@ -1465,8 +1033,8 @@ describe("domeEdgeFogAlpha x domeEdgeWidthFactor floors the depth ink of relatio
     expect(domeEdgeWidthFactor(1)).toBeLessThan(domeEdgeWidthFactor(0));
   });
 
-  it("leaves the node and ring ramps alone; the floor is for relation lines only", () => {
-    // Node fill, rim and plane rings read the raw pair; only the edge pass reads the floored one.
+  it("leaves the node ramps alone; the floor is for relation lines only", () => {
+    // Node fill and rim read the raw pair; only the edge pass reads the floored one.
     expect(domeFogAlpha(1)).toBeCloseTo(0.09, 9);
     expect(domeLineWidthFactor(1)).toBeCloseTo(0.35, 9);
     expect(domeFogAlpha(0.8)).toBeLessThan(domeEdgeFogAlpha(0.8));

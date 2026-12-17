@@ -71,10 +71,6 @@ export interface OntologyMapTokens {
   labelElement: string;
   labelMaxWidth: number;
   canvasBgNear: string;
-  /** 3D dome latitude ring ink — consumed only in 3D. The rationale for the value is the doc-comment in `globals.css`. */
-  domeRing: string;
-  /** The ink a Strata plane ring rises to while its legend row is hovered: the existing tertiary text step, dropping back to `domeRing` when the pointer leaves. */
-  domeRingRaised: string;
   canvasBgFar: string;
   gridMinor: string;
   gridMajor: string;
@@ -133,13 +129,13 @@ export interface OntologyMapTokens {
   altitudeFarLowRatio: number;
   overviewEntryRatio: number;
   /**
-   * Fraction of the free canvas axis the fitted cone spans (`computeDomeFitCameraTarget`); the
-   * cone's only padding term.
+   * Fraction of the free canvas axis the fitted cloud spans (`computeDomeFitCameraTarget`); the
+   * cloud's only padding term.
    */
   domeFitFill: number;
-  /** Screen px the cone fit leaves above itself for the floating tool lane. */
+  /** Screen px the cloud fit leaves above itself for the floating tool lane. */
   domeFitInsetTop: number;
-  /** Screen px the cone fit leaves below itself for the instrument readout. */
+  /** Screen px the cloud fit leaves below itself for the instrument readout. */
   domeFitInsetBottom: number;
   focusFitMaxScale: number;
   focusBboxMargin: number;
@@ -311,8 +307,6 @@ const TOKEN_SPECS: readonly TokenSpec[] = [
   { key: "canvasBgFar", cssVar: "--map-canvas-bg-far", kind: "color" },
   { key: "gridMinor", cssVar: "--map-grid-minor", kind: "color" },
   { key: "gridMajor", cssVar: "--map-grid-major", kind: "color" },
-  { key: "domeRing", cssVar: "--map-dome-ring", kind: "color" },
-  { key: "domeRingRaised", cssVar: "--color-text-tertiary", kind: "color" },
   { key: "vignetteBaseAlpha", cssVar: "--map-vignette-base-alpha", kind: "number" },
   { key: "vignetteFarAlpha", cssVar: "--map-vignette-far-alpha", kind: "number" },
 

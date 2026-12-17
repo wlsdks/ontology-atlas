@@ -22,13 +22,17 @@ pnpm evaluate:wiki -- --model=gemma4:12b --case=older-arrives-last --out=/tmp/wi
 pnpm evaluate:wiki -- --regrade=/tmp/wiki-qwen.json --out=/tmp/wiki-qwen-regraded.json
 ```
 
-Without `--model`, the runner feeds a fixture oracle through the production
-executor and approval/apply machinery. This checks that the expected revision
-is possible; it is not a model result. With `--model`, the actual Compile brief,
-system prompt, tools, adapter and turn limits run against a loopback HTTP model.
+Every turn is the app's own Compile turn, run through an ignored Rust test
+(`src-tauri/src/llm/agent_turn/compile/evaluation_tests.rs`), so the first run
+builds the app's tests. Without `--model`, a scripted oracle on a loopback port
+answers that turn, and the approval/apply machinery applies its proposal. This
+checks that the expected revision is possible; it is not a model result. With
+`--model`, the actual Compile brief, system prompt, tools and turn limits,
+including the app's one-minute limit on each answer, run against a loopback HTTP
+model.
 `--base-url` defaults to `http://127.0.0.1:11434/v1`; remote addresses and redirects
-are refused. There are no real vault writes. Approval is simulated against
-in-memory fixture files after checking that proposing changed no file.
+are refused. There are no real vault writes. Approval is simulated in a temporary
+folder of fictional pages after checking that proposing changed no file.
 
 The corpus contains three fictional incremental arrivals, each with an existing
 saved answer and 36 unrelated wiki pages:
@@ -61,7 +65,7 @@ Claim checks look for fixture-specific value patterns and the expected citation
 on the same line. Summary and disagreement checks use explicit textual patterns.
 They can reject an adequate paraphrase or accept a misleading sentence containing
 the required words. Citation resolution is checked separately by the production
-executor; resolution does not prove that a sentence follows from the citation.
+turn; resolution does not prove that a sentence follows from the citation.
 These are diagnostic signals, not a general semantic score. Read the saved
 answers before interpreting a model result. A three-case run is a pilot, not
 evidence that a model or the wiki is reliable at scale.

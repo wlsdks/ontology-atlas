@@ -5,7 +5,7 @@
 //! and the fake MCP child of `vault_agent_tools/tests.rs`.
 
 mod door_scan;
-mod fake_provider;
+pub(super) mod fake_provider;
 mod harness;
 
 use serde_json::{Value, json};
@@ -401,9 +401,9 @@ fn the_only_way_to_the_network_takes_a_reservation() {
     // module that would reach both.
     let anchor = "pub(crate) trait Outbound {";
     for door in [
-        "fn check(url: &str) { let _ = crate::llm::chat::show_over_http(url, \"{}\"); }",
+        "fn check(url: &str) { let _ = crate::llm::chat::send_chat(url, \"{}\"); }",
         "use super::super::http as wire;",
-        "use crate::llm::{chat::show_audited, verify};",
+        "use crate::llm::{chat::chat_with, verify};",
         "use crate::llm as up;",
         "use super::super::{self as llm_tree};",
     ] {
@@ -443,7 +443,7 @@ fn the_door_scan_reads_the_paths_the_files_name() {
     let source = "use super::rounds::{Echo, Outbound as Out};\n\
                   use crate::llm::http::{self, Call};\n\
                   pub(in crate::llm) fn f() { crate::secrets::read_secret(\"x\"); }\n\
-                  // use crate::llm::chat::show_over_http;\n";
+                  // use crate::llm::chat::send_chat;\n";
     assert_eq!(
         door_scan::named_paths("outbound.rs", source),
         [
@@ -949,20 +949,9 @@ fn a_held_write_is_forgotten_when_the_next_turn_starts() {
 }
 
 const AUDIT_LINES: &str = "audit-lines.json";
-const AUDIT_LINES_ABOUT: &str = "The audit lines of typescript/turns.json's tool-call-and-citation, for local over a loopback model and for anthropic: the lines the WebView's loop wrote through chat_with for its recorded sends, which the Rust runner writes too (agent_turn/tests.rs). `at` and `durationMs` are dropped and the loopback model's address is <loopback>. Written with ATLAS_WRITE_AGENT_TURN_GOLDENS=1; compared without it.";
+const AUDIT_LINES_ABOUT: &str = "The audit lines of typescript/turns.json's tool-call-and-citation, for local over a loopback model and for anthropic, as the Rust runner writes them (agent_turn/tests.rs): the lines the WebView's loop wrote for the same sends while it composed them. `at` and `durationMs` are dropped and the loopback model's address is <loopback>. Written with ATLAS_WRITE_AGENT_TURN_GOLDENS=1; compared without it.";
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the WebView loop's sends, replayed to the loopback provider"
-)]
-fn post_text(url: &str, headers: &[(String, String)], body: &str) -> Result<(u16, String), String> {
-    let call = crate::llm::http::Call::post(url, body.as_bytes())
-        .headers(headers)
-        .total(harness::HANG);
-    crate::llm::http::send_text(&call, crate::llm::http::Stop::Never)
-}
-
-/// A line as both writers must agree on it: no clock, and no port of this test's provider.
+/// A line without what differs between runs: no clock, and no port of this test's provider.
 fn comparable(line: &Value, provider: &FakeProvider) -> Value {
     let mut line = line.clone();
     let entries = line.as_object_mut().unwrap();
@@ -976,90 +965,13 @@ fn comparable(line: &Value, provider: &FakeProvider) -> Value {
 
 #[test]
 fn the_recorded_turn_writes_the_lines_the_webview_loop_wrote() {
-    use crate::llm::chat::{
-        AuditScopeInput, chat_with_recorded, refuse_remote_local_model, show_recorded,
-    };
-    use crate::llm::verify::Target;
-
     let mut cases = Vec::new();
     for provider_name in ["local", "anthropic"] {
         let recorded = Recorded::named(provider_name, "tool-call-and-citation");
         let provider = FakeProvider::start(Vec::new());
         let local = provider_name == "local";
-        let model = recorded.text("model");
-        let question = recorded.text("question");
         let base_url = provider.base_url();
 
-        // Before: each recorded send through `chat_with`, as the WebView's loop made it, and
-        // each recorded tool call through the bridge between them.
-        let window = format!("replay-{provider_name}");
-        let replayed = vault(&window);
-        script_server(&replayed, recorded.server_replies());
-        for (index, ((body, scope), answer)) in recorded
-            .sends()
-            .into_iter()
-            .zip(recorded.answers())
-            .enumerate()
-        {
-            if index == 1 {
-                for (name, args) in recorded.server_calls() {
-                    crate::vault_agent_tools::conversations()
-                        .call(
-                            crate::vault_agent_tools::tests::fake_program,
-                            &window,
-                            "c1",
-                            &replayed.to_string_lossy(),
-                            &name,
-                            args,
-                        )
-                        .unwrap();
-                }
-            }
-            provider.add(Reply::ok(&answer));
-            let scope: AuditScopeInput = serde_json::from_value(scope).unwrap();
-            if local {
-                refuse_remote_local_model(&base_url, &model, |url, body| {
-                    show_recorded(&replayed, url, body, |url, body| {
-                        post_text(
-                            url,
-                            &[("content-type".to_string(), "application/json".to_string())],
-                            body,
-                        )
-                    })
-                })
-                .unwrap();
-                chat_with_recorded(
-                    "local",
-                    &replayed,
-                    &model,
-                    Some(&question),
-                    &Target::Address {
-                        base_url: &base_url,
-                    },
-                    &body,
-                    scope,
-                    post_text,
-                )
-                .unwrap();
-            } else {
-                chat_with_recorded(
-                    "anthropic",
-                    &replayed,
-                    &model,
-                    Some(&question),
-                    &Target::Vendor { secret: KEY_MARKER },
-                    &body,
-                    scope,
-                    |url, headers, body| {
-                        post_text(&harness::to_loopback(url, provider.address), headers, body)
-                    },
-                )
-                .unwrap();
-            }
-        }
-        close(&window, "c1");
-
-        // After: the runner on the same script.
         let window = format!("runner-{provider_name}");
         let ran = vault(&window);
         script_server(&ran, recorded.server_replies());
@@ -1086,16 +998,27 @@ fn the_recorded_turn_writes_the_lines_the_webview_loop_wrote() {
         assert_eq!(run.ends_with()["kind"], "done");
         close(&window, "c1");
 
-        let before: Vec<Value> = audit_lines(&replayed)
+        let lines = audit_lines(&ran);
+        let declared: Vec<Value> = lines
+            .iter()
+            .filter(|line| line["purpose"] == "agent")
+            .map(|line| {
+                let mut scope = line["scope"].clone();
+                scope["tools"] = line["tools"].clone();
+                scope
+            })
+            .collect();
+        let webview: Vec<Value> = recorded
+            .sends()
+            .into_iter()
+            .map(|(_, scope)| scope)
+            .collect();
+        assert_eq!(declared, webview, "{provider_name}: the scopes differ");
+        assert_eq!(lines.len(), if local { 4 } else { 2 });
+        let after: Vec<Value> = lines
             .iter()
             .map(|line| comparable(line, &provider))
             .collect();
-        let after: Vec<Value> = audit_lines(&ran)
-            .iter()
-            .map(|line| comparable(line, &provider))
-            .collect();
-        assert_eq!(before.len(), if local { 4 } else { 2 });
-        assert_eq!(after, before, "{provider_name}: the runner's lines differ");
         cases.push(json!({"provider": provider_name, "lines": after}));
     }
 

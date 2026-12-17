@@ -1,6 +1,6 @@
 import type { useTranslations } from "use-intl";
 
-import type { SourceCandidate } from "@/entities/docs-vault";
+import type { SourceCandidate } from "@/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import { controlClass } from "@/shared/ui/control-class";
 import { Sheet } from "@/shared/ui/marks/sheet";
 

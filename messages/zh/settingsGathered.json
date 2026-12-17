@@ -8,17 +8,16 @@
     "viewOption": {
       "flat": "平面",
       "hex": "六边形",
-      "3d": "3D",
       "neural": "神经"
     },
-    "viewKeywords": "视图 模式 布局 平面 六边形 3D 神经 view",
+    "viewKeywords": "视图 模式 布局 平面 六边形 神经 view",
     "reliefLabel": "六边形立体",
     "reliefCaption": "在六边形视图中，每个方块按声明依赖于它的概念数量升高。",
     "reliefKeywords": "立体 高度 倾斜 方块 依赖 六边形 relief"
   },
   "workshop": {
     "openLabel": "打开工作室",
-    "openCaption": "代码文件夹的导航栏没有工作室。可以在这里打开，或按 g w 打开。",
+    "openCaption": "可以在这里打开，或按 g w 打开。",
     "openKeywords": "工作室 打开 工作树 会话 房间 快捷键 workshop g w",
     "arrangeGroup": "排列",
     "arrangeLabel": "排列方式",

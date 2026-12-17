@@ -404,6 +404,12 @@
       "witness": "serveSourceText"
     },
     {
+      "key": "scripts:runtime:exports:scripts/design/look/project-source-program.mjs:serveProjectSource",
+      "reason": "The browser specs' faked app runtimes answer connected-code commands through it.",
+      "consumer": "tests/e2e/desktop-rail-arrival-harness.ts",
+      "witness": "serveProjectSource"
+    },
+    {
       "key": "scripts:runtime:exports:scripts/lib/desktop-app/open-folder-in-app.mjs:openSurfaces",
       "reason": "The manual contrast and accessibility instruments open the website and the app side by side through it; manual instruments are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "scripts/design/measure-contrast.mjs",
@@ -574,6 +580,24 @@
       "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
       "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
       "witness": "OpenVaultError"
+    },
+    {
+      "key": "frontend:runtime:exports:src/shared/lib/open-vault/open-vault-protocol.ts:DESK_LISTED_SOURCES_MAX",
+      "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
+      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "witness": "DESK_LISTED_SOURCES_MAX"
+    },
+    {
+      "key": "frontend:runtime:exports:src/shared/lib/open-vault/open-vault-protocol.ts:DESK_MEANING_MAX",
+      "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
+      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "witness": "DESK_MEANING_MAX"
+    },
+    {
+      "key": "frontend:runtime:types:src/shared/lib/open-vault/open-vault-protocol.ts:FolderMessage",
+      "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
+      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "witness": "FolderMessage"
     },
     {
       "key": "frontend:runtime:binaries:scripts/verify-linux/check-glibc-floor.mjs:objdump",

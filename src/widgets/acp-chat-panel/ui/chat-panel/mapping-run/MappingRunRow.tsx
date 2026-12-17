@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { LimitInForce } from '@/entities/agent-usage';
-import { isMappingActive, mappingFraction, RollingCount, type MappingFigures, type MappingRun } from '@/features/work-run';
+import { isMappingActive, mappedShare, mappingFraction, RollingCount, type MappingFigures, type MappingRun } from '@/features/work-run';
 import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { estimateRequests, remainingMinutes } from '@/shared/lib/vault-document/mapping-estimate';
@@ -10,7 +10,6 @@ import { MOTION, MOTION_EASE } from '@/shared/motion';
 import { WorkProgress } from '@/shared/motion/status-glyphs/WorkProgress';
 import { Button, controlClass } from '@/shared/ui';
 
-import { mappingShare } from '../../../model/use-mapping-run';
 import { useMappingDuration } from './use-mapping-duration';
 
 const MS_PER_MINUTE = 60_000;
@@ -63,7 +62,7 @@ function RunningFigures({ run }: { run: MappingRun }) {
   const locale = useLocale();
   const duration = useMappingDuration();
   const whole = (value: number) => new Intl.NumberFormat(locale).format(value);
-  const share = mappingShare(run.now ?? run.start);
+  const share = mappedShare(run);
   const left = remainingMinutes(run.now?.abilitiesUncovered ?? Number.NaN, run.finished);
   const parts: ReactNode[] = [t('request', { part: run.requestsSent })];
   if (share) {
@@ -95,12 +94,12 @@ function useRowCopy(run: MappingRun | null, resting: MappingFigures | null): { t
   const tChat = useTranslations('acpChat');
   const duration = useMappingDuration();
   if (!run) {
-    const share = mappingShare(resting) ?? { mapped: 0, total: 0, percent: 0 };
+    const share = resting?.share ?? { mapped: 0, total: 0, percent: 0 };
     const uncovered = resting?.abilitiesUncovered ?? 0;
     const requests = estimateRequests(uncovered);
     return { title: t('startTitle'), body: t('startBody', { ...share, requests, duration: duration(remainingMinutes(uncovered, []) ?? 0) }) };
   }
-  const { mapped, total, percent } = mappingShare(run.now ?? run.start) ?? { mapped: 0, total: 0, percent: 0 };
+  const { mapped, total, percent } = mappedShare(run) ?? { mapped: 0, total: 0, percent: 0 };
   const { agent, requestsSent: sent } = run;
   switch (run.phase) {
     case 'running':
@@ -124,7 +123,7 @@ function useRowCopy(run: MappingRun | null, resting: MappingFigures | null): { t
         case 'pastEstimate':
           return { title: t('pastEstimateTitle'), body: t('pastEstimateBody', { sent, mapped, total }) };
         case 'lineLost':
-          return { title: t('lineLostTitle'), body: mappingShare(run.now ?? run.start) ? t('lineLostBody', { mapped, total }) : t('stoppedBody') };
+          return { title: t('lineLostTitle'), body: mappedShare(run) ? t('lineLostBody', { mapped, total }) : t('stoppedBody') };
         case 'agentError':
           return { title: tTurn('endedTitle', { agent }), body: t('agentErrorBody', { mapped, total }) };
         case 'usageLimit':
@@ -230,7 +229,7 @@ export function MappingRunRow({ run, resting, writesWithoutCard, canStart, limit
   );
 
   if (oneLine) {
-    const share = mappingShare(resting);
+    const share = resting?.share;
     return (
       <div
         ref={hostRef}

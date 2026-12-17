@@ -56,8 +56,13 @@ pub(super) fn size_of(snapshot: &GraphSnapshot) -> SnapshotSize {
             let texts = [
                 text_at(&snapshot.document_slugs, at),
                 text_at(&snapshot.document_paths, at),
+                text_at(&snapshot.document_summaries, at),
             ];
-            row(&texts, &[list_at(&snapshot.document_names, at)], 1)
+            let lists = [
+                list_at(&snapshot.document_names, at),
+                list_at(&snapshot.document_tags, at),
+            ];
+            row(&texts, &lists, 1)
         })
         .collect();
     let projects: Vec<RowSize> = snapshot.projects.iter().map(project).collect();

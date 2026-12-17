@@ -2,15 +2,34 @@ import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } fro
 import { disarmMapLayoutMorph, isMapLayoutMorphArmed, type MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { chooseLayoutSwitch, installMapLayoutMorphProbe, type MapLayoutMorphJob } from "@/widgets/ontology-map";
 
-type MapSurfaceView = "map" | "hex" | "tree";
+type MapSurfaceView = "map" | "hex";
 
-const surfaceOf = (view: MapLayoutView): MapSurfaceView => (view === "hex" ? view : view === "3d" ? "tree" : "map");
+const surfaceOf = (view: MapLayoutView): MapSurfaceView => (view === "hex" ? view : "map");
+
+/** Every canvas the frame shows, composed at its CSS size; null when it shows none. */
+function copyFrame(frame: HTMLElement | null): HTMLCanvasElement | null {
+  if (!frame) return null;
+  const box = frame.getBoundingClientRect();
+  const canvases = [...frame.querySelectorAll("canvas")].filter((canvas) => canvas.width > 0 && canvas.height > 0);
+  if (canvases.length === 0 || box.width < 1 || box.height < 1) return null;
+  const copy = frame.ownerDocument.createElement("canvas");
+  copy.width = Math.round(box.width);
+  copy.height = Math.round(box.height);
+  const ctx = copy.getContext("2d");
+  if (!ctx) return null;
+  for (const canvas of canvases) {
+    const at = canvas.getBoundingClientRect();
+    ctx.drawImage(canvas, at.x - box.x, at.y - box.y, at.width, at.height);
+  }
+  return copy;
+}
 
 interface MorphTransition {
   id: number;
   job: MapLayoutMorphJob;
   phase: "travel" | "handoff";
-  drawn: boolean;
+  /** What the incoming view came to: nothing yet, its first frame, or no layout to draw. */
+  incoming: "awaited" | "drawn" | "failed";
 }
 
 export interface MapLayoutMorph {
@@ -20,10 +39,15 @@ export interface MapLayoutMorph {
     id: number;
     job: MapLayoutMorphJob;
     holding: boolean;
+    arrangeFailed: boolean;
     onTravelEnd: () => void;
     onDone: () => void;
   } | null;
   onIncomingDrawn: () => void;
+  /** The incoming view's layout gave no picture: the outgoing frame stays until one does. */
+  onIncomingFailed: () => void;
+  /** The incoming view has its layout: a cut lets it draw from here, its own arrival included. */
+  onIncomingLaidOut: () => void;
 }
 
 export function useMapLayoutMorph({
@@ -76,10 +100,18 @@ export function useMapLayoutMorph({
           id: (previous?.id ?? 0) + 1,
           job,
           phase: kind === "ghost" ? "travel" : "handoff",
-          drawn: !swapsSurface,
+          incoming: swapsSurface ? "awaited" : "drawn",
         }));
-      } else if (transition) {
-        setTransition(null);
+      } else {
+        // A cut to a view laid out elsewhere keeps the outgoing frame until the new one draws.
+        const held = transition && transition.incoming !== "drawn" ? (transition.job.source?.() ?? null) : null;
+        const outgoing = kind === "cut" && swapsSurface ? (held ?? copyFrame(frameRef.current)) : null;
+        if (outgoing) {
+          const job: MapLayoutMorphJob = { mode: "cut", reducedMotion, parentOf, anchorId, degreeOf, target: null, source: () => outgoing };
+          setTransition((previous) => ({ id: (previous?.id ?? 0) + 1, job, phase: "handoff", incoming: "awaited" }));
+        } else if (transition) {
+          setTransition(null);
+        }
       }
     }
   }, [view, vaultKey, shownVault, shown, transition, reducedMotion, conceptCount, parentOf, anchorId, degreeOf, targetFor, frameRef]);
@@ -96,14 +128,21 @@ export function useMapLayoutMorph({
   const onDone = useCallback(() => {
     setTransition((t) => (t && t.id === id ? null : t));
   }, [id]);
-  const onIncomingDrawn = useCallback(() => {
-    setTransition((t) => (t && t.phase === "handoff" && !t.drawn ? { ...t, drawn: true } : t));
+  const settleIncoming = useCallback((incoming: "drawn" | "failed") => {
+    setTransition((t) => (t && t.phase === "handoff" && t.incoming !== "drawn" && t.incoming !== incoming ? { ...t, incoming } : t));
+  }, []);
+  const onIncomingDrawn = useCallback(() => settleIncoming("drawn"), [settleIncoming]);
+  const onIncomingFailed = useCallback(() => settleIncoming("failed"), [settleIncoming]);
+  const onIncomingLaidOut = useCallback(() => {
+    setTransition((t) => (t && t.job.mode === "cut" && t.incoming === "awaited" ? { ...t, incoming: "drawn" } : t));
   }, []);
 
   return {
     surface: transition?.phase === "travel" ? null : surfaceOf(shown),
-    arrivedByMorph: transition !== null,
-    overlay: transition ? { id: transition.id, job: transition.job, holding: !transition.drawn, onTravelEnd, onDone } : null,
+    arrivedByMorph: transition !== null && transition.job.mode !== "cut",
+    overlay: transition ? { id: transition.id, job: transition.job, holding: transition.incoming !== "drawn", arrangeFailed: transition.incoming === "failed", onTravelEnd, onDone } : null,
     onIncomingDrawn,
+    onIncomingFailed,
+    onIncomingLaidOut,
   };
 }

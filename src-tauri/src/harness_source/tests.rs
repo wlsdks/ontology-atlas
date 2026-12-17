@@ -4,6 +4,30 @@ use serde_json::{Value, json};
 
 const SECRET: &str = "sk-test-SECRET";
 
+fn read_harness_source_text(
+    vault: String,
+    slug: String,
+    relative: String,
+) -> Result<HarnessSourceText, String> {
+    read_text(&authorized_source_root(&vault, &slug)?, &relative)
+}
+
+fn list_harness_source_directory(
+    vault: String,
+    slug: String,
+    relative: String,
+) -> Result<Vec<HarnessSourceEntry>, String> {
+    list_directory(&authorized_source_root(&vault, &slug)?, &relative)
+}
+
+fn harness_source_path_exists(
+    vault: String,
+    slug: String,
+    relative: String,
+) -> Result<bool, String> {
+    path_exists(&authorized_source_root(&vault, &slug)?, &relative)
+}
+
 struct Fixture {
     base: crate::test_folder::TestFolder,
     repo: PathBuf,
@@ -90,7 +114,6 @@ fn reads_an_allowlisted_guide_from_the_repository_holding_the_vault() {
     let guide = f.read("AGENTS.md").unwrap();
     assert_eq!(guide.text, "# Guide\n");
     assert_eq!(guide.bytes, 8);
-    assert!(guide.last_modified > 0);
     assert_eq!(
         f.read("./.claude/skills/review/SKILL.md").unwrap().text,
         "skill\n"
@@ -474,20 +497,15 @@ fn answers_existence_without_leaving_the_repository() {
 }
 
 #[test]
-fn the_three_harness_commands_are_registered() {
+fn the_harness_scan_is_registered() {
     let source = include_str!("../lib.rs");
     let handler = source
         .split(".invoke_handler(tauri::generate_handler![")
         .nth(1)
         .and_then(|rest| rest.split("])").next())
         .expect("Tauri invoke handler");
-    for name in [
-        "harness_source::list_harness_source_directory",
-        "harness_source::read_harness_source_text",
-        "harness_source::harness_source_path_exists",
-    ] {
-        assert!(handler.contains(name), "{name}");
-    }
+    assert!(handler.contains("agent_files::scan_agent_files"));
+    assert!(!handler.contains("harness_source::"));
 }
 
 #[cfg(unix)]

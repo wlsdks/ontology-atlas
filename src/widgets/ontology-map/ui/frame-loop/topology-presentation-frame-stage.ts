@@ -3,7 +3,6 @@ import type { PanelInsets } from "../../interaction/free-area";
 import type { CanvasBackground } from "@/shared/lib/preferences/canvas-appearance-preferences";
 import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
 import type { FootprintPreference } from "@/shared/lib/preferences/footprint-preferences";
-import type { MapArrangement } from "@/shared/lib/preferences/map-view-preferences";
 import type { FootprintInk } from "@/shared/lib/map-canvas/footprint-glyph";
 import {
   type RefObject
@@ -12,11 +11,9 @@ import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import { ambientSleepFactor } from "../../model/ambient/ambient-sleep";
 import type { ClusterChip } from "../../model/layout/density-gate";
 import { DOME_ASSEMBLE_TOTAL_MS } from "../../model/dome-view/frame";
-import { domeRingAlphaFor } from "../../model/dome-view/ink";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
 import type { DomeViewKind } from "../../model/dome-view/dome-shapes";
 import { stepFocusRamp } from "../../model/visibility/focus-state";
-import { fadeStrataLodOut, restStrataLod, stepStrataLod, type StrataLodState } from "../../model/dome-view/strata/strata-lod";
 import { hexToRgb, parseRgbTriple, type DomeLightFrame, type EvidenceLight, type Rgb } from "../../render/dome-view/dome-light";
 import {
   buildFootprintSteps,
@@ -30,7 +27,6 @@ import {
   type DepthParallaxOffset
 } from "../../model/realm/realm-depth-parallax";
 import { stepSpotlightPhase } from "../../model/ambient/spotlight-motion";
-import { placeTierNames, sameTierNames, type TierNameAnchor, type TierPlane } from "../../model/dome-view/strata/tier-names";
 import { type TierRevealConfig } from "../../model/visibility/tier-visibility";
 import { type AnimatedBackground } from "../../render/animated-background";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
@@ -40,23 +36,13 @@ import type { OntologyMapProps } from "../OntologyMap";
 import { worldToScreen } from "../camera/topology-camera-math";
 import type { NeuralLabels } from "../frame-draw/neural/paint-neural";
 import type { NeuralSurface } from "../frame-draw/neural/neural-frame";
-import { drawTopologyFrame, lastDrawnNodeCount, lastHiddenDependencies } from "../frame-draw/topology-frame-draw";
+import { drawTopologyFrame, lastDrawnNodeCount } from "../frame-draw/topology-frame-draw";
 import { reportFlatDial, type FlatDialFrameProps } from "../loop/topology-loop-contract";
 import { dialFrameSummary } from "../../dial/frame/frame";
 import { type TopologyWorld, type WorldEdge } from "../world/topology-world";
 
 const EMPTY_DOME_CLUSTERED: ReadonlySet<string> = new Set();
 const EMPTY_DOME_CHIPS: readonly ClusterChip[] = [];
-const DOME_LEGEND_KINDS: readonly DomeViewKind[] = ["project", "domain", "capability", "element"];
-
-/**
- * The Strata planes the last frame placed tier names against, canvas CSS px — the
- * drawn rims, for the `?e2e=1` probe to measure the names against.
- */
-let lastPlanes: readonly TierPlane[] = [];
-export function lastTierPlanes(): readonly TierPlane[] {
-  return lastPlanes;
-}
 
 interface Dependencies {
     domeRuntimeRef: RefObject<DomeRuntime | null>;
@@ -120,21 +106,12 @@ interface Dependencies {
   depthDotPatternsRef: RefObject<(CanvasPattern | null)[]>;
   expandPrefRef: RefObject<ExpandPreference>;
   getClusterBarLabels: () => ClusterBarLabels | null;
-  mapArrangementRef: RefObject<MapArrangement>;
-  domeTierRaisedKindRef: RefObject<DomeViewKind | null>;
   drawnTrailLensRef: RefObject<boolean>;
   drawnNodeCountRef: RefObject<number>;
   onDrawnCountChangeRef: RefObject<((drawn: number) => void) | undefined>;
-  domeTierAnchorsSentRef: RefObject<TierNameAnchor[] | null>;
-  onDomeTierAnchorsChangeRef: RefObject<((anchors: readonly TierNameAnchor[] | null) => void) | undefined>;
-  domeTierNameWidthsRef: RefObject<Readonly<Record<string, number>>>;
-  domeFitInsetsRef: RefObject<{ left: number; right: number; top: number; bottom: number; } | null>;
   /** Lit 3D — node id → evidence state from the product's one rule; null when nothing was measured. */
   domeEvidenceRef: RefObject<ReadonlyMap<string, EvidenceLight> | null>;
   neuralLabelsRef: RefObject<NeuralLabels | null>;
-  domeLodRef: RefObject<StrataLodState>;
-  onHiddenDependenciesChangeRef: RefObject<((count: number) => void) | undefined>;
-  hiddenDependenciesSentRef: RefObject<number>;
   flatDialRef: RefObject<FlatDialFrameProps>;
   neuralSurface: NeuralSurface;
 }
@@ -195,20 +172,11 @@ export function createPresentationFrameStage({ domeRuntimeRef,
   depthDotPatternsRef,
   expandPrefRef,
   getClusterBarLabels,
-  mapArrangementRef,
-  domeTierRaisedKindRef,
   drawnTrailLensRef,
   drawnNodeCountRef,
   onDrawnCountChangeRef,
-  domeTierAnchorsSentRef,
-  onDomeTierAnchorsChangeRef,
-  domeTierNameWidthsRef,
-  domeFitInsetsRef,
   domeEvidenceRef,
   neuralLabelsRef,
-  domeLodRef,
-  onHiddenDependenciesChangeRef,
-  hiddenDependenciesSentRef,
   flatDialRef,
   neuralSurface,
 }: Dependencies) {
@@ -232,30 +200,7 @@ export function createPresentationFrameStage({ domeRuntimeRef,
         litInkKey = key;
         return litInks;
     };
-    const stepDomeLod = (dt: number, tokens: OntologyMapTokens, camera: CameraAxes, width: number, height: number, world: TopologyWorld, hoveredNodeId: string | null): StrataLodState | null => {
-        const dome = domeRuntimeRef.current;
-        const state = domeLodRef.current;
-        if (dome === null || dome.rampClock <= 0) {
-            if (state.active || state.settling || state.primed)
-                restStrataLod(state);
-            return null;
-        }
-        if (dome.model.arrangement !== "strata") {
-            return fadeStrataLodOut(state, world, dt * 1000, tokens.tipFadeMs, domeEvidenceRef.current) ? state : null;
-        }
-        return stepStrataLod(state, {
-            runtime: dome,
-            world,
-            camera: { x: camera.x.value, y: camera.y.value, scale: camera.scale.value, width, height },
-            hoveredId: hoveredNodeId,
-            focusedId: colorFocusRef.current?.focusedNodeId ?? null,
-            pointer: bgPointerRef.current,
-            evidence: domeEvidenceRef.current,
-            dtMs: dt * 1000,
-            fadeMs: tokens.tipFadeMs,
-        });
-    };
-    const domeLightFor = (tokens: OntologyMapTokens, lod: StrataLodState | null): DomeLightFrame | null => {
+    const domeLightFor = (tokens: OntologyMapTokens): DomeLightFrame | null => {
         const dome = domeRuntimeRef.current;
         if (dome === null || dome.rampClock <= 0)
             return null;
@@ -264,7 +209,6 @@ export function createPresentationFrameStage({ domeRuntimeRef,
             ...inks,
             evidence: domeEvidenceRef.current,
             reducedMotion: reducedMotionRef.current,
-            lod,
         };
     };
     return function runPresentationFrameStage(frameChips: readonly ClusterChip[], frameClusteredIds: ReadonlySet<string>, realmTierKinds: ReadonlyMap<string, DomeViewKind> | null, now: number, dt: number, tokens: OntologyMapTokens, trailLensActive: boolean, camera: CameraAxes, width: number, height: number, dpr: number, world: TopologyWorld, farT: number, zoomRatio: number, focusedNodeId: string | null, hoveredNodeId: string | null, panelEmphasisNodeId: string | null, realmWarding: {
@@ -325,7 +269,7 @@ export function createPresentationFrameStage({ domeRuntimeRef,
             trailLensOpenedAtRef.current = now;
         else if (!trailLensActive && trailLensRampRef.current < 0.01)
             trailLensOpenedAtRef.current = 0;
-        const neuralTarget = view3dRef.current && domeRuntimeRef.current?.model.arrangement === "coupling";
+        const neuralTarget = view3dRef.current && domeRuntimeRef.current !== null;
         // Reduced motion keeps geometry at its destination; only the cell material
         // crossfades. Curve projection separately uses the destination mix above.
         if (reducedMotionRef.current) {
@@ -372,7 +316,6 @@ export function createPresentationFrameStage({ domeRuntimeRef,
                 });
             }
         }
-        const domeLod = stepDomeLod(dt, tokens, camera, width, height, world, hoveredNodeId);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, width, height);
         drawTopologyFrame({
@@ -472,13 +415,10 @@ export function createPresentationFrameStage({ domeRuntimeRef,
                 ? domeRuntimeRef.current.frame
                 : null,
             domeRamp: domeRuntimeRef.current !== null ? domeRuntimeRef.current.rampClock / DOME_ASSEMBLE_TOTAL_MS : 0,
-            domeRings: domeRuntimeRef.current !== null && domeRuntimeRef.current.rampClock > 0
-                ? domeRuntimeRef.current.rings
-                : null,
             domeControlFor: domeRuntimeRef.current !== null && domeRuntimeRef.current.rampClock > 0
                 ? domeEdgeControlForFrame
                 : null,
-            domeLight: domeLightFor(tokens, domeLod),
+            domeLight: domeLightFor(tokens),
             neuralLabels: neuralLabelsRef.current,
             neuralSurface,
             domeFitScale: domeRuntimeRef.current?.restFit?.target.tscale ?? domeRuntimeRef.current?.fitScale ?? null,
@@ -489,10 +429,6 @@ export function createPresentationFrameStage({ domeRuntimeRef,
             depthDotPatterns: canvasBackgroundRef.current === "depth" ? depthDotPatternsRef.current : undefined,
             expand: expandPrefRef.current,
             clusterBarLabels: getClusterBarLabels(),
-            domeRingAlpha: domeRingAlphaFor(mapArrangementRef.current),
-            domeTierRaisedKind: domeTierRaisedKindRef.current,
-            // Concept names give way to the tier names placed last frame (`model/dome-view/strata/tier-names.ts`).
-            tierNameBoxes: domeTierAnchorsSentRef.current,
             dial: flatDialRef.current,
         });
         reportFlatDial(flatDialRef.current, dialFrameSummary());
@@ -506,70 +442,6 @@ export function createPresentationFrameStage({ domeRuntimeRef,
         if (painted !== drawnNodeCountRef.current) {
             drawnNodeCountRef.current = painted;
             onDrawnCountChangeRef.current?.(painted);
-        }
-        const hiddenDependencies = domeLod !== null && domeLod.active ? lastHiddenDependencies() : 0;
-        if (hiddenDependencies !== hiddenDependenciesSentRef.current) {
-            hiddenDependenciesSentRef.current = hiddenDependencies;
-            onHiddenDependenciesChangeRef.current?.(hiddenDependencies);
-        }
-        /*
-         * Where each Strata tier name stands this frame (`tier-names.ts`). The planes are the rings the frame just drew, not the
-         * model (they differ during an orbit or morph); the room is the fit's free box, the canvas minus the measured chrome.
-         */
-        {
-            const runtime = domeRuntimeRef.current;
-            let names: TierNameAnchor[] | null = null;
-            lastPlanes = [];
-            if (runtime !== null && runtime.rampClock > 0 && runtime.model.arrangement === "strata") {
-                const strongest = new Map<DomeViewKind, (typeof runtime.rings)[number]>();
-                for (const ring of runtime.rings) {
-                    if (ring.label === null || ring.a <= 0.01)
-                        continue;
-                    const seen = strongest.get(ring.kind);
-                    // A morph draws the old model's rings behind the new ones; the tier
-                    // belongs to whichever of the two is currently the stronger.
-                    if (seen && seen.a >= ring.a)
-                        continue;
-                    strongest.set(ring.kind, ring);
-                }
-                const planes: TierPlane[] = [];
-                for (const kind of DOME_LEGEND_KINDS) {
-                    const ring = strongest.get(kind);
-                    if (!ring || ring.label === null)
-                        continue;
-                    let left = Infinity;
-                    let right = -Infinity;
-                    let top = Infinity;
-                    let bottom = -Infinity;
-                    for (const point of ring.points) {
-                        const at = worldToScreen(camera, width, height, point.wx, point.wy);
-                        if (at.x < left)
-                            left = at.x;
-                        if (at.x > right)
-                            right = at.x;
-                        if (at.y < top)
-                            top = at.y;
-                        if (at.y > bottom)
-                            bottom = at.y;
-                    }
-                    if (!Number.isFinite(left))
-                        continue;
-                    const y = worldToScreen(camera, width, height, ring.label.wx, ring.label.wy).y;
-                    planes.push({ kind, left, right, top, bottom, y, a: ring.a });
-                }
-                lastPlanes = planes;
-                const fit = domeFitInsetsRef.current;
-                names = placeTierNames(planes, domeTierNameWidthsRef.current, {
-                    left: fit?.left ?? tokens.safeInsetLeft,
-                    right: width - (fit?.right ?? tokens.safeInsetRight),
-                    top: fit?.top ?? tokens.domeFitInsetTop,
-                    bottom: height - (fit?.bottom ?? tokens.domeFitInsetBottom),
-                });
-            }
-            if (!sameTierNames(domeTierAnchorsSentRef.current, names)) {
-                domeTierAnchorsSentRef.current = names;
-                onDomeTierAnchorsChangeRef.current?.(names);
-            }
         }
     };
 }

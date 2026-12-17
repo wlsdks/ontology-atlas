@@ -19,6 +19,9 @@ export interface DocumentRow {
   path: string;
   /** The title first, then every `display_<locale>` value. */
   names: readonly string[];
+  /** What the documents palette ranks besides the names. */
+  summary: string;
+  tags: readonly string[];
 }
 
 /** What one revision changes of the one before it. */
@@ -65,6 +68,8 @@ export function encodeOpenVaultChange(base: OpenVaultIdentity, change: GraphSnap
       writer.text(row.slug);
       writer.text(row.path);
       writer.texts(row.names);
+      writer.text(row.summary);
+      writer.texts(row.tags);
     }
   }
   for (const { rows } of change.projects) {

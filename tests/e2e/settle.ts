@@ -279,37 +279,6 @@ export async function waitForDomeEntered(page: Page, timeout = HANG_TIMEOUT_MS):
 }
 
 /**
- * Resolve once the 3D tree is drawn and at rest: `data-tree-ready`, and neither its drawn-frame
- * count nor its pose has changed for {@link STILL_FRAMES} page frames (`window.__atlasTree`,
- * `?e2e=1`). The tree draws no frame at rest, so a growing, flying or coasting tree resets the
- * count and a resting one reads as still at once; its list mirror is written by then.
- */
-export async function waitForTreeStill(page: Page, options: { frames?: number; timeout?: number } = {}): Promise<void> {
-  const { frames = STILL_FRAMES, timeout = HANG_TIMEOUT_MS } = options;
-  const key = `tree-still-${(stillKeySeed += 1)}`;
-  await page.waitForFunction(
-    (argument: { frames: number; key: string }) => {
-      if (document.querySelector<HTMLElement>('[data-testid="tree-map"]')?.dataset.treeReady !== "true") return false;
-      const tree = window.__atlasTree;
-      if (!tree) return false;
-      const pose = tree.pose();
-      const signature = `${tree.frames()}|${[pose.yaw, pose.pitch, pose.zoom, pose.panX, pose.panY].map((v) => Math.round(v * 1e4)).join(",")}`;
-      const store = ((window as unknown as { __atlasStill?: Record<string, { signature: string; count: number }> })
-        .__atlasStill ??= {});
-      const seen = store[argument.key];
-      if (!seen || seen.signature !== signature) {
-        store[argument.key] = { signature, count: 1 };
-        return false;
-      }
-      seen.count += 1;
-      return seen.count >= argument.frames;
-    },
-    { frames, key },
-    { polling: "raf", timeout },
-  );
-}
-
-/**
  * Resolve once nothing has been added to, removed from or re-texted in the document for
  * {@link STILL_FRAMES} consecutive frames.
  *

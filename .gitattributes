@@ -23,6 +23,8 @@ src-tauri/**/*.rs text eol=lf
 src-tauri/**/*.js text eol=lf
 src-tauri/**/*.json text eol=lf
 src-tauri/**/*.sql text eol=lf
+# A gzip golden is bytes with no line ends; marking it binary keeps Git from ever converting it.
+src-tauri/**/*.json.gz binary
 src-tauri/crates/mcp-server/surface/** text eol=lf
 src-tauri/crates/mcp-server/src/analysis_records/fixtures/** text eol=lf
 templates/organization/_template.md text eol=lf

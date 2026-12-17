@@ -11,11 +11,10 @@ const MAP_ENGINE_VIEWS: ReadonlySet<MapLayoutView> = new Set(["flat", "neural"])
 
 export const ARRIVAL_GLIDE_CONCEPT_CEILING = 2000;
 
-/** Hex and 3D predict their targets within a bounded mark count, whatever the vault's size. */
+/** Hex predicts its target within a bounded mark count, whatever the vault's size. */
 const GHOST_TARGET_CONCEPT_CEILING: Readonly<Record<MapLayoutView, number>> = {
   hex: Number.POSITIVE_INFINITY,
   flat: 6500,
-  "3d": Number.POSITIVE_INFINITY,
   neural: 0,
 };
 

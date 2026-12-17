@@ -15,6 +15,7 @@ use tauri::{Manager, RunEvent};
 
 mod acp;
 mod agent_attention;
+mod agent_files;
 mod agent_setup;
 mod agent_undo;
 mod analysis_archive;
@@ -250,8 +251,10 @@ pub fn run() {
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(AcpSessions::default())
         .manage(open_vault::OpenVaults::default())
+        .manage(open_vault::session::HeldFolders::default())
         .manage(git::kept_dates::KeptDates::default())
         .manage(source_search::SourceSearches::default())
+        .manage(open_vault::search::desk::QuestionDesks::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
@@ -261,10 +264,16 @@ pub fn run() {
                 // their tool children go with them.
                 llm::agent_turn::command::end_window(Some(webview.label()));
                 webview
+                    .state::<open_vault::session::HeldFolders>()
+                    .forget_window(webview.label());
+                webview
                     .state::<open_vault::OpenVaults>()
                     .forget_window(webview.label());
                 webview
                     .state::<source_search::SourceSearches>()
+                    .forget_window(webview.label());
+                webview
+                    .state::<open_vault::search::desk::QuestionDesks>()
                     .forget_window(webview.label());
             }
         })
@@ -381,9 +390,7 @@ pub fn run() {
             acp::session::acp_command_verdict,
             vault::location::pick_vault_directory,
             project_source::access::pick_source_directory,
-            harness_source::list_harness_source_directory,
-            harness_source::read_harness_source_text,
-            harness_source::harness_source_path_exists,
+            agent_files::scan_agent_files,
             code_reader::read_code_window,
             code_reader::code_file_stamp,
             harness_improve::runtime::commands::harness_improve_state,
@@ -403,6 +410,10 @@ pub fn run() {
             harness_scopes::read_harness_scopes,
             harness_scopes::pick_harness_scope_file,
             project_source::inspect_project_source,
+            project_source::screen::read_project_source_bindings,
+            project_source::screen::read_project_source,
+            project_source::screen::propose_project_source,
+            project_source::screen::measure_project_source,
             project_source::continuity::inspect_project_source_continuity,
             vault::walk::list_vault_directory,
             vault::walk::vault_fingerprint,
@@ -434,6 +445,7 @@ pub fn run() {
             vault::recorded_unknowns::recorded_unknowns,
             vault::recorded_unknowns::recorded_unknown_counts,
             vault::map_analysis_record::read_map_analysis_record,
+            vault::map_analysis_record::widest_mapped_share,
             organization::organization_overview,
             organization::organization_meeting_brief,
             organization::organization_chart,
@@ -505,11 +517,15 @@ pub fn run() {
             library::dropped::arm_source_drop,
             vault::watch::start_vault_watch,
             open_vault::open_vault_snapshot,
+            open_vault::session::open_vault_start,
+            open_vault::session::open_vault_resync,
             open_vault::layout::open_vault_layout,
             open_vault::search::open_vault_search,
             open_vault::search::open_vault_name_filter,
             open_vault::search::open_vault_similar_title,
             open_vault::search::open_vault_rank_projects,
+            open_vault::search::documents::open_vault_rank_documents,
+            open_vault::search::desk::open_vault_question_desk,
             app_shell::app_log::log_webview_error,
             secrets::secret_set,
             secrets::secret_status,
@@ -522,9 +538,9 @@ pub fn run() {
             llm::verify::source_model_verify,
             llm::chat::source::source_model_capacity,
             llm::chat::source::source_briefing_chat,
-            llm::chat::llm_chat,
             llm::agent_turn::command::agent_turn,
             llm::agent_turn::command::agent_turn_gate,
+            llm::agent_turn::compile::command::compile_turn,
             llm::requests::llm_chat_prepare,
             llm::requests::llm_chat_cancel,
             git::status::git_status,
@@ -563,6 +579,7 @@ pub fn run() {
             git::recheck::git_recheck_commit,
             git::recheck::git_recheck_recover,
             git::recheck::git_recheck_undo,
+            git::recheck::causes::git_recheck_causes,
             git::commits::git_diff,
             git::commits::git_commit_diff,
             git::remote::git_pull,
@@ -683,10 +700,16 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             llm::agent_turn::command::end_window(Some(&label));
             audit_read::cancel_owner(Some(&label));
             app_handle
+                .state::<open_vault::session::HeldFolders>()
+                .forget_window(&label);
+            app_handle
                 .state::<open_vault::OpenVaults>()
                 .forget_window(&label);
             app_handle
                 .state::<source_search::SourceSearches>()
+                .forget_window(&label);
+            app_handle
+                .state::<open_vault::search::desk::QuestionDesks>()
                 .forget_window(&label);
         }
         RunEvent::WindowEvent {

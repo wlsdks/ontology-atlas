@@ -84,7 +84,7 @@ describe("parseHomeRouteState", () => {
   });
 
   it("round-trips every map view the picker offers, and drops any other value", () => {
-    for (const view of ["hex", "3d", "neural"] as const) {
+    for (const view of ["hex", "neural"] as const) {
       const state = parseHomeRouteState(new URLSearchParams(`view=${view}`));
       expect(state.mapView).toBe(view);
       expect(applyHomeRouteState(new URLSearchParams(), state).get("view")).toBe(view);
@@ -96,16 +96,17 @@ describe("parseHomeRouteState", () => {
     expect(parseHomeRouteState(new URLSearchParams("view=galaxy")).mapView).toBeNull();
   });
 
-  it.each([
-    ["strata", "3d"],
-    ["coupling", "neural"],
-  ] as const)("an address naming %s parses to %s and serialises as it", (retired, view) => {
-    const state = parseHomeRouteState(new URLSearchParams(`view=${retired}`));
-    expect(state.mapView).toBe(view);
-    expect(applyHomeRouteState(new URLSearchParams(`view=${retired}`), state).get("view")).toBe(view);
+  it("an address naming coupling parses to neural and serialises as it", () => {
+    const state = parseHomeRouteState(new URLSearchParams("view=coupling"));
+    expect(state.mapView).toBe("neural");
+    expect(applyHomeRouteState(new URLSearchParams("view=coupling"), state).get("view")).toBe("neural");
   });
 
-  it.each(["strata", "coupling", "territories", "structure"])(
+  it.each(["3d", "strata"])("an address naming the retired 3D tree (%s) opens the flat map", (retired) => {
+    expect(parseHomeRouteState(new URLSearchParams(`view=${retired}`)).mapView).toBeNull();
+  });
+
+  it.each(["3d", "strata", "coupling", "territories", "structure"])(
     "arriving on an address naming the retired %s view leaves the address as it arrived",
     (retired) => {
       const query = `guides=off&view=${retired}`;

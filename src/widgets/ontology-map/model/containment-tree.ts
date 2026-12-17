@@ -23,14 +23,6 @@ export interface TreeInputEdge {
   relationType: string;
 }
 
-export interface CapabilityDependency {
-  /** An element's dependency rolls up to its capability. */
-  from: string;
-  to: string;
-  sourceId: string;
-  targetId: string;
-}
-
 export interface ContainmentTree {
   project: TreeInputNode | null;
   domains: TreeInputNode[];
@@ -39,14 +31,6 @@ export interface ContainmentTree {
   elementParent: Map<string, string>;
   capabilityElements: Map<string, string[]>;
   domainElementCount: Map<string, number>;
-}
-
-export interface DomainFlow {
-  fromDomain: string;
-  toDomain: string;
-  /** Both directions when the flow is two-way. */
-  count: number;
-  twoWay: boolean;
 }
 
 const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -93,53 +77,6 @@ export function readContainmentTree(
     if (dom) domainElementCount.set(dom, (domainElementCount.get(dom) ?? 0) + 1);
   }
   return { project, domains, capabilityDomain, capabilities, elementParent, capabilityElements, domainElementCount };
-}
-
-export function rollDependencies(tree: ContainmentTree, edges: readonly TreeInputEdge[]): CapabilityDependency[] {
-  const isCapability = new Set(tree.capabilities.map((c) => c.id));
-  const toCapability = (id: string): string | null => {
-    if (isCapability.has(id)) return id;
-    const owner = tree.elementParent.get(id);
-    return owner && isCapability.has(owner) ? owner : null;
-  };
-  const out: CapabilityDependency[] = [];
-  const seen = new Set<string>();
-  for (const e of edges) {
-    if (e.kind === "contains" || e.relationType !== "depends_on") continue;
-    const from = toCapability(e.source);
-    const to = toCapability(e.target);
-    if (!from || !to || from === to) continue;
-    const key = `${e.source}\0${e.target}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ from, to, sourceId: e.source, targetId: e.target });
-  }
-  return out.sort((a, b) => (a.sourceId + a.targetId < b.sourceId + b.targetId ? -1 : 1));
-}
-
-export function rollDomainFlows(
-  dependencies: readonly { from: string; to: string }[],
-  domainOf: (id: string) => string | null | undefined,
-): DomainFlow[] {
-  const roll = new Map<string, DomainFlow>();
-  for (const dep of dependencies) {
-    const a = domainOf(dep.from);
-    const b = domainOf(dep.to);
-    if (!a || !b || a === b) continue;
-    const back = roll.get(`${b}\0${a}`);
-    if (back) {
-      back.count += 1;
-      back.twoWay = true;
-      continue;
-    }
-    const k = `${a}\0${b}`;
-    const cur = roll.get(k);
-    if (cur) cur.count += 1;
-    else roll.set(k, { fromDomain: a, toDomain: b, count: 1, twoWay: false });
-  }
-  return [...roll.values()].sort(
-    (x, y) => y.count - x.count || byString(x.fromDomain + x.toDomain, y.fromDomain + y.toDomain),
-  );
 }
 
 export interface DomainDependency {

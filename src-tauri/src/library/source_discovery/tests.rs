@@ -1,4 +1,5 @@
 use super::*;
+use crate::library::discovery_rules::SkipReason;
 use crate::library::fixture_folder::{
     PLAN_PDF_BYTES, discovery_cases, fixture_with_vault, plant_file,
 };
@@ -24,13 +25,12 @@ fn offered_by_the_walk(label: &str, rows: &[serde_json::Value]) -> Vec<String> {
     let project = fs::canonicalize(&project).unwrap();
     let _scope =
         crate::vault::grants::EnforcedScope::granting(&[PathBuf::from(&vault), project.clone()]);
-    let report = discover_source_candidates(vec![SourceDiscoveryRoot {
+    let report = walk_roots(&[DiscoveryRoot {
         root_path: project.to_string_lossy().into_owned(),
         label: "project".into(),
         skip_relative: Vec::new(),
         open_folder: true,
-    }])
-    .unwrap();
+    }]);
     fs::remove_dir_all(fixture).unwrap();
     let mut offered: Vec<String> = report
         .candidates
@@ -76,13 +76,12 @@ fn a_discovered_candidate_imports_through_the_string_the_page_builds() {
 
     let _scope = crate::vault::grants::EnforcedScope::granting(&[vault.clone(), project.clone()]);
 
-    let report = discover_source_candidates(vec![SourceDiscoveryRoot {
+    let report = walk_roots(&[DiscoveryRoot {
         root_path: root_path.clone(),
         label: "project".into(),
         skip_relative: Vec::new(),
         open_folder: false,
-    }])
-    .unwrap();
+    }]);
     assert_eq!(report.candidates.len(), 1);
     let candidate = &report.candidates[0];
     assert_eq!(candidate.root_path, root_path);
@@ -105,13 +104,12 @@ fn discovery_refuses_a_source_root_the_vault_gate_forbids() {
 
     let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&bundle));
 
-    let report = discover_source_candidates(vec![SourceDiscoveryRoot {
+    let report = walk_roots(&[DiscoveryRoot {
         root_path: bundle.to_string_lossy().to_string(),
         label: "bundle".into(),
         skip_relative: Vec::new(),
         open_folder: false,
-    }])
-    .unwrap();
+    }]);
     assert!(report.candidates.is_empty());
     assert_eq!(report.unreadable_roots, vec!["bundle".to_string()]);
 }
@@ -133,13 +131,12 @@ fn found_files_keep_their_folders_and_vault_folders_are_never_walked() {
         plant_file(&vault_path.join(name), 200);
     }
     let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault_path));
-    let report = discover_source_candidates(vec![SourceDiscoveryRoot {
+    let report = walk_roots(&[DiscoveryRoot {
         root_path: vault.clone(),
         label: "vault".into(),
         skip_relative: Vec::new(),
         open_folder: true,
-    }])
-    .unwrap();
+    }]);
     let mut found: Vec<String> = report
         .candidates
         .iter()
@@ -191,13 +188,12 @@ fn markdown_html_and_test_files_are_offered_only_from_the_open_folder() {
     let project = fs::canonicalize(&project).unwrap();
     let _scope =
         crate::vault::grants::EnforcedScope::granting(&[PathBuf::from(&vault), project.clone()]);
-    let report = discover_source_candidates(vec![SourceDiscoveryRoot {
+    let report = walk_roots(&[DiscoveryRoot {
         root_path: project.to_string_lossy().into_owned(),
         label: "project".into(),
         skip_relative: Vec::new(),
         open_folder: false,
-    }])
-    .unwrap();
+    }]);
     let found: Vec<&str> = report
         .candidates
         .iter()
@@ -215,13 +211,12 @@ fn the_open_folders_own_folders_are_skipped_in_any_letter_case() {
         plant_file(&vault_path.join(name), 200);
     }
     let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault_path));
-    let report = discover_source_candidates(vec![SourceDiscoveryRoot {
+    let report = walk_roots(&[DiscoveryRoot {
         root_path: vault.clone(),
         label: "vault".into(),
         skip_relative: Vec::new(),
         open_folder: true,
-    }])
-    .unwrap();
+    }]);
     let found: Vec<&str> = report
         .candidates
         .iter()
@@ -229,4 +224,123 @@ fn the_open_folders_own_folders_are_skipped_in_any_letter_case() {
         .collect();
     assert_eq!(found, vec!["notes/plan.pdf"]);
     fs::remove_dir_all(fixture).unwrap();
+}
+
+const OFFERED: &str = include_str!("fixtures/offered-sources.json");
+const BINDINGS: &str = "src/shared/lib/vault-folder/native-vault/source-discovery-protocol.ts";
+const WRITE_ENV: &str = "SOURCE_DISCOVERY_WRITE_BINDINGS";
+
+/// `<root>\0<path>` of every candidate, the open folder spelled `/open` and the code folder `/code`.
+fn keys(report: &SourceDiscoveryReport, open: &str, code: &str) -> Vec<String> {
+    let mut keys: Vec<String> = report
+        .candidates
+        .iter()
+        .map(|found| {
+            let root = match found.root_path.as_str() {
+                root if root == open => "/open",
+                root if root == code => "/code",
+                root => root,
+            };
+            format!("{root}\0{}", found.relative_path)
+        })
+        .collect();
+    keys.sort();
+    keys
+}
+
+#[test]
+fn the_open_folder_and_its_code_folder_offer_what_the_screen_offered_before() {
+    let recorded: serde_json::Value = serde_json::from_str(OFFERED).unwrap();
+    let (fixture, open) = fixture_with_vault("offered");
+    fs::create_dir_all(fixture.join("code")).unwrap();
+    let code = fs::canonicalize(fixture.join("code")).unwrap();
+    let plant = |root: &Path, files: &serde_json::Value| {
+        for (path, text) in files.as_object().unwrap() {
+            let file = root.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text.as_str().unwrap()).unwrap();
+        }
+    };
+    plant(Path::new(&open), &recorded["open"]);
+    plant(&code, &recorded["code"]);
+    let code = code.to_string_lossy().into_owned();
+    // Two projects of one repository: it is walked, and named, once.
+    let binding = |project: &str| serde_json::json!({ "projectSlug": project, "sourceId": "s", "rootPath": code, "kind": "folder", "boundAt": "2026-01-01T00:00:00.000Z" });
+    plant(
+        Path::new(&open),
+        &serde_json::json!({ ".ontology-atlas/project-sources.json": serde_json::json!({ "contractVersion": 1, "bindings": [binding("shop"), binding("till")] }).to_string() }),
+    );
+    let _scope = crate::vault::grants::EnforcedScope::granting(&[
+        PathBuf::from(&open),
+        PathBuf::from(&code),
+    ]);
+
+    let expected = |name: &str| serde_json::from_value::<Vec<String>>(recorded[name].clone());
+    let before = discover_source_candidates(open.clone(), "open".into());
+    let mut walked = expected("walked").unwrap();
+    walked
+        .retain(|key| expected("offered").unwrap().contains(key) || key.ends_with("imported.txt"));
+    assert_eq!(
+        keys(&before, &open, &code),
+        walked,
+        "nothing is imported yet"
+    );
+    assert_eq!(before.walked_roots, ["code"]);
+
+    for name in recorded["imported"].as_array().unwrap() {
+        plant_file(
+            &Path::new(&open)
+                .join("sources/2026")
+                .join(name.as_str().unwrap()),
+            80,
+        );
+    }
+    let after = discover_source_candidates(open.clone(), "open".into());
+    assert_eq!(keys(&after, &open, &code), expected("offered").unwrap());
+}
+
+#[test]
+fn a_folder_the_person_never_granted_offers_nothing_and_is_named() {
+    let (fixture, vault) = fixture_with_vault("ungranted");
+    plant_file(&Path::new(&vault).join("plan.pdf"), 80);
+    let _scope = crate::vault::grants::EnforcedScope::granting(&[fixture.join("other")]);
+    let report = discover_source_candidates(vault, "vault".into());
+    assert!(report.candidates.is_empty());
+    assert_eq!(report.unreadable_roots, ["vault"]);
+}
+
+#[test]
+fn the_committed_typescript_bindings_match_the_rust_types() {
+    use ts_rs::{Config, TS};
+    fn declaration<T: TS>(config: &Config) -> String {
+        format!(
+            "{}export {}\n",
+            T::docs().unwrap_or_default(),
+            T::decl(config)
+        )
+    }
+    let config = Config::new();
+    let generated: String = [
+        format!("// Generated from `src-tauri/src/library/` by ts-rs; do not edit. Regenerate with\n// `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml source_discovery`.\n"),
+        declaration::<SkipReason>(&config),
+        declaration::<SourceCandidate>(&config),
+        declaration::<SourceDiscoveryReport>(&config),
+    ]
+    .join("\n")
+    .lines()
+    .map(|line| format!("{}\n", line.trim_end()))
+    .collect();
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(BINDINGS);
+    if std::env::var_os(WRITE_ENV).is_some() {
+        fs::write(&path, &generated).unwrap();
+    }
+    let committed = fs::read_to_string(&path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
+    assert!(
+        committed == generated,
+        "{BINDINGS} differs from the Rust types; run `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml source_discovery`"
+    );
 }

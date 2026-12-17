@@ -1,0 +1,15 @@
+{
+ "names": ["Refund", "refund", "Order flow", "Order-flow", "order_flow", "Résumé", "resume", "Zebra", "Ångström", "co-op", "coop", "Batch 2", "Batch 10", "Batch 02", "결제", "결제 취소", "환불", "가격", "각주", "ㄱ 묶음", "漢字", "注文", "注文の取消", "返金", "カート", "かーと", "ガイド", "検索", "搜索", "订单", "訂單", "退款", "价格", "北京", "上海", "重庆", "银行", "行李", "𠮷野家", "Ελλάδα", "Жизнь", "a.b", "a b", "(beta)", "#1", "10", "9", "①", "ﬁle", "I", "ı", "ß", "ss", "がき", "かき", "は゛", "ば"],
+ "paragraphs": ["Takes an order from the cart to a paid receipt, and gives the money back when it fails twice.", "주문을 받아 영수증까지 이어 준다. 자세한 내용은 /project/store 에 있다.", "Short.", "Read [[project:store]] and [[project:second]] before this one, then come back for the rest of it.", ""],
+ "wikiFolders": ["answers", "teams", "팀"],
+ "guideFolders": ["setup", "release", "운영"],
+ "conceptFolders": ["billing", "cart", "결제"],
+ "display": {
+  "ko": ["결제", "환불", "가격표", "각주"],
+  "ja": ["注文", "返金", "カート"],
+  "zh": ["订单", "退款", "重庆"]
+ },
+ "tags": ["store", "Second", "billing", "결제", "12", "3"],
+ "sourceFolders": ["batch-{}", "Batch-{}", "회의록 {}", "{}", "議事録{}"],
+ "askedInKorean": "결제"
+}

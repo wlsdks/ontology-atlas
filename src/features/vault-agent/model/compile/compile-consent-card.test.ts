@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildCompileConsentCard } from './compile-consent-card';
 import { applyProposal, type VaultWritePort } from '../proposals/proposal-applier';
-import type { WikiPageProposal } from './wiki-proposal';
+import type { WikiPageProposal } from './compile-turn-protocol';
 
 const LABELS = {
   createFile: (path: string) => `create ${path}`,

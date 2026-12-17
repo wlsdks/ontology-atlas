@@ -20,5 +20,10 @@ serde_json = "1.0.157"
 # the server, the app and site-data already link it.
 answer-format = { path = "../answer-format" }
 
+[dev-dependencies]
+# Writes the TypeScript of this crate's answers (`src/bindings_tests.rs`); MIT, never in a build
+# that ships.
+ts-rs = "12.0.1"
+
 [lints]
 workspace = true

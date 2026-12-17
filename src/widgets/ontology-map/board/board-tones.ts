@@ -1,3 +1,4 @@
+import type { TileTrust } from "../model/board/trust-board";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
 
 export type RGB = readonly [number, number, number];
@@ -96,8 +97,7 @@ export function tone(T: HexBoardTokens, key: string, make: () => string): string
 export function tileMaterial(
   T: HexBoardTokens,
   kind: "project" | "domain" | "capability",
-  bucket: number,
-  ev: string,
+  trust: TileTrust,
   selected: boolean,
   hovered: boolean,
   light: number,
@@ -110,19 +110,24 @@ export function tileMaterial(
       return [flat, mix(flat, WHITE, 0.07)];
     });
   }
-  const b = Math.min(4, bucket + (hovered ? 1 : 0));
-  return material(T, `${ev}|${b}`, light, () => {
+  return material(T, `${trust}|${hovered ? "hover" : "rest"}`, light, () => {
     const ground = rgbOf(T.ground);
-    const base = solid((ev === "stale" ? T.faceStale : T.face)[b]!, ground);
-    const lit =
-      ev === "current"
-        ? mix(mix(base, solid(T.accent, ground), 0.2), WHITE, 0.03)
-        : ev === "stale"
-          ? mix(base, solid(T.stale, ground), 0.08)
-          : mix(base, BLACK, 0.12);
+    const changed = trust === "changed";
+    const base = solid(changed ? (hovered ? T.faceChangedHover : T.faceChanged) : hovered ? T.faceHover : T.face, ground);
+    const lit = changed ? mix(base, solid(T.stale, ground), 0.08) : trust === "matches" ? mix(mix(base, solid(T.accent, ground), 0.2), WHITE, 0.03) : mix(base, BLACK, 0.12);
     return [mix(base, BLACK, 0.05), lit];
   });
 }
+
+/** A capability tile's resting rim: amber where its code changed, strongest on the tiles to check first; dashed where nothing was compared. */
+export function trustRim(T: HexBoardTokens, trust: TileTrust, checkFirst: boolean, neutral: string): { color: string; width: number; dashed: boolean; alpha: number } {
+  if (trust === "changed") return checkFirst ? { color: T.stale, width: 2.2, dashed: false, alpha: 1 } : { color: T.stale, width: 1.2, dashed: false, alpha: CHANGED_RIM_ALPHA };
+  if (trust === "unchecked") return { color: T.rimUnknown, width: 1, dashed: true, alpha: 1 };
+  return { color: neutral, width: 1, dashed: false, alpha: 1 };
+}
+
+/** A changed tile outside "check first" keeps its amber rim a step back, so the numbered five lead. */
+const CHANGED_RIM_ALPHA = 0.4;
 
 const hatchTiles = new Map<string, HTMLCanvasElement>();
 const hatchPatterns = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasPattern>>();

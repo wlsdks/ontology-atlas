@@ -1,6 +1,5 @@
 import type { DomeNodeFrame } from './runtime';
 import { isNeuralDependency, neuralAxonControl, type NeuralTracts } from './neural/neural-cells';
-import type { DomeArrangement } from './dome-shapes';
 
 interface EdgeCoordinates {
   sourceId: string;
@@ -18,7 +17,7 @@ interface EdgeCoordinates {
 /**
  * One projected curve for paint, picking, and measurement. Coordinates include
  * the current assembly/morph/orbit frame, so a curve cannot outrun its endpoints.
- * Containment stays straight in Cone/Strata. Neural branches and other relations
+ * Containment straightens as `neuralMix` falls to 0. Neural branches and other relations
  * take shallow arcs; their control offset is capped at one small node diameter
  * in screen space, even when zoomed in. Reciprocal relations bow opposite ways.
  * Given Neural's tracts, a dependency takes Neural's axon route instead, by `neuralMix`.
@@ -26,9 +25,8 @@ interface EdgeCoordinates {
 export function projectDomeEdgeControl(
   edge: EdgeCoordinates,
   frame: ReadonlyMap<string, DomeNodeFrame> | null,
-  arrangement: DomeArrangement,
   cameraScale: number,
-  neuralMix = arrangement === 'coupling' ? 1 : 0,
+  neuralMix = 1,
   tracts: NeuralTracts | null = null,
 ): { x: number; y: number } {
   const a = frame?.get(edge.sourceId);

@@ -1,4 +1,4 @@
-// Lays out the Flat map outside the app with the app's own Rust code: one `site-data layout` process
+// Lays out the map's views outside the app with the app's own Rust code: one `site-data layout` process
 // per request, its bytes in and the reply's bytes out, for Vitest, the faked app runtime's
 // `open_vault_layout` and `pnpm ui:look`. No layout is written here.
 import { spawn, spawnSync } from "node:child_process";
@@ -40,7 +40,7 @@ const checkedPrograms = new Map();
 function layoutProgramPath(root) {
   if (!checkedPrograms.has(root)) {
     const refusal = siteDataRefusal(root);
-    if (refusal) throw new Error(`The Flat map is laid out by the app's Rust code, and ${refusal}`);
+    if (refusal) throw new Error(`The map is laid out by the app's Rust code, and ${refusal}`);
     checkedPrograms.set(root, siteDataProgramPath(root));
   }
   return checkedPrograms.get(root);

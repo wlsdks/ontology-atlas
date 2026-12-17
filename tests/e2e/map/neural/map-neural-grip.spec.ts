@@ -186,10 +186,12 @@ test("Neural: dragging inside the dome rotates it, and dragging the black area o
   /*
    * The orbit keeps closing its remaining gap after velocity reaches zero
    * (`yawSnap`), and Neural never turns by itself, so the pose really does come to
-   * rest. Waiting for that rest reads the landing rather than
-   * whatever 60 ms of this machine happened to reach.
+   * rest. The camera lands separately: the pan bounds follow the turning cloud's
+   * drawn box, so a camera ① left near their edge is pulled while the dome turns and
+   * springs back to its unchanged target after the dome rests. Read both landings.
    */
   await waitForMapStill(page, { what: "dome" });
+  await waitForMapStill(page, { what: "camera" });
   const after2 = await readPose(page);
 
   expect(

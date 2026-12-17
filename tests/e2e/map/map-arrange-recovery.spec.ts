@@ -13,8 +13,8 @@ import {
 } from "../desktop-rail-arrival-harness";
 
 /**
- * The Flat map is arranged by the app's Rust layout (`open_vault_layout`, answered here by the
- * faked runtime with the same Rust code). A layout that gives no picture keeps the map last drawn
+ * Flat, the hex board and the tree are arranged by the app's Rust layout (`open_vault_layout`,
+ * answered here by the faked runtime with the same Rust code). A layout that gives no picture keeps the map last drawn
  * and offers Arrange again; a layout outdated by a newer graph is never drawn.
  */
 
@@ -229,3 +229,62 @@ test("a folder opened while its layout is refused shows its notice over no map, 
   expect(await page.evaluate(() => window.__atlasMap !== undefined), "the map's probe still reads the map").toBe(true);
   expect(await drawnNames(page), "the last folder's map is not drawn under the new folder's name").toEqual([]);
 });
+
+for (const [view, flag, idAttribute] of [["the hex board", "hex-board", "data-hex-id"]] as const) {
+  test(`${view} keeps what it drew under the notice of a refused layout, and Arrange again draws the new one`, async ({ page }) => {
+    const capabilities = () =>
+      page.evaluate((attribute) => [...document.querySelectorAll(`[${attribute}^="capability:"]`)].map((el) => el.getAttribute(attribute)!.replace(/^.*[:/]/, "")).sort(), idAttribute);
+    await page.addInitScript((key) => window.localStorage.setItem(`atlas.appearance.${key}`, "on"), flag);
+    await openShop(page);
+    await page.getByTestId("first-run-open").click();
+    await expect.poll(capabilities, { timeout: 60_000 }).toEqual(FIRST_CAPABILITIES);
+
+    await refuseDesktopLayouts(page, "layout-failed");
+    const added = await addCapability(page, "refunds");
+    const notice = page.getByTestId("map-arrange-failed");
+    await expect(notice).toBeVisible({ timeout: 30_000 });
+    await expect(notice).toHaveAttribute("data-code", "layout-failed");
+    expect(await capabilities(), "what was drawn stays").toEqual(FIRST_CAPABILITIES);
+    await page.screenshot({ path: test.info().outputPath("arrange-failed.png") });
+
+    await refuseDesktopLayouts(page, null);
+    await page.getByTestId("map-arrange-again").click();
+    await expect.poll(capabilities).toEqual([...FIRST_CAPABILITIES, added].sort());
+    await expect(notice).toHaveCount(0);
+  });
+
+  test(`${view} refused its first layout shows the map's ground under the notice, and Arrange again draws it`, async ({ page }) => {
+    await page.addInitScript((key) => window.localStorage.setItem(`atlas.appearance.${key}`, "on"), flag);
+    await openShop(page);
+    await refuseDesktopLayouts(page, "layout-failed");
+    await page.getByTestId("first-run-open").click();
+    const notice = page.getByTestId("map-arrange-failed");
+    await expect(notice).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("map-navigation-wait"), "the map entry is handed back").toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("first-refused.png") });
+
+    await refuseDesktopLayouts(page, null);
+    await page.getByTestId("map-arrange-again").click();
+    await expect(page.locator(`[${idAttribute}^="capability:"]`)).toHaveCount(FIRST_CAPABILITIES.length);
+    await expect(notice).toHaveCount(0);
+  });
+
+  test(`${view} of a folder opened while its layout is refused never shows the last folder's concepts`, async ({ page }) => {
+    const garden = "/Users/probe/garden";
+    await page.addInitScript((key) => window.localStorage.setItem(`atlas.appearance.${key}`, "on"), flag);
+    await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, writable: true, folders: { [DESKTOP_VAULT_ROOT]: vault(), [garden]: vault(["beds", "tools"]) } });
+    await page.goto("/en/?guides=off&e2e=1", { waitUntil: "domcontentloaded" });
+    await page.getByTestId("first-run-open").click();
+    const concepts = page.locator(`[${idAttribute}^="capability:"]`);
+    await expect(concepts).toHaveCount(FIRST_CAPABILITIES.length, { timeout: 60_000 });
+
+    await refuseDesktopLayouts(page, "layout-failed");
+    await chooseDesktopFolder(page, garden);
+    await page.getByTestId("vault-switch-chip").click();
+    await page.getByTestId("vault-switch-pick-other").click();
+    await expect(page.getByTestId("vault-switch-chip")).toHaveAttribute("aria-label", /garden/, { timeout: 60_000 });
+    await expect(page.getByTestId("map-arrange-failed")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("treeitem", { name: /^beds/ }), "the new folder's concepts reached the page").toBeVisible();
+    await expect(concepts, "the last folder's concepts are not listed under the new folder's name").toHaveCount(0);
+  });
+}

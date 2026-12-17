@@ -1,4 +1,4 @@
-import type { DomeArrangement, DomeViewKind } from './dome-shapes';
+import type { DomeViewKind } from './dome-shapes';
 
 /**
  * Near 1.0, far 0.09, falling as (1 − u)^1.8. Deeper than the 2D 3:1 ink floor by a 3D-only dispensation
@@ -57,7 +57,7 @@ export function domeEdgeWidthFactor(u: number): number {
 
 /**
  * Raw fog lifted only as far as the ink floor needs against the floored width, never past 1.
- * Nodes, plane rings and exempt lines keep `domeFogAlpha`.
+ * Nodes and exempt lines keep `domeFogAlpha`.
  */
 export function domeEdgeFogAlpha(u: number): number {
   return Math.min(1, Math.max(domeFogAlpha(u), DOME_EDGE_INK_FLOOR / domeEdgeWidthFactor(u)));
@@ -96,7 +96,7 @@ export function domeDetailFactor(u: number): number {
 }
 
 /**
- * Screen-pixel radii, so fitting the cone larger buys spacing, not ink: with a dome-unit
+ * Screen-pixel radii, so fitting the cloud larger buys spacing, not ink: with a dome-unit
  * radius the camera zoom grew dots and gaps alike and every size kept the same overlaps.
  * Perspective (`p.s`) still scales a dot, since that is depth, not zoom.
  */
@@ -113,30 +113,3 @@ export const DOME_NODE_PX: Readonly<Record<DomeViewKind, number>> = {
  * floor. `dome-rim-contrast.contract.test.ts` derives it from the tokens.
  */
 export const DOME_RIM_FOG_FLOOR = 0.75;
-
-/**
- * Higher than the cone's 0.34 because a plane ring spends most of its circumference at
- * depth, where fog and width falloff multiply it and the ring ink is near the ground: 0.55
- * is where the ring is a visible hairline without reading as the subject.
- */
-export const DOME_STRATA_RING_ALPHA = 0.55;
-
-export function domeRingAlphaFor(arrangement: DomeArrangement): number {
-  return arrangement === "strata" ? DOME_STRATA_RING_ALPHA : DOME_RING_ALPHA;
-}
-
-/**
- * Each parent's base circle drawn as a ring, which makes the tree read as cones: bases on
- * the kind planes show height as a fact, an ellipse's flatness and front arc show pitch and
- * yaw, brightness round the ring shows depth, and a base under a parent makes ownership a
- * shape. A coordinate system, not data, so its ink is the lowest tier.
- */
-
-/** At 96 the domain ring's chord-arc error stays under 0.1 dome units, so it never looks faceted. */
-export const DOME_RING_SAMPLES = 96;
-
-/** Kept low so the coordinate system never competes with the data. */
-export const DOME_RING_ALPHA = 0.34;
-
-/** The depth width attenuation multiplies straight into it. */
-export const DOME_RING_WIDTH_PX = 1;

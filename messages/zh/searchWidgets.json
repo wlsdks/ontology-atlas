@@ -174,7 +174,7 @@
       "copyDocUrl": "将当前文档的链接复制到剪贴板",
       "tagFilter": "点击标签筛选目录树",
       "modeToggle": "模式切换：只显示该模式的文档",
-      "goTo_changes": "前往变更",
+      "goTo_changes": "前往复查",
       "goTo_workStatus": "前往工作室",
       "goTo_unknowns": "前往未知项",
       "goTo_today": "前往今天",
@@ -219,8 +219,12 @@
     "view3dChoice": {
       "flat": "平面",
       "hex": "六边形",
-      "3d": "3D",
       "coupling": "神经"
+    },
+    "view3dHint": {
+      "flat": "它如何构成，谁依赖谁",
+      "hex": "哪些部分仍与代码一致",
+      "coupling": "改动它会牵动什么"
     },
     "mapViewAriaLabel": "地图视图",
     "view3dPickerHelp": "选择地图视图。当前：{view}。",

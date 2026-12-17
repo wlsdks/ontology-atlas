@@ -1,7 +1,8 @@
 //! Which `[[slug]]` citations an answer keeps: only slugs read this turn count, a unique last
 //! segment resolves to its slug, and a `[[name]]` inside code (a ``` fence or a backtick span) is
 //! code, not a citation. The text keeps the model's Markdown, which the panel renders.
-//! `src/features/vault-agent/model/citation.ts` holds the same rule; `citations.json` holds both.
+//! `src/features/vault-agent/model/wiki-links.ts` finds the same marks to draw them; `citations.json`
+//! holds both.
 
 use super::js_text::{split_blank_line_runs, trim, trim_start};
 use super::protocol::{CitedParagraph, Grounding};

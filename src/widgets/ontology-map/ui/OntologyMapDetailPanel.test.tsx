@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { docsVaultAddress } from "@/entities/docs-vault";
 import { topologyMeaningEditorNodeAddress } from "@/entities/knowledge-graph";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
-import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-receipt";
+import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-protocol";
 import { OntologyMapDetailPanel } from "./OntologyMapDetailPanel";
 import type { ConceptReview, OntologyMapDetailPanelProps } from "./detail-panel/detail-panel-props";
 import enMessages from "../../../../messages/en.json";
@@ -207,7 +207,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: null,
       nextAction: { id: "use_current_evidence" },
       bindingCardinality: 1,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(vi.fn(), { kind: "project", projectSource });
@@ -242,7 +243,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: { id: "source_unbound" },
       nextAction: { id: "connect_source" },
       bindingCardinality: 0,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(undefined, {
@@ -268,7 +270,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: null,
       nextAction: { id: "use_current_evidence" },
       bindingCardinality: 1,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(vi.fn(), {
@@ -296,7 +299,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: null,
       nextAction: { id: "use_current_evidence" },
       bindingCardinality: 1,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(vi.fn(), {
@@ -323,7 +327,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: { id: "source_unbound" },
       nextAction: { id: "connect_source" },
       bindingCardinality: 0,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(vi.fn(), {
@@ -360,7 +365,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: { id: "source_unbound" },
       nextAction: { id: "connect_source" },
       bindingCardinality: 0,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(vi.fn(), {
@@ -393,7 +399,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: { id: "source_unbound" },
       nextAction: { id: "connect_source" },
       bindingCardinality: 0,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(vi.fn(), {
@@ -452,7 +459,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: { id: "source_unbound" },
       nextAction: { id: "connect_source" },
       bindingCardinality: 0,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(vi.fn(), {
@@ -487,7 +495,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: { id: "source_unbound" },
       nextAction: { id: "connect_source" },
       bindingCardinality: 0,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(vi.fn(), { kind: "project", projectSource });
@@ -506,7 +515,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: null,
       nextAction: { id: "use_current_evidence" },
       bindingCardinality: 1,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(vi.fn(), {
@@ -530,7 +540,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: null,
       nextAction: { id: "use_current_evidence" },
       bindingCardinality: 1,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(vi.fn(), { kind: "domain", projectSource });
@@ -549,7 +560,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: null,
       nextAction: { id: "use_current_evidence" },
       bindingCardinality: 1,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(undefined, { kind: "project", projectSource });
@@ -568,7 +580,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: null,
       nextAction: { id: "use_current_evidence" },
       bindingCardinality: 1,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(undefined, {
@@ -595,7 +608,8 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       topGap: { id: "source_changed" },
       nextAction: { id: "remeasure_source" },
       bindingCardinality: 1,
-      receipt: null,
+      sourceKind: null,
+      handoff: "PROJECT SOURCE",
     };
 
     renderPanel(undefined, {
@@ -630,7 +644,8 @@ describe("OntologyMapDetailPanel — project receipt still being read", () => {
     topGap: { id: "receipt_missing" },
     nextAction: { id: "measure_source" },
     bindingCardinality: 1,
-    receipt: null,
+    sourceKind: null,
+    handoff: "PROJECT SOURCE",
   };
 
   it("draws the project's layout from the first frame and holds the receipt's place", () => {

@@ -62,6 +62,10 @@ impl<'a> Reader<'a> {
         Ok(u32::from_le_bytes(self.array()?))
     }
 
+    pub(super) fn i32(&mut self) -> Result<i32, WireError> {
+        Ok(i32::from_le_bytes(self.array()?))
+    }
+
     pub(super) fn flag(&mut self) -> Result<bool, WireError> {
         match self.u8()? {
             0 => Ok(false),
@@ -100,10 +104,15 @@ impl<'a> Reader<'a> {
         }
     }
 
-    pub(super) fn string(&mut self) -> Result<String, WireError> {
+    /// A string read in place: it borrows the body and is charged to no budget.
+    pub(super) fn text(&mut self) -> Result<&'a str, WireError> {
         let length = self.count(1)?;
         let bytes = self.take(length)?;
-        String::from_utf8(bytes.to_vec()).map_err(|_| self.refuse("a string is not UTF-8"))
+        std::str::from_utf8(bytes).map_err(|_| self.refuse("a string is not UTF-8"))
+    }
+
+    pub(super) fn string(&mut self) -> Result<String, WireError> {
+        Ok(self.text()?.to_string())
     }
 
     /// A `u32` position in the string table, refused when it lies past the table's end.
@@ -168,6 +177,10 @@ impl Writer {
     }
 
     pub(super) fn u32(&mut self, value: u32) {
+        self.bytes.extend_from_slice(&value.to_le_bytes());
+    }
+
+    pub(super) fn i32(&mut self, value: i32) {
         self.bytes.extend_from_slice(&value.to_le_bytes());
     }
 

@@ -50,6 +50,14 @@ vi.mock('@/features/vault-vectors', async (original) => {
   };
 });
 
+/* No question is asked here: the open folder's revision only has to be read. */
+vi.mock('@/features/vault-ontology', async (original) => ({
+  ...(await original<object>()),
+  useOntologyInsight: () => ({ insight: null, error: null }),
+  useOpenVaultRevisionState: () => PENDING,
+}));
+const PENDING = { status: 'pending' } as const;
+
 import { libraryPageFacts } from '@/features/library/model/library-page-facts';
 import { LibraryQuestionDesk } from './LibraryQuestionDesk';
 

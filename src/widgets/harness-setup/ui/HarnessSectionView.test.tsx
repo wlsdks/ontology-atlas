@@ -3,14 +3,17 @@ import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import koMessages from '../../../../messages/ko.json';
-import { scanHarness, type HarnessReport, type HarnessScanPort } from '@/entities/agent-files';
+import type { HarnessReport } from '@/entities/agent-files';
 import type { HarnessScopes, ScopeFile, ScopeHook } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 
+import { configPreview } from '../lib/config-preview';
 import type { ToolFilter } from '../model/harness-setup';
 import { HarnessSectionView } from './HarnessSectionView';
 import { useHarnessSetupModel, type HarnessSectionTab } from './use-harness-setup-model';
 
-/** An indented settings file whose blocking hook is called on line 21 of 30 and names a script the disk lacks. */
+import { reportOf } from '../../../../tests/helpers/agent-file-scan-program';
+
+/** A settings file whose blocking hook names a script the disk lacks; the app hands over its hooks and permission counts in one line. */
 const SETTINGS = JSON.stringify(
   {
     permissions: { allow: ['Bash(pnpm test:*)'], deny: ['Read(./.env*)', 'Read(./secrets/**)'], ask: [] },
@@ -42,31 +45,10 @@ const FILES: Record<string, string> = {
   '.claude/skills/big/run.sh': 'x'.repeat(4096),
 };
 
-function port(): HarnessScanPort {
-  const paths = Object.keys(FILES);
-  return {
-    async listDir(dir) {
-      const prefix = dir ? `${dir}/` : '';
-      const names = new Map<string, 'file' | 'directory'>();
-      for (const path of paths) {
-        if (!path.startsWith(prefix)) continue;
-        const rest = path.slice(prefix.length);
-        const slash = rest.indexOf('/');
-        names.set(slash === -1 ? rest : rest.slice(0, slash), slash === -1 ? 'file' : 'directory');
-      }
-      return names.size > 0 ? [...names].map(([name, kind]) => ({ name, kind })) : null;
-    },
-    async readText(path) {
-      const text = FILES[path];
-      return text === undefined ? null : { text, lastModified: null };
-    },
-  };
-}
-
 let report: HarnessReport;
 
 beforeEach(async () => {
-  report = await scanHarness(port());
+  report = await reportOf(FILES);
 });
 
 function Section({ tab, filter = null, scopes = null }: { tab: HarnessSectionTab; filter?: ToolFilter; scopes?: HarnessScopes | null }) {
@@ -125,20 +107,24 @@ const SCOPES: HarnessScopes = {
 };
 
 describe('HarnessSectionView previews', () => {
-  it('shows a hook’s config as 8 lines around its calling line, and the whole file in a dialog', async () => {
+  it('shows a hook’s config as 8 lines around its calling line, unnumbered as the app hands it over in one line, and the whole file in a dialog', async () => {
     renderSection('guardrails');
     const detail = screen.getByTestId('harness-item-detail');
     expect(detail.getAttribute('data-harness-item')).toMatch(/gone\.sh$/);
     const preview = within(detail).getByTestId('harness-config-preview');
-    const lines = preview.querySelectorAll('[data-harness-config-line]');
-    expect(lines).toHaveLength(8);
+    const rows = (figure: Element) => figure.querySelectorAll(':scope > div > .grid');
+    expect(preview).toHaveAttribute('data-harness-config-reformatted');
+    expect(rows(preview)).toHaveLength(8);
+    expect(preview.querySelector('[data-harness-config-line]')).toBeNull();
     expect(preview.querySelector('[data-harness-config-hit]')).toHaveTextContent('.claude/hooks/gone.sh');
 
     const showAll = within(detail).getByTestId('harness-show-all');
     showAll.focus();
     fireEvent.click(showAll);
     const dialog = screen.getByRole('dialog');
-    expect(dialog.querySelectorAll('[data-harness-config-line]')).toHaveLength(SETTINGS.split('\n').length);
+    const whole = dialog.querySelector('figure')!;
+    const kept = report.contents.get('.claude/settings.json')!;
+    expect(rows(whole)).toHaveLength(configPreview('.claude/settings.json', kept, { label: '.claude/hooks/gone.sh', events: 'PreToolUse', hookStatus: 'missing' }).lines.length);
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(showAll));

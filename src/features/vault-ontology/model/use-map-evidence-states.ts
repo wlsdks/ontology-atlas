@@ -20,6 +20,8 @@ export interface StaleEvidencePath {
   changedAt: string | null;
   /** When the concept's own document last changed, the side the code change is measured against. */
   documentChangedAt: string | null;
+  /** The commit that last moved `path`, the change Recheck groups the concept under; null for a gone file. */
+  commit: string | null;
 }
 
 export interface MapEvidence {
@@ -284,13 +286,20 @@ export function useMapEvidenceStates({
       const path = row.moved[0]?.path ?? row.gone[0];
       if (path) movedPaths.set(row.id, path);
       const gone = row.gone[0];
-      const moved = row.moved[0];
+      const moved = newestMoved(row.moved);
       const documentChangedAt = row.docChangedAt;
-      if (moved) stalePaths.set(row.id, { path: moved.path, gone: false, changedAt: moved.changedAt, documentChangedAt });
-      else if (gone) stalePaths.set(row.id, { path: gone, gone: true, changedAt: null, documentChangedAt });
+      if (moved) stalePaths.set(row.id, { path: moved.path, gone: false, changedAt: moved.changedAt, documentChangedAt, commit: walked.code.get(moved.path)?.lastCommit ?? null });
+      else if (gone) stalePaths.set(row.id, { path: gone, gone: true, changedAt: null, documentChangedAt, commit: null });
     }
     return { availability: 'measured', states, movedPaths, stalePaths };
   }, [nativeRootPath, enabled, noPaths, reading, walked, concepts]);
+}
+
+/** The cited file that moved last, the first one on a tie: its change is the concept's newest cause. O(files). */
+export function newestMoved<T extends { changedAt: string }>(moved: readonly T[]): T | undefined {
+  let newest: T | undefined;
+  for (const file of moved) if (!newest || Date.parse(file.changedAt) > Date.parse(newest.changedAt)) newest = file;
+  return newest;
 }
 
 function unmeasured(availability: Exclude<MapEvidenceAvailability, 'measured'>): MapEvidence {

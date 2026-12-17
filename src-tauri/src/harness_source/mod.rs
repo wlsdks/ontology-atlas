@@ -1,35 +1,30 @@
 //! Read-only harness files of a vault project's one bound folder. The page never sends a source
-//! path; every call re-derives the root and checks the request and its link target.
+//! path; a scan derives the root once and checks every request and its link target.
 
-mod projection;
 pub(crate) mod read;
-pub(crate) mod scope;
+pub(crate) use agent_file_scan::read_scope as scope;
 #[cfg(test)]
 mod tests;
 
 use crate::gray_area::scope::resolve_binding_metadata;
 use crate::vault::scope::normalize_relative_path;
-use scope::{ListClass, ReadClass, is_denied_name, list_class, read_class};
-use serde::Serialize;
+use scope::{ReadClass, is_denied_name, list_class, read_class};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 const LISTING_MAX_ENTRIES: usize = 20_000;
 const PROJECT_SLUG_MAX_BYTES: usize = 256;
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug)]
 pub(crate) struct HarnessSourceEntry {
-    name: String,
-    kind: &'static str,
+    pub(crate) name: String,
+    pub(crate) kind: &'static str,
 }
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug)]
 pub(crate) struct HarnessSourceText {
-    text: String,
-    last_modified: u64,
-    bytes: u64,
+    pub(crate) text: String,
+    pub(crate) bytes: u64,
 }
 
 /// The repository a vault's project binding names, after every check a harness read relies on.
@@ -107,36 +102,13 @@ pub(crate) fn relative_text(relative: &Path) -> Option<String> {
     Some(parts.join("/"))
 }
 
-fn refusal_for(read: ReadClass) -> &'static str {
-    match read {
-        ReadClass::Invalid => "harness-path-invalid",
-        ReadClass::Denied => "harness-path-denied",
-        _ => "harness-path-not-allowed",
-    }
-}
-
-fn list_refusal(class: ListClass) -> &'static str {
-    match class {
-        ListClass::Invalid => "harness-path-invalid",
-        ListClass::Denied => "harness-path-denied",
-        _ => "harness-path-not-allowed",
-    }
-}
-
 fn check_class(want: &Want, path: &str) -> Result<ReadClass, String> {
     let class = read_class(path);
-    match want {
-        Want::Read => match class {
-            ReadClass::Invalid | ReadClass::Denied | ReadClass::NotAllowed => {
-                Err(refusal_for(class).into())
-            }
-            _ => Ok(class),
-        },
-        Want::List => match list_class(path) {
-            ListClass::Listable => Ok(class),
-            other => Err(list_refusal(other).into()),
-        },
-    }
+    let refusal = match want {
+        Want::Read => class.refusal(),
+        Want::List => list_class(path).refusal(),
+    };
+    refusal.map_or(Ok(class), |code| Err(code.into()))
 }
 
 pub(crate) fn is_missing(error: &std::io::Error) -> bool {
@@ -169,7 +141,10 @@ fn resolve_inside(root: &Path, relative_path: &str, want: Want) -> Result<Resolv
     })
 }
 
-fn list_directory(root: &Path, relative_path: &str) -> Result<Vec<HarnessSourceEntry>, String> {
+pub(crate) fn list_directory(
+    root: &Path,
+    relative_path: &str,
+) -> Result<Vec<HarnessSourceEntry>, String> {
     let target = resolve_inside(root, relative_path, Want::List)?;
     if !target.canonical.is_dir() {
         return Err("harness-not-a-directory".into());
@@ -205,17 +180,16 @@ fn list_directory(root: &Path, relative_path: &str) -> Result<Vec<HarnessSourceE
     Ok(entries)
 }
 
-fn read_text(root: &Path, relative_path: &str) -> Result<HarnessSourceText, String> {
+pub(crate) fn read_text(root: &Path, relative_path: &str) -> Result<HarnessSourceText, String> {
     let target = resolve_inside(root, relative_path, Want::Read)?;
     let file = read::read_bounded_text(root, &target.relative)?;
     Ok(HarnessSourceText {
-        text: projection::project(target.class, &file.text),
-        last_modified: file.last_modified,
+        text: agent_file_scan::project(target.class, &file.text),
         bytes: file.bytes,
     })
 }
 
-fn path_exists(root: &Path, relative_path: &str) -> Result<bool, String> {
+pub(crate) fn path_exists(root: &Path, relative_path: &str) -> Result<bool, String> {
     match read_class(relative_path) {
         ReadClass::Invalid => return Err("harness-path-invalid".into()),
         ReadClass::Denied => return Ok(false),
@@ -230,34 +204,4 @@ fn path_exists(root: &Path, relative_path: &str) -> Result<bool, String> {
         return Ok(false);
     };
     Ok(relative_text(relative).is_some_and(|target| read_class(&target) != ReadClass::Denied))
-}
-
-#[tauri::command(async)]
-pub(crate) fn list_harness_source_directory(
-    vault_path: String,
-    project_slug: String,
-    relative_path: String,
-) -> Result<Vec<HarnessSourceEntry>, String> {
-    let root = authorized_source_root(&vault_path, &project_slug)?;
-    list_directory(&root, &relative_path)
-}
-
-#[tauri::command(async)]
-pub(crate) fn read_harness_source_text(
-    vault_path: String,
-    project_slug: String,
-    relative_path: String,
-) -> Result<HarnessSourceText, String> {
-    let root = authorized_source_root(&vault_path, &project_slug)?;
-    read_text(&root, &relative_path)
-}
-
-#[tauri::command(async)]
-pub(crate) fn harness_source_path_exists(
-    vault_path: String,
-    project_slug: String,
-    relative_path: String,
-) -> Result<bool, String> {
-    let root = authorized_source_root(&vault_path, &project_slug)?;
-    path_exists(&root, &relative_path)
 }

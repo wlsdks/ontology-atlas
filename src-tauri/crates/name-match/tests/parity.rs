@@ -325,6 +325,7 @@ fn every_documents_filter_keeps_the_documents_the_typescript_filter_kept() {
             slug: document.slug.clone(),
             path: document.path.clone(),
             names: document.names.clone(),
+            ..SearchDocument::default()
         })
         .collect();
     let documents = DocumentIndex::new(documents);

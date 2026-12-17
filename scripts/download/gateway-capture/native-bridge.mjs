@@ -1,10 +1,13 @@
 // The fake Tauri bridge: one handler per native command the app calls, answered
 // from the sample library, a real repository and its git history, or, for the
 // organization folder, from the organization-documents crate's committed answers.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 
 import { askLayoutProgram } from "../../design/look/layout-program.mjs";
-import { ATLAS_REPOSITORY, MTIME, sha256 } from "./capture-context.mjs";
+import { askAgentFileScan } from "../../design/look/agent-file-scan-program.mjs";
+import { answerProjectSource } from "../../design/look/project-source-program.mjs";
+import { askServeProgram } from "../../design/look/source-text-program.mjs";
+import { ATLAS_REPOSITORY, MTIME, sha256, VAULT_PATH } from "./capture-context.mjs";
 import * as files from "./fake-filesystem.mjs";
 import {
   changeBriefing,
@@ -86,8 +89,27 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return gitHistory(input.limit, input.path, repository);
       case "summary_freshness":
         return { checked: false, verdicts: [], unavailable: [] };
+      case "read_project_source_bindings":
+      case "read_project_source":
+      case "propose_project_source":
+        // The connected repository is not walked for a picture.
+        return answerProjectSource(command, input, {
+          readText: async (relativePath) => {
+            try {
+              return readText(vaultRootOf(input), relativePath);
+            } catch {
+              return null;
+            }
+          },
+          inspect: async () => null,
+        });
       case "read_map_analysis_record":
         return { kind: "absent" };
+      case "widest_mapped_share": {
+        const answered = await askServeProgram({ command, lines: input.lines });
+        if ("error" in answered) throw new Error(answered.error);
+        return answered.ok;
+      }
       case "git_diff":
         return {
           count: 0,
@@ -111,21 +133,11 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return lastChange(input.repoPaths, input.vaultPaths, { sourcesAsOf, repository });
       case "git_evidence_text_pairs":
         return evidenceTextPairs(input.pairs, repository);
-      case "list_harness_source_directory": {
-        const { full } = realPath(repository.sourceRoot, input.relativePath);
-        if (!existsSync(full)) throw new Error("harness-path-missing");
-        if (!statSync(full).isDirectory()) throw new Error("harness-not-a-directory");
-        return listDirectory(repository.sourceRoot, input.relativePath).filter((entry) => !entry.name.startsWith(".env"));
+      case "scan_agent_files": {
+        const answer = await askAgentFileScan({ ...files.harnessTree(repository), excludedFolder: VAULT_PATH });
+        if ("error" in answer) throw answer.error;
+        return answer.ok.scan;
       }
-      case "read_harness_source_text": {
-        const { full } = realPath(repository.sourceRoot, input.relativePath);
-        if (!existsSync(full)) throw new Error("harness-path-missing");
-        if (!statSync(full).isFile()) throw new Error("harness-not-a-file");
-        const text = readFileSync(full, "utf8");
-        return { text, lastModified: MTIME, bytes: Buffer.byteLength(text) };
-      }
-      case "harness_source_path_exists":
-        return existsSync(realPath(repository.sourceRoot, input.relativePath).full);
       case "read_vault_text_files":
         return {
           binary: vaultTextFrames(
@@ -159,7 +171,7 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
       case "discover_mcp_connectors":
         return { servers: [], problems: [] };
       case "discover_source_candidates":
-        return { candidates: [], truncated: false, unreadableRoots: [] };
+        return { candidates: [], truncated: false, unreadableRoots: [], walkedRoots: [] };
       case "mcp_bundled_server":
         // Where the installed app keeps its MCP server, so a config the app writes is one it accepts.
         return { path: BUNDLED_MCP_SERVER, available: true, reason: null };

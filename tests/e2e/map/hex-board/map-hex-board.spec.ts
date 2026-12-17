@@ -34,6 +34,9 @@ async function readBoard(page: Page) {
         cell: el.dataset.hexCell!,
         name: el.textContent ?? "",
         evidence: el.dataset.evidence ?? "",
+        trust: el.dataset.trust ?? "",
+        checkFirst: el.dataset.checkFirst ? Number(el.dataset.checkFirst) : null,
+        dependents: Number(el.dataset.dependents ?? 0),
         pressed: el.getAttribute("aria-pressed") === "true",
         label: lb ? { x: lb[0]!, y: lb[1]!, w: lb[2]!, h: lb[3]! } : null,
         plate: pb ? { x: pb[0]!, y: pb[1]!, w: pb[2]!, h: pb[3]! } : null,
@@ -51,6 +54,7 @@ async function readBoard(page: Page) {
       drivers: root?.dataset.hexNamesDrivers ?? null,
       stale: root?.dataset.hexStale ?? null,
       evidence: root?.dataset.hexEvidence ?? null,
+      trust: (root?.dataset.hexTrust ?? "0,0,0").split(",").map(Number) as [number, number, number],
       frame: JSON.parse(canvas?.dataset.frame ?? "{}") as Record<string, unknown>,
       canvas: r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null,
       tiles,
@@ -58,7 +62,14 @@ async function readBoard(page: Page) {
   });
 }
 
-const LEGEND_CANALS = topology.hexBoard.legendCanals;
+const count = (message: string, n: number) => message.replace("{count}", String(n));
+
+/** The legend's three counts, as the board drew them. */
+async function expectTally(page: Page, matches: number, changed: number, unchecked: number) {
+  await expect(page.getByTestId("hex-board-legend-matches")).toHaveText(count(topology.hexBoard.legendMatches, matches));
+  await expect(page.getByTestId("hex-board-legend-changed")).toHaveText(count(topology.hexBoard.legendChanged, changed));
+  await expect(page.getByTestId("hex-board-legend-unchecked")).toHaveText(count(topology.hexBoard.legendUnchecked, unchecked));
+}
 
 const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
@@ -200,9 +211,8 @@ for (const viewport of [{ width: 1512, height: 982 }]) {
     // The real vault opens with its names on.
     expect(board.band).toBe("names");
     expect(board.frame.spills).toBe(0);
-    expect(board.frame.canals).toBeGreaterThanOrEqual(1);
-    expect(board.frame.pills).toBe(0);
-    await expect(page.getByTestId("hex-board-legend")).toContainText(LEGEND_CANALS);
+    // At rest the board draws no stroke between domains: its answer is the tiles' state.
+    expect(board.frame.routes).toBe(0);
 
     // Every tile is named, on screen, inside its own face; no two names overlap.
     const W = viewport.width;
@@ -220,13 +230,27 @@ for (const viewport of [{ width: 1512, height: 982 }]) {
       for (let j = i + 1; j < board.tiles.length; j++) if (overlap(board.tiles[i]!.label!, board.tiles[j]!.label!)) hits.push(`${board.tiles[i]!.id} × ${board.tiles[j]!.id}`);
     expect(hits).toEqual([]);
 
-    // The stale count shown is the count the rule gives, per tile and per domain title.
+    // The changed count shown is the count the rule gives, per tile, in the legend and on the filter;
+    // the three counts sum to the capability tiles.
     expect(Number(board.stale)).toBe(vault.expectedStale);
     expect(caps.filter((c) => c.evidence === "stale")).toHaveLength(vault.expectedStale);
-    await expect(page.getByTestId("hex-board-evidence-note")).toHaveText(
-      topology.hexBoard.evidenceMeasured.replace("{stale}", String(vault.expectedStale)).replace("{total}", String(vault.capabilities)),
-    );
+    expect(caps.filter((c) => c.trust === "changed")).toHaveLength(vault.expectedStale);
+    const matching = caps.filter((c) => c.trust === "matches").length;
+    expect(matching + vault.expectedStale + caps.filter((c) => c.trust === "unchecked").length).toBe(vault.capabilities);
+    expect(board.trust).toEqual([matching, vault.expectedStale, vault.capabilities - matching - vault.expectedStale]);
+    await expectTally(page, ...board.trust);
+    await expect(page.getByTestId("hex-board-evidence-note")).toHaveText(topology.hexBoard.evidenceCompared);
     await expect(page.getByTestId("hex-board-stale-only")).toContainText(String(vault.expectedStale));
+
+    // Check first: the changed tiles with the most direct dependents, ties by name, at most five.
+    const numbered = caps.filter((c) => c.checkFirst != null).sort((a, b) => a.checkFirst! - b.checkFirst!);
+    const ranked = caps
+      .filter((c) => c.trust === "changed")
+      .sort((a, b) => b.dependents - a.dependents || a.name.trim().localeCompare(b.name.trim(), "en"))
+      .slice(0, 5);
+    expect(numbered.map((c) => c.id)).toEqual(ranked.map((c) => c.id));
+    expect(board.frame.checkFirst).toBe(numbered.length);
+    if (numbered.length > 0) await expect(page.getByTestId("hex-board-check-first")).toContainText(numbered[0]!.name.trim());
 
     if (CAPTURE_DIR) mkdirSync(CAPTURE_DIR, { recursive: true });
     const shot = async (name: string) => {
@@ -282,8 +306,6 @@ for (const viewport of [{ width: 1512, height: 982 }]) {
     await settled(page);
     board = await readBoard(page);
     expect(board.frame.focus).toBe(clicked!.id);
-    // The resting canals step back behind the selection's routes.
-    expect(board.frame.canals).toBe(0);
     await shot("c-capability");
 
     // Arrow keys move the selection to the neighbouring tile.
@@ -327,19 +349,17 @@ for (const viewport of [{ width: 1512, height: 982 }]) {
     await expect.poll(async () => (await readBoard(page)).band).toBe("regions");
     await settled(page);
     board = await readBoard(page);
-    expect(board.frame.canals).toBeGreaterThanOrEqual(1);
-    await expect(page.getByTestId("hex-board-legend")).toContainText(LEGEND_CANALS);
+    expect(board.frame.routes).toBe(0);
     await shot("h-regions-only");
 
     await page.getByTestId("hex-board-stale-only").click();
     await expect.poll(async () => (await readBoard(page)).frame.dimT).toBe(1);
     await settled(page);
-    await expect(page.getByTestId("hex-board-legend")).not.toContainText(LEGEND_CANALS);
     await shot("i-regions-only-stale-only");
   });
 }
 
-test("hex board on the dogfood vault at 1040 opens on pips with its domain canals at rest", async ({ page }) => {
+test("hex board on the dogfood vault at 1040 opens on tiles with no resting routes and its check-first numbers", async ({ page }) => {
   test.setTimeout(240_000);
   const vault = dogfoodEvidenceVault();
   await page.setViewportSize({ width: 1040, height: 760 });
@@ -347,10 +367,31 @@ test("hex board on the dogfood vault at 1040 opens on pips with its domain canal
   await settled(page);
   const board = await readBoard(page);
   console.log(`[hex 1040] R=${board.R} band=${board.band} frame=${JSON.stringify(board.frame)}`);
-  expect(board.band).toBe("pips");
-  expect(board.frame.canals).toBeGreaterThanOrEqual(1);
-  expect(board.frame.pills).toBe(0);
-  await expect(page.getByTestId("hex-board-legend")).toContainText(LEGEND_CANALS);
+  expect(board.band).toBe("tiles");
+  expect(board.frame.routes).toBe(0);
+  expect(board.frame.checkFirst).toBe(Math.min(5, vault.expectedStale));
+});
+
+test("hex board on a folder whose Git history cannot be read marks every tile not compared and numbers none", async ({ page }) => {
+  test.setTimeout(240_000);
+  const vault = dogfoodEvidenceVault();
+  await page.setViewportSize({ width: 1512, height: 982 });
+  const map = await openHexBoard(page, vault.files);
+  await expect(page.getByTestId("hex-board-legend")).toHaveAttribute("data-evidence-availability", "unreadable", { timeout: 30_000 });
+  await expect(map).toHaveAttribute("data-hex-evidence", "unknown");
+  await settled(page);
+  const board = await readBoard(page);
+  const caps = board.tiles.filter((t) => t.kind === "capability");
+  expect(caps.map((c) => c.trust).filter((trust) => trust !== "unchecked")).toEqual([]);
+  expect(caps.filter((c) => c.checkFirst != null)).toEqual([]);
+  expect(board.frame.checkFirst).toBe(0);
+  await expectTally(page, 0, 0, vault.capabilities);
+  await expect(page.getByTestId("hex-board-check-first")).toHaveCount(0);
+  await expect(page.getByTestId("hex-board-evidence-note")).toHaveText(topology.hexBoard.evidenceUnreadable);
+  if (CAPTURE_DIR) {
+    mkdirSync(CAPTURE_DIR, { recursive: true });
+    await page.screenshot({ path: path.join(CAPTURE_DIR, "j-unreadable-1512.png") });
+  }
 });
 
 type HexPaint = { t: number; arrived: boolean };
@@ -420,9 +461,7 @@ test("hex board at 300 capabilities opens on region nameplates, none over a tile
   const board = await readBoard(page);
   console.log(`[hex 300] R=${board.R} band=${board.band} frame=${JSON.stringify(board.frame)}`);
   expect(board.band).toBe("regions");
-  expect(board.frame.canals).toBeGreaterThanOrEqual(1);
-  expect(board.frame.canals).toBeLessThanOrEqual(14);
-  await expect(page.getByTestId("hex-board-legend")).toContainText(LEGEND_CANALS);
+  expect(board.frame.routes).toBe(0);
   const plates = board.tiles.filter((t) => t.plate).map((t) => ({ id: t.id, box: t.plate! }));
   expect(plates).toHaveLength(19);
   const hits: string[] = [];
