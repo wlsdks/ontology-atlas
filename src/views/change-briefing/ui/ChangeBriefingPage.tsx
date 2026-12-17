@@ -11,7 +11,7 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { Button, Dialog, Disclosure, IconButton, PageHeaderBar, RowButton, Select } from '@/shared/ui';
+import { Button, Dialog, Disclosure, IconButton, PageHeaderBar, RowButton, Select, TabBar } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { controlClass } from '@/shared/ui/control-class';
@@ -40,6 +40,7 @@ import { CommitInventory } from './CommitInventory';
 import { BriefingRepositoryStage } from './BriefingRepositoryStage';
 import { RecheckSection } from './recheck/RecheckSection';
 import { useRecheck } from '../model/use-recheck';
+import { useRecheckBoard } from '../model/use-recheck-board';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
 import { NoCommitsStage } from './NoCommitsStage';
@@ -54,6 +55,9 @@ const NO_DOCS: VaultDoc[] = [];
 const PERIODS: BriefingPeriod[] = ['day', 'week', 'month', 'year', 'custom'];
 type BriefingSection = 'prs' | 'commits' | 'files' | 'mixed';
 type Grouping = 'date' | 'release';
+
+/** In-page sticky parts stop below the toolbar row that holds the tabs as well as the title bar. */
+const TOOLBAR_BELOW = '[--page-header-below:var(--page-toolbar-height)]';
 
 export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | null }) {
   const t = useTranslations('changeBriefing');
@@ -110,8 +114,24 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
   const [showNarrowFiles, setShowNarrowFiles] = useState(false);
   const docs = useMemo(() => vault.manifest?.docs ?? [], [vault.manifest]);
   const recheck = useRecheck(runner);
-  /* With rows to recheck, they own the page and a missing repository follows them as a section. */
-  const recheckListed = vault.handle !== null && !recheck.reading && recheck.recheck.total > 0;
+  const board = useRecheckBoard(recheck.recheck);
+  /*
+   * The page opens on Recheck (decision 11505f44); Merged is the evidence behind it, one tab over.
+   * With nothing listed once the list is read, and no tab chosen, it opens on Merged instead.
+   */
+  const [chosenTab, setTab] = useArrivalMemory<'recheck' | 'merged' | null>(`${identity}:changes-tab`, null);
+  const listRead = !recheck.reading && !board.readingCauses && recheck.availability !== 'reading';
+  const nothingListedNow = recheck.recheck.total === 0 && board.settled === 0;
+  /* While the list is read again on a return, the last reading decides, so the open tab does not flip. */
+  const [nothingListedLast, setNothingListedLast] = useArrivalMemory(`${identity}:changes-nothing-listed`, false);
+  useEffect(() => {
+    if (listRead) setNothingListedLast(nothingListedNow);
+  }, [listRead, nothingListedNow, setNothingListedLast]);
+  const tab = chosenTab ?? ((listRead ? nothingListedNow : nothingListedLast) ? 'merged' : 'recheck');
+  const hasTabs = vault.handle !== null || vault.example;
+  const showsRecheck = hasTabs && tab === 'recheck';
+  /* Without a folder there is no map to recheck: the page is the merged history the door names. */
+  const pageTitle = hasTabs ? t('title') : git('title');
   const projects = docs.filter(doc => doc.frontmatter.kind === 'project');
   const project = sourceChoice ? '' : projects.some(doc => doc.slug === projectChoice) ? projectChoice : projects[0]?.slug ?? '';
   /* `project` is the map the changes land on; `readProject` is what the native read names, empty for a picked or enclosing repository. */
@@ -417,28 +437,38 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
     }
     refresh();
   }
+  const tabs = hasTabs ? <nav data-testid="changes-tabs" className="flex self-stretch">
+    <TabBar placement="toolbar" idPrefix="changes" ariaLabel={t('tabs.label')} activeKey={tab} onSelect={key => setTab(key === 'merged' ? 'merged' : 'recheck')}
+      items={[
+        { key: 'recheck', label: t('tabs.recheck', { count: board.triage.total }), testId: 'changes-tab-recheck' },
+        { key: 'merged', label: t('tabs.merged'), testId: 'changes-tab-merged' },
+      ]} />
+  </nav> : undefined;
+  const recheckPanel = <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
+    <RecheckSection reading={recheck} board={board} onSeeMerged={() => setTab('merged')} />
+  </div>;
+  /* Merged's panel, named by its tab only when the page has tabs. */
+  const mergedPanel = hasTabs ? { role: 'tabpanel', id: 'changes-tabpanel-merged', 'aria-labelledby': 'changes-tab-merged' } : {};
   /* The exported HTML cannot know the folder, so it holds the frame and no stage: the folder-less stage would flash at a restored one. */
   if (!hydrated) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
-    <PageHeaderBar frame="page" title={git('title')} />
+    <PageHeaderBar frame="page" title={pageTitle} />
     <div className={STAGE_FRAME} />
   </main>;
   /* The example is held in memory with no repository behind it: To recheck reads its documents, and the digest has no history to read. */
   if (vault.example) return <main ref={mainRef} id="main" data-briefing-surface data-briefing-example className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
-    <PageHeaderBar frame="page" title={git('title')} />
-    <div className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
-      <RecheckSection {...recheck} />
+    <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} />
+    {showsRecheck ? recheckPanel : <div {...mergedPanel} className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
       <section aria-labelledby="change-digest-title" className="space-y-3">
         <h2 id="change-digest-title" data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
         <p data-testid="change-example-no-history" className="max-w-[72ch] text-body text-[color:var(--color-text-secondary)]">{t('recheck.exampleNoHistory')}</p>
       </section>
-    </div>
+    </div>}
   </main>;
   if (!root && !resolving) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
-    <PageHeaderBar frame="page" title={git('title')} actions={<IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton>} />
-    <div className={recheckListed ? `${PAGE_FRAME_FORM} flex flex-col gap-10` : STAGE_FRAME}>
-      {vault.handle && <RecheckSection {...recheck} />}
-      <BriefingRepositoryStage secondary={recheckListed} untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} />
-    </div>
+    <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} actions={<IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton>} />
+    {showsRecheck ? recheckPanel : <div {...mergedPanel} className={STAGE_FRAME}>
+      <BriefingRepositoryStage secondary={false} untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} />
+    </div>}
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
   </main>;
   const groupingControl = <SegmentedControl<Grouping> className="-my-0.5 max-[769px]:[&_[role=radio]]:min-h-11" size="md" ariaLabel={releaseCopy('grouping')} value={grouping} onChange={setGrouping} testId="change-grouping"
@@ -462,24 +492,26 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
      with no scroll padding under it, so it shares the wait's centre. */
   const sourceMissing = (status === 'noSource' || status === 'sourceUngranted') && !seekingLatest;
   const ungrantedRoot = status === 'sourceUngranted' ? data?.sourceRoot : undefined;
-  return <main ref={mainRef} id="main" data-briefing-surface className={cn('flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)] lg:h-full', !sourceMissing && 'pb-8')}>
+  return <main ref={mainRef} id="main" data-briefing-surface className={cn('flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)] lg:h-full', !sourceMissing && 'pb-8', hasTabs && TOOLBAR_BELOW)}>
     <PageHeaderBar
       frame="page"
-      title={git('title')}
-      meta={sourceMissing ? undefined : <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" aria-label={git('changeRepository')} onClick={() => void chooseRepository()}>{(sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1) || git('chooseRepository')}</Button>}
+      title={pageTitle}
+      tabs={tabs}
+      meta={sourceMissing || showsRecheck ? undefined : <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" aria-label={git('changeRepository')} onClick={() => void chooseRepository()}>{(sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1) || git('chooseRepository')}</Button>}
       actions={<>
-        {sourceMissing ? null : <Button ref={originalsButtonRef} className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" aria-pressed={view === 'originals'} data-testid="change-originals" onClick={view === 'originals' ? backToSummary : openOriginals}>{digestCopy('originals')}</Button>}
+        {sourceMissing || showsRecheck ? null : <Button ref={originalsButtonRef} className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" aria-pressed={view === 'originals'} data-testid="change-originals" onClick={view === 'originals' ? backToSummary : openOriginals}>{digestCopy('originals')}</Button>}
         <IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={git('briefingSettings')} data-testid="briefing-settings" onClick={event => { event.currentTarget.focus({ preventScroll: true }); setSettingsOpen(true); }}><Settings2 size={16} aria-hidden /></IconButton>
       </>}
     />
     {/* The stage takes the page's one stage frame, as every other first-run stage does, so it fits a 720-high window. */}
-    <div ref={digestRef} hidden={view !== 'digest'} className={sourceMissing && !recheckListed ? STAGE_FRAME : `${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
-      {view === 'digest' && vault.handle && <RecheckSection {...recheck} />}
+    {showsRecheck && recheckPanel}
+    <div {...mergedPanel} hidden={showsRecheck} className="flex flex-1 flex-col">
+    <div ref={digestRef} hidden={view !== 'digest'} className={sourceMissing ? STAGE_FRAME : `${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
       {view === 'digest' && !sourceMissing && <div className="space-y-3">
         <h2 data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
         {periodBar}
       </div>}
-      {view === 'digest' && sourceMissing && <BriefingRepositoryStage secondary={recheckListed} ungrantedRoot={ungrantedRoot} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
+      {view === 'digest' && sourceMissing && <BriefingRepositoryStage secondary={false} ungrantedRoot={ungrantedRoot} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
         <WaitStage mark="reading" delayed data-testid="briefing-status" className={PAGE_WAIT_LIFT} title={t('loading')} />
       </div>}
@@ -599,6 +631,7 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
           </section>}
         </div>
     </div>}
+    </div>
     <Dialog open={datesOpen} onClose={() => setDatesOpen(false)} aria-label={t('chooseDates')} size="sm" testId="briefing-dates-dialog">
       <div className="space-y-5">
         <h2 className="text-title font-[var(--font-weight-strong)]">{t('chooseDates')}</h2>

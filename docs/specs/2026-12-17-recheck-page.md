@@ -85,15 +85,16 @@ English below; Korean, Japanese and Chinese live in `messages/<locale>/changeBri
 | `changeBriefing.title` | Recheck |
 | `tabs.recheck` | Parts to check · {count} |
 | `tabs.merged` | Merged |
-| `recheck.lede` | {count} parts of the map may be out of date: their code changed after their documents were written. |
+| `recheck.lede` | {count} parts of the map may be out of date |
+| `recheck.ledeWhy` | Their code changed after their documents were written. |
 | `recheck.progress` | {done} of {total} settled |
 | `recheck.firstHeader` | Look at these first · {count} |
 | `recheck.firstNote` | Behaviour changed, a file is gone, or a decision is waiting. |
 | `recheck.tidyHeader` | Tidy-ups · {count} |
 | `recheck.tidyNote` | These changes say they only tidied code, such as formatting. The documents usually still hold. |
-| `recheck.groupMeta` | {kind} · {date} · {count} |
+| `recheck.causeMeta` | {kind} · {date} |
 | `recheck.otherChanges` | Other changes · {count} |
-| `recheck.rowLine` | {area} · {when} changed · {file} |
+| `recheck.rowLine` | {area} · changed {when} · {file} (ko: {area} · {when} 바뀜 · {file}) |
 | `recheck.stillTrue` | Still true |
 | `recheck.allStillTrue` | All {count} still true |
 | `recheck.settled` | Marked # as still true. |
@@ -101,6 +102,15 @@ English below; Korean, Japanese and Chinese live in `messages/<locale>/changeBri
 | `recheck.skippedEdited` | This document changed after the list was read, so it was left as it is. Open it to check. |
 | `recheck.allSettled` | All settled. No document is older than the code it cites. |
 | `recheck.seeMerged` | See what was merged |
+| `recheck.changedCode` | Changed code |
+| `recheck.documentSays` | What the document says |
+| `recheck.stillTrueNote` | Adds one line naming the commit you checked to the document, and commits it. If the code changes again, it comes back. |
+| `recheck.pickRow` | Select a part to see what changed and settle it. |
+| `recheck.heldBranch` | Not marked: {branch} is the remote's default branch, and Atlas commits a mark only on a working branch. … |
+
+`heldGit`, `headMoved`, `refused`, `undoRefused`, `causeUnknown`, `rowLinePlain` and
+`stillTrueLabel` name the remaining states and accessible labels; their text is in the message
+files.
 
 The designer's corrections: no toast (the inline Undo is enough); the row line puts the file name
 last so no particle follows it; the plain-line column is capped near 40 characters and the side
@@ -116,10 +126,11 @@ pane holds the primary press.
    untyped commit lands in the first tier. `model/recheck-triage.test.ts`.
 3. *Still true, one row.* The document gains exactly one `evidence_checked` line naming HEAD and no
    other byte changes, the row leaves, progress reads `1 of N settled`, and Undo restores the file
-   byte for byte. `recheck-apply.test.ts`, the Rust recheck tests, `change-briefing-recheck.spec.ts`.
+   byte for byte. `recheck-settle.test.ts`, the Rust recheck tests,
+   `tests/e2e/recheck-still-true.spec.ts`.
 4. *Group settle with an edit at once.* An edited document in a tidy-up group stays listed with
    `recheck.skippedEdited`, the others are marked, and one Undo restores them all; first-tier groups
-   show no All still true. Same tests.
+   show no All still true. `recheck-settle.test.ts`, `RecheckSection.test.tsx`.
 5. *It comes back.* A marked concept whose cited file changes again is listed again under that
    change. `use-rechecked-concepts.test.ts`.
 6. *One name.* Rail, page title and hint read Recheck; Merged is a tab and shows nothing of the
@@ -146,3 +157,8 @@ inside the tiers; (5) the cause's diff inside a row's side pane.
 
 - 2026-12-17: Written from the planner's definition and the owner's choice of direction A, with
   the designer's three corrections. The first slice is built on `feat/recheck-page`.
+- 2026-12-17: Copy follows the build: the lede splits into a headline and its reason
+  (`ledeWhy`), a group's meta drops its count (the count stands at the row's end), the English
+  row line reads "changed {when}", and the side pane and the refusals add their keys. The tab's
+  count and the tiers count only parts whose code changed; the nightly check's findings stay
+  listed below them, as before.

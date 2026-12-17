@@ -19,11 +19,17 @@ export interface RecheckRow {
   /** The document the recheck is settled in; null for a concept without its own document. */
   docSlug: string | null;
   name: string;
+  /** The concept's definition, as its document gives it. */
+  summary?: string;
   note?: string;
   reviewedBy?: string;
-  /** The cited file whose change made the concept stale. */
+  /** The cited file whose change made the concept stale: the one that moved last. */
   path?: string;
   pathGone?: boolean;
+  /** The commit that moved `path`, the change the row is grouped under; null when Git named none. */
+  commit?: string | null;
+  /** When `path` last changed. */
+  changedAt?: string | null;
   /** Files its text names that are gone. */
   goneFiles?: NamesGoneRow['files'];
   /** How long after its description its list of concepts changed; `null` when Git does not say. */
@@ -48,7 +54,7 @@ export interface RecheckInput {
   nodes: readonly KnowledgeGraphNode[];
   reviewRows: readonly ReviewQueueRow[];
   /** Only a measured Git walk passes stale paths; any other availability passes an empty map. */
-  stalePaths: ReadonlyMap<string, { path: string; gone: boolean }>;
+  stalePaths: ReadonlyMap<string, { path: string; gone: boolean; commit?: string | null; changedAt?: string | null }>;
   /** What the last finished map check found; null where no check belongs, as in the example folder. */
   mapCheck?: MapCheckRecheck | null;
 }
@@ -72,6 +78,7 @@ export function buildRecheck(input: RecheckInput): Recheck {
       nodeId: node?.id ?? null,
       docSlug: review.slug,
       name: node ? nameOf(node) : review.title,
+      ...(node?.summary ? { summary: node.summary } : {}),
       ...(review.note ? { note: review.note } : {}),
       ...(review.reviewedBy ? { reviewedBy: review.reviewedBy } : {}),
     });
@@ -85,8 +92,11 @@ export function buildRecheck(input: RecheckInput): Recheck {
       nodeId: node.id,
       docSlug,
       name: nameOf(node),
+      ...(node.summary ? { summary: node.summary } : {}),
       path: stale.path,
       pathGone: stale.gone,
+      commit: stale.commit ?? null,
+      changedAt: stale.changedAt ?? null,
       ...(docSlug !== null && check?.newlyStale.has(docSlug) ? { isNew: true } : {}),
     });
   }

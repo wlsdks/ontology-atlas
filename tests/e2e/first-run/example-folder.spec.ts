@@ -109,8 +109,10 @@ test('a write in the example is refused with the reason and the way to a folder'
   await expect(page.getByTestId('unknowns-settle')).toBeDisabled();
 
   await navigateInApp(page, '/en/changes/?guides=off');
-  await expect(page.getByTestId('change-example-no-history')).toHaveText(/The example has no Git history/);
   await expect(page.getByTestId('recheck-section')).toBeVisible();
+  await expect(page.getByTestId('recheck-pane-still-true')).toHaveCount(0);
+  await page.getByTestId('changes-tab-merged').click();
+  await expect(page.getByTestId('change-example-no-history')).toHaveText(/The example has no Git history/);
 });
 
 test('opening and leaving the example changes nothing stored on the computer', async ({ page }) => {
@@ -123,6 +125,7 @@ test('opening and leaving the example changes nothing stored on the computer', a
   await page.getByTestId('topology-view-3d').click();
   await page.getByTestId('topology-view-menu-words-developer').click();
   await navigateInApp(page, '/en/changes/?guides=off');
+  await page.getByTestId('changes-tab-merged').click();
   await expect(page.getByTestId('change-example-no-history')).toBeVisible();
   await navigateInApp(page, '/en/unknowns/?guides=off');
   await expect(page.getByTestId('unknowns')).toHaveAttribute('data-unknowns-state', 'rows');
@@ -135,7 +138,8 @@ test('a document opened from Changes reads as the example and keeps no edit, tab
   const before = await openExampleAfterReading(page);
 
   await navigateInApp(page, '/en/changes/?guides=off');
-  await page.getByTestId('recheck-section').getByRole('link', { name: 'Open the document of Account Closure' }).click();
+  await page.getByTestId('recheck-row').filter({ hasText: 'Account Closure' }).click();
+  await page.getByTestId('recheck-pane').getByRole('link', { name: 'Open the document of Account Closure' }).click();
   await expect(page.getByTestId('docs-example-label')).toHaveText('Example · read only');
   await expect(page.getByTestId('docs-example-read-only')).toContainText('The example is read only.');
   await expect(page.getByTestId('docs-example-open-mine')).toHaveText('Open my folder');
