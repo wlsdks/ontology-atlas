@@ -156,15 +156,12 @@ impl OpenFolder {
         );
         match read {
             Ok((folder, kept, last)) => {
-                // The names are prepared while the last rows are sent: both only read the folder.
-                let (names, ()) = rayon::join(
-                    || Names::of(&folder.rows),
-                    || {
-                        for part in parts_of(*last) {
-                            receiver.message(message(FolderEvent::Rows(part)));
-                        }
-                    },
-                );
+                // The names are made before the last rows are sent, so what making them takes and
+                // the rows the page has yet to take are never held at once.
+                let names = Names::of(&folder.rows);
+                for part in parts_of(*last) {
+                    receiver.message(message(FolderEvent::Rows(part)));
+                }
                 receiver.names(revision, &names.prepared);
                 receiver.message(message(FolderEvent::Ready));
                 if let Some(store) = &store {

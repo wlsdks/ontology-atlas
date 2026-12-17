@@ -1,6 +1,7 @@
 //! What a whole body of one revision takes, row by row, so a change is held to the caps of a body
 //! without anyone writing one.
 
+use crate::document_filter::SearchDocument;
 use crate::project_search::SearchProject;
 
 use super::snapshot::{GraphSnapshot, SNAPSHOT_HEAD_BYTES};
@@ -39,7 +40,9 @@ pub(super) struct SnapshotSize {
 }
 
 /// O(strings).
-pub(super) fn size_of(snapshot: &GraphSnapshot) -> SnapshotSize {
+/// What `snapshot` takes with `documents`, each document's size, in place of its own document
+/// lists.
+pub(super) fn size_with(snapshot: &GraphSnapshot, documents: Vec<RowSize>) -> SnapshotSize {
     let concepts: Vec<RowSize> = (0..snapshot.node_count())
         .map(|at| {
             let names = list_at(&snapshot.node_names, at);
@@ -49,20 +52,6 @@ pub(super) fn size_of(snapshot: &GraphSnapshot) -> SnapshotSize {
             ];
             let members = snapshot.node_projects.get(at).map_or(0, Vec::len);
             row(&texts, &[names], 1 + 4 + 4 * members)
-        })
-        .collect();
-    let documents: Vec<RowSize> = (0..snapshot.document_count())
-        .map(|at| {
-            let texts = [
-                text_at(&snapshot.document_slugs, at),
-                text_at(&snapshot.document_paths, at),
-                text_at(&snapshot.document_summaries, at),
-            ];
-            let lists = [
-                list_at(&snapshot.document_names, at),
-                list_at(&snapshot.document_tags, at),
-            ];
-            row(&texts, &lists, 1)
         })
         .collect();
     let projects: Vec<RowSize> = snapshot.projects.iter().map(project).collect();
@@ -118,4 +107,13 @@ fn text_at(texts: &[String], at: usize) -> &str {
 
 fn list_at(lists: &[Vec<String>], at: usize) -> &[String] {
     lists.get(at).map(Vec::as_slice).unwrap_or_default()
+}
+
+/// One document's size, as `encode-snapshot.ts` writes its row.
+pub(super) fn document_size(document: &SearchDocument) -> RowSize {
+    row(
+        &[&document.slug, &document.path, &document.summary],
+        &[&document.names, &document.tags],
+        1,
+    )
 }
