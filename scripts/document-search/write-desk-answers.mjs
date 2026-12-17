@@ -4,8 +4,8 @@
  * the app's TypeScript gave it (`searchDesk`, `planDeskSourceReads`), which `tests/desk.rs` asks of
  * Rust. Each file holds its input: the wiki pages' text, the sources' listing and the units the
  * app's reader gives them (asked of `site-data serve`), and every question with the passages search
- * by meaning handed it, or none. The desk's TypeScript is deleted after the commit that adds this, so
- * this runs from a checkout of that commit.
+ * by meaning handed it, or none. The desk's TypeScript is deleted after commit ac684efc5f, so this
+ * runs from a checkout of that commit.
  *
  *   node scripts/document-search/write-desk-answers.mjs           writes every file
  *   node scripts/document-search/write-desk-answers.mjs --check   exits 1 when the TypeScript

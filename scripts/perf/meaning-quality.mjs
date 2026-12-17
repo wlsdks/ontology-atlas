@@ -4,12 +4,11 @@
 // acceptance criterion 1).
 // Usage: pnpm perf:meaning-quality [-- --models=bge-m3,qwen3-embedding:0.6b] [--ollama=http://localhost:11434]
 //        [--json=<file>] [--verbose] [--write-vault=<dir>] [--no-cache] [--no-query-prefix]
-// The list comes from the desk's own `searchDesk` (`desk-search.ts`) under Node's type stripping,
-// called as `LibraryQuestionDesk.tsx` calls it. The meaning side embeds passages and questions
-// through Ollama's `/api/embed` on this computer and hands the nearest passages to it, as the app
-// hands its own search's. Without Ollama only the words-only side runs.
-// Passages come from the app's index itself (`vault-index-bench passages`), and a source's units from
-// the MCP program's `read_source`, which reads them with the same Rust crate the app does.
+// The list comes from the app's own Rust desk (`open_vault_question_desk`, asked of `site-data
+// serve` with the fixture's files), asked as `LibraryQuestionDesk.tsx` asks it. The meaning side
+// embeds passages and questions through Ollama's `/api/embed` on this computer and hands the
+// nearest passages to it, as the app hands its own search's. Without Ollama only the words-only
+// side runs. Passages come from the app's index itself (`vault-index-bench passages`).
 
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -20,8 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { cargoProgramPath, CARGO_PACKAGE, hostProgramTriple } from '../packaging/rust-mcp-program.mjs';
-import { openTimedToolSession } from './lib/timed-tool-session.mjs';
+import { answerNameSearch } from '../design/look/search-program.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const FIXTURE = join(ROOT, 'tests', 'fixtures', 'meaning-search');
@@ -66,23 +64,6 @@ export async function* cratePassages(directory) {
   }
   const code = await closed;
   if (code !== 0) throw new Error(`vault-index-bench passages exited with ${code}`);
-}
-
-/** Every unit of each source at `paths` in the vault at `directory`, by path. */
-async function crateSourceUnits(directory, paths) {
-  execFileSync('cargo', ['build', '--release', '--quiet', '-p', CARGO_PACKAGE, '--manifest-path', MANIFEST], { stdio: 'inherit' });
-  const session = await openTimedToolSession({ command: cargoProgramPath(ROOT, hostProgramTriple()), vaultRoot: directory });
-  const unitsByPath = new Map();
-  try {
-    for (const path of paths) {
-      const { value } = await session.call('read_source', { path });
-      if (value.truncated) throw new Error(`${path} holds more units than one read_source call returns`);
-      unitsByPath.set(path, value.units);
-    }
-  } finally {
-    session.close();
-  }
-  return unitsByPath;
 }
 
 export async function ollamaVersion(base) {
@@ -190,28 +171,47 @@ export async function importDesk() {
       return next(url, context);
     }`;
   register(`data:text/javascript,${encodeURIComponent(hooks)}`);
-  const desk = await import(pathToFileURL(join(ROOT, 'src/features/library/lib/questions/desk-search.ts')).href);
+  const desk = await import(pathToFileURL(join(ROOT, 'src/features/library/lib/questions/question-desk.ts')).href);
+  const snapshot = await import(pathToFileURL(join(ROOT, 'src/shared/lib/open-vault/encode-snapshot.ts')).href);
   const frontmatter = await import(pathToFileURL(join(ROOT, 'src/shared/lib/vault-document/parse-frontmatter.ts')).href);
-  return { ...desk, ...frontmatter };
+  return { ...desk, ...snapshot, ...frontmatter };
+}
+
+/** Holds the snapshot of `docs` in `site-data serve`, as the app sends it to Rust. */
+async function holdSnapshot(app, docs) {
+  const snapshot = {
+    nodeIds: [], nodeKinds: [], nodeNames: [], nodeSummaries: [], nodeProjects: [], projectIds: [], projects: [],
+    documentKinds: docs.map(() => 'other'),
+    documentSlugs: docs.map((doc) => doc.slug),
+    documentPaths: docs.map((doc) => doc.path),
+    documentNames: docs.map((doc) => [doc.title]),
+    documentSummaries: docs.map(() => ''),
+    documentTags: docs.map(() => []),
+  };
+  const bytes = Buffer.from(app.encodeOpenVaultSnapshot(0, snapshot)).toString('base64');
+  const held = await answerNameSearch({ command: 'open_vault_snapshot', bytes });
+  if ('error' in held) throw new Error(held.error);
+  return held.ok.snapshot;
 }
 
 /**
- * The desk's list for one question, from the same calls with the same arguments as
- * `LibraryQuestionDesk.tsx` `search()`: every planned source with units counts as read.
- * `meaningHits` is `null` when meaning takes no part. A row reaches the file it opens and, for a
- * claim, the cited files its presses open.
+ * The desk's list for one question, asked of the app's Rust desk as `LibraryQuestionDesk.tsx`
+ * asks it: every desk page counts as read, and the files go with the request as the app would read
+ * them. `meaningHits` is `null` when meaning takes no part. A row reaches the file it opens and,
+ * for a claim, the cited files its presses open.
  */
-export function deskRows(app, vault, question, meaningHits) {
-  const plan = app.planDeskSourceReads(vault.sources);
-  const sourceUnitsByPath = new Map(plan.flatMap((source) => {
-    const units = vault.unitsByPath.get(source.path);
-    return units?.length ? [[source.path, units]] : [];
-  }));
-  const { leads } = app.searchDesk({
-    question, docs: vault.docs, claimsBySlug: vault.claimsBySlug,
-    searchedSources: new Set(plan.map((source) => source.path)), sourceUnitsByPath, meaningHits,
-  });
-  return leads.map((lead) => ({
+export async function deskRows(app, vault, question, meaningHits) {
+  vault.snapshot ??= await holdSnapshot(app, vault.docs);
+  const read = new Map(vault.docs.map((doc) => [doc.slug, true]));
+  const files = Object.fromEntries(Object.entries(vault.texts).map(([path, text]) => [path, { mtimeMs: 0, bytes: Buffer.from(text).toString('base64') }]));
+  const request = {
+    stamp: { openId: 1, revision: 1, request: 1 }, rootPath: '/fixture',
+    ...app.deskPageBits(vault.docs, vault.docs, read), sources: vault.sources, question,
+    ...(meaningHits ? { meaning: meaningHits } : {}),
+  };
+  const answered = await answerNameSearch({ command: 'open_vault_question_desk', snapshot: vault.snapshot, request, files });
+  if ('error' in answered) throw new Error(answered.error);
+  return answered.ok.found.leads.map((lead) => ({
     files: lead.kind === 'claim'
       ? [`${lead.claim.pageSlug}.md`, ...lead.claim.citations.slice(0, CITED_PRESSES).map((citation) => citation.path)]
       : [lead.hit.path],
@@ -241,32 +241,31 @@ export function placement(gold, rows) {
 async function readVaultFixture(app) {
   const { files } = JSON.parse(readFileSync(join(FIXTURE, 'vault.json'), 'utf8'));
   const docs = [];
-  const claimsBySlug = new Map();
   const sources = [];
+  const texts = {};
   for (const [path, raw] of Object.entries(files)) {
     if (path.startsWith('wiki/')) {
       const slug = path.replace(/\.md$/, '');
       const { frontmatter } = app.parseFrontmatter(raw);
-      docs.push({ slug, title: String(frontmatter.title ?? slug), frontmatter });
-      claimsBySlug.set(slug, app.deskPageClaims(raw));
+      docs.push({ slug, path, title: String(frontmatter.title ?? slug), frontmatter });
+      texts[path] = raw;
     } else if (path.startsWith('sources/')) {
       sources.push({ path, bytes: Buffer.byteLength(raw), mtime: 0 });
+      texts[path] = raw;
     }
   }
   const directory = mkdtempSync(join(tmpdir(), 'atlas-meaning-quality-vault-'));
   const passages = [];
-  let unitsByPath;
   try {
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(dirname(join(directory, path)), { recursive: true });
       writeFileSync(join(directory, path), text);
     }
     for await (const passage of cratePassages(directory)) passages.push(passage);
-    unitsByPath = await crateSourceUnits(directory, sources.map((source) => source.path));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-  return { files, docs, claimsBySlug, sources, unitsByPath, passages };
+  return { files, docs, sources, texts, passages };
 }
 
 /** 1 / the rank of the first gold file in the passages search by meaning returned; 0 when none is. */
@@ -324,6 +323,13 @@ function parseArgs(argv) {
   return options;
 }
 
+/** `ask` for each item, one at a time: each carries the fixture's files to the one serve program. */
+async function inOrder(items, ask) {
+  const answers = [];
+  for (const [at, item] of items.entries()) answers.push(await ask(item, at));
+  return answers;
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const app = await importDesk();
@@ -340,8 +346,8 @@ async function main() {
   console.log(`fixture: ${Object.keys(vault.files).length} files (${wikiCount} wiki pages, ${vault.sources.length} sources), ${vault.passages.length} passages, ${questions.length} questions`);
   console.log(`load average at start: ${loadavg().map((value) => value.toFixed(1)).join(' ')}`);
 
-  const words = questions.map((q) => {
-    const rows = deskRows(app, vault, q.question, null);
+  const words = await inOrder(questions, async (q) => {
+    const rows = await deskRows(app, vault, q.question, null);
     return { q, rows, ...placement(q.gold, rows) };
   });
   const report = { load: loadavg(), fixture: { files: Object.keys(vault.files).length, passages: vault.passages.length }, words: summarise(words), models: {} };
@@ -361,9 +367,9 @@ async function main() {
     const passageRun = await embedAll(options.ollama, model, vault.passages.map((p) => documentPrefix + p.text), options.cache);
     const questionRun = await embedAll(options.ollama, model, questions.map((q) => queryPrefix + q.question.normalize('NFC')), options.cache);
     const passages = vault.passages.map((passage, at) => ({ ...passage, vector: passageRun.vectors[at] }));
-    const both = questions.map((q, at) => {
+    const both = await inOrder(questions, async (q, at) => {
       const hits = nearestPassages(passages, questionRun.vectors[at]);
-      const rows = deskRows(app, vault, q.question, hits);
+      const rows = await deskRows(app, vault, q.question, hits);
       return { q, rows, ...placement(q.gold, rows), meaningReciprocalRank: meaningReciprocalRank(q.gold, hits) };
     });
     const embedded = passageRun.embedded + questionRun.embedded;
