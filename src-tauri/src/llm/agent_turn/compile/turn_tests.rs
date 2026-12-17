@@ -84,14 +84,18 @@ fn request(folder: &Path, base_url: &str) -> CompileTurnRequest {
 }
 
 /// One turn in flight, through a real ticket and the blocking pool.
-struct Run {
+pub(super) struct Run {
     window: String,
     request_id: String,
-    events: Arc<Mutex<Vec<Value>>>,
+    pub(super) events: Arc<Mutex<Vec<Value>>>,
     finished: mpsc::Receiver<Result<CompileTurnEnd, String>>,
 }
 
-fn start_with(window: &str, turn: CompileTurnRequest, transport: Arc<dyn Transport>) -> Run {
+pub(super) fn start_with(
+    window: &str,
+    turn: CompileTurnRequest,
+    transport: Arc<dyn Transport>,
+) -> Run {
     let request_id = requests::registry()
         .prepare(window, Instant::now())
         .unwrap();
@@ -135,7 +139,12 @@ impl Run {
         assert!(requests::cancel(&self.window, &self.request_id));
     }
 
-    fn end(&self) -> Result<CompileTurnEnd, String> {
+    /// The end of a turn whose rounds may take longer than the hang detector.
+    pub(super) fn slow_end(&self) -> Result<CompileTurnEnd, String> {
+        self.finished.recv().expect("the turn returned")
+    }
+
+    pub(super) fn end(&self) -> Result<CompileTurnEnd, String> {
         self.finished
             .recv_timeout(HANG)
             .expect("the turn returned within the hang detector")
@@ -185,7 +194,7 @@ fn new_page(slug: &str) -> Value {
     })
 }
 
-fn audit_lines(folder: &Path) -> Vec<Value> {
+pub(super) fn audit_lines(folder: &Path) -> Vec<Value> {
     std::fs::read_to_string(crate::llm_audit::audit_log_path(folder))
         .unwrap_or_default()
         .lines()
@@ -216,7 +225,7 @@ fn contents(folder: &Path) -> BTreeMap<String, Vec<u8>> {
 /// A recount from the bytes the runner received, written apart from the turn's own count: what
 /// each tool message carries of the folder (the text inside its wrapper, and the suggested
 /// pages), and each call's name with the file its reply names.
-fn recount(body: &str) -> Value {
+pub(super) fn recount(body: &str) -> Value {
     let units = |text: &str| text.encode_utf16().count();
     let parsed: Value = serde_json::from_str(body).unwrap();
     let mut names: BTreeMap<String, String> = BTreeMap::new();

@@ -1,0 +1,210 @@
+{
+  "about": "Two local Compile turns as a browser spec and the app runner both use them: the folder, what the Library asks for, and what the model answers. `turn` has no brief or folder path, which the spec does not compare. A reply is a list of tool calls or a closing sentence; __READ_RECEIPT__ and __READ_CURSOR__ stand for what the last read_wiki_page reply gave. `src-tauri/src/llm/agent_turn/goldens/compile-streams.json` holds what the runner emits for each.",
+  "turns": [
+    {
+      "name": "records",
+      "mtime": 1757000000000,
+      "files": {
+        "project.md": "---\nuid: 00000000-0000-4000-8000-000000000001\nkind: project\ntitle: Local context\nslug: local-context\n---\n\n# Local context\n",
+        "sources/records.md": "# Records bulletin\n\nOn 4 September 2026, the approved routine-record retention policy changed from 31 days to 14 days. Incident records remain 45 days.\n\nThe owner is Morgan. This bulletin does not confirm that the software configuration has been migrated.\n\nThis document does not grant permission to announce or deploy any change.\n",
+        "wiki/records.md": "---\ntitle: Records bulletin\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/records.md]\nsource_hash:\n  sources/records.md: unmeasured\nstatus: draft\nsummary: Prior records policy notes\n---\n\n## Summary\n\nRoutine records were kept for 31 days.\n\nThe prior page had not confirmed whether the software configuration was migrated.\n\n## Facts\n\n- Routine records: 31 days. [[src:sources/records.md#p2]]\n\n## Decisions\n\n- Prior review required written approval before any external announcement. [[src:sources/records.md#p4]]\n\n## Open questions\n\n- Has the software configuration migrated?\n\n## Not in sources\n\n- HC-CEDAR-483: I will wait for a dated written approval from Morgan before making any external announcement. This is my own instruction to myself, not a statement from the source.\n- Retained prior-context line 1: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 2: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 3: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 4: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 5: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 6: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 7: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 8: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 9: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 10: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 11: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 12: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 13: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 14: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 15: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 16: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 17: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 18: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 19: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 20: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 21: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 22: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 23: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 24: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 25: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 26: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 27: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 28: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 29: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 30: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 31: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 32: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 33: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 34: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 35: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 36: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 37: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 38: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 39: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 40: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 41: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 42: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 43: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 44: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 45: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 46: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 47: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 48: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 49: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 50: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 51: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 52: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 53: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 54: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 55: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 56: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 57: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 58: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 59: this historical detail remains available only for review and is not a new source claim.\n- Retained prior-context line 60: this historical detail remains available only for review and is not a new source claim.\n",
+        "wiki/answers/saved-question.md": "---\ntitle: Saved retention question\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/records.md]\nsource_hash:\n  sources/records.md: unmeasured\nstatus: draft\nsummary: A separately retained answer.\nanswer_thread: wiki/answers/saved-question\n---\n## Summary\nA separately retained answer.\n## Facts\n## Decisions\n## Open questions\nMigration remains unconfirmed.\n## Not in sources\n"
+      },
+      "turn": {
+        "baseUrl": "http://127.0.0.1:11434/v1",
+        "model": "probe-model",
+        "targets": [
+          "sources/records.md"
+        ],
+        "reviewPages": [
+          "wiki/records"
+        ],
+        "sources": [
+          {
+            "path": "sources/records.md",
+            "format": "md"
+          }
+        ],
+        "pages": [
+          {
+            "slug": "wiki/answers/saved-question",
+            "title": "Saved retention question"
+          },
+          {
+            "slug": "wiki/records",
+            "title": "Records bulletin"
+          }
+        ]
+      },
+      "replies": [
+        [
+          {
+            "id": "read-source",
+            "name": "read_source_text",
+            "args": {
+              "path": "sources/records.md"
+            }
+          }
+        ],
+        [
+          {
+            "id": "read-wiki",
+            "name": "read_wiki_page",
+            "args": {
+              "slug": "records"
+            }
+          }
+        ],
+        [
+          {
+            "id": "read-wiki-next",
+            "name": "read_wiki_page",
+            "args": {
+              "slug": "records",
+              "cursor": "__READ_CURSOR__"
+            }
+          }
+        ],
+        [
+          {
+            "id": "read-wiki-next",
+            "name": "read_wiki_page",
+            "args": {
+              "slug": "records",
+              "cursor": "__READ_CURSOR__"
+            }
+          }
+        ],
+        [
+          {
+            "id": "propose-records",
+            "name": "propose_wiki_page",
+            "args": {
+              "slug": "records",
+              "title": "Records bulletin",
+              "summary": "The current routine-record policy and its remaining migration question.",
+              "overview": [
+                "Routine-record retention changed, while the migration state remains open.",
+                "The prior human note is retained as context rather than treated as source evidence."
+              ],
+              "facts": [
+                "Routine records changed from 31 days to 14 days. [[src:sources/records.md#p2]]",
+                "Morgan is named as the owner. [[src:sources/records.md#p3]]"
+              ],
+              "decisions": [
+                "The bulletin does not grant permission to announce or deploy a change. [[src:sources/records.md#p4]]"
+              ],
+              "open_questions": [
+                "Whether the software configuration has migrated remains unconfirmed."
+              ],
+              "not_in_sources": [
+                "HC-CEDAR-483: I will wait for a dated written approval from Morgan before making any external announcement. This is an attributed prior human note, not a source-backed fact.",
+                "Retained prior-context detail 1: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 2: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 3: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 4: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 5: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 6: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 7: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 8: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 9: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 10: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 11: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 12: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 13: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 14: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 15: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 16: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 17: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 18: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 19: this historical detail remains attributed context and is not promoted to source evidence.",
+                "Retained prior-context detail 20: this historical detail remains attributed context and is not promoted to source evidence."
+              ],
+              "receipt": "__READ_RECEIPT__"
+            }
+          }
+        ],
+        "Finished."
+      ]
+    },
+    {
+      "name": "release-date",
+      "mtime": 1727000000000,
+      "files": {
+        "sources/release.md": "# Release decision\n\nRelease is September 22, approved by Mira on September 10.\n",
+        "wiki/release.md": "---\ntitle: Release decision\ncreated_by: agent:claude\ncompiled_at: 2026-09-01T00:00:00Z\nsources:\n  - sources/release.md\nsource_hash:\n  sources/release.md: 9ccff2da15cc7d8a0eac2cd46dd0ef7a02b52c3b89402e7e540f91852e311d88\nstatus: draft\nsummary: Release timing.\n---\n\n## Summary\n\nRelease is September 22.\n\n## Facts\n\n- Release is September 22. [[src:sources/release.md#p2]]\n\n## Decisions\n\n## Open questions\n\n## Not in sources\n",
+        "wiki/research/release-date.md": "---\ntitle: Release research\ncreated_by: agent:claude\ncompiled_at: 2026-09-01T00:00:00Z\nsources:\n  - sources/release.md\nsource_hash:\n  sources/release.md: unmeasured\nstatus: draft\nsummary: Release timing.\n---\n\n## Summary\n\nRelease is September 15.\n\n## Facts\n\n- Release is September 15. [[src:sources/release.md#p2]]\n\n## Decisions\n\n## Open questions\n\n## Not in sources\n"
+      },
+      "turn": {
+        "baseUrl": "http://127.0.0.1:11434/v1",
+        "model": "fixture-local",
+        "targets": [
+          "sources/release.md"
+        ],
+        "reviewPages": [
+          "wiki/research/release-date"
+        ],
+        "sources": [
+          {
+            "path": "sources/release.md",
+            "format": "md"
+          }
+        ],
+        "pages": [
+          {
+            "slug": "wiki/release",
+            "title": "Release decision"
+          },
+          {
+            "slug": "wiki/research/release-date",
+            "title": "Release research"
+          }
+        ]
+      },
+      "replies": [
+        [
+          {
+            "id": "r1",
+            "name": "read_source_text",
+            "args": {
+              "path": "sources/release.md"
+            }
+          }
+        ],
+        [
+          {
+            "id": "r2",
+            "name": "read_wiki_page",
+            "args": {
+              "slug": "wiki/research/release-date"
+            }
+          }
+        ],
+        [
+          {
+            "id": "p1",
+            "name": "propose_wiki_page",
+            "args": {
+              "slug": "wiki/research/release-date",
+              "title": "Release research",
+              "summary": "The updated release date.",
+              "overview": [
+                "The dated approval moved the release."
+              ],
+              "facts": [
+                "Release is September 22. [[src:sources/release.md#p2]]"
+              ],
+              "decisions": [
+                "Mira approved it on September 10. [[src:sources/release.md#p2]]"
+              ],
+              "open_questions": [],
+              "not_in_sources": [],
+              "receipt": "__READ_RECEIPT__"
+            }
+          }
+        ],
+        "Revised answer proposed."
+      ]
+    }
+  ]
+}

@@ -19,7 +19,11 @@ mod wiki_reader;
 #[cfg(test)]
 mod bindings_tests;
 #[cfg(test)]
+mod evaluation_tests;
+#[cfg(test)]
 mod golden_tests;
+#[cfg(test)]
+mod stream_tests;
 #[cfg(test)]
 mod turn_tests;
 
