@@ -34,6 +34,10 @@ open-folder = { path = "../open-folder" }
 project-source = { path = "../project-source" }
 # `serve` answers the Harness tab's scan by the code the app's own command calls.
 agent-file-scan = { path = "../agent-file-scan" }
+# `serve` answers the editor's saves and the wiki page-write verdict by the code the app's own
+# commands call. Workspace crates whose dependencies are already in the lock.
+vault-edit = { path = "../vault-edit" }
+wiki-pages = { path = "../wiki-pages" }
 # A faked runtime's files, and the folder those answers read, are laid out in a private folder
 # and removed after it.
 # MIT or Apache-2.0, already in the lock; this program is never shipped.
