@@ -25,7 +25,7 @@ export type RequestStamp = { openId: number, revision: number, request: number, 
  * kind, so one view's layout never stops another's. Layouts carry their own input and are
  * numbered per window; the others per open.
  */
-export type RequestKind = "layout" | "hex-layout" | "tree-layout" | "search" | "index-filter" | "documents-filter" | "similar-title" | "projects";
+export type RequestKind = "layout" | "hex-layout" | "tree-layout" | "search" | "index-filter" | "documents-filter" | "similar-title" | "projects" | "documents" | "document-bodies" | "desk-read" | "desk";
 
 /**
  * Every way an open-folder command fails. A command rejects with the code alone, which the
@@ -70,12 +70,16 @@ nodeProjects: Array<Array<number>>, projectIds: Array<string>, documentKinds: Ar
 /**
  * The title first, then every `display_<locale>` value.
  */
-documentNames: Array<Array<string>>, projects: Array<ProjectCard>, };
+documentNames: Array<Array<string>>,
+/**
+ * The description, else the definition's first sentence, else empty.
+ */
+documentSummaries: Array<string>, documentTags: Array<Array<string>>, projects: Array<ProjectCard>, };
 
-export const SNAPSHOT_FORMAT_VERSION = 3;
+export const SNAPSHOT_FORMAT_VERSION = 4;
 
 /** The first byte of a change, which no whole snapshot starts with. */
-export const SNAPSHOT_CHANGE_VERSION = 131;
+export const SNAPSHOT_CHANGE_VERSION = 132;
 
 export const SNAPSHOT_BYTES_MAX = 33554432;
 
@@ -467,3 +471,169 @@ skippedNoteDirs: Array<string>,
  * Notes over the size a note may have.
  */
 unreadNotes: Array<string>, };
+
+/**
+ * The documents whose text the folder's index found for the query, read from the folder Rust
+ * holds a grant for, by their positions in the snapshot: a path from the page is never read.
+ */
+export type DocumentBodiesRequest = { rootPath: string,
+/**
+ * At most [`DOCUMENT_BODIES_MAX`] positions among the snapshot's documents.
+ */
+documents: Array<number>, };
+
+/**
+ * One keystroke of the documents palette.
+ */
+export type RankDocumentsRequest = { stamp: RequestStamp,
+/**
+ * At most [`NAME_QUERY_BYTES_MAX`] bytes; words are separated by white space and all must match.
+ */
+query: string,
+/**
+ * At most [`SEARCH_LIMIT_MAX`] rows are returned, whatever this asks.
+ */
+limit: number,
+/**
+ * The documents the palette lists, one bit per snapshot document, lowest bit first, as
+ * base64; absent lists every one.
+ */
+kept?: string,
+/**
+ * Absent ranks by names, summary, slug and tags alone and is numbered as `documents`; present,
+ * it is numbered as `document-bodies`.
+ */
+bodies?: DocumentBodiesRequest, };
+
+/**
+ * UTF-16 offsets, as the screen slices its strings.
+ */
+export type DocumentMark = { start: number, end: number, };
+
+/**
+ * The line of a document's text around its first match, with the match marked in it.
+ */
+export type DocumentSnippet = { text: string, mark: DocumentMark, };
+
+export type RankedDocumentRow = {
+/**
+ * The document's position in the snapshot.
+ */
+document: number,
+/**
+ * 100 at most for a title match, down to 1 for a word deep in a body.
+ */
+score: number,
+/**
+ * The first word in the title as written.
+ */
+title?: DocumentMark,
+/**
+ * The first word in the summary as the snapshot carries it.
+ */
+summary?: DocumentMark, body?: DocumentSnippet, };
+
+/**
+ * The best rows, best first; ties keep snapshot order. An empty query answers none.
+ */
+export type RankDocumentsReply = { stamp: RequestStamp, rows: Array<RankedDocumentRow>, };
+
+export const DOCUMENT_BODIES_MAX = 15;
+
+/**
+ * A source as the Library lists it: where it is, and its size and time when listed.
+ */
+export type DeskListedSource = { path: string, bytes: number,
+/**
+ * Whole milliseconds since 1970; a file whose time differs now changed since it was listed.
+ */
+mtime: number, };
+
+/**
+ * A passage search by meaning returned: a file, a 1-based inclusive line range, and its cosine
+ * similarity to the question.
+ */
+export type DeskMeaningPassage = { path: string, lineStart: number, lineEnd: number, score: number, };
+
+/**
+ * One question of the desk, or its read.
+ */
+export type QuestionDeskRequest = { stamp: RequestStamp, rootPath: string,
+/**
+ * The wiki pages the desk searches, one bit per snapshot document, lowest bit first, as base64.
+ */
+pages: string,
+/**
+ * Of those, the ones the Library has read, the same way; absent, all of them.
+ */
+read?: string, sources: Array<DeskListedSource>,
+/**
+ * Absent, the request only reads, and is numbered as `desk-read`; present, as `desk`.
+ */
+question?: string,
+/**
+ * What search by meaning returned for the question; absent when it did not answer.
+ */
+meaning?: Array<DeskMeaningPassage>, };
+
+/**
+ * Sources the read has settled so far, of those it planned.
+ */
+export type DeskProgress = { read: number, };
+
+export type DeskCitation = { path: string, anchor: string, };
+
+export type DeskClaim = { pageSlug: string, pageTitle: string, text: string, citations: Array<DeskCitation>,
+/**
+ * 1-based line of the claim in the page body; orders equal leads, never shown.
+ */
+line: number, score: number, recordedHashes: { [key in string]: string }, };
+
+export type DeskSourceHit = { path: string, anchor: string, text: string, score: number, };
+
+/**
+ * Which searches held a lead: the word lists, the meaning list, or both.
+ */
+export type DeskLeadReason = "words" | "meaning" | "both";
+
+export type DeskLead = { "kind": "claim", key: string, claim: DeskClaim, reason: DeskLeadReason,
+/**
+ * Each question word's matched piece in the text: where the row's window centres, and, unless
+ * only meaning found it, what the row marks.
+ */
+pieces: Array<string>, } | { "kind": "source", key: string, hit: DeskSourceHit, reason: DeskLeadReason, pieces: Array<string>, };
+
+/**
+ * What one question found: the one list, best first, and the counts the coverage line names.
+ */
+export type DeskFound = { leads: Array<DeskLead>, terms: Array<string>, readPages: number,
+/**
+ * Claims and source passages that matched a word but stayed out of the word lists.
+ */
+omittedClaims: number, omittedSources: number,
+/**
+ * Passages search by meaning returned that stand for no row; absent when it took no part.
+ */
+meaningDropped?: number, };
+
+export type QuestionDeskReply = { stamp: RequestStamp,
+/**
+ * Sources the read planned, of those listed.
+ */
+plannedSources: number,
+/**
+ * Planned sources that could not be read or gave no text.
+ */
+unreadableSources: number,
+/**
+ * Planned sources whose time differs from the listing's: left out, they changed since.
+ */
+changedSources: number,
+/**
+ * Absent for a read alone.
+ */
+found?: DeskFound, };
+
+export const DESK_MEANING_MAX = 256;
+
+export const DESK_LISTED_SOURCES_MAX = 100000;

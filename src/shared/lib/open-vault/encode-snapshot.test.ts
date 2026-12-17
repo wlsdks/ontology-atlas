@@ -24,8 +24,10 @@ describe('encodeOpenVaultSnapshot', () => {
       documentSlugs: [],
       documentPaths: [],
       documentNames: [],
+      documentSummaries: [],
+      documentTags: [],
       projects: [],
     };
-    expect(hex(encodeOpenVaultSnapshot(0, empty))).toBe('03' + '00'.repeat(20));
+    expect(hex(encodeOpenVaultSnapshot(0, empty))).toBe('04' + '00'.repeat(20));
   });
 });

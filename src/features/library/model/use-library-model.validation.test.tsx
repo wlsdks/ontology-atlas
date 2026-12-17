@@ -96,8 +96,7 @@ describe("Library validation follows the current folder", () => {
     rerender({ ...props, docs: [...props.docs], fileHandles: new Map(props.fileHandles) });
     await act(async () => { finish(page()); });
     await waitFor(() => expect(result.current.verdicts.get("wiki/plan")?.ok).toBe(true));
-    expect(result.current.pageFacts.get("wiki/plan")?.claims.claims.map((claim) => claim.text))
-      .toEqual(["Delivery is in September. [[src:sources/plan.md#l1]]"]);
+    expect(result.current.pageFacts.get("wiki/plan")?.cites).toBe(1);
   });
 
   it("withdraws removed pages while an old read is pending", async () => {

@@ -46,11 +46,19 @@ pub(crate) enum RequestKind {
     DocumentsFilter,
     SimilarTitle,
     Projects,
+    /// The documents palette ranked by names, summary, slug and tags.
+    Documents,
+    /// The documents palette ranked with the text of the documents the folder's index found.
+    DocumentBodies,
+    /// The question desk reading the pages and sources it searches, beside search by meaning.
+    DeskRead,
+    /// The question desk's list for a question.
+    Desk,
 }
 
 impl RequestKind {
     #[cfg(test)]
-    pub(crate) const ALL: [RequestKind; 8] = [
+    pub(crate) const ALL: [RequestKind; 12] = [
         RequestKind::Layout,
         RequestKind::HexLayout,
         RequestKind::TreeLayout,
@@ -59,6 +67,10 @@ impl RequestKind {
         RequestKind::DocumentsFilter,
         RequestKind::SimilarTitle,
         RequestKind::Projects,
+        RequestKind::Documents,
+        RequestKind::DocumentBodies,
+        RequestKind::DeskRead,
+        RequestKind::Desk,
     ];
 }
 

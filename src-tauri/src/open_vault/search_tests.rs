@@ -39,6 +39,8 @@ fn snapshot(nodes: &[PlannedNode<'_>]) -> GraphSnapshot {
             ],
             vec!["Checkout guide".into()],
         ],
+        document_summaries: vec!["Notes on taking an order".into(), String::new()],
+        document_tags: vec![vec!["billing".into()], Vec::new()],
         projects: Vec::new(),
     }
 }

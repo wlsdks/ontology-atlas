@@ -13,6 +13,15 @@ use open_folder::{
 use ts_rs::{Config, TS};
 
 use super::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
+use super::search::desk::{
+    DESK_LISTED_SOURCES_MAX, DESK_MEANING_MAX, DeskCitation, DeskClaim, DeskFound, DeskLead,
+    DeskLeadReason, DeskListedSource, DeskMeaningPassage, DeskProgress, DeskSourceHit,
+    QuestionDeskReply, QuestionDeskRequest,
+};
+use super::search::{
+    DOCUMENT_BODIES_MAX, DocumentBodiesRequest, DocumentMark, DocumentSnippet, RankDocumentsReply,
+    RankDocumentsRequest, RankedDocumentRow,
+};
 use super::search::{
     NameFilterList, NameFilterRequest, ProjectRow, ProjectSource, RankProjectsReply,
     RankProjectsRequest, SEARCH_LIMIT_MAX, SearchEvidence, SearchField, SearchReply, SearchRequest,
@@ -100,6 +109,26 @@ fn generated_bindings() -> String {
         declaration::<TreeRow>(&config),
         declaration::<TreeRowType>(&config),
         declaration::<WalkNotice>(&config),
+        declaration::<DocumentBodiesRequest>(&config),
+        declaration::<RankDocumentsRequest>(&config),
+        declaration::<DocumentMark>(&config),
+        declaration::<DocumentSnippet>(&config),
+        declaration::<RankedDocumentRow>(&config),
+        declaration::<RankDocumentsReply>(&config),
+        format!("export const DOCUMENT_BODIES_MAX = {DOCUMENT_BODIES_MAX};\n"),
+        declaration::<DeskListedSource>(&config),
+        declaration::<DeskMeaningPassage>(&config),
+        declaration::<QuestionDeskRequest>(&config),
+        declaration::<DeskProgress>(&config),
+        declaration::<DeskCitation>(&config),
+        declaration::<DeskClaim>(&config),
+        declaration::<DeskSourceHit>(&config),
+        declaration::<DeskLeadReason>(&config),
+        declaration::<DeskLead>(&config),
+        declaration::<DeskFound>(&config),
+        declaration::<QuestionDeskReply>(&config),
+        format!("export const DESK_MEANING_MAX = {DESK_MEANING_MAX};\n"),
+        format!("export const DESK_LISTED_SOURCES_MAX = {DESK_LISTED_SOURCES_MAX};\n"),
     ]
     .join("\n")
     .lines()

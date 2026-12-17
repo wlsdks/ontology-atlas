@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
-import type { VaultDoc } from '@/entities/docs-vault';
 import type { VaultIndexStatus, VaultIndexUpdate } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 
 const bridge = vi.hoisted(() => ({
@@ -32,20 +31,7 @@ vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({
   vaultIndexPreference: { use: () => 'on' },
 }));
 
-import { hitEntry, useVaultTextSearch } from './use-vault-text-search';
-
-function doc(slug: string): VaultDoc {
-  return {
-    slug,
-    path: `${slug}.md`,
-    title: slug,
-    tags: [],
-    frontmatter: {},
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    linksOut: [],
-    mtime: 1,
-  };
-}
+import { useVaultTextSearch } from './use-vault-text-search';
 
 const ready: VaultIndexStatus = { state: 'ready', indexed: 2, total: 2, sizeBytes: 1, allBytes: 1, vaults: 1 };
 
@@ -57,56 +43,42 @@ afterEach(() => {
 });
 
 describe('useVaultTextSearch', () => {
-  it('gives the hit documents their text and leaves the rest to titles', async () => {
+  it('gives the paths the index found and never a file text', async () => {
     bridge.status.mockResolvedValue(ready);
     bridge.search.mockResolvedValue({ hits: [{ path: 'wiki/b.md', rank: -2 }, { path: 'gone.md', rank: -1 }], status: ready });
-    const getDocContent = vi.fn(async () => '---\ntitle: B\n---\n지도를 읽는다');
-    const docs = [doc('wiki/a'), doc('wiki/b')];
-    const { result } = renderHook(() => useVaultTextSearch({ query: ' 지도 ', docs, getDocContent }));
+    const { result } = renderHook(() => useVaultTextSearch({ query: ' 지도 ', enabled: true }));
 
-    await waitFor(() => expect(result.current.bodyIndex?.size).toBe(1));
+    await waitFor(() => expect(result.current.hits).toEqual({ rootPath: '/vault', paths: ['wiki/b.md', 'gone.md'] }));
     expect(bridge.search).toHaveBeenCalledWith('/vault', '지도', 15);
-    expect(getDocContent).toHaveBeenCalledWith('wiki/b');
-    expect(result.current.bodyIndex?.get('wiki/b')?.raw).toBe('지도를 읽는다');
     expect(result.current.status).toEqual(ready);
   });
 
-  it('asks again when a pass indexes an edit, without the document list changing', async () => {
+  it('asks again when a pass indexes an edit', async () => {
     bridge.status.mockResolvedValue(ready);
     bridge.search.mockResolvedValue({ hits: [], status: ready });
-    const getDocContent = vi.fn(async () => 'fernbrake');
-    const docs = [doc('wiki/a')];
-    const { result } = renderHook(() => useVaultTextSearch({ query: 'fernbrake', docs, getDocContent }));
-    await waitFor(() => expect(result.current.bodyIndex?.size).toBe(0));
+    const { result } = renderHook(() => useVaultTextSearch({ query: 'fernbrake', enabled: true }));
+    await waitFor(() => expect(result.current.hits?.paths).toEqual([]));
 
     bridge.search.mockResolvedValue({ hits: [{ path: 'wiki/a.md', rank: -1 }], status: ready });
     await waitFor(() => expect(bridge.updated.length).toBeGreaterThan(0));
     act(() => bridge.updated.forEach((onUpdate) => onUpdate({ rootPath: '/vault', status: ready, changed: true })));
 
-    await waitFor(() => expect(result.current.bodyIndex?.get('wiki/a')?.raw).toBe('fernbrake'));
+    await waitFor(() => expect(result.current.hits?.paths).toEqual(['wiki/a.md']));
   });
 
   it('answers nothing while no folder is open', async () => {
     bridge.handle = null;
     vi.useFakeTimers();
     try {
-      const { result } = renderHook(() => useVaultTextSearch({ query: '지도', docs: [doc('a')], getDocContent: vi.fn() }));
+      const { result } = renderHook(() => useVaultTextSearch({ query: '지도', enabled: true }));
       // Past every wait the search keeps (the query settling, the build poll), on a clock no load can slow.
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1_000);
       });
-      expect(result.current).toEqual({ bodyIndex: undefined, status: null });
+      expect(result.current).toEqual({ hits: undefined, status: null });
       expect(bridge.search).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
-  });
-});
-
-describe('hitEntry', () => {
-  it('shows a frontmatter line when the term is only there', () => {
-    const text = '---\ndomain: [domains/search]\n---\nBody without it.';
-    expect(hitEntry(text, 'k', 'domains/search').raw).toBe(text);
-    expect(hitEntry(text, 'k', 'body').raw).toBe('Body without it.');
   });
 });

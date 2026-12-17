@@ -58,7 +58,8 @@ to three saved questions (newest first, a state badge only when cited sources ch
 or are missing) and up to five wiki pages by the day the folder lists for them, with
 how many sources each cites; a folder with neither shows its first three originals.
 Results are one list, best first: wiki claims and source passages fused by reciprocal
-rank (`lead-fusion.ts`). A source passage at the exact place a listed claim cites
+rank. The app's Rust searches the pages and sources, reading them in the granted folder
+(`src-tauri/crates/name-match/src/desk/`, asked through `open_vault_question_desk`). A source passage at the exact place a listed claim cites
 that says the same sentence (compared after NFC, case, spacing and trailing
 punctuation) is folded into that claim, which keeps both ranks, so one sentence
 stands once; a cited passage that says something else keeps its own row beside the

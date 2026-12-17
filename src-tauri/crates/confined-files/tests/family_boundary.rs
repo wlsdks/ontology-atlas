@@ -350,6 +350,7 @@ const FAMILY: [(&str, &[&str]); 28] = [
             "icu_normalizer",
             "icu_properties",
             "memchr",
+            "vault-document",
         ],
     ),
     ("map-layout", &["libm"]),

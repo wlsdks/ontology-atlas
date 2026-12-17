@@ -13,30 +13,29 @@ function smallVault() {
     'wiki/defrost': page('Defrost', ['Evaporators run a defrost cycle every 6 hours.']),
     'wiki/fleet': page('Fleet', ['The fleet runs 9 reefer vans for chilled loads.']),
   };
-  const docs = Object.entries(pages).map(([slug, raw]) => ({ slug, title: slug, frontmatter: app.parseFrontmatter(raw).frontmatter }));
-  const claimsBySlug = new Map(Object.entries(pages).map(([slug, raw]) => [slug, app.deskPageClaims(raw)]));
+  const docs = Object.entries(pages).map(([slug, raw]) => ({ slug, path: `${slug}.md`, title: slug, frontmatter: app.parseFrontmatter(raw).frontmatter }));
   return {
-    docs, claimsBySlug,
+    docs,
     sources: [{ path: 'sources/log.md', bytes: 41, mtime: 0 }],
-    unitsByPath: new Map([['sources/log.md', [
-      { anchor: 'l1', text: '# Log', kind: 'line' },
-      { anchor: 'l2', text: 'Chilled loads leave the dock at 6.', kind: 'line' },
-    ]]]),
+    texts: {
+      ...Object.fromEntries(Object.entries(pages).map(([slug, raw]) => [`${slug}.md`, raw])),
+      'sources/log.md': '# Log\nChilled loads leave the dock at 6.\n',
+    },
   };
 }
 
 describe('meaning-quality desk rows', () => {
-  it('lists a passage only meaning found as a row of the fused list, with its reason', () => {
+  it('lists a passage only meaning found as a row of the fused list, with its reason', async () => {
     const vault = smallVault();
     const question = 'how often is ice cleared from chilled loads';
     const gold = ['wiki/defrost.md'];
-    const wordsOnly = deskRows(app, vault, question, null);
+    const wordsOnly = await deskRows(app, vault, question, null);
     assert.deepEqual(wordsOnly.map((row) => row.reason), wordsOnly.map(() => 'words'));
     assert.equal(placement(gold, wordsOnly).first8, 0);
 
     // File lines: frontmatter 1-3, Facts 4, the claim 5.
     const meaningHits = [{ path: 'wiki/defrost.md', lineStart: 4, lineEnd: 5, score: 0.8 }];
-    const fused = deskRows(app, vault, question, meaningHits);
+    const fused = await deskRows(app, vault, question, meaningHits);
     const answer = fused.find((row) => row.files[0] === 'wiki/defrost.md');
     assert.equal(answer?.reason, 'meaning');
     assert.equal(answer?.text, 'Evaporators run a defrost cycle every 6 hours.');
@@ -51,12 +50,12 @@ describe('meaning-quality desk rows', () => {
     assert.deepEqual(placement(['missing'], rows), { first3: 0, first8: 0, reciprocalRank: 0 });
   });
 
-  it('counts a claim row as reaching the files its citation presses open', () => {
+  it('counts a claim row as reaching the files its citation presses open', async () => {
     const vault = smallVault();
     const cited = '---\ntitle: Cited\n---\n## Facts\n- Evaporators defrost every 6 hours. [[src:sources/log.md#l2]]\n';
-    vault.docs.push({ slug: 'wiki/cited', title: 'wiki/cited', frontmatter: {} });
-    vault.claimsBySlug.set('wiki/cited', app.deskPageClaims(cited));
-    const rows = deskRows(app, vault, 'evaporators defrost', null);
+    vault.docs.push({ slug: 'wiki/cited', path: 'wiki/cited.md', title: 'wiki/cited', frontmatter: {} });
+    vault.texts['wiki/cited.md'] = cited;
+    const rows = await deskRows(app, vault, 'evaporators defrost', null);
     assert.deepEqual(rows[0].files, ['wiki/cited.md', 'sources/log.md']);
     assert.equal(placement(['wiki/cited.md', 'sources/log.md'], rows).first3, 1);
   });

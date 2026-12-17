@@ -2,8 +2,41 @@ import type { VaultDoc } from '@/entities/docs-vault';
 import { recordedInstantMs } from '@/shared/lib/library/recorded-date';
 import { MAX_VECTOR_PREFIX_BYTES, MAX_VECTOR_PREFIXES } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import type { SourceUnit } from '@/shared/lib/library/source-text-client';
+import type { DeskCitation, DeskClaim, DeskLead, DeskSourceHit } from '@/shared/lib/open-vault/open-vault-protocol';
 import { isRetainedAnswerPath, retainedAnswerHeads, SHA256, sourceList, type RetainedAnswerHead } from './answer-revision';
-import { deskPages, matchedTermPiece, type DeskCitation, type DeskClaim, type DeskLead, type DeskSourceHit } from './desk-search';
+
+export type { DeskCitation, DeskClaim, DeskLead, DeskSourceHit } from '@/shared/lib/open-vault/open-vault-protocol';
+
+/** The wiki pages the desk searches: under `wiki/`, in no `_` folder, and with no `kind`. */
+export function deskPages(docs: readonly VaultDoc[]): VaultDoc[] {
+  return docs.filter((doc) => doc.slug.startsWith('wiki/') && !doc.slug.split('/').some((part) => part.startsWith('_')) && !doc.frontmatter.kind);
+}
+
+function bitsOf(documents: readonly VaultDoc[], isSet: (doc: VaultDoc) => boolean): string {
+  const bits = new Uint8Array(Math.ceil(documents.length / 8));
+  documents.forEach((doc, position) => {
+    if (isSet(doc)) bits[position >> 3]! |= 1 << (position & 7);
+  });
+  let text = '';
+  for (const byte of bits) text += String.fromCharCode(byte);
+  return btoa(text);
+}
+
+/**
+ * The desk's pages among the snapshot's `documents`, one bit per document, lowest bit first, as
+ * base64, and of those the ones the Library has read (`read` holds an entry per slug); `read` is
+ * left out when it has read them all. A page the snapshot does not list is not searched. O(n).
+ */
+export function deskPageBits(
+  documents: readonly VaultDoc[],
+  docs: readonly VaultDoc[],
+  read: ReadonlyMap<string, unknown>,
+): { pages: string; read?: string } {
+  const searched = new Set(deskPages(docs).map((doc) => doc.path));
+  const pages = bitsOf(documents, (doc) => searched.has(doc.path));
+  const unread = documents.some((doc) => searched.has(doc.path) && !read.has(doc.slug));
+  return unread ? { pages, read: bitsOf(documents, (doc) => searched.has(doc.path) && read.has(doc.slug)) } : { pages };
+}
 
 export function countDeskWikiPages(docs: readonly VaultDoc[]): number {
   return deskPages(docs).length;
@@ -30,24 +63,24 @@ export const DESK_SENTENCE_LIMIT = 320;
 /** Code units read past each cut so the grapheme boundaries near it come out right. */
 const GRAPHEME_MARGIN = 64;
 
-function firstTermAt(lower: string, terms: readonly string[]): number {
+function firstPieceAt(lower: string, pieces: readonly string[]): number {
   let first = -1;
-  const consider = (at: number) => { if (at >= 0 && (first < 0 || at < first)) first = at; };
-  for (const term of terms) {
-    const piece = term ? matchedTermPiece(lower, term) : null;
-    if (piece) consider(lower.indexOf(piece));
+  for (const piece of pieces) {
+    const at = piece ? lower.indexOf(piece) : -1;
+    if (at >= 0 && (first < 0 || at < first)) first = at;
   }
   return first;
 }
 
 /**
  * A sentence a row can show: whole when it fits, otherwise `DESK_SENTENCE_LIMIT` code units around
- * the first matched term, cut between graphemes, with an ellipsis at each cut end. A source unit can
- * be one line of megabytes; the row, its accessible name and its highlight runs only see the window.
+ * the first of the lead's matched `pieces`, cut between graphemes, with an ellipsis at each cut end.
+ * A source unit can be one line of megabytes; the row, its accessible name and its highlight runs
+ * only see the window.
  */
-export function deskSentenceWindow(text: string, terms: readonly string[], limit = DESK_SENTENCE_LIMIT): string {
+export function deskSentenceWindow(text: string, pieces: readonly string[], limit = DESK_SENTENCE_LIMIT): string {
   if (text.length <= limit) return text;
-  const at = Math.max(0, firstTermAt(text.toLowerCase(), terms));
+  const at = Math.max(0, firstPieceAt(text.toLowerCase(), pieces));
   const start = Math.max(0, Math.min(at - Math.floor(limit / 3), text.length - limit));
   const end = start + limit;
   const regionStart = Math.max(0, start - GRAPHEME_MARGIN);
@@ -62,10 +95,11 @@ export function deskSentenceWindow(text: string, terms: readonly string[], limit
 }
 
 /**
- * The sentence cut into runs, `strong` where a question term matched the way the word list
- * counted it (`matchedTermPiece`): the whole term, or the longest leading piece of a Hangul stem term.
+ * The sentence cut into runs, `strong` wherever one of `pieces` appears: what of each question
+ * word the word list counted in the lead, as Rust answered it (the whole word, or the longest
+ * leading piece of a Hangul stem word).
  */
-export function questionTermRuns(text: string, terms: readonly string[]): Array<{ text: string; strong: boolean }> {
+export function questionTermRuns(text: string, pieces: readonly string[]): Array<{ text: string; strong: boolean }> {
   const lower = text.toLowerCase();
   const marked = new Array<boolean>(text.length).fill(false);
   const mark = (needle: string) => {
@@ -77,10 +111,7 @@ export function questionTermRuns(text: string, terms: readonly string[]): Array<
     }
     return found;
   };
-  for (const term of terms) {
-    const piece = term ? matchedTermPiece(lower, term) : null;
-    if (piece) mark(piece);
-  }
+  for (const piece of pieces) mark(piece);
   const runs: Array<{ text: string; strong: boolean }> = [];
   for (let index = 0; index < text.length; index += 1) {
     const last = runs.at(-1);
@@ -110,8 +141,8 @@ export function deskSearchPrefixes(paths: Iterable<string>): string[] {
 }
 
 /** The sentence's runs for its row: a lead only meaning found matched no word, so none is strong. */
-export function deskLeadTermRuns(lead: Pick<DeskLead, 'reason'>, sentence: string, terms: readonly string[]): Array<{ text: string; strong: boolean }> {
-  return lead.reason === 'meaning' ? [{ text: sentence, strong: false }] : questionTermRuns(sentence, terms);
+export function deskLeadTermRuns(lead: Pick<DeskLead, 'reason' | 'pieces'>, sentence: string): Array<{ text: string; strong: boolean }> {
+  return lead.reason === 'meaning' ? [{ text: sentence, strong: false }] : questionTermRuns(sentence, lead.pieces);
 }
 
 /**

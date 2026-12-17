@@ -8,7 +8,8 @@
 //! for a new open), `u32` concept, project id, document and project counts; one kind byte per
 //! concept, then one per document; each project id; per concept its id, `u32` name count and names
 //! (title first), summary, `u32` project count and positions in the project ids; per document its
-//! slug, path, `u32` name count and names (title first); per project its slug, name, English name,
+//! slug, path, `u32` name count and names (title first), summary and `u32` tag count and tags; per
+//! project its slug, name, English name,
 //! description and category (each empty for none), its display names, tags and stack (each a `u32`
 //! count and that many strings), its date in milliseconds as an `f64` (NaN for none) and a byte, 1
 //! for a hub. A string is a `u32` byte length and UTF-8. A body is at most [`SNAPSHOT_BYTES_MAX`]
@@ -17,7 +18,7 @@
 use crate::document_filter::SearchDocument;
 use crate::project_search::SearchProject;
 
-pub const SNAPSHOT_FORMAT_VERSION: u8 = 3;
+pub const SNAPSHOT_FORMAT_VERSION: u8 = 4;
 
 /// The largest snapshot body read. 20,000 synthetic concepts and as many documents encode to
 /// 4.7 MB; 32 MiB leaves room for summaries several times longer. Decoding and preparing holds at
@@ -97,6 +98,9 @@ pub struct GraphSnapshot {
     pub document_paths: Vec<String>,
     /// The title first, then every `display_<locale>` value.
     pub document_names: Vec<Vec<String>>,
+    /// The description, else the definition's first sentence, else empty.
+    pub document_summaries: Vec<String>,
+    pub document_tags: Vec<Vec<String>>,
     pub projects: Vec<SearchProject>,
 }
 
@@ -173,11 +177,15 @@ pub fn decode_snapshot(body: &[u8]) -> Result<SnapshotMessage, SnapshotMalformed
     snapshot.document_slugs = reader.vec(document_count, 12);
     snapshot.document_paths = reader.vec(document_count, 12);
     snapshot.document_names = reader.vec(document_count, 12);
+    snapshot.document_summaries = reader.vec(document_count, 12);
+    snapshot.document_tags = reader.vec(document_count, 12);
     for _ in 0..document_count {
         let row = reader.document()?;
         snapshot.document_slugs.push(row.slug);
         snapshot.document_paths.push(row.path);
         snapshot.document_names.push(row.names);
+        snapshot.document_summaries.push(row.summary);
+        snapshot.document_tags.push(row.tags);
     }
     snapshot.projects = reader.vec(listed_count, PROJECT_BYTES_MIN);
     for _ in 0..listed_count {
@@ -297,6 +305,8 @@ impl<'a> Reader<'a> {
             slug: self.string()?,
             path: self.string()?,
             names: self.strings()?,
+            summary: self.string()?,
+            tags: self.strings()?,
         })
     }
 
@@ -387,6 +397,9 @@ mod tests {
         string(&mut body, "notes/a.md");
         body.extend(1u32.to_le_bytes());
         string(&mut body, "A");
+        string(&mut body, "About a");
+        body.extend(1u32.to_le_bytes());
+        string(&mut body, "notes");
         for text in ["shop", "Shop", "", "Sells", ""] {
             string(&mut body, text);
         }
@@ -405,6 +418,8 @@ mod tests {
         assert_eq!(message.snapshot.node_kinds, [NodeKind::Unknown]);
         assert_eq!(message.snapshot.document_paths, ["notes/a.md"]);
         assert_eq!(message.snapshot.document_names, [vec!["A".to_string()]]);
+        assert_eq!(message.snapshot.document_summaries, ["About a"]);
+        assert_eq!(message.snapshot.document_tags, [vec!["notes".to_string()]]);
         assert_eq!(message.snapshot.document_kinds, [NodeKind::Domain]);
         assert_eq!(
             message.snapshot.projects,
@@ -537,7 +552,7 @@ mod tests {
         assert!(decode_snapshot(&within).is_ok());
     }
 
-    /// Empty documents of 13 bytes each: one past the cap is refused before any is read, the cap
+    /// Empty documents of 21 bytes each: one past the cap is refused before any is read, the cap
     /// itself is read.
     #[test]
     fn refuses_more_concepts_documents_and_projects_than_the_cap() {
@@ -550,7 +565,7 @@ mod tests {
             );
             body.push(NodeKind::Domain as u8);
             body.extend([0u8; 16]);
-            body.extend(std::iter::repeat_n(0u8, 13 * (count - concepts)));
+            body.extend(std::iter::repeat_n(0u8, 21 * (count - concepts)));
             body
         };
         let projects = |count: usize| {

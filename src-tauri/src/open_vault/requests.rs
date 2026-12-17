@@ -17,6 +17,10 @@ pub(crate) struct RequestRegistry {
     latest_documents_filter: AtomicU32,
     latest_similar_title: AtomicU32,
     latest_projects: AtomicU32,
+    latest_documents: AtomicU32,
+    latest_document_bodies: AtomicU32,
+    latest_desk_read: AtomicU32,
+    latest_desk: AtomicU32,
     /// Set when the window opens another folder or closes: every job of this open is outdated.
     closed: AtomicBool,
 }
@@ -56,6 +60,10 @@ impl RequestRegistry {
             RequestKind::DocumentsFilter => &self.latest_documents_filter,
             RequestKind::SimilarTitle => &self.latest_similar_title,
             RequestKind::Projects => &self.latest_projects,
+            RequestKind::Documents => &self.latest_documents,
+            RequestKind::DocumentBodies => &self.latest_document_bodies,
+            RequestKind::DeskRead => &self.latest_desk_read,
+            RequestKind::Desk => &self.latest_desk,
         }
     }
 }

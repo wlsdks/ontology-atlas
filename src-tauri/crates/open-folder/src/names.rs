@@ -46,6 +46,17 @@ fn document_names(note: &DocumentRow) -> impl Iterator<Item = &str> + Clone {
     std::iter::once(&*note.title).chain(locales)
 }
 
+/// What the documents palette ranks as a document's summary: its description, else its first
+/// paragraph, an empty one counting as none.
+fn document_summary(note: &DocumentRow) -> &str {
+    [&note.description, &note.definition_preview]
+        .into_iter()
+        .flatten()
+        .map(|text| &**text)
+        .find(|text| !text.is_empty())
+        .unwrap_or_default()
+}
+
 fn project_card(project: &ProjectRow) -> SearchProject {
     SearchProject {
         slug: project.slug.to_string(),
@@ -110,6 +121,16 @@ impl Names {
                 .iter()
                 .map(|note| owned(document_names(note)))
                 .collect(),
+            document_summaries: rows
+                .notes
+                .iter()
+                .map(|note| document_summary(note).to_string())
+                .collect(),
+            document_tags: rows
+                .notes
+                .iter()
+                .map(|note| owned(note.tags.iter().map(|tag| &**tag)))
+                .collect(),
             projects: rows.projects.iter().map(|row| project_card(row)).collect(),
         };
         Self {
@@ -154,6 +175,8 @@ impl Names {
             rows.text(&note.slug);
             rows.text(&note.path);
             rows.texts(document_names(note));
+            rows.text(document_summary(note));
+            rows.texts(note.tags.iter().map(|tag| &**tag));
         }
         for project in added(&changes.projects) {
             rows.project(&project_card(project));
@@ -241,8 +264,10 @@ impl Body {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::sync::Arc;
 
+    use name_match::DocumentMatch;
     use name_match::SearchFilter;
     use name_match::wire::{Answer, Ask, NameList, PreparedSnapshot, answer};
 
@@ -293,6 +318,33 @@ mod tests {
         .collect()
     }
 
+    /// The documents palette's rows for `query`, every document kept, no body read.
+    fn ranked(prepared: &PreparedSnapshot, query: &str) -> Vec<DocumentMatch> {
+        prepared
+            .rank_documents(query, 20, |_| true, &BTreeMap::new(), || false)
+            .expect("never stopped")
+    }
+
+    #[test]
+    fn the_palette_ranks_a_document_by_its_summary_and_its_tags() {
+        let folder = rows(&[
+            (
+                "notes/fees.md",
+                "---\ntitle: Fees\ndescription: What a refund costs\ntags: [billing]\n---\n",
+            ),
+            ("notes/other.md", "---\ntitle: Other\n---\n"),
+        ]);
+        let prepared = Names::of(&folder).prepared;
+        for query in ["refund", "billing"] {
+            let rows = ranked(&prepared, query);
+            assert_eq!(rows.len(), 1, "{query}");
+            assert_eq!(
+                prepared.document_path(rows[0].position),
+                Some("notes/fees.md")
+            );
+        }
+    }
+
     /// Asks `changed` itself, because `after` hides a change `name-match` refuses by preparing the
     /// whole folder again.
     #[test]
@@ -307,7 +359,7 @@ mod tests {
                 ("shop.md", PROJECT),
                 (
                     "capabilities/pay.md",
-                    "---\nkind: capability\ntitle: Take\ndisplay_ko: \u{acb0}\u{c81c}\ndescription: pays\n---\n",
+                    "---\nkind: capability\ntitle: Take\ndisplay_ko: \u{acb0}\u{c81c}\ndescription: pays\ntags: [billing]\n---\n",
                 ),
             ]),
             rows(&[("a.md", "# Pay\n")]),
@@ -317,10 +369,11 @@ mod tests {
         let mut held = HeldRows::default();
         for next in folders {
             names = names.changed(&next.changes_from(&held)).expect("a change");
-            assert_eq!(
-                answers(&names.prepared),
-                answers(&Names::of(&next).prepared)
-            );
+            let whole = Names::of(&next).prepared;
+            assert_eq!(answers(&names.prepared), answers(&whole));
+            for query in ["pays", "billing"] {
+                assert_eq!(ranked(&names.prepared, query), ranked(&whole, query));
+            }
             held = next;
         }
     }

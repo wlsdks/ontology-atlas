@@ -42,19 +42,23 @@ use raw_source_text::{read_source_outline, read_source_passage, read_whole_sourc
 use serde::{Deserialize, Serialize};
 
 use self::agent_files::{answer_scan, ScanAsked};
+use self::document_rank::{rank_documents, RankDocumentsRequest};
 use self::open_folder::HeldFolders;
 use self::project_source::{
     answer_bindings, answer_measurement, answer_proposal, answer_reading, MeasureAsked,
     ProjectAsked, SentFiles,
 };
+use self::question_desk::{question_desk, QuestionDeskRequest, SentDeskFile};
 use self::source_text::{answer_map_analysis_record, answer_read, answer_search, SentFile};
 use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
 };
 
 mod agent_files;
+mod document_rank;
 mod open_folder;
 mod project_source;
+mod question_desk;
 mod source_text;
 
 /// The line is not JSON, names no command here, or lacks an argument.
@@ -126,6 +130,22 @@ enum Request {
     MeasureProjectSource(MeasureAsked),
     #[serde(rename = "scan_agent_files")]
     ScanAgentFiles(ScanAsked),
+    #[serde(rename = "open_vault_rank_documents")]
+    RankDocuments {
+        snapshot: u32,
+        request: RankDocumentsRequest,
+        /// By position written as text: a tagged line reads no number as a key.
+        #[serde(default)]
+        files: std::collections::BTreeMap<String, String>,
+    },
+    #[serde(rename = "open_vault_question_desk")]
+    QuestionDesk {
+        snapshot: u32,
+        request: QuestionDeskRequest,
+        /// By path, each page and source the app would read.
+        #[serde(default)]
+        files: std::collections::BTreeMap<String, SentDeskFile>,
+    },
 }
 
 #[derive(Debug, Serialize)]
@@ -190,6 +210,16 @@ fn answer_line(
         Ok(Request::ProposeProjectSource(asked)) => answered(answer_proposal(asked)),
         Ok(Request::MeasureProjectSource(asked)) => answered(answer_measurement(asked)),
         Ok(Request::ScanAgentFiles(asked)) => answered(answer_scan(asked)),
+        Ok(Request::RankDocuments {
+            snapshot,
+            request,
+            files,
+        }) => answered(rank_documents(snapshots, snapshot, request, &files)),
+        Ok(Request::QuestionDesk {
+            snapshot,
+            request,
+            files,
+        }) => answered(question_desk(snapshots, snapshot, request, &files)),
         Err(error) => malformed(&error),
     }
 }

@@ -1,4 +1,4 @@
-import { invoke, isTauri } from '@tauri-apps/api/core';
+import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
@@ -6,9 +6,14 @@ import { encodeOpenVaultSnapshot } from './encode-snapshot';
 import { encodeOpenVaultChange, type GraphSnapshotChange } from './encode-snapshot-change';
 import {
   SNAPSHOT_BYTES_MAX,
+  type DeskProgress,
   type GraphSnapshot,
   type NameFilterRequest,
   type OpenVaultIdentity,
+  type QuestionDeskReply,
+  type QuestionDeskRequest,
+  type RankDocumentsReply,
+  type RankDocumentsRequest,
   type RankProjectsReply,
   type RankProjectsRequest,
   type RequestStamp,
@@ -20,8 +25,8 @@ import {
 
 /**
  * The only caller of the `open_vault_*` commands (`src-tauri/src/open_vault/`). Outside the app a
- * snapshot send answers `null`; a layout request, a name filter, a near-title check and a project
- * ranking reject with `no-runtime`.
+ * snapshot send answers `null`; a layout request, a name filter, a near-title check, a project or a documents
+ * ranking and a question of the desk reject with `no-runtime`.
  */
 
 let lastSnapshotSent: Promise<unknown> = Promise.resolve();
@@ -136,4 +141,23 @@ export async function findSimilarOpenVaultTitle(request: SimilarTitleRequest): P
 export async function rankOpenVaultProjects(request: RankProjectsRequest): Promise<RankProjectsReply> {
   if (!isTauri()) throw codedFailure('no-runtime');
   return invoke<RankProjectsReply>('open_vault_rank_projects', { request });
+}
+
+/** One keystroke of the documents palette, ranked by Rust; the bodies it names are read there, never here. */
+export async function rankOpenVaultDocuments(request: RankDocumentsRequest): Promise<RankDocumentsReply> {
+  if (!isTauri()) throw codedFailure('no-runtime');
+  return invoke<RankDocumentsReply>('open_vault_rank_documents', { request });
+}
+
+/**
+ * The Library's question desk: Rust reads the pages and sources the request names inside the
+ * folder and, for a question, answers its rows. `onProgress` hears how many planned sources have
+ * settled; no text of a file it reads crosses unless a row shows it.
+ */
+export async function askOpenVaultQuestionDesk(
+  request: QuestionDeskRequest,
+  onProgress: (progress: DeskProgress) => void,
+): Promise<QuestionDeskReply> {
+  if (!isTauri()) throw codedFailure('no-runtime');
+  return invoke<QuestionDeskReply>('open_vault_question_desk', { request, progress: new Channel<DeskProgress>(onProgress) });
 }

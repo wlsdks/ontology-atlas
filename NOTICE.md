@@ -467,8 +467,9 @@ ship, are held to the license policy but not listed.
 
 `isbot`
 
-## Adapted code (2)
+## Adapted code (3)
 
 - `src-tauri/crates/map-layout/src/force_atlas2.rs`: adapted from <https://github.com/graphology/graphology/tree/master/src/layout-forceatlas2> under MIT, © Guillaume Plique
+- `src-tauri/crates/name-match/src/desk/js_log.rs`: adapted from <https://github.com/v8/v8/blob/main/src/base/ieee754.cc> under BSD-3-Clause, © the V8 project authors
 - `src/widgets/organization-map/lib/type-glyph-paths.ts`: adapted from <https://github.com/lucide-icons/lucide> under ISC, © Lucide Contributors
 

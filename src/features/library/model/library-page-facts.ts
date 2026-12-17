@@ -2,20 +2,19 @@ import { createWikiTermIntern, wikiRetrievalPage, type WikiRetrievalPage, type W
 import { compactOntologyDescription } from "@/shared/lib/concept-display/ontology-description";
 import { WIKI_CITATION_PATTERN } from "@/shared/lib/library/wiki-page-schema";
 import { wikiPageFacts, type WikiPageFacts } from "@/shared/lib/library/wiki-folder";
-import { deskPageClaims, type DeskPageClaims } from "../lib/questions/desk-search";
 import { isRetainedAnswerPath } from "../lib/questions/answer-revision";
 import { answerTextHash } from "../lib/questions/answer-revision-store";
 import { sectionSlices } from "../lib/wiki/section-slices";
 
 /**
  * Everything the Library reads of one version of a wiki page, so the page text is dropped once
- * this exists: the wiki contract's facts, the terms Compile retrieves by, the desk's claims, the
- * graph card's sentence and citation count, and, for a saved answer, the hash of its text.
+ * this exists: the wiki contract's facts, the terms Compile retrieves by, the graph card's sentence
+ * and citation count, and, for a saved answer, the hash of its text. The question desk reads its
+ * claims in Rust.
  */
 export interface LibraryPageFacts {
   readonly wiki: WikiPageFacts;
   readonly retrieval: WikiRetrievalPage;
-  readonly claims: DeskPageClaims;
   /** The card's sentence from `## Summary`; `undefined` when the page has none, so the frontmatter `summary:` stands. */
   readonly summary: string | null | undefined;
   /** Citations in the page; `null` for an empty file, which a card shows as unknown. */
@@ -36,7 +35,6 @@ export function libraryPageFacts(raw: string, intern: WikiTermIntern = createWik
   return {
     wiki: wikiPageFacts(raw),
     retrieval: wikiRetrievalPage(raw, intern),
-    claims: deskPageClaims(raw),
     summary: summarySentence(raw),
     cites: raw ? [...raw.matchAll(new RegExp(WIKI_CITATION_PATTERN, "g"))].length : null,
   };

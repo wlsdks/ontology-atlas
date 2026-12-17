@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
+import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../messages/en.json';
 import ko from '../../../../../messages/ko.json';
@@ -31,14 +32,34 @@ vi.mock('@/shared/lib/llm-connection/tauri-jev', async (importOriginal) => {
   return { ...actual, jevSecretStatus: mocks.status, jevJudge: mocks.judge };
 });
 
+/**
+ * The app's question desk, answered by its Rust code (`site-data serve`) over the pages and sources
+ * the rendered desk lists, with the files as the folder holds them when each request arrives.
+ */
+const rust = vi.hoisted(() => ({
+  docs: [] as import('@/entities/docs-vault').VaultDoc[],
+  pages: {} as Record<string, string>,
+  sourcePaths: [] as string[],
+  invoke: vi.fn(),
+}));
+vi.mock('@/shared/lib/open-vault/tauri-open-vault', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  askOpenVaultQuestionDesk: rust.invoke,
+}));
+vi.mock('@/features/vault-ontology', async (importOriginal) => {
+  const { revisionStateOf } = await import('@/tests/helpers/question-desk-through-rust');
+  const held = revisionStateOf([]);
+  // The rendered desk's pages, read when a question is asked.
+  if (held.status === 'acknowledged') Object.defineProperty(held.revision, 'documents', { get: () => rust.docs });
+  return {
+    ...(await importOriginal<object>()),
+    useOntologyInsight: () => ({ insight: null, error: null }),
+    useOpenVaultRevisionState: () => held,
+  };
+});
+
 /** The folder on disk: what each source holds now, and when it was written. */
 vi.mock('@/shared/lib/library/source-text-client', () => ({
-  readSourceUnits: async (_root: string, path: string) => {
-    unitReads.push(path);
-    const gate = fileGate;
-    if (gate) await gate;
-    return { ...factsOnDisk(), format: 'text', units: lineUnits() };
-  },
   readSourcePassage: async (_root: string, _path: string, anchor: string) => {
     if (passageGate) await passageGate;
     const cited = lineUnits().filter((unit) => unit.anchor === anchor);
@@ -49,6 +70,8 @@ vi.mock('@/shared/lib/library/source-text-client', () => ({
 import type { LibraryPageFacts } from '@/features/library';
 import { libraryPageFacts } from '@/features/library/model/library-page-facts';
 import type { QuestionDeskReportRequest } from '../../model/turns/library-turn-requests';
+import type { QuestionDeskRequest } from '@/shared/lib/open-vault/open-vault-protocol';
+import { askDeskThroughRust } from '@/tests/helpers/question-desk-through-rust';
 import { LibraryQuestionDesk, type QuestionDeskReportDraft } from './LibraryQuestionDesk';
 
 /** One facts object per page text, as the Library keeps one per page version. */
@@ -65,8 +88,10 @@ const currentHash = hashOf(original);
 const path = 'sources/refund.md';
 let sourceLines = original;
 let sourceMtime = 10;
-let unitReads: string[] = [];
-let fileGate: Promise<void> | null = null;
+/** Every question desk request the desk sent, and a gate that holds each until opened. */
+let deskAsks: QuestionDeskRequest[] = [];
+let deskGate: Promise<void> | null = null;
+let deskReplies: Promise<unknown>[] = [];
 let passageGate: Promise<void> | null = null;
 const lineUnits = () => sourceLines.map((text, index) => ({ anchor: `l${index + 1}`, text, kind: 'line' as const }));
 const factsOnDisk = () => ({ sha256: hashOf(sourceLines), mtimeMs: sourceMtime, byteLength: sourceLines.join('\n').length });
@@ -96,10 +121,20 @@ function Desk({ hash = currentHash, scope = 'folder-a', listedMtime = 10, includ
   onOpenWiki?: (slug: string) => void;
 }) {
   const { doc, raw, source } = fixture(hash, listedMtime);
+  const docs = [...(includeWiki ? [doc] : []), ...extraPages.map((page) => page.doc)];
+  const sources = [source, ...extraSources.map((name) => ({ ...source, path: `sources/${name}`, name, citedBy: [] }))];
+  useEffect(() => {
+    rust.docs = docs;
+    rust.pages = Object.fromEntries([
+      ...(includeWiki ? [[doc.path, raw] as const] : []),
+      ...extraPages.map((page) => [page.doc.path, page.raw] as const),
+    ]);
+    rust.sourcePaths = sources.map((listed) => listed.path);
+  });
   return <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en}>
-    <LibraryQuestionDesk docs={[...(includeWiki ? [doc] : []), ...extraPages.map((page) => page.doc)]}
+    <LibraryQuestionDesk docs={docs}
       pageFacts={new Map([...(includeWiki ? [[doc.slug, factsOf(raw)] as const] : []), ...extraPages.map((page) => [page.doc.slug, factsOf(page.raw)] as const)])}
-      sources={[source, ...extraSources.map((name) => ({ ...source, path: `sources/${name}`, name, citedBy: [] }))]} hashes={new Map([[path, currentHash]])}
+      sources={sources} hashes={new Map([[path, currentHash]])}
       vaultRoot="/fixture" vaultScope={scope} agentReady={agentReady} dockOpen={dockOpen}
       visible={visible}
       turnRunning={false} report={report} onSummarize={onSummarize}
@@ -112,8 +147,22 @@ function Desk({ hash = currentHash, scope = 'folder-a', listedMtime = 10, includ
 beforeEach(() => {
   sourceLines = original;
   sourceMtime = 10;
-  unitReads = [];
-  fileGate = null;
+  deskAsks = [];
+  deskGate = null;
+  deskReplies = [];
+  rust.invoke.mockReset();
+  rust.invoke.mockImplementation((request: QuestionDeskRequest) => {
+    deskAsks.push(request);
+    const gate = deskGate;
+    const docs = rust.docs;
+    const files = {
+      ...Object.fromEntries(Object.entries(rust.pages).map(([at, text]) => [at, { text, mtimeMs: 1 }])),
+      ...Object.fromEntries(rust.sourcePaths.map((at) => [at, { text: sourceLines.join('\n'), mtimeMs: sourceMtime }])),
+    };
+    const reply = (gate ?? Promise.resolve()).then(() => askDeskThroughRust(docs, files, request));
+    deskReplies.push(reply);
+    return reply;
+  });
   passageGate = null;
   mocks.meaning = null;
   mocks.ask.mockReset();
@@ -169,7 +218,7 @@ describe('Library question desk transfer boundary', () => {
     const originals = await screen.findByTestId('question-desk-originals');
     fireEvent.click(within(originals).getByRole('button', { name: /refund.md/ }));
     expect(onOpenSource).toHaveBeenCalledWith('sources/refund.md');
-    expect(unitReads).toEqual([]);
+    expect(deskAsks).toEqual([]);
     expect(mocks.status).not.toHaveBeenCalled();
   });
 
@@ -699,28 +748,18 @@ describe('Library question desk transfer boundary', () => {
     });
   });
 
-  it('reuses the unchanged source units for a second question in the same folder', async () => {
-    render(<Desk />);
-    await search();
-    expect(unitReads).toHaveLength(1);
-    fireEvent.change(screen.getByTestId('question-desk-input'), { target: { value: 'When does the stock job run?' } });
-    fireEvent.click(screen.getByTestId('question-desk-search'));
-    await screen.findByTestId('question-desk-results');
-    expect(unitReads).toHaveLength(1);
-  });
-
   it('cancels an in-flight search when the question changes and lets the new question run', async () => {
     let release!: () => void;
-    fileGate = new Promise<void>((resolve) => { release = resolve; });
+    deskGate = new Promise<void>((resolve) => { release = resolve; });
     const onSummarize = vi.fn<(request: QuestionDeskReportRequest) => void>();
     render(<Desk onSummarize={onSummarize} />);
     fireEvent.change(screen.getByTestId('question-desk-input'), { target: { value: 'Does refund approval restore stock?' } });
     fireEvent.click(screen.getByTestId('question-desk-search'));
-    await waitFor(() => expect(unitReads).toHaveLength(1));
+    await waitFor(() => expect(deskAsks).toHaveLength(1));
     fireEvent.change(screen.getByTestId('question-desk-input'), { target: { value: 'Who owns the lunar migration?' } });
     expect(screen.queryByTestId('question-desk-results')).not.toBeInTheDocument();
     expect(screen.getByTestId('question-desk-search')).toBeEnabled();
-    fileGate = null;
+    deskGate = null;
     fireEvent.click(screen.getByTestId('question-desk-search'));
     expect(await screen.findByTestId('question-desk-unknown')).toBeInTheDocument();
     await act(async () => { release(); });
@@ -730,30 +769,33 @@ describe('Library question desk transfer boundary', () => {
     expect(onSummarize.mock.calls[0]?.[0].question).toBe('Who owns the lunar migration?');
   });
 
-  it('reads a few sources at once, and asks for no more of them once the question changes', async () => {
+  it('asks no question once the question changes while its files are read', async () => {
     let release!: () => void;
-    fileGate = new Promise<void>((resolve) => { release = resolve; });
+    deskGate = new Promise<void>((resolve) => { release = resolve; });
     render(<Desk extraSources={Array.from({ length: 12 }, (_, index) => `note-${index}.txt`)} />);
     fireEvent.change(screen.getByTestId('question-desk-input'), { target: { value: 'Does refund approval restore stock?' } });
     fireEvent.click(screen.getByTestId('question-desk-search'));
-    await waitFor(() => expect(unitReads).toHaveLength(4));
+    await waitFor(() => expect(deskAsks).toHaveLength(1));
+    expect(deskAsks[0]!.question).toBeUndefined();
     fireEvent.change(screen.getByTestId('question-desk-input'), { target: { value: 'Who owns the lunar migration?' } });
-    await act(async () => { release(); });
-    expect(unitReads).toHaveLength(4);
+    // Once the read has answered, the outdated question goes no further.
+    await act(async () => {
+      release();
+      await Promise.allSettled(deskReplies);
+    });
+    expect(deskAsks).toHaveLength(1);
     expect(screen.queryByTestId('question-desk-results')).not.toBeInTheDocument();
   });
 
-  it('invalidates cached source units when the inventoried file version changes', async () => {
+  it('answers from the new version of a source once the listed file changes', async () => {
     const rendered = render(<Desk />);
     await search();
-    expect(unitReads).toHaveLength(1);
     sourceMtime = 11;
     sourceLines = ['# Refund handling', 'Refund approval waits for a later job.'];
     rendered.rerender(<Desk listedMtime={11} />);
     expect(screen.getByText(/folder changed/i)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('question-desk-search'));
-    await screen.findByTestId('question-desk-results');
-    expect(unitReads).toHaveLength(2);
+    expect(await screen.findByRole('button', { name: 'Refund approval waits for a later job.' })).toBeInTheDocument();
   });
 
   it('blocks stale evidence before a consent preview or network call', async () => {
@@ -913,7 +955,7 @@ describe('Library question desk transfer boundary', () => {
     expect(within(recent).getAllByRole('button')).toHaveLength(1);
     fireEvent.click(within(recent).getByRole('button', { name: /Refund overview/ }));
     expect(onOpenWiki).toHaveBeenLastCalledWith('wiki/refund');
-    expect(unitReads).toEqual([]);
+    expect(deskAsks).toEqual([]);
   });
 
   it('shows the best three leads, and Show more appends the rest and focuses the first of them', async () => {
