@@ -264,9 +264,6 @@ export function useLibraryModel({
   const [pageReadRound, setPageReadRound] = useState(0);
   const readingPages = useRef(false);
   const pageReadGeneration = useRef(0);
-  // One term table per open folder, so a term shared by many pages is kept once.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-
   // A run for a folder that is no longer open, or a hidden library, stops at its next batch.
   useEffect(() => () => {
     pageReadGeneration.current += 1;
