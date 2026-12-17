@@ -120,11 +120,11 @@ impl Mapped {
         reason = "shared with test files that read through a check alone"
     )]
     pub fn documents(&self) -> Vec<LoadedDocument> {
-        self.loaded().documents().to_vec()
+        self.loaded().0.documents().to_vec()
     }
 
-    fn loaded(&self) -> LoadedVault {
-        LoadedVault::load(
+    fn loaded(&self) -> (LoadedVault, Vec<String>) {
+        LoadedVault::load_readable(
             &VaultRoot::open(&self.folder.join("map")).expect("vault"),
             &DocumentCache::new(),
         )
@@ -148,7 +148,7 @@ impl Mapped {
     }
 
     pub fn check(&self) -> MapCheck {
-        let loaded = self.loaded();
+        let (loaded, unreadable) = self.loaded();
         let repository = Repository::at(&self.folder);
         let root = ScanRoots::new(self.folder.clone(), self.folder.clone())
             .expect("roots")
@@ -157,6 +157,7 @@ impl Mapped {
         let head = repository.head().expect("head").expect("a commit");
         check_map(
             loaded.documents(),
+            &unreadable,
             &EvidenceHistory {
                 repository: &repository,
                 vault_scope: &RepoPath::new("map").expect("a path"),

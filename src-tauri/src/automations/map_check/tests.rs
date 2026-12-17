@@ -217,6 +217,73 @@ fn a_history_git_cannot_read_is_a_coded_failure_with_gits_own_words() {
     );
 }
 
+/// The one refusal a test can plant on every system: a `.git` that is no repository. Another
+/// account's repository is refused the same way (`hardened-git`'s `typed_reads`).
+#[test]
+fn a_repository_git_refuses_is_a_failure_with_gits_words_and_never_no_repository() {
+    let project = Project::plant("refused");
+    std::fs::create_dir(project.folder.join(".git")).unwrap();
+    let failed = project.run().unwrap_err();
+    assert!(
+        failed.starts_with("map-check-git-failed: git rev-parse failed: fatal: not a git repo"),
+        "{failed}"
+    );
+    std::fs::remove_dir(project.folder.join(".git")).unwrap();
+    project.write(".git", "gitdir: gone\n");
+    let failed = project.run().unwrap_err();
+    assert!(failed.starts_with("map-check-git-failed: "), "{failed}");
+}
+
+/// Finding the repository is a read like the others, so it ends with them.
+#[test]
+fn a_stopped_run_asks_git_nothing_at_all() {
+    let project = Project::plant("stopped-first");
+    let stop = Arc::new(AtomicBool::new(true));
+    let stopped = check_folder(&project.vault(), stop, TIME_LIMIT).unwrap();
+    assert_eq!(stopped.outcome, Outcome::Stopped);
+    let over = check_folder(&project.vault(), Arc::default(), Duration::ZERO).unwrap();
+    assert_eq!(over.outcome, Outcome::OverTime);
+}
+
+#[test]
+fn quitting_stops_every_run_and_waits_for_it() {
+    let project = Project::with_findings("quitting");
+    let runs: HashMap<String, Arc<AtomicBool>> =
+        ["a", "b"].map(|id| (id.to_string(), Arc::default())).into();
+    stop_every(&runs);
+    for stop in runs.into_values() {
+        let run = check_folder(&project.vault(), stop, TIME_LIMIT).unwrap();
+        assert_eq!(run.outcome, Outcome::Stopped);
+    }
+    // A run is work the exit handler waits for, so none begins once it has.
+    crate::blocking::drain(Duration::ZERO);
+    assert_eq!(project.run().unwrap_err(), crate::blocking::CLOSING);
+}
+
+#[cfg(unix)]
+#[test]
+fn one_note_that_cannot_be_read_is_not_compared_and_a_folder_that_cannot_be_listed_fails() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let project = Project::with_findings("unreadable");
+    let chmod = |path: PathBuf, mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    project.write(
+        "map/capabilities/shut.md",
+        "---\nkind: capability\n---\nShut.\n",
+    );
+    chmod(project.vault().join("capabilities/shut.md"), 0o000);
+    let run = project.run().unwrap();
+    assert_eq!((run.concepts, run.compared, run.not_dated), (2, 1, 1));
+    assert_eq!(run.findings.len(), 2);
+
+    chmod(project.vault(), 0o311);
+    let failed = project.run();
+    chmod(project.vault(), 0o755);
+    assert_eq!(failed.unwrap_err(), "map-check-folder-unreadable");
+}
+
 #[test]
 fn gits_words_are_cut_and_lose_their_control_characters() {
     let failed = git_failed(&format!("fatal:\u{1b}[31m bad\n{}", "x".repeat(10_000)));

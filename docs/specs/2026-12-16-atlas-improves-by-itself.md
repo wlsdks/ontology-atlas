@@ -84,15 +84,19 @@ Run on 2026-12-16 with the built server and a probe script, on `docs/ontology` (
 | Broken link, missing reverse relation, child and domain disagreeing, near-duplicate titles, list order | — | 0 each | 0 each | unmeasured | — | **Dropped**: never fired, or the meta-model derives it (`docs/ONTOLOGY-ATLAS-SPEC.md:420,478-481`) |
 | Section missing from a concept | `boundary-missing`, `uncertainty-missing` | 0 | 63 and 121 | true by rule | — | **Not listed**: 184 items on 125 concepts is noise, and the answer is prose |
 
-**The new rule, exactly.** A token in a document's body counts when all of these hold:
+**The new rule, exactly.** A token is the text between spaces and backticks, or the target of a Markdown link (`[rules](src/a.ts)`). One in a document's body counts when all of these hold:
 
-- it has at least two path segments and a file extension, after removing backticks, a `:L12` or `:L12-L30` suffix, and trailing `.`, `,`, `:`, `;` or `)`;
+- it has at least two path segments and a file extension, after removing the marks around it (`(`, `[`, `<`, quotes and `*` before it; `)`, `]`, `>`, quotes, `*`, `.`, `,`, `:` and `;` after it) and a `:L12` or `:L12-L30` suffix;
 - it is at most 256 bytes, does not start with `/`, and has no `..` or empty segment;
 - no segment is a hidden or credential name (the two functions above): such a token is dropped before any Git call and appears in no result, record or log;
 - no file is at that path under the repository root now, so a file deleted and added back is not gone;
 - among the newest 3,000 commits that touch it, the newest one deleted it. A path Git never held, or one whose deletion lies outside that window or a shallow clone, is not a finding.
 
+A file that a concept both cites and names in its text is one row, as a cited file that is gone.
+
 Not counted on `docs/ontology` under this rule: 7 paths written relative to their module, 4 files Atlas creates at run time, 1 partial path.
+
+**Tried on two unfamiliar repositories** (2026-12-17): 71 rows, none wrong. Neither map had a sentence that says a file was removed, so the false positive this rule expects is still untested.
 
 ### The case against building this
 
@@ -116,7 +120,7 @@ It is still worth a release because "new since the last check" is what makes a 5
 
 1. When a person in a code folder opens Changes and no check has finished, To recheck shows `recheck.checkNone` with **Schedule the nightly check**. Pressing it opens Automations › Ontology on the chain *On a schedule → Check the map by fixed rules → Leave it for review*, every day at 03:00, with `builder.preview.checkMapReview`. New automation reaches the same chain.
 2. When they press **Allow and schedule**, Atlas saves the schedule and records its whole definition as allowed on this computer for this folder.
-3. When the time comes while Atlas is open, or at the first minute the Mac is awake after it, Atlas asks whether the computer is free: memory pressure normal, both load averages under half the cores, and Atlas open for 2 minutes. If not, the check does not start. It stays due, its row reads `mapCheck.waiting`, and other schedules, Run now and Undo go on. Once it has been due for 24 hours it starts regardless. Run now starts at once.
+3. When the time comes while Atlas is open, or at the first minute the Mac is awake after it, Atlas asks whether the computer is free: memory pressure normal, both load averages under half the cores, and Atlas open for 2 minutes. If not, the check does not start. It stays due, its row reads `mapCheck.waiting`, and other schedules, Run now and Undo go on. Once it has been due for 24 hours the load no longer holds it, but memory pressure and the first 2 minutes still do. Run now starts at once.
 4. When it starts, the row reads `mapCheck.working` and the check runs to its end. One measure stops it: 5 minutes of wall time (`mapCheck.overTime`). Stop works as for every pass.
 5. When Git does not answer, or the run is stopped or over time, nothing is kept: the row says so (`failed.git`, `stopped`, `overTime`) and the last finished check stays the one "new" is measured from.
 6. When the run ends, Atlas replaces the last finished check's file, appends one ledger line, and the row reads `mapCheck.summary`, `nothingNew` or `nothingFound` with **Open Changes**. `mapCheck.notDated` follows when some concepts could not be dated, `noCode` when no concept cites code, `otherBranch` when the last check ran on another branch. Outside a Git repository the row is `mapCheck.noGit` alone.
@@ -125,7 +129,8 @@ It is still worth a release because "new since the last check" is what makes a 5
 
 ### What is counted, kept and compared
 
-- **Compared.** A concept counts as compared only when its document and every file it cites were dated. The walk is paged 512 paths at a time and every row is kept. The others are counted in `notDated`. Compared plus not dated equals the concepts with a kind the rules read.
+- **Compared.** A concept counts as compared only when its document and every file it cites were read and dated. The others are counted in `notDated`: no date in Git, a commit at which a shallow clone ends, an old text a partial clone does not have, a note that cannot be read, or a cited folder that changed after the document, since which of its files matter is not said. Such a concept keeps a finding that does not rest on what is missing. The walk is paged 512 paths at a time and every row is kept. Compared plus not dated equals the concepts with a kind the rules read and the notes that could not be read.
+- **Partly listed.** `partlyListed` says the folder holds notes the check was not given: past the walk's depth or number of files, or in a build output folder.
 - **A finding's identity** is the concept's id, the rule and the path. The commit is not part of it, so a rebase or a new commit on the same file makes nothing new.
 - **The last finished check** is one file, `.ontology-atlas/map-check-result.json`, replaced whole by a rename: when it ran, the branch, the counts, and each finding's identity, date and, for a description, days behind. At most 5,000 findings; past that it keeps the counts, the first 5,000 and a flag, the row adds `mapCheck.tooMany`, and nothing is marked new.
 - **The ledger line** is written by the TypeScript runner, the ledger's one writer: the counts and the identities of at most 50 new findings. Rust returns the result and writes no file.
@@ -206,7 +211,9 @@ Written into `automations.json` and `changeBriefing.json` under `messages/en/`, 
 - **Hangul:** a concept is named by its `display_ko`; a path is compared byte for byte as Git records it.
 - **Folder moved or unreadable:** `failed.folder`; the allowance is keyed by the old path, so the moved folder is *Off on this computer*.
 - **A person edits during the check:** the check reads each file once and writes no document.
-- **Offline:** no difference. **A shallow clone:** a path Git cannot date is not dated and never called gone.
+- **Offline:** no difference. **A shallow clone:** its oldest commit looks as if it had added every file, so that commit dates nothing. A concept, a cited file or a description that is no newer than it is not compared, and with one commit nothing is. `validate_vault`, the map and To recheck's own Git read follow the same rule.
+- **A repository Git refuses**, as on a drive another account wrote: `failed.git` with Git's words, never `noGit`, whenever a `.git` lies at the folder or above it.
+- **Quitting Atlas during a check:** the check stops and its Git with it; nothing is kept.
 - **A mention that is meant** ("`src/old/thing.ts` was removed in March"): listed once as new, then only as a standing row.
 
 ## Out of scope
@@ -223,7 +230,7 @@ Written into `automations.json` and `changeBriefing.json` under `messages/en/`, 
 3. **Counts are true.** Given 600 concepts citing 700 files, 120 of them changed after their document and 3 undatable, when the check runs, then it returns 120 rows, compared is 597 and not dated is 3. *Checked by:* `src-tauri/crates/vault-validation/tests/every_changed_concept.rs`.
 4. **"New" means new.** Given a finished check and a second over the same findings at other commits, then nothing is new; given one more finding, exactly it is new; given a stopped run or one where Git failed, the result file is byte for byte unchanged; given 5,001 findings, the flag is set and nothing is new; given another branch, the result names it. *Checked by:* `src/features/library-rounds/model/map-check-delta.test.ts`.
 5. **Nothing changes, nothing leaves, one ledger writer.** Given a run with the network denied and a marker planted in a document, then every file but the result file and the ledger has its earlier bytes, the Rust command wrote no file, no line was added to `.ontology-atlas/llm-audit.jsonl`, the ledger gained one line under 8 KB, and the marker is in neither. *Checked by:* `src-tauri/src/automations/map_check/tests.rs` and `src/views/library/lib/rounds/map-check-pass.test.ts`.
-6. **It waits to start and never blocks.** Given a busy computer or an app opened under 2 minutes ago, when the check is due, then it is not started, stays due, and another due schedule runs; given 24 hours due, it starts; given a `map-check-schedule.json` that arrives with the folder, it is *Off on this computer*; and saving a check leaves `rounds.json` byte for byte unchanged. *Checked by:* `src/features/library-rounds/model/round-schedule.test.ts`, `src/views/library/lib/rounds/round-allowance.test.ts`, `src/entities/library-round/model/round-store.test.ts`.
+6. **It waits to start and never blocks.** Given a busy computer or an app opened under 2 minutes ago, when the check is due, then it is not started, stays due, and another due schedule runs; given 24 hours due, it starts under load but not under memory pressure; given a `map-check-schedule.json` that arrives with the folder, it is *Off on this computer*; and saving a check leaves `rounds.json` byte for byte unchanged. *Checked by:* `src/features/library-rounds/model/round-schedule.test.ts`, `src/views/library/lib/rounds/round-allowance.test.ts`, `src/entities/library-round/model/round-store.test.ts`.
 7. **Every state says only what ran, in four languages.** Given the faked app runtime, when each row of the States table is driven, then the listed key shows in en, ko, ja and zh; outside Git the row is `noGit` and never `nothingFound`; a `ShortHistory` row is not listed; and "in all" equals the total To recheck shows. *Checked by:* `tests/e2e/automations-map-check.spec.ts` and `src/views/change-briefing/model/recheck.test.ts`.
 8. **The largest vault, and recovery.** Given 12,000 generated concepts with history, when the check runs, then compared plus not dated is 12,000 and it ends within 5 minutes, or it stops with `overTime` and the result file is unchanged; and when the process is killed mid-run, the earlier result file is whole. *Checked by:* `src-tauri/src/automations/map_check/largest_vault.rs`, run by `pnpm test:desktop:runtime`.
 
@@ -254,3 +261,4 @@ None. The lead decided on 2026-12-17 that step 1 looks and lists and that the fi
 
 - 2026-12-16: first draft.
 - 2026-12-17: after the independent review. The check counts only dated concepts and keeps every row; it waits to start under load instead of pausing; "moved" rows and the automatic fix left this step; the ledger keeps one writer and the last finished check lives in its own file; copy claims only what ran; To recheck reads the two groups from that file; the new rule's path handling and history window are stated; the schedule lives in its own file so an older build keeps running; Later moved to its own file.
+- 2026-12-17: after a second independent review. What a shallow or partial clone, an unreadable note or a cited folder cannot say is counted as not compared; a repository Git refuses is a failure, not "no Git"; an overdue check still waits for memory; quitting ends the check; a partly listed folder is named. The new rule reads brackets, quotes and link targets, and the trial on two unfamiliar repositories is recorded.

@@ -18,11 +18,35 @@ pub struct LoadedVault {
 
 impl LoadedVault {
     /// Reads every Markdown file the vault walk lists, through `cache`. A file that is gone by the
-    /// time it is read is left out; one that is there and cannot be read fails the call.
+    /// time it is read is left out; one that is there and cannot be read fails the call, as a read
+    /// that skipped it could tell a rename that nothing links to a file it could not see.
     pub fn load(root: &VaultRoot, cache: &DocumentCache) -> Result<Self, FileReadError> {
+        Self::load_with(root, cache, &mut Err)
+    }
+
+    /// [`Self::load`] for a caller that says which files it had to leave out: the documents that
+    /// could be read, and the slug of each file that is there and could not.
+    pub fn load_readable(
+        root: &VaultRoot,
+        cache: &DocumentCache,
+    ) -> Result<(Self, Vec<String>), FileReadError> {
+        let mut unread = Vec::new();
+        let loaded = Self::load_with(root, cache, &mut |error| {
+            let (FileReadError::Unreadable { slug, .. } | FileReadError::Changed { slug }) = error;
+            unread.push(slug);
+            Ok(())
+        })?;
+        Ok((loaded, unread))
+    }
+
+    fn load_with(
+        root: &VaultRoot,
+        cache: &DocumentCache,
+        on_unread: &mut dyn FnMut(FileReadError) -> Result<(), FileReadError>,
+    ) -> Result<Self, FileReadError> {
         let listing = cache.listing(root);
         Ok(Self {
-            documents: cache.documents_of(root, listing.files())?,
+            documents: cache.documents_of(root, listing.files(), on_unread)?,
             notice: listing.notice().clone(),
         })
     }
