@@ -4,7 +4,7 @@ import { type FinishedMapCheck, createFinishedMapCheckFile, parseFinishedMapChec
 
 const check: FinishedMapCheck = {
   v: 1, id: 'run-1', endedAt: '2026-12-17T03:00:02.000Z', branch: 'main', otherBranch: null,
-  concepts: 2, compared: 2, notDated: 0, hasCode: true, totalFindings: 1, tooMany: false, newKnown: true,
+  concepts: 3, compared: 2, notDated: 1, leftOut: ['capabilities/ship'], partlyListed: false, hasCode: true, totalFindings: 1, tooMany: false, newKnown: true,
   findings: [{ conceptId: '__proto__', rule: 'namesGoneFile', path: 'src/old.ts', date: null, daysBehind: null, isNew: true }],
 };
 const finding = check.findings[0];
@@ -12,6 +12,11 @@ const finding = check.findings[0];
 describe('the last finished map check', () => {
   it('reads back what was written', () => {
     expect(parseFinishedMapCheck(JSON.stringify(check))).toEqual({ status: 'ok', check });
+  });
+
+  it('reads a file that does not name what it left out', () => {
+    const { leftOut: _leftOut, ...unnamed } = check;
+    expect(parseFinishedMapCheck(JSON.stringify(unnamed))).toEqual({ status: 'ok', check: { ...check, leftOut: [] } });
   });
 
   it('reads a missing file, and one whose first write was cut short, as no check', () => {
@@ -33,6 +38,9 @@ describe('the last finished map check', () => {
     ['a new mark beside too many', JSON.stringify({ ...check, totalFindings: 9, tooMany: true })],
     ['a new mark where new is not known', JSON.stringify({ ...check, newKnown: false })],
     ['a negative count', JSON.stringify({ ...check, notDated: -1 })],
+    ['a left-out concept that is not text', JSON.stringify({ ...check, leftOut: [7] })],
+    ['more left-out concepts than it counted', JSON.stringify({ ...check, leftOut: ['a', 'b'] })],
+    ['more left-out concepts than a check names', JSON.stringify({ ...check, notDated: 5_001, leftOut: Array(5_001).fill('a') })],
     ['more findings than a check keeps', JSON.stringify({ ...check, totalFindings: 5_001, findings: Array(5_001).fill(finding) })],
     ['text longer than any check writes', ' '.repeat(4_000_001) + 'x'],
     ['nesting past the parser', '['.repeat(200_000)],

@@ -308,7 +308,8 @@
     "summary": "概念{checked, number}個を比べました。新しく見直すものは{fresh, number}件、この点検で見つかったものは全部で{listed, number}件です。",
     "nothingNew": "概念{checked, number}個を比べました。前回の点検から新しいものはなく、この点検で見つかった見直すものが{listed, number}件残っています。",
     "nothingFound": "概念{checked, number}個を比べました。この点検では見直すものは見つかりませんでした。",
-    "notDated": "概念{count, number}個は日付がわからなかったため、比べていません。",
+    "notDated": "概念{count, number}個は比べられませんでした。",
+    "partlyListed": "読まなかったフォルダーがあるため、その中の概念は比べていません。",
     "noCode": "このフォルダーはコードとつながっていないため、ドメインごとに説明とその概念の一覧だけを比べました。",
     "noGit": "このフォルダーはGitリポジトリの中にないため、何も比べられませんでした。",
     "otherBranch": "前回の点検は{branch}ブランチで行いました。そのため「新しい」は、そのブランチと今のブランチを比べた結果です。",
@@ -323,9 +324,9 @@
       "git": "Gitが応答しなかったため{hasDetail, select, yes {({detail})} other {}}、何も比べられず、今回の点検は反映されていません。Gitを開いて内容を確かめてから、「今すぐ実行」を押してください。",
       "record": "結果を{file}に保存できなかったため、今回の点検は反映されていません。フォルダーに書き込めるか確かめてから、「今すぐ実行」を押してください。"
     },
-    "newUnknown": "概念{checked, number}個を比べ、この点検で見直すものが{listed, number}件見つかりました。前回の結果を使えなかったため、どれが新しいかはわかりません。",
+    "newUnknown": "概念{checked, number}個を比べ、この点検で見直すものが{listed, number}件見つかりました。前回の点検が読めないか、抜けがあったため、どれが新しいかはわかりません。",
     "manyFound": "概念{checked, number}個を比べ、この点検で見直すものが{listed, number}件見つかりました。",
-    "nothingCompared": "Gitで日付がわかる概念が1つもなかったため、何も比べていません。",
+    "nothingCompared": "比べられる概念が1つもなかったため、今回の点検は反映されていません。",
     "outcomeStopped": "停止",
     "outcomeNotCompared": "未比較",
     "unread": "Atlasが{file}を読めないため、マップの点検の予約は表示も実行もされません。ほかの予約には影響しません。"

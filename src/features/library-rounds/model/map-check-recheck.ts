@@ -23,8 +23,10 @@ export type MapCheckRecheck =
   | {
       state: 'ready';
       checkedAt: string;
-      /** Above 0 the lists are partial: these concepts could not be dated, so they were not compared. */
+      /** Above 0 the lists are partial: this many concepts could not be compared. */
       notDated: number;
+      /** The lists are partial: some folders were not read, so their concepts were not compared. */
+      partlyListed: boolean;
       tooMany: boolean;
       /** One row per concept. */
       namesGone: NamesGoneRow[];
@@ -52,6 +54,7 @@ export function selectMapCheckRecheck(reading: MapCheckReading | null): MapCheck
     state: 'ready',
     checkedAt: check.endedAt,
     notDated: check.notDated,
+    partlyListed: check.partlyListed,
     tooMany: check.tooMany,
     namesGone: [...namesGone.values()],
     areaBehind,

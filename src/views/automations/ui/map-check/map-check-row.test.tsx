@@ -31,7 +31,7 @@ const NIGHTLY: MapCheckSchedule = {
   createdAt: '2026-12-16T00:00:00.000Z', nextDueAt: '2099-12-18T03:00:00.000Z',
 };
 const COUNTS: MapCheckCounts = {
-  concepts: 84, compared: 84, notDated: 0, hasCode: true, totalFindings: 63, newFindings: 3, foundConcepts: 55, newConcepts: 2, tooMany: false, newKnown: true,
+  concepts: 84, compared: 84, notDated: 0, partlyListed: false, hasCode: true, totalFindings: 63, newFindings: 3, foundConcepts: 55, newConcepts: 2, tooMany: false, newKnown: true,
 };
 const checked = (change: Partial<MapCheckCounts> = {}, otherBranch: string | null = null): MapCheckRun => ({
   v: 1, id: 'm1', roundId: 'nightly', roundName: 'Check the map', kind: 'mapCheck', trigger: 'clock', startedAt: '2026-12-17T03:00:00.000Z',
@@ -64,13 +64,13 @@ describe('a map check in Automations', () => {
     ['nothing new', checked({ newFindings: 0, newConcepts: 0 }), 'Checked', ['84 concepts compared. Nothing new since the last check; this check found 55 still to recheck.']],
     ['nothing found', checked({ totalFindings: 0, newFindings: 0, foundConcepts: 0, newConcepts: 0 }), 'Checked', ['84 concepts compared. This check found nothing to recheck.']],
     ['the earlier result unusable', checked({ newFindings: 0, newConcepts: 0, newKnown: false }), 'Checked',
-      ['84 concepts compared; this check found 55 to recheck. The earlier result could not be used, so Atlas cannot say which are new.']],
+      ['84 concepts compared; this check found 55 to recheck. The last check could not be read or left something out, so Atlas cannot say which are new.']],
     ['too many to keep', checked({ totalFindings: 6_200, newFindings: 0, newConcepts: 0, foundConcepts: null, tooMany: true, newKnown: false }), 'Checked',
       ['84 concepts compared; this check found 6,200 things to recheck.', 'More than 5,000 things were found, so Atlas counted them without marking which are new.']],
-    ['some not dated, no code, another branch', checked({ notDated: 3, hasCode: false }, 'main'), 'Checked',
-      ['84 concepts compared: 2 new to recheck, 55 found by this check in all.', '3 concepts could not be dated, so they were not compared.', NO_CODE,
+    ['some not compared, folders not read, no code, another branch', checked({ notDated: 3, partlyListed: true, hasCode: false }, 'main'), 'Checked',
+      ['84 concepts compared: 2 new to recheck, 55 found by this check in all.', '3 concepts could not be compared.', 'Some folders were not read, so any concepts in them were not compared.', NO_CODE,
         'The last check ran on main, so “new” compares that branch with this one.']],
-    ['nothing datable', checked({ compared: 0, notDated: 84, totalFindings: 0, newFindings: 0 }), 'Not compared', ['None of the concepts could be dated in Git, so nothing was compared.']],
+    ['nothing comparable', ended('nothingCompared'), 'Not compared', ['None of the concepts could be compared, so this check does not count.']],
     ['no concepts', checked({ concepts: 0, compared: 0, totalFindings: 0, newFindings: 0, hasCode: false }), 'Checked', ['0 concepts compared. This check found nothing to recheck.']],
     ['no Git', ended('noGit'), 'Not compared', ['This folder is not in a Git repository, so nothing could be compared.']],
     ['stopped', ended('stopped'), 'Stopped', ['Stopped before it finished, so this check does not count. No document was changed, and the last finished check still stands.']],
@@ -93,8 +93,8 @@ describe('a map check in Automations', () => {
   });
 
   it.each(['ko', 'ja', 'zh'] as const)('has every sentence in %s', (locale) => {
-    const runs = [checked({ notDated: 3, hasCode: false }, 'main'), checked({ newFindings: 0 }), checked({ totalFindings: 0 }), checked({ newKnown: false }),
-      checked({ foundConcepts: null, tooMany: true, newKnown: false }), checked({ compared: 0 }), ...(['noGit', 'stopped', 'overTime', 'failedFolder', 'failedGit', 'failedRecord'] as const).map((end) => ended(end, 'x'))];
+    const runs = [checked({ notDated: 3, partlyListed: true, hasCode: false }, 'main'), checked({ newFindings: 0 }), checked({ totalFindings: 0 }), checked({ newKnown: false }),
+      checked({ foundConcepts: null, tooMany: true, newKnown: false }), ...(['nothingCompared', 'noGit', 'stopped', 'overTime', 'failedFolder', 'failedGit', 'failedRecord'] as const).map((end) => ended(end, 'x'))];
     const lines = runs.flatMap((run) => {
       const { unmount } = draw(runner({ runs: [run] }), '', locale);
       const now = said();

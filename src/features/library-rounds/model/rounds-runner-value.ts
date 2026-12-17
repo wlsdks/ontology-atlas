@@ -65,7 +65,7 @@ export interface MapCheckRunnerValue {
   schedules: readonly MapCheckSchedule[];
   /** Every check in the ledger, oldest first, with counts and no findings. */
   runs: readonly MapCheckRun[];
-  /** Schedules that are due and held back by a busy computer. */
+  /** Schedules that are due and held back until this computer has room. */
   waiting: ReadonlySet<string>;
   /** By schedule id: the last run, when a file refused part of its record. */
   unrecorded: ReadonlyMap<string, { run: MapCheckRun; files: readonly string[] }>;

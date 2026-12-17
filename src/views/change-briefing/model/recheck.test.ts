@@ -43,7 +43,7 @@ describe('the folder recheck list', () => {
   });
 
   const found = (change: Partial<Extract<MapCheckRecheck, { state: 'ready' }>>): MapCheckRecheck => ({
-    state: 'ready', checkedAt: '2026-12-17T03:00:02.000Z', notDated: 0, tooMany: false, namesGone: [], areaBehind: [], newlyStale: new Set(), ...change,
+    state: 'ready', checkedAt: '2026-12-17T03:00:02.000Z', notDated: 0, partlyListed: false, tooMany: false, namesGone: [], areaBehind: [], newlyStale: new Set(), ...change,
   });
   const gone = (conceptId: string, isNew = false) => ({ conceptId, isNew, files: [{ path: 'src/old.ts', deletedAt: null, isNew }] });
 

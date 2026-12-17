@@ -9,7 +9,7 @@ import {
   parseRoundState,
   serializeRoundState,
 } from './round-record';
-import { type SidecarFile, openSidecarFile } from './sidecar-file';
+import { type SidecarFile, openSharedSidecarFile, retryOnceIfChanged } from './sidecar-file';
 
 /**
  * `.ontology-atlas/rounds.json` and `map-check-schedule.json`, local to this Mac. Like
@@ -100,23 +100,20 @@ function createScheduleStore<Schedule extends ScheduleRecord>(
     return parse(text);
   };
 
-  const write = async (state: RoundState<Schedule>): Promise<RoundWriteResult<Schedule>> => {
-    try {
-      await file.write(serializeRoundState(state));
-      return { status: 'saved', state };
-    } catch {
-      return { status: 'write_failed', state };
-    }
-  };
-
   const mutate = (change: (state: RoundState<Schedule>) => RoundState<Schedule>): Promise<RoundWriteResult<Schedule>> =>
     enqueue(async () => {
-      const current = await readCurrent();
-      if (current.status === 'malformed') return { status: 'blocked_malformed', state: current.state };
-      if (current.status === 'unavailable') return { status: 'blocked_unavailable', state: current.state };
-      const next = change(current.state);
-      // A change that keeps the state writes nothing: the folder gains no file for it.
-      return next === current.state ? { status: 'saved', state: next } : write(next);
+      let state: RoundState<Schedule> = emptyRoundState();
+      const readAndWrite = async (): Promise<RoundWriteResult<Schedule>> => {
+        const current = await readCurrent();
+        state = current.state;
+        if (current.status === 'malformed') return { status: 'blocked_malformed', state };
+        if (current.status === 'unavailable') return { status: 'blocked_unavailable', state };
+        state = change(current.state);
+        // A change that keeps the state writes nothing: the folder gains no file for it.
+        if (state !== current.state) await file.write(serializeRoundState(state));
+        return { status: 'saved', state };
+      };
+      return retryOnceIfChanged(readAndWrite).catch(() => ({ status: 'write_failed', state }));
     });
 
   return {
@@ -164,9 +161,9 @@ export function createMemoryRoundStore(seed: string | null = null): RoundStore &
 }
 
 export function createVaultFileRoundStore(handle: FileSystemDirectoryHandle): RoundStore {
-  return createRoundStore(openSidecarFile(handle, ROUNDS_VAULT_FILE));
+  return createRoundStore(openSharedSidecarFile(handle, ROUNDS_VAULT_FILE));
 }
 
 export function createVaultFileMapCheckStore(handle: FileSystemDirectoryHandle): RoundStore<MapCheckSchedule> {
-  return createMapCheckStore(openSidecarFile(handle, MAP_CHECK_SCHEDULE_FILE));
+  return createMapCheckStore(openSharedSidecarFile(handle, MAP_CHECK_SCHEDULE_FILE));
 }

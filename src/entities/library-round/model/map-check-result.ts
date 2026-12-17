@@ -11,6 +11,8 @@ import { type SidecarFile, openSidecarFile } from './sidecar-file';
 const MAP_CHECK_RESULT_FILE = 'map-check-result.json';
 export const MAP_CHECK_RESULT_PATH = `.ontology-atlas/${MAP_CHECK_RESULT_FILE}`;
 export const MAX_KEPT_FINDINGS = 5_000;
+/** As many as the check names. */
+const MAX_LEFT_OUT = 5_000;
 /** Twice what Atlas writes; a longer file is not one of its own. */
 const MAX_RESULT_CHARACTERS = 4_000_000;
 
@@ -32,11 +34,15 @@ export interface FinishedMapCheck {
   concepts: number;
   compared: number;
   notDated: number;
+  /** Ids of concepts that were not compared; fewer than `notDated` when they are not all named. */
+  leftOut: string[];
+  /** Some folders were not read, so their concepts are in none of the counts. */
+  partlyListed: boolean;
   hasCode: boolean;
   totalFindings: number;
   /** More was found than is kept, so nothing is marked new. */
   tooMany: boolean;
-  /** False when the check before this one could not be compared with, so nothing is marked new. */
+  /** False when which findings are new cannot be told, so nothing is marked new. */
   newKnown: boolean;
   findings: KeptMapCheckFinding[];
 }
@@ -58,22 +64,30 @@ function readFinding(value: unknown): KeptMapCheckFinding | null {
   return { conceptId: item.conceptId, rule, path: item.path, date: item.date, daysBehind: item.daysBehind, isNew: item.isNew };
 }
 
+/** `null` for anything but a list of ids. A file without the list names none of those it left out. */
+function readLeftOut(value: unknown, notDated: number): string[] | null {
+  if (!Array.isArray(value) || value.length > Math.min(MAX_LEFT_OUT, notDated)) return null;
+  return value.every((id): id is string => typeof id === 'string' && id !== '') ? value : null;
+}
+
 function readFinished(value: unknown): FinishedMapCheck | null {
   if (!value || typeof value !== 'object') return null;
-  const { id, endedAt, branch, otherBranch, concepts, compared, notDated, hasCode, totalFindings, tooMany, newKnown, findings, v } =
-    value as Record<string, unknown>;
+  const item = value as Record<string, unknown>;
+  const { id, endedAt, branch, otherBranch, concepts, compared, notDated, partlyListed, hasCode, totalFindings, tooMany, newKnown, findings, v } = item;
   if (v !== 1 || typeof id !== 'string' || !isTime(endedAt) || !isBranch(branch) || !isBranch(otherBranch)) return null;
   if (!isCount(concepts) || !isCount(compared) || !isCount(notDated) || !isCount(totalFindings)) return null;
-  if (typeof hasCode !== 'boolean' || typeof tooMany !== 'boolean' || typeof newKnown !== 'boolean') return null;
+  if (typeof partlyListed !== 'boolean' || typeof hasCode !== 'boolean' || typeof tooMany !== 'boolean' || typeof newKnown !== 'boolean') return null;
   if (!Array.isArray(findings) || findings.length > MAX_KEPT_FINDINGS || findings.length > totalFindings) return null;
   if (!tooMany && findings.length !== totalFindings) return null;
+  const leftOut = readLeftOut(item.leftOut ?? [], notDated);
+  if (!leftOut) return null;
   const kept: KeptMapCheckFinding[] = [];
-  for (const item of findings) {
-    const finding = readFinding(item);
+  for (const entry of findings) {
+    const finding = readFinding(entry);
     if (!finding || (finding.isNew && (tooMany || !newKnown))) return null;
     kept.push(finding);
   }
-  return { v: 1, id, endedAt, branch, otherBranch, concepts, compared, notDated, hasCode, totalFindings, tooMany, newKnown, findings: kept };
+  return { v: 1, id, endedAt, branch, otherBranch, concepts, compared, notDated, leftOut, partlyListed, hasCode, totalFindings, tooMany, newKnown, findings: kept };
 }
 
 /** An empty file is one whose first write was cut short, so no check has finished. */

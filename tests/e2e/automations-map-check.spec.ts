@@ -38,6 +38,8 @@ async function openChanges(page: Page, locale: string) {
   await page.getByTestId("recheck-section").waitFor({ timeout: 30_000 });
 }
 
+/** The three concepts a partial check names as not compared. */
+const LEFT_OUT = ["capabilities/ship", "capabilities/invoice", "domains/support"];
 const row = (page: Page, id: string = NIGHTLY.id) => page.getByTestId(`automation-${id}`);
 const status = (page: Page) => page.getByTestId("map-check-status").first();
 const recheckTotal = (page: Page) => page.getByTestId("recheck-section").getAttribute("data-recheck-total");
@@ -82,9 +84,9 @@ for (const locale of FIT_LOCALES) {
     await says("done-something-new", "somethingNew", [t("summary", { checked: 84, fresh: 2, listed: 2 })]);
     await runNow(page);
     await says("done-nothing-new", "nothingNew", [t("nothingNew", { checked: 84, listed: 2 })]);
-    await nextCheck(page, { answer: checkResult([...findings, BILLING], { branch: "release", compared: 81, notDated: 3, hasCode: false }) });
+    await nextCheck(page, { answer: checkResult([...findings, BILLING], { branch: "release", compared: 81, notDated: 3, leftOut: LEFT_OUT, partlyListed: true, hasCode: false }) });
     await runNow(page);
-    await says("partial", "somethingNew", [t("summary", { checked: 81, fresh: 1, listed: 3 }), t("notDated", { count: 3 }), t("noCode"), t("otherBranch", { branch: "main" })]);
+    await says("partial", "somethingNew", [t("summary", { checked: 81, fresh: 1, listed: 3 }), t("notDated", { count: 3 }), t("partlyListed"), t("noCode"), t("otherBranch", { branch: "main" })]);
 
     for (const [state, next, kind, line] of [
       ["over-time", { answer: checkResult([], { outcome: "overTime" }) }, "overTime", t("overTime", { minutes: 5 })],
@@ -110,12 +112,13 @@ for (const locale of FIT_LOCALES) {
 
   test(`To recheck lists what the last check found and says what it left out, in ${locale}`, async ({ page }) => {
     const t = words(locale, "changeBriefing.recheck");
-    const check = finishedCheck([PAY, REFUND, BILLING], [REFUND.path], { compared: 81, notDated: 3 });
+    const check = finishedCheck([PAY, REFUND, BILLING], [REFUND.path], { compared: 81, notDated: 3, leftOut: LEFT_OUT, partlyListed: true });
     await installMapCheckBridge(page, { schedules: [NIGHTLY], result: JSON.stringify(check) });
     await openChanges(page, locale);
     const section = page.getByTestId("recheck-map-check");
     await expect(section).toHaveAttribute("data-state", "ready");
     await expect(section).toContainText(t("checkPartial", { count: 3 }));
+    await expect(section).toContainText(t("checkPartlyListed"));
     await expect(section).toContainText(t("namesGoneHeader", { count: 1 }));
     await expect(section).toContainText(t("areaBehind", { days: 19 }));
     await expect(section.getByText(t("newSinceCheck"))).toHaveCount(1);

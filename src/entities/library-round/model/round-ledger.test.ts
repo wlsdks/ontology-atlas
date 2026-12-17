@@ -47,7 +47,7 @@ describe('round ledger', () => {
     const run: MapCheckRun = {
       v: 1, id: 'm1', roundId: 'nightly', roundName: 'Check the map', kind: 'mapCheck', trigger: 'clock',
       startedAt: '2026-12-17T03:00:00.000Z', endedAt: '2026-12-17T03:00:02.000Z', outcome: 'checked', end: 'checked',
-      counts: { concepts: 87, compared: 84, notDated: 3, hasCode: true, totalFindings: 59, newFindings: 2, foundConcepts: 55, newConcepts: 2, tooMany: false, newKnown: true },
+      counts: { concepts: 87, compared: 84, notDated: 3, partlyListed: true, hasCode: true, totalFindings: 59, newFindings: 2, foundConcepts: 55, newConcepts: 2, tooMany: false, newKnown: true },
       branch: 'main', otherBranch: null, detail: null, wallMs: 2_000, cpuMs: 6_600,
     };
     const failed: MapCheckRun = { ...run, id: 'm2', outcome: 'notChecked', end: 'failedGit', counts: null, detail: 'fatal: bad object' };

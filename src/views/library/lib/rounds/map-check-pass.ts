@@ -32,7 +32,7 @@ type Ended =
 
 /**
  * One map check, from the rules' answer to its ledger line, which the runner writes. Only a check
- * that finished replaces the result file; after any other end the earlier file keeps its bytes.
+ * that compared something replaces the result file; after any other end the earlier file keeps its bytes.
  * Never throws.
  */
 export async function runMapCheckPass(pass: MapCheckPass): Promise<MapCheckLedgerLine> {
@@ -80,6 +80,7 @@ async function endOfCheck({ check, stop, finished, aborted, passId }: MapCheckPa
   }
   if (!result || stopped) return { end: "stopped" };
   if (result.outcome !== "checked") return { end: END_OF_OUTCOME[result.outcome], result };
+  if (result.concepts > 0 && result.compared === 0 && result.findings.length === 0) return { end: "nothingCompared", result };
   const previous = await finished.read();
   if (stopped) return { end: "stopped", result };
   const next = finishMapCheck({ result, previous, id: passId, endedAt: new Date() });

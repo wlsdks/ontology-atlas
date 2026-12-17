@@ -6,7 +6,7 @@ import { selectMapCheckOutcome, selectMapCheckRow } from './map-check-row';
 import type { MapCheckRunnerValue } from './rounds-runner-value';
 
 const counts: MapCheckCounts = {
-  concepts: 87, compared: 84, notDated: 3, hasCode: true, totalFindings: 63, newFindings: 3, foundConcepts: 55, newConcepts: 2, tooMany: false, newKnown: true,
+  concepts: 87, compared: 84, notDated: 3, partlyListed: true, hasCode: true, totalFindings: 63, newFindings: 3, foundConcepts: 55, newConcepts: 2, tooMany: false, newKnown: true,
 };
 const run = (overrides: Partial<MapCheckRun> = {}): MapCheckRun => ({
   v: 1, id: 'm1', roundId: 'nightly', roundName: 'Check the map', kind: 'mapCheck', trigger: 'clock',
@@ -19,7 +19,7 @@ describe('what a map check run says', () => {
   it('leads with what is new and carries what was not compared', () => {
     expect(selectMapCheckOutcome(run())).toEqual({
       kind: 'somethingNew', compared: 84, newConcepts: 2, newFindings: 3, foundConcepts: 55, totalFindings: 63, newKnown: true,
-      notes: { notDated: 3, noCode: false, tooMany: false, otherBranch: 'main' },
+      notes: { notDated: 3, partlyListed: true, noCode: false, tooMany: false, otherBranch: 'main' },
     });
   });
 
@@ -29,15 +29,14 @@ describe('what a map check run says', () => {
     expect(withCounts({ totalFindings: 6_000, newFindings: 0, tooMany: true, foundConcepts: null })).toMatchObject({ kind: 'nothingNew', foundConcepts: null, notes: { tooMany: true } });
   });
 
-  it('never says nothing was found when no concept could be compared, unless the map has none', () => {
-    expect(withCounts({ compared: 0, notDated: 87, totalFindings: 0, newFindings: 0 })).toMatchObject({ kind: 'nothingCompared', notes: { notDated: 87 } });
+  it('says a folder without a concept holds nothing to recheck', () => {
     expect(withCounts({ concepts: 0, compared: 0, notDated: 0, totalFindings: 0, newFindings: 0 })).toMatchObject({ kind: 'nothingFound', compared: 0 });
   });
 
   it('names each end that does not count', () => {
     const ended = (end: MapCheckRun['end']) => selectMapCheckOutcome(run({ end, outcome: 'notChecked', counts: null, detail: 'fatal' }));
-    expect((['noGit', 'stopped', 'overTime', 'failedFolder'] as const).map((end) => ended(end))).toEqual(
-      [{ kind: 'noGit' }, { kind: 'stopped' }, { kind: 'overTime' }, { kind: 'failedFolder' }]);
+    expect((['nothingCompared', 'noGit', 'stopped', 'overTime', 'failedFolder'] as const).map((end) => ended(end))).toEqual(
+      [{ kind: 'nothingCompared' }, { kind: 'noGit' }, { kind: 'stopped' }, { kind: 'overTime' }, { kind: 'failedFolder' }]);
     expect(ended('failedGit')).toEqual({ kind: 'failedGit', detail: 'fatal' });
     expect(ended('failedRecord')).toEqual({ kind: 'failedRecord', file: '.ontology-atlas/map-check-result.json' });
   });

@@ -7,8 +7,8 @@ import { type MapCheckSchedule, type ScheduleRecord, isOntologyRoundKind, isRoun
 
 export const TICK_MS = 60_000;
 const ASLEEP_AFTER_MS = 3 * TICK_MS;
-/** A map check due this long starts on a busy computer too, so a Mac that is never idle is still checked. */
-const MAP_CHECK_WAITS_AT_MOST_MS = 24 * 60 * TICK_MS;
+/** A map check due this long no longer waits for the load, so a computer that is never idle is still checked. */
+const LONG_OVERDUE_MS = 24 * 60 * TICK_MS;
 
 export interface TickInput {
   rounds: readonly ScheduleRecord[];
@@ -20,8 +20,8 @@ export interface TickInput {
   /** `enabled` can arrive with a clone; a round this Mac never allowed is never due here. */
   allowedHere: (round: ScheduleRecord) => boolean;
   ready?: (round: ScheduleRecord) => boolean;
-  /** Whether this computer has room for a map check now; no other kind waits for it. */
-  computerFree?: boolean;
+  /** Whether this computer has room for that map check now; no other kind waits for it. */
+  hasRoom?: (check: MapCheckSchedule) => boolean;
   asleepAfterMs?: number;
 }
 
@@ -30,11 +30,11 @@ export interface TickPlan {
   asleep: { from: Date; to: Date } | null;
   /** Rounds to run now, in order. Empty while a pass is running. */
   due: ScheduleRecord[];
-  /** Due map checks held back by a busy computer: still due, and holding no turn. */
+  /** Due map checks held back until this computer has room: still due, and holding no turn. */
   waiting: MapCheckSchedule[];
 }
 
-export function planTick({ rounds, now, lastTickAt, running, allowedHere, ready = () => true, computerFree = true, asleepAfterMs = ASLEEP_AFTER_MS }: TickInput): TickPlan {
+export function planTick({ rounds, now, lastTickAt, running, allowedHere, ready = () => true, hasRoom = () => true, asleepAfterMs = ASLEEP_AFTER_MS }: TickInput): TickPlan {
   // A folder with no automation has nothing a sleep could have held back, so no gap is recorded in it.
   const asleep =
     rounds.length > 0 && lastTickAt && now.getTime() - lastTickAt.getTime() > asleepAfterMs
@@ -42,7 +42,7 @@ export function planTick({ rounds, now, lastTickAt, running, allowedHere, ready 
       : null;
   if (running) return { asleep, due: [], waiting: [] };
   const runnable = rounds.filter((round) => isRoundDue(round, now) && allowedHere(round) && ready(round));
-  const waiting = computerFree ? [] : runnable.filter((round): round is MapCheckSchedule => yieldsToBusyComputer(round, now));
+  const waiting = runnable.filter((round): round is MapCheckSchedule => round.kind === 'mapCheck' && !hasRoom(round));
   const held = new Set<ScheduleRecord>(waiting);
   const due = runnable
     .filter((round) => !held.has(round))
@@ -50,12 +50,12 @@ export function planTick({ rounds, now, lastTickAt, running, allowedHere, ready 
   return { asleep, due, waiting };
 }
 
-/** Whether a due schedule waits while the computer is busy: a map check, until it has been due a day. */
-export function yieldsToBusyComputer(round: ScheduleRecord, now: Date): boolean {
-  return round.kind === 'mapCheck' && isRoundDue(round, now) && now.getTime() - Date.parse(round.nextDueAt) < MAP_CHECK_WAITS_AT_MOST_MS;
+/** Whether a due map check has waited so long that only the app's own first minutes and memory still hold it. */
+export function isLongOverdue(check: MapCheckSchedule, now: Date): boolean {
+  return now.getTime() - Date.parse(check.nextDueAt) >= LONG_OVERDUE_MS;
 }
 
-/** The map check goes first, while the answer that the computer is free is fresh. */
+/** The map check goes first, while the answer that there is room for it is fresh. */
 function kindRank(round: ScheduleRecord): number {
   if (round.kind === 'mapCheck') return -1;
   if (round.kind === 'consistency') return 0;

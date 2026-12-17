@@ -2,14 +2,15 @@ import type { MapCheckRule } from '@/shared/lib/automations/tauri-map-check';
 
 /** A map check's line in `rounds-ledger.jsonl`. An older build knows neither outcome and skips it. */
 
-export type MapCheckEnd = 'checked' | 'noGit' | 'stopped' | 'overTime' | 'failedFolder' | 'failedGit' | 'failedRecord';
+export type MapCheckEnd = 'checked' | 'nothingCompared' | 'noGit' | 'stopped' | 'overTime' | 'failedFolder' | 'failedGit' | 'failedRecord';
 
-const ENDS: readonly MapCheckEnd[] = ['checked', 'noGit', 'stopped', 'overTime', 'failedFolder', 'failedGit', 'failedRecord'];
+const ENDS: readonly MapCheckEnd[] = ['checked', 'nothingCompared', 'noGit', 'stopped', 'overTime', 'failedFolder', 'failedGit', 'failedRecord'];
 
 export interface MapCheckCounts {
   concepts: number;
   compared: number;
   notDated: number;
+  partlyListed: boolean;
   hasCode: boolean;
   totalFindings: number;
   newFindings: number;
@@ -89,6 +90,7 @@ function readCounts(value: unknown): MapCheckCounts | null {
     concepts: count(item.concepts),
     compared: count(item.compared),
     notDated: count(item.notDated),
+    partlyListed: item.partlyListed === true,
     hasCode: item.hasCode === true,
     totalFindings: count(item.totalFindings),
     newFindings: count(item.newFindings),

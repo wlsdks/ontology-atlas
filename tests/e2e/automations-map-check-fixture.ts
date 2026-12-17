@@ -26,12 +26,12 @@ export const REFUND: MapCheckFinding = { conceptId: "capabilities/refund", rule:
 export const BILLING: MapCheckFinding = { conceptId: "domains/billing", rule: "descriptionBehind", path: "", date: "2026-11-20T09:00:00.000Z", daysBehind: 19 };
 
 export function checkResult(findings: MapCheckFinding[], change: Partial<MapCheckResult> = {}): MapCheckResult {
-  return { outcome: "checked", branch: "main", concepts: 84, compared: 84, notDated: 0, hasCode: true, findings, totalFindings: findings.length, wallMs: 2_000, cpuMs: 6_000, ...change };
+  return { outcome: "checked", branch: "main", concepts: 84, compared: 84, notDated: 0, leftOut: [], partlyListed: false, hasCode: true, findings, totalFindings: findings.length, wallMs: 2_000, cpuMs: 6_000, ...change };
 }
 
 export function finishedCheck(findings: MapCheckFinding[], newPaths: readonly string[] = [], change: Partial<FinishedMapCheck> = {}): FinishedMapCheck {
   const kept: KeptMapCheckFinding[] = findings.map((finding) => ({ ...finding, isNew: newPaths.includes(finding.path) }));
-  return { v: 1, id: "seeded", endedAt: "2026-12-16T18:00:02.000Z", branch: "main", otherBranch: null, concepts: 84, compared: 84, notDated: 0, hasCode: true,
+  return { v: 1, id: "seeded", endedAt: "2026-12-16T18:00:02.000Z", branch: "main", otherBranch: null, concepts: 84, compared: 84, notDated: 0, leftOut: [], partlyListed: false, hasCode: true,
     totalFindings: kept.length, tooMany: false, newKnown: true, findings: kept, ...change };
 }
 
