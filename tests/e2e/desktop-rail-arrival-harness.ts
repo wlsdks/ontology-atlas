@@ -189,7 +189,7 @@ export const NAME_SEARCHES: readonly string[] = NAME_SEARCH_COMMANDS.map((comman
 export type LayoutRefusalCode = "cancelled" | "layout-malformed" | "layout-failed";
 
 /** When one path last changed, as the native `git_paths_last_change` walk answers it. */
-type ReadSourceText = (request: SourceTextRequest) => Promise<SourceTextAnswer>;
+type ReadSourceText = (request: SourceTextRequest | { command: string; lines: unknown }) => Promise<SourceTextAnswer>;
 
 export interface StubPathChange {
   exists: boolean;
@@ -1023,6 +1023,10 @@ export async function installDesktopRailRuntime(
             return slow(null);
           case "open_vault_layout":
             return layOut(args);
+          case "widest_mapped_share":
+            return (window as unknown as { __readSourceText: ReadSourceText })
+              .__readSourceText({ command, lines: args.lines })
+              .then((answered) => ("ok" in answered ? slow(answered.ok) : Promise.reject(answered.error)));
           case "read_map_analysis_record": {
             if (!target) return gone();
             // The one fixed file Rust reads (`map_analysis_record::RECORD_PATH`); the page names no path.

@@ -14,10 +14,10 @@ interface MapLegendRowProps {
   /** Reports whether the coverage fact stands on the row; hidden, the folder popover carries it. */
   onCoverageShownChange?: (shown: boolean) => void;
   /**
-   * The map that writes the keys has not mounted yet: the legend keeps its place unseen, so it
-   * first shows with its keys rather than widening for them a moment later.
+   * The map that writes the keys has not mounted yet, or the fact's share is still asked for: the
+   * legend keeps its place unseen, so it first shows whole rather than widening a moment later.
    */
-  keysPending?: boolean;
+  pending?: boolean;
   className?: string;
 }
 
@@ -43,7 +43,7 @@ function keysOnOneLinePx(slot: HTMLElement): number {
  * the coverage fact stands whole on the legend's line or is not drawn at all, never clipped. The
  * fact leads, so keys that arrive with the map's evidence join at the end and move nothing.
  */
-export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChange, keysPending = false, className }: MapLegendRowProps) {
+export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChange, pending = false, className }: MapLegendRowProps) {
   const rowRef = useRef<HTMLDivElement | null>(null);
   const legendRef = useRef<HTMLDivElement | null>(null);
   const slotRef = useRef<HTMLDivElement | null>(null);
@@ -110,9 +110,9 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
           "md:has-[[data-legend-key]]:flex",
           coverageShown && "md:flex",
           // Shown whole, once: the fact and the keys fade in together.
-          keysPending ? "invisible" : "map-overlay-in",
+          pending ? "invisible" : "map-overlay-in",
         )}
-        aria-hidden={keysPending || undefined}
+        aria-hidden={pending || undefined}
       >
         {hasCoverage ? (
           <div

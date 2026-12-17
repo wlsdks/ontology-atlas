@@ -14,6 +14,8 @@ domain = "connected-source"
 [dependencies]
 answer-format = { path = "../answer-format" }
 confined-files = { path = "../confined-files" }
+# The one share of abilities on the map; every program that links this crate links it already.
+map-analysis-record = { path = "../map-analysis-record" }
 repository-survey = { path = "../repository-survey" }
 source-reads = { path = "../source-reads" }
 source-scan = { path = "../source-scan" }

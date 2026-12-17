@@ -237,6 +237,7 @@ fn serve_answers_the_map_analysis_record_with_the_state_the_app_reads() {
             "sourceCommit": null,
             "sourceDirty": null,
             "abilities": { "total": 40, "offMap": 15 },
+            "share": { "mapped": 25, "total": 40, "percent": 63 },
             "areas": null,
             "concepts": { "added": 3, "changed": 1, "removed": 0 },
             "sessions": 1

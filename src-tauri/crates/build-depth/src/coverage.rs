@@ -5,6 +5,7 @@
 //! every answer was about 7,000 tokens a call.
 
 use confined_files::SourceFiles;
+use map_analysis_record::{MapAnalysisShare, MappedShare};
 use repository_survey::{AbilityRow, Survey};
 use serde::Serialize;
 use source_reads::ReadsUnder;
@@ -224,20 +225,13 @@ impl Coverage {
     }
 }
 
-/// The share of surveyed abilities on the map in whole percent, never 100 while any is
-/// uncovered; `None` without abilities.
+/// The share of surveyed abilities on the map in whole percent; `None` without abilities.
 fn mapped_percent(abilities: usize, uncovered: usize) -> Option<u8> {
-    if abilities == 0 {
-        return None;
-    }
-    let mapped = abilities - uncovered;
-    let percent = (200 * mapped + abilities) / (2 * abilities);
-    let percent = if uncovered > 0 {
-        percent.min(99)
-    } else {
-        percent
-    };
-    u8::try_from(percent).ok()
+    MappedShare::of(MapAnalysisShare {
+        total: abilities as u64,
+        off_map: uncovered as u64,
+    })
+    .map(|share| share.percent)
 }
 
 fn map_next(coverage: &AreaCoverage<'_>) -> Vec<MapNext> {

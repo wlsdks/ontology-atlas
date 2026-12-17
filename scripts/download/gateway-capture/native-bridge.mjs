@@ -5,6 +5,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 
 import { askLayoutProgram } from "../../design/look/layout-program.mjs";
 import { answerProjectSource } from "../../design/look/project-source-program.mjs";
+import { askServeProgram } from "../../design/look/source-text-program.mjs";
 import { ATLAS_REPOSITORY, MTIME, sha256 } from "./capture-context.mjs";
 import * as files from "./fake-filesystem.mjs";
 import {
@@ -103,6 +104,11 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         });
       case "read_map_analysis_record":
         return { kind: "absent" };
+      case "widest_mapped_share": {
+        const answered = await askServeProgram({ command, lines: input.lines });
+        if ("error" in answered) throw new Error(answered.error);
+        return answered.ok;
+      }
       case "git_diff":
         return {
           count: 0,

@@ -171,6 +171,7 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
   { file: 'agent_attention.rs', fn: 'attention_notify', because: 'hands one notification to the system without waiting for it to show' },
   { file: 'agent_attention.rs', fn: 'attention_request', because: 'asks the window for attention, which the main thread serves' },
   { file: 'agent_attention.rs', fn: 'attention_window_focused', because: 'reads the window focus, which the main thread serves' },
+  { file: 'vault/map_analysis_record.rs', fn: 'widest_mapped_share', because: 'divides the few counts it is given' },
   { file: 'library/dropped.rs', fn: 'arm_source_drop', because: 'sets one flag' },
   { file: 'library/running_imports.rs', fn: 'stop_source_import', because: 'sets the stop flag of a running import' },
   { file: 'llm/agent_turn/command.rs', fn: 'agent_turn_gate', because: 'stores the answer of the tool call a turn waits on and wakes it' },

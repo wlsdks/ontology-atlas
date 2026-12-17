@@ -11,6 +11,7 @@
 //! {"command":"read_source_outline","relativePath":…,"mtimeMs":…,"bytes":…}
 //! {"command":"search_source_units","relativePath":…,"mtimeMs":…,"bytes":…,"needle":"fees"}
 //! {"command":"read_map_analysis_record","bytes":…}
+//! {"command":"widest_mapped_share","lines":[{"total":40,"offMap":15},null]}
 //! {"command":"read_project_source","files":{"shop.md":"LS0t…"},"projectSlug":"shop","scope":…,"inspection":…}
 //! ```
 //!
@@ -32,6 +33,7 @@ use std::io::{self, BufRead, Write};
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use map_analysis_record::{widest_share, MapAnalysisShare};
 use raw_source_text::{read_source_outline, read_source_passage, read_whole_source};
 use serde::{Deserialize, Serialize};
 
@@ -71,6 +73,10 @@ enum Request {
     },
     #[serde(rename = "read_map_analysis_record")]
     MapAnalysisRecord { bytes: String },
+    #[serde(rename = "widest_mapped_share")]
+    WidestMappedShare {
+        lines: Vec<Option<MapAnalysisShare>>,
+    },
     #[serde(rename = "open_vault_snapshot")]
     Snapshot { bytes: String, base: Option<u32> },
     #[serde(rename = "open_vault_search")]
@@ -133,6 +139,9 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots) -> serde_json::Result
         Ok(Request::Outline(file)) => answer_read(&file, read_source_outline),
         Ok(Request::SourceSearch { file, needle }) => answer_search(&file, &needle),
         Ok(Request::MapAnalysisRecord { bytes }) => answer_map_analysis_record(&bytes),
+        Ok(Request::WidestMappedShare { lines }) => {
+            serde_json::to_vec(&Answer::Ok(widest_share(&lines)))
+        }
         Ok(Request::Snapshot { bytes, base }) => match STANDARD.decode(bytes) {
             Ok(body) => answered(snapshots.hold(&body, base)),
             Err(error) => malformed(&error),

@@ -110,7 +110,7 @@
     {"path":"src/shared/lib/vault-document/containment-keys.ts","slice":4,"verdict":"duplicate","deleted":false},
     {"path":"src/shared/lib/vault-document/line-cite.ts","slice":4,"verdict":"duplicate","deleted":false},
     {"path":"src/shared/lib/vault-document/map-analysis-record.ts","slice":4,"verdict":"duplicate","deleted":true},
-    {"path":"src/shared/lib/vault-document/mapping-share.ts","slice":4,"verdict":"duplicate","deleted":false},
+    {"path":"src/shared/lib/vault-document/mapping-share.ts","slice":4,"verdict":"duplicate","deleted":true},
     {"path":"src/shared/lib/vault-document/meaning-findings.ts","slice":4,"verdict":"duplicate","deleted":false},
     {"path":"src/shared/lib/vault-document/not-mapped-areas.ts","slice":4,"verdict":"duplicate","deleted":false},
     {"path":"src/shared/lib/vault-document/replace-vault-body.ts","slice":4,"verdict":"duplicate","deleted":false},

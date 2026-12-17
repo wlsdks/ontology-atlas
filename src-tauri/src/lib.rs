@@ -438,6 +438,7 @@ pub fn run() {
             vault::recorded_unknowns::recorded_unknowns,
             vault::recorded_unknowns::recorded_unknown_counts,
             vault::map_analysis_record::read_map_analysis_record,
+            vault::map_analysis_record::widest_mapped_share,
             organization::organization_overview,
             organization::organization_meeting_brief,
             organization::organization_chart,

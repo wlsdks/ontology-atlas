@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { workRuns } from "@/features/work-run";
 
+import { mappingFiguresOf } from "../../../tests/helpers/mapped-share-program";
+
 import { AppShell } from "./AppShell";
 
 const shellMocks = vi.hoisted(() => ({
@@ -96,11 +98,11 @@ beforeEach(() => {
 describe("a mapping run on the rail", () => {
   /** The driver keys a run by the open folder's root path; the rail must find it by the same. */
   const ROOT = "/Users/probe/Ontology Atlas/launch";
-  const figures = (uncovered: number) => ({ abilitiesUncovered: uncovered, abilitiesTotal: 120 });
 
   afterEach(() => act(() => workRuns.reset()));
 
-  it("rings the map tile with the share on the map, never the Library tile, and marks a wait there", () => {
+  it("rings the map tile with the share on the map, never the Library tile, and marks a wait there", async () => {
+    const figures = await mappingFiguresOf(120);
     shellMocks.folder = "local:launch#1";
     shellMocks.vault.handle = { name: "launch", rootPath: ROOT };
     workRuns.enterFolderRoot(ROOT);

@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import ko from '../../../../messages/ko.json';
+import { mappingFiguresOf } from '../../../../tests/helpers/mapped-share-program';
 import { subscribeAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
-import type { MappingFigures } from '../model/mapping-run';
 import { seatRuns } from '../model/use-work-run';
 import { workRuns } from '../model/work-run-store';
 import { WorkRunsDialog } from './WorkRunsDialog';
@@ -24,7 +24,7 @@ const FOLDER = '/Users/probe/Ontology Atlas/launch';
 const KEY = `mapping:${FOLDER}`;
 const CATALOGUES = { en, ko } as const;
 
-const figures = (uncovered: number, total = 120): MappingFigures => ({ abilitiesUncovered: uncovered, abilitiesTotal: total });
+const figures = await mappingFiguresOf(120);
 
 function plantRunning() {
   workRuns.leaveFolder('local:launch#1', 0);
