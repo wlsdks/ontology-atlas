@@ -11,7 +11,8 @@ use tauri::ipc::Channel;
 
 use crate::harness_source::{authorized_source_root, list_directory, path_exists, read_text};
 
-#[cfg(test)]
+// Windows refuses every harness read (`harness-unsupported-platform`), so the scan is tested on Unix.
+#[cfg(all(test, unix))]
 mod tests;
 
 /// The repository a binding names, resolved once for the scan.

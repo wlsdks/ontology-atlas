@@ -27,8 +27,9 @@ fn folders() -> Folders {
     )
     .unwrap();
     fs::write(code.join("src/pay.ts"), "export {};\n").unwrap();
+    // The spelling the app stores: on Windows, without the `\\?\` prefix `fs::canonicalize` adds.
     let text = |path: &Path| {
-        fs::canonicalize(path)
+        confined_files::real_path(path)
             .unwrap()
             .to_string_lossy()
             .into_owned()
