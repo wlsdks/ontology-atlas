@@ -45,6 +45,7 @@ members = [
   "crates/map-layout",
   "crates/site-data",
   "crates/worktree-conflicts",
+  "crates/folder-views",
 ]
 
 [workspace.package]

@@ -1,0 +1,36 @@
+[package]
+name = "folder-views"
+version = "0.1.0"
+description = "The lists a folder is read as: the map's index, its censuses, the documents tree, related notes, the wiki index and the Sources table, each made whole once and then changed only where a saved file changed it"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "vault"
+
+[dependencies]
+# What JavaScript calls whitespace, its order of text by UTF-16 unit and of an object's keys.
+answer-format = { path = "../answer-format" }
+# A note's frontmatter, as the folder's reader holds it.
+vault-document = { path = "../vault-document" }
+# A wiki page's title is shown and ordered composed (NFC); the same pin as the other crates.
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+
+[dev-dependencies]
+# Collators with every language's tables, for the recorded orders and the timings; tests and examples
+# only, so nothing that ships carries them. Unicode-3.0, the same release as `icu_collator`.
+icu_collator = { version = "=2.4.1", default-features = false, features = ["compiled_data"] }
+icu_locale_core = { version = "=2.4.0", default-features = false }
+# `compiled_data` lets a collator own its tables; `sync` keeps those shareable, as `answer-format`'s
+# static collator needs.
+icu_provider = { version = "=2.4.0", default-features = false, features = ["sync"] }
+# The recorded answers are gzipped JSON; MIT OR Apache-2.0, already in the lock.
+flate2 = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+
+[lints]
+workspace = true
