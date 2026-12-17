@@ -64,6 +64,18 @@ function sameDocumentPaths(a: readonly VaultDoc[], b: readonly VaultDoc[]): bool
   return true;
 }
 
+const NO_HANDLES: ReadonlyMap<string, FileSystemFileHandle> = new Map();
+
+/** The document handles of `held` by path, for the next state to keep; dropped once that is made. */
+function handlesByPath(held: HeldFolderState): ReadonlyMap<string, FileSystemFileHandle> {
+  const byPath = new Map<string, FileSystemFileHandle>();
+  for (const doc of held.manifest.docs) {
+    const handle = held.fileHandles.get(doc.slug);
+    if (handle) byPath.set(doc.path, handle);
+  }
+  return byPath;
+}
+
 /** Made outside the open's methods, so the channel's function shares no scope that holds the open. */
 function forwarderOf(relay: { to: ((message: FolderMessage) => void) | null }): (message: FolderMessage) => void {
   return (message) => relay.to?.(message);
@@ -77,8 +89,9 @@ function forwarderOf(relay: { to: ((message: FolderMessage) => void) | null }): 
 export class HeldOpen {
   private readonly stream: FolderStream;
   private readonly memory = createMirrorMemory();
-  private readonly handles = new Map<string, FileSystemFileHandle>();
   private latest: HeldFolderState | null = null;
+  /** The last state made, of a read still arriving too: the handles the next one keeps. */
+  private shown: HeldFolderState | null = null;
   /** The first read's state, made from its whole rows before `ready` named them. */
   private made: HeldFolderState | null = null;
   private waiting: Array<() => void> = [];
@@ -144,26 +157,27 @@ export class HeldOpen {
   close(): void {
     this.relay.to = null;
     this.made = null;
+    this.shown = null;
     this.stream.close();
     const waiting = this.waiting;
     this.waiting = [];
     for (const resolve of waiting) resolve();
   }
 
-  private handleAt(path: string): FileSystemFileHandle | null {
-    let handle = this.handles.get(path);
-    if (!handle) {
-      const made = this.source.fileAt(path);
-      if (!made) return null;
-      this.handles.set(path, (handle = made));
-    }
-    return handle;
-  }
-
-  private handlesOf<Item>(items: readonly Item[], pathOf: (item: Item) => string, keyOf: (item: Item) => string) {
+  /**
+   * A handle per item, kept from the last state shown where its path is the same, so a save started
+   * from one keeps the version it read across revisions. Nothing else holds a handle.
+   */
+  private handlesOf<Item>(
+    items: readonly Item[],
+    pathOf: (item: Item) => string,
+    keyOf: (item: Item) => string,
+    kept: ReadonlyMap<string, FileSystemFileHandle>,
+  ) {
     const map = new Map<string, FileSystemFileHandle>();
     for (const item of items) {
-      const handle = this.handleAt(pathOf(item));
+      const path = pathOf(item);
+      const handle = kept.get(path) ?? this.source.fileAt(path);
       if (handle) map.set(keyOf(item), handle);
     }
     return map;
@@ -173,26 +187,27 @@ export class HeldOpen {
   private named(held: HeldFolderState, identity: OpenVaultIdentity): HeldFolderState {
     const named = { ...held, identity };
     heldByManifest.set(named.manifest, named);
+    this.shown = named;
     return named;
   }
 
   private stateOf(lists: HeldLists, identity: OpenVaultIdentity | null): HeldFolderState {
-    const before = this.memory.previous;
     const mirror = mirrorOf(lists, this.source.name, this.memory);
     const previous = this.latest;
+    const shown = this.shown;
     const docs = mirror.manifest.docs;
     const fileHandles =
-      previous && before && sameDocumentPaths(previous.manifest.docs, docs)
-        ? previous.fileHandles
-        : this.handlesOf(docs, (doc) => doc.path, (doc) => doc.slug);
+      shown && sameDocumentPaths(shown.manifest.docs, docs)
+        ? shown.fileHandles
+        : this.handlesOf(docs, (doc) => doc.path, (doc) => doc.slug, shown ? handlesByPath(shown) : NO_HANDLES);
     const imageHandles =
-      previous && previous.lists.images === lists.images
-        ? previous.imageHandles
-        : this.handlesOf(lists.images, (path) => path, (path) => path);
+      shown && shown.lists.images === lists.images
+        ? shown.imageHandles
+        : this.handlesOf(lists.images, (path) => path, (path) => path, shown?.imageHandles ?? NO_HANDLES);
     const sourceHandles =
-      previous && previous.lists.sources === lists.sources
-        ? previous.sourceHandles
-        : this.handlesOf(lists.sources, (source) => source.path, (source) => source.path);
+      shown && shown.lists.sources === lists.sources
+        ? shown.sourceHandles
+        : this.handlesOf(lists.sources, (source) => source.path, (source) => source.path, shown?.sourceHandles ?? NO_HANDLES);
     // A revision that changed no document still gets its own manifest, so a screen keyed by it
     // reads the new identity.
     const manifest =
@@ -201,6 +216,7 @@ export class HeldOpen {
         : mirror.manifest;
     const held: HeldFolderState = { ...mirror, manifest, identity, fileHandles, imageHandles, sourceHandles };
     heldByManifest.set(manifest, held);
+    this.shown = held;
     return held;
   }
 }

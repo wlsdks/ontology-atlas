@@ -18,7 +18,9 @@ import type { HeldLists } from './held-lists';
 /**
  * What screens read of an open folder, in today's shapes, made from the rows Rust sent: each row
  * becomes one object, kept while its row is the same object, and nothing is parsed, derived or
- * sorted here. Every list keeps Rust's order, which its searches answer in by position.
+ * sorted here. Every list keeps Rust's order, which its searches answer in by position. Where a
+ * shape is its row and one field more (a document, a note of the tree), the row is the shape, so
+ * the page holds each once.
  */
 export interface FolderMirror {
   lists: HeldLists;
@@ -30,7 +32,6 @@ export interface FolderMirror {
 type OntologyNode = VaultOntologyDerivation['nodes'][number];
 type OntologyEdge = VaultOntologyDerivation['edges'][number];
 
-const docByRow = new WeakMap<DocumentRow, VaultDoc>();
 const nodeByRow = new WeakMap<ConceptRow, OntologyNode>();
 const edgeByRow = new WeakMap<RelationRow, OntologyEdge>();
 const projectByRow = new WeakMap<FolderProjectRow, Project>();
@@ -41,9 +42,15 @@ function made<Row extends object, Shape>(cache: WeakMap<Row, Shape>, row: Row, m
   return shape;
 }
 
-/** Today's document: the row, with its time also written as ISO. */
-function docOf(row: DocumentRow): VaultDoc {
-  return { ...row, updatedAt: new Date(row.mtime).toISOString() };
+/**
+ * Today's documents: each row, with its time also written as ISO on it once. A row whose time
+ * changes is a new row (`held-lists.ts`, `withSaved`), so a date written stays true. O(rows).
+ */
+function documentsOf(rows: readonly DocumentRow[]): VaultDoc[] {
+  for (const row of rows as Array<DocumentRow & { updatedAt?: string }>) {
+    if (row.updatedAt === undefined) row.updatedAt = new Date(row.mtime).toISOString();
+  }
+  return rows as unknown as VaultDoc[];
 }
 
 function nodeOf(row: ConceptRow): OntologyNode {
@@ -95,7 +102,10 @@ function madeList<Row extends object, Shape>(
 const NODE_KIND_MISSING_WARNING =
   'vault 의 .md 어디에도 frontmatter `kind:` 가 없어 ontology 후보가 비어있습니다. 문서 상단 `---` 블록에 `kind: project` (또는 domain / capability / element / document) 추가 시 즉시 노드로 자랍니다.';
 
-/** One folder's tree, each node kept while its rows and every node below it are the same. */
+/**
+ * One folder's tree, each folder's node kept while its rows and every node below it are the same.
+ * A note's node is its row. O(tree rows); `next` holds the folders only.
+ */
 function treeOf(
   rootName: string,
   lists: ReadonlyMap<string, readonly TreeRow[]>,
@@ -104,6 +114,8 @@ function treeOf(
 ): VaultTreeNode {
   const nodeAt = (path: string, row: TreeRow | null): VaultTreeNode => {
     const rows = lists.get(path);
+    // A note, or a folder with nothing below it, is its row: no memory to keep for it.
+    if (rows === undefined && row !== null) return row;
     const children = rows?.map((child) => nodeAt(child.path, child));
     const held = previous.get(path);
     const isSame =
@@ -126,15 +138,8 @@ function treeOf(
   return nodeAt('', null);
 }
 
-function recordOf(lists: ReadonlyMap<string, readonly string[]>): Record<string, string[]> {
-  const record: Record<string, string[]> = {};
-  for (const [key, list] of lists) record[key] = list as string[];
-  return record;
-}
-
 /** What one mirror keeps to make the next from: every shape list and the tree's nodes. */
 export interface MirrorMemory {
-  docs?: MadeList<DocumentRow, VaultDoc>;
   nodes?: MadeList<ConceptRow, OntologyNode>;
   edges?: MadeList<RelationRow, OntologyEdge>;
   projects?: MadeList<FolderProjectRow, Project>;
@@ -152,7 +157,6 @@ export function createMirrorMemory(): MirrorMemory {
  */
 export function mirrorOf(lists: HeldLists, rootName: string, memory: MirrorMemory): FolderMirror {
   const before = memory.previous;
-  memory.docs = madeList(memory.docs, lists.documents, docByRow, docOf);
   memory.nodes = madeList(memory.nodes, lists.concepts, nodeByRow, nodeOf);
   memory.edges = madeList(memory.edges, lists.relations, edgeByRow, edgeOf);
   memory.projects = madeList(memory.projects, lists.projects, projectByRow, projectOfRow);
@@ -184,11 +188,10 @@ export function mirrorOf(lists: HeldLists, rootName: string, memory: MirrorMemor
         ...(walk.walkTruncated ? { walkTruncated: true } : {}),
         ...(walk.prunedDirs.length ? { prunedDirs: walk.prunedDirs } : {}),
         ...(walk.skippedNoteDirs.length ? { skippedNoteDirs: walk.skippedNoteDirs } : {}),
-        docs: memory.docs.shapes as VaultDoc[],
+        docs: documentsOf(lists.documents),
         ...(lists.sources.length ? { sources: lists.sources as VaultManifest['sources'] } : {}),
-        backlinkSources:
-          before && before.lists.backlinks === lists.backlinks ? before.manifest.backlinkSources : recordOf(lists.backlinks),
-        tags: before && before.lists.tags === lists.tags ? before.manifest.tags : recordOf(lists.tags),
+        backlinkSources: lists.backlinks as Record<string, string[]>,
+        tags: lists.tags as Record<string, string[]>,
         tree,
       };
 
