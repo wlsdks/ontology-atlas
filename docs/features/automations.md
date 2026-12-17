@@ -122,6 +122,13 @@ go back, a time the clock shows twice runs both times, so an hourly schedule run
 schedule whose time passed while it was paused runs it at the next boundary, not as a
 catch-up. A round paused or removed while it waited behind another pass does not run.
 
+Every running schedule, the map check included, stops when it is paused or removed, when its
+permission on this Mac is taken back, and when its folder is left. Its history line says stopped, in
+its own folder; a run stopped by leaving the folder stays due there and runs when the folder is next
+open, and the next folder's schedules start as soon as the turn is free. `rounds.json`, the map
+check's schedule and the run history are each written over the version they were read from, so two
+copies of the app on one folder keep each other's changes.
+
 An ontology check stays read-only: it may inspect evidence and propose changes, never write
 concepts, relations, files, or meaning receipts. An Atlas write the agent asks for during a
 pass is refused at once and named in the run's tool activity.
@@ -200,12 +207,15 @@ on this chain. It saves outside a Git repository too; its row then says nothing 
 Its row reads the outcome in one word with the time, and a full-width strip always open under the row
 says the whole result, so a state changes the words and never the row's height or place: not run yet,
 waiting for a busy computer, checking, how many concepts were compared with what is new and what this
-check found in all, then one sentence for each thing left out (concepts Git could not date, a folder
-with no code, more than 5,000 findings, another branch). A run that was stopped, ran over five
-minutes, had no Git, or could not read the folder, ask Git or save its result says which, and never
-that nothing is due. When the result before it cannot be compared with, the sentence says Atlas
-cannot say which findings are new. The numbers are the check's own, named as "this check": To recheck
-also counts what a person raised and what changed since. **Open Changes** shows once a check found
+check found in all, then one sentence for each thing left out (concepts that could not be compared,
+folders that were not read, a folder with no code, more than 5,000 findings, another branch). A
+run that was stopped, ran over five minutes, could compare no concept, had no Git, or could not read
+the folder, ask Git or save its result says which, and never that nothing is due; none of these
+replaces the last finished check. A check names no concept it left out, so after one that left any
+out a finding is new only when that check found something else in the same concept or its change is
+dated after that check. When that leaves nothing to call new, or the check before could not be read,
+the sentence says Atlas cannot say which findings are new. The numbers are the check's own, named as
+"this check": To recheck also counts what a person raised and what changed since. **Open Changes** shows once a check found
 something. Stop is on the run card above the list and on the rail's card, as for every run. The runs join the lane's run history, and
 the rail's card and count appear only for a check that found something new.
 
@@ -214,6 +224,9 @@ app never meets a kind it cannot read; a file Atlas cannot read is named in one 
 and the other schedules go on. The last finished check is `.ontology-atlas/map-check-result.json`,
 replaced whole, and each run adds a line to `rounds-ledger.jsonl`. It follows the same allowance as
 every schedule above.
+
+A due check waits while the computer is busy. One due for a day no longer waits for the load, but still
+for the first two minutes after the app opens and while memory is short.
 
 ### `/automations` in an organization folder — block automations, read only
 

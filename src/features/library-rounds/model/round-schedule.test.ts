@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { MapCheckSchedule, RoundRecord } from '@/entities/library-round';
 
-import { afterPass, planTick, triggerFor } from './round-schedule';
+import { afterPass, isLongOverdue, planTick, triggerFor } from './round-schedule';
 
 function round(overrides: Partial<RoundRecord> = {}): RoundRecord {
   return {
@@ -86,7 +86,7 @@ describe('a due map check', () => {
     ...round(), id: 'm', kind: 'mapCheck', cadence: { daily: '03:00', weekdaysOnly: false }, nextDueAt: '2026-09-17T03:00:00.000Z', ...overrides,
   });
   const tickAt = (iso: string, computerFree: boolean, rounds = [check(), round({ nextDueAt: '2026-09-17T03:00:00.000Z' })]) =>
-    planTick({ rounds, now: at(iso), lastTickAt: null, running: false, allowedHere: allowedEverywhere, computerFree });
+    planTick({ rounds, now: at(iso), lastTickAt: null, running: false, allowedHere: allowedEverywhere, hasRoom: () => computerFree });
 
   it('waits while the computer is busy, stays due, and lets another due schedule run', () => {
     const busy = tickAt('2026-09-17T03:00:30Z', false);
@@ -97,16 +97,23 @@ describe('a due map check', () => {
     expect(free.waiting).toEqual([]);
   });
 
-  it('starts on a busy computer once it has been due for 24 hours', () => {
-    expect(tickAt('2026-09-18T02:59:59Z', false, [check()])).toMatchObject({ due: [], waiting: [{ id: 'm' }] });
-    expect(tickAt('2026-09-18T03:00:00Z', false, [check()])).toMatchObject({ due: [{ id: 'm' }], waiting: [] });
+  it('is long overdue from 24 hours on, and still waits for the room the app says there is', () => {
+    expect([isLongOverdue(check(), at('2026-09-18T02:59:59Z')), isLongOverdue(check(), at('2026-09-18T03:00:00Z'))]).toEqual([false, true]);
+    expect(tickAt('2026-09-19T03:00:00Z', false, [check()])).toMatchObject({ due: [], waiting: [{ id: 'm' }] });
+    expect(tickAt('2026-09-19T03:00:00Z', true, [check()])).toMatchObject({ due: [{ id: 'm' }], waiting: [] });
+  });
+
+  it('asks for the room of each check by itself', () => {
+    const second = check({ id: 'm2' });
+    const plan = planTick({ rounds: [check(), second], now: at('2026-09-17T03:00:30Z'), lastTickAt: null, running: false, allowedHere: allowedEverywhere, hasRoom: (schedule) => schedule.id === 'm2' });
+    expect([plan.due, plan.waiting].map((list) => list.map((item) => item.id))).toEqual([['m2'], ['m']]);
   });
 
   it('neither waits nor runs while paused, not yet due, not allowed here, or behind a running pass', () => {
     const idle = { due: [], waiting: [] };
     expect(tickAt('2026-09-17T03:00:30Z', false, [check({ enabled: false })])).toMatchObject(idle);
     expect(tickAt('2026-09-17T02:59:30Z', false, [check()])).toMatchObject(idle);
-    const input = { rounds: [check()], now: at('2026-09-17T03:00:30Z'), lastTickAt: null, computerFree: true };
+    const input = { rounds: [check()], now: at('2026-09-17T03:00:30Z'), lastTickAt: null, hasRoom: () => true };
     expect(planTick({ ...input, running: false, allowedHere: () => false })).toMatchObject(idle);
     expect(planTick({ ...input, running: true, allowedHere: allowedEverywhere })).toMatchObject(idle);
   });
