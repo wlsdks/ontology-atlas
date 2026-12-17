@@ -1,8 +1,7 @@
-//! The hex board, its route lattice and the tree against the answers the TypeScript gave before it
-//! was deleted (`view_goldens/mod.rs`). Everything a board holds is whole numbers and sums of them,
-//! so it is equal to the bit, and so is the tree at the `f32` precision it is drawn with. Only the
-//! sphere the camera orbits is an `f64`, and there the two engines' own sine and cosine show. This
-//! test runs on macOS, Windows and Linux, so equality here is also equality between them.
+//! The hex board and its route lattice against the answers the TypeScript gave before it was
+//! deleted (`view_goldens/mod.rs`). Everything a board holds is whole numbers and sums of them, so
+//! it is equal to the bit. This test runs on macOS, Windows and Linux, so equality here is also
+//! equality between them.
 #![allow(
     clippy::indexing_slicing,
     clippy::unwrap_used,
@@ -13,13 +12,9 @@
 mod view_goldens;
 
 use map_layout::hex::{lay_out_board, HexBoard, Lattice, LatticeNodeKind, TileKind};
-use map_layout::tree::{lay_out_tree, NodeKind, TreeModel};
 use view_goldens::{
     read_case, Case, ExpectedCanal, ExpectedLattice, ExpectedRegion, ExpectedTile, Record, CASES,
 };
-
-/// World units, against a tree hundreds of them tall: the last bits of an `f64` (1.2e-13 found).
-const SPHERE_TOLERANCE: f64 = 1e-9;
 
 fn never() -> bool {
     false
@@ -161,87 +156,5 @@ fn every_board_is_the_one_the_typescript_gave() {
         for at in 0..case.boards.len() {
             check_board(&case, at);
         }
-    }
-}
-
-#[test]
-fn every_tree_is_the_one_the_typescript_gave() {
-    for name in CASES {
-        let case = read_case(name);
-        let graph = case.graph();
-        let model = TreeModel::of(&graph);
-        let n = model.len();
-        let mut ints: Vec<i32> = vec![
-            n as i32,
-            model.loose_root.map_or(-1, |root| root as i32),
-            model.needs.list.len() as i32,
-        ];
-        ints.extend(
-            model
-                .concepts
-                .iter()
-                .map(|c| c.map_or(-1, |c| graph.concepts()[c].source as i32)),
-        );
-        ints.extend(model.kinds.iter().map(|kind| match kind {
-            NodeKind::Project => 0,
-            NodeKind::Domain => 1,
-            NodeKind::Capability => 2,
-            NodeKind::Element => 3,
-            NodeKind::Fork => 4,
-        }));
-        ints.extend(
-            model
-                .parent
-                .iter()
-                .enumerate()
-                .map(|(i, &p)| if i == 0 { -1 } else { p as i32 }),
-        );
-        ints.extend(model.subtree_end.iter().map(|&end| end as i32));
-        for counted in 0..3 {
-            ints.extend(model.counts.iter().map(|counts| counts[counted] as i32));
-        }
-        for column in [
-            &model.needs.start,
-            &model.needs.list,
-            &model.used_by.start,
-            &model.used_by.list,
-        ] {
-            ints.extend(column.iter().map(|&value| value as i32));
-        }
-        assert_eq!(ints, case.tree_i32, "{name}: model");
-
-        let layout = lay_out_tree(&model, &graph, &never).unwrap();
-        let mut rest = case.tree_f32.as_slice();
-        for (column, found) in [
-            ("position", layout.position.as_flattened()),
-            ("control", layout.control.as_flattened()),
-            ("width at the start", &layout.width_start),
-            ("width at the end", &layout.width_end),
-            ("bound", layout.bound.as_flattened()),
-            ("child pitch", &layout.child_pitch),
-            ("reach", &layout.reach),
-        ] {
-            let wanted = rest.split_off(..found.len()).unwrap();
-            let off: Vec<(usize, f32, f32)> = (0..found.len())
-                .filter(|&i| wanted[i].to_bits() != found[i].to_bits())
-                .map(|i| (i, wanted[i], found[i]))
-                .collect();
-            assert!(
-                off.is_empty(),
-                "{name}: {column}: {} of {} differ, first {:?}",
-                off.len(),
-                found.len(),
-                &off[..off.len().min(4)]
-            );
-        }
-        assert!(rest.is_empty());
-        let off = (layout.sphere.centre[1] - case.tree.centre[1])
-            .abs()
-            .max((layout.sphere.radius - case.tree.radius).abs());
-        assert!(
-            off <= SPHERE_TOLERANCE,
-            "{name}: sphere {:?}",
-            layout.sphere
-        );
     }
 }

@@ -1,14 +1,20 @@
-export type ConeKind = "project" | "domain" | "capability" | "element";
+/**
+ * Where Neural's cloud starts before relations pull it into shape (`coupling/coupling-cloud.ts`):
+ * height is a concept's kind and bearing follows containment, each parent's children dealt round
+ * it. Deterministic, so one folder always relaxes into the same cloud.
+ */
+export type DomeViewKind = "project" | "domain" | "capability" | "element";
 
 export const TAU = Math.PI * 2;
 
-export const CONE_HEIGHT_SCALE = 0.8;
+const SEED_HEIGHT_SCALE = 0.8;
 
-export const DOME_PLANE: Readonly<Record<ConeKind, { y: number; r: number }>> = {
-  project: { y: 148 * CONE_HEIGHT_SCALE, r: 0 },
-  domain: { y: 56 * CONE_HEIGHT_SCALE, r: 148 },
-  capability: { y: -48 * CONE_HEIGHT_SCALE, r: 192 },
-  element: { y: -150 * CONE_HEIGHT_SCALE, r: 224 },
+/** Each kind's height and ring radius in the seed, which the camera also reads. */
+export const DOME_PLANE: Readonly<Record<DomeViewKind, { y: number; r: number }>> = {
+  project: { y: 148 * SEED_HEIGHT_SCALE, r: 0 },
+  domain: { y: 56 * SEED_HEIGHT_SCALE, r: 148 },
+  capability: { y: -48 * SEED_HEIGHT_SCALE, r: 192 },
+  element: { y: -150 * SEED_HEIGHT_SCALE, r: 224 },
 };
 
 export function domeHash01(text: string): number {
@@ -20,49 +26,39 @@ export function domeHash01(text: string): number {
   return ((h >>> 0) % 100000) / 100000;
 }
 
-export interface ConeInputNode {
+export interface DomeInputNode {
   id: string;
-  kind: ConeKind;
+  kind: DomeViewKind;
   x: number;
   y: number;
   parentId: string | null;
 }
 
-export interface ConeCoord {
+export interface DomeCoord {
   px: number;
   py: number;
   pz: number;
 }
 
-export interface ConeCircle {
-  kind: ConeKind;
-  cx: number;
-  cz: number;
-  y: number;
-  r: number;
-  named?: boolean;
-}
-
-const CONE_SPACING: Readonly<Record<ConeKind, number>> = {
+const SEED_SPACING: Readonly<Record<DomeViewKind, number>> = {
   project: 0,
   domain: 0,
   capability: 24,
   element: 15,
 };
-const CONE_MIN_R: Readonly<Record<ConeKind, number>> = { project: 0, domain: 0, capability: 10, element: 6 };
-const CONE_MAX_R: Readonly<Record<ConeKind, number>> = { project: 0, domain: 0, capability: 96, element: 40 };
-const CONE_ROOM_FILL = 0.82;
-export const CONE_STAGGER_FROM = 8;
-export const CONE_STAGGER_OUT = 1.12;
-export const CONE_STAGGER_IN = 0.9;
+const SEED_MIN_R: Readonly<Record<DomeViewKind, number>> = { project: 0, domain: 0, capability: 10, element: 6 };
+const SEED_MAX_R: Readonly<Record<DomeViewKind, number>> = { project: 0, domain: 0, capability: 96, element: 40 };
+const SEED_ROOM_FILL = 0.82;
+const SEED_STAGGER_FROM = 8;
+const SEED_STAGGER_OUT = 1.12;
+const SEED_STAGGER_IN = 0.9;
 
-export function layoutCone(nodes: readonly ConeInputNode[]): { coords: Map<string, ConeCoord>; circles: ConeCircle[] } {
+export function seedDomeCoords(nodes: readonly DomeInputNode[]): Map<string, DomeCoord> {
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const coords = new Map<string, ConeCoord>();
-  const circles: ConeCircle[] = [];
-  const byIdAsc = (a: ConeInputNode, b: ConeInputNode) => (a.id < b.id ? -1 : 1);
+  const coords = new Map<string, DomeCoord>();
+  const byIdAsc = (a: DomeInputNode, b: DomeInputNode) => (a.id < b.id ? -1 : 1);
 
-  const kids = new Map<string, ConeInputNode[]>();
+  const kids = new Map<string, DomeInputNode[]>();
   for (const n of nodes) {
     if (n.parentId === null || !byId.has(n.parentId) || n.parentId === n.id) continue;
     const list = kids.get(n.parentId);
@@ -109,9 +105,8 @@ export function layoutCone(nodes: readonly ConeInputNode[]): { coords: Map<strin
     bearingOf.set(d.id, a);
     coords.set(d.id, { px: Math.cos(a) * ringR, py: DOME_PLANE.domain.y, pz: Math.sin(a) * ringR });
   });
-  if (domains.length > 0) circles.push({ kind: "domain", cx: 0, cz: 0, y: DOME_PLANE.domain.y, r: ringR });
 
-  const rest = (parent: ConeCoord, outward: number, children: readonly ConeInputNode[], r: number): void => {
+  const rest = (parent: DomeCoord, outward: number, children: readonly DomeInputNode[], r: number): void => {
     const n = children.length;
     const ordered = children.toSorted((a, b) => {
       const dw = weightOf(b.id, new Set()) - weightOf(a.id, new Set());
@@ -120,14 +115,14 @@ export function layoutCone(nodes: readonly ConeInputNode[]): { coords: Map<strin
     ordered.forEach((k, i) => {
       const slot = i === 0 ? 0 : i % 2 ? (i + 1) / 2 : -(i / 2);
       const a = outward + (slot / n) * TAU;
-      const ri = n > CONE_STAGGER_FROM ? r * (i % 2 ? CONE_STAGGER_OUT : CONE_STAGGER_IN) : r;
+      const ri = n > SEED_STAGGER_FROM ? r * (i % 2 ? SEED_STAGGER_OUT : SEED_STAGGER_IN) : r;
       coords.set(k.id, { px: parent.px + Math.cos(a) * ri, py: DOME_PLANE[k.kind].y, pz: parent.pz + Math.sin(a) * ri });
     });
   };
-  const baseRadius = (count: number, tier: ConeKind, room: number): number => {
+  const baseRadius = (count: number, tier: DomeViewKind, room: number): number => {
     if (count <= 1) return 0;
-    const cap = Math.min(CONE_MAX_R[tier], room * CONE_ROOM_FILL);
-    const wanted = Math.max(CONE_MIN_R[tier], (count * CONE_SPACING[tier]) / TAU);
+    const cap = Math.min(SEED_MAX_R[tier], room * SEED_ROOM_FILL);
+    const wanted = Math.max(SEED_MIN_R[tier], (count * SEED_SPACING[tier]) / TAU);
     return Math.max(0, Math.min(cap, wanted));
   };
 
@@ -139,8 +134,7 @@ export function layoutCone(nodes: readonly ConeInputNode[]): { coords: Map<strin
     const at = coords.get(d.id)!;
     const outward = bearingOf.get(d.id) ?? 0;
     rest(at, outward, children, r);
-    if (r > 0) circles.push({ kind: "capability", cx: at.px, cz: at.pz, y: DOME_PLANE.capability.y, r });
-    const childRoom = children.length <= 1 ? room * CONE_ROOM_FILL : r * Math.sin(Math.PI / children.length);
+    const childRoom = children.length <= 1 ? room * SEED_ROOM_FILL : r * Math.sin(Math.PI / children.length);
     for (const c of children) capRoom.set(c.id, childRoom);
   }
 
@@ -152,9 +146,8 @@ export function layoutCone(nodes: readonly ConeInputNode[]): { coords: Map<strin
     if (children.length === 0) continue;
     const parentAt = c.parentId !== null ? coords.get(c.parentId) : undefined;
     const outward = parentAt ? Math.atan2(at.pz - parentAt.pz, at.px - parentAt.px) : Math.atan2(at.pz, at.px);
-    const r = baseRadius(children.length, "element", capRoom.get(c.id) ?? CONE_MAX_R.element);
+    const r = baseRadius(children.length, "element", capRoom.get(c.id) ?? SEED_MAX_R.element);
     rest(at, outward, children, r);
-    if (r > 0) circles.push({ kind: "element", cx: at.px, cz: at.pz, y: DOME_PLANE.element.y, r });
   }
 
   for (const n of nodes) {
@@ -163,5 +156,5 @@ export function layoutCone(nodes: readonly ConeInputNode[]): { coords: Map<strin
     const r = DOME_PLANE[n.kind].r;
     coords.set(n.id, { px: Math.cos(a) * r, py: DOME_PLANE[n.kind].y, pz: Math.sin(a) * r });
   }
-  return { coords, circles };
+  return coords;
 }

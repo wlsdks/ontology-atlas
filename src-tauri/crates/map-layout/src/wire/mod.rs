@@ -1,7 +1,7 @@
 //! The bytes one layout request and its reply cross in. The app command, the layout program and
 //! every test answer through [`answer`], so they cannot disagree. Byte 0 of both names the view and
-//! the version of its format ([`View`]), bytes 1 to 4 the request number. `graph.rs` states what
-//! the hex board's and the tree's requests share, `hex.rs` and `tree.rs` the rest of each. The Flat
+//! the version of its format ([`View`]), bytes 1 to 4 the request number. `graph.rs` states the
+//! graph part of the hex board's request and the head of its reply, `hex.rs` the rest. The Flat
 //! map's is stated here; its TypeScript side is `src/shared/lib/open-vault/flat-layout-wire.ts`, and
 //! `tests/fixtures/flat-layout-wire-cases.json` holds cases both sides must read and write byte for
 //! byte.
@@ -39,7 +39,6 @@ mod graph;
 mod hex;
 mod reply;
 mod request;
-mod tree;
 
 use std::fmt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -55,21 +54,20 @@ use crate::{layout_flat_graph_unless_stopped, seeded_flat_layout};
 pub const WIRE_VERSION: u8 = 1;
 
 /// What byte 0 of a message names. A view whose format changes takes a byte no other ever had.
+/// Byte 3 named the retired 3D tree and is never given again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
     Flat,
     Hex,
-    Tree,
 }
 
 impl View {
-    pub const ALL: [View; 3] = [View::Flat, View::Hex, View::Tree];
+    pub const ALL: [View; 2] = [View::Flat, View::Hex];
 
     pub const fn tag(self) -> u8 {
         match self {
             View::Flat => WIRE_VERSION,
             View::Hex => 2,
-            View::Tree => 3,
         }
     }
 
@@ -154,13 +152,12 @@ pub fn answer(
 ) -> Result<Vec<u8>, WireError> {
     match request_bytes.first().copied().and_then(View::of) {
         Some(View::Hex) => unless_panicked(|| hex::answer(request_bytes, stopped)),
-        Some(View::Tree) => unless_panicked(|| tree::answer(request_bytes, stopped)),
         Some(View::Flat) | None => answer_flat(request_bytes, threads, stopped),
     }
 }
 
-/// A board or a tree that panics is `Failed`: neither has a simpler picture to fall back on, and
-/// the view keeps the one it has drawn.
+/// A board that panics is `Failed`: it has no simpler picture to fall back on, and the view keeps
+/// the one it has drawn.
 fn unless_panicked(
     answer: impl FnOnce() -> Result<Vec<u8>, WireError>,
 ) -> Result<Vec<u8>, WireError> {

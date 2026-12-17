@@ -9,7 +9,6 @@ import { resolveBackgroundOrigin } from "../../model/camera/background-parallax"
 import { footprintScaleFor } from "@/shared/lib/map-canvas/footprint-glyph";
 import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
 import { depthParallaxOffsetFor, ZERO_PARALLAX } from "../../model/realm/realm-depth-parallax";
-import { DOME_RING_ALPHA } from "../../model/dome-view/ink";
 import type { DomeNodeFrame } from "../../model/dome-view/runtime";
 import { DEFAULT_TIER_REVEAL, spotlightRevealsHidden } from "../../model/visibility/tier-visibility";
 import { labelZoomScale } from "../../render/labels";
@@ -23,7 +22,7 @@ type DefaultedKey = "neuralRamp" | "panelInsets" | "devicePixelRatio" | "hoverRe
   | "footprintInk" | "footprintStepColor" | "footprintNewestId" | "footprintAppear" | "trailStarInk"
   | "footprintNewestStep" | "trailLensOpenedAtMs" | "trailLensIds" | "tierReveal" | "glyphStyle"
   | "backgroundVariant" | "paintAnimatedBackground" | "expand" | "clusterBarLabels" | "domeFrame" | "domeRamp"
-  | "domeRings" | "domeRingAlpha" | "tierNameBoxes" | "domeTierRaisedKind" | "domeControlFor" | "domeLight"
+  | "domeControlFor" | "domeLight"
   | "dial";
 
 type ResolvedDefaults = { [K in DefaultedKey]-?: Exclude<FrameDrawParams[K], undefined> };
@@ -66,8 +65,7 @@ export function beginFrame(params: FrameDrawParams): FrameInputs {
     trailLensOpenedAtMs = 0, trailLensIds = null, spotlightIds, mapLensKind, spotlightRamp,
     tierReveal = DEFAULT_TIER_REVEAL, glyphStyle = "fill", backgroundVariant = "dot",
     paintAnimatedBackground = null, expand = DEFAULT_EXPAND, clusterBarLabels = null, domeFrame = null,
-    domeRamp = 0, domeRings = null, domeRingAlpha = DOME_RING_ALPHA, tierNameBoxes = null,
-    domeTierRaisedKind = null, domeControlFor = null, domeLight = null, trailLensRamp, dial = null } = params;
+    domeRamp = 0, domeControlFor = null, domeLight = null, trailLensRamp, dial = null } = params;
   const spotlightLensActive = spotlightIds !== null && spotlightRamp > 0.001 && colorFocusedNodeId === null && colorSelectedEdge === null;
   const spotlightRevealActive = spotlightLensActive && spotlightRevealsHidden(mapLensKind, spotlightIds.size);
   const pathLensActive = spotlightLensActive && mapLensKind === "path";
@@ -129,8 +127,7 @@ export function beginFrame(params: FrameDrawParams): FrameInputs {
     footprintPref, walkedEdgeKeys, walkedEdgeDirections, walkedEdgeArrivalStep, footprintInk,
     footprintStepColor, footprintNewestId, footprintAppear, trailStarInk, footprintNewestStep,
     trailLensOpenedAtMs, trailLensIds, tierReveal, glyphStyle, backgroundVariant, paintAnimatedBackground,
-    expand, clusterBarLabels, domeFrame, domeRamp, domeRings, domeRingAlpha, tierNameBoxes,
-    domeTierRaisedKind, domeControlFor, domeLight, dial,
+    expand, clusterBarLabels, domeFrame, domeRamp, domeControlFor, domeLight, dial,
     spotlightLensActive, spotlightRevealActive, pathLensActive, constellationLensActive, recentSpotlightActive, spotlightSink,
     trailLensKeepIds, trailLensActive, trailRamp, trailGlint, trailGlintLegs, isTrailKept,
     lensNodeEgoState, realmDepthOf, realmParallaxOffsetFor, domeOn, neural, domeFrameFor, nodeFrameAt,

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Bookmark, BookmarkPlus, Box, Check, Code, FileText, Hexagon, History, Map as MapIcon, Play, RefreshCcw, Square, Type, Waypoints } from 'lucide-react';
+import { Bookmark, BookmarkPlus, Check, Code, FileText, Hexagon, History, Map as MapIcon, Play, RefreshCcw, Square, Type, Waypoints } from 'lucide-react';
 import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -24,8 +24,8 @@ import type { MapLayoutView } from '@/shared/lib/map-canvas/map-layout-morph-sto
 /** Developer, then General (plain words); the values `useAudiencePlain` keeps for the open folder. */
 const WORDS_CHOICES: readonly boolean[] = [false, true];
 
-/** Every view in list order. Hex and the 3D tree are listed only while one of them is current. */
-const VIEW_ORDER: readonly MapLayoutView[] = ['flat', 'hex', '3d', 'neural'];
+/** Every view in list order. Hex is listed only while it is current. */
+const VIEW_ORDER: readonly MapLayoutView[] = ['flat', 'hex', 'neural'];
 
 /** The views the menu offers. A link (`?view=hex`) or an older stored choice still opens the others. */
 const OFFERED: ReadonlySet<MapLayoutView> = new Set(['flat', 'neural']);
@@ -41,7 +41,6 @@ function viewMenuChoices(current: MapLayoutView, kept: MapLayoutView | null): re
 const CHOICE_ICON: Record<MapLayoutView, typeof MapIcon> = {
   flat: MapIcon,
   hex: Hexagon,
-  '3d': Box,
   neural: Waypoints,
 };
 
@@ -266,8 +265,8 @@ export function View3dMenu({
     onClose(true);
     action?.();
   };
-  // Replay draws a concept's appear ramp, which only Flat and the 3D tree have.
-  const replayAvailable = value === 'flat' || value === '3d';
+  // Replay draws a concept's appear ramp, which only Flat has.
+  const replayAvailable = value === 'flat';
   const conceptSets = actions?.conceptSets;
 
   return (

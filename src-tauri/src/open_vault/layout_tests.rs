@@ -204,14 +204,12 @@ fn numbers_are_per_window_and_a_late_one_is_refused() {
     assert!(!main.is_cancelled() && !other.is_cancelled());
 }
 
-/// A hex board's or a tree's request over one project and nothing else.
-fn bare_view_request(view: View, number: u32) -> Vec<u8> {
+/// A hex board's request over one project and nothing else.
+fn bare_hex_request(number: u32) -> Vec<u8> {
     let word = |value: u32| value.to_le_bytes();
-    let mut body = [&[view.tag()][..], &word(number), &word(1), &word(1), b"p"].concat();
+    let mut body = [&[View::Hex.tag()][..], &word(number), &word(1), &word(1), b"p"].concat();
     body.extend([&word(1)[..], &word(0), &[0], &word(0)].concat());
-    if view == View::Hex {
-        body.extend([&1.35_f64.to_le_bytes()[..], &[0]].concat());
-    }
+    body.extend([&1.35_f64.to_le_bytes()[..], &[0]].concat());
     body
 }
 
@@ -221,15 +219,13 @@ fn bare_view_request(view: View, number: u32) -> Vec<u8> {
 fn each_view_is_answered_and_numbered_by_itself() {
     let vaults = OpenVaults::default();
     let flat = vaults.begin_layout("main", RequestKind::Layout, 1).unwrap();
-    for view in [View::Hex, View::Tree] {
-        let body = bare_view_request(view, 1);
-        let reply = block_on(answer_layout(&vaults, "main", &body, Instant::now())).unwrap();
-        assert_eq!(reply[..5], body[..5]);
-        assert_eq!(
-            block_on(answer_layout(&vaults, "main", &body, Instant::now())),
-            Err(OpenVaultError::Cancelled)
-        );
-    }
+    let body = bare_hex_request(1);
+    let reply = block_on(answer_layout(&vaults, "main", &body, Instant::now())).unwrap();
+    assert_eq!(reply[..5], body[..5]);
+    assert_eq!(
+        block_on(answer_layout(&vaults, "main", &body, Instant::now())),
+        Err(OpenVaultError::Cancelled)
+    );
     assert!(!flat.is_cancelled());
 }
 

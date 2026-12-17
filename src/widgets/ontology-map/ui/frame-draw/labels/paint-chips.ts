@@ -21,7 +21,7 @@ let clusterChipHoverAnim: {
 
 export function paintClusterChips(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlpha, layer: NodeLayer): ReservedBox[] {
   const { camera, hoveredClusterId, clusterChips, reducedMotion, now, world, tokens, spotlightIds,
-    chipRevealById, expand, clusterBarLabels, focusedNodeId, tierNameBoxes, spotlightSink,
+    chipRevealById, expand, clusterBarLabels, focusedNodeId, spotlightSink,
     trailLensActive, trailRamp, domeOn, domeFrameFor } = frame;
   const { project } = focus;
   const { effectiveAlphaById } = alpha;
@@ -100,14 +100,6 @@ export function paintClusterChips(frame: FrameInputs, focus: FrameFocus, alpha: 
         hoverInk: tokens.indigoBright,
       });
     ctx.globalAlpha = 1;
-  }
-  if (domeOn && tierNameBoxes !== null) {
-    for (const box of tierNameBoxes) {
-      nodeDiscReservations.push({
-        priority: NODE_DISC_LABEL_PRIORITY,
-        bbox: { minX: box.minX, maxX: box.maxX, minY: box.minY, maxY: box.maxY },
-      });
-    }
   }
   return chipReservations;
 }

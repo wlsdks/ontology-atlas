@@ -32,13 +32,12 @@ beforeEach(() => {
 });
 
 describe("View3dMenu growth replay row", () => {
-  // Replay redraws a concept's appear ramp, which only Flat and the 3D tree draw.
-  // Each view opens from its stored choice, since Hex and the 3D tree are no longer offered.
+  // Replay redraws a concept's appear ramp, which only Flat draws.
+  // Each view opens from its stored choice, since Hex is no longer offered.
   it.each([
     ["flat", {}, true],
     ["neural", { view3d: "on", "map-arrangement": "coupling" }, false],
     ["hex", { "hex-board": "on" }, false],
-    ["3d", { view3d: "on", "map-arrangement": "strata" }, true],
   ] as const)("on %s, stored as %o, the replay row is enabled: %s", (view, stored, available) => {
     for (const [key, value] of Object.entries(stored)) window.localStorage.setItem(`atlas.appearance.${key}`, value);
     render(
@@ -170,13 +169,13 @@ describe("View3dMenu view picker", () => {
     expect(checkedIds()).toEqual(["topology-view-3d-choice-flat"]);
   });
 
-  // A Strata arrangement from an older build must still leave one row checked: 3D.
-  it("lists the 3D tree, checked, while a stored choice keeps it current", () => {
+  // A stored choice of a retired 3D view opens the flat map.
+  it("checks flat for a stored choice of a retired 3D view", () => {
     window.localStorage.setItem("atlas.appearance.view3d", "on");
     window.localStorage.setItem("atlas.appearance.map-arrangement", "strata");
     mount();
-    expect(rowIds()).toEqual(["flat", "3d", "neural"].map((view) => `topology-view-3d-choice-${view}`));
-    expect(checkedIds()).toEqual(["topology-view-3d-choice-3d"]);
+    expect(rowIds()).toEqual(["flat", "neural"].map((view) => `topology-view-3d-choice-${view}`));
+    expect(checkedIds()).toEqual(["topology-view-3d-choice-flat"]);
   });
 
   it("keeps the hex row while the menu stays open after arrowing away, and drops it on the next open", () => {
@@ -220,7 +219,7 @@ describe("View3dMenu view picker", () => {
     expect(shapeRows().map((row) => row.tabIndex)).toEqual([-1, 0]);
   });
 
-  it("checks flat by default, since 3D is opt-in", () => {
+  it("checks flat by default", () => {
     mount();
     expect(screen.getByTestId("topology-view-3d-choice-flat")).toHaveAttribute("aria-checked", "true");
   });
@@ -238,8 +237,9 @@ describe("View3dMenu view picker", () => {
     }
   });
 
-  it("turns 3D off from the same list when flat is picked", () => {
+  it("turns Neural's 3D flag off from the same list when flat is picked", () => {
     window.localStorage.setItem("atlas.appearance.view3d", "on");
+    window.localStorage.setItem("atlas.appearance.map-arrangement", "coupling");
     mount();
     fireEvent.click(screen.getByTestId("topology-view-3d-choice-flat"));
     expect(window.localStorage.getItem("atlas.appearance.view3d")).toBe("off");

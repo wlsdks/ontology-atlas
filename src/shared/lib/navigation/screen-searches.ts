@@ -37,12 +37,12 @@ export const HOME_QUERY_KEYS = {
 export const HOME_IMPACT_MODES = ["none", "upstream", "downstream", "network"] as const;
 export const HOME_PULSE_MODES = ["all", "7d", "30d"] as const;
 export const HOME_ANALYSIS_MODES = ["overview", "focus", "path", "health"] as const;
-export const HOME_MAP_VIEWS = ["hex", "3d", "neural"] as const;
+export const HOME_MAP_VIEWS = ["hex", "neural"] as const;
 /**
  * Views an older address may name, each with the view the map draws for it (`null`: the flat map). The
  * map translates them where it reads, not here, because arriving on an address must leave its bytes.
  */
-export const RETIRED_HOME_MAP_VIEWS = { strata: "3d", coupling: "neural", territories: null, structure: null } as const;
+export const RETIRED_HOME_MAP_VIEWS = { "3d": null, strata: null, coupling: "neural", territories: null, structure: null } as const;
 /** The agent's opening lines that name one node, and the whole-graph business flow. */
 export const HOME_ASK_INTENTS = ["missing-definition", "missing-domain", "missing-relations", "business-flow"] as const;
 
@@ -66,7 +66,7 @@ const homeFields = {
   [HOME_QUERY_KEYS.recent]: oneOf(["auto", "1", "7", "30"]),
   [HOME_QUERY_KEYS.constellation]: anyText,
   [HOME_QUERY_KEYS.ask]: oneOf(HOME_ASK_INTENTS),
-  [HOME_QUERY_KEYS.view]: oneOf([...HOME_MAP_VIEWS, "strata", "coupling", "territories", "structure"]),
+  [HOME_QUERY_KEYS.view]: oneOf([...HOME_MAP_VIEWS, "3d", "strata", "coupling", "territories", "structure"]),
   // The keys that draw a synthetic vault for measurement (`synth-vault.ts`); they are not part of the address a person shares.
   synth: anyText,
   synthDeps: oneOf(["1"]),

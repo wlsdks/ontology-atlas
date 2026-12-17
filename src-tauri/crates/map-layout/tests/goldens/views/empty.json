@@ -1,1 +1,1 @@
-{"nodes":[],"edges":[],"tree":{"centre":[0,0,0],"radius":0},"boards":[{"aspect":1.35,"prior":null,"expected":{"tiles":[],"regions":[],"dependencies":[],"canals":[],"bounds":[-1,1,-1,1],"reg":1,"reflowed":false,"record":{"reg":1,"seeds":[],"cells":[]},"lattice":null}}]}
+{"nodes":[],"edges":[],"boards":[{"aspect":1.35,"prior":null,"expected":{"tiles":[],"regions":[],"dependencies":[],"canals":[],"bounds":[-1,1,-1,1],"reg":1,"reflowed":false,"record":{"reg":1,"seeds":[],"cells":[]},"lattice":null}}]}

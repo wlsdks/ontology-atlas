@@ -5,7 +5,6 @@ import { nextRequestNumber } from '../request-number';
 import { requestOpenVaultLayout } from '../tauri-open-vault';
 import { numberRequest, requestKey, type EncodedRequest, type LayoutGraph } from './graph-wire';
 import { decodeHexLayoutReply, encodeHexLayoutRequest, type HexLayoutReply, type HexLayoutRequest } from './hex-layout-wire';
-import { decodeTreeLayoutReply, encodeTreeLayoutRequest, type TreeLayoutReply } from './tree-layout-wire';
 
 /** The code of a request a newer one of its view outdated: the newer one answers instead, so nothing is shown. */
 export const OUTDATED_LAYOUT = 'outdated';
@@ -80,6 +79,3 @@ function layoutsOf<Request, Reply extends { requestNumber: number }>(
 
 /** The hex board of a graph. O(request bytes) to encode and compare. */
 export const askHexLayout: (request: HexLayoutRequest) => Promise<HexLayoutReply> = layoutsOf('hex-layout', encodeHexLayoutRequest, decodeHexLayoutReply);
-
-/** The tree of a graph. O(request bytes) to encode and compare. */
-export const askTreeLayout: (graph: LayoutGraph) => Promise<TreeLayoutReply> = layoutsOf('tree-layout', encodeTreeLayoutRequest, decodeTreeLayoutReply);

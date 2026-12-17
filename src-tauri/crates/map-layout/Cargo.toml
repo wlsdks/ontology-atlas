@@ -1,7 +1,7 @@
 [package]
 name = "map-layout"
 version = "0.1.0"
-description = "The Flat map's settled positions: ForceAtlas2 per domain cluster, separation and fit passes; the organization map laid out by unit; the hex board with its route lattice; and the tree view"
+description = "The Flat map's settled positions: ForceAtlas2 per domain cluster, separation and fit passes; the organization map laid out by unit; and the hex board with its route lattice"
 edition = "2021"
 license = "MIT"
 publish = false

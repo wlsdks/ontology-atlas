@@ -27,7 +27,7 @@ function cloud(size: number, domains: number): DomeModel {
     ...(node.parentId === null ? [] : [{ sourceId: node.parentId, targetId: node.id }]),
     ...(node.kind === 'element' && i % 5 === 0 ? [{ sourceId: node.id, targetId: `c${(i * 31) % capabilities}` }] : []),
   ]);
-  return buildDomeModel(nodes, { arrangement: 'coupling', edges });
+  return buildDomeModel(nodes, edges);
 }
 
 function restFit(model: DomeModel) {

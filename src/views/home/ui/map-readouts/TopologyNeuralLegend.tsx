@@ -15,16 +15,13 @@ export function TopologyNeuralLegend({
   nodeIds,
   focused,
   indirect = false,
-  hiddenDependencies = 0,
 }: {
   evidence: MapEvidence;
   nodeIds: readonly string[];
   focused: boolean;
   indirect?: boolean;
-  hiddenDependencies?: number;
 }) {
   const t = useTranslations("topology.light3d");
-  const tTree = useTranslations("mapTree");
   const tHex = useTranslations("topology.hexBoard");
   const tDial = useTranslations("mapDial");
   const tKinds = useTranslations("kinds");
@@ -33,9 +30,9 @@ export function TopologyNeuralLegend({
   for (const id of nodeIds) if (evidence.states.get(id) === "stale") stale += 1;
   const note: Record<Exclude<MapEvidenceAvailability, "measured">, string> = {
     reading: tHex("evidenceReading"),
-    "app-only": tTree("evidenceNeedsFolder"),
+    "app-only": t("evidenceNeedsFolder"),
     unreadable: tHex("evidenceUnreadable"),
-    "no-paths": tTree("evidenceNoPaths"),
+    "no-paths": t("evidenceNoPaths"),
   };
 
   // A key that arrives fades in at the row's end; none before it moves.
@@ -82,16 +79,6 @@ export function TopologyNeuralLegend({
               </span>
             ) : null}
           </>
-        ) : null}
-        {hiddenDependencies > 0 ? (
-          <span
-            data-legend-key
-            data-testid="topology-neural-legend-hidden-dependencies"
-            data-hidden-dependencies={hiddenDependencies}
-            className={key}
-          >
-            {t("dependenciesHidden", { count: hiddenDependencies })}
-          </span>
         ) : null}
         {evidence.availability === "measured" ? null : (
           <span data-legend-key data-testid="topology-neural-legend-note" className={`${key} text-[color:var(--map-panel-text-tertiary)]`}>

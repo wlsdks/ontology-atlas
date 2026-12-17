@@ -1,4 +1,4 @@
-//! Reads the hex board's and the tree's goldens. The TypeScript that gave these answers and their
+//! Reads the hex board's goldens. The TypeScript that gave these answers and their
 //! writer, `src-tauri/crates/map-layout/tools/write-view-goldens.mjs`, are in Git history at
 //! `7c416018c6`.
 #![allow(dead_code, reason = "each test file reads the part it compares")]
@@ -13,18 +13,7 @@ pub struct Case {
     pub name: &'static str,
     nodes: Vec<(String, String)>,
     edges: Vec<(usize, usize, String)>,
-    pub tree: TreeSphere,
     pub boards: Vec<BoardCase>,
-    #[serde(skip)]
-    pub tree_i32: Vec<i32>,
-    #[serde(skip)]
-    pub tree_f32: Vec<f32>,
-}
-
-#[derive(Deserialize)]
-pub struct TreeSphere {
-    pub centre: [f64; 3],
-    pub radius: f64,
 }
 
 #[derive(Deserialize)]
@@ -154,12 +143,6 @@ impl Case {
     }
 }
 
-fn words<const N: usize, T>(bytes: &[u8], read: fn([u8; N]) -> T) -> Vec<T> {
-    let (words, rest) = bytes.as_chunks::<N>();
-    assert!(rest.is_empty());
-    words.iter().map(|&word| read(word)).collect()
-}
-
 macro_rules! cases {
     ($($name:literal),* $(,)?) => {
         pub const CASES: &[&str] = &[$($name),*];
@@ -169,8 +152,6 @@ macro_rules! cases {
                 $($name => {
                     let mut case: Case = serde_json::from_str(include_str!(concat!("../goldens/views/", $name, ".json"))).unwrap();
                     case.name = $name;
-                    case.tree_i32 = words(include_bytes!(concat!("../goldens/views/", $name, ".tree.i32")), i32::from_le_bytes);
-                    case.tree_f32 = words(include_bytes!(concat!("../goldens/views/", $name, ".tree.f32")), f32::from_le_bytes);
                     case
                 })*
                 other => panic!("no golden named {other}"),

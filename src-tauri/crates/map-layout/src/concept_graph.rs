@@ -1,5 +1,5 @@
-//! The graph the hex board and the tree are laid out from, and the one containment rule both read.
-//! Concepts are held in id order, so "by id" is index order everywhere in both layouts.
+//! The graph the hex board is laid out from, and the containment rule it reads. Concepts are held
+//! in id order, so "by id" is index order everywhere in the layout.
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -128,7 +128,6 @@ pub struct Containment {
     pub project: Option<usize>,
     pub domains: Vec<usize>,
     pub capabilities: Vec<usize>,
-    pub elements: Vec<usize>,
     /// A capability's domain, an element's capability or domain; `None` for every other concept.
     pub owner: Vec<Option<usize>>,
     /// The elements a capability or a domain owns itself.
@@ -161,9 +160,8 @@ impl Containment {
                 ConceptKind::Domain | ConceptKind::Project => None,
             })
             .collect();
-        let elements: Vec<usize> = graph.of_kind(ConceptKind::Element).collect();
         let mut own_elements = vec![Vec::new(); count];
-        for &element in &elements {
+        for element in graph.of_kind(ConceptKind::Element) {
             let owned = owner
                 .get(element)
                 .copied()
@@ -177,7 +175,6 @@ impl Containment {
             project: graph.of_kind(ConceptKind::Project).next(),
             domains: graph.of_kind(ConceptKind::Domain).collect(),
             capabilities: graph.of_kind(ConceptKind::Capability).collect(),
-            elements,
             owner,
             own_elements,
         }
@@ -233,12 +230,12 @@ mod tests {
             ],
         );
         let at = |id: &str| graph.concepts().iter().position(|c| c.id == id).unwrap();
-        let tree = Containment::read(&graph);
-        assert_eq!(tree.owner_of(at("e")), Some(at("c1")));
-        assert_eq!(tree.owner_of(at("c1")), Some(at("d")));
-        assert_eq!(tree.owner_of(at("loose")), None);
-        assert_eq!(tree.elements_of(at("c1")), [at("e")]);
-        assert!(tree.elements_of(at("c2")).is_empty());
+        let containment = Containment::read(&graph);
+        assert_eq!(containment.owner_of(at("e")), Some(at("c1")));
+        assert_eq!(containment.owner_of(at("c1")), Some(at("d")));
+        assert_eq!(containment.owner_of(at("loose")), None);
+        assert_eq!(containment.elements_of(at("c1")), [at("e")]);
+        assert!(containment.elements_of(at("c2")).is_empty());
     }
 
     #[test]

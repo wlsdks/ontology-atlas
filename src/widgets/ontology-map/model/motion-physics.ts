@@ -41,13 +41,3 @@ export function easeZoomScale(from: number, to: number, progress: number): numbe
 export function springAngularFrequency(spring: Spring): number {
   return 1 / spring.response;
 }
-
-/**
- * Apple's rubber band `(overshoot · dimension · c) / (dimension + c · |overshoot|)`: past a
- * bound the surface follows less the further it goes, so an edge reads as responsive rather
- * than a hard stop. Odd in `overshoot`, always smaller than it.
- */
-export function rubberband(overshoot: number, dimension: number, constant = 0.55): number {
-  if (overshoot === 0) return 0;
-  return (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot));
-}

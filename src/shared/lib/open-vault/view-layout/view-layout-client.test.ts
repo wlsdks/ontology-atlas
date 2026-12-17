@@ -21,6 +21,12 @@ function shop(...names: string[]): LayoutGraph {
   };
 }
 
+/** A board of `graph` in a room 1.35 wide for 1 high, keeping no earlier record. */
+const hex = (graph: LayoutGraph) => client.askHexLayout({ graph, aspect: 1.35, kept: null });
+
+/** The first tile's kind byte: the shared head (10), the re-seed flag (1), the bounds (32), the tile count (4), its concept (4). */
+const FIRST_TILE_KIND = 51;
+
 const numbers = () => requestOpenVaultLayout.mock.calls.map(([body]) => new DataView(body.buffer, body.byteOffset).getUint32(1, true));
 const codeOf = (asked: Promise<unknown>) => asked.then(() => 'answered', (error: { code?: string }) => error.code ?? error);
 
@@ -43,7 +49,7 @@ beforeEach(async () => {
   client = await import('./view-layout-client');
 });
 
-describe('the layouts of the hex board and the tree', () => {
+describe('the layouts of the hex board', () => {
   it('reads the board Rust wrote, its ids and its record', async () => {
     const graph = shop('capability:a', 'capability:나');
     const board = await client.askHexLayout({ graph, aspect: 1.35, kept: null });
@@ -63,37 +69,19 @@ describe('the layouts of the hex board and the tree', () => {
     expect(record).toEqual(kept);
   });
 
-  it('reads the tree Rust wrote, leaving out relations no layout reads', async () => {
-    const graph = shop('capability:a', 'capability:b');
-    const tree = await client.askTreeLayout({
-      ...graph,
-      relations: [
-        ...graph.relations,
-        { source: 'capability:a', target: 'capability:b', kind: 'depends', relationType: 'depends_on' },
-        { source: 'capability:b', target: 'capability:a', kind: 'depends', relationType: 'related_to' },
-        { source: 'capability:b', target: 'capability:nowhere', kind: 'depends', relationType: 'depends_on' },
-      ],
-    });
-    expect(Array.from(tree.concept)).toEqual([0, 1, 2, 3]);
-    expect(Array.from(tree.parent)).toEqual([-1, 0, 1, 1]);
-    expect([Array.from(tree.needsStart), Array.from(tree.needs)]).toEqual([[0, 0, 0, 1, 1], [3]]);
-    expect(tree.kinds).toEqual(['project', 'domain', 'capability', 'capability']);
-    expect(tree.radius).toBeGreaterThan(0);
-  });
-
-  it('numbers each view from 1, sends one request for two askings of a picture, and none once it settled', async () => {
-    const asked = [client.askTreeLayout(shop('a')), client.askTreeLayout(shop('a')), client.askHexLayout({ graph: shop('a'), aspect: 1, kept: null })];
+  it('numbers requests from 1, sends one request for two askings of a picture, and none once it settled', async () => {
+    const asked = [hex(shop('a')), hex(shop('a'))];
     const [first, second] = await Promise.all(asked);
     expect(second).toBe(first);
-    expect(await client.askTreeLayout(shop('a'))).toBe(first);
-    expect(numbers()).toEqual([1, 1]);
-    await client.askTreeLayout(shop('b'));
-    expect(numbers()).toEqual([1, 1, 2]);
+    expect(await hex(shop('a'))).toBe(first);
+    expect(numbers()).toEqual([1]);
+    await hex(shop('b'));
+    expect(numbers()).toEqual([1, 2]);
   });
 
   it('rejects an older request as outdated, whether Rust cancelled it or answered it', async () => {
     const held = holdRequests();
-    const outcomes = [client.askTreeLayout(shop('a')), client.askTreeLayout(shop('b')), client.askTreeLayout(shop('c'))].map(codeOf);
+    const outcomes = [hex(shop('a')), hex(shop('b')), hex(shop('c'))].map(codeOf);
     held[0]!.refuse('cancelled');
     held[1]!.answer();
     held[2]!.answer();
@@ -102,10 +90,10 @@ describe('the layouts of the hex board and the tree', () => {
 
   it('keeps the code of the newest request, and asks a failed picture again', async () => {
     const held = holdRequests();
-    const failed = codeOf(client.askTreeLayout(shop('a')));
+    const failed = codeOf(hex(shop('a')));
     held[0]!.refuse('cancelled');
     expect(await failed).toBe('cancelled');
-    const again = client.askTreeLayout(shop('a'));
+    const again = hex(shop('a'));
     held[1]!.answer();
     expect((await again).requestNumber).toBe(2);
   });
@@ -113,18 +101,18 @@ describe('the layouts of the hex board and the tree', () => {
   it.each([
     ['cut short', (reply: Uint8Array) => reply.slice(0, -1)],
     ['one byte too long', (reply: Uint8Array) => Uint8Array.from([...reply, 0])],
-    ['of another view', (reply: Uint8Array) => reply.with(0, 2)],
+    ['of another view', (reply: Uint8Array) => reply.with(0, 1)],
     ['to another request', (reply: Uint8Array) => reply.with(1, 9)],
-    ['with a kind the format does not name', (reply: Uint8Array) => reply.with(reply.length - 1, 5)],
+    ['with a tile kind the format does not name', (reply: Uint8Array) => reply.with(FIRST_TILE_KIND, 9)],
   ])('rejects a reply %s as malformed', async (_case, change) => {
     const held = holdRequests();
-    const asked = codeOf(client.askTreeLayout(shop('a')));
+    const asked = codeOf(hex(shop('a')));
     held[0]!.answer(change);
     expect(await asked).toBe('layout-malformed');
   });
 
   it('refuses an id UTF-8 cannot carry before anything is sent', async () => {
-    expect(await codeOf(client.askTreeLayout(shop('\ud800')))).toBe('layout-malformed');
+    expect(await codeOf(hex(shop('\ud800')))).toBe('layout-malformed');
     expect(requestOpenVaultLayout).not.toHaveBeenCalled();
   });
 });

@@ -2,7 +2,7 @@ import type { DomeNodeFrame } from "../../model/dome-view/runtime";
 import { worldToScreen } from "../camera/topology-camera-math";
 import { domeFamily } from "../frame-cache/structure";
 import type { WorldEdge } from "../world/topology-world";
-import { EMPTY_NEIGHBOR_SET, passState, lodHoverEgoReused } from "./frame-state";
+import { EMPTY_NEIGHBOR_SET } from "./frame-state";
 import { resetNodeVisualCacheFor } from "./nodes/node-visual";
 import type { FrameInputs } from "./frame-begin";
 import { lastDialFrame } from "../../dial/frame/frame";
@@ -17,7 +17,7 @@ const edgePointsScratch = {
 
 export function prepareFocus(frame: FrameInputs) {
   const { camera, viewportWidth, viewportHeight, domeControlFor, colorFocusedNodeId, focusRampById,
-    focusedNodeId, world, domeLight, hoveredNodeId, selectedEdge, colorSelectedEdge, tokens,
+    focusedNodeId, world, domeLight, selectedEdge, colorSelectedEdge, tokens,
     reducedMotion, footprintStepColor, trailLensKeepIds, domeOn, neural, domeFrameFor } = frame;
   const project = (x: number, y: number) => worldToScreen(camera, viewportWidth, viewportHeight, x, y);
   const camX = camera.x.value;
@@ -81,17 +81,6 @@ export function prepareFocus(frame: FrameInputs) {
   const litFocusId = litOn ? colorFocusedNodeId : null;
   const litFocusRamp = litFocusId !== null ? Math.min(1, Math.max(0, focusRampById.get(litFocusId) ?? 0)) : 0;
   const inLitLine = (id: string): boolean => litFocusId !== null && (id === litFocusId || domeAncestryColorNodes.has(id));
-  const lod = litOn && domeLight !== null && domeLight.lod !== null && domeLight.lod.active ? domeLight.lod : null;
-  if (lod !== null) {
-    if (passState.lodPresenceReused.length < world.nodes.length)
-      passState.lodPresenceReused = new Float32Array(world.nodes.length);
-    lodHoverEgoReused.clear();
-    if (hoveredNodeId !== null) {
-      lodHoverEgoReused.add(hoveredNodeId);
-      for (const id of world.neighborMap.get(hoveredNodeId) ?? EMPTY_NEIGHBOR_SET)
-        lodHoverEgoReused.add(id);
-    }
-  }
   const egoAllNormal = focusedNodeId === null && selectedEdge === null && trailLensKeepIds === null;
   const colorAllNormal = colorFocusedNodeId === null && colorSelectedEdge === null && trailLensKeepIds === null;
   resetNodeVisualCacheFor(tokens, reducedMotion);
@@ -125,7 +114,7 @@ export function prepareFocus(frame: FrameInputs) {
   return {
     project, camX, camY, camScale, halfW, halfH, projectEdgePoints, egoGlowRamp, neighborsOfFocusedRaw,
     parentOf, litOn, domeAncestryOn, domeAncestryEdges, neighborsOfFocused, colorNeighbors, litFocusId,
-    litFocusRamp, inLitLine, lod, egoAllNormal, colorAllNormal, traceTokensFrame, nodeShapeTokensFrame,
+    litFocusRamp, inLitLine, egoAllNormal, colorAllNormal, traceTokensFrame, nodeShapeTokensFrame,
   };
 }
 
