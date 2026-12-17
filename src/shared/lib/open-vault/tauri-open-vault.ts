@@ -28,6 +28,23 @@ import {
  */
 
 /**
+ * `onMessage`, telling Rust after each row part (`rows`, `changed`) that the page took it: Rust
+ * holds the next part while two are out, so a folder's parts never queue in the channel at once.
+ */
+function takingParts(onMessage: (message: FolderMessage) => void): (message: FolderMessage) => void {
+  return (message) => {
+    try {
+      onMessage(message);
+    } finally {
+      if (message.type === 'rows' || message.type === 'changed') {
+        // A runtime without the command sends the rest unpaced after one wait.
+        invoke('open_vault_part_taken', { openId: message.openId }).catch(() => undefined);
+      }
+    }
+  };
+}
+
+/**
  * Opens the granted folder at `rootPath` in this window, in place of the one it had, and resolves
  * with the open's identity. Rust reads the folder and sends its rows to `onMessage` in order, which
  * may hear the first of them before this resolves; then every change the folder's watcher sees.
@@ -39,7 +56,7 @@ export async function startOpenVault(
   if (!isTauri()) throw codedFailure('no-runtime');
   // Rust keeps each note's row for the next open only while the derived index is on.
   const keepRows = vaultIndexPreference.read() === 'on';
-  return invoke<OpenVaultIdentity>('open_vault_start', { rootPath, keepRows, messages: new Channel<FolderMessage>(onMessage) });
+  return invoke<OpenVaultIdentity>('open_vault_start', { rootPath, keepRows, messages: new Channel<FolderMessage>(takingParts(onMessage)) });
 }
 
 /** A file of a folder with no place on disk, sent whole: its time and its bytes as base64. */
@@ -59,7 +76,7 @@ export async function startOpenVaultOfFiles(
   onMessage: (message: FolderMessage) => void,
 ): Promise<OpenVaultIdentity> {
   if (!isTauri()) throw codedFailure('no-runtime');
-  return invoke<OpenVaultIdentity>('open_vault_start', { files, messages: new Channel<FolderMessage>(onMessage) });
+  return invoke<OpenVaultIdentity>('open_vault_start', { files, messages: new Channel<FolderMessage>(takingParts(onMessage)) });
 }
 
 /** Asks Rust to send the open folder again under a new revision: the page missed a message. */

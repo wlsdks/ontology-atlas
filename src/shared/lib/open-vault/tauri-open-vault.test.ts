@@ -144,6 +144,30 @@ describe('startOpenVault', () => {
     expect(received).toEqual([{ type: 'ready' }]);
   });
 
+  it('tells Rust each row part was taken, after the page handled it, and nothing else', async () => {
+    const calls = installInvoke(() => ({ openId: 3, revision: 1 }));
+    const handled: string[] = [];
+
+    await startOpenVault('/vault', (message) => {
+      handled.push(message.type);
+      if (message.type === 'changed') throw new Error('page failed');
+    });
+    const { messages } = calls[0]!.args as { messages: { onmessage: (message: unknown) => void } };
+    for (const type of ['progress', 'rows', 'ready', 'changed']) {
+      try {
+        messages.onmessage({ openId: 3, revision: 1, type });
+      } catch {
+        // The page's own failure still reaches the channel; the part still counts as taken.
+      }
+    }
+
+    expect(handled).toEqual(['progress', 'rows', 'ready', 'changed']);
+    expect(calls.slice(1)).toEqual([
+      { command: 'open_vault_part_taken', args: { openId: 3 } },
+      { command: 'open_vault_part_taken', args: { openId: 3 } },
+    ]);
+  });
+
   it('asks Rust to keep the rows only while the derived index is on', async () => {
     const calls = installInvoke(() => ({ openId: 1, revision: 1 }));
     const read = vi.spyOn(vaultIndexPreference, 'read').mockReturnValueOnce('on').mockReturnValueOnce('off');

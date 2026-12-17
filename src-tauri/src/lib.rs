@@ -252,6 +252,7 @@ pub fn run() {
         .manage(AcpSessions::default())
         .manage(open_vault::OpenVaults::default())
         .manage(open_vault::session::HeldFolders::default())
+        .manage(open_vault::parts_in_flight::PagesTaking::default())
         .manage(git::kept_dates::KeptDates::default())
         .manage(source_search::SourceSearches::default())
         .manage(open_vault::search::desk::QuestionDesks::default())
@@ -518,6 +519,7 @@ pub fn run() {
             vault::watch::start_vault_watch,
             open_vault::session::open_vault_start,
             open_vault::session::open_vault_resync,
+            open_vault::parts_in_flight::open_vault_part_taken,
             open_vault::layout::open_vault_layout,
             open_vault::search::open_vault_search,
             open_vault::search::open_vault_name_filter,

@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use confined_files::VaultRoot;
 use name_match::wire::PreparedSnapshot;
 use open_folder::{
-    Cancellation, FolderMessage, KeptValue, Looked, OpenFolder, PathBatch, ROWS_NAMESPACE,
-    Receiver, RowStore, SentFile, SentFolder,
+    Cancellation, FolderEvent, FolderMessage, KeptValue, Looked, OpenFolder, PathBatch,
+    ROWS_NAMESPACE, Receiver, RowStore, SentFile, SentFolder,
 };
 use tauri::Manager;
 use tauri::ipc::Channel;
@@ -20,6 +20,7 @@ use tokio::sync::oneshot;
 use vault_index::rows::{Found, NewRow};
 
 use super::changes::join;
+use super::parts_in_flight::{PagesTaking, PartsInFlight};
 use super::pool::{Pool, run_on};
 use super::protocol::{OpenVaultError, OpenVaultIdentity};
 use super::{OpenFolder as SearchedFolder, OpenVaults};
@@ -379,10 +380,18 @@ struct Page {
     open_id: u32,
     channel: Channel<FolderMessage>,
     cancellation: Arc<Cancellation>,
+    flight: Arc<PartsInFlight>,
 }
 
 impl Receiver for Page {
     fn message(&mut self, message: FolderMessage) {
+        if matches!(
+            message.event,
+            FolderEvent::Rows(_) | FolderEvent::Changed(_)
+        ) {
+            self.flight
+                .before_send(&|| self.cancellation.is_cancelled());
+        }
         if self.channel.send(message).is_err() {
             // Nobody hears this open any more.
             self.cancellation.cancel();
@@ -426,15 +435,16 @@ fn granted_root(root_path: &str) -> Result<VaultRoot, OpenVaultError> {
 /// `root_path` and `files` is given; otherwise, or for a sent path that leaves the folder, the open
 /// is refused as `read-failed`. With `keep_rows` (the page's switch for the derived index) a folder
 /// on disk keeps its rows in `rows.sqlite`, so a reopen reads only the notes that changed.
-#[tauri::command]
 #[expect(
     clippy::too_many_arguments,
     reason = "a command's arguments are the fields the page names"
 )]
+#[tauri::command]
 pub(crate) async fn open_vault_start(
     webview: tauri::Webview,
     folders: tauri::State<'_, HeldFolders>,
     opens: tauri::State<'_, OpenVaults>,
+    pages: tauri::State<'_, PagesTaking>,
     watcher: tauri::State<'_, VaultWatcherState>,
     root_path: Option<String>,
     files: Option<Vec<SentFile>>,
@@ -466,6 +476,7 @@ pub(crate) async fn open_vault_start(
         open_id,
         channel: messages,
         cancellation: Arc::clone(&cancellation),
+        flight: pages.start(webview.label(), open_id),
     });
     let window = webview.label();
     Ok(match opened {

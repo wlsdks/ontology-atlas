@@ -14,6 +14,7 @@
 
 mod changes;
 pub(crate) mod layout;
+pub(crate) mod parts_in_flight;
 pub(crate) mod pool;
 pub(crate) mod protocol;
 mod requests;
