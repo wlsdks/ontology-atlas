@@ -1,6 +1,6 @@
 import type { VaultDoc, VaultManifest } from '@/entities/docs-vault';
 import { tauriVaultFileHandleAt } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
-import type { FolderFailure, OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
+import type { FolderFailure, FolderMessage, OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import { resyncOpenVault, startOpenVault } from '@/shared/lib/open-vault/tauri-open-vault';
 import { createMirrorMemory, mirrorOf, type FolderMirror } from './folder-mirror';
 import { FolderStream } from './folder-stream';
@@ -43,6 +43,11 @@ function sameDocumentPaths(a: readonly VaultDoc[], b: readonly VaultDoc[]): bool
   return true;
 }
 
+/** Made outside the open's methods, so the channel's function shares no scope that holds the open. */
+function forwarderOf(relay: { to: ((message: FolderMessage) => void) | null }): (message: FolderMessage) => void {
+  return (message) => relay.to?.(message);
+}
+
 /**
  * One open of a granted folder in this window: Rust reads it and tells each change, and this keeps
  * the mirror of what it told. A file handle is made once per path, so a save started from one keeps
@@ -54,6 +59,11 @@ export class HeldOpen {
   private readonly handles = new Map<string, FileSystemFileHandle>();
   private latest: HeldFolderState | null = null;
   private waiting: Array<() => void> = [];
+  /**
+   * What the open's channel calls. The channel outlives a closed open until Rust drops its end, so it
+   * holds only this, emptied on close, and never the open's rows.
+   */
+  private readonly relay: { to: ((message: FolderMessage) => void) | null } = { to: null };
 
   private readonly root: FileSystemDirectoryHandle;
   private readonly rootPath: string;
@@ -81,7 +91,9 @@ export class HeldOpen {
 
   /** Asks Rust to open the folder; resolves once it named the open. */
   async start(): Promise<OpenVaultIdentity> {
-    const identity = await startOpenVault(this.rootPath, (message) => this.stream.take(message));
+    const relay = this.relay;
+    relay.to = (message) => this.stream.take(message);
+    const identity = await startOpenVault(this.rootPath, forwarderOf(relay));
     this.stream.identify(identity.openId);
     return identity;
   }
@@ -104,6 +116,7 @@ export class HeldOpen {
   }
 
   close(): void {
+    this.relay.to = null;
     this.stream.close();
     const waiting = this.waiting;
     this.waiting = [];
