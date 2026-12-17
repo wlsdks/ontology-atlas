@@ -4,7 +4,6 @@
  */
 
 import type { Project, ProjectInput } from '@/entities/project';
-import { generateNodeUid } from '../authoring/build-vault-markdown';
 
 /** Starter display names from `templates/starter-vault/`; only these follow a rename, never a user's own. */
 const STARTER_PROJECT_DISPLAY_VALUES: ReadonlySet<string> = new Set([
@@ -97,41 +96,13 @@ export function projectToFrontmatter(
   return out;
 }
 
-export function buildProjectMarkdown(
-  project: ProjectFrontmatterShape,
-  options: { body?: string; uid?: string } = {},
-): string {
-  const fm = projectToFrontmatter(project);
-  const fmLines = Object.entries({ uid: generateNodeUid(options.uid), ...fm }).map(
-    ([k, v]) => `${k}: ${serializeValue(v)}`,
-  );
-  const body = options.body?.trim() || `# ${project.name}\n`;
-  return `---\n${fmLines.join('\n')}\n---\n\n${body}`;
-}
-
-function serializeValue(v: string | number | boolean | string[]): string {
-  if (Array.isArray(v)) {
-    return `[${v.map((s) => (needsQuote(s) ? `"${escapeQuoted(s)}"` : s)).join(', ')}]`;
-  }
-  if (typeof v === 'boolean') return v ? 'true' : 'false';
-  if (typeof v === 'number') return String(v);
-  return needsQuote(v) ? `"${escapeQuoted(v)}"` : v;
-}
-
-/*
- * Newline and quote characters force quoting, and newlines are escaped (`unquote` restores
- * them), or a value could inject keys. Four writers must agree on this rule.
+/**
+ * The keys a new project note starts with beside the ones Rust writes for every project: a
+ * project note is title-only, so the form's name is its title and no `name:` is added.
  */
-function needsQuote(s: string): boolean {
-  if (/[:,#\[\]"'{}&|*!%@`\n\t]|^\s|\s$/.test(s)) return true;
-  // Boolean- and number-shaped strings are quoted, or they read back retyped.
-  return s === 'true' || s === 'false' || (s !== '' && !Number.isNaN(Number(s)));
-}
-
-function escapeQuoted(s: string): string {
-  return s
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/\n/g, '\\n')
-    .replace(/\t/g, '\\t');
+export function projectStartKeys(
+  project: ProjectFrontmatterShape,
+): Record<string, string | number | boolean | string[]> {
+  const { kind: _kind, name: _name, ...keys } = projectToFrontmatter(project);
+  return keys;
 }

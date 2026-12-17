@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import type { workRuns } from "../../../src/features/work-run";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { installLibraryWorkHarness } from "../library-work-harness";
-import { waitForAnimationsDone } from "../settle";
+import { waitForAnimationsDone, waitForBoxStill } from "../settle";
 import { goToMap, startCheck } from "../library/library-check-run-fixture";
 
 /** Nine points across the card: each must hit the card itself, not a surface drawn over it. */
@@ -174,6 +174,9 @@ test.describe("a mapping run in the notice seat", () => {
       const card = page.getByTestId("work-run-card");
       await expect(card).toHaveAttribute("data-run-kind", "mapping");
       await waitForAnimationsDone(card);
+      // The start steps rise clear of the card a frame after it lands, gliding unless the launch
+      // cover still holds transitions off; read what lies under the card once they rest.
+      await waitForBoxStill(page.getByTestId("vault-start-steps"));
       expect(await topmostAtNinePoints(card), "something covers the card").toEqual([]);
       expect(await controlsUnderCard(card), "the running card covers a control").toEqual([]);
 

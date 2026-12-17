@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
-import { meaningTransitionV2TextDigest } from '@/shared/lib/meaning-transition/meaning-transition-v2';
+import { meaningTransitionTextDigest } from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 import { buildProposalBinding } from '@/entities/knowledge-graph';
 
 import {
@@ -9,6 +9,11 @@ import {
   type MeaningTransitionDecisionInput,
   type MeaningTransitionReadback,
 } from './meaning-transition-coordinator';
+
+vi.mock('@tauri-apps/api/core', async () => {
+  const { invokeMeaningTransitionThroughRust } = await import('@/tests/helpers/meaning-transition-through-rust');
+  return { invoke: invokeMeaningTransitionThroughRust, isTauri: () => true };
+});
 
 const ids = [
   '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002',
@@ -29,11 +34,11 @@ Refund body
 async function fixture(action: MeaningTransitionDecisionInput['action'] = 'accept_meaning'): Promise<MeaningTransitionDecisionInput> {
   const identity = { vaultId: '/vault', sessionGeneration: 3, userEventId: 'user-1', requestId: 7, toolCallId: 'tool-1' };
   const sourceRevision = `source:sha256:${'e'.repeat(64)}`;
-  const beforeDigest = await meaningTransitionV2TextDigest(rawBefore);
+  const beforeDigest = await meaningTransitionTextDigest(rawBefore);
   const binding = await buildProposalBinding({ identity, request: { outcome: 'Change refund policy', nonGoals: null },
     sourceRevision, meaningRevision: 'meaning:before', contentDigest: beforeDigest,
     rawInput: { slug: 'capabilities/refund', expected_mtime: 10, frontmatter: { description: 'New rule' } } });
-  const digest = await meaningTransitionV2TextDigest(JSON.stringify(binding.request));
+  const digest = await meaningTransitionTextDigest(JSON.stringify(binding.request));
   return {
     identity,
     sessionId: 'session-1',

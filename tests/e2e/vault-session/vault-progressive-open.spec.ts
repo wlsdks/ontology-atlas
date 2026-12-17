@@ -137,12 +137,19 @@ test("a 2,000-document vault draws its overview while it is still being read, an
   expect(read).toBeLessThan(DOCUMENTS);
   expect(arrival.jumped).toEqual([]);
 
+  // The faked runtime's code-folder program reads its own state file one at a time; only notes count.
   const reads = await page.evaluate(() =>
-    (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.map((call) => call.command),
+    (window as unknown as { __nativeCalls: { command: string; args?: { relativePath?: string } }[] }).__nativeCalls.map((call) => ({
+      command: call.command,
+      note: call.args?.relativePath?.endsWith(".md") ?? true,
+    })),
   );
   // Rust reads the notes (`open_vault_start`); the page reads none of them itself.
-  expect(reads.filter((command) => command === "open_vault_start")).toHaveLength(1);
-  expect(reads.filter((command) => command === "read_vault_text_files"), "the page read the notes itself").toEqual([]);
+  expect(reads.filter((read) => read.command === "open_vault_start")).toHaveLength(1);
+  expect(
+    reads.filter((read) => (read.command === "read_vault_text_files" || read.command === "read_vault_text_file") && read.note),
+    "the page read the notes itself",
+  ).toEqual([]);
 });
 
 test("a large folder of wiki pages that arrives in parts reaches the Library without drawing the map", async ({ page }) => {

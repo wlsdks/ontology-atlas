@@ -62,7 +62,8 @@ test('a person builds a small ontology by hand on the map, and takes changes bac
     title: 'Billing',
     created_by: 'human',
   });
-  expect(keysOf(await frontmatterOf(page, 'domains/billing.md'))).toEqual(['created_by', 'display_en', 'kind', 'slug', 'title', 'uid']);
+  // A note made by hand starts as an agent's new node does, with its kind's lists written empty.
+  expect(keysOf(await frontmatterOf(page, 'domains/billing.md'))).toEqual(['capabilities', 'created_by', 'display_en', 'kind', 'slug', 'title', 'uid']);
   await addField.press('Escape');
 
   // Two capabilities from the card, the place prefilled from the selected domain.
@@ -84,7 +85,7 @@ test('a person builds a small ontology by hand on the map, and takes changes bac
   for (const slug of ['invoices', 'refunds']) {
     const frontmatter = await frontmatterOf(page, `capabilities/${slug}.md`);
     expect(frontmatter).toMatchObject({ kind: 'capability', domain: 'domains/billing', created_by: 'human' });
-    expect(keysOf(frontmatter)).toEqual(['created_by', 'display_en', 'domain', 'kind', 'slug', 'title', 'uid']);
+    expect(keysOf(frontmatter)).toEqual(['created_by', 'display_en', 'domain', 'elements', 'kind', 'slug', 'title', 'uid']);
   }
 
   // Refunds depends on Invoices, with its reason, found through the target search.
@@ -104,7 +105,7 @@ test('a person builds a small ontology by hand on the map, and takes changes bac
     relation_notes: { 'capabilities/invoices': 'A refund reverses an issued invoice.' },
   });
   expect(keysOf(await frontmatterOf(page, 'capabilities/refunds.md'))).toEqual([
-    'created_by', 'dependencies', 'display_en', 'domain', 'kind', 'relation_notes', 'slug', 'title', 'uid',
+    'created_by', 'dependencies', 'display_en', 'domain', 'elements', 'kind', 'relation_notes', 'slug', 'title', 'uid',
   ]);
   await page.getByTestId('meaning-editor-panel').getByRole('button', { name: 'Close relation editor' }).click();
 

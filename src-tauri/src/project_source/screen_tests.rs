@@ -71,7 +71,9 @@ fn a_connected_folder_is_measured_stored_and_read_back_until_its_code_changes() 
     );
     assert_eq!(read(&folders)["view"]["currentness"], "current");
     let bindings = read_project_source_bindings(folders.vault.clone());
-    assert_eq!(bindings.bindings[0].root_path, folders.code);
+    // The binding keeps the app's spelling: on Windows, without the `\\?\` prefix `fs::canonicalize` adds.
+    let stored = confined_files::real_path(Path::new(&folders.code)).unwrap();
+    assert_eq!(bindings.bindings[0].root_path, stored.to_string_lossy());
 
     fs::write(Path::new(&folders.code).join("src/new.ts"), "export {};\n").unwrap();
     assert_eq!(read(&folders)["view"]["topGap"]["id"], "source_changed");

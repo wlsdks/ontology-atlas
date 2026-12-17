@@ -96,11 +96,12 @@ test("Escape and focus walk the map chrome: the gear, the view picker and the ag
     await chip.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("topology-view-3d-choice-flat")).toBeFocused();
+    // The picker reads Flat, Hex, Neural: one ArrowDown moves to Hex and chooses it.
     await page.keyboard.press("ArrowDown");
-    await expect(page.getByTestId("topology-view-3d-choice-neural")).toBeFocused();
+    await expect(page.getByTestId("topology-view-3d-choice-hex")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(chip).toBeFocused();
-    await expect(chip).toHaveAttribute("data-map-view", "neural");
+    await expect(chip).toHaveAttribute("data-map-view", "hex");
     await chip.click();
     await page.getByTestId("topology-view-3d-choice-flat").click();
     await expect(chip).toHaveAttribute("data-map-view", "flat");

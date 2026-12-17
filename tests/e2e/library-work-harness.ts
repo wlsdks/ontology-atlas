@@ -609,6 +609,13 @@ export async function installLibraryWorkHarness(
         if (command === "pick_vault_directory") return Promise.resolve(vaultRoot);
         if (command === "vault_path_exists") { const path = relative(args.relativePath); return Promise.resolve(args.kind === "directory" ? path === "" || [...directories].some((directory) => directory === path) || Object.keys(files).some((file) => file.startsWith(`${path}/`)) : path in files); }
         if (command === "vault_fingerprint") return Promise.resolve(fingerprint());
+        if (command === "wiki_judge_page_write") {
+          // Judged by the app's own Rust over the harness's files (`site-data serve`).
+          const isSource = (path: string) => path.startsWith("sources/");
+          const pages = Object.fromEntries(Object.entries(files).filter(([path]) => path.endsWith(".md") && !isSource(path)));
+          const ask = (window as unknown as { __readSourceText(request: Record<string, unknown>): Promise<{ ok: unknown } | { error: string }> }).__readSourceText;
+          return ask({ command, request: args.request, files: pages, sources: Object.keys(files).filter(isSource) }).then((answered) => ("ok" in answered ? answered.ok : Promise.reject(answered.error)));
+        }
         if (command === "hash_vault_files") return Promise.all((args.relativePaths as string[]).map(async (relativePath) => {
           const text = files[relativePath];
           if (text === undefined) return { relativePath, sha256: null };

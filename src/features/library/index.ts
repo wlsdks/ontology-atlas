@@ -26,9 +26,9 @@ export { buildFixBrief } from "./lib/wiki/fix-brief";
 export { buildWikiShapeFixBrief } from "./lib/wiki/wiki-fix-brief";
 export type { LintNodeCandidate } from "./lib/wiki/lint-brief";
 export { buildProposeNodeBrief } from "./lib/wiki/propose-node-brief";
-export { judgePageWrite, wikiNodeIndexOfDocs, wikiPagePathOf } from "./lib/wiki/judge-page-write";
+export { judgePageWrite, wikiPagePathOf } from "./lib/wiki/tauri-wiki-judgement";
 export { appendWikiLog, describeCompileTurn, describeLintTurn } from "./lib/wiki/wiki-log";
-export type { PageWriteRequest, PageWriteVerdict } from "./lib/wiki/judge-page-write";
+export type { PageWriteRequest, PageWriteVerdict } from "./lib/wiki/tauri-wiki-judgement";
 export { describeWikiProblem, groupWikiProblems, wikiProblemMachineLine } from "./lib/wiki/describe-wiki-problem";
 export { passageLabelFor, passageLabelText, sourceCitationWords, type PassageLabel } from "./lib/sources/passage-label";
 export type {

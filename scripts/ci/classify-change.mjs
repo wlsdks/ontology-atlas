@@ -988,15 +988,31 @@ export function gatesUseCargo(commands) {
 /** Gates whose Node tests lay the Flat map out through the layout program. */
 export const LAYOUT_PROGRAM_GATES = Object.freeze(['pnpm test:desktop:check']);
 
+/** The script whose findings come from the same `site-data` program (`site-data validate`). */
+export const VAULT_VALIDATOR_CLIENT = 'scripts/vault/validate-vault.mjs';
+
+/** Gates that run the vault validator, or a test that starts it, so they need the program too. */
+export const VAULT_VALIDATOR_GATES = Object.freeze([
+  'pnpm vault:validate',
+  'pnpm test:vault:validate',
+  'pnpm exec node --test scripts/vault/validate-vault-script.test.mjs',
+]);
+
+/** Whether a gate starts the `site-data` program, to lay the map out or to validate the vault. */
+function gateRunsSiteData(command) {
+  return LAYOUT_PROGRAM_GATES.includes(command) || VAULT_VALIDATOR_GATES.includes(command);
+}
+
 /**
- * The lanes that start the layout program, which one job builds for the whole run. A planned
- * measurement counts as soon as any measurement lays the map out: `--changed` picks its files later.
+ * The lanes that start the layout program (`site-data`), which one job builds for the whole run;
+ * the gates lane also when it validates the vault. A planned measurement counts as soon as any
+ * measurement lays the map out: `--changed` picks its files later.
  */
 export function lanesNeedingLayoutProgram(plan) {
   const { gates, unit, perf } = plan.lanes;
   const gateCommands = plan.full ? FULL_LANE_COMMANDS.gates : gates.commands;
   return {
-    gates: gates.run && gateCommands.some((command) => LAYOUT_PROGRAM_GATES.includes(command)),
+    gates: gates.run && gateCommands.some(gateRunsSiteData),
     unit: unit.needsLayoutProgram,
     perf: perf.mode !== 'skip' && readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT]).perf.length > 0,
   };
