@@ -19,12 +19,16 @@
 //! | Which key holds a relation and when does a stored reference name a node? | `relation_keys.rs` |
 //! | What moves when a node is renamed, merged or changes kind? | `backlink_rewrite.rs` |
 //! | Is a file reserved for a person? | `reservation.rs` |
+//! | How does the app's editor save, and where does it differ from an agent's write? | `editor.rs` |
+//! | What slug does the app's editor give a title? | `editor_slug.rs` |
 //! | A file read for editing | `source_document.rs` |
 //! | How is the work of a change counted? | `work.rs` |
 
 mod backlink_rewrite;
 mod comments;
 mod document_edit;
+mod editor;
+mod editor_slug;
 mod held_value;
 mod identity;
 mod key_patch;
@@ -40,11 +44,17 @@ mod value_edit;
 mod work;
 
 pub use backlink_rewrite::{
-    KeptEntry, Redirect, RedirectPlan, RedirectRefusal, ReferrerUpdate, RemovedNote, Rewrite,
-    containment_key_for, expected_modified, plan_redirect,
+    KeptEntry, MovedEntry, Redirect, RedirectPlan, RedirectRefusal, ReferrerUpdate, RemovedNote,
+    Rewrite, containment_key_for, expected_modified, plan_redirect,
 };
 pub use comments::TakenText;
 pub use document_edit::{EditRefusal, KeyChange, edit_frontmatter, new_file, replace_body};
+pub use editor::{
+    EditorNewFile, EditorNewNode, EditorNewNodeRefusal, EditorRedirectPlan, EditorReferrer,
+    editor_edit_frontmatter, editor_kind_change, editor_moved_self, editor_new_node,
+    editor_new_slug, editor_plan_redirect, editor_replace_body,
+};
+pub use editor_slug::{editor_domain_ref, editor_kind_folder, editor_slug};
 pub use held_value::{HeldNote, NoteLines};
 pub use identity::{
     IdentityRefusal, MergeHistory, NodeUids, check_identity_patch, check_node_identity,
