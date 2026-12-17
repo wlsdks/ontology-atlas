@@ -128,6 +128,14 @@ export function renameNote(
   });
 }
 
+/**
+ * The editor's key edit of a text a screen holds (an unsaved draft, a document a check read); Rust
+ * reads and writes no file. An identity change is refused as a save's would be.
+ */
+export function editText(text: string, updates: Readonly<Record<string, FrontmatterUpdateValue>>): Promise<string> {
+  return invokeOrRefuse()<string>('vault_edit_text', { text, updates: keyUpdatesOf(updates) });
+}
+
 /** The editor's slug of a title; with `kind`, the address a new node of that kind gets. */
 export function editorSlug(title: string, kind?: string): Promise<string> {
   return invokeOrRefuse()<string>('vault_edit_slug', { title, kind: kind ?? null });

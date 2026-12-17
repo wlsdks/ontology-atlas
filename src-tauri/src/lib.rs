@@ -497,6 +497,7 @@ pub fn run() {
             vault::edit::vault_edit_new_file,
             vault::edit::vault_edit_rename,
             vault::edit::vault_edit_slug,
+            vault::edit::vault_edit_text,
             analysis_archive::append_analysis_record,
             analysis_archive::read_analysis_record_text,
             meaning_transition_archive::observe_meaning_transition_root,

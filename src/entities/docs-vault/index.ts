@@ -59,9 +59,7 @@ export type {
 } from './lib/derive-ontology-from-vault';
 export { findRelatedDocs } from './lib/doc-navigation/related-docs';
 export { docsVaultAddress } from './lib/doc-navigation/docs-vault-address';
-export { applyFrontmatterUpdates } from './lib/authoring/frontmatter-updates';
 export { descriptionEdit } from './lib/authoring/lead-paragraph';
-export type { FrontmatterUpdateValue } from './lib/authoring/frontmatter-updates';
 export { vaultValidationSummary } from './lib/vault-validation-summary';
 export { buildReviewQueue, reviewCurrentness, reviewDigest } from './lib/review';
 export type { ReviewQueueRow } from './lib/review';

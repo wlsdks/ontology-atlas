@@ -166,6 +166,7 @@
     "mentionEmpty": "このフォルダにその名前のものはありません",
     "mentionRelationAdded": "関係を追加しました。マップに線で表示されます",
     "mentionRelationExists": "すでに関係があります",
+    "mentionRelationFailed": "関係を追加できませんでした。何も変更していません。",
     "mentionHint": "次につながりを選びます"
   },
   "palette": {

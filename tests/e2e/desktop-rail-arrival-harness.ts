@@ -853,6 +853,7 @@ export async function installDesktopRailRuntime(
         );
       const editNote = (command: string, args: Record<string, unknown>, target: Folder | null): Promise<unknown> => {
         if (command === "vault_edit_slug") return askEdit({ command, title: args.title, kind: args.kind ?? null });
+        if (command === "vault_edit_text") return askEdit({ command, text: args.text, updates: args.updates });
         if (command === "vault_edit_new_file" && args.preview === true) {
           return askEdit({ command, node: args.node, uid: crypto.randomUUID() });
         }
@@ -1350,6 +1351,7 @@ export async function installDesktopRailRuntime(
           case "vault_edit_rename":
           case "vault_edit_new_file":
           case "vault_edit_slug":
+          case "vault_edit_text":
             return editNote(command, args, target);
           default:
             return null;

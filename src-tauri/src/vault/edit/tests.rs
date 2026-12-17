@@ -465,3 +465,38 @@ fn a_preview_names_the_referrers_a_kind_change_would_move_and_writes_nothing() {
         .expect("the domain names it");
     assert_eq!(pay.moved.len(), 1, "{:?}", pay.moved);
 }
+
+#[test]
+fn a_held_text_gets_one_key_line_and_keeps_its_endings_and_body() {
+    const HEAD: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let mark = |held: &str| {
+        vault_edit_text(held.into(), vec![text("evidence_checked", HEAD)]).expect("edited")
+    };
+    let doc = "---\nkind: capability\ntitle: Pay\n---\n\nPays one invoice.\n- Partial   \n";
+    assert_eq!(
+        mark(doc),
+        doc.replace(
+            "title: Pay\n",
+            &format!("title: Pay\nevidence_checked: {HEAD}\n")
+        )
+    );
+    let crlf = format!("\u{feff}{}", doc.replace('\n', "\r\n"));
+    assert_eq!(
+        mark(&crlf).replace(&format!("evidence_checked: {HEAD}\r\n"), ""),
+        crlf
+    );
+    let tight = doc.replace("---\n\nPays", "---\nPays");
+    assert_eq!(
+        mark(&tight).replace(&format!("evidence_checked: {HEAD}\n"), ""),
+        tight
+    );
+    let older =
+        vault_edit_text(doc.into(), vec![text("evidence_checked", "b")]).expect("an older mark");
+    assert_eq!(mark(&older), mark(doc));
+    let refused = vault_edit_text(
+        format!("---\nuid: {UID_A}\nkind: element\n---\n"),
+        vec![text("uid", UID_B)],
+    )
+    .expect_err("an identity change");
+    assert!(refused.starts_with("identity-uid"), "{refused}");
+}

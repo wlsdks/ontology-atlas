@@ -283,11 +283,11 @@ fn preview_referrers(
 /// names. `expected_modified_ms` is the time of the version the person saw. With
 /// `move_referrers`, a kind change also moves the note's entry in every referrer's lists.
 /// With `preview`, nothing is written: the reply names the referrers and what each would get.
-#[tauri::command]
 #[expect(
     clippy::too_many_arguments,
     reason = "a Tauri command takes each argument by its name"
 )]
+#[tauri::command]
 pub(crate) async fn vault_edit_frontmatter(
     root_path: String,
     slug: String,
@@ -549,6 +549,15 @@ pub(crate) async fn vault_edit_rename(
     }
     reply.written.insert(0, new_slug);
     Ok(reply)
+}
+
+/// The editor's key edit of a text a screen holds, not a file: an unsaved draft or a document a
+/// check read. Nothing is read or written; an identity change is refused as a save's would be.
+#[tauri::command(async)]
+pub(crate) fn vault_edit_text(text: String, updates: Vec<KeyUpdate>) -> Result<String, String> {
+    let changes: Vec<KeyChange> = updates.iter().map(KeyUpdate::change).collect();
+    check_patch(&fields_of(&text), &changes)?;
+    Ok(editor_edit_frontmatter(&text, &changes))
 }
 
 /// The editor's slug of a title. With `kind`, the address a new node of that kind gets

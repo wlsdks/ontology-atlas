@@ -166,6 +166,7 @@
     "mentionEmpty": "此文件夹里没有这个名称的文档",
     "mentionRelationAdded": "已添加关系，会在地图上显示",
     "mentionRelationExists": "关系已存在",
+    "mentionRelationFailed": "无法添加关系，未做任何更改。",
     "mentionHint": "接下来由你选择关系"
   },
   "palette": {

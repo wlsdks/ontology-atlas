@@ -9,6 +9,7 @@
 //! {"command":"vault_edit_new_file","node":{"kind":"element","title":"A"},"uid":"…","taken":false}
 //! {"command":"vault_edit_rename","oldSlug":"elements/a","newSlug":"elements/b","text":"…","modifiedMs":…,"taken":false,"updates":[],"moveReferrers":true,"files":{…}}
 //! {"command":"vault_edit_slug","title":"Pay: by card","kind":"capability"}
+//! {"command":"vault_edit_text","text":"…","updates":[…]}
 //! ```
 //!
 //! `files` maps each note's path (`domains/b.md`) to its text and holds the edited note too. A
@@ -528,6 +529,20 @@ pub(super) fn slug(asked: SlugAsked) -> Result<String, String> {
             .map_err(|refusal| format!("invalid-title: {refusal}")),
         None => Ok(editor_slug(&asked.title)),
     }
+}
+
+/// What a `vault_edit_text` line carries: a text a screen holds and the keys to set.
+#[derive(Debug, Deserialize)]
+pub(super) struct TextAsked {
+    text: String,
+    updates: Vec<KeyUpdate>,
+}
+
+pub(super) fn text(asked: TextAsked) -> Result<String, String> {
+    let changes = changes_of(&asked.updates);
+    editor_check_patch(&fields_of(&asked.text), &changes)
+        .map_err(|refusal| editor_identity_error(&refusal))?;
+    Ok(editor_edit_frontmatter(&asked.text, &changes))
 }
 
 #[cfg(test)]
