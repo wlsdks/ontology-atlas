@@ -366,3 +366,31 @@ fn a_relation_and_the_title_heading_change_with_the_keys_in_one_write() {
     assert!(written.contains("Reads the card first."), "{written}");
     assert!(written.contains("\n# Charge\n"), "{written}");
 }
+
+#[test]
+fn a_rename_leaves_a_referrer_that_is_not_utf8_as_it_was_and_reports_it() {
+    let folder = Folder::with(&[("capabilities/x.md", &node("x", "capability"))]);
+    let legacy = folder.root.join("capabilities/legacy.md");
+    let mut bytes = b"---\nkind: capability\ndependencies:\n  - capabilities/x\n---\n\n".to_vec();
+    bytes.extend([0xb0, 0xe1, b'\n']);
+    std::fs::write(&legacy, &bytes).expect("a file");
+    let reply = block_on(vault_edit_rename(
+        folder.path(),
+        "capabilities/x".into(),
+        "capabilities/y".into(),
+        Vec::new(),
+        None,
+        Some(true),
+    ))
+    .expect("renamed");
+    assert_eq!(std::fs::read(&legacy).expect("still there"), bytes);
+    assert!(
+        reply
+            .referrers
+            .iter()
+            .any(|referrer| referrer.slug == "capabilities/legacy" && referrer.failed),
+        "{:?}",
+        reply.referrers
+    );
+    assert!(folder.has("capabilities/y.md"));
+}

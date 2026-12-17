@@ -104,10 +104,36 @@ fn check_identity(
     check_node_identity(&documents, slug, after).map_err(|refusal| editor_identity_error(&refusal))
 }
 
+/// Every note that can be read; one that cannot (not UTF-8, say) holds no identity a reader sees.
 fn load_documents(vault: &VaultRoot) -> Result<Vec<LoadedDocument>, String> {
-    LoadedVault::load(vault, &DocumentCache::new())
-        .map(|loaded| loaded.documents().to_vec())
+    LoadedVault::load_readable(vault, &DocumentCache::new())
+        .map(|(loaded, _)| loaded.documents().to_vec())
         .map_err(|error| error.to_string())
+}
+
+/// The notes a move or a kind change rewrites, and each note that could not be read whose bytes
+/// name the moved one: it is never rewritten, since its text would replace bytes it cannot
+/// decode, and is reported failed.
+struct Referrers {
+    documents: Vec<LoadedDocument>,
+    unread_naming: Vec<String>,
+}
+
+fn load_referrers(vault: &VaultRoot, moved: &str) -> Result<Referrers, String> {
+    let (loaded, unread) = LoadedVault::load_readable(vault, &DocumentCache::new())
+        .map_err(|error| error.to_string())?;
+    let name = moved.rsplit('/').next().unwrap_or(moved);
+    let names_moved = |slug: &String| {
+        relative_path(slug)
+            .ok()
+            .and_then(|relative| vault.confined_file(std::path::Path::new(&relative)))
+            .and_then(|file| file.read_snapshot().ok().flatten())
+            .is_some_and(|snapshot| String::from_utf8_lossy(&snapshot.bytes).contains(name))
+    };
+    Ok(Referrers {
+        documents: loaded.documents().to_vec(),
+        unread_naming: unread.into_iter().filter(names_moved).collect(),
+    })
 }
 
 fn check_patch(before: &NodeFields, changes: &[KeyChange]) -> Result<(), String> {
@@ -165,13 +191,13 @@ async fn write_save(root_path: &str, save: &PlannedSave) -> Result<(), String> {
 /// what each got. A referrer that fails is reported and the others are still written.
 async fn write_referrers(
     root_path: &str,
-    documents: &[LoadedDocument],
+    referrers: &Referrers,
     from: &str,
     to: &str,
     target_kind: Option<&str>,
     reply: &mut EditReply,
 ) {
-    let plan = editor_plan_redirect(documents, from, to, target_kind);
+    let plan = editor_plan_redirect(&referrers.documents, from, to, target_kind);
     for referrer in plan.referrers {
         let slug = referrer.source.slug.clone();
         let changed = referrer.text != referrer.source.raw;
@@ -211,14 +237,17 @@ async fn write_referrers(
         }
         reply.referrers.push(outcome);
     }
-    reply
-        .referrers
-        .extend(plan.failed.into_iter().map(|slug| ReferrerOutcome {
-            slug,
-            moved: Vec::new(),
-            kept: Vec::new(),
-            failed: true,
-        }));
+    reply.referrers.extend(
+        plan.failed
+            .into_iter()
+            .chain(referrers.unread_naming.iter().cloned())
+            .map(|slug| ReferrerOutcome {
+                slug,
+                moved: Vec::new(),
+                kept: Vec::new(),
+                failed: true,
+            }),
+    );
 }
 
 /// Sets and removes frontmatter keys of one note, keeping its body and every line no update
@@ -247,7 +276,7 @@ pub(crate) async fn vault_edit_frontmatter(
                 .then(|| editor_kind_change(&save.before, &changes))
                 .flatten();
             let documents = match (&kind, save.after != save.before) {
-                (Some(_), true) => Some(load_documents(&vault)?),
+                (Some(_), true) => Some(load_referrers(&vault, &slug)?),
                 _ => None,
             };
             Ok((save, documents.zip(kind)))
@@ -369,7 +398,7 @@ pub(crate) async fn vault_edit_new_file(
 struct PlannedRename {
     moved: PlannedSave,
     kind: Option<String>,
-    documents: Option<Vec<LoadedDocument>>,
+    documents: Option<Referrers>,
 }
 
 fn plan_rename(
@@ -398,7 +427,7 @@ fn plan_rename(
     check_identity(&vault, new_slug, Some(&before), &fields_of(&after))?;
     let kind = editor_kind_change(&note.text, changes);
     let documents = if move_referrers {
-        Some(load_documents(&vault)?)
+        Some(load_referrers(&vault, old_slug)?)
     } else {
         None
     };
