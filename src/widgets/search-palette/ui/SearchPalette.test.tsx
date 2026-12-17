@@ -436,3 +436,33 @@ describe("SearchPalette while Rust answers", () => {
     expect(status()).toHaveTextContent("zzz");
   });
 });
+
+describe("SearchPalette with a folder open", () => {
+  const invoice = {
+    slug: "capabilities/invoice",
+    path: "capabilities/invoice.md",
+    title: "청구서 발행",
+    description: "",
+    tags: [],
+    frontmatter: { kind: "capability" },
+    linksOut: [],
+  };
+
+  it("finds a document of the open folder by its title and links to its reader", async () => {
+    rtlRender(
+      <FixedLocalVault vault={{ status: "loaded", manifest: { docs: [invoice] } } as unknown as FixedVault}>
+        <IntlProvider locale="en" messages={enMessages}>
+          <SearchPalette open onClose={() => {}} projects={[]} onSelect={() => {}} />
+        </IntlProvider>
+      </FixedLocalVault>,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Project search" }), { target: { value: "청구서 발행" } });
+    const row = await waitFor(() => {
+      const found = document.getElementById("search-result-doc-capabilities/invoice");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(row).toHaveTextContent("청구서 발행");
+    expect(row.getAttribute("href")).toBe("/docs/?slug=capabilities%2Finvoice");
+  });
+});
