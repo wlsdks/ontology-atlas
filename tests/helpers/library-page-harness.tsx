@@ -101,6 +101,24 @@ const ACTIONS: FixedVault = {
   syncWithDisk: async () => {},
 } as unknown as FixedVault;
 
+const JSDOM_WIDTH = window.innerWidth;
+const JSDOM_MATCH_MEDIA = window.matchMedia;
+
+/** A window `width` wide for every width query; other queries keep the setup's answer. */
+function setWindowWidth(width: number | undefined) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width ?? JSDOM_WIDTH });
+  if (width === undefined) {
+    window.matchMedia = JSDOM_MATCH_MEDIA;
+    return;
+  }
+  window.matchMedia = ((query: string) => {
+    const bounds = [...query.matchAll(/\((min|max)-width:\s*(\d+(?:\.\d+)?)px\)/g)];
+    if (bounds.length === 0) return JSDOM_MATCH_MEDIA(query);
+    const matches = bounds.every(([, side, value]) => (side === 'min' ? width >= Number(value) : width <= Number(value)));
+    return { ...JSDOM_MATCH_MEDIA(query), matches, media: query };
+  }) as typeof window.matchMedia;
+}
+
 /**
  * The folder's page writes, with the checks the app's writer makes before it writes: an unchanged
  * time and text when the caller names them, and no page over one already there.
@@ -138,6 +156,8 @@ export interface LibraryOptions extends LibraryBridgeOptions {
   address?: string;
   /** Preferences the person left, written before the page draws. */
   storage?: Record<string, string>;
+  /** The window's width in CSS pixels, which `min-width` and `max-width` queries answer by; jsdom's own otherwise. */
+  width?: number;
   /** The search-by-meaning choice stored for this folder before the page draws. */
   vectorChoice?: { source: Record<string, unknown>; paused: boolean };
   /** A first visit on this machine: the guides raise themselves. Seen, as for a returning person, by default. */
@@ -145,8 +165,9 @@ export interface LibraryOptions extends LibraryBridgeOptions {
 }
 
 /** Opens the Library on a folder holding `files`; storage starts empty, as a fresh profile does. */
-export async function openLibrary({ address = '/en/library/', storage = {}, firstVisit = false, vectorChoice, ...options }: LibraryOptions = {}): Promise<LibraryPage> {
+export async function openLibrary({ address = '/en/library/', storage = {}, firstVisit = false, vectorChoice, width, ...options }: LibraryOptions = {}): Promise<LibraryPage> {
   cleanup();
+  setWindowWidth(width);
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem('library.wikiWriteMode', 'ask');
@@ -207,9 +228,11 @@ function Screen({ search }: { search: LibrarySearch }) {
   return <main data-testid="away-screen" />;
 }
 
-/** A pointer press as a browser makes it: the control takes focus, then the click lands. */
+/** A pointer press as a browser makes it: the pointer goes down, the control takes focus, then the click lands. */
 export function press(element: HTMLElement) {
+  fireEvent.pointerDown(element);
   element.focus();
+  fireEvent.pointerUp(element);
   fireEvent.click(element);
 }
 

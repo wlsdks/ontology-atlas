@@ -312,10 +312,6 @@
       "seconds": 48.245,
       "tests": 7
     },
-    "library/library-work-activity.spec.ts": {
-      "seconds": 17.389,
-      "tests": 3
-    },
     "library/library.spec.ts": {
       "seconds": 125.227,
       "tests": 18
