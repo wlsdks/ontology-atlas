@@ -20,7 +20,7 @@ const finding = (index: number, overrides: Partial<MapCheckFinding> = {}): MapCh
   conceptId: `capabilities/c${index}`, rule: "codeChanged", path: `src/c${index}.ts`, date: "2026-12-01T00:00:00Z", daysBehind: null, ...overrides,
 });
 const answer = (findings: MapCheckFinding[], overrides: Partial<MapCheckResult> = {}): MapCheckResult => ({
-  outcome: "checked", branch: "main", concepts: 84, compared: 84, notDated: 0, partlyListed: false, hasCode: true, findings, totalFindings: findings.length,
+  outcome: "checked", branch: "main", concepts: 84, compared: 84, notDated: 0, leftOut: [], partlyListed: false, hasCode: true, findings, totalFindings: findings.length,
   wallMs: 2_100, cpuMs: 6_600, ...overrides,
 });
 

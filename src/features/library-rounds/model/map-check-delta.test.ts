@@ -10,7 +10,7 @@ const gone: MapCheckFinding = { conceptId: 'elements/memory', rule: 'namesGoneFi
 const behind: MapCheckFinding = { conceptId: 'domains/shop', rule: 'descriptionBehind', path: '', date: null, daysBehind: 19 };
 
 const result = (findings: MapCheckFinding[], overrides: Partial<MapCheckResult> = {}): MapCheckResult => ({
-  outcome: 'checked', branch: 'main', concepts: 87, compared: 87, notDated: 0, partlyListed: false, hasCode: true,
+  outcome: 'checked', branch: 'main', concepts: 87, compared: 87, notDated: 0, leftOut: [], partlyListed: false, hasCode: true,
   findings, totalFindings: findings.length, wallMs: 2_000, cpuMs: 6_000, ...overrides,
 });
 
@@ -78,33 +78,53 @@ describe('what a map check finds new', () => {
     expect(check).toMatchObject({ newKnown: false, totalFindings: 2 });
   });
 
-  describe('after a check that left some concepts out', () => {
+  describe('after a check that did not compare every concept', () => {
     const before = { ...changed, conceptId: 'capabilities/ship', path: 'src/ship.ts', date: '2026-12-10T00:00:00Z' };
     const after = { ...changed, conceptId: 'capabilities/refund', path: 'src/refund.ts', date: '2026-12-18T00:00:00Z' };
     const undated = { ...gone, date: null };
+    const leaving = (...leftOut: string[]) => ({ leftOut, notDated: leftOut.length, compared: 87 - leftOut.length });
     const previous = (overrides: Partial<MapCheckResult>) => kept(finish(result([changed], overrides), { status: 'none' }));
     const newIn = (check: FinishedMapCheck) => newMapCheckIdentities(check).map(([, , path]) => path);
 
-    it('calls a concept it may have left out new only when its change is dated after that check', () => {
-      const check = finish(result([changed, before, undated, after]), previous({ notDated: 3 }));
-      expect(newIn(check)).toEqual(['src/refund.ts']);
+    it('calls new what it finds in a concept that check compared, whatever the date', () => {
+      const check = finish(result([changed, before, undated]), previous(leaving('capabilities/never-dated')));
+      expect(newIn(check)).toEqual(['src/ship.ts', 'src/old.ts']);
       expect(check.newKnown).toBe(true);
     });
 
-    it('still calls new what it did not find in a concept it had compared', () => {
-      expect(newIn(finish(result([changed, { ...changed, path: 'src/pay-old.ts' }]), previous({ notDated: 3 })))).toEqual(['src/pay-old.ts']);
+    it('calls a concept that check left out new only when its change is dated after it', () => {
+      const check = finish(result([changed, before, undated, after]), previous(leaving(before.conceptId, undated.conceptId, after.conceptId)));
+      expect(newIn(check)).toEqual(['src/refund.ts']);
+      const nothing = finish(result([changed, before]), previous(leaving(before.conceptId)));
+      expect(newIn(nothing)).toEqual([]);
+      expect(nothing.newKnown).toBe(true);
     });
 
-    it('says it cannot tell instead of nothing new', () => {
-      const check = finish(result([changed, before]), previous({ partlyListed: true, notDated: 0 }));
+    it('takes a concept for left out even where that check found something in it', () => {
+      expect(newIn(finish(result([changed, { ...changed, path: 'src/pay-old.ts' }]), previous(leaving(changed.conceptId))))).toEqual([]);
+    });
+
+    it.each<[string, Partial<MapCheckResult>]>([
+      ['was given only part of the folder', { partlyListed: true }],
+      ['left out more concepts than it names', { notDated: 2, leftOut: ['capabilities/never-dated'] }],
+    ])('cannot say what is new in a concept that check does not mention when it %s', (_name, overrides) => {
+      const check = finish(result([changed, before]), previous(overrides));
       expect(newIn(check)).toEqual([]);
       expect(check.newKnown).toBe(false);
-      expect(finish(result([changed]), previous({ notDated: 3 })).newKnown).toBe(true);
+      expect(newIn(finish(result([changed, before, after]), previous(overrides)))).toEqual(['src/refund.ts']);
+      expect(newIn(finish(result([changed, { ...changed, path: 'src/pay-old.ts' }]), previous(overrides)))).toEqual(['src/pay-old.ts']);
+      expect(finish(result([changed]), previous(overrides)).newKnown).toBe(true);
     });
+  });
 
-    it('doubts nothing after a check that compared every concept', () => {
-      expect(newIn(finish(result([changed, before]), previous({ notDated: 0 })))).toEqual(['src/ship.ts']);
-    });
+  it('keeps the file under 2 MB when the concepts left out have long ids, and then names fewer', () => {
+    const leftOut = Array.from({ length: 5_000 }, (_, index) => `capabilities/${'가'.repeat(200)}${index}`);
+    const check = finish(result([changed], { leftOut, notDated: 5_000 }), { status: 'none' });
+    expect(new TextEncoder().encode(JSON.stringify(check)).length).toBeLessThan(2_000_000);
+    expect(check.leftOut.length).toBeGreaterThan(1_000);
+    expect(check.leftOut.length).toBeLessThan(5_000);
+    expect(check.tooMany).toBe(false);
+    expect(kept(check).status).toBe('ok');
   });
 
   it('writes a file it can read again when Git answers a date nobody can read', () => {

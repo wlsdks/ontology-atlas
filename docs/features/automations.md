@@ -211,10 +211,11 @@ check found in all, then one sentence for each thing left out (concepts that cou
 folders that were not read, a folder with no code, more than 5,000 findings, another branch). A
 run that was stopped, ran over five minutes, could compare no concept, had no Git, or could not read
 the folder, ask Git or save its result says which, and never that nothing is due; none of these
-replaces the last finished check. A check names no concept it left out, so after one that left any
-out a finding is new only when that check found something else in the same concept or its change is
-dated after that check. When that leaves nothing to call new, or the check before could not be read,
-the sentence says Atlas cannot say which findings are new. The numbers are the check's own, named as
+replaces the last finished check. A finding is new when the last finished check did not list it and
+either compared its concept or ended before its change. One in a concept that check left out, with no
+later change, is listed without the mark. The sentence says Atlas cannot say which findings are new
+when the check before could not be read or kept only part of what it found, or when nothing is known
+to be new and that check was given only part of the folder. The numbers are the check's own, named as
 "this check": To recheck also counts what a person raised and what changed since. **Open Changes** shows once a check found
 something. Stop is on the run card above the list and on the rail's card, as for every run. The runs join the lane's run history, and
 the rail's card and count appear only for a check that found something new.

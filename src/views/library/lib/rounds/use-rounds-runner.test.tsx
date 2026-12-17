@@ -431,7 +431,7 @@ describe('the clock, the lock and the folder', () => {
     });
     const found = { conceptId: 'elements/memory', rule: 'namesGoneFile', path: 'src/old.ts', date: null, daysBehind: null };
     const answer = (findings: unknown[]) => ({
-      outcome: 'checked', branch: 'main', concepts: 2, compared: 2, notDated: 0, partlyListed: false, hasCode: true, findings, totalFindings: findings.length, wallMs: 5, cpuMs: 5,
+      outcome: 'checked', branch: 'main', concepts: 2, compared: 2, notDated: 0, leftOut: [], partlyListed: false, hasCode: true, findings, totalFindings: findings.length, wallMs: 5, cpuMs: 5,
     });
     let scheduleFile: ReturnType<typeof memoryFile>;
 

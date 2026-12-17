@@ -126,7 +126,7 @@ describe('a file two copies of the app write', () => {
   it('replaces the last finished check whole, so the copy that finished later wins', async () => {
     const file = openFinishedMapCheckFile(appFolder());
     const check: FinishedMapCheck = {
-      v: 1, id: 'own', endedAt: '2026-12-17T03:00:02.000Z', branch: 'main', otherBranch: null, concepts: 1, compared: 1, notDated: 0, partlyListed: false, hasCode: true,
+      v: 1, id: 'own', endedAt: '2026-12-17T03:00:02.000Z', branch: 'main', otherBranch: null, concepts: 1, compared: 1, notDated: 0, leftOut: [], partlyListed: false, hasCode: true,
       totalFindings: 0, tooMany: false, newKnown: true, findings: [],
     };
     await file.replace(check);
