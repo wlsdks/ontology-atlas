@@ -6,6 +6,8 @@ import { installDesktopRailRuntime, readDesktopFile, writeDesktopFile } from "..
 import { openMapOnApp } from "../open-map-on-app";
 import { waitForAnimationsDone, waitForBoxStill } from "../../settle";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /**
  * The map analysis chip reads the project note's `Not mapped yet` line and
  * `.ontology-atlas/map-analysis.jsonl`. Each row of the spec's States table

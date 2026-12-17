@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { waitForAnimationsDone } from "./settle";
 import { CLAUDE, CLAUDE_LATER, NOW_S, bridgeCalls, lock, main, openWorkStatus, room, row, setRows, setSessions, working, type Activity } from "./work-status-bridge";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /**
  * Work status in the app, with the native reads stubbed: the rooms a person sees for a
  * repository's worktrees, the shelf's list, a merge reaching the shelf, and the empty building.

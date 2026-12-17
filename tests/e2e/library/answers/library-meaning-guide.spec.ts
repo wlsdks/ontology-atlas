@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { FIRST_RUN_SEEN_ENTRIES } from '../../first-run-seed';
 import { installLibraryWorkHarness, LIBRARY_VECTOR_SCRIPT, type LibraryWorkHarness } from '../../library-work-harness';
 
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 const VAULT_ROOT = '/Users/probe/Ontology Atlas/launch';
 const GUIDE_SEEN_KEY = 'atlas.meaning.guide-seen';
 const FILES = {

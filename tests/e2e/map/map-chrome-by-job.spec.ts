@@ -7,6 +7,8 @@ import { openMapOnApp } from "./open-map-on-app";
 import { openSwitcher } from "../app-shell/app-chrome-harness";
 import { waitForAnimationsDone, waitForBoxStill } from "../settle";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /**
  * The map's floating chrome is one surface per job: the command bar (folder, search, view,
  * recent), the agent surface (the agent once, then notifications), the legend with the

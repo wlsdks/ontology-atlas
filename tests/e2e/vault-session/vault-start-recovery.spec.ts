@@ -6,6 +6,8 @@ import {
   refuseDesktopWrites,
 } from '../desktop-rail-arrival-harness';
 
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 /** Opens an empty folder through the native picker, from the first-run screen. */
 async function openEmptyFolder(page: Page, locale: 'en' | 'ko') {
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, writable: true });
