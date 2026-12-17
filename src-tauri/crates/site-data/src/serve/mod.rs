@@ -16,7 +16,10 @@
 //! The app searches many files a request; here it is one file a line, answered with its part of the
 //! app's reply (`matches` and `unit`) or `null` when nothing in it matches.
 //!
-//! The `open_vault_*` lines are in `name_search.rs`: a snapshot is sent once and held, so the program
+//! The open folder's `open_vault_start`, `open_vault_changed` and `open_vault_resync` lines are in
+//! `open_folder.rs`: the folder is sent once and held, as the app holds it.
+//!
+//! The other `open_vault_*` lines are in `name_search.rs`: a snapshot is sent once and held, so the program
 //! remembers the last few between lines. Everything else a line asks, it carries.
 //!
 //! The record's request carries no path: the app reads one fixed file, and a faked folder without it
@@ -34,11 +37,13 @@ use base64::Engine;
 use raw_source_text::{read_source_outline, read_source_passage, read_whole_source};
 use serde::{Deserialize, Serialize};
 
+use self::open_folder::HeldFolders;
 use self::source_text::{answer_map_analysis_record, answer_read, answer_search, SentFile};
 use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
 };
 
+mod open_folder;
 mod source_text;
 
 /// The line is not JSON, names no command here, or lacks an argument.
@@ -87,6 +92,15 @@ enum Request {
         snapshot: u32,
         request: RankProjectsRequest,
     },
+    #[serde(rename = "open_vault_start")]
+    OpenStart { files: Vec<open_folder::SentFile> },
+    #[serde(rename = "open_vault_changed", rename_all = "camelCase")]
+    OpenChanged {
+        open_id: u32,
+        files: Vec<open_folder::SentFile>,
+    },
+    #[serde(rename = "open_vault_resync", rename_all = "camelCase")]
+    OpenResync { open_id: u32 },
 }
 
 #[derive(Debug, Serialize)]
@@ -100,8 +114,9 @@ enum Answer<T> {
 pub(crate) fn answer_lines(input: &mut dyn BufRead, output: &mut dyn Write) -> io::Result<()> {
     let mut line = Vec::new();
     let mut snapshots = HeldSnapshots::default();
+    let mut folders = HeldFolders::default();
     while input.read_until(b'\n', &mut line)? > 0 {
-        let mut answer = answer_line(&line, &mut snapshots)?;
+        let mut answer = answer_line(&line, &mut snapshots, &mut folders)?;
         answer.push(b'\n');
         output.write_all(&answer)?;
         output.flush()?;
@@ -110,7 +125,11 @@ pub(crate) fn answer_lines(input: &mut dyn BufRead, output: &mut dyn Write) -> i
     Ok(())
 }
 
-fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots) -> serde_json::Result<Vec<u8>> {
+fn answer_line(
+    line: &[u8],
+    snapshots: &mut HeldSnapshots,
+    folders: &mut HeldFolders,
+) -> serde_json::Result<Vec<u8>> {
     match serde_json::from_slice(line) {
         Ok(Request::Units(file)) => answer_read(&file, read_whole_source),
         Ok(Request::Passage { file, anchor }) => answer_read(&file, |bytes, extension| {
@@ -135,6 +154,9 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots) -> serde_json::Result
         Ok(Request::RankProjects { snapshot, request }) => {
             answered(snapshots.rank_projects(snapshot, request))
         }
+        Ok(Request::OpenStart { files }) => answered(folders.start(&files)),
+        Ok(Request::OpenChanged { open_id, files }) => answered(folders.changed(open_id, &files)),
+        Ok(Request::OpenResync { open_id }) => answered(folders.resync(open_id)),
         Err(error) => malformed(&error),
     }
 }

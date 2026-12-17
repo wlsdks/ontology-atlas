@@ -28,6 +28,10 @@ confined-files = { path = "../confined-files" }
 map-analysis-record = { path = "../map-analysis-record" }
 # `serve` answers the open folder's name searches by the code the app's own commands call.
 name-match = { path = "../name-match" }
+# `serve` holds a faked runtime's open folder with the crate the app holds one with.
+open-folder = { path = "../open-folder" }
+# The private folder a faked runtime's files are written to and read back from; already in the lock.
+tempfile = "3"
 # A `serve` request carries the file's bytes as base64. The app already links this version.
 base64 = "0.22"
 # Glyph advances and pair kerning from the font file `measure` is given, at the weight a title is

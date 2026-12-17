@@ -5427,9 +5427,11 @@ dependencies = [
  "map-analysis-record",
  "map-layout",
  "name-match",
+ "open-folder",
  "raw-source-text",
  "serde",
  "serde_json",
+ "tempfile",
  "ttf-parser",
 ]
 
