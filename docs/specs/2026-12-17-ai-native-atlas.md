@@ -277,10 +277,17 @@ Each key is under `changeBriefing.recheck.reread`. The English is below. The exa
 7. A bulk press for rows with no sentence named. Next only if risk 2's falsifier holds over 30 days.
 8. A mode that keeps working with the screen off. Next after Later 1 has a month of energy records.
 
-## Owner question
+## Who labels the check
 
-Who labels the 30 bundled cases? I recommend you label them in one sitting of about 20 minutes from a list the builder prepares, because a model qualified on an agent's labels only repeats that agent's opinion. To reverse: two agents label independently, and only the cases they agree on enter.
+The owner decided on 2026-12-17 that the lead labels the 30 cases, not the owner. To keep the check from
+repeating one agent's opinion:
+
+- Two labellers work independently, each seeing only the document, its change and the rule, never the other's labels or any model's output: the lead, and a second agent on a different model family than the one under test.
+- Each label quotes the sentence and the changed line that make it outdated, or says why the document still holds.
+- Only cases both labellers agree on enter the set; a disagreement is replaced by another case from history.
+- The owner may spot-check any case; a case they overturn leaves the set.
 
 ## Revisions
 
+- 2026-12-17: The owner chose the lead, not themselves, to label the check; two independent labellers, agreement only.
 - 2026-12-17: First draft. It turns the "probably still true" proposal into an exact sentence to reread after the 12-row probe.
