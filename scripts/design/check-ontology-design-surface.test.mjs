@@ -65,7 +65,7 @@ function writeCleanWorkbenchFixtures(root) {
     "src/features/ontology-meaning-editor/ui/MeaningEditorPanel.tsx",
     [
       "export function MeaningEditorPanel() {}",
-      "buildOntologyRelationEditPlan",
+      "RelationRequest",
     ].join("\n"),
   );
   writeFixture(

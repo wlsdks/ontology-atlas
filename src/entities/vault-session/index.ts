@@ -3,7 +3,7 @@ export type { LocalVaultActions, LocalVaultState } from './model/vault-provider/
 export { VaultConflictError } from './model/local-vault/vault-identity-guards';
 export type { VaultOpenOptions, VaultOpenResult } from './model/local-vault/vault-starter';
 export { starterScaffold } from './lib/starter-scaffold';
-export type { ReferrerRewriteReport } from './model/local-vault/referrer-rewrite';
+export type { ReferrerListKept, ReferrerListMove, ReferrerRewriteReport } from './model/local-vault/native-edit-reply';
 export type {
   AgentActivityFocus,
   AgentActivityHeartbeat,

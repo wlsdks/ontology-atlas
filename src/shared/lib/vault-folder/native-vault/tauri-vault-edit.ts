@@ -1,9 +1,11 @@
 import type {
   EditErrorCode,
   EditReply,
+  HeadingRename,
   KeyUpdate,
   NewFileReply,
   NewNodeRequest,
+  RelationRequest,
 } from './vault-edit-protocol';
 import { getTauriInvoke } from './tauri-vault-runtime';
 
@@ -12,7 +14,16 @@ import { getTauriInvoke } from './tauri-vault-runtime';
  * the page names what changes, Rust reads the note, checks the version the person saw and its
  * identity, and writes. Each answer names every note it wrote, so the page can mark its own saves.
  */
-export type { EditErrorCode, EditReply, NewFileReply, NewNodeRequest, ReferrerOutcome } from './vault-edit-protocol';
+export type {
+  EditErrorCode,
+  EditReply,
+  HeadingRename,
+  NewFileReply,
+  NewNodeRequest,
+  ReferrerOutcome,
+  RelationRequest,
+  RelationSide,
+} from './vault-edit-protocol';
 
 /** What a frontmatter key is set to; `null` removes the key. */
 export type FrontmatterUpdateValue =
@@ -40,6 +51,7 @@ const EDIT_ERROR_CODES: readonly EditErrorCode[] = [
   'already-exists',
   'case-only-rename',
   'invalid-title',
+  'edit-refused',
 ];
 
 /** The code a refused save answered with, or `null` for any other failure (a conflict included). */
@@ -59,7 +71,14 @@ export function editFrontmatter(
   rootPath: string,
   slug: string,
   updates: Readonly<Record<string, FrontmatterUpdateValue>>,
-  options: { expectedModifiedMs?: number; moveReferrers?: boolean } = {},
+  options: {
+    expectedModifiedMs?: number;
+    moveReferrers?: boolean;
+    relation?: RelationRequest;
+    heading?: HeadingRename;
+    /** Plans and writes nothing: the reply names the referrers and what each would get. */
+    preview?: boolean;
+  } = {},
 ): Promise<EditReply> {
   return invokeOrRefuse()<EditReply>('vault_edit_frontmatter', {
     rootPath,
@@ -67,6 +86,9 @@ export function editFrontmatter(
     updates: keyUpdatesOf(updates),
     expectedModifiedMs: options.expectedModifiedMs ?? null,
     moveReferrers: options.moveReferrers ?? false,
+    relation: options.relation ?? null,
+    heading: options.heading ?? null,
+    preview: options.preview ?? false,
   });
 }
 
@@ -92,6 +114,7 @@ export function renameNote(
     updates?: Readonly<Record<string, FrontmatterUpdateValue>>;
     expectedModifiedMs?: number;
     moveReferrers?: boolean;
+    preview?: boolean;
   } = {},
 ): Promise<EditReply> {
   return invokeOrRefuse()<EditReply>('vault_edit_rename', {
@@ -101,6 +124,7 @@ export function renameNote(
     updates: keyUpdatesOf(options.updates ?? {}),
     expectedModifiedMs: options.expectedModifiedMs ?? null,
     moveReferrers: options.moveReferrers ?? false,
+    preview: options.preview ?? false,
   });
 }
 

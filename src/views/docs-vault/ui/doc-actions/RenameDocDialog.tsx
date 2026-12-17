@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslations } from "use-intl";
 
 import { VaultConflictError } from "@/entities/vault-session";
-import { slugify } from "@/shared/lib/vault-document/slugify";
+import { useEditorSlug } from "@/shared/lib/vault-folder/native-vault/use-editor-slug";
 import { useFailureSentence, type FailureCopy } from "@/shared/lib/failures/use-failure-sentence";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { Button, Dialog } from "@/shared/ui";
@@ -65,10 +65,16 @@ function RenameForm({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<FailureCopy | null>(null);
 
-  const nextName = slugify(name).replace(/^-+|-+$/g, "");
+  const asked = useEditorSlug(name);
+  const answered = asked.slug !== null;
+  const nextName = (asked.slug ?? asked.shown).replace(/^-+|-+$/g, "");
   const nextSlug = `${dir}${nextName}`;
   const unchanged = nextSlug === target.slug;
-  const problem = !nextName
+  const problem = asked.failed
+    ? t("errorFailed")
+    : !answered
+    ? null
+    : !nextName
     ? name.trim()
       ? t("errorNoLetters")
       : t("errorEmpty")
@@ -79,7 +85,7 @@ function RenameForm({
         : isTaken(nextSlug)
           ? t("errorTaken", { path: `${nextSlug}.md` })
           : null;
-  const canConfirm = !saving && !unchanged && problem === null;
+  const canConfirm = answered && !saving && !unchanged && problem === null;
 
   async function submit(event?: FormEvent) {
     event?.preventDefault();

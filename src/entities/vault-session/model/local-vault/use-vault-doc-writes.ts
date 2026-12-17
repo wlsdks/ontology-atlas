@@ -1,35 +1,47 @@
 import { filesForClient, type AgentClientId } from '../../lib/agent-clients';
 import type { VaultShape } from '@/shared/lib/vault-folder/vault-shape';
 import { useCallback, useRef, useState } from 'react';
-import {
-  applyFrontmatterUpdates,
-  rewriteMovedDocSelf,
-  type FrontmatterUpdateValue,
-} from '@/entities/docs-vault';
 import { verifyHandlePermission } from '@/entities/local-fs-handle';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 import { getTauriInvoke, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { editFrontmatter, renameNote, type EditReply } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
-import { editFailureOf, referrerReportOf } from './native-edit-reply';
+import {
+  createNodeFile,
+  editBody,
+  editFrontmatter,
+  renameNote,
+  type EditReply,
+  type FrontmatterUpdateValue,
+  type HeadingRename,
+  type NewFileReply,
+  type NewNodeRequest,
+  type RelationRequest,
+} from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
+import {
+  EMPTY_REFERRER_REPORT,
+  editFailureOf,
+  referrerReportOf,
+  type ReferrerRewriteReport,
+} from './native-edit-reply';
 import {
   VaultConflictError,
   assertExpectedMtime,
   assertExpectedText,
-  assertIdentityPatch,
   assertIdentityTransition,
   assertNodeIdentityContent,
 } from './vault-identity-guards';
-import {
-  EMPTY_REFERRER_REPORT,
-  kindChangeOf,
-  rewriteReferrerFiles,
-  type ReferrerRewriteReport,
-} from './referrer-rewrite';
 import { resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
 import { FULL_STARTER_SHAPE, writeVaultStarter } from './vault-starter';
 import { ExampleReadOnlyError } from './example-vault';
 import type { VaultSessionCore } from './vault-state';
+
+/** How a key edit is written: `expectedMtime` is the version the person saw. */
+interface FrontmatterWriteOptions {
+  skipRefresh?: boolean;
+  expectedMtime?: number;
+  relation?: RelationRequest;
+  heading?: HeadingRename;
+}
 
 export function useVaultDocWrites(
   { setState, stateRef, load }: VaultSessionCore,
@@ -283,76 +295,63 @@ export function useVaultDocWrites(
     [openState, getParentAndName, reloadIfOpen, guardExpectedMtime],
   );
 
+  /** The open folder's native path; the editor's key edits, body saves and new notes are made in Rust. */
+  const nativeRootOrRefuse = useCallback(
+    (handle: FileSystemDirectoryHandle | null): string => {
+      const rootPath = nativeRootOf(handle);
+      if (!rootPath) throw new Error('no-runtime: the editor saves only in the installed app');
+      return rootPath;
+    },
+    [nativeRootOf],
+  );
+
   /**
-   * Updates only some frontmatter keys, preserving the body: an existing key is replaced, a new one
-   * appended, a null value deletes it. Supports one-line `key: value` and inline arrays only.
-   * `opts.skipRefresh` avoids scroll jumps in a run of calls; `opts.rewriteBacklinks` is `reclassifyDoc`'s.
+   * Sets and removes frontmatter keys, keeping the body and every line no update names; a `null`
+   * value removes its key. `options.relation` writes a relation the meaning editor changed and
+   * `options.heading` renames the title heading, in the same write. `skipRefresh` avoids scroll
+   * jumps in a run of calls; `rewriteBacklinks` is `reclassifyDoc`'s.
    */
   const writeFrontmatterPatch = useCallback(
     async (
       slug: string,
       updates: Record<string, FrontmatterUpdateValue>,
-      options: { skipRefresh?: boolean; expectedMtime?: number; rewriteBacklinks?: boolean } = {},
-    ): Promise<ReferrerRewriteReport> => {
+      options: FrontmatterWriteOptions & { rewriteBacklinks?: boolean } = {},
+    ): Promise<{ report: ReferrerRewriteReport; wrote: boolean }> => {
       const live = openState();
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
       await requireWritePermission(fh);
-      const rootPath = nativeRootOf(live.handle);
-      if (rootPath) {
-        const reply = await runEdit(slug, () =>
-          editFrontmatter(rootPath, slug, updates, {
-            expectedModifiedMs: options.expectedMtime,
-            moveReferrers: options.rewriteBacklinks ?? false,
-          }),
-        );
-        if (reply.written.length > 0 && !options.skipRefresh) await reloadIfOpen(live.handle);
-        return referrerReportOf(reply);
-      }
-      const file = await fh.getFile();
-      guardExpectedMtime(slug, options.expectedMtime, file.lastModified);
-      const raw = await readStrictUtf8Text(file, `${slug}.md`);
-      assertIdentityPatch(raw, updates);
-      const next = applyFrontmatterUpdates(raw, updates);
-      assertNodeIdentityContent(slug, next, live.manifest?.docs ?? []);
-      if (next === raw) return EMPTY_REFERRER_REPORT;
-      const newKind = options.rewriteBacklinks ? kindChangeOf(raw, updates) : null;
-      const writable = await fh.createWritable();
-      await writable.write(next);
-      await closeSave(slug, writable);
-      markSelfWrite(slug);
-      const report =
-        newKind && live.manifest
-          ? await rewriteReferrerFiles({
-              docs: live.manifest.docs,
-              fileHandles: live.fileHandles,
-              oldSlug: slug,
-              newSlug: slug,
-              newKind,
-              markSelfWrite,
-            })
-          : EMPTY_REFERRER_REPORT;
-      if (!options.skipRefresh) await reloadIfOpen(live.handle);
-      return report;
+      const rootPath = nativeRootOrRefuse(live.handle);
+      const reply = await runEdit(slug, () =>
+        editFrontmatter(rootPath, slug, updates, {
+          expectedModifiedMs: options.expectedMtime,
+          moveReferrers: options.rewriteBacklinks ?? false,
+          relation: options.relation,
+          heading: options.heading,
+        }),
+      );
+      const wrote = reply.written.length > 0;
+      if (wrote && !options.skipRefresh) await reloadIfOpen(live.handle);
+      return { report: referrerReportOf(reply), wrote };
     },
-    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, guardExpectedMtime, closeSave, nativeRootOf, runEdit],
+    [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, runEdit],
   );
 
+  /** Whether the save wrote anything: a relation already there, or keys already set, write nothing. */
   const updateFrontmatter = useCallback(
     async (
       slug: string,
       updates: Record<string, FrontmatterUpdateValue>,
-      options: { skipRefresh?: boolean; expectedMtime?: number } = {},
-    ): Promise<void> => {
-      await writeFrontmatterPatch(slug, updates, options);
+      options: FrontmatterWriteOptions = {},
+    ): Promise<boolean> => {
+      return (await writeFrontmatterPatch(slug, updates, options)).wrote;
     },
     [writeFrontmatterPatch],
   );
 
   /**
-   * A kind change where the document stands (`renameDoc` does the moving case). The patch is
-   * written as `updateFrontmatter` writes it; referrers then move their entry to the new kind's
-   * list (`planReferrerRewrite`) and the returned report says what each got.
+   * A kind change where the document stands (`renameDoc` does the moving case): referrers then
+   * move their entry to the new kind's list, and the returned report says what each got.
    */
   const reclassifyDoc = useCallback(
     (
@@ -360,15 +359,68 @@ export function useVaultDocWrites(
       updates: Record<string, FrontmatterUpdateValue>,
       options: { expectedMtime?: number } = {},
     ): Promise<ReferrerRewriteReport> =>
-      writeFrontmatterPatch(slug, updates, { ...options, rewriteBacklinks: true }),
+      writeFrontmatterPatch(slug, updates, { ...options, rewriteBacklinks: true }).then(({ report }) => report),
     [writeFrontmatterPatch],
   );
 
   /**
-   * Changes a slug path (rename or move): create at the new location, then remove the original;
-   * identical slugs are a no-op. `rewriteBacklinks` rewrites references best effort, without
-   * undoing the rename. `rewriteMovedDocSelf` and `frontmatterUpdates` apply in the same bytes;
-   * a kind change also moves referrer entries, and the report names them.
+   * Replaces the body below the frontmatter. `options.expectedText` is the text the person edited:
+   * a file that no longer holds exactly it is refused and nothing is written.
+   */
+  const saveDocBody = useCallback(
+    async (slug: string, body: string, options: { expectedText?: string } = {}) => {
+      const live = openState();
+      const fh = live.fileHandles.get(slug);
+      if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
+      await requireWritePermission(fh);
+      const rootPath = nativeRootOrRefuse(live.handle);
+      const reply = await runEdit(slug, () => editBody(rootPath, slug, body, options.expectedText));
+      if (reply.written.length > 0) await reloadIfOpen(live.handle);
+    },
+    [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, runEdit],
+  );
+
+  /** Makes a new node's note; Rust mints its uid and answers where it is and what it holds. */
+  const createNodeDoc = useCallback(
+    async (node: NewNodeRequest): Promise<NewFileReply> => {
+      const live = openState();
+      const rootPath = nativeRootOrRefuse(live.handle);
+      if (live.handle) await requireWritePermission(live.handle);
+      let made: NewFileReply;
+      try {
+        made = await createNodeFile(rootPath, node);
+      } catch (error) {
+        throw editFailureOf(error, '');
+      }
+      markSelfWrite(made.slug);
+      await reloadIfOpen(live.handle);
+      return made;
+    },
+    [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, markSelfWrite],
+  );
+
+  /**
+   * What a kind change would do to the notes that name this one, writing nothing: the same plan
+   * the save runs, at `newSlug` when the change moves the note to its kind's folder.
+   */
+  const previewKindChange = useCallback(
+    async (slug: string, newSlug: string, newKind: string): Promise<ReferrerRewriteReport> => {
+      const live = openState();
+      const rootPath = nativeRootOrRefuse(live.handle);
+      const reply =
+        newSlug === slug
+          ? await editFrontmatter(rootPath, slug, { kind: newKind }, { moveReferrers: true, preview: true })
+          : await renameNote(rootPath, slug, newSlug, { updates: { kind: newKind }, moveReferrers: true, preview: true });
+      return referrerReportOf(reply);
+    },
+    [openState, nativeRootOrRefuse],
+  );
+
+  /**
+   * Changes a slug path (rename or move): the note is written at the new address, with
+   * `frontmatterUpdates` applied and its own `slug:` following, then the original goes; identical
+   * slugs are a no-op. `rewriteBacklinks` rewrites references best effort, without undoing the
+   * rename; a kind change also moves referrer entries, and the report names them.
    */
   const renameDoc = useCallback(
     async (
@@ -382,75 +434,21 @@ export function useVaultDocWrites(
     ): Promise<ReferrerRewriteReport> => {
       const live = openState();
       if (oldSlug === newSlug) return EMPTY_REFERRER_REPORT;
-      /*
-       * Names that differ only in case are the same file on macOS and Windows: write-then-delete
-       * would delete what was just written, so the Map-key collision check is not enough.
-       */
-      if (oldSlug.toLowerCase() === newSlug.toLowerCase()) {
-        throw new Error(`Case-only rename is not supported: "${oldSlug}" → "${newSlug}"`);
-      }
-      if (live.fileHandles.has(newSlug)) {
-        throw new Error(`Document already exists: "${newSlug}"`);
-      }
       const oldFh = live.fileHandles.get(oldSlug);
       if (!oldFh) throw new Error(`Local vault: no file handle for "${oldSlug}"`);
-      const rootPath = nativeRootOf(live.handle);
-      if (rootPath) {
-        const reply = await runEdit(oldSlug, () =>
-          renameNote(rootPath, oldSlug, newSlug, {
-            updates: options.frontmatterUpdates,
-            expectedModifiedMs: options.expectedMtime,
-            moveReferrers: options.rewriteBacklinks ?? false,
-          }),
-        );
-        await reloadIfOpen(live.handle);
-        return referrerReportOf(reply);
-      }
-      const file = await oldFh.getFile();
-      guardExpectedMtime(oldSlug, options.expectedMtime, file.lastModified);
-      const raw = await readStrictUtf8Text(file, `${oldSlug}.md`);
-      if (options.frontmatterUpdates) assertIdentityPatch(raw, options.frontmatterUpdates);
-      const content = rewriteMovedDocSelf(raw, {
-        oldSlug,
-        newSlug,
-        updates: options.frontmatterUpdates,
-      });
-      const newResolved = await getParentAndName(live.handle, newSlug, true);
-      if (!newResolved) throw new Error('Vault is not open');
-      const newFh = await newResolved.parent.getFileHandle(
-        newResolved.fileName,
-        { create: true },
+      await requireWritePermission(oldFh);
+      const rootPath = nativeRootOrRefuse(live.handle);
+      const reply = await runEdit(oldSlug, () =>
+        renameNote(rootPath, oldSlug, newSlug, {
+          updates: options.frontmatterUpdates,
+          expectedModifiedMs: options.expectedMtime,
+          moveReferrers: options.rewriteBacklinks ?? false,
+        }),
       );
-      const writable = await newFh.createWritable();
-      await writable.write(content);
-      await writable.close();
-      const oldResolved = await getParentAndName(live.handle, oldSlug, false);
-      if (oldResolved) {
-        await oldResolved.parent.removeEntry(oldResolved.fileName);
-      }
-
-      /*
-       * Frontmatter relations are the primary graph: `planReferrerRewrite` applies the MCP
-       * `rename_concept` key family and tail rules to every doc, and a kind change moves each entry
-       * into the list for the new kind.
-       */
-      const report =
-        options.rewriteBacklinks && live.manifest
-          ? await rewriteReferrerFiles({
-              docs: live.manifest.docs,
-              fileHandles: live.fileHandles,
-              oldSlug,
-              newSlug,
-              newKind: kindChangeOf(raw, options.frontmatterUpdates) ?? undefined,
-              markSelfWrite,
-            })
-          : EMPTY_REFERRER_REPORT;
-
-      markSelfWrite(newSlug);
       await reloadIfOpen(live.handle);
-      return report;
+      return referrerReportOf(reply);
     },
-    [openState, getParentAndName, reloadIfOpen, markSelfWrite, guardExpectedMtime, nativeRootOf, runEdit],
+    [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, runEdit],
   );
 
   /**
@@ -512,9 +510,12 @@ export function useVaultDocWrites(
     consumeSelfWrittenSlugs,
     consumeReportedConflicts,
     saveDoc,
+    saveDocBody,
     createDoc,
+    createNodeDoc,
     deleteDoc,
     renameDoc,
+    previewKindChange,
     scaffoldOntology,
     ensureAgentConfigs,
     updateFrontmatter,

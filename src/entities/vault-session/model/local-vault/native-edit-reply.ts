@@ -1,10 +1,37 @@
 import type { EditReply } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { editErrorCodeOf } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { changedOnDiskErrorOf } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
-import type { ReferrerListKept, ReferrerListMove } from '@/entities/docs-vault';
+import type { ContainmentKey } from '@/shared/lib/vault-document/containment-keys';
 
-import type { ReferrerRewriteReport } from './referrer-rewrite';
 import { VaultConflictError } from './vault-identity-guards';
+
+/** An entry a kind change moved from one of a referrer's lists to another. */
+export interface ReferrerListMove {
+  ref: string;
+  from: ContainmentKey;
+  to: ContainmentKey;
+}
+
+/** An entry a kind change left where it was: the new kind has no list there. */
+export interface ReferrerListKept {
+  ref: string;
+  key: ContainmentKey | 'domain';
+}
+
+/** What a move or a kind change did to one note that names the moved one. */
+interface ReferrerRewriteOutcome {
+  slug: string;
+  moved: ReferrerListMove[];
+  kept: ReferrerListKept[];
+  /** Its rewrite was refused or failed to write; the file on disk is unchanged. */
+  failed: boolean;
+}
+
+export interface ReferrerRewriteReport {
+  referrers: ReferrerRewriteOutcome[];
+}
+
+export const EMPTY_REFERRER_REPORT: ReferrerRewriteReport = { referrers: [] };
 
 /** The report a rename or a kind change gives its screen, from the command's reply. */
 export function referrerReportOf(reply: EditReply): ReferrerRewriteReport {
@@ -13,10 +40,10 @@ export function referrerReportOf(reply: EditReply): ReferrerRewriteReport {
       slug: referrer.slug,
       moved: referrer.moved.map((entry) => ({
         ref: entry.reference,
-        from: entry.from as ReferrerListMove['from'],
-        to: entry.to as ReferrerListMove['to'],
+        from: entry.from as ContainmentKey,
+        to: entry.to as ContainmentKey,
       })),
-      kept: referrer.kept.map((entry) => ({ ref: entry.reference, key: entry.key as ReferrerListKept['key'] })),
+      kept: referrer.kept.map((entry) => ({ ref: entry.reference, key: entry.key as ContainmentKey | 'domain' })),
       failed: referrer.failed,
     })),
   };

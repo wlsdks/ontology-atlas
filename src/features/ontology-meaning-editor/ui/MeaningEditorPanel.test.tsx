@@ -4,8 +4,6 @@ import { IntlProvider } from 'use-intl';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { applyFrontmatterUpdates } from '@/entities/docs-vault';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 
 import enMessages from '../../../../messages/en.json';
 import koMessages from '../../../../messages/ko.json';
@@ -32,7 +30,7 @@ function renderPanel(overrides: Partial<ComponentProps<typeof MeaningEditorPanel
     candidates: CANDIDATES,
     relations: [],
     onPreview: vi.fn(),
-    onApply: vi.fn().mockResolvedValue(undefined),
+    onApply: vi.fn().mockResolvedValue(true),
     onEditIncoming: vi.fn(),
     onRemoveIncoming: vi.fn().mockResolvedValue(undefined),
     onClose: vi.fn(),
@@ -75,11 +73,11 @@ describe('MeaningEditorPanel', () => {
     fireEvent.change(why, { target: { value: 'Tool calls pass through the server.' } });
     fireEvent.keyDown(why, { key: 'Enter' });
     await waitFor(() => expect(props.onApply).toHaveBeenCalledTimes(1));
-    const [plan, what, targetTitle] = vi.mocked(props.onApply).mock.calls[0]!;
+    const [request, what, targetTitle] = vi.mocked(props.onApply).mock.calls[0]!;
     expect([what, targetTitle]).toEqual(['added', 'MCP Server']);
-    expect(plan.updates).toMatchObject({
-      dependencies: ['capabilities/mcp-server'],
-      relation_notes: { 'capabilities/mcp-server': 'Tool calls pass through the server.' },
+    expect(request).toEqual({
+      to: { relation: 'dependsOn', target: 'capabilities/mcp-server', targetKind: 'capability' },
+      why: 'Tool calls pass through the server.',
     });
   });
 
@@ -149,92 +147,22 @@ describe('MeaningEditorPanel', () => {
       relations: [{ relation: 'relates', direction: 'out', otherId: 'capability:mcp-server', otherTitle: 'MCP Server', why: null }],
     });
     fireEvent.click(screen.getAllByTestId('meaning-editor-row-edit')[0]!);
+    vi.mocked(props.onApply).mockResolvedValue(false);
     fireEvent.click(screen.getByTestId('meaning-editor-apply'));
     expect(await screen.findByRole('alert')).toHaveTextContent(COPY.noChanges);
-    expect(props.onApply).not.toHaveBeenCalled();
   });
 });
 
-describe('removing the last relation of a key writes no empty key', () => {
-  const WIKI_PAGES = [
-    '---',
-    'uid: c9f6fc1b-8321-47ce-bd51-78b1f1c1389f',
-    'slug: capabilities/wiki-pages',
-    'kind: capability',
-    'title: Wiki pages',
-    'domain: domains/meaning-layer',
-    'elements: []',
-    'path: mcp/src/library/wiki-schema.mjs',
-    'dependencies: [elements/frontmatter-parser]',
-    'relation_notes: { elements/frontmatter-parser: "wiki-schema.mjs imports parseFrontmatter from parser.mjs." }',
-    '---',
-    '',
-    'A second page format in the same folder for prose that must cite its sources.',
-    '',
-  ].join('\n');
-
-  async function removeThroughPanel(
-    raw: string,
-    relation: 'relates' | 'dependsOn',
-    target: { id: string; slug: string; title: string; kind: string },
-  ): Promise<string> {
-    const onApply = vi.fn().mockResolvedValue(undefined);
-    render(
-      <IntlProvider locale="en" messages={enMessages}>
-        <MeaningEditorPanel
-          open
-          source={{
-            id: 'capability:wiki-pages',
-            slug: 'capabilities/wiki-pages',
-            title: 'Wiki pages',
-            kind: 'capability',
-            frontmatter: parseFrontmatter(raw).frontmatter,
-          }}
-          candidates={[target]}
-          relations={[{ relation, direction: 'out', otherId: target.id, otherTitle: target.title, why: null }]}
-          onPreview={vi.fn()}
-          onApply={onApply}
-          onEditIncoming={vi.fn()}
-          onRemoveIncoming={vi.fn()}
-          onClose={vi.fn()}
-        />
-      </IntlProvider>,
-    );
+describe('removing a relation', () => {
+  it('asks for the relation it shows to be taken away', async () => {
+    const props = renderPanel({
+      relations: [{ relation: 'relates', direction: 'out', otherId: 'capability:mcp-server', otherTitle: 'MCP Server', why: null }],
+    });
     fireEvent.click(screen.getByTestId('meaning-editor-remove'));
-    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
-    return applyFrontmatterUpdates(raw, onApply.mock.calls[0]?.[0].updates);
-  }
-
-  it('deletes `relates:` with its only entry', async () => {
-    const raw = WIKI_PAGES.replace(
-      'relation_notes: {',
-      'relates: [capabilities/library-workspace]\nrelation_notes: {',
-    );
-    const written = await removeThroughPanel(raw, 'relates', {
-      id: 'capability:library-workspace',
-      slug: 'capabilities/library-workspace',
-      title: 'Library workspace',
-      kind: 'capability',
-    });
-
-    expect(written).toBe(WIKI_PAGES);
-    expect(written).not.toMatch(/^relates:/m);
-  });
-
-  it('deletes `dependencies:` and `relation_notes:` when the only dependency carried the only reason', async () => {
-    const written = await removeThroughPanel(WIKI_PAGES, 'dependsOn', {
-      id: 'element:frontmatter-parser',
-      slug: 'elements/frontmatter-parser',
-      title: 'Frontmatter parser',
-      kind: 'element',
-    });
-
-    expect(written).toBe(
-      WIKI_PAGES.replace(/^dependencies: .*\n/m, '').replace(/^relation_notes: .*\n/m, ''),
-    );
-    expect(written).not.toMatch(/^dependencies:/m);
-    expect(written).not.toMatch(/^relation_notes:/m);
-    // The kind's own scaffold list is not a relation this edit touched.
-    expect(written).toMatch(/^elements: \[\]$/m);
+    await waitFor(() => expect(props.onApply).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(props.onApply).mock.calls[0]!.slice(0, 2)).toEqual([
+      { from: { relation: 'relates', target: 'capabilities/mcp-server', targetKind: 'capability' } },
+      'removed',
+    ]);
   });
 });
