@@ -21,7 +21,8 @@ export interface FakeFolderFile {
 export interface FakeOpenFolder {
   answers(command: string): boolean;
   /**
-   * `filesOf` gives every file of the folder the page asks to open, by path under it. `unread`, when
+   * `filesOf` gives every file of the folder the page asks to open, by path under it; files the page
+   * sends whole (`files`, the bundled example) are opened as sent. `unread`, when
    * given, names the paths the open reads last: it shows the rest read, then waits for the promise
    * `unread` returns before the folder arrives.
    */
@@ -126,6 +127,16 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
   host.__fakeOpenFolder = {
     answers: (command) => commands.includes(command),
     async invoke(command, args, filesOf, unread) {
+      if (command === "open_vault_start" && (args as { files?: SentFile[] }).files) {
+        // Files sent whole, with no folder (the bundled example): read as Rust reads them.
+        const { files, messages } = args as { files: SentFile[]; messages: NonNullable<typeof open>["channel"] };
+        return inTurn(async () => {
+          const opened = await ok(await host.__askOpenFolder({ command, files }));
+          open = { openId: opened.openId, channel: messages, shift: 0 };
+          await tell(open, opened.messages, opened.snapshot);
+          return { openId: opened.openId, revision: 1 };
+        });
+      }
       if (command === "open_vault_start") {
         const { rootPath, messages } = args as { rootPath: string; messages: NonNullable<typeof open>["channel"] };
         const folder = await filesOf(rootPath).catch(() => Promise.reject("vault-root-not-granted"));

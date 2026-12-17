@@ -8,8 +8,9 @@ import {
 import { heldFolderOf } from './held-open';
 
 /**
- * The concepts and relations of the folder `manifest` was made from, as Rust sent them. The bundled
- * example, which no open made, is still derived here until its rows ship with it.
+ * The concepts and relations of the folder `manifest` was made from, as Rust sent them. Every
+ * manifest the session holds comes from an open, the bundled example's included; one no open made
+ * (a test's or a fixture's) is still derived here.
  */
 export function ontologyOfManifest(manifest: VaultManifest): VaultOntologyDerivation {
   return heldFolderOf(manifest)?.ontology ?? deriveOntologyFromVault(manifest);
