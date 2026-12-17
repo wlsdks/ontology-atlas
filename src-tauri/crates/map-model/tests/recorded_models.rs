@@ -3,7 +3,7 @@
 
 mod support;
 
-use map_model::{ConceptKind, GraphChange, SampleNode, SampleRelation, sample_graph};
+use map_model::{ConceptKind, GraphChange, SampleNode, sample_graph};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -17,7 +17,6 @@ struct RecordedGraph {
     concepts: Vec<ConceptRow>,
     relations: Vec<RelationRow>,
     summaries: Option<Vec<Option<String>>>,
-    sources: Option<Vec<String>>,
     model: Value,
     partners: Value,
     previous: Vec<String>,
@@ -117,26 +116,29 @@ fn an_order_a_map_already_showed_is_kept_as_recorded() {
 fn each_sample_graph_is_the_recorded_one() {
     let mut compared = 0;
     for recorded in recorded_graphs() {
-        let (Some(summaries), Some(sources), Some(sample)) =
-            (recorded.summaries, recorded.sources, recorded.sample)
-        else {
+        let (Some(summaries), Some(mut sample)) = (recorded.summaries, recorded.sample) else {
             continue;
         };
+        // The recorded rows also name the note that states each relation, which the page never read.
+        for relation in sample["relations"].as_array_mut().into_iter().flatten() {
+            relation.as_array_mut().and_then(Vec::pop);
+        }
         let nodes: Vec<SampleNode> = concepts(&recorded.concepts)
             .into_iter()
             .zip(summaries)
             .map(|(concept, summary)| SampleNode { concept, summary })
             .collect();
-        let stated: Vec<SampleRelation> = relations(&recorded.relations)
-            .into_iter()
-            .zip(sources)
-            .map(|(relation, source)| SampleRelation { relation, source })
-            .collect();
-        assert_same(
-            &recorded.name,
-            &json!(sample_graph(&nodes, &stated)),
-            &sample,
-        );
+        let stated = relations(&recorded.relations);
+        let mut made = json!(sample_graph(&nodes, &stated));
+        // The recorded concepts leave out what is empty.
+        for concept in made["concepts"].as_array_mut().into_iter().flatten() {
+            if let Some(concept) = concept.as_object_mut() {
+                concept.retain(|_, value| {
+                    !matches!(value, Value::Null | Value::Bool(false)) && *value != json!([])
+                });
+            }
+        }
+        assert_same(&recorded.name, &made, &sample);
         compared += 1;
     }
     assert!(compared >= 58, "only {compared} sample graphs are recorded");

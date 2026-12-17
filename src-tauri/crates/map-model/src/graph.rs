@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::domain_order::{Joined, order_domains};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum ConceptKind {
     Project,
@@ -50,6 +51,7 @@ pub struct Concept {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum RelationType {
     Contains,

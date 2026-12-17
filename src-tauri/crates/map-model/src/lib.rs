@@ -10,10 +10,12 @@ mod domain_order;
 mod graph;
 mod model;
 mod sample;
+#[cfg(test)]
+mod sample_types_tests;
 
 pub use graph::{Concept, ConceptKind, GraphChange, MapGraph, Relation, RelationType, Splice};
 pub use model::{
     CapabilityDependency, CapabilityPair, DomainFlow, DomainPartner, DomainPartners, MapCapability,
     MapDomain, MapModel, MapProject, StatedKind, StatedRelation,
 };
-pub use sample::{SampleConcept, SampleGraph, SampleNode, SampleRelation, sample_graph};
+pub use sample::{SampleConcept, SampleGraph, SampleNode, sample_graph};

@@ -16,47 +16,37 @@ pub struct SampleNode {
     pub summary: Option<String>,
 }
 
-/// A relation of the sample folder and the document that states it.
-#[derive(Clone, Debug)]
-pub struct SampleRelation {
-    pub relation: Relation,
-    pub source: String,
-}
-
+/// A concept and what its panel shows. Each list of neighbours is in the folder's order, what the
+/// concept states first.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SampleConcept<'a> {
     pub id: &'a str,
     pub name: &'a str,
     pub kind: ConceptKind,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<&'a str>,
     /// The concept most relations point at, the first by id of equals.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hub: bool,
     /// The relations that start or end at it.
     pub links: usize,
     /// The capabilities and elements under it.
     pub members: usize,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub needs: Vec<usize>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub needed_by: Vec<usize>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub contains: Vec<usize>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub belongs_to: Vec<usize>,
     /// Neighbours `related_to` joins, whichever of the two states it.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub related: Vec<usize>,
 }
 
-/// `concepts` in the folder's order; each relation is its two ends' places, its type and the
-/// document that states it.
+/// Every drawn concept, in the folder's order, and each relation between two of them as its ends'
+/// places in that list and its type.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SampleGraph<'a> {
     pub concepts: Vec<SampleConcept<'a>>,
-    pub relations: Vec<(usize, usize, RelationType, &'a str)>,
+    pub relations: Vec<(usize, usize, RelationType)>,
 }
 
 /// How a row reads in the panel of one of its ends.
@@ -117,7 +107,7 @@ impl<'a> SampleConcept<'a> {
 
 /// The capabilities and elements under each concept, by the first parent stated of each. Concepts
 /// that contain each other in a ring all hold the ring's count. O(N + E).
-fn members_under(nodes: &[SampleNode], relations: &[SampleRelation]) -> Vec<usize> {
+fn members_under(nodes: &[SampleNode], relations: &[Relation]) -> Vec<usize> {
     let place: HashMap<&str, usize> = nodes
         .iter()
         .enumerate()
@@ -125,7 +115,7 @@ fn members_under(nodes: &[SampleNode], relations: &[SampleRelation]) -> Vec<usiz
         .collect();
     let mut parent: Vec<Option<usize>> = vec![None; nodes.len()];
     let mut waiting = vec![0_usize; nodes.len()];
-    for SampleRelation { relation, .. } in relations {
+    for relation in relations {
         if relation.relation_type != RelationType::Contains || relation.from == relation.to {
             continue;
         }
@@ -193,10 +183,7 @@ fn members_under(nodes: &[SampleNode], relations: &[SampleRelation]) -> Vec<usiz
 }
 
 /// The sample page's graph of a folder. O(N + E).
-pub fn sample_graph<'a>(
-    nodes: &'a [SampleNode],
-    relations: &'a [SampleRelation],
-) -> SampleGraph<'a> {
+pub fn sample_graph<'a>(nodes: &'a [SampleNode], relations: &[Relation]) -> SampleGraph<'a> {
     let members = members_under(nodes, relations);
     let mut concepts: Vec<SampleConcept<'a>> = nodes
         .iter()
@@ -209,13 +196,13 @@ pub fn sample_graph<'a>(
         .enumerate()
         .map(|(at, concept)| (concept.id, at))
         .collect();
-    let drawn: Vec<(usize, usize, RelationType, &str)> = relations
+    let drawn: Vec<(usize, usize, RelationType)> = relations
         .iter()
-        .filter(|stated| stated.relation.from != stated.relation.to)
+        .filter(|stated| stated.from != stated.to)
         .filter_map(|stated| {
-            let from = *place.get(&*stated.relation.from)?;
-            let to = *place.get(&*stated.relation.to)?;
-            Some((from, to, stated.relation.relation_type, &*stated.source))
+            let from = *place.get(&*stated.from)?;
+            let to = *place.get(&*stated.to)?;
+            Some((from, to, stated.relation_type))
         })
         .collect();
 
@@ -228,14 +215,14 @@ pub fn sample_graph<'a>(
             concept.rows(role).push(neighbour);
         }
     };
-    for &(from, to, relation, _) in &drawn {
+    for &(from, to, relation) in &drawn {
         row(from, Role::of(relation).0, to);
     }
-    for &(from, to, relation, _) in &drawn {
+    for &(from, to, relation) in &drawn {
         row(to, Role::of(relation).1, from);
     }
     let mut incoming = vec![0_usize; concepts.len()];
-    for &(from, to, _, _) in &drawn {
+    for &(from, to, _) in &drawn {
         for end in [from, to] {
             if let Some(concept) = concepts.get_mut(end) {
                 concept.links += 1;

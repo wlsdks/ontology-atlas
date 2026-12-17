@@ -2,6 +2,7 @@
 // Writes the answers `tests/recorded_models.rs` asks of Rust, from the TypeScript this crate takes
 // over (`containment-tree.ts`, `dial-model.ts`, `order.ts`, `links.ts`, `sample-map-graph.ts`):
 //   node src-tauri/crates/map-model/tools/write-goldens.mjs
+// It runs at the commit that added it; each of those files is deleted once Rust answers for it.
 // `models.json.gz` holds graphs, each with its rows and its answers; `edits.json.gz` holds one folder
 // and 200 edits of it, each with a digest of the model the TypeScript makes of the edited folder.
 //   node src-tauri/crates/map-model/tools/write-goldens.mjs --time=2000 --time=20000 --rows=<folder>

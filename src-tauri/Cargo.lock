@@ -3185,6 +3185,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
+ "ts-rs",
 ]
 
 [[package]]
@@ -5414,11 +5415,14 @@ dependencies = [
  "confined-files",
  "map-analysis-record",
  "map-layout",
+ "map-model",
  "name-match",
  "raw-source-text",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
  "ttf-parser",
+ "vault-document",
 ]
 
 [[package]]
