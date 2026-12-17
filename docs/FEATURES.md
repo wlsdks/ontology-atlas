@@ -64,8 +64,8 @@ capability. At rest up to eight dependency lines between domains taper wide at
 the depending domain, the key gives the total, and the corner counts the whole
 map's dependencies. Pointing at a concept lights its reach and sinks the rest;
 selecting one lights what depends on it hop by hop, fading with distance.
-The view picker offers Flat and Neural; Hex and 3D still open by link or an
-earlier choice.
+The view picker offers Flat and Neural; Hex still opens by link or an earlier
+choice.
 Names are admitted per zoom step without overlap and stay inside the free map;
 a selected concept and the concept an agent is working on are always named.
 The map rests on one neutral ink, and the domain a pointer or selection sits in

@@ -30,7 +30,7 @@ routes: []
   the open folder (each folder keeps its own, keyed by its absolute path; the map's View menu
   sets the same value), text size
   Default / Large / Larger, concept icons, Motion status); Map, opening on its Map view group
-  (the View menu's own choice, Flat · Neural; Hex or 3D is listed only while it is the current
+  (the View menu's own choice, Flat · Neural; Hex is listed only while it is the current
   view, until the sheet closes, and the Hex relief row only while Hex is), then three headings
   (Canvas: background, drag and zoom speed, INDEX default only where the map injects it;
   Expanding; The path you walked);
