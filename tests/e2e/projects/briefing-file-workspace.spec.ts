@@ -3,6 +3,12 @@ import { mkdirSync } from 'node:fs';
 import { mountDesktopVault } from '../desktop-rail-arrival-harness';
 import { gotoOriginals, installBriefingRuntime, openChangesFromRail, setBriefingMode } from './change-briefing-fixture';
 
+/*
+ * The Changes page's file workspace where only a laid-out page can answer: container widths, list
+ * scroll positions, the title bar over a scrolled page and the settled stage. What the page does on
+ * a press, a read or a return is proven in jsdom beside it (`src/views/change-briefing/ui/page/`).
+ */
+
 async function capture(page: Page, name: string) {
   if (!process.env.ATLAS_FILES_WORKSPACE_PROOF) return;
   mkdirSync(process.env.ATLAS_FILES_WORKSPACE_PROOF, { recursive: true });
@@ -17,28 +23,6 @@ async function openFiles(page: Page, width: number) {
   await page.getByTestId('briefing-source-browser').click();
   await expect(page.getByTestId('briefing-ready')).toBeVisible();
 }
-
-test('keeps the file list beside one comparison and returns to groups on desktop', async ({ page }) => {
-  await openFiles(page, 1440);
-  const group = page.getByTestId('briefing-group-capabilities/checkout');
-  await group.click();
-  await expect(group).toBeHidden();
-  await expect(page.getByTestId('briefing-file-list')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Commit messages', exact: true })).toBeHidden();
-  await page.getByRole('button', { name: 'Show diff: src/features/checkout/service.ts', exact: true }).click();
-  await expect(page.getByTestId('briefing-file-list')).toBeVisible();
-  await expect(page.getByTestId('briefing-patch')).toContainText('+limit = 20');
-  await capture(page, 'desktop-file');
-  await page.getByRole('radio', { name: 'Commits', exact: true }).click();
-  await expect(page.getByRole('button', { name: /author claim: changed checkout/ })).toBeVisible();
-  await expect(page.getByTestId('briefing-file-list')).toHaveCount(0);
-  await page.getByRole('radio', { name: 'Files', exact: true }).click();
-  await expect(page.getByTestId('briefing-patch')).toContainText('+limit = 20');
-  await page.getByRole('button', { name: 'Back to list', exact: true }).click();
-  await expect(group).toBeVisible();
-  await expect(group).toBeFocused();
-  await expect(page.getByTestId('briefing-patch')).toHaveCount(0);
-});
 
 test('restores an expanded file list and scroll position after leaving a group', async ({ page }) => {
   await openFiles(page, 1440);
@@ -73,26 +57,6 @@ test('restores the file list after visiting the map and returning', async ({ pag
   await openChangesFromRail(page);
   await expect(list).toBeVisible();
   await expect.poll(() => list.evaluate(element => element.scrollTop)).toBe(before);
-});
-
-test('navigates filtered files and keeps the current comparison when it is filtered out', async ({ page }) => {
-  await openFiles(page, 1440);
-  await setBriefingMode(page, 'many');
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-  await page.getByTestId('briefing-area-mcp').click();
-  const search = page.getByRole('searchbox', { name: 'Find a changed file', exact: true });
-  await search.fill('tool-5');
-  await page.getByRole('button', { name: 'Show diff: mcp/src/tool-50.ts', exact: true }).click();
-  await expect(page.getByTestId('briefing-patch')).toContainText('diff --git a/mcp/src/tool-50.ts b/mcp/src/tool-50.ts');
-  await capture(page, 'desktop-filtered');
-  await page.getByRole('button', { name: 'Next matching file', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Diff: mcp/src/tool-51.ts' })).toBeVisible();
-  await search.fill('no-such-file');
-  await expect(page.getByRole('region', { name: 'Diff: mcp/src/tool-51.ts' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Previous matching file', exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Next matching file', exact: true })).toBeDisabled();
-  await search.clear();
-  await expect(page.getByRole('button', { name: 'Next file', exact: true })).toBeEnabled();
 });
 
 test('shows a single pane at narrow width and returns to the same filtered row', async ({ page }) => {
@@ -162,4 +126,42 @@ test('shows the active search while reading one pane at 200% text size', async (
   await expect(search).toBeHidden();
   await expect(page.getByTestId('briefing-reading-header')).toContainText('Search: service');
   await expect(page.getByRole('button', { name: 'Back to files', exact: true })).toBeVisible();
+});
+
+test('keeps the file list shorter than the smallest window while finding a late file', async ({ page }) => {
+  await openFiles(page, 1040);
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await setBriefingMode(page, 'long');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.getByTestId('briefing-area-mcp').click();
+  const list = page.getByTestId('briefing-file-list');
+  const size = await list.evaluate(element => ({ height: element.clientHeight, content: element.scrollHeight }));
+  expect(size.height).toBeLessThan(720 / 2);
+  expect(size.content).toBeGreaterThan(size.height);
+  await page.getByRole('searchbox', { name: 'Find a changed file', exact: true }).fill('TOOL-60');
+  await expect(page.getByRole('button', { name: 'Show diff: mcp/src/tool-60.ts', exact: true })).toBeVisible();
+});
+
+test('keeps the window title bar in place while a long change list scrolls under it', async ({ page }) => {
+  await openFiles(page, 1440);
+  await setBriefingMode(page, 'many');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.getByTestId('briefing-group-unmapped').click();
+  const main = page.locator('#main');
+  await main.evaluate((node) => node.scrollTo(0, node.scrollHeight));
+  await expect.poll(() => main.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  await expect(page.locator('[data-page-header-row]')).toBeInViewport({ ratio: 1 });
+});
+
+test('draws the prerendered stage settled as soon as reduced motion is known', async ({ page }) => {
+  await installBriefingRuntime(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/en/changes/?guides=off');
+  const faintestMarkOpacity = await page.waitForFunction(() => {
+    const stage = document.querySelector('[data-testid="briefing-stage"][data-reduced-motion="true"]');
+    const plate = stage?.querySelector('[data-testid="preview-stage"][data-resting="true"] figure[data-preview-run="still"]');
+    if (!stage || !plate) return null;
+    return { value: Math.min(...[stage, plate].map(mark => Number(getComputedStyle(mark).opacity))) };
+  }, undefined, { polling: 'raf' });
+  expect((await faintestMarkOpacity.jsonValue())?.value).toBe(1);
 });

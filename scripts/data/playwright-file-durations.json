@@ -752,14 +752,6 @@
       "seconds": 6.109,
       "tests": 3
     },
-    "projects/briefing-custom-period.spec.ts": {
-      "seconds": 60.782,
-      "tests": 9
-    },
-    "projects/briefing-file-navigation.spec.ts": {
-      "seconds": 70.588,
-      "tests": 14
-    },
     "projects/briefing-file-workspace.spec.ts": {
       "seconds": 58.297,
       "tests": 9
@@ -768,53 +760,9 @@
       "seconds": 3.615,
       "tests": 1
     },
-    "projects/briefing-original-reading.spec.ts": {
-      "seconds": 54.664,
-      "tests": 8
-    },
-    "projects/briefing-overview-originals.spec.ts": {
-      "seconds": 66.931,
-      "tests": 4
-    },
-    "projects/briefing-plan-preview.spec.ts": {
-      "seconds": 119.004,
-      "tests": 16
-    },
-    "projects/briefing-pr-inventory.spec.ts": {
-      "seconds": 149.913,
-      "tests": 18
-    },
-    "projects/briefing-reader-return.spec.ts": {
-      "seconds": 33.184,
-      "tests": 4
-    },
     "projects/change-briefing-layout.spec.ts": {
       "seconds": 71.214,
       "tests": 2
-    },
-    "projects/change-briefing.spec.ts": {
-      "seconds": 88.308,
-      "tests": 21
-    },
-    "projects/changes-digest.spec.ts": {
-      "seconds": 68.591,
-      "tests": 13
-    },
-    "projects/git-pr-briefing-explanation.spec.ts": {
-      "seconds": 95.66,
-      "tests": 12
-    },
-    "projects/git-pr-briefing-reading.spec.ts": {
-      "seconds": 75.778,
-      "tests": 11
-    },
-    "projects/git-pr-briefing-retries.spec.ts": {
-      "seconds": 102.073,
-      "tests": 11
-    },
-    "projects/git-pr-briefing-saved-copies.spec.ts": {
-      "seconds": 99.828,
-      "tests": 10
     },
     "projects/ix-projects-agents-git.spec.ts": {
       "seconds": 48.171,
