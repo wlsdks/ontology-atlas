@@ -2,10 +2,11 @@
 //! and the latest request of each kind asked about it. `src/shared/lib/open-vault/` is the only
 //! TypeScript that calls these commands; their messages are typed in `protocol.rs`.
 //!
-//! A window's open lasts until it sends a snapshot asking for a new open, reloads or closes;
-//! any of these cancels every job of the open it replaces. A layout request carries its own input
-//! and is numbered per window, not per open (`layout.rs`): only a reload or a closed window forgets
-//! that number.
+//! `open_vault_start` opens a folder (`session.rs`) and only Rust numbers its revisions: the
+//! watcher's batches move it, never the page. A window's open lasts until it opens another folder,
+//! reloads or closes; any of these cancels every job of the open it replaces. A layout request
+//! carries its own input and is numbered per window, not per open (`layout.rs`): only a reload or a
+//! closed window forgets that number.
 //!
 //! Known limit: a layout request the old page sent just before a reload, arriving after it, starts
 //! the new page's numbering at its own number, and the new page's lower numbers are refused as
@@ -30,43 +31,16 @@ mod tests;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use tauri::ipc::{InvokeBody, Request};
-
-use pool::{Pool, run_on};
 use protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use requests::{Cancellation, RequestRegistry};
-use snapshot::{ChangeHead, PreparedSnapshot, SNAPSHOT_BYTES_MAX, change_head, changed, prepare};
+use snapshot::PreparedSnapshot;
 
 /// One window's open folder at its newest revision.
 struct OpenFolder {
     identity: OpenVaultIdentity,
-    /// Every name prepared once, as the snapshot arrived.
+    /// Every name of the revision, prepared once as the held folder told them.
     names: Arc<PreparedSnapshot>,
     requests: Arc<RequestRegistry>,
-}
-
-impl OpenFolder {
-    /// The window's open, when it is the one `head` names at the very revision it changes.
-    fn at<'a>(
-        by_window: &'a mut HashMap<String, OpenFolder>,
-        window: &str,
-        head: ChangeHead,
-    ) -> Result<&'a mut OpenFolder, OpenVaultError> {
-        let open = by_window
-            .get_mut(window)
-            .filter(|open| open.identity.open_id == head.open_id)
-            .ok_or(OpenVaultError::StaleOpen)?;
-        if open.identity.revision != head.base_revision {
-            return Err(OpenVaultError::StaleRevision);
-        }
-        Ok(open)
-    }
-
-    fn accept(&mut self, names: Arc<PreparedSnapshot>) -> OpenVaultIdentity {
-        self.identity.revision = self.identity.revision.wrapping_add(1);
-        self.names = names;
-        self.identity
-    }
 }
 
 #[derive(Default)]
@@ -78,84 +52,39 @@ pub(crate) struct OpenVaults {
 }
 
 impl OpenVaults {
-    /// Keeps `names` as the next revision of the open `open_id` names, or as revision 1 of a new
-    /// open when it names none (0).
-    fn accept_whole(
-        &self,
-        window: &str,
-        open_id: u32,
-        names: PreparedSnapshot,
-    ) -> Result<OpenVaultIdentity, OpenVaultError> {
-        let mut by_window = self
-            .by_window
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let names = Arc::new(names);
-        if open_id == 0 {
-            let identity = OpenVaultIdentity {
-                open_id: self.next_open_id(),
-                revision: 1,
-            };
-            let replaced = by_window.insert(
-                window.to_string(),
-                OpenFolder {
-                    identity,
-                    names,
-                    requests: Arc::default(),
-                },
-            );
-            if let Some(replaced) = replaced {
-                replaced.requests.close();
-            }
-            return Ok(identity);
-        }
-        let open = by_window
-            .get_mut(window)
-            .filter(|open| open.identity.open_id == open_id)
-            .ok_or(OpenVaultError::StaleOpen)?;
-        Ok(open.accept(names))
-    }
-
+    /// Holds a snapshot's names as Rust's held folder would tell them: a new open at revision 1 when
+    /// the message names none (0), else the next revision of the window's open.
     #[cfg(test)]
     fn accept_snapshot(
         &self,
         window: &str,
         message: snapshot::SnapshotMessage,
     ) -> Result<OpenVaultIdentity, OpenVaultError> {
-        let names = PreparedSnapshot::new(&message.snapshot);
-        self.accept_whole(window, message.open_id, names)
+        let names = Arc::new(PreparedSnapshot::new(&message.snapshot));
+        let identity = if message.open_id == 0 {
+            OpenVaultIdentity {
+                open_id: self.next_open_id(),
+                revision: 1,
+            }
+        } else {
+            let by_window = self
+                .by_window
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let open = by_window
+                .get(window)
+                .filter(|open| open.identity.open_id == message.open_id)
+                .ok_or(OpenVaultError::StaleOpen)?;
+            OpenVaultIdentity {
+                revision: open.identity.revision.wrapping_add(1),
+                ..open.identity
+            }
+        };
+        self.accept_held(window, identity, names);
+        Ok(identity)
     }
 
-    /// The names of the very revision `head` changes, or why the change fits nothing held here.
-    fn base_of(
-        &self,
-        window: &str,
-        head: ChangeHead,
-    ) -> Result<Arc<PreparedSnapshot>, OpenVaultError> {
-        let mut by_window = self
-            .by_window
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        OpenFolder::at(&mut by_window, window, head).map(|open| Arc::clone(&open.names))
-    }
-
-    /// Keeps `names` as the revision after the one `head` names, if that is still the newest: a
-    /// snapshot that arrived while the change was read stands.
-    fn accept_change(
-        &self,
-        window: &str,
-        head: ChangeHead,
-        names: PreparedSnapshot,
-    ) -> Result<OpenVaultIdentity, OpenVaultError> {
-        let mut by_window = self
-            .by_window
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let open = OpenFolder::at(&mut by_window, window, head)?;
-        Ok(open.accept(Arc::new(names)))
-    }
-
-    /// Never 0, which a snapshot sends to ask for a new open.
+    /// Never 0, so no open is ever named by nothing.
     fn next_open_id(&self) -> u32 {
         let mut last = self
             .last_open_id
@@ -226,34 +155,4 @@ impl OpenVaults {
             numbered.close();
         }
     }
-}
-
-/// Takes the open folder's next revision from the WebView and answers with the identity it is now
-/// known by: whole, as the bytes `name_match::wire` calls a snapshot, or as a change of the newest
-/// revision. Reading and preparing run on the read pool, one body at a time, so the memory one body
-/// may take is also the most they take together. A body over `SNAPSHOT_BYTES_MAX`, or a revision
-/// that would be, is refused as `snapshot-malformed`; a change of another open or revision as
-/// `stale-open` or `stale-revision`. A refusal leaves the newest revision as it was.
-#[tauri::command]
-pub(crate) async fn open_vault_snapshot(
-    webview: tauri::Webview,
-    state: tauri::State<'_, OpenVaults>,
-    request: Request<'_>,
-) -> Result<OpenVaultIdentity, String> {
-    let InvokeBody::Raw(body) = request.body() else {
-        return Err(OpenVaultError::SnapshotMalformed.into());
-    };
-    if body.len() > SNAPSHOT_BYTES_MAX {
-        return Err(OpenVaultError::SnapshotMalformed.into());
-    }
-    let window = webview.label();
-    let Some(head) = change_head(body)? else {
-        let body = body.clone();
-        let (open_id, names) = run_on(Pool::Read, move || prepare(&body)).await?;
-        return Ok(state.accept_whole(window, open_id, names)?);
-    };
-    let base = state.base_of(window, head)?;
-    let body = body.clone();
-    let names = run_on(Pool::Read, move || changed(&base, &body)).await?;
-    Ok(state.accept_change(window, head, names)?)
 }

@@ -1,6 +1,7 @@
 //! The folder each window has open, held by `open-folder` and told to the window's page over one
-//! channel. Everything asked of one open runs in turn on the read pool: a batch or a resync that
-//! comes while the folder is read waits for it, so no message overtakes another.
+//! channel. Everything asked of one open runs in turn on the read pool: a batch, a resync or a
+//! question that comes while the folder is read waits for it, so no message overtakes another and
+//! no question reads a folder half moved. [`HeldFolders::ask`] is the one way into a held folder.
 
 use std::collections::{HashMap, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -12,18 +13,30 @@ use name_match::wire::PreparedSnapshot;
 use open_folder::{Cancellation, FolderMessage, OpenFolder, PathBatch, Receiver};
 use tauri::Manager;
 use tauri::ipc::Channel;
+use tokio::sync::oneshot;
 
 use super::changes::join;
 use super::pool::{Pool, run_on};
 use super::protocol::{OpenVaultError, OpenVaultIdentity};
 use super::{OpenFolder as SearchedFolder, OpenVaults};
 use crate::vault::scope::canonical_root;
+use crate::vault::watch::{VaultWatcherState, watch_folder};
 
-#[derive(Debug)]
+/// A question about the held folder, which answers its asker itself.
+type Question = Box<dyn FnOnce(&mut OpenFolder) + Send>;
+
 enum Job {
     Open,
     Apply(PathBatch),
     Resync,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "round 2b's answers (graph, validation, library) ask through it"
+        )
+    )]
+    Ask(Question),
 }
 
 /// The folder and the page it tells. Whoever runs the jobs has it.
@@ -33,13 +46,19 @@ struct Told {
 }
 
 impl Told {
-    /// A panic leaves rows half moved, so it ends the open the way an unreadable folder does.
+    /// A panic leaves rows half moved, so it ends the open the way an unreadable folder does. A
+    /// question guards itself: it moves no row.
     fn run(&mut self, job: Job, cancellation: &Cancellation) {
         let Self { folder, receiver } = self;
+        if let Job::Ask(question) = job {
+            question(folder);
+            return;
+        }
         let ran = catch_unwind(AssertUnwindSafe(|| match job {
             Job::Open => folder.open(cancellation, &mut **receiver),
             Job::Apply(batch) => folder.apply(&batch, cancellation, &mut **receiver),
             Job::Resync => folder.resync(cancellation, &mut **receiver),
+            Job::Ask(_) => {}
         }));
         if ran.is_err() {
             log::error!("an open folder stopped unexpectedly");
@@ -150,13 +169,51 @@ impl HeldFolders {
     }
 
     pub(super) fn resync(&self, window: &str, open_id: u32) -> Result<(), OpenVaultError> {
-        let session = locked(&self.by_window)
+        self.session(window, open_id)?.ask(Job::Resync);
+        Ok(())
+    }
+
+    /// Answers `question` from the folder `window` holds at `stamp`, in turn behind every batch
+    /// that came before it, on the read pool. Refused as `stale-open` when the window holds
+    /// another open or lets this one go before the turn comes, and as `stale-revision` when a batch
+    /// moved the folder past `stamp.revision` first; a panic inside `question` is `read-failed`,
+    /// and the folder stays held as it was.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "round 2b's answers (graph, validation, library) ask through it"
+        )
+    )]
+    pub(crate) async fn ask<T: Send + 'static>(
+        &self,
+        window: &str,
+        stamp: OpenVaultIdentity,
+        question: impl FnOnce(&mut OpenFolder) -> Result<T, OpenVaultError> + Send + 'static,
+    ) -> Result<T, OpenVaultError> {
+        let session = self.session(window, stamp.open_id)?;
+        let (sender, answer) = oneshot::channel();
+        session.ask(Job::Ask(Box::new(move |folder: &mut OpenFolder| {
+            let answered = if folder.revision() == stamp.revision {
+                catch_unwind(AssertUnwindSafe(|| question(folder))).unwrap_or_else(|_| {
+                    log::error!("a question about an open folder stopped unexpectedly");
+                    Err(OpenVaultError::ReadFailed)
+                })
+            } else {
+                Err(OpenVaultError::StaleRevision)
+            };
+            let _ = sender.send(answered);
+        })));
+        // A question dropped unasked belongs to an open that was let go.
+        answer.await.unwrap_or(Err(OpenVaultError::StaleOpen))
+    }
+
+    fn session(&self, window: &str, open_id: u32) -> Result<Arc<Session>, OpenVaultError> {
+        locked(&self.by_window)
             .get(window)
             .filter(|session| session.open_id == open_id)
             .cloned()
-            .ok_or(OpenVaultError::StaleOpen)?;
-        session.ask(Job::Resync);
-        Ok(())
+            .ok_or(OpenVaultError::StaleOpen)
     }
 
     /// Hands `changed` to every window that holds `root`.
@@ -195,7 +252,12 @@ impl HeldFolders {
 impl OpenVaults {
     /// Makes `names` what the window's searches read at `identity`. The first names of an open
     /// end every request of the one before it.
-    fn accept_held(&self, window: &str, identity: OpenVaultIdentity, names: Arc<PreparedSnapshot>) {
+    pub(super) fn accept_held(
+        &self,
+        window: &str,
+        identity: OpenVaultIdentity,
+        names: Arc<PreparedSnapshot>,
+    ) {
         let mut by_window = locked(&self.by_window);
         if let Some(open) = by_window
             .get_mut(window)
@@ -267,16 +329,22 @@ fn granted_root(root_path: &str) -> Result<VaultRoot, OpenVaultError> {
 
 /// Opens a granted folder in this window: answers with the open's identity at once and sends the
 /// folder over `messages`, which may carry the first of them before the answer arrives. The
-/// window's folder before it is let go.
+/// window's folder before it is let go. The folder is watched before it is read, so a file saved
+/// during the read comes as the first batch after it.
 #[tauri::command]
 pub(crate) async fn open_vault_start(
     webview: tauri::Webview,
     folders: tauri::State<'_, HeldFolders>,
     opens: tauri::State<'_, OpenVaults>,
+    watcher: tauri::State<'_, VaultWatcherState>,
     root_path: String,
     messages: Channel<FolderMessage>,
 ) -> Result<OpenVaultIdentity, String> {
     let root = run_on(Pool::Read, move || granted_root(&root_path)).await?;
+    if watch_folder(webview.app_handle(), &watcher, root.path()).is_err() {
+        // The folder still opens; it follows no saved file until the watcher starts.
+        log::warn!("the open folder is not watched");
+    }
     let open_id = opens.next_open_id();
     let cancellation = Arc::new(Cancellation::default());
     let page = Page {

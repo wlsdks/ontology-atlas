@@ -137,7 +137,8 @@ impl OpenFolder {
     }
 
     /// Reads what the batch names and sends one change under the next revision, or the whole
-    /// folder when that is as cheap to take. A batch that changes nothing sends nothing.
+    /// folder when that is as cheap to take or the batch is a rescan, whose paths say nothing of
+    /// how much changed. A batch that changes nothing sends nothing.
     pub fn apply(
         &mut self,
         batch: &PathBatch,
@@ -156,8 +157,9 @@ impl OpenFolder {
                     .as_ref()
                     .map(|names| names.after(&changes, &folder.rows));
                 let changed = row_count(&changes);
-                let is_too_large = changed > CHANGED_ROWS_ALWAYS_TOLD
-                    && changed * RESET_SHARE > folder.rows.row_count();
+                let is_too_large = batch.rescan
+                    || changed > CHANGED_ROWS_ALWAYS_TOLD
+                        && changed * RESET_SHARE > folder.rows.row_count();
                 self.tell_names(receiver);
                 if is_too_large {
                     self.send_whole(receiver);

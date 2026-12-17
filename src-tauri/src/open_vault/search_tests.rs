@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use name_match::SearchProject;
+use name_match::wire::decode_snapshot;
 use serde::Deserialize;
 
 use super::{
@@ -10,9 +11,7 @@ use super::{
 };
 use crate::open_vault::OpenVaults;
 use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
-use crate::open_vault::snapshot::{
-    GraphSnapshot, KindByName, NodeKind, SnapshotMessage, decode_snapshot,
-};
+use crate::open_vault::snapshot::{GraphSnapshot, KindByName, NodeKind, SnapshotMessage};
 
 /// A node as id, kind, names, summary and project positions.
 type PlannedNode<'a> = (&'a str, NodeKind, &'a [&'a str], &'a str, &'a [u32]);
