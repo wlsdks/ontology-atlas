@@ -292,10 +292,6 @@
       "seconds": 10.767,
       "tests": 4
     },
-    "library/library-import-service.spec.ts": {
-      "seconds": 27.057,
-      "tests": 6
-    },
     "library/library-ontology-scope.spec.ts": {
       "seconds": 32.621,
       "tests": 5

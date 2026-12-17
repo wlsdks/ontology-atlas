@@ -23,6 +23,7 @@ import { useRouterState } from '@tanstack/react-router';
 import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
 import { WorkRunSeat } from '@/features/work-run/ui/WorkRunSeat';
 import enMessages from '../../messages/en.json';
+import koMessages from '../../messages/ko.json';
 import { renderScreenInRouter } from './app-router';
 import { createLibraryBridge, LIBRARY_VAULT_ROOT, type LibraryBridge, type LibraryBridgeOptions } from './library-bridge';
 import { FixedLocalVault, type FixedVault } from './fixed-local-vault';
@@ -156,6 +157,8 @@ export interface LibraryOptions extends LibraryBridgeOptions {
   address?: string;
   /** Preferences the person left, written before the page draws. */
   storage?: Record<string, string>;
+  /** The app's language, which `address` should name too. */
+  locale?: 'en' | 'ko';
   /** The window's width in CSS pixels, which `min-width` and `max-width` queries answer by; jsdom's own otherwise. */
   width?: number;
   /** The search-by-meaning choice stored for this folder before the page draws. */
@@ -165,7 +168,7 @@ export interface LibraryOptions extends LibraryBridgeOptions {
 }
 
 /** Opens the Library on a folder holding `files`; storage starts empty, as a fresh profile does. */
-export async function openLibrary({ address = '/en/library/', storage = {}, firstVisit = false, vectorChoice, width, ...options }: LibraryOptions = {}): Promise<LibraryPage> {
+export async function openLibrary({ address = '/en/library/', storage = {}, firstVisit = false, vectorChoice, width, locale = 'en', ...options }: LibraryOptions = {}): Promise<LibraryPage> {
   cleanup();
   setWindowWidth(width);
   localStorage.clear();
@@ -185,7 +188,7 @@ export async function openLibrary({ address = '/en/library/', storage = {}, firs
     window.history.replaceState(null, '', to);
     const view = await renderScreenInRouter(
       (search: LibrarySearch) => (
-        <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
+        <IntlProvider locale={locale} messages={locale === 'ko' ? koMessages : enMessages} timeZone="UTC">
           <ToastProvider notificationsLabel="Notifications">
             <TooltipProvider delayDuration={0}>
               <Folder initial={initial} bridge={bridge}>
