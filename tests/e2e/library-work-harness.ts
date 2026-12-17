@@ -1,6 +1,7 @@
 import { answerSourceText } from "./answer-source-text";
 import { type CompileTurnName, installCompileTurnPlayer } from "../helpers/compile-turn-player";
 import { answerFlatLayouts } from "./fake-layout-command";
+import { serveOpenFolderFromReads } from "./fake-open-folder";
 import { answerNameSearchCommands } from "./fake-name-search-commands";
 import type { Page } from "@playwright/test";
 
@@ -657,6 +658,7 @@ export async function installLibraryWorkHarness(
   if (options.localTurn) await installCompileTurnPlayer(page, options.localTurn);
   await answerSourceText(page);
   await answerFlatLayouts(page);
+  await serveOpenFolderFromReads(page);
   await answerNameSearchCommands(page);
   const call = (currentPage: Page, method: "emitRead" | "emitWait" | "emitWrite" | "finish") => currentPage.evaluate((name) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.[name](), method);
   return { snapshot: (currentPage) => currentPage.evaluate(() => {
