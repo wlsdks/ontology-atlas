@@ -26,6 +26,12 @@ import enMessages from '../../messages/en.json';
 import koMessages from '../../messages/ko.json';
 import { renderScreenInRouter } from './app-router';
 import { createLibraryBridge, LIBRARY_VAULT_ROOT, type LibraryBridge, type LibraryBridgeOptions } from './library-bridge';
+
+// jsdom has no pointer capture, and the toast region captures the pointer on a press inside it.
+for (const name of ['setPointerCapture', 'releasePointerCapture'] as const) {
+  if (!(name in Element.prototype)) Object.defineProperty(Element.prototype, name, { configurable: true, value: () => undefined });
+}
+if (!('hasPointerCapture' in Element.prototype)) Object.defineProperty(Element.prototype, 'hasPointerCapture', { configurable: true, value: () => false });
 import { FixedLocalVault, type FixedVault } from './fixed-local-vault';
 
 type Runtime = {
