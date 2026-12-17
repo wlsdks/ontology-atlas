@@ -233,8 +233,10 @@ failed or timed-out arrangement keeps it and offers Arrange again. The drag
 relaxation stays in TypeScript, on graphology, until the other layouts move.
 Outside the app, the `site-data` program answers the same requests through the
 same entry point and measures title widths from the font the site ships: it
-writes `/sample`'s committed positions (`pnpm sample:layout`), so the website
-runs no layout code, and answers the faked app runtime and the unit tests
+writes `/sample`'s committed graph from `samples/storefront`
+(`pnpm sample:graph`) and its committed positions (`pnpm sample:layout`), so
+that page reads no vault and runs no layout code, and answers the faked app
+runtime and the unit tests
 (`node scripts/packaging/build-site-data.mjs` builds it; the installed app
 never runs it).
 
@@ -303,6 +305,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `folder-views` | rule | vault | `src-tauri/crates/folder-views` |
 | `map-analysis-record` | rule | record | `src-tauri/crates/map-analysis-record` |
 | `map-layout` | rule | vault | `src-tauri/crates/map-layout` |
+| `map-model` | rule | vault | `src-tauri/crates/map-model` |
 | `meaning-findings` | rule | connected-source | `src-tauri/crates/meaning-findings` |
 | `name-match` | rule | vault | `src-tauri/crates/name-match` |
 | `ontology-graph` | rule | vault | `src-tauri/crates/ontology-graph` |
@@ -1104,9 +1107,9 @@ The first run offers only local create/open paths and the workbench rail stays
 hidden until a local manifest, or the first part of one, exists. No page of the
 website reads a folder or a manifest, so this state exists only in the app (and
 in a test browser that installs the faked app runtime). The one bundled map is
-`/sample`, a read-only page of the website (`src/views/sample-map`) that imports
-the Storefront sample the build generates with `pnpm docs-vault:build`; the
-app's route tree has no `/sample`, like `/overview` and `/download`.
+`/sample`, a read-only page of the website (`src/views/sample-map`) that loads
+the graph `pnpm sample:graph` wrote from `samples/storefront`; the app's route
+tree has no `/sample`, like `/overview` and `/download`.
 
 ## Routes
 

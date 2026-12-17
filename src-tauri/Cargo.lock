@@ -3234,6 +3234,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "map-model"
+version = "0.1.0"
+dependencies = [
+ "answer-format",
+ "flate2",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "ts-rs",
+]
+
+[[package]]
 name = "markup5ever"
 version = "0.38.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5489,6 +5501,7 @@ dependencies = [
  "confined-files",
  "map-analysis-record",
  "map-layout",
+ "map-model",
  "name-match",
  "open-folder",
  "project-source",
@@ -5496,7 +5509,9 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "ttf-parser",
+ "vault-document",
 ]
 
 [[package]]

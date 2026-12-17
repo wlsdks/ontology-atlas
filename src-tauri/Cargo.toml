@@ -44,6 +44,7 @@ members = [
   "crates/agent-file-scan",
   "crates/mcp-server",
   "crates/map-layout",
+  "crates/map-model",
   "crates/site-data",
   "crates/worktree-conflicts",
   "crates/folder-views",

@@ -26,6 +26,7 @@
     "build:site": "node scripts/web/build-app-and-site.mjs --only=site",
     "build:unless-built": "node scripts/web/build-unless-built.mjs",
     "site:diff": "node scripts/web/site/diff-site-pages.mjs",
+    "sample:graph": "node scripts/web/sample-graph/write-sample-graph.mjs",
     "sample:layout": "node scripts/web/sample-layout/write-sample-layout.mjs",
     "test:web-scripts": "node --test scripts/web/build-unless-built.test.mjs scripts/web/first-load-report.test.mjs scripts/web/indexnow.test.mjs scripts/web/site/read-site-assets.test.mjs",
     "build:first-load": "node scripts/web/first-load-report.mjs",
