@@ -2,7 +2,11 @@ import type { ReactNode, Ref } from "react";
 import { Chip } from "@/shared/ui/controls/controls";
 import type { HexBoardLabels } from "./hex-board-labels";
 
-/** The board's bottom strip: the stale-only, regions-only and relief toggles, with the legend below. */
+/**
+ * The board's bottom strip: the stale-only, regions-only and relief toggles, with the legend below.
+ * It stands one chrome tile above the map's bottom row, which shares its inset, so a wide legend
+ * never runs under the coverage fact or the camera group.
+ */
 export function HexBoardFooter({
   ref,
   labels,
@@ -32,7 +36,7 @@ export function HexBoardFooter({
     <div
       ref={ref}
       data-testid="hex-board-footer"
-      className="absolute bottom-4 left-[calc(var(--map-safe-inset-left)*1px)] right-[calc(var(--map-safe-inset-right)*1px)] flex flex-col items-center gap-2"
+      className="absolute bottom-[calc(var(--topology-relation-legend-bottom-inset)+var(--chrome-tile-size)+8px)] left-[calc(var(--map-safe-inset-left)*1px)] right-[calc(var(--map-safe-inset-right)*1px)] flex flex-col items-center gap-2"
     >
       <div className="pointer-events-auto flex gap-1 rounded-chip bg-[color:var(--chrome-surface)] p-1">
         {evidenceMeasured ? (
