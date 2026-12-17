@@ -47,7 +47,8 @@ function collectSourceFiles(dir: string, acc: string[] = []): string[] {
       continue;
     }
     if (!/\.tsx?$/.test(entry.name)) continue;
-    if (/\.(test|spec)\.tsx?$/.test(entry.name)) continue;
+    // Tests and their shared fixtures are not shipped, so they may read the bundled vault.
+    if (/\.(test|spec|fixture)\.tsx?$/.test(entry.name)) continue;
     acc.push(full);
   }
   return acc;

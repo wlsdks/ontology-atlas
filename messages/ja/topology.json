@@ -16,9 +16,9 @@
     "plateSubStale": "{capabilities} · ◐ {stale}",
     "legendNeeds": "依存先",
     "legendUsers": "依存元",
-    "legendMatches": "一致 {count}",
-    "legendChanged": "コード変更 {count}",
-    "legendUnchecked": "未比較 {count}",
+    "legendMatches": "一致{count}",
+    "legendChanged": "コード変更{count}",
+    "legendUnchecked": "未比較{count}",
     "checkFirst": "先に確認：{name}",
     "allMatch": "すべてのコード機能がコードと合っています。",
     "allComparedMatch": "比較したコード機能はすべてコードと合っています。",
@@ -30,7 +30,7 @@
     "evidenceChecked": "ケイパビリティ{count}件は、文書の編集ではなく、エージェントが文書をコードと再確認したため古くありません。",
     "trustMatches": "コードと一致",
     "trustChanged": "説明の後にコードが変更",
-    "trustCheckFirst": "説明の後にコードが変更 · 先に確認 {rank}",
+    "trustCheckFirst": "説明の後にコードが変更 · 先に確認{rank}",
     "trustUnchecked": "コードと未比較"
   },
   "widgetError": {
