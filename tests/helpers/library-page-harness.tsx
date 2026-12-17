@@ -65,12 +65,16 @@ host.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (_event, id) => cu
 Element.prototype.scrollIntoView = function scrollIntoView() {};
 // A shown element has a box in a browser; jsdom gives none. Here every element outside `hidden` has one,
 // so a popup can hang from its door and a focus rule can tell a drawn row from an undrawn one.
+// The reader's box is as wide as `readerWidth`, since the page folds its index beside a narrow reader.
+const DESKTOP_READER_WIDTH_PX = 900;
+let readerWidthPx = DESKTOP_READER_WIDTH_PX;
 const shown = (element: Element) => element.isConnected && element.closest('[hidden]') === null;
+const box = (element: Element) => new DOMRect(0, 0, element.matches('[data-testid="library-reader"]') ? readerWidthPx : 120, 24);
 Element.prototype.getClientRects = function getClientRects(this: Element) {
-  return (shown(this) ? [new DOMRect(0, 0, 120, 24)] : []) as unknown as DOMRectList;
+  return (shown(this) ? [box(this)] : []) as unknown as DOMRectList;
 };
 Element.prototype.getBoundingClientRect = function getBoundingClientRect(this: Element) {
-  return shown(this) ? new DOMRect(0, 0, 120, 24) : new DOMRect();
+  return shown(this) ? box(this) : new DOMRect();
 };
 
 /** The folder as the app reads it: a manifest built through the app's own handle on the bridge. */
@@ -167,6 +171,8 @@ export interface LibraryOptions extends LibraryBridgeOptions {
   locale?: 'en' | 'ko';
   /** The window's width in CSS pixels, which `min-width` and `max-width` queries answer by; jsdom's own otherwise. */
   width?: number;
+  /** The reader's width in CSS pixels; below 420 the index column folds beside it. A desktop reader's by default. */
+  readerWidth?: number;
   /** The search-by-meaning choice stored for this folder before the page draws. */
   vectorChoice?: { source: Record<string, unknown>; paused: boolean };
   /** A first visit on this machine: the guides raise themselves. Seen, as for a returning person, by default. */
@@ -174,9 +180,10 @@ export interface LibraryOptions extends LibraryBridgeOptions {
 }
 
 /** Opens the Library on a folder holding `files`; storage starts empty, as a fresh profile does. */
-export async function openLibrary({ address = '/en/library/', storage = {}, firstVisit = false, vectorChoice, width, locale = 'en', ...options }: LibraryOptions = {}): Promise<LibraryPage> {
+export async function openLibrary({ address = '/en/library/', storage = {}, firstVisit = false, vectorChoice, width, readerWidth = DESKTOP_READER_WIDTH_PX, locale = 'en', ...options }: LibraryOptions = {}): Promise<LibraryPage> {
   cleanup();
   setWindowWidth(width);
+  readerWidthPx = readerWidth;
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem('library.wikiWriteMode', 'ask');

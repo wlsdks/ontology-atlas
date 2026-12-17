@@ -6,8 +6,9 @@ import type { LibraryOptions } from '@/tests/helpers/library-page-harness';
 
 /** Presses the band's Write and waits for the agent to hold the brief. */
 async function startWriting(options: LibraryOptions = {}) {
-  // The browser walk's window: wide enough that the open dock stands beside the page.
-  const page = await openLibrary({ width: 1280, ...options });
+  // The browser walk's window: wide enough that the open dock stands beside the page, which leaves
+  // the reader too narrow for the index column beside it.
+  const page = await openLibrary({ width: 1280, readerWidth: 400, ...options });
   press(await screen.findByTestId('library-progress-continue'));
   await screen.findByTestId('library-agent-dock');
   await screen.findByTestId('acp-chat-panel');
