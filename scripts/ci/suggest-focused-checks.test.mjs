@@ -24,6 +24,7 @@ import {
   hooksPathWarning,
   nodeTestFileOutcomes,
   vitestFileOutcomes,
+  withoutQuarantinedChecks,
 } from './suggest-focused-checks.mjs';
 
 describe('branch-range fallback', () => {
@@ -959,5 +960,50 @@ describe('per-file outcomes of a batch', () => {
     assert.equal(parsed.unattributed, false);
     assert.equal(nodeTestFileOutcomes('<testsuites><testcase name="load" failure="crash"/></testsuites>', '/repo').unattributed, true);
     assert.equal(nodeTestFileOutcomes('', '/repo'), null);
+  });
+});
+
+describe('quarantined files', () => {
+  const PLANTED_SPEC = 'tests/e2e/agents/first-map-one-press.spec.ts';
+  const PLANTED_UNIT = 'src/shared/lib/cn.test.ts';
+  const registry = { entries: [{ file: PLANTED_SPEC }, { file: PLANTED_UNIT }] };
+
+  it('runs no check for a planted quarantined spec or Vitest file, as CI leaves them out', () => {
+    const output = [];
+    const ran = [];
+    const status = runSuggestFocusedChecks({
+      argv: ['--run', PLANTED_SPEC, PLANTED_UNIT, 'src/shared/lib/cn.ts'],
+      stdout: { write: (text) => output.push(text) },
+      spawn(command) {
+        ran.push(String(command));
+        return { status: 0 };
+      },
+      siteDataRefusal: () => '',
+      quarantine: registry,
+    });
+
+    assert.equal(status, 0);
+    const runners = ran.filter((command) => /playwright test|vitest (?:run|related)/.test(command));
+    assert.ok(runners.length > 0, 'the unquarantined source still runs its Vitest sweep');
+    assert.ok(!runners.some((command) => command.includes(PLANTED_SPEC)), 'the quarantined spec reached Playwright');
+    assert.ok(!runners.some((command) => / src\/shared\/lib\/cn\.test\.ts\b/.test(command)), 'the quarantined unit file was named to Vitest');
+    assert.ok(runners.some((command) => command.includes(`--exclude='${PLANTED_UNIT}'`)), 'the related sweep did not exclude the quarantined unit file');
+    assert.match(output.join(''), /2 quarantined file\(s\) left out/);
+  });
+
+  it('keeps the other files a command names and drops a command left with none', () => {
+    const { commands, held } = withoutQuarantinedChecks([
+      { command: `pnpm exec playwright test ${PLANTED_SPEC} tests/e2e/other.spec.ts`, reason: 'r' },
+      { command: `pnpm exec vitest run ${PLANTED_UNIT}`, reason: 'r' },
+      { command: 'pnpm lint', reason: 'r' },
+    ], registry);
+
+    assert.deepEqual(commands.map((row) => row.command), ['pnpm exec playwright test tests/e2e/other.spec.ts', 'pnpm lint']);
+    assert.deepEqual(held, [PLANTED_SPEC, PLANTED_UNIT]);
+  });
+
+  it('changes nothing while the registry is empty', () => {
+    const rows = [{ command: `pnpm exec playwright test ${PLANTED_SPEC}` }, { command: 'pnpm exec vitest related --run src/a.ts' }];
+    assert.deepEqual(withoutQuarantinedChecks(rows, { entries: [] }), { commands: rows, held: [] });
   });
 });

@@ -5,6 +5,8 @@ import { holdDesktopReads, installDesktopRailRuntime, releaseDesktopReads } from
 import { waitForMapStill } from "../../settle";
 import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 const DOMAINS = ["orders", "catalog", "payments", "shipping", "returns", "inventory", "merchants", "platform"];
 const CAPABILITIES_PER_DOMAIN = 6;
 const ELEMENTS_PER_CAPABILITY = 9;

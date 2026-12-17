@@ -5,6 +5,8 @@ import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForMapStill } from "../../settle";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /**
  * The saved concept sets open from the View menu as a named region beside the map, never a
  * dialog: nothing about it is modal.

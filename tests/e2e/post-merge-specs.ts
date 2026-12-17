@@ -40,7 +40,6 @@ export const POST_MERGE_SPECS = [
   // Download page animation, frame budgets and layout sweeps
   "gateway/download-scroll-budget.spec.ts",
   "gateway/download-still.spec.ts",
-  "gateway/gateway-reading-reach.spec.ts",
   // Performance, memory release and 2,000–10,000-concept folders
   "vault-session/vault-switch-release.spec.ts",
   "library/library-renderer-disposal.spec.ts",
@@ -57,7 +56,6 @@ export const POST_MERGE_SPECS = [
   "settings/settings-reading.spec.ts",
   // Layout and visual geometry of single screens
   "library/answers/library-question-desk.spec.ts",
-  "git/git-workbench-stacked-floor.spec.ts",
   "git/git-track-geometry.spec.ts",
   "app-shell/page-header-meta-line.spec.ts",
   "design-audits/document-scroll-lock.spec.ts",
@@ -92,7 +90,6 @@ export const POST_MERGE_SPECS = [
   "design-audits/work-card-seat.spec.ts",
   "library/wiki/wiki-index.spec.ts",
   "projects/project-brief-page.spec.ts",
-  "projects/project-composition-width.spec.ts",
   "work-status-pulse.spec.ts",
 ] as const;
 

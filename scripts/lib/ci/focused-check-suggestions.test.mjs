@@ -1038,15 +1038,15 @@ describe('focused check suggestions', () => {
     ]);
   });
 
-  it('keeps the stacked Git reader E2E on the commit detail entry and its parts', () => {
+  it('keeps the Git track E2E on the commit detail entry and its parts', () => {
     for (const path of [
       'src/widgets/atlas-git-panel/ui/CommitDetail.tsx',
       'src/widgets/atlas-git-panel/ui/commit-detail/DocumentHistory.tsx',
     ]) {
       const result = suggestFocusedChecks([path]);
       assert.ok(
-        result.commands.some((row) => row.command.includes('git-workbench-stacked-floor.spec.ts')),
-        `missing stacked Git reader journey for ${path}`,
+        result.commands.some((row) => row.command.includes('git-track-geometry.spec.ts')),
+        `missing Git track journey for ${path}`,
       );
     }
   });

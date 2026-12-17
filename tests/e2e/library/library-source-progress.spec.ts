@@ -4,6 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /**
  * The Sources home's progress band and its state presses, drawn from a real folder: 37 sources, 10
  * with a wiki page dated on three days, 27 waiting; four of the waiting ones and two of the written

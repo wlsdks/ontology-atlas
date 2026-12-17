@@ -12,6 +12,8 @@ import {
   writeDesktopFile,
 } from "../desktop-rail-arrival-harness";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /**
  * Flat, the hex board and the tree are arranged by the app's Rust layout (`open_vault_layout`,
  * answered here by the faked runtime with the same Rust code). A layout that gives no picture keeps the map last drawn

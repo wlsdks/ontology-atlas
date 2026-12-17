@@ -100,11 +100,10 @@ describe('guide body links point only at routes that exist', () => {
    * written**, not **what happens** (`documentation.md`: never pin a sentence a human
    * wrote — this is the same failure wearing a different face).
    *
-   * That layer has to be opened and measured, so
-   * `tests/e2e/gateway/guide-inbody-links.spec.ts` owns it: it opens every guide chapter and
-   * checks that in-body internal links carry the locale prefix and that those
-   * addresses really return 200. This contract looks only at **the destinations in
-   * the source markdown.**
+   * That layer has to be rendered, so
+   * `src/views/gateway-doc/ui/prose-link.test.tsx` owns it: it renders body links through
+   * the guide's prose map and checks that each internal link carries the reader's locale.
+   * This contract looks only at **the destinations in the source markdown.**
    */
 
   it('has no relative links: internal ones are absolute paths and repository docs go to GitHub', () => {

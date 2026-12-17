@@ -5,6 +5,8 @@ import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
 
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 /**
  * One press maps the rest of the code (`docs/specs/2026-11-23-one-press-maps-the-rest.md`): the
  * planted agent rewrites the project's line between requests, as the server's measure has it do.

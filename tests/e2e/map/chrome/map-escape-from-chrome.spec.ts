@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { waitForMapStill } from "../../settle";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /** Escape closes one thing per press even when focus sits on map chrome such as the gear. */
 
 const selection = (page: Page) =>

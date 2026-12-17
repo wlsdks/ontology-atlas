@@ -4,6 +4,8 @@ import { openMapOnApp } from "./open-map-on-app";
 import { storefrontSampleFiles } from "./storefront-sample-files";
 import { FIRST_RUN_STARTER_DISMISSED_KEY } from "../../../src/features/first-run-starter/model/first-run-starter-dismiss";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /**
  * Only trusted key events: a synthetic `KeyboardEvent` does not trigger native button activation,
  * while Playwright's `keyboard.press` does.
