@@ -1,5 +1,5 @@
 import type { AcpEvent } from '../conversation/acp-events';
-import type { TaskBaselineCaptureResult } from '../task-baseline';
+import type { TaskBaselineCaptureResult } from '../tauri-task-baseline';
 
 export interface AcpTurnStart {
   runtimeId: string;

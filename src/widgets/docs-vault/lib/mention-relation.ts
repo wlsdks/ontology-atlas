@@ -1,4 +1,4 @@
-import { applyFrontmatterUpdates } from '@/entities/docs-vault';
+import { editText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 import { buildDocLinkMarkdown } from './relative-doc-path';
 
@@ -76,7 +76,8 @@ export interface MentionInsertResult {
   relationAdded: boolean;
 }
 
-export function insertMentionRelation({
+/** Rust's editor writes the relation key, so the insert answers asynchronously. */
+export async function insertMentionRelation({
   content,
   editingSlug,
   trigger,
@@ -92,7 +93,7 @@ export function insertMentionRelation({
   trigger: MentionTrigger;
   target: { slug: string; title: string };
   relationId: MentionRelationId;
-}): MentionInsertResult {
+}): Promise<MentionInsertResult> {
   const key = RELATION_KEY_BY_ID.get(relationId);
   if (!key) throw new Error(`Unknown relation: ${relationId}`);
   /*
@@ -131,7 +132,7 @@ export function insertMentionRelation({
    * Change the body first, then frontmatter; the reverse order invalidates `trigger.start` and cuts
    * the wrong characters.
    */
-  const withRelation = applyFrontmatterUpdates(withLabel, { [key]: next });
+  const withRelation = await editText(withLabel, { [key]: next });
   const grew = withRelation.length - withLabel.length;
   return {
     content: withRelation,

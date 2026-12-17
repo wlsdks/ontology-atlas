@@ -1181,7 +1181,6 @@
     "unit-node:src/shared/lib/map-canvas/pointer/wheel.test.ts": 0.038,
     "unit-node:src/shared/lib/meaning-transition/acp-work-receipt.test.ts": 0.167,
     "unit-node:src/shared/lib/meaning-transition/document-patch.test.ts": 0.062,
-    "unit-node:src/shared/lib/meaning-transition/meaning-transition-v2.test.ts": 0.158,
     "unit-node:src/shared/lib/meaning-transition/meaning-transition.test.ts": 0.318,
     "unit-node:src/shared/lib/navigation/atlas-search.test.ts": 0.043,
     "unit-node:src/shared/lib/navigation/nav-destination.test.ts": 0.041,

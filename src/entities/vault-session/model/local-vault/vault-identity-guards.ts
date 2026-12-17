@@ -1,5 +1,4 @@
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
-import type { FrontmatterUpdateValue } from '@/entities/docs-vault';
 
 /**
  * Thrown when the vault's `.md` changed outside the app and the user then saves from the GUI:
@@ -101,29 +100,6 @@ export function assertNodeIdentityContent(
  */
 function identityError(name: 'VaultIdentityUidError' | 'VaultIdentityHistoryError', message: string): Error {
   return Object.assign(new Error(message), { name });
-}
-
-export function assertIdentityPatch(
-  raw: string,
-  updates: Record<string, FrontmatterUpdateValue>,
-): void {
-  const previous = parseFrontmatter(raw).frontmatter;
-  if ('merged_uids' in updates) {
-    throw identityError(
-      'VaultIdentityHistoryError',
-      '`merged_uids:` is merge-owned identity history and cannot be edited by a generic browser patch.',
-    );
-  }
-  if (!('uid' in updates)) return;
-  const nextUid = updates.uid;
-  const previousUid = previous.uid;
-  const hasPreviousUid = previousUid !== undefined && previousUid !== null && previousUid !== '';
-  if (hasPreviousUid && nextUid !== previousUid) {
-    throw identityError('VaultIdentityUidError', '`uid:` is immutable. Rename or reclassify the node without changing its UID.');
-  }
-  if (typeof nextUid !== 'string' || !NODE_UID_RE.test(nextUid)) {
-    throw identityError('VaultIdentityUidError', '`uid:` must be a lowercase UUIDv4.');
-  }
 }
 
 export function assertIdentityTransition(previousRaw: string, nextRaw: string): void {

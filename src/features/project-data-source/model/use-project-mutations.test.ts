@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     manifest: null as VaultManifest | null,
     fileHandles: new Map<string, unknown>(),
     createDoc: vi.fn(),
+    createNodeDoc: vi.fn(),
     updateFrontmatter: vi.fn(),
     saveDoc: vi.fn(),
     deleteDoc: vi.fn(),
@@ -83,6 +84,7 @@ describe("useProjectMutations path-agnostic project source", () => {
     mocks.vault.manifest = makeManifest("project", "project");
     mocks.vault.fileHandles = new Map([["project", {}]]);
     mocks.vault.createDoc.mockReset();
+    mocks.vault.createNodeDoc.mockReset();
     mocks.vault.updateFrontmatter.mockReset();
     mocks.vault.saveDoc.mockReset();
     mocks.vault.deleteDoc.mockReset();
@@ -105,7 +107,7 @@ describe("useProjectMutations path-agnostic project source", () => {
     expect(
       mocks.vault.updateFrontmatter.mock.calls[0]?.[1],
     ).not.toHaveProperty("name");
-    expect(mocks.vault.createDoc).not.toHaveBeenCalled();
+    expect(mocks.vault.createNodeDoc).not.toHaveBeenCalled();
   });
 
   it("a partial name patch changes only the existing title key", async () => {
@@ -191,22 +193,20 @@ describe("useProjectMutations path-agnostic project source", () => {
     await expect(
       act(() => result.current.createProject(makeInput())),
     ).rejects.toThrow('Project slug already exists: "project"');
-    expect(mocks.vault.createDoc).not.toHaveBeenCalled();
+    expect(mocks.vault.createNodeDoc).not.toHaveBeenCalled();
   });
 
-  it("passes markdown with a permanent UUIDv4 uid to createDoc for a new project", async () => {
+  it("asks Rust for a new project at the address the form chose, with the form's keys", async () => {
     mocks.vault.manifest = null;
     mocks.vault.fileHandles = new Map();
     const { result } = renderHook(() => useProjectMutations());
 
     await act(() => result.current.createProject(makeInput("fresh")));
 
-    expect(mocks.vault.createDoc).toHaveBeenCalledWith(
-      "projects/fresh",
-      expect.stringMatching(
-        /^---\nuid: [0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\n/m,
-      ),
-    );
+    const [request] = mocks.vault.createNodeDoc.mock.calls[0]!;
+    expect(request).toMatchObject({ kind: "project", slug: "fresh", createdBy: "human" });
+    expect(request.keys).toContainEqual({ key: "slug", value: "fresh" });
+    expect(request.keys.map((update: { key: string }) => update.key)).not.toContain("name");
   });
 
   it("does not write the body's opening as a description when a form left it alone", async () => {
@@ -223,18 +223,17 @@ describe("useProjectMutations path-agnostic project source", () => {
     expect(mocks.vault.updateFrontmatter.mock.calls.at(-1)![1]).toEqual({ description: "Written by a person." });
   });
 
-  it("saves a description edit over the exact text read, checked by the time the person saw", async () => {
+  it("saves a written description as its key, checked by the time the person saw", async () => {
     const raw = "---\nkind: project\nslug: project\ntitle: My project\ndescription: Old words.\n---\n\n# My project\n";
     mocks.vault.fileHandles = new Map([["project", { getFile: async () => new File([raw], "project.md") }]]);
     const { result } = renderHook(() => useProjectMutations());
 
     await act(() => result.current.describeProject("project", "New words."));
 
-    expect(mocks.vault.saveDoc).toHaveBeenCalledTimes(1);
-    const [slug, content, options] = mocks.vault.saveDoc.mock.calls[0]!;
-    expect(slug).toBe("project");
-    expect(content).toContain("description: New words.");
-    expect(options).toEqual({ expectedMtime: 123, expectedText: raw });
+    expect(mocks.vault.saveDoc).not.toHaveBeenCalled();
+    expect(mocks.vault.updateFrontmatter.mock.calls).toEqual([
+      ["project", { description: "New words." }, { expectedMtime: 123 }],
+    ]);
   });
 
   it("deletes the root project by its source VaultDoc slug", async () => {

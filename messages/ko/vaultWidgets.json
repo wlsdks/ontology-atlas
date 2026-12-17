@@ -166,6 +166,7 @@
     "mentionEmpty": "그런 이름이 폴더에 없어요",
     "mentionRelationAdded": "관계를 추가했어요. 지도에 선으로 보여요",
     "mentionRelationExists": "이미 관계가 있어요",
+    "mentionRelationFailed": "관계를 추가하지 못했어요. 바뀐 내용은 없어요.",
     "mentionHint": "고른 뒤에 관계를 지정해요"
   },
   "palette": {

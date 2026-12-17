@@ -1,0 +1,24 @@
+[package]
+name = "meaning-transition-record"
+version = "0.1.0"
+description = "The meaning-transition record: how it is prepared from a sealed decision, checked, linked to the record before it, written as Markdown and read back, for the app that archives it and the site-data program the browser tests ask"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "record"
+
+[dependencies]
+# Order, numbers, whitespace and times as JavaScript writes and reads them, and the English
+# collation the record's digests sort keys by; the app and site-data already link it.
+answer-format = { path = "../answer-format" }
+# The answers are sent to the page as JSON.
+serde = { version = "1", features = ["derive"] }
+# The record's digests; the version the app links.
+sha2 = { version = "0.11.1", default-features = false }
+
+[lints]
+workspace = true
