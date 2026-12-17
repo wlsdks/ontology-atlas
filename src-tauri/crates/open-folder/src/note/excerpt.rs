@@ -12,7 +12,7 @@ const EMPHASIS_MAX: usize = 401;
 
 /// `paragraph`, one line of Markdown (`lead_paragraph::text`), as plain text of at most
 /// `EXCERPT_MAX` units and an ellipsis. O(paragraph).
-pub(crate) fn excerpt(paragraph: &str) -> String {
+pub fn excerpt(paragraph: &str) -> String {
     let text = without_fences(paragraph);
     let text = without_links(&text);
     if is_table_rule(&text) {

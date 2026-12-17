@@ -5503,6 +5503,7 @@ name = "site-data"
 version = "0.1.0"
 dependencies = [
  "agent-file-scan",
+ "answer-format",
  "base64 0.22.1",
  "confined-files",
  "map-analysis-record",
@@ -5519,6 +5520,7 @@ dependencies = [
  "ttf-parser",
  "vault-document",
  "vault-edit",
+ "vault-validation",
  "wiki-pages",
 ]
 

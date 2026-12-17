@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
@@ -99,9 +99,32 @@ describe("validate-vault script arguments", () => {
       writeFileSync(join(directory, "sources", "roadmap.md"), "---\nkind: domain\ntitle: Roadmap\nelements\n---\n");
       const result = spawnSync(process.execPath, [SCRIPT, directory], { cwd: ROOT, encoding: "utf8" });
       assert.equal(result.status, 0, result.stdout);
-      assert.match(result.stdout, /0 files scanned/);
+      assert.match(result.stdout, /\[validate-vault\] 0 files \//);
+      assert.match(result.stdout, /\[kind-under-sources\]/);
+      assert.doesNotMatch(result.stdout, /malformed-frontmatter-line/);
     } finally {
       rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses to validate without the program and names the command that builds it", () => {
+    // Real path: the script runs only when Node names it as the file it was started for.
+    const checkout = realpathSync(mkdtempSync(join(tmpdir(), "ontology-atlas-validate-vault-no-program-")));
+    try {
+      for (const relative of ["scripts/vault/validate-vault.mjs", "scripts/packaging/build-site-data.mjs"]) {
+        mkdirSync(dirname(join(checkout, relative)), { recursive: true });
+        cpSync(join(ROOT, relative), join(checkout, relative));
+      }
+      mkdirSync(join(checkout, "docs", "ontology"), { recursive: true });
+      const result = spawnSync(process.execPath, [join(checkout, "scripts/vault/validate-vault.mjs")], {
+        cwd: checkout,
+        encoding: "utf8",
+      });
+      assert.equal(result.status, 2);
+      assert.equal(result.stdout, "");
+      assert.match(result.stderr, /is not built; run `node scripts\/packaging\/build-site-data\.mjs`/);
+    } finally {
+      rmSync(checkout, { recursive: true, force: true });
     }
   });
 
