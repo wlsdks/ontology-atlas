@@ -30,9 +30,9 @@ Atlasはその答えをコードのそばに置きます。
 
 - **macOSアプリ**（Apple Silicon）: 署名と公証を済ませており、MCPサーバはアプリに内蔵されています。
 - **Windows x64ベータ**: 署名はありません。フォルダとMCPの機能は同じです。
-- **Webサイト**: ontologyatlas.comはAtlasを紹介し、読み取り専用のサンプルのマップを表示します。フォルダは開かず、エージェントも登録せず、キーも保存しません。
+- **Webサイト**: ontologyatlas.comはAtlasを紹介し、アプリを渡します。フォルダは開かず、エージェントも登録せず、キーも保存しません。
 - **Linux x64**: `.deb`、`.rpm`、AppImageで提供しています。フォルダとMCPの機能は同じです。
-- **Intel Mac**: アプリはありません。サンプルのマップを見るか、ソースのチェックアウトからMCPサーバを実行します（[コーディングエージェントを接続](/guide/connect-agent)）。
+- **Intel Mac**: アプリはありません。ソースのチェックアウトからMCPサーバを実行します（[コーディングエージェントを接続](/guide/connect-agent)）。
 
 アカウントも、Atlasのサーバも、テレメトリもありません。フォルダは、ディスク上の普通のMarkdownのままです（[データ、プライバシー、安全性](/guide/trust)）。
 
@@ -46,6 +46,6 @@ Atlasはその答えをコードのそばに置きます。
 
 1. [オントロジーとは](/guide/what-is-an-ontology): マップの背後にある考え方を、一般論とコードベースの場合の両面から説明します。
 2. [Atlasとコードグラフ・Wiki・ノートアプリ・CLAUDE.mdの比較](/guide/atlas-compared): それらのツールが持たずAtlasが持つもの、そしてそれらのツールのほうが適している場面です。
-3. [はじめに](/guide/first-five-minutes): アプリをダウンロードするか先にサンプルのマップを見て、オントロジーフォルダを開くか作成します。
+3. [はじめに](/guide/first-five-minutes): アプリをダウンロードして、オントロジーフォルダを開くか作成します。
 4. [MCPでコーディングエージェントを接続](/guide/connect-agent): Claude Code、Codex、CursorがMCP経由でマップを読めるようにします。
 5. [コードから最初のマップを作る](/guide/from-your-repo)。

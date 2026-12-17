@@ -134,8 +134,8 @@ revert it in Git.
 - **Linux x64**: the `.deb`, `.rpm` and AppImage are signed with Atlas's update
   key, which the app checks before it installs an update. Before release, each
   package is installed and launched on the systems it names.
-- **Intel Mac**: there is no app. Look at the sample map, or run the MCP server
-  from source ([Connect a coding agent](/guide/connect-agent)).
+- **Intel Mac**: there is no app. Run the MCP server from source
+  ([Connect a coding agent](/guide/connect-agent)).
 
 On the [releases page](https://github.com/wlsdks/ontology-atlas/releases),
 each installer and the MCP bundle (`.mcpb`) has a `.sha256`
