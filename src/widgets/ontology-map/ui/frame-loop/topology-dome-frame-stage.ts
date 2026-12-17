@@ -1,4 +1,3 @@
-import type { MapArrangement } from "@/shared/lib/preferences/map-view-preferences";
 import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { followOrbitTarget, startOrbitCadence, type OrbitCadence } from "../../model/camera/orbit-cadence";
@@ -75,11 +74,9 @@ export interface DomeFrameStageSources {
   domeWorldSourceRef: SourceRef<unknown>;
   domeModelBuildRef: SourceRef<{
     world: unknown;
-    arrangement: string;
     build: DomeModelBuild;
     settlesOnScreen: boolean;
   } | null>;
-  mapArrangementRef: SourceRef<MapArrangement>;
   domeFitPendingRef: SourceRef<boolean>;
   domeFitDurationRef: SourceRef<number | undefined>;
   flatFitPendingRef: SourceRef<boolean>;
@@ -134,7 +131,6 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
     domeRuntimeRef,
     domeWorldSourceRef,
     domeModelBuildRef,
-    mapArrangementRef,
     domeFitPendingRef,
     domeFitDurationRef,
     flatFitPendingRef,
@@ -193,7 +189,6 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
           dome !== null &&
           shown !== null &&
           shown !== world &&
-          dome.model.arrangement === mapArrangementRef.current &&
           sameDomeLayoutInputs(shown as TopologyWorld, world)
         ) {
           domeModelBuildRef.current = null;
@@ -204,32 +199,22 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
           if (
             pending !== null &&
             pending.world !== world &&
-            pending.arrangement === mapArrangementRef.current &&
             sameDomeLayoutInputs(pending.world as TopologyWorld, world)
           ) {
             pending.world = world;
           }
           let begun = false;
-          if (
-            pending === null ||
-            pending.world !== world ||
-            pending.arrangement !== mapArrangementRef.current
-          ) {
+          if (pending === null || pending.world !== world) {
             const build = beginDomeModelBuild(
               world.nodes.map((n) => ({ id: n.id, kind: n.kind, x: n.x, y: n.y, parentId: n.parentId })),
-              /*
-               * The coupling arrangement takes **every relation** as
-               * input to its angles — which is precisely how it differs
-               * from the ownership arrangement, which sees only the
-               * containment parent.
-               */
-              { arrangement: mapArrangementRef.current, edges: world.edges },
+              // Every relation places the cloud, not only the containment parent.
+              world.edges,
             );
             const settlesOnScreen =
               build.step !== null &&
               !reducedMotionRef.current &&
-              (dome === null || dome.model.arrangement !== build.model.arrangement || domeWorldSourceRef.current === null);
-            pending = { world, arrangement: mapArrangementRef.current, build, settlesOnScreen };
+              (dome === null || domeWorldSourceRef.current === null);
+            pending = { world, build, settlesOnScreen };
             domeModelBuildRef.current = pending;
             begun = true;
             if (settlesOnScreen && dome === null) {
@@ -267,26 +252,24 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
               }
             } else {
               dome.settling = false;
-              const arrangementChanged = pending.settlesOnScreen || pending.build.model.arrangement !== dome.model.arrangement;
+              const reshaped = pending.settlesOnScreen;
               if (!pending.settlesOnScreen) {
                 /*
                  * **The structure stays where it stood.** A selection opens its ancestors in
                  * the flat layout, which rebuilds the world, and the model's anchor
-                 * (`centerX/Y`, `unit`) is derived from that flat layout, so a rebuild in the
-                 * same arrangement keeps the anchor it was drawn at.
+                 * (`centerX/Y`, `unit`) is derived from that flat layout, so a rebuild keeps
+                 * the anchor it was drawn at.
                  */
-                if (!arrangementChanged) {
-                  pending.build.model.centerX = dome.model.centerX;
-                  pending.build.model.centerY = dome.model.centerY;
-                  pending.build.model.unit = dome.model.unit;
-                }
+                pending.build.model.centerX = dome.model.centerX;
+                pending.build.model.centerY = dome.model.centerY;
+                pending.build.model.unit = dome.model.unit;
                 beginDomeMorph(dome, pending.build.model, now, reducedMotionRef.current ? 0 : DOME_POSE_MS);
                 dome.drawnBounds = null;
                 dome.drag = null;
               }
               /*
                * Refit only when the new shape does not fit the viewport at the current zoom,
-               * or when the arrangement changed under a camera nobody moved: that camera is
+               * or when the cloud settled on screen under a camera nobody moved: that camera is
                * the previous shape's own fit, not a zoom the user set.
                */
               const b = domeWorldBounds(dome.model, dome.yaw, dome.pitch);
@@ -294,7 +277,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
                 const scale = cameraRef.current.scale.value;
                 const spanX = (b.maxX - b.minX) * 1.3 * scale;
                 const spanY = (b.maxY - b.minY) * 1.3 * scale;
-                if (spanX > width || spanY > height || (arrangementChanged && !userDrivenCameraRef.current)) {
+                if (spanX > width || spanY > height || (reshaped && !userDrivenCameraRef.current)) {
                   domeFitPendingRef.current = true;
                   domeFitDurationRef.current = Math.max(DOME_POSE_MS, DOME_ASSEMBLE_TOTAL_MS - dome.rampClock);
                 }
@@ -318,8 +301,8 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
             dampingRef.current = tokens.cameraDampingDefault;
             cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
             /*
-             * The fit rides the choreography clock: entry takes the assembly length, an arrangement refit the
-             * morph length (`domeFitDurationRef`).
+             * The fit rides the choreography clock: entry takes the assembly length, a refit the morph
+             * length (`domeFitDurationRef`).
              */
             beginCameraTween(target, domeFitDurationRef.current);
             domeFitDurationRef.current = undefined;
@@ -500,7 +483,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
               beginCameraTween(target);
               lastActiveMsRef.current = now;
             }
-          } else if (request.nudge === true && request.slug !== null && vw > 0 && vh > 0 && dome.model.arrangement === "coupling" && cameraAtRestFit(dome, cameraTargetRef.current, sameTarget)) {
+          } else if (request.nudge === true && request.slug !== null && vw > 0 && vh > 0 && cameraAtRestFit(dome, cameraTargetRef.current, sameTarget)) {
             /*
              * At the rest fit Neural lights dependencies across the whole cloud, so the click's move refits
              * the cloud into the area the panels leave free; the same move back when they close. Zoomed or
@@ -537,21 +520,8 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
               const sx = toScreenX(at.wx);
               const lo = measured.safeInsetLeft + DOME_NUDGE_MARGIN_PX;
               const hi = vw - measured.safeInsetRight - DOME_NUDGE_MARGIN_PX;
-              /*
-               * The slide clears the node and its lit neighbourhood: into the free area if it fits, centred if
-               * not, always keeping the node itself clear.
-               */
-              let eMin = sx;
-              let eMax = sx;
-              const neighbourhood = dome.model.arrangement === "coupling" ? [] : world.neighborMap.get(request.slug) ?? [];
-              for (const id of neighbourhood) {
-                const c = dome.model.coords.get(id);
-                if (c === undefined) continue;
-                const x = toScreenX(projectDomeCoord(dome.model, c, dome.yaw, dome.pitch).wx);
-                eMin = Math.min(eMin, x);
-                eMax = Math.max(eMax, x);
-              }
-              const shift = domeNudgeSlidePx(sx, eMin, eMax, lo, hi);
+              // The slide clears the node: into the free area, always keeping the node itself clear.
+              const shift = domeNudgeSlidePx(sx, sx, sx, lo, hi);
               if (Math.abs(shift) > 0.5) {
                 const target = { tx: current.tx + shift / current.tscale, ty: current.ty, tscale: current.tscale };
                 // Chained nudges keep the first view as the one a deselect returns to.
@@ -726,7 +696,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
             world.nodes,
             (n) => radiusForKind(n.kind, tokens) * n.magnitudeScale,
             now,
-            // A cone node is a fixed number of SCREEN pixels, so the zoom has
+            // A Neural node is a fixed number of SCREEN pixels, so the zoom has
             // to be divided back out here (`DOME_NODE_PX`).
             cameraRef.current.scale.value,
           );

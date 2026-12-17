@@ -10,7 +10,9 @@ const OTHER = '/Users/probe/Ontology Atlas/atlas';
 const SCOPE = 'local:launch#1';
 const KEY = `mapping:${FOLDER}`;
 
-const one = (uncovered: number, total = 120): MappingFigures => ({ abilitiesUncovered: uncovered, abilitiesTotal: total });
+/** No rule here reads the share, so it never says one. */
+const UNREAD = { mapped: 0, total: 0, percent: 0 };
+const one = (uncovered: number, total = 120): MappingFigures => ({ abilitiesUncovered: uncovered, abilitiesTotal: total, share: UNREAD });
 const begin = (folder = FOLDER, figures: MappingFigures | null = one(96)) =>
   workRuns.beginMapping({ folder, folderName: folder.split('/').at(-1) ?? folder, project: 'launch', agent: 'Claude Agent', figures, startedAt: 0 });
 const completed = (uncovered: number, at = 120_000) =>

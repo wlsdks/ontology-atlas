@@ -237,12 +237,52 @@ fn serve_answers_the_map_analysis_record_with_the_state_the_app_reads() {
             "sourceCommit": null,
             "sourceDirty": null,
             "abilities": { "total": 40, "offMap": 15 },
+            "share": { "mapped": 25, "total": 40, "percent": 63 },
             "areas": null,
             "concepts": { "added": 3, "changed": 1, "removed": 0 },
             "sessions": 1
         }])
     );
     assert_eq!(answers[1], json!({ "ok": { "kind": "unreadable" } }));
+}
+
+#[test]
+fn serve_answers_the_harness_scan_with_the_reply_the_app_sends() {
+    let settings = json!({ "env": { "TOKEN": "sk-secret" }, "hooks": { "Stop": [{ "hooks": [{ "command": "bash .claude/hooks/a.sh" }] }] } });
+    let ask = json!({
+        "command": "scan_agent_files",
+        "files": {
+            "AGENTS.md": "# Guide\n",
+            ".claude/settings.json": settings.to_string(),
+            ".claude/rules/big.md": "x",
+            "ontology/a.md": "",
+            "src/a.ts": "",
+        },
+        "refused": { ".claude/rules/big.md": "harness-file-too-large" },
+        "excludedFolder": "ontology",
+    });
+    let gone = json!({ "command": "scan_agent_files", "files": {}, "refused": { "": "harness-path-missing" }, "excludedFolder": null });
+    let output = run(&["serve"], format!("{ask}\n{gone}\n").as_bytes());
+    assert_eq!(output.status.code(), Some(0));
+    let answers: Vec<Value> = output
+        .stdout
+        .lines()
+        .map(|line| serde_json::from_str(&line.unwrap()).unwrap())
+        .collect();
+    let scan = &answers[0]["ok"]["scan"];
+    assert_eq!(scan["files"][0]["path"], "AGENTS.md");
+    assert!(!scan.to_string().contains("sk-secret"));
+    assert_eq!(scan["hookGroups"][0]["hooks"][0]["status"], "missing");
+    assert_eq!(scan["topLevelFolders"], json!(["src"]));
+    assert_eq!(
+        scan["skipped"],
+        json!([{ "path": ".claude/rules/big.md", "reason": "too-large" }])
+    );
+    assert_eq!(
+        answers[0]["ok"]["progress"][0],
+        json!({ "stage": "roots", "done": 1, "total": 13 })
+    );
+    assert_eq!(answers[1], json!({ "error": "harness-source-missing" }));
 }
 
 #[test]

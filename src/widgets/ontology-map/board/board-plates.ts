@@ -1,10 +1,11 @@
-import type { HexBoardLayout, HexTile } from "../model/board/hex-board";
+import type { HexBoardLayout, HexTile } from "../model/board/hex-board-shapes";
 import { hexKey, SQRT3 } from "../model/board/hex-grid";
+import { trustOf, type TileTrust } from "../model/board/trust-board";
 import { hexFonts, type HexDrawState, type HexTextBox } from "../render/hex-board";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
 import { COS, face, FRONT_SIDES, side, SIN, wall } from "./board-geometry";
 import { arrivalOf, type BoardScene } from "./board-scene";
-import { BLACK, cssOf, hatch, mix, rgbOf, solid, WALL_SHADE, tileMaterial, type RGB } from "./board-tones";
+import { BLACK, cssOf, hatch, mix, rgbOf, solid, WALL_SHADE, tileMaterial, trustRim, type RGB } from "./board-tones";
 
 interface Box {
   x0: number;
@@ -155,10 +156,10 @@ export function drawSlabs(
     const fills = new Map<string, { fill: string | CanvasPattern; alpha: number; tiles: HexTile[] }>();
     const rims = new Map<string, { color: string; width: number; dash: number[]; alpha: number; tiles: HexTile[] }>();
     for (const t of region.tiles) {
-      const ev = t.kind === "capability" ? (state.evidence.get(t.id) ?? "unknown") : "current";
+      const trust = trustOf(state.trust, t);
       const sel = t.id === state.selectedId;
-      const m = tileMaterial(T, t.kind, t.bucket, ev, sel, false, light);
-      const unknown = state.evidenceMeasured && t.kind === "capability" && ev === "unknown";
+      const m = tileMaterial(T, t.kind, trust, sel, false, light);
+      const unknown = trust === "unchecked";
       const dim = state.lit != null && !state.lit.has(t.id);
       const alpha = dim ? 1 - state.dimT * (1 - (t.kind === "domain" ? 0.8 : restAlpha)) : 1;
       const hatched = unknown && !sel;
@@ -168,19 +169,15 @@ export function drawSlabs(
       else fills.set(fillKey, { fill: hatched ? hatch(ctx, m.topCss, T.hatch) : m.topCss, alpha, tiles: [t] });
       const rim =
         t.kind === "domain"
-          ? { key: "domain", color: T.rimDomain, width: 1.5, dash: [] }
+          ? { key: "domain", color: T.rimDomain, width: 1.5, dash: [], alpha: 1 }
           : sel
-            ? { key: "sel", color: T.rimSelected, width: 2, dash: [] }
+            ? { key: "sel", color: T.rimSelected, width: 2, dash: [], alpha: 1 }
             : t.id === state.hoverId || t.id === state.focusId
-              ? { key: "hover", color: T.indigoBright, width: 2, dash: [] }
-            : ev === "stale"
-              ? { key: "stale", color: T.stale, width: 1.6, dash: [] }
-              : unknown
-                ? { key: "unknown", color: T.rimUnknown, width: 1, dash: [2, 2] }
-                : { key: "rim", color: T.rim, width: 1, dash: [] };
+              ? { key: "hover", color: T.indigoBright, width: 2, dash: [], alpha: 1 }
+              : restingRim(T, trust, state.checkFirst.has(t.id));
       const r = rims.get(`${dim ? 1 : 0}|${rim.key}`);
       if (r) r.tiles.push(t);
-      else rims.set(`${dim ? 1 : 0}|${rim.key}`, { color: rim.color, width: rim.width, dash: rim.dash, alpha, tiles: [t] });
+      else rims.set(`${dim ? 1 : 0}|${rim.key}`, { color: rim.color, width: rim.width, dash: rim.dash, alpha: alpha * rim.alpha, tiles: [t] });
       tiles.add({ x0: sx(t.x) - RI, x1: sx(t.x) + RI, y0: groundY(t.y) - lift - fapo, y1: groundY(t.y) + fapo });
     }
     const regionAlpha = ctx.globalAlpha;
@@ -314,4 +311,10 @@ export function drawFloors(ctx: CanvasRenderingContext2D, layout: HexBoardLayout
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
+}
+
+/** The far band's resting rim, keyed so tiles that share it stroke in one path. */
+function restingRim(T: HexBoardTokens, trust: TileTrust, checkFirst: boolean) {
+  const rim = trustRim(T, trust, checkFirst, T.rim);
+  return { key: `${trust}|${checkFirst ? 1 : 0}`, color: rim.color, width: rim.width, dash: rim.dashed ? [2, 2] : [], alpha: rim.alpha };
 }

@@ -35,9 +35,8 @@ function fileName(path: string): string {
  * covers the row); the cited files and the Jev press sit above that layer as their own controls,
  * so no button is nested in another.
  */
-export function DeskLeadRow({ lead, terms, reason, citationState, jev, jevResult, rise, riseDelay, openRef, onOpenWiki, onOpenSource }: {
+export function DeskLeadRow({ lead, reason, citationState, jev, jevResult, rise, riseDelay, openRef, onOpenWiki, onOpenSource }: {
   lead: DeskLead;
-  terms: readonly string[];
   /** Why the row is here, when search by meaning took part; it ends the second line. */
   reason: string | null;
   citationState: (citation: DeskCitation) => CitationState;
@@ -54,8 +53,8 @@ export function DeskLeadRow({ lead, terms, reason, citationState, jev, jevResult
   const t = useTranslations('library');
   const whereId = useId();
   // The window is cut before the highlight runs, so a megabyte line costs the row 320 characters.
-  const sentence = deskSentenceWindow(lead.kind === 'claim' ? claimSentence(lead.claim.text) : passageSentence(lead.hit.text), terms);
-  const runs = deskLeadTermRuns(lead, sentence, terms);
+  const sentence = deskSentenceWindow(lead.kind === 'claim' ? claimSentence(lead.claim.text) : passageSentence(lead.hit.text), lead.pieces);
+  const runs = deskLeadTermRuns(lead, sentence);
   const place = (citation: DeskCitation) => passageLabelText(passageLabelFor(citation.anchor, [], citation.path), citation.anchor, t);
   const states = lead.kind === 'claim' ? lead.claim.citations.map(citationState) : [];
   const attention = lead.kind !== 'claim' ? null

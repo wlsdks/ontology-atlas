@@ -30,6 +30,8 @@ export function encodeOpenVaultSnapshot(openId: number, snapshot: GraphSnapshot)
     length += text(snapshot.documentSlugs[document] ?? '');
     length += text(snapshot.documentPaths[document] ?? '');
     length += texts(snapshot.documentNames[document] ?? []);
+    length += text(snapshot.documentSummaries[document] ?? '');
+    length += texts(snapshot.documentTags[document] ?? []);
   }
   for (const project of snapshot.projects) {
     for (const value of projectTexts(project)) length += text(value);
@@ -82,6 +84,8 @@ export function encodeOpenVaultSnapshot(openId: number, snapshot: GraphSnapshot)
     string();
     string();
     stringList(snapshot.documentNames[document]?.length ?? 0);
+    string();
+    stringList(snapshot.documentTags[document]?.length ?? 0);
   }
   for (const project of snapshot.projects) {
     projectTexts(project).forEach(string);

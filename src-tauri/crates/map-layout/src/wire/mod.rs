@@ -1,7 +1,10 @@
-//! The bytes one Flat layout request and its reply cross in. The app command, the layout program
-//! and every test answer through [`answer`], so they cannot disagree. The TypeScript side is
-//! `src/shared/lib/open-vault/flat-layout-wire.ts`; `tests/fixtures/flat-layout-wire-cases.json`
-//! holds cases both sides must read and write byte for byte.
+//! The bytes one layout request and its reply cross in. The app command, the layout program and
+//! every test answer through [`answer`], so they cannot disagree. Byte 0 of both names the view and
+//! the version of its format ([`View`]), bytes 1 to 4 the request number. `graph.rs` states the
+//! graph part of the hex board's request and the head of its reply, `hex.rs` the rest. The Flat
+//! map's is stated here; its TypeScript side is `src/shared/lib/open-vault/flat-layout-wire.ts`, and
+//! `tests/fixtures/flat-layout-wire-cases.json` holds cases both sides must read and write byte for
+//! byte.
 //!
 //! Little-endian, version [`WIRE_VERSION`]. A flag is one byte, 0 or 1, and an optional value is a
 //! flag followed by the value when it is 1. A string is a `u32` byte length and UTF-8. An id is a
@@ -32,6 +35,8 @@
 //! laid-out order; `u32` count and orphan ids in laid-out order.
 
 mod bytes;
+mod graph;
+mod hex;
 mod reply;
 mod request;
 
@@ -45,7 +50,31 @@ pub use request::{decode_request, encode_request, request_key, Request, MAX_DOMA
 use crate::stop::Stopped;
 use crate::{layout_flat_graph_unless_stopped, seeded_flat_layout};
 
+/// The Flat map's format.
 pub const WIRE_VERSION: u8 = 1;
+
+/// What byte 0 of a message names. A view whose format changes takes a byte no other ever had.
+/// Byte 3 named the retired 3D tree and is never given again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum View {
+    Flat,
+    Hex,
+}
+
+impl View {
+    pub const ALL: [View; 2] = [View::Flat, View::Hex];
+
+    pub const fn tag(self) -> u8 {
+        match self {
+            View::Flat => WIRE_VERSION,
+            View::Hex => 2,
+        }
+    }
+
+    pub fn of(tag: u8) -> Option<Self> {
+        Self::ALL.into_iter().find(|view| view.tag() == tag)
+    }
+}
 
 /// The largest request body a caller reads. The largest real request, the 20,000-file golden
 /// (`synth-20000`: 11,000 concepts), is 437,813 bytes; 8 MiB leaves 19 times that for a larger
@@ -115,10 +144,29 @@ fn seeded_reply(request: &Request, ids: &[String], started: Instant) -> Result<V
     encode_reply(&reply, ids)
 }
 
-/// Answers one request: the settled layout on up to `threads` threads, asking `stopped` between
-/// units of work. A layout that panics or gives a number that is not finite is answered with the
-/// seeded placement and outcome `Seeded`; a stopped one with `Stopped`, never with a picture.
+/// Answers one request for the view its first byte names, asking `stopped` between units of work.
 pub fn answer(
+    request_bytes: &[u8],
+    threads: usize,
+    stopped: Stopped<'_>,
+) -> Result<Vec<u8>, WireError> {
+    match request_bytes.first().copied().and_then(View::of) {
+        Some(View::Hex) => unless_panicked(|| hex::answer(request_bytes, stopped)),
+        Some(View::Flat) | None => answer_flat(request_bytes, threads, stopped),
+    }
+}
+
+/// A board that panics is `Failed`: it has no simpler picture to fall back on, and the view keeps
+/// the one it has drawn.
+fn unless_panicked(
+    answer: impl FnOnce() -> Result<Vec<u8>, WireError>,
+) -> Result<Vec<u8>, WireError> {
+    catch_unwind(AssertUnwindSafe(answer)).unwrap_or(Err(WireError::Failed))
+}
+
+/// The settled Flat layout on up to `threads` threads. A layout that panics or gives a number that is not finite is answered with the
+/// seeded placement and outcome `Seeded`; a stopped one with `Stopped`, never with a picture.
+fn answer_flat(
     request_bytes: &[u8],
     threads: usize,
     stopped: Stopped<'_>,

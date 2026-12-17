@@ -1,15 +1,9 @@
 import type { MapLayoutMark } from "@/shared/lib/map-canvas/map-layout-morph-store";
+import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex-layout-wire";
 import { collectCanvasObstacles, computeFreeArea, type Rect } from "../interaction/free-area";
-import {
-  computeHexBoard,
-  hexBandFor,
-  HEX_BAND_NAMES,
-  fitHexRadius,
-  hexGutter,
-  type HexBoardLayout,
-  type HexPlacementRecord,
-  type HexTile,
-} from "../model/board/hex-board";
+import { fitHexRadius, hexBandFor, HEX_BAND_NAMES, hexGutter } from "../model/board/face/hex-bands";
+import { askHexBoard } from "../model/board/hex-board-answer";
+import type { HexBoardLayout, HexTile } from "../model/board/hex-board-shapes";
 import { buildBoardScene, isSlabBand, reliefLiftPx } from "../board/board-scene";
 import { declaredDependents } from "../board/relief-metric";
 import { projectReliefPoint, RELIEF_PITCH_REST, type ReliefView } from "../board/relief-projection";
@@ -18,7 +12,8 @@ import type { OntologyMapEdge, OntologyMapNode } from "../ui/OntologyMap";
 
 const ROOM_TOP = 96;
 const ROOM_UNDER_TOOLBAR = 24;
-const ROOM_BOTTOM = 96;
+/** The board's footer, toggles over a three-line legend, standing one chrome tile above the map's bottom row. */
+const ROOM_BOTTOM = 168;
 const ROOM_RIGHT = 72;
 const ROOM_LEFT_PAD = 16;
 const TOP_LANE_REACH = 48;
@@ -106,7 +101,7 @@ export function hexRestCamera(layout: HexBoardLayout, room: Rect): HexCamera {
 function hexFace(tile: HexTile, T: HexBoardTokens): { fill: string; stroke: string } {
   if (tile.kind === "project") return { fill: T.faceProject[0], stroke: T.hub };
   if (tile.kind === "domain") return { fill: T.faceDomain[0], stroke: T.rimDomain };
-  return { fill: T.face[Math.min(4, tile.bucket)] ?? T.face[0]!, stroke: T.rim };
+  return { fill: T.face, stroke: T.rim };
 }
 
 export interface HexMarkRelief extends ReliefView {
@@ -132,31 +127,34 @@ export function hexMarks(
   }));
 }
 
+/**
+ * The marks the board draws at rest over `host`, on the layout it will ask for itself, so both
+ * share one. Rejects when there is none.
+ */
 export function predictHexMarks({
   nodes,
   edges,
-  prior,
+  kept,
   host,
   tokens,
   relief = false,
 }: {
   nodes: readonly OntologyMapNode[];
   edges: readonly OntologyMapEdge[];
-  prior: HexPlacementRecord | null;
+  kept: HexPlacementRecord | null;
   host: HTMLCanvasElement;
   tokens: HexBoardTokens;
   relief?: boolean;
-}): MapLayoutMark[] | null {
+}): Promise<MapLayoutMark[]> | null {
   const box = host.getBoundingClientRect();
   if (box.width <= 0 || box.height <= 0) return null;
   const room = readHexRoom(host, box.width, box.height);
-  const treeNodes = nodes.map((n) => ({ id: n.id, label: n.label, kind: n.kind }));
-  const treeEdges = edges.map((e) => ({ source: e.source, target: e.target, kind: e.kind, relationType: e.relationType }));
-  const layout = computeHexBoard(treeNodes, treeEdges, { prior, aspect: room.width / Math.max(1, room.height) });
-  const cam = hexRestCamera(layout, room);
-  if (!relief) return hexMarks(layout, cam, tokens, () => 1);
-  const scene = buildBoardScene(layout, declaredDependents(treeNodes, treeEdges));
-  const slabs = isSlabBand(hexBandFor(cam.R, HEX_BAND_NAMES), cam.R);
-  const heightOf = (tile: HexTile) => reliefLiftPx(scene, layout, tile, cam.R, slabs);
-  return hexMarks(layout, cam, tokens, () => 1, { pitch: RELIEF_PITCH_REST, pivotY: room.y + room.height / 2, heightOf });
+  return askHexBoard(nodes, edges, { aspect: room.width / Math.max(1, room.height), kept }).then(({ layout }) => {
+    const cam = hexRestCamera(layout, room);
+    if (!relief) return hexMarks(layout, cam, tokens, () => 1);
+    const scene = buildBoardScene(layout, declaredDependents(nodes, edges));
+    const slabs = isSlabBand(hexBandFor(cam.R, HEX_BAND_NAMES), cam.R);
+    const heightOf = (tile: HexTile) => reliefLiftPx(scene, layout, tile, cam.R, slabs);
+    return hexMarks(layout, cam, tokens, () => 1, { pitch: RELIEF_PITCH_REST, pivotY: room.y + room.height / 2, heightOf });
+  });
 }

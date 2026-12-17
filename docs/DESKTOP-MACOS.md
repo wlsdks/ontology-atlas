@@ -26,7 +26,9 @@ live in [ARCHITECTURE.md](ARCHITECTURE.md#surface-contract--the-app-and-the-webs
 
 ## Build and verify locally
 
-Local work needs no Apple credentials.
+Local work needs no Apple credentials. Beside Rust (rustup, at the version
+`rust-toolchain.toml` pins), the Rust tests need cargo-nextest:
+`brew install cargo-nextest` or `cargo install cargo-nextest --locked`.
 
 ```bash
 pnpm desktop:doctor                       # Tauri CLI, Cargo, rustc, Xcode CLT, vault, MCP handoff

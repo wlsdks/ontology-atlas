@@ -35,16 +35,7 @@ export type { LibraryWikiPage } from './lib/library/wiki-page-facts';
 export { countSourceFormats, formatSourceBytes } from './lib/library/source-list-summary';
 export { deriveSourceProgress } from './lib/library/source-progress';
 export type { SourceProgress, SourceProgressPoint } from './lib/library/source-progress';
-export {
-  candidateKey,
-  withoutVaultOwnedMarkdown,
-} from './lib/library/source-candidate';
 export { sourceFolderOf } from './lib/library/source-folder';
-export type {
-  DiscoverySkipReason,
-  SourceCandidate,
-  SourceDiscoveryReport,
-} from './lib/library/source-candidate';
 export {
   buildProjectMarkdown,
   projectToFrontmatter,
@@ -68,7 +59,6 @@ export type {
   VaultOntologyDerivation,
 } from './lib/derive-ontology-from-vault';
 export { findRelatedDocs } from './lib/doc-navigation/related-docs';
-export { buildWikiRetrievalIndex, createWikiTermIntern, wikiRetrievalPage, type WikiRetrievalPage, type WikiRetrievalResult, type WikiTermIntern } from './lib/library/wiki-retrieval';
 export { docsVaultAddress } from './lib/doc-navigation/docs-vault-address';
 export { applyFrontmatterUpdates } from './lib/authoring/frontmatter-updates';
 export { renameTitleHeading, replaceDescription } from './lib/authoring/lead-paragraph';

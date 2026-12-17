@@ -110,3 +110,15 @@ export async function gitRecheckUndo(input: {
 }): Promise<RecheckUndoResult | null> {
   return (await invoke<RecheckUndoResult>('git_recheck_undo', { ...input, paths: [...input.paths] })) ?? null;
 }
+
+/** The change behind a stale concept: a commit of the vault's repository, as `git_recheck_causes` reads it. */
+export interface RecheckCause {
+  commit: string;
+  subject: string;
+  committedAt: string;
+}
+
+/** Subject and time of each named commit; an unknown one is left out. */
+export async function gitRecheckCauses(vaultPath: string, commits: readonly string[]): Promise<RecheckCause[] | null> {
+  return (await invoke<RecheckCause[]>('git_recheck_causes', { vaultPath, commits: [...commits] })) ?? null;
+}

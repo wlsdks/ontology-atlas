@@ -29,17 +29,10 @@ const SOURCE = {
 /** Serves `checks.yml` as broken YAML until `window.__checksFixed` is set. */
 async function breakChecksYaml(page: Page): Promise<void> {
   await page.addInitScript((file: string) => {
-    type Internals = { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
-    const internals = (window as unknown as { __TAURI_INTERNALS__: Internals }).__TAURI_INTERNALS__;
-    const inner = internals.invoke.bind(internals);
-    internals.invoke = (command, args = {}) => {
-      const fixed = (window as unknown as { __checksFixed?: boolean }).__checksFixed;
-      if (!fixed && command === "read_harness_source_text" && String(args.relativePath).replace(/^\/+/, "") === file) {
-        const text = "jobs: [unclosed\n";
-        return Promise.resolve({ text, lastModified: 0, bytes: text.length });
-      }
-      return inner(command, args);
-    };
+    const scanned = window as unknown as { __checksFixed?: boolean };
+    Object.defineProperty(window, "__harnessSourceOverrides", {
+      get: () => (scanned.__checksFixed ? {} : { [file]: "jobs: [unclosed\n" }),
+    });
   }, CHECKS_YML);
 }
 
@@ -91,9 +84,8 @@ const REREAD_COMMANDS = new Set([
   "vault_path_exists",
   "read_vault_binary_file",
   "read_harness_scopes",
-  "list_harness_source_directory",
-  "read_harness_source_text",
-  "harness_source_path_exists",
+  "scan_agent_files",
+  "read_project_source_bindings",
 ]);
 
 /** Runs axe over each of `selectors` on the page; returns each violation with the elements it names. */

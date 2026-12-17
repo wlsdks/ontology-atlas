@@ -130,8 +130,5 @@ detail: string | null, });
 /** Rounds an ordinary turn may take. */
 export const AGENT_ROUND_CAP = 6;
 
-/** Folder characters (UTF-16 code units) one turn may send before it stops reading. */
-export const AGENT_TURN_VAULT_CHAR_CAP = 40000;
-
 /** How much of a next step fits on one chip, in UTF-16 code units. */
 export const NEXT_STEP_MAX_CHARS = 140;

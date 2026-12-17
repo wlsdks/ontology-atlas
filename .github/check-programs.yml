@@ -59,6 +59,7 @@ checks:
   playwright-test-tests-e2e-contextual-meaning-editor-spec-ts: playwright test tests/e2e/contextual-meaning-editor.spec.ts
   playwright-test-tests-e2e-web-surface-smoke-spec-ts: playwright test tests/e2e/web-surface-smoke.spec.ts
   release-verify-updater-signature: node scripts/release/verify-updater-signature.mjs
+  sample-graph-check: pnpm sample:graph --check
   source-language: pnpm source:language
   test-architecture: pnpm test:architecture
   test-benchmark: pnpm test:benchmark
@@ -206,6 +207,7 @@ programs:
       - perf-graph-check
       - perf-graph-scale
       - perf-perf-vault-10
+      - sample-graph-check
       - source-language
       - test-architecture
       - test-benchmark

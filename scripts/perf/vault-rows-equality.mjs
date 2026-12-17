@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Runs `a_manifest_from_rows_equals_a_manifest_from_files` against the debug `vault-rows-bridge`
-// that `cargo test` builds, so the lane that tests the native bridge (macOS locally, Windows in
+// that the workspace test build compiles, so the lane that tests the native bridge (macOS locally, Windows in
 // CI) also proves a manifest from cached rows is byte-equal to one from the files. Fails when the
 // test was skipped or matched nothing, not only when it failed.
 

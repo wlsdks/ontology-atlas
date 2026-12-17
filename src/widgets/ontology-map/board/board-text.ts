@@ -1,18 +1,11 @@
-import {
-  HEX_TYPE,
-  hexGutter,
-  hexLineSpills,
-  hexTileLines,
-  middleTruncate,
-  type HexBoardLayout,
-  type HexMeasure,
-  type HexTextLine,
-  type HexTile,
-} from "../model/board/hex-board";
+import { hexGutter } from "../model/board/face/hex-bands";
+import { HEX_TYPE, hexLineSpills, hexTileLines, middleTruncate, type HexMeasure, type HexTextLine } from "../model/board/face/hex-tile-text";
+import type { HexBoardLayout, HexTile } from "../model/board/hex-board-shapes";
 import { SQRT3 } from "../model/board/hex-grid";
 import { hexFonts, type HexDrawState, type HexTextBox } from "../render/hex-board";
+import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
 
-type TextState = Pick<HexDrawState, "domainMeta" | "projectMeta" | "staleOnly" | "staleFiles" | "evidence" | "selectedId" | "measure">;
+type TextState = Pick<HexDrawState, "domainMeta" | "projectMeta" | "staleOnly" | "staleFiles" | "trust" | "selectedId" | "measure">;
 
 interface LineSets {
   R: number;
@@ -38,7 +31,7 @@ function triesFor(t: HexTile, R: number, state: TextState, file: string | undefi
 export function lineSets(layout: HexBoardLayout, t: HexTile, R: number, state: TextState): HexTextLine[][] {
   let byTile = lineCache.get(layout);
   if (!byTile) lineCache.set(layout, (byTile = new Map()));
-  const file = t.kind === "capability" && state.staleOnly && state.evidence.get(t.id) === "stale" ? state.staleFiles.get(t.id) : undefined;
+  const file = t.kind === "capability" && state.staleOnly && state.trust.get(t.id) === "changed" ? state.staleFiles.get(t.id) : undefined;
   const meta = t.kind === "domain" ? state.domainMeta.get(t.id) : null;
   const key = `${t.id}|${state.selectedId === t.id ? 1 : 0}|${file ?? ""}|${meta ? `${meta.meta}|${meta.stale}` : t.kind === "project" ? state.projectMeta : ""}`;
   const hit = byTile.get(key);
@@ -94,6 +87,27 @@ export function drawNumber(ctx: CanvasRenderingContext2D, count: number, x: numb
   ctx.fillStyle = ink;
   ctx.fillText(String(count), x, y);
 }
+
+/** A "check first" number: an amber disc astride the tile's top edge, its centre at `y`. */
+export function drawCheckFirst(ctx: CanvasRenderingContext2D, rank: number, x: number, y: number, R: number, T: Pick<HexBoardTokens, "stale" | "canvas">) {
+  const radius = Math.max(CHECK_FIRST_MIN_PX, Math.min(CHECK_FIRST_MAX_PX, R * 0.22));
+  ctx.beginPath();
+  ctx.arc(x, y, radius + 1.5, 0, Math.PI * 2);
+  ctx.fillStyle = T.canvas;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = T.stale;
+  ctx.fill();
+  ctx.font = hexFonts().plateMeta;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = T.canvas;
+  ctx.fillText(String(rank), x, y + 0.5);
+}
+
+const CHECK_FIRST_MIN_PX = 6;
+const CHECK_FIRST_MAX_PX = 10;
 
 export function drawLines(
   ctx: CanvasRenderingContext2D,

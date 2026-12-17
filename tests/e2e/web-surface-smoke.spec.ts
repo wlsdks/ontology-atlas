@@ -116,13 +116,13 @@ test.describe("web smoke 2: the sample map", () => {
   test("a sample that does not arrive says so, and Try again draws the map once the network is back", async ({
     page,
   }) => {
-    // The sample's data is the only chunk that names its concepts, so only it is cut.
+    // The sample's graph file is the only chunk that describes its concepts, so only it is cut.
     let networkDown = true;
     await page.route(/\/(?:_next\/static\/chunks|assets)\//, async (route) => {
       if (!networkDown) return route.continue();
       const response = await route.fetch();
       const body = await response.text();
-      return body.includes("Inquiry Ticket") ? route.abort() : route.fulfill({ response, body });
+      return body.includes("element:inquiry-ticket") && body.includes("summary") ? route.abort() : route.fulfill({ response, body });
     });
     await gotoSettled(page, "/ko/sample/");
 

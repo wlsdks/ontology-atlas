@@ -1,10 +1,9 @@
-import { DOME_PLANE, TAU } from './cone-layout';
 import { easeOutCubic, TIER_ASSEMBLE_TOTAL_MS, tierProgress } from '../../morph/tier-assembly';
-import { DOME_NODE_PX, DOME_RING_SAMPLES } from './ink';
+import { DOME_NODE_PX } from './ink';
 import { clampDomePitch, DOME_PITCH_DEFAULT, DOME_PITCH_MAX } from './camera/orbit';
 import { projectWithTrig } from './camera/projection';
 import { DOME_TIER_RAMP_START, type DomeRuntime, type DomeTierRampAnchor } from './runtime';
-import type { DomeCircle, DomeCoord, DomeViewKind } from './dome-shapes';
+import type { DomeCoord, DomeViewKind } from './dome-shapes';
 
 export const DOME_TIER_LAG: Readonly<Record<DomeViewKind, number>> = {
   project: 0,
@@ -159,9 +158,6 @@ export function updateDomeFrame<Node extends { id: string; kind: DomeViewKind; x
     const yawK = runtime.yaw + runtime.lag[kind] + drawYawOffset;
     trig[kind] = [Math.cos(yawK), Math.sin(yawK)];
     ramp[kind] = domeTierRamp(runtime.rampClock, kind, runtime.folding, runtime.rampAnchor[kind]);
-    // Kept for `projectDomePlanePoint`, so the lit stage draws at its tier's exact pose.
-    runtime.kindTrig[kind][0] = trig[kind][0];
-    runtime.kindTrig[kind][1] = trig[kind][1];
     runtime.kindRamp[kind] = ramp[kind];
   }
   // Pass 1 projects and collects this frame's depth range and the drawn bbox, which anchors
@@ -213,76 +209,20 @@ export function updateDomeFrame<Node extends { id: string; kind: DomeViewKind; x
       frame.set(node.id, { dx, dy, s, a: r, u: p === null ? 0 : p.z });
     }
   }
-  /*
-   * Rings project at the same pose as the nodes, torsion included, or they slide against
-   * their tier during a drag. Ring z stays out of the normalisation range: a ring spans
-   * angles with no nodes and would flatten the nodes' fog contrast.
-   */
-  // Cone bases from the model (the cloud has none); during a morph the old bases fade out
-  // behind the new ones.
-  let ringCount = 0;
-  const sampleCircle = (circle: DomeCircle, alpha: number): void => {
-    const { kind } = circle;
-    const [cyK, syK] = trig[kind];
-    let ring = runtime.rings[ringCount];
-    if (!ring) {
-      ring = { kind, a: 0, points: [], label: null };
-      runtime.rings[ringCount] = ring;
-    }
-    ring.kind = kind;
-    ring.a = ramp[kind] * alpha;
-    const samples = domeRingSampleCount(circle.r);
-    let rightmost = -1;
-    for (let k = 0; k < samples; k++) {
-      const theta = (k / samples) * TAU;
-      ringCoord.px = circle.cx + Math.cos(theta) * circle.r;
-      ringCoord.py = circle.y;
-      ringCoord.pz = circle.cz + Math.sin(theta) * circle.r;
-      const p = projectWithTrig(model, ringCoord, cyK, syK, cp, sp);
-      const point = ring.points[k];
-      if (point) {
-        point.wx = p.wx;
-        point.wy = p.wy;
-        point.u = p.z;
-      } else {
-        ring.points[k] = { wx: p.wx, wy: p.wy, u: p.z };
-      }
-      if (rightmost < 0 || p.wx > ring.points[rightmost].wx) rightmost = k;
-    }
-    ring.points.length = samples;
-    ring.label = circle.named === true && rightmost >= 0 ? ring.points[rightmost] : null;
-    ringCount++;
-  };
-  for (const circle of model.circles) sampleCircle(circle, morphing ? morphE : 1);
-  if (morphing) for (const circle of morph!.fromCircles) sampleCircle(circle, 1 - morphE);
-  runtime.rings.length = ringCount;
-
   // Pass 2 normalises z to u; with no span, u is 0.
   const span = zMax - zMin;
   runtime.zMin = Number.isFinite(zMin) ? zMin : 0;
   runtime.zSpan = Number.isFinite(span) && span > 1e-9 ? span : 0;
-  // The cloud reads depth more steeply so the front cluster reads.
-  const cloud = model.arrangement === "coupling";
+  // The cloud reads depth steeply so the front cluster reads.
   if (Number.isFinite(span) && span > 1e-9) {
     for (const entry of frame.values()) {
       if (entry.a > 0) {
         const t = (entry.u - zMin) / span;
-        entry.u = cloud ? Math.pow(t, CLOUD_DEPTH_GAMMA) : t;
+        entry.u = Math.pow(t, CLOUD_DEPTH_GAMMA);
       } else entry.u = 0;
     }
   } else {
     for (const entry of frame.values()) entry.u = 0;
-  }
-  // Rings read the same scale, clamped.
-  if (Number.isFinite(span) && span > 1e-9) {
-    for (const ring of runtime.rings) {
-      for (const point of ring.points) {
-        const t = (point.u - zMin) / span;
-        point.u = t <= 0 ? 0 : t >= 1 ? 1 : t;
-      }
-    }
-  } else {
-    for (const ring of runtime.rings) for (const point of ring.points) point.u = 0;
   }
   runtime.drawnBounds = Number.isFinite(bMinX)
     ? { minX: bMinX, minY: bMinY, maxX: bMaxX, maxY: bMaxY }
@@ -291,47 +231,6 @@ export function updateDomeFrame<Node extends { id: string; kind: DomeViewKind; x
 }
 
 const DOME_KINDS: readonly DomeViewKind[] = ["project", "domain", "capability", "element"];
-
-/** One per module, never per sample. */
-const ringCoord: DomeCoord = { px: 0, py: 0, pz: 0 };
-
-export interface DomePlaneSample {
-  wx: number;
-  wy: number;
-  /** The nodes' scale this frame, clamped. */
-  u: number;
-}
-
-/**
- * Projects a plane point at the pose `updateDomeFrame` drew that tier with (torsion, sweep
- * and normalisation included), so the lit stage never drifts from its nodes.
- */
-export function projectDomePlanePoint(
-  runtime: DomeRuntime,
-  kind: DomeViewKind,
-  px: number,
-  pz: number,
-  out: DomePlaneSample,
-): void {
-  const [cy, sy] = runtime.kindTrig[kind];
-  ringCoord.px = px;
-  ringCoord.py = DOME_PLANE[kind].y;
-  ringCoord.pz = pz;
-  const p = projectWithTrig(runtime.model, ringCoord, cy, sy, runtime.drawCosPitch, runtime.drawSinPitch);
-  out.wx = p.wx;
-  out.wy = p.wy;
-  if (runtime.zSpan <= 0) {
-    out.u = 0;
-  } else {
-    const t = (p.z - runtime.zMin) / runtime.zSpan;
-    out.u = t <= 0 ? 0 : t >= 1 ? 1 : t;
-  }
-}
-
-/** Fewer samples on small bases; the floor keeps the smallest round. */
-export function domeRingSampleCount(r: number): number {
-  return Math.max(12, Math.min(DOME_RING_SAMPLES, Math.round(r * 0.65)));
-}
 
 /** The camera tween's curve, shared by the morph. */
 function domeEaseInOutCubic(t: number): number {

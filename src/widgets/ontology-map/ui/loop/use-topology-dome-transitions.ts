@@ -1,4 +1,3 @@
-import type { MapArrangement } from "@/shared/lib/preferences/map-view-preferences";
 import {
   useEffect,
   useRef,
@@ -11,9 +10,6 @@ import {
 } from "../../model/realm/realm-transition";
 
 interface Dependencies {
-  mapArrangementRef: RefObject<MapArrangement>;
-  mapArrangement: MapArrangement;
-  domeWorldSourceRef: RefObject<unknown>;
   lastActiveMsRef: RefObject<number>;
   view3dRef: RefObject<boolean>;
   view3d: boolean;
@@ -27,11 +23,8 @@ interface Dependencies {
   focusedSlugRef: RefObject<string | null>;
 }
 
-/** Translate mode, arrangement, and inspector changes into deferred dome camera intents. */
+/** Translate mode and inspector changes into deferred dome camera intents. */
 export function useTopologyDomeTransitions({
-  mapArrangementRef,
-  mapArrangement,
-  domeWorldSourceRef,
   lastActiveMsRef,
   view3dRef,
   view3d,
@@ -44,17 +37,6 @@ export function useTopologyDomeTransitions({
   realmTransitionRef,
   focusedSlugRef,
 }: Dependencies) {
-
-  /*
-   * An arrangement change rebuilds coordinates only; the pose and camera are untouched, since it changes where the angles come from, not
-   * what you look at. The model is invalidated by clearing `domeWorldSourceRef`, reusing the dome step's "world changed, keep the pose" path.
-   */
-  useEffect(() => {
-    if (mapArrangementRef.current === mapArrangement) return;
-    mapArrangementRef.current = mapArrangement;
-    domeWorldSourceRef.current = null;
-    lastActiveMsRef.current = performance.now();
-  }, [domeWorldSourceRef, lastActiveMsRef, mapArrangement, mapArrangementRef]);
 
   useEffect(() => {
     if (view3dRef.current === view3d) return;

@@ -289,7 +289,7 @@ where
 }
 
 /// `async` keeps the up-to-30-second network wait off the macOS main thread,
-/// as the `secret_verify` and `llm_chat` commands do in `llm/`.
+/// as the `secret_verify` command does in `llm/`.
 #[tauri::command(async)]
 pub fn jev_judge(vault_path: String, payload: String) -> Result<JevJudgment, String> {
     // The judgment writes an audit line under the vault and sends the payload out, so

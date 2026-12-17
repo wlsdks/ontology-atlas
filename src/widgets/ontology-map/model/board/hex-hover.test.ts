@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { layOutHexBoard } from "../../../../../tests/helpers/view-layouts";
 import type { TreeInputEdge, TreeInputNode } from "../containment-tree";
-import { computeHexBoard, type HexBoardLayout } from "./hex-board";
+import type { HexBoardLayout } from "./hex-board-shapes";
 import { pickFlatTile, placeHexTooltip } from "./hex-hover";
 
 function board(): HexBoardLayout {
@@ -13,7 +14,7 @@ function board(): HexBoardLayout {
     { source: "project:p", target: "domain:d0", kind: "contains", relationType: "contains" },
     ...[0, 1, 2, 3].map((i) => ({ source: "domain:d0", target: `capability:c${i}`, kind: "contains" as const, relationType: "contains" })),
   ];
-  return computeHexBoard(nodes, edges);
+  return layOutHexBoard(nodes, edges).layout;
 }
 
 const layout = board();

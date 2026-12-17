@@ -2,9 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { remainingMinutes } from '@/shared/lib/vault-document/mapping-estimate';
-import { mappingShare } from '@/shared/lib/vault-document/mapping-share';
 
-import { mappingFraction, type MappingRun } from '../model/mapping-run';
+import { mappedShare, mappingFraction, type MappingRun } from '../model/mapping-run';
 import type { TurnRunLine } from '../model/turn-run';
 import { useWorkRunSnapshot } from '../model/use-work-run';
 import type { MoruState } from './WorkRunMoru';
@@ -35,11 +34,6 @@ export interface MappingRunCopy {
   continues: boolean;
   tint: SeatTint;
   moru: MoruState;
-}
-
-/** On the map out of found, by the run's project line, as the card states it; null without a line that can be true. */
-export function mappingCounts(run: MappingRun): { mapped: number; total: number; percent: number } | null {
-  return mappingShare(run.now ?? run.start);
 }
 
 export function mappingTint(run: MappingRun): SeatTint {
@@ -93,7 +87,7 @@ export function useMappingRunCopy(run: MappingRun, line: TurnRunLine, marks: Wor
   const duration = (minutes: number) => (minutes < MINUTES_PER_HOUR
     ? t('minutes', { minutes: Math.max(1, Math.round(minutes)) })
     : t('hours', { hours: Math.round(minutes / MINUTES_PER_HOUR) }));
-  const counts = mappingCounts(run) ?? { mapped: 0, total: 0, percent: 0 };
+  const counts = mappedShare(run) ?? { mapped: 0, total: 0, percent: 0 };
   const { mapped, total, percent } = counts;
   const agent = run.agent;
   const sent = run.requestsSent;
@@ -107,7 +101,7 @@ export function useMappingRunCopy(run: MappingRun, line: TurnRunLine, marks: Wor
     case 'running': {
       const left = remainingMinutes(run.now?.abilitiesUncovered ?? Number.NaN, run.finished);
       const parts: ReactNode[] = [t('request', { part: sent })];
-      if (mappingCounts(run)) parts.push(t.rich('onMap', { total, percent, mapped, count: () => figure(mapped, whole) }));
+      if (mappedShare(run)) parts.push(t.rich('onMap', { total, percent, mapped, count: () => figure(mapped, whole) }));
       if (left !== null && left > 0) parts.push(t('left', { duration: duration(left) }));
       // Each part stays whole, so a narrow card wraps only between parts.
       const figures = parts.flatMap((part, index) => {
@@ -139,7 +133,7 @@ export function useMappingRunCopy(run: MappingRun, line: TurnRunLine, marks: Wor
         case 'pastEstimate':
           return { ...base, title: t('pastEstimateTitle'), detail: t('pastEstimateBody', { sent, mapped, total }), figures: null };
         case 'lineLost':
-          return { ...base, title: t('lineLostTitle'), detail: mappingCounts(run) ? t('lineLostBody', { mapped, total }) : t('stoppedBody'), figures: null };
+          return { ...base, title: t('lineLostTitle'), detail: mappedShare(run) ? t('lineLostBody', { mapped, total }) : t('stoppedBody'), figures: null };
         case 'agentError':
           return { ...base, title: tTurn('endedTitle', { agent }), detail: t('agentErrorBody', { mapped, total }), figures: null };
         case 'usageLimit':

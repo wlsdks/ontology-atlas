@@ -7,8 +7,11 @@ import {
   isMappingActive,
   silentTooLong,
   useFolderMappingRun,
+  useWidestProjectLine,
+  widestProjectLine,
   workRuns,
   type MappingFigures,
+  type MappingProjectLine,
   type MappingRequestEnd,
   type MappingRun,
   type TurnWorkReport,
@@ -16,7 +19,6 @@ import {
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { MOTION } from '@/shared/motion';
 import { notMappedAreas } from '@/shared/lib/vault-document/not-mapped-areas';
-import { widestProjectLine, type MappingProjectLine } from '@/shared/lib/vault-document/mapping-share';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { createVaultTextReader } from '@/shared/lib/vault-folder/vault-text-reader';
 
@@ -62,8 +64,6 @@ export interface MappingRunDriver {
   /** Hands this panel's turn starts to the driver; it returns the observer of its own request. */
   observeTurnStart: (turn: AcpTurnStart) => ((completion: AcpTurnCompletion) => Promise<void>) | null;
 }
-
-export { mappingShare, type MappingProjectLine } from '@/shared/lib/vault-document/mapping-share';
 
 /** How the folder's project notes read for a run: the widest at a press, the run's own at a request's end. */
 export interface MappingFiguresReader {
@@ -148,10 +148,11 @@ export function useFolderMappingFigures(): { resting: MappingProjectLine | null;
     () => (manifest?.docs ?? []).filter((doc) => doc.frontmatter.kind === 'project'),
     [manifest],
   );
-  const resting = useMemo(
-    () => widestProjectLine(projects.map((doc) => ({ project: doc.slug, figures: doc.notMappedAreas ?? null }))),
+  const lines = useMemo(
+    () => projects.map((doc) => ({ project: doc.slug, counts: doc.notMappedAreas ?? null })),
     [projects],
   );
+  const resting = useWidestProjectLine(granted ? getTauriVaultRootPath(granted.root) ?? null : null, lines) ?? null;
   const reader = useMemo<MappingFiguresReader>(() => {
     const readNotes = async (slugs: readonly string[]) => {
       if (!granted) return slugs.map(() => null);
@@ -160,21 +161,21 @@ export function useFolderMappingFigures(): { resting: MappingProjectLine | null;
     };
     return {
       widest: async () => {
-        if (!granted || projects.length === 0) return resting;
+        if (!granted || projects.length === 0) return widestProjectLine(lines);
         const texts = await readNotes(projects.map((doc) => doc.slug));
         // At a press a note the reader cannot open keeps its manifest line, so the choice of project still sees it.
         return widestProjectLine(projects.map((doc, index) => {
           const text = texts[index];
-          return { project: doc.slug, figures: text == null ? doc.notMappedAreas ?? null : notMappedAreas(text) };
+          return { project: doc.slug, counts: text == null ? doc.notMappedAreas ?? null : notMappedAreas(text) };
         }));
       },
       project: async (project) => {
         const [text] = await readNotes([project]);
         if (text == null) throw new Error(`The project note ${project} could not be read.`);
-        return notMappedAreas(text);
+        return (await widestProjectLine([{ project, counts: notMappedAreas(text) }]))?.figures ?? null;
       },
     };
-  }, [granted, projects, resting]);
+  }, [granted, lines, projects]);
   return { resting, reader };
 }
 

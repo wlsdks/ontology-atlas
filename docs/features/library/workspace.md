@@ -58,7 +58,8 @@ to three saved questions (newest first, a state badge only when cited sources ch
 or are missing) and up to five wiki pages by the day the folder lists for them, with
 how many sources each cites; a folder with neither shows its first three originals.
 Results are one list, best first: wiki claims and source passages fused by reciprocal
-rank (`lead-fusion.ts`). A source passage at the exact place a listed claim cites
+rank. The app's Rust searches the pages and sources, reading them in the granted folder
+(`src-tauri/crates/name-match/src/desk/`, asked through `open_vault_question_desk`). A source passage at the exact place a listed claim cites
 that says the same sentence (compared after NFC, case, spacing and trailing
 punctuation) is folded into that claim, which keeps both ranks, so one sentence
 stands once; a cited passage that says something else keeps its own row beside the
@@ -778,7 +779,7 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   brain because the runner's tool catalogue read and proposed ontology concepts only, and
   wrote its own reopening condition: *a local tool catalogue that reads a source and writes
   a page under one consent card reopens local Compile.* That catalogue is
-  `src/features/vault-agent/model/compile/compile-tool-catalog.ts`. Its three Compile-only tools
+  `src-tauri/src/llm/agent_turn/compile/tools.json`. Its three Compile-only tools
   share no name with the vault agent's MCP tools. `read_source_text` opens one
   file this folder's own walk found under `sources/` and this bundle can decode — Markdown,
   plain text, CSV, TSV, JSON and HTML with its tags stripped — and returns it with every

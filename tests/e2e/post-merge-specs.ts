@@ -83,7 +83,6 @@ export const POST_MERGE_SPECS = [
   "map/neural/map-neural-painter.spec.ts",
   "map/neural/map-neural-turn-selected.spec.ts",
   "map/panels/concept-panel-first-screen.spec.ts",
-  "map/tree/map-tree.spec.ts",
   "vault-session/local-vault-route-identity.spec.ts",
   // Placement, widths and motion of single screens
   "app-shell/rail-destinations.spec.ts",

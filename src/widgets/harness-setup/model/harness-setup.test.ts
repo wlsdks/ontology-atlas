@@ -1,29 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { scanHarness, type HarnessReport, type HarnessScanPort } from '@/entities/agent-files';
+import type { HarnessReport } from '@/entities/agent-files';
+
+import { reportOf } from '../../../../tests/helpers/agent-file-scan-program';
 
 import { buildHarnessSetup, groupTally, type SetupGroupId, type SetupSectionId } from './harness-setup';
 
-function memoryPort(files: Record<string, string>): HarnessScanPort {
-  const paths = Object.keys(files);
-  return {
-    async listDir(relativePath) {
-      const prefix = relativePath ? `${relativePath}/` : '';
-      const names = new Map<string, 'file' | 'directory'>();
-      for (const path of paths) {
-        if (!path.startsWith(prefix) || path === prefix) continue;
-        const rest = path.slice(prefix.length);
-        const slash = rest.indexOf('/');
-        names.set(slash === -1 ? rest : rest.slice(0, slash), slash === -1 ? 'file' : 'directory');
-      }
-      return names.size > 0 ? [...names].map(([name, kind]) => ({ name, kind })) : null;
-    },
-    async readText(relativePath) {
-      const text = files[relativePath];
-      return text === undefined ? null : { text, lastModified: null };
-    },
-  };
-}
 
 const REPO: Record<string, string> = {
   'package.json': JSON.stringify({ scripts: { dev: 'next dev', lint: 'eslint', 'test:cart': 'vitest run src/cart' } }),
@@ -63,7 +45,7 @@ const REPO: Record<string, string> = {
 
 let report: HarnessReport;
 beforeAll(async () => {
-  report = await scanHarness(memoryPort(REPO));
+  report = await reportOf(REPO);
 });
 
 function labelsIn(section: SetupSectionId, group: SetupGroupId, filter: Parameters<typeof buildHarnessSetup>[1] = null) {
@@ -102,13 +84,11 @@ describe('buildHarnessSetup', () => {
   });
 
   it('reads a rule as By path from its paths: alone, even when no listed path is on disk', async () => {
-    const rules = await scanHarness(
-      memoryPort({
-        'CLAUDE.md': '# Repo\n',
-        '.claude/rules/everywhere.md': '# Everywhere\n',
-        '.claude/rules/elsewhere.md': ['---', 'paths:', '  - "gone/**"', '  - "**/*.tsx"', '---', '# Elsewhere', ''].join('\n'),
-      }),
-    );
+    const rules = await reportOf({
+      'CLAUDE.md': '# Repo\n',
+      '.claude/rules/everywhere.md': '# Everywhere\n',
+      '.claude/rules/elsewhere.md': ['---', 'paths:', '  - "gone/**"', '  - "**/*.tsx"', '---', '# Elsewhere', ''].join('\n'),
+    });
     const setup = buildHarnessSetup(rules);
     expect(setup.items.get('file:.claude/rules/everywhere.md')?.loading).toBe('always');
     expect(setup.items.get('file:.claude/rules/elsewhere.md')).toMatchObject({
@@ -128,7 +108,7 @@ describe('buildHarnessSetup', () => {
 
   it('reads a skill’s description from its SKILL.md frontmatter', async () => {
     const skill = '---\nname: review\ndescription: Review a pull request before it lands.\n---\n# review\n';
-    const setup = buildHarnessSetup(await scanHarness(memoryPort({ '.claude/skills/review/SKILL.md': skill, '.claude/skills/review/run.sh': 'echo\n' })));
+    const setup = buildHarnessSetup(await reportOf({ '.claude/skills/review/SKILL.md': skill, '.claude/skills/review/run.sh': 'echo\n' }));
     expect(setup.items.get('skill:.claude/skills/review')?.description).toBe('Review a pull request before it lands.');
   });
 
@@ -185,7 +165,7 @@ describe('buildHarnessSetup', () => {
 describe('buildHarnessSetup — hooks are sorted by the step their event runs in', () => {
   async function setupOf(settings: unknown, extra: Record<string, string> = {}) {
     const files = { '.claude/settings.json': JSON.stringify(settings), '.claude/hooks/h.sh': '#!/bin/sh\n', ...extra };
-    return buildHarnessSetup(await scanHarness(memoryPort(files)));
+    return buildHarnessSetup(await reportOf(files));
   }
 
   function groupsOf(setup: ReturnType<typeof buildHarnessSetup>) {

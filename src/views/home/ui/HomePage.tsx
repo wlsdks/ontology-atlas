@@ -115,7 +115,7 @@ export function HomePage({ search }: { search: HomeSearch }) {
 
 function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | null; search: HomeSearch }) {
   const topologyPreferences = useTopologyPreferences();
-  const { t, siteT, relationLabelInRegister, activeLocale, view3d, neural } = topologyPreferences;
+  const { t, siteT, relationLabelInRegister, activeLocale, neural } = topologyPreferences;
   const [localGraphStack, setLocalGraphStack] = useState<string[]>([]);
   // Held through the exit window, or the pill empties as it leaves. Keyed by the flattened stack,
   // since the array identity changes every render.
@@ -393,7 +393,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     let cancelled = false;
     // A selection keeps its camera: this overview fit, measured before the dock or INDEX has
     // resized the free map, would pull the camera off the selection.
-    if (!view3d && !acpDockFrameOpen && selectedSlugRef.current === null) {
+    if (!neural && !acpDockFrameOpen && selectedSlugRef.current === null) {
       window.queueMicrotask(() => {
         if (!cancelled) setFitViewToken((count) => count + 1);
       });
@@ -402,7 +402,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       cancelled = true;
       delete root.dataset.topologyIndex;
     };
-  }, [renderedIndexState, view3d, acpDockFrameOpen, selectedSlugRef]);
+  }, [renderedIndexState, neural, acpDockFrameOpen, selectedSlugRef]);
   const topologyInspectorState = useTopologyInspectorState({
     setExpandAllActive, setRouteState, nodeFocus, datasheetModel, mapGraph: ontologyMapGraph, analysisMode, selectedSlug,
     topologyCanvasFocus, topologyVaultReadModel, topologyAuthoring, homeWorkbenchController,

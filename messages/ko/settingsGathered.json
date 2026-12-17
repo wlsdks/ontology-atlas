@@ -8,17 +8,16 @@
     "viewOption": {
       "flat": "평면",
       "hex": "육각",
-      "3d": "3D",
       "neural": "뉴런"
     },
-    "viewKeywords": "보기 방식 화면 평면 육각 3D 뉴런 나무 view flat hex neural",
+    "viewKeywords": "보기 방식 화면 평면 육각 뉴런 view flat hex neural",
     "reliefLabel": "육각 입체",
     "reliefCaption": "육각 보기에서 칸마다 그것에 의존한다고 적은 개념 수만큼 솟아올라요.",
     "reliefKeywords": "입체 높이 기울기 칸 의존 육각 relief"
   },
   "workshop": {
     "openLabel": "작업실 열기",
-    "openCaption": "코드 폴더의 레일에는 작업실이 없어요. 여기서 열거나 g w로 열어요.",
+    "openCaption": "여기서 열거나 g w로 열어요.",
     "openKeywords": "작업실 열기 워크트리 세션 방 단축키 workshop g w",
     "arrangeGroup": "늘어놓기",
     "arrangeLabel": "보기 기준",

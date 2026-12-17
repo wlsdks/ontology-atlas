@@ -22,6 +22,7 @@ export {
 export {
   isMappingActive,
   mappingAnalysisId,
+  mappedShare,
   mappingFraction,
   silentTooLong,
   type MappingFigures,
@@ -52,3 +53,4 @@ export { RollingCount } from './ui/RollingCount';
 export { WorkRunMoru } from './ui/WorkRunMoru';
 export { WorkRunSeat } from './ui/WorkRunSeat';
 export { useLiftClearOfWorkCard } from './ui/use-clear-of-work-card';
+export { useWidestProjectLine, widestProjectLine, type MappingProjectLine } from './model/project-lines';

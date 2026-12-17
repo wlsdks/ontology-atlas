@@ -1,8 +1,8 @@
 /**
- * The vault agent. The app runs the panel's turn and its tools, the bundled MCP server's, which
- * write the vault; Compile's page proposals still write only through `proposal-applier`.
+ * The vault agent. The app runs both its turns, the panel's and Compile's; the panel's tools are
+ * the bundled MCP server's, which write the vault, and Compile's page proposals write only through
+ * `proposal-applier`.
  */
-export { startTurn } from './model/agent-loop';
 export {
   buildFirstWords,
   nodeIntent,
@@ -21,15 +21,16 @@ export { formatScreenContextBlock } from './model/screen-context';
 export { opensLocally, selectLocalCompileTargets, useLocalCompile } from './model/compile/use-local-compile';
 export type { LocalCompileSession } from './model/compile/use-local-compile';
 export type { CompileCardRow } from './model/compile/compile-consent-card';
-export { PARSER_SOURCE_FORMATS } from './model/compile/source-text';
-export { AGENT_ROUND_CAP, CONSTRUCTION_ROUND_CAP } from './model/agent-turn';
-export { wikiLinksOutsideCode } from './model/citation';
+export { PARSER_SOURCE_FORMATS } from './model/compile/compile-turn-protocol';
+export { AGENT_ROUND_CAP } from '@/shared/lib/llm-connection/agent-turn-protocol';
+export type { CitedParagraph } from '@/shared/lib/llm-connection/agent-turn-protocol';
+export { CONSTRUCTION_ROUND_CAP, startTurn } from './model/turn-view';
+export { wikiLinksOutsideCode } from './model/wiki-links';
 export type {
   AgentEvent,
   AgentToolApproval,
   AgentTurn,
-  CitedParagraph,
   ScreenContextSnapshot,
   WaitingToolCall,
-} from './model/agent-turn';
+} from './model/turn-view';
 export { buildBusinessFlowRequest } from "./model/business-flow-request";

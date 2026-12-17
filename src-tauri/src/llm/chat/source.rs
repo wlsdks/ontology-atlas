@@ -256,7 +256,7 @@ pub async fn source_briefing_chat(
                 vault_chars: 0,
                 tools: vec![],
             },
-            |request| send_chat_with_policy(request, SOURCE_TIMEOUT, &mut owned.receiver, true),
+            |request| send_chat(request, SOURCE_TIMEOUT, &mut owned.receiver),
         )?;
         crate::git::briefing::verify_source_snapshot(&source_path, &head, &snapshot)?;
         require_same_capacity(&capacity(&audit, &base_url, &model)?, &expected_capacity)?;

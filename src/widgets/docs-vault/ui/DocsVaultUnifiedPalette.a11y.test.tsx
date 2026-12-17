@@ -1,14 +1,34 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import koMessages from '../../../../messages/ko.json';
-import { DocsVaultUnifiedPalette } from './DocsVaultUnifiedPalette';
 import type { VaultDoc } from '@/entities/docs-vault';
+import type { OpenVaultRevisionState } from '@/features/vault-ontology';
+import { resetTauriApiMock } from '@/tests/helpers/tauri-invoke-calls';
+
+const tauriApiMock = vi.hoisted(() => ({ runtimeAvailable: false, invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: tauriApiMock.invoke,
+  isTauri: () => tauriApiMock.runtimeAvailable,
+}));
+const rust = vi.hoisted(() => ({ revisionState: { status: 'pending' } as OpenVaultRevisionState }));
+vi.mock('@/features/vault-ontology', () => ({
+  useOntologyInsight: () => ({ insight: null, error: null }),
+  useOpenVaultRevisionState: () => rust.revisionState,
+}));
+vi.mock('@/entities/vault-session', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useVaultSessionIdentityScope: () => 'folder',
+}));
+vi.mock('../lib/use-vault-text-search', () => ({
+  useVaultTextSearch: () => ({ hits: undefined, status: null }),
+}));
+
+import { DocsVaultUnifiedPalette } from './DocsVaultUnifiedPalette';
+import { documentRowsThroughRust } from '@/tests/helpers/document-rows-through-rust';
 
 // The router's Link needs a mounted router, so Link is a plain <a>.
-vi.mock('../lib/use-vault-text-search', () => ({
-  useVaultTextSearch: () => ({ bodyIndex: undefined, status: null }),
-}));
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
@@ -37,8 +57,14 @@ function doc(slug: string, title: string): VaultDoc {
   };
 }
 
+const docs = [doc('alpha', 'Alpha Doc'), doc('beta', 'Beta Doc')];
+
+beforeEach(async () => {
+  rust.revisionState = await documentRowsThroughRust(tauriApiMock, docs);
+});
+afterEach(() => resetTauriApiMock(tauriApiMock));
+
 function renderPalette(initialQuery = '') {
-  const docs = [doc('alpha', 'Alpha Doc'), doc('beta', 'Beta Doc')];
   return render(
     <DocsVaultUnifiedPalette
       onClose={() => {}}
@@ -92,9 +118,9 @@ describe('DocsVaultUnifiedPalette — combobox a11y', () => {
   });
 
   // A polite live region announces the result count, which aria-activedescendant cannot convey.
-  it('announces the result count in a live region when there is a query', () => {
+  it('announces the result count in a live region when there is a query', async () => {
     renderPalette('alpha');
-    expect(screen.getByRole('status')).toHaveTextContent(/결과 1개/);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/결과 1개/));
   });
 
   it('announces no results in a live region for a query with zero results', () => {

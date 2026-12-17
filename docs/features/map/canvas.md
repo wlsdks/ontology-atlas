@@ -16,9 +16,9 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
 - **Point at a concept** → on the Flat map every disc and dot answers the pointer within at least 10 px of its centre (`--map-graph-pick-min-px`) whatever its drawn size; where two such areas overlap the nearer centre wins, and a point on a drawn disc always picks that disc. The cursor and hover card follow the same pick.
 - **Drag node** → reposition (releases back to physics)
 - **A file saved while the map is open** → a save that changes nothing drawn leaves the map as it is. A capability's or element's new name, and a concept's changed, dusty or author mark, are written into the drawn map: nothing glides, the camera rests, and the open branches, the selection and the keyboard focus stay. A new or removed concept or relation, a domain's or the project's new name (their title blocks have room in the layout) and a new name inside an open branch lay the map out again. A node held in the hand is never dropped: it and the rest of the drawn map take their new names at once, the new map waits for the release, a newer one replaces the waiting one, and the released node springs from where it was let go to its place.
-- **Drag empty canvas** → the map moves with the pointer in every view; in 3D a drag turns the tree instead (see **3D** below), and in Neural a drag that starts on the structure turns it while one that starts beside it pans. Neural never turns by itself: the cloud rests in its rest pose until a person turns it. At the default speed the map stays under the pointer: a 300 px drag moves the drawing 300 px with no smoothing, drawn 5–7 ms after the event at 120 Hz (static export, 2026-10-02). A Neural turn follows the pointer just as directly when the pointer reports as often as the display draws; a slower pointer's step is spread evenly over the frames before the next one, so a 60 Hz mouse on a 120 Hz display turns Neural every frame, half a step behind at most. Letting go while still moving glides as far as 180 ms at the release speed (time constant `--motion-base`), slowing like friction with no bounce back; letting go after stopping holds still, and reduced motion never glides. Hex does not glide.
-- **Zoom** → a wheel notch zooms ×1.26 about the pointer and lands 90% of the way in about 0.1 s while the point under the pointer stays put; `+` / `-` step ×1.25 the same way and `0` returns to the fit (Flat, 3D, Neural and Hex). On Flat and Neural the keys zoom about the selected concept, which keeps its place on screen; with none selected or the selection off the canvas, and on 3D and Hex, they zoom about the centre. Pressed on the Flat map while the camera is still moving, to a node just stepped to for example, `+` / `-` join that move and hold the node where it was going to land. A trackpad pinch follows the fingers exactly, read from Chromium's Ctrl-wheel pinch events and from WebKit's gesture events: a Ctrl-wheel run that starts under 50 px stays a pinch until it pauses for 300 ms, even when a busy page merges its events into larger ones, and a run that starts larger (Ctrl with a mouse wheel) zooms one notch at a time. A plain two-finger trackpad scroll zooms rather than pans, and deltas under 4 px are ignored as resting fingers.
-- **Speed** → Settings → Map → *Drag speed* and *Zoom speed* (0.5×, 0.75×, 1×, 1.5×, 2×; default 1×, kept on this computer) apply to every view at once: drag speed multiplies how far the map (or the tree's or Neural's turn) moves per dragged pixel and the glide after it, never a dragged node; zoom speed is the power each wheel notch, pinch and `+` / `-` step is raised to (2× turns a ×1.26 notch into ×1.59).
+- **Drag empty canvas** → the map moves with the pointer in every view; in Neural a drag that starts on the structure turns it while one that starts beside it pans. Neural never turns by itself: the cloud rests in its rest pose until a person turns it. At the default speed the map stays under the pointer: a 300 px drag moves the drawing 300 px with no smoothing, drawn 5–7 ms after the event at 120 Hz (static export, 2026-10-02). A Neural turn follows the pointer just as directly when the pointer reports as often as the display draws; a slower pointer's step is spread evenly over the frames before the next one, so a 60 Hz mouse on a 120 Hz display turns Neural every frame, half a step behind at most. Letting go while still moving glides as far as 180 ms at the release speed (time constant `--motion-base`), slowing like friction with no bounce back; letting go after stopping holds still, and reduced motion never glides. Hex does not glide.
+- **Zoom** → a wheel notch zooms ×1.26 about the pointer and lands 90% of the way in about 0.1 s while the point under the pointer stays put; `+` / `-` step ×1.25 the same way and `0` returns to the fit (Flat, Neural and Hex). On Flat and Neural the keys zoom about the selected concept, which keeps its place on screen; with none selected or the selection off the canvas, and on Hex, they zoom about the centre. Pressed on the Flat map while the camera is still moving, to a node just stepped to for example, `+` / `-` join that move and hold the node where it was going to land. A trackpad pinch follows the fingers exactly, read from Chromium's Ctrl-wheel pinch events and from WebKit's gesture events: a Ctrl-wheel run that starts under 50 px stays a pinch until it pauses for 300 ms, even when a busy page merges its events into larger ones, and a run that starts larger (Ctrl with a mouse wheel) zooms one notch at a time. A plain two-finger trackpad scroll zooms rather than pans, and deltas under 4 px are ignored as resting fingers.
+- **Speed** → Settings → Map → *Drag speed* and *Zoom speed* (0.5×, 0.75×, 1×, 1.5×, 2×; default 1×, kept on this computer) apply to every view at once: drag speed multiplies how far the map (or Neural's turn) moves per dragged pixel and the glide after it, never a dragged node; zoom speed is the power each wheel notch, pinch and `+` / `-` step is raised to (2× turns a ×1.26 notch into ×1.59).
 - **Double-click node** (or **Enter** on the focused map) → on the Flat overview, selects and zooms in to the node, never toggling a selected one off; one Escape clears the selection and returns the camera it moved from unless the reader moved the view since; inside a realm, opens or folds its children, the same act as its `+N` chip, and keeps it selected (the "local graph" mode this line once described does not exist; 2026-09-19)
 - **Right-click node** → context menu (Focus / Local graph / Copy detail URL)
 - **Shift-click 2 nodes** → highlight shortest path
@@ -206,31 +206,36 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   No new keys; ⌘K, ⌘O, 0 and ? keep their jobs and their segments teach them.
 - **Map views, chosen in one picker** — the **View** segment of the command bar
   (`View Flat`) opens the View menu, whose first section offers **Flat** (the
-  ordinary 2D map, default) and **Neural**, one tab stop whose arrow keys switch
-  the view with the menu still open. **Hex board** and **3D** left the picker
-  (2026-12-12) and their views remain: a stored choice or the address
-  `?view=hex`, `?view=3d` or `?view=strata` still opens them. While one is
-  current its row is listed, checked, in the menu and in Settings → Map → *Map
-  view*, so nobody on it is stranded; arrowing off it keeps the row until the
-  menu closes (in Settings, until the sheet closes), and once left it is gone.
-  The **Hex board** gives every capability one hexagonal tile: a domain is a
+  ordinary 2D map, default: how it is built and what leans on what), **Hex**
+  (which parts still match the code) and **Neural** (what would shake if this
+  changes), each row naming its question under its title; one tab stop whose
+  arrow keys switch the view with the menu still open. Settings → Map → *Map
+  view* offers the same three, and the address `?view=hex` opens Hex.
+  The **Hex board** is the trust board: which parts still match the code. It
+  gives every capability (code feature) one equal hexagonal tile: a domain is a
   contiguous region of tiles around its title tile, the project sits at the centre
   with the folder's concept count (the map INDEX's rule),
-  and empty cells between regions keep them apart. A tile's brightness and its row
-  of dots count its elements (a gold dot is a stale element); a gold rim is stale
-  and a dashed, hatched tile is unknown, by the same rule and Git walk as
-  the MCP server. Where the evidence was not read at all (a folder without
-  Git history) no tile is marked and one line under the legend says so. Placement is append-only per folder: a new capability takes a free
+  and empty cells between regions keep them apart. At rest a tile says one of
+  three things: its code matches its description (neutral grey), the code changed
+  after the description (amber), or it was not compared (hatched, dashed rim), by
+  the same rule and Git walk as the MCP server's `validate_vault`; a capability
+  whose agent recheck still stands reads as matching. The legend counts the three
+  states, which sum to the capability tiles. The five changed tiles with the most
+  direct dependents (ties by name) carry the numbers 1 to 5, "check first", and a
+  full amber rim; the legend names number 1, or, with none changed, says every code
+  feature matches its code. Hex alone rests coloured, in amber for that one fact
+  (decision 0b5c2103). Where the evidence was not read (a folder without Git
+  history) every tile is not compared, none is numbered, and one line under the
+  legend says why. Placement is append-only per folder: a new capability takes a free
   cell of its region and a new domain the next free slot, so nothing already placed
   moves; only a region that outgrows its room re-seeds the board, and the board says
-  so. Strokes between regions, thicker with their dependencies, show at rest at
-  every zoom and step back while a concept is selected. Hovering a tile shows a one-line summary; hovering or selecting a capability
+  so. Nothing is drawn between regions at rest. Hovering a tile shows a one-line summary; hovering or selecting a capability
   routes what it needs and what uses it, and selecting a region routes what it
   needs. Selecting opens the flat map's inspector with those routes kept. Routes run only in the
-  gaps between tiles, never across one. "◐ Stale only" keeps stale tiles, naming the
+  gaps between tiles, never across one. "◐ Code changed only" keeps the changed tiles, naming the
   moved file, and recedes the rest; arrow keys move the selection to the
   neighbouring tile, crossing to the next region when there is none. The wheel scales
-  the tiles (8–96 px): names appear once every name fits its face, dots and title
+  the tiles (8–96 px): names appear once every name fits its face, title
   names from 28 px, and below that each region is one nameplate; "⬡ Region names
   only" holds that band. The address carries `?view=hex`.
   A pick that leaves or enters the Hex board carries each concept
@@ -243,71 +248,30 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   A concept one view does not draw leaves into, or
   rises out of, its nearest drawn ancestor, and the arriving view takes over
   without replaying its own entrance. A press, a wheel, a key, a resize, a display
-  change or a hidden tab lands the travel at once. A pick into or out of 3D
-  travels the same way: each concept lands on the tree mark that draws it, and a
-  concept folded into a closed branch lands on that branch's mark. Into or out of
+  change or a hidden tab lands the travel at once. Into or out of
   Neural and into Flat past 6,500 concepts, the old picture crossfades instead,
   as every pick does under reduced motion; between Flat and Neural the map's own
   morph moves each concept in place. A view reached
   by address or from another tab switches without motion. Gate:
   `tests/e2e/map/frame-loop/map-layout-morph.spec.ts`.
-  A stored Cone or Strata choice and the address `?view=strata` open 3D; a stored
-  Neural choice and the address `?view=coupling` open Neural (`?view=neural`).
+  A stored Neural choice and the address `?view=coupling` open Neural
+  (`?view=neural`).
 
-  A stored Domain structure or Galaxy choice and the addresses
-  `?view=structure` and `?view=galaxy` count as no view, like any unknown
-  value: the map opens as it would without them. Their stored keys are never
-  read and go on the next pick.
+  A stored choice of a retired view (Domain structure, Galaxy, the 3D tree, Cone,
+  Strata) and the addresses `?view=structure`, `?view=galaxy`, `?view=3d` and
+  `?view=strata` count as no view, like any unknown value: the map opens as it
+  would without them. Their stored values are never read and go on the next
+  pick.
 
   In Map, **My constellations** saves a named set of current ontology concepts
   with its purpose. Opening a saved constellation focuses that whole set through
   `?constellation=<folder UUID>`; `?constellation=new` opens the creation editor.
   The set is durable task context, not a new graph kind or relation.
-
-  **3D** (2026-11-15) draws the ontology as one tree, a picture the flat map does
-  not give. The project is the trunk, each domain a bough, each capability a
-  branch end and each element a leaf, so what belongs to what is the shape itself.
-  A concept hangs under one parent: one that two domains hold is drawn once, and
-  concepts under no domain share one loose bough. Siblings keep the order of
-  their ids, so adding a capability moves nothing in another domain. Each domain's
-  name stands beside its crown with its capability and element counts, the
-  project's under the trunk, and a capability's wherever it covers no mark and no
-  other name. No relation line is drawn at rest. The address carries `?view=3d`.
-- **Pointing and selecting in 3D** — pointing at a concept lights its path down
-  to the trunk, draws what it needs and what uses it as arcs (64 at most) and
-  names their far ends; a line beside the pointer gives its kind, whether it is
-  stale, and how many concepts it needs, is used by and holds. **A click only
-  selects**: it keeps that light, opens the compact panel and leaves the rail in
-  place; a click on empty ground or Escape clears it. Enter flies to the selected
-  concept. Arrow keys walk the tree: Up to the parent, Down to the first child,
-  Left and Right to the siblings.
-- **Evidence is leaf colour** — a stale element is an amber leaf, and a stale
-  capability or domain, or a folded branch that holds stale concepts, carries an
-  amber dot, by the same rule and Git walk as the MCP server. Where the evidence
-  was not read (a folder without Git history) nothing is amber and
-  one line under the legend says so.
-- **Turning and zooming the tree** — a drag turns the tree about its trunk and
-  tilts it between 0.17 and 0.70 rad, resisting at either end; letting go while
-  still moving keeps it turning and slows it like friction. The camera fits the
-  shape the tree sweeps through a whole turn, so turning never resizes it. A
-  wheel notch and a pinch zoom about the pointer, `+` / `-` about the centre; `0`
-  and Fit return to the resting view.
-- **The tree at scale** — a frame draws at most 1,500 marks. A branch whose
-  children would sit closer than a readable gap folds into one ringed mark that
-  carries their count and their amber; zooming in opens the nearest branches
-  first, and a click on a folded mark flies in until it opens. A selected or
-  pointed concept and the ends of its arcs are always drawn, whatever is folded
-  around them. Model: `src/widgets/ontology-map/model/tree-view/tree-detail.ts`.
-- **Growth** — the first time a folder opens in 3D in a session, the tree grows
-  from the trunk outward over `--motion-expressive`; the replay tile grows it
-  again. A view switch that arrives in 3D does not replay it, the first input
-  settles it, and reduced motion draws the tree grown and lands every flight at
-  once. At rest the tree draws no frame.
 - **Growth replay** — the View menu's **Replay how it was built** row shows the
   ontology appearing in containment order: the project, then each domain followed
-  by its capabilities and their elements. It runs on the Flat map and the 3D
-  tree, the two views that draw a concept's appear ramp; in Hex and Neural the
-  row is disabled and says so. On the Flat map the replay covers every mark
+  by its capabilities and their elements. It runs on the Flat map, the one view
+  that draws a concept's appear ramp; in Hex and Neural the row is disabled and
+  says so. On the Flat map the replay covers every mark
   the map is drawing, so an opened star's elements take part. The map first
   leaves over 320 ms, then grows; a second press, Escape or a press on the
   canvas stops it, the tile rests at once and every mark not yet shown rises

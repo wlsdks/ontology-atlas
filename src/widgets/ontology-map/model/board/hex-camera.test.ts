@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { layOutHexBoard } from "../../../../../tests/helpers/view-layouts";
 import type { TreeInputEdge, TreeInputNode } from "../containment-tree";
 import { hexRestCamera, type MapChrome } from "../../morph/hex-marks";
-import { computeHexBoard, HEX_MAX_RADIUS, HEX_MIN_RADIUS, type HexBoardLayout } from "./hex-board";
+import { HEX_MAX_RADIUS, HEX_MIN_RADIUS } from "./face/hex-bands";
+import type { HexBoardLayout } from "./hex-board-shapes";
 import { clampHexCamera, focusShift, regionFitCamera, restCameraAboveFooter, routeFrameOf, sameHexCamera } from "./hex-camera";
 
 function board(): HexBoardLayout {
@@ -17,7 +19,7 @@ function board(): HexBoardLayout {
     ...[0, 1, 2].map((i) => ({ source: "domain:d0", target: `capability:c${i}`, kind: "contains" as const, relationType: "contains" })),
     ...[3, 4, 5].map((i) => ({ source: "domain:d1", target: `capability:c${i}`, kind: "contains" as const, relationType: "contains" })),
   ];
-  return computeHexBoard(nodes, edges);
+  return layOutHexBoard(nodes, edges).layout;
 }
 
 const layout = board();

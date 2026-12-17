@@ -1,7 +1,5 @@
-//! The project graph hash cases the app's hash runs in
-//! `tests/contract/analysis/project-graph-hash.contract.test.ts`, run here through the documents a
-//! vault walk reads. The app compares its hash with receipts this crate wrote and the server the
-//! other way, so the cases are one file, `tests/fixtures/project-graph-hash-cases.json`.
+//! The recorded project graph hashes (`tests/fixtures/project-graph-hash-cases.json`), through the
+//! documents a vault walk reads. A stored receipt is compared with them, so none may move.
 
 #![allow(
     clippy::disallowed_methods,

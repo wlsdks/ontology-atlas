@@ -392,16 +392,6 @@ impl Recorded {
             .collect()
     }
 
-    pub(super) fn server_calls(&self) -> Vec<(String, Value)> {
-        self.list(&["serverCalls"])
-            .iter()
-            .map(|call| {
-                let args = ordered_json::to_text(call.get("args").unwrap());
-                (text(call, "name"), serde_json::from_str(&args).unwrap())
-            })
-            .collect()
-    }
-
     pub(super) fn text(&self, key: &str) -> String {
         text(&self.case, key)
     }

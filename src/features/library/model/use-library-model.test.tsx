@@ -6,18 +6,20 @@ import type { VaultDoc } from '@/entities/docs-vault';
 
 import { useLibraryModel, type LibraryUiModel } from './use-library-model';
 
-/** A page's words as the Library keeps them, which say which version of its text was read. */
-const wordsOf = (model: LibraryUiModel) => model.pageFacts.get('wiki/answer')?.retrieval.words.join(' ');
+/** The page's summary sentence as the Library keeps it, which says which version of its text was read. */
+const wordsOf = (model: LibraryUiModel) =>
+  model.pageFacts.get('wiki/answer')?.summary?.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 function handle(text: string): FileSystemFileHandle {
-  return { getFile: async () => ({ text: async () => text }) } as unknown as FileSystemFileHandle;
+  const page = text ? `## Summary\n\n${text}\n` : text;
+  return { getFile: async () => ({ text: async () => page }) } as unknown as FileSystemFileHandle;
 }
 const docs: VaultDoc[] = [{ slug: 'wiki/answer', title: 'Answer', path: 'wiki/answer.md', mtime: 1,
   frontmatter: {}, tags: [], linksOut: [], updatedAt: '' }];
 const sourceHandles = new Map<string, FileSystemFileHandle>();
 const sources: [] = [];
 
-describe('Library page facts reused by local Compile retrieval', () => {
+describe('Library page facts of the current folder and page version', () => {
   it('never exposes a previous folder page when another vault has the same slug and mtime', async () => {
     const firstFiles = new Map([['wiki/answer', handle('Private first-folder text')]]);
     const { result, rerender } = renderHook(({ scope, files }) => useLibraryModel({ docs, sources, sourceHandles,

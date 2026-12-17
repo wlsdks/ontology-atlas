@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { copyCanvasAtCssSize, isMapLayoutMorphArmed, publishMapLayoutSnapshot } from "@/shared/lib/map-canvas/map-layout-morph-store";
+import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex-layout-wire";
 import type { OntologyMapEdge, OntologyMapNode } from "./OntologyMap";
 import type { Rect } from "../interaction/free-area";
 import {
@@ -12,29 +13,17 @@ import { keyboardZoomIntent } from "@/shared/lib/map-canvas/pointer/keyboard-zoo
 import { computeWheelZoomFactor, createPinchWheelStream, normalizeWheelDeltaY, readPinchWheel, shouldIgnoreWheelGlide } from "@/shared/lib/map-canvas/pointer/wheel";
 import { easeZoomScale, VIEW_CAMERA_MS, VIEW_DIM_MS, zoomStepProgress } from "../model/motion-physics";
 import { hexFreeArea as freeAreaOf, hexMapChrome as mapChromeOf, hexMarks, readHexRoom, roomMovesRest, type HexCamera as Camera, type MapChrome } from "../morph/hex-marks";
-import {
-  computeHexBoard,
-  hexBandFor,
-  hexLineSpills,
-  hexNeighborInDirection,
-  hexTileLines,
-  minNamesRadius,
-  HEX_BAND_NAMES,
-  HEX_BAND_PIPS,
-  HEX_MAX_RADIUS,
-  HEX_MIN_RADIUS,
-  type HexBand,
-  type HexBoardLayout,
-  type HexPlacementRecord,
-  type HexTile,
-  type HexWalkDirection,
-  hexGutter,
-} from "../model/board/hex-board";
+import { askHexBoard } from "../model/board/hex-board-answer";
+import type { HexBoard, HexTile } from "../model/board/hex-board-shapes";
+import { hexBandFor, hexGutter, HEX_BAND_NAMES, HEX_BAND_TILES, HEX_MAX_RADIUS, HEX_MIN_RADIUS, type HexBand } from "../model/board/face/hex-bands";
+import { hexLineSpills, hexTileLines, minNamesRadius } from "../model/board/face/hex-tile-text";
+import { hexNeighborInDirection, type HexWalkDirection } from "../model/board/hex-walk";
 import { clampHexCamera, focusShift, regionFitCamera, restCameraAboveFooter, routeFrameOf, sameHexCamera, type RouteFrame } from "../model/board/hex-camera";
-import { computeFocusPlan, planCanals, type FocusJob } from "../model/board/hex-focus-plan";
+import { computeFocusPlan, type FocusJob } from "../model/board/hex-focus-plan";
+import { rankCheckFirst, tallyTrust, tileTrust, type TileTrust, type TrustTally } from "../model/board/trust-board";
 import { pickFlatTile, placeHexTooltip } from "../model/board/hex-hover";
 import { useHexMeasure } from "../model/board/use-hex-measure";
-import { buildHexLattice, closedNodes, HexFocusRoutes, type HexRoute } from "../model/board/hex-router";
+import { closedNodes, HexFocusRoutes } from "../model/board/routes/hex-routes";
 import { buildBoardScene, isSlabBand, reliefLiftPx } from "../board/board-scene";
 import { drawBoard } from "../board/board-paint";
 import type { PaintedFace } from "../board/board-geometry";
@@ -49,9 +38,11 @@ import {
   type HexTextBox,
 } from "../render/hex-board";
 import { readHexBoardTokensOrNull } from "../tokens/read-hex-board-tokens";
+import { ArrangeFailedNotice } from "./ArrangeFailedNotice";
 import { HexBoardFooter } from "./hex-board/HexBoardFooter";
 import type { HexBoardLabels } from "./hex-board/hex-board-labels";
 import { HexTileList } from "./hex-board/HexTileList";
+import { useHeldLayout } from "./use-held-layout";
 
 export interface OntologyHexBoardMapProps {
   nodes: readonly OntologyMapNode[];
@@ -71,9 +62,12 @@ export interface OntologyHexBoardMapProps {
   onSelect?: (id: string) => void;
   onPaneClick?: () => void;
   onDrawnCountChange?: (drawn: number) => void;
+  /** The board's layout gave no picture; the board offers Arrange again over what it last drew. */
+  onArrangeFailed?: () => void;
   canvasLabel?: string;
   listLabel?: string;
-  legend?: (state: { focused: boolean; canals: boolean; relief: boolean; dependentsMax: number }) => ReactNode;
+  /** `checkFirst` names the first changed capability to check; null when none changed. */
+  legend?: (state: { focused: boolean; relief: boolean; dependentsMax: number; tally: TrustTally; checkFirst: string | null }) => ReactNode;
   reducedMotion?: boolean;
   arrivedByMorph?: boolean;
   navigationSpeed?: MapNavigationSpeed;
@@ -86,8 +80,6 @@ const SWEEP_MS = 420;
 const CHROME_SETTLE_MS = 450;
 const MIRROR_REST_MS = 120;
 const ROUTE_BUDGET_MS = 4;
-/** Canals avoid each other's lanes harder than focus routes do, as the canal routes are laid. */
-const CANAL_OTHER_PENALTY = 1.8;
 
 const arrivedKeys = new Set<string>();
 const risenKeys = new Set<string>();
@@ -106,6 +98,7 @@ export function OntologyHexBoardMap({
   onSelect,
   onPaneClick,
   onDrawnCountChange,
+  onArrangeFailed,
   canvasLabel,
   listLabel,
   legend,
@@ -172,18 +165,23 @@ export function OntologyHexBoardMap({
    */
   const placementRef = useRef(placement);
   const [aspect, setAspect] = useState<number | null>(null);
-  const [layout, setLayout] = useState<HexBoardLayout | null>(null);
+  const askLayout = useMemo(() => {
+    if (aspect == null) return null;
+    return async (): Promise<HexBoard & { nodes: typeof nodes; edges: typeof edges }> => {
+      const board = await askHexBoard(nodes, edges, { aspect, kept: placementRef.current });
+      placementRef.current = board.layout.record;
+      return { ...board, nodes, edges };
+    };
+  }, [nodes, edges, aspect]);
+  const { laid, failure } = useHeldLayout(askLayout, onArrangeFailed);
+  const layout = laid?.layout ?? null;
+  const lattice = laid?.lattice ?? null;
+  // What is drawn reads the graph its layout was asked with, which a newer one may already follow.
+  const drawnNodes = laid?.nodes ?? nodes;
+  const drawnEdges = laid?.edges ?? edges;
   useEffect(() => {
-    if (aspect == null) return;
-    const next = computeHexBoard(
-      nodes.map((n) => ({ id: n.id, label: n.label, kind: n.kind })),
-      edges.map((e) => ({ source: e.source, target: e.target, kind: e.kind, relationType: e.relationType })),
-      { prior: placementRef.current, aspect },
-    );
-    placementRef.current = next.record;
-    setLayout(next);
-    onPlacement?.(next.record);
-  }, [nodes, edges, aspect, onPlacement]);
+    if (layout) onPlacement?.(layout.record);
+  }, [layout, onPlacement]);
 
   const staleByDomain = useMemo(() => {
     if (!layout || !evidenceMeasured) return null;
@@ -217,8 +215,8 @@ export function OntologyHexBoardMap({
    * tile's counts are not part of that floor: they join the name when there is room.
    */
   const boardText = useMemo(
-    () => [...nodes.map((n) => n.label), ...[...domainMeta.values()].flatMap((m) => [m.meta, m.stale ?? ""]), ...plateSub.values()].join(" "),
-    [nodes, domainMeta, plateSub],
+    () => [...drawnNodes.map((n) => n.label), ...[...domainMeta.values()].flatMap((m) => [m.meta, m.stale ?? ""]), ...plateSub.values()].join(" "),
+    [drawnNodes, domainMeta, plateSub],
   );
   const measure = useHexMeasure(boardText);
   const namesFrom = useMemo(() => (layout ? (minNamesRadius(layout, measure) ?? HEX_BAND_NAMES) : HEX_BAND_NAMES), [layout, measure]);
@@ -232,15 +230,7 @@ export function OntologyHexBoardMap({
       .join(" ");
   }, [layout, namesFrom, measure]);
 
-  const lattice = useMemo(() => (layout ? buildHexLattice(layout) : null), [layout]);
-  const metric = useMemo(
-    () =>
-      declaredDependents(
-        nodes.map((n) => ({ id: n.id, label: n.label, kind: n.kind })),
-        edges.map((e) => ({ source: e.source, target: e.target, kind: e.kind, relationType: e.relationType })),
-      ),
-    [nodes, edges],
-  );
+  const metric = useMemo(() => declaredDependents(drawnNodes, drawnEdges), [drawnNodes, drawnEdges]);
   const scene = useMemo(() => (layout ? buildBoardScene(layout, metric) : null), [layout, metric]);
   const liftPx = useCallback(
     (t: { id: string; domainId: string | null }, R: number): number => {
@@ -273,17 +263,17 @@ export function OntologyHexBoardMap({
     );
   }, [lattice, routeFrame]);
 
-  /** The resting canals as routing jobs, laid a few per frame inside the routing budget. */
-  const canalPlan = useMemo(() => planCanals(layout), [layout]);
-  const canalsRef = useRef(new HexFocusRoutes<"canal">());
-  const canalOf = useCallback(
-    (route: HexRoute): HexDrawRoute => {
-      const domainOf = (id: string) => layout?.byId.get(id)?.domainId ?? id;
-      const flow = canalPlan.flows.get(`${domainOf(route.sourceId)}>${domainOf(route.targetId)}`);
-      return { points: route.points, nodes: route.nodes, sourceId: route.sourceId, targetId: route.targetId, role: "canal", count: flow?.count ?? 1, twoWay: flow?.twoWay ?? false, stub: route.stub };
-    },
-    [layout, canalPlan],
-  );
+  /** Whether each capability's code still matches its description, and the changed ones to check first. */
+  const trust = useMemo(() => {
+    const m = new Map<string, TileTrust>();
+    for (const c of layout?.capabilities ?? []) m.set(c.id, tileTrust(evidence.get(c.id), evidenceMeasured));
+    return m as ReadonlyMap<string, TileTrust>;
+  }, [layout, evidence, evidenceMeasured]);
+  const tally = useMemo(() => tallyTrust(layout?.capabilities.map((c) => c.id) ?? [], evidence, evidenceMeasured), [layout, evidence, evidenceMeasured]);
+  const checkFirst = useMemo(() => {
+    const ranked = rankCheckFirst(layout?.capabilities ?? [], evidence, evidenceMeasured, metric.capability);
+    return new Map(ranked.map((id, at) => [id, at + 1] as const)) as ReadonlyMap<string, number>;
+  }, [layout, evidence, evidenceMeasured, metric]);
 
   /** Who stays lit, and the focus routes, for the selection (or the hover when nothing is selected). */
   const focus = useMemo(() => computeFocusPlan(layout, selectedId, hoverId, staleOnly, evidence), [layout, selectedId, hoverId, staleOnly, evidence]);
@@ -432,12 +422,6 @@ export function OntologyHexBoardMap({
         routes = [...laid.routes];
         if (laid.pending) again = true;
       } else focusRoutesRef.current.clear();
-      // The resting canals fade with the dim, so a selection or stale-only lets them step back.
-      if (lattice && dim.t < 1) {
-        const laid = canalsRef.current.lay(lattice, canalPlan, canalPlan.jobs, blocked, CANAL_OTHER_PENALTY, routeDeadline);
-        routes = [...routes, ...laid.routes.map(canalOf)];
-        if (laid.pending) again = true;
-      }
       const { stats, textBoxes, plateBoxes } = drawBoard(
         ctx,
         layout,
@@ -455,8 +439,8 @@ export function OntologyHexBoardMap({
           staleOnly,
           focusRegion: focus.region,
           dimT: dim.t,
-          evidence,
-          evidenceMeasured,
+          trust,
+          checkFirst,
           staleFiles,
           staleByDomain,
           domainMeta,
@@ -495,7 +479,7 @@ export function OntologyHexBoardMap({
       if (hoverRef.current) placeTipRef.current(hoverRef.current);
       return again;
     },
-    [size, layout, scene, lattice, blocked, selectedId, hoverId, focus, staleOnly, regionsOnly, evidence, evidenceMeasured, staleFiles, staleByDomain, domainMeta, labels.projectMeta, plateSub, canalPlan, canalOf, namesFrom, measure, reducedMotion, arrivedByMorph, arrivalKey, band, drawnR, writeMirror, clampCamera, pose],
+    [size, layout, scene, lattice, blocked, selectedId, hoverId, focus, staleOnly, regionsOnly, trust, checkFirst, staleFiles, staleByDomain, domainMeta, labels.projectMeta, plateSub, namesFrom, measure, reducedMotion, arrivedByMorph, arrivalKey, band, drawnR, writeMirror, clampCamera, pose],
   );
 
   const paintRef = useRef(paint);
@@ -977,7 +961,9 @@ export function OntologyHexBoardMap({
     requestDraw();
   }, [staleOnly, regionsOnly, hoverId, requestDraw]);
 
-  const staleTotal = layout ? layout.capabilities.filter((c) => evidence.get(c.id) === "stale").length : 0;
+  const staleTotal = tally.changed;
+  const firstToCheckId = checkFirst.keys().next().value;
+  const firstToCheck = firstToCheckId ? layout?.byId.get(firstToCheckId) : undefined;
 
   const tileList = useMemo(
     () => (
@@ -985,6 +971,8 @@ export function OntologyHexBoardMap({
         ref={listRef}
         layout={layout}
         evidence={evidence}
+        trust={trust}
+        checkFirst={checkFirst}
         selectedId={selectedId}
         onSelect={onSelect}
         listLabel={listLabel}
@@ -993,7 +981,7 @@ export function OntologyHexBoardMap({
         labels={labels}
       />
     ),
-    [layout, evidence, selectedId, onSelect, listLabel, metric, relief, labels],
+    [layout, evidence, trust, checkFirst, selectedId, onSelect, listLabel, metric, relief, labels],
   );
 
   return (
@@ -1004,12 +992,14 @@ export function OntologyHexBoardMap({
       data-hex-band={band}
       data-hex-names-from={namesFrom}
       data-hex-names-drivers={namesDrivers || undefined}
-      data-hex-pips-from={HEX_BAND_PIPS}
+      data-hex-tiles-from={HEX_BAND_TILES}
       data-hex-r={drawnR ?? undefined}
       data-hex-room={room ? `${room.x},${room.y},${room.width},${room.height}` : undefined}
       data-hex-footer-top={footerTop ?? undefined}
       data-hex-capabilities={layout?.capabilities.length ?? 0}
       data-hex-stale={evidenceMeasured ? staleTotal : undefined}
+      data-hex-trust={`${tally.matches},${tally.changed},${tally.unchecked}`}
+      data-hex-check-first={[...checkFirst.keys()].join(" ")}
       data-hex-evidence={evidenceMeasured ? "measured" : "unknown"}
       data-hex-stale-only={staleOnly ? "true" : "false"}
       data-hex-reflowed={layout?.reflowed ? "true" : "false"}
@@ -1052,6 +1042,7 @@ export function OntologyHexBoardMap({
       ) : null}
       <HexBoardFooter
         ref={footerRef}
+        pending={!layout && !failure}
         labels={labels}
         evidenceMeasured={evidenceMeasured}
         staleOnly={staleOnly}
@@ -1061,9 +1052,16 @@ export function OntologyHexBoardMap({
         onToggleStale={toggleStale}
         onToggleRegions={() => setRegionsOnly((on) => !on)}
         onToggleRelief={() => onReliefChange?.(!relief)}
-        legend={legend?.({ focused: !!selectedId, canals: canalPlan.jobs.length > 0 && !staleOnly, relief, dependentsMax: metric.capabilityMax })}
+        legend={legend?.({
+          focused: !!selectedId,
+          relief,
+          dependentsMax: metric.capabilityMax,
+          tally,
+          checkFirst: firstToCheck ? firstToCheck.name : null,
+        })}
       />
       {tileList}
+      {failure ? <ArrangeFailedNotice code={failure.code} onArrangeAgain={failure.arrangeAgain} canvasRef={canvasRef} /> : null}
     </div>
   );
 }

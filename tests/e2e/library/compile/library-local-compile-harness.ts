@@ -1,15 +1,14 @@
 import { answerSourceText } from "../../answer-source-text";
 import { answerFlatLayouts } from "../../fake-layout-command";
+import { compileTurnFiles, installCompileTurnPlayer } from "../../../helpers/compile-turn-player";
 import type { Page } from "@playwright/test";
 
 /**
  * A small installed-shell protocol harness for the local Compile route.
  *
  * The page still renders the production Library and reaches the folder through the
- * Tauri directory handle. Only the native commands and the loopback runner are
- * deterministic here. In particular, the response that proposes a replacement is
- * assembled from the receipt found in the preceding `read_wiki_page` tool result; the
- * fixture never places the private note in the user prompt or system prompt.
+ * Tauri directory handle. Only the native commands are deterministic here; the Compile turn itself
+ * is the one the app gave over this same folder (`tests/helpers/compile-turn-player.ts`).
  */
 
 export const LOCAL_COMPILE_VAULT_ROOT = "/Users/probe/Ontology Atlas/local-context";
@@ -21,101 +20,17 @@ export const LOCAL_COMPILE_ENDPOINT = {
   model: "probe-model",
 } as const;
 
-export const LOCAL_COMPILE_SOURCE = `# Records bulletin
+const INITIAL_FILES = compileTurnFiles("records");
 
-On 4 September 2026, the approved routine-record retention policy changed from 31 days to 14 days. Incident records remain 45 days.
-
-The owner is Morgan. This bulletin does not confirm that the software configuration has been migrated.
-
-This document does not grant permission to announce or deploy any change.
-`;
-
-const RETAINED_CONTEXT_LINES = Array.from(
-  { length: 60 },
-  (_, index) =>
-    `Retained prior-context line ${index + 1}: this historical detail remains available only for review and is not a new source claim.`,
-);
-
-const PROPOSED_CONTEXT_LINES = Array.from(
-  { length: 20 },
-  (_, index) =>
-    `Retained prior-context detail ${index + 1}: this historical detail remains attributed context and is not promoted to source evidence.`,
-);
-
-export const LOCAL_COMPILE_EXISTING_WIKI = `---
-title: Records bulletin
-created_by: human
-compiled_at: 2026-09-01T00:00:00Z
-sources: [sources/records.md]
-source_hash:
-  sources/records.md: unmeasured
-status: draft
-summary: Prior records policy notes
----
-
-## Summary
-
-Routine records were kept for 31 days.
-
-The prior page had not confirmed whether the software configuration was migrated.
-
-## Facts
-
-- Routine records: 31 days. [[src:sources/records.md#p2]]
-
-## Decisions
-
-- Prior review required written approval before any external announcement. [[src:sources/records.md#p4]]
-
-## Open questions
-
-- Has the software configuration migrated?
-
-## Not in sources
-
-- ${LOCAL_COMPILE_NOTE}: I will wait for a dated written approval from Morgan before making any external announcement. This is my own instruction to myself, not a statement from the source.
-${RETAINED_CONTEXT_LINES.map((line) => `- ${line}`).join("\n")}
-`;
+export const LOCAL_COMPILE_SOURCE = INITIAL_FILES[LOCAL_COMPILE_SOURCE_PATH]!;
+export const LOCAL_COMPILE_EXISTING_WIKI = INITIAL_FILES[LOCAL_COMPILE_WIKI_PATH]!;
 
 export const LOCAL_COMPILE_CORRECTION = `${LOCAL_COMPILE_EXISTING_WIKI}
 Human correction made while the consent card was open.
 `;
 
 export const LOCAL_COMPILE_RETAINED_PATH = 'wiki/answers/saved-question.md';
-export const LOCAL_COMPILE_RETAINED = `---
-title: Saved retention question
-created_by: human
-compiled_at: 2026-09-01T00:00:00Z
-sources: [sources/records.md]
-source_hash:
-  sources/records.md: unmeasured
-status: draft
-summary: A separately retained answer.
-answer_thread: wiki/answers/saved-question
----
-## Summary
-A separately retained answer.
-## Facts
-## Decisions
-## Open questions
-Migration remains unconfirmed.
-## Not in sources
-`;
-
-const INITIAL_FILES: Record<string, string> = {
-  "project.md": `---
-uid: 00000000-0000-4000-8000-000000000001
-kind: project
-title: Local context
-slug: local-context
----
-
-# Local context
-`,
-  [LOCAL_COMPILE_SOURCE_PATH]: LOCAL_COMPILE_SOURCE,
-  [LOCAL_COMPILE_WIKI_PATH]: LOCAL_COMPILE_EXISTING_WIKI,
-  [LOCAL_COMPILE_RETAINED_PATH]: LOCAL_COMPILE_RETAINED,
-};
+export const LOCAL_COMPILE_RETAINED = INITIAL_FILES[LOCAL_COMPILE_RETAINED_PATH]!;
 
 type JsonRecord = Record<string, unknown>;
 type EventCallback = (event: { event: string; payload: unknown }) => void;
@@ -140,18 +55,6 @@ export interface LocalCompileHarnessCall {
   params?: unknown;
 }
 
-export interface LocalCompileHarnessRequest {
-  round: number;
-  rawBody: string;
-  body: unknown;
-  scope: unknown;
-}
-
-export interface LocalCompileHarnessResponse {
-  round: number;
-  body: unknown;
-}
-
 export interface LocalCompileHarnessWrite {
   relativePath: string;
   content: string;
@@ -163,9 +66,6 @@ export interface LocalCompileHarnessSnapshot {
   mtimes: Record<string, number>;
   writes: LocalCompileHarnessWrite[];
   calls: LocalCompileHarnessCall[];
-  requests: LocalCompileHarnessRequest[];
-  responses: LocalCompileHarnessResponse[];
-  receipt: unknown;
 }
 
 export interface LocalCompileHarness {
@@ -173,28 +73,25 @@ export interface LocalCompileHarness {
   mutateExisting(page: Page, text: string, sameTimestamp?: boolean): Promise<void>;
 }
 
-/** Install a Tauri directory plus loopback `llm_chat` seam for one browser context. */
+/** Install a Tauri directory and the app's recorded Compile turn for one browser context. */
 export async function installLocalCompileHarness(
   page: Page,
   options: { files?: Record<string, string>; extraFiles?: Record<string, string>; detectedRuntime?: 'claude-acp' | 'codex-acp' } = {},
 ): Promise<LocalCompileHarness> {
   await page.addInitScript(
-    ({ initialFiles, rootPath, endpoint, sourcePath, wikiPath, note, proposedContextLines, detectedRuntime }) => {
+    ({ initialFiles, rootPath, endpoint, detectedRuntime }) => {
       const fixtureWindow = window as unknown as HarnessWindow;
       const files: Record<string, string> = { ...initialFiles };
       const mtimes: Record<string, number> = {};
       const directories = new Set([".", ".ontology-atlas", "sources", "wiki"]);
       const calls: LocalCompileHarnessCall[] = [];
       const writes: LocalCompileHarnessWrite[] = [];
-      const requests: LocalCompileHarnessRequest[] = [];
-      const responses: LocalCompileHarnessResponse[] = [];
       const callbacks = new Map<number, EventCallback>();
       const listeners = new Map<string, Set<number>>();
       const encoder = new TextEncoder();
       const initialMtime = 1_757_000_000_000;
       let nextMtime = initialMtime;
       let callbackId = 1;
-      let receipt: unknown = null;
 
       for (const path of Object.keys(files)) mtimes[path] = initialMtime;
 
@@ -202,11 +99,6 @@ export async function installLocalCompileHarness(
       window.localStorage.setItem("ontology-atlas:local-endpoint", JSON.stringify(endpoint));
       // Keep the person's local choice even when another installed runtime is available.
       window.localStorage.setItem("ontology-atlas:compile-brain", 'local');
-
-      const record = (value: unknown): JsonRecord | null =>
-        typeof value === "object" && value !== null && !Array.isArray(value)
-          ? (value as JsonRecord)
-          : null;
 
       const listDirectory = (relative: string) => {
         const prefix = relative ? `${relative}/` : "";
@@ -259,145 +151,6 @@ export async function installLocalCompileHarness(
         mtimes[path] = nextMtime;
         writes.push({ relativePath: path, content, mtime: nextMtime });
         emit("vault-changed", {});
-      };
-
-      const jsonContent = (content: unknown): unknown => {
-        if (typeof content !== "string") return content;
-        try {
-          return JSON.parse(content);
-        } catch {
-          return content;
-        }
-      };
-
-      // Receipts may be nested under snapshot/chunk metadata. Find the named value without
-      // making the test depend on the surrounding explanatory fields.
-      const findReceipt = (value: unknown): unknown => {
-        if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-        const object = value as JsonRecord;
-        for (const [key, child] of Object.entries(object)) {
-          if (/receipt/i.test(key) && child !== null && child !== "") return child;
-        }
-        for (const child of Object.values(object)) {
-          const nested = findReceipt(child);
-          if (nested !== undefined) return nested;
-        }
-        return undefined;
-      };
-
-      const completion = (toolCalls: Array<{ id: string; name: string; args: unknown }>, text = "") =>
-        JSON.stringify({
-          choices: [
-            {
-              finish_reason: toolCalls.length > 0 ? "tool_calls" : "stop",
-              message: {
-                role: "assistant",
-                content: text,
-                ...(toolCalls.length > 0
-                  ? {
-                      tool_calls: toolCalls.map((call) => ({
-                        id: call.id,
-                        type: "function",
-                        function: { name: call.name, arguments: JSON.stringify(call.args) },
-                      })),
-                    }
-                  : {}),
-              },
-            },
-          ],
-        });
-
-      const messagesOf = (body: JsonRecord): JsonRecord[] =>
-        (Array.isArray(body.messages) ? body.messages : [])
-          .map((message) => record(message))
-          .filter((message): message is JsonRecord => message !== null);
-
-      const latestWikiResult = (body: JsonRecord): { message: JsonRecord; payload: JsonRecord } | null => {
-        for (const message of messagesOf(body).reverse()) {
-          if (message.role !== "tool") continue;
-          const payload = jsonContent(message.content);
-          if (!payload || typeof payload !== "object" || Array.isArray(payload)) continue;
-          const object = payload as JsonRecord;
-          if (object.path === wikiPath || object.slug === "wiki/records") {
-            return { message, payload: object };
-          }
-        }
-        return null;
-      };
-
-      const hasProposalResult = (body: JsonRecord): boolean =>
-        messagesOf(body).some((message) => {
-          if (message.role !== "tool") return false;
-          const payload = jsonContent(message.content);
-          return payload && typeof payload === "object" && !Array.isArray(payload) && (payload as JsonRecord).proposed === true;
-        });
-
-      const proposalArgsFromRequest = (body: JsonRecord): JsonRecord => {
-        const wikiResult = latestWikiResult(body);
-        if (!wikiResult) throw new Error("The proposal request did not carry read_wiki_page output.");
-        const existingReceipt = findReceipt(wikiResult.payload);
-        if (existingReceipt === undefined) {
-          throw new Error("The read_wiki_page result did not carry a receipt.");
-        }
-        receipt = existingReceipt;
-        return {
-          slug: "records",
-          title: "Records bulletin",
-          summary: "The current routine-record policy and its remaining migration question.",
-          overview: [
-            "Routine-record retention changed, while the migration state remains open.",
-            "The prior human note is retained as context rather than treated as source evidence.",
-          ],
-          facts: [
-            `Routine records changed from 31 days to 14 days. [[src:${sourcePath}#p2]]`,
-            `Morgan is named as the owner. [[src:${sourcePath}#p3]]`,
-          ],
-          decisions: [
-            `The bulletin does not grant permission to announce or deploy a change. [[src:${sourcePath}#p4]]`,
-          ],
-          open_questions: ["Whether the software configuration has migrated remains unconfirmed."],
-          not_in_sources: [
-            `${note}: I will wait for a dated written approval from Morgan before making any external announcement. This is an attributed prior human note, not a source-backed fact.`,
-            ...proposedContextLines,
-          ],
-          receipt: existingReceipt,
-        };
-      };
-
-      const responseFor = (body: JsonRecord, round: number): string => {
-        if (round === 1) {
-          return completion([
-            {
-              id: "read-source",
-              name: "read_source_text",
-              args: { path: sourcePath },
-            },
-          ]);
-        }
-        if (round === 2) {
-          return completion([
-            { id: "read-wiki", name: "read_wiki_page", args: { slug: "records" } },
-          ]);
-        }
-        if (hasProposalResult(body)) return completion([], "Finished.");
-        const wikiResult = latestWikiResult(body);
-        if (wikiResult && wikiResult.payload.complete !== true) {
-          const nextCursor = wikiResult.payload.nextCursor;
-          if (typeof nextCursor !== "number") throw new Error("The incomplete Wiki result had no cursor.");
-          return completion([
-            { id: "read-wiki-next", name: "read_wiki_page", args: { slug: "records", cursor: nextCursor } },
-          ]);
-        }
-        if (wikiResult?.payload.complete === true) {
-          return completion([
-            {
-              id: "propose-records",
-              name: "propose_wiki_page",
-              args: proposalArgsFromRequest(body),
-            },
-          ]);
-        }
-        return completion([], "Finished.");
       };
 
       const invoke = (command: string, args: JsonRecord = {}): Promise<unknown> => {
@@ -484,7 +237,7 @@ export async function installLocalCompileHarness(
             return Promise.resolve({ provider: args.provider, stored: false, last4: null });
           }
           if (command === "discover_source_candidates") {
-            return Promise.resolve({ candidates: [], truncated: false, unreadableRoots: [] });
+            return Promise.resolve({ candidates: [], truncated: false, unreadableRoots: [], walkedRoots: [] });
           }
           if (command === "discover_mcp_connectors") {
             return Promise.resolve({ servers: [], problems: [] });
@@ -501,23 +254,6 @@ export async function installLocalCompileHarness(
             cliPath: detectedRuntime === 'codex-acp' ? '/opt/homebrew/bin/codex' : '/opt/homebrew/bin/claude',
             adapterPackage: detectedRuntime === 'codex-acp' ? '@agentclientprotocol/codex-acp@1.10.0' : '@agentclientprotocol/claude-agent-acp@0.75.1',
           }] : []);
-          if (command === "llm_chat_prepare") return Promise.resolve("fixture-request");
-          if (command === "llm_chat_cancel") return Promise.resolve(false);
-          if (command === "llm_chat") {
-            const body = String(args.body ?? "");
-            const parsed = JSON.parse(body) as JsonRecord;
-            const round = requests.length + 1;
-            requests.push({ round, rawBody: body, body: parsed, scope: args.scope ?? null });
-            const reply = responseFor(parsed, round);
-            responses.push({ round, body: JSON.parse(reply) });
-            return Promise.resolve({
-              status: 200,
-              body: reply,
-              host: "127.0.0.1:11434",
-              durationMs: 0,
-              loggedAt: "2026-09-11T00:00:00.000Z",
-            });
-          }
           if (command === "acp_start") return Promise.reject(new Error("ACP is disabled in local fixture"));
           if (command === "acp_stop" || command === "acp_send") return Promise.resolve(null);
           return Promise.reject(new Error(`No local Compile stub for ${command}`));
@@ -547,9 +283,6 @@ export async function installLocalCompileHarness(
           mtimes: { ...mtimes },
           writes: [...writes],
           calls: [...calls],
-          requests: [...requests],
-          responses: [...responses],
-          receipt,
         }),
         mutateExisting: (path: string, text: string, sameTimestamp: boolean) => {
           files[path] = text;
@@ -565,12 +298,10 @@ export async function installLocalCompileHarness(
       detectedRuntime: options.detectedRuntime ?? null,
       rootPath: LOCAL_COMPILE_VAULT_ROOT,
       endpoint: LOCAL_COMPILE_ENDPOINT,
-      sourcePath: LOCAL_COMPILE_SOURCE_PATH,
-      wikiPath: LOCAL_COMPILE_WIKI_PATH,
-      note: LOCAL_COMPILE_NOTE,
-      proposedContextLines: PROPOSED_CONTEXT_LINES,
     },
   );
+  /* Other files make another folder, for which no turn is recorded. */
+  await installCompileTurnPlayer(page, options.files || options.extraFiles ? null : "records");
   await answerSourceText(page);
   await answerFlatLayouts(page);
 
