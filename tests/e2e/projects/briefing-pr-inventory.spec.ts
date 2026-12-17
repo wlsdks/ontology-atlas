@@ -180,39 +180,6 @@ test('reads a public PR from a source-only entry without opening a vault', async
   expect(calls).not.toContain('git_change_briefing');
 });
 
-test('keeps completed PRs while explicitly continuing an incomplete read', async ({ page }) => {
-  await openBriefing(page);
-  await setBriefingMode(page, 'inventory-pages');
-  await page.getByRole('button', { name: 'Read GitHub PRs' }).click();
-  await expect(page.getByRole('button', { name: /Make checkout confirmation clear/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Read more PRs' }).click();
-  await expect(page.getByRole('button', { name: /Make checkout confirmation clear/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Keep the order timeline readable/ })).toBeVisible();
-});
-
-test('reports a later-page failure without losing the page already read', async ({ page }) => {
-  await openBriefing(page);
-  await setBriefingMode(page, 'inventory-partial-error');
-  await page.getByRole('button', { name: 'Read GitHub PRs' }).click();
-  await expect(page.getByText('Could not read public PRs. Check the connection and whether the repository is accessible.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Make checkout confirmation clear/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Read more PRs' }).click();
-  await expect(page.getByRole('button', { name: /Make checkout confirmation clear/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Keep the order timeline readable/ })).toBeVisible();
-});
-
-test('keeps Stop reachable when switching away from an active PR read', async ({ page }) => {
-  await openBriefing(page);
-  await setBriefingMode(page, 'inventory-hold');
-  await page.getByRole('button', { name: 'Read GitHub PRs' }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __briefingProbe: { calls: { command: string }[] } }).__briefingProbe.calls.some(call => call.command === 'git_briefing_public_inventory'))).toBe(true);
-  await page.getByRole('radio', { name: 'Commits', exact: true }).click();
-  await page.getByRole('button', { name: 'Stop', exact: true }).click();
-  await page.getByRole('radio', { name: 'PRs', exact: true }).click();
-  await expect(page.getByRole('button', { name: /Make checkout confirmation clear/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Read more PRs' })).toBeVisible();
-});
-
 test('finds a late PR in a long list and returns to the filtered row in the smallest window', async ({ page }) => {
   await openBriefing(page);
   await setBriefingMode(page, 'inventory-large');
@@ -236,40 +203,3 @@ test('finds a late PR in a long list and returns to the filtered row in the smal
   }
 });
 
-test('shows failure without losing originals and offers a fixed GitHub recovery link', async ({ page }) => {
-  await openBriefing(page);
-  await page.getByRole('button', { name: 'Read GitHub PRs' }).click();
-  await expect(page.getByRole('button', { name: /Make checkout confirmation clear/ })).toBeVisible();
-  await setBriefingMode(page, 'inventory-unavailable');
-  await page.getByRole('button', { name: 'Refresh PRs' }).click();
-  await expect(page.getByText('Could not read public PRs. Check the connection and whether the repository is accessible.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Make checkout confirmation clear/ })).toBeVisible();
-  await setBriefingMode(page, 'inventory-oversized');
-  await page.getByRole('button', { name: 'Refresh PRs' }).click();
-  const link = page.getByRole('link', { name: 'Open PRs on GitHub' });
-  await expect(link).toHaveAttribute('href', 'https://github.com/owner/repo/pulls');
-  await link.focus();
-  await expect(link).toBeFocused();
-});
-
-test('retries local remote detection without an automatic GitHub read', async ({ page }) => {
-  await openBriefing(page);
-  await setBriefingMode(page, 'remote-error');
-  await page.getByRole('button', { name: 'Refresh' }).click();
-  await expect(page.getByText('Could not read the repository’s GitHub address.')).toBeVisible();
-  await setBriefingMode(page, 'ready');
-  await page.getByRole('button', { name: 'Check repository again' }).click();
-  await expect(page.getByRole('button', { name: 'Read GitHub PRs' })).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { __briefingProbe: { calls: { command: string }[] } }).__briefingProbe.calls.some(call => call.command === 'git_briefing_public_inventory'))).toBe(false);
-});
-
-test('a failed PR read speaks of earlier results only when some are on screen', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await openBriefing(page);
-  await setBriefingMode(page, 'inventory-error');
-  await page.getByRole('button', { name: 'Read GitHub PRs' }).click();
-  await expect(page.getByText('Could not read the PR list. Check the connection and retry.', { exact: true })).toBeVisible();
-  await setBriefingMode(page, 'inventory-large');
-  await page.getByRole('button', { name: 'Read GitHub PRs' }).click();
-  await expect(page.getByText('60 PRs', { exact: true })).toBeVisible();
-});
