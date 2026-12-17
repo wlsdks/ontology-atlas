@@ -118,7 +118,14 @@ fn generated(concepts: usize, commits: usize) -> Planted {
     let mut command = Command::new("git");
     hide_console(&mut command);
     command
-        .args(["fast-import", "--quiet"])
+        .args([
+            "-c",
+            "maintenance.auto=false",
+            "-c",
+            "gc.auto=0",
+            "fast-import",
+            "--quiet",
+        ])
         .current_dir(&*folder)
         .stdin(Stdio::piped());
     let mut import = command.spawn().unwrap();

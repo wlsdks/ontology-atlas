@@ -24,9 +24,12 @@ struct Project {
     _scope: EnforcedScope,
 }
 
+/// Runs Git in a planted repository. Automatic maintenance is off: a newer Git runs it detached
+/// after a commit, and its lock file vanishing mid-test reads as a file the check changed.
 pub(super) fn git(folder: &Path, args: &[&str]) {
     let output = Command::new("git")
         .args(["-c", "user.name=test", "-c", "commit.gpgsign=false"])
+        .args(["-c", "maintenance.auto=false", "-c", "gc.auto=0"])
         .args(["-c", "user.email=test@example.invalid"])
         .args(args)
         .current_dir(folder)
@@ -76,6 +79,7 @@ impl Project {
     fn commit(&self, date: &str) {
         let output = Command::new("git")
             .args(["-c", "user.name=test", "-c", "commit.gpgsign=false"])
+            .args(["-c", "maintenance.auto=false", "-c", "gc.auto=0"])
             .args(["-c", "user.email=test@example.invalid"])
             .args(["commit", "-q", "-m", "change"])
             .current_dir(&*self.folder)
