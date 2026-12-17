@@ -94,7 +94,7 @@ English below; Korean, Japanese and Chinese live in `messages/<locale>/changeBri
 | `recheck.tidyNote` | These changes say they only tidied code, such as formatting. The documents usually still hold. |
 | `recheck.causeMeta` | {kind} · {date} |
 | `recheck.otherChanges` | Other changes · {count} |
-| `recheck.rowLine` | {area} · changed {when} · {file} (ko: {area} · {when} 바뀜 · {file}) |
+| `recheck.rowLine` | {area} · changed {when} · {file} (every locale ends on the file name) |
 | `recheck.stillTrue` | Still true |
 | `recheck.allStillTrue` | All {count} still true |
 | `recheck.settled` | Marked # as still true. |
