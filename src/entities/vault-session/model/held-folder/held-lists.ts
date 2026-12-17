@@ -26,14 +26,22 @@ export interface HeldLists {
   images: readonly string[];
   /** Per folder path of the documents tree (the root's is empty), its rows. */
   tree: ReadonlyMap<string, readonly TreeRow[]>;
-  backlinks: ReadonlyMap<string, readonly string[]>;
-  tags: ReadonlyMap<string, readonly string[]>;
+  /**
+   * Per key, its list, held as the record the manifest shows (`backlinkSources`, `tags`), so the
+   * page keeps one copy of a list as long as the folder.
+   */
+  backlinks: KeyedLists;
+  tags: KeyedLists;
   census: FolderCensus;
   walk: WalkNotice;
 }
 
+/** Lists by key, in the order Rust first sent each key. */
+export type KeyedLists = Readonly<Record<string, readonly string[]>>;
+
 const NO_ROWS: readonly never[] = [];
 const NO_KEYS: ReadonlyMap<string, readonly never[]> = new Map();
+const NO_LISTS: KeyedLists = {};
 
 export const EMPTY_HELD_LISTS: HeldLists = {
   documents: NO_ROWS,
@@ -43,8 +51,8 @@ export const EMPTY_HELD_LISTS: HeldLists = {
   sources: NO_ROWS,
   images: NO_ROWS,
   tree: NO_KEYS,
-  backlinks: NO_KEYS,
-  tags: NO_KEYS,
+  backlinks: NO_LISTS,
+  tags: NO_LISTS,
   census: { sourceConceptCount: 0, sourceKindCounts: {} },
   walk: { walkTruncated: false, prunedDirs: [], skippedNoteDirs: [], unreadNotes: [] },
 };
@@ -96,6 +104,24 @@ function keyedSpliced<Row>(
   return next;
 }
 
+/** `lists` with `splices` applied per key, as a record; a list left empty leaves with its key. */
+function keyedListsSpliced(lists: KeyedLists, splices: readonly KeyedSplice<string>[] | undefined): KeyedLists {
+  if (!splices || splices.length === 0) return lists;
+  const byKey = new Map<string, Splice<string>[]>();
+  for (const { key, ...splice } of splices) {
+    const held = byKey.get(key);
+    if (held) held.push(splice);
+    else byKey.set(key, [splice]);
+  }
+  const next: Record<string, readonly string[]> = { ...lists };
+  for (const [key, keySplices] of byKey) {
+    const list = spliced(Object.hasOwn(lists, key) ? lists[key]! : NO_ROWS, keySplices);
+    if (list.length === 0) delete next[key];
+    else next[key] = list;
+  }
+  return next;
+}
+
 /** The documents after `saved`: each named note keeps its row with the time it has now. */
 function withSaved(documents: readonly DocumentRow[], saved: RowsPart['saved']): readonly DocumentRow[] {
   if (!saved || saved.length === 0) return documents;
@@ -103,7 +129,9 @@ function withSaved(documents: readonly DocumentRow[], saved: RowsPart['saved']):
   for (const [position, mtime] of saved) {
     const row = next[position];
     if (!row) throw new HeldListsGap(`a save at ${position}`);
-    next[position] = { ...row, mtime };
+    // The mirror's date of the old time goes with it (`folder-mirror.ts`, `documentOf`).
+    const { updatedAt: _stale, ...kept } = row as DocumentRow & { updatedAt?: string };
+    next[position] = { ...kept, mtime };
   }
   return next;
 }
@@ -118,8 +146,8 @@ export function appliedPart(lists: HeldLists, part: RowsPart): HeldLists {
     sources: spliced(lists.sources, part.sources),
     images: spliced(lists.images, part.images),
     tree: keyedSpliced(lists.tree, part.tree),
-    backlinks: keyedSpliced(lists.backlinks, part.backlinks),
-    tags: keyedSpliced(lists.tags, part.tags),
+    backlinks: keyedListsSpliced(lists.backlinks, part.backlinks),
+    tags: keyedListsSpliced(lists.tags, part.tags),
     census: part.census ?? lists.census,
     walk: part.walk ?? lists.walk,
   };
