@@ -6,13 +6,7 @@ import {
   VaultConflictError,
   type ReferrerRewriteReport,
 } from '@/entities/vault-session';
-import {
-  buildNewNodeDoc,
-  deriveDocumentDetail,
-  planKindChangeReferrers,
-  type FrontmatterUpdateValue,
-  type VaultDoc,
-} from '@/entities/docs-vault';
+import { deriveDocumentDetail, type VaultDoc } from '@/entities/docs-vault';
 import {
   useOntologyInsight,
   useOpenVaultRevisionState,
@@ -26,6 +20,11 @@ import { nextRequestNumber } from '@/shared/lib/open-vault/request-number';
 import { findSimilarOpenVaultTitle } from '@/shared/lib/open-vault/tauri-open-vault';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
+import {
+  editorSlug,
+  type FrontmatterUpdateValue,
+  type NewNodeRequest,
+} from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { useToast } from '@/shared/ui';
 import {
   PINNED_DOCS_STORAGE_PREFIX,
@@ -295,13 +294,12 @@ export function useDocWriteActions({
     setNewDocKindDialogOpen(true);
   }, [canEditCurrent, closePopovers]);
   const [pendingSimilarDoc, setPendingSimilarDoc] = useState<{
-    slug: string;
-    markdown: string;
+    node: NewNodeRequest;
     match: SimilarDocMatch;
   } | null>(null);
   const commitCreateDoc = useCallback(
-    async (slug: string, markdown: string) => {
-      await localVault.createDoc(slug, markdown);
+    async (node: NewNodeRequest) => {
+      const { slug } = await localVault.createNodeDoc(node);
       rememberRecent(slug);
       writeAddress({ slug });
     },
@@ -309,10 +307,10 @@ export function useDocWriteActions({
   );
   const handleCreateNewDocWithKind = useCallback(
     async (kind: NewDocKind, title: string): Promise<string | undefined> => {
+      const node: NewNodeRequest = { kind, title, displayNames: [] };
       let slug: string;
-      let markdown: string;
       try {
-        ({ slug, markdown } = buildNewNodeDoc({ title, kind }));
+        slug = await editorSlug(title, kind);
       } catch {
         return t('dialog.invalidSlug');
       }
@@ -322,11 +320,11 @@ export function useDocWriteActions({
       const similar = await similarDocumentWithin(searchRevision, title, kind, NEAR_TITLE_WAIT_MS);
       const similarDoc = similar ? manifest.docs.find((d) => d.slug === similar.slug) : undefined;
       if (similarDoc) {
-        setPendingSimilarDoc({ slug, markdown, match: { slug: similarDoc.slug, title: similarDoc.title } });
+        setPendingSimilarDoc({ node, match: { slug: similarDoc.slug, title: similarDoc.title } });
         return;
       }
       try {
-        await commitCreateDoc(slug, markdown);
+        await commitCreateDoc(node);
       } catch (error) {
         return createFailedText(error);
       }
@@ -342,9 +340,9 @@ export function useDocWriteActions({
   }, [pendingSimilarDoc, writeAddress]);
   const createPendingDocAnyway = useCallback(() => {
     if (!pendingSimilarDoc) return;
-    const { slug, markdown } = pendingSimilarDoc;
+    const { node } = pendingSimilarDoc;
     setPendingSimilarDoc(null);
-    void commitCreateDoc(slug, markdown).catch((error: unknown) => {
+    void commitCreateDoc(node).catch((error: unknown) => {
       toast.show(createFailedText(error), 'error');
     });
   }, [pendingSimilarDoc, commitCreateDoc, toast, createFailedText]);
@@ -456,15 +454,14 @@ export function useDocWriteActions({
     [docDisplayName, t],
   );
   const kindChangeReferrers = useCallback(
-    (newKind: string, newSlug: string) => {
+    async (newKind: string, newSlug: string) => {
       if (!selectedDoc) return [];
-      return planKindChangeReferrers(manifest.docs, {
-        oldSlug: selectedDoc.slug,
-        newSlug,
-        newKind,
-      }).map((row) => ({ ...row, name: docDisplayName(row.slug) }));
+      const report = await localVault.previewKindChange(selectedDoc.slug, newSlug, newKind);
+      return report.referrers
+        .filter((row) => row.moved.length > 0 || row.kept.length > 0)
+        .map((row) => ({ slug: row.slug, moved: row.moved, kept: row.kept, name: docDisplayName(row.slug) }));
     },
-    [selectedDoc, manifest, docDisplayName],
+    [selectedDoc, localVault, docDisplayName],
   );
   const showKindChangeReceipt = useCallback(
     (report: ReferrerRewriteReport) => {

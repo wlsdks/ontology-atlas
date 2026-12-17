@@ -797,3 +797,11 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
 - 2026-12-17: the 3D tree and Neural's earlier Cone and Strata arrangements are retired (the
   owner, 2026-12-17), so slice 6 moves only the Hex and Neural layouts; the inventory table keeps
   its 2026-11-29 counts.
+- 2026-12-18: round 2a (slice 4's rules that the app and agents share) moved the editor's saves,
+  the wiki-page write check, the meaning-transition record and the agent turn's baseline to Rust,
+  shipped as v2.17.1. Declared differences, each on purpose: a hand save writes relations in the
+  agents' fixed order and title heading form, so a first save may reorder a note once (N1, 12 to
+  20 byte-level cases); the wiki check and the record each answer two or four edge cases as the
+  agents' code does (N2, N3); the baseline hashes skipped dotfiles as the agents' undo does (N4).
+  `vault:validate` runs the Rust validator through `site-data validate` (N5); the site generator
+  keeps its TypeScript import until the last slice.

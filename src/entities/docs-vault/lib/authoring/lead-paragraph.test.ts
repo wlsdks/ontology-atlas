@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildDefinitionPreview, parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
 
-import { renameTitleHeading, replaceDescription, replaceLeadParagraph } from "./lead-paragraph";
+import { descriptionEdit, replaceLeadParagraph } from "./lead-paragraph";
 
 const HEAD = "---\nkind: capability\ntitle: Refunds\n---\n";
 const preview = (raw: string) => {
@@ -56,25 +56,17 @@ describe("replaceLeadParagraph", () => {
   });
 });
 
-describe("renameTitleHeading", () => {
-  it("renames the heading that spells the old title and leaves a different heading alone", () => {
-    expect(renameTitleHeading(`${HEAD}\n# Refunds\n\nBody.\n`, "Refunds", "Money back")).toBe(
-      `${HEAD}\n# Money back\n\nBody.\n`,
-    );
-    expect(renameTitleHeading(`${HEAD}\n# Overview\n`, "Refunds", "Money back")).toBe(`${HEAD}\n# Overview\n`);
-  });
-});
-
-describe("replaceDescription", () => {
-  it("changes a written description and leaves the body alone", () => {
+describe("descriptionEdit", () => {
+  it("edits a written description as its key and leaves the body alone", () => {
     const raw = `${HEAD.replace("---\n", '---\ndescription: "One. Two."\n')}\n# Refunds\n\nBody.\n`;
-    expect(replaceDescription(raw, "One! Two.")).toBe(raw.replace("One. Two.", "One! Two."));
+    expect(descriptionEdit(raw, "One! Two.")).toEqual({ description: "One! Two." });
+    expect(descriptionEdit(raw, "One. Two.")).toBeNull();
   });
 
   it("changes the first paragraph when no description is written, a blank one included, and adds none", () => {
     for (const head of [HEAD, HEAD.replace("---\n", '---\ndescription: ""\n')]) {
       const raw = `${head}\n# Refunds\n\nBody. More.\n\nNext.\n`;
-      expect(replaceDescription(raw, "Body! More.")).toBe(raw.replace("Body. More.", "Body! More."));
+      expect(descriptionEdit(raw, "Body! More.")).toEqual({ content: raw.replace("Body. More.", "Body! More.") });
     }
   });
 });

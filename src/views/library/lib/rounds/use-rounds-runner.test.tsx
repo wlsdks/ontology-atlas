@@ -39,6 +39,8 @@ type Session = {
 };
 
 const h = vi.hoisted(() => ({
+  /** Turns whose requests were all decided; a page write is decided by the Rust program, in real time. */
+  turnsDecided: 0,
   store: null as unknown,
   ledger: null as unknown,
   mapCheckStore: null as unknown,
@@ -98,8 +100,8 @@ vi.mock('@/features/library', async () => ({
   appendWikiLog: vi.fn(async () => undefined),
   completedAcpReadEvent: (await import('@/features/library/model/library-work-activity')).completedAcpReadEvent,
   buildCompileBrief: () => 'compile brief',
-  judgePageWrite: (await import('@/features/library/lib/wiki/judge-page-write')).judgePageWrite,
-  wikiNodeIndexOfDocs: (await import('@/features/library/lib/wiki/judge-page-write')).wikiNodeIndexOfDocs,
+  judgePageWrite: (await import('@/tests/helpers/page-write-judge-through-rust')).judgePageWriteThroughRust(() => h.files),
+  wikiPagePathOf: (await import('@/features/library/lib/wiki/tauri-wiki-judgement')).wikiPagePathOf,
   writeWikiFile: vi.fn(async (_vault: unknown, path: string, text: string) => {
     h.files[path] = text;
   }),
@@ -180,6 +182,7 @@ function memoryFile(text: string | null = null) {
 }
 
 beforeEach(() => {
+  h.turnsDecided = 0;
   h.ledger = createMemoryRoundLedger();
   h.mapCheckStore = createMapCheckStore(memoryFile());
   h.finishedCheck = createFinishedMapCheckFile(memoryFile());
@@ -392,17 +395,18 @@ describe('the clock, the lock and the folder', () => {
       start: vi.fn(async () => {}),
       send: vi.fn(async () => {
         const options = h.options!;
-        const autoDecide = options.autoDecide as (request: Record<string, unknown>) => Decision;
+        const autoDecide = options.autoDecide as (request: Record<string, unknown>) => Decision | Promise<Decision>;
         const onTurnStarted = options.onTurnStarted as (turn: Record<string, unknown>) => ((completion: unknown) => void) | null;
         const start = { runtimeId: 'claude-acp', sessionId: 's-1', vaultRoot: '/vault', userEventId: 'u-1', text: 'brief', startedAt: new Date().toISOString() };
         const observer = onTurnStarted(start);
         const events: Record<string, unknown>[] = [];
         for (const request of requests) {
-          const decided = autoDecide(request);
+          const decided = await autoDecide(request);
           decisions.push(decided);
           if (decided && typeof decided === 'object') events.push({ kind: 'notice', id: `n${events.length}`, text: 'auto-refused', detail: decided.reject });
           else if (typeof decided === 'string') events.push({ kind: 'notice', id: `n${events.length}`, text: 'auto-allowed', detail: decided });
         }
+        h.turnsDecided += 1;
         events.push({ kind: 'agent', id: 'a1', text: 'Two capabilities lack a source path.' });
         observer?.({ ...start, endedAt: new Date().toISOString(), outcome: 'completed', stopReason: 'end_turn', events });
       }),
@@ -861,6 +865,11 @@ describe('the clock, the lock and the folder', () => {
     await flush();
     act(() => result.current.runNow('review'));
     await flush();
+    await advance(6_000);
+    // Lets the Rust program's verdict on the wiki write in without moving the faked clock.
+    await act(async () => {
+      while (h.turnsDecided < 1) await new Promise((resolve) => setImmediate(resolve));
+    });
     await advance(6_000);
     expect(decisions.slice(writes.length)).toEqual(['call mcp__atlas-vault__list_concepts', 'read capabilities/checkout.md']);
     expect(lines()[0]).toMatchObject({

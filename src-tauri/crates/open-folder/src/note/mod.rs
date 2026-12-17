@@ -16,7 +16,7 @@ use vault_document::{Document, body_findings};
 
 use crate::rows::DocumentRow;
 
-pub(crate) use excerpt::excerpt;
+pub use excerpt::excerpt;
 
 /// The last part of a slug or a path.
 pub(crate) fn tail(slug: &str) -> &str {
@@ -24,7 +24,7 @@ pub(crate) fn tail(slug: &str) -> &str {
 }
 
 /// The row of the note at `path` (spelled NFC, ending `.md`), O(bytes).
-pub(crate) fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
+pub fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
     let document = Document::from_bytes(bytes);
     let body = document.body();
     let frontmatter = document.frontmatter();

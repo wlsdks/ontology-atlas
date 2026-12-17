@@ -1468,6 +1468,13 @@ describe('deleted paths participate in rule matching without reaching file-readi
     assert.ok(commands.includes('pnpm decisions:check'), commands.join('\n'));
   });
 
+  it('a deleted source file suggests the vault path audit, and an edited one does not', () => {
+    const deleted = suggestFocusedChecks([], { deletedPaths: ['src/features/gone/lib/gone.ts'] });
+    assert.ok(commandNames(deleted).includes('pnpm vault:audit'), commandNames(deleted).join('\n'));
+    const edited = suggestFocusedChecks(['src/features/library/lib/wiki/tauri-wiki-judgement.ts']);
+    assert.ok(!commandNames(edited).includes('pnpm vault:audit'), commandNames(edited).join('\n'));
+  });
+
   it('no per-file command embeds a deleted path', () => {
     const suggestions = suggestFocusedChecks([], {
       deletedPaths: ['src/views/gone/ui/GonePage.tsx'],

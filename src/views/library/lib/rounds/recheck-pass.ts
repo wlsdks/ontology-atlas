@@ -206,7 +206,7 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
     basis: item.candidate.basis,
   }));
   const sourceReads = readsUnder(turn.sourceReads, state.repoRoot);
-  const applied = turn.failed ? null : applyRecheckReply({ taken: takenConcepts, reply: turn.reply, sourceReads, commit: head });
+  const applied = turn.failed ? null : await applyRecheckReply({ taken: takenConcepts, reply: turn.reply, sourceReads, commit: head });
   if (!applied) {
     record.error = "reply-unreadable";
     return finish("failed", { ...toolFacts, checked });

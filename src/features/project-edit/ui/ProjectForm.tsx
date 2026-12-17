@@ -12,7 +12,7 @@ import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import type { FailureCopy } from "@/shared/lib/failures/use-failure-sentence";
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { cn } from "@/shared/lib/cn";
-import { slugify } from "@/shared/lib/vault-document/slugify";
+import { useEditorSlug } from "@/shared/lib/vault-folder/native-vault/use-editor-slug";
 import { controlClass } from "@/shared/ui";
 import {
   computeSuggestedDependencies,
@@ -263,12 +263,11 @@ export function ProjectForm({
     });
   };
 
-  const syncSlugFromName = (name: string) => {
-    if (mode !== "create") return;
-    if (slugManuallyEdited) return;
-    const nextSlug = slugify(name);
-    setValues((previous) => ({ ...previous, slug: nextSlug }));
-  };
+  const slugFollowsName = mode === "create" && !slugManuallyEdited;
+  const nameSlug = useEditorSlug(slugFollowsName ? values.name : "");
+  // Adjusted while rendering, so the slug never draws a frame behind its answer.
+  const followedSlug = slugFollowsName ? nameSlug.slug : null;
+  if (followedSlug !== null && values.slug !== followedSlug) setValues({ ...values, slug: followedSlug });
 
   const checkValues = () => checkProjectSubmission({
     values,
@@ -286,6 +285,8 @@ export function ProjectForm({
     e.preventDefault();
     setGlobalError(null);
     setSaveNotice(null);
+    // The slug still follows a name Rust has not answered for; the press waits for it.
+    if (slugFollowsName && nameSlug.slug === null) return;
     const submitBehavior = submitBehaviorRef.current;
     const check = checkValues();
     if (!check.ok) {
@@ -346,10 +347,7 @@ export function ProjectForm({
         setSlugManuallyEdited(true);
         setValue("slug", v);
       }}
-      onRegenerate={() => {
-        setSlugManuallyEdited(false);
-        setValue("slug", slugify(values.name));
-      }}
+      onRegenerate={() => setSlugManuallyEdited(false)}
     />
   );
 
@@ -360,7 +358,6 @@ export function ProjectForm({
       form={form}
       onChange={(v) => {
         setValue("name", v);
-        syncSlugFromName(v);
       }}
       localizedName={localizedName}
     />

@@ -1,4 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Stands in for Rust's key edit; the line endings, BOM and tight bodies it keeps are pinned by
+// `a_held_text_gets_one_key_line_and_keeps_its_endings_and_body` in `src-tauri/src/vault/edit/tests.rs`.
+const writer = vi.hoisted(() => ({ extra: '' }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', () => ({
+  editText: async (text: string, updates: Record<string, string>) => {
+    const [[key, value]] = Object.entries(updates) as [[string, string]];
+    const line = `${key}: ${value}`;
+    const existing = new RegExp(`^${key}:.*$`, 'm');
+    const next = existing.test(text) ? text.replace(existing, line) : text.replace(/\n---\n/, `\n${line}\n---\n`);
+    return next.replace('kind: capability', `kind: capability${writer.extra}`);
+  },
+}));
 
 import { applyRecheckReply, markEvidenceChecked, parseRecheckReply, type TakenConcept } from './recheck-apply';
 
@@ -28,36 +41,29 @@ function concept(slug: string, overrides: Partial<TakenConcept> = {}): TakenConc
 const bodyOf = (text: string) => text.slice(text.indexOf('\n---\n', 4) + 5);
 
 describe('marking a document still accurate', () => {
-  it('adds one evidence_checked line and leaves every body byte where it was', () => {
-    const marked = markEvidenceChecked(DOC, HEAD)!;
+  it('adds one evidence_checked line and leaves every body byte where it was', async () => {
+    const marked = (await markEvidenceChecked(DOC, HEAD))!;
     expect(marked).not.toBeNull();
     expect(bodyOf(marked)).toBe(bodyOf(DOC));
     const added = marked.split('\n').filter((line) => !DOC.split('\n').includes(line));
     expect(added).toEqual([`evidence_checked: ${HEAD}`]);
   });
 
-  it('moves an older mark to the new commit and changes nothing else', () => {
-    const older = markEvidenceChecked(DOC, 'b'.repeat(40))!;
-    const again = markEvidenceChecked(older, HEAD)!;
-    expect(again).toBe(markEvidenceChecked(DOC, HEAD));
+  it('moves an older mark to the new commit and changes nothing else', async () => {
+    const older = (await markEvidenceChecked(DOC, 'b'.repeat(40)))!;
+    expect(await markEvidenceChecked(older, HEAD)).toBe(await markEvidenceChecked(DOC, HEAD));
   });
 
-  it('keeps a CRLF document in CRLF and a BOM in front', () => {
-    const crlf = `﻿${DOC.replace(/\n/g, '\r\n')}`;
-    const marked = markEvidenceChecked(crlf, HEAD)!;
-    expect(marked.startsWith('﻿---\r\n')).toBe(true);
-    expect(marked).toContain(`evidence_checked: ${HEAD}\r\n`);
-    expect(marked.replace(`evidence_checked: ${HEAD}\r\n`, '')).toBe(crlf);
-  });
 
-  it('keeps a body that starts right under the closing fence', () => {
-    const tight = DOC.replace('---\n\nPays', '---\nPays');
-    expect(markEvidenceChecked(tight, HEAD)!.replace(`evidence_checked: ${HEAD}\n`, '')).toBe(tight);
-  });
 
-  it('refuses a document the patcher would change by more than the one line', () => {
-    expect(markEvidenceChecked(DOC.replace('Pays one invoice.', 'Pays one invoice.\r'), HEAD)).toBeNull();
-    expect(markEvidenceChecked('No frontmatter here.\n', HEAD)).toBeNull();
+  it('refuses a document the writer would change by more than the one line', async () => {
+    writer.extra = ' ';
+    try {
+      expect(await markEvidenceChecked(DOC, HEAD)).toBeNull();
+    } finally {
+      writer.extra = '';
+    }
+    expect(await markEvidenceChecked('No frontmatter here.\n', HEAD)).toBeNull();
   });
 });
 
@@ -80,8 +86,8 @@ describe('reading the reply', () => {
 });
 
 describe('settling a run from the reply', () => {
-  it('marks only accurate concepts of the run, keeps the reason of the rest, and counts answers about others', () => {
-    const applied = applyRecheckReply({
+  it('marks only accurate concepts of the run, keeps the reason of the rest, and counts answers about others', async () => {
+    const applied = (await applyRecheckReply({
       taken: [concept('capabilities/pay'), concept('capabilities/ship'), concept('capabilities/refund'), concept('capabilities/void')],
       reply: reply([
         { slug: 'capabilities/pay', verdict: 'accurate' },
@@ -92,7 +98,7 @@ describe('settling a run from the reply', () => {
       ]),
       sourceReads: new Set(),
       commit: HEAD,
-    })!;
+    }))!;
     expect(applied.marks.map((mark) => mark.path)).toEqual(['capabilities/pay.md']);
     expect(applied.marks[0]!.before).toBe(DOC);
     expect(applied.ignored).toBe(1);
@@ -104,8 +110,8 @@ describe('settling a run from the reply', () => {
     ]);
   });
 
-  it('takes no answer for a concept the reply answers two ways', () => {
-    const applied = applyRecheckReply({
+  it('takes no answer for a concept the reply answers two ways', async () => {
+    const applied = (await applyRecheckReply({
       taken: [concept('capabilities/pay')],
       reply: reply([
         { slug: 'capabilities/pay', verdict: 'accurate' },
@@ -113,22 +119,22 @@ describe('settling a run from the reply', () => {
       ]),
       sourceReads: new Set(),
       commit: HEAD,
-    })!;
+    }))!;
     expect(applied.marks).toEqual([]);
     expect(applied.concepts[0]).toMatchObject({ outcome: 'left', leftReason: 'no-answer' });
   });
 
-  it('takes "accurate" on a cut diff only when the agent read that file', () => {
+  it('takes "accurate" on a cut diff only when the agent read that file', async () => {
     const taken = [concept('capabilities/pay', { files: [{ path: 'src/pay.ts', cut: true }] })];
     const answer = reply([{ slug: 'capabilities/pay', verdict: 'accurate' }]);
-    const unread = applyRecheckReply({ taken, reply: answer, sourceReads: new Set(['src/other.ts']), commit: HEAD })!;
+    const unread = (await applyRecheckReply({ taken, reply: answer, sourceReads: new Set(['src/other.ts']), commit: HEAD }))!;
     expect(unread.marks).toEqual([]);
     expect(unread.concepts[0]).toMatchObject({ outcome: 'left', leftReason: 'cut-unread', leftPath: 'src/pay.ts' });
-    const read = applyRecheckReply({ taken, reply: answer, sourceReads: new Set(['src/pay.ts']), commit: HEAD })!;
+    const read = (await applyRecheckReply({ taken, reply: answer, sourceReads: new Set(['src/pay.ts']), commit: HEAD }))!;
     expect(read.concepts[0]!.outcome).toBe('accurate');
   });
 
-  it('changes nothing when the reply cannot be read', () => {
-    expect(applyRecheckReply({ taken: [concept('capabilities/pay')], reply: 'Looks fine to me.', sourceReads: new Set(), commit: HEAD })).toBeNull();
+  it('changes nothing when the reply cannot be read', async () => {
+    expect(await applyRecheckReply({ taken: [concept('capabilities/pay')], reply: 'Looks fine to me.', sourceReads: new Set(), commit: HEAD })).toBeNull();
   });
 });

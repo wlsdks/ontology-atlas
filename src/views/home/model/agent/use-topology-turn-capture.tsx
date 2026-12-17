@@ -10,6 +10,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useTaskReviewBaseline } from "./use-task-review-baseline";
 
 const everyRequestItReceives = () => true;
+const NO_DOCS: readonly never[] = [];
 
 interface Options {
   investigationBasis?:ReturnType<typeof useAcpRuntimeController>['investigationBasis'];
@@ -43,6 +44,7 @@ export function useTopologyTurnCapture({ topologyVaultReadModel, investigationBa
     handle: vault.handle,
     vaultRoot: gitVaultPath,
     fileHandles: vault.fileHandles,
+    docs: vault.manifest?.docs ?? NO_DOCS,
     nodes: ontologyInsight?.nodes ?? [],
     projectSlug: meaningAnalysisContext.scope.projectSlug,
   });

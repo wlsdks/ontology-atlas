@@ -22,6 +22,8 @@ decides whether a write may happen at all.
 | Which key holds a relation, and when does a stored reference name a node? | `src/relation_keys.rs` |
 | What moves when a node is renamed, merged or changes kind? | `src/backlink_rewrite.rs` |
 | Is a file reserved for a person? | `src/reservation.rs` |
+| How does the app's editor save, and where does it differ from an agent's write? | `src/editor.rs` |
+| What slug does the app's editor give a title? | `src/editor_slug.rs` |
 | A file read for editing | `src/source_document.rs` |
 
 Rules this crate keeps:
@@ -35,3 +37,10 @@ Rules this crate keeps:
 - A file that is not UTF-8 is refused, never rewritten with replacement characters.
 - It reads only the files it is given a path to (the node written and, for a rename or a merge, the
   files that refer to it), and it names no tool.
+- The app's editor saves through `src/editor.rs`, which makes the same line edits and differs only
+  where an agent's write would refuse what a person may do or change a note's shape: a note with no
+  frontmatter stays plain, an unclosed block is text, a patch refused for unread text replaces the
+  lines the person saw, and a rename moves links as the app's reader resolves them, reporting a
+  referrer it cannot change. It does not read the `human_decides` reservation, which keeps agents
+  off a note, not its person. `tests/editor_saves.rs` holds the editor's old bytes and names each
+  declared difference.
