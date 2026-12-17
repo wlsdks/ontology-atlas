@@ -40,7 +40,7 @@ import {
   vaultMcpServers,
   vaultSelfReadSlot,
 } from "@/features/acp-session";
-import { appendWikiLog, buildCompileBrief, completedAcpReadEvent, deleteWikiFile, judgePageWrite, wikiNodeIndexOfDocs, writeWikiFile } from "@/features/library";
+import { appendWikiLog, buildCompileBrief, completedAcpReadEvent, deleteWikiFile, judgePageWrite, wikiPagePathOf, writeWikiFile, type PageWriteVerdict } from "@/features/library";
 import {
   TICK_MS,
   afterPass,
@@ -110,8 +110,6 @@ import { useGuardedAcpRuntime } from "./use-guarded-acp-runtime";
 interface PassData {
   sources: readonly VaultSourceFile[];
   docs: readonly VaultDoc[];
-  /** The concepts a page's `describes:` may name, built once per pass. */
-  concepts: ReturnType<typeof wikiNodeIndexOfDocs>;
   hashes: Map<string, string>;
   pageTexts: Map<string, string>;
   pages: PassPages;
@@ -131,12 +129,40 @@ const LEDGER_FILE = ".ontology-atlas/rounds-ledger.jsonl";
 const emptyPassData = (): PassData => ({
   sources: [],
   docs: [],
-  concepts: wikiNodeIndexOfDocs([]),
   hashes: new Map<string, string>(),
   pageTexts: new Map<string, string>(),
   pages: createPassPages([]),
   knownSources: new Set<string>(),
 });
+
+type ActivePass = { round: RoundRecord; claim: PassClaim; data: PassData; landings: ReturnType<typeof createLandings> };
+type PassRequest = ScopeRequest & { title?: string | null; toolCallId?: string | null };
+type PassDecision = string | { reject: string };
+
+/** The scope's decision on one request, with `page` the app's verdict on its page write. */
+function decideInPass(active: ActivePass, request: PassRequest, rootPath: string, page: PageWriteVerdict | null): PassDecision {
+  const verdict = judgeRoundScope({
+    request,
+    round: {
+      kind: active.round.kind,
+      onStale: active.round.onStale,
+      connectorName: active.round.connectorName,
+      connectorNames: servicePlaces(roundPlaces(active.round)).map((place) => place.connectorName),
+    },
+    vaultRoot: rootPath,
+    vaultServerName: VAULT_MCP_SERVER_NAME,
+    atlasToolMode,
+    judgeWrite: () => page,
+    node: (relative) => active.data.pages.node(relative),
+    unsafe: (relative) => active.data.pages.unsafe(relative),
+  });
+  if (verdict.decision !== "allow") return { reject: verdict.reason };
+  if (verdict.wrote?.text != null) {
+    active.data.pages.commit(verdict.wrote.path, verdict.wrote.text);
+    active.landings.expect(request.toolCallId, verdict.wrote.path);
+  } else if (verdict.wrote) active.data.knownSources.add(verdict.wrote.path);
+  return verdict.note;
+}
 
 function newId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
@@ -303,43 +329,26 @@ export function useRoundsRunner(): SchedulesRunnerValue {
 
   const agentReady = Boolean(runtimeId && rootPath && agentServer.launch);
 
-  const activeRef = useRef<{ round: RoundRecord; claim: PassClaim; data: PassData; landings: ReturnType<typeof createLandings> } | null>(null);
+  const activeRef = useRef<ActivePass | null>(null);
   const completionRef = useRef<((completion: AcpTurnCompletion) => void) | null>(null);
   const landingsRef = useRef<ReturnType<typeof createLandings> | null>(null);
 
-  const autoDecide = useCallback((request: ScopeRequest & { title?: string | null; toolCallId?: string | null }) => {
+  /** Page writes are judged one at a time, each against the pass's view its earlier writes left. */
+  const pageJudgementsRef = useRef<Promise<unknown>>(Promise.resolve());
+
+  const autoDecide = useCallback((request: PassRequest): PassDecision | Promise<PassDecision> => {
     const active = activeRef.current;
     if (!active || active.claim.stopped || !rootPath) return { reject: "no-round" };
-    const verdict = judgeRoundScope({
-      request,
-      round: {
-        kind: active.round.kind,
-        onStale: active.round.onStale,
-        connectorName: active.round.connectorName,
-        connectorNames: servicePlaces(roundPlaces(active.round)).map((place) => place.connectorName),
-      },
-      vaultRoot: rootPath,
-      vaultServerName: VAULT_MCP_SERVER_NAME,
-      atlasToolMode,
-      judgeWrite: (request) => {
-        const page = judgePageWrite({
-          request,
-          vaultRoot: rootPath,
-          currentText: (slug) => active.data.pages.current(`${slug}.md`),
-          knownSources: active.data.knownSources,
-          nodes: active.data.concepts,
-        });
-        return page && !active.data.pages.conflict(page.path) ? page : null;
-      },
-      node: (relative) => active.data.pages.node(relative),
-      unsafe: (relative) => active.data.pages.unsafe(relative),
+    const path = request.toolKind === "read" ? null : wikiPagePathOf(request.filePath, rootPath);
+    if (!path) return decideInPass(active, request, rootPath, null);
+    const decided = pageJudgementsRef.current.then(async (): Promise<PassDecision> => {
+      const held = { page: active.data.pages.current(path), sources: [...active.data.knownSources] };
+      const page = await judgePageWrite(rootPath, request, held);
+      if (activeRef.current !== active || active.claim.stopped) return { reject: "no-round" };
+      return decideInPass(active, request, rootPath, page && !active.data.pages.conflict(page.path) ? page : null);
     });
-    if (verdict.decision !== "allow") return { reject: verdict.reason };
-    if (verdict.wrote?.text != null) {
-      active.data.pages.commit(verdict.wrote.path, verdict.wrote.text);
-      active.landings.expect(request.toolCallId, verdict.wrote.path);
-    } else if (verdict.wrote) active.data.knownSources.add(verdict.wrote.path);
-    return verdict.note;
+    pageJudgementsRef.current = decided.catch(() => undefined);
+    return decided;
   }, [rootPath]);
 
   const onTurnStarted = useCallback((_turn: AcpTurnStart) => {
@@ -431,7 +440,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       pageTexts.set(slug, page.text);
       if (!isWikiFurnitureSlug(slug)) observePage(page.path);
     }
-    return { sources, docs, concepts: wikiNodeIndexOfDocs(docs), hashes, pageTexts, pages: createPassPages({ ...scan, complete: true, nodes }), knownSources: new Set(sources.map((source) => source.path)) };
+    return { sources, docs, hashes, pageTexts, pages: createPassPages({ ...scan, complete: true, nodes }), knownSources: new Set(sources.map((source) => source.path)) };
   }, [handle, manifestRef, rootPath]);
 
   /** Takes the one turn every pass waits for; the caller gives it back when its record is written. */

@@ -1,9 +1,202 @@
-//! The verdict on the text a tool would leave in a wiki page, by the rules `wiki-pages` judges an
-//! MCP write with. Registered ahead of the build; the command fails `not-built` until it is.
+//! `wiki_judge_page_write`: an agent's write to a wiki page judged on the text it would leave,
+//! before the permission card asks or the app allows it unasked. The page, the raw sources and the
+//! concepts are read from the granted folder at the request (`wiki_pages::judge_page_write` asks
+//! only for what the page needs); a library pass sends its own view of the page and sources instead.
+//! Documents are read through a `DocumentCache` kept per folder, so a repeat request looks at each
+//! file's stamp and reads only what changed. The TypeScript copy of these types is generated
+//! (`page_write_judgement/bindings_tests.rs`).
 
-const NOT_BUILT: &str = "not-built";
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-#[tauri::command(async)]
-pub(crate) fn wiki_judge_page_write() -> Result<(), String> {
-    Err(NOT_BUILT.to_string())
+use confined_files::VaultRoot;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+#[cfg(test)]
+use ts_rs::TS;
+use vault_document::{DocumentCache, LoadedVault};
+use wiki_pages::{
+    ConceptRecord, PageFolder, PageNow, PageWriteVerdict, ToolWrite, judge_page_write,
+    wiki_page_path_of,
+};
+
+use crate::canonical_root;
+
+/// Folders whose documents are kept between requests: the open one and the one before it.
+const KEPT_FOLDERS: usize = 2;
+
+/// What a permission request asks to write, and where.
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PageWriteRequest {
+    /// The open folder, absolute; it must be a granted vault.
+    pub root_path: String,
+    /// The file the tool writes, absolute.
+    pub file_path: Option<String>,
+    pub tool_kind: Option<String>,
+    /// The tool's input: `content`, or `old_string`, `new_string` and `replace_all`.
+    #[cfg_attr(test, ts(type = "Record<string, unknown>"))]
+    pub raw_input: Map<String, Value>,
+    /// A pass's own view of the folder, used instead of the disk; absent, the disk is read.
+    #[serde(default)]
+    #[cfg_attr(test, ts(optional))]
+    pub held: Option<HeldPageView>,
 }
+
+/// The page and the raw sources as a library pass knows them: what it read at its start with
+/// what it has allowed since, which may not have reached the disk yet.
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct HeldPageView {
+    /// The page's text, `null` for a page the pass does not hold.
+    pub page: Option<String>,
+    pub sources: Vec<String>,
+}
+
+/// Why a page write could not be judged. The command fails with the code alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum PageJudgementError {
+    /// The folder is not a vault the person granted.
+    VaultRootNotGranted,
+    /// The page is there and could not be read as text.
+    PageUnreadable,
+    /// The folder's documents could not be listed.
+    FolderUnreadable,
+}
+
+impl PageJudgementError {
+    fn code(self) -> &'static str {
+        match self {
+            Self::VaultRootNotGranted => "vault-root-not-granted",
+            Self::PageUnreadable => "page-unreadable",
+            Self::FolderUnreadable => "folder-unreadable",
+        }
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn wiki_judge_page_write(
+    request: PageWriteRequest,
+) -> Result<Option<PageWriteVerdict>, String> {
+    crate::blocking::run_blocking(move || judge(&request).map_err(|error| error.code().to_string()))
+        .await
+}
+
+/// The verdict, or `None` for a read, a file outside the wiki, or a write whose text cannot be known.
+pub(crate) fn judge(
+    request: &PageWriteRequest,
+) -> Result<Option<PageWriteVerdict>, PageJudgementError> {
+    if request.tool_kind.as_deref() == Some("read") {
+        return Ok(None);
+    }
+    let Some(path) = request
+        .file_path
+        .as_deref()
+        .and_then(|file| wiki_page_path_of(file, &request.root_path))
+    else {
+        return Ok(None);
+    };
+    let root =
+        canonical_root(&request.root_path).map_err(|_| PageJudgementError::VaultRootNotGranted)?;
+    let vault = VaultRoot::open(&root).map_err(|_| PageJudgementError::FolderUnreadable)?;
+    let write = tool_write(&request.raw_input);
+    let now = match &request.held {
+        Some(held) => PageNow::Held(held.page.clone()),
+        None => PageNow::InFolder,
+    };
+    let mut folder = DiskFolder {
+        vault: &vault,
+        root: &root,
+        held_sources: request.held.as_ref().map(|held| held.sources.as_slice()),
+    };
+    judge_page_write(path, &write, now, &mut folder)
+}
+
+/// A key whose value is not text is absent, and only `true` replaces every match.
+fn tool_write(input: &Map<String, Value>) -> ToolWrite<'_> {
+    let text = |key: &str| input.get(key).and_then(Value::as_str);
+    ToolWrite {
+        content: text("content"),
+        old_string: text("old_string"),
+        new_string: text("new_string"),
+        replace_all: input.get("replace_all") == Some(&Value::Bool(true)),
+    }
+}
+
+struct DiskFolder<'a> {
+    vault: &'a VaultRoot,
+    root: &'a Path,
+    held_sources: Option<&'a [String]>,
+}
+
+impl PageFolder for DiskFolder<'_> {
+    type Error = PageJudgementError;
+
+    fn page_text(&mut self, path: &str) -> Result<Option<String>, Self::Error> {
+        let slug = path.strip_suffix(".md").unwrap_or(path);
+        let file = self
+            .vault
+            .read_path(slug)
+            .map_err(|_| PageJudgementError::PageUnreadable)?;
+        match file.read_snapshot() {
+            Ok(Some(snapshot)) => String::from_utf8(snapshot.bytes)
+                .map(Some)
+                .map_err(|_| PageJudgementError::PageUnreadable),
+            Ok(None) => Ok(None),
+            Err(_) => Err(PageJudgementError::PageUnreadable),
+        }
+    }
+
+    fn source_paths(&mut self) -> Result<HashSet<String>, Self::Error> {
+        Ok(match self.held_sources {
+            Some(held) => held.iter().cloned().collect(),
+            None => self.vault.raw_source_paths().into_iter().collect(),
+        })
+    }
+
+    fn concepts(&mut self) -> Result<Vec<ConceptRecord>, Self::Error> {
+        let cache = kept_documents(self.root);
+        let (loaded, _unreadable) = LoadedVault::load_readable(self.vault, &cache)
+            .map_err(|_| PageJudgementError::FolderUnreadable)?;
+        Ok(loaded
+            .documents()
+            .iter()
+            .map(|document| ConceptRecord {
+                slug: document.slug().to_string(),
+                kind: document.frontmatter().text("kind").map(str::to_string),
+                alias: document.frontmatter().text("slug").map(str::to_string),
+            })
+            .collect())
+    }
+}
+
+/// Each kept folder with its documents, newest last.
+type KeptFolders = Mutex<Vec<(PathBuf, Arc<DocumentCache>)>>;
+
+/// The documents kept for `root`; the oldest folder is dropped past `KEPT_FOLDERS`.
+fn kept_documents(root: &Path) -> Arc<DocumentCache> {
+    static KEPT: OnceLock<KeptFolders> = OnceLock::new();
+    let mut kept = KEPT
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let cache = match kept.iter().position(|(held, _)| held == root) {
+        Some(at) => kept.remove(at).1,
+        None => Arc::new(DocumentCache::new()),
+    };
+    kept.push((root.to_path_buf(), Arc::clone(&cache)));
+    if kept.len() > KEPT_FOLDERS {
+        kept.remove(0);
+    }
+    cache
+}
+
+#[cfg(test)]
+mod bindings_tests;
+#[cfg(test)]
+mod tests;
