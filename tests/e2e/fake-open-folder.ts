@@ -165,7 +165,7 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
 
 /**
  * For a fake that answers the folder's file commands (`list_vault_directory`,
- * `read_vault_text_file`) but not the open: `open_vault_start` and `open_vault_resync` read the
+ * `read_vault_binary_file` or `read_vault_text_file`) but not the open: `open_vault_start` and `open_vault_resync` read the
  * folder through the fake's own answers and hand it to the app's Rust code. A change the fake's
  * `vault-changed` reports reopens the folder, since the page finds the folder's stamps moved.
  */
@@ -201,6 +201,13 @@ function wrapOpenAroundReads(): void {
       const files: Record<string, FakeFolderFile> = {};
       await Promise.all(
         (await walk(rootPath, "")).map(async (path) => {
+          // The binary read's shape: the modified time as a little-endian u64, then the file.
+          const stamped = await inner("read_vault_binary_file", { rootPath, relativePath: path }).catch(() => null);
+          if (stamped instanceof ArrayBuffer && stamped.byteLength >= 8) {
+            const mtimeMs = Number(new DataView(stamped).getBigUint64(0, true));
+            files[path] = { mtimeMs, content: [...new Uint8Array(stamped, 8)] };
+            return;
+          }
           const file = (await inner("read_vault_text_file", { rootPath, relativePath: path }).catch(() => null)) as
             | { text: string; lastModified?: number }
             | null;
