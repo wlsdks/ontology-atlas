@@ -207,7 +207,14 @@ fn numbers_are_per_window_and_a_late_one_is_refused() {
 /// A hex board's request over one project and nothing else.
 fn bare_hex_request(number: u32) -> Vec<u8> {
     let word = |value: u32| value.to_le_bytes();
-    let mut body = [&[View::Hex.tag()][..], &word(number), &word(1), &word(1), b"p"].concat();
+    let mut body = [
+        &[View::Hex.tag()][..],
+        &word(number),
+        &word(1),
+        &word(1),
+        b"p",
+    ]
+    .concat();
     body.extend([&word(1)[..], &word(0), &[0], &word(0)].concat());
     body.extend([&1.35_f64.to_le_bytes()[..], &[0]].concat());
     body
