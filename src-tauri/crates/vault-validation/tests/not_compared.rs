@@ -36,7 +36,11 @@ fn a_concept_that_cites_a_folder_which_changed_is_not_compared_and_keeps_its_oth
 
     let check = mapped.check();
 
-    assert_eq!((check.concepts, check.compared, check.not_dated), (3, 1, 2));
+    assert_eq!((check.concepts, check.compared), (3, 1));
+    assert_eq!(
+        check.left_out,
+        ["capabilities/changed", "capabilities/names"]
+    );
     assert_eq!(
         rows(&check.findings),
         [(MapCheckRule::NamesGoneFile, "capabilities/names")]
@@ -74,7 +78,8 @@ fn a_note_that_cannot_be_read_is_not_compared_nor_is_what_cites_code_through_it(
 
     let check = mapped.check();
 
-    assert_eq!((check.concepts, check.compared, check.not_dated), (3, 1, 2));
+    assert_eq!((check.concepts, check.compared), (3, 1));
+    assert_eq!(check.left_out, ["capabilities/book", "elements/ledger"]);
     assert_eq!(
         rows(&check.findings),
         [(MapCheckRule::CodeChanged, "capabilities/pay")]

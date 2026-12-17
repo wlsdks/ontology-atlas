@@ -64,8 +64,8 @@ pub struct MapCheck {
     /// Those whose document and every cited file were read and dated. One that cites a folder which
     /// changed after its document is not among them: which of its files matter is not said.
     pub compared: usize,
-    /// All the others, for whatever reason.
-    pub not_dated: usize,
+    /// The slug of each of the others, for whatever reason, sorted.
+    pub left_out: Vec<String>,
     /// Whether any concept cites code.
     pub has_code: bool,
     /// Every one, sorted.
@@ -360,7 +360,13 @@ pub fn check_map(
     from: Option<&CommitId>,
 ) -> Result<MapCheck, GitReadError> {
     let mut concepts = concepts_of(documents);
-    let count = concepts.len() + unreadable.len();
+    let mut left_out: Vec<String> = concepts
+        .iter()
+        .map(|concept| concept_id(concept).to_string())
+        .chain(unreadable.iter().cloned())
+        .collect();
+    left_out.sort_unstable();
+    let count = left_out.len();
     let has_code = concepts
         .iter()
         .any(|concept| !concept.evidence_paths.is_empty());
@@ -368,7 +374,7 @@ pub fn check_map(
         return Ok(MapCheck {
             concepts: count,
             compared: 0,
-            not_dated: count,
+            left_out,
             has_code,
             findings: Vec::new(),
         });
@@ -417,14 +423,14 @@ pub fn check_map(
         cited: &dated_cited,
     };
     let unchanged = cosmetic_pairs(history, &concepts, changes);
-    let mut compared = 0;
+    let mut compared: HashSet<&str> = HashSet::new();
     for concept in &concepts {
         let judged = judge_concept(concept, changes, unchanged.as_ref());
         // Its other findings stand: what the text names and what the area lists need no folder.
         let only_a_folder_changed =
             judged.verdict == Verdict::Unknown && judged.reason == Some("folder-only");
         if !only_a_folder_changed {
-            compared += 1;
+            compared.insert(concept_id(concept));
         }
         let finding = |rule, path: String, changed_at: Option<&str>| MapCheckFinding {
             rule,
@@ -462,10 +468,11 @@ pub fn check_map(
             || !cited_gone.contains(&(finding.concept_id.clone(), finding.path.clone()))
     });
     findings.sort_unstable();
+    left_out.retain(|slug| !compared.contains(slug.as_str()));
     Ok(MapCheck {
         concepts: count,
-        compared,
-        not_dated: count - compared,
+        compared: count - left_out.len(),
+        left_out,
         has_code,
         findings,
     })

@@ -144,6 +144,7 @@ fn a_check_writes_no_file_and_its_answer_holds_no_text_of_a_document() {
             "concepts": 1,
             "compared": 1,
             "notDated": 0,
+            "leftOut": [],
             "hasCode": true,
             "partlyListed": false,
             "findings": [
@@ -276,6 +277,7 @@ fn one_note_that_cannot_be_read_is_not_compared_and_a_folder_that_cannot_be_list
     chmod(project.vault().join("capabilities/shut.md"), 0o000);
     let run = project.run().unwrap();
     assert_eq!((run.concepts, run.compared, run.not_dated), (2, 1, 1));
+    assert_eq!(run.left_out, ["capabilities/shut"]);
     assert_eq!(run.findings.len(), 2);
 
     chmod(project.vault(), 0o311);
@@ -317,6 +319,9 @@ fn past_the_bound_the_count_is_true_and_the_rows_only_this_check_finds_come_firs
         date: None,
         days_behind: None,
     };
+    let left_out: Vec<String> = (0..=MAX_LEFT_OUT)
+        .map(|n| format!("elements/e{n:05}"))
+        .collect();
     let mut findings: Vec<MapCheckFinding> = (0..MAX_FINDINGS)
         .map(|n| finding(MapCheckRule::CodeChanged, n))
         .collect();
@@ -324,9 +329,9 @@ fn past_the_bound_the_count_is_true_and_the_rows_only_this_check_finds_come_firs
     findings.sort_unstable();
     let result = MapCheckResult::checked(
         MapCheck {
-            concepts: 6_000,
+            concepts: 11_001,
             compared: 6_000,
-            not_dated: 0,
+            left_out: left_out.clone(),
             has_code: true,
             findings,
         },
@@ -336,6 +341,8 @@ fn past_the_bound_the_count_is_true_and_the_rows_only_this_check_finds_come_firs
     assert_eq!(result.findings.len(), MAX_FINDINGS);
     assert_eq!(result.total_findings, MAX_FINDINGS + 1);
     assert_eq!(result.findings[0].rule, MapCheckRule::NamesGoneFile);
+    assert_eq!(result.not_dated, MAX_LEFT_OUT + 1);
+    assert_eq!(result.left_out, left_out[..MAX_LEFT_OUT]);
 }
 
 struct Reading(Option<Pressure>, Option<(f64, f64)>);
@@ -387,16 +394,35 @@ fn an_overdue_check_starts_under_load_but_not_under_memory_pressure_nor_as_the_a
 }
 
 #[test]
-fn a_folder_that_is_listed_only_in_part_says_so() {
+fn a_folder_too_deep_is_said_and_one_skipped_by_rule_is_not() {
     let project = Project::with_findings("partly-listed");
-    assert!(!project.run().unwrap().partly_listed);
-    std::fs::create_dir_all(project.vault().join("dist")).unwrap();
-    project.write("map/dist/built.md", "---\nkind: capability\n---\nBuilt.\n");
+    for folder in ["dist", "node_modules", ".hidden"] {
+        std::fs::create_dir_all(project.vault().join(folder)).unwrap();
+        project.write(
+            &format!("map/{folder}/note.md"),
+            "---\nkind: element\n---\n",
+        );
+    }
+    let whole = project.run().unwrap();
+    assert_eq!((whole.concepts, whole.partly_listed), (1, false));
+
+    let deep = "deep/".repeat(confined_files::VAULT_WALK_MAX_DEPTH + 1);
+    std::fs::create_dir_all(project.vault().join(deep)).unwrap();
     let partly = project.run().unwrap();
-    assert_eq!(
-        (partly.outcome, partly.concepts),
-        (Outcome::Checked, 1),
-        "the note in the build output folder is not read"
-    );
-    assert!(partly.partly_listed);
+    assert_eq!((partly.concepts, partly.partly_listed), (1, true));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_the_system_refuses_is_said() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let project = Project::with_findings("refused-folder");
+    let shut = project.vault().join("shut");
+    std::fs::create_dir_all(&shut).unwrap();
+    let chmod = |mode| std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(mode));
+    chmod(0o000).unwrap();
+    let partly = project.run();
+    chmod(0o755).unwrap();
+    assert!(partly.unwrap().partly_listed);
 }

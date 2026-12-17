@@ -52,7 +52,7 @@ fn the_commit_a_shallow_clone_ends_at_dates_nothing_so_nothing_is_called_compare
 
     let cut = whole.shallow_clone(1).check();
     assert_eq!(cut.findings, []);
-    assert_eq!((cut.concepts, cut.compared, cut.not_dated), (2, 0, 2));
+    assert_eq!((cut.concepts, cut.compared, cut.left_out.len()), (2, 0, 2));
 
     // Deep enough for every date: the clone answers as the whole history does.
     assert_eq!(rules(&whole.shallow_clone(5)), found);

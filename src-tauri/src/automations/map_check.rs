@@ -36,6 +36,8 @@ const GIT_FAILED: &str = "map-check-git-failed";
 const TIME_LIMIT: Duration = Duration::from_secs(5 * 60);
 /// Findings one answer carries; `total_findings` counts them all.
 const MAX_FINDINGS: usize = 5_000;
+/// Concepts one answer names as left out; `not_dated` counts them all.
+const MAX_LEFT_OUT: usize = 5_000;
 /// Git's refusal shown in a sentence: its first letters.
 const DETAIL_MAX_CHARS: usize = 400;
 
@@ -58,9 +60,12 @@ pub(crate) struct MapCheckResult {
     concepts: usize,
     compared: usize,
     not_dated: usize,
+    /// The concepts `not_dated` counts, the first [`MAX_LEFT_OUT`] by slug.
+    left_out: Vec<String>,
     has_code: bool,
-    /// Whether the folder holds notes this check was not given: past the walk's depth or number of
-    /// files, or in a build output folder.
+    /// Whether a folder was not read that a person may have meant to be: too deep, past the walk's
+    /// number of files, or refused by the system. One the walk skips by rule (build output,
+    /// dependencies, hidden) does not count.
     partly_listed: bool,
     findings: Vec<MapCheckFinding>,
     total_findings: usize,
@@ -78,6 +83,7 @@ impl MapCheckResult {
             concepts: 0,
             compared: 0,
             not_dated: 0,
+            left_out: Vec::new(),
             has_code: false,
             partly_listed: false,
             findings: Vec::new(),
@@ -91,12 +97,16 @@ impl MapCheckResult {
         let total_findings = check.findings.len();
         let mut findings = check.findings;
         findings.truncate(MAX_FINDINGS);
+        let not_dated = check.left_out.len();
+        let mut left_out = check.left_out;
+        left_out.truncate(MAX_LEFT_OUT);
         Self {
             outcome: Outcome::Checked,
             branch,
             concepts: check.concepts,
             compared: check.compared,
-            not_dated: check.not_dated,
+            not_dated,
+            left_out,
             has_code: check.has_code,
             partly_listed,
             findings,
@@ -285,7 +295,7 @@ fn repository_root(
     }
 }
 
-/// The check and whether part of the folder was not listed; `None` outside a repository. `branch`
+/// The check and whether a folder was missed; `None` outside a repository. `branch`
 /// takes the checked-out branch as soon as it is known, for a run that then ends early.
 fn check_repository(
     vault_dir: &Path,
@@ -318,7 +328,7 @@ fn check_repository(
     };
     let head = head_of(&repository, &placed.path)?;
     let check = check_map(loaded.documents(), &unreadable, &history, head.as_ref())?;
-    Ok(Some((check, !loaded.walk_notice().is_empty())))
+    Ok(Some((check, loaded.walk_notice().missed_a_folder())))
 }
 
 /// The commit the whole check reads from, `None` before the first one. `rev-parse` refuses alike
