@@ -307,6 +307,20 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     throw answered.error;
   };
 
+  /** A wiki page write judged by the app's Rust over the folder as it stands: Markdown outside `sources/` as text, every path under it a raw source. */
+  const judgePageWrite = async (args: JsonRecord) => {
+    const paths = [...files.keys()];
+    const isSource = (path: string) => path.startsWith('sources/');
+    const answered = await askServeProgram({
+      command: 'wiki_judge_page_write',
+      request: args.request,
+      files: Object.fromEntries(paths.filter((path) => path.endsWith('.md') && !isSource(path)).map((path) => [path, text(path)])),
+      sources: paths.filter(isSource),
+    });
+    if ('ok' in answered) return answered.ok;
+    throw answered.error;
+  };
+
   const carried = (path: string) => {
     const bytes = files.get(path);
     return bytes === undefined ? undefined : { mtimeMs: mtimes.get(path) ?? nextMtime, bytes };
@@ -454,6 +468,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       }
       case 'read_source_units': case 'read_source_passage': case 'read_source_outline':
         return answerSourceCommand(command, args);
+      case 'wiki_judge_page_write': return judgePageWrite(args);
       case 'create_vault_text_file': {
         const path = relative(args.relativePath);
         if (files.has(path)) return false;
