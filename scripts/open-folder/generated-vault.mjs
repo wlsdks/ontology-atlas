@@ -79,7 +79,8 @@ const LINKS = [
   (slug) => `[[${slug}\n]] [multi\nline](${slug}.md)`,
 ];
 const RELATION_KEYS = ['domains', 'capabilities', 'elements', 'contains', 'relates', 'describes', 'dependencies', 'depends_on', 'broader'];
-const DATES = ['2026-01-02', '2026-01-02T03:04:05Z', '2026-01-02T03:04:05.678+09:00', '2026-01', '2026', '"2026-02-30"', 'not a date', '2026-13-01', '1700000000000', '"2026-01-02 03:04"', '"Jan 2, 2026"', '-000001-01-01T00:00:00Z', '"2026/1/2"'];
+/** The spellings every JavaScript engine reads alike: what another text means is left to each. */
+const DATES = ['2026-01-02', '2026-01-02T03:04:05Z', '2026-01-02T03:04:05.678+09:00', '2026-01', '2026', 'not a date', '2026-13-01', '1700000000000', '"2026-01-02 03:04"', '-000001-01-01T00:00:00Z', '"2026/1/2"'];
 
 const textOr = (draws, share, line) => (draws.chance(share) ? [line()] : []);
 

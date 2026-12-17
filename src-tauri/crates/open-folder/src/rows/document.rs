@@ -59,6 +59,44 @@ pub struct DocumentRow {
     pub mtime: i64,
 }
 
+impl DocumentRow {
+    /// Whether only the time of the save tells the two apart.
+    pub(crate) fn says_the_same_as(&self, other: &Self) -> bool {
+        // Named one by one, so a new field is compared or fails to compile.
+        let Self {
+            slug,
+            path,
+            title,
+            description,
+            tags,
+            frontmatter,
+            diagnostics,
+            definition_preview,
+            definition_unread,
+            meaning_evidence_paths,
+            meaning_findings,
+            cites_read_lines,
+            not_mapped_areas,
+            links_out,
+            mtime: _,
+        } = self;
+        *slug == other.slug
+            && *path == other.path
+            && *title == other.title
+            && *description == other.description
+            && *tags == other.tags
+            && *frontmatter == other.frontmatter
+            && *diagnostics == other.diagnostics
+            && *definition_preview == other.definition_preview
+            && *definition_unread == other.definition_unread
+            && *meaning_evidence_paths == other.meaning_evidence_paths
+            && *meaning_findings == other.meaning_findings
+            && *cites_read_lines == other.cites_read_lines
+            && *not_mapped_areas == other.not_mapped_areas
+            && *links_out == other.links_out
+    }
+}
+
 /// How much of a repository a project records as not on the map yet: areas, and the abilities in
 /// them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

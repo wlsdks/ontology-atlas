@@ -3942,9 +3942,20 @@ dependencies = [
 name = "open-folder"
 version = "0.1.0"
 dependencies = [
+ "answer-format",
+ "confined-files",
+ "flate2",
+ "icu_normalizer",
  "indexmap 2.14.0",
+ "name-match",
+ "ontology-graph",
+ "project-source",
+ "rayon",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+ "thiserror 2.0.21",
  "ts-rs",
  "vault-document",
 ]

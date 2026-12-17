@@ -24,6 +24,9 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { edgeCaseFiles } from './edge-cases.mjs';
 import { createDraws, drawnNote, generatedNotes } from './generated-vault.mjs';
 
+// A date without a zone is local time to JavaScript; the answers must not depend on the machine.
+process.env.TZ = 'UTC';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const GOLDENS = path.join(ROOT, 'src-tauri/crates/open-folder/tests/goldens');
 const FIRST_MTIME = 1_750_000_000_000;
