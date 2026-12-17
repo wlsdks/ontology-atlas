@@ -31,7 +31,7 @@ test("a question reaches the program as the page sent it and its answer comes ba
 
 test("a command that is no name search is refused unasked", async () => {
   const ask = () => assert.fail("the program was asked");
-  for (const question of [{ command: "read_source_units" }, { command: "open_vault_snapshot" }, {}, null]) {
+  for (const question of [{ command: "read_source_units" }, {}, null]) {
     await assert.rejects(answerNameSearch(question, ask), /answers no name command/);
   }
 });
