@@ -7,6 +7,7 @@
 //! requests from the snapshot bytes the WebView sends.
 
 mod document_filter;
+mod document_rank;
 mod hangul;
 mod node_name;
 mod ontology_search;
@@ -17,6 +18,9 @@ mod text;
 pub mod wire;
 
 pub use document_filter::{DocumentIndex, SearchDocument};
+pub use document_rank::{
+    BodySnippet, DocumentBody, DocumentMatch, Mark, body_snippet, strip_frontmatter_block,
+};
 pub use hangul::{
     HangulMatchRange, chosung_key, contains_hangul, find_hangul_match, is_chosung_query, to_chosung,
 };

@@ -26,6 +26,8 @@ fn graph() -> GraphSnapshot {
             "notes/ledger.md".into(),
         ],
         document_names: vec![vec!["Order flow".into()], vec!["Ledger".into()]],
+        document_summaries: vec!["Takes the order".into(), String::new()],
+        document_tags: vec![vec!["billing".into()], Vec::new()],
         projects: vec![
             SearchProject {
                 slug: "shop".into(),

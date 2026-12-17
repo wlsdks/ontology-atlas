@@ -105,6 +105,12 @@ impl PreparedSnapshot {
                 .get(position)
                 .cloned()
                 .unwrap_or_default(),
+            summary: text_at(&snapshot.document_summaries, position),
+            tags: snapshot
+                .document_tags
+                .get(position)
+                .cloned()
+                .unwrap_or_default(),
         });
         Self {
             concepts: OntologyIndex::new(concepts),

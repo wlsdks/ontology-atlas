@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use crate::Stopped;
+use crate::document_rank::RankedFields;
 use crate::node_name::{NameQuery, NodeNames};
 use crate::ontology_search::NODES_PER_CANCELLATION_CHECK;
 use crate::splice::{Splice, spliced};
@@ -17,6 +18,9 @@ pub struct SearchDocument {
     pub path: String,
     /// The title first, then every `display_<locale>` value in the order the document lists them.
     pub names: Vec<String>,
+    /// The description, else the definition's first sentence, else empty; the palette ranks it.
+    pub summary: String,
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -24,6 +28,7 @@ struct IndexedDocument {
     names: NodeNames,
     slug: String,
     path: String,
+    ranked: RankedFields,
 }
 
 /// The documents with every name, slug and path normalised once.
@@ -38,6 +43,7 @@ fn prepared(document: SearchDocument) -> Arc<IndexedDocument> {
         .split_first()
         .map_or(("", &[][..]), |(title, others)| (title.as_str(), others));
     Arc::new(IndexedDocument {
+        ranked: RankedFields::of(&document),
         names: NodeNames::new(title, None, others.iter().map(String::as_str)),
         slug: normalize_for_match(&document.slug),
         path: normalize_for_match(&document.path),
@@ -65,6 +71,11 @@ impl DocumentIndex {
     /// Each document's title as written, trimmed; `None` for one without.
     pub(crate) fn titles(&self) -> impl Iterator<Item = Option<&str>> {
         self.documents.iter().map(|document| document.names.title())
+    }
+
+    /// What the palette ranks of each document, in list order.
+    pub(crate) fn ranked_fields(&self) -> impl Iterator<Item = &RankedFields> {
+        self.documents.iter().map(|document| &document.ranked)
     }
 
     pub fn len(&self) -> usize {
@@ -110,6 +121,7 @@ mod tests {
             slug: slug.into(),
             path: format!("{slug}.md"),
             names: names.iter().map(|name| name.to_string()).collect(),
+            ..SearchDocument::default()
         }
     }
 

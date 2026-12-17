@@ -3399,6 +3399,7 @@ name = "name-match"
 version = "0.1.0"
 dependencies = [
  "answer-format",
+ "flate2",
  "icu_normalizer",
  "icu_properties",
  "memchr",

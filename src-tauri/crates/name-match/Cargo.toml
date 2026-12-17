@@ -24,8 +24,11 @@ icu_properties = { version = "=2.4.0", default-features = false, features = ["co
 memchr = "2"
 
 [dev-dependencies]
+# The recorded TypeScript answers are gzipped JSON; MIT OR Apache-2.0, already in the lock.
+flate2 = "1"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1.0.157"
+# `float_roundtrip` reads each recorded score back to the exact double TypeScript printed.
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 
 [lints]
 workspace = true

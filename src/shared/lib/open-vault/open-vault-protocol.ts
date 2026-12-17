@@ -69,12 +69,16 @@ nodeProjects: Array<Array<number>>, projectIds: Array<string>, documentKinds: Ar
 /**
  * The title first, then every `display_<locale>` value.
  */
-documentNames: Array<Array<string>>, projects: Array<ProjectCard>, };
+documentNames: Array<Array<string>>,
+/**
+ * The description, else the definition's first sentence, else empty.
+ */
+documentSummaries: Array<string>, documentTags: Array<Array<string>>, projects: Array<ProjectCard>, };
 
-export const SNAPSHOT_FORMAT_VERSION = 3;
+export const SNAPSHOT_FORMAT_VERSION = 4;
 
 /** The first byte of a change, which no whole snapshot starts with. */
-export const SNAPSHOT_CHANGE_VERSION = 131;
+export const SNAPSHOT_CHANGE_VERSION = 132;
 
 export const SNAPSHOT_BYTES_MAX = 33554432;
 
