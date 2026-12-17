@@ -22,7 +22,7 @@ const heldByManifest = new WeakMap<VaultManifest, HeldFolderState>();
 
 /**
  * The held folder a manifest was made from, so a screen reads its concepts, relations and projects
- * beside it; `null` for a manifest no open made (the bundled example).
+ * beside it; `null` for a manifest no open made (a test's or a fixture's).
  */
 export function heldFolderOf(manifest: VaultManifest | null | undefined): HeldFolderState | null {
   return manifest ? heldByManifest.get(manifest) ?? null : null;
@@ -79,6 +79,8 @@ export class HeldOpen {
   private readonly memory = createMirrorMemory();
   private readonly handles = new Map<string, FileSystemFileHandle>();
   private latest: HeldFolderState | null = null;
+  /** The first read's state, made from its whole rows before `ready` named them. */
+  private made: HeldFolderState | null = null;
   private waiting: Array<() => void> = [];
   /**
    * What the open's channel calls. The channel outlives a closed open until Rust drops its end, so it
@@ -94,8 +96,13 @@ export class HeldOpen {
       {
         progress: (progress) => listener.progress(progress),
         arriving: (lists) => listener.arriving(this.stateOf(lists, null)),
+        whole: (lists) => {
+          this.made = this.stateOf(lists, null);
+        },
         settled: (lists, identity) => {
-          const held = this.stateOf(lists, identity);
+          const made = this.made;
+          this.made = null;
+          const held = made?.lists === lists ? this.named(made, identity) : this.stateOf(lists, identity);
           this.latest = held;
           listener.settled(held);
           const waiting = this.waiting;
@@ -136,6 +143,7 @@ export class HeldOpen {
 
   close(): void {
     this.relay.to = null;
+    this.made = null;
     this.stream.close();
     const waiting = this.waiting;
     this.waiting = [];
@@ -159,6 +167,13 @@ export class HeldOpen {
       if (handle) map.set(keyOf(item), handle);
     }
     return map;
+  }
+
+  /** `held`, made before Rust named its revision, under `identity`. */
+  private named(held: HeldFolderState, identity: OpenVaultIdentity): HeldFolderState {
+    const named = { ...held, identity };
+    heldByManifest.set(named.manifest, named);
+    return named;
   }
 
   private stateOf(lists: HeldLists, identity: OpenVaultIdentity | null): HeldFolderState {

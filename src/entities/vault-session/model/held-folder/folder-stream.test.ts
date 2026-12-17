@@ -22,6 +22,7 @@ const ready = (revision: number): FolderMessage => ({ openId: OPEN, revision, ty
 function stream() {
   const settled: Array<{ slugs: string[]; revision: number }> = [];
   const arriving: string[][] = [];
+  const whole: string[][] = [];
   const resync = vi.fn();
   const failed = vi.fn();
   const slugsOf = (lists: HeldLists) => lists.documents.map((row) => row.slug);
@@ -29,12 +30,13 @@ function stream() {
     {
       progress: () => undefined,
       arriving: (lists) => arriving.push(slugsOf(lists)),
+      whole: (lists) => whole.push(slugsOf(lists)),
       settled: (lists, identity) => settled.push({ slugs: slugsOf(lists), revision: identity.revision }),
       failed,
     },
     resync,
   );
-  return { folder, settled, arriving, resync, failed };
+  return { folder, settled, arriving, whole, resync, failed };
 }
 
 /** A stream holding `a` and `b` at revision 1. */
@@ -57,7 +59,7 @@ describe('following one open folder', () => {
   });
 
   it('settles a folder whose rows all come after every note was read, without showing it as arriving', () => {
-    const { folder, arriving, settled } = stream();
+    const { folder, arriving, whole, settled } = stream();
     const progress = (read: number): FolderMessage => ({ openId: OPEN, revision: 1, type: 'progress', read, total: 2 });
     folder.take(progress(0));
     folder.take(progress(2));
@@ -65,6 +67,7 @@ describe('following one open folder', () => {
     folder.take(ready(1));
 
     expect(arriving).toEqual([]);
+    expect(whole).toEqual([['a', 'b']]);
     expect(settled).toEqual([{ slugs: ['a', 'b'], revision: 1 }]);
   });
 

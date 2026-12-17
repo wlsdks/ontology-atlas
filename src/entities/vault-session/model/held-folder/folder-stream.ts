@@ -15,6 +15,11 @@ export interface FolderStreamListener {
    * it as arriving first would build the screen twice.
    */
   arriving(lists: HeldLists): void;
+  /**
+   * The rows of a first read once whole, before Rust names them `ready`: the time to make what
+   * `settled` will show while Rust readies the folder's names. Optional.
+   */
+  whole?(lists: HeldLists): void;
   /** The folder at `identity`, whole: after a read, a change, or a folder sent again. */
   settled(lists: HeldLists, identity: OpenVaultIdentity): void;
   failed(error: FolderFailure): void;
@@ -91,9 +96,12 @@ export class FolderStream {
         if (!whole) return;
         this.building = appliedParts(this.building, whole);
         this.revision = message.revision;
-        if (this.phase === 'reading' && (!this.readAll || this.arrived)) {
+        if (this.phase !== 'reading') return;
+        if (!this.readAll || this.arrived) {
           this.arrived = true;
           this.listener.arriving(this.building);
+        } else {
+          this.listener.whole?.(this.building);
         }
         return;
       }
