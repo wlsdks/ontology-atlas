@@ -171,8 +171,8 @@ export function useVaultDocWrites(
    * The folder's path when the app's Rust reads and writes its notes; `null` for a folder the page
    * holds itself, which keeps the in-page writer.
    */
-  const nativeRootOf = useCallback((handle: FileSystemDirectoryHandle): string | null => {
-    const rootPath = getTauriVaultRootPath(handle);
+  const nativeRootOf = useCallback((handle: FileSystemDirectoryHandle | null): string | null => {
+    const rootPath = handle ? getTauriVaultRootPath(handle) : undefined;
     return rootPath && getTauriInvoke() ? rootPath : null;
   }, []);
   /** Runs a vault-edit command, marking every note it wrote as the app's own save. */
