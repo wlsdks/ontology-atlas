@@ -35,7 +35,7 @@ export function ChatAgentList({
     <nav
       aria-label={t('chat.listLabel')}
       data-testid="agents-chat-list"
-      className="flex min-h-0 min-w-0 flex-col border-[color:var(--color-border-soft)] lg:border-r"
+      className="flex min-h-0 min-w-0 flex-col border-[color:var(--color-border-soft)] border-r"
     >
       <div className="px-3 pt-3 pb-2">
         <Input

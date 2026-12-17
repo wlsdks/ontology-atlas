@@ -299,7 +299,6 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               size: 'sm',
               tone: 'accent',
               hoverInk: 'strong',
-              className: 'atlas-touch-floor atlas-touch-floor-wide',
             })}
           >
             {t('notice.openPage')}
@@ -313,7 +312,6 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               size: 'sm',
               tone: 'muted',
               hoverInk: 'strong',
-              className: 'atlas-touch-floor atlas-touch-floor-wide',
             })}
           >
             {t('notice.askNext')}

@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { installDesktopRailRuntime, listDesktopFiles } from '../desktop-rail-arrival-harness';
 
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 const concept = (path: string, kind: string, slug: string, title: string, extra: string[] = []) => [
   path,
   ['---', `kind: ${kind}`, `slug: ${slug}`, `title: ${title}`, ...extra, '---', '', `# ${title}`, '', `${title}.`, ''].join('\n'),

@@ -233,7 +233,7 @@ function VaultOpeningPane({ words, reserveRail }: { words: VaultOpeningWords; re
         <div
           aria-hidden
           data-testid="vault-opening-rail-reserve"
-          className="hidden w-[var(--app-nav-rail-width)] shrink-0 flex-col bg-[color:var(--color-canvas)] lg:flex"
+          className="w-[var(--app-nav-rail-width)] shrink-0 flex-col bg-[color:var(--color-canvas)] flex"
         >
           <div className="h-[var(--app-title-bar-height)] shrink-0 border-b border-[color:var(--color-divider)]" />
           <div className="flex-1 border-r border-[color:var(--color-border-soft)]" />

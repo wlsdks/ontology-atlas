@@ -34,9 +34,8 @@ routes: []
   `AppShell` supplies the app-wide settings trigger by default; a page can
   override the slot for a surface-specific control.
 - Active-item detection: shared `resolveActiveNavDestination`
-  (`src/shared/lib/navigation/nav-destination.ts`) — `BottomTabBar` uses the same semantic
-  resolver, so a route has one destination even when mobile intentionally
-  omits its button.
+  (`src/shared/lib/navigation/nav-destination.ts`), so a route has one
+  destination.
 
 The rail draws only the destinations the folder earns (`railDestinationsForVaultShape`):
 a wiki without a map shows Library, then after a gap Git, Agents and Automations (the Library holds

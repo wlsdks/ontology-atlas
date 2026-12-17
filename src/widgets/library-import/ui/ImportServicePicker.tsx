@@ -23,12 +23,12 @@ export function ImportServicePicker({
       </p>
       <ul
         data-testid={`${testIdPrefix}-services`}
-        className="mt-3 grid auto-rows-fr grid-cols-1 gap-2 sm:grid-cols-2"
+        className="mt-3 grid auto-rows-fr gap-2 grid-cols-2"
       >
         {IMPORT_SERVICES.map((candidate, index) => (
           <li
             key={candidate.id}
-            className={cn('min-w-0', index === IMPORT_SERVICES.length - 1 && index % 2 === 0 && 'sm:col-span-2')}
+            className={cn('min-w-0', index === IMPORT_SERVICES.length - 1 && index % 2 === 0 && 'col-span-2')}
           >
             <button
               ref={(node) => registerServiceButton(candidate.id, node)}

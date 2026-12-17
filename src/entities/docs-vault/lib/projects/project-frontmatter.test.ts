@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildProjectMarkdown,
   buildStarterDisplaySync,
   isStarterProjectDescription,
+  projectStartKeys,
   projectToFrontmatter,
 } from './project-frontmatter';
 
@@ -108,67 +108,9 @@ describe('projectToFrontmatter', () => {
   });
 });
 
-describe('buildProjectMarkdown', () => {
-  it('mints a distinct lowercase UUIDv4 uid per project', () => {
-    const input = {
-      slug: 'iam',
-      name: 'IAM',
-      category: 'platform',
-      status: 'active',
-      description: '인증 서비스',
-    };
-    const first = buildProjectMarkdown(input);
-    const second = buildProjectMarkdown(input);
-    const uidPattern = /^uid: ([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/m;
-
-    expect(first).toMatch(uidPattern);
-    expect(second).toMatch(uidPattern);
-    expect(first.match(uidPattern)?.[1]).not.toBe(second.match(uidPattern)?.[1]);
-  });
-
-  it('writes frontmatter and a default body', () => {
-    const md = buildProjectMarkdown({
-      slug: 'iam',
-      name: 'IAM',
-      category: 'platform',
-      status: 'active',
-      description: '인증 서비스',
-    });
-    expect(md.startsWith('---\n')).toBe(true);
-    expect(md).toContain('kind: project');
-    expect(md).toContain('name: IAM');
-    expect(md).toContain('slug: iam');
-    expect(md).toContain('category: platform');
-    expect(md).toContain('# IAM');
-  });
-
-  it('uses a supplied body', () => {
-    const md = buildProjectMarkdown(
-      {
-        slug: 'iam',
-        name: 'IAM',
-        category: 'platform',
-        status: 'active',
-        description: '',
-      },
-      { body: '# 커스텀 헤더\n\n본문' },
-    );
-    expect(md).toContain('# 커스텀 헤더');
-    expect(md).toContain('본문');
-    expect(md).not.toContain('description: ');
-  });
-
-  it('serializes array fields inline', () => {
-    const md = buildProjectMarkdown({
-      slug: 'iam',
-      name: 'IAM',
-      category: 'platform',
-      status: 'active',
-      description: '',
-      tags: ['auth', 'hub'],
-      dependencies: ['user', 'session'],
-    });
-    expect(md).toContain('tags: [auth, hub]');
-    expect(md).toContain('dependencies: [user, session]');
+describe('projectStartKeys', () => {
+  it('starts a project with the form keys and no name beside its title', () => {
+    const keys = projectStartKeys({ slug: 'store', name: 'Shop front', owner: 'Mina', tags: ['retail'] });
+    expect(keys).toEqual({ slug: 'store', owner: 'Mina', tags: ['retail'] });
   });
 });

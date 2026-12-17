@@ -6,7 +6,6 @@ import { buildProjectRuntimeDetailUrl, topologyProjectNodeAddress, type Project 
 import { ProjectQuickEditPanel } from "./ProjectQuickEditPanel";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { Button, Dialog, DialogBody, DialogFooter, buttonVariants, useToast } from "@/shared/ui";
-import { cn } from "@/shared/lib/cn";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { ProjectMoreMenu, type ProjectMenuItem } from "./ProjectMoreMenu";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
@@ -111,7 +110,7 @@ export function ProjectActions({
       <Link
         {...topologyProjectNodeAddress(project.slug)}
         data-testid="project-detail-topology-link"
-        className={cn(buttonVariants({ variant: "primary", size: "sm" }), "atlas-touch-floor")}
+        className={buttonVariants({ variant: "primary", size: "sm" })}
       >
         {t("topBarTopologyView")}
       </Link>
@@ -121,7 +120,6 @@ export function ProjectActions({
         size="sm"
         onClick={() => void handoffCopy.copy(handoffSnippet)}
         data-testid="project-detail-handoff-copy"
-        className="atlas-touch-floor"
       >
         <StableLabel current={handoffLabel} options={[t("handoffCopyLabel"), t("handoffCopiedLabel"), t("handoffCopyErrorLabel")]} />
       </Button>
@@ -151,7 +149,7 @@ export function ProjectActions({
         text={handoffSnippet}
         closeLabel={t("previewClose")}
         action={
-          <Button type="button" variant="primary" size="sm" onClick={() => void handoffCopy.copy(handoffSnippet)} className="atlas-touch-floor">
+          <Button type="button" variant="primary" size="sm" onClick={() => void handoffCopy.copy(handoffSnippet)}>
             <StableLabel current={handoffLabel} options={[t("handoffCopyLabel"), t("handoffCopiedLabel"), t("handoffCopyErrorLabel")]} />
           </Button>
         }
@@ -175,7 +173,6 @@ export function ProjectActions({
                 setDialog(null);
                 brief.startAgent?.(brief.prompt);
               }}
-              className="atlas-touch-floor"
             >
               {t("briefAskOpen")}
             </Button>
@@ -186,7 +183,6 @@ export function ProjectActions({
               size="sm"
               data-testid="project-detail-brief-ask-copy"
               onClick={() => void briefCopy.copy(brief.prompt)}
-              className="atlas-touch-floor"
             >
               <StableLabel current={briefLabel} options={[t("briefAskCopy"), t("briefAskCopied"), t("briefAskCopyError")]} />
             </Button>
@@ -256,7 +252,7 @@ function PreviewDialog({
         </pre>
       </DialogBody>
       <DialogFooter>
-        <Button type="button" variant="outline" size="sm" onClick={onClose} className="atlas-touch-floor">
+        <Button type="button" variant="outline" size="sm" onClick={onClose}>
           {closeLabel}
         </Button>
         {action}

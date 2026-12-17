@@ -157,7 +157,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   const broken = state === "malformed" || state === "unavailable";
   const stageCopy = state === "no-vault"
     ? { body: t("openFolderDescription"),
-      action: <OpenVaultCta testId="automations-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" /> }
+      action: <OpenVaultCta testId="automations-open-vault" /> }
     : { body: lane === "ontology" ? t("stageBody") : t(`${lane}.facts.runs.body`),
       action: <Button size="lg" data-testid="automations-stage-new" disabled={lanePending} onClick={add}>
         <Plus size={ICON_SIZE.lg} aria-hidden />{t("builder.new")}</Button> };
@@ -173,10 +173,10 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
             { key: "documents", label: t("tabs.documents"), testId: "automations-tab-documents" },
           ]} />}
         actions={ready && !building ? <Button ref={newButtonRef} size="sm" variant="outline" onClick={add} disabled={lanePending}
-          data-testid="automations-new" className="atlas-touch-floor atlas-touch-floor-wide">
+          data-testid="automations-new">
           <Plus size={ICON_SIZE.sm} aria-hidden />{t("builder.new")}
         </Button> : null} />
-      <div className={cn(PAGE_FRAME_FORM, "relative", (staged || loading) && !building ? PAGE_STAGE_FILL : "flex flex-1 flex-col pt-8 md:pt-10 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:pb-[var(--page-bottom-breath)]")}>
+      <div className={cn(PAGE_FRAME_FORM, "relative", (staged || loading) && !building ? PAGE_STAGE_FILL : "flex flex-1 flex-col md:pt-10 pb-[var(--page-bottom-breath)]")}>
         {building && runner ? (
           <section id={`automations-tabpanel-${lane}`} role="tabpanel" aria-labelledby={`automations-tab-${lane}`} className="motion-swap-in flex min-w-0 flex-1 flex-col">
             <AutomationBuilder key={builder.key} lane={lane} round={builder.round} startsOn={builder.startsOn}
@@ -220,7 +220,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                   art={() => <div className="flex justify-center"><BrandPortrait expression="curious" /></div>}
                   title={<span className="block text-balance">{t(`${state}Title`)}</span>}
                   body={<span className="break-words">{t(`${state}Description`)}</span>}
-                  action={<Button variant="outline" size="lg" onClick={() => void runner?.refresh()} className="atlas-touch-floor atlas-touch-floor-wide">{t("retry")}</Button>} />
+                  action={<Button variant="outline" size="lg" onClick={() => void runner?.refresh()}>{t("retry")}</Button>} />
               </section>
             ) : null}
             {!staged && runner ? (

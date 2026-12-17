@@ -31,7 +31,7 @@ import { readAskBeforeEveryWrite, useAskBeforeEveryWrite } from '@/shared/lib/pr
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { nativeOrganizationJudgeWrite } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
-import type { TaskBaselineCaptureResult } from './task-baseline';
+import type { TaskBaselineCaptureResult } from './tauri-task-baseline';
 import { appendEvent, nextEventId, type AcpEvent, type AcpSessionStatus } from './conversation/acp-events';
 import {
   askPermission,

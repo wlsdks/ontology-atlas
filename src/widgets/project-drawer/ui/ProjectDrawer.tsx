@@ -82,7 +82,7 @@ export function ProjectDrawer({
           onDragEnd={(_, panInfo) => {
             if (shouldDismissOnDrag(panInfo.offset.y, panInfo.velocity.y)) onClose();
           }}
-          className="fixed inset-x-0 bottom-0 top-[38%] z-30 flex w-full flex-col overflow-y-auto overscroll-y-contain rounded-t-sheet border-t border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-3)] lg:inset-y-0 lg:right-0 lg:left-auto lg:top-0 lg:max-w-md lg:rounded-none lg:border-t-0 lg:border-l"
+          className="fixed z-30 flex w-full flex-col overflow-y-auto overscroll-y-contain border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-3)] inset-y-0 right-0 max-w-md border-l"
         >
           <ProjectDrawerHeader
             project={project}
@@ -101,7 +101,7 @@ export function ProjectDrawer({
               animate={{ opacity: 1, x: 0, y: 0 }}
               exit={{ opacity: 0, x: -14, y: -4, transition: EXIT_TRANSITION }}
               transition={MOTION.base}
-              className="flex-1 px-4 py-4 md:px-6 md:py-6"
+              className="flex-1 px-6 py-6"
             >
               <ProjectOverviewCard
                 project={project}
@@ -133,7 +133,7 @@ export function ProjectDrawer({
                 />
               </div> : null}
 
-              <footer className="mt-6 border-t border-[color:var(--color-overlay-2)] pt-4 md:mt-8">
+              <footer className="border-t border-[color:var(--color-overlay-2)] pt-4 mt-8">
                 <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-10)] text-[color:var(--color-text-quaternary)]">
                   {t.rich("footerUpdated", {
                     slug: project.slug,

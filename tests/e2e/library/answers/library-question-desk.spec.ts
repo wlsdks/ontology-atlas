@@ -39,7 +39,7 @@ async function openWiki(page: Page) {
   await expect(page.getByTestId('question-desk-input')).toBeVisible();
 }
 
-test('one saved answer makes the header door Open saved answer with the question as its tooltip, also inside the More list at 200 percent text on a narrow screen', async ({ page }) => {
+test('one saved answer makes the header door Open saved answer with the question as its tooltip', async ({ page }) => {
   const title = 'Which original explains refund approval, inventory restoration timing, exceptions, and the next batch conditions?';
   await installLibraryWorkHarness(page, { files: {
     'project.md': project,
@@ -57,20 +57,7 @@ test('one saved answer makes the header door Open saved answer with the question
   await expect(page.getByTestId('library-question-desk').getByTestId('library-questions-open')).toHaveCount(0);
   await expect(page.getByTestId('question-desk-saved')).toContainText(title);
   await expect(page.getByTestId('question-desk-originals')).toHaveCount(0);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
-  // The hovered door is hidden below `lg`, so its hint closes rather than sitting over the bar.
-  await expect(page.getByRole('tooltip')).toHaveCount(0);
-  // Below `lg` the doors fold into More, where the entry says the same and stays inside the screen.
-  await page.getByTestId('library-home-overflow').click();
-  const question = page.getByTestId('library-questions-open-overflow');
-  await expect(question).toHaveText('Open saved answer');
-  await expect(question).toHaveAttribute('title', title);
-  await expect.poll(() => question.evaluate((element) => {
-    const button = element.getBoundingClientRect();
-    return Math.max(-button.left, button.right - window.innerWidth);
-  })).toBeLessThanOrEqual(1);
-  await question.click();
+  await door.click();
   await expect(page.getByTestId('retained-answer-context')).toBeVisible();
 });
 
@@ -161,15 +148,8 @@ test('Wiki question desk finds contradictory leads and keeps the no-key source p
   await expect(page.getByTestId('question-desk-summarize')).toBeDisabled();
   await page.setViewportSize({ width: 1040, height: 720 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.getByTestId('question-desk-input')).toBeVisible();
-  await expect(page.getByTestId('library-index')).toBeHidden();
   await expect(results.getByRole('button', { name: 'Refund approval immediately restores stock.' })).toBeVisible();
-  await page.getByTestId('question-desk-browse').click();
-  await expect(page.getByTestId('library-index')).toBeVisible();
-  await page.getByTestId('question-desk-back').click();
-  await expect(page.getByTestId('library-question-desk')).toBeVisible();
   await page.setViewportSize({ width: 1512, height: 901 });
   await stale.getByRole('button', { name: 'refund-handling.md · line 2' }).click();
   await expect(page.getByTestId('library-source-passage')).toHaveAttribute('data-state', 'resolved');

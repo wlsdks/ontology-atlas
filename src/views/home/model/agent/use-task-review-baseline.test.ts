@@ -16,7 +16,7 @@ function store(rows: () => ProjectSourceBinding[]): ProjectSourceStore {
   return { list: vi.fn(async () => ({ status: 'ok' as const, bindings: rows() })), read: vi.fn() };
 }
 function state(overrides: Record<string, unknown> = {}) {
-  return { handle: vault, vaultRoot: '/vault', fileHandles: new Map([['capabilities/pay', file]]), nodes: [node('capabilities/pay'), node('wiki/note', 'document')], projectSlug: 'shop', ...overrides };
+  return { handle: vault, vaultRoot: '/vault', fileHandles: new Map([['capabilities/pay', file]]), docs: [{ slug: 'capabilities/pay', path: 'capabilities/pay.md' }], nodes: [node('capabilities/pay'), node('wiki/note', 'document')], projectSlug: 'shop', ...overrides };
 }
 
 describe('captureTaskReviewBaseline', () => {
@@ -27,8 +27,13 @@ describe('captureTaskReviewBaseline', () => {
       createSourceStore: () => store(() => [binding()]),
       inspectSource: async () => ({ rootPath: '/repo', sourceId: 'source-1', kind: 'git', revision: 'abc', fingerprint: 'tree:x', dirty: false, truncated: false, files: ['src/a.ts'] }),
     });
-    expect(request?.slugs).toEqual(['capabilities/pay']);
-    expect(request?.fileHandles).not.toBe(captured.fileHandles);
+    expect(request).toMatchObject({ rootPath: '/vault', documents: [{ slug: 'capabilities/pay', path: 'capabilities/pay.md' }] });
+  });
+
+  it('asks for a node with no listed file by slug alone', async () => {
+    const captured = state({ fileHandles: new Map() }); let request: TaskBaselineCaptureRequest | undefined;
+    await captureTaskReviewBaseline(captured, () => captured, { capture: async (next) => { request = next; return available(); } });
+    expect(request?.documents).toEqual([{ slug: 'capabilities/pay', path: null }]);
   });
 
   it.each([

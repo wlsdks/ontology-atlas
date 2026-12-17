@@ -37,12 +37,11 @@ export { deriveSourceProgress } from './lib/library/source-progress';
 export type { SourceProgress, SourceProgressPoint } from './lib/library/source-progress';
 export { sourceFolderOf } from './lib/library/source-folder';
 export {
-  buildProjectMarkdown,
+  projectStartKeys,
   projectToFrontmatter,
   buildStarterDisplaySync,
   isStarterProjectDescription,
 } from './lib/projects/project-frontmatter';
-export { buildNewNodeDoc } from './lib/authoring/build-vault-markdown';
 export {
   deriveArrivedOntology,
   deriveOntologyFromVault,
@@ -60,20 +59,7 @@ export type {
 } from './lib/derive-ontology-from-vault';
 export { findRelatedDocs } from './lib/doc-navigation/related-docs';
 export { docsVaultAddress } from './lib/doc-navigation/docs-vault-address';
-export { applyFrontmatterUpdates } from './lib/authoring/frontmatter-updates';
-export { renameTitleHeading, replaceDescription } from './lib/authoring/lead-paragraph';
-export type { FrontmatterUpdateValue } from './lib/authoring/frontmatter-updates';
-export {
-  computeRenameRefContext,
-  planKindChangeReferrers,
-  planReferrerRewrite,
-  rewriteMovedDocSelf,
-} from './lib/authoring/rename-ref-rewrites';
-export type {
-  KindChangeReferrer,
-  ReferrerListKept,
-  ReferrerListMove,
-} from './lib/authoring/rename-ref-rewrites';
+export { descriptionEdit } from './lib/authoring/lead-paragraph';
 export { vaultValidationSummary } from './lib/vault-validation-summary';
 export { buildReviewQueue, reviewCurrentness, reviewDigest } from './lib/review';
 export type { ReviewQueueRow } from './lib/review';

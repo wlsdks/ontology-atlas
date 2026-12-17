@@ -17,7 +17,7 @@ export interface DetailActionItem {
 }
 
 const TRIGGER_SKIN =
-  "atlas-touch-floor atlas-touch-floor-wide border-[color:var(--map-panel-action-border)] bg-[color:var(--map-panel-action-surface)] hover:border-[color:var(--map-panel-domain-border-hover)] hover:bg-[color:var(--map-panel-row-hover)]";
+  "border-[color:var(--map-panel-action-border)] bg-[color:var(--map-panel-action-surface)] hover:border-[color:var(--map-panel-domain-border-hover)] hover:bg-[color:var(--map-panel-row-hover)]";
 
 /** The panel's own side padding, kept between an open menu and the panel's left edge. */
 function panelLeftLimit(anchor: HTMLElement): number {

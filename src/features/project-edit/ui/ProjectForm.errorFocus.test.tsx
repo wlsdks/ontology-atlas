@@ -9,6 +9,11 @@ import type { Project } from "@/entities/project";
 
 import { ProjectForm } from "./ProjectForm";
 
+// Stands in for Rust's editor slug, which `vault-edit`'s own tests pin.
+vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-edit", () => ({
+  editorSlug: async (title: string) => title.trim().toLowerCase().replace(/\s+/g, "-"),
+}));
+
 /**
  * A rejected save must move focus to the reason. Focus is asserted rather than pixels because
  * visibility varies with form length and viewport; jsdom lacks `scrollIntoView`.
@@ -66,7 +71,7 @@ describe("ProjectForm save rejection focus", () => {
     expect(name).toHaveAccessibleDescription(copy.validation.nameRequired);
     expect(screen.queryByTestId("project-error-banner")).toBeNull();
     fireEvent.change(name, { target: { value: "정산" } });
-    expect(name).not.toHaveAttribute("aria-invalid", "true");
+    await waitFor(() => expect(name).not.toHaveAttribute("aria-invalid", "true"));
     expect(description).toHaveAttribute("aria-invalid", "true");
 
     fireEvent.change(description, { target: { value: "판매자에게 줄 돈을 계산한다" } });

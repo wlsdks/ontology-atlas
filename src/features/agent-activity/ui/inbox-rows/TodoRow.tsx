@@ -27,7 +27,7 @@ export function TodoRow({
       <li
         data-testid="agent-inbox-todo-row"
         data-todo-kind="permission-ask"
-        className="atlas-touch-floor flex items-center gap-2 px-1 py-1.5"
+        className="flex items-center gap-2 px-1 py-1.5"
       >
         <RowMark>
           <Bot size={ICON_SIZE.sm} aria-hidden className="text-[color:var(--color-indigo-accent)]" />
@@ -55,11 +55,7 @@ export function TodoRow({
               onOpenConversation();
               onClose?.();
             }}
-            /*
-             * `atlas-touch-floor`: the control ramp promotes on `pointer: coarse` while the rows use
-             * `any-pointer: coarse`, so this door would stay 28px beside 44px rows.
-             */
-            className="atlas-touch-floor shrink-0"
+            className="shrink-0"
           >
             {t('askDoor')}
           </Chip>
@@ -72,7 +68,7 @@ export function TodoRow({
     <li
       data-testid="agent-inbox-todo-row"
       data-todo-kind="folder-problem"
-      className="atlas-touch-floor flex items-center gap-2 px-1 py-1.5"
+      className="flex items-center gap-2 px-1 py-1.5"
     >
       <RowMark>
         <AlertTriangle

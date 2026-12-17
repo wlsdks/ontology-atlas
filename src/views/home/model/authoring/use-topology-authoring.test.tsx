@@ -22,6 +22,10 @@ vi.mock("./use-topology-edge-interactions", () => ({
     clusterHoverCardModel: null,
   }),
 }));
+vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-edit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/vault-folder/native-vault/tauri-vault-edit")>()),
+  editorSlug: async () => "capabilities/billing",
+}));
 vi.mock("@/entities/vault-session", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/entities/vault-session")>()),
   useAgentServer: () => ({ status: "unavailable" }),
@@ -42,10 +46,9 @@ function node(overrides: Partial<KnowledgeGraphNode>): KnowledgeGraphNode {
   } as KnowledgeGraphNode;
 }
 
-function renderAuthoring(
-  saveDoc: (...args: unknown[]) => Promise<void>,
-  createDoc: (...args: unknown[]) => Promise<void> = vi.fn(async () => {}),
-) {
+type Write = (...args: unknown[]) => Promise<unknown>;
+
+function renderAuthoring(writes: { saveDoc?: Write; saveDocBody?: Write; updateFrontmatter?: Write; createNodeDoc?: Write } = {}) {
   const toast = { show: vi.fn(), dismiss: vi.fn() };
   const fileHandle = {
     getFile: async () => ({
@@ -88,8 +91,10 @@ function renderAuthoring(
       vault: {
         manifest,
         fileHandles: new Map([["capabilities/doctor", fileHandle]]),
-        saveDoc,
-        createDoc,
+        saveDoc: writes.saveDoc ?? vi.fn(async () => {}),
+        saveDocBody: writes.saveDocBody ?? vi.fn(async () => {}),
+        updateFrontmatter: writes.updateFrontmatter ?? vi.fn(async () => true),
+        createNodeDoc: writes.createNodeDoc ?? vi.fn(async () => ({ slug: "capabilities/billing", text: "" })),
         status: "loaded",
         agentActivityStatus: null,
       } as never,
@@ -107,10 +112,10 @@ function renderAuthoring(
 
 describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
   it("names a conflict as a conflict and rejects, so the editor keeps the draft", async () => {
-    const saveDoc = vi.fn(async () => {
+    const saveDocBody = vi.fn(async () => {
       throw new VaultConflictError("capabilities/doctor", 1000, 2000);
     });
-    const { result, toast } = renderAuthoring(saveDoc);
+    const { result, toast } = renderAuthoring({ saveDocBody });
     await waitFor(() => expect(result.current.nodeBody?.slug).toBe("capabilities/doctor"));
 
     await expect(
@@ -124,7 +129,8 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
 
   it("saves the explanation and a concept edit checked against the text each was made from", async () => {
     const saveDoc = vi.fn(async () => {});
-    const { result } = renderAuthoring(saveDoc);
+    const saveDocBody = vi.fn(async () => {});
+    const { result } = renderAuthoring({ saveDoc, saveDocBody });
     await waitFor(() => expect(result.current.nodeBody?.slug).toBe("capabilities/doctor"));
 
     await act(async () => {
@@ -134,17 +140,15 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
       await result.current.saveConceptDescription("A doctor.");
     });
 
-    expect(saveDoc.mock.calls.map((call) => (call as unknown[])[2])).toEqual([
-      { expectedText: RAW },
-      { expectedMtime: 1000, expectedText: RAW },
-    ]);
+    expect(saveDocBody.mock.calls).toEqual([["capabilities/doctor", "New body.\n", { expectedText: RAW }]]);
+    expect(saveDoc.mock.calls.map((call) => (call as unknown[])[2])).toEqual([{ expectedMtime: 1000, expectedText: RAW }]);
   });
 
   it("keeps the generic sentence for a failure that is not a conflict", async () => {
-    const saveDoc = vi.fn(async () => {
+    const saveDocBody = vi.fn(async () => {
       throw new Error("disk full");
     });
-    const { result, toast } = renderAuthoring(saveDoc);
+    const { result, toast } = renderAuthoring({ saveDocBody });
     await waitFor(() => expect(result.current.nodeBody?.slug).toBe("capabilities/doctor"));
 
     await expect(
@@ -158,22 +162,20 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
 
 describe("useTopologyAuthoring — the domain a new concept is filed under (D10)", () => {
   it("offers each domain by its own address, the spelling every agent-written node uses", () => {
-    const { result } = renderAuthoring(vi.fn());
+    const { result } = renderAuthoring();
     expect(result.current.createNodeDomainOptions).toEqual([
       { value: "domains/agent-access", label: "Agent access" },
     ]);
   });
 
   it("writes a concept created on screen at once, stamped as written by a person", async () => {
-    const createDoc = vi.fn(async () => {});
-    const { result } = renderAuthoring(vi.fn(), createDoc);
+    const createNodeDoc = vi.fn(async () => ({ slug: "capabilities/billing", text: "" }));
+    const { result } = renderAuthoring({ createNodeDoc });
     await act(async () => {
       await result.current.createNode({ title: "Billing", kind: "capability", description: "Charges customers." });
     });
-    expect(createDoc).toHaveBeenCalledTimes(1);
-    const [slug, markdown] = createDoc.mock.calls[0] as unknown as [string, string];
-    expect(slug).toBe("capabilities/billing");
-    expect(markdown).toContain("created_by: human");
-    expect(markdown.trimEnd().endsWith("# Billing\n\nCharges customers.")).toBe(true);
+    expect(createNodeDoc.mock.calls).toEqual([
+      [{ kind: "capability", title: "Billing", displayNames: [], createdBy: "human", description: "Charges customers." }],
+    ]);
   });
 });

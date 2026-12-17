@@ -3,6 +3,8 @@ import "../../atlas-map-probe";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { waitForMapStill } from "../../settle";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /**
  * `?p=<project slug>` matches no `kind:slug` node name; with no selection match, nothing
  * may end up dimmed. Counts painted pixels because lint, types and selectors cannot see

@@ -8,15 +8,15 @@ import { cn } from '@/shared/lib/cn';
  * content happens to end. Under 1040 they stack in the tab panel, which scrolls as one page.
  */
 const PANES =
-  'flex min-h-0 flex-1 flex-col gap-6 min-[1040px]:grid min-[1040px]:grid-rows-[minmax(0,1fr)] min-[1040px]:gap-0' as const;
+  'min-h-0 flex-1 flex-col grid grid-rows-[minmax(0,1fr)] gap-0' as const;
 
 const COLUMNS = {
   /** Nothing to inspect: the list pane alone, still scrolling under the toolbar. */
-  single: 'min-[1040px]:grid-cols-[minmax(0,1fr)]',
+  single: 'grid-cols-[minmax(0,1fr)]',
   /** The list is the work and the inspector its evidence. */
-  inspector: 'min-[1040px]:grid-cols-[minmax(0,1fr)_var(--harness-inspector-w)]',
+  inspector: 'grid-cols-[minmax(0,1fr)_var(--harness-inspector-w)]',
   /** The right pane holds the reading (Conflicts: both sides' lines), so the list takes the narrow track. */
-  reading: 'min-[1040px]:grid-cols-[var(--harness-inspector-w)_minmax(0,1fr)]',
+  reading: 'grid-cols-[var(--harness-inspector-w)_minmax(0,1fr)]',
 } as const;
 
 /**
@@ -28,11 +28,11 @@ const COLUMNS = {
    hidden words, which are absolutely placed, inside the pane that scrolls: without it they stretch
    the tab panel, and whatever brings a row into view scrolls the inspector's head off the window. */
 const LIST_PANE =
-  'relative flex min-w-0 flex-col gap-5 *:shrink-0 min-[1040px]:min-h-0 min-[1040px]:overflow-y-auto min-[1040px]:pt-6 min-[1040px]:pr-8 min-[1040px]:pb-[var(--page-bottom-breath)] min-[1040px]:pl-[max(2.5rem,calc((100cqw_-_var(--page-max))/2_+_2.5rem))]' as const;
+  'relative flex min-w-0 flex-col gap-5 *:shrink-0 min-h-0 overflow-y-auto pt-6 pr-8 pb-[var(--page-bottom-breath)] pl-[max(2.5rem,calc((100cqw_-_var(--page-max))/2_+_2.5rem))]' as const;
 
 /** Under 1040 a card after the list; from 1040 a pane docked edge to edge, ruled off from the list. */
 const INSPECTOR =
-  'flex min-w-0 flex-col overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] min-[1040px]:min-h-0 min-[1040px]:rounded-none min-[1040px]:border-0 min-[1040px]:border-l min-[1040px]:border-[color:var(--color-divider)]' as const;
+  'flex min-w-0 flex-col overflow-hidden bg-[color:var(--color-panel)] min-h-0 rounded-none border-0 border-l border-[color:var(--color-divider)]' as const;
 
 /**
  * The tab panel's classes while it holds `HarnessPanes`. Under 1040 it is the page's scroller with
@@ -41,7 +41,7 @@ const INSPECTOR =
  * breakpoint variants of one property do not order reliably against each other.
  */
 export const HARNESS_PANES_HOST =
-  'flex flex-col max-[1039px]:px-5 md:max-[1039px]:px-10 max-[1039px]:pt-6 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:max-[1039px]:pb-[var(--page-bottom-breath)] min-[1040px]:overflow-hidden' as const;
+  'flex flex-col overflow-hidden' as const;
 
 export function HarnessPanes({
   columns = 'inspector',
@@ -107,7 +107,7 @@ export function InspectorLayout({
         tabIndex={edges ? 0 : undefined}
         style={edgeMask(edges)}
         className={cn(
-          'flex min-h-0 flex-1 flex-col px-6 py-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] min-[1040px]:overflow-y-auto',
+          'flex min-h-0 flex-1 flex-col px-6 py-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] overflow-y-auto',
           bodyClassName,
         )}
       >

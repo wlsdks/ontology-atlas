@@ -15,7 +15,6 @@ export const DEFAULT_ONTOLOGY_DESIGN_TARGET_DIRS = [
   "src/widgets/acp-chat-panel",
   "src/widgets/app-nav-rail",
   "src/widgets/app-settings-menu",
-  "src/widgets/bottom-tab-bar",
   "src/widgets/topology-index-panel",
   "src/shared/ui",
 ];
@@ -71,7 +70,7 @@ export const ONTOLOGY_DESIGN_REQUIRED_SURFACE_MARKERS = [
     ],
     markers: [
       "MeaningEditorPanel",
-      "buildOntologyRelationEditPlan",
+      "RelationRequest",
       "<TopologyCanvasSurface",
       "previewEdge={mapRelationPreview}",
       "acp-ontology-change-review",

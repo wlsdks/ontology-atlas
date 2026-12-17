@@ -176,8 +176,8 @@ export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, 
           </motion.div>
         ) : (
         <motion.div key="choose" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
-        <div className="grid gap-4 sm:grid-cols-[14rem_minmax(0,1fr)] sm:items-start">
-          <div role="group" aria-label={t('choicesLabel')} className="atlas-scroll-quiet flex flex-col gap-1 sm:max-h-[26rem] sm:overflow-y-auto" data-testid="meaning-model-choices">
+        <div className="grid gap-4 grid-cols-[14rem_minmax(0,1fr)] items-start">
+          <div role="group" aria-label={t('choicesLabel')} className="atlas-scroll-quiet flex flex-col gap-1 max-h-[26rem] overflow-y-auto" data-testid="meaning-model-choices">
             {choices.map((choice) => (
               <ChoiceRow key={choice.id} choice={choice} selected={choice.id === selected?.id} working={working} recommended={choice.id === recommendedId} onSelect={() => select(choice.id)} />
             ))}

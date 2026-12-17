@@ -166,7 +166,7 @@ test("an older number is cancelled within its own kind, and an older revision or
   ]);
 
   // Bytes 1 to 4 hold the open a snapshot continues: the same one is its next revision.
-  const continued = (openId: number): Sent => ({ command: "open_vault_snapshot", hex: `03${openId.toString(16).padStart(2, "0")}000000${FIXTURE.bytesHex.slice(10)}` });
+  const continued = (openId: number): Sent => ({ command: "open_vault_snapshot", hex: `${FIXTURE.bytesHex.slice(0, 2)}${openId.toString(16).padStart(2, "0")}000000${FIXTURE.bytesHex.slice(10)}` });
   expect(await sendOne(page, continued(1))).toEqual({ ok: { openId: 1, revision: 2 } });
   expect(await sendOne(page, continued(7))).toEqual({ refused: "stale-open" });
   expect(await sendOne(page, search(identity, 2, "atlas"))).toEqual({ refused: "stale-revision" });
@@ -182,11 +182,11 @@ test("a change makes the next revision of the one it names, and any other is ref
     change: { bytesHex: string; after: { nodeIds: string[] } };
   };
   const u32 = (value: number) => `${value.toString(16).padStart(2, "0")}000000`;
-  /** The fixtures name open 3; byte 0 is the format, then the open, then a change's base revision. */
-  const whole = (openId: number): Sent => ({ command: "open_vault_snapshot", hex: `03${u32(openId)}${shared.bytesHex.slice(10)}` });
+  /** The fixtures name open 3; byte 0 is the format, kept from the fixture, then the open, then a change's base revision. */
+  const whole = (openId: number): Sent => ({ command: "open_vault_snapshot", hex: `${shared.bytesHex.slice(0, 2)}${u32(openId)}${shared.bytesHex.slice(10)}` });
   const change = (openId: number, revision: number, cut = 0): Sent => {
     const rest = shared.change.bytesHex.slice(18);
-    return { command: "open_vault_snapshot", hex: `83${u32(openId)}${u32(revision)}${rest.slice(0, rest.length - 2 * cut)}` };
+    return { command: "open_vault_snapshot", hex: `${shared.change.bytesHex.slice(0, 2)}${u32(openId)}${u32(revision)}${rest.slice(0, rest.length - 2 * cut)}` };
   };
   const found = async (revision: number, request: number) => {
     const answered = await sendOne(page, search({ openId: 1, revision }, request, "ledger"));

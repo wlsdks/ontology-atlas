@@ -33,8 +33,8 @@ export function PeriodPlanDialog({ preview, connection, close, start, clearedAt 
       </div>
       {plan.unsent.length > 0 && <Disclosure animated summary={t('periodUnsendable', { count: plan.unsent.length })}><div className="space-y-3">{plan.unsent.slice(0, visibleGaps).map(({ source, reason }) => <Disclosure animated key={source.id} summary={source.title}><p>{t(reason === 'overlarge' ? 'periodOverlarge' : 'periodIncomplete')}</p>{source.kind === 'pr' && <p className="text-label text-[color:var(--color-text-secondary)]">{t(prCopyDetails(source, clearedAt, locale).key, { fetchedAt: prCopyDetails(source, clearedAt, locale).fetchedAt })}</p>}<pre className="whitespace-pre-wrap break-words font-mono text-body">{source.text}</pre></Disclosure>)}{plan.unsent.length > visibleGaps && <Button variant="outline" onClick={() => setVisibleGaps(visibleGaps + 40)}>{t('moreSources', { count: Math.min(40, plan.unsent.length - visibleGaps) })}</Button>}</div></Disclosure>}
       <div className="flex flex-wrap gap-2">
-        {plan.parts.length > 0 && <Button variant="outline" size="sm" className="atlas-touch-floor atlas-touch-floor-wide" aria-expanded={section === 'sources'} aria-controls="briefing-preview-sources" onClick={() => setSection(section === 'sources' ? null : 'sources')}>{t('previewPacket')}</Button>}
-        <Button variant="ghost" size="sm" className="atlas-touch-floor atlas-touch-floor-wide" aria-expanded={section === 'details'} aria-controls="briefing-preview-details" onClick={() => setSection(section === 'details' ? null : 'details')}>{t('previewDetails')}</Button>
+        {plan.parts.length > 0 && <Button variant="outline" size="sm" aria-expanded={section === 'sources'} aria-controls="briefing-preview-sources" onClick={() => setSection(section === 'sources' ? null : 'sources')}>{t('previewPacket')}</Button>}
+        <Button variant="ghost" size="sm" aria-expanded={section === 'details'} aria-controls="briefing-preview-details" onClick={() => setSection(section === 'details' ? null : 'details')}>{t('previewDetails')}</Button>
       </div>
       <RowDisclosure open={section === 'sources'} id="briefing-preview-sources"><PreviewSources plan={plan} index={index} onPart={setPart} clearedAt={clearedAt} /></RowDisclosure>
       <RowDisclosure open={section === 'details'} id="briefing-preview-details" className="space-y-3 text-body">
@@ -43,7 +43,7 @@ export function PeriodPlanDialog({ preview, connection, close, start, clearedAt 
         {plan.parts.length > 0 && <p>{t(plan.parts.length > 1 ? 'periodOverviewPlan' : 'periodSinglePart', { bytes: plan.limit })}</p>}
       </RowDisclosure>
       <p className="text-label text-[color:var(--color-text-secondary)]">{t('periodSessionOnly')}</p>
-      </DialogBody><DialogFooter><div className="flex min-w-0 flex-wrap justify-end gap-3"><Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={close}>{t('previewCancel')}</Button><Button className="atlas-touch-floor atlas-touch-floor-wide" variant="primary" disabled={!plan.parts.length} onClick={start}>{t('periodStart')}</Button></div>
+      </DialogBody><DialogFooter><div className="flex min-w-0 flex-wrap justify-end gap-3"><Button variant="outline" onClick={close}>{t('previewCancel')}</Button><Button variant="primary" disabled={!plan.parts.length} onClick={start}>{t('periodStart')}</Button></div>
     </DialogFooter></>}
   </Dialog>;
 }

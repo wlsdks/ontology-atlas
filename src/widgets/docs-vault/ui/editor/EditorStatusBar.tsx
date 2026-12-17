@@ -51,7 +51,7 @@ export function EditorStatusBar({
       >
         {saveStatus.tone === 'saved' ? <Check size={ICON_SIZE.sm} aria-hidden /> : null}
         <span>{t(saveStatus.labelKey)}</span>
-        <span className="hidden normal-case tracking-normal text-[color:var(--color-text-quaternary)] sm:inline">
+        <span className="normal-case tracking-normal text-[color:var(--color-text-quaternary)] inline">
           {t(saveStatus.bodyKey)}
         </span>
       </span>

@@ -201,10 +201,10 @@ export function RelationDialog({
         {fieldAlert('general')}
 
         <DialogFooter>
-          <Button variant="ghost" size="sm" onClick={onClose} data-testid="organization-map-relation-cancel" className="atlas-touch-floor">
+          <Button variant="ghost" size="sm" onClick={onClose} data-testid="organization-map-relation-cancel">
             {t('map.hand.cancel')}
           </Button>
-          <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="organization-map-relation-save" className="atlas-touch-floor">
+          <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="organization-map-relation-save">
             {t('map.hand.addRelation')}
           </Button>
         </DialogFooter>

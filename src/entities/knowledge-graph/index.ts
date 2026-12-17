@@ -35,14 +35,11 @@ export {
   type MeaningDiffItem,
 } from "./lib/task-meaning-review";
 export {
-  buildOntologyRelationEditPlan,
-  buildOntologyRelationRemovalPlan,
   eligibleRelationTargets,
   IMPACT_EDIT_RELATIONS,
   RELATION_EDGE_TYPE,
   relationsAllowedFor,
-  type OntologyRelationEditPlan,
-} from "./lib/ontology-relation-edit";
+} from "./lib/meaning-edit-relations";
 export { deriveCodeLocations } from "./lib/code-locations";
 export { buildChatNodeIndex } from "./lib/chat-node-index";
 export { resolveNodeDocument } from "./lib/node-document";

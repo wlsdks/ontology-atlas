@@ -227,7 +227,7 @@ export function DocsVaultAuditModal({
               return (
                 <div
                   key={cell.key}
-                  className="grid grid-cols-[36px_1fr] items-start gap-3 border-t border-[color:var(--color-divider)] px-4 py-3.5 sm:grid-cols-[36px_1fr_auto]"
+                  className="grid items-start gap-3 border-t border-[color:var(--color-divider)] px-4 py-3.5 grid-cols-[36px_1fr_auto]"
                 >
                   <span className="flex h-8 w-8 items-center justify-center rounded-[var(--chrome-radius-inner)] border border-[color:var(--color-indigo-line-a20)] bg-[color:var(--color-indigo-a06)] text-[color:var(--color-indigo-pale-a90)]">
                     <Icon size={14} aria-hidden />
@@ -259,7 +259,7 @@ export function DocsVaultAuditModal({
                       </div>
                     ) : null}
                   </div>
-                  <div className="col-span-2 ml-[48px] flex min-w-0 flex-wrap items-center gap-1.5 sm:col-span-1 sm:ml-0 sm:flex-col sm:items-end">
+                  <div className="flex min-w-0 flex-wrap gap-1.5 col-span-1 ml-0 flex-col items-end">
                     <Link
                       {...cell.address}
                       className={controlClass({ shape: "chip", size: "sm", tone: "secondary", className: "min-w-0 border-[color:var(--color-divider)] hover:border-[color:var(--color-indigo-line-a40)] hover:text-[color:var(--color-text-primary)]" })}
@@ -290,7 +290,7 @@ export function DocsVaultAuditModal({
             {skillParityRows.length > 0 ? (
               <div
                 data-testid="docs-audit-skill-parity"
-                className="grid grid-cols-[36px_1fr] items-start gap-3 border-t border-[color:var(--color-divider)] px-4 py-3.5 sm:grid-cols-[36px_1fr_auto]"
+                className="grid items-start gap-3 border-t border-[color:var(--color-divider)] px-4 py-3.5 grid-cols-[36px_1fr_auto]"
               >
                 <span className="flex h-8 w-8 items-center justify-center rounded-[var(--chrome-radius-inner)] border border-[color:var(--color-indigo-line-a20)] bg-[color:var(--color-indigo-a06)] text-[color:var(--color-indigo-pale-a90)]">
                   <GitCompareArrows size={ICON_SIZE.md} aria-hidden />
@@ -333,7 +333,7 @@ export function DocsVaultAuditModal({
                     </div>
                   ) : null}
                 </div>
-                <div className="col-span-2 ml-[48px] flex min-w-0 flex-wrap items-center gap-1.5 sm:col-span-1 sm:ml-0 sm:flex-col sm:items-end">
+                <div className="flex min-w-0 flex-wrap gap-1.5 col-span-1 ml-0 flex-col items-end">
                   {disagreeing.length > 0 && onCopySkillParityHandoff ? (
                     <button
                       type="button"

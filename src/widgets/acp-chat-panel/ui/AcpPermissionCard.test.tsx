@@ -260,7 +260,6 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     expect(screen.getByTestId('task-review-coverage')).toHaveTextContent('6개 중 5개');
     expect(screen.getByTestId('task-review-coverage')).toHaveTextContent('생략 1개');
     expect(screen.queryByTestId('acp-ontology-change-review')).not.toBeInTheDocument();
-    expect(screen.getByTestId('acp-permission-allow').className).toContain('atlas-touch-floor');
     expect(screen.getByTestId('acp-permission-allow').className).not.toContain('bg-[color:var(--color-indigo-accent)]');
   });
 

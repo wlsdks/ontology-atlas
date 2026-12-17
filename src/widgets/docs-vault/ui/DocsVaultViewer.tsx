@@ -222,8 +222,8 @@ export function DocsVaultViewer({
   );
 
   const columnClass = compactTop
-    ? "mx-auto max-w-[var(--measure-doc-column)] px-6 pb-8 pt-3 md:px-10 md:pb-10 md:pt-3"
-    : "mx-auto max-w-[var(--measure-doc-column)] px-6 py-8 md:px-10 md:py-10";
+    ? "mx-auto max-w-[var(--measure-doc-column)] px-10 pb-10 pt-3"
+    : "mx-auto max-w-[var(--measure-doc-column)] px-10 py-10";
 
   if (error) {
     return (

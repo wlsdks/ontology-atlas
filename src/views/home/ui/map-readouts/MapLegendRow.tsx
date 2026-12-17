@@ -107,8 +107,8 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
         // Drawn only from `md` and only with something to say: a key, or the coverage fact.
         className={cn(
           "topology-ui-scale group/legend relative hidden min-h-[var(--chrome-tile-size)] min-w-0 items-center whitespace-nowrap rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] px-[var(--chrome-group-inset)] text-label text-[color:var(--color-text-tertiary)] shadow-[var(--chrome-shadow)]",
-          "md:has-[[data-legend-key]]:flex",
-          coverageShown && "md:flex",
+          "has-[[data-legend-key]]:flex",
+          coverageShown && "flex",
           // Shown whole, once: the fact and the keys fade in together.
           pending ? "invisible" : "map-overlay-in",
         )}

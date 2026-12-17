@@ -33,7 +33,7 @@ export function AgentDoor({
           shape: "link",
           tone: "accent",
           hoverInk: "strong",
-          className: "atlas-touch-floor max-w-full self-start",
+          className: "max-w-full self-start",
         })}
       >
         <span className="min-w-0 truncate">{label ?? nav("agents")}</span>
@@ -49,7 +49,7 @@ export function AgentDoor({
        * out of a refusal is not the strongest box on the screen. `sm` matches the Ask
        * button it sits near in step three.
        */
-      className={cn(buttonVariants({ variant: "outline", size: "sm" }), "atlas-touch-floor max-w-full")}
+      className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-w-full")}
     >
       {nav("agents")}
     </Link>

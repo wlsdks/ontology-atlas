@@ -88,20 +88,20 @@ export function SettingsNav({
       ref={navRef}
       aria-label={t('title')}
       data-testid="app-settings-nav"
-      className="flex w-full shrink-0 flex-col gap-2 overflow-x-auto border-b border-[color:var(--color-border-soft)] p-2 sm:w-[13.75rem] sm:pt-6 sm:pb-1 sm:overflow-x-hidden sm:overflow-y-auto sm:border-b-0 sm:border-r"
+      className="flex shrink-0 flex-col gap-2 border-[color:var(--color-border-soft)] p-2 w-[13.75rem] pt-6 pb-1 overflow-x-hidden overflow-y-auto border-b-0 border-r"
     >
       {heading}
       <div>{searchField}</div>
-      <div className="flex gap-1 sm:block">
+      <div className="gap-1 block">
         {SETTINGS_NAV_GROUPS.map((group) => (
           <div
             key={group.scope}
             role="group"
             aria-label={t(`scope.${group.scope}`)}
             data-testid={`app-settings-nav-group-${group.scope}`}
-            className="flex w-max shrink-0 gap-1 sm:mt-1.5 sm:block sm:w-auto sm:border-t sm:border-[color:var(--color-divider)] sm:pt-1.5 sm:first:mt-0 sm:first:border-t-0 sm:first:pt-0"
+            className="shrink-0 gap-1 mt-1.5 block w-auto border-t border-[color:var(--color-divider)] pt-1.5 first:mt-0 first:border-t-0 first:pt-0"
           >
-            <p className="hidden px-3 pb-1 font-mono text-label font-[var(--font-weight-signature)] uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-tertiary)] sm:block">
+            <p className="px-3 pb-1 font-mono text-label font-[var(--font-weight-signature)] uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-tertiary)] block">
               {t(`scope.${group.scope}`)}
             </p>
             {group.sections.map((item) => {
@@ -118,7 +118,7 @@ export function SettingsNav({
                     shape: 'row',
                     size: 'md',
                     tone: active ? 'accent' : 'default',
-                    className: `w-auto shrink-0 gap-2 whitespace-nowrap rounded-card px-3 py-2 sm:w-full sm:whitespace-normal ${
+                    className: `shrink-0 gap-2 rounded-card px-3 py-2 w-full whitespace-normal ${
                       active ? 'bg-[color:var(--color-indigo-line-a13)]' : NAV_ROW_HOVER
                     }`,
                   })}

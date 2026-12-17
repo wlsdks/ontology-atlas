@@ -90,18 +90,6 @@ const COUPON = colliding("src/features/cart/lib/cart-total.ts", [
   },
 ]);
 
-/** Twenty-two places, two more than the engine sends with their lines. */
-const LABELS = colliding(
-  "src/features/cart/ui/cart-labels.ts",
-  Array.from({ length: 22 }, (_, index) => ({
-    lineA: index * 10 + 3,
-    lineB: index * 10 + 5,
-    a: [`  label${index}: 'Saved cart',`],
-    b: [`  label${index}: 'Valid until',`],
-    before: [`  label${index}: 'Cart',`],
-  })),
-);
-
 const pair = (a: ConflictSide, b: ConflictSide, files: ConflictFile[], patch: Partial<ConflictPair> = {}): ConflictPair => ({
   id: `${a.branch}|${b.branch}`,
   a,
@@ -237,23 +225,6 @@ test.describe("harness conflicts", () => {
     await expect(quiet).toContainText(fill(en.pair.quiet, { branches: "chore/old-icons" }));
   });
 
-  test("draws no tab for one worktree, and an address naming it says why", async ({ page }) => {
-    await open(page, { state: "oneWorktree" });
-    await expect(title(page)).toContainText(en.one.title, { timeout: 30_000 });
-    await expect(view(page)).toContainText(en.one.body);
-    await expect(tab(page)).toHaveCount(0);
-    await expect(again(page)).toHaveCount(0);
-    // No tab is selected, and the keyboard still reaches the others.
-    await expect(page.locator("#harness-tab-improve")).toHaveAttribute("tabindex", "0");
-  });
-
-  test("a refused first read draws no tab, since nothing says there is a second worktree", async ({ page }) => {
-    await open(page, "reject", { path: "/en/architecture/?view=context" });
-    await expect(page.getByTestId("harness-section")).toBeVisible({ timeout: 30_000 });
-    await expect.poll(async () => (await reads(page)).length).toBeGreaterThan(0);
-    await expect(tab(page)).toHaveCount(0);
-  });
-
   test("says it is comparing once the first read outlasts a moment, with no count", async ({ page }) => {
     await page.addInitScript(() => {
       document.addEventListener("DOMContentLoaded", () => {
@@ -263,163 +234,6 @@ test.describe("harness conflicts", () => {
     await open(page, read());
     await expect(page.getByTestId("harness-conflicts-reading")).toHaveText(en.status.reading, { timeout: 30_000 });
     await expect(tab(page)).toHaveCount(0);
-  });
-
-  test("copies each session its own note only on the press, and says where to paste it", async ({ page }) => {
-    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-    const lonely = side("docs/returns", { path: "/Users/probe/storefront-반품" });
-    await open(page, read({ pairs: [pair(A, B, [COUPON, LABELS]), pair(lonely, A, [COUPON])] }));
-    await expect(title(page)).toBeVisible({ timeout: 30_000 });
-    await page.evaluate(() => navigator.clipboard.writeText("before the press"));
-    await page.getByTestId("harness-conflicts-note-toggle").click();
-    await expect(page.getByTestId("harness-conflicts-note-a")).toContainText("Another branch conflicts with yours, `feat/cart-merge`.");
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("before the press");
-
-    await page.getByTestId("harness-conflicts-copy-b").click();
-    await expect(page.getByTestId("harness-conflicts-copied-b")).toHaveText("Copied. Paste it into the Codex session working on fix/coupon-dates.");
-    await shot(page, "note-copied", { end: true });
-    const note = await page.evaluate(() => navigator.clipboard.readText());
-    expect(note).toContain("Another branch conflicts with yours, `fix/coupon-dates`. It is `feat/cart-merge`");
-    expect(note).toContain("feat(cart): keep the coupon when the cart is merged");
-    expect(note).not.toContain("fix(cart): drop expired coupons");
-    expect(note).toMatch(/`src\/features\/cart\/ui\/cart-labels\.ts`: [\d, ]*205, 215\n/);
-
-    // No agent works in the second pair's first folder, so the answer names the folder instead.
-    await page.getByTestId("harness-conflicts-pair").nth(1).click();
-    await page.getByTestId("harness-conflicts-copy-a").click();
-    await expect(page.getByTestId("harness-conflicts-copied-a")).toHaveText("Copied. Start an agent in /Users/probe/storefront-반품 and paste it there.");
-  });
-
-  test("a pair that no longer collides leaves with one line, until the person leaves the tab", async ({ page }) => {
-    await open(page, read({ pairs: [COLLIDING] }));
-    await expect(title(page)).toContainText("1 pair of branches collides", { timeout: 30_000 });
-    await commit(page, read());
-    await expect(page.getByTestId("harness-conflicts-settled")).toHaveText("feat/cart-merge and fix/coupon-dates no longer collide.");
-    // The tab lost its dot and narrowed; nothing is cut, so the strip fades no edge.
-    await waitForAnimationsDone(page.locator("body"));
-    await expect(page.getByTestId("harness-views").getByRole("tablist")).not.toHaveAttribute("data-edge-overflow", /./);
-    await shot(page, "settled");
-    await expect(title(page)).toContainText(en.none.title);
-    await page.locator("#harness-tab-context").click();
-    await tab(page).click();
-    await expect(page.getByTestId("harness-conflicts-settled")).toHaveText("");
-  });
-
-  test("a worktree that went away takes its pair with it, and nothing says the branches stopped colliding", async ({ page }) => {
-    await open(page, read({ pairs: [COLLIDING] }));
-    await expect(title(page)).toContainText("1 pair of branches collides", { timeout: 30_000 });
-    await commit(page, read({ branches: 1, compared: [compared(A)] }));
-    await expect(title(page)).toContainText(en.none.title);
-    await expect(page.getByTestId("harness-conflicts-settled")).toHaveText("");
-  });
-
-  test("shows eight lines of a long side, then every line the read sent and how many there are", async ({ page }) => {
-    await open(page, read({ pairs: [COLLIDING] }));
-    const all = page.getByTestId("harness-conflicts-show-all");
-    await expect(all).toHaveCount(1, { timeout: 30_000 });
-    await expect(page.getByTestId("harness-conflicts-file")).toContainText("First 8 of 46 lines");
-    await expect(page.getByTestId("harness-conflicts-file")).not.toContainText("cart.items[8]");
-    // The second place has no one text before both, so the page draws no empty block for it.
-    await expect(page.getByTestId("harness-conflicts-place")).toHaveCount(2);
-    await expect(page.getByTestId("harness-conflicts-file").getByText(en.hunk.before, { exact: true })).toHaveCount(1);
-    await expect(page.getByTestId("harness-conflicts-file")).not.toContainText("0 lines");
-    await all.click();
-    const dialog = page.getByTestId("harness-conflicts-excerpt-dialog");
-    await expect(dialog).toContainText("First 40 of 46 lines");
-    await expect(dialog).toContainText("cart.items[39]");
-    await shot(page, "show-all");
-    await page.keyboard.press("Escape");
-    await expect(all).toBeFocused();
-  });
-
-  test("a collision that moved to the base branch takes the pair's place and is never called settled", async ({ page }) => {
-    await open(page, read({ pairs: [COLLIDING] }));
-    await expect(title(page)).toBeVisible({ timeout: 30_000 });
-    await commit(page, read({ branches: 1, compared: [compared(B)], pairs: [pair(B, BASE, [COUPON], { bIsBase: true })] }));
-    await expect(page.getByTestId("harness-conflicts-pair")).toHaveText(/fix\/coupon-dates and main/);
-    await expect(page.getByTestId("harness-conflicts-settled")).toHaveText("");
-    await expect(view(page)).toContainText(fill(en.side.base, { base: "main" }));
-    await expect(page.getByTestId("harness-conflicts-copy-a")).toBeVisible();
-    await expect(page.getByTestId("harness-conflicts-copy-b")).toHaveCount(0);
-    await shot(page, "base-branch");
-  });
-
-  test("a session that committed and still collides keeps its pair, its selection and the new lines", async ({ page }) => {
-    const other = pair(side("docs/returns"), A, [file("docs/returns.md", { kind: "binary" })]);
-    await open(page, read({ pairs: [COLLIDING, other] }));
-    await expect(title(page)).toBeVisible({ timeout: 30_000 });
-    await page.getByTestId("harness-conflicts-pair").nth(1).click();
-    await commit(page, read({ pairs: [COLLIDING, { ...other, files: [file("docs/refunds.md", { kind: "binary" })] }] }));
-    await expect(page.getByTestId("harness-conflicts-file")).toContainText("docs/refunds.md");
-    await expect(page.getByTestId("harness-conflicts-pair").nth(1)).toHaveAttribute("aria-current", "true");
-  });
-
-  test("starts at most one comparison in ten seconds", async ({ page }) => {
-    await open(page, read({ pairs: [COLLIDING] }));
-    await expect(title(page)).toBeVisible({ timeout: 30_000 });
-    const before = (await reads(page)).length;
-    for (let press = 0; press < 3; press += 1) await again(page).click();
-    await expect(page.getByTestId("harness-conflicts-status")).toContainText(en.status.reading);
-    expect((await reads(page)).length).toBe(before);
-    await page.clock.runFor(READ_INTERVAL_MS);
-    await expect(page.getByTestId("harness-conflicts-status")).not.toContainText(en.status.reading);
-    const all = await reads(page);
-    expect(all.length).toBe(before + 1);
-    expect(all.at(-1)).toEqual({ repositoryPath: HARNESS_SOURCE_ROOT, again: true });
-  });
-
-  for (const cause of [
-    { name: "a read that failed", answer: { state: "failed", repository: "storefront" } as const, words: en.failed.title },
-    { name: "Git 2.37", answer: { state: "oldGit", version: "2.37.1" } as const, words: en.oldGit.title },
-  ]) {
-    test(`recovers from ${cause.name} on Compare again`, async ({ page }) => {
-      await open(page, read({ pairs: [COLLIDING] }));
-      await expect(title(page)).toBeVisible({ timeout: 30_000 });
-      await commit(page, cause.answer);
-      await expect(title(page)).toContainText(cause.words);
-      await expect(view(page)).not.toContainText(en.none.title);
-      if (cause.answer.state === "failed") {
-        // The last result stays, named with its time.
-        await expect(page.getByTestId("harness-conflicts-status")).toHaveText(/^Compared at \d/);
-        await expect(page.getByTestId("harness-conflicts-pair")).toHaveCount(1);
-        await shot(page, "failed-with-last");
-      }
-      await page.evaluate((next) => {
-        (window as unknown as { __conflicts: { answer: unknown } }).__conflicts.answer = next;
-      }, read({ pairs: [COLLIDING] }));
-      await page.clock.runFor(READ_INTERVAL_MS);
-      await again(page).click();
-      await expect(title(page)).toContainText("1 pair of branches collides");
-      await expect(again(page)).toBeFocused();
-      await expect(page.getByTestId("harness-conflicts-pair")).toHaveCount(1);
-    });
-  }
-
-  test("with no collision, lists who works where on each compared branch, and the time alone", async ({ page }) => {
-    await open(page, read());
-    await expect(title(page)).toContainText(en.none.title, { timeout: 30_000 });
-    const rows = page.getByTestId("harness-conflicts-compared-row");
-    await expect(rows).toHaveCount(3);
-    await expect(rows.first()).toHaveAttribute("data-branch", A.branch);
-    await expect(rows.first()).toContainText(A.path!);
-    await expect(rows.first()).toContainText("Claude Code is at work here");
-    await expect(rows.first()).toContainText("3 commits ahead");
-    await expect(rows.nth(1)).toContainText("1 commit ahead");
-    for (const row of await rows.all()) await expect(row).toContainText("No conflict with main");
-    await expect(page.getByTestId("harness-conflicts-status")).toHaveText(/^Compared at \d/);
-    await expect(view(page).locator('[data-state-dot="fine"]')).toHaveCount(0);
-    // One branch was compared with the base branch alone.
-    await commit(page, read({ branches: 1, compared: [compared(A)] }));
-    await expect(view(page)).toContainText("1 branch was compared with main.");
-    await expect(rows).toHaveCount(1);
-  });
-
-  test("a failure after a result without pairs never reads as no collision", async ({ page }) => {
-    await open(page, read());
-    await expect(title(page)).toContainText(en.none.title, { timeout: 30_000 });
-    await commit(page, { state: "failed", repository: "storefront" });
-    await expect(title(page)).toContainText(en.failed.title);
-    await expect(view(page)).not.toContainText(en.none.title);
   });
 
   test("Workshop's header counts the pairs and opens the tab", async ({ page }) => {

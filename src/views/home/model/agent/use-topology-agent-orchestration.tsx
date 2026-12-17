@@ -59,7 +59,6 @@ interface Options {
     | "acpChatOpen"
     | "vaultAgentOpen"
     | "acpDockFrameOpen"
-    | "agentDockUsesSheet"
   >;
   acpRuntimeController: Pick<
     ReturnType<typeof useAcpRuntimeController>,
@@ -104,7 +103,7 @@ export function useTopologyAgentOrchestration({
   } = acpRuntimeController;
   const {
     acpDockFrameOpenRef, setAcpChatOpen, setAcpDockFrameOpen, setVaultAgentOpen,
-    acpChatOpen, vaultAgentOpen, acpDockFrameOpen, agentDockUsesSheet
+    acpChatOpen, vaultAgentOpen, acpDockFrameOpen
   } = homeWorkbenchController;
   const { setCreateNodeOpen } = topologyAuthoring;
   const { businessFlowRequestText } = topologyPreferences;
@@ -361,7 +360,7 @@ export function useTopologyAgentOrchestration({
   // ResizeObserver missed the replacement node and left the variable unset.
   useEffect(() => {
     const root = document.documentElement;
-    if (!agentDockOpen || agentDockUsesSheet) {
+    if (!agentDockOpen) {
       root.style.removeProperty(RIGHT_DOCK_WIDTH_VAR);
       return undefined;
     }
@@ -369,7 +368,7 @@ export function useTopologyAgentOrchestration({
     return () => {
       root.style.removeProperty(RIGHT_DOCK_WIDTH_VAR);
     };
-  }, [agentDockOpen, agentDockUsesSheet, chatWidth.width]);
+  }, [agentDockOpen, chatWidth.width]);
 
   // The settings Agents section's "open a chat with this tool" names the runtime; the same door
   // opens it.

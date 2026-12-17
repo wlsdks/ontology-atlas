@@ -415,14 +415,7 @@ only read in `computeOverviewFitScale`/`computeOverviewCameraTarget` (fit when n
      * Inside a zoomed subtree `100dvh` scales by the zoom factor, so divide by it to clamp to the
      * visible viewport height.
      */
-    /*
-     * Bottom reserve is a single knob so the `<lg` override can add the BottomTabBar height and safe
-     * area.
-     */
-    /*
-     * Equal to the inset so padding matches on all four sides; the `<lg` override adds the BottomTabBar
-     * height.
-     */
+    /* Equal to the inset so padding matches on all four sides. */
     --map-panel-bottom-reserve: var(--topology-node-popover-inset);
     --map-panel-max-height: calc(
       100dvh / var(--topology-ui-scale-factor) - var(--topology-node-popover-top) -
@@ -515,9 +508,7 @@ still recedes compared to primary. Guardian follow-up #2. */
      * 84px clears the 56px chrome lane; do not multiply by `--topology-ui-scale-factor`.
      */
     --topology-index-width: 300px;
-    /* Expanded INDEX bottom inset — default matches left/top chrome insets. In <md sheet mode
-       (media override below), it rises above the BottomTabBar reservation
-       (responsive audit rank7). */
+    /* Expanded INDEX bottom inset; it matches the left and top chrome insets. */
     --topology-index-bottom-inset: var(--topology-index-inset);
     --topology-index-tab-width: 26px;
     /* Expanded INDEX ends one chrome row above its bottom inset: the legend surface sits below it. */

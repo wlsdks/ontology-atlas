@@ -140,7 +140,7 @@ function Desk({ hash = currentHash, scope = 'folder-a', listedMtime = 10, includ
       turnRunning={false} report={report} onSummarize={onSummarize}
       onInvalidateReport={onInvalidateReport}
       onFileReport={onFileReport} filingReport={false} fileReportNote={null}
-      onBrowse={() => {}} onOpenWiki={onOpenWiki} onOpenSource={onOpenSource} />
+      onOpenWiki={onOpenWiki} onOpenSource={onOpenSource} />
   </IntlProvider>;
 }
 

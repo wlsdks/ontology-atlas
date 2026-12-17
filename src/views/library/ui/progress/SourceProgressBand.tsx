@@ -176,8 +176,8 @@ export function SourceProgressBand({
        * 60rem the cells share two rows: the number, the chart and the press on the first, the
        * legend, the chart's line and the work line on the second.
        */}
-      <div className="flex items-start gap-x-7 gap-y-3 border-b border-[color:var(--color-border-soft)] px-10 py-5 max-md:flex-wrap @max-[40rem]:px-5 @max-[60rem]:md:h-[136px] @min-[60rem]:py-5.5 @min-[60rem]:md:h-[124px]">
-        <div className="flex min-w-0 flex-1 items-start gap-x-8 max-md:min-w-[16rem]">
+      <div className="flex items-start gap-x-7 gap-y-3 border-b border-[color:var(--color-border-soft)] px-10 py-5 @max-[40rem]:px-5 @max-[60rem]:h-[136px] @min-[60rem]:py-5.5 @min-[60rem]:h-[124px]">
+        <div className="flex min-w-0 flex-1 items-start gap-x-8">
           <div
             data-testid="library-progress-statement"
             className={cn(

@@ -17,8 +17,8 @@ import "../atlas-map-probe";
 /**
  * Writes every concept's world position on the settled Flat map, for
  * `node scripts/perf/compare-map-positions.mjs before.json after.json`: this repository's vault
- * through the faked app runtime, at 1512x982 and 390x844. It serves the built app folder itself, on a
- * port the system picks, and stops it after:
+ * through the faked app runtime, at 1512x982. It serves the built app folder itself, on a port the
+ * system picks, and stops it after:
  *
  *   pnpm build:unless-built
  *   PLAYWRIGHT_STATIC=1 PLAYWRIGHT_PROBES=1 ATLAS_POSITIONS_DIR=<folder> pnpm exec playwright test flat-layout-positions
@@ -28,10 +28,7 @@ import "../atlas-map-probe";
  */
 const OUTPUT_DIR = process.env.ATLAS_POSITIONS_DIR;
 const ROOT = path.resolve(import.meta.dirname, "../../..");
-const VIEWPORTS = [
-  { width: 1512, height: 982 },
-  { width: 390, height: 844 },
-] as const;
+const VIEWPORTS = [{ width: 1512, height: 982 }] as const;
 const CASES = [
   { vault: "repo-vault", locale: "en", address: "/en/topology/?e2e=1&guides=off" },
 ] as const;

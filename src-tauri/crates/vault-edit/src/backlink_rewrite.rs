@@ -54,6 +54,14 @@ pub struct ReferrerUpdate {
     pub body_changed: bool,
 }
 
+/// An entry a kind change moved from one of its holder's lists to the list for the new kind.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MovedEntry {
+    pub reference: String,
+    pub from: &'static str,
+    pub to: &'static str,
+}
+
 /// An entry a kind change left where it was, because its holder keeps no list for the new kind.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeptEntry {
@@ -132,21 +140,21 @@ fn composed(text: &str) -> Cow<'_, str> {
     ComposingNormalizerBorrowed::new_nfc().normalize(text)
 }
 
-fn tail(slug: &str) -> &str {
+pub(crate) fn tail(slug: &str) -> &str {
     slug.rsplit('/').next().unwrap_or(slug)
 }
 
-struct Names<'a> {
-    from: &'a str,
-    to: &'a str,
-    from_tail: &'a str,
-    to_tail: &'a str,
-    can_rewrite_tail: bool,
+pub(crate) struct Names<'a> {
+    pub(crate) from: &'a str,
+    pub(crate) to: &'a str,
+    pub(crate) from_tail: &'a str,
+    pub(crate) to_tail: &'a str,
+    pub(crate) can_rewrite_tail: bool,
 }
 
 impl Names<'_> {
     /// The name `reference` becomes, or `None` when it does not name the target.
-    fn moved(&self, reference: &str) -> Option<String> {
+    pub(crate) fn moved(&self, reference: &str) -> Option<String> {
         let reference = composed(reference);
         if reference == self.from {
             return Some(self.to.to_string());
@@ -300,6 +308,10 @@ fn redirect_references(
     Ok(())
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one pass over a referrer's lists fills both of its reports"
+)]
 fn move_between_lists(
     original: &NodeFields,
     holder_kind: &str,
@@ -308,6 +320,7 @@ fn move_between_lists(
     names: &Names<'_>,
     edited: &mut Edited,
     kept: &mut Vec<KeptEntry>,
+    moved: &mut Vec<MovedEntry>,
 ) -> Result<(), EditRefusal> {
     let destination = containment_key_for(holder_kind, target_kind);
     let names_target = |value: &str| names.moved(value).is_some();
@@ -356,6 +369,11 @@ fn move_between_lists(
         edited.change_list(key, &keep, &[])?;
         let add: &[String] = if already_listed { &[] } else { &hits };
         edited.change_list(destination, &|_: &str| Kept::Same, add)?;
+        moved.extend(hits.iter().map(|reference| MovedEntry {
+            reference: reference.clone(),
+            from: key,
+            to: destination,
+        }));
     }
     if target_kind != "domain"
         && let Some(parent) = original
@@ -410,7 +428,10 @@ pub fn plan_redirect(
         }
         let source = SourceDocument::read(document.file(), slug)?;
         let can_be_written = unwritable_slug_reason(slug).is_none();
-        let Referrer { edited, kept, text } = match rewritten(&source, redirect, &names) {
+        let agent_links = |body: &str| moved_links(body, &names);
+        let Referrer {
+            edited, kept, text, ..
+        } = match rewritten(&source, redirect, &names, &agent_links) {
             Ok(Some(referrer)) => referrer,
             Ok(None) => continue,
             Err(refusal) if can_be_written => {
@@ -450,18 +471,22 @@ pub fn plan_redirect(
     }
 }
 
-struct Referrer {
+pub(crate) struct Referrer {
     edited: Edited,
-    kept: Vec<KeptEntry>,
+    /// The entries a kind change moved from one of its lists to another.
+    pub(crate) moved: Vec<MovedEntry>,
+    pub(crate) kept: Vec<KeptEntry>,
     /// The whole file after the move.
-    text: String,
+    pub(crate) text: String,
 }
 
-/// One referrer after the move, `None` when nothing in it names the target.
-fn rewritten(
+/// One referrer after the move, `None` when nothing in it names the target. `moved_body` is the
+/// body with its links moved, `None` when no link in it names the target.
+pub(crate) fn rewritten(
     source: &SourceDocument,
     redirect: &Redirect<'_>,
     names: &Names<'_>,
+    moved_body: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Option<Referrer>, EditRefusal> {
     let renaming = redirect.from != redirect.to;
     let fields = NodeFields::from_frontmatter(source.document.frontmatter());
@@ -475,6 +500,7 @@ fn rewritten(
         redirect_references(&fields, names, rewriting_self, &mut edited)?;
     }
     let mut kept = Vec::new();
+    let mut moved = Vec::new();
     if let (Some(target_kind), false) = (redirect.target_kind, rewriting_self) {
         let holder_kind = fields
             .text("kind")
@@ -487,6 +513,7 @@ fn rewritten(
             names,
             &mut edited,
             &mut kept,
+            &mut moved,
         )?;
     }
     let moved_body = source
@@ -494,7 +521,7 @@ fn rewritten(
         .raw()
         .get(source.document.body_range())
         .filter(|_| renaming)
-        .and_then(|body| moved_links(body, names));
+        .and_then(moved_body);
     if edited.touched.is_empty() && moved_body.is_none() && kept.is_empty() {
         return Ok(None);
     }
@@ -505,7 +532,12 @@ fn rewritten(
         }
         None => edited.text.clone(),
     };
-    Ok(Some(Referrer { edited, kept, text }))
+    Ok(Some(Referrer {
+        edited,
+        moved,
+        kept,
+        text,
+    }))
 }
 
 fn text_body_changed(source: &SourceDocument, text: &str) -> bool {
@@ -519,7 +551,7 @@ fn text_body_changed(source: &SourceDocument, text: &str) -> bool {
 
 /// A cheap look before a file is read again: a document with no relation to the target and no
 /// body link to it is skipped.
-fn references_anything(
+pub(crate) fn references_anything(
     document: &LoadedDocument,
     names: &Names<'_>,
     renaming: bool,

@@ -99,7 +99,7 @@ export function UnknownsPipeline({
             size="sm"
             data-testid="unknowns-copy-questions"
             onClick={copy.onPress}
-            className="atlas-touch-floor h-auto min-h-7 max-w-full px-2.5 py-1 whitespace-normal text-balance"
+            className="h-auto min-h-7 max-w-full px-2.5 py-1 whitespace-normal text-balance"
           >
             <span>{copy.label}</span>
           </Button>

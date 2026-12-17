@@ -123,7 +123,7 @@ export interface FullDetailProps {
   className?: string;
 }
 
-const SHEET_PAD_X = "px-5 sm:px-7";
+const SHEET_PAD_X = "px-7";
 const SECTION_CLASS = "mt-6 border-t border-[color:var(--map-panel-border)] pt-5";
 const SECTION_HEADING_CLASS = "text-body font-[var(--font-weight-signature)] text-[color:var(--map-panel-text-primary)]";
 const SHEET_LINK_CLASS = controlClass({
@@ -299,7 +299,7 @@ export function FullDetail({
             </span>
           </span>
           {node.lastEditSubject ? (
-            <div className="min-w-0 sm:ml-2">
+            <div className="min-w-0 ml-2">
               <LastEditSubjectRow
                 kind={node.lastEditSubject.kind}
                 prefixLabel={tProvenance("prefix")}
@@ -464,7 +464,7 @@ export function FullDetail({
             data-source-currentness={projectSource.currentness}
             data-source-cardinality={projectSource.bindingCardinality}
             aria-live="polite"
-            className={cn(SECTION_CLASS, "grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end")}
+            className={cn(SECTION_CLASS, "grid gap-2 grid-cols-[minmax(0,1fr)_auto] items-end")}
           >
             <div className="min-w-0">
               <h3 className={SECTION_HEADING_CLASS}>
@@ -501,12 +501,12 @@ export function FullDetail({
                 onClick={() => void projectSourceAction()}
                 disabled={projectSourceBusy}
                 aria-busy={projectSourceBusy}
-                className={controlClass({ shape: "chip", className: "justify-self-start border-[color:var(--map-indigo-border)] bg-[color:var(--map-panel-action-surface)] px-3 py-1.5 font-[var(--font-weight-signature)] text-[color:var(--map-indigo-bright)] hover:border-[color:var(--map-indigo)] hover:bg-[color:var(--map-panel-row-hover)] disabled:cursor-wait sm:justify-self-end" })}
+                className={controlClass({ shape: "chip", className: "border-[color:var(--map-indigo-border)] bg-[color:var(--map-panel-action-surface)] px-3 py-1.5 font-[var(--font-weight-signature)] text-[color:var(--map-indigo-bright)] hover:border-[color:var(--map-indigo)] hover:bg-[color:var(--map-panel-row-hover)] disabled:cursor-wait justify-self-end" })}
               >
                 {projectSourceBusy ? projectSourceLabels.busy : projectSourceLabels.action}
               </button>
             ) : (
-              <span className="justify-self-start text-body font-[var(--font-weight-signature)] text-[color:var(--map-indigo-bright)] sm:justify-self-end">
+              <span className="text-body font-[var(--font-weight-signature)] text-[color:var(--map-indigo-bright)] justify-self-end">
                 {projectSourceLabels.action}
               </span>
             )}

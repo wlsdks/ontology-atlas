@@ -270,11 +270,9 @@
   --shadow-elevation-3: 0 24px 80px var(--color-shadow-a46);
 
   /*
-   * Edge-attached surfaces (bottom tab bar, right panel) would cast a downward shadow off-screen, so
-   * they use dock shadows: same blur and alpha, only the axis differs; light still comes from one
-   * place.
+   * An edge-attached surface (the right panel) would cast its shadow off-screen, so it uses a dock
+   * shadow: same blur and alpha, only the axis differs; light still comes from one place.
    */
-  --shadow-elevation-dock-bottom: 0 -12px 32px var(--color-shadow-a35);
   --shadow-elevation-dock-side: -20px 0 48px var(--color-shadow-a35);
 
   /*
@@ -535,10 +533,6 @@
      if they turn on sequentially, it reads as "list filling." Steps climb only up to 8 rows,
      then arrive in the same frame (total delay cap 112ms). */
   --git-row-stagger: 14ms;
-
-  /* Cap when evidence stacks **below** the list on `<lg`. Evidence must not consume the entire page
-     so as not to push the list and primary action off-screen (scrolls internally). On lg+, it uses its own column height. */
-  --git-evidence-stack-max: 460px;
 
   /* Width of single-column work surface — used when no evidence column exists (all kept, or no changed lines to show, or past steps). Using full 1216px widens field gaps so a step is unreadable in one glance, and a single-line list becomes a 1176px card holding 24 characters (Tufte data-ink reversal: border ink > content ink). */
   --git-single-measure: 920px;

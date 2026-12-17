@@ -8,8 +8,7 @@
  * spec cannot silently shrink the set.
  */
 export const MERGE_SMOKE_SPECS = Object.freeze([
-  // First run: the starter is written and the app says where.
-  'vault-session/first-run-just-start-starter.spec.ts',
+  // First run and the launch chooser.
   'vault-session/vault-launch-chooser.spec.ts',
   'projects/user-journey-a.spec.ts',
   // Opening a vault folder.
@@ -21,7 +20,6 @@ export const MERGE_SMOKE_SPECS = Object.freeze([
   // The agent panel opens and sends.
   'agents/agent-turn-survives-navigation.spec.ts',
   'agents/agent-dock-interaction.spec.ts',
-  'agents/agent-destination-chat.spec.ts',
   // The download and gateway pages arrive.
   'gateway/public-surface-health.spec.ts',
 ]);

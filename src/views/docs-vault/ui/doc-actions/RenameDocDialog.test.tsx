@@ -6,6 +6,12 @@ import { describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../../messages/ko.json";
 import { VaultConflictError } from "@/entities/vault-session";
 import { RenameDocDialog } from "./RenameDocDialog";
+
+// Stands in for Rust's editor slug, which `vault-edit`'s own tests pin.
+vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-edit", () => ({
+  editorSlug: async (title: string) =>
+    title.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").replace(/\s+/g, "-").replace(/-+/g, "-"),
+}));
 import type { RenameDocTarget } from "../../model/use-doc-write-actions";
 
 const target: RenameDocTarget = {
@@ -31,31 +37,34 @@ function renderDialog(onConfirm = vi.fn().mockResolvedValue(undefined)) {
 }
 
 describe("RenameDocDialog", () => {
-  it("starts from the current name and says how many referrers move with it", () => {
+  it("starts from the current name and says how many referrers move with it", async () => {
     const { input } = renderDialog();
     expect(input.value).toBe("mcp-tool-server");
     expect(screen.getByTestId("docs-rename-referrers")).toHaveTextContent("4개");
+    await waitFor(() => expect(screen.getByTestId("docs-rename-dialog")).toHaveTextContent("capabilities/mcp-tool-server.md"));
     expect(screen.getByTestId("docs-rename-confirm")).toBeDisabled();
   });
 
   it("turns a typed name into the address, keeping the folder", async () => {
     const { input, onConfirm } = renderDialog();
     fireEvent.change(input, { target: { value: "MCP tool host" } });
-    expect(screen.getByTestId("docs-rename-dialog")).toHaveTextContent(
-      "capabilities/mcp-tool-host.md",
+    expect(screen.getByTestId("docs-rename-confirm")).toBeDisabled();
+    await waitFor(() =>
+      expect(screen.getByTestId("docs-rename-dialog")).toHaveTextContent("capabilities/mcp-tool-host.md"),
     );
+    await waitFor(() => expect(screen.getByTestId("docs-rename-confirm")).toBeEnabled());
     fireEvent.click(screen.getByTestId("docs-rename-confirm"));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith("capabilities/mcp-tool-host"));
   });
 
-  it("refuses a taken address and a case-only change in place, before anything is sent", () => {
+  it("refuses a taken address and a case-only change in place, before anything is sent", async () => {
     const { input, onConfirm } = renderDialog();
     fireEvent.change(input, { target: { value: "agent-connector-setup" } });
-    expect(screen.getByRole("alert")).toHaveTextContent("capabilities/agent-connector-setup.md");
+    expect(await screen.findByRole("alert")).toHaveTextContent("capabilities/agent-connector-setup.md");
     expect(screen.getByTestId("docs-rename-confirm")).toBeDisabled();
 
     fireEvent.change(input, { target: { value: "!!!" } });
-    expect(screen.getByRole("alert")).toHaveTextContent(ko.errorNoLetters);
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(ko.errorNoLetters));
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
@@ -65,6 +74,7 @@ describe("RenameDocDialog", () => {
       .mockRejectedValue(new VaultConflictError("capabilities/mcp-tool-server", 1, 2));
     const { input } = renderDialog(onConfirm);
     fireEvent.change(input, { target: { value: "mcp-tool-host" } });
+    await waitFor(() => expect(screen.getByTestId("docs-rename-confirm")).toBeEnabled());
     fireEvent.click(screen.getByTestId("docs-rename-confirm"));
     const failure = await screen.findByTestId("docs-rename-failure");
     expect(failure).toHaveTextContent(ko.errorConflict);

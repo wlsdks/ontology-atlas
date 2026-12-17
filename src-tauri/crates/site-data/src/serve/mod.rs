@@ -25,6 +25,10 @@
 //! The other `open_vault_*` lines are in `name_search.rs`: a snapshot is sent once and held, so the program
 //! remembers the last few between lines. Everything else a line asks, it carries.
 //!
+//! The editor's saves (`vault_edit.rs`), the wiki page-write verdict (`wiki_judgement.rs`), the
+//! meaning-transition record (`meaning_transition.rs`) and a turn's baseline (`task_baseline.rs`)
+//! each answer their own commands' lines.
+//!
 //! The record's request carries no path: the app reads one fixed file, and a faked folder without it
 //! is answered `absent` by the caller. Its bytes are the whole file, read at this program's clock;
 //! the faked runtime's records stay under the app's tail bound.
@@ -56,10 +60,14 @@ use crate::name_search::{
 
 mod agent_files;
 mod document_rank;
+mod meaning_transition;
 mod open_folder;
 mod project_source;
 mod question_desk;
 mod source_text;
+mod task_baseline;
+mod vault_edit;
+mod wiki_judgement;
 
 /// The line is not JSON, names no command here, or lacks an argument.
 const MALFORMED: &str = "request-malformed";
@@ -146,6 +154,28 @@ enum Request {
         #[serde(default)]
         files: std::collections::BTreeMap<String, SentDeskFile>,
     },
+    #[serde(rename = "vault_edit_frontmatter")]
+    VaultEditFrontmatter(vault_edit::FrontmatterAsked),
+    #[serde(rename = "vault_edit_body")]
+    VaultEditBody(vault_edit::BodyAsked),
+    #[serde(rename = "vault_edit_new_file")]
+    VaultEditNewFile(vault_edit::NewFileAsked),
+    #[serde(rename = "vault_edit_rename")]
+    VaultEditRename(vault_edit::RenameAsked),
+    #[serde(rename = "vault_edit_slug")]
+    VaultEditSlug(vault_edit::SlugAsked),
+    #[serde(rename = "vault_edit_text")]
+    VaultEditText(vault_edit::TextAsked),
+    #[serde(rename = "wiki_judge_page_write")]
+    WikiJudgePageWrite(wiki_judgement::JudgePageWriteAsked),
+    #[serde(rename = "meaning_transition_prepare")]
+    MeaningTransitionPrepare(meaning_transition::PrepareAsked),
+    #[serde(rename = "meaning_transition_verify")]
+    MeaningTransitionVerify(meaning_transition::VerifyAsked),
+    #[serde(rename = "meaning_transition_parse")]
+    MeaningTransitionParse(meaning_transition::ParseAsked),
+    #[serde(rename = "acp_task_baseline_capture")]
+    AcpTaskBaselineCapture(task_baseline::CaptureAsked),
 }
 
 #[derive(Debug, Serialize)]
@@ -220,6 +250,19 @@ fn answer_line(
             request,
             files,
         }) => answered(question_desk(snapshots, snapshot, request, &files)),
+        Ok(Request::VaultEditFrontmatter(asked)) => answered(vault_edit::frontmatter(asked)),
+        Ok(Request::VaultEditBody(asked)) => answered(vault_edit::body(asked)),
+        Ok(Request::VaultEditNewFile(asked)) => answered(vault_edit::new_file(asked)),
+        Ok(Request::VaultEditRename(asked)) => answered(vault_edit::rename(asked)),
+        Ok(Request::VaultEditSlug(asked)) => answered(vault_edit::slug(asked)),
+        Ok(Request::VaultEditText(asked)) => answered(vault_edit::text(asked)),
+        Ok(Request::WikiJudgePageWrite(asked)) => answered(wiki_judgement::judge_page_write(asked)),
+        Ok(Request::MeaningTransitionPrepare(asked)) => {
+            answered(meaning_transition::prepare(asked))
+        }
+        Ok(Request::MeaningTransitionVerify(asked)) => answered(meaning_transition::verify(asked)),
+        Ok(Request::MeaningTransitionParse(asked)) => answered(meaning_transition::parse(asked)),
+        Ok(Request::AcpTaskBaselineCapture(asked)) => answered(task_baseline::capture(asked)),
         Err(error) => malformed(&error),
     }
 }

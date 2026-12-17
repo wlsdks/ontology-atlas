@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+
+import { bundledServerLaunch } from '@/shared/config';
+
+import { filesForClient } from '../../lib/agent-clients';
+import { writeAgentConfigFiles } from './vault-sidecars';
+
+/** A folder behind the File System Access calls the config write makes, kept as path → text. */
+function folder(files: Record<string, string> = {}) {
+  const directory = (prefix: string): FileSystemDirectoryHandle => ({
+    name: prefix || 'shop',
+    kind: 'directory',
+    getFileHandle: async (name: string, options?: { create?: boolean }) => {
+      const path = `${prefix}${name}`;
+      if (!(path in files) && !options?.create) throw new DOMException(path, 'NotFoundError');
+      return {
+        kind: 'file',
+        name,
+        createWritable: async () => ({
+          write: async (text: string) => { files[path] = text; },
+          close: async () => undefined,
+        }),
+      } as unknown as FileSystemFileHandle;
+    },
+    getDirectoryHandle: async (name: string) => directory(`${prefix}${name}/`),
+  }) as unknown as FileSystemDirectoryHandle;
+  return { root: directory(''), files };
+}
+
+const LAUNCH = bundledServerLaunch('/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp');
+
+describe('writeAgentConfigFiles for one agent', () => {
+  it("writes only Claude Code's file, holding the ontology-atlas entry, when its connect is pressed", async () => {
+    const { root, files } = folder();
+    expect(await writeAgentConfigFiles(root, LAUNCH, filesForClient('claude-code'))).toEqual({ created: 1, skipped: 0 });
+    expect(Object.keys(files)).toEqual(['.mcp.json']);
+    expect(files['.mcp.json']).toContain('ontology-atlas');
+  });
+
+  it("writes only Codex's file, holding the ontology-atlas entry, when its connect is pressed", async () => {
+    const { root, files } = folder();
+    expect(await writeAgentConfigFiles(root, LAUNCH, filesForClient('codex'))).toEqual({ created: 1, skipped: 0 });
+    expect(Object.keys(files)).toEqual(['.codex/config.toml']);
+    expect(files['.codex/config.toml']).toContain('ontology-atlas');
+  });
+
+  it('leaves a config the folder already holds as it is', async () => {
+    const { root, files } = folder({ '.mcp.json': '{"mcpServers":{}}' });
+    expect(await writeAgentConfigFiles(root, LAUNCH, filesForClient('claude-code'))).toEqual({ created: 0, skipped: 1 });
+    expect(files['.mcp.json']).toBe('{"mcpServers":{}}');
+  });
+});

@@ -221,10 +221,10 @@ export function SetTargetDialog({
         {fieldAlert('general')}
 
         <DialogFooter>
-          <Button variant="ghost" size="sm" onClick={onClose} data-testid="measure-set-target-cancel" className="atlas-touch-floor">
+          <Button variant="ghost" size="sm" onClick={onClose} data-testid="measure-set-target-cancel">
             {t('map.hand.cancel')}
           </Button>
-          <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="measure-set-target-save" className="atlas-touch-floor">
+          <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="measure-set-target-save">
             {t('measures.setTarget.save')}
           </Button>
         </DialogFooter>

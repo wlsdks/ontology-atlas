@@ -250,7 +250,7 @@ export function ComposerFooter({
             side="top"
           >
             <IconButton
-              className={cn('atlas-touch-floor atlas-touch-floor-wide', sessionButtonStandDown)}
+              className={sessionButtonStandDown}
               size="lg"
               label={t('newChat')}
               data-testid="acp-chat-new"

@@ -257,7 +257,7 @@ function Fact({ label, value }: { label: string; value: string }) {
   if (!value) return null;
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-      <dt className="w-full flex-none font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)] sm:w-[148px]">
+      <dt className="flex-none font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)] w-[148px]">
         {label}
       </dt>
       <dd className="min-w-0 flex-1 text-caption leading-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">

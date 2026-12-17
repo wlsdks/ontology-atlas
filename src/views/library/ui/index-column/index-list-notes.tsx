@@ -43,7 +43,7 @@ export function OtherSegmentLink({
         data-testid={OTHER_PLACE_MATCHES_TEST_ID}
         onClick={() => onSwitch(segment)}
         // Accent, not muted: in a quaternary caption a muted link reads as more caption, and this is the one way out of the dead end.
-        className={controlClass({ shape: "link", size: "sm", tone: "accent", hoverInk: "strong", className: "atlas-touch-floor" })}
+        className={controlClass({ shape: "link", size: "sm", tone: "accent", hoverInk: "strong" })}
       >
         {t(segment === "wiki" ? "search.showPages" : "search.showSources", { count })}
       </button>

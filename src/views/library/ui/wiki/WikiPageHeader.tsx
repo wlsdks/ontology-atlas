@@ -38,7 +38,7 @@ export function WikiPageHeader({
   return (
     <header
       data-testid="library-wiki-header"
-      className={`mx-auto w-full max-w-[var(--measure-doc-column)] px-6 md:px-10 ${compactTop ? "pt-3" : "pb-2 pt-8"}`}
+      className={`mx-auto w-full max-w-[var(--measure-doc-column)] px-10 ${compactTop ? "pt-3" : "pb-2 pt-8"}`}
     >
       <h2 className="text-display font-[var(--font-weight-signature)] tracking-[var(--tracking-card)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">
         {doc.title}

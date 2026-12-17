@@ -258,14 +258,14 @@ leave once nothing reads them (I-2).
 2. **One height, no overflow, no coined words.** Every row in the Wiki column is 44 px and every
    Sources row 32 px, in English and Korean at 1440×900 and 1920×1080, web and app state; no
    element has `scrollWidth > clientWidth`; the column renders no `wiki.offTemplate` or
-   `shelf.*` string (`tests/e2e/library/wiki/wiki-index.spec.ts`).
+   `shelf.*` string (`src/views/library/ui/page/LibraryPage.wiki-index.test.tsx`; overflow at the 1040 px app floor in `tests/e2e/design-audits/responsive-overflow-audit.spec.ts`).
 3. **Actions left the column.** No `library-lint` or `library-compile` control inside
    `library-index`; Check wiki is in the report head; the ingest button exists only in the band
-   (`wiki-index.spec.ts`).
+   (`LibraryPage.wiki-index.test.tsx`).
 4. **Caps and recovery.** Given 20,000 pages, at most 60 row elements exist while scrolled end
    to end; each group shows five rows; `showAll` shows one group under a chip, and Escape
    returns to the index at the same scroll; deleting the open page's file shows `pageGone` once
-   and clears the selection (`wiki-index.spec.ts`).
+   and clears the selection (`LibraryPage.wiki-index.test.tsx`, over 250 pages; the row window under scroll is layout the jsdom page cannot measure).
 5. **The Log is true.** Entries from a `wiki/_log.md` with compile, lint and fix lines and one
    malformed line, plus three answers, list newest first; the malformed line is skipped; an
    unreadable log shows `wikiLog.unreadable` and the answers
@@ -345,3 +345,4 @@ one commit.
   guide's Compile step is the one press that rechecks an outdated page.
 - 2026-11-22: source cites follow the files into the subfolders that now own them (structure cleanup); no plan changed.
 - 2026-11-22: source line cites follow the code into the files and lines that hold it after the structure cleanup; a cite whose code changed keeps its file and drops the line; no plan changed.
+- 2026-12-18: the Wiki column's walks move to `src/views/library/ui/page/LibraryPage.wiki-index.test.tsx`; criteria 2-4 cite it. The 44 px row height, the 60-row window and the scroll return are no longer measured in a browser. No plan changed.

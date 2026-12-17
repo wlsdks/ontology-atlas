@@ -5,7 +5,7 @@ import type { SimilarTitleReply, SimilarTitleRequest } from '@/shared/lib/open-v
 const localVault = vi.hoisted(() => ({
   fileHandles: new Map<string, { getFile(): Promise<File> }>(),
   saveDoc: vi.fn(async () => {}),
-  createDoc: vi.fn(async () => {}),
+  createNodeDoc: vi.fn(async () => ({ slug: 'capabilities/legacy-flow', text: '' })),
 }));
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }));
 const nearTitle = vi.hoisted(() => ({
@@ -35,6 +35,10 @@ vi.mock('@/shared/lib/open-vault/tauri-open-vault', () => ({
     }),
 }));
 
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-edit')>()),
+  editorSlug: async (title: string) => `capabilities/${title.toLowerCase().replaceAll(' ', '-')}`,
+}));
 vi.mock('@/entities/vault-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/vault-session')>()),
   useLocalVault: () => localVault,
@@ -115,7 +119,7 @@ describe('creating a document next to a concept of a near title', () => {
   afterEach(() => {
     vi.useRealTimers();
     nearTitle.asked.length = 0;
-    localVault.createDoc.mockClear();
+    localVault.createNodeDoc.mockClear();
   });
 
   it('writes the document without asking once 400 ms pass with no answer', async () => {
@@ -125,12 +129,12 @@ describe('creating a document next to a concept of a near title', () => {
     await act(async () => {
       const created = result.current.handleCreateNewDocWithKind('capability', 'Legacy flow');
       await vi.advanceTimersByTimeAsync(399);
-      expect(localVault.createDoc).not.toHaveBeenCalled();
+      expect(localVault.createNodeDoc).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1);
       refusal = await created;
     });
     expect(refusal).toBeUndefined();
-    expect(localVault.createDoc).toHaveBeenCalledTimes(1);
+    expect(localVault.createNodeDoc.mock.calls).toEqual([[{ kind: 'capability', title: 'Legacy flow', displayNames: [] }]]);
     expect(result.current.pendingSimilarDoc).toBeNull();
   });
 
@@ -138,13 +142,14 @@ describe('creating a document next to a concept of a near title', () => {
     const { result } = renderActions();
     await act(async () => {
       const created = result.current.handleCreateNewDocWithKind('capability', 'Legacy flows');
+      await vi.waitFor(() => expect(nearTitle.asked).toHaveLength(1));
       const [check] = nearTitle.asked;
       // Asked of the documents, so a closer concept without one cannot be the answer.
       expect(check?.request.list).toBe('documents');
       check?.answer({ stamp: check.request.stamp, found: { position: 1, score: 1 } });
       await created;
     });
-    expect(localVault.createDoc).not.toHaveBeenCalled();
+    expect(localVault.createNodeDoc).not.toHaveBeenCalled();
     expect(result.current.pendingSimilarDoc?.match).toEqual({ slug: SLUG, title: 'Legacy' });
   });
 
@@ -153,11 +158,12 @@ describe('creating a document next to a concept of a near title', () => {
     let refusal: string | undefined = 'pending';
     await act(async () => {
       const created = result.current.handleCreateNewDocWithKind('capability', 'Legacy flow');
+      await vi.waitFor(() => expect(nearTitle.asked).toHaveLength(1));
       nearTitle.asked[0]?.refuse('search-failed');
       refusal = await created;
     });
     expect(refusal).toBeUndefined();
     expect(toast.show).not.toHaveBeenCalledWith(expect.anything(), 'error');
-    expect(localVault.createDoc).toHaveBeenCalledTimes(1);
+    expect(localVault.createNodeDoc).toHaveBeenCalledTimes(1);
   });
 });

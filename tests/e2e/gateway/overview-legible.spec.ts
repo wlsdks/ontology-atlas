@@ -9,9 +9,6 @@ const COLUMN = 1040;
 const PAGE_HEIGHT_MAX = 2700;
 /** The map picture's CSS size (`STORE_PICTURES`); a wide screen draws it at no less than this. */
 const MAP_HEIGHT = 262;
-/** Where the pictures hold what a phone must keep whole, in their own CSS pixels. */
-const MARKED_NAMES = { left: 38, right: 440 };
-const OPEN_PANEL = { left: 304, right: 656 };
 
 async function open(page: Page, path: string, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport);
@@ -27,17 +24,6 @@ const pageHeight = (page: Page) =>
       (element) => element.scrollHeight - element.clientHeight > 2 && ["auto", "scroll"].includes(getComputedStyle(element).overflowY),
     );
     return host ? host.scrollHeight : document.documentElement.scrollHeight;
-  });
-
-/** The part of a picture its frame shows, in the picture's own CSS pixels. */
-const shownSpan = (page: Page, testId: string) =>
-  page.getByTestId(testId).evaluate((element) => {
-    const picture = (element instanceof HTMLImageElement ? element : element.querySelector("img")) as HTMLImageElement;
-    const frame = picture.getBoundingClientRect();
-    const width = Number(picture.getAttribute("width"));
-    const scale = Math.max(frame.width / width, frame.height / Number(picture.getAttribute("height")));
-    const left = (width - frame.width / scale) * (parseFloat(getComputedStyle(picture).objectPosition) / 100);
-    return { left, right: left + frame.width / scale };
   });
 
 const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
@@ -73,21 +59,6 @@ test.describe("overview: one commit, its files and its features", () => {
       }
     }
   });
-
-  for (const [width, height] of [[390, 844], [320, 640]] as const) {
-    test(`${width}x${height} en: each picture keeps its named part whole, nothing runs off the side`, async ({ page }) => {
-      await open(page, "/en/overview/", { width, height });
-      for (const [testId, part] of [["gateway-store-map", MARKED_NAMES], ["gateway-open-picture", OPEN_PANEL]] as const) {
-        const shown = await shownSpan(page, testId);
-        expect(shown.left, testId).toBeLessThanOrEqual(part.left);
-        expect(shown.right, testId).toBeGreaterThanOrEqual(part.right);
-      }
-      const off = await page.locator("main *").evaluateAll((elements) => elements.filter((element) => element.getBoundingClientRect().right > innerWidth + 1).length);
-      expect(off).toBe(0);
-      const cta = await box(page, '[data-testid="gateway-hero-cta"]');
-      expect(cta.y + cta.height).toBeLessThanOrEqual(height);
-    });
-  }
 
   test("the marks fade in once over the map and stay; under reduced motion they are there at once", async ({ page }) => {
     const opacity = () => page.getByTestId("gateway-store-map").evaluate((img) => getComputedStyle(img).opacity);

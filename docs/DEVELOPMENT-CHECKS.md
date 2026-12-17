@@ -234,7 +234,8 @@ and each whole browser run (Playwright) runs it and prints its verdict, and an
 entry past `expires` turns the whole browser run red, which stops stable
 releases. The pull request that fixes the test deletes the entry
 and pastes `node scripts/ci/quarantine.mjs prove <file>`: 65 of 65 green
-repeats. Local runs still execute every file.
+repeats. `pnpm checks:changed` leaves listed files out too, as CI does; a
+command run by hand still executes them.
 
 CI rejects focused `.only` tests on every execution path. It records a trace on
 the first retry, preserves that trace even when the retry passes, and uploads

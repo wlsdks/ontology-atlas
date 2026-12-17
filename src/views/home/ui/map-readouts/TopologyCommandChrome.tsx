@@ -226,7 +226,7 @@ export function TopologyCommandChrome({
     <div
       data-testid="topology-phone-brand"
       className={cn(
-        "pointer-events-none absolute left-4 top-[22px] z-10 -translate-y-1/2 md:hidden",
+        "pointer-events-none absolute left-4 top-[22px] z-10 -translate-y-1/2 hidden",
         renderedIndexState === "expanded" && "hidden",
       )}
     >
@@ -293,7 +293,7 @@ export function TopologyCommandChrome({
              stays reachable here. */}
           {!inspectorOwnsRightRail && renderedIndexState === "expanded" ? (
             <div
-              className="pointer-events-auto absolute right-4 top-4 z-[var(--z-map-scrim)] md:hidden"
+              className="pointer-events-auto absolute right-4 top-4 z-[var(--z-map-scrim)] hidden"
               data-testid="topology-mobile-settings"
             >
               <AppSettingsMenu
@@ -310,12 +310,12 @@ export function TopologyCommandChrome({
             className={cn(
               // One line from `md`: the command bar at the free map's left, the activity group at its
               // right; when the two no longer fit side by side, the activity group takes the next line.
-              "@container/map-toolbar topology-ui-scale pointer-events-none absolute right-4 top-4 flex flex-col-reverse items-end gap-4 md:right-[var(--chrome-inset)] md:top-[var(--chrome-inset)] md:flex-row md:flex-wrap md:items-start md:gap-y-2",
+              "@container/map-toolbar topology-ui-scale pointer-events-none absolute flex gap-4 right-[var(--chrome-inset)] top-[var(--chrome-inset)] flex-row flex-wrap items-start gap-y-2",
               // The free map starts one inset past INDEX, open or folded, or the first search tile
               // slides under the tab.
               renderedIndexState === "expanded"
-                ? "left-4 md:left-[calc(var(--topology-index-width)+var(--topology-index-inset)*2)]"
-                : "left-4 md:left-[calc(var(--topology-index-tab-width)+var(--topology-index-inset))]",
+                ? "left-[calc(var(--topology-index-width)+var(--topology-index-inset)*2)]"
+                : "left-[calc(var(--topology-index-tab-width)+var(--topology-index-inset))]",
               // A lane popover lives in this stacking context, so while one shows the box rises
               // above INDEX (z-20, later in the DOM).
               activityInboxOpen ? "z-30" : "z-20 has-[[data-lane-popover=open]]:z-30",
@@ -499,10 +499,10 @@ export function TopologyCommandChrome({
               ) : undefined
             }
           />
-          <div data-toolbar-right-column className={cn("flex shrink-0 flex-col items-end gap-4 transition-none md:ml-auto", !restoreKnown && "invisible")}>
+          <div data-toolbar-right-column className={cn("flex shrink-0 flex-col items-end gap-4 transition-none ml-auto", !restoreKnown && "invisible")}>
               <div
                 inert={inspectorOwnsRightRail}
-                className={`${rightChromeMotion(restoreKnown ? "topology-chrome-in" : "")} shrink-0 flex-col items-end gap-2 ${renderedIndexState === "expanded" ? "hidden md:flex" : "flex"}`}
+                className={`${rightChromeMotion(restoreKnown ? "topology-chrome-in" : "")} shrink-0 flex-col items-end gap-2 ${renderedIndexState === "expanded" ? "flex" : "flex"}`}
                 data-phone-sheet-utility-contract={
                   renderedIndexState === "expanded"
                     ? "hidden-below-md-while-index-sheet-owns-surface"
@@ -524,7 +524,7 @@ export function TopologyCommandChrome({
                     aria-label={tAtlasGit('tileLabel')}
                     title={tAtlasGit('tileLabel')}
                     data-testid="topology-git-lg-tile"
-                    className={`relative lg:hidden flex size-[var(--chrome-tile-size)] items-center justify-center rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] text-[color:var(--color-text-tertiary)] shadow-[var(--chrome-shadow)] hover:border-[color:var(--color-border-strong)] hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--color-canvas)] ${CONTROL_TRANSITION} ${CONTROL_PRESS_TRAVEL}`}
+                    className={`relative hidden size-[var(--chrome-tile-size)] items-center justify-center rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] text-[color:var(--color-text-tertiary)] shadow-[var(--chrome-shadow)] hover:border-[color:var(--color-border-strong)] hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--color-canvas)] ${CONTROL_TRANSITION} ${CONTROL_PRESS_TRAVEL}`}
                   >
                     <HistoryIcon className="size-[var(--topology-chrome-icon-size)]" aria-hidden />
                     {ontologyChangeset.touchedNodeIds.size > 0 ? (
@@ -535,7 +535,7 @@ export function TopologyCommandChrome({
                       />
                     ) : null}
                   </Link>
-                  <div className="lg:hidden">
+                  <div className="hidden">
                     <AppSettingsMenu
                       mode={vault.status === 'loaded' ? 'local' : 'no-folder'}
                       triggerVariant="chrome-tile"

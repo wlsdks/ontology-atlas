@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { useLocale, useTranslations } from "use-intl";
-import {
-  buildNewNodeDoc,
-  isWikiPage,
-  type VaultDoc,
-} from "@/entities/docs-vault";
+import { isWikiPage, type VaultDoc } from "@/entities/docs-vault";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { VaultConflictError, type AgentActivityStatus } from "@/entities/vault-session";
 import { computeEditAge } from "@/shared/lib/edit-provenance/edit-age";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { useFailureSentence, type FailureCopy } from "@/shared/lib/failures/use-failure-sentence";
+import { useHeldAnswer } from "@/shared/lib/open-vault/use-held-answer";
+import { previewNodeFile } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
 import { CloseButton, Dialog, LastEditSubjectRow, MtimeConflictBadge } from "@/shared/ui";
 import { kindFolderAddress, reclassifyMoveTarget } from "../lib/doc-actions/kind-folder-move";
 import { hasDocMtimeConflict, resolveDocLastEditSubject } from "../lib/doc-actions/resolve-doc-edit-subject";
@@ -34,7 +32,8 @@ export interface DocFrontmatterBlockProps {
   domainOptions?: Array<{ slug: string; title: string }>;
   onPatch?: (patch: DocFrontmatterPatch) => Promise<void>;
   onMoveToKindFolder?: (target: string) => void;
-  kindChangeReferrers?: (newKind: string, newSlug: string) => KindChangeReferrerRow[];
+  /** What a kind change would do to the notes that name this one, asked of Rust. */
+  kindChangeReferrers?: (newKind: string, newSlug: string) => Promise<KindChangeReferrerRow[]>;
   onNavigate?: (slug: string) => void;
   /** Null means the reference is not in the vault and is not a link. */
   resolveRef?: (token: string) => string | null;
@@ -110,13 +109,16 @@ export function DocFrontmatterBlock({
   const [draftTitle, setDraftTitle] = useState(currentTitle);
   const [draftNames, setDraftNames] = useState<Record<string, string>>(currentNames);
   const moveTarget = editing ? reclassifyMoveTarget(doc.slug, currentKind, draftKind) : null;
-  const kindChangeRows = useMemo(
-    () =>
-      editing && currentKind && draftKind && draftKind !== currentKind && kindChangeReferrers
-        ? kindChangeReferrers(draftKind, moveTarget ?? doc.slug)
-        : [],
-    [editing, currentKind, draftKind, kindChangeReferrers, moveTarget, doc.slug],
+  const kindChangeTarget = moveTarget ?? doc.slug;
+  const asksKindChange = Boolean(editing && currentKind && draftKind && draftKind !== currentKind && kindChangeReferrers);
+  const askKindChange = useMemo(
+    () => (asksKindChange && kindChangeReferrers ? () => kindChangeReferrers(draftKind, kindChangeTarget) : null),
+    [asksKindChange, kindChangeReferrers, draftKind, kindChangeTarget],
   );
+  const kindChangeInput = asksKindChange ? `${draftKind}\n${kindChangeTarget}` : null;
+  const kindChange = useHeldAnswer({ input: kindChangeInput, scope: doc.slug, ask: askKindChange });
+  const kindChangeRows =
+    kindChange.held?.status === "answered" && kindChange.held.input === kindChangeInput ? kindChange.held.value : [];
 
   const activeKind = editing ? draftKind : currentKind ?? "";
   const activeDomain = editing ? draftDomain : currentDomain;
@@ -142,17 +144,24 @@ export function DocFrontmatterBlock({
 
   const [exampleOpen, setExampleOpen] = useState(false);
   const { state: exampleCopyState, copy: copyExample } = useCopyFeedback();
-  const exampleDoc = useMemo(() => {
-    if (!currentKind) return null;
-    try {
-      const exampleTitle = t("exampleTitleFor", { kind: kindLabel(currentKind) });
-      const needsDomain = currentKind === "capability" || currentKind === "element";
-      const domain = needsDomain ? domainOptions[0]?.slug ?? "example-domain" : undefined;
-      return buildNewNodeDoc({ title: exampleTitle, kind: currentKind, domain }).markdown;
-    } catch {
-      return null;
-    }
-  }, [currentKind, domainOptions, kindLabel, t]);
+  const exampleNode = useMemo(() => {
+    if (!currentKind || !open) return null;
+    const needsDomain = currentKind === "capability" || currentKind === "element";
+    return {
+      kind: currentKind,
+      title: t("exampleTitleFor", { kind: kindLabel(currentKind) }),
+      displayNames: [],
+      ...(needsDomain ? { domain: domainOptions[0]?.slug ?? "example-domain" } : {}),
+    };
+  }, [currentKind, open, domainOptions, kindLabel, t]);
+  const askExample = useMemo(
+    () => (exampleNode ? () => previewNodeFile(exampleNode).then((made) => made.text) : null),
+    [exampleNode],
+  );
+  const exampleInput = exampleNode ? JSON.stringify(exampleNode) : null;
+  const example = useHeldAnswer({ input: exampleInput, scope: doc.slug, ask: askExample });
+  const exampleDoc =
+    example.held?.status === "answered" && example.held.input === exampleInput ? example.held.value : null;
 
   const fields = graphFieldKeys(doc.frontmatter).map((key) => {
     const raw = doc.frontmatter?.[key];
@@ -273,7 +282,7 @@ export function DocFrontmatterBlock({
         aria-label={t("diagnosticAriaLabel")}
         data-testid="doc-frontmatter-block"
         data-variant="diagnostic"
-        className="mx-auto mt-4 max-w-[var(--measure-doc-column)] px-6 md:px-10"
+        className="mx-auto mt-4 max-w-[var(--measure-doc-column)] px-10"
       >
         <div className="rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3">
           <p className="text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
@@ -294,7 +303,7 @@ export function DocFrontmatterBlock({
       aria-label={t("ariaLabel")}
       data-testid="doc-frontmatter-block"
       data-variant="full"
-      className="mx-auto mt-4 max-w-[var(--measure-doc-column)] px-6 md:px-10"
+      className="mx-auto mt-4 max-w-[var(--measure-doc-column)] px-10"
     >
       {definitionLede ? (
         <div

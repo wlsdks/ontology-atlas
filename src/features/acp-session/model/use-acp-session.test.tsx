@@ -145,7 +145,7 @@ import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-p
 import { snapshotPermissionRequest } from './permissions/ask-permission';
 import { REMOVALS_PER_TURN_WITHOUT_CARD, STANDING_APPROVAL_ATLAS_WRITES } from './permissions/standing-approval';
 import { TURN_STOP_GRACE_MS, useAcpSession } from './use-acp-session';
-import { unavailableTaskBaseline } from './task-baseline';
+import { unavailableTaskBaseline } from './tauri-task-baseline';
 
 describe('queued permission identity', () => {
   it('snapshots and freezes each request raw guards and options independently', () => {
@@ -1228,6 +1228,16 @@ describe('the adapter moves the session itself', () => {
     expect(result.current.events.find(event => event.kind === 'notice')).toMatchObject({
       text: 'profile-mode-moved', mode: 'permission-profile:local', serverGate: false,
     });
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('leaves an unsolicited profile move for the one offered mode that still asks', async () => {
+    const { result } = await started();
+    moveTo('permission-profile:local');
+    await act(async () => { await result.current.chooseMode('default'); });
+    const modeCalls = bridge.sent.filter(message => message.method === 'session/set_mode');
+    expect(modeCalls.at(-1)?.params).toMatchObject({ modeId: 'default' });
+    expect(result.current.choices.currentModeId).toBe('default');
     await act(async () => { await result.current.stop(); });
   });
 

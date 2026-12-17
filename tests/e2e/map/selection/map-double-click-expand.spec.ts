@@ -4,6 +4,8 @@ import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForMapStill } from "../../settle";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /** A repeated click never becomes an undo: two taps in the double-click window must not deselect. */
 type Probe = {
   dial: () => { owns: boolean; clusters: Array<{ domainId: string; chip: { x: number; y: number } }> };

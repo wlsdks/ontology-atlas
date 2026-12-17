@@ -6,7 +6,7 @@ import { FIRST_RUN_SEEN_ENTRIES, seedFirstRunSeen } from "../../first-run-seed";
 
 /**
  * A wiki with pages and no `kind:` node lands on `/library`, not on an empty map. The desktop bridge
- * is stubbed as in `library-compile-dock.spec.ts`.
+ * is stubbed.
  */
 
 const VAULT_ROOT = "/Users/probe/Ontology Atlas/launch";

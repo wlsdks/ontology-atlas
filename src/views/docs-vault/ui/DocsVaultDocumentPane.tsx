@@ -203,7 +203,7 @@ export function DocsVaultDocumentPane({
         >
           <header
             data-testid="docs-reading-head"
-            className={cn("mx-auto max-w-[var(--measure-doc-column)] px-6 pt-3 md:px-10", editing && "pb-4")}
+            className={cn("mx-auto max-w-[var(--measure-doc-column)] pt-3 px-10", editing && "pb-4")}
           >
             {columnTitle ? (
               <>
@@ -278,7 +278,7 @@ export function DocsVaultDocumentPane({
                 />
                 {localVault.example && selectedReviewRow ? (
                   // Where a person would confirm or take the decision: the example says why it cannot, and where it can.
-                  <p data-testid="docs-example-read-only" className="mx-auto flex max-w-[var(--measure-doc-column)] flex-wrap items-center gap-x-3 gap-y-1 px-6 py-2 text-label leading-label text-[color:var(--color-text-secondary)] md:px-10">
+                  <p data-testid="docs-example-read-only" className="mx-auto flex max-w-[var(--measure-doc-column)] flex-wrap items-center gap-x-3 gap-y-1 py-2 text-label leading-label text-[color:var(--color-text-secondary)] px-10">
                     <span>{tExample('readOnly')}</span>
                     <button type="button" data-testid="docs-example-open-mine" onClick={() => void openFolder()} className={controlClass({ shape: 'chip', size: 'md', tone: 'muted', hoverSurface: 'lift' })}>
                       {tExample('openMine')}
@@ -304,9 +304,7 @@ export function DocsVaultDocumentPane({
       </div>
 
       {!editing ? (
-        // The bottom-tab reserve must apply to this `flex-none` sibling too, or the tab bar covers
-        // its controls below lg.
-        <div className="flex flex-none items-center gap-2 border-t border-[color:var(--color-border-soft)] px-4 pt-2.5 pb-[calc(var(--topology-mobile-bottom-tab-reserve)+12px)] lg:pb-2.5">
+        <div className="flex flex-none items-center gap-2 border-t border-[color:var(--color-border-soft)] px-4 pt-2.5 pb-2.5">
           {backlinkSources.length > 0 ? (
             <DocsVaultBacklinks
               sources={backlinkSources}

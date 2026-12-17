@@ -3,15 +3,13 @@ import { GitBranch, Plus } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import {
-  buildOntologyRelationEditPlan,
-  buildOntologyRelationRemovalPlan,
   eligibleRelationTargets,
   IMPACT_EDIT_RELATIONS,
   RELATION_EDGE_TYPE,
   relationsAllowedFor,
   type MeaningEditRelation,
-  type OntologyRelationEditPlan,
 } from '@/entities/knowledge-graph';
+import type { RelationRequest } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Button, CloseButton, RowButton, Surface, Textarea } from '@/shared/ui';
 import { fieldLabel } from '@/shared/ui/control-class';
@@ -83,7 +81,8 @@ export function MeaningEditorPanel({
   initialTargetId?: string | null;
   initialWhy?: string;
   onPreview: (preview: MeaningEditorPreview | null) => void;
-  onApply: (plan: OntologyRelationEditPlan, what: MeaningEditorWrite, targetTitle: string) => Promise<void>;
+  /** Writes the relation; answers whether the note changed. */
+  onApply: (request: RelationRequest, what: MeaningEditorWrite, targetTitle: string) => Promise<boolean>;
   onEditIncoming: (row: MeaningEditorRelationRow) => void;
   onRemoveIncoming: (row: MeaningEditorRelationRow) => Promise<void>;
   onClose: () => void;
@@ -165,15 +164,14 @@ export function MeaningEditorPanel({
     return () => onPreview(null);
   }, [draft, onPreview, open, saving, source.id, target]);
 
-  const write = async (plan: OntologyRelationEditPlan, what: MeaningEditorWrite, targetTitle: string) => {
-    if (plan.changeSet.fields.length === 0) {
-      setError(t('noChanges'));
-      return;
-    }
+  const write = async (request: RelationRequest, what: MeaningEditorWrite, targetTitle: string) => {
     setSaving(true);
     setError(null);
     try {
-      await onApply(plan, what, targetTitle);
+      if (!(await onApply(request, what, targetTitle))) {
+        setError(t('noChanges'));
+        return;
+      }
       leaveDraft();
       setQuery(null);
     } catch {
@@ -186,31 +184,20 @@ export function MeaningEditorPanel({
   const apply = () => {
     if (!draft || !target || !canApply || saving) return;
     const fromTarget = draft.from ? candidateById.get(draft.from.targetId) ?? null : null;
-    const plan = buildOntologyRelationEditPlan({
-      sourceSlug: source.slug,
-      targetSlug: target.slug,
-      targetKind: target.kind,
-      fromRelation: fromTarget ? draft.from!.relation : null,
-      fromTargetSlug: fromTarget?.slug ?? null,
-      fromTargetKind: fromTarget?.kind ?? null,
-      toRelation: draft.relation,
+    const request: RelationRequest = {
+      ...(fromTarget && draft.from
+        ? { from: { relation: draft.from.relation, target: fromTarget.slug, targetKind: fromTarget.kind } }
+        : {}),
+      to: { relation: draft.relation, target: target.slug, targetKind: target.kind },
       why: draft.why,
-      frontmatter: source.frontmatter,
-    });
-    void write(plan, draft.from ? 'changed' : 'added', target.title);
+    };
+    void write(request, draft.from ? 'changed' : 'added', target.title);
   };
 
   const removeOut = (row: MeaningEditorRelationRow) => {
     const other = candidateById.get(row.otherId);
     if (!other || saving) return;
-    const plan = buildOntologyRelationRemovalPlan({
-      sourceSlug: source.slug,
-      targetSlug: other.slug,
-      targetKind: other.kind,
-      relation: row.relation,
-      frontmatter: source.frontmatter,
-    });
-    void write(plan, 'removed', other.title);
+    void write({ from: { relation: row.relation, target: other.slug, targetKind: other.kind } }, 'removed', other.title);
   };
 
   const removeIn = async (row: MeaningEditorRelationRow) => {

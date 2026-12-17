@@ -181,11 +181,14 @@ fn bound_roots(vault: &Path) -> Vec<DiscoveryRoot> {
         .into_iter()
         .filter(|binding| seen.insert(binding.root_path.clone()))
         .map(|binding| {
-            let folder = binding.root_path.trim_end_matches('/').rsplit('/').next();
+            // `Path` splits on `\\` too, so a Windows path also yields only its last folder.
+            let folder = Path::new(&binding.root_path)
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned());
             DiscoveryRoot {
                 label: folder
                     .filter(|name| !name.is_empty())
-                    .map_or(binding.project_slug, str::to_string),
+                    .unwrap_or(binding.project_slug),
                 root_path: binding.root_path,
                 skip_relative: Vec::new(),
                 open_folder: false,

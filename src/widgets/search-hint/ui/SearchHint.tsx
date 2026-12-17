@@ -108,11 +108,11 @@ export function SearchHint({
        * group makes this lane yield instead of drawing over it.
        */
       className={cn(
-        'pointer-events-none min-w-0 max-w-full md:min-w-min md:shrink md:grow md:basis-0',
+        'pointer-events-none max-w-full min-w-min shrink grow basis-0',
         phoneFocusSuppressed && !realmChip
           ? 'hidden xl:block'
           : phoneSheetSuppressed
-            ? 'hidden md:block'
+            ? 'block'
             : undefined,
         className,
       )}
@@ -125,7 +125,7 @@ export function SearchHint({
         phoneSheetSuppressed ? 'hidden-below-md-while-index-sheet-owns-surface' : undefined
       }
     >
-      <div className="flex min-w-0 items-center justify-end gap-[var(--topology-chrome-gap)] md:justify-start">
+      <div className="flex min-w-0 items-center gap-[var(--topology-chrome-gap)] justify-start">
         <ChromeGroup
           aria-label={tControls('commandBarAriaLabel')}
           data-testid="map-command-bar"
@@ -134,7 +134,7 @@ export function SearchHint({
         >
           {folderSegment ? (
             // Below `lg` no chrome names the folder, as in a page's title bar.
-            <div className="flex items-center max-lg:hidden" data-testid="topology-folder-chip">
+            <div className="flex items-center" data-testid="topology-folder-chip">
               {folderSegment}
               <ChromeDivider />
             </div>
@@ -233,7 +233,6 @@ export function SearchHint({
               data-testid="topology-expand-all"
               icon={<ListTree aria-hidden />}
               active={allExpanded}
-              className="max-md:hidden"
             >
               {t(allExpanded ? 'collapseAllLabel' : 'expandAllLabel')}
             </ChromeSegment>

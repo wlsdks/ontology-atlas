@@ -79,7 +79,7 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
   };
 
   return (
-    <div role="presentation" style={arrival?.style} className={cn('min-w-0 border-t border-[color:var(--color-divider)] max-md:first:border-t-0', arrival?.className)}>
+    <div role="presentation" style={arrival?.style} className={cn('min-w-0 border-t border-[color:var(--color-divider)]', arrival?.className)}>
       <div role="row" aria-selected={selected} tabIndex={tabbable ? 0 : -1} data-schedule-row data-testid={`automation-${round.id}`}
         onClick={onSelect} onKeyDown={(event) => onRowKeyDown(event, onSelect)}
         className={cn(AUTOMATION_ROW_GRID, 'cursor-pointer py-3.5 transition-[background-color] motion-reduce:transition-none',

@@ -89,7 +89,7 @@ export function MeasureList({ measures, selected, onSelect, onAddMeasure, today,
                   aria-label={t('addValue.titleNew', { goal: goal.title })}
                   data-testid="measure-goal-add"
                   onClick={() => onAddMeasure?.({ slug: goal.slug, title: goal.title })}
-                  className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'accent' }), 'atlas-touch-floor flex-none')}
+                  className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'accent' }), 'flex-none')}
                 >
                   {t('addValue.newButton')}
                 </button>

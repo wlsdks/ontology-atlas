@@ -351,8 +351,8 @@ export function Slider({
 }) {
   const filled = ((value - range.min) / (range.max - range.min)) * 100;
   return (
-    <label className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 sm:flex" data-setting-id={settingId}>
-      <span className="col-span-2 shrink-0 text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)] sm:w-28">{label}</span>
+    <label className="min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 flex" data-setting-id={settingId}>
+      <span className="col-span-2 shrink-0 text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)] w-28">{label}</span>
       <input
         type="range"
         data-testid={testId}
@@ -364,7 +364,7 @@ export function Slider({
         style={{
           background: `linear-gradient(to right, var(--color-indigo-accent) ${filled}%, var(--color-overlay-3) ${filled}%)`,
         }}
-        className="h-1 w-full min-w-0 flex-1 cursor-pointer appearance-none rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] sm:w-auto [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[color:var(--color-indigo-accent)]"
+        className="h-1 min-w-0 flex-1 cursor-pointer appearance-none rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] w-auto [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[color:var(--color-indigo-accent)]"
       />
       <span className="w-12 shrink-0 text-right font-mono text-label text-[color:var(--color-text-tertiary)]">
         {format(value)}
@@ -391,8 +391,8 @@ export function Choice<T extends string | boolean>({
   settingId?: SettingId;
 }) {
   return (
-    <div className="flex min-h-11 flex-col items-stretch gap-3 px-2 py-2 sm:flex-row sm:items-center" data-setting-id={settingId}>
-      <span className="shrink-0 text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)] sm:w-28">{label}</span>
+    <div className="flex min-h-11 gap-3 px-2 py-2 flex-row items-center" data-setting-id={settingId}>
+      <span className="shrink-0 text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)] w-28">{label}</span>
       <SegmentedControl
         ariaLabel={label}
         value={value}
@@ -404,7 +404,7 @@ export function Choice<T extends string | boolean>({
         }))}
         testId={testId}
       />
-      <SettingChangeControls settingId={settingId} label={label} className="justify-end sm:ml-auto" />
+      <SettingChangeControls settingId={settingId} label={label} className="justify-end ml-auto" />
     </div>
   );
 }
