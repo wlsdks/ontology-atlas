@@ -424,7 +424,12 @@ DEFLATE-compressed JSON. The producer's name, `app-entry/<hash>`, is a hash of
 loads and the versions of the packages they import, made at build time
 (`scripts/lib/row-producer.mjs`), so a build whose parser or derive code
 changed never reads an older build's rows; the dev server has no name and keeps
-no rows. On open the
+no rows. The open folder (`open-folder`, `rows_cache.rs`) keeps each note's row
+the same way under `open-folder/<hash>`, a hash of the sources of the crates
+that make a row and `Cargo.lock` made by its `build.rs`, when the page opens a
+folder with the switch on (`open_vault_start`'s `keepRows`); a reopen stats
+every note, takes the rows whose files are unchanged and reads only the rest.
+On open the
 full build sends its walked Markdown paths in read order
 (`vault_index_rows_get`); Rust stats each file and hands back a value only while
 the file's stamp equals the row's and the file was modified more than two

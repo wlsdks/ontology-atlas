@@ -64,6 +64,8 @@ const FAMILY: [(&str, &[&str]); 28] = [
             "project-source",
             "rayon",
             "serde",
+            // The rows a reopen takes from the derived index, kept as JSON (`rows_cache.rs`).
+            "serde_json",
             "tempfile",
             "thiserror",
             "ts-rs",

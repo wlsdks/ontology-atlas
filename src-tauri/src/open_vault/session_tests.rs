@@ -475,3 +475,52 @@ fn a_folder_sent_as_bytes_opens_as_one_on_disk_and_is_removed_with_its_open() {
     }]);
     assert!(refused.is_err());
 }
+
+/// Opens `dir` keeping rows, waits for ready and answers with every row the folder holds.
+fn notes_kept(dir: &Path, open_id: u32) -> Vec<open_folder::DocumentRow> {
+    let folders = HeldFolders::default();
+    let (sender, inbox) = channel();
+    folders.start_keeping_rows(
+        "main",
+        root_of(dir),
+        open_id,
+        Arc::new(Cancellation::default()),
+        Box::new(move |message: FolderMessage| {
+            let _ = sender.send(message);
+        }),
+    );
+    until(&inbox, is_ready);
+    tauri::async_runtime::block_on(folders.ask("main", identity(open_id, 1), |folder| {
+        Ok(folder.notes().iter().map(|row| (**row).clone()).collect())
+    }))
+    .unwrap()
+}
+
+#[test]
+fn a_reopen_takes_the_rows_the_index_kept_and_holds_what_a_read_holds() {
+    let dir = crate::test_folder::TestFolder::indexed("kept-rows");
+    let written = folder(4);
+    fs::rename(written.path().join("domains"), dir.join("domains")).unwrap();
+    for note in 0..4 {
+        fs::File::options()
+            .write(true)
+            .open(dir.join(format!("domains/d{note}.md")))
+            .and_then(|file| {
+                file.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(1_750_000_000))
+            })
+            .unwrap();
+    }
+    let paths: Vec<String> = (0..4).map(|note| format!("domains/d{note}.md")).collect();
+    let hits = || {
+        vault_index::rows::lookup(&dir, open_folder::ROWS_NAMESPACE, &paths)
+            .unwrap()
+            .0
+            .iter()
+            .filter(|found| matches!(found, vault_index::rows::Found::Hit(_)))
+            .count()
+    };
+    assert_eq!(hits(), 0);
+    let read = notes_kept(&dir, 1);
+    assert_eq!(hits(), 4, "the open kept every note's row");
+    assert_eq!(notes_kept(&dir, 2), read);
+}

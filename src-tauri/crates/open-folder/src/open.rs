@@ -16,6 +16,7 @@ use crate::message::{FolderEvent, FolderFailure, FolderMessage, RowChanges};
 use crate::names::Names;
 use crate::parts::{parts_of, row_count};
 use crate::rows::DocumentRow;
+use crate::rows_cache::RowStore;
 use crate::splices::position;
 
 /// Past one row in this many, a folder sent again costs the WebView no more than its changes.
@@ -63,6 +64,8 @@ pub struct OpenFolder {
     /// Of the folder held, at its revision.
     names: Option<Names>,
     agent_graph: AgentGraph,
+    /// Where the rows of a read are kept for the next open; none keeps nothing.
+    row_store: Option<Arc<dyn RowStore>>,
 }
 
 impl OpenFolder {
@@ -75,11 +78,25 @@ impl OpenFolder {
             held: None,
             names: None,
             agent_graph: AgentGraph::default(),
+            row_store: None,
         }
+    }
+
+    /// Takes the rows `store` kept of this folder when it reads, and keeps the rows of each read
+    /// there for the next open.
+    #[must_use]
+    pub fn with_row_store(mut self, store: Arc<dyn RowStore>) -> Self {
+        self.row_store = Some(store);
+        self
     }
 
     pub fn open_id(&self) -> u32 {
         self.open_id
+    }
+
+    /// The folder held, as it was opened.
+    pub fn root_path(&self) -> &std::path::Path {
+        self.root.path()
     }
 
     pub fn revision(&self) -> u32 {
@@ -110,8 +127,10 @@ impl OpenFolder {
             event,
         };
         let mut told = None;
+        let store = self.row_store.clone();
         let read = Folder::read(
             self.root.clone(),
+            store.as_deref(),
             &|| cancellation.is_cancelled(),
             &mut |reading| match reading {
                 Reading::Progress { read, total } => {
@@ -134,10 +153,25 @@ impl OpenFolder {
             },
         );
         match read {
-            Ok(folder) => {
+            Ok((folder, to_keep)) => {
                 let names = Names::of(&folder.rows);
                 receiver.names(revision, &names.prepared);
                 receiver.message(message(FolderEvent::Ready));
+                if let Some(store) = &store {
+                    let notice = &folder.rows.notice;
+                    let retain = (!notice.walk_truncated).then(|| {
+                        folder
+                            .rows
+                            .notes
+                            .iter()
+                            .map(|row| row.path.to_string())
+                            .chain(notice.unread_notes.iter().cloned())
+                            .collect()
+                    });
+                    if !to_keep.is_empty() || retain.is_some() {
+                        store.keep(to_keep, retain);
+                    }
+                }
                 self.names = Some(names);
                 self.held = Some(folder);
             }
