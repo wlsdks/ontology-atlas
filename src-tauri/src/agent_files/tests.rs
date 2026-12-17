@@ -1,12 +1,14 @@
 use std::fs;
 use std::path::Path;
 
+#[cfg(unix)]
 use agent_file_scan::{HookStatus, ScanStage, SkipReason};
 use serde_json::json;
 
 use super::scan_bound;
 use crate::vault::grants::{EnforcedScope, grant_source_root};
 
+#[cfg(unix)]
 const SECRET: &str = "sk-test-SECRET";
 
 fn put(root: &Path, relative: &str, content: &str) {
