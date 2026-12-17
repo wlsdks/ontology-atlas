@@ -124,7 +124,7 @@ export function treeInput({ docs, tree }) {
   return folders;
 }
 
-export function indexTree(modules, { nodes, edges }) {
+function indexTree(modules, { nodes, edges }) {
   const at = positions(nodes, (node) => node.id);
   return modules.tree.flattenTree(modules.tree.buildOntologyTree(nodes, edges).roots).map(({ node, depth }) => [at.get(node.id), depth]);
 }
@@ -177,7 +177,7 @@ export function orderedGraphAnswers(modules, insight) {
   };
 }
 
-export const TREE_ORDERS = ['name', 'recent'].flatMap((sort) => ['folders', 'docs'].map((group) => ({ sort, group })));
+const TREE_ORDERS = ['name', 'recent'].flatMap((sort) => ['folders', 'docs'].map((group) => ({ sort, group })));
 
 /** Every folder's entries in the order a sidebar shows them, as positions in the manifest's own order. */
 export function treeOrders(modules, { docs, tree }, language) {
@@ -198,12 +198,12 @@ export function treeOrders(modules, { docs, tree }, language) {
 }
 
 const KOREAN_NAME = JSON.parse(readFileSync(new URL('names.json', import.meta.url), 'utf8')).askedInKorean;
-export const RELATED_ASKED = [
+const RELATED_ASKED = [
   { projectSlug: 'store', projectName: 'Order', aliases: ['second'] },
   { projectSlug: KOREAN_NAME, projectName: KOREAN_NAME },
 ];
 
-export function relatedDocuments(modules, docs, asked, limit) {
+function relatedDocuments(modules, docs, asked, limit) {
   const at = positions(docs, (doc) => doc.slug);
   return modules.related.findRelatedDocs(docs, asked, limit).map((match) => [at.get(match.doc.slug), match.score, match.reasons]);
 }
@@ -257,7 +257,7 @@ export function wikiReasons(modules, { pages, facts }) {
 
 const SORTS = ['name', 'sources', 'withPage', 'waiting', 'latest'].flatMap((column) => ['ascending', 'descending'].map((direction) => ({ column, direction })));
 
-export function foldedTable(modules, index, grouping, writing, sort) {
+function foldedTable(modules, index, grouping, writing, sort) {
   const rows = new modules.table.AlikeFolds().fold(index.list(grouping), writing);
   return modules.table.sortTableRows(rows, sort, (row) => modules.table.rowLatestDay(row, (group) => index.latestDay(group, TODAY)));
 }

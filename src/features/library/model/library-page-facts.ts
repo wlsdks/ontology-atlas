@@ -1,4 +1,3 @@
-import { createWikiTermIntern, wikiRetrievalPage, type WikiRetrievalPage, type WikiTermIntern } from "@/entities/docs-vault";
 import { compactOntologyDescription } from "@/shared/lib/concept-display/ontology-description";
 import { WIKI_CITATION_PATTERN } from "@/shared/lib/library/wiki-page-schema";
 import { wikiPageFacts, type WikiPageFacts } from "@/shared/lib/library/wiki-folder";
@@ -8,13 +7,12 @@ import { sectionSlices } from "../lib/wiki/section-slices";
 
 /**
  * Everything the Library reads of one version of a wiki page, so the page text is dropped once
- * this exists: the wiki contract's facts, the terms Compile retrieves by, the graph card's sentence
+ * this exists: the wiki contract's facts, the graph card's sentence
  * and citation count, and, for a saved answer, the hash of its text. The question desk reads its
  * claims in Rust.
  */
 export interface LibraryPageFacts {
   readonly wiki: WikiPageFacts;
-  readonly retrieval: WikiRetrievalPage;
   /** The card's sentence from `## Summary`; `undefined` when the page has none, so the frontmatter `summary:` stands. */
   readonly summary: string | null | undefined;
   /** Citations in the page; `null` for an empty file, which a card shows as unknown. */
@@ -31,10 +29,9 @@ function summarySentence(raw: string): string | null | undefined {
 }
 
 /** O(page bytes); the text is read for this call only and nothing returned refers to it. */
-export function libraryPageFacts(raw: string, intern: WikiTermIntern = createWikiTermIntern()): LibraryPageFacts {
+export function libraryPageFacts(raw: string): LibraryPageFacts {
   return {
     wiki: wikiPageFacts(raw),
-    retrieval: wikiRetrievalPage(raw, intern),
     summary: summarySentence(raw),
     cites: raw ? [...raw.matchAll(new RegExp(WIKI_CITATION_PATTERN, "g"))].length : null,
   };

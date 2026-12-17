@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 
 /** A 32-bit generator (xorshift); the same seed draws the same folder everywhere. */
-export function createDraws(seed) {
+function createDraws(seed) {
   let state = seed >>> 0 || 1;
   const next = () => {
     state ^= state << 13;

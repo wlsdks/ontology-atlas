@@ -76,7 +76,7 @@
     {"path":"src/entities/docs-vault/lib/library/source-progress.ts","slice":4,"verdict":"move","deleted":false},
     {"path":"src/entities/docs-vault/lib/library/vault-library.ts","slice":4,"verdict":"move","deleted":false},
     {"path":"src/entities/docs-vault/lib/library/wiki-page-facts.ts","slice":4,"verdict":"move","deleted":false},
-    {"path":"src/entities/docs-vault/lib/library/wiki-retrieval.ts","slice":4,"verdict":"move","deleted":false},
+    {"path":"src/entities/docs-vault/lib/library/wiki-retrieval.ts","slice":4,"verdict":"move","deleted":true},
     {"path":"src/entities/docs-vault/lib/review.ts","slice":4,"verdict":"duplicate","deleted":false},
     {"path":"src/entities/docs-vault/lib/summary-freshness.ts","slice":4,"verdict":"duplicate","deleted":true},
     {"path":"src/entities/knowledge-graph/lib/meaning-gaps.ts","slice":4,"verdict":"duplicate","deleted":false},

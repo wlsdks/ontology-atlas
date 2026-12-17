@@ -1,4 +1,5 @@
-//! The answers `scripts/document-search/write-recorded-answers.mjs` recorded from the TypeScript.
+//! The answers recorded from the TypeScript before it was deleted, by `scripts/document-search/`
+//! (last present at commit 7ae71ccb1c).
 
 use std::io::Read;
 

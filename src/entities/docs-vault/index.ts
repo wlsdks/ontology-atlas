@@ -59,7 +59,6 @@ export type {
   VaultOntologyDerivation,
 } from './lib/derive-ontology-from-vault';
 export { findRelatedDocs } from './lib/doc-navigation/related-docs';
-export { buildWikiRetrievalIndex, createWikiTermIntern, wikiRetrievalPage, type WikiRetrievalPage, type WikiRetrievalResult, type WikiTermIntern } from './lib/library/wiki-retrieval';
 export { docsVaultAddress } from './lib/doc-navigation/docs-vault-address';
 export { applyFrontmatterUpdates } from './lib/authoring/frontmatter-updates';
 export { renameTitleHeading, replaceDescription } from './lib/authoring/lead-paragraph';

@@ -9,7 +9,6 @@ const OWNED_READERS = [
   'src/widgets/search-palette/ui/SearchPalette.tsx',
   'src/views/library/ui/index-column/LibrarySection.tsx',
   'src/entities/docs-vault/lib/library/vault-library.ts',
-  'src/entities/docs-vault/lib/library/wiki-retrieval.ts',
   'src/entities/docs-vault/lib/doc-navigation/related-docs.ts',
   'src/entities/docs-vault/lib/projects/derive-projects-from-vault.ts',
   'src/views/project-selector/lib/authored-description.ts',

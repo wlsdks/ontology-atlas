@@ -912,7 +912,6 @@
     "unit-node:src/entities/docs-vault/lib/library/source-list-summary.test.ts": 0.05,
     "unit-node:src/entities/docs-vault/lib/library/source-progress.test.ts": 0.232,
     "unit-node:src/entities/docs-vault/lib/library/vault-library.test.ts": 0.096,
-    "unit-node:src/entities/docs-vault/lib/library/wiki-retrieval.test.ts": 0.069,
     "unit-node:src/entities/docs-vault/lib/local-manifest/apply-vault-changes.test.ts": 4.313,
     "unit-node:src/entities/docs-vault/lib/local-manifest/build-local-manifest.backlinks.test.ts": 0.108,
     "unit-node:src/entities/docs-vault/lib/local-manifest/build-local-manifest.fingerprint.test.ts": 0.342,
