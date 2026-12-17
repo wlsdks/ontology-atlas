@@ -120,6 +120,34 @@ describe("the hex board's chrome while nothing is selected", () => {
   });
 });
 
+describe("the board's footer before its first layout", () => {
+  it("shows no legend count until the board is laid out, then shows the one it counted", async () => {
+    let answer = () => {};
+    layOut.mockImplementation((body) => {
+      const reply = askLayoutProgramSync(body);
+      return new Promise((resolve) => {
+        answer = () => resolve(reply);
+      });
+    });
+    const legend = ({ tally }: { tally: { unchecked: number } }) => <span data-testid="tally-unchecked">{tally.unchecked}</span>;
+    render(
+      <IntlProvider locale="en" messages={messages}>
+        <OntologyHexBoardMap {...props} selectedId={null} legend={legend} />
+      </IntlProvider>,
+    );
+    await settleLayouts();
+    const footer = screen.getByTestId("hex-board-footer");
+    const whileAsked = { ariaHidden: footer.getAttribute("aria-hidden"), invisible: footer.classList.contains("invisible") };
+
+    answer();
+    await settleLayouts();
+    expect(whileAsked, "while the first layout is asked").toEqual({ ariaHidden: "true", invisible: true });
+    expect(footer).not.toHaveAttribute("aria-hidden");
+    expect(footer).not.toHaveClass("invisible");
+    expect(screen.getByTestId("tally-unchecked")).toHaveTextContent("5");
+  });
+});
+
 describe("the board while its layout is asked elsewhere", () => {
   const grown = [...nodes, { id: "capability:c9", label: "Capability 9", kind: "capability" }] as unknown as OntologyMapNode[];
   const grownEdges = [...edges, { source: "domain:d", target: "capability:c9", kind: "contains", relationType: "contains" }] as unknown as OntologyMapEdge[];

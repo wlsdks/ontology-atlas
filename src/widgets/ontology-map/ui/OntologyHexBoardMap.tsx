@@ -1042,6 +1042,7 @@ export function OntologyHexBoardMap({
       ) : null}
       <HexBoardFooter
         ref={footerRef}
+        pending={!layout && !failure}
         labels={labels}
         evidenceMeasured={evidenceMeasured}
         staleOnly={staleOnly}
