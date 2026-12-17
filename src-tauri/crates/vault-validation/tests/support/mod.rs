@@ -11,7 +11,7 @@ use std::process::Command;
 
 use confined_files::{DiskSource, ScanRoots, VaultRoot};
 use hardened_git::{RepoPath, Repository};
-use vault_document::{DocumentCache, LoadedVault};
+use vault_document::{DocumentCache, LoadedDocument, LoadedVault};
 use vault_validation::{EvidenceHistory, KeptHistory, MapCheck, check_map};
 
 const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
@@ -31,6 +31,48 @@ impl Mapped {
         };
         mapped.git(&["init", "-q", "-b", "main"], "2026-01-01");
         mapped
+    }
+
+    /// The newest `depth` commits of this repository, as `git clone --depth` fetches them.
+    #[allow(dead_code, reason = "shared with test files that clone nothing")]
+    pub fn shallow_clone(&self, depth: usize) -> Self {
+        let scratch = tempfile::tempdir().expect("scratch");
+        let folder = std::fs::canonicalize(scratch.path())
+            .expect("real")
+            .join("clone");
+        let from = self.folder.to_string_lossy().into_owned();
+        // Windows' own spelling of a real path is no address to git.
+        let from = from
+            .strip_prefix(r"\\?\")
+            .unwrap_or(&from)
+            .replace('\\', "/");
+        let address = format!("file://{}{from}", if cfg!(windows) { "/" } else { "" });
+        self.git(
+            &[
+                "clone",
+                "-q",
+                "--depth",
+                &depth.to_string(),
+                &address,
+                folder
+                    .to_string_lossy()
+                    .strip_prefix(r"\\?\")
+                    .unwrap_or(&folder.to_string_lossy()),
+            ],
+            "2026-01-01",
+        );
+        Self {
+            _scratch: scratch,
+            folder,
+        }
+    }
+
+    #[allow(
+        dead_code,
+        reason = "shared with test files that read through a check alone"
+    )]
+    pub fn folder(&self) -> &Path {
+        &self.folder
     }
 
     pub fn git(&self, args: &[&str], day: &str) {
@@ -54,6 +96,41 @@ impl Mapped {
         );
     }
 
+    /// Takes the object `spec` (`HEAD:path`) names away, as a clone that never fetched it.
+    #[allow(
+        dead_code,
+        reason = "shared with test files whose repositories are whole"
+    )]
+    pub fn lose_object(&self, spec: &str) {
+        let output = Command::new("git")
+            .args(["rev-parse", spec])
+            .current_dir(&self.folder)
+            .output()
+            .expect("git runs");
+        assert!(output.status.success());
+        let name = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        let (fan, rest) = name.split_at(2);
+        let object = self.folder.join(".git/objects").join(fan).join(rest);
+        // Renamed, because Windows deletes no read-only file and git makes its objects so.
+        std::fs::rename(&object, object.with_extension("lost")).expect("a loose object");
+    }
+
+    #[allow(
+        dead_code,
+        reason = "shared with test files that read through a check alone"
+    )]
+    pub fn documents(&self) -> Vec<LoadedDocument> {
+        self.loaded().0.documents().to_vec()
+    }
+
+    fn loaded(&self) -> (LoadedVault, Vec<String>) {
+        LoadedVault::load_readable(
+            &VaultRoot::open(&self.folder.join("map")).expect("vault"),
+            &DocumentCache::new(),
+        )
+        .expect("loaded")
+    }
+
     pub fn write(&self, path: &str, text: &str) {
         let file = self.folder.join(path);
         std::fs::create_dir_all(file.parent().expect("a folder")).expect("folder");
@@ -71,12 +148,7 @@ impl Mapped {
     }
 
     pub fn check(&self) -> MapCheck {
-        let vault: &Path = &self.folder.join("map");
-        let loaded = LoadedVault::load(
-            &VaultRoot::open(vault).expect("vault"),
-            &DocumentCache::new(),
-        )
-        .expect("loaded");
+        let (loaded, unreadable) = self.loaded();
         let repository = Repository::at(&self.folder);
         let root = ScanRoots::new(self.folder.clone(), self.folder.clone())
             .expect("roots")
@@ -85,6 +157,7 @@ impl Mapped {
         let head = repository.head().expect("head").expect("a commit");
         check_map(
             loaded.documents(),
+            &unreadable,
             &EvidenceHistory {
                 repository: &repository,
                 vault_scope: &RepoPath::new("map").expect("a path"),

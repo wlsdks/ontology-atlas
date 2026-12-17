@@ -124,12 +124,12 @@ impl DocumentCache {
 
     /// The document of every listed file, in the order given: kept where the file is as it was,
     /// read where it is not. A file that is gone since the listing is left out; one that cannot be
-    /// read fails the whole call, as a vault read that skipped it could tell a rename that nothing
-    /// links to a file it could not see.
+    /// read is left out only where `on_unread` takes the error, which otherwise fails the call.
     pub(crate) fn documents_of(
         &self,
         root: &VaultRoot,
         files: &[ConfinedPath],
+        on_unread: &mut dyn FnMut(FileReadError) -> Result<(), FileReadError>,
     ) -> Result<Vec<LoadedDocument>, FileReadError> {
         let mut entries = self.lock();
         // The entry of each listed file: by position when the listing is the one the entries were
@@ -223,13 +223,15 @@ impl DocumentCache {
                     documents.push(entry.document.clone());
                     next.push(entry);
                 }
-                Outcome::Gone => {
+                Outcome::Gone | Outcome::Failed(_) => {
+                    if let Outcome::Failed(error) = outcome {
+                        on_unread(error)?;
+                    }
                     if !changed {
                         changed = true;
                         keep_before(position, &mut next);
                     }
                 }
-                Outcome::Failed(error) => return Err(error),
             }
         }
         if changed {

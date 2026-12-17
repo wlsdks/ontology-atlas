@@ -144,7 +144,9 @@ fn a_check_writes_no_file_and_its_answer_holds_no_text_of_a_document() {
             "concepts": 1,
             "compared": 1,
             "notDated": 0,
+            "leftOut": [],
             "hasCode": true,
+            "partlyListed": false,
             "findings": [
                 {
                     "conceptId": "capabilities/pay",
@@ -216,6 +218,74 @@ fn a_history_git_cannot_read_is_a_coded_failure_with_gits_own_words() {
     );
 }
 
+/// The one refusal a test can plant on every system: a `.git` that is no repository. Another
+/// account's repository is refused the same way (`hardened-git`'s `typed_reads`).
+#[test]
+fn a_repository_git_refuses_is_a_failure_with_gits_words_and_never_no_repository() {
+    let project = Project::plant("refused");
+    std::fs::create_dir(project.folder.join(".git")).unwrap();
+    let failed = project.run().unwrap_err();
+    assert!(
+        failed.starts_with("map-check-git-failed: git rev-parse failed: fatal: not a git repo"),
+        "{failed}"
+    );
+    std::fs::remove_dir(project.folder.join(".git")).unwrap();
+    project.write(".git", "gitdir: gone\n");
+    let failed = project.run().unwrap_err();
+    assert!(failed.starts_with("map-check-git-failed: "), "{failed}");
+}
+
+/// Finding the repository is a read like the others, so it ends with them.
+#[test]
+fn a_stopped_run_asks_git_nothing_at_all() {
+    let project = Project::plant("stopped-first");
+    let stop = Arc::new(AtomicBool::new(true));
+    let stopped = check_folder(&project.vault(), stop, TIME_LIMIT).unwrap();
+    assert_eq!(stopped.outcome, Outcome::Stopped);
+    let over = check_folder(&project.vault(), Arc::default(), Duration::ZERO).unwrap();
+    assert_eq!(over.outcome, Outcome::OverTime);
+}
+
+#[test]
+fn quitting_stops_every_run_and_waits_for_it() {
+    let project = Project::with_findings("quitting");
+    let runs: HashMap<String, Arc<AtomicBool>> =
+        ["a", "b"].map(|id| (id.to_string(), Arc::default())).into();
+    stop_every(&runs);
+    for stop in runs.into_values() {
+        let run = check_folder(&project.vault(), stop, TIME_LIMIT).unwrap();
+        assert_eq!(run.outcome, Outcome::Stopped);
+    }
+    // A run is work the exit handler waits for, so none begins once it has.
+    crate::blocking::drain(Duration::ZERO);
+    assert_eq!(project.run().unwrap_err(), crate::blocking::CLOSING);
+}
+
+#[cfg(unix)]
+#[test]
+fn one_note_that_cannot_be_read_is_not_compared_and_a_folder_that_cannot_be_listed_fails() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let project = Project::with_findings("unreadable");
+    let chmod = |path: PathBuf, mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    project.write(
+        "map/capabilities/shut.md",
+        "---\nkind: capability\n---\nShut.\n",
+    );
+    chmod(project.vault().join("capabilities/shut.md"), 0o000);
+    let run = project.run().unwrap();
+    assert_eq!((run.concepts, run.compared, run.not_dated), (2, 1, 1));
+    assert_eq!(run.left_out, ["capabilities/shut"]);
+    assert_eq!(run.findings.len(), 2);
+
+    chmod(project.vault(), 0o311);
+    let failed = project.run();
+    chmod(project.vault(), 0o755);
+    assert_eq!(failed.unwrap_err(), "map-check-folder-unreadable");
+}
+
 #[test]
 fn gits_words_are_cut_and_lose_their_control_characters() {
     let failed = git_failed(&format!("fatal:\u{1b}[31m bad\n{}", "x".repeat(10_000)));
@@ -249,6 +319,9 @@ fn past_the_bound_the_count_is_true_and_the_rows_only_this_check_finds_come_firs
         date: None,
         days_behind: None,
     };
+    let left_out: Vec<String> = (0..=MAX_LEFT_OUT)
+        .map(|n| format!("elements/e{n:05}"))
+        .collect();
     let mut findings: Vec<MapCheckFinding> = (0..MAX_FINDINGS)
         .map(|n| finding(MapCheckRule::CodeChanged, n))
         .collect();
@@ -256,17 +329,20 @@ fn past_the_bound_the_count_is_true_and_the_rows_only_this_check_finds_come_firs
     findings.sort_unstable();
     let result = MapCheckResult::checked(
         MapCheck {
-            concepts: 6_000,
+            concepts: 11_001,
             compared: 6_000,
-            not_dated: 0,
+            left_out: left_out.clone(),
             has_code: true,
             findings,
         },
+        false,
         None,
     );
     assert_eq!(result.findings.len(), MAX_FINDINGS);
     assert_eq!(result.total_findings, MAX_FINDINGS + 1);
     assert_eq!(result.findings[0].rule, MapCheckRule::NamesGoneFile);
+    assert_eq!(result.not_dated, MAX_LEFT_OUT + 1);
+    assert_eq!(result.left_out, left_out[..MAX_LEFT_OUT]);
 }
 
 struct Reading(Option<Pressure>, Option<(f64, f64)>);
@@ -287,16 +363,66 @@ impl Gauge for Reading {
 fn a_scheduled_check_waits_two_minutes_and_for_a_computer_that_is_free() {
     let two_minutes = 120_000;
     let free = Reading(Some(Pressure::Normal), Some((3.9, 3.9)));
-    assert!(may_start(two_minutes, 0, Some(&free)));
-    assert!(!may_start(two_minutes - 1, 0, Some(&free)));
+    assert!(may_start(two_minutes, 0, Some(&free), false));
+    assert!(!may_start(two_minutes - 1, 0, Some(&free), false));
     for busy in [
         Reading(Some(Pressure::Warning), Some((0.1, 0.1))),
         Reading(Some(Pressure::Normal), Some((4.0, 0.1))),
         Reading(Some(Pressure::Normal), Some((0.1, 4.0))),
         Reading(Some(Pressure::Normal), None),
     ] {
-        assert!(!may_start(two_minutes, 0, Some(&busy)));
+        assert!(!may_start(two_minutes, 0, Some(&busy), false));
     }
-    assert!(may_start(two_minutes, 0, None), "a system without a gauge");
-    assert!(!may_start(two_minutes - 1, 0, None));
+    assert!(
+        may_start(two_minutes, 0, None, false),
+        "a system without a gauge"
+    );
+    assert!(!may_start(two_minutes - 1, 0, None, false));
+}
+
+#[test]
+fn an_overdue_check_starts_under_load_but_not_under_memory_pressure_nor_as_the_app_opens() {
+    let two_minutes = 120_000;
+    let loaded = Reading(Some(Pressure::Normal), Some((30.0, 30.0)));
+    assert!(!may_start(two_minutes, 0, Some(&loaded), false));
+    assert!(may_start(two_minutes, 0, Some(&loaded), true));
+    assert!(!may_start(two_minutes - 1, 0, Some(&loaded), true));
+    for pressure in [Pressure::Warning, Pressure::Critical] {
+        let short_of_memory = Reading(Some(pressure), Some((0.1, 0.1)));
+        assert!(!may_start(two_minutes, 0, Some(&short_of_memory), true));
+    }
+}
+
+#[test]
+fn a_folder_too_deep_is_said_and_one_skipped_by_rule_is_not() {
+    let project = Project::with_findings("partly-listed");
+    for folder in ["dist", "node_modules", ".hidden"] {
+        std::fs::create_dir_all(project.vault().join(folder)).unwrap();
+        project.write(
+            &format!("map/{folder}/note.md"),
+            "---\nkind: element\n---\n",
+        );
+    }
+    let whole = project.run().unwrap();
+    assert_eq!((whole.concepts, whole.partly_listed), (1, false));
+
+    let deep = "deep/".repeat(confined_files::VAULT_WALK_MAX_DEPTH + 1);
+    std::fs::create_dir_all(project.vault().join(deep)).unwrap();
+    let partly = project.run().unwrap();
+    assert_eq!((partly.concepts, partly.partly_listed), (1, true));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_the_system_refuses_is_said() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let project = Project::with_findings("refused-folder");
+    let shut = project.vault().join("shut");
+    std::fs::create_dir_all(&shut).unwrap();
+    let chmod = |mode| std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(mode));
+    chmod(0o000).unwrap();
+    let partly = project.run();
+    chmod(0o755).unwrap();
+    assert!(partly.unwrap().partly_listed);
 }

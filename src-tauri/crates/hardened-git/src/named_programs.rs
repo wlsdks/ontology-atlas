@@ -7,6 +7,7 @@ use crate::HardeningError;
 use crate::pre_read::{ConfigEntry, Environment, Place, read_config};
 use crate::program_keys::pattern;
 use crate::repository_files::{RepositoryFiles, Watched};
+use crate::text_files::{NamedTexts, named_by, setting_of};
 
 /// What one read of the program keys may print.
 pub(crate) const CONFIG_OUTPUT_LIMIT: u64 = 1024 * 1024;
@@ -32,6 +33,8 @@ pub(crate) struct NamedPrograms {
     pub(crate) network: Option<String>,
     /// Folders the config gives to submodules' repositories (`submodule.<name>.gitdir`).
     pub(crate) module_git_dirs: BTreeSet<Vec<u8>>,
+    /// Files `git` reads whole that the config names.
+    named_texts: NamedTexts,
     /// Another file has a say, so the answer holds for one run only.
     includes: bool,
 }
@@ -57,13 +60,22 @@ impl NamedPrograms {
         limit: u64,
     ) -> Result<Self, HardeningError> {
         let mut programs = Self::default();
+        let mut names_text: BTreeSet<&'static str> = BTreeSet::new();
         read_config(place, environment, &pattern(), limit, |entry| {
-            if REPOSITORY_SCOPES.contains(&entry.scope) {
-                programs.add(&entry)
-            } else {
-                Ok(())
+            if !REPOSITORY_SCOPES.contains(&entry.scope) {
+                return Ok(());
             }
+            if let Some(setting) = setting_of(entry.key) {
+                names_text.insert(setting);
+                return Ok(());
+            }
+            programs.add(&entry)
         })?;
+        for setting in names_text {
+            if let Some(path) = named_by(setting, place, environment)? {
+                programs.named_texts.insert(setting, path);
+            }
+        }
         Ok(programs)
     }
 
@@ -231,8 +243,17 @@ impl ReadRepository {
         Self::at(place, environment).map(|read| read.files.is_some().then_some(read))
     }
 
-    /// The same for the repository around a folder, or for a folder outside any.
+    /// The same for the repository around a folder, or for a folder outside any. Refused when `git`
+    /// would read a file there without end.
     pub(crate) fn at(place: &Place, environment: &Environment) -> Result<Self, HardeningError> {
+        let read = Self::of_programs(place, environment)?;
+        if let Some(files) = &read.files {
+            files.refuse_unbounded_texts(place, environment, &read.programs.named_texts)?;
+        }
+        Ok(read)
+    }
+
+    fn of_programs(place: &Place, environment: &Environment) -> Result<Self, HardeningError> {
         let mut known = None;
         if let Some(entry) = kept().lock().ok().as_ref().and_then(|all| all.get(place))
             && entry.files.is_still_here()

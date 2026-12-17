@@ -147,6 +147,8 @@ pub struct WalkOutcome {
     /// Build output folders left unentered that hold a `.md` file, or that the walk ran out of
     /// [`VAULT_SKIPPED_PROBE_MAX_ENTRIES`] before it could tell; below the root, `/` separated.
     pub skipped_with_notes: Vec<String>,
+    /// Whether a folder the walk enters could not be listed.
+    pub met_unreadable_folder: bool,
 }
 
 /// What a walk left out that a person or an agent must be told of: why it listed part of the
@@ -158,11 +160,21 @@ pub struct WalkNotice {
     pub partial: Option<WalkPartial>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub skipped_folders_with_notes: Vec<String>,
+    /// [`WalkOutcome::met_unreadable_folder`]; agents are not told it, and `is_empty` is about what
+    /// they are told.
+    #[serde(skip)]
+    pub met_unreadable_folder: bool,
 }
 
 impl WalkNotice {
     pub fn is_empty(&self) -> bool {
         self.partial.is_none() && self.skipped_folders_with_notes.is_empty()
+    }
+
+    /// Whether the walk missed a folder by a limit or a refusal, not by its rule: a build output
+    /// folder is left out on purpose.
+    pub fn missed_a_folder(&self) -> bool {
+        self.partial.is_some() || self.met_unreadable_folder
     }
 }
 
@@ -171,6 +183,7 @@ impl WalkOutcome {
         WalkNotice {
             partial: self.partial,
             skipped_folders_with_notes: self.skipped_with_notes.clone(),
+            met_unreadable_folder: self.met_unreadable_folder,
         }
     }
 }
@@ -276,7 +289,10 @@ impl<'v> Walker<'v> {
             Ok(entries) => entries,
             Err(error) if depth == 0 => return Err(error),
             // A folder that cannot be listed holds no file anyone can name.
-            Err(_) => return Ok(()),
+            Err(_) => {
+                self.outcome.met_unreadable_folder = true;
+                return Ok(());
+            }
         };
         let mut children: Vec<(String, DirEntry, FileType)> = Vec::new();
         // The tag prunes its folder whatever kind of entry it is, as `vault_walk_lists` judges.

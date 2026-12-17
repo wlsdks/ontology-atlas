@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use hardened_git::{BlobAt, CommitId, RepoPath, Repository};
@@ -31,7 +31,8 @@ pub const MAX_REVISION_MEMBERS: usize = 10_000;
 /// One revision of a node's file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Revision {
-    /// The author time as Git wrote it (`%aI`).
+    /// The author time as Git wrote it (`%aI`), or nothing where a shallow clone cuts the history:
+    /// the file was already like this before, nobody here knows since when.
     pub changed_at: String,
     pub body: [u8; 32],
     /// The members, each once and sorted, hashed: two lists with the same members are the same
@@ -177,15 +178,27 @@ fn revision_of(changed_at: String, text: &str) -> Option<Revision> {
 }
 
 /// The revisions of one file, newest first, from its commits and the blob each holds; `None` when
-/// one is past a bound, so the node is unread rather than judged on part of its history.
+/// one is past a bound or is not here to read, as in a partial clone, so the node is unread rather
+/// than judged on part of its history. `deleted_by` is asked whether a commit without a blob deleted
+/// the file.
 fn revisions_of(
     commits: Vec<(CommitId, String)>,
     blobs: Vec<Option<Vec<u8>>>,
+    cut_at: &HashSet<CommitId>,
+    deleted_by: impl Fn(&CommitId) -> bool,
 ) -> Option<Vec<Revision>> {
     let mut revisions = Vec::with_capacity(commits.len());
-    for ((_, changed_at), blob) in commits.into_iter().zip(blobs) {
+    for ((commit, authored_at), blob) in commits.into_iter().zip(blobs) {
         let Some(bytes) = blob else {
-            continue;
+            if deleted_by(&commit) {
+                continue;
+            }
+            return None;
+        };
+        let changed_at = if cut_at.contains(&commit) {
+            String::new()
+        } else {
+            authored_at
         };
         if bytes.len() > MAX_REVISION_BYTES {
             return None;
@@ -268,6 +281,13 @@ pub fn node_revisions(
     stop: &dyn Fn() -> bool,
 ) -> NodeRevisions {
     let mut found = NodeRevisions::default();
+    let cut_at = match repository.shallow_commits() {
+        Ok(cut_at) => cut_at,
+        Err(_) => {
+            slugs.iter().for_each(|slug| found.not_read(slug));
+            return found;
+        }
+    };
     for (index, slug) in slugs.iter().enumerate() {
         if stop() {
             for rest in slugs.get(index..).unwrap_or_default() {
@@ -294,7 +314,14 @@ pub fn node_revisions(
             found.not_read(slug);
             continue;
         };
-        let Some(revisions) = revisions_of(commits, blobs) else {
+        let deleted_by = |commit: &CommitId| {
+            let at = BlobAt {
+                commit: commit.clone(),
+                path: path.clone(),
+            };
+            matches!(repository.holds(&at), Ok(false))
+        };
+        let Some(revisions) = revisions_of(commits, blobs, &cut_at, deleted_by) else {
             found.not_read(slug);
             continue;
         };
