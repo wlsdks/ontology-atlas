@@ -120,7 +120,7 @@ test.describe("rail destinations", () => {
     }
   });
 
-  test("a codebase folder's rail draws no Automations or Workshop tile, and both pages open by address with no tile active", async ({
+  test("a codebase folder's rail draws Workshop but no Automations tile, and Automations opens by address with no tile active", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -129,9 +129,9 @@ test.describe("rail destinations", () => {
     await page.goto("/en/topology/?guides=off");
     await expect(page.getByTestId("app-nav-rail-item-map")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("app-nav-rail-item-automations")).toHaveCount(0);
-    await expect(page.getByTestId("app-nav-rail-item-workStatus")).toHaveCount(0);
+    await expect(page.getByTestId("app-nav-rail-item-workStatus")).toBeVisible();
 
-    for (const route of ["/en/automations/", "/en/work-status/"]) {
+    for (const route of ["/en/automations/"]) {
       await page.goto(`${route}?guides=off`);
       await expect(page.locator("[data-page-title]").first(), `${route}: the page did not open`).toBeVisible({ timeout: 15_000 });
       await expect(page.getByTestId("app-nav-rail-item-map"), `${route}: the rail is gone`).toBeVisible();

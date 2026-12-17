@@ -45,8 +45,10 @@ export type DestinationId = (typeof DESTINATION_IDS)[number] | 'docs' | 'mcp';
 
 /**
  * The rail's order: an organization folder's own screens, then the places that read a code folder
- * (Map, Changes, Unknowns, Overview, Wiki), then after a gap the tools that act on it
- * (`RAIL_WORK_GROUP`). Every id in `DESTINATION_IDS`, once.
+ * (Map, Overview, Unknowns, Wiki), then after a gap the loop of one piece of work in time order
+ * (Workshop, Changes, Git: an agent works, you recheck, you commit), then after another gap what
+ * is set up once (Agents, Harness, and Automations last so its tile coming and going moves no
+ * other). `RAIL_GROUP` names each group. Every id in `DESTINATION_IDS`, once.
  */
 export const RAIL_ORDER = [
   'today',
@@ -56,29 +58,52 @@ export const RAIL_ORDER = [
   'measures',
   'deliverables',
   'map',
-  'changes',
-  'unknowns',
   'projects',
+  'unknowns',
   'library',
-  'automations',
+  'workStatus',
+  'changes',
+  'git',
   'agents',
   'architecture',
-  'git',
-  'workStatus',
+  'automations',
 ] as const satisfies ReadonlyArray<(typeof DESTINATION_IDS)[number]>;
 
-/** The rail's second group, drawn after a gap. */
-export const RAIL_WORK_GROUP: ReadonlySet<DestinationId> = new Set(['automations', 'agents', 'architecture', 'git', 'workStatus']);
+/** The rail's groups after the first, each drawn after a gap: the work loop, then what is set up once. */
+export const RAIL_GROUP: Partial<Record<DestinationId, 'loop' | 'setup'>> = {
+  workStatus: 'loop',
+  changes: 'loop',
+  git: 'loop',
+  agents: 'setup',
+  architecture: 'setup',
+  automations: 'setup',
+};
+
+/**
+ * The indexes of `ids` where a gap opens: where the group changes after a first tile. A tool group
+ * of one tile joins the next one instead, so a lone tool never stands between two gaps.
+ */
+export function railGroupStarts(ids: readonly DestinationId[]): ReadonlySet<number> {
+  const runs: number[] = [];
+  ids.forEach((id, index) => {
+    if (index === 0 || (RAIL_GROUP[id] ?? 'read') !== (RAIL_GROUP[ids[index - 1]!] ?? 'read')) runs.push(index);
+  });
+  const starts = new Set(runs.slice(1));
+  runs.forEach((start, run) => {
+    const next = runs[run + 1];
+    if (next !== undefined && next - start === 1 && RAIL_GROUP[ids[start]!]) starts.delete(next);
+  });
+  return starts;
+}
 
 /** The destinations that open without a folder: their `G` keys answer, and the rail stays on them. */
 export const FOLDER_OPTIONAL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['library', 'agents', 'changes', 'workStatus']);
 
 /**
- * The tiles a codebase folder's rail and the folderless rail leave out. Their pages keep their
- * addresses and `G` keys, Automations also its Folder settings row and run doors; on either page
- * no tile is active.
+ * The tile a codebase folder's rail and the folderless rail leave out. Its page keeps its address,
+ * `G` key, Folder settings row and run doors; on it no tile is active.
  */
-const OFF_CODEBASE_RAIL: ReadonlySet<DestinationId> = new Set(['automations', 'workStatus']);
+const OFF_CODEBASE_RAIL: ReadonlySet<DestinationId> = new Set(['automations']);
 
 /** The rail drawn without a folder, on a destination that opens without one. */
 export const FOLDER_OPTIONAL_RAIL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(
@@ -214,7 +239,7 @@ export function destinationsForVaultShape(shape: DestinationShape | null | undef
 }
 
 /**
- * The tiles the rail draws: `destinationsForVaultShape`, less Automations and Workshop on the
+ * The tiles the rail draws: `destinationsForVaultShape`, less Automations on the
  * codebase rail (a map, an empty folder or none). The wiki and organization rails keep theirs.
  * A left-out destination in `busy`, one with a run going or a result unread, keeps its tile until
  * that settles, so a scheduled run never fails where no tile can say so.
