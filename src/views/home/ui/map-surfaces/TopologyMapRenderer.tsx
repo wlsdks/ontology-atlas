@@ -279,6 +279,7 @@ export function TopologyMapRenderer({
                 onPaneClick={clear}
                 onDrawnCountChange={onDrawnCountChange}
                 onArrangeFailed={onArrangeFailed}
+                onLaidOut={morph.onIncomingLaidOut}
                 reducedMotion={reducedMotion}
                 arrivedByMorph={morph.arrivedByMorph}
                 synthEvidence={topologyGraphProjection.synthEvidence}

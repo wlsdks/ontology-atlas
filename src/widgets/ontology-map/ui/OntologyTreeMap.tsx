@@ -52,6 +52,8 @@ export interface OntologyTreeMapProps {
   onDrawnCountChange?: (drawn: number) => void;
   /** The tree's layout gave no picture; the view offers Arrange again over the tree it last drew. */
   onArrangeFailed?: () => void;
+  /** A layout arrived: the tree draws from the next frame, its growth included. */
+  onLaidOut?: () => void;
   canvasLabel?: string;
   listLabel?: string;
   legend?: (state: { focused: boolean }) => ReactNode;
@@ -98,10 +100,13 @@ function listedNodes(model: TreeModel, selected: number): number[] {
  * The 3D view: the containment drawn as a tree the person turns, zooms and walks. The tree drawn
  * stays until a changed graph's layout settles; before the first one, the map's ground is shown.
  */
-export function OntologyTreeMap({ nodes, edges, onArrangeFailed, ...view }: OntologyTreeMapProps) {
+export function OntologyTreeMap({ nodes, edges, onArrangeFailed, onLaidOut, ...view }: OntologyTreeMapProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const askLayout = useMemo(() => () => askTree(nodes, edges), [nodes, edges]);
   const { laid, failure } = useHeldLayout(askLayout, onArrangeFailed);
+  useEffect(() => {
+    if (laid) onLaidOut?.();
+  }, [laid, onLaidOut]);
   return (
     <>
       {laid ? (
@@ -123,7 +128,7 @@ export function OntologyTreeMap({ nodes, edges, onArrangeFailed, ...view }: Onto
   );
 }
 
-interface TreeMapViewProps extends Omit<OntologyTreeMapProps, "nodes" | "edges" | "onArrangeFailed"> {
+interface TreeMapViewProps extends Omit<OntologyTreeMapProps, "nodes" | "edges" | "onArrangeFailed" | "onLaidOut"> {
   layout: TreeLayout;
   canvasRef: RefObject<HTMLCanvasElement | null>;
 }

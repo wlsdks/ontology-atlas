@@ -28,7 +28,7 @@ interface Frame {
 }
 
 interface MorphRecord {
-  mode: "ghost" | "fade";
+  mode: "ghost" | "fade" | "cut";
   count: number;
   plannedMs: number;
   travelStartMs: number;
@@ -515,7 +515,7 @@ test.describe("map layout morph", () => {
             expect(Math.max(0, ...fadeSteps), `the fade into ${view} was still running after --motion-fast`).toBeLessThan(fadeMs);
         }
     });
-    test("a view change no pick asked for cuts without publishing a snapshot", async ({ page }) => {
+    test("a view change no pick asked cuts once its layout answers, without publishing a snapshot", async ({ page }) => {
         await openAt(page, "flat");
         const counts = await page.evaluate(() => {
             const probe = (window as unknown as SamplerWindow).__atlasMapMorph!;
@@ -526,12 +526,13 @@ test.describe("map layout morph", () => {
             window.dispatchEvent(new StorageEvent("storage", { key: "atlas.appearance.hex-board", newValue: "on" }));
         });
         await settled(page, "hex");
+        await expect(page.getByTestId("map-layout-morph")).toHaveCount(0);
         const after = await page.evaluate(() => {
             const probe = (window as unknown as SamplerWindow).__atlasMapMorph!;
-            return { publishes: probe.publishes(), records: probe.records().length };
+            return { publishes: probe.publishes(), modes: probe.records().map((record) => record.mode) };
         });
-        expect(after).toEqual(counts);
-        await expect(page.getByTestId("map-layout-morph")).toHaveCount(0);
+        expect(after.publishes).toBe(counts.publishes);
+        expect(after.modes.slice(counts.records), "the cut held the drawn frame and moved nothing").toEqual(["cut"]);
     });
     // One map interrupted four times, each travel the other way: a cause settles only its own
     // travel, and hiding the document comes last because it stays hidden.
@@ -696,6 +697,45 @@ test.describe("map layout morph", () => {
             const frames = await stopRecording(page);
             expect(run.mode).toBe("fade");
             expect(frames.filter((f) => f.ghosts > 0 || f.phase === "travel"), "concepts travelled without a layout").toEqual([]);
+        });
+    }
+    for (const [to, arrival] of [["hex", "hex"], ["3d", "tree"]] as const) {
+        test(`a switch into ${to} made in Settings or another window keeps the outgoing frame until its layout answers`, async ({ page }) => {
+            await openAt(page, "flat", false, null);
+            await holdDesktopReads(page, [FLAT_LAYOUTS]);
+            const asked = await layoutsAsked(page);
+            const before = await startRecording(page, true);
+            // Samples every frame, as a page with nothing animating asks for none.
+            await page.evaluate(() => {
+                const tick = () => {
+                    if ((window as unknown as SamplerWindow).__morph.recording) window.requestAnimationFrame(tick);
+                };
+                window.requestAnimationFrame(tick);
+            });
+            await page.evaluate((target) => {
+                window.localStorage.setItem("atlas.appearance.hex-board", target === "hex" ? "on" : "off");
+                window.localStorage.setItem("atlas.appearance.view3d", target === "3d" ? "on" : "off");
+                window.dispatchEvent(new StorageEvent("storage", { key: "atlas.appearance.view3d" }));
+            }, to);
+            await expect.poll(() => layoutsAsked(page), "the switch never asked for its layout").toBeGreaterThan(asked);
+            await page.waitForFunction(
+                ({ view, count }) => (window as unknown as SamplerWindow).__morph.frames.filter((f) => f.views.includes(view)).length >= count,
+                { view: arrival, count: HELD_FRAMES },
+                { polling: "raf" },
+            );
+            const heldCount = await page.evaluate(() => (window as unknown as SamplerWindow).__morph.frames.length);
+            await releaseDesktopReads(page);
+            await settled(page, to);
+            await expect(page.getByTestId("map-layout-morph")).toHaveCount(0);
+            const frames = await stopRecording(page);
+            const startInk = frames[0]!.ink!;
+            const held = frames.slice(0, heldCount).filter((f) => f.views.includes(arrival));
+            expect(held.length).toBeGreaterThanOrEqual(HELD_FRAMES);
+            const blank = held.filter((f) => f.opacity !== 1 || f.ink! < INK_FLOOR * startInk).map((f) => `opacity ${f.opacity}, ink ${f.ink} of ${startInk}`);
+            expect(blank, "a frame before the layout answered showed neither view").toEqual([]);
+            expect(frames.filter((f) => f.ghosts > 0 || f.phase === "travel"), "a cut moved concepts").toEqual([]);
+            const runs = await page.evaluate(() => (window as unknown as SamplerWindow).__atlasMapMorph!.records());
+            expect(runs.slice(before).map((r) => r.mode)).toEqual(["cut"]);
         });
     }
 });

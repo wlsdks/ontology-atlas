@@ -23,7 +23,8 @@ export interface MapLayoutTarget {
 }
 
 export interface MapLayoutMorphJob {
-  mode: "ghost" | "fade";
+  /** `cut`: no motion; the outgoing frame stands until the incoming view draws, then goes at once. */
+  mode: "ghost" | "fade" | "cut";
   reducedMotion: boolean;
   parentOf: () => ReadonlyMap<string, string>;
   anchorId: string | null;
@@ -36,7 +37,7 @@ export interface MapLayoutMorphJob {
 type Phase = "wait" | "travel" | "hold" | "fade" | "done";
 
 interface MorphRecord {
-  mode: "ghost" | "fade";
+  mode: "ghost" | "fade" | "cut";
   count: number;
   plannedMs: number;
   travelStartMs: number;
@@ -277,7 +278,7 @@ function beginRun(canvas: HTMLCanvasElement, job: MapLayoutMorphJob, now: number
     }
   }
   carried = null;
-  record.mode = run.mode;
+  record.mode = job.mode === "cut" ? "cut" : run.mode;
   records.push(record);
   if (records.length > RECORD_LIMIT) records.shift();
   return run;
@@ -424,6 +425,10 @@ export function MapLayoutMorphOverlay({
         if (holdingRef.current && arrangeFailedRef.current) return;
         if (holdingRef.current && now - run.holdFromMs < HOLD_LIMIT_MS) {
           rafRef.current = requestAnimationFrame(step);
+          return;
+        }
+        if (job.mode === "cut") {
+          finish(null, now);
           return;
         }
         run.phase = "fade";

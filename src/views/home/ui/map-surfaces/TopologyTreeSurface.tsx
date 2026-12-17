@@ -16,6 +16,7 @@ export function TopologyTreeSurface({
   onPaneClick,
   onDrawnCountChange,
   onArrangeFailed,
+  onLaidOut,
   reducedMotion,
   arrivedByMorph,
   synthEvidence = null,
@@ -33,6 +34,7 @@ export function TopologyTreeSurface({
   onPaneClick: () => void;
   onDrawnCountChange?: (drawn: number) => void;
   onArrangeFailed?: () => void;
+  onLaidOut?: () => void;
   reducedMotion: boolean;
   arrivedByMorph: boolean;
   synthEvidence?: MapEvidence | null;
@@ -142,6 +144,7 @@ export function TopologyTreeSurface({
       onPaneClick={onPaneClick}
       onDrawnCountChange={onDrawnCountChange}
       onArrangeFailed={onArrangeFailed}
+      onLaidOut={onLaidOut}
       canvasLabel={t("canvasAriaLabel")}
       listLabel={t("listLabel")}
       legend={legend}
