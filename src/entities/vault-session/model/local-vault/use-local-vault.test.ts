@@ -597,50 +597,6 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
     expect(fh.state.text).toBe('existing');
   });
 
-  function reclassifyFixture(referrerText: string, referrerBytes?: Uint8Array<ArrayBuffer>) {
-    const source = fakeFileHandle({
-      text:
-        '---\nuid: 292f0e3a-23a8-4bad-9f87-7a38e1f1a01c\nslug: capabilities/companion-memories\n' +
-        'kind: capability\ntitle: Companion memories\n---\n\nBody.\n',
-      lastModified: 1000,
-    });
-    const referrer = fakeFileHandle({ text: referrerText, bytes: referrerBytes, lastModified: 1000 });
-    const created = fakeFileHandle({ text: '', lastModified: 0 });
-    const removeEntry = vi.fn(async () => {});
-    const elements = { kind: 'directory', name: 'elements', getFileHandle: vi.fn(async () => created.handle) };
-    const capabilities = { kind: 'directory', name: 'capabilities', removeEntry };
-    const root = {
-      kind: 'directory',
-      name: 'my-vault',
-      getDirectoryHandle: vi.fn(async (name: string) => (name === 'elements' ? elements : capabilities)),
-    } as unknown as FileSystemDirectoryHandle;
-    const manifest = manifestWithDoc('capabilities/companion-memories', { kind: 'capability' });
-    manifest.docs.push({
-      ...manifest.docs[0],
-      slug: 'domains/human-workbench',
-      path: 'domains/human-workbench.md',
-      frontmatter: { kind: 'domain' },
-    });
-    fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
-    // Set here, not only by the file's afterEach, so the test also runs alone (`-t`).
-    fsHandleMocks.listRecentLocalFsHandles.mockResolvedValue([]);
-    heldOpens.read.mockResolvedValue(
-      makeBuildResult({
-        manifest,
-        fileHandles: new Map([
-          ['capabilities/companion-memories', source.handle],
-          ['domains/human-workbench', referrer.handle],
-        ]),
-      }),
-    );
-    return { source, referrer, created, removeEntry };
-  }
-
-  const WORKBENCH =
-    '---\nkind: domain\ntitle: Human workbench\n' +
-    'capabilities: [capabilities/agent-work-visibility, capabilities/companion-memories]\n' +
-    'elements: [elements/map-camera]\n---\n\nBody.\n';
-
   it('a refused save records the outside change it reported, and only that change', async () => {
     const fh = fakeFileHandle({ text: 'disk content after external edit', lastModified: 2000 });
     const root = fakeRootHandle('my-vault');
