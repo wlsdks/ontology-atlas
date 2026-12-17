@@ -175,9 +175,12 @@ impl PageFolder for DiskFolder<'_> {
     }
 }
 
-/// The documents kept for `root`, newest folder last; the oldest is dropped past `KEPT_FOLDERS`.
+/// Each kept folder with its documents, newest last.
+type KeptFolders = Mutex<Vec<(PathBuf, Arc<DocumentCache>)>>;
+
+/// The documents kept for `root`; the oldest folder is dropped past `KEPT_FOLDERS`.
 fn kept_documents(root: &Path) -> Arc<DocumentCache> {
-    static KEPT: OnceLock<Mutex<Vec<(PathBuf, Arc<DocumentCache>)>>> = OnceLock::new();
+    static KEPT: OnceLock<KeptFolders> = OnceLock::new();
     let mut kept = KEPT
         .get_or_init(Mutex::default)
         .lock()

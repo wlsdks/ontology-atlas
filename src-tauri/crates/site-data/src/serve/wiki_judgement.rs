@@ -11,8 +11,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use vault_document::Document;
 use wiki_pages::{
-    judge_page_write, wiki_page_path_of, ConceptRecord, PageFolder, PageNow, PageWriteVerdict,
-    ToolWrite,
+    judge_page_write as judge_write, wiki_page_path_of, ConceptRecord, PageFolder, PageNow,
+    PageWriteVerdict, ToolWrite,
 };
 
 /// The folder's raw source folder, which holds no document.
@@ -36,7 +36,7 @@ pub(super) struct SentHeldView {
 }
 
 #[derive(Debug, Deserialize)]
-pub(super) struct JudgeAsked {
+pub(super) struct JudgePageWriteAsked {
     request: SentPageWrite,
     /// Each Markdown file's text by its path in the folder.
     #[serde(default)]
@@ -83,7 +83,9 @@ impl PageFolder for SentFolder<'_> {
 
 /// The app's verdict, or `null` where the app gives none. O(the page, and the folder's documents
 /// when the page names a concept).
-pub(super) fn judge_sent_write(asked: &JudgeAsked) -> Result<Option<PageWriteVerdict>, String> {
+pub(super) fn judge_page_write(
+    asked: JudgePageWriteAsked,
+) -> Result<Option<PageWriteVerdict>, String> {
     let request = &asked.request;
     if request.tool_kind.as_deref() == Some("read") {
         return Ok(None);
@@ -111,21 +113,21 @@ pub(super) fn judge_sent_write(asked: &JudgeAsked) -> Result<Option<PageWriteVer
         files: &asked.files,
         sources,
     };
-    judge_page_write(path, &write, now, &mut folder)
+    judge_write(path, &write, now, &mut folder)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn asked(line: serde_json::Value) -> JudgeAsked {
+    fn asked(line: serde_json::Value) -> JudgePageWriteAsked {
         serde_json::from_value(line).unwrap()
     }
 
     #[test]
     fn a_sent_folder_is_judged_as_the_app_judges_the_disk() {
         let page = "---\ntitle: A\ndescribes:\n  - capabilities/gone\n---\n";
-        let verdict = judge_sent_write(&asked(serde_json::json!({
+        let verdict = judge_page_write(asked(serde_json::json!({
             "request": { "rootPath": "/v", "filePath": "/v/wiki/a.md", "toolKind": "edit", "rawInput": { "content": page } },
             "files": { "capabilities/login.md": "---\nkind: capability\n---\n" },
             "sources": [],
@@ -137,7 +139,7 @@ mod tests {
             .problems
             .iter()
             .any(|problem| problem.code == "describes-target-missing"));
-        let outside = judge_sent_write(&asked(serde_json::json!({
+        let outside = judge_page_write(asked(serde_json::json!({
             "request": { "rootPath": "/v", "filePath": "/v/notes/a.md", "toolKind": "edit", "rawInput": { "content": page } },
         })))
         .unwrap();

@@ -20,6 +20,8 @@ const h = vi.hoisted(() => ({
   files: {} as Record<string, string>,
   links: {} as Record<string, string[]>,
   delays: {} as Record<string, number>,
+  /** Turns whose requests were all decided; a page write is decided by the Rust program, in real time. */
+  turnsDecided: 0,
   vault: { status: 'loaded', handle: null as unknown, manifest: { docs: [], sources: [{ path: 'sources/plan.pdf' }] } as unknown, agentConfigStatus: null },
 }));
 
@@ -130,6 +132,7 @@ function scriptedSession(requests: Request[], decisions: Decision[], apply: (req
         if (after) late.push(() => settled(`call-${index}`, String(status)));
         else settled(`call-${index}`, String(status));
       }
+      h.turnsDecided += 1;
       person?.();
       events.push({ kind: 'agent', id: 'a1', text: 'done' });
       observer?.({ ...start, endedAt: new Date().toISOString(), outcome: 'completed', stopReason: 'end_turn', events });
@@ -140,6 +143,10 @@ function scriptedSession(requests: Request[], decisions: Decision[], apply: (req
 
 const wrapper = ({ children }: { children: ReactNode }) => <IntlProvider locale="ko" messages={ko}>{children}</IntlProvider>;
 const flush = () => act(() => vi.advanceTimersByTimeAsync(0));
+/** Lets the Rust program's verdicts in without moving the faked clock, which the pass's own reads follow. */
+async function untilTurnDecided() {
+  while (h.turnsDecided < 1) await new Promise((resolve) => setImmediate(resolve));
+}
 const lines = () => parseRoundLedger((h.ledger as RoundLedger & { text(): string | null }).text());
 const PAGE = '/vault/wiki/plan.md';
 const onDisk = WIKI_PAGE_TEMPLATE.replace(/sources\/<file>/g, 'sources/plan.pdf');
@@ -163,6 +170,7 @@ async function pass(requests: Request[], { apply = tool, person, files = { 'wiki
   await flush();
   act(() => result.current.runNow('svc'));
   await flush();
+  await act(untilTurnDecided);
   await act(() => vi.advanceTimersByTimeAsync(6_000));
   return decisions;
 }
@@ -179,6 +187,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  h.turnsDecided = 0;
   h.files = {};
   h.links = {};
   h.delays = {};

@@ -3978,6 +3978,7 @@ dependencies = [
  "url",
  "uuid",
  "vault-document",
+ "vault-edit",
  "vault-index",
  "vault-validation",
  "wiki-pages",
@@ -5517,6 +5518,8 @@ dependencies = [
  "thiserror 2.0.21",
  "ttf-parser",
  "vault-document",
+ "vault-edit",
+ "wiki-pages",
 ]
 
 [[package]]

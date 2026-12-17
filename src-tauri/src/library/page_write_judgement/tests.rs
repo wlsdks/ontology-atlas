@@ -151,7 +151,7 @@ fn a_read_a_file_outside_the_wiki_and_an_unknowable_edit_give_no_verdict() {
 fn a_folder_the_person_did_not_grant_is_refused_before_anything_is_read() {
     let vault = folder(&[("sources/plan.pdf", "pdf")]);
     let other = TestFolder::canonical("page-judgement-granted");
-    let scope = crate::vault::grants::EnforcedScope::granting(&[other.to_path_buf()]);
+    let scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&*other));
     let asked = request(&vault, "wiki/plan.md", json!({ "content": GOOD }));
     assert_eq!(
         judge(&asked).unwrap_err(),
