@@ -1,0 +1,79 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { describe, expect, it, vi } from 'vitest';
+
+import enMessages from '../../../../messages/en.json';
+import type { RecheckRecord, RoundPassEntry } from '@/entities/library-round';
+
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+vi.mock('@/entities/vault-session', () => ({
+  useLocalVaultState: () => ({
+    manifest: {
+      docs: [
+        { slug: 'capabilities/pay', title: 'Pay an invoice' },
+        { slug: 'capabilities/ship', title: 'Ship an order' },
+        { slug: 'capabilities/keys', title: 'Rotate keys' },
+        { slug: 'capabilities/refund', title: 'Refund a payment' },
+      ],
+    },
+  }),
+}));
+
+const { RecheckResults, RecheckRunLines } = await import('./RecheckRunDetails');
+
+const RECHECK: RecheckRecord = {
+  head: 'a'.repeat(40),
+  commit: 'b'.repeat(40),
+  sentBytes: 41_200,
+  waiting: 3,
+  skippedUncommitted: 1,
+  ignored: 1,
+  concepts: [
+    { slug: 'capabilities/pay', path: 'capabilities/pay.md', outcome: 'accurate', files: ['src/pay.ts'] },
+    { slug: 'capabilities/ship', path: 'capabilities/ship.md', outcome: 'outdated', files: ['src/ship.ts'], reason: 'Shipping now retries twice.', passage: 'Ships once.' },
+    { slug: 'capabilities/keys', path: 'capabilities/keys.md', outcome: 'left', files: [], leftReason: 'refused-path', leftPath: '.env.production' },
+    { slug: 'capabilities/refund', path: 'capabilities/refund.md', outcome: 'left', files: ['src/refund.ts'], leftReason: 'cut-unread', leftPath: 'src/refund.ts' },
+  ],
+} as RecheckRecord;
+
+const RUN = {
+  v: 1, id: 'p-recheck', roundId: 'r-recheck', roundName: 'Recheck changed concepts', kind: 'recheck',
+  startedAt: '2026-11-26T09:00:00.000Z', endedAt: '2026-11-26T09:02:00.000Z', outcome: 'rechecked', checked: 4,
+  stale: [], written: ['capabilities/pay.md'], refused: [], called: [], agentTurns: 1, summary: '', trigger: 'clock', recheck: RECHECK,
+} as unknown as RoundPassEntry;
+
+const withIntl = (node: React.ReactNode) => <IntlProvider locale="en" messages={enMessages}>{node}</IntlProvider>;
+
+describe('a recheck run', () => {
+  it('says what it sent, what waits, and what it skipped or could not place', () => {
+    render(withIntl(<RecheckRunLines recheck={RECHECK} />));
+    const lines = screen.getByTestId('recheck-run-lines');
+    expect(lines).toHaveTextContent('Sent 41 kB of documents and code changes to the agent.');
+    expect(lines).toHaveTextContent('3 more concepts wait for the next run.');
+    expect(lines).toHaveTextContent('1 concept was skipped');
+    expect(lines).toHaveTextContent('1 answer named a concept that was not in this run');
+  });
+
+  it('shows each concept with the reason it was left, and undoes one concept from the keyboard', async () => {
+    const onUndo = vi.fn(async () => ({ outcome: 'undone' as const, commit: 'c'.repeat(40), undone: ['capabilities/pay.md'], skipped: [], detail: null }));
+    render(withIntl(<RecheckResults entry={RUN} recheck={RECHECK} ledger={[RUN]} onUndo={onUndo} />));
+    fireEvent.click(screen.getByTestId('recheck-view-results'));
+    const dialog = await screen.findByTestId('recheck-results-dialog');
+    const detail = within(dialog).getByTestId('recheck-result-detail');
+    expect(detail).toHaveTextContent('Pay an invoice');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ship an order' }));
+    expect(detail).toHaveTextContent("The agent's reason: Shipping now retries twice.");
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Rotate keys' }));
+    expect(detail).toHaveTextContent('Atlas does not send .env.production to an agent');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Refund a payment' }));
+    expect(detail).toHaveTextContent('too long to send whole and the agent did not read the file');
+
+    const pay = within(dialog).getByRole('button', { name: 'Pay an invoice' });
+    fireEvent.click(pay);
+    fireEvent.click(within(dialog).getByTestId('recheck-undo-concept'));
+    expect(await within(dialog).findByTestId('recheck-undo-answer')).toHaveTextContent('Put 1 document back as it was before this run and committed that.');
+    expect(onUndo).toHaveBeenCalledWith('p-recheck', ['capabilities/pay.md']);
+    await waitFor(() => expect(pay).toHaveFocus());
+  });
+});
