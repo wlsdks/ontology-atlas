@@ -13,8 +13,8 @@ use std::collections::BTreeMap;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use name_match::desk::{
-    plan_source_reads, search_desk, DeskPage, DeskQuestion, DeskSource, LeadItem, LeadReason,
-    PageClaims, PassageHit, SourcePassage,
+    matched_pieces, plan_source_reads, search_desk, DeskPage, DeskQuestion, DeskSource, LeadItem,
+    LeadReason, PageClaims, PassageHit, SourcePassage,
 };
 use raw_source_text::{read_whole_source, reply_for, SourceFile, UnitKind};
 use serde::{Deserialize, Serialize};
@@ -93,11 +93,13 @@ enum Lead<'a> {
         key: String,
         claim: Claim<'a>,
         reason: &'static str,
+        pieces: Vec<String>,
     },
     Source {
         key: String,
         hit: SourceHit<'a>,
         reason: &'static str,
+        pieces: Vec<String>,
     },
 }
 
@@ -279,46 +281,51 @@ pub(crate) fn question_desk(
             let leads = found
                 .leads
                 .iter()
-                .filter_map(|lead| match lead.item {
-                    LeadItem::Claim(found) => {
-                        let page = pages.get(found.page)?;
-                        let claims = page.claims?;
-                        let claim = claims.claims().get(found.claim)?;
-                        Some(Lead::Claim {
-                            key: format!("claim:{}:{}", page.slug, claim.line()),
-                            claim: Claim {
-                                page_slug: page.slug,
-                                page_title: page.title,
-                                text: claim.text(),
-                                citations: claim
-                                    .citations()
-                                    .into_iter()
-                                    .map(|(path, anchor)| Citation { path, anchor })
-                                    .collect(),
-                                line: claim.line(),
-                                score: found.score,
-                                recorded_hashes: claims
-                                    .recorded_hashes()
-                                    .iter()
-                                    .map(|(path, hash)| (path.as_str(), hash.as_str()))
-                                    .collect(),
-                            },
-                            reason: reason(lead.reason),
-                        })
-                    }
-                    LeadItem::Source(found) => {
-                        let source = sources.get(found.source)?;
-                        let passage = source.passages.get(found.passage)?;
-                        Some(Lead::Source {
-                            key: format!("source:{}#{}", source.path, passage.anchor()),
-                            hit: SourceHit {
-                                path: source.path,
-                                anchor: passage.anchor(),
-                                text: passage.text(),
-                                score: found.score,
-                            },
-                            reason: reason(lead.reason),
-                        })
+                .filter_map(|lead| {
+                    let pieces_of = |text: &str| matched_pieces(text, &found.terms);
+                    match lead.item {
+                        LeadItem::Claim(found) => {
+                            let page = pages.get(found.page)?;
+                            let claims = page.claims?;
+                            let claim = claims.claims().get(found.claim)?;
+                            Some(Lead::Claim {
+                                key: format!("claim:{}:{}", page.slug, claim.line()),
+                                claim: Claim {
+                                    page_slug: page.slug,
+                                    page_title: page.title,
+                                    text: claim.text(),
+                                    citations: claim
+                                        .citations()
+                                        .into_iter()
+                                        .map(|(path, anchor)| Citation { path, anchor })
+                                        .collect(),
+                                    line: claim.line(),
+                                    score: found.score,
+                                    recorded_hashes: claims
+                                        .recorded_hashes()
+                                        .iter()
+                                        .map(|(path, hash)| (path.as_str(), hash.as_str()))
+                                        .collect(),
+                                },
+                                reason: reason(lead.reason),
+                                pieces: pieces_of(claim.text()),
+                            })
+                        }
+                        LeadItem::Source(found) => {
+                            let source = sources.get(found.source)?;
+                            let passage = source.passages.get(found.passage)?;
+                            Some(Lead::Source {
+                                key: format!("source:{}#{}", source.path, passage.anchor()),
+                                hit: SourceHit {
+                                    path: source.path,
+                                    anchor: passage.anchor(),
+                                    text: passage.text(),
+                                    score: found.score,
+                                },
+                                reason: reason(lead.reason),
+                                pieces: pieces_of(passage.text()),
+                            })
+                        }
                     }
                 })
                 .collect();

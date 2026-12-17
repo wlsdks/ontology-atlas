@@ -5,6 +5,7 @@
 
 mod claims;
 mod fusion;
+mod js_log;
 mod meaning;
 mod sentence;
 mod terms;
@@ -19,7 +20,7 @@ pub use claims::{PageClaim, PageClaims};
 pub use fusion::{FusedItem, ScoredItem, fuse_scored_lists};
 pub use meaning::PassageHit;
 use terms::{Term, searchable_words};
-pub use terms::{matched_term_piece, question_terms};
+pub use terms::{matched_pieces, matched_term_piece, question_terms};
 
 /// Rows each word list hands to fusion: claims, and source passages.
 const WORD_LEADS: usize = 8;
@@ -223,7 +224,7 @@ fn term_weights(matches: &[Vec<usize>], terms: &[Term], scanned: usize) -> Vec<V
             )]
             let idf = |count: usize| {
                 let count = count as f64;
-                libm::log(1.0 + (scanned as f64 - count + 0.5) / (count + 0.5))
+                js_log::js_log(1.0 + (scanned as f64 - count + 0.5) / (count + 0.5))
             };
             holding.into_iter().map(idf).collect()
         })
@@ -261,12 +262,13 @@ fn question_coverage(matched: &[usize], weights: &[Vec<f64>], terms: &[Term]) ->
 }
 
 /// The word lists before fusion, each best first, and what each left out.
-struct WordLeads {
-    claims: Vec<ClaimLead>,
-    hits: Vec<SourceLead>,
-    omitted_claims: usize,
-    omitted_sources: usize,
-    read_pages: usize,
+#[derive(Debug, Clone, PartialEq)]
+pub struct WordLeads {
+    pub claims: Vec<ClaimLead>,
+    pub hits: Vec<SourceLead>,
+    pub omitted_claims: usize,
+    pub omitted_sources: usize,
+    pub read_pages: usize,
 }
 
 /// The claims of the pages read and the units of the sources read that hold a term, each scored by
@@ -422,6 +424,45 @@ pub fn search_desk(
         omitted_sources: words.omitted_sources,
         meaning_dropped,
     })
+}
+
+/// [`search_desk`]'s three steps, each callable alone, so every call the TypeScript desk's tests
+/// made of one replays through it.
+pub mod steps {
+    use super::{
+        ClaimLead, DeskLead, DeskPage, DeskQuestion, DeskSource, LeadItem, PassageHit, SourceLead,
+        Stopped, Term, WordLeads,
+    };
+
+    /// The word lists for `terms` over the pages read and the sources' units.
+    pub fn word_leads(
+        terms: &[String],
+        pages: &[DeskPage<'_>],
+        sources: &[DeskSource<'_>],
+    ) -> Result<WordLeads, Stopped> {
+        let terms: Vec<Term> = terms.iter().map(|term| Term::new(term)).collect();
+        super::word_leads(&terms, pages, sources, &|| false)
+    }
+
+    /// The rows the passages search by meaning returned stand for, and how many stand for none.
+    pub fn meaning_leads(
+        asked: &DeskQuestion<'_>,
+        hits: &[PassageHit],
+        claims: &[ClaimLead],
+        source_hits: &[SourceLead],
+    ) -> (Vec<(LeadItem, f64)>, usize) {
+        super::meaning::meaning_leads(asked, hits, claims, source_hits)
+    }
+
+    /// The word lists and the meaning list in one list, best first.
+    pub fn fuse_desk_leads(
+        asked: &DeskQuestion<'_>,
+        claims: &[ClaimLead],
+        hits: &[SourceLead],
+        meaning: &[(LeadItem, f64)],
+    ) -> Vec<DeskLead> {
+        super::fuse_desk_leads(asked, claims, hits, meaning)
+    }
 }
 
 /// A lead's key, which fusion matches it by across lists.

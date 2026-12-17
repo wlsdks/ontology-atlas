@@ -101,3 +101,78 @@ fn the_read_plan_takes_paths_in_collation_order_within_its_budget() {
     ];
     assert_eq!(plan_source_reads(&listed), [2, 0]);
 }
+
+#[test]
+fn a_row_marks_each_term_once_by_the_piece_that_matched() {
+    let terms = [
+        "반품은".to_string(),
+        "refund".to_string(),
+        "REFUND".to_lowercase(),
+        "late".to_string(),
+    ];
+    assert_eq!(
+        matched_pieces("Refund: 반품할 수 있다", &terms),
+        ["반품", "refund"]
+    );
+}
+
+/// Fusion over one page whose claim at line 9 cites `sources/a.md#l17`, and that file's passage.
+fn fused_with_citing_claim(sentence: &str, passage: &str, meaning: bool) -> Vec<DeskLead> {
+    let claims = PageClaims::from_parts(
+        0,
+        Vec::new(),
+        [(format!("{sentence} [[src:sources/a.md#l17]]"), 9)],
+    );
+    let passages = [SourcePassage::new("l17".into(), passage.into(), false)];
+    let pages = [DeskPage {
+        slug: "wiki/z",
+        title: "wiki/z",
+        claims: Some(&claims),
+    }];
+    let sources = [DeskSource {
+        path: "sources/a.md",
+        passages: &passages,
+    }];
+    let asked = DeskQuestion {
+        question: "",
+        pages: &pages,
+        searched_sources: &[],
+        sources: &sources,
+        meaning: None,
+    };
+    let claim = ClaimLead {
+        page: 0,
+        claim: 0,
+        score: 1.0,
+    };
+    let hit = SourceLead {
+        source: 0,
+        passage: 0,
+        score: if meaning { 0.0 } else { 1.0 },
+    };
+    if meaning {
+        steps::fuse_desk_leads(&asked, &[claim], &[], &[(LeadItem::Source(hit), 0.5)])
+    } else {
+        steps::fuse_desk_leads(&asked, &[claim], &[hit], &[])
+    }
+}
+
+#[test]
+fn a_cited_passage_in_decomposed_hangul_folds_into_its_claim() {
+    let sentence = "배송 완료 후 15일 안에는 반품할 수 있다.";
+    let decomposed = icu_normalizer::DecomposingNormalizerBorrowed::new_nfd().normalize(sentence);
+    let leads = fused_with_citing_claim(sentence, &decomposed, false);
+    assert_eq!(leads.len(), 1);
+    assert!(matches!(leads[0].item, LeadItem::Claim(_)));
+}
+
+#[test]
+fn a_passage_meaning_found_folds_into_its_claim_and_counts_for_it() {
+    let leads = fused_with_citing_claim(
+        "Returns are accepted for 15 days.",
+        "Returns are accepted for 15 days",
+        true,
+    );
+    assert_eq!(leads.len(), 1);
+    assert_eq!(leads[0].reason, LeadReason::Both);
+}

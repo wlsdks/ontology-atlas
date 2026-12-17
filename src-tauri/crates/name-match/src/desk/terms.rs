@@ -142,6 +142,22 @@ pub fn matched_term_piece<'a>(lower: &str, term: &'a str) -> Option<&'a str> {
         .find(|stem| lower.contains(stem))
 }
 
+/// What a row marks in `text` for `terms`: each term's matched piece (`matched_term_piece`) in the
+/// lowered text, once each, in term order. The row marks every place each piece appears in the
+/// sentence it shows. O(terms × term × text).
+pub fn matched_pieces(text: &str, terms: &[String]) -> Vec<String> {
+    let lower = text.to_lowercase();
+    let mut pieces: Vec<String> = Vec::new();
+    for term in terms.iter().filter(|term| !term.is_empty()) {
+        if let Some(piece) = matched_term_piece(&lower, term)
+            && !pieces.iter().any(|kept| kept == piece)
+        {
+            pieces.push(piece.to_string());
+        }
+    }
+    pieces
+}
+
 /// Where `[[src:sources/<path>#<anchor>]]` begins and ends at `start`, with its path and anchor.
 pub(super) fn citation_at(text: &str, start: usize) -> Option<(usize, &str, &str)> {
     let rest = text.get(start..)?.strip_prefix("[[src:")?;

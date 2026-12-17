@@ -83,6 +83,7 @@ fn a_question_answers_claims_and_passages_from_the_files_the_line_carries() {
         leads[0]["claim"]["recordedHashes"]["sources/hours.md"],
         "abc"
     );
+    assert_eq!(leads[0]["pieces"], json!(["café", "close"]));
     assert!(leads
         .iter()
         .any(|lead| lead["kind"] == "source" && lead["hit"]["path"] == "sources/hours.md"));

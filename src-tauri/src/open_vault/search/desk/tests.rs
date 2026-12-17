@@ -170,10 +170,17 @@ fn a_question_reads_its_pages_and_sources_in_rust_and_answers_rows() {
     let found = reply.found.unwrap();
     assert_eq!(found.read_pages, 2);
     assert_eq!(found.terms, ["refund", "stock"]);
-    let DeskLead::Claim { key, claim, reason } = &found.leads[0] else {
+    let DeskLead::Claim {
+        key,
+        claim,
+        reason,
+        pieces,
+    } = &found.leads[0]
+    else {
         panic!("a claim first: {:?}", found.leads)
     };
     assert_eq!(key, "claim:wiki/refund:2");
+    assert_eq!(pieces, &["refund", "stock"]);
     assert_eq!(
         (claim.page_title.as_str(), claim.line, *reason),
         ("Refund", 2, DeskLeadReason::Words)

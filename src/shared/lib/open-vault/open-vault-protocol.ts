@@ -340,7 +340,12 @@ export type DeskSourceHit = { path: string, anchor: string, text: string, score:
  */
 export type DeskLeadReason = "words" | "meaning" | "both";
 
-export type DeskLead = { "kind": "claim", key: string, claim: DeskClaim, reason: DeskLeadReason, } | { "kind": "source", key: string, hit: DeskSourceHit, reason: DeskLeadReason, };
+export type DeskLead = { "kind": "claim", key: string, claim: DeskClaim, reason: DeskLeadReason,
+/**
+ * Each question word's matched piece in the text: where the row's window centres, and, unless
+ * only meaning found it, what the row marks.
+ */
+pieces: Array<string>, } | { "kind": "source", key: string, hit: DeskSourceHit, reason: DeskLeadReason, pieces: Array<string>, };
 
 /**
  * What one question found: the one list, best first, and the counts the coverage line names.

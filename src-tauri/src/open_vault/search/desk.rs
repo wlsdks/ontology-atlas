@@ -18,7 +18,7 @@ use base64::engine::general_purpose::STANDARD;
 use confined_files::now_nanoseconds;
 use name_match::desk::{
     DeskPage, DeskQuestion, DeskSearch, DeskSource, LeadItem, LeadReason, PassageHit,
-    plan_source_reads, search_desk,
+    matched_pieces, plan_source_reads, search_desk,
 };
 use name_match::wire::PreparedSnapshot;
 use serde::{Deserialize, Serialize};
@@ -160,11 +160,15 @@ pub(crate) enum DeskLead {
         key: String,
         claim: DeskClaim,
         reason: DeskLeadReason,
+        /// Each question word's matched piece in the text: where the row's window centres, and, unless
+        /// only meaning found it, what the row marks.
+        pieces: Vec<String>,
     },
     Source {
         key: String,
         hit: DeskSourceHit,
         reason: DeskLeadReason,
+        pieces: Vec<String>,
     },
 }
 
@@ -287,6 +291,7 @@ fn found_of(found: DeskSearch, pages: &[DeskPage<'_>], sources: &[DeskSource<'_>
         .iter()
         .filter_map(|lead| {
             let reason = DeskLeadReason::from(lead.reason);
+            let pieces_of = |text: &str| matched_pieces(text, &found.terms);
             match lead.item {
                 LeadItem::Claim(found) => {
                     let page = pages.get(found.page)?;
@@ -311,6 +316,7 @@ fn found_of(found: DeskSearch, pages: &[DeskPage<'_>], sources: &[DeskSource<'_>
                             recorded_hashes: claims.recorded_hashes().iter().cloned().collect(),
                         },
                         reason,
+                        pieces: pieces_of(claim.text()),
                     })
                 }
                 LeadItem::Source(found) => {
@@ -325,6 +331,7 @@ fn found_of(found: DeskSearch, pages: &[DeskPage<'_>], sources: &[DeskSource<'_>
                             score: found.score,
                         },
                         reason,
+                        pieces: pieces_of(passage.text()),
                     })
                 }
             }
