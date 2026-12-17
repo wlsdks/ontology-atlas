@@ -21,7 +21,7 @@ use serde::{Serialize, Serializer};
 const DEPTH_LIMIT: usize = 256;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Json {
+pub enum Json {
     Null,
     Bool(bool),
     /// Every JSON number is a double, as in JavaScript.
@@ -33,7 +33,7 @@ pub(crate) enum Json {
 
 /// An object's own keys in the order JavaScript lists them.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub(crate) struct Object {
+pub struct Object {
     entries: Vec<(String, Json)>,
 }
 

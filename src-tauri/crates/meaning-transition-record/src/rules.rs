@@ -3,7 +3,7 @@
 //!
 //! Records written by the TypeScript module this replaces verify byte for byte: digests hash
 //! `JSON.stringify` of the value with every object's keys sorted by `localeCompare(…, 'en')`, and
-//! the Markdown writes each field in the order the record holds it (`super::json`). A record is
+//! the Markdown writes each field in the order the record holds it (`crate::json`). A record is
 //! taken as JSON, never as a typed struct, so a field the rules do not name still counts toward
 //! its digest, as it did. Each check below keeps the TypeScript check's order and message.
 
@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::fmt::{self, Write as _};
 
-use super::json::{self, Json, Object, stable, strict_eq, stringify};
+use crate::json::{self, Json, Object, stable, strict_eq, stringify};
 
 const SCHEMA: &str = "atlas-meaning-transition/v2";
 /// A record's Markdown, in UTF-8 bytes.
@@ -29,7 +29,7 @@ const SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 /// Why a record was not prepared, checked or read. Shown as `<code>: <detail>`; each detail is the
 /// sentence the TypeScript module threw.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum RecordError {
+pub enum RecordError {
     /// A rule refuses the record.
     Invalid(&'static str),
     /// Its Markdown would pass the byte budget.
@@ -43,7 +43,7 @@ pub(crate) enum RecordError {
 }
 
 impl RecordError {
-    pub(crate) fn code(&self) -> &'static str {
+    pub fn code(&self) -> &'static str {
         match self {
             Self::Invalid(_) => "meaning-transition-invalid",
             Self::TooLarge => "meaning-transition-too-large",
@@ -53,7 +53,7 @@ impl RecordError {
         }
     }
 
-    pub(crate) fn detail(&self) -> &str {
+    pub fn detail(&self) -> &str {
         match self {
             Self::Invalid(detail) => detail,
             Self::TooLarge => "Meaning transition v2 exceeds the byte budget.",
@@ -73,7 +73,7 @@ impl fmt::Display for RecordError {
 /// `meaning_transition_prepare`'s answer.
 #[derive(Debug, Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
-pub(crate) enum PrepareAnswer {
+pub enum PrepareAnswer {
     /// The input carries no meaning decision (`meaningDecision: null`).
     NotCreated { reason: &'static str },
     Snapshot {
@@ -87,7 +87,7 @@ pub(crate) enum PrepareAnswer {
 /// `meaning_transition_verify`'s answer.
 #[derive(Debug, Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
-pub(crate) enum VerifyAnswer {
+pub enum VerifyAnswer {
     Verified {
         markdown: String,
         #[serde(rename = "decisionArtifact")]
@@ -101,12 +101,12 @@ fn read_json(text: &str) -> Result<Json, RecordError> {
 }
 
 /// Prepares a record from the JSON text of its input.
-pub(crate) fn prepare_text(input: &str) -> Result<PrepareAnswer, RecordError> {
+pub fn prepare_text(input: &str) -> Result<PrepareAnswer, RecordError> {
     prepare(&read_json(input)?)
 }
 
 /// Checks the JSON text of a record and, when it holds, gives its Markdown.
-pub(crate) fn verify_text(record: &str) -> Result<VerifyAnswer, RecordError> {
+pub fn verify_text(record: &str) -> Result<VerifyAnswer, RecordError> {
     let Some(record) = read_json(record)
         .ok()
         .and_then(|value| value.as_object().cloned())
@@ -124,7 +124,7 @@ pub(crate) fn verify_text(record: &str) -> Result<VerifyAnswer, RecordError> {
 
 /// Reads a record's Markdown; with `next`, the JSON text of the record after it, also checks that
 /// `next` links to it.
-pub(crate) fn parse_text(markdown: &str, next: Option<&str>) -> Result<Json, RecordError> {
+pub fn parse_text(markdown: &str, next: Option<&str>) -> Result<Json, RecordError> {
     let record = parse(markdown)?;
     if let Some(next) = next {
         let next = read_json(next)?;
@@ -635,7 +635,7 @@ fn copy_fields(source: &Object, keys: &[&str], into: &mut Object) {
 }
 
 /// The text of the decision artifact: what the person decided about which proposal.
-pub(super) fn decision_artifact(record: &Object) -> String {
+pub(crate) fn decision_artifact(record: &Object) -> String {
     let proposal = record.get("proposal");
     let mut sealed_proposal = Object::new();
     if let Some(digest) = at(proposal, "digest") {
@@ -710,7 +710,7 @@ fn artifacts_bound(record: &Object) -> bool {
     )
 }
 
-pub(super) fn prepare(input: &Json) -> Result<PrepareAnswer, RecordError> {
+pub(crate) fn prepare(input: &Json) -> Result<PrepareAnswer, RecordError> {
     let raw = input.as_object().ok_or(RecordError::Invalid(
         "Meaning transition v2 input is not an object.",
     ))?;
@@ -735,11 +735,13 @@ pub(super) fn prepare(input: &Json) -> Result<PrepareAnswer, RecordError> {
     }
     content.set("proposal", Json::Object(proposal.clone()));
     let decision_text = decision_artifact(&content);
-    if let Some(Json::Object(artifacts)) = proposal.get("artifacts")
-        && !artifacts.contains("decision")
-    {
+    let unsealed = proposal
+        .get("artifacts")
+        .and_then(Json::as_object)
+        .filter(|artifacts| !artifacts.contains("decision"))
+        .cloned();
+    if let Some(mut artifacts) = unsealed {
         // No decision artifact yet: seal the one this decision writes.
-        let mut artifacts = artifacts.clone();
         let digest = text_digest(&decision_text);
         let mut sealed = Object::new();
         sealed.set(
@@ -786,7 +788,7 @@ pub(super) fn prepare(input: &Json) -> Result<PrepareAnswer, RecordError> {
 }
 
 /// Every digest the record carries holds.
-pub(super) fn verifies(record: &Object) -> bool {
+pub(crate) fn verifies(record: &Object) -> bool {
     let review = at(record.get("reviewEvidence"), "proposalBinding");
     validate(record).is_ok()
         && artifacts_bound(record)
@@ -826,7 +828,7 @@ fn field_name(header: &str) -> &str {
     }
 }
 
-pub(super) fn serialize(record: &Object) -> Result<String, RecordError> {
+pub(crate) fn serialize(record: &Object) -> Result<String, RecordError> {
     validate(record).map_err(RecordError::Invalid)?;
     let mut markdown = String::from("---\n");
     for (index, (key, value)) in record.without("remainingQuestions").iter().enumerate() {
@@ -859,7 +861,7 @@ pub(super) fn serialize(record: &Object) -> Result<String, RecordError> {
     Ok(markdown)
 }
 
-pub(super) fn assert_link(previous: &Object, next: &Object) -> Result<(), RecordError> {
+pub(crate) fn assert_link(previous: &Object, next: &Object) -> Result<(), RecordError> {
     validate(previous).map_err(RecordError::Invalid)?;
     validate(next).map_err(RecordError::Invalid)?;
     let link = next.get("previous");
@@ -930,7 +932,7 @@ fn unreadable(detail: &str) -> RecordError {
     RecordError::Unreadable(detail.to_string())
 }
 
-pub(super) fn parse(markdown: &str) -> Result<Object, RecordError> {
+pub(crate) fn parse(markdown: &str) -> Result<Object, RecordError> {
     if markdown.len() > LIMIT {
         return Err(RecordError::TooLarge);
     }

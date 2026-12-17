@@ -4,8 +4,8 @@
 
 use std::collections::HashMap;
 
-use super::json::{self, Json, Object, stable, stringify};
-use super::rules::{
+use crate::json::{self, Json, Object, stable, stringify};
+use crate::rules::{
     PrepareAnswer, RecordError, VerifyAnswer, assert_link, decision_artifact, parse, parse_text,
     prepare, serialize, text_digest, verifies, verify_text,
 };

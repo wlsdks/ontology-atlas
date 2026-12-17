@@ -101,7 +101,7 @@
     {"path":"src/shared/lib/library/source-zip.ts","slice":4,"verdict":"duplicate","deleted":true},
     {"path":"src/shared/lib/library/wiki-folder.ts","slice":4,"verdict":"duplicate","deleted":false},
     {"path":"src/shared/lib/library/wiki-page-schema.ts","slice":4,"verdict":"duplicate","deleted":false},
-    {"path":"src/shared/lib/meaning-transition/meaning-transition-v2.ts","slice":4,"verdict":"move","deleted":false},
+    {"path":"src/shared/lib/meaning-transition/meaning-transition-v2.ts","slice":4,"verdict":"move","deleted":true},
     {"path":"src/shared/lib/meaning-transition/meaning-transition.ts","slice":4,"verdict":"move","deleted":true},
     {"path":"src/shared/lib/ontology-graph/interop-format.ts","slice":4,"verdict":"move","deleted":true},
     {"path":"src/shared/lib/planning/home-source.ts","slice":4,"verdict":"duplicate","deleted":true},
