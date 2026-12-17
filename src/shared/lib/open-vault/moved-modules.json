@@ -140,8 +140,8 @@
     {"path":"src/features/vault-agent/model/providers/provider-response.ts","slice":5,"verdict":"move","deleted":false},
     {"path":"src/widgets/ontology-map/dial/branches/layout.ts","slice":6,"verdict":"move","deleted":false},
     {"path":"src/widgets/ontology-map/dial/layout.ts","slice":6,"verdict":"move","deleted":false},
-    {"path":"src/widgets/ontology-map/model/board/hex-board.ts","slice":6,"verdict":"move","deleted":false},
-    {"path":"src/widgets/ontology-map/model/board/hex-router.ts","slice":6,"verdict":"move","deleted":false},
+    {"path":"src/widgets/ontology-map/model/board/hex-board.ts","slice":6,"verdict":"move","deleted":true},
+    {"path":"src/widgets/ontology-map/model/board/hex-router.ts","slice":6,"verdict":"move","deleted":true},
     {"path":"src/widgets/ontology-map/model/dome-view/cone-layout.ts","slice":6,"verdict":"move","deleted":false},
     {"path":"src/widgets/ontology-map/model/dome-view/coupling/cloud-spatial-index.ts","slice":6,"verdict":"move","deleted":false},
     {"path":"src/widgets/ontology-map/model/dome-view/coupling/cluster-volume.ts","slice":6,"verdict":"move","deleted":false},
@@ -152,7 +152,7 @@
     {"path":"src/widgets/ontology-map/model/dome-view/strata/strata.ts","slice":6,"verdict":"move","deleted":false},
     {"path":"src/widgets/ontology-map/model/layout/force-layout.ts","slice":6,"verdict":"move","deleted":false},
     {"path":"src/widgets/ontology-map/model/layout/layout.ts","slice":6,"verdict":"move","deleted":false},
-    {"path":"src/widgets/ontology-map/model/tree-view/tree-layout.ts","slice":6,"verdict":"move","deleted":false},
-    {"path":"src/widgets/ontology-map/model/tree-view/tree-model.ts","slice":6,"verdict":"move","deleted":false}
+    {"path":"src/widgets/ontology-map/model/tree-view/tree-layout.ts","slice":6,"verdict":"move","deleted":true},
+    {"path":"src/widgets/ontology-map/model/tree-view/tree-model.ts","slice":6,"verdict":"move","deleted":true}
   ]
 }

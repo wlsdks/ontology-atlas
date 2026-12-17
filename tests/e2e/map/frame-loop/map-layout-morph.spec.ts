@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { SPRING, springVisualMs } from "../../../../src/shared/motion/spring";
 import { MOTION, STAGGER } from "../../../../src/shared/motion/tokens";
-import { FLAT_LAYOUTS, holdDesktopReads, installDesktopRailRuntime, refuseDesktopLayouts, releaseDesktopReads } from "../../desktop-rail-arrival-harness";
+import { FLAT_LAYOUTS, holdDesktopReads, installDesktopRailRuntime, refuseDesktopLayouts, releaseDesktopReads, writeDesktopFile } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForAnimationsDone, waitForMapSettled, waitForTreeStill } from "../../settle";
@@ -28,7 +28,7 @@ interface Frame {
 }
 
 interface MorphRecord {
-  mode: "ghost" | "fade";
+  mode: "ghost" | "fade" | "cut";
   count: number;
   plannedMs: number;
   travelStartMs: number;
@@ -295,6 +295,22 @@ async function inTravel(page: Page): Promise<void> {
 /** Every `open_vault_layout` the page sent, counted by the faked runtime. */
 const layoutsAsked = (page: Page) =>
     page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.filter((call) => call.command === "open_vault_layout").length);
+/**
+ * On screen at another view, with the menu ready for a pick into `to`, whose layout nobody has asked for:
+ * the menu reaches Hex and the tree only past a look at them, so a file changes after it.
+ */
+async function openBeforeFirstLayout(page: Page, to: View): Promise<void> {
+    if (to === "flat") {
+        await openAt(page, "hex");
+        return;
+    }
+    await openAt(page, "flat", false, null);
+    await standOff(page, to);
+    const asked = await layoutsAsked(page);
+    await writeDesktopFile(page, "capabilities/gift-wrap.md", "---\nkind: capability\ntitle: Gift wrap\ndomain: domains/order\n---\n\n# Gift wrap\n");
+    await expect.poll(() => layoutsAsked(page), "the changed folder asked for its Flat layout").toBeGreaterThan(asked);
+    await settled(page, "flat");
+}
 async function inWait(page: Page): Promise<void> {
     await page.waitForFunction(() => (window as unknown as SamplerWindow).__atlasMapMorph?.live()?.phase === "wait", undefined, { polling: "raf" });
 }
@@ -499,7 +515,7 @@ test.describe("map layout morph", () => {
             expect(Math.max(0, ...fadeSteps), `the fade into ${view} was still running after --motion-fast`).toBeLessThan(fadeMs);
         }
     });
-    test("a view change no pick asked for cuts without publishing a snapshot", async ({ page }) => {
+    test("a view change no pick asked cuts once its layout answers, without publishing a snapshot", async ({ page }) => {
         await openAt(page, "flat");
         const counts = await page.evaluate(() => {
             const probe = (window as unknown as SamplerWindow).__atlasMapMorph!;
@@ -510,12 +526,13 @@ test.describe("map layout morph", () => {
             window.dispatchEvent(new StorageEvent("storage", { key: "atlas.appearance.hex-board", newValue: "on" }));
         });
         await settled(page, "hex");
+        await expect(page.getByTestId("map-layout-morph")).toHaveCount(0);
         const after = await page.evaluate(() => {
             const probe = (window as unknown as SamplerWindow).__atlasMapMorph!;
-            return { publishes: probe.publishes(), records: probe.records().length };
+            return { publishes: probe.publishes(), modes: probe.records().map((record) => record.mode) };
         });
-        expect(after).toEqual(counts);
-        await expect(page.getByTestId("map-layout-morph")).toHaveCount(0);
+        expect(after.publishes).toBe(counts.publishes);
+        expect(after.modes.slice(counts.records), "the cut held the drawn frame and moved nothing").toEqual(["cut"]);
     });
     // One map interrupted four times, each travel the other way: a cause settles only its own
     // travel, and hiding the document comes last because it stays hidden.
@@ -624,60 +641,101 @@ test.describe("map layout morph", () => {
         await expect(page.getByTestId("hex-board-map")).toHaveAttribute("data-hex-ready", "true");
         expect(errors).toEqual([]);
     });
-    test("a pick into Flat holds the outgoing frame and places nothing until its layout answers", async ({ page }) => {
-        await openAt(page, "hex");
-        await holdDesktopReads(page, [FLAT_LAYOUTS]);
-        const asked = await layoutsAsked(page);
-        const before = await startRecording(page, true);
-        await pick(page, "flat");
-        await inWait(page);
-        await expect.poll(() => layoutsAsked(page), "the pick never asked for the Flat layout").toBeGreaterThan(asked);
-        await page.waitForFunction((count) => (window as unknown as SamplerWindow).__morph.frames.filter((f) => f.phase === "wait").length >= count, HELD_FRAMES, { polling: "raf" });
-        await releaseDesktopReads(page);
-        const run = await morphDone(page, before);
-        await settled(page, "flat");
-        const frames = await stopRecording(page);
-        expect(run.mode).toBe("ghost");
-        const start = frames.findIndex((f) => f.phase !== null);
-        const startInk = frames[Math.max(0, start - 1)]!.ink!;
-        const held = frames.filter((f) => f.phase === "wait");
-        expect(held.length).toBeGreaterThanOrEqual(HELD_FRAMES);
-        const unheld = held.filter((f) => f.opacity !== 1 || f.ink! < INK_FLOOR * startInk).map((f) => `opacity ${f.opacity}, ink ${f.ink} of ${startInk}`);
-        expect(unheld, "a frame of the wait did not show the outgoing view").toEqual([]);
-        expect(held.filter((f) => f.ghosts > 0 || f.views.length > 0), "a concept was placed before the layout answered").toEqual([]);
-        const lastHeld = frames.findLastIndex((f) => f.phase === "wait");
-        expect(frames.slice(0, lastHeld).filter((f) => f.phase === "travel" || f.views.includes("map")), "the travel or the map began during the wait").toEqual([]);
-    });
-    test("a pick into Flat sends one layout request, which the incoming map shares", async ({ page }) => {
-        await openAt(page, "hex");
-        const asked = await layoutsAsked(page);
-        const before = await startRecording(page, false);
-        await pick(page, "flat");
-        const run = await morphDone(page, before);
-        await settled(page, "flat");
-        await stopRecording(page);
-        expect(run.mode).toBe("ghost");
-        expect((await layoutsAsked(page)) - asked, "layout requests for one pick into Flat").toBe(1);
-    });
-    test("a pick into Flat whose layout is cancelled fades instead of travelling", async ({ page }) => {
-        await openAt(page, "hex");
-        await holdDesktopReads(page, [FLAT_LAYOUTS]);
-        const before = await startRecording(page, false);
-        await pick(page, "flat");
-        await inWait(page);
-        await refuseDesktopLayouts(page, "cancelled");
-        await releaseDesktopReads(page);
-        await expect
-            .poll(() => page.evaluate(() => (window as unknown as SamplerWindow).__atlasMapMorph!.live()?.phase), "the refused layout left the outgoing frame waiting")
-            .toMatch(/^(hold|fade)$/);
-        // The map's own request is refused too: it offers Arrange again, which draws it.
-        await expect(page.getByTestId("map-arrange-again")).toBeVisible();
-        await refuseDesktopLayouts(page, null);
-        await page.getByTestId("map-arrange-again").click();
-        const run = await morphDone(page, before);
-        await settled(page, "flat");
-        const frames = await stopRecording(page);
-        expect(run.mode).toBe("fade");
-        expect(frames.filter((f) => f.ghosts > 0 || f.phase === "travel"), "concepts travelled without a layout").toEqual([]);
-    });
+    for (const [to, arrival] of [["flat", "map"], ["hex", "hex"], ["3d", "tree"]] as const) {
+        test(`a pick into ${to} holds the outgoing frame and places nothing until its layout answers`, async ({ page }) => {
+            await openBeforeFirstLayout(page, to);
+            await holdDesktopReads(page, [FLAT_LAYOUTS]);
+            const asked = await layoutsAsked(page);
+            const before = await startRecording(page, true);
+            await pick(page, to);
+            await inWait(page);
+            await expect.poll(() => layoutsAsked(page), "the pick never asked for its layout").toBeGreaterThan(asked);
+            await page.waitForFunction((count) => (window as unknown as SamplerWindow).__morph.frames.filter((f) => f.phase === "wait").length >= count, HELD_FRAMES, { polling: "raf" });
+            await releaseDesktopReads(page);
+            const run = await morphDone(page, before);
+            await settled(page, to);
+            const frames = await stopRecording(page);
+            expect(run.mode).toBe("ghost");
+            const start = frames.findIndex((f) => f.phase !== null);
+            const startInk = frames[Math.max(0, start - 1)]!.ink!;
+            const held = frames.filter((f) => f.phase === "wait");
+            expect(held.length).toBeGreaterThanOrEqual(HELD_FRAMES);
+            const unheld = held.filter((f) => f.opacity !== 1 || f.ink! < INK_FLOOR * startInk).map((f) => `opacity ${f.opacity}, ink ${f.ink} of ${startInk}`);
+            expect(unheld, "a frame of the wait did not show the outgoing view").toEqual([]);
+            expect(held.filter((f) => f.ghosts > 0 || f.views.length > 0), "a concept was placed before the layout answered").toEqual([]);
+            const lastHeld = frames.findLastIndex((f) => f.phase === "wait");
+            expect(frames.slice(0, lastHeld).filter((f) => f.phase === "travel" || f.views.includes(arrival)), "the travel or the incoming view began during the wait").toEqual([]);
+        });
+        test(`a pick into ${to} sends one layout request, which the incoming view shares`, async ({ page }) => {
+            await openBeforeFirstLayout(page, to);
+            const asked = await layoutsAsked(page);
+            const before = await startRecording(page, false);
+            await pick(page, to);
+            const run = await morphDone(page, before);
+            await settled(page, to);
+            await stopRecording(page);
+            expect(run.mode).toBe("ghost");
+            expect((await layoutsAsked(page)) - asked, "layout requests for one pick").toBe(1);
+        });
+        test(`a pick into ${to} whose layout is cancelled fades instead of travelling`, async ({ page }) => {
+            await openBeforeFirstLayout(page, to);
+            await holdDesktopReads(page, [FLAT_LAYOUTS]);
+            const before = await startRecording(page, false);
+            await pick(page, to);
+            await inWait(page);
+            await refuseDesktopLayouts(page, "cancelled");
+            await releaseDesktopReads(page);
+            await expect
+                .poll(() => page.evaluate(() => (window as unknown as SamplerWindow).__atlasMapMorph!.live()?.phase), "the refused layout left the outgoing frame waiting")
+                .toMatch(/^(hold|fade)$/);
+            // The incoming view's own request is refused too: it offers Arrange again, which draws it.
+            await expect(page.getByTestId("map-arrange-again")).toBeVisible();
+            await refuseDesktopLayouts(page, null);
+            await page.getByTestId("map-arrange-again").click();
+            const run = await morphDone(page, before);
+            await settled(page, to);
+            const frames = await stopRecording(page);
+            expect(run.mode).toBe("fade");
+            expect(frames.filter((f) => f.ghosts > 0 || f.phase === "travel"), "concepts travelled without a layout").toEqual([]);
+        });
+    }
+    for (const [to, arrival] of [["hex", "hex"], ["3d", "tree"]] as const) {
+        test(`a switch into ${to} made in Settings or another window keeps the outgoing frame until its layout answers`, async ({ page }) => {
+            await openAt(page, "flat", false, null);
+            await holdDesktopReads(page, [FLAT_LAYOUTS]);
+            const asked = await layoutsAsked(page);
+            const before = await startRecording(page, true);
+            // Samples every frame, as a page with nothing animating asks for none.
+            await page.evaluate(() => {
+                const tick = () => {
+                    if ((window as unknown as SamplerWindow).__morph.recording) window.requestAnimationFrame(tick);
+                };
+                window.requestAnimationFrame(tick);
+            });
+            await page.evaluate((target) => {
+                window.localStorage.setItem("atlas.appearance.hex-board", target === "hex" ? "on" : "off");
+                window.localStorage.setItem("atlas.appearance.view3d", target === "3d" ? "on" : "off");
+                window.dispatchEvent(new StorageEvent("storage", { key: "atlas.appearance.view3d" }));
+            }, to);
+            await expect.poll(() => layoutsAsked(page), "the switch never asked for its layout").toBeGreaterThan(asked);
+            await page.waitForFunction(
+                ({ view, count }) => (window as unknown as SamplerWindow).__morph.frames.filter((f) => f.views.includes(view)).length >= count,
+                { view: arrival, count: HELD_FRAMES },
+                { polling: "raf" },
+            );
+            const heldCount = await page.evaluate(() => (window as unknown as SamplerWindow).__morph.frames.length);
+            await releaseDesktopReads(page);
+            await settled(page, to);
+            await expect(page.getByTestId("map-layout-morph")).toHaveCount(0);
+            const frames = await stopRecording(page);
+            const startInk = frames[0]!.ink!;
+            const held = frames.slice(0, heldCount).filter((f) => f.views.includes(arrival));
+            expect(held.length).toBeGreaterThanOrEqual(HELD_FRAMES);
+            const blank = held.filter((f) => f.opacity !== 1 || f.ink! < INK_FLOOR * startInk).map((f) => `opacity ${f.opacity}, ink ${f.ink} of ${startInk}`);
+            expect(blank, "a frame before the layout answered showed neither view").toEqual([]);
+            expect(frames.filter((f) => f.ghosts > 0 || f.phase === "travel"), "a cut moved concepts").toEqual([]);
+            const runs = await page.evaluate(() => (window as unknown as SamplerWindow).__atlasMapMorph!.records());
+            expect(runs.slice(before).map((r) => r.mode)).toEqual(["cut"]);
+        });
+    }
 });

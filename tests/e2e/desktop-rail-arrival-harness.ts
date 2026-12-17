@@ -85,7 +85,7 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * the file is answered here, as `absent`. Without the
  * program, or with one older than its sources, the test fails with the command that builds it.
  *
- * The Flat map's layout: `open_vault_layout` is answered by the app's own Rust code too, as every
+ * The map's layouts, Flat, hex board and tree: `open_vault_layout` is answered by the app's own Rust code too, as every
  * fake answers it (`fake-layout-command.ts`). A spec holds every layout
  * answer with `holdDesktopReads(page, [FLAT_LAYOUTS])` and makes them fail with
  * `refuseDesktopLayouts`.

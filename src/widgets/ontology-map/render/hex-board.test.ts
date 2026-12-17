@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { deriveOntologyFromVault, resolveStaticVaultSource } from "@/entities/docs-vault";
+import { layOutHexBoard } from "../../../../tests/helpers/view-layouts";
 import type { TreeInputEdge, TreeInputNode } from "../model/containment-tree";
-import { computeHexBoard, HEX_TYPE, type HexTextRole } from "../model/board/hex-board";
+import { HEX_TYPE, type HexTextRole } from "../model/board/face/hex-tile-text";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
 import { drawBoard } from "../board/board-paint";
 import { buildBoardScene } from "../board/board-scene";
@@ -86,7 +87,7 @@ function dogfood() {
   const edges: TreeInputEdge[] = derivation.edges
     .filter((e) => ids.has(e.from) && ids.has(e.to))
     .map((e) => ({ source: e.from, target: e.to, kind: e.type === "contains" ? "contains" : "depends", relationType: e.type }));
-  return computeHexBoard(nodes, edges, { aspect: 1.6 });
+  return layOutHexBoard(nodes, edges, { aspect: 1.6 }).layout;
 }
 
 describe("hex board stale-only paint", () => {

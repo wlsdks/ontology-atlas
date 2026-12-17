@@ -1,4 +1,4 @@
-import type { HexTile } from "../model/board/hex-board";
+import type { HexTile } from "../model/board/hex-board-shapes";
 import { hexFonts } from "../render/hex-board";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
 

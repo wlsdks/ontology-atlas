@@ -1,7 +1,8 @@
 import type { Rect } from "../../interaction/free-area";
 import { groundInverseY, type ReliefView } from "../../board/relief-projection";
 import { hexRestCamera, type HexCamera as Camera, type MapChrome } from "../../morph/hex-marks";
-import { HEX_MAX_RADIUS, HEX_MIN_RADIUS, type HexBoardLayout } from "./hex-board";
+import { HEX_MAX_RADIUS, HEX_MIN_RADIUS } from "./face/hex-bands";
+import type { HexBoardLayout } from "./hex-board-shapes";
 import { SQRT3 } from "./hex-grid";
 
 /** The board keeps this much (CSS px) on screen when it is panned or zoomed away. */

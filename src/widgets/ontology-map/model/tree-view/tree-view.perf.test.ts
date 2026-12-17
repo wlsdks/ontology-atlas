@@ -1,13 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { layOutTree } from "../../../../../tests/helpers/view-layouts";
 import { readTreeTokens, type TreeTokens } from "../../tokens/read-tree-tokens";
 import { cutTreeAtPose } from "../../ui/tree-view/use-tree-frame";
 import type { TreeInputEdge, TreeInputNode } from "../containment-tree";
 import { createTreeProjector, TREE_POSE_REST } from "./tree-camera";
 import { TREE_MARK_BUDGET } from "./tree-detail";
-import { layoutTree } from "./tree-layout";
-import { buildTreeModel } from "./tree-model";
 import type { TreeDrawList } from "./tree-shapes";
 
 const BORROWED_INKS: Record<string, string> = {
@@ -60,7 +59,7 @@ function synthVault(total: number): { nodes: TreeInputNode[]; edges: TreeInputEd
 
 function restCut(total: number, tokens: TreeTokens): TreeDrawList {
   const { nodes, edges } = synthVault(total);
-  const layout = layoutTree(buildTreeModel(nodes, edges));
+  const layout = layOutTree(nodes, edges);
   const list: TreeDrawList = { marks: [], count: 0, visited: 0, folded: 0 };
   cutTreeAtPose(layout, tokens, TREE_POSE_REST, CANVAS, FREE, [], createTreeProjector(), list);
   return list;

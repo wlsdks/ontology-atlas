@@ -206,7 +206,7 @@ export function TopologyMapRenderer({
       ),
     frameRef,
   });
-  const { onIncomingDrawn } = morph;
+  const { onIncomingDrawn, onIncomingFailed } = morph;
   const onDrawnCountChange = useCallback(
     (drawn: number) => {
       handleMapFrameDrawn(drawn);
@@ -214,6 +214,10 @@ export function TopologyMapRenderer({
     },
     [handleMapFrameDrawn, onIncomingDrawn],
   );
+  const onArrangeFailed = useCallback(() => {
+    completeMapNavigation(mapEntryTicket);
+    onIncomingFailed();
+  }, [mapEntryTicket, onIncomingFailed]);
   const select = (slug: string) => {
     setMeaningEditorState(null);
     setSelectedEdge(null);
@@ -255,6 +259,7 @@ export function TopologyMapRenderer({
                   onSelect={select}
                   onPaneClick={clear}
                   onDrawnCountChange={onDrawnCountChange}
+                  onArrangeFailed={onArrangeFailed}
                   reducedMotion={reducedMotion}
                   arrivedByMorph={morph.arrivedByMorph}
                   synthEvidence={topologyGraphProjection.synthEvidence}
@@ -273,6 +278,8 @@ export function TopologyMapRenderer({
                 onSelect={select}
                 onPaneClick={clear}
                 onDrawnCountChange={onDrawnCountChange}
+                onArrangeFailed={onArrangeFailed}
+                onLaidOut={morph.onIncomingLaidOut}
                 reducedMotion={reducedMotion}
                 arrivedByMorph={morph.arrivedByMorph}
                 synthEvidence={topologyGraphProjection.synthEvidence}
@@ -322,7 +329,7 @@ export function TopologyMapRenderer({
             onPaneClick={clear}
             onVisibleCountChange={setTopologyVisibleCount}
             onDrawnCountChange={onDrawnCountChange}
-            onArrangeFailed={() => completeMapNavigation(mapEntryTicket)}
+            onArrangeFailed={onArrangeFailed}
             onGraphStatsChange={handleTopologyGraphStatsChange}
             onContextMenuNode={handleContextMenuNode}
             onContextMenuPane={canCreateNode ? () => openCreateNode() : undefined}
@@ -380,6 +387,7 @@ export function TopologyMapRenderer({
           key={morph.overlay.id}
           job={morph.overlay.job}
           holding={morph.overlay.holding}
+          arrangeFailed={morph.overlay.arrangeFailed}
           onTravelEnd={morph.overlay.onTravelEnd}
           onDone={morph.overlay.onDone}
         />

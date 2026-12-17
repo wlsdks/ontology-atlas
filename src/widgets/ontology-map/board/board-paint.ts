@@ -1,4 +1,6 @@
-import { hexGutter, type HexBoardLayout, type HexTextLine, type HexTile } from "../model/board/hex-board";
+import { hexGutter } from "../model/board/face/hex-bands";
+import type { HexTextLine } from "../model/board/face/hex-tile-text";
+import type { HexBoardLayout, HexTile } from "../model/board/hex-board-shapes";
 import { SQRT3 } from "../model/board/hex-grid";
 import { type HexDrawRoute, type HexDrawState, type HexFrameStats, type HexTextBox } from "../render/hex-board";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";

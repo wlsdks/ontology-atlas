@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useLocalVaultState } from "@/entities/vault-session";
-import type { HexPlacementRecord } from "@/widgets/ontology-map";
+import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex-layout-wire";
 
 /**
  * Keyed by the exact vault identity (`useVaultIdentityScope`) so no two folders share a board.

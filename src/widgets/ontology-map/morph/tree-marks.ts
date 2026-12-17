@@ -1,7 +1,6 @@
 import type { MapLayoutMark } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { createTreeProjector, TREE_POSE_REST } from "../model/tree-view/tree-camera";
-import { layoutTree } from "../model/tree-view/tree-layout";
-import { buildTreeModel } from "../model/tree-view/tree-model";
+import { askTree } from "../model/tree-view/tree-answer";
 import { trunkBlockReservePx } from "../model/tree-view/tree-names";
 import type { TreeDrawList, TreeDrawMark, TreeModel } from "../model/tree-view/tree-shapes";
 import { readTreeTokens, type TreeTokens } from "../tokens/read-tree-tokens";
@@ -60,22 +59,24 @@ const trunkMetaPresent = (node: number) => (node === 0 ? "meta" : null);
 
 /**
  * The marks the tree draws at its rest pose over `host`, through the tree's own pipeline. Its
- * legend is not mounted yet, so the footer band stands in for the legend's measured top.
+ * legend is not mounted yet, so the footer band stands in for the legend's measured top. The tree
+ * asks for the same layout as it mounts, so both share one. Rejects when there is none.
  */
 export function predictTreeTarget(
   nodes: readonly OntologyMapNode[],
   edges: readonly OntologyMapEdge[],
   host: HTMLCanvasElement,
-): MapLayoutTarget | null {
+): Promise<MapLayoutTarget> | null {
   const tokens = readTreeTokensOrNull();
   const box = host.getBoundingClientRect();
   if (!tokens || box.width <= 0 || box.height <= 0) return null;
   const free = readTreeFreeArea(host, host, box.height - TREE_FOOTER_BAND_PX);
   if (!free) return null;
-  const model = buildTreeModel(nodes, edges);
-  const layout = layoutTree(model);
-  const list: TreeDrawList = { marks: [], count: 0, visited: 0, folded: 0 };
-  const fit = treeFitRect(free, trunkBlockReservePx(model, trunkMetaPresent, tokens.names, tokens.marks.project));
-  cutTreeAtPose(layout, tokens, TREE_POSE_REST, { width: box.width, height: box.height }, fit, [], createTreeProjector(), list);
-  return { marks: treeMarks(list, model, tokens), ground: tokens.inks.ground };
+  return askTree(nodes, edges).then((layout) => {
+    const { model } = layout;
+    const list: TreeDrawList = { marks: [], count: 0, visited: 0, folded: 0 };
+    const fit = treeFitRect(free, trunkBlockReservePx(model, trunkMetaPresent, tokens.names, tokens.marks.project));
+    cutTreeAtPose(layout, tokens, TREE_POSE_REST, { width: box.width, height: box.height }, fit, [], createTreeProjector(), list);
+    return { marks: treeMarks(list, model, tokens), ground: tokens.inks.ground };
+  });
 }

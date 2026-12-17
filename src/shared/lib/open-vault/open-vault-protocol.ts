@@ -21,10 +21,11 @@ export type RequestStamp = { openId: number, revision: number, request: number, 
 /**
  * The requests a newer one of the same kind cancels. A request of one kind never cancels
  * another kind, so typing never restarts the layout, and the INDEX filter and the documents tree
- * filter, which can be on screen together, never cancel each other. Layouts carry their own input
- * and are numbered per window; the others per open.
+ * filter, which can be on screen together, never cancel each other. Each view of the map is a
+ * kind, so one view's layout never stops another's. Layouts carry their own input and are
+ * numbered per window; the others per open.
  */
-export type RequestKind = "layout" | "search" | "index-filter" | "documents-filter" | "similar-title" | "projects";
+export type RequestKind = "layout" | "hex-layout" | "tree-layout" | "search" | "index-filter" | "documents-filter" | "similar-title" | "projects";
 
 /**
  * Every way an open-folder command fails. A command rejects with the code alone, which the

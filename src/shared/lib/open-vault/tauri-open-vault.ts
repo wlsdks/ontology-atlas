@@ -69,10 +69,10 @@ export function searchOpenVault(request: SearchRequest): Promise<SearchReply> {
 }
 
 /**
- * Lays out the Flat map a request describes (`flat-layout-wire.ts` writes the body) and resolves
- * with the reply bytes. Only `flat-layout-client.ts` calls it, numbering requests from 1 per page:
- * a newer number cancels this window's older layout. Rejects with an `OpenVaultError` code, or
- * `no-runtime` outside the app.
+ * Lays out the view a request describes and resolves with the reply bytes. Only the layout clients
+ * call it (`flat-layout-client.ts`, `view-layout/view-layout-client.ts`), each numbering its views'
+ * requests from 1 per page: a newer number cancels this window's older layout of the same view.
+ * Rejects with an `OpenVaultError` code, or `no-runtime` outside the app.
  */
 export async function requestOpenVaultLayout(body: Uint8Array): Promise<Uint8Array> {
   if (!isTauri()) throw codedFailure('no-runtime');
