@@ -155,7 +155,7 @@ pub(crate) struct HeldFolders {
 
 impl HeldFolders {
     /// Holds `root` for `window` in place of the folder it had, and starts to read it.
-    pub(super) fn start(
+    pub(crate) fn start(
         &self,
         window: &str,
         root: VaultRoot,
@@ -288,13 +288,6 @@ impl HeldFolders {
     /// sent the revision they make; a save then waits on no watcher. The watcher's later batch for
     /// the same bytes finds every row as held and sends nothing. A window whose open ends first
     /// stops the wait for it.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the editor's `vault_edit_*` commands call it after a write"
-        )
-    )]
     pub(crate) async fn note_written(&self, root: &Path, paths: &[String]) {
         let mut answers = Vec::new();
         for session in self.holding(root) {
