@@ -34,7 +34,7 @@ export function MapCheckStatus({ row }: { row: MapCheckRow }) {
       </div>
       {found ? (
         <Link {...DESTINATION_ADDRESS.changes} data-testid="map-check-open-changes"
-          className={controlClass({ shape: 'chip', size: 'md', hoverInk: 'strong', hoverSurface: 'lift', className: 'atlas-touch-floor flex-none self-start border-[color:var(--color-border-soft)] md:self-center' })}>
+          className={controlClass({ shape: 'chip', size: 'md', hoverInk: 'strong', hoverSurface: 'lift', className: 'flex-none self-start border-[color:var(--color-border-soft)] md:self-center' })}>
           {t('mapCheck.openChanges')}
         </Link>
       ) : null}

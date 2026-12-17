@@ -621,7 +621,6 @@ function RecentVaultRowView({
           tone="muted"
           onClick={() => onForget(row.record)}
           disabled={busy}
-          className="atlas-touch-floor-wide"
         >
           <X size={ICON_SIZE.sm} aria-hidden />
         </IconButton>

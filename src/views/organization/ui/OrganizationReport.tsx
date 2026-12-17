@@ -64,7 +64,7 @@ export function OrganizationReport({
         art={() => <ReportArtwork />}
         title={t('readFailed')}
         action={(
-          <Button size="sm" data-testid="organization-report-read-again" onClick={readNow} className="atlas-touch-floor">
+          <Button size="sm" data-testid="organization-report-read-again" onClick={readNow}>
             {t('readAgain')}
           </Button>
         )}
@@ -103,7 +103,7 @@ export function OrganizationReport({
               </h2>
               {basis ? <p data-testid="organization-report-basis" className="text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{basis}</p> : null}
             </div>
-            <Button variant="outline" size="sm" data-testid="organization-copy-report" onClick={() => void copyReport()} className={cn('atlas-touch-floor flex-none')}>
+            <Button variant="outline" size="sm" data-testid="organization-copy-report" onClick={() => void copyReport()} className={cn('flex-none')}>
               {t('report.copy')}
             </Button>
           </header>

@@ -430,7 +430,6 @@ export function GlobalSearch({
           data-global-search-responsive-contract="mobile-sheet-md-floating"
           data-global-search-floating-width-token="--topology-search-sheet-floating-width"
           data-global-search-radius-token="--radius-sheet"
-          data-global-search-mobile-bottom-reserve-token="--topology-mobile-bottom-tab-reserve"
           // Animation classes sit on Dialog.Content: Radix Presence listens only to animationend on
           // its own node, so a child's animation would unmount early.
           className={cn(
@@ -483,7 +482,7 @@ export function GlobalSearch({
             value={selectedRowValue}
             onValueChange={(value) => setPick({ answer, value })}
             onKeyDown={handleCommandKeyDown}
-            className="flex h-[calc(100dvh-var(--topology-mobile-bottom-tab-reserve))] w-full flex-col overflow-hidden border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-2)] md:h-auto md:max-w-[var(--topology-search-sheet-floating-width)] md:rounded-sheet"
+            className="flex h-dvh w-full flex-col overflow-hidden border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-2)] md:h-auto md:max-w-[var(--topology-search-sheet-floating-width)] md:rounded-sheet"
             onClick={(event) => event.stopPropagation()}
           >
         <div
@@ -786,13 +785,6 @@ export function GlobalSearch({
                         ? t("emptyNoMatchFiltered", { query: nextUnmatchedQuery })
                         : t(placed("emptyNoMatch"), { query: nextUnmatchedQuery, scope })}
           </p>
-          <div
-            aria-hidden="true"
-            data-testid="global-search-bottom-reserve-scrim"
-            data-bottom-reserve-scrim-contract="opaque-sheet-continuation"
-            data-bottom-reserve-token="--topology-mobile-bottom-tab-reserve"
-            className="fixed inset-x-0 bottom-0 h-[var(--topology-mobile-bottom-tab-reserve)] border-t border-[color:var(--color-divider)] bg-[color:var(--color-panel)] md:hidden"
-          />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

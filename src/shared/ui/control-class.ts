@@ -27,26 +27,19 @@ export const CONTROL_PRESS_TRAVEL =
 const FOCUS =
   'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 
-/**
- * Raises a control to 44px under `pointer: coarse` only. Real height rather than
- * `touch-hit-expand`, which would let hit areas overlap. The rule sits outside the cascade layers
- * in `app/globals.css`, since inside a layer `min-h-8` from utilities wins.
- */
-const TOUCH_FLOOR = 'atlas-touch-floor';
-
 const control = cva(`${DISABLED} ${FOCUS}`, {
   variants: {
     /** A new shape needs a fresh control inventory: it means the classification missed a population. */
     shape: {
       /* The size compounds emit the radius, so one output never carries two radii. */
-      chip: `${TOUCH_FLOOR} inline-flex items-center gap-1.5 border ${CONTROL_TRANSITION} ${CONTROL_PRESS_TRAVEL}`,
+      chip: `inline-flex items-center gap-1.5 border ${CONTROL_TRANSITION} ${CONTROL_PRESS_TRAVEL}`,
       /**
        * Square icon control, so an accessible name is required. `touch-hit-expand` widens the hit area
        * under `pointer: coarse` through a pseudo-element without changing the visible box.
        */
       icon: `touch-hit-expand inline-flex shrink-0 items-center justify-center rounded-chip ${CONTROL_TRANSITION} ${CONTROL_PRESS_TRAVEL}`,
-      row: `${TOUCH_FLOOR} flex w-full items-center text-left ${CONTROL_TRANSITION}`,
-      pill: `${TOUCH_FLOOR} inline-flex items-center rounded-full border ${CONTROL_TRANSITION} ${CONTROL_PRESS_TRAVEL}`,
+      row: `flex w-full items-center text-left ${CONTROL_TRANSITION}`,
+      pill: `inline-flex items-center rounded-full border ${CONTROL_TRANSITION} ${CONTROL_PRESS_TRAVEL}`,
       card: `flex items-center rounded-card border ${CONTROL_TRANSITION}`,
       /**
        * Floor is WCAG 2.5.8 (AA) 24px (`min-h-6`); the 44 for coarse pointers comes from
@@ -58,9 +51,7 @@ const control = cva(`${DISABLED} ${FOCUS}`, {
        * Borderless inset for segments, tabs and ghost buttons: bordered shapes draw a box in a box
        * inside a bordered container, and `link` has no inset, so a segment would lose its hit area.
        */
-      // Segments use `TOUCH_FLOOR`: their gap-px packing rules out `touch-hit-expand`, so real height is
-      // the only option.
-      segment: `${TOUCH_FLOOR} atlas-touch-floor-wide inline-flex items-center justify-center rounded-chip text-center ${CONTROL_TRANSITION}`,
+      segment: `inline-flex items-center justify-center rounded-chip text-center ${CONTROL_TRANSITION}`,
     },
     /**
      * The ramp decides the height; padding is chosen within it. Heights stay on the control height
@@ -276,11 +267,11 @@ const fieldBase =
 
 const field = cva(`${fieldBase} ${DISABLED}`, {
   variants: {
-    /** `bare` must not emit dimensions, border, radius or a touch floor: the parent draws the box. */
+    /** `bare` must not emit dimensions, border or radius: the parent draws the box. */
     frame: {
       /* Emits no width: some consumers take their width from a parent grid. */
       boxed:
-        'atlas-touch-floor border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] focus-visible:border-[color:var(--color-indigo-focus-ring)] focus-visible:outline-hidden',
+        'border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] focus-visible:border-[color:var(--color-indigo-focus-ring)] focus-visible:outline-hidden',
       bare: 'bg-transparent text-body focus:outline-hidden',
     },
     /** Not a separate shape: only the dimension grammar differs. */
@@ -321,10 +312,10 @@ export function fieldClass({ className, ...variants }: FieldClassOptions = {}): 
  */
 const fieldLabelVariants = cva('text-label text-[color:var(--color-text-secondary)]', {
   variants: {
-    /** Wrapping a checkbox makes the label the target (WCAG 2.5.8), so it carries both floors. */
+    /** Wrapping a checkbox makes the label the target (WCAG 2.5.8), so it carries the 24px floor. */
     row: {
       false: '',
-      true: `${TOUCH_FLOOR} flex min-h-6 cursor-pointer items-center gap-2`,
+      true: `flex min-h-6 cursor-pointer items-center gap-2`,
     },
   },
   defaultVariants: { row: false },

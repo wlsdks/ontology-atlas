@@ -66,8 +66,7 @@ export const AutomationRowMenu = forwardRef<HTMLButtonElement, {
         aria-expanded={open || undefined}
         disabled={disabled}
         data-testid="automations-row-menu"
-        onClick={() => onOpenChange(!open)}
-        className="atlas-touch-floor">
+        onClick={() => onOpenChange(!open)}>
         <MoreHorizontal size={ICON_SIZE.md} aria-hidden />
       </IconButton>
       <Surface ref={menuRef} id={menuId} open={open} origin="bottom right" role="menu" aria-label={label}

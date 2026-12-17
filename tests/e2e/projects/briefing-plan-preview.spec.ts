@@ -64,7 +64,7 @@ test('wraps a long unbroken source title in the expanded request preview', async
   await setBriefingMode(page, 'long-title');
   await page.evaluate(() => { (window as unknown as { __briefingProbe: { capacity: number } }).__briefingProbe.capacity = 1000; });
   await prepare(page);
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1040, height: 720 });
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: /(?:commit or PR|commits or PRs) cannot be sent/ }).click();

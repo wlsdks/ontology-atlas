@@ -73,7 +73,7 @@ export function MapReach({ reach, conceptTitle, conceptDomain, formatTime, onRev
         </div>
       </li>}
     </ul>
-    {hidden > 0 && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" onClick={() => setExpanded(true)}>{t('reach.showMore', { count: hidden })}</Button>}
+    {hidden > 0 && <Button variant="ghost" size="sm" onClick={() => setExpanded(true)}>{t('reach.showMore', { count: hidden })}</Button>}
   </section>;
 }
 

@@ -186,7 +186,7 @@ Atlas's destinations wear their own icon set, `AtlasIcon` (`src/shared/ui/atlas-
 
 ### Touch & tablet responsive contract
 
-Touch is its own axis, not a width. `--touch-target-min` promotes control heights, the chrome tile, rail tile and overlay close under the coarse-pointer queries in `app/styles/`; fine pointers keep density. Below `lg` the `BottomTabBar` exists: a surface anchored to the bottom or ending in a scroll area reserves `--topology-mobile-bottom-tab-reserve`, and "blocked by the tab bar" is a defect. Below `md` the expanded INDEX is a full-bleed sheet.
+Atlas ships no phone or tablet app: the app's smallest window is 1040×720, so app surfaces reserve no room for a bottom tab bar and carry no touch-only floor. The website stays responsive down to a phone. Touch is its own axis there, not a width: `--touch-target-min` promotes control heights, the chrome tile, rail tile and overlay close under the coarse-pointer query in `app/styles/`, and `.touch-hit-expand` widens icon and link hit areas; fine pointers keep density. Below `md` the expanded INDEX is a full-bleed sheet.
 
 ## Controls
 
@@ -202,12 +202,12 @@ Heights come from one ladder, and a height outside it is a deviation: 24 (no tok
 
 - The ladder defines height and padding fits inside it, never the reverse.
 - Single-line horizontal shapes (chip, pill, segment, row, card) and squares (icon) declare a ladder `min-h-*`, never a hard `h-*` (it clips wrapped controls). `xs` lowers inset and radius but keeps the 24 floor and its type.
-- **Type follows height.** A control's resting height picks its type: `label` at 24, `body` from 28 to 36, `body-lg` at 40 and 44. The value layer, `Button` and `Select` carry the pair, so two controls of one height never differ in type; a multi-line field takes the step of its floor, so text is typed at the size it is read back in. A call site names a type step only beside a height it sets by hand, and then that height's step. On a row or a card a hand `min-h` is a floor under content that may stack, judged only beside a hand type step. Outside the rule: `link` (it reads at the size of the text around it), `icon` and `tile` (no label inside the box), `TabBar` labels (`body` at every strip height but the toolbar row's, which takes `body-lg`) and the coarse-pointer floor, which raises a control to 44 and leaves its type.
+- **Type follows height.** A control's resting height picks its type: `label` at 24, `body` from 28 to 36, `body-lg` at 40 and 44. The value layer, `Button` and `Select` carry the pair, so two controls of one height never differ in type; a multi-line field takes the step of its floor, so text is typed at the size it is read back in. A call site names a type step only beside a height it sets by hand, and then that height's step. On a row or a card a hand `min-h` is a floor under content that may stack, judged only beside a hand type step. Outside the rule: `link` (it reads at the size of the text around it), `icon` and `tile` (no label inside the box), `TabBar` labels (`body` at every strip height but the toolbar row's, which takes `body-lg`) and the coarse-pointer promotion, which raises a control to 44 and leaves its type.
 - Vertically stacked controls (tile, rail item) take the ladder on their inner tile, not the sum with label and gap. Inline prose links are exempt. A height not on the ladder means fixing the ladder, not adding an axis (`control-class`).
 
 ### Links, touch floor, disabled
 
-- The `link` floor is 24 (`min-h-6`). Coarse pointers reach 44 by actual height (`.atlas-touch-floor` on chip, row, pill) or hit expansion (`.touch-hit-expand`, a coarse-only pseudo-element for icon and hand-drawn controls, only with at least 12px clearance, or a later `::after` steals the earlier tap). The floor rule sits outside cascade layers, and its query is `any-pointer: coarse` (a touchscreen laptop reports `pointer: fine`).
+- The `link` floor is 24 (`min-h-6`), the WCAG 2.5.8 floor every control keeps. Coarse pointers reach 44 through `--control-h-*` promotion or hit expansion (`.touch-hit-expand`, a coarse-only pseudo-element for icon and hand-drawn controls, only with at least 12px clearance, or a later `::after` steals the earlier tap).
 - Links inside markdown flow are not controls: they wear `.prose-link` (underline geometry only).
 - `CONTROL_DISABLED_CLASS` (`control-class.ts`) is the one disabled treatment: opacity 55, `not-allowed`, no shadow, no hover; dimming alone leaves a control that looks disabled and still reacts. Elements that cannot take `disabled:` use `opacity-55` directly (`disabled-affordance`).
 

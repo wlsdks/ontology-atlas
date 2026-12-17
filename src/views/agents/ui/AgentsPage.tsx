@@ -122,7 +122,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
         aria-labelledby={`agents-tab-${tab}`}
         data-testid="agents-tabpanel"
         className={cn(
-          'min-w-0 pb-6 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)]',
+          'min-w-0 pb-6',
           tab === 'models' ? cn(PAGE_FRAME_FORM, 'pt-8 md:pt-10') : WORK_FRAME,
           fillsWindow && 'flex min-h-0 flex-1 flex-col',
           tab === 'mcp' && 'pb-12 lg:pb-12',

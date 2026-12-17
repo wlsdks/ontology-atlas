@@ -117,7 +117,7 @@ export function LibraryConstellations({
         </p>
       </div>
       {saved.status === 'ready' && saved.constellations.length > 0 ? (
-        <Button data-testid="library-collections-create" onClick={createInMap} className="atlas-touch-floor atlas-touch-floor-wide shrink-0">
+        <Button data-testid="library-collections-create" onClick={createInMap} className="shrink-0">
           <BookmarkPlus size={ICON_SIZE.sm} aria-hidden />
           {t('create')}
         </Button>
@@ -141,7 +141,7 @@ export function LibraryConstellations({
         title={t('unavailableTitle')}
         description={t('unavailableDescription')}
         icon={<Bookmark />}
-        action={<Button className="atlas-touch-floor atlas-touch-floor-wide" onClick={createInMap}>{t('openMap')}</Button>}
+        action={<Button onClick={createInMap}>{t('openMap')}</Button>}
         tone="solid"
       />
     );
@@ -151,7 +151,7 @@ export function LibraryConstellations({
         title={t('errorTitle')}
         description={t('errorDescription')}
         icon={<TriangleAlert />}
-        action={<Button variant="outline" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => void saved.reload()}>{t('retry')}</Button>}
+        action={<Button variant="outline" onClick={() => void saved.reload()}>{t('retry')}</Button>}
         tone="solid"
         className="border-[color:var(--color-amber-source-a35)]"
       />
@@ -165,8 +165,8 @@ export function LibraryConstellations({
       stepsLabel={t('stepsLabel')}
       steps={(['pick', 'name', 'return'] as const).map((id) => ({ id, name: t(`step.${id}`), body: t(`step.${id}Body`) }))}
       action={canPick
-        ? <Button className="atlas-touch-floor atlas-touch-floor-wide" onClick={createInMap}><BookmarkPlus size={ICON_SIZE.sm} aria-hidden />{t('create')}</Button>
-        : <Button data-testid="library-collections-add-concepts" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => void navigate({ to: '/$locale/docs/', search: { ontologyView: 'documents' } })}><Plus size={ICON_SIZE.sm} aria-hidden />{t('addConcepts')}</Button>} />;
+        ? <Button onClick={createInMap}><BookmarkPlus size={ICON_SIZE.sm} aria-hidden />{t('create')}</Button>
+        : <Button data-testid="library-collections-add-concepts" onClick={() => void navigate({ to: '/$locale/docs/', search: { ontologyView: 'documents' } })}><Plus size={ICON_SIZE.sm} aria-hidden />{t('addConcepts')}</Button>} />;
   } else {
     content = (
       <ul
@@ -223,7 +223,7 @@ export function LibraryConstellations({
                     size="sm"
                     onClick={() => openInMap(folder.id)}
                     aria-label={t('viewInMapNamed', { name: folder.name })}
-                    className="atlas-touch-floor atlas-touch-floor-wide shrink-0 self-center"
+                    className="shrink-0 self-center"
                   >
                     <Orbit size={ICON_SIZE.sm} aria-hidden />
                     <span className="hidden sm:inline">{t('viewInMap')}</span>
@@ -335,7 +335,7 @@ export function LibraryConstellations({
 
   const empty = saved.status === 'ready' && saved.constellations.length === 0;
   return (
-    <main id="main" tabIndex={-1} data-testid="library-collections" className={`flex min-h-0 flex-1 flex-col overflow-y-auto bg-[color:var(--color-canvas)] max-lg:mb-[var(--topology-mobile-bottom-tab-reserve)] ${empty ? 'py-6 md:py-12' : ''}`}>
+    <main id="main" tabIndex={-1} data-testid="library-collections" className={`flex min-h-0 flex-1 flex-col overflow-y-auto bg-[color:var(--color-canvas)] ${empty ? 'py-6 md:py-12' : ''}`}>
       <div data-testid="library-collections-content" className={`flex shrink-0 flex-col gap-6 ${empty ? `${PAGE_COLUMN_FORM} my-auto px-5 md:px-10` : `${PAGE_FRAME_FORM} pb-[var(--page-bottom-breath)]`}`}>
         {pageHeader}
         <div data-error-detail={saved.error ?? undefined}>{content}</div>

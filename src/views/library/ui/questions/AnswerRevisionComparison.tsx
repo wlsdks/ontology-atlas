@@ -249,7 +249,7 @@ export function AnswerRevisionComparison({ open, question, before, after, proble
                   size="sm"
                   variant="ghost"
                   onClick={() => onOpenSource(path)}
-                  className={`atlas-touch-floor max-w-full${state === 'missing' ? ' border-dashed border-[color:var(--color-amber-source-a50)] text-[color:var(--color-amber-source-text-a85)]' : ''}`}
+                  className={`max-w-full${state === 'missing' ? ' border-dashed border-[color:var(--color-amber-source-a50)] text-[color:var(--color-amber-source-text-a85)]' : ''}`}
                   data-source-observation={state}
                   title={state === 'missing' ? t('wiki.originalMissing', { name: path }) : state === 'changed' ? changedLabel : path}
                 >
@@ -343,8 +343,8 @@ export function AnswerRevisionComparison({ open, question, before, after, proble
           {problems.length > 1 ? <p className="mt-1 font-mono text-caption text-[color:var(--color-text-tertiary)]">{problems.slice(1).map((problem) => problem.code).join(' · ')}</p> : null}
         </div> : null}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button className="atlas-touch-floor max-w-full" size="sm" variant="ghost" onClick={onClose} disabled={saving}>{t('answers.closeCompare')}</Button>
-          <Button className="atlas-touch-floor max-w-full" size="sm" variant="primary" onClick={onSave} disabled={saving || problems.length > 0} data-testid="answer-revision-save">{t(saving ? 'answers.phase.saving' : 'answers.saveDraft')}</Button>
+          <Button className="max-w-full" size="sm" variant="ghost" onClick={onClose} disabled={saving}>{t('answers.closeCompare')}</Button>
+          <Button className="max-w-full" size="sm" variant="primary" onClick={onSave} disabled={saving || problems.length > 0} data-testid="answer-revision-save">{t(saving ? 'answers.phase.saving' : 'answers.saveDraft')}</Button>
         </div>
       </footer>
     </Dialog>

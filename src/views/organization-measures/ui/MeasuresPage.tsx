@@ -138,7 +138,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
           ? 'reading'
           : listed.length > 0 ? 'rows' : read.value.goalsWithout.length > 0 ? 'no-measure' : 'no-goal';
   const toOrganization = (
-    <Link to="/$locale/organization/" data-testid="measures-to-organization" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'atlas-touch-floor atlas-touch-floor-wide')}>
+    <Link to="/$locale/organization/" data-testid="measures-to-organization" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
       {t('map.goToOrganization')}
     </Link>
   );
@@ -183,7 +183,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
               data-testid="measures-failed"
               className={PAGE_WAIT_LIFT}
               action={(
-                <Button type="button" variant="outline" className="mt-5 atlas-touch-floor" onClick={read.retry} data-testid="measures-read-again">
+                <Button type="button" variant="outline" className="mt-5" onClick={read.retry} data-testid="measures-read-again">
                   {t('readAgain')}
                 </Button>
               )}
@@ -194,7 +194,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
               art={() => <MeasuresArtwork />}
               title={t('measures.title')}
               body={t('measures.purpose')}
-              action={<OpenVaultCta testId="measures-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
+              action={<OpenVaultCta testId="measures-open-vault" />}
             />
           ) : state === 'no-goal' ? (
             <FeatureStage
@@ -225,7 +225,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
                           aria-label={t('measures.addValue.titleNew', { goal: goal.title })}
                           data-testid="measures-goal-add-value"
                           onClick={() => setAdding({ goal: { slug: goal.slug, title: goal.title }, measure: null })}
-                          className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'accent' }), 'atlas-touch-floor flex-none')}
+                          className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'accent' }), 'flex-none')}
                         >
                           {t('measures.addValue.newButton')}
                         </button>
@@ -284,7 +284,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
                           aria-haspopup="dialog"
                           data-testid="measure-add-value"
                           onClick={() => setAdding({ goal: shown.goal, measure: { name: shown.measure.name, unit: shown.measure.unit } })}
-                          className="atlas-touch-floor flex-none gap-2"
+                          className="flex-none gap-2"
                         >
                           <Plus size={ICON_SIZE.sm} aria-hidden />
                           {t('measures.addValue.button')}
@@ -358,7 +358,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
                                 aria-haspopup="dialog"
                                 data-testid="measure-set-target"
                                 onClick={() => setTargeting({ goal: shown.goal, measure: { name: shown.measure.name, unit: shown.measure.unit } })}
-                                className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent' }), 'atlas-touch-floor align-baseline')}
+                                className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent' }), 'align-baseline')}
                               >
                                 {t('measures.setTarget.button')}
                               </button>

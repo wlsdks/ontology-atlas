@@ -47,7 +47,6 @@ import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallba
 import { TitleBarDragStrip } from "@/shared/ui/layout/title-bar-drag-strip";
 import { OPEN_SHORTCUTS_EVENT, useSurfaceRequest } from "@/shared/lib/keyboard/surface-requests";
 import { useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
-import { GestureHint } from "@/widgets/gesture-hint";
 import { useTranslations } from "use-intl";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useAcpRuntimeController } from "../model/agent/use-acp-runtime-controller";
@@ -471,7 +470,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     topologyVaultReadModel, topologyGraphProjection, topologyRouteControls, topologyPreferences,
     topologyAuthoring, topologyCanvasFocus
   });
-  const { drawerOpen } = topologySceneControls;
   useTopologyAssetPreload({ preloadedImageUrlsRef, selectedSlug, topologyGraphProjection });
   const topologyTurnCapture = useTopologyTurnCapture({
     topologyVaultReadModel, investigationBasis: acpRuntimeController.investigationBasis,
@@ -503,9 +501,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         <h1 className="sr-only">
           {t('srHeading')}
         </h1>
-        {topologySceneControls.topologyRenderState.renderCanvas && <GestureHint
-          disabled={drawerOpen}
-        />}
         <LiveAnnouncer
           message={(() => {
             if (!selectedProject) return "";

@@ -105,7 +105,7 @@ function ProjectDetailShell({
   return (
     <div className="relative flex min-h-full w-full">
       {/* Below `lg` the main reserves the tab bar; from `lg` the frame carries the breath, as `PAGE_FRAME` does. */}
-      <main id="main" tabIndex={-1} inert={dockCoversPage} className={cn("topology-ui-scale flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)] lg:pb-0")}>
+      <main id="main" tabIndex={-1} inert={dockCoversPage} className={cn("topology-ui-scale flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-6 lg:pb-0")}>
         {/* The page's one h1 is the project's name below, so the bar's title is a label. */}
         <PageHeaderBar frame="page" title={t("topBarProjectsLabel")} titleAs="p" actions={projectCount !== undefined && projectCount > 1 ? <ProjectDetailTopBar /> : undefined} />
         <motion.div
@@ -170,10 +170,10 @@ function ProjectDetailState({
           body={description}
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <Link to="/$locale/projects/" className={cn(buttonVariants({ variant: "primary", size: "lg" }), "atlas-touch-floor atlas-touch-floor-wide")}>
+              <Link to="/$locale/projects/" className={buttonVariants({ variant: "primary", size: "lg" })}>
                 {t("stateBackToWorkspace")}
               </Link>
-              <Link to="/$locale/topology/" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "atlas-touch-floor atlas-touch-floor-wide")}>
+              <Link to="/$locale/topology/" className={buttonVariants({ variant: "outline", size: "lg" })}>
                 {t("stateBackToMap")}
               </Link>
             </div>
@@ -455,7 +455,7 @@ export function ProjectDetailPage({
           editable={canManageProject}
           onSaveName={(next) => saveProjectField("name", next)}
           onSaveDescription={(next) => saveProjectField("description", next)}
-          readOnly={canManageProject ? null : <OpenVaultCta testId="project-detail-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
+          readOnly={canManageProject ? null : <OpenVaultCta testId="project-detail-open-vault" />}
           actions={
             <ProjectActions
               project={project}
@@ -495,11 +495,11 @@ export function ProjectDetailPage({
               actions={
                 <>
                   {agent.route === "agent" ? (
-                    <Button type="button" variant="primary" size="sm" data-testid="project-detail-empty-ask-agent" onClick={() => agent.start(buildPrompt, "build")} className="atlas-touch-floor">
+                    <Button type="button" variant="primary" size="sm" data-testid="project-detail-empty-ask-agent" onClick={() => agent.start(buildPrompt, "build")}>
                       {t("emptyAskAgent")}
                     </Button>
                   ) : (
-                    <Button type="button" variant="primary" size="sm" data-testid="project-detail-empty-copy-prompt" onClick={() => void buildPromptCopy.copy(buildPrompt)} className="atlas-touch-floor">
+                    <Button type="button" variant="primary" size="sm" data-testid="project-detail-empty-copy-prompt" onClick={() => void buildPromptCopy.copy(buildPrompt)}>
                       {buildPromptCopy.state === "copied" ? t("emptyCopied") : t("emptyCopyPrompt")}
                     </Button>
                   )}
@@ -507,7 +507,7 @@ export function ProjectDetailPage({
                     to="/$locale/topology/"
                     search={{ workbench: "create" }}
                     data-testid="project-detail-composition-empty-action"
-                    className={cn(buttonVariants({ variant: "outline", size: "sm" }), "atlas-touch-floor")}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
                   >
                     {t("domainEmptyAction")}
                   </Link>

@@ -90,7 +90,7 @@ export function AddSourcesDialog({
               onChange={(event) => setDate(event.target.value)}
               data-testid="organization-note-date"
             />
-            <Button size="sm" data-testid="organization-note-save" disabled={!savable} aria-busy={saving || undefined} onClick={() => void save()} className="atlas-touch-floor">
+            <Button size="sm" data-testid="organization-note-save" disabled={!savable} aria-busy={saving || undefined} onClick={() => void save()}>
               {t('addNote')}
             </Button>
           </div>
@@ -113,7 +113,7 @@ export function AddSourcesDialog({
               disabled={sources.busy || !canAdd}
               aria-busy={sources.addFeedback === 'working' || undefined}
               onClick={sources.addFiles}
-              className="atlas-touch-floor gap-2"
+              className="gap-2"
             >
               <ActionFeedbackGlyph state={sources.addFeedback} icon={<FilePlus2 size={ICON_SIZE.sm} aria-hidden />} size={ICON_SIZE.sm} />
               {tLibrary('sources.add')}
@@ -127,12 +127,12 @@ export function AddSourcesDialog({
               type="button"
               data-testid="organization-add-open-sources"
               onClick={onOpenSources}
-              className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'atlas-touch-floor mr-auto' })}
+              className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'mr-auto' })}
             >
               {t('openSources')}
             </button>
           ) : null}
-          <Button variant="ghost" size="sm" data-testid="organization-add-sources-close" onClick={onClose} className="atlas-touch-floor">
+          <Button variant="ghost" size="sm" data-testid="organization-add-sources-close" onClick={onClose}>
             {t('close')}
           </Button>
         </DialogFooter>

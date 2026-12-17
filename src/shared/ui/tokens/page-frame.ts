@@ -10,9 +10,9 @@ export const PAGE_COLUMN_STAGE =
 export const PAGE_COLUMN_FORM = "mx-auto w-full max-w-[960px]" as const;
 
 export const PAGE_STAGE_FILL =
-  "flex flex-1 flex-col pt-8 pb-[calc(var(--topology-mobile-bottom-tab-reserve)+5.75rem)] md:pt-10 md:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+6.25rem)] lg:pb-25" as const;
+  "flex flex-1 flex-col pt-8 pb-23 md:pt-10 md:pb-25" as const;
 
-export const PAGE_WAIT_LIFT = "mb-15 max-lg:mb-[calc(var(--topology-mobile-bottom-tab-reserve)+3.75rem)]" as const;
+export const PAGE_WAIT_LIFT = "mb-15" as const;
 
 export const PAGE_TITLE =
   "text-display leading-display font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]" as const;

@@ -127,7 +127,7 @@ export function SourceRow({
             hoverSurface: "lift",
             active: hitOpen,
             // This control rests at 28px while the rows above it are 36.
-            className: `atlas-touch-floor w-full ${INDEX_ROW_INSET} pl-8`,
+            className: `w-full ${INDEX_ROW_INSET} pl-8`,
           })}
         >
           {/* Only the address wears the accent link ink; tinting the quoted line would dress the file's own words as a control. */}

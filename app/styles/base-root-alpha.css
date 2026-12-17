@@ -72,9 +72,7 @@
        (BottomTabBar section) to avoid overlap(owner measurement 2026-07-23,
        tablet bottom overlap — readout hidden behind tab bar). */
     --topology-relation-legend-bottom-inset: var(--topology-relation-legend-inset);
-    --topology-floating-control-phone-bottom: calc(
-      var(--topology-mobile-bottom-tab-reserve) + 56px
-    );
+    --topology-floating-control-phone-bottom: 56px;
     /* panel surface/border/shadow/divider are shared by the `TopologyTrailChip` popover. */
     /* Opaque (2026-09-25): at 0.92 with no blur the map's labels and edges read
        through the trail popover and the activity inbox, which then looked drawn
@@ -291,30 +289,9 @@
     /* #67 — Scrollable signal (scroll edge). Bottom fade indicating "more below" rather than "end here" when a list is clipped. Only one step lighter than panel color, not a decorative gradient, and does not move. */
     --topology-shortcut-sheet-scroll-fade: 28px;
     --topology-bottom-tab-min-height: 56px;
-    /*
-     * **The bar's content, not its floor** (2026-09-12).
-     *
-     * A reserve derived from a `min-height` is a reserve only while the minimum is what
-     * binds. The bar is an icon shell (`h-6` inside its row) plus a `gap-0.5` plus one
-     * `leading-caption` line, and the type ramp is now root-relative — so at a browser
-     * text size of 200% the bar measured **73.13px** while the reserve still said 56px,
-     * and three text leaves on `/ko/docs/` at 600 wide and one at 768 sat **behind** it
-     * (measured with `elementFromPoint`, so genuinely covered, not merely intersecting).
-     * At the default root the content comes to 40px and the 56px floor still wins, so
-     * `max()` renders the same pixel it always did.
-     *
-     * The label is not shrunk to fit the old floor: the label growing is the reader's
-     * instruction, and the room the page owes it is the page's side of that.
-     */
-    --topology-bottom-tab-content: calc(1.5rem + 0.125rem + var(--leading-caption));
     --topology-bottom-tab-surface: #0b0b0a;
     /* 2026-08-06 audit: value was `rgba(255,255,255,0.09)` — the third value **sandwiched between** global `--color-divider` (0.08) and `--color-overlay-3` (0.1). The job of this line is to separate the bar from content, which is the definition of a divider, so it now references the global token. Alpha difference of 0.01 means screen appearance is effectively unchanged. */
     --topology-bottom-tab-border: var(--color-divider);
-    /* The bar's 1px top border sits above its tabs, so the reserve counts it too. */
-    --topology-mobile-bottom-tab-reserve: calc(
-      max(var(--topology-bottom-tab-min-height), var(--topology-bottom-tab-content)) + 1px +
-        env(safe-area-inset-bottom)
-    );
     /* Settings gear (formerly OntologyMapSettingsGear — settings integration after 2026-07-24,
        AppSettingsMenu trigger) —
        one row below the "?" button on the right utility rail. Shares hide conditions with fit/filter stack (createNodeOpen/selectedRelationActive/blocking-overlay/

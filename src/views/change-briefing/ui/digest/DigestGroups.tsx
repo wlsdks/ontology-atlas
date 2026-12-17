@@ -181,7 +181,7 @@ function GroupPanel({ group, kinds, selection, onSelection, conceptTitle, format
             <ChangeRow change={change} time={formatTime(change.commit.committedAt)} headless={group.kind === 'label'} selected={change === opened} onPress={() => select(change === opened ? null : change.commit.hash)} />
           </li>)}
         </ul>
-        {remaining > 0 && <Button className={cn('atlas-touch-floor atlas-touch-floor-wide mt-2', opened && 'hidden @[51.25rem]/scope:inline-flex')} variant="ghost" size="sm" onClick={() => onSelection({ ...selection, shown: { ...selection.shown, [group.key]: shown + PAGE_SIZE } })}>{t('more', { count: Math.min(PAGE_SIZE, remaining) })}</Button>}
+        {remaining > 0 && <Button className={cn('mt-2', opened && 'hidden @[51.25rem]/scope:inline-flex')} variant="ghost" size="sm" onClick={() => onSelection({ ...selection, shown: { ...selection.shown, [group.key]: shown + PAGE_SIZE } })}>{t('more', { count: Math.min(PAGE_SIZE, remaining) })}</Button>}
       </div>
       {opened && <ChangeDetail change={opened} time={formatTime(opened.commit.committedAt)} conceptTitle={conceptTitle} url={opened.number === null ? null : pullUrl(opened.number)} onOpen={onOpen} onClose={back} />}
     </div>
@@ -219,7 +219,7 @@ function ChangeDetail({ change, time, conceptTitle, url, onOpen, onClose }: { ch
         <p className="break-words text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{title}</p>
         <p className="font-mono text-label tabular-nums text-[color:var(--color-text-tertiary)]">{[change.number !== null ? `#${change.number}` : null, time, commit.hash.slice(0, 8)].filter(Boolean).join(' · ')}</p>
       </div>
-      <Button className="atlas-touch-floor atlas-touch-floor-wide -mr-2 -mt-1 shrink-0 gap-1.5" variant="ghost" size="sm" onClick={onClose}><X size={ICON_SIZE.sm} aria-hidden />{t('close')}</Button>
+      <Button className="-mr-2 -mt-1 shrink-0 gap-1.5" variant="ghost" size="sm" onClick={onClose}><X size={ICON_SIZE.sm} aria-hidden />{t('close')}</Button>
     </div>
     {body.length > 0 && <p className="whitespace-pre-line text-body text-[color:var(--color-text-secondary)]">{body.join('\n')}</p>}
     {change.concepts.length > 0 && <div className="flex flex-wrap items-center gap-2">
@@ -237,7 +237,7 @@ function ChangeDetail({ change, time, conceptTitle, url, onOpen, onClose }: { ch
       </ul>
     </div>}
     <div className="flex flex-wrap items-center gap-2">
-      <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" aria-label={t('readOriginal', { title })} onClick={() => onOpen(commit)}>{t('openOriginal')}</Button>
+      <Button variant="outline" size="sm" aria-label={t('readOriginal', { title })} onClick={() => onOpen(commit)}>{t('openOriginal')}</Button>
       {url && <a href={url} target="_blank" rel="noopener noreferrer" className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'touch-hit-expand px-2 text-label' })}>{t('onGitHub', { number: change.number ?? '' })}</a>}
     </div>
   </div>;

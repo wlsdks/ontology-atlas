@@ -109,7 +109,7 @@ test('opens an accessible period preview and restores focus after closing it', a
   await enter(page);
   await readPrs(page);
   const trigger = page.getByRole('button', { name: 'Create summary', exact: true });
-  for (const width of [1512, 390]) {
+  for (const width of [1512]) {
     await page.setViewportSize({ width, height: 900 });
     await trigger.click();
     await expect(page.getByRole('dialog', { name: 'Summarize this period', exact: true })).toBeVisible();

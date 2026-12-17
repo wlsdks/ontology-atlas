@@ -48,7 +48,7 @@ export function ProgressAction({ complete, blocked, batch, running, agentName, w
             onBlur={() => onAimChange(false)}
             disabled={blocked !== null || running}
             aria-describedby={blocked ? BLOCKED_ID : undefined}
-            className="atlas-touch-floor max-w-full"
+            className="max-w-full"
           >
             {/* No ring in the button while work runs: the work line under it carries the ring. */}
             <span className="min-w-0 truncate">{t("progress.continue", { count: batch.next.length })}</span>

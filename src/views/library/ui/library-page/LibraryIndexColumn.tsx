@@ -165,7 +165,7 @@ export function LibraryIndexColumn({
           ref={indexScrollRef}
           onScroll={handleIndexScroll}
           style={indexMask ? { maskImage: indexMask, WebkitMaskImage: indexMask } : undefined}
-          className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+12px)]"
+          className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto max-lg:pb-3"
         >
           <LibrarySection
             model={model}

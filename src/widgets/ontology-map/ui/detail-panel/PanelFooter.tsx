@@ -20,7 +20,7 @@ export function panelActionClass(filled: boolean, size: "row" | "md" = "md"): st
   return controlClass({
     shape: "chip",
     size: size === "row" ? "sm" : "md",
-    className: `atlas-touch-floor shrink-0 ${size === "row" ? "min-h-7" : ""} ${filled ? FILLED_SKIN : QUIET_SKIN}`,
+    className: `shrink-0 ${size === "row" ? "min-h-7" : ""} ${filled ? FILLED_SKIN : QUIET_SKIN}`,
   });
 }
 
@@ -92,7 +92,7 @@ export function PanelFooter({
             shape: "chip",
             size: "md",
             className:
-              "atlas-touch-floor shrink-0 border-transparent px-2 text-[color:var(--map-panel-text-secondary)] hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-primary)]",
+              "shrink-0 border-transparent px-2 text-[color:var(--map-panel-text-secondary)] hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-primary)]",
           })}
         >
           {labels.openFullDetail}

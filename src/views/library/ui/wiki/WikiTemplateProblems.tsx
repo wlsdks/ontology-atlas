@@ -216,7 +216,7 @@ function FixAction({ fix, t }: { fix: WikiProblemFix | null | undefined; t: Tran
         data-fix-mode={fix.mode}
         disabled={fix.disabled}
         onClick={fix.onPress}
-        className="atlas-touch-floor max-w-full shrink-0"
+        className="max-w-full shrink-0"
       >
         {t(agent ? "wiki.fixWithAgent" : "wiki.fixMyself")}
       </Button>

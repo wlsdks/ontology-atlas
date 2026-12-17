@@ -524,7 +524,7 @@ function DocsVaultContent({
             canEditCurrent &&
             scopedDocs.length === 0 ? (
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <div className="flex min-h-full items-center justify-center px-5 pt-5 pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)] lg:pb-5">
+              <div className="flex min-h-full items-center justify-center px-5 pt-5 pb-6 lg:pb-5">
                 <div className="w-full max-w-3xl">
                   <OntologyStarterCta
                     onScaffold={handleScaffoldOntologyStarter}

@@ -158,7 +158,7 @@ export function DeliverableList({
         <li data-testid="deliverable-list-failed" role="alert" className={cn(ROW, 'h-auto gap-2 py-3')}>
           <span className="text-body leading-body text-[color:var(--color-text-primary)]">{t('deliverables.listFailed')}</span>
           {listRead.reason ? <span className={cn(META, 'break-words')}>{listRead.reason}</span> : null}
-          <Button size="sm" variant="outline" data-testid="deliverable-list-read-again" onClick={onReadAgain} className="atlas-touch-floor self-start">
+          <Button size="sm" variant="outline" data-testid="deliverable-list-read-again" onClick={onReadAgain} className="self-start">
             {t('readAgain')}
           </Button>
         </li>

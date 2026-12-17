@@ -131,16 +131,10 @@
     }
   }
 
-  /*
-   * `<lg` (BottomTabBar display zone) data sheet max-height — subtract reservation
-   * for bottom fixed tab bar (56px + safe-area) to remove underlap (responsive audit rank3).
-   * Match `lg:hidden` in rem so enlarged default text keeps the same reservation.
-   */
+  /* Below `lg` the map's panels stand as bottom sheets, in rem so enlarged text keeps the step. */
   @media (width < 64rem) {
     :root {
-      --map-panel-bottom-reserve: calc(
-        var(--topology-mobile-bottom-tab-reserve) + 8px
-      );
+      --map-panel-bottom-reserve: 8px;
       /*
        * `<lg` the selected-node inspector is a **bottom sheet**, and this cap is the
        * map's share rather than the sheet's appetite (2026-09-05 audit, F1).
@@ -174,50 +168,15 @@
       --map-inspector-max-height: calc(
         45dvh / var(--topology-ui-scale-factor)
       );
-      /*
-       * Expanded INDEX rises above the tab bar reservation throughout `<lg` (768 to 1023 included), or its
-       * footer sits behind the tab bar.
-       */
-      --topology-index-bottom-inset: calc(
-        var(--topology-mobile-bottom-tab-reserve) + 12px
-      );
-      /* Bottom-right readout (legend + status) same — remove tab bar occlusion. */
-      --topology-relation-legend-bottom-inset: calc(
-        var(--topology-mobile-bottom-tab-reserve) + 12px
-      );
-      /*
-       * The back-to-top pill is bottom-anchored in the pane, so below `lg` the fixed tab bar covers it;
-       * same `+ 12px` step above the reserve as the rows above.
-       */
-      --doc-reading-back-to-top-inset: calc(
-        var(--topology-mobile-bottom-tab-reserve) + 12px
-      );
-    }
-
-    /* rank2/18 — Secure reservation so SearchPalette bottom CTA/footer doesn't penetrate
-       behind BottomTabBar (same pattern as GlobalSearch sheet, single source `--topology-mobile-
-       bottom-tab-reserve`). */
-    [data-search-palette-panel] {
-      padding-bottom: var(--topology-mobile-bottom-tab-reserve);
-    }
-  }
-
-  /*
-   * rank2 — Set transform-origin for SearchPalette in <lg(BottomTabBar zone) + coarse-pointer(touch
-   * devices) to be perceived as a sheet "growing from below". Current entry motion is only
-   * translateY+opacity (no scale/rotate), so this value itself is visually no-op, but we set the
-   * anchor contract now in preparation for future scale/rotation on this surface (require pointer:
-   * coarse alongside width to avoid inferring touch from width alone — design.md touch contract).
-   */
-  @media (max-width: 1023.98px) and (pointer: coarse) {
-    [data-search-palette-panel] {
-      transform-origin: bottom;
+      --topology-index-bottom-inset: 12px;
+      --topology-relation-legend-bottom-inset: 12px;
+      --doc-reading-back-to-top-inset: 12px;
     }
   }
 
   /*
    * Below `md` the expanded INDEX is a full-bleed sheet: a 300px overlay would cover over half the
-   * canvas. Bottom rises above the BottomTabBar reservation.
+   * canvas.
    */
   @media (max-width: 767px) {
     :root {

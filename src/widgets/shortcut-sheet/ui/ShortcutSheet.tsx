@@ -410,7 +410,6 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
           data-shortcut-sheet-responsive-contract="mobile-sheet-sm-floating"
           data-shortcut-sheet-floating-width-token="--topology-shortcut-sheet-floating-width"
           data-shortcut-sheet-radius-token="--radius-sheet"
-          data-shortcut-sheet-mobile-bottom-reserve-token="--topology-mobile-bottom-tab-reserve"
           className="pointer-events-auto fixed inset-0 z-50 flex items-stretch justify-center bg-[color:var(--color-backdrop-medium)] sm:items-center sm:p-6"
           onClick={onClose}
         >
@@ -427,7 +426,7 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
             aria-label={t("dialogAriaLabel")}
             aria-modal="true"
             aria-describedby="shortcut-sheet-help"
-            className="flex h-[calc(100dvh-var(--topology-mobile-bottom-tab-reserve))] w-full flex-col overflow-hidden border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-3)] sm:h-auto sm:max-h-[calc(100vh-3rem)] sm:max-w-[var(--topology-shortcut-sheet-floating-width)] sm:rounded-sheet"
+            className="flex h-dvh w-full flex-col overflow-hidden border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-3)] sm:h-auto sm:max-h-[calc(100vh-3rem)] sm:max-w-[var(--topology-shortcut-sheet-floating-width)] sm:rounded-sheet"
           >
             <header className="flex shrink-0 items-center justify-between border-b border-[color:var(--color-border-soft)] px-5 py-4">
               <div>
@@ -587,13 +586,6 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
               </p>
             </footer>
           </motion.section>
-          <div
-            aria-hidden="true"
-            data-testid="shortcut-sheet-bottom-reserve-scrim"
-            data-bottom-reserve-scrim-contract="opaque-sheet-continuation"
-            data-bottom-reserve-token="--topology-mobile-bottom-tab-reserve"
-            className="fixed inset-x-0 bottom-0 h-[var(--topology-mobile-bottom-tab-reserve)] border-t border-[color:var(--color-divider)] bg-[color:var(--color-panel)] sm:hidden"
-          />
         </motion.div>
       )}
     </AnimatePresence>

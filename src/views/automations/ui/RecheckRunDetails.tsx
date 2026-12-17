@@ -142,7 +142,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
   };
 
   return <div className="mt-2">
-    <Chip size="md" hoverInk="strong" hoverSurface="lift" onClick={() => setOpen(true)} data-testid="recheck-view-results" className="atlas-touch-floor">
+    <Chip size="md" hoverInk="strong" hoverSurface="lift" onClick={() => setOpen(true)} data-testid="recheck-view-results">
       {t('viewResults')}
     </Chip>
     <Dialog open={open} onClose={() => setOpen(false)} labelledBy={titleId} size="lg" testId="recheck-results-dialog"
@@ -198,9 +198,9 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <Link {...topologyReturnAddress(selected.slug)} data-testid="recheck-open-concept"
-              className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor')}>{t('dialog.openConcept')}</Link>
+              className={controlClass({ shape: 'link', size: 'lg', tone: 'accent' })}>{t('dialog.openConcept')}</Link>
             {groupOf(selected) === 'accurate' && recheck.commit ? (
-              <Button variant="outline" size="sm" disabled={pending !== null} data-testid="recheck-undo-concept" className="atlas-touch-floor"
+              <Button variant="outline" size="sm" disabled={pending !== null} data-testid="recheck-undo-concept"
                 onClick={() => void undo([selected.path], selected.path, selected.path)}>
                 {pending === selected.path ? t('dialog.undoing') : t('dialog.undoOne')}
               </Button>
@@ -211,7 +211,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
       {answer || undoable.length > 0 ? <DialogFooter>
         {answer ? <p role="status" data-testid="recheck-undo-answer" className={cn('mr-auto min-w-0 break-words text-body', answer.warning ? WARNING : 'text-[color:var(--color-text-secondary)]')}>{answer.text}</p> : null}
         {undoable.length > 0 ? (
-          <Button variant="outline" disabled={pending !== null} data-testid="recheck-undo-run" className="atlas-touch-floor atlas-touch-floor-wide"
+          <Button variant="outline" disabled={pending !== null} data-testid="recheck-undo-run"
             onClick={() => void undo(undefined, 'run', selected?.path ?? null)}>
             {pending === 'run' ? t('dialog.undoing') : t('dialog.undoAll')}
           </Button>

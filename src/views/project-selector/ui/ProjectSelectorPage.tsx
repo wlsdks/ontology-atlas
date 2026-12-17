@@ -99,7 +99,7 @@ function ProjectSelectorContent() {
         tabIndex={-1}
         className={cn(
           "flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)]",
-          !(placedOnStage || loading) && "max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)]",
+          !(placedOnStage || loading) && "max-lg:pb-6",
         )}
       >
         <PageHeaderBar
@@ -308,7 +308,7 @@ function NextProjectSection({ t }: { t: SelectorTranslator }) {
       <Link
         {...NEW_PROJECT_ADDRESS}
         data-testid="project-selector-new-cta"
-        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "atlas-touch-floor")}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
       >
         <Plus size={ICON_SIZE.sm} aria-hidden />
         {t("ctaNewProject")}
@@ -351,7 +351,7 @@ function FirstProjectStage({ t }: { t: SelectorTranslator }) {
           <Link
             {...NEW_PROJECT_ADDRESS}
             data-testid="project-selector-new-cta"
-            className={cn(buttonVariants({ variant: "primary", size: "lg" }), "atlas-touch-floor atlas-touch-floor-wide")}
+            className={buttonVariants({ variant: "primary", size: "lg" })}
           >
             <Plus size={ICON_SIZE.lg} aria-hidden />
             {t("ctaNewProject")}

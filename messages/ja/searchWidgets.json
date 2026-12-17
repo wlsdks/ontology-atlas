@@ -242,11 +242,5 @@
     "replayHint": "概念ができた順に描き直します",
     "replayUnavailableHint": "再生はフラットマップで使えます",
     "manageSetsLabel": "概念セットを管理…"
-  },
-  "gestureHint": {
-    "eyebrow": "マップの操作",
-    "body": "2本指のピンチで拡大・縮小、ドラッグで移動します。概念をタップすると詳細が開きます。",
-    "tapDetail": "タップで詳細",
-    "closeAriaLabel": "ヒントを閉じる"
   }
 }

@@ -48,7 +48,7 @@ test('Jev preview keeps the exact claim and long original passage reachable befo
     claim: 'Refund approval queues a stock restoration job.',
     evidence: longPassage.trim(),
   });
-  for (const [width, height] of [[1040, 720], [390, 844]] as const) {
+  for (const [width, height] of [[1040, 720]] as const) {
     await page.setViewportSize({ width, height });
     await expect(panel).toBeVisible();
     await waitForAnimationsDone(panel);

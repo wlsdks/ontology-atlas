@@ -88,7 +88,7 @@ test.describe("web smoke 2: the sample map", () => {
     await expect(page.getByTestId("first-run-starter")).toHaveCount(0);
   });
 
-  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  for (const viewport of [{ width: 1440, height: 900 }]) {
     test(`stands in the middle of its room, whole, at ${viewport.width}px wide`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await gotoSettled(page, "/ko/sample/?e2e=1");

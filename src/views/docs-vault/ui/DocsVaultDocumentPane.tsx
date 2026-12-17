@@ -306,7 +306,7 @@ export function DocsVaultDocumentPane({
       {!editing ? (
         // The bottom-tab reserve must apply to this `flex-none` sibling too, or the tab bar covers
         // its controls below lg.
-        <div className="flex flex-none items-center gap-2 border-t border-[color:var(--color-border-soft)] px-4 pt-2.5 pb-[calc(var(--topology-mobile-bottom-tab-reserve)+12px)] lg:pb-2.5">
+        <div className="flex flex-none items-center gap-2 border-t border-[color:var(--color-border-soft)] px-4 pt-2.5 pb-3 lg:pb-2.5">
           {backlinkSources.length > 0 ? (
             <DocsVaultBacklinks
               sources={backlinkSources}

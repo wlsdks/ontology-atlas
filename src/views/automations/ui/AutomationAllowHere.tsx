@@ -51,7 +51,7 @@ export function AutomationAllowHere({ round, runner, cadence, changed, sentenceI
         </p>
         {failed ? <p role="alert" className="text-body text-[color:var(--color-danger-text)]">{t('changeFailed')}</p> : null}
       </div>
-      <Button variant="outline" size="sm" data-testid="automation-allow-here-button" className="atlas-touch-floor self-start md:self-center"
+      <Button variant="outline" size="sm" data-testid="automation-allow-here-button" className="self-start md:self-center"
         onClick={() => setFailed(!runner.allow(round.id))}>
         <ShieldCheck size={ICON_SIZE.sm} aria-hidden />{t('allowHere.button')}
       </Button>

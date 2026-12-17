@@ -54,7 +54,7 @@ const TIDY_ROW_CLASS = controlClass({
   shape: "row",
   size: "sm",
   className:
-    "atlas-touch-floor w-full text-left border-transparent hover:bg-[color:var(--map-panel-row-hover)]",
+    "w-full text-left border-transparent hover:bg-[color:var(--map-panel-row-hover)]",
 });
 
 interface TopologyIndexPanelLabels {

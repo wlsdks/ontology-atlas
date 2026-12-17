@@ -192,19 +192,13 @@ body *::-webkit-scrollbar {
 }
 
 /*
- * A pane-anchored toast has two walls that exist only at some widths: the conversation dock (from
- * `xl`) and the bottom tab bar (`lg:hidden`). Each reserve collapses to 0 where its wall is absent;
- * each dock writes `--app-right-dock-width` on the root (`right-dock-reserve.ts` names it), fallback 0.
+ * A pane-anchored toast's right wall, the conversation dock, exists only from `xl`; the reserve
+ * collapses to 0 below it. Each dock writes `--app-right-dock-width` on the root
+ * (`right-dock-reserve.ts` names it), fallback 0.
  */
 :root {
   --app-toast-dock-reserve: 0px;
-  --app-toast-bottom-reserve: var(--topology-mobile-bottom-tab-reserve);
-}
-
-@media (min-width: 1024px) {
-  :root {
-    --app-toast-bottom-reserve: 0px;
-  }
+  --app-toast-bottom-reserve: 0px;
 }
 
 @media (min-width: 1280px) {

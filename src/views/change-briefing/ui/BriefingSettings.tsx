@@ -14,7 +14,7 @@ export function BriefingSettings({ open, close, repository, onCleared, showFolde
   return <Dialog open={open} onClose={close} labelledBy={title} size="md" testId="briefing-settings-dialog">
     <div className="flex items-center justify-between gap-3">
       <h2 id={title} className="text-title font-[var(--font-weight-strong)]">{t('settingsTitle')}</h2>
-      <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" onClick={close}>{t('closeSettings')}</Button>
+      <Button variant="ghost" size="sm" onClick={close}>{t('closeSettings')}</Button>
     </div>
     <div className="max-h-[70vh] space-y-6 overflow-y-auto pb-4 pt-5">
       <section className="space-y-3">

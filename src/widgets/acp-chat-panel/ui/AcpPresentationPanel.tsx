@@ -204,18 +204,16 @@ export function AcpPresentationPanel({
           variant="ghost"
           size="sm"
           data-testid="acp-presentation-ask"
-          className="atlas-touch-floor w-full"
+          className="w-full"
           onClick={() => onAsk(scene)}
         >
           <MessageCircle size={ICON_SIZE.md} aria-hidden />
           {t('ask')}
         </Button>
-        {/* The `button` shape has no coarse promotion; `atlas-touch-floor` lifts these to `--touch-target-min`. */}
         <div className="grid grid-cols-2 gap-2">
           <Button
             variant="outline"
             size="sm"
-            className="atlas-touch-floor"
             data-testid="acp-presentation-previous"
             disabled={activeIndex === 0}
             onClick={() => onChangeScene(activeIndex - 1)}
@@ -226,7 +224,6 @@ export function AcpPresentationPanel({
           <Button
             variant="primary"
             size="sm"
-            className="atlas-touch-floor"
             data-testid="acp-presentation-next"
             onClick={() => (last ? onClose() : onChangeScene(activeIndex + 1))}
           >

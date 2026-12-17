@@ -106,11 +106,11 @@ export function RiskLead({ risk, today, words, onOpen, onCopy, openRef }: {
         </ul>
       ) : null}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <Button ref={openRef} size="sm" data-testid="today-risk-row" data-index={0} aria-haspopup="true" onClick={onOpen} className="atlas-touch-floor">
+        <Button ref={openRef} size="sm" data-testid="today-risk-row" data-index={0} aria-haspopup="true" onClick={onOpen}>
           {words.t('today.risks.restsOn')}
         </Button>
         {risk.ask.length > 0 ? (
-          <Button size="sm" variant="outline" data-testid="today-risk-copy" onClick={onCopy} className="atlas-touch-floor gap-1.5">
+          <Button size="sm" variant="outline" data-testid="today-risk-copy" onClick={onCopy} className="gap-1.5">
             <Copy size={ICON_SIZE.sm} aria-hidden />
             {words.t('today.risks.copyAsk')}
           </Button>

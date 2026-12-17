@@ -242,11 +242,5 @@
     "replayHint": "개념이 생긴 순서대로 다시 그려요",
     "replayUnavailableHint": "평면 지도에서 재생할 수 있어요",
     "manageSetsLabel": "개념 묶음 관리…"
-  },
-  "gestureHint": {
-    "eyebrow": "지도 조작",
-    "body": "두 손가락으로 확대·축소, 드래그로 이동. 개념을 탭하면 상세가 열려요.",
-    "tapDetail": "탭 = 상세",
-    "closeAriaLabel": "힌트 닫기"
   }
 }

@@ -35,15 +35,15 @@ function CommitInventoryScope({ data, onExplain, onFiles, opened }: CommitInvent
   };
   return <section className="space-y-5" aria-label={t('commitsTab')}>
     {selected ? <section ref={reader} tabIndex={-1} data-commit-reader className="max-w-4xl space-y-4 rounded-panel border border-[color:var(--color-border-soft)] p-[var(--card-pad)]">
-      <button type="button" className={controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong', className: 'atlas-touch-floor atlas-touch-floor-wide gap-2' })} onClick={fromElsewhere ? opened!.onBack : back}><ArrowLeft size={ICON_SIZE.lg} aria-hidden />{fromElsewhere ? opened!.backLabel : t('backToCommits')}</button>
+      <button type="button" className={controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong', className: 'gap-2' })} onClick={fromElsewhere ? opened!.onBack : back}><ArrowLeft size={ICON_SIZE.lg} aria-hidden />{fromElsewhere ? opened!.backLabel : t('backToCommits')}</button>
       <h2 className="min-w-0 break-words text-title font-[var(--font-weight-strong)]">{selected.subject}</h2>
       <p className="break-all font-mono text-label text-[color:var(--color-text-secondary)]">{selected.hash} · {clock(selected.committedAt)}</p>
       {selected.messageComplete === false ? <p role="status">{git('sourceUnavailableInline')}</p> : <pre className="whitespace-pre-wrap break-words font-mono text-body">{selected.message ?? selected.subject}</pre>}
-      {onFiles && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" onClick={() => onFiles(selected.paths)}>{t('filesFromCommit')}</Button>}
+      {onFiles && <Button variant="outline" size="sm" onClick={() => onFiles(selected.paths)}>{t('filesFromCommit')}</Button>}
     </section> : <>
-      <div className="flex flex-wrap items-start justify-between gap-3"><p className="max-w-prose text-body text-[color:var(--color-text-secondary)]">{t('commitScope')}</p>{data.commits.length > 0 && <Button className="atlas-touch-floor atlas-touch-floor-wide max-[769px]:min-h-11" variant="outline" onClick={onExplain}>{t('commitPrepare')}</Button>}</div>
+      <div className="flex flex-wrap items-start justify-between gap-3"><p className="max-w-prose text-body text-[color:var(--color-text-secondary)]">{t('commitScope')}</p>{data.commits.length > 0 && <Button className="max-[769px]:min-h-11" variant="outline" onClick={onExplain}>{t('commitPrepare')}</Button>}</div>
       {data.commits.length > 0 && <div ref={list} className="divide-y divide-[color:var(--color-border-soft)] overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]">{data.commits.slice(0, visible).map((commit) => <RowButton key={commit.hash} tone="strong" hoverSurface="lift" hoverInk="strong" className="rounded-none px-4 py-3" data-commit-hash={commit.hash} onClick={() => open(commit)}><GitCommitHorizontal size={16} aria-hidden className="shrink-0 text-[color:var(--color-text-secondary)]" /><span className="min-w-0 flex-1 text-left"><span className="block break-words text-body-lg font-[var(--font-weight-strong)]">{commit.subject}</span><span className="block text-label text-[color:var(--color-text-secondary)]">{commit.hash.slice(0, 8)} · {clock(commit.committedAt)}</span></span><ChevronRight size={16} aria-hidden className="shrink-0 text-[color:var(--color-text-secondary)]" /></RowButton>)}</div>}
-      {data.commits.length > visible && <Button className="atlas-touch-floor atlas-touch-floor-wide max-[769px]:min-h-11" variant="outline" size="sm" onClick={() => {
+      {data.commits.length > visible && <Button className="max-[769px]:min-h-11" variant="outline" size="sm" onClick={() => {
         const previous = visible;
         setVisible(visible + 40);
         requestAnimationFrame(() => list.current?.querySelectorAll<HTMLElement>('[data-commit-hash]')[previous]?.focus());

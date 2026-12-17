@@ -213,7 +213,6 @@ export function RoundsLedger({
             checked={showSleep}
             onChange={(event) => setShowSleep(event.target.checked)}
             data-testid="round-ledger-show-sleep"
-            className="atlas-touch-floor"
           />
         ) : null}
       </div>

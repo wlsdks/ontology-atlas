@@ -66,7 +66,7 @@ export function IdentityZone({
                 onPointerEnter={() => onHoverConnection?.(owner.id)}
                 onPointerLeave={() => onHoverConnection?.(null)}
                 data-testid="map-detail-panel-owner"
-                className="atlas-touch-floor -mx-1 inline-flex min-h-7 min-w-0 items-center truncate rounded-chip px-1 text-[color:var(--map-panel-text-secondary)] hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-primary)] active:bg-[color:var(--map-panel-row-active)]"
+                className="-mx-1 inline-flex min-h-7 min-w-0 items-center truncate rounded-chip px-1 text-[color:var(--map-panel-text-secondary)] hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-primary)] active:bg-[color:var(--map-panel-row-active)]"
               >
                 <span className="truncate">{owner.title}</span>
               </button>

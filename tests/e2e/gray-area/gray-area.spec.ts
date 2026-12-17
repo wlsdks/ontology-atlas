@@ -12,9 +12,6 @@ test('reviews the exact folder before any scan and shows bounded actual source w
   await page.getByRole('button',{name:'Check this folder',exact:true}).click();
   const panel=page.getByTestId('gray-area-inspector');await expect(page.getByTestId('gray-area-missing-link')).toBeVisible();
   await waitForGrayAreaTop(page);
-  await page.setViewportSize({width:390,height:949});
-  await waitForGrayAreaTop(page);
-  await page.setViewportSize({width:1512,height:949});
   await page.getByRole('button',{name:/src\/retry\/index.ts:1/}).first().click();
   await expect(page.getByTestId('gray-area-source-witness')).toContainText('canWrite(request)');
   await expect(page.getByTestId('gray-area-source-witness')).toContainText('SHA256');
@@ -25,7 +22,7 @@ test('reviews the exact folder before any scan and shows bounded actual source w
   await page.getByRole('button',{name:'Show both concepts on map'}).first().click();
   await expect(panel).toBeVisible();await expect(page.getByTestId('gray-area-missing-link')).toBeVisible();
   await waitForAnimationsDone(panel);
-  for(const width of [390,768,1040]){
+  for(const width of [1040]){
     await page.setViewportSize({width,height:949});
     await expect.poll(()=>panel.evaluate(e=>{const r=e.getBoundingClientRect();return Math.max(-r.left,r.right-innerWidth,-r.top,r.bottom-innerHeight);})).toBeLessThanOrEqual(1);
   }

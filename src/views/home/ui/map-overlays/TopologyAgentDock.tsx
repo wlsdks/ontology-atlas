@@ -207,7 +207,7 @@ export function TopologyAgentDock({
           window.clearTimeout(reflowFallbackRef.current);
           scheduleAcpSessionStart();
         }}
-        className="absolute right-0 top-0 bottom-[var(--topology-mobile-bottom-tab-reserve)] z-30 min-h-0 shrink-0 overflow-hidden bg-[color:var(--color-canvas)] lg:relative lg:inset-auto lg:z-auto"
+        className="absolute right-0 top-0 bottom-0 z-30 min-h-0 shrink-0 overflow-hidden bg-[color:var(--color-canvas)] lg:relative lg:inset-auto lg:z-auto"
       >
         {runtimeChatOpen || chatMounted ? (
           <Surface

@@ -374,7 +374,7 @@ export function LibraryQuestionDesk({
   </> : null;
 
   return (
-    <div data-testid="library-question-desk" className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-6 sm:px-6 lg:py-8 max-lg:mb-[var(--topology-mobile-bottom-tab-reserve)]">
+    <div data-testid="library-question-desk" className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-6 sm:px-6 lg:py-8">
       <div data-question-desk-container="true" className="mx-auto w-full shrink-0 max-w-[var(--measure-doc-column)]">
         <header className="mb-5 flex min-h-[var(--control-h-md)] flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:flex-nowrap">
           <h2 className="min-w-0 text-display lg:truncate font-[var(--font-weight-signature)] leading-display tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]">{t('title')}</h2>

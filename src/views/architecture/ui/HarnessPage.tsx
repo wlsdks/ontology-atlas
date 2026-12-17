@@ -303,7 +303,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           </span>
         }
         action={
-          <Button variant="outline" size="lg" data-testid="harness-retry" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => setReloadNonce((n) => n + 1)}>
+          <Button variant="outline" size="lg" data-testid="harness-retry" onClick={() => setReloadNonce((n) => n + 1)}>
             {t('retry')}
           </Button>
         }
@@ -396,11 +396,11 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           /* The header row ends in a rule, not padding, so the body brings its own top inset; the
              unread stage centres itself in its own inset, so it takes none and fits 1040x720. */
           className={cn(
-            'min-h-0 flex-1 overflow-y-auto max-lg:scroll-pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))]',
+            'min-h-0 flex-1 overflow-y-auto max-lg:scroll-pb-[var(--page-bottom-breath)]',
             paned
               ? HARNESS_PANES_HOST
               : [
-                  'pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:pb-[var(--page-bottom-breath)]',
+                  'pb-[var(--page-bottom-breath)]',
                   HARNESS_GUTTER_X,
                   !door && 'pt-6',
                   fills && 'flex flex-col',

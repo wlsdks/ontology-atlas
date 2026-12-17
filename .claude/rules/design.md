@@ -174,10 +174,9 @@ names the ones a change reaches.
   use `--topology-*`; camera and drag timings are canvas values
   (`motion-physics.ts`, `--map-*`). A new clamp, shadow, easing or duration
   needs a token name and a product reason.
-- Coarse-pointer targets come only from `@media (pointer: coarse)` and
-  `--touch-target-min`, never viewport guesses. Scrollable pages below `lg`
-  reserve `--topology-mobile-bottom-tab-reserve`; full-bleed map and docs
-  surfaces do not.
+- Atlas ships no phone app; app surfaces carry no touch-only floor or tab-bar
+  reserve. On the website, coarse-pointer targets come only from
+  `@media (pointer: coarse)` and `--touch-target-min`, never viewport guesses.
 - Never ship stacked floating panels, popup soup, tokenless positioning,
   non-blocking modals, or drag-only discovery. A new transient surface dismisses
   or recedes unrelated ones.

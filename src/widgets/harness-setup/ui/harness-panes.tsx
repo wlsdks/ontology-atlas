@@ -41,7 +41,7 @@ const INSPECTOR =
  * breakpoint variants of one property do not order reliably against each other.
  */
 export const HARNESS_PANES_HOST =
-  'flex flex-col max-[1039px]:px-5 md:max-[1039px]:px-10 max-[1039px]:pt-6 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:max-[1039px]:pb-[var(--page-bottom-breath)] min-[1040px]:overflow-hidden' as const;
+  'flex flex-col max-[1039px]:px-5 md:max-[1039px]:px-10 max-[1039px]:pt-6 max-[1039px]:pb-[var(--page-bottom-breath)] min-[1040px]:overflow-hidden' as const;
 
 export function HarnessPanes({
   columns = 'inspector',

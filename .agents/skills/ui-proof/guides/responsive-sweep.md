@@ -43,9 +43,8 @@ screenshot path; browser screenshots do not replace that capture.
 ## Standing rules
 
 - `docs/DESIGN-SYSTEM.md`, “Touch & tablet responsive contract,” is canonical.
-  Below `lg`, scroll ends and bottom panels reserve
-  `--topology-mobile-bottom-tab-reserve`. Expanded INDEX becomes a full-screen
-  sheet below `md`. Coarse-pointer 44px targets are decided only by
+  The app's smallest window is 1040×720; only the website is swept below it.
+  Expanded INDEX becomes a full-screen sheet below `md`. Coarse-pointer 44px targets are decided only by
   `@media (pointer: coarse)`.
 - Tailwind `max-*` output may precede `min-*`, so `max-lg:pb-X` can lose to
   `md:py-Y`. Prefer an unconditional base plus `lg:` override and measure the

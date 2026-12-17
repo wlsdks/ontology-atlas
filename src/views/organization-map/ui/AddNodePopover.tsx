@@ -167,7 +167,7 @@ export function AddNodePopover({
           aria-busy={saving || undefined}
           onClick={() => void save()}
           data-testid="organization-map-add-node-save"
-          className="atlas-touch-floor shrink-0"
+          className="shrink-0"
         >
           {t('map.hand.add')}
         </Button>

@@ -93,13 +93,4 @@ test.describe("the composition map spans its column", () => {
       }
     }
   });
-
-  test("fits a phone-width window with no horizontal scroll", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openProjectPage(page);
-    const g = await mapGeometry(page);
-    for (const block of g.blocks) expect(block.right).toBeLessThanOrEqual(g.map.right + EDGE_TOLERANCE_PX);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow).toBe(0);
-  });
 });

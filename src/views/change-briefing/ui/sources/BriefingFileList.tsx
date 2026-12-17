@@ -35,7 +35,7 @@ export function BriefingFileList({ paths, selected, limit, query, onQuery, viewK
         </span>
       </RowButton>)}
       {!matches.length && <p className="py-4 text-body text-[color:var(--color-text-secondary)]">{t('noMatchingFiles')}</p>}
-      {matches.length > limit && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" onClick={onMore}>{t('showMoreFiles', { count: Math.min(40, matches.length - limit) })}</Button>}
+      {matches.length > limit && <Button variant="ghost" size="sm" onClick={onMore}>{t('showMoreFiles', { count: Math.min(40, matches.length - limit) })}</Button>}
     </div>
   </section>;
 }

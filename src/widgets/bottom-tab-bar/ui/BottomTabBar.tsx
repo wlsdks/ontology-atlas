@@ -88,7 +88,6 @@ export function BottomTabBar() {
     <nav
       data-tabbar="primary"
       data-tabbar-min-height-token="--topology-bottom-tab-min-height"
-      data-tabbar-bottom-reserve-token="--topology-mobile-bottom-tab-reserve"
       data-tabbar-surface-token="--topology-bottom-tab-surface"
       data-tabbar-border-token="--topology-bottom-tab-border"
       aria-label={t('primaryAriaLabel')}

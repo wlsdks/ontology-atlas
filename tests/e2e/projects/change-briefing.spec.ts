@@ -282,7 +282,7 @@ test('keeps file switching reachable during a long diff and scopes navigation to
 
 test('starts from a cold native launch and reads source history without opening an ontology', async ({ page }) => {
   await installBriefingRuntime(page);
-  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.setViewportSize({ width: 1040, height: 720 });
   await page.goto('/en/');
   await page.getByRole('link', { name: new RegExp(`^${en.gitBriefing.title}`) }).click();
   await expect(page.locator('[data-tabbar=primary]')).toHaveCount(0);

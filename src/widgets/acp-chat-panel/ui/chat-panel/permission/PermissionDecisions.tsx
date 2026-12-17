@@ -89,7 +89,6 @@ export function PermissionDecisions({
             <Button
               variant="outline"
               size="sm"
-              className="atlas-touch-floor"
               data-testid="task-review-correct"
               aria-describedby={`${legendId}-correct`}
               onClick={() => answerWith('correct', onRequestCorrection)}
@@ -101,7 +100,6 @@ export function PermissionDecisions({
             <Button
               variant="outline"
               size="sm"
-              className="atlas-touch-floor"
               data-testid="task-review-defer"
               aria-describedby={`${legendId}-defer`}
               onClick={onDefer}
@@ -123,7 +121,7 @@ export function PermissionDecisions({
           <Button
             ref={rejectButtonRef}
             variant="outline"
-            className="atlas-touch-floor w-full"
+            className="w-full"
             data-testid="acp-permission-reject"
             onPointerEnter={() => setAnswerInReach('reject')}
             onPointerLeave={() => setAnswerInReach(null)}
@@ -133,7 +131,7 @@ export function PermissionDecisions({
           </Button>
           <Button
             variant="primary"
-            className="atlas-touch-floor w-full"
+            className="w-full"
             data-testid="acp-permission-allow"
             aria-describedby={taskBound ? `${legendId}-allow` : undefined}
             disabled={allowDisabled}

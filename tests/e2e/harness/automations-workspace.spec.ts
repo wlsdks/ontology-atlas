@@ -198,7 +198,7 @@ test('a pass that had no agent says so on its row in one line, and every row kee
   // The Library ledger's own sentence for the same stored fact.
   await expect(page.getByTestId('round-ledger-pass-p-no-agent')).toContainText('No coding agent was ready on this computer, so nothing was redrafted.');
 
-  for (const width of [1280, 1040, 390]) {
+  for (const width of [1280, 1040]) {
     await page.setViewportSize({ width, height: 800 });
     const rows = page.locator('[data-schedule-row]');
     await expect(rows).toHaveCount(2);

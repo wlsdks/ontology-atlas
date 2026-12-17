@@ -436,7 +436,7 @@ export function UnknownsPage() {
               data-testid="unknowns-no-folder"
               art={() => <UnknownsArtwork />}
               title={t('noFolder')}
-              action={<OpenVaultCta testId="unknowns-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
+              action={<OpenVaultCta testId="unknowns-open-vault" />}
             />
           ) : state === 'failed' ? (
             <ReadFailedStage
@@ -453,7 +453,7 @@ export function UnknownsPage() {
               title={t('empty')}
               body={t('emptyWhy')}
               action={(
-                <Link {...DESTINATION_ADDRESS.map} data-testid="unknowns-open-map" className={cn(buttonVariants({ variant: 'primary' }), 'atlas-touch-floor atlas-touch-floor-wide')}>
+                <Link {...DESTINATION_ADDRESS.map} data-testid="unknowns-open-map" className={buttonVariants({ variant: 'primary' })}>
                   {t('emptyOpenMap')}
                 </Link>
               )}

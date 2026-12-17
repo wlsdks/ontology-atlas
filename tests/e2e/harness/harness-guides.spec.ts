@@ -47,19 +47,4 @@ test.describe("harness section tabs: files and statuses", () => {
     expect(detail.x, "the detail should stand right of the list").toBeGreaterThanOrEqual(list.x + list.width - 1);
 
   });
-
-  test("at phone width the detail follows the list, inline, and a problem's Show selects its row", async ({ page }) => {
-    await openSection(page, "guardrails", { viewport: { width: 390, height: 844 } });
-    const title = section(page, "guardrails").getByRole("heading", { level: 2 }).first();
-    // The heading's own box, not its scroll width: the (i) inside it holds a hidden popover.
-    const heading = (await title.boundingBox())!;
-    expect(heading.x + heading.width, "the tab title runs past a 390px window").toBeLessThanOrEqual(390);
-    const list = (await page.getByTestId("harness-items").boundingBox())!;
-    const detail = (await page.getByTestId("harness-detail-pane").boundingBox())!;
-    expect(detail.y, "the detail should follow the list").toBeGreaterThanOrEqual(list.y + list.height - 1);
-
-    await page.getByTestId("harness-problem-show").first().click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByTestId("harness-item-detail")).toHaveAttribute("data-harness-item", /block-npm-publish\.sh$/);
-  });
 });

@@ -340,7 +340,7 @@ export function OrganizationMapPage() {
       aria-haspopup="dialog"
       data-testid={testId}
       onClick={addFromHeader}
-      className="atlas-touch-floor gap-2"
+      className="gap-2"
     >
       <Plus size={ICON_SIZE.sm} aria-hidden />
       {t('map.hand.add')}
@@ -519,7 +519,7 @@ export function OrganizationMapPage() {
                   type="button"
                   data-testid="organization-map-go-to-organization"
                   onClick={() => void navigate({ to: '/$locale/organization/' })}
-                  className={controlClass({ shape: 'link', size: 'md', tone: 'accent', className: 'atlas-touch-floor' })}
+                  className={controlClass({ shape: 'link', size: 'md', tone: 'accent' })}
                 >
                   {t('map.goToOrganization')}
                 </button>

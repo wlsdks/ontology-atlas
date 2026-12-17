@@ -314,7 +314,7 @@ export function LibraryDocumentColumn({
         ) : null}
       </DocReadingPane>
     ) : selectedSource ? (
-      <div className="min-h-0 flex-1 overflow-auto max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+12px)]">
+      <div className="min-h-0 flex-1 overflow-auto max-lg:pb-3">
         <SourceSummary
           row={selectedSource}
           hash={model.hashes.get(selectedSource.path) ?? null}

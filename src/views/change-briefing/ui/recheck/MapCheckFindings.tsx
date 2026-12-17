@@ -8,7 +8,7 @@ import { Link } from '@/shared/ui/routing/link';
 
 import type { RecheckMapCheck } from '../../model/use-recheck';
 
-const NEXT_STEP = controlClass({ shape: 'chip', size: 'md', hoverSurface: 'lift', hoverInk: 'strong', className: 'atlas-touch-floor flex-none border-[color:var(--color-border-soft)]' });
+const NEXT_STEP = controlClass({ shape: 'chip', size: 'md', hoverSurface: 'lift', hoverInk: 'strong', className: 'flex-none border-[color:var(--color-border-soft)]' });
 const SCHEDULE_NIGHTLY = withSearch(DESTINATION_ADDRESS.automations, { kind: 'ontology', start: 'map-check' });
 
 /** What the last finished map check adds to To recheck: when it ran and what it left out, above the groups only it finds. */

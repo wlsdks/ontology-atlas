@@ -240,7 +240,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
             data-testid="first-run-open"
             onClick={() => void handleOpen()}
             disabled={busy}
-            className={controlClass({ shape: "row", className: "atlas-touch-floor w-auto min-w-0 justify-self-start gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
+            className={controlClass({ shape: "row", className: "w-auto min-w-0 justify-self-start gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
           >
             <span className="grid w-5 shrink-0 place-items-center text-[color:var(--color-text-tertiary)]"><FolderPlus size={ICON_SIZE.lg} aria-hidden /></span>
             <span className="truncate">{browseLabel}</span>
@@ -270,7 +270,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
             data-testid="first-run-open"
             onClick={() => void handleOpen()}
             disabled={busy}
-            className={controlClass({ shape: "row", className: "atlas-touch-floor w-auto min-w-0 gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
+            className={controlClass({ shape: "row", className: "w-auto min-w-0 gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
           >
             <span className="grid w-5 shrink-0 place-items-center text-[color:var(--color-text-tertiary)]"><FolderPlus size={ICON_SIZE.lg} aria-hidden /></span>
             <span className="truncate">{opening && !flow.scaffolding ? t("busy") : tSwitch("door.another")}</span>
@@ -368,7 +368,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
           <p>{tSwitch('choose.releaseValve')}</p>
           <p>{t('trustLine')}</p>
         </div>
-        <div className="mt-6 flex justify-end"><Button variant="outline" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => setChooserHelpOpen(false)}>{tSwitch('choose.closeHelp')}</Button></div>
+        <div className="mt-6 flex justify-end"><Button variant="outline" onClick={() => setChooserHelpOpen(false)}>{tSwitch('choose.closeHelp')}</Button></div>
       </Dialog>
     </main>
   );

@@ -75,7 +75,7 @@ export function DocReadingPane({
            */
           backToTop
             ? "pb-[var(--doc-reading-back-to-top-clearance)]"
-            : "max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+12px)]",
+            : "max-lg:pb-3",
           /* The rail's lane, reserved on the rail's own side so the centred column stops
              half a lane left of the pane's centre and the rail lands one gap past it. */
           outline && fit === "wide" ? OUTLINE_RAIL_LANE_CLASS.wide : null,

@@ -184,7 +184,7 @@ export function SettleNode({ agentLabel, state, nodeRef }: { agentLabel: string;
           data-testid="unknowns-settle"
           data-settle-needs="agent"
           onClick={connect.onPress}
-          className="atlas-touch-floor h-auto min-h-9 max-w-full py-1.5 whitespace-normal text-balance"
+          className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal text-balance"
         >
           {connect.label}
         </Button>
@@ -195,7 +195,7 @@ export function SettleNode({ agentLabel, state, nodeRef }: { agentLabel: string;
           disabled={blockedReason !== null}
           aria-describedby={blockedReason ? 'unknowns-settle-blocked' : undefined}
           onClick={onSettle}
-          className="atlas-touch-floor h-auto min-h-9 max-w-full py-1.5 whitespace-normal text-balance"
+          className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal text-balance"
         >
           {t('settleNext', { count: batch.length })}
         </Button>
