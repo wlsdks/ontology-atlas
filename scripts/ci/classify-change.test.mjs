@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
@@ -195,21 +195,6 @@ test('an unmapped rendered dependency fails closed to the smoke suite', () => {
   assert.deepEqual(plan.lanes.e2e.unmappedPaths, [
     'src/views/guide/ui/GuidePage.tsx',
   ]);
-});
-
-test('every Sources home source runs its spec and its ui keeps the smoke sweep', () => {
-  const sources = readdirSync('src/widgets/library-sources-overview', { recursive: true })
-    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
-    .map((file) => `src/widgets/library-sources-overview/${file}`);
-  const specs = readdirSync('tests/e2e', { recursive: true })
-    .filter((file) => /(?:^|\/)sources-home\.spec\.ts$/.test(file))
-    .map((file) => `tests/e2e/${file}`);
-  assert.ok(sources.length > 0 && specs.length > 0, 'the Sources home or its spec moved; move this case');
-  for (const source of sources) {
-    const e2e = buildImpactPlan({ files: [source] }).lanes.e2e;
-    for (const spec of specs) assert.ok(e2e.specs.includes(spec), `${source} does not run ${spec}`);
-    if (source.includes('/ui/')) assert.equal(e2e.mode, 'smoke', `${source} dropped the smoke sweep`);
-  }
 });
 
 test('unmapped pure TypeScript runs its affected units and the merge smoke set', () => {

@@ -36,15 +36,6 @@ export const rules = [
     ],
   },
   {
-    order: 5219,
-    command: 'pnpm exec playwright test tests/e2e/library/sources-home.spec.ts',
-    reason: "the Sources home overview changed; this spec presses its rows and measures its overflow, and other library specs that draw it keep the smoke sweep",
-    additive: true,
-    matches: [
-      /^src\/widgets\/library-sources-overview\/.+(?<!\.test)\.tsx?$/,
-    ],
-  },
-  {
     order: 5222,
     command: 'pnpm exec playwright test tests/e2e/library/answers/library-question-desk.spec.ts',
     reason: 'the library question desk changed',

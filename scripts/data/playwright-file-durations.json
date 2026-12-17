@@ -248,69 +248,17 @@
       "seconds": 31.391,
       "tests": 6
     },
-    "library/answers/library-acp-provider-routes.spec.ts": {
-      "seconds": 8.911,
-      "tests": 3
-    },
-    "library/answers/library-answer-provenance.spec.ts": {
-      "seconds": 3.687,
-      "tests": 1
-    },
-    "library/answers/library-answer-refresh.spec.ts": {
-      "seconds": 56.078,
-      "tests": 10
-    },
     "library/answers/library-ask.spec.ts": {
       "seconds": 7.609,
       "tests": 2
-    },
-    "library/answers/library-conversation-answer.spec.ts": {
-      "seconds": 10.723,
-      "tests": 5
-    },
-    "library/answers/library-meaning-guide.spec.ts": {
-      "seconds": 20.645,
-      "tests": 4
-    },
-    "library/answers/library-meaning-search.spec.ts": {
-      "seconds": 56.042,
-      "tests": 10
-    },
-    "library/answers/library-meaning-setup.spec.ts": {
-      "seconds": 117.381,
-      "tests": 31
-    },
-    "library/answers/library-question-consent.spec.ts": {
-      "seconds": 2.849,
-      "tests": 1
     },
     "library/answers/library-question-desk.spec.ts": {
       "seconds": 26.049,
       "tests": 7
     },
-    "library/checks/library-check-computed.spec.ts": {
-      "seconds": 9.86,
-      "tests": 3
-    },
-    "library/compile/library-compile-dock.spec.ts": {
-      "seconds": 20.238,
-      "tests": 5
-    },
-    "library/compile/library-compile-sends-named.spec.ts": {
-      "seconds": 5.218,
-      "tests": 2
-    },
     "library/compile/library-incremental-compile.spec.ts": {
       "seconds": 2.904,
       "tests": 1
-    },
-    "library/compile/library-lint-dock.spec.ts": {
-      "seconds": 7.157,
-      "tests": 2
-    },
-    "library/compile/library-local-wiki-context.spec.ts": {
-      "seconds": 16.69,
-      "tests": 4
     },
     "library/compile/library-spine.spec.ts": {
       "seconds": 23.158,
@@ -340,25 +288,9 @@
       "seconds": 39.47,
       "tests": 5
     },
-    "library/import-from-empty-library.spec.ts": {
-      "seconds": 10.949,
-      "tests": 2
-    },
-    "library/library-check-background.spec.ts": {
-      "seconds": 23.093,
-      "tests": 6
-    },
     "library/library-day-one.spec.ts": {
       "seconds": 10.767,
       "tests": 4
-    },
-    "library/library-home-popups.spec.ts": {
-      "seconds": 4.311,
-      "tests": 1
-    },
-    "library/library-import-service.spec.ts": {
-      "seconds": 27.057,
-      "tests": 6
     },
     "library/library-ontology-scope.spec.ts": {
       "seconds": 32.621,
@@ -376,14 +308,6 @@
       "seconds": 48.245,
       "tests": 7
     },
-    "library/library-work-activity.spec.ts": {
-      "seconds": 17.389,
-      "tests": 3
-    },
-    "library/library-workspace.spec.ts": {
-      "seconds": 40.088,
-      "tests": 6
-    },
     "library/library.spec.ts": {
       "seconds": 125.227,
       "tests": 18
@@ -392,17 +316,9 @@
       "seconds": 51.374,
       "tests": 6
     },
-    "library/sources-home.spec.ts": {
-      "seconds": 92.089,
-      "tests": 10
-    },
     "library/wiki/library-wiki-reader.spec.ts": {
       "seconds": 21.157,
       "tests": 9
-    },
-    "library/wiki/wiki-index.spec.ts": {
-      "seconds": 58.782,
-      "tests": 7
     },
     "map/analysis-workbench.spec.ts": {
       "seconds": 112.985,

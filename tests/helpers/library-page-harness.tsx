@@ -1,0 +1,295 @@
+/**
+ * The Library in jsdom on the browser fakes' native bridge (`library-bridge.ts`): the workspace as its
+ * route draws it, a folder open on the bridge's files, and the providers the app shell puts around
+ * it. Import it first, so the runtime is installed before the page's modules ask whether they run in
+ * the app. A write the bridge reports reads the folder again, as the watcher does. `leave()` unmounts
+ * the page and `visit()` draws it again, which is what a route away and back does.
+ */
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { IntlProvider } from 'use-intl';
+import { expect } from 'vitest';
+
+import { LibraryWorkspace } from '@/app-providers/library-workspace';
+import { readVaultSidecarStatuses } from '@/entities/vault-session/model/local-vault/vault-sidecars';
+import { buildLocalManifestWithEntries } from '@/entities/docs-vault/lib/local-manifest/build-local-manifest';
+import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
+import { applyFirstRunSeen } from '@/shared/lib/preferences/first-run-seen';
+import { librarySearch, type LibrarySearch } from '@/shared/lib/navigation/screen-searches';
+import { ToastProvider, TooltipProvider } from '@/shared/ui';
+import { LibraryFolderMirror, LibraryRoundsProvider } from '@/views/library';
+import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
+import { useRouterState } from '@tanstack/react-router';
+import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
+import { WorkRunSeat } from '@/features/work-run/ui/WorkRunSeat';
+import enMessages from '../../messages/en.json';
+import koMessages from '../../messages/ko.json';
+import { renderScreenInRouter } from './app-router';
+import { createLibraryBridge, LIBRARY_VAULT_ROOT, type LibraryBridge, type LibraryBridgeOptions } from './library-bridge';
+import { FixedLocalVault, type FixedVault } from './fixed-local-vault';
+
+type Runtime = {
+  transformCallback: (callback: (payload: unknown) => void) => number;
+  unregisterCallback: (id: number) => void;
+  invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+  convertFileSrc: (path: string) => string;
+};
+
+let current: LibraryBridge | null = null;
+/** Each open is a folder of its own, so what the app keeps per folder for the tab's life starts empty. */
+let opened = 0;
+
+/** Where the app stores each folder's search-by-meaning choice. */
+export const VECTOR_CHOICE_KEY = 'ontology-atlas:vault-vectors:v1';
+const host = window as unknown as {
+  isTauri?: boolean;
+  __TAURI_INTERNALS__?: Runtime;
+  __TAURI_EVENT_PLUGIN_INTERNALS__?: { unregisterListener: (event: string, id: number) => void };
+};
+host.isTauri = true;
+host.__TAURI_INTERNALS__ = {
+  transformCallback: (callback) => current!.register(callback),
+  unregisterCallback: (id) => current?.unregister(id),
+  invoke: (command, args) => current!.invoke(command, args ?? {}),
+  convertFileSrc: (path) => `asset://localhost/${encodeURIComponent(path)}`,
+};
+host.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (_event, id) => current?.unregister(id) };
+
+// jsdom lays nothing out; the page's reveals scroll, which here only needs to exist.
+Element.prototype.scrollIntoView = function scrollIntoView() {};
+// A shown element has a box in a browser; jsdom gives none. Here every element outside `hidden` has one,
+// so a popup can hang from its door and a focus rule can tell a drawn row from an undrawn one.
+const shown = (element: Element) => element.isConnected && element.closest('[hidden]') === null;
+Element.prototype.getClientRects = function getClientRects(this: Element) {
+  return (shown(this) ? [new DOMRect(0, 0, 120, 24)] : []) as unknown as DOMRectList;
+};
+Element.prototype.getBoundingClientRect = function getBoundingClientRect(this: Element) {
+  return shown(this) ? new DOMRect(0, 0, 120, 24) : new DOMRect();
+};
+
+/** The folder as the app reads it: a manifest built through the app's own handle on the bridge. */
+async function readFolder(bridge: LibraryBridge): Promise<FixedVault> {
+  const handle = createTauriVaultHandle(bridge.root);
+  const [{ build }, sidecars] = await Promise.all([buildLocalManifestWithEntries(handle), readVaultSidecarStatuses(handle)]);
+  return {
+    ...sidecars,
+    status: 'loaded',
+    handle,
+    manifest: build.manifest,
+    fileHandles: build.fileHandles,
+    imageHandles: build.imageHandles,
+    sourceHandles: build.sourceHandles,
+    lastLoadedAt: 1,
+    example: false,
+    partialTotal: 0,
+  };
+}
+
+function Folder({ initial, bridge, children }: { initial: FixedVault; bridge: LibraryBridge; children: ReactNode }) {
+  const [vault, setVault] = useState(initial);
+  useEffect(() => bridge.onChange(() => {
+    void readFolder(bridge).then((next) => setVault((previous) => ({ ...previous, ...next, handle: previous.handle })));
+  }), [bridge]);
+  return <FixedLocalVault vault={vault}>{children}</FixedLocalVault>;
+}
+
+const ACTIONS: FixedVault = {
+  markSelfWrite: () => {},
+  unmarkSelfWrite: () => {},
+  consumeSelfWrittenSlugs: () => [],
+  consumeReportedConflicts: () => [],
+  refresh: async () => {},
+  syncWithDisk: async () => {},
+} as unknown as FixedVault;
+
+const JSDOM_WIDTH = window.innerWidth;
+const JSDOM_MATCH_MEDIA = window.matchMedia;
+
+/** A window `width` wide for every width query; other queries keep the setup's answer. */
+function setWindowWidth(width: number | undefined) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width ?? JSDOM_WIDTH });
+  if (width === undefined) {
+    window.matchMedia = JSDOM_MATCH_MEDIA;
+    return;
+  }
+  window.matchMedia = ((query: string) => {
+    const bounds = [...query.matchAll(/\((min|max)-width:\s*(\d+(?:\.\d+)?)px\)/g)];
+    if (bounds.length === 0) return JSDOM_MATCH_MEDIA(query);
+    const matches = bounds.every(([, side, value]) => (side === 'min' ? width >= Number(value) : width <= Number(value)));
+    return { ...JSDOM_MATCH_MEDIA(query), matches, media: query };
+  }) as typeof window.matchMedia;
+}
+
+/**
+ * The folder's page writes, with the checks the app's writer makes before it writes: an unchanged
+ * time and text when the caller names them, and no page over one already there.
+ */
+const pageWrites = (bridge: LibraryBridge) => ({
+  saveDoc: async (slug: string, content: string, options: { expectedText?: string; expectedMtime?: number } = {}) => {
+    const relativePath = `${slug}.md`;
+    const text = bridge.text(relativePath);
+    if (text === undefined) throw new Error(`Local vault: no file handle for "${slug}"`);
+    if (options.expectedMtime !== undefined && options.expectedMtime !== bridge.mtimes.get(relativePath)) throw new Error(`"${slug}" changed on disk`);
+    if (options.expectedText !== undefined && options.expectedText !== text) throw new Error(`"${slug}" changed on disk`);
+    await bridge.invoke('write_vault_text_file', { rootPath: bridge.root, relativePath, content });
+  },
+  createDoc: async (slug: string, content: string) => {
+    const created = await bridge.invoke('create_vault_text_file', { rootPath: bridge.root, relativePath: `${slug}.md`, content });
+    if (!created) throw new Error(`Document already exists: "${slug}"`);
+  },
+});
+
+export interface LibraryPage {
+  bridge: LibraryBridge;
+  /** Draws the whole app again at `address`, after `leave()`, as a relaunch that keeps storage does. */
+  visit: (address?: string) => Promise<void>;
+  leave: () => void;
+  /** Moves the router to `address`; the app's shell and the kept conversations stay. */
+  goTo: (address: string) => Promise<void>;
+  /** A route to the map, which unmounts the Library. */
+  away: () => Promise<void>;
+  /** A route back to the Library. */
+  back: () => Promise<void>;
+}
+
+export interface LibraryOptions extends LibraryBridgeOptions {
+  /** Where the page opens; the Library with its guides off by default. */
+  address?: string;
+  /** Preferences the person left, written before the page draws. */
+  storage?: Record<string, string>;
+  /** The app's language, which `address` should name too. */
+  locale?: 'en' | 'ko';
+  /** The window's width in CSS pixels, which `min-width` and `max-width` queries answer by; jsdom's own otherwise. */
+  width?: number;
+  /** The search-by-meaning choice stored for this folder before the page draws. */
+  vectorChoice?: { source: Record<string, unknown>; paused: boolean };
+  /** A first visit on this machine: the guides raise themselves. Seen, as for a returning person, by default. */
+  firstVisit?: boolean;
+}
+
+/** Opens the Library on a folder holding `files`; storage starts empty, as a fresh profile does. */
+export async function openLibrary({ address = '/en/library/', storage = {}, firstVisit = false, vectorChoice, width, locale = 'en', ...options }: LibraryOptions = {}): Promise<LibraryPage> {
+  cleanup();
+  setWindowWidth(width);
+  localStorage.clear();
+  sessionStorage.clear();
+  localStorage.setItem('library.wikiWriteMode', 'ask');
+  localStorage.setItem('atlas.agents.askBeforeEveryWrite', 'on');
+  if (!firstVisit) applyFirstRunSeen();
+  for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
+  opened += 1;
+  const bridge = createLibraryBridge({ root: `${LIBRARY_VAULT_ROOT} ${opened}`, ...options });
+  current = bridge;
+  // A fresh launch asks this computer's agents again; the app reuses a login check for a minute.
+  await detectAcpRuntimes({ probeLogin: true, force: true });
+  if (vectorChoice) localStorage.setItem(VECTOR_CHOICE_KEY, JSON.stringify({ [bridge.root]: vectorChoice }));
+  const initial = { ...ACTIONS, ...pageWrites(bridge), ...(await readFolder(bridge)) } as FixedVault;
+  const visit = async (to = address) => {
+    window.history.replaceState(null, '', to);
+    const view = await renderScreenInRouter(
+      (search: LibrarySearch) => (
+        <IntlProvider locale={locale} messages={locale === 'ko' ? koMessages : enMessages} timeZone="UTC">
+          <ToastProvider notificationsLabel="Notifications">
+            <TooltipProvider delayDuration={0}>
+              <Folder initial={initial} bridge={bridge}>
+                <AcpChatPanelKeeper />
+                <LibraryRoundsProvider>
+                  <LibraryFolderMirror />
+                  <Screen search={search} />
+                  <WorkRunSeat />
+                </LibraryRoundsProvider>
+              </Folder>
+            </TooltipProvider>
+          </ToastProvider>
+        </IntlProvider>
+      ),
+      { validateSearch: librarySearch as (raw: Record<string, unknown>) => LibrarySearch },
+    );
+    router = view.router;
+    if (to.includes('/library/')) await screen.findByTestId('library-page');
+  };
+  let router: Awaited<ReturnType<typeof renderScreenInRouter>>['router'] | null = null;
+  await visit();
+  const goTo = async (to: string) => {
+    await act(async () => { await router!.navigate({ href: to }); });
+    if (to.includes('/library/')) await screen.findByTestId('library-page');
+  };
+  return {
+    bridge,
+    visit,
+    leave: () => cleanup(),
+    goTo,
+    away: () => goTo('/en/topology/'),
+    back: () => goTo('/en/library/'),
+  };
+}
+
+/** The Library at its address and another screen elsewhere, so a route away unmounts it as the app does. */
+function Screen({ search }: { search: LibrarySearch }) {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  if (pathname.includes('/library/')) return <LibraryWorkspace search={search} />;
+  return <main data-testid="away-screen" />;
+}
+
+/** A pointer press as a browser makes it: the pointer goes down, the control takes focus, then the click lands. */
+export function press(element: HTMLElement) {
+  fireEvent.pointerDown(element);
+  element.focus();
+  fireEvent.pointerUp(element);
+  fireEvent.click(element);
+}
+
+/** Lets the page take the answers already on their way, as a frame would. */
+export async function settle() {
+  await act(async () => {});
+}
+
+/** Waits until `command` was sent `count` times. */
+export async function sentTimes(bridge: LibraryBridge, command: string, count: number) {
+  await waitFor(() => expect(bridge.named(command)).toHaveLength(count));
+}
+
+/** The Library's agent conversation, opened from its door, ready for a question. */
+export async function openConversation() {
+  press(await screen.findByTestId('library-open-conversation'));
+  const chat = await screen.findByTestId('acp-chat-panel');
+  await waitFor(() => expect(chat).toHaveAttribute('data-acp-status', 'ready'));
+  return chat;
+}
+
+/** Sends `question` in the open conversation and waits for the agent to take it. */
+export async function ask(bridge: LibraryBridge, question: string) {
+  const chat = screen.getByTestId('acp-chat-panel');
+  const prompts = bridge.lines('session/prompt').length;
+  fireEvent.change(within(chat).getByRole('textbox'), { target: { value: question } });
+  press(screen.getByTestId('acp-chat-send'));
+  await waitFor(() => expect(bridge.lines('session/prompt')).toHaveLength(prompts + 1));
+  await waitFor(() => expect(chat).toHaveAttribute('data-acp-status', 'thinking'));
+}
+
+/** The files under `folder/` the folder holds now. */
+export function pathsUnder(bridge: LibraryBridge, folder: string) {
+  return [...bridge.files.keys()].filter((path) => path.startsWith(`${folder}/`));
+}
+
+/** Waits until the agent holds a request the page sent. */
+export async function prompted(bridge: LibraryBridge, count = 1) {
+  await waitFor(() => expect(bridge.lines('session/prompt').length).toBeGreaterThanOrEqual(count));
+  await waitFor(() => expect(bridge.agent.prompting).toBe(true));
+}
+
+/** Selects the text of `element` and releases the pointer over it, as a drag across it does. */
+export function selectText(element: HTMLElement) {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const selection = window.getSelection()!;
+  selection.removeAllRanges();
+  selection.addRange(range);
+  fireEvent.mouseUp(element);
+}
+
+/** Whether Tab can reach `element`: a focusable control outside every inert, hidden or aria-hidden part. */
+export function tabbable(element: HTMLElement) {
+  const focusable = element.matches('button:not([disabled]), a[href], input:not([disabled]), [tabindex]') && element.getAttribute('tabindex') !== '-1';
+  return focusable && element.closest('[inert], [hidden], [aria-hidden="true"]') === null;
+}

@@ -315,7 +315,7 @@ final consonant, so `nextNote`'s particle is fixed. `graph.*` keys leave in S-3.
 7. **No picture, no overflow, one colour per state.** No `canvas` on the Sources home and no
    element with `scrollWidth > clientWidth`, English and Korean, 1440×900 and 1920×1080, web and
    app; each state's segment, dot and word share one token, and every `--color-source-*` ink
-   reaches 3:1 on canvas and panel (`sources-home.spec.ts`, `tests/contract/design-tokens/contrast.contract.test.ts`).
+   reaches 3:1 on canvas and panel (`tests/e2e/design-audits/responsive-overflow-audit.spec.ts` for `/en/library/`, `tests/contract/design-tokens/contrast.contract.test.ts`).
 8. **Drawn as it arrives.** The first rows draw before the folder's read completes; counts and
    bars grow in place from the drawn width; after one pass at mount, a publish re-counts and
    re-folds only the sources and folders it changed (O(batch)) behind one identity compare per
@@ -415,3 +415,4 @@ with the pull request, so the owner can reverse this by choosing the treemap.
   line reads "6 wiki pages changed · <page title>", counting pages that differ from the
   folder's first listing this session, and is hidden while the button is blocked.
 - 2026-11-22: source line cites follow the code into the files and lines that hold it after the structure cleanup; a cite whose code changed keeps its file and drops the line; no plan changed.
+- 2026-12-18: the Sources home's row, reader and renamed-folder walks move to `src/views/library/ui/page/LibraryPage.sources-home.test.tsx`; criterion 7's overflow cite names the responsive overflow audit, which measures `/en/library/` at the 1040 px app floor. No plan changed.
