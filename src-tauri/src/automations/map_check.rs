@@ -58,6 +58,9 @@ pub(crate) struct MapCheckResult {
     compared: usize,
     not_dated: usize,
     has_code: bool,
+    /// Whether the folder holds notes this check was not given: past the walk's depth or number of
+    /// files, or in a build output folder.
+    partly_listed: bool,
     findings: Vec<MapCheckFinding>,
     total_findings: usize,
     wall_ms: u64,
@@ -75,6 +78,7 @@ impl MapCheckResult {
             compared: 0,
             not_dated: 0,
             has_code: false,
+            partly_listed: false,
             findings: Vec::new(),
             total_findings: 0,
             wall_ms: 0,
@@ -82,7 +86,7 @@ impl MapCheckResult {
         }
     }
 
-    fn checked(check: MapCheck, branch: Option<String>) -> Self {
+    fn checked(check: MapCheck, partly_listed: bool, branch: Option<String>) -> Self {
         let total_findings = check.findings.len();
         let mut findings = check.findings;
         findings.truncate(MAX_FINDINGS);
@@ -93,6 +97,7 @@ impl MapCheckResult {
             compared: check.compared,
             not_dated: check.not_dated,
             has_code: check.has_code,
+            partly_listed,
             findings,
             total_findings,
             wall_ms: 0,
@@ -160,21 +165,22 @@ pub(crate) fn stop_map_check(run_id: String) {
 }
 
 /// Whether a scheduled check may start now: Harness Improve's two minutes after opening, normal
-/// memory pressure and both load averages under half the cores.
+/// memory pressure and both load averages under half the cores. An `overdue` check, due for 24
+/// hours, no longer waits for the load.
 #[tauri::command(async)]
-pub(crate) fn map_check_may_start() -> bool {
+pub(crate) fn map_check_may_start(overdue: bool) -> bool {
     installed().is_some_and(|runtime| {
         let env = &runtime.env;
         // Only macOS has a gauge. Waiting for a reading that never comes would make every check
         // elsewhere a day late, so there the two minutes alone decide.
         let gauge = env.supported.then_some(&*env.gauge);
-        may_start(env.clock.now_ms(), env.opened_at_ms, gauge)
+        may_start(env.clock.now_ms(), env.opened_at_ms, gauge, overdue)
     })
 }
 
-fn may_start(now_ms: u64, opened_at_ms: u64, gauge: Option<&dyn Gauge>) -> bool {
+fn may_start(now_ms: u64, opened_at_ms: u64, gauge: Option<&dyn Gauge>, overdue: bool) -> bool {
     schedule::time_holds(now_ms, opened_at_ms, None, CheckInterval::H24)
-        && gauge.is_none_or(|gauge| schedule::busy_holds(gauge, false))
+        && gauge.is_none_or(|gauge| schedule::busy_holds(gauge, overdue))
 }
 
 fn check_folder(
@@ -206,7 +212,7 @@ fn judge(
     let branch = crate::git::recheck::checked_out_branch(&repo_root);
     let repository = hardened_repository(&repo_root).stopping_when(ended);
     match check_repository(vault_dir, &repo_root, &repository)? {
-        Ok(check) => Ok(MapCheckResult::checked(check, branch)),
+        Ok((check, partly_listed)) => Ok(MapCheckResult::checked(check, partly_listed, branch)),
         Err(GitReadError::Run(GitRunError::Stopped)) => {
             let outcome = if asked_to_stop.load(Ordering::Relaxed) {
                 Outcome::Stopped
@@ -229,13 +235,13 @@ fn git_failed(detail: &str) -> String {
     coded(GIT_FAILED, plain)
 }
 
-/// The check, or why Git ended it; the outer error is a folder that could not be read. That one
+/// The check and whether part of the folder was not listed, or why Git ended it; the outer error is a folder that could not be read. That one
 /// carries no detail, because the reader's own names the file.
 fn check_repository(
     vault_dir: &Path,
     repo_root: &Path,
     repository: &Repository,
-) -> Result<Result<MapCheck, GitReadError>, String> {
+) -> Result<Result<(MapCheck, bool), GitReadError>, String> {
     let unreadable = || coded(FOLDER_UNREADABLE, "");
     let placed = place_folder(repo_root, vault_dir)
         .map_err(|_| git_failed("the folder's name cannot be put to Git"))?;
@@ -253,8 +259,10 @@ fn check_repository(
         repo_root: &source_root,
         kept: &KeptHistory::default(),
     };
+    let partly_listed = !loaded.walk_notice().is_empty();
     Ok(head_of(repository, &placed.path)
-        .and_then(|head| check_map(loaded.documents(), &history, head.as_ref())))
+        .and_then(|head| check_map(loaded.documents(), &history, head.as_ref()))
+        .map(|check| (check, partly_listed)))
 }
 
 /// The commit the whole check reads from, `None` before the first one. `rev-parse` refuses alike

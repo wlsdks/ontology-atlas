@@ -145,6 +145,7 @@ fn a_check_writes_no_file_and_its_answer_holds_no_text_of_a_document() {
             "compared": 1,
             "notDated": 0,
             "hasCode": true,
+            "partlyListed": false,
             "findings": [
                 {
                     "conceptId": "capabilities/pay",
@@ -262,6 +263,7 @@ fn past_the_bound_the_count_is_true_and_the_rows_only_this_check_finds_come_firs
             has_code: true,
             findings,
         },
+        false,
         None,
     );
     assert_eq!(result.findings.len(), MAX_FINDINGS);
@@ -287,16 +289,47 @@ impl Gauge for Reading {
 fn a_scheduled_check_waits_two_minutes_and_for_a_computer_that_is_free() {
     let two_minutes = 120_000;
     let free = Reading(Some(Pressure::Normal), Some((3.9, 3.9)));
-    assert!(may_start(two_minutes, 0, Some(&free)));
-    assert!(!may_start(two_minutes - 1, 0, Some(&free)));
+    assert!(may_start(two_minutes, 0, Some(&free), false));
+    assert!(!may_start(two_minutes - 1, 0, Some(&free), false));
     for busy in [
         Reading(Some(Pressure::Warning), Some((0.1, 0.1))),
         Reading(Some(Pressure::Normal), Some((4.0, 0.1))),
         Reading(Some(Pressure::Normal), Some((0.1, 4.0))),
         Reading(Some(Pressure::Normal), None),
     ] {
-        assert!(!may_start(two_minutes, 0, Some(&busy)));
+        assert!(!may_start(two_minutes, 0, Some(&busy), false));
     }
-    assert!(may_start(two_minutes, 0, None), "a system without a gauge");
-    assert!(!may_start(two_minutes - 1, 0, None));
+    assert!(
+        may_start(two_minutes, 0, None, false),
+        "a system without a gauge"
+    );
+    assert!(!may_start(two_minutes - 1, 0, None, false));
+}
+
+#[test]
+fn an_overdue_check_starts_under_load_but_not_under_memory_pressure_nor_as_the_app_opens() {
+    let two_minutes = 120_000;
+    let loaded = Reading(Some(Pressure::Normal), Some((30.0, 30.0)));
+    assert!(!may_start(two_minutes, 0, Some(&loaded), false));
+    assert!(may_start(two_minutes, 0, Some(&loaded), true));
+    assert!(!may_start(two_minutes - 1, 0, Some(&loaded), true));
+    for pressure in [Pressure::Warning, Pressure::Critical] {
+        let short_of_memory = Reading(Some(pressure), Some((0.1, 0.1)));
+        assert!(!may_start(two_minutes, 0, Some(&short_of_memory), true));
+    }
+}
+
+#[test]
+fn a_folder_that_is_listed_only_in_part_says_so() {
+    let project = Project::with_findings("partly-listed");
+    assert!(!project.run().unwrap().partly_listed);
+    std::fs::create_dir_all(project.vault().join("dist")).unwrap();
+    project.write("map/dist/built.md", "---\nkind: capability\n---\nBuilt.\n");
+    let partly = project.run().unwrap();
+    assert_eq!(
+        (partly.outcome, partly.concepts),
+        (Outcome::Checked, 1),
+        "the note in the build output folder is not read"
+    );
+    assert!(partly.partly_listed);
 }

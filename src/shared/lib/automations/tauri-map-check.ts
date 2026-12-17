@@ -33,6 +33,8 @@ export interface MapCheckResult {
   notDated: number;
   /** Whether any concept cites code. */
   hasCode: boolean;
+  /** The folder holds notes the check was not given, so its counts are not of the whole folder. */
+  partlyListed: boolean;
   /** At most 5,000; `totalFindings` is the true number. */
   findings: MapCheckFinding[];
   totalFindings: number;
@@ -57,9 +59,12 @@ export async function stopMapCheck(runId: string): Promise<void> {
   await invoke<null>('stop_map_check', { runId });
 }
 
-/** Memory pressure normal, both load averages under half the cores, and Atlas open for 2 minutes. */
-export async function mapCheckMayStart(): Promise<boolean> {
+/**
+ * Memory pressure normal, both load averages under half the cores, and Atlas open for 2 minutes. An
+ * `overdue` check, due for 24 hours, no longer waits for the load.
+ */
+export async function mapCheckMayStart({ overdue }: { overdue: boolean }): Promise<boolean> {
   const invoke = getTauriInvoke();
   if (!invoke) return false;
-  return invoke<boolean>('map_check_may_start');
+  return invoke<boolean>('map_check_may_start', { overdue });
 }
