@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { checkedNothing, type ScheduledRun } from '../model/scheduled-run';
+import { checkedNothing, isMapCheckResult, type ScheduledRun } from '../model/scheduled-run';
 import type { MoruState } from './WorkRunMoru';
 import { displayPageName, type WorkRunMarks } from './use-work-run-copy';
 
@@ -48,7 +48,8 @@ export function useScheduledRunCopy(run: ScheduledRun, elapsed: string | null, m
     return {
       title: t('title', { name }),
       line: run.document ? marks.page(documentName(run.document)) : t(run.step),
-      figures: t.rich('figures', { checked: count, elapsed: elapsed ?? '', count: () => marks.count(count) }),
+      // An Ontology run counts no document before its agent reads one, and a map check never does.
+      figures: run.lane === 'ontology' && run.step === 'checking' && count === 0 ? elapsed : t.rich('figures', { checked: count, elapsed: elapsed ?? '', count: () => marks.count(count) }),
       tint,
       moru,
     };
@@ -56,6 +57,9 @@ export function useScheduledRunCopy(run: ScheduledRun, elapsed: string | null, m
   const result = run.result;
   if (!result) return { title: t('title', { name }), line: t('stopped'), figures: null, tint, moru };
   if (checkedNothing(result)) return { title: t('nothingTitle'), line: t('nothingBody', { name }), figures: null, tint, moru };
+  if (isMapCheckResult(run)) {
+    return { title: t('mapCheckTitle', { count: result.stale }), line: t('mapCheckBody', { name, checked: result.checked }), figures: null, tint, moru };
+  }
   switch (result.outcome) {
     case 'held':
       return { title: t('heldTitle'), line: t('heldBody', { name, count: result.checked }), figures: null, tint, moru };

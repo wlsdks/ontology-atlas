@@ -6,10 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../../messages/ko.json';
 import {
+  type MapCheckSchedule,
   type RoundLedger,
   type RoundPassEntry,
   type RoundRecord,
   type RoundStore,
+  createFinishedMapCheckFile,
+  createMapCheckStore,
   createMemoryRoundLedger,
   createMemoryRoundStore,
   createRoundStore,
@@ -18,7 +21,7 @@ import {
   roundFingerprint,
 } from '@/entities/library-round';
 import { workRuns } from '@/features/work-run';
-import { readMachineApprovals, recordApproval } from '@/shared/lib/connectors/machine-approvals';
+import { forgetMachineApprovals, readMachineApprovals, recordApproval } from '@/shared/lib/connectors/machine-approvals';
 
 import { useRoundsRunner } from './use-rounds-runner';
 
@@ -38,6 +41,11 @@ type Session = {
 const h = vi.hoisted(() => ({
   store: null as unknown,
   ledger: null as unknown,
+  mapCheckStore: null as unknown,
+  finishedCheck: null as unknown,
+  mayStart: vi.fn(async () => true),
+  check: vi.fn(),
+  stopCheck: vi.fn(async () => undefined),
   runtimes: [] as unknown[],
   session: null as unknown,
   options: null as null | Record<string, unknown>,
@@ -64,7 +72,10 @@ vi.mock('@/entities/library-round', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/library-round')>()),
   createVaultFileRoundStore: () => h.store,
   createVaultRoundLedger: () => h.ledger,
+  createVaultFileMapCheckStore: () => h.mapCheckStore,
+  openFinishedMapCheckFile: () => h.finishedCheck,
 }));
+vi.mock('@/shared/lib/automations/tauri-map-check', () => ({ mapCheckMayStart: h.mayStart, runMapCheck: h.check, stopMapCheck: h.stopCheck }));
 vi.mock('@/entities/docs-vault', () => ({
   buildLibraryModel: vi.fn(() => ({ sources: [], wikiPages: [], notCompiledCount: 0 })),
   isWikiPage: () => false,
@@ -111,7 +122,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint', () => 
   nativeVaultFileHashes: async () => new Map(),
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
-  getTauriVaultRootPath: () => '/vault',
+  getTauriVaultRootPath: (handle: { root?: string }) => handle.root ?? '/vault',
 }));
 
 const noWiki = { name: 'vault', getDirectoryHandle: async () => { throw Object.assign(new Error('missing'), { name: 'NotFoundError' }); } };
@@ -156,8 +167,22 @@ function wrapper({ children }: { children: ReactNode }) {
   );
 }
 
+/** One file of the folder, in memory. */
+function memoryFile(text: string | null = null) {
+  const file = {
+    text,
+    read: async () => file.text,
+    write: async (next: string) => {
+      file.text = next;
+    },
+  };
+  return file;
+}
+
 beforeEach(() => {
   h.ledger = createMemoryRoundLedger();
+  h.mapCheckStore = createMapCheckStore(memoryFile());
+  h.finishedCheck = createFinishedMapCheckFile(memoryFile());
   h.session = hangingSession();
   window.localStorage.clear();
 });
@@ -343,6 +368,23 @@ describe('the clock, the lock and the folder', () => {
   const onThisClock = (hours: number, minutes = 0) => new Date(2026, 8, 28, hours, minutes);
   const lines = () => parseRoundLedger((h.ledger as RoundLedger & { text(): string | null }).text());
   const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  /** Files answer in memory, so a few turns of the queue settle a run. */
+  const settle = async () => {
+    for (let turn = 0; turn < 4; turn += 1) await flush();
+  };
+
+  /** Puts another folder on screen, with its own files and one due document check. The files of the folder left stay with the caller. */
+  async function switchFolder(rerender: () => void) {
+    const due = at('new-folder-check', { kind: 'consistency', onStale: 'mark' });
+    recordApproval('round', '/other', due.id, roundFingerprint(due));
+    h.mapCheckStore = createMapCheckStore(memoryFile());
+    h.finishedCheck = createFinishedMapCheckFile(memoryFile());
+    h.ledger = createMemoryRoundLedger();
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [due] }));
+    h.vault = { ...h.vault, handle: { ...noWiki, root: '/other' } as never };
+    rerender();
+    await settle();
+  }
 
   function scriptedSession(requests: Record<string, unknown>[], decisions: Decision[]) {
     return {
@@ -380,6 +422,253 @@ describe('the clock, the lock and the folder', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  describe('the map check', () => {
+    const nightly = (overrides: Partial<MapCheckSchedule> = {}): MapCheckSchedule => ({
+      id: 'nightly', name: 'Check the map', kind: 'mapCheck', cadence: { daily: '03:00', weekdaysOnly: false }, enabled: true,
+      createdAt: '2026-09-20T00:00:00.000Z', nextDueAt: '2026-09-28T03:00:00.000Z', ...overrides,
+    });
+    const found = { conceptId: 'elements/memory', rule: 'namesGoneFile', path: 'src/old.ts', date: null, daysBehind: null };
+    const answer = (findings: unknown[]) => ({
+      outcome: 'checked', branch: 'main', concepts: 2, compared: 2, notDated: 0, leftOut: [], partlyListed: false, hasCode: true, findings, totalFindings: findings.length, wallMs: 5, cpuMs: 5,
+    });
+    let scheduleFile: ReturnType<typeof memoryFile>;
+
+    async function openFolder(schedule: MapCheckSchedule, rounds: RoundRecord[] = [], { allowed = true } = {}) {
+      scheduleFile = memoryFile(JSON.stringify({ v: 1, rounds: [schedule] }));
+      h.mapCheckStore = createMapCheckStore(scheduleFile);
+      h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds }));
+      if (allowed) recordApproval('round', '/vault', schedule.id, roundFingerprint(schedule));
+      rounds.forEach(allowHere);
+      const { result } = renderHook(() => useRoundsRunner(), { wrapper });
+      await flush();
+      await flush();
+      return result;
+    }
+    const checks = async () => (await (h.ledger as RoundLedger).read()).mapChecks;
+    const lastCard = () => [...workRuns.read().runs.values()].findLast((entry) => entry.kind === 'scheduled')!.run as { unseen: boolean; phase: string };
+
+    beforeEach(() => {
+      h.mayStart.mockReset().mockResolvedValue(true);
+      h.check.mockReset().mockResolvedValue(answer([found]));
+      h.stopCheck.mockClear();
+    });
+
+    it('waits on a busy computer without the turn, lets a due schedule run, and starts when there is room', async () => {
+      h.mayStart.mockResolvedValue(false);
+      const check = at('check', { kind: 'consistency', onStale: 'mark' });
+      const result = await openFolder(nightly(), [check]);
+      const roundsBefore = nightly().nextDueAt;
+      await advance(2_100);
+      expect(lines().map((line) => line.roundId)).toEqual(['check']);
+      expect(h.check).not.toHaveBeenCalled();
+      expect(result.current.running).toBeNull();
+      expect([...result.current.mapCheck.waiting]).toEqual(['nightly']);
+      expect(result.current.mapCheck.schedules[0]!.nextDueAt).toBe(roundsBefore);
+      h.mayStart.mockResolvedValue(true);
+      await advance(60_000);
+      expect(h.check).toHaveBeenCalledWith('/vault', expect.any(String));
+      expect(result.current.mapCheck.waiting.size).toBe(0);
+      expect(await checks()).toMatchObject([{ roundId: 'nightly', trigger: 'catch-up', end: 'checked' }]);
+      expect(result.current.mapCheck.schedules[0]!.nextDueAt > roundsBefore).toBe(true);
+      expect(result.current.mapCheck.finishedId).toBe((await checks())[0]!.id);
+      expect(store().text()).not.toContain('mapCheck');
+    });
+
+    it('starts at once on Run now while it waits, without asking about the computer', async () => {
+      h.mayStart.mockResolvedValue(false);
+      const result = await openFolder(nightly());
+      await advance(2_100);
+      const asked = h.mayStart.mock.calls.length;
+      act(() => result.current.runNow('nightly'));
+      await flush();
+      await flush();
+      expect(await checks()).toMatchObject([{ trigger: 'manual', end: 'checked' }]);
+      expect(h.mayStart).toHaveBeenCalledTimes(asked);
+    });
+
+    it('does not ask about the computer, nor run, for a check that arrived with the folder', async () => {
+      const result = await openFolder(nightly(), [], { allowed: false });
+      await advance(2_100);
+      act(() => result.current.runNow('nightly'));
+      await advance(60_000);
+      expect(h.mayStart).not.toHaveBeenCalled();
+      expect(h.check).not.toHaveBeenCalled();
+      expect([...result.current.notAllowedHere]).toEqual(['nightly']);
+    });
+
+    it('leaves the tile something to read only when a check finds something new', async () => {
+      const result = await openFolder(nightly({ nextDueAt: '2099-01-01T00:00:00.000Z' }));
+      act(() => result.current.runNow('nightly'));
+      await flush();
+      await flush();
+      expect(lastCard()).toMatchObject({ unseen: true, phase: 'ended' });
+      act(() => result.current.runNow('nightly'));
+      await flush();
+      await flush();
+      expect((await checks()).map((run) => run.counts?.newFindings)).toEqual([1, 0]);
+      expect(lastCard().unseen).toBe(false);
+      expect(await result.current.mapCheck.readFinished()).toMatchObject({ status: 'ok', check: { findings: [{ isNew: false }] } });
+    });
+
+    it('stops by the run it started when paused, gives the turn back and stays paused', async () => {
+      h.check.mockReturnValue(new Promise(() => {}));
+      const result = await openFolder(nightly({ nextDueAt: '2099-01-01T00:00:00.000Z' }));
+      act(() => result.current.runNow('nightly'));
+      await flush();
+      expect(result.current.running).toMatchObject({ roundId: 'nightly', phase: 'checking' });
+      await act(async () => {
+        await result.current.setEnabled('nightly', false);
+      });
+      await flush();
+      expect(h.stopCheck).toHaveBeenCalledWith(h.check.mock.calls[0]![1]);
+      expect(result.current.running).toBeNull();
+      expect(await checks()).toMatchObject([{ end: 'stopped', outcome: 'notChecked' }]);
+      expect(result.current.mapCheck.schedules[0]!.enabled).toBe(false);
+    });
+
+    it('is saved and allowed here in its own file, and an edit to another kind moves it out', async () => {
+      h.store = createMemoryRoundStore();
+      const result = await openFolder(nightly({ id: 'first' }));
+      const before = store().text();
+      const added = nightly({ nextDueAt: '2099-01-01T00:00:00.000Z' });
+      await act(async () => {
+        expect(await result.current.save(added)).toEqual({ ok: true, startedNow: false });
+      });
+      expect(store().text()).toBe(before);
+      expect(result.current.mapCheck.schedules.map((schedule) => schedule.id)).toEqual(['first', 'nightly']);
+      expect(result.current.notAllowedHere.size).toBe(0);
+      const review = at('nightly', { nextDueAt: '2099-01-01T00:00:00.000Z' });
+      await act(async () => {
+        expect(await result.current.update(review)).toBe(true);
+      });
+      expect(result.current.mapCheck.schedules.map((schedule) => schedule.id)).toEqual(['first']);
+      expect(result.current.rounds).toEqual([review]);
+      expect(result.current.notAllowedHere.size).toBe(0);
+      await act(async () => {
+        expect(await result.current.remove('first')).toBe(true);
+      });
+      expect(readMachineApprovals().allowed('round', '/vault', 'first')).toBeNull();
+      expect(JSON.parse(scheduleFile.text!).rounds).toEqual([]);
+    });
+
+    it('asks for a check a day overdue as one, and keeps it waiting when the computer still has no room', async () => {
+      h.mayStart.mockResolvedValue(false);
+      const result = await openFolder(nightly({ nextDueAt: '2026-09-27T09:00:00.000Z' }));
+      await advance(2_100);
+      expect(h.mayStart).toHaveBeenCalledWith({ overdue: true });
+      expect(h.check).not.toHaveBeenCalled();
+      expect([...result.current.mapCheck.waiting]).toEqual(['nightly']);
+    });
+
+    it('stops when its folder is left, stays due there, and leaves the next folder its own schedules and its turn', async () => {
+      let answerLate: (value: unknown) => void = () => {};
+      h.check.mockReturnValue(new Promise((resolve) => { answerLate = resolve; }));
+      scheduleFile = memoryFile(JSON.stringify({ v: 1, rounds: [nightly()] }));
+      h.mapCheckStore = createMapCheckStore(scheduleFile);
+      h.store = createMemoryRoundStore();
+      const leftLedger = h.ledger as RoundLedger;
+      const leftResult = memoryFile();
+      h.finishedCheck = createFinishedMapCheckFile(leftResult);
+      recordApproval('round', '/vault', 'nightly', roundFingerprint(nightly()));
+      const { result, rerender } = renderHook(() => useRoundsRunner(), { wrapper });
+      await settle();
+      act(() => result.current.runNow('nightly'));
+      await flush();
+      expect(result.current.running?.roundId).toBe('nightly');
+
+      await switchFolder(rerender);
+      expect(h.stopCheck).toHaveBeenCalledWith(h.check.mock.calls[0]![1]);
+      await act(async () => answerLate(answer([found])));
+      await settle();
+      expect(leftResult.text).toBeNull();
+      expect((await leftLedger.read()).mapChecks).toMatchObject([{ roundId: 'nightly', end: 'stopped', counts: null }]);
+      expect(JSON.parse(scheduleFile.text!).rounds[0]).toEqual(nightly());
+      expect(result.current.rounds.map((round) => round.id)).toEqual(['new-folder-check']);
+      expect(result.current.mapCheck).toMatchObject({ schedules: [], runs: [] });
+      await advance(2_100);
+      expect(ledgerLines().map((line) => [line.roundId, line.outcome])).toEqual([['new-folder-check', 'held']]);
+      expect(result.current.running).toBeNull();
+    });
+
+    it('records a check that finished as its folder was left, there and nowhere else', async () => {
+      const memory = h.ledger as RoundLedger;
+      let writeLine: () => void = () => {};
+      const writing = new Promise<void>((resolve) => { writeLine = resolve; });
+      h.ledger = { read: memory.read, append: async (line: never) => { await writing; await memory.append(line); } };
+      scheduleFile = memoryFile(JSON.stringify({ v: 1, rounds: [nightly()] }));
+      h.mapCheckStore = createMapCheckStore(scheduleFile);
+      h.store = createMemoryRoundStore();
+      recordApproval('round', '/vault', 'nightly', roundFingerprint(nightly()));
+      const { result, rerender } = renderHook(() => useRoundsRunner(), { wrapper });
+      await settle();
+      act(() => result.current.runNow('nightly'));
+      await settle();
+      await switchFolder(rerender);
+      await act(async () => writeLine());
+      await settle();
+      expect((await memory.read()).mapChecks).toMatchObject([{ end: 'checked' }]);
+      expect(JSON.parse(scheduleFile.text!).rounds[0].nextDueAt > nightly().nextDueAt).toBe(true);
+      expect(result.current.mapCheck).toMatchObject({ schedules: [], runs: [], finishedId: null });
+      expect(result.current.running).toBeNull();
+      expect(ledgerLines().map((line) => line.roundId)).toEqual(['new-folder-check']);
+    });
+
+    it('stops when the app takes the clock away', async () => {
+      h.check.mockReturnValue(new Promise(() => {}));
+      h.mapCheckStore = createMapCheckStore(memoryFile(JSON.stringify({ v: 1, rounds: [nightly()] })));
+      h.store = createMemoryRoundStore();
+      recordApproval('round', '/vault', 'nightly', roundFingerprint(nightly()));
+      const { result, unmount } = renderHook(() => useRoundsRunner(), { wrapper });
+      await settle();
+      act(() => result.current.runNow('nightly'));
+      await flush();
+      unmount();
+      await settle();
+      expect(h.stopCheck).toHaveBeenCalledWith(h.check.mock.calls[0]![1]);
+      expect(await checks()).toMatchObject([{ end: 'stopped' }]);
+    });
+
+    it('stops when its permission on this computer is taken back, and keeps nothing it found', async () => {
+      h.check.mockReturnValue(new Promise(() => {}));
+      const result = await openFolder(nightly({ nextDueAt: '2099-01-01T00:00:00.000Z' }));
+      act(() => result.current.runNow('nightly'));
+      await flush();
+      act(() => recordApproval('round', '/vault', 'another', 'another definition'));
+      await settle();
+      expect(result.current.running?.roundId).toBe('nightly');
+      act(() => forgetMachineApprovals());
+      await settle();
+      expect(h.stopCheck).toHaveBeenCalledWith(h.check.mock.calls[0]![1]);
+      expect(result.current.running).toBeNull();
+      expect(await checks()).toMatchObject([{ end: 'stopped', counts: null }]);
+      expect(await result.current.mapCheck.readFinished()).toEqual({ status: 'none' });
+    });
+
+    it('names the last check that compared something as the finished one', async () => {
+      const result = await openFolder(nightly({ nextDueAt: '2099-01-01T00:00:00.000Z' }));
+      act(() => result.current.runNow('nightly'));
+      await settle();
+      const finishedId = result.current.mapCheck.finishedId;
+      h.check.mockResolvedValue({ ...answer([]), compared: 0, notDated: 2 });
+      act(() => result.current.runNow('nightly'));
+      await settle();
+      expect((await checks()).map((run) => run.end)).toEqual(['checked', 'nothingCompared']);
+      expect(result.current.mapCheck.finishedId).toBe(finishedId);
+      expect(await result.current.mapCheck.readFinished()).toMatchObject({ status: 'ok', check: { id: finishedId } });
+    });
+
+    it('keeps the run and names the file when the ledger refuses its line', async () => {
+      const memory = h.ledger as RoundLedger;
+      h.ledger = { read: memory.read, append: async () => Promise.reject(new Error('locked')) };
+      const result = await openFolder(nightly());
+      await advance(2_100);
+      expect(result.current.mapCheck.unrecorded.get('nightly')).toMatchObject({
+        run: { end: 'checked' }, files: ['.ontology-atlas/rounds-ledger.jsonl'],
+      });
+      expect(result.current.mapCheck.finishedId).toBe(result.current.mapCheck.unrecorded.get('nightly')!.run.id);
+    });
   });
 
   it('keeps an overdue document round for the first tick after the folder is read', async () => {
@@ -456,7 +745,7 @@ describe('the clock, the lock and the folder', () => {
     h.ledger = {
       read: async () => {
         missing();
-        return parseRoundLedger(disk.ledger);
+        return { passes: parseRoundLedger(disk.ledger), mapChecks: [] };
       },
       append: async (entry: RoundPassEntry) => {
         missing();
@@ -517,7 +806,7 @@ describe('the clock, the lock and the folder', () => {
     const append = vi.fn(async () => {
       throw new Error('ledger locked by a sync client');
     });
-    h.ledger = { read: async () => [], append };
+    h.ledger = { read: async () => ({ passes: [], mapChecks: [] }), append };
     allowHere(check);
     const { result } = renderHook(() => useRoundsRunner(), { wrapper });
     await flush();
@@ -678,6 +967,52 @@ describe('the clock, the lock and the folder', () => {
     expect((h.session as Session).start).not.toHaveBeenCalled();
     expect(lines()[0]).toMatchObject({ roundId: 's', outcome: 'failed', note: 'stopped', agentTurns: 0 });
     h.files = {};
+  });
+
+  it('stops an agent turn when its folder is left: the line stays there, and the next folder runs its own', async () => {
+    const review = at('r');
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review] }));
+    h.runtimes = [READY_CLAUDE];
+    allowHere(review);
+    const leftStore = store();
+    const leftLedger = ledger();
+    const { result, rerender } = renderHook(() => useRoundsRunner(), { wrapper });
+    await settle();
+    await advance(2_100);
+    expect(result.current.running).toMatchObject({ roundId: 'r', phase: 'agent' });
+    await switchFolder(rerender);
+    expect((h.session as Session).stop).toHaveBeenCalled();
+    expect(parseRoundLedger(leftLedger.text()).map((line) => [line.roundId, line.note])).toEqual([['r', 'stopped']]);
+    expect((await leftStore.read()).state.rounds[0]).toEqual(review);
+    expect(result.current.rounds.map((round) => round.id)).toEqual(['new-folder-check']);
+    expect(result.current.ledger.filter((line) => line.roundId === 'r')).toEqual([]);
+    await advance(2_100);
+    expect(lines().map((line) => line.roundId)).toEqual(['new-folder-check']);
+    expect(result.current.running).toBeNull();
+  });
+
+  it('stops an agent turn when its permission on this computer is taken back, and allows it no further tool', async () => {
+    const review = at('r', { nextDueAt: '2099-01-01T00:00:00.000Z' });
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review] }));
+    h.runtimes = [READY_CLAUDE];
+    allowHere(review);
+    const { result } = renderHook(() => useRoundsRunner(), { wrapper });
+    await settle();
+    act(() => result.current.runNow('r'));
+    await settle();
+    const autoDecide = h.options!.autoDecide as (request: Record<string, unknown>) => Decision;
+    const read = { filePath: '/vault/capabilities/checkout.md', toolName: 'Read', toolKind: 'read', rawInput: {}, reviewKind: 'permission' };
+    expect(autoDecide(read)).toBe('read capabilities/checkout.md');
+    let afterwards: Decision = null;
+    act(() => {
+      forgetMachineApprovals({ folder: '/vault' });
+      afterwards = autoDecide(read);
+    });
+    expect(afterwards).toEqual({ reject: 'no-round' });
+    await settle();
+    expect((h.session as Session).stop).toHaveBeenCalled();
+    expect(result.current.running).toBeNull();
+    expect(lines().map((line) => [line.roundId, line.note])).toEqual([['r', 'stopped']]);
   });
 
   it('counts each document a service pass checks as it reads it, and its Stop leaves the schedule on', async () => {

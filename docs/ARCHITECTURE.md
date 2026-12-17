@@ -879,7 +879,9 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   receipt separate from its dismissible history surface.
 - **Rounds (2026-09-17).** `src/entities/library-round/` owns the round record, the
   local-time cadence math, the `.ontology-atlas/rounds.json` store and the
-  `rounds-ledger.jsonl` pass ledger (500-line cap). `src/features/library-rounds/`
+  `rounds-ledger.jsonl` pass ledger (500-line cap), and the map check's two files beside
+  them: `map-check-schedule.json`, apart so an older build never meets its kind, and
+  `map-check-result.json`, the last finished check. `src/features/library-rounds/`
   holds the pure judges: the standing scope (`round-scope.ts`, the decision's table as
   code), the service pass brief, the local consistency pass, and the tick planner.
   `src/views/library/lib/rounds/use-rounds-runner.ts` is the clock and the hands: one
@@ -892,7 +894,9 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   `src/app/automations-workspace/` composes it with the one `LibraryRoundsProvider` clock.
   Its Ontology lane registers `kind: "ontology"` read-only ACP review rounds: the runner may
   read `atlas-vault` and source evidence, records a bounded review summary, and refuses every
-  ontology/file write and `finalize_project_meaning`. Its Documents lane opens the existing
+  ontology/file write and `finalize_project_meaning`. The same lane registers
+  `kind: "mapCheck"`, which runs Rust's `run_map_check` with no agent; Changes › To recheck
+  (`src/views/change-briefing/`) lists what it found. Its Documents lane opens the existing
   Library round registration and draws the pass ledger (`src/widgets/round-ledger/`). The Automations destination opens on the
   Ontology lane (the map no longer repeats it as a toolbar chip, 2026-09-24); the retired
   `/library/?tab=rounds` address replaces itself with the Documents lane. No scheduler runs while no folder

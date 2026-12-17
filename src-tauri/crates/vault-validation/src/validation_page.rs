@@ -570,7 +570,7 @@ pub fn brief_validation<'a>(frame: &'a ValidationFrame, list: &ProblemList) -> B
         summary_freshness: SummaryFreshnessCount {
             checked: frame.summary_freshness.checked,
             summary_nodes: frame.summary_freshness.summary_nodes,
-            stale: frame.summary_freshness.stale.len(),
+            stale: frame.summary_freshness.behind(),
         },
         path_drift: PathDriftCounts {
             checked: frame.path_drift.checked,

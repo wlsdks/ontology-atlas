@@ -14,6 +14,7 @@ use crate::HardeningError;
 use crate::direct_read::{is_surely_a_repository, read_whole, records_a_repository};
 use crate::pre_read::{Environment, Place, pre_read, printed_path, read_up_to};
 use crate::program_keys::may_hold_one;
+use crate::text_files::{NamedTexts, refuse_unbounded};
 
 /// A file written this lately may be written again without its stamp moving: file systems keep
 /// times as coarse as two seconds.
@@ -262,6 +263,40 @@ impl RepositoryFiles {
         self.config_files().iter().all(names_sha1)
             && read_whole(&self.git_dir.join("index"), INDEX_LIMIT)
                 .is_some_and(|index| records_a_repository(&index) == Some(false))
+    }
+
+    /// See [`crate::text_files`]. Looked at before every run: none of these files is stamped.
+    pub(crate) fn refuse_unbounded_texts(
+        &self,
+        place: &Place,
+        environment: &Environment,
+        named: &NamedTexts,
+    ) -> Result<(), HardeningError> {
+        refuse_unbounded(&self.git_dir, &self.shared_dir(place, environment)?, named)
+    }
+
+    /// The folder `git` keeps what every working tree shares in, asked of `git` where this crate
+    /// cannot tell.
+    fn shared_dir(
+        &self,
+        place: &Place,
+        environment: &Environment,
+    ) -> Result<PathBuf, HardeningError> {
+        let asked = if self.explained {
+            None
+        } else {
+            rev_parse_path(place, environment, &["--git-common-dir"])?
+        };
+        Ok(asked.unwrap_or_else(|| self.common_dir.clone()))
+    }
+
+    /// The file that names the commits a shallow clone cuts the history at.
+    pub(crate) fn shallow_file(
+        &self,
+        place: &Place,
+        environment: &Environment,
+    ) -> Result<PathBuf, HardeningError> {
+        Ok(self.shared_dir(place, environment)?.join("shallow"))
     }
 
     pub(crate) fn may_be_kept(&self) -> bool {

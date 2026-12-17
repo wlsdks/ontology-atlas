@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { ChangeBriefingPage } from '@/views/change-briefing';
+import { useLibraryRounds } from '@/views/library';
 import { ScreenTitle } from '../../-site/ScreenTitle';
 import type { ScreenHead } from '../../-site/screen-metadata';
 
@@ -16,7 +17,7 @@ function ChangesRoute() {
   return (
     <>
       <ScreenTitle head={head} />
-      <ChangeBriefingPage />
+      <ChangeBriefingPage runner={useLibraryRounds()} />
     </>
   );
 }

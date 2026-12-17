@@ -1,4 +1,5 @@
-import { isNotFoundError, openVaultSidecar } from '@/shared/lib/vault-folder/vault-sidecar';
+import { type MapCheckLedgerLine, type MapCheckRun, parseMapCheckRun } from './map-check-run';
+import { type SidecarFile, openSharedSidecarFile, retryOnceIfChanged } from './sidecar-file';
 
 /**
  * `.ontology-atlas/rounds-ledger.jsonl`: one line per pass or gap, with no page text or tool
@@ -250,22 +251,27 @@ export function parseRoundLedger(text: string | null): RoundPassEntry[] {
   return entries;
 }
 
-export function appendToLedgerText(current: string, entry: RoundPassEntry, cap = ROUNDS_LEDGER_CAP): string {
+/** Oldest first. An older build skips a map check's line, whose outcome it does not know. */
+function parseMapCheckRuns(text: string | null): MapCheckRun[] {
+  return (text ?? '').split('\n').flatMap((line) => parseMapCheckRun(line) ?? []);
+}
+
+export function appendToLedgerText(current: string, entry: RoundPassEntry | MapCheckLedgerLine, cap = ROUNDS_LEDGER_CAP): string {
   const prior = current.split('\n').filter((line) => line.trim()).slice(-(cap - 1));
   return [...prior, JSON.stringify(entry)].join('\n') + '\n';
 }
 
+export interface RoundLedgerLines {
+  passes: RoundPassEntry[];
+  mapChecks: MapCheckRun[];
+}
+
 export interface RoundLedger {
-  read(): Promise<RoundPassEntry[]>;
-  append(entry: RoundPassEntry): Promise<void>;
+  read(): Promise<RoundLedgerLines>;
+  append(entry: RoundPassEntry | MapCheckLedgerLine): Promise<void>;
 }
 
-interface LedgerMedium {
-  read(): Promise<string | null>;
-  write(text: string): Promise<void>;
-}
-
-function createRoundLedger(medium: LedgerMedium): RoundLedger {
+function createRoundLedger(file: SidecarFile): RoundLedger {
   let tail: Promise<unknown> = Promise.resolve();
   const enqueue = <T,>(job: () => Promise<T>): Promise<T> => {
     const run = tail.then(job, job);
@@ -273,12 +279,18 @@ function createRoundLedger(medium: LedgerMedium): RoundLedger {
     return run;
   };
   return {
-    read: () => enqueue(async () => parseRoundLedger(await medium.read())),
-    append: (entry) =>
+    read: () =>
       enqueue(async () => {
-        const current = (await medium.read()) ?? '';
-        await medium.write(appendToLedgerText(current, entry));
+        const text = await file.read();
+        return { passes: parseRoundLedger(text), mapChecks: parseMapCheckRuns(text) };
       }),
+    append: (entry) =>
+      enqueue(() =>
+        retryOnceIfChanged(async () => {
+          const current = (await file.read()) ?? '';
+          await file.write(appendToLedgerText(current, entry));
+        }),
+      ),
   };
 }
 
@@ -294,24 +306,5 @@ export function createMemoryRoundLedger(seed: string | null = null): RoundLedger
 }
 
 export function createVaultRoundLedger(handle: FileSystemDirectoryHandle): RoundLedger {
-  const sidecar = (create: boolean) => openVaultSidecar(handle, { create });
-  return createRoundLedger({
-    read: async () => {
-      try {
-        const directory = await sidecar(false);
-        const file = await directory.getFileHandle(ROUNDS_LEDGER_FILE);
-        return await (await file.getFile()).text();
-      } catch (error) {
-        if (isNotFoundError(error)) return null;
-        throw error;
-      }
-    },
-    write: async (text) => {
-      const directory = await sidecar(true);
-      const file = await directory.getFileHandle(ROUNDS_LEDGER_FILE, { create: true });
-      const writable = await file.createWritable();
-      await writable.write(text);
-      await writable.close();
-    },
-  });
+  return createRoundLedger(openSharedSidecarFile(handle, ROUNDS_LEDGER_FILE));
 }

@@ -2,13 +2,13 @@ export { judgeRoundScope, scopeNoteEffect } from './model/round-scope';
 export type { ScopeRequest } from './model/round-scope';
 export { buildServiceRoundBrief } from './model/service-round-brief';
 export { buildOntologyRoundBrief } from './model/ontology-round-brief';
-export type { RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus } from './model/rounds-runner-value';
+export type { MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, SchedulesRunnerValue } from './model/rounds-runner-value';
 export { citedSourcePaths, runConsistencyPass } from './model/consistency-pass';
 export { passLedgerFacts } from './model/pass-ledger-facts';
 export { createLandings, createPassPages, pageIdentity, settlePassPages, undoneReasonKey } from './model/pass-pages';
 export { readOrMissing, scanPassFolders } from './model/pass-folder-scan';
 export type { PassPages } from './model/pass-pages';
-export { TICK_MS, afterPass, planTick, triggerFor } from './model/round-schedule';
+export { TICK_MS, afterPass, isLongOverdue, planTick, triggerFor } from './model/round-schedule';
 export { applyRecheckReply } from './model/recheck-apply';
 export type { TakenConcept } from './model/recheck-apply';
 export { buildRecheckBrief, recheckBriefHeader, recheckBriefSection } from './model/recheck-brief';
@@ -20,3 +20,8 @@ export {
   recheckBasis,
 } from './model/recheck-selection';
 export type { RecheckCandidate } from './model/recheck-selection';
+export { finishMapCheck, mapCheckCounts, newMapCheckIdentities } from './model/map-check-delta';
+export { selectMapCheckOutcome, selectMapCheckRow } from './model/map-check-row';
+export type { MapCheckFigures, MapCheckNotes, MapCheckOutcomeFacts, MapCheckRow } from './model/map-check-row';
+export type { AreaBehindRow, MapCheckRecheck, NamesGoneRow } from './model/map-check-recheck';
+export { useMapCheckRecheck } from './model/use-map-check-recheck';

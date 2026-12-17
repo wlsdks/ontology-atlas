@@ -1,4 +1,13 @@
-import type { RoundPassEntry, RoundPassOutcome, RoundRecord, RoundState } from '@/entities/library-round';
+import type {
+  MapCheckReading,
+  MapCheckRun,
+  MapCheckSchedule,
+  RoundPassEntry,
+  RoundPassOutcome,
+  RoundRecord,
+  RoundState,
+  ScheduleRecord,
+} from '@/entities/library-round';
 
 export interface RecheckUndoOutcome {
   outcome: 'undone' | 'nothing' | 'gone' | 'refused';
@@ -48,4 +57,31 @@ export interface RoundsRunnerValue {
    */
   undoRecheck(runId: string, paths?: readonly string[]): Promise<RecheckUndoOutcome | null>;
   refresh(): Promise<void>;
+}
+
+export interface MapCheckRunnerValue {
+  /** Of `map-check-schedule.json`, read apart from `rounds.json`: one broken file stops only its own schedules. */
+  storeStatus: RoundsStoreStatus;
+  schedules: readonly MapCheckSchedule[];
+  /** Every check in the ledger, oldest first, with counts and no findings. */
+  runs: readonly MapCheckRun[];
+  /** Schedules that are due and held back until this computer has room. */
+  waiting: ReadonlySet<string>;
+  /** By schedule id: the last run, when a file refused part of its record. */
+  unrecorded: ReadonlyMap<string, { run: MapCheckRun; files: readonly string[] }>;
+  /** The newest check that counts, which changes exactly when the result file does. */
+  finishedId: string | null;
+  /** Reads the last finished check and its findings from the folder; a new function for each folder. */
+  readFinished(): Promise<MapCheckReading>;
+}
+
+/**
+ * What the app-wide clock hands out. The actions that take an id work on a map check as on any other
+ * schedule, and `running`, `notAllowedHere` and `changedSinceAllowed` include its id.
+ */
+export interface SchedulesRunnerValue extends RoundsRunnerValue {
+  mapCheck: MapCheckRunnerValue;
+  save(schedule: ScheduleRecord): Promise<{ ok: boolean; startedNow: boolean }>;
+  /** A change of kind between a map check and another schedule moves it to the other file. */
+  update(schedule: ScheduleRecord): Promise<boolean>;
 }

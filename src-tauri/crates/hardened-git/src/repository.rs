@@ -5,7 +5,9 @@
 //! checked when it was built and goes after `--` or as one argument, never as an option.
 
 use std::ffi::OsString;
+use std::fmt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::repo_path::RepoPath;
@@ -109,11 +111,22 @@ pub struct RepositoryFacts {
     pub shallow: bool,
 }
 
+/// See [`Repository::stopping_when`].
+#[derive(Clone)]
+struct StopCheck(Arc<dyn Fn() -> bool + Send + Sync>);
+
+impl fmt::Debug for StopCheck {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("StopCheck")
+    }
+}
+
 /// A repository, read through the hardened runner.
 #[derive(Debug, Clone)]
 pub struct Repository {
     folder: PathBuf,
     environment: Option<Vec<(OsString, OsString)>>,
+    stop: Option<StopCheck>,
 }
 
 impl Repository {
@@ -122,7 +135,21 @@ impl Repository {
         Self {
             folder: folder.into(),
             environment: None,
+            stop: None,
         }
+    }
+
+    /// Ends every read once `stop` says yes: a running `git` is killed, no other is started, and
+    /// the read answers [`GitRunError::Stopped`]. `stop` is asked every few milliseconds.
+    #[must_use]
+    pub fn stopping_when(mut self, stop: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        self.stop = Some(StopCheck(Arc::new(stop)));
+        self
+    }
+
+    /// Whether [`Self::stopping_when`] says to stop, for a caller with work between its reads.
+    pub fn is_stopped(&self) -> bool {
+        self.stop.as_ref().is_some_and(|stop| (stop.0)())
     }
 
     /// Starts every run from this environment instead of the process's own, for a test that must
@@ -156,6 +183,13 @@ impl Repository {
         &self.folder
     }
 
+    /// The environment every run starts from, before the hardening.
+    pub(crate) fn starting_environment(&self) -> Vec<(OsString, OsString)> {
+        self.environment
+            .clone()
+            .unwrap_or_else(|| std::env::vars_os().collect())
+    }
+
     fn run(
         &self,
         args: &[String],
@@ -166,6 +200,8 @@ impl Repository {
         invocation.max_output = max_output;
         invocation.timeout = Some(timeout);
         invocation.environment = self.environment.clone();
+        let stop = || self.is_stopped();
+        invocation.stop = Some(&stop);
         Ok(run_git(invocation)?)
     }
 
@@ -217,6 +253,28 @@ impl Repository {
         let output = self.read(&["rev-parse", "--show-toplevel"])?;
         let text = output.stdout_text();
         Ok((output.success() && !text.trim().is_empty()).then(|| PathBuf::from(text.trim())))
+    }
+
+    /// [`Self::top_level`] for a caller that has to say why there is none: `git`'s refusal is the
+    /// error.
+    pub fn located_top_level(&self) -> Result<PathBuf, GitReadError> {
+        let output = self.succeeded_read(&["rev-parse", "--show-toplevel"])?;
+        Ok(PathBuf::from(output.stdout_text().trim()))
+    }
+
+    /// The checked-out branch as `HEAD` names it, `None` when detached. Read as a ref, because
+    /// `rev-parse --abbrev-ref` answers `heads/main` when a tag is also called `main`.
+    pub fn checked_out_branch(&self) -> Result<Option<String>, GitReadError> {
+        let output = self.read(&["symbolic-ref", "--quiet", "HEAD"])?;
+        if !output.success() {
+            return Ok(None);
+        }
+        Ok(output
+            .stdout_text()
+            .trim()
+            .strip_prefix("refs/heads/")
+            .filter(|name| !name.is_empty())
+            .map(str::to_string))
     }
 
     /// The top of the working tree and whether history is shallow, from one run, or `None` when
@@ -366,6 +424,8 @@ impl Repository {
         invocation.timeout = Some(READ_TIMEOUT);
         invocation.stdin = Some(input.as_bytes());
         invocation.environment = self.environment.clone();
+        let stop = || self.is_stopped();
+        invocation.stop = Some(&stop);
         let output = run_git(invocation)?;
         if !output.success() {
             return Err(GitReadError::Failed {
@@ -517,7 +577,7 @@ impl Repository {
     }
 
     /// The bytes of each blob through one `cat-file --batch`, in the order asked. `None` for a
-    /// missing object; a reply that does not parse ends the list early with `None`s, which a
+    /// missing object, which [`Self::holds`] tells from a file the commit does not have; a reply that does not parse ends the list early with `None`s, which a
     /// caller treats as unread.
     pub fn blobs(&self, blobs: &[BlobAt]) -> Result<Vec<Option<Vec<u8>>>, GitReadError> {
         if blobs.is_empty() {
@@ -528,6 +588,21 @@ impl Repository {
         Ok(parse_batch(&output, specs.len()))
     }
 
+    /// Whether the commit holds something at the path, asked of its folder lists and not of the
+    /// file, which a partial clone may not have.
+    pub fn holds(&self, blob: &BlobAt) -> Result<bool, GitReadError> {
+        let output = self.succeeded_read(&[
+            "ls-tree",
+            "--full-tree",
+            "--name-only",
+            "-z",
+            blob.commit.as_str(),
+            "--",
+            blob.path.as_str(),
+        ])?;
+        Ok(!output.stdout.is_empty())
+    }
+
     fn batch(&self, args: &[&str], specs: &[String]) -> Result<Vec<u8>, GitReadError> {
         let owned: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
         let input = format!("{}\n", specs.join("\n"));
@@ -536,6 +611,8 @@ impl Repository {
         invocation.timeout = Some(READ_TIMEOUT);
         invocation.stdin = Some(input.as_bytes());
         invocation.environment = self.environment.clone();
+        let stop = || self.is_stopped();
+        invocation.stop = Some(&stop);
         let output = run_git(invocation)?;
         if output.success() {
             Ok(output.stdout)

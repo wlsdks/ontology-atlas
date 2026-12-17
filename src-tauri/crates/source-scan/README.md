@@ -10,7 +10,7 @@ one thing it asks of the vault is a `VaultFacts` the caller builds.
 
 | File | Owns |
 |---|---|
-| `src/path_dating.rs` | When a cited path last changed: a file by its newest commit, a concept document by the first commit that left it with its present bytes |
+| `src/path_dating.rs` | When a cited path last changed: a file by its newest commit, a concept document by the first commit that left it with its present bytes; by name, or a crowded folder at once; the commit a shallow clone ends at dates nothing |
 | `src/folder_placement.rs` | Where a folder lies below its repository's top, from real paths, as the `/` path git is asked about |
 | `src/evidence_texts.rs` | A cited file at a commit and in the working tree, as text, under one read budget; hidden and credential names are never read |
 

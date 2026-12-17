@@ -9,7 +9,8 @@ use std::time::Duration;
 use super::classify::git_error_text;
 use super::repo::{find_repo_root, get_head_hash, vault_pathspec};
 use super::runner::{
-    run_git, run_git_read_lines_bounded, run_git_with_deadline, validate_vault_dir,
+    hardened_repository, run_git, run_git_read_lines_bounded, run_git_with_deadline,
+    validate_vault_dir,
 };
 use crate::code_reader::refusal::path_refusal;
 use crate::vault::scope::{normalize_relative_path, resolve_existing_inside};
@@ -92,7 +93,10 @@ struct CommitPlace {
 /// Read again right before every commit and undo, not only before the turn.
 fn commit_place(repo_root: &Path) -> CommitPlace {
     let head = get_head_hash(repo_root);
-    let branch = checked_out_branch(repo_root);
+    let branch = hardened_repository(repo_root)
+        .checked_out_branch()
+        .ok()
+        .flatten();
     let remote_default = remote_default_branch(repo_root);
     let hold = git_hold(repo_root, head.is_some(), branch.is_none())
         .map(|detail| RecheckHold {
@@ -112,20 +116,6 @@ fn commit_place(repo_root: &Path) -> CommitPlace {
         remote_default,
         hold,
     }
-}
-
-/// The checked-out branch as `HEAD` names it, `None` when detached. Read as a ref, because
-/// `rev-parse --abbrev-ref` answers `heads/main` when a tag is also called `main`.
-fn checked_out_branch(repo_root: &Path) -> Option<String> {
-    let out = run_git(repo_root, &["symbolic-ref", "--quiet", "HEAD"]).ok()?;
-    if !out.success {
-        return None;
-    }
-    out.stdout
-        .trim()
-        .strip_prefix("refs/heads/")
-        .filter(|name| !name.is_empty())
-        .map(str::to_string)
 }
 
 fn git_hold(repo_root: &Path, has_head: bool, detached: bool) -> Option<String> {

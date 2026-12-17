@@ -1,8 +1,8 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { CalendarClock, Pause, Play } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
-import type { RoundRecord } from '@/entities/library-round';
-import type { RoundsRunnerValue } from '@/features/library-rounds';
+import type { ScheduleRecord } from '@/entities/library-round';
+import { selectMapCheckRow, type MapCheckRow, type SchedulesRunnerValue } from '@/features/library-rounds';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -12,6 +12,8 @@ import { useOutcomeLabel, useRunLead, useUnrecordedText, WARNING_INK } from './A
 import { runsNewestFirst } from '../model/run-order';
 import { automationDate } from './automation-date';
 import { useCadenceLabel } from './use-cadence-label';
+import { MapCheckStatus } from './map-check/MapCheckStatus';
+import { useMapCheckSentences } from './map-check/use-map-check-sentences';
 import { AUTOMATION_CELL, AUTOMATION_ROW_GRID } from './automation-list-layout';
 
 const ROW_SELECTOR = '[data-schedule-row]';
@@ -38,8 +40,8 @@ function RowStrip({ children, testId }: { children: ReactNode; testId?: string }
 }
 
 export function AutomationScheduleRow({ round, runner, selected, tabbable, onSelect, onEdit, arrival }: {
-  round: RoundRecord;
-  runner: RoundsRunnerValue;
+  round: ScheduleRecord;
+  runner: SchedulesRunnerValue;
   selected: boolean;
   tabbable: boolean;
   onSelect: () => void;
@@ -53,9 +55,11 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
   const runLead = useRunLead();
   const outcomeLabel = useOutcomeLabel();
   const unrecordedText = useUnrecordedText();
+  const mapCheckSentences = useMapCheckSentences();
   const change = useScheduleChange();
   const [confirmRemove, setConfirmRemove] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
+  const mapCheck = round.kind === 'mapCheck' ? selectMapCheckRow(runner, round.id) : null;
   const recorded = runsNewestFirst(runner.ledger.filter((entry) => entry.roundId === round.id && !entry.recheck?.undoOf))[0];
   const unrecorded = runner.unrecorded.get(round.id);
   const lastIsUnrecorded = unrecorded !== undefined && (!recorded || Date.parse(unrecorded.endedAt) >= Date.parse(recorded.endedAt));
@@ -86,7 +90,7 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
           <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-body text-[color:var(--color-text-tertiary)]">
             <StateIcon size={ICON_SIZE.sm} aria-hidden className="flex-none" />
             <span className="truncate">
-              {running ? `${t('state.running')} · ${ledgerText(runner.running?.phase === 'agent' ? 'phaseAgent' : 'phaseChecking')}`
+              {running ? mapCheck ? t('state.running') : `${t('state.running')} · ${ledgerText(runner.running?.phase === 'agent' ? 'phaseAgent' : 'phaseChecking')}`
                 : onHere ? t('state.on') : round.enabled ? t('allowHere.state') : t('state.paused')}
             </span>
           </span>
@@ -94,11 +98,12 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
         <div role="gridcell" data-automation-col="cadence" className={AUTOMATION_CELL.cadence}>
           <span className="block truncate text-body text-[color:var(--color-text-secondary)]">{cadence}</span>
           <span className="mt-0.5 block truncate text-label text-[color:var(--color-text-tertiary)]">
-            {onHere ? t('nextRunAt', { time: automationDate(locale, round.nextDueAt) })
+            {mapCheck?.now === 'waiting' ? null : onHere ? t('nextRunAt', { time: automationDate(locale, round.nextDueAt) })
               : notHere ? (round.kind === 'recheck' ? null : t('allowHere.noNextRun')) : t('noNextRun')}
           </span>
         </div>
-        <div role="gridcell" data-automation-col="outcome" className={AUTOMATION_CELL.outcome}>
+        {mapCheck ? <MapCheckResultCell row={mapCheck} outcome={mapCheck.last && mapCheckSentences(mapCheck.last.outcome).outcome} />
+          : <div role="gridcell" data-automation-col="outcome" className={AUTOMATION_CELL.outcome}>
           <span className="block truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
             {last ? outcomeLabel(last.outcome) : t('outcome.none')}
           </span>
@@ -110,13 +115,14 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
             {last ? <time dateTime={last.endedAt}>{automationDate(locale, last.endedAt)}</time> : null}
             {lastIsUnrecorded ? <span className={WARNING_INK}> · {t('unrecorded.short')}</span> : null}
           </span>
-        </div>
+        </div>}
         <div role="gridcell" className={AUTOMATION_CELL.actions} onClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => event.stopPropagation()}>
           <AutomationScheduleActions ref={menuTrigger} round={round} runner={runner} change={change}
             notAllowedSentenceId={notHere ? allowSentenceId : null} onEdit={onEdit} onRemove={() => setConfirmRemove(true)} />
         </div>
       </div>
+      {mapCheck ? <RowStrip><MapCheckStatus row={mapCheck} /></RowStrip> : null}
       {notHere && round.kind === 'recheck' ? (
         <RowStrip testId="automation-recheck-off-here">
           {/* A folder cannot hand this Mac a schedule that commits, so there is no Allow here. */}
@@ -138,6 +144,22 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
           <p role="alert" className="text-body text-[color:var(--color-danger-text)]">{t('changeFailed')}</p>
         </RowStrip>
       ) : null}
+    </div>
+  );
+}
+
+/** The outcome's word and time alone: its sentence is under the row, where it is never cut. As tall as a result of three lines. */
+function MapCheckResultCell({ row, outcome }: { row: MapCheckRow; outcome: string | null }) {
+  const t = useTranslations('automations');
+  const locale = useLocale();
+  return (
+    <div role="gridcell" data-automation-col="outcome"
+      className={cn(AUTOMATION_CELL.outcome, 'flex min-h-[calc(2*var(--leading-body)+var(--leading-label)+0.25rem)] flex-col justify-center')}>
+      <span className="block truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{outcome ?? t('outcome.none')}</span>
+      <span className="mt-0.5 block min-h-[var(--leading-label)] truncate text-label text-[color:var(--color-text-tertiary)]">
+        {row.last ? <time dateTime={row.last.endedAt}>{automationDate(locale, row.last.endedAt)}</time> : null}
+        {row.unrecordedFiles.length > 0 ? <span className={WARNING_INK}> · {t('unrecorded.short')}</span> : null}
+      </span>
     </div>
   );
 }

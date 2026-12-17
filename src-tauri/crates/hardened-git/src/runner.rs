@@ -27,6 +27,9 @@ pub struct GitInvocation<'a> {
     pub max_output: usize,
     /// A run past this is killed and ends with [`GitRunError::TimedOut`]. `None` waits.
     pub timeout: Option<Duration>,
+    /// Asked before `git` starts and while it runs: once it says yes, the run is killed and ends
+    /// with [`GitRunError::Stopped`].
+    pub stop: Option<&'a dyn Fn() -> bool>,
     /// Bytes written to standard input; `None` closes it.
     pub stdin: Option<&'a [u8]>,
     /// The environment to start from. `None` is this process's own; callers that must not
@@ -43,6 +46,7 @@ impl<'a> GitInvocation<'a> {
             network: false,
             max_output: 4 * 1024 * 1024,
             timeout: None,
+            stop: None,
             stdin: None,
             environment: None,
         }
@@ -84,6 +88,9 @@ pub enum GitRunError {
     OutputTooLarge,
     #[error("git did not finish in time")]
     TimedOut,
+    /// The caller no longer wants the answer ([`GitInvocation::stop`]).
+    #[error("git was stopped")]
+    Stopped,
 }
 
 /// A Windows child must not open a console window.
@@ -149,6 +156,10 @@ pub fn hardened_command<S: AsRef<str>>(
 /// Runs [`hardened_command`] with bounded output on both streams, an optional timeout, and no
 /// terminal input.
 pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> {
+    let stopped = || invocation.stop.is_some_and(|stop| stop());
+    if stopped() {
+        return Err(GitRunError::Stopped);
+    }
     let mut command = hardened_command(
         invocation.cwd,
         invocation.args,
@@ -189,10 +200,17 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
             Ok(None) => {}
             Err(error) => return Err(GitRunError::Spawn(error)),
         }
-        if deadline.is_some_and(|moment| Instant::now() >= moment) {
+        let ended = if stopped() {
+            Some(GitRunError::Stopped)
+        } else {
+            deadline
+                .is_some_and(|moment| Instant::now() >= moment)
+                .then_some(GitRunError::TimedOut)
+        };
+        if let Some(ended) = ended {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(GitRunError::TimedOut);
+            return Err(ended);
         }
         std::thread::sleep(POLL_INTERVAL);
     };

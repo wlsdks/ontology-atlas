@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { roundPlaces, type RoundRecord } from '@/entities/library-round';
+import { roundPlaces, type ScheduleRecord } from '@/entities/library-round';
 import type { RoundsRunnerValue } from '@/features/library-rounds';
 import { Button } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 /** The line states every field of `roundFingerprint` a person can judge, so the press allows what it shows. */
 export function AutomationAllowHere({ round, runner, cadence, changed, sentenceId }: {
-  round: RoundRecord;
+  round: ScheduleRecord;
   runner: RoundsRunnerValue;
   cadence: string;
   changed: boolean;
@@ -20,7 +20,7 @@ export function AutomationAllowHere({ round, runner, cadence, changed, sentenceI
 
   const places = roundPlaces(round);
   const parts: string[] = [
-    round.kind === 'ontology' ? t('ontology.title') : kinds(round.kind === 'service' ? 'service' : 'consistency'),
+    round.kind === 'mapCheck' ? t('builder.block.checkMap.name') : round.kind === 'ontology' ? t('ontology.title') : kinds(round.kind === 'service' ? 'service' : 'consistency'),
     cadence,
   ];
   for (const place of places) {
