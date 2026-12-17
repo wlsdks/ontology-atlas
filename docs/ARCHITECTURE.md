@@ -295,6 +295,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
+| `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |
