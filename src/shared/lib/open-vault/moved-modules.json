@@ -6,7 +6,7 @@
     {"path":"src/widgets/ontology-map/flat-graph/separate.ts","slice":1,"verdict":"move","deleted":true},
     {"path":"src/widgets/ontology-map/model/layout/density-gate.ts","slice":1,"verdict":"stays","deleted":false,"reason":"Folds what the view draws from ?open=, a press on this screen."},
     {"path":"src/widgets/ontology-map/model/layout/relayout-home.ts","slice":1,"verdict":"stays","deleted":false,"reason":"Springs a drawn node home each frame; no rule reads it."},
-    {"path":"src/widgets/ontology-map/model/layout/separation.ts","slice":1,"verdict":"stays","deleted":false,"reason":"Keeps nodes apart on the frames a drag runs, where an invoke would resolve after the frame, and /sample drags with no Rust process."},
+    {"path":"src/widgets/ontology-map/model/layout/separation.ts","slice":1,"verdict":"stays","deleted":false,"reason":"Keeps nodes apart on the frames a drag runs, where an invoke would resolve after the frame."},
     {"path":"src/entities/knowledge-graph/lib/ontology-tree/filter-tree.ts","slice":2,"verdict":"stays","deleted":false,"reason":"Folds the drawn tree to the concepts Rust matched."},
     {"path":"src/entities/project/lib/match-projects.ts","slice":2,"verdict":"move","deleted":true},
     {"path":"src/features/library/lib/questions/desk-search.ts","slice":2,"verdict":"move","deleted":true},

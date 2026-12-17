@@ -157,8 +157,8 @@ there to one the starter writes.
 ## 5. The website's first open
 
 In a plain browser, `/` shows the gateway (`GatewayLandingPage`; see
-[`gateway.md`](gateway.md)), `/sample` draws the Storefront sample read-only, and any other
-address shows the app-only page. None of them opens, reads or remembers a folder. A browser
+[`gateway.md`](gateway.md)), and any other address shows the app-only page. None of them
+opens, reads or remembers a folder. A browser
 that kept a remembered folder from the old browser workbench has that database (`demo-kv`)
 deleted at its next visit; the folder on disk is not touched. The product introduction lives
 on `/download` ([`download.md`](download.md)).

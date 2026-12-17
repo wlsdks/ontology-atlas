@@ -9,7 +9,6 @@
   "trustLineHandheld": "無料・オープンソース（MIT） · 登録不要 · インストール不要",
   "trustLineLinux": "無料・オープンソース（MIT） · 登録不要 · チェックサムとアップデート鍵の署名あり、公証なし",
   "heroWindowsCta": "Windows x64ベータ",
-  "sampleCta": "サンプルマップを見る",
   "githubCta": "GitHubでソースを見る",
   "windowsUnsignedShort": "署名なし",
   "hero": {
@@ -24,8 +23,7 @@
     "moreFiles": "ほか{count}件",
     "features": "確認する機能{count}件",
     "caption": "オンラインストアのコードで作った例です。",
-    "mapAlt": "オンラインストアを描いたAtlasのマップ。このコミットでコードが変わった3つの機能に、琥珀色の輪が付いています。",
-    "openSample": "サンプルマップを開く"
+    "mapAlt": "オンラインストアを描いたAtlasのマップ。このコミットでコードが変わった3つの機能に、琥珀色の輪が付いています。"
   },
   "open": {
     "title": "印の付いた機能を開くと、変わったファイルがわかります。",
@@ -81,10 +79,10 @@
     "windowsSigningNote": "SignPath Foundationがこのプロジェクトに無料のコード署名を用意し、テスト用証明書での署名に成功しました。正式な証明書はまだ発行されていないため、このインストーラーは未署名のままです。詳しくは<policy>コード署名ポリシー</policy>をご覧ください。",
     "linuxAppImageNote": "AppImageはインストールせずに実行できます。libfuse2(Ubuntu 24.04ではlibfuse2t64)が必要で、メニュー項目は追加されません。WebKitGTKを同梱しているため、その部分はAtlasの新しいリリースでのみ更新されます。",
     "linuxUpdateNote": "新しいバージョンが出るとアプリが知らせます。AppImageは自分のファイルを置き換え、debとrpmではアプリがパッケージをダウンロードして、インストール用のコマンドを1行表示します。",
-    "notInRelease": "{tag}には{platform}用のファイルがありません。公開されるまでは、<sample>サンプルマップ</sample>を見るか、<guide>ソースコードからMCPサーバーを動かす</guide>ことができます。それにはGit、Node.js 24、pnpm、Rustが必要です。",
-    "handheld": "Atlasはコンピューターにインストールするアプリのため、この端末では動きません。ここでは<sample>サンプルマップ</sample>を見られます。下のファイルはコンピューターでダウンロードしてください。",
+    "notInRelease": "{tag}には{platform}用のファイルがありません。公開されるまでは、<guide>ソースコードからMCPサーバーを動かす</guide>ことができます。それにはGit、Node.js 24、pnpm、Rustが必要です。",
+    "handheld": "Atlasはコンピューターにインストールするアプリのため、この端末では動きません。下のファイルはコンピューターでダウンロードしてください。",
     "otherDevicesTitle": "その他のデバイス",
-    "otherDevices": "Intel Mac、スマートフォン、タブレット向けのアプリはありません。どの端末でもブラウザで<sample>サンプルマップ</sample>を見られ、Intel Macでは<guide>ソースコードからMCPサーバーを動かして</guide>コーディングエージェントを接続できます。それにはGit、Node.js 24、pnpm、Rustが必要です。",
+    "otherDevices": "Intel Mac、スマートフォン、タブレット向けのアプリはありません。Intel Macでは<guide>ソースコードからMCPサーバーを動かして</guide>コーディングエージェントを接続できます。それにはGit、Node.js 24、pnpm、Rustが必要です。",
     "copy": "コピー",
     "copied": "コピーしました",
     "copyFailed": "コピーできませんでした。コマンドを選択して手動でコピーしてください。",

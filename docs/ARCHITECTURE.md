@@ -64,7 +64,6 @@ area: architecture
 │ ├─ /project/fallback       project detail + editor     │
 │ ├─ /overview               website home: the landing   │
 │ ├─ /download               release files and checks    │
-│ ├─ /sample                 read-only sample map        │
 │ └─ /guide · /changelog     gateway reading (vault md)  │
 ├────────────────────────────────────────────────────────┤
 │ App layer                                               │
@@ -231,11 +230,7 @@ cluster and fitted scale. The previous map stays drawn while Rust works; a
 failed or timed-out arrangement keeps it and offers Arrange again. The drag
 relaxation stays in TypeScript, on graphology, until the other layouts move.
 Outside the app, the `site-data` program answers the same requests through the
-same entry point and measures title widths from the font the site ships: it
-writes `/sample`'s committed graph from `samples/storefront`
-(`pnpm sample:graph`) and its committed positions (`pnpm sample:layout`), so
-that page reads no vault and runs no layout code, and answers the faked app
-runtime and the unit tests
+same entry point for the faked app runtime and the unit tests
 (`node scripts/packaging/build-site-data.mjs` builds it; the installed app
 never runs it).
 
@@ -356,7 +351,6 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/project/fallback` | `_app` | yes | `src/app/routes/$locale/_app/project/fallback.tsx` |
 | `/project/new` | `_app` | yes | `src/app/routes/$locale/_app/project/new.tsx` |
 | `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
-| `/sample` | `_site` | no | `src/app/routes/$locale/_site/sample.tsx` |
 | `/today` | `_app` | yes | `src/app/routes/$locale/_app/today.tsx` |
 | `/topology` | `_app` | yes | `src/app/routes/$locale/_app/topology.tsx` |
 | `/unknowns` | `_app` | yes | `src/app/routes/$locale/_app/unknowns.tsx` |
@@ -585,9 +579,9 @@ public pages prerendered, and `src-tauri/target/desktop-frontend`
 (`frontendDist`) is the installed app's. The app folder leaves out what the
 website alone serves: the files in `scripts/lib/web/website-only-files.mjs`
 (the gateway's screenshots, Open Graph images, `llms*.txt`, the
-sitemap and `robots.txt`) and the code of the `/overview`, `/download` and
-`/sample` pages, since the app's router is built from
-`src/app/app-route-tree.gen.ts`, the route tree generated without those three
+sitemap and `robots.txt`) and the code of the `/overview` and `/download`
+pages, since the app's router is built from
+`src/app/app-route-tree.gen.ts`, the route tree generated without those two
 files (`vite.config.ts`). Tauri compiles that
 folder into the executable, and the updater ships the executable whole, so each
 of those megabytes was paid on every install and update. A path the folder
@@ -632,13 +626,14 @@ holds the two together. `pnpm dev` gets no meta, because refresh needs `eval`.
 place a person reads the map, judges it, and connects their AI agents. It is
 the only place a folder is opened. The website introduces Atlas and hands over
 the app. It serves the **gateway**
-(`/` and `/overview`), the download page, the guide, the changelog and `/sample`, a read-only map
-of a sample online store drawn by the app's map renderer from a file made at
-build time, so there is no server and nothing a visitor does is kept. The
+(`/` and `/overview`), the download page, the guide and the changelog, all
+prerendered, so there is no server and nothing a visitor does is kept. It draws
+no map of its own. The
 gateway stays because every visitor recorded so far arrived through the web.
 
 Any other address opened in a plain browser answers with one page, "Ontology
-Atlas runs in the installed app", with the download page and the sample map.
+Atlas runs in the installed app", with the download page and the way to run
+the MCP server from source.
 Each app route's HTML carries two faces, the workbench and that page. The boot
 script (`src/i18n/boot-script.ts`, inlined by `scripts/vite/atlas-index-html.ts`) runs first in the head
 and sets `data-shell="desktop"` on `<html>` when `window.isTauri` is true; CSS
@@ -736,8 +731,8 @@ app too, because it is literally the same bundle — the exceptions are font
 rendering, scrolling, and the window frame, which still have to be checked in
 the installed app. Second, desktop-only abilities are proved *only* in the
 installed app. Third, the website has its own test,
-`tests/e2e/web-surface-smoke.spec.ts` (the gateway, `/sample`, and the app-only
-page on every app route), which every whole run of `.github/workflows/e2e.yml`
+`tests/e2e/web-surface-smoke.spec.ts` (the gateway and the download page; the
+app-only page on every app route is `gateway/app-address-in-a-browser.spec.ts`), which every whole run of `.github/workflows/e2e.yml`
 runs on its own runner, and a planned dispatch runs on a deliberately wider
 condition than the rest of the suite — nobody watches the website by hand, so
 that test is its only guard.
@@ -1109,17 +1104,15 @@ filesystem (through the `confined-files` crate), not the WebView bridge. AI agen
 The first run offers only local create/open paths and the workbench rail stays
 hidden until a local manifest, or the first part of one, exists. No page of the
 website reads a folder or a manifest, so this state exists only in the app (and
-in a test browser that installs the faked app runtime). The one bundled map is
-`/sample`, a read-only page of the website (`src/views/sample-map`) that loads
-the graph `pnpm sample:graph` wrote from `samples/storefront`; the app's route
-tree has no `/sample`, like `/overview` and `/download`.
+in a test browser that installs the faked app runtime). The bundled
+`samples/storefront` opens only as the first run's example, inside the app.
 
 ## Routes
 
 ```
 /                          shows a different screen depending on who opens it. A plain browser
-                           is sent to /overview, the intro page, with "See a sample map" beside
-                           the download. Anyone in the installed
+                           is sent to /overview, the intro page, with the download.
+                           Anyone in the installed
                            app gets the map (or first run). The installed app must never offer
                            "download this app" to someone who is already running it, and the
                            shell chrome and the content always agree on which of the two
@@ -1259,10 +1252,6 @@ tree has no `/sample`, like `/overview` and `/download`.
                            and build record, and the commands to check a file on each system,
                            all from the generated release facts. Old /download#faq-style
                            section links forward to /overview. Website only
-/sample                    a read-only map of the Storefront sample, drawn by the app's map
-                           renderer from a file made at build time; no rail, no open-folder
-                           control, no edit, no agent panel. Website only: the app's bundle
-                           leaves it out
 /guide                     the project guide, several chapters rendering docs/guide/*.md vault
                            docs in English and docs-i18n/guide/<locale>/*.md in ko, ja, zh. Named `guide` and not `docs` because /docs is already the
                            vault workbench (2026-07-30 ledger). Order and slugs live once in
@@ -1277,7 +1266,7 @@ Two layout routes own that segment, and the URLs do not show which one a page ha
 because a pathless layout adds no segment. `src/app/routes/$locale/_app/route.tsx` is the
 workbench: the app shell, vault and agent providers, and the whole message
 catalog, which the shell's rail, settings and agent dock read. The gateway
-pages, `/overview`, `/download`, `/sample`, `/guide` and `/changelog`, live under
+pages, `/overview`, `/download`, `/guide` and `/changelog`, live under
 `src/app/routes/$locale/_site/` in the same viewport frame without
 the rail, and their provider receives only the message paths in
 `src/i18n/gateway-messages.ts`. The prerender serialises those messages into

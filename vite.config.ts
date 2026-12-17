@@ -22,11 +22,11 @@ const SITE_FOLDER = DEFAULT_SITE_FOLDER;
 const ROUTES = { target: 'react', routesDirectory: './src/app/routes', quoteStyle: 'single', semicolons: true } as const;
 
 /**
- * The route modules only the website serves. The installed app offers no download of itself and holds no
- * sample map, so its route tree (`src/app/app-route-tree.gen.ts`) is generated without them and its folder holds
+ * The route modules only the website serves. The installed app offers no download of itself, so its route
+ * tree (`src/app/app-route-tree.gen.ts`) is generated without them and its folder holds
  * none of their code. `/<language>/download/` there is an address no screen owns.
  */
-const WEBSITE_ONLY_ROUTES = '^(download|overview|sample)\\.tsx$';
+const WEBSITE_ONLY_ROUTES = '^(download|overview)\\.tsx$';
 
 const MESSAGE_FILE = /\/messages\/([a-z]{2})\/([A-Za-z]+)\.json$/;
 

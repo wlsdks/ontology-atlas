@@ -1,6 +1,6 @@
 /**
  * Server-side only: the message paths the gateway pages' client tree reads (`/download`, `/guide`,
- * `/changelog`, `/sample`, mounted by `src/app/routes/$locale/_site/route.tsx`).
+ * `/changelog`, mounted by `src/app/routes/$locale/_site/route.tsx`).
  *
  * The client provider serialises its `messages` into every statically exported page, so handing it
  * the whole catalog put all of the workbench's copy into each public page's HTML. A path is a
@@ -10,20 +10,7 @@
  * `gateway-messages.contract.test.ts` walks the import graph of those pages and fails when this list and the
  * namespaces their client modules ask for differ in either direction.
  */
-export const GATEWAY_MESSAGE_PATHS = [
-  'conceptReach',
-  'download',
-  'edgeTypes',
-  'footer',
-  'gatewayNav',
-  'kinds',
-  'locale',
-  'mapEntry',
-  'sampleMap',
-  'topology.canvas',
-  'topology.controls',
-  'topologyWidgets.keyboardWalk',
-] as const;
+export const GATEWAY_MESSAGE_PATHS = ['download', 'footer', 'gatewayNav', 'locale'] as const;
 
 type MessageTree = Record<string, unknown>;
 

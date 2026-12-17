@@ -9,7 +9,6 @@
   "trustLineHandheld": "무료 오픈소스(MIT) · 가입 없이 바로 · 설치 없음",
   "trustLineLinux": "무료 오픈소스(MIT) · 가입 없이 바로 · 체크섬과 업데이트 키 서명 제공, 공증은 없음",
   "heroWindowsCta": "Windows x64 베타",
-  "sampleCta": "예시 지도 보기",
   "githubCta": "GitHub에서 소스 보기",
   "windowsUnsignedShort": "미서명",
   "hero": {
@@ -24,8 +23,7 @@
     "moreFiles": "그 밖에 {count}개",
     "features": "확인할 기능 {count}개",
     "caption": "온라인 쇼핑몰 코드로 만든 예시예요.",
-    "mapAlt": "온라인 쇼핑몰을 그린 Atlas 지도예요. 이번 커밋으로 코드가 바뀐 환불 처리, 부분 취소, 쿠폰 사용에 주황색 테두리가 있어요.",
-    "openSample": "예시 지도 열기"
+    "mapAlt": "온라인 쇼핑몰을 그린 Atlas 지도예요. 이번 커밋으로 코드가 바뀐 환불 처리, 부분 취소, 쿠폰 사용에 주황색 테두리가 있어요."
   },
   "open": {
     "title": "표시된 기능을 누르면 바뀐 파일이 나와요.",
@@ -81,10 +79,10 @@
     "windowsSigningNote": "SignPath Foundation이 이 프로젝트에 무료 코드 서명을 마련해 줬고, 시험용 인증서로 서명하는 데 성공했어요. 정식 인증서는 아직 발급되지 않아서 이 설치 파일은 여전히 서명되지 않았어요. 자세한 내용은 <policy>코드 서명 정책</policy>에 있어요.",
     "linuxAppImageNote": "AppImage는 설치 없이 바로 실행돼요. libfuse2(Ubuntu 24.04에서는 libfuse2t64)가 있어야 하고, 앱 메뉴에 등록되지 않아요. WebKitGTK를 직접 담고 있어서, 이 부분은 Atlas 새 버전이 나올 때만 바뀌어요.",
     "linuxUpdateNote": "새 버전이 나오면 앱이 알려 줘요. AppImage는 자기 파일을 새 버전으로 바꾸고, .deb와 .rpm은 앱이 패키지를 받아 둔 뒤 설치 명령 한 줄을 보여 줘요.",
-    "notInRelease": "{tag}에는 {platform} 파일이 없어요. 파일이 나올 때까지는 <sample>예시 지도</sample>를 보거나 <guide>소스 코드에서 MCP 서버를 실행</guide>할 수 있어요. 이때 Git, Node.js 24, pnpm, Rust가 필요해요.",
-    "handheld": "Atlas는 컴퓨터에 설치하는 앱이라 이 기기에서는 실행되지 않아요. 여기서는 <sample>예시 지도</sample>를 볼 수 있고, 아래 파일은 컴퓨터에서 받으세요.",
+    "notInRelease": "{tag}에는 {platform} 파일이 없어요. 파일이 나올 때까지는 <guide>소스 코드에서 MCP 서버를 실행</guide>할 수 있어요. 이때 Git, Node.js 24, pnpm, Rust가 필요해요.",
+    "handheld": "Atlas는 컴퓨터에 설치하는 앱이라 이 기기에서는 실행되지 않아요. 아래 파일은 컴퓨터에서 받으세요.",
     "otherDevicesTitle": "그 밖의 기기",
-    "otherDevices": "Intel Mac, 휴대폰, 태블릿용 앱은 없어요. 어느 기기에서든 브라우저로 <sample>예시 지도</sample>를 볼 수 있고, Intel Mac에서는 <guide>소스 코드에서 MCP 서버를 실행</guide>해 코딩 에이전트를 연결할 수 있어요. 이때 Git, Node.js 24, pnpm, Rust가 필요해요.",
+    "otherDevices": "Intel Mac, 휴대폰, 태블릿용 앱은 없어요. Intel Mac에서는 <guide>소스 코드에서 MCP 서버를 실행</guide>해 코딩 에이전트를 연결할 수 있어요. 이때 Git, Node.js 24, pnpm, Rust가 필요해요.",
     "copy": "복사",
     "copied": "복사됨",
     "copyFailed": "복사하지 못했어요. 명령을 선택해 직접 복사하세요.",

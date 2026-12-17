@@ -18,13 +18,12 @@ export function llmsTxt(): string {
 - After a commit, the map marks the concepts whose files changed, so you know what to recheck.
 - A line on the map is a declared relationship, not proof of runtime impact; missing evidence shows as unknown.
 - Free and MIT licensed. No account and no backend run by Atlas; a coding agent you connect talks to its own provider.
-- Desktop app for macOS (Apple Silicon, notarized), Linux x64 and, as a beta, Windows x64. Elsewhere, a read-only sample map is on the website and the MCP server runs from the source code.
+- Desktop app for macOS (Apple Silicon, notarized), Linux x64 and, as a beta, Windows x64. Elsewhere, the MCP server runs from the source code.
 
 ## Start
 
 - [Overview](${SITE_URL}/en/overview/): what Atlas does
 - [Download](${SITE_URL}/en/download/): each file of the latest release, its SHA-256 and how to check it
-- [Sample map](${SITE_URL}/en/sample/): a read-only map of a sample online store
 - [Changelog](${SITE_URL}/en/changelog/)
 
 ## Guide

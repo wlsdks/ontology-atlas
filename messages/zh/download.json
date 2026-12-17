@@ -9,7 +9,6 @@
   "trustLineHandheld": "免费开源（MIT） · 无需注册 · 无需安装",
   "trustLineLinux": "免费开源（MIT） · 无需注册 · 提供校验和与更新密钥签名，未经公证",
   "heroWindowsCta": "Windows x64 测试版",
-  "sampleCta": "查看示例地图",
   "githubCta": "在 GitHub 上查看源码",
   "windowsUnsignedShort": "未签名",
   "hero": {
@@ -24,8 +23,7 @@
     "moreFiles": "另有 {count} 个",
     "features": "待检查的功能 {count} 个",
     "caption": "示例：一家网店的代码。",
-    "mapAlt": "用 Atlas 地图画出的网店。这次提交改动了代码的三个功能，都套上了琥珀色的圈。",
-    "openSample": "打开示例地图"
+    "mapAlt": "用 Atlas 地图画出的网店。这次提交改动了代码的三个功能，都套上了琥珀色的圈。"
   },
   "open": {
     "title": "点开标出的功能，就能看到哪个文件变了。",
@@ -81,10 +79,10 @@
     "windowsSigningNote": "SignPath Foundation 已为本项目设置免费代码签名，使用测试证书的签名已经通过。正式证书尚未签发，因此这个安装程序仍未签名。详见 <policy>《代码签名政策》</policy>。",
     "linuxAppImageNote": "AppImage 无需安装即可运行。它需要 libfuse2(Ubuntu 24.04 上为 libfuse2t64)，不会添加菜单项，并自带 WebKitGTK，这一部分只随 Atlas 的新版本更新。",
     "linuxUpdateNote": "有新版本时，应用会提示你。AppImage 会替换自身的文件；.deb 和 .rpm 则由应用下载安装包，并显示一条安装命令。",
-    "notInRelease": "{tag} 没有 {platform} 文件。在它发布之前，你可以 <sample>“查看示例地图”</sample>，或 <guide>“从源代码运行 MCP 服务器”</guide>，这需要 Git、Node.js 24、pnpm 和 Rust。",
-    "handheld": "Atlas 是安装在电脑上的应用，无法在这台设备上运行。在这里你可以 <sample>“查看示例地图”</sample>；下方的文件请在电脑上下载。",
+    "notInRelease": "{tag} 没有 {platform} 文件。在它发布之前，你可以 <guide>“从源代码运行 MCP 服务器”</guide>，这需要 Git、Node.js 24、pnpm 和 Rust。",
+    "handheld": "Atlas 是安装在电脑上的应用，无法在这台设备上运行。下方的文件请在电脑上下载。",
     "otherDevicesTitle": "其他设备",
-    "otherDevices": "没有适用于 Intel Mac、手机和平板的应用。这些设备都可以在浏览器中查看 <sample>“示例地图”</sample>；在 Intel Mac 上，还可以按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体，这需要 Git、Node.js 24、pnpm 和 Rust。",
+    "otherDevices": "没有适用于 Intel Mac、手机和平板的应用。在 Intel Mac 上，可以按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体，这需要 Git、Node.js 24、pnpm 和 Rust。",
     "copy": "复制",
     "copied": "已复制",
     "copyFailed": "无法复制。请选中命令后手动复制。",

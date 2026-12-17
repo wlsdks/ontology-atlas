@@ -25,7 +25,7 @@ const SITE_PAGES: readonly { page: SitePage; to: '/$locale/overview/' | '/$local
   { page: 'guide', to: '/$locale/guide/' },
 ];
 
-/** The page an address belongs to, from its first segment; the 404 and `/sample` belong to none. */
+/** The page an address belongs to, from its first segment; the 404 belongs to none. */
 function sitePageOf(path: string): SitePage | null {
   return SITE_PAGES.find(({ page }) => path === `/${page}` || path.startsWith(`/${page}/`))?.page ?? null;
 }

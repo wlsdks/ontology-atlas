@@ -1,7 +1,6 @@
 import { GATEWAY_MESSAGE_PATHS, messageNamespacesOf, pickMessagePaths } from '@/i18n/gateway-messages';
 import type { AppLocale } from '@/i18n/locales';
 import { loadChangelogDocument, type GatewayDocument } from '@/views/gateway-doc';
-import type { SampleCensus } from '@/views/sample-map';
 
 import type { MessageTree } from './screen-metadata';
 
@@ -12,8 +11,8 @@ export interface SourceDates {
 }
 
 /**
- * What only the build machine can answer about a public page: the words each page reads, the Git dates of
- * its source and the sample's size. The prerender answers from Node and records each answer; the page
+ * What only the build machine can answer about a public page: the words each page reads, and the Git dates of
+ * its source. The prerender answers from Node and records each answer; the page
  * carries the record, so its first browser render asks the same questions and gets the same answers. In
  * `pnpm dev` and the installed app no one recorded anything: dates are absent, the page fetches the namespace
  * files its paths reach into and the changelog arrives as its own file.
@@ -21,7 +20,6 @@ export interface SourceDates {
 export interface BuildFacts {
   siteMessages(locale: AppLocale): Promise<MessageTree>;
   sourceDates(sourcePath: string, publishedPath?: string): Promise<SourceDates>;
-  sampleCensus(locale: AppLocale): Promise<SampleCensus | undefined>;
   /** The changelog as the build bundled it: the recent sections, and how many older ones were folded away. */
   changelog(): Promise<GatewayDocument>;
 }
@@ -45,9 +43,6 @@ export function replayBuildFacts(recorded: RecordedFacts): BuildFacts {
     },
     async sourceDates(sourcePath, publishedPath = sourcePath) {
       return (recorded[factKey('sourceDates', sourcePath, publishedPath)] as SourceDates | undefined) ?? {};
-    },
-    async sampleCensus(locale) {
-      return recorded[factKey('sampleCensus', locale)] as SampleCensus | undefined;
     },
     async changelog() {
       // Where nothing was recorded (the installed app, `pnpm dev`) the composed changelog the prerender

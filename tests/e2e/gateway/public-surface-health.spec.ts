@@ -6,7 +6,7 @@ import { waitForAnimationsDone, waitForPageSettled } from "../settle";
 /**
  * Every assertion can turn red: horizontal overflow and console errors on each public route.
  * The same walk checks heading and landmark structure (one `h1`, a `main`, a skip link) and Hangul
- * purity on the English routes with no vault text; the example vault is legitimately Korean.
+ * purity on the English routes with no vault text.
  */
 
 /**
@@ -14,16 +14,16 @@ import { waitForAnimationsDone, waitForPageSettled } from "../settle";
  * workbench address is the app-only page in a browser, so its console must stay quiet too: a
  * hydration error there would mean the held workbench mounted after all.
  */
-const WORKBENCH_ROUTES = ["/en/topology/", "/en/sample/", "/en/download/", "/en/guide/"] as const;
+const WORKBENCH_ROUTES = ["/en/topology/", "/en/download/", "/en/guide/"] as const;
 
 const OVERFLOW_ROUTES = new Set<string>(WORKBENCH_ROUTES);
 
-const STRUCTURE_ROUTES = new Set<string>(["/en/sample/"]);
+const STRUCTURE_ROUTES = new Set<string>(["/en/download/"]);
 
 const VAULT_FREE_EN_ROUTES = new Set<string>(["/en/download/"]);
 
 /** The phone reference width is kept for the pages a shared link lands on. */
-const GATEWAY_ROUTES = ["/en/download/", "/en/sample/", "/en/topology/"] as const;
+const GATEWAY_ROUTES = ["/en/download/", "/en/topology/"] as const;
 
 const DESKTOP = { width: 1512, height: 950 };
 const PHONE = { width: 390, height: 844 };

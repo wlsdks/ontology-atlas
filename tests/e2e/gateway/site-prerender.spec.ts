@@ -15,7 +15,6 @@ const PUBLIC_PAGES = [
   { path: "/guide/", reads: "gateway-doc-body" },
   { path: "/guide/relations/", reads: "gateway-doc-body" },
   { path: "/changelog/", reads: "gateway-doc-body" },
-  { path: "/sample/", reads: "sample-map-size" },
   { path: "/overview/", reads: "download-gnb" },
   { path: "/download/", reads: "download-check" },
 ] as const;
@@ -42,7 +41,7 @@ test.describe("the prerendered website", () => {
           await page.goto(address);
           await expect(page.getByTestId(reads), address).toBeVisible();
           await expect(page.locator("main h1"), address).toHaveCount(1);
-          // The overview's own stage is canvas markup in the document; the map and the sample's map run in scripts.
+          // The overview's own stage is canvas markup in the document; the map runs in scripts.
           if (path !== "/overview/") await expect(page.locator("canvas"), address).toHaveCount(0);
         }
       }
@@ -143,12 +142,9 @@ test.describe("the prerendered website", () => {
   });
 
   test("changes the language as a page load, so the new page keeps what only its own document holds", async ({ page }) => {
-    // The sample's size and a chapter's dates are recorded into each document at build time; a move inside the
-    // router would render the new language's page without them.
-    for (const { path, keeps } of [
-      { path: "/sample/", keeps: "sample-map-size" },
-      { path: "/guide/relations/", keeps: "gateway-doc-updated" },
-    ]) {
+    // A chapter's dates are recorded into each document at build time; a move inside the router would
+    // render the new language's page without them.
+    for (const { path, keeps } of [{ path: "/guide/relations/", keeps: "gateway-doc-updated" }]) {
       await page.goto(`/en${path}`);
       await page.waitForLoadState("networkidle");
       await expect(page.getByTestId(keeps), `/en${path}`).toBeVisible();

@@ -2,6 +2,5 @@
   "title": "Ontology Atlas runs in the installed app",
   "body": "This address opens a screen of the app. Ontology Atlas reads and edits your Markdown folder only in the app installed on your computer.",
   "download": "Get the app",
-  "sample": "See a sample map",
-  "otherComputers": "{linux, select, shipped {The app runs on Apple Silicon Macs, on Linux x64 and, as a beta, on Windows x64. On an Intel Mac or a phone, <sample>see a sample map</sample>. An Intel Mac can also <guide>run the MCP server from the source code</guide> to connect a coding agent; that needs Git, Node.js 24, pnpm and Rust.} other {The app runs on Apple Silicon Macs and, as a beta, on Windows x64. On an Intel Mac, Linux or a phone, <sample>see a sample map</sample>. An Intel Mac or a Linux computer can also <guide>run the MCP server from the source code</guide> to connect a coding agent; that needs Git, Node.js 24, pnpm and Rust.}}"
+  "otherComputers": "{linux, select, shipped {The app runs on Apple Silicon Macs, on Linux x64 and, as a beta, on Windows x64. An Intel Mac can <guide>run the MCP server from the source code</guide> to connect a coding agent; that needs Git, Node.js 24, pnpm and Rust.} other {The app runs on Apple Silicon Macs and, as a beta, on Windows x64. An Intel Mac or a Linux computer can <guide>run the MCP server from the source code</guide> to connect a coding agent; that needs Git, Node.js 24, pnpm and Rust.}}"
 }

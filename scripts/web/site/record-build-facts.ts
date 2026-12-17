@@ -1,7 +1,7 @@
 import { loadWorkbenchMessages } from '@/i18n/workbench-catalog';
 import { messageNamespacesOf, pickMessagePaths } from '@/i18n/gateway-messages';
 import { firstCommitDateAsync, lastCommitDateAsync } from './source-dates';
-import { readGatewayDocument, readSampleCensus } from '@/views/build-time-readers';
+import { readGatewayDocument } from '@/views/build-time-readers';
 
 import {
   factKey,
@@ -11,7 +11,7 @@ import {
 } from '../../../src/app/routes/-site/build-facts';
 
 /**
- * Answers the questions only this machine can (Git dates, the sample's size, the words a page reads) and
+ * Answers the questions only this machine can (Git dates, the words a page reads) and
  * keeps each answer by its question, so the page it is written into can replay them in the browser.
  * One recorder per page: a page carries what it asked and nothing else.
  */
@@ -31,9 +31,6 @@ export function recordBuildFacts(): { facts: BuildFacts; recorded: RecordedFacts
         ...(modified ? { modified } : {}),
         ...(published ? { published } : {}),
       });
-    },
-    async sampleCensus(locale) {
-      return keep(factKey('sampleCensus', locale), await readSampleCensus(locale));
     },
     async changelog() {
       return keep(factKey('changelog'), readGatewayDocument('CHANGELOG'));

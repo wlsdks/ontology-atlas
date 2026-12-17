@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Download } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { Link } from '@/shared/ui/routing/link';
@@ -22,39 +21,14 @@ const TEST_IDS = {
     mac: 'gateway-hero-mac',
     windows: 'gateway-hero-windows',
     linux: 'gateway-hero-linux',
-    github: 'gateway-hero-github',
   },
   closing: {
     cta: 'gateway-closing-cta',
     mac: 'gateway-closing-mac',
     windows: 'gateway-closing-windows',
     linux: 'gateway-closing-linux',
-    github: 'gateway-closing-github',
   },
 } as const;
-
-/**
- * The sample map is the download page's second way in; a link to its page, which loads when it is
- * followed. Each caller writes the address beside its test id, where the map-destination contract
- * reads the pair.
- */
-function SampleLink({
-  to,
-  className,
-  children,
-  'data-testid': testId,
-}: {
-  to: '/$locale/sample/';
-  className: string;
-  children: ReactNode;
-  'data-testid': string;
-}) {
-  return (
-    <Link to={to} data-testid={testId} className={className}>
-      {children}
-    </Link>
-  );
-}
 
 const ACTIONS_STACK = 'max-sm:w-full max-sm:flex-col max-sm:items-stretch';
 
@@ -69,7 +43,7 @@ export interface DownloadChoiceProps {
 
 /**
  * Every system's file as a button in one row, the visitor's own filled: a button that is not seen
- * is not pressed. Without a file for this computer, the sample map leads and the source follows.
+ * is not pressed. Without a file for this computer, the source leads.
  */
 export function DownloadActions({
   scope,
@@ -143,16 +117,13 @@ export function DownloadActions({
     fileWins
       ? linuxPrimary ? [linuxLink, macLink, windowsLink] : windowsPrimary ? [windowsLink, macLink, linuxLink] : [macLink, windowsLink, linuxLink]
       : [
-          <SampleLink key="sample" to="/$locale/sample/" data-testid={id.cta} className={filled}>
-            {t('sampleCta')}
-          </SampleLink>,
           <a
             key="github"
             href={GITHUB_REPO_URL}
             target="_blank"
             rel="noreferrer noopener"
-            data-testid={id.github}
-            className={outlined}
+            data-testid={id.cta}
+            className={filled}
           >
             <GithubMark />
             {t('githubCta')}

@@ -43,8 +43,7 @@ works the map drawn before stays on screen, and only a fully placed picture
 replaces it. When an arrangement fails or runs out of time, the map keeps what it
 drew and a notice in the free map offers Arrange again; when the layout gave
 only its seeded placement and nothing was drawn yet, that placement is drawn
-under the notice.
-`/sample` draws positions the same layout wrote ahead of time. ForceAtlas2
+under the notice. ForceAtlas2
 places domains around the hub, each
 sized by the footprint its capabilities and elements need. A second pass places
 each domain's capabilities with partner domains as weak far anchors, so a

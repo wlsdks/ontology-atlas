@@ -86,7 +86,7 @@ const koDownloadCopy = JSON.parse(
 const alignedOverview = `<!doctype html>
 <main>
   <h2>${koDownloadCopy.steps.title}</h2>
-  <a href="/ko/sample/">${koDownloadCopy.sampleCta}</a>
+  <a href="https://github.com/wlsdks/ontology-atlas">${koDownloadCopy.githubCta}</a>
   <p>${koDownloadCopy.trustLine}</p>
   <h2>${koDownloadCopy.leaves.title}</h2>
   <table><tr><th>${koDownloadCopy.leaves.rows.map.what}</th><td>${koDownloadCopy.leaves.rows.map.where}</td></tr></table>
@@ -127,7 +127,7 @@ test("hosted download surface check accepts the published release branch", async
   await evaluateWith({
     "/ko/overview/": {
       body: alignedOverview.replace(
-        `<a href="/ko/sample/">${koDownloadCopy.sampleCta}</a>`,
+        `<a href="https://github.com/wlsdks/ontology-atlas">${koDownloadCopy.githubCta}</a>`,
         `<a href="https://github.com/wlsdks/ontology-atlas/releases/download/v1/ontology-atlas_1_aarch64.dmg">${koDownloadCopy.primaryCtaPublished}</a>`,
       ),
     },
@@ -180,13 +180,13 @@ test("hosted download surface check rejects a files page without the files title
 });
 
 // The overview must offer something to decide in any release state: a file if downloadable,
-// otherwise the browser map. A page with neither sends the visitor away empty-handed.
+// otherwise the source. A page with neither sends the visitor away empty-handed.
 test("hosted download surface check rejects an overview page with no release-state CTA", async () => {
   await assert.rejects(
     evaluateWith({
       "/ko/overview/": {
         // Delete the copy read from the messages: deleting a literal removes nothing once the copy changes.
-        body: alignedOverview.replace(`<a href="/ko/sample/">${koDownloadCopy.sampleCta}</a>`, '<a href="/ko/sample/"></a>'),
+        body: alignedOverview.replace(`<a href="https://github.com/wlsdks/ontology-atlas">${koDownloadCopy.githubCta}</a>`, '<a href="https://github.com/wlsdks/ontology-atlas"></a>'),
       },
     }),
     /\/ko\/overview\/ is missing every release-state CTA text/,
@@ -214,7 +214,7 @@ test("hosted download surface check rejects unstable latest-release URLs", async
     evaluateWith({
       "/ko/overview/": {
         body: alignedOverview.replace(
-          'href="/ko/sample/"',
+          'href="https://github.com/wlsdks/ontology-atlas"',
           'href="https://github.com/wlsdks/ontology-atlas/releases/latest"',
         ),
       },
