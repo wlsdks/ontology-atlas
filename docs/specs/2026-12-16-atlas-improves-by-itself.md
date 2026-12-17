@@ -120,17 +120,18 @@ It is still worth a release because "new since the last check" is what makes a 5
 
 1. When a person in a code folder opens Changes and no check has finished, To recheck shows `recheck.checkNone` with **Schedule the nightly check**. Pressing it opens Automations › Ontology on the chain *On a schedule → Check the map by fixed rules → Leave it for review*, every day at 03:00, with `builder.preview.checkMapReview`. New automation reaches the same chain.
 2. When they press **Allow and schedule**, Atlas saves the schedule and records its whole definition as allowed on this computer for this folder.
-3. When the time comes while Atlas is open, or at the first minute the Mac is awake after it, Atlas asks whether the computer is free: memory pressure normal, both load averages under half the cores, and Atlas open for 2 minutes. If not, the check does not start. It stays due, its row reads `mapCheck.waiting`, and other schedules, Run now and Undo go on. Once it has been due for 24 hours the load no longer holds it, but memory pressure and the first 2 minutes still do. Run now starts at once.
-4. When it starts, the row reads `mapCheck.working` and the check runs to its end. One measure stops it: 5 minutes of wall time (`mapCheck.overTime`). Stop works as for every pass.
-5. When Git does not answer, or the run is stopped or over time, nothing is kept: the row says so (`failed.git`, `stopped`, `overTime`) and the last finished check stays the one "new" is measured from.
-6. When the run ends, Atlas replaces the last finished check's file, appends one ledger line, and the row reads `mapCheck.summary`, `nothingNew` or `nothingFound` with **Open Changes**. `mapCheck.notDated` follows when some concepts could not be dated, `noCode` when no concept cites code, `otherBranch` when the last check ran on another branch. Outside a Git repository the row is `mapCheck.noGit` alone.
+3. When the time comes while Atlas is open, or at the first minute the Mac is awake after it, Atlas asks whether the computer is free: memory pressure normal, both load averages under half the cores, and Atlas open for 2 minutes. If not, the check does not start. It stays due, its row reads `mapCheck.waiting`, and other schedules, Run now and Undo go on. Once it has been due for 24 hours the load no longer holds it, but memory pressure above normal and the first 2 minutes after the app opens still do. Run now starts at once.
+4. When it starts, the row reads `mapCheck.working` and the check runs to its end. One measure stops it: 5 minutes of wall time (`mapCheck.overTime`). Stop works as for every pass. Pausing or removing the schedule, taking back its permission and leaving the folder stop it too; a run stopped by leaving its folder stays due there and starts when that folder is next open.
+5. When Git does not answer, when the run is stopped or over time, or when there are concepts and none could be compared, nothing is kept: the row says so (`failed.git`, `stopped`, `overTime`, `nothingCompared`) and the last finished check stays the one "new" is measured from.
+6. When the run ends, Atlas replaces the last finished check's file, appends one ledger line, and the row reads `mapCheck.summary`, `nothingNew` or `nothingFound` with **Open Changes**. `mapCheck.notDated` follows when some concepts could not be compared, `partlyListed` when a folder was not read, `noCode` when no concept cites code, `otherBranch` when the last check ran on another branch. Outside a Git repository the row is `mapCheck.noGit` alone.
 7. When the person opens Changes, To recheck reads the two new groups from the last finished check's file, under `recheck.checkFrom`. A finding new in that check carries *New since the last check*.
 8. When they press Pause, runs stop and the allowance stays. Remove forgets it; Settings › Privacy lists it and forgets it there too. The two groups stay as the last finished check left them.
 
 ### What is counted, kept and compared
 
-- **Compared.** A concept counts as compared only when its document and every file it cites were read and dated. The others are counted in `notDated`: no date in Git, a commit at which a shallow clone ends, an old text a partial clone does not have, a note that cannot be read, or a cited folder that changed after the document, since which of its files matter is not said. Such a concept keeps a finding that does not rest on what is missing. The walk is paged 512 paths at a time and every row is kept. Compared plus not dated equals the concepts with a kind the rules read and the notes that could not be read.
-- **Partly listed.** `partlyListed` says the folder holds notes the check was not given: past the walk's depth or number of files, or in a build output folder.
+- **Compared.** A concept counts as compared only when its document and every file it cites were read and dated. The others are counted in `notDated` and named in `leftOut`, at most 5,000 slugs: no date in Git, a commit at which a shallow clone ends, an old text a partial clone does not have, a note that cannot be read, or a cited folder that changed after the document, since which of its files matter is not said. Such a concept keeps a finding that does not rest on what is missing. The walk is paged 512 paths at a time and every row is kept. Compared plus not dated equals the concepts with a kind the rules read and the notes that could not be read.
+- **Partly listed.** `partlyListed` says a folder was not read that a person may have meant to be: too deep, past the walk's number of files, or refused by the system. A folder the walk skips on purpose (build output, dependencies, dot folders) does not set it.
+- **New.** A finding is new when the last finished check compared its concept and did not list it, or when its change is dated after that check. A finding of a concept in that check's `leftOut` without a later date is not called new. On the first check every finding is new. When nothing can be called new for this reason, or the last check cannot be read, the row is `newUnknown`.
 - **A finding's identity** is the concept's id, the rule and the path. The commit is not part of it, so a rebase or a new commit on the same file makes nothing new.
 - **The last finished check** is one file, `.ontology-atlas/map-check-result.json`, replaced whole by a rename: when it ran, the branch, the counts, and each finding's identity, date and, for a description, days behind. At most 5,000 findings; past that it keeps the counts, the first 5,000 and a flag, the row adds `mapCheck.tooMany`, and nothing is marked new.
 - **The ledger line** is written by the TypeScript runner, the ledger's one writer: the counts and the identities of at most 50 new findings. Rust returns the result and writes no file.
@@ -157,10 +158,10 @@ It is still worth a release because "new since the last check" is what makes a 5
 | Waiting to start | Out of scope — same reason | `mapCheck.waiting`; Run now starts it; every other schedule runs |
 | Working | Out of scope — same reason | Row *Running* with `mapCheck.working`; the existing Stop |
 | Nothing found | Out of scope — same reason | `mapCheck.nothingFound`, only when at least one rule compared at least one concept |
-| Nothing could be compared | Out of scope — same reason | `mapCheck.noGit`; never "nothing to recheck" |
+| Nothing could be compared | Out of scope — same reason | `mapCheck.noGit` outside Git, `nothingCompared` inside it; never "nothing to recheck"; the earlier result stands |
 | Done, something new | Out of scope — same reason | `mapCheck.summary` with **Open Changes**; the tile rings until read |
 | Done, nothing new | Out of scope — same reason | `mapCheck.nothingNew`; the tile does not ring |
-| Partial | Out of scope — same reason | the result row, then `mapCheck.notDated`, `noCode` or `tooMany`; To recheck adds `recheck.checkPartial` |
+| Partial | Out of scope — same reason | the result row, then `mapCheck.notDated`, `partlyListed`, `noCode` or `tooMany`; To recheck adds `recheck.checkPartial` or `checkPartlyListed` |
 | Stopped or over time | Out of scope — same reason | `mapCheck.stopped` or `overTime`; the earlier result stands |
 | Failed | Out of scope — same reason | `mapCheck.failed.folder`, `.git` or `.record`; **Run now**. To recheck: `recheck.checkFailed` |
 | Reading | Out of scope — same reason | To recheck: `recheck.checkReading` in place of the two groups |
@@ -178,7 +179,10 @@ Written into `automations.json` and `changeBriefing.json` under `messages/en/`, 
 | `automations.mapCheck.summary` | row | 84 concepts compared: 2 new things to recheck, 59 in all. |
 | `automations.mapCheck.nothingNew` | row | 84 concepts compared. Nothing new since the last check; 59 still to recheck. |
 | `automations.mapCheck.nothingFound` | row | 84 concepts compared. Nothing to recheck. |
-| `automations.mapCheck.notDated` | under the row | 3 concepts could not be dated, so they were not compared. |
+| `automations.mapCheck.notDated` | under the row | 3 concepts could not be compared. |
+| `automations.mapCheck.partlyListed` | under the row | Some folders were not read, so any concepts in them were not compared. |
+| `automations.mapCheck.nothingCompared` | row | None of the concepts could be compared, so this check does not count. |
+| `automations.mapCheck.newUnknown` | row | 84 concepts compared; this check found 59 to recheck. The last check could not be read or left something out, so Atlas cannot say which are new. |
 | `automations.mapCheck.noCode` | under the row | This folder is not connected to code, so Atlas compared only each area's description with its list of concepts. |
 | `automations.mapCheck.noGit` | row | This folder is not in a Git repository, so nothing could be compared. |
 | `automations.mapCheck.otherBranch` | under the row | The last check ran on {branch}, so “new” compares that branch with this one. |
@@ -198,12 +202,13 @@ Written into `automations.json` and `changeBriefing.json` under `messages/en/`, 
 | `changeBriefing.recheck.checkNone`, `.scheduleCheck` | To recheck, no finished check | No check has finished in this folder yet, so files that are gone and descriptions that fell behind are not listed here. / Schedule the nightly check |
 | `changeBriefing.recheck.checkReading` | To recheck | Reading the last check… |
 | `changeBriefing.recheck.checkFailed` | To recheck | The last check's result could not be read. Open Automations and press Run now. |
-| `changeBriefing.recheck.checkPartial` | To recheck | 3 concepts could not be dated in that check, so they are not compared here. |
+| `changeBriefing.recheck.checkPartial` | To recheck | 3 concepts could not be compared in that check. |
+| `changeBriefing.recheck.checkPartlyListed` | To recheck | Some folders were not read in that check, so any concepts in them were not compared. |
 
 ## Edge cases
 
-- **Zero concepts, or one:** `nothingFound` with that count, only inside a Git repository; otherwise `noGit`.
-- **12,000 concepts:** every one is compared or counted as not dated, within 5 minutes, or the run stops and keeps nothing.
+- **Zero concepts, or one:** `nothingFound` with that count, only inside a Git repository; otherwise `noGit`. One concept that could not be compared is `nothingCompared`.
+- **12,000 concepts:** every one is compared or counted as not compared, within 5 minutes, or the run stops and keeps nothing.
 - **First run:** every finding is new once; the second run is the first real delta.
 - **An older build of Atlas opens the folder:** it reads `rounds.json` as before, because the check lives in its own file. It never runs the check and does not show it. Its 500-line ledger keeps check lines it does not draw.
 - **Two Atlas apps on one folder:** each needs its own allowance. Either may run the check; the result file is replaced whole, so the later finish wins and the other's "new" is measured from it. Both append their own ledger line.
@@ -261,4 +266,4 @@ None. The lead decided on 2026-12-17 that step 1 looks and lists and that the fi
 
 - 2026-12-16: first draft.
 - 2026-12-17: after the independent review. The check counts only dated concepts and keeps every row; it waits to start under load instead of pausing; "moved" rows and the automatic fix left this step; the ledger keeps one writer and the last finished check lives in its own file; copy claims only what ran; To recheck reads the two groups from that file; the new rule's path handling and history window are stated; the schedule lives in its own file so an older build keeps running; Later moved to its own file.
-- 2026-12-17: after a second independent review. What a shallow or partial clone, an unreadable note or a cited folder cannot say is counted as not compared; a repository Git refuses is a failure, not "no Git"; an overdue check still waits for memory; quitting ends the check; a partly listed folder is named. The new rule reads brackets, quotes and link targets, and the trial on two unfamiliar repositories is recorded.
+- 2026-12-17: after a second independent review. What a shallow or partial clone, an unreadable note or a cited folder cannot say is counted as not compared; a repository Git refuses is a failure, not "no Git"; an overdue check still waits for memory and the app's first minutes; quitting ends the check; a folder that was not read is said. The concepts left out are named, so "new" is claimed only against a check that compared the concept; a check that compared nothing is kept as no check (`nothingCompared`); a run stopped by leaving its folder stays due there. The new rule reads brackets, quotes and link targets, and the trial on two unfamiliar repositories is recorded.
