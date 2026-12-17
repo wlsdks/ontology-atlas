@@ -5,12 +5,13 @@
  * the app. A write the bridge reports reads the folder again, as the watcher does. `leave()` unmounts
  * the page and `visit()` draws it again, which is what a route away and back does.
  */
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { expect } from 'vitest';
 
 import { LibraryWorkspace } from '@/app-providers/library-workspace';
+import { readVaultSidecarStatuses } from '@/entities/vault-session/model/local-vault/vault-sidecars';
 import { buildLocalManifestWithEntries } from '@/entities/docs-vault/lib/local-manifest/build-local-manifest';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { applyFirstRunSeen } from '@/shared/lib/preferences/first-run-seen';
@@ -62,8 +63,9 @@ Element.prototype.getBoundingClientRect = function getBoundingClientRect(this: E
 /** The folder as the app reads it: a manifest built through the app's own handle on the bridge. */
 async function readFolder(bridge: LibraryBridge): Promise<FixedVault> {
   const handle = createTauriVaultHandle(bridge.root);
-  const { build } = await buildLocalManifestWithEntries(handle);
+  const [{ build }, sidecars] = await Promise.all([buildLocalManifestWithEntries(handle), readVaultSidecarStatuses(handle)]);
   return {
+    ...sidecars,
     status: 'loaded',
     handle,
     manifest: build.manifest,
@@ -188,4 +190,49 @@ export async function settle() {
 /** Waits until `command` was sent `count` times. */
 export async function sentTimes(bridge: LibraryBridge, command: string, count: number) {
   await waitFor(() => expect(bridge.named(command)).toHaveLength(count));
+}
+
+/** The Library's agent conversation, opened from its door, ready for a question. */
+export async function openConversation() {
+  press(await screen.findByTestId('library-open-conversation'));
+  const chat = await screen.findByTestId('acp-chat-panel');
+  await waitFor(() => expect(chat).toHaveAttribute('data-acp-status', 'ready'));
+  return chat;
+}
+
+/** Sends `question` in the open conversation and waits for the agent to take it. */
+export async function ask(bridge: LibraryBridge, question: string) {
+  const chat = screen.getByTestId('acp-chat-panel');
+  const prompts = bridge.lines('session/prompt').length;
+  fireEvent.change(within(chat).getByRole('textbox'), { target: { value: question } });
+  press(screen.getByTestId('acp-chat-send'));
+  await waitFor(() => expect(bridge.lines('session/prompt')).toHaveLength(prompts + 1));
+  await waitFor(() => expect(chat).toHaveAttribute('data-acp-status', 'thinking'));
+}
+
+/** The files under `folder/` the folder holds now. */
+export function pathsUnder(bridge: LibraryBridge, folder: string) {
+  return [...bridge.files.keys()].filter((path) => path.startsWith(`${folder}/`));
+}
+
+/** Waits until the agent holds a request the page sent. */
+export async function prompted(bridge: LibraryBridge, count = 1) {
+  await waitFor(() => expect(bridge.lines('session/prompt').length).toBeGreaterThanOrEqual(count));
+  await waitFor(() => expect(bridge.agent.prompting).toBe(true));
+}
+
+/** Selects the text of `element` and releases the pointer over it, as a drag across it does. */
+export function selectText(element: HTMLElement) {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const selection = window.getSelection()!;
+  selection.removeAllRanges();
+  selection.addRange(range);
+  fireEvent.mouseUp(element);
+}
+
+/** Whether Tab can reach `element`: a focusable control outside every inert, hidden or aria-hidden part. */
+export function tabbable(element: HTMLElement) {
+  const focusable = element.matches('button:not([disabled]), a[href], input:not([disabled]), [tabindex]') && element.getAttribute('tabindex') !== '-1';
+  return focusable && element.closest('[inert], [hidden], [aria-hidden="true"]') === null;
 }

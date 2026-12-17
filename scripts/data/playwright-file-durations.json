@@ -248,25 +248,9 @@
       "seconds": 31.391,
       "tests": 6
     },
-    "library/answers/library-acp-provider-routes.spec.ts": {
-      "seconds": 8.911,
-      "tests": 3
-    },
-    "library/answers/library-answer-provenance.spec.ts": {
-      "seconds": 3.687,
-      "tests": 1
-    },
-    "library/answers/library-answer-refresh.spec.ts": {
-      "seconds": 56.078,
-      "tests": 10
-    },
     "library/answers/library-ask.spec.ts": {
       "seconds": 7.609,
       "tests": 2
-    },
-    "library/answers/library-conversation-answer.spec.ts": {
-      "seconds": 10.723,
-      "tests": 5
     },
     "library/answers/library-meaning-guide.spec.ts": {
       "seconds": 20.645,
