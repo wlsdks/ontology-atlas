@@ -341,7 +341,9 @@ test.describe("map layout morph", () => {
             expect(run.count).toBeGreaterThan(0);
             expect(run.plannedMs).toBeGreaterThanOrEqual(GLIDE_MIN_MS);
             expect(run.plannedMs).toBeLessThanOrEqual(GLIDE_MAX_MS + 1);
-            const travel = frames.filter((f) => f.phase === "travel" && f.remaining !== null && f.at !== null);
+            // The layout's answer turns the phase to travel between frames; a sample taken before the
+            // overlay's next step still carries the wait's step time, and the travel has drawn nothing for it.
+            const travel = frames.filter((f) => f.phase === "travel" && f.remaining !== null && f.at !== null && f.at >= run.travelStartMs);
             const travelMs = run.travelEndMs! - run.travelStartMs;
             expect(travelMs, `travel ${travelMs} ms against a plan of ${run.plannedMs} ms`).toBeGreaterThanOrEqual(run.plannedMs);
             expect(Math.max(0, ...travel.map((f) => f.at! - run.travelStartMs)), `travel still running past its plan of ${run.plannedMs} ms`).toBeLessThan(run.plannedMs);
