@@ -43,17 +43,23 @@ pub(crate) enum RequestKind {
     DocumentsFilter,
     SimilarTitle,
     Projects,
+    /// The documents palette ranked by names, summary, slug and tags.
+    Documents,
+    /// The documents palette ranked with the text of the documents the folder's index found.
+    DocumentBodies,
 }
 
 impl RequestKind {
     #[cfg(test)]
-    pub(crate) const ALL: [RequestKind; 6] = [
+    pub(crate) const ALL: [RequestKind; 8] = [
         RequestKind::Layout,
         RequestKind::Search,
         RequestKind::IndexFilter,
         RequestKind::DocumentsFilter,
         RequestKind::SimilarTitle,
         RequestKind::Projects,
+        RequestKind::Documents,
+        RequestKind::DocumentBodies,
     ];
 }
 

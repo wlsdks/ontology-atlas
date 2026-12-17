@@ -8,6 +8,10 @@ use ts_rs::{Config, TS};
 
 use super::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use super::search::{
+    DOCUMENT_BODIES_MAX, DocumentBodiesRequest, DocumentMark, DocumentRow, DocumentSnippet,
+    RankDocumentsReply, RankDocumentsRequest,
+};
+use super::search::{
     NameFilterList, NameFilterRequest, ProjectRow, ProjectSource, RankProjectsReply,
     RankProjectsRequest, SEARCH_LIMIT_MAX, SearchEvidence, SearchField, SearchReply, SearchRequest,
     SearchRow, SimilarTitleFound, SimilarTitleReply, SimilarTitleRequest,
@@ -73,6 +77,13 @@ fn generated_bindings() -> String {
         declaration::<ProjectSource>(&config),
         declaration::<ProjectRow>(&config),
         declaration::<RankProjectsReply>(&config),
+        declaration::<DocumentBodiesRequest>(&config),
+        declaration::<RankDocumentsRequest>(&config),
+        declaration::<DocumentMark>(&config),
+        declaration::<DocumentSnippet>(&config),
+        declaration::<DocumentRow>(&config),
+        declaration::<RankDocumentsReply>(&config),
+        format!("export const DOCUMENT_BODIES_MAX = {DOCUMENT_BODIES_MAX};\n"),
     ]
     .join("\n")
     .lines()

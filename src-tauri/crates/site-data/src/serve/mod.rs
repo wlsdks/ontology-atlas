@@ -34,11 +34,13 @@ use base64::Engine;
 use raw_source_text::{read_source_outline, read_source_passage, read_whole_source};
 use serde::{Deserialize, Serialize};
 
+use self::document_rank::{rank_documents, RankDocumentsRequest};
 use self::source_text::{answer_map_analysis_record, answer_read, answer_search, SentFile};
 use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
 };
 
+mod document_rank;
 mod source_text;
 
 /// The line is not JSON, names no command here, or lacks an argument.
@@ -86,6 +88,14 @@ enum Request {
     RankProjects {
         snapshot: u32,
         request: RankProjectsRequest,
+    },
+    #[serde(rename = "open_vault_rank_documents")]
+    RankDocuments {
+        snapshot: u32,
+        request: RankDocumentsRequest,
+        /// By position written as text: a tagged line reads no number as a key.
+        #[serde(default)]
+        files: std::collections::BTreeMap<String, String>,
     },
 }
 
@@ -135,6 +145,11 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots) -> serde_json::Result
         Ok(Request::RankProjects { snapshot, request }) => {
             answered(snapshots.rank_projects(snapshot, request))
         }
+        Ok(Request::RankDocuments {
+            snapshot,
+            request,
+            files,
+        }) => answered(rank_documents(snapshots, snapshot, request, &files)),
         Err(error) => malformed(&error),
     }
 }

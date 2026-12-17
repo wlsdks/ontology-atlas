@@ -136,6 +136,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'open_vault/search.rs', fn: 'open_vault_name_filter', because: 'matches every concept or document of the open folder' },
   { file: 'open_vault/search.rs', fn: 'open_vault_similar_title', because: 'compares the title with every concept of its kind' },
   { file: 'open_vault/search.rs', fn: 'open_vault_rank_projects', because: 'scores every project of the open folder' },
+  { file: 'open_vault/search/documents.rs', fn: 'open_vault_rank_documents', because: 'ranks every document of the open folder and reads up to 15 of their files' },
   { file: 'app_shell/app_log.rs', fn: 'reveal_app_log_dir', because: 'waits on the file manager, over D-Bus on Linux' },
 ];
 

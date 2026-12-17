@@ -24,7 +24,7 @@ export type RequestStamp = { openId: number, revision: number, request: number, 
  * filter, which can be on screen together, never cancel each other. Layouts carry their own input
  * and are numbered per window; the others per open.
  */
-export type RequestKind = "layout" | "search" | "index-filter" | "documents-filter" | "similar-title" | "projects";
+export type RequestKind = "layout" | "search" | "index-filter" | "documents-filter" | "similar-title" | "projects" | "documents" | "document-bodies";
 
 /**
  * Every way an open-folder command fails. A command rejects with the code alone, which the
@@ -215,3 +215,71 @@ export type RankProjectsReply = { stamp: RequestStamp, rows: Array<ProjectRow>,
  * Every match, not only the rows returned.
  */
 total: number, };
+
+/**
+ * The documents whose text the folder's index found for the query, read from the folder Rust
+ * holds a grant for, by their positions in the snapshot: a path from the page is never read.
+ */
+export type DocumentBodiesRequest = { rootPath: string,
+/**
+ * At most [`DOCUMENT_BODIES_MAX`] positions among the snapshot's documents.
+ */
+documents: Array<number>, };
+
+/**
+ * One keystroke of the documents palette.
+ */
+export type RankDocumentsRequest = { stamp: RequestStamp,
+/**
+ * At most [`NAME_QUERY_BYTES_MAX`] bytes; words are separated by white space and all must match.
+ */
+query: string,
+/**
+ * At most [`SEARCH_LIMIT_MAX`].
+ */
+limit: number,
+/**
+ * The documents the palette lists, one bit per snapshot document, lowest bit first, as
+ * base64; absent lists every one.
+ */
+kept?: string,
+/**
+ * Absent ranks by names, summary, slug and tags alone and is numbered as `documents`; present,
+ * it is numbered as `document-bodies`.
+ */
+bodies?: DocumentBodiesRequest, };
+
+/**
+ * UTF-16 offsets, as the screen slices its strings.
+ */
+export type DocumentMark = { start: number, end: number, };
+
+/**
+ * The line of a document's text around its first match, with the match marked in it.
+ */
+export type DocumentSnippet = { text: string, mark: DocumentMark, };
+
+export type DocumentRow = {
+/**
+ * The document's position in the snapshot.
+ */
+document: number,
+/**
+ * 100 at most for a title match, down to 1 for a word deep in a body.
+ */
+score: number,
+/**
+ * The first word in the title as written.
+ */
+title?: DocumentMark,
+/**
+ * The first word in the summary as the snapshot carries it.
+ */
+summary?: DocumentMark, body?: DocumentSnippet, };
+
+/**
+ * The best rows, best first; ties keep snapshot order. An empty query answers none.
+ */
+export type RankDocumentsReply = { stamp: RequestStamp, rows: Array<DocumentRow>, };
+
+export const DOCUMENT_BODIES_MAX = 15;

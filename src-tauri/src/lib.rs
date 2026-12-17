@@ -507,6 +507,7 @@ pub fn run() {
             open_vault::search::open_vault_name_filter,
             open_vault::search::open_vault_similar_title,
             open_vault::search::open_vault_rank_projects,
+            open_vault::search::documents::open_vault_rank_documents,
             app_shell::app_log::log_webview_error,
             secrets::secret_set,
             secrets::secret_status,

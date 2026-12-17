@@ -15,10 +15,12 @@ pub use snapshot::{
     SNAPSHOT_STRINGS_MAX, SnapshotMalformed, SnapshotMessage, decode_snapshot,
 };
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::Stopped;
 use crate::document_filter::{DocumentIndex, SearchDocument};
+use crate::document_rank::{DocumentBody, DocumentMatch};
 use crate::ontology_search::{OntologyIndex, SearchFilter, SearchNode, SearchPage};
 use crate::project_search::{ProjectIndex, ProjectPage};
 use crate::similar_title::{DEFAULT_MIN_SCORE, SimilarNodeMatch, closest_name_until};
@@ -132,6 +134,25 @@ impl PreparedSnapshot {
 
     pub fn project_count(&self) -> usize {
         self.projects.len()
+    }
+
+    /// Where the document at `position` lies in the folder, as the snapshot wrote it.
+    pub fn document_path(&self, position: usize) -> Option<&str> {
+        self.documents.file(position)
+    }
+
+    /// The documents palette's rows (`DocumentIndex::rank_until`): the best `limit` of the
+    /// documents `kept` lets through, with `bodies` the text of the few the caller read.
+    pub fn rank_documents(
+        &self,
+        query: &str,
+        limit: usize,
+        kept: impl Fn(usize) -> bool,
+        bodies: &BTreeMap<usize, DocumentBody>,
+        is_cancelled: impl FnMut() -> bool,
+    ) -> Result<Vec<DocumentMatch>, Stopped> {
+        self.documents
+            .rank_until(query, limit, kept, bodies, is_cancelled)
     }
 }
 

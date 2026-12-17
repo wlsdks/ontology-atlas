@@ -28,6 +28,8 @@ struct IndexedDocument {
     names: NodeNames,
     slug: String,
     path: String,
+    /// The path as written, which a caller reads the file by.
+    file: Box<str>,
     ranked: RankedFields,
 }
 
@@ -47,6 +49,7 @@ fn prepared(document: SearchDocument) -> Arc<IndexedDocument> {
         names: NodeNames::new(title, None, others.iter().map(String::as_str)),
         slug: normalize_for_match(&document.slug),
         path: normalize_for_match(&document.path),
+        file: document.path.into_boxed_str(),
     })
 }
 
@@ -71,6 +74,11 @@ impl DocumentIndex {
     /// Each document's title as written, trimmed; `None` for one without.
     pub(crate) fn titles(&self) -> impl Iterator<Item = Option<&str>> {
         self.documents.iter().map(|document| document.names.title())
+    }
+
+    /// The path of the document at `position`, as written.
+    pub(crate) fn file(&self, position: usize) -> Option<&str> {
+        self.documents.get(position).map(|document| &*document.file)
     }
 
     /// What the palette ranks of each document, in list order.
