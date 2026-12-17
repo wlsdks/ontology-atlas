@@ -157,3 +157,41 @@ fn a_reserve_right_after_a_finalize_survives_a_foreign_hold_on_the_log() {
         "every round had to actually meet the hold; absorbed per round: {absorbed:?}"
     );
 }
+
+/// A child spawned while a line is reserved holds a copy of the log's open file description until
+/// it execs, which under load outlasts any budget. `try_clone` is that copy: the finalized line
+/// must take its lock along, so the next reservation does not wait on the copy at all.
+#[cfg(unix)]
+#[test]
+fn a_copy_of_the_log_a_spawned_child_inherited_does_not_keep_it_locked() {
+    let vault = temp_vault("inherited-copy");
+    for close in [true, false] {
+        let reservation = reserve(&vault, verify_draft()).unwrap();
+        let inherited = reservation.file.try_clone().unwrap();
+        if close {
+            finalize(
+                reservation,
+                &AuditOutcome {
+                    outcome: "ok".into(),
+                    http_status: Some(200),
+                    response_chars: 0,
+                    duration_ms: 1,
+                },
+            )
+            .unwrap();
+        } else {
+            drop(reservation);
+        }
+        let next = reserve(&vault, verify_draft());
+        assert!(
+            next.is_ok(),
+            "after {}: {next:?}",
+            if close {
+                "a finalize"
+            } else {
+                "a dropped line"
+            }
+        );
+        drop(inherited);
+    }
+}

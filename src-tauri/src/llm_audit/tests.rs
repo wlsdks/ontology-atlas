@@ -4,6 +4,7 @@ mod lock_retry;
 use super::log_file::{AUDIT_FILE_C, SIDECAR_DIR_C};
 use super::*;
 use serde_json::Value;
+use std::fs;
 
 #[test]
 fn names_stay_in_step() {
