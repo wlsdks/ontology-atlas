@@ -25,6 +25,8 @@ const RESET_SHARE: usize = 8;
 const CHANGED_ROWS_ALWAYS_TOLD: usize = 2_000;
 /// Progress goes out once in this many notes: a read tells of every step it takes.
 const PROGRESS_NOTES: usize = 1_000;
+/// Rows turned into values and kept in one write, so a folder's values are never all in memory.
+const KEPT_TOGETHER: usize = 1_000;
 
 /// Sets a read aside: the window opened another folder, reloaded or closed.
 #[derive(Debug, Default)]
@@ -153,25 +155,37 @@ impl OpenFolder {
             },
         );
         match read {
-            Ok((folder, kept)) => {
-                let names = Names::of(&folder.rows);
+            Ok((folder, kept, last)) => {
+                // The names are prepared while the last rows are sent: both only read the folder.
+                let (names, ()) = rayon::join(
+                    || Names::of(&folder.rows),
+                    || {
+                        for part in parts_of(*last) {
+                            receiver.message(message(FolderEvent::Rows(part)));
+                        }
+                    },
+                );
                 receiver.names(revision, &names.prepared);
                 receiver.message(message(FolderEvent::Ready));
                 if let Some(store) = &store {
-                    // After ready, so a reopen's page is not kept waiting for what it keeps.
-                    let to_keep = kept.values_of(&folder.rows.notes);
+                    // After ready, so a reopen's page is not kept waiting for what it keeps; a
+                    // part at a time, so the values of a whole folder are never in memory at once.
+                    for notes in folder.rows.notes.chunks(KEPT_TOGETHER) {
+                        let to_keep = kept.values_of(notes);
+                        if !to_keep.is_empty() {
+                            store.keep(to_keep, None);
+                        }
+                    }
                     let notice = &folder.rows.notice;
-                    let retain = (!notice.walk_truncated).then(|| {
-                        folder
+                    if !notice.walk_truncated {
+                        let retain = folder
                             .rows
                             .notes
                             .iter()
                             .map(|row| row.path.to_string())
                             .chain(notice.unread_notes.iter().cloned())
-                            .collect()
-                    });
-                    if !to_keep.is_empty() || retain.is_some() {
-                        store.keep(to_keep, retain);
+                            .collect();
+                        store.keep(Vec::new(), Some(retain));
                     }
                 }
                 self.names = Some(names);

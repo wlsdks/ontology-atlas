@@ -58,6 +58,12 @@ impl Store {
 }
 
 impl RowStore for Store {
+    fn kept(&self) -> Vec<(String, Looked)> {
+        let paths: Vec<String> = self.kept.lock().unwrap().keys().cloned().collect();
+        let looked = self.look_up(&paths);
+        paths.into_iter().zip(looked).collect()
+    }
+
     fn look_up(&self, paths: &[String]) -> Vec<Looked> {
         *self.asked.lock().unwrap() += 1;
         let kept = self.kept.lock().unwrap();

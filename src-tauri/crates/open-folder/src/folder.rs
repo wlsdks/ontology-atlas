@@ -38,20 +38,28 @@ const ARRIVING_NOTES_MIN: usize = 400;
 const FIRST_ROWS_AFTER: Duration = Duration::from_millis(200);
 const NEXT_ROWS_AFTER: Duration = Duration::from_secs(1);
 
-/// Each note's kept row while its file is at the stamp it was read at. O(files) stamps, none when
-/// nothing is kept.
+/// Notes stamped together on one thread, so neighbours share their folder's open handle.
+const STAMPED_TOGETHER: usize = 256;
+
+/// Each note's kept row while its file is at the stamp it was read at. O(files) stamps, spread
+/// over the pool; none when nothing is kept.
 fn taken_rows(notes: &[NoteFile], kept: &KeptRows) -> Vec<Option<HeldNote>> {
     if kept.is_empty() {
         return vec![None; notes.len()];
     }
-    let files: Vec<ConfinedPath> = notes.iter().map(|note| note.file.clone()).collect();
-    ConfinedPath::stamps(&files)
-        .into_iter()
-        .zip(notes)
-        .map(|(stamp, note)| {
-            let stamp = stamp.ok().flatten()?;
-            let row = kept.row(&note.path, stamp)?;
-            Some(HeldNote { row, stamp })
+    notes
+        .par_chunks(STAMPED_TOGETHER)
+        .flat_map_iter(|notes| {
+            let files: Vec<ConfinedPath> = notes.iter().map(|note| note.file.clone()).collect();
+            ConfinedPath::stamps(&files)
+                .into_iter()
+                .zip(notes)
+                .map(|(stamp, note)| {
+                    let stamp = stamp.ok().flatten()?;
+                    let row = kept.row(&note.path, stamp)?;
+                    Some(HeldNote { row, stamp })
+                })
+                .collect::<Vec<_>>()
         })
         .collect()
 }
@@ -80,8 +88,8 @@ pub(crate) struct Folder {
 }
 
 impl Folder {
-    /// Lists and reads the folder, handing on the rows as they arrive; after the last of them the
-    /// caller holds every row. A note whose file is still the version `store` kept a row of is
+    /// Lists and reads the folder, handing on the rows as they arrive, and answers with the last
+    /// of them, after which the caller holds every row. A note whose file is still the version `store` kept a row of is
     /// not read again; what the store answered comes back with the folder, to keep the rows read
     /// there. O(files + bytes of the notes read), and one assembly of every list for each time
     /// rows are handed on.
@@ -90,19 +98,25 @@ impl Folder {
         store: Option<&dyn RowStore>,
         is_cancelled: &(dyn Fn() -> bool + Sync),
         tell: &mut (dyn FnMut(Reading) + Send),
-    ) -> Result<(Self, KeptRows), FolderError> {
+    ) -> Result<(Self, KeptRows, Box<RowChanges>), FolderError> {
         let started = Instant::now();
-        let mut listing = list(&root).map_err(|_| FolderError::Failed(failure_of(&root)))?;
+        // The store's rows are read and parsed while the folder is listed: neither needs the other.
+        let (listing, kept) = rayon::join(
+            || list(&root),
+            || store.map(KeptRows::of_store).unwrap_or_default(),
+        );
+        let mut listing = listing.map_err(|_| FolderError::Failed(failure_of(&root)))?;
         listing.notes.sort_by_key(|note| read_tier(&note.path));
         let total = listing.notes.len();
         let (sources, images) = (Arc::new(listing.sources), Arc::new(listing.images));
         let notice = Arc::new(listing.notice.clone());
         tell(Reading::Progress { read: 0, total });
 
-        let kept = store.map_or_else(KeptRows::default, |store| {
+        let mut kept = kept;
+        if let Some(store) = store {
             let paths: Vec<Arc<str>> = listing.notes.iter().map(|note| note.path.clone()).collect();
-            KeptRows::look_up(store, &paths)
-        });
+            kept.complete(store, &paths);
+        }
         let taken = taken_rows(&listing.notes, &kept);
         let unread_notes: Vec<NoteFile> = listing
             .notes
@@ -181,8 +195,8 @@ impl Folder {
                 Scope::Whole,
             ),
         };
-        tell(Reading::Rows(Box::new(folder.rows.changes_from(&sent))));
-        Ok((folder, kept))
+        let last = Box::new(folder.rows.changes_from(&sent));
+        Ok((folder, kept, last))
     }
 
     /// Reads what `batch` names and moves to the next revision. `None` when every file is the

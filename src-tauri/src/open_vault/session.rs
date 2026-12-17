@@ -482,6 +482,13 @@ enum Opened {
     Sent(SentFolder),
 }
 
+fn looked(found: Found) -> Looked {
+    match found {
+        Found::Hit(value) => Looked::Hit(value),
+        Found::Miss(token) => Looked::Miss(token),
+    }
+}
+
 /// The folder's rows in the app's derived index, under the open-folder producer's namespace. The
 /// store hands a row back only while its file is the version the row was made from, and keeps
 /// nothing after a Delete or a switch-off it learns of.
@@ -490,15 +497,19 @@ struct IndexRows {
 }
 
 impl RowStore for IndexRows {
+    fn kept(&self) -> Vec<(String, Looked)> {
+        match vault_index::rows::lookup_namespace(&self.root, ROWS_NAMESPACE) {
+            Ok(kept) => kept
+                .into_iter()
+                .map(|(path, found)| (path, looked(found)))
+                .collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
     fn look_up(&self, paths: &[String]) -> Vec<Looked> {
         match vault_index::rows::lookup(&self.root, ROWS_NAMESPACE, paths) {
-            Ok((found, _)) => found
-                .into_iter()
-                .map(|found| match found {
-                    Found::Hit(value) => Looked::Hit(value),
-                    Found::Miss(token) => Looked::Miss(token),
-                })
-                .collect(),
+            Ok((found, _)) => found.into_iter().map(looked).collect(),
             Err(_) => Vec::new(),
         }
     }
