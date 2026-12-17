@@ -1,5 +1,5 @@
 /**
- * The meaning-transition record as `src-tauri/src/meaning_transition_archive/record/rules.rs`
+ * The meaning-transition record as `src-tauri/crates/meaning-transition-record/src/rules.rs`
  * prepares, verifies and reads it (`atlas-meaning-transition/v2`). Written by hand: the record
  * crosses as JSON text in its own key order, which a generated type cannot describe.
  */
