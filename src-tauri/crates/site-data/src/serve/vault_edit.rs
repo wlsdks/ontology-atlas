@@ -21,10 +21,10 @@ use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
 use serde::{Deserialize, Serialize};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
 use vault_edit::{
-    check_node_identity, editor_check_identity, editor_check_patch, editor_edit_frontmatter,
-    editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug,
-    editor_plan_redirect, editor_replace_body, editor_slug, EditorNewNode, KeyChange, NodeFields,
-    Setting,
+    check_node_identity, editor_alongside, editor_check_identity, editor_check_patch,
+    editor_edit_frontmatter, editor_identity_error, editor_kind_change, editor_moved_self,
+    editor_new_node, editor_new_slug, editor_plan_redirect, editor_replace_body, editor_slug,
+    EditorAlongside, EditorNewNode, EditorRelation, KeyChange, NodeFields, Setting,
 };
 
 /// The files of a line could not be laid out to be read.
@@ -243,6 +243,47 @@ fn moved_referrers(
         }));
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct RelationSide {
+    relation: String,
+    target: String,
+    target_kind: Option<String>,
+}
+
+/// A relation written with the keys: `to` replacing `from`, or `from` alone removed.
+#[derive(Debug, Default, Deserialize)]
+pub(super) struct RelationRequest {
+    from: Option<RelationSide>,
+    to: Option<RelationSide>,
+    why: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(super) struct HeadingRename {
+    previous: String,
+    next: String,
+}
+
+fn alongside<'a>(
+    relation: Option<&'a RelationRequest>,
+    heading: Option<&'a HeadingRename>,
+) -> EditorAlongside<'a> {
+    let side = |side: &'a RelationSide| EditorRelation {
+        relation: &side.relation,
+        target: &side.target,
+        target_kind: side.target_kind.as_deref(),
+    };
+    EditorAlongside {
+        relation_from: relation.and_then(|request| request.from.as_ref()).map(side),
+        relation_to: relation.and_then(|request| request.to.as_ref()).map(side),
+        why: relation
+            .and_then(|request| request.why.as_deref())
+            .unwrap_or(""),
+        heading: heading.map(|rename| (rename.previous.as_str(), rename.next.as_str())),
+    }
+}
+
 /// What a `vault_edit_frontmatter` line carries.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -256,6 +297,8 @@ pub(super) struct FrontmatterAsked {
     move_referrers: bool,
     #[serde(default)]
     files: BTreeMap<String, String>,
+    relation: Option<RelationRequest>,
+    heading: Option<HeadingRename>,
 }
 
 pub(super) fn frontmatter(asked: FrontmatterAsked) -> Result<Saved, String> {
@@ -263,7 +306,9 @@ pub(super) fn frontmatter(asked: FrontmatterAsked) -> Result<Saved, String> {
     let changes = changes_of(&asked.updates);
     let before = fields_of(&asked.text);
     editor_check_patch(&before, &changes).map_err(|refusal| editor_identity_error(&refusal))?;
-    let after = editor_edit_frontmatter(&asked.text, &changes);
+    let along = alongside(asked.relation.as_ref(), asked.heading.as_ref());
+    let after = editor_alongside(editor_edit_frontmatter(&asked.text, &changes), &along)
+        .map_err(|refusal| format!("edit-refused: {refusal}"))?;
     let mut saved = Saved::default();
     if after == asked.text {
         return Ok(saved);

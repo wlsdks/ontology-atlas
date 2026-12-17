@@ -881,7 +881,7 @@ export async function installDesktopRailRuntime(
             ? { command, slug, ...note, body: args.body, expectedText: args.expectedText ?? null }
             : command === "vault_edit_rename"
               ? { command, oldSlug: slug, newSlug: args.newSlug, ...note, taken: hasEntry(target, `${String(args.newSlug)}.md`), updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: notesOf(target) }
-              : { command, slug, ...note, updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: args.moveReferrers === true ? notesOf(target) : {} };
+              : { command, slug, ...note, updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: args.moveReferrers === true ? notesOf(target) : {}, relation: args.relation ?? null, heading: args.heading ?? null };
         return askEdit(line).then((answered) => {
           const saved = answered as EditSaved;
           const own = command === "vault_edit_rename" ? `${String(args.newSlug)}.md` : path;

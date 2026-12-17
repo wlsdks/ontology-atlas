@@ -263,3 +263,17 @@ fn a_kind_change_moves_each_holder_s_entry_and_says_where() {
         }]
     );
 }
+
+#[test]
+fn a_rename_follows_the_title_heading_only_when_it_names_the_old_title() {
+    let raw = "---\ntitle: Pay\n---\n\n# Pay\n\nTakes money.\n";
+    assert_eq!(
+        editor_rename_heading(raw, "Pay", "Charge"),
+        "---\ntitle: Pay\n---\n\n# Charge\n\nTakes money.\n"
+    );
+    assert_eq!(editor_rename_heading(raw, "Refund", "Charge"), raw);
+    assert_eq!(
+        editor_rename_heading("Plain.\n", "Plain.", "Other"),
+        "Plain.\n"
+    );
+}

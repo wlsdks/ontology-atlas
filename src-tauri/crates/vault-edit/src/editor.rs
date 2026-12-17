@@ -18,13 +18,18 @@
 
 use std::sync::LazyLock;
 
+use answer_format::whitespace::trim;
+
 use regex::{Captures, Regex};
 use vault_document::{Document, LoadedDocument, RawShape};
 
 use crate::backlink_rewrite::{
     KeptEntry, MovedEntry, Names, Redirect, references_anything, rewritten, tail,
 };
-use crate::document_edit::{KeyChange, apply, edit_frontmatter, new_file, replace_body};
+use crate::document_edit::{
+    EditRefusal, KeyChange, apply, edit_frontmatter, new_file, replace_body,
+};
+use crate::editor_relation::{EditorRelation, editor_relation_change, editor_relation_removal};
 use crate::editor_slug::{editor_domain_ref, editor_kind_folder, editor_slug};
 use crate::identity::{IdentityRefusal, check_identity_patch, check_node_identity};
 use crate::key_patch::patch_frontmatter;
@@ -529,6 +534,56 @@ pub fn editor_check_identity(
     check_node_identity(&[], slug, after)?;
     let claimed_before = before.map(claims).unwrap_or_default();
     Ok(after.node_kind().is_some() && claims(after) != claimed_before)
+}
+
+static FRONTMATTER_BLOCK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)").expect("the block pattern")
+});
+static TITLE_HEADING: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^ {0,3}#\s+(.+?)(?:\s+#+)?\s*$").expect("the heading pattern"));
+
+/// `raw` with its title heading, the first line of the body that is not blank, renamed from
+/// `previous` to `next`; unchanged when that line is no heading or names something else.
+pub fn editor_rename_heading(raw: &str, previous: &str, next: &str) -> String {
+    let head = FRONTMATTER_BLOCK.find(raw).map_or(0, |found| found.end());
+    let (frontmatter, body) = raw.split_at(head);
+    let mut lines: Vec<&str> = body.split('\n').collect();
+    let Some(index) = lines.iter().position(|line| !trim(line).is_empty()) else {
+        return raw.to_string();
+    };
+    let renamed = match TITLE_HEADING.captures(lines[index]) {
+        Some(heading) if trim(&heading[1]) == trim(previous) => format!("# {}", trim(next)),
+        _ => return raw.to_string(),
+    };
+    lines[index] = &renamed;
+    format!("{frontmatter}{}", lines.join("\n"))
+}
+
+/// What a key edit may carry besides its keys: a relation the meaning editor changes and the
+/// title heading a rename follows.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct EditorAlongside<'a> {
+    pub relation_from: Option<EditorRelation<'a>>,
+    pub relation_to: Option<EditorRelation<'a>>,
+    pub why: &'a str,
+    pub heading: Option<(&'a str, &'a str)>,
+}
+
+/// `text`, already given its key edits, with what `alongside` asks: a relation written (and the
+/// one it replaces taken away) or, with no new side, the old one removed; then the heading renamed.
+pub fn editor_alongside(
+    text: String,
+    alongside: &EditorAlongside<'_>,
+) -> Result<String, EditRefusal> {
+    let text = match (alongside.relation_from, alongside.relation_to) {
+        (from, Some(to)) => editor_relation_change(&text, from, to, alongside.why)?,
+        (Some(from), None) => editor_relation_removal(&text, from)?,
+        (None, None) => text,
+    };
+    Ok(match alongside.heading {
+        Some((previous, next)) => editor_rename_heading(&text, previous, next),
+        None => text,
+    })
 }
 
 #[cfg(test)]

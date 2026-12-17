@@ -72,6 +72,62 @@ impl KeyUpdate {
     }
 }
 
+/// One side of a relation the meaning editor writes: its type in the editor's words (`isA`,
+/// `dependsOn`, `contains`, `relates`), the node it leads to and that node's kind.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct RelationSide {
+    pub relation: String,
+    pub target: String,
+    #[cfg_attr(test, ts(optional))]
+    pub target_kind: Option<String>,
+}
+
+/// A relation written with a key edit: `to` is written, replacing `from` when it is another one;
+/// `from` alone is removed. `why` becomes the note about `to`'s target.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct RelationRequest {
+    #[cfg_attr(test, ts(optional))]
+    pub from: Option<RelationSide>,
+    #[cfg_attr(test, ts(optional))]
+    pub to: Option<RelationSide>,
+    #[serde(default)]
+    #[cfg_attr(test, ts(optional))]
+    pub why: Option<String>,
+}
+
+/// The title heading a rename follows: renamed only while it still reads `previous`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct HeadingRename {
+    pub previous: String,
+    pub next: String,
+}
+
+/// What a key edit carries besides its keys, read as `vault_edit::EditorAlongside`.
+pub(crate) fn alongside<'a>(
+    relation: Option<&'a RelationRequest>,
+    heading: Option<&'a HeadingRename>,
+) -> vault_edit::EditorAlongside<'a> {
+    let side = |side: &'a RelationSide| vault_edit::EditorRelation {
+        relation: &side.relation,
+        target: &side.target,
+        target_kind: side.target_kind.as_deref(),
+    };
+    vault_edit::EditorAlongside {
+        relation_from: relation.and_then(|request| request.from.as_ref()).map(side),
+        relation_to: relation.and_then(|request| request.to.as_ref()).map(side),
+        why: relation
+            .and_then(|request| request.why.as_deref())
+            .unwrap_or(""),
+        heading: heading.map(|rename| (rename.previous.as_str(), rename.next.as_str())),
+    }
+}
+
 /// An entry a kind change moved from one of a referrer's lists to another.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(TS))]
@@ -191,6 +247,8 @@ pub(crate) enum EditErrorCode {
     CaseOnlyRename,
     /// The title is empty, gives no slug or names a kind that cannot be created.
     InvalidTitle,
+    /// A relation edit would lose text no reader shows, such as a note of several lines.
+    EditRefused,
 }
 
 impl EditErrorCode {
@@ -202,6 +260,7 @@ impl EditErrorCode {
             Self::AlreadyExists => "already-exists",
             Self::CaseOnlyRename => "case-only-rename",
             Self::InvalidTitle => "invalid-title",
+            Self::EditRefused => "edit-refused",
         }
     }
 

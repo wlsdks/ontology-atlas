@@ -28,6 +28,7 @@ mod backlink_rewrite;
 mod comments;
 mod document_edit;
 mod editor;
+mod editor_relation;
 mod editor_slug;
 mod held_value;
 mod identity;
@@ -50,11 +51,13 @@ pub use backlink_rewrite::{
 pub use comments::TakenText;
 pub use document_edit::{EditRefusal, KeyChange, edit_frontmatter, new_file, replace_body};
 pub use editor::{
-    EditorNewFile, EditorNewNode, EditorNewNodeRefusal, EditorRedirectPlan, EditorReferrer,
-    editor_check_identity, editor_check_patch, editor_edit_frontmatter, editor_identity_error,
-    editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect,
+    EditorAlongside, EditorNewFile, EditorNewNode, EditorNewNodeRefusal, EditorRedirectPlan,
+    EditorReferrer, editor_alongside, editor_check_identity, editor_check_patch,
+    editor_edit_frontmatter, editor_identity_error, editor_kind_change, editor_moved_self,
+    editor_new_node, editor_new_slug, editor_plan_redirect, editor_rename_heading,
     editor_replace_body,
 };
+pub use editor_relation::{EditorRelation, editor_relation_change, editor_relation_removal};
 pub use editor_slug::{editor_domain_ref, editor_kind_folder, editor_slug};
 pub use held_value::{HeldNote, NoteLines};
 pub use identity::{

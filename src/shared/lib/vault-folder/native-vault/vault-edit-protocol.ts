@@ -77,6 +77,23 @@ description?: string, };
 export type NewFileReply = { slug: string, text: string, };
 
 /**
+ * One side of a relation the meaning editor writes: its type in the editor's words (`isA`,
+ * `dependsOn`, `contains`, `relates`), the node it leads to and that node's kind.
+ */
+export type RelationSide = { relation: string, target: string, targetKind?: string, };
+
+/**
+ * A relation written with a key edit: `to` is written, replacing `from` when it is another one;
+ * `from` alone is removed. `why` becomes the note about `to`'s target.
+ */
+export type RelationRequest = { from?: RelationSide, to?: RelationSide, why?: string, };
+
+/**
+ * The title heading a rename follows: renamed only while it still reads `previous`.
+ */
+export type HeadingRename = { previous: string, next: string, };
+
+/**
  * Why a save was refused, as the code a screen branches on; the words follow after `: `.
  */
-export type EditErrorCode = "identity-uid" | "identity-history" | "already-exists" | "case-only-rename" | "invalid-title";
+export type EditErrorCode = "identity-uid" | "identity-history" | "already-exists" | "case-only-rename" | "invalid-title" | "edit-refused";

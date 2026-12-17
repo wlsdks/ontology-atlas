@@ -7,8 +7,9 @@ use std::path::Path;
 use ts_rs::{Config, TS};
 
 use super::protocol::{
-    DisplayName, EditErrorCode, EditReply, KeptListEntry, KeyUpdate, KeyValue, MapMember,
-    MemberValue, MovedListEntry, NewFileReply, NewNodeRequest, ReferrerOutcome,
+    DisplayName, EditErrorCode, EditReply, HeadingRename, KeptListEntry, KeyUpdate, KeyValue,
+    MapMember, MemberValue, MovedListEntry, NewFileReply, NewNodeRequest, ReferrerOutcome,
+    RelationRequest, RelationSide,
 };
 
 const BINDINGS: &str = "src/shared/lib/vault-folder/native-vault/vault-edit-protocol.ts";
@@ -39,6 +40,9 @@ fn generated_bindings() -> String {
         declaration::<DisplayName>(&config),
         declaration::<NewNodeRequest>(&config),
         declaration::<NewFileReply>(&config),
+        declaration::<RelationSide>(&config),
+        declaration::<RelationRequest>(&config),
+        declaration::<HeadingRename>(&config),
         declaration::<EditErrorCode>(&config),
     ]
     .join("\n")

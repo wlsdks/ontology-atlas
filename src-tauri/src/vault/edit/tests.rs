@@ -71,6 +71,8 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
         ],
         Some(folder.modified_ms("elements/a.md")),
         None,
+        None,
+        None,
     ))
     .expect("saves");
     assert_eq!(reply.written, ["elements/a"]);
@@ -82,6 +84,8 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
         folder.path(),
         "elements/a".into(),
         vec![text("title", "A one")],
+        None,
+        None,
         None,
         None,
     ))
@@ -99,6 +103,8 @@ fn a_note_reserved_for_a_person_saves_from_the_editor() {
         folder.path(),
         "elements/held".into(),
         vec![text("title", "Decided")],
+        None,
+        None,
         None,
         None,
     ))
@@ -126,6 +132,8 @@ fn a_note_changed_since_it_was_seen_is_refused_and_left_as_it_is() {
         "elements/a".into(),
         vec![text("title", "B")],
         Some(folder.modified_ms("elements/a.md") - 5_000.0),
+        None,
+        None,
         None,
     ))
     .expect_err("an older version");
@@ -157,6 +165,8 @@ fn an_identity_change_is_refused_by_its_code() {
         vec![text("uid", UID_B)],
         None,
         None,
+        None,
+        None,
     ))
     .expect_err("a uid is immutable");
     assert!(changed.starts_with("identity-uid: "), "{changed}");
@@ -169,6 +179,8 @@ fn an_identity_change_is_refused_by_its_code() {
         }],
         None,
         None,
+        None,
+        None,
     ))
     .expect_err("merge history belongs to a merge");
     assert!(merged.starts_with("identity-history: "), "{merged}");
@@ -176,6 +188,8 @@ fn an_identity_change_is_refused_by_its_code() {
         folder.path(),
         "elements/bare".into(),
         vec![text("uid", UID_B)],
+        None,
+        None,
         None,
         None,
     ))
@@ -285,6 +299,8 @@ fn a_kind_change_in_place_moves_each_referrer_s_entry() {
         vec![text("kind", "capability")],
         None,
         Some(true),
+        None,
+        None,
     ))
     .expect("reclassifies");
     assert_eq!(reply.written, ["elements/search", "domains/look"]);
@@ -311,4 +327,42 @@ fn the_slug_command_answers_the_editor_s_rule() {
     );
     let refused = vault_edit_slug("!!!".into(), Some("element".into())).expect_err("no letters");
     assert!(refused.starts_with("invalid-title: "), "{refused}");
+}
+
+#[test]
+fn a_relation_and_the_title_heading_change_with_the_keys_in_one_write() {
+    let raw = format!(
+        "---\nuid: {UID_A}\nslug: capabilities/pay\nkind: capability\ntitle: Pay\n---\n\n# Pay\n\nTakes money.\n"
+    );
+    let folder = Folder::with(&[("capabilities/pay.md", &raw)]);
+    let reply = block_on(vault_edit_frontmatter(
+        folder.path(),
+        "capabilities/pay".into(),
+        vec![text("title", "Charge")],
+        None,
+        None,
+        Some(super::protocol::RelationRequest {
+            from: None,
+            to: Some(super::protocol::RelationSide {
+                relation: "dependsOn".into(),
+                target: "capabilities/card".into(),
+                target_kind: Some("capability".into()),
+            }),
+            why: Some("Reads the card first.".into()),
+        }),
+        Some(super::protocol::HeadingRename {
+            previous: "Pay".into(),
+            next: "Charge".into(),
+        }),
+    ))
+    .expect("written");
+    assert_eq!(reply.written, ["capabilities/pay"]);
+    let written = folder.text("capabilities/pay.md");
+    assert!(written.contains("title: Charge\n"), "{written}");
+    assert!(
+        written.contains("dependencies: [capabilities/card]"),
+        "{written}"
+    );
+    assert!(written.contains("Reads the card first."), "{written}");
+    assert!(written.contains("\n# Charge\n"), "{written}");
 }

@@ -14,15 +14,15 @@ mod tests;
 use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
 use vault_edit::{
-    EditorNewNodeRefusal, KeyChange, NodeFields, check_node_identity, editor_check_identity,
-    editor_check_patch, editor_edit_frontmatter, editor_identity_error, editor_kind_change,
-    editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect, editor_replace_body,
-    editor_slug,
+    EditorAlongside, EditorNewNodeRefusal, KeyChange, NodeFields, check_node_identity,
+    editor_alongside, editor_check_identity, editor_check_patch, editor_edit_frontmatter,
+    editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug,
+    editor_plan_redirect, editor_replace_body, editor_slug,
 };
 
 use self::protocol::{
-    EditErrorCode, EditReply, KeptListEntry, KeyUpdate, MovedListEntry, NewFileReply,
-    NewNodeRequest, ReferrerOutcome,
+    EditErrorCode, EditReply, HeadingRename, KeptListEntry, KeyUpdate, MovedListEntry,
+    NewFileReply, NewNodeRequest, ReferrerOutcome, RelationRequest, alongside,
 };
 use super::scope::{canonical_root, normalize_relative_path};
 use super::write::{remove_vault_entry, write_vault_text_file};
@@ -125,6 +125,7 @@ fn plan_frontmatter(
     root_path: &str,
     slug: &str,
     changes: &[KeyChange],
+    alongside: &EditorAlongside<'_>,
     expected_ms: Option<f64>,
 ) -> Result<(VaultRoot, PlannedSave), String> {
     let vault = open_vault(root_path)?;
@@ -132,7 +133,8 @@ fn plan_frontmatter(
     check_version(slug, expected_ms, &note)?;
     let before = fields_of(&note.text);
     check_patch(&before, changes)?;
-    let after = editor_edit_frontmatter(&note.text, changes);
+    let after = editor_alongside(editor_edit_frontmatter(&note.text, changes), alongside)
+        .map_err(|refusal| EditErrorCode::EditRefused.with(refusal))?;
     if after != note.text {
         check_identity(&vault, slug, Some(&before), &fields_of(&after))?;
     }
@@ -229,14 +231,17 @@ pub(crate) async fn vault_edit_frontmatter(
     updates: Vec<KeyUpdate>,
     expected_modified_ms: Option<f64>,
     move_referrers: Option<bool>,
+    relation: Option<RelationRequest>,
+    heading: Option<HeadingRename>,
 ) -> Result<EditReply, String> {
     let changes: Vec<KeyChange> = updates.iter().map(KeyUpdate::change).collect();
     let (planned, referrers) = {
         let root_path = root_path.clone();
         let slug = slug.clone();
         run_blocking(move || {
+            let along = alongside(relation.as_ref(), heading.as_ref());
             let (vault, save) =
-                plan_frontmatter(&root_path, &slug, &changes, expected_modified_ms)?;
+                plan_frontmatter(&root_path, &slug, &changes, &along, expected_modified_ms)?;
             let kind = move_referrers
                 .unwrap_or(false)
                 .then(|| editor_kind_change(&save.before, &changes))
