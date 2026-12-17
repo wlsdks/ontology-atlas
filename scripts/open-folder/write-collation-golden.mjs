@@ -6,9 +6,9 @@
  * name mixes, words the vaults here use, the Han characters of the language's own national
  * standard and rare ones of every plane; a name equal to the one before it carries `=`.
  *
- * The tables in Rust are Unicode 18's. Against a runtime on Unicode 17, 12 neighbours of the
- * 101,996 unified ideographs differ in `en`, `ko` and `ja`, and 103 in `zh`, where 18 changed the
- * pinyin of some characters.
+ * The tables in Rust are Unicode 18's. Against Node 24.16 (Unicode 17), 12 neighbouring pairs of
+ * the 101,996 unified ideographs differ in `en`, `ko` and `ja`, old characters placed by radical and
+ * stroke anew, and 103 in `zh`, where the pinyin order changed; none is newly assigned.
  *
  *   node scripts/open-folder/write-collation-golden.mjs
  */
