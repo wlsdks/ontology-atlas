@@ -547,10 +547,6 @@
         "merged": {
           "name": "병합 후",
           "when": "main에 병합된 뒤, 릴리스할 때, 또는 직접 시작할 때 실행돼요."
-        },
-        "tools": {
-          "name": "도구",
-          "when": "이 저장소의 검증이 이 컴퓨터에서 필요로 하는 것들이에요."
         }
       },
       "count": {
@@ -672,64 +668,7 @@
         "noLanes": "실행된 것 없음"
       },
       "source": "{hook} 훅이 이 저장소 Git 폴더에 쓰는 {file} 파일에서 읽었어요. Atlas는 읽기만 해요.",
-      "askRecordPrompt": "이 저장소의 {hook} 훅이 푸시마다 걸린 시간을 기록하게 해 주세요. Atlas가 Harness › 검증 › 푸시에서 보여 줄 수 있게요.\n`git rev-parse --git-common-dir`가 알려 주는 폴더의 atlas-push-times.tsv에 이어 써 주세요. 형식 1: 한 줄에 기록 하나, 필드는 탭 하나로 나눠요.\nlane{tab}이름{tab}pass|fail|skip{tab}초[{tab}이유]\npush{tab}끝난 시각(Unix 초){tab}pass|fail{tab}훅 전체가 걸린 초{tab}브랜치[{tab}목표 초]\n- 훅이 실행했거나 건너뛴 검사마다 lane 줄을 하나씩 써 주세요. 건너뛴 경우 이유는 proven(같은 내용으로 앞서 통과함)이나 missing(도구가 설치되어 있지 않음)이고, 그 밖에는 비워 두세요.\n- 브랜치는 이 푸시가 바꾸는 원격 브랜치 이름이에요. refs/heads/ 없이 공백으로 나눠 5개까지 쓰고, 없으면 -를 써 주세요.\n- 한 푸시의 lane 줄과 push 줄은 훅이 끝날 때 한 번에 이어 써 주세요. 아무것도 실행하지 않은 푸시는 push 줄만 쓰고, 중간에 멈춘 푸시는 아무것도 쓰지 않아요.\n- 파일이 1,200줄을 넘으면 임시 파일과 이름 바꾸기로 마지막 1,000줄만 남겨 주세요.\n- 기록 때문에 푸시가 실패하거나 느려지면 안 돼요. 오류는 모두 무시해 주세요.\n커밋하기 전에 바꾼 내용을 먼저 보여 주세요.",
-      "setUp": "설정"
-    },
-    "tools": {
-      "count": "{missing, plural, =0 {준비됨} other {#개 없음}}",
-      "reading": "확인 중",
-      "lead": "Atlas는 이 저장소가 요구하는 버전을 읽고, 이 컴퓨터에 무엇이 있는지 확인해요. 설치를 누르기 전에는 아무것도 설치하지 않아요.",
-      "declaredIn": "{file}에서 요구",
-      "state": {
-        "ready": "{version} · {path}",
-        "missing": "이 컴퓨터에 없음",
-        "old": "여기는 {found}, {needed} 필요",
-        "unread": "확인하지 못함"
-      },
-      "usedBy": "{stages}의 검증 {count}개가 사용",
-      "install": "설치",
-      "plan": {
-        "title": "Atlas가 실행할 명령이에요",
-        "where": "{manager}가 도구를 두는 {folder}에 설치돼요. 암호가 필요 없고, 셸 설정도 바뀌지 않아요.",
-        "leaves": "{host}로 가는 내려받기 요청만 나가요. Atlas는 사용자나 이 저장소에 관한 정보를 보내지 않아요.",
-        "undo": "나중에 지우려면: {undo}",
-        "confirm": "{tool} {version} 설치",
-        "cancel": "취소"
-      },
-      "progress": {
-        "download": "{total} 중 {done} 내려받는 중",
-        "verify": "파일을 해시와 대조하는 중",
-        "rustup": "rustup이 {toolchain} 설치 중: {component}. 이 화면을 떠나도 설치는 계속돼요."
-      },
-      "done": "설치를 마쳤어요: {tool} {version}. 다음 푸시부터 이 도구를 쓰는 검증이 실행돼요.",
-      "failed": {
-        "network": "{host}에서 내려받다가 멈췄어요. 아무것도 설치되지 않았어요. 연결을 확인한 뒤 설치를 다시 눌러 주세요.",
-        "hash": "내려받은 파일이 예상한 해시와 달라서 Atlas가 지웠고, 아무것도 설치하지 않았어요. 나중에 다시 해 보거나 아래 명령으로 설치해 주세요.",
-        "exists": "{folder}에 이미 {name} 파일이 있어요. Atlas는 직접 두지 않은 파일을 바꾸지 않아요. 아래 명령으로 업데이트해 주세요.",
-        "rustup": "{toolchain} 설치가 끝나기 전에 rustup이 멈췄어요. 설치를 다시 누르거나 아래 명령을 터미널에서 실행해 주세요."
-      },
-      "commandOnly": "Atlas가 대신 설치하지 않아요: {reason} 터미널에서 이 명령을 실행한 뒤 다시 확인을 눌러 주세요.",
-      "reason": {
-        "profile": "설치 프로그램이 셸 설정을 바꿔요.",
-        "manager": "Node.js 버전은 nvm, fnm, Volta, Homebrew처럼 직접 고른 도구가 관리해요.",
-        "shared": "이 컴퓨터의 모든 프로젝트가 함께 쓰는 폴더에 설치돼요.",
-        "unpinned": "이 저장소가 요구하는 {channel}은 고정된 한 버전이 아니에요.",
-        "newer": "이 저장소에는 Atlas가 확인할 수 있는 버전({pinned})보다 새로운 {needed}이 필요해요."
-      },
-      "guide": "{tool} 설치 안내 ↗",
-      "ask": "에이전트에게 요청",
-      "askPrompt": "이 저장소의 검증에는 {tool} {needed}이 필요한데, 이 컴퓨터에는 {found}이 있어요. 이 명령으로 설치해 주세요: {command}. sudo는 쓰지 마세요. 그다음 {check}을 실행해 확인해 주세요.",
-      "recheck": "다시 확인",
-      "trash": "휴지통으로 이동",
-      "trashQuestion": "cargo-nextest {version}을 휴지통으로 옮길까요? 다시 설치할 때까지 이 도구를 쓰는 검증은 실행되지 않아요.",
-      "trashKeep": "그대로 두기",
-      "otherCopy": "터미널은 {path}가 아닌 다른 사본을 쓰고 있을 수 있어요. 터미널에서 {check}을 실행해 어느 것을 쓰는지 확인해 주세요.",
-      "none": "이 저장소는 어떤 도구 버전이 필요한지 적어 두지 않았어요. Atlas는 rust-toolchain.toml, package.json, .nvmrc, .config/nextest.toml을 읽어요.",
-      "unreadFile": "Atlas가 {file}을 읽지 못해서, 그 파일이 요구하는 도구가 목록에서 빠졌어요. 파일을 고친 뒤 다시 확인을 눌러 주세요.",
-      "noShell": "Atlas가 터미널이 쓰는 프로그램을 읽지 못해서 아무것도 확인하지 못했어요. 다시 확인을 눌러 주세요.",
-      "windows": "Windows에서는 Atlas가 이 저장소가 요구하는 도구를 보여 주기만 하고, 확인하거나 설치하지는 않아요. 줄마다 실행할 명령이 있어요.",
-      "agents": "Claude Code, Codex 같은 에이전트 프로그램은 에이전트에서 설정해요.",
-      "openAgents": "에이전트 열기"
+      "askRecordPrompt": "이 저장소의 {hook} 훅이 푸시마다 걸린 시간을 기록하게 해 주세요. Atlas가 Harness › 검증 › 푸시에서 보여 줄 수 있게요.\n`git rev-parse --git-common-dir`가 알려 주는 폴더의 atlas-push-times.tsv에 이어 써 주세요. 형식 1: 한 줄에 기록 하나, 필드는 탭 하나로 나눠요.\nlane{tab}이름{tab}pass|fail|skip{tab}초[{tab}이유]\npush{tab}끝난 시각(Unix 초){tab}pass|fail{tab}훅 전체가 걸린 초{tab}브랜치[{tab}목표 초]\n- 훅이 실행했거나 건너뛴 검사마다 lane 줄을 하나씩 써 주세요. 건너뛴 경우 이유는 proven(같은 내용으로 앞서 통과함)이나 missing(도구가 설치되어 있지 않음)이고, 그 밖에는 비워 두세요.\n- 브랜치는 이 푸시가 바꾸는 원격 브랜치 이름이에요. refs/heads/ 없이 공백으로 나눠 5개까지 쓰고, 없으면 -를 써 주세요.\n- 한 푸시의 lane 줄과 push 줄은 훅이 끝날 때 한 번에 이어 써 주세요. 아무것도 실행하지 않은 푸시는 push 줄만 쓰고, 중간에 멈춘 푸시는 아무것도 쓰지 않아요.\n- 파일이 1,200줄을 넘으면 임시 파일과 이름 바꾸기로 마지막 1,000줄만 남겨 주세요.\n- 기록 때문에 푸시가 실패하거나 느려지면 안 돼요. 오류는 모두 무시해 주세요.\n커밋하기 전에 바꾼 내용을 먼저 보여 주세요."
     }
   },
   "info": {
@@ -776,74 +715,5 @@
     "mcp-servers": "Atlas는 이 파일에서 서버 이름만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요.",
     "toml-mcp-headers": "Atlas는 이 파일에서 MCP 서버 이름이 적힌 줄만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요.",
     "package-scripts": "Atlas는 이 파일에서 scripts 항목만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요."
-  },
-  "sessionFiles": {
-    "open": "세션 파일",
-    "openHint": "이 프로젝트의 에이전트 대화와 임시 파일",
-    "title": "세션 파일",
-    "about": "이 프로젝트의 Claude Code와 Codex 대화, 이 Mac에 있는 Claude Code 임시 파일을 보여 줘요. 대화는 열 때만 읽어 여기에서만 보여 주고, 어디로도 보내지 않아요. Atlas가 바꾸는 것은 휴지통으로 옮기는 일뿐이에요.",
-    "tabs": {
-      "conversations": "대화 · {size}",
-      "temporary": "임시 파일 · {size}"
-    },
-    "counting": "임시 파일을 세고 있어요 · 지금까지 {count}개",
-    "countingNote": "파일이 많으면 몇 초 걸려요. 그동안 대화를 볼 수 있어요.",
-    "sort": {
-      "size": "큰 것부터",
-      "recent": "최근 것부터"
-    },
-    "row": {
-      "untitled": "{tool} 대화",
-      "meta": "{tool} · {branch} · {when} · {size}",
-      "inUse": "사용 중",
-      "inUseConversation": "최근 30분 안에 쓰였거나 세션이 아직 실행 중이에요. Atlas는 건드리지 않아요.",
-      "inUseTemporary": "지난 하루 안에, 또는 실행 중인 Claude Code나 Codex가 시작된 뒤에 바뀌었어요. 실행 중인 세션의 것일 수 있어서 Atlas는 건드리지 않아요.",
-      "unreadable": "읽을 수 없음",
-      "open": "열기",
-      "reveal": "Finder에서 보기"
-    },
-    "temporary": {
-      "scratchpad": "스크래치패드 {id}",
-      "taskOutput": "백그라운드 작업 출력 · {title}",
-      "other": "기타 임시 파일 · {size}. Atlas는 이 파일들을 옮기지 않아요."
-    },
-    "otherProjects": "다른 프로젝트의 대화 {count}개가 {size}를 차지해요. 여기에는 이 프로젝트의 대화만 보여요.",
-    "selectAll": "사용 중이 아닌 것 모두 선택",
-    "move": {
-      "action": "휴지통으로 옮기기 · {count}개, {size}",
-      "question": "항목 {count}개({size})를 휴지통으로 옮길까요? 옮긴 대화는 휴지통에서 되돌려 놓기 전까지 Claude Code와 Codex에서 이어 갈 수 없어요. 휴지통을 비우면 공간이 돌아와요.",
-      "confirm": "휴지통으로 옮기기",
-      "cancel": "그대로 두기",
-      "moving": "{count}개 중 {done}개 옮기는 중",
-      "done": "항목 {count}개({size})를 휴지통으로 옮겼어요. 휴지통을 비우면 공간이 생겨요.",
-      "leftChanged": "{count}개는 그대로 뒀어요. Atlas가 목록을 만든 뒤에 바뀌었거나 사용 중이 됐어요. 목록을 다시 읽었어요.",
-      "failed": "macOS가 {count}개를 휴지통으로 옮기지 않아서 원래 자리에 그대로 있어요. 지운 것은 없어요. 다시 해 보거나 Finder에서 보기로 직접 옮겨 주세요."
-    },
-    "reader": {
-      "back": "목록으로",
-      "you": "나",
-      "tools": "도구 {count}번 사용: {names}",
-      "summarized": "여기까지의 대화는 요약됐어요",
-      "hiddenSecret": "(숨김: 키나 비밀번호로 보여요)",
-      "cut": "(이 메시지의 나머지 {count}자는 보여 주지 않아요)",
-      "range": "메시지 {total}개 중 {from}~{to}",
-      "next": "다음 {count}개 보기",
-      "note": "이 Mac에 있는 파일에서 읽었어요. 도구 입력과 결과는 보여 주지 않아요.",
-      "subagents": "하위 에이전트 실행 {count}개는 여기에서 보여 주지 않아요.",
-      "reading": "대화를 읽고 있어요 · {total} 중 {done}",
-      "gone": "이 대화가 Atlas가 찾은 자리에 없어요. 옮겨졌거나 지워졌을 수 있어요. 목록으로 돌아가면 다시 읽어요.",
-      "unreadable": "macOS가 이 대화 파일을 열지 못하게 했어요. 파일은 그대로예요. Finder에서 권한을 확인한 뒤 다시 시도해 주세요."
-    },
-    "empty": {
-      "conversations": "이 Mac에는 아직 이 프로젝트의 Claude Code나 Codex 대화가 없어요.",
-      "temporary": "이 Mac에는 Claude Code 임시 파일이 없어요."
-    },
-    "listFailed": "Atlas가 세션 폴더를 읽지 못해서 보여 줄 목록이 없어요. 바뀐 것은 없어요. 다시 시도해 주세요.",
-    "tryAgain": "다시 시도",
-    "unsupported": "세션 파일은 macOS에서만 쓸 수 있어요. Windows와 Linux에서는 어떤 에이전트 세션이 실행 중인지 Atlas가 볼 수 없어서, 어떤 파일을 옮겨도 되는지 알 수 없어요. Claude Code 대화는 홈 폴더의 .claude 폴더에 그대로 있어요.",
-    "filter": {
-      "shownFor": "Improve에서 고른 세션 {count}개만 보여요",
-      "showAll": "모두 보기"
-    }
   }
 }

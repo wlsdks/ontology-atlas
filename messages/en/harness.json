@@ -547,10 +547,6 @@
         "merged": {
           "name": "After merge",
           "when": "Runs on main, at a release, or when started by hand."
-        },
-        "tools": {
-          "name": "Tools",
-          "when": "What this repository's checks need on this computer."
         }
       },
       "count": {
@@ -672,64 +668,7 @@
         "noLanes": "Nothing ran"
       },
       "source": "From {file} in this repository's Git folder, which {hook} writes. Atlas only reads it.",
-      "askRecordPrompt": "Make {hook} in this repository record how long each push takes, so Atlas can show it under Harness › Checks › Push.\nAppend to atlas-push-times.tsv in the folder `git rev-parse --git-common-dir` prints. Format 1: one record per line, fields separated by one tab.\nlane{tab}name{tab}pass|fail|skip{tab}seconds[{tab}cause]\npush{tab}end time in Unix seconds{tab}pass|fail{tab}seconds the whole hook took{tab}branches[{tab}budget seconds]\n- Write a lane line for each check the hook ran or skipped. On a skip, cause is proven (an earlier run passed on this same content) or missing (its tool is not installed); leave it out otherwise.\n- branches are the remote branch names this push updates, without refs/heads/, separated by spaces, at most 5; write - when there are none.\n- Write a push's lane lines and then its push line in one append, when the hook finishes. A push that runs nothing writes only its push line. An interrupted push writes nothing.\n- When the file passes 1,200 lines, keep its last 1,000 through a temporary file and a rename.\n- Recording must never fail or slow a push: ignore every error.\nShow me the change before you commit it.",
-      "setUp": "Set up"
-    },
-    "tools": {
-      "count": "{missing, plural, =0 {Ready} other {# missing}}",
-      "reading": "Checking",
-      "lead": "Atlas reads which versions this repository asks for and checks what this computer has. It installs nothing until you press Install.",
-      "declaredIn": "Asked for in {file}",
-      "state": {
-        "ready": "{version} at {path}",
-        "missing": "Not on this computer",
-        "old": "{found} here, {needed} needed",
-        "unread": "Could not check"
-      },
-      "usedBy": "Used by {count, plural, one {# check} other {# checks}} in {stages}",
-      "install": "Install",
-      "plan": {
-        "title": "This is what Atlas runs",
-        "where": "It goes into {folder}, where {manager} keeps its tools. No password is needed, and no shell setting changes.",
-        "leaves": "Only the download request goes to {host}. Atlas sends nothing about you or this repository.",
-        "undo": "To remove it later: {undo}",
-        "confirm": "Install {tool} {version}",
-        "cancel": "Cancel"
-      },
-      "progress": {
-        "download": "Downloading {done} of {total}",
-        "verify": "Checking the file against its hash",
-        "rustup": "rustup is installing {toolchain}: {component}. You can leave this screen; it keeps going."
-      },
-      "done": "Installed: {tool} {version}. Checks that use it run from your next push.",
-      "failed": {
-        "network": "The download from {host} stopped. Nothing was installed. Check the connection, then press Install again.",
-        "hash": "The downloaded file did not match its expected hash, so Atlas deleted it and installed nothing. Try again later, or install it with the command below.",
-        "exists": "{folder} already has a file named {name}. Atlas does not replace a file it did not put there. Update it with the command below.",
-        "rustup": "rustup stopped before {toolchain} was installed. Press Install to try again, or run the command below in your terminal."
-      },
-      "commandOnly": "Atlas does not install this for you: {reason} Run this in your terminal, then press Check again.",
-      "reason": {
-        "profile": "its installer changes your shell settings.",
-        "manager": "Node.js versions are kept by a tool you chose, such as nvm, fnm, Volta or Homebrew.",
-        "shared": "it installs into a folder every project on this computer shares.",
-        "unpinned": "this repository asks for {channel}, which is not one fixed version.",
-        "newer": "this repository needs {needed}, newer than the version Atlas can check ({pinned})."
-      },
-      "guide": "{tool} install guide ↗",
-      "ask": "Ask an agent",
-      "askPrompt": "This repository needs {tool} {needed} for its checks, and this computer has {found}. Install it with: {command}. Do not use sudo. Then run {check} to confirm.",
-      "recheck": "Check again",
-      "trash": "Move to Trash",
-      "trashQuestion": "Move cargo-nextest {version} to the Trash? Checks that use it stop running until it is installed again.",
-      "trashKeep": "Keep",
-      "otherCopy": "Your terminal may use another copy than {path}. Run {check} there to see which one it uses.",
-      "none": "This repository does not say which tool versions it needs. Atlas reads rust-toolchain.toml, package.json, .nvmrc and .config/nextest.toml.",
-      "unreadFile": "Atlas could not read {file}, so the tools it asks for are missing from this list. Fix the file, then press Check again.",
-      "noShell": "Atlas could not read which programs your terminal uses, so nothing was checked. Press Check again.",
-      "windows": "On Windows, Atlas lists what this repository asks for but does not check or install it. Each row has its command.",
-      "agents": "Agent programs such as Claude Code and Codex are set up in Agents.",
-      "openAgents": "Open Agents"
+      "askRecordPrompt": "Make {hook} in this repository record how long each push takes, so Atlas can show it under Harness › Checks › Push.\nAppend to atlas-push-times.tsv in the folder `git rev-parse --git-common-dir` prints. Format 1: one record per line, fields separated by one tab.\nlane{tab}name{tab}pass|fail|skip{tab}seconds[{tab}cause]\npush{tab}end time in Unix seconds{tab}pass|fail{tab}seconds the whole hook took{tab}branches[{tab}budget seconds]\n- Write a lane line for each check the hook ran or skipped. On a skip, cause is proven (an earlier run passed on this same content) or missing (its tool is not installed); leave it out otherwise.\n- branches are the remote branch names this push updates, without refs/heads/, separated by spaces, at most 5; write - when there are none.\n- Write a push's lane lines and then its push line in one append, when the hook finishes. A push that runs nothing writes only its push line. An interrupted push writes nothing.\n- When the file passes 1,200 lines, keep its last 1,000 through a temporary file and a rename.\n- Recording must never fail or slow a push: ignore every error.\nShow me the change before you commit it."
     }
   },
   "info": {
@@ -776,74 +715,5 @@
     "mcp-servers": "Atlas reads only the server names in this file. It does not read the rest, so the rest is not shown here.",
     "toml-mcp-headers": "Atlas reads only the lines that name an MCP server in this file. It does not read the rest, so the rest is not shown here.",
     "package-scripts": "Atlas reads only the scripts entry in this file. It does not read the rest, so the rest is not shown here."
-  },
-  "sessionFiles": {
-    "open": "Session files",
-    "openHint": "This project's agent conversations and temporary files",
-    "title": "Session files",
-    "about": "Atlas lists this project's Claude Code and Codex conversations and Claude Code's temporary files on this Mac. It reads a conversation only when you open it, shows it only here, and sends nothing anywhere. Moving items to the Trash is the only change it makes.",
-    "tabs": {
-      "conversations": "Conversations · {size}",
-      "temporary": "Temporary files · {size}"
-    },
-    "counting": "Counting temporary files · {count} so far",
-    "countingNote": "With many files this takes a few seconds. You can read the conversations meanwhile.",
-    "sort": {
-      "size": "Largest first",
-      "recent": "Latest first"
-    },
-    "row": {
-      "untitled": "{tool} conversation",
-      "meta": "{tool} · {branch} · {when} · {size}",
-      "inUse": "In use",
-      "inUseConversation": "Written in the last 30 minutes, or its session is still running. Atlas leaves it alone.",
-      "inUseTemporary": "Changed in the last day, or after a running Claude Code or Codex started. It may belong to a running session, so Atlas leaves it alone.",
-      "unreadable": "Can't be read",
-      "open": "Open",
-      "reveal": "Show in Finder"
-    },
-    "temporary": {
-      "scratchpad": "Scratchpad {id}",
-      "taskOutput": "Background task output · {title}",
-      "other": "Other temporary files · {size}. Atlas does not move these."
-    },
-    "otherProjects": "Other projects hold {size} in {count, plural, one {# conversation} other {# conversations}}. Only this project's are listed here.",
-    "selectAll": "Select all not in use",
-    "move": {
-      "action": "Move to Trash · {count, plural, one {# item} other {# items}}, {size}",
-      "question": "Move {count, plural, one {# item} other {# items}} ({size}) to the Trash? Claude Code and Codex cannot resume a moved conversation until you put it back from the Trash. The space returns when you empty the Trash.",
-      "confirm": "Move to Trash",
-      "cancel": "Keep them",
-      "moving": "Moving {done} of {count}",
-      "done": "Moved {count, plural, one {# item} other {# items}} ({size}) to the Trash. Empty the Trash to free the space.",
-      "leftChanged": "{count, plural, one {# item stayed where it was} other {# items stayed where they were}}: changed or came into use after Atlas listed them. The list has been read again.",
-      "failed": "macOS did not move {count, plural, one {# item} other {# items}} to the Trash, so they stay where they were. Nothing was deleted. Try again, or move them yourself with Show in Finder."
-    },
-    "reader": {
-      "back": "Back to the list",
-      "you": "You",
-      "tools": "Used {count, plural, one {# tool} other {# tools}}: {names}",
-      "summarized": "The conversation up to here was summarized",
-      "hiddenSecret": "(hidden: looks like a key or password)",
-      "cut": "(the rest of this message is not shown: {count} more characters)",
-      "range": "Messages {from} to {to} of {total}",
-      "next": "Show the next {count}",
-      "note": "Read from the file on this Mac. Tool inputs and results are not shown.",
-      "subagents": "{count, plural, one {# subagent run is} other {# subagent runs are}} not shown here.",
-      "reading": "Reading the conversation · {done} of {total}",
-      "gone": "This conversation is no longer where Atlas found it; it may have been moved or removed. Go back to the list to read it again.",
-      "unreadable": "macOS did not let Atlas open this conversation file. The file is unchanged. Check its permissions in Finder, then try again."
-    },
-    "empty": {
-      "conversations": "No Claude Code or Codex conversations for this project on this Mac yet.",
-      "temporary": "No Claude Code temporary files on this Mac."
-    },
-    "listFailed": "Atlas could not read the session folders, so nothing is listed. Nothing was changed. Try again.",
-    "tryAgain": "Try again",
-    "unsupported": "Session files works on macOS only. On Windows and Linux Atlas cannot see which agent sessions are running, so it cannot tell which files are safe to move. Claude Code keeps your conversations in the .claude folder in your home folder.",
-    "filter": {
-      "shownFor": "Shown for {count, plural, one {# session} other {# sessions}} from Improve",
-      "showAll": "Show all"
-    }
   }
 }
