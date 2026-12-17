@@ -141,6 +141,11 @@ impl PreparedSnapshot {
         self.documents.file(position)
     }
 
+    /// The slug and the title of the document at `position`, as the snapshot wrote them.
+    pub fn document_slug_and_title(&self, position: usize) -> Option<(&str, &str)> {
+        self.documents.slug_and_title(position)
+    }
+
     /// The documents palette's rows (`DocumentIndex::rank_until`): the best `limit` of the
     /// documents `kept` lets through, with `bodies` the text of the few the caller read.
     pub fn rank_documents(

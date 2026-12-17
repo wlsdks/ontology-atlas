@@ -35,12 +35,14 @@ use raw_source_text::{read_source_outline, read_source_passage, read_whole_sourc
 use serde::{Deserialize, Serialize};
 
 use self::document_rank::{rank_documents, RankDocumentsRequest};
+use self::question_desk::{question_desk, QuestionDeskRequest, SentDeskFile};
 use self::source_text::{answer_map_analysis_record, answer_read, answer_search, SentFile};
 use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
 };
 
 mod document_rank;
+mod question_desk;
 mod source_text;
 
 /// The line is not JSON, names no command here, or lacks an argument.
@@ -97,6 +99,14 @@ enum Request {
         #[serde(default)]
         files: std::collections::BTreeMap<String, String>,
     },
+    #[serde(rename = "open_vault_question_desk")]
+    QuestionDesk {
+        snapshot: u32,
+        request: QuestionDeskRequest,
+        /// By path, each page and source the app would read.
+        #[serde(default)]
+        files: std::collections::BTreeMap<String, SentDeskFile>,
+    },
 }
 
 #[derive(Debug, Serialize)]
@@ -150,6 +160,11 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots) -> serde_json::Result
             request,
             files,
         }) => answered(rank_documents(snapshots, snapshot, request, &files)),
+        Ok(Request::QuestionDesk {
+            snapshot,
+            request,
+            files,
+        }) => answered(question_desk(snapshots, snapshot, request, &files)),
         Err(error) => malformed(&error),
     }
 }

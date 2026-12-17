@@ -252,6 +252,7 @@ pub fn run() {
         .manage(open_vault::OpenVaults::default())
         .manage(git::kept_dates::KeptDates::default())
         .manage(source_search::SourceSearches::default())
+        .manage(open_vault::search::desk::QuestionDesks::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
@@ -265,6 +266,9 @@ pub fn run() {
                     .forget_window(webview.label());
                 webview
                     .state::<source_search::SourceSearches>()
+                    .forget_window(webview.label());
+                webview
+                    .state::<open_vault::search::desk::QuestionDesks>()
                     .forget_window(webview.label());
             }
         })
@@ -508,6 +512,7 @@ pub fn run() {
             open_vault::search::open_vault_similar_title,
             open_vault::search::open_vault_rank_projects,
             open_vault::search::documents::open_vault_rank_documents,
+            open_vault::search::desk::open_vault_question_desk,
             app_shell::app_log::log_webview_error,
             secrets::secret_set,
             secrets::secret_status,
@@ -684,6 +689,9 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
                 .forget_window(&label);
             app_handle
                 .state::<source_search::SourceSearches>()
+                .forget_window(&label);
+            app_handle
+                .state::<open_vault::search::desk::QuestionDesks>()
                 .forget_window(&label);
         }
         RunEvent::WindowEvent {

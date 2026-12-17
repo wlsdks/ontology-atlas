@@ -19,6 +19,7 @@ use super::protocol::{OpenVaultError, RequestKind, RequestStamp};
 use super::requests::Cancellation;
 use super::snapshot::{KindByName, PreparedSnapshot};
 
+pub(crate) mod desk;
 pub(crate) mod documents;
 
 #[cfg(test)]

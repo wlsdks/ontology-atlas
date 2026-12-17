@@ -47,11 +47,15 @@ pub(crate) enum RequestKind {
     Documents,
     /// The documents palette ranked with the text of the documents the folder's index found.
     DocumentBodies,
+    /// The question desk reading the pages and sources it searches, beside search by meaning.
+    DeskRead,
+    /// The question desk's list for a question.
+    Desk,
 }
 
 impl RequestKind {
     #[cfg(test)]
-    pub(crate) const ALL: [RequestKind; 8] = [
+    pub(crate) const ALL: [RequestKind; 10] = [
         RequestKind::Layout,
         RequestKind::Search,
         RequestKind::IndexFilter,
@@ -60,6 +64,8 @@ impl RequestKind {
         RequestKind::Projects,
         RequestKind::Documents,
         RequestKind::DocumentBodies,
+        RequestKind::DeskRead,
+        RequestKind::Desk,
     ];
 }
 

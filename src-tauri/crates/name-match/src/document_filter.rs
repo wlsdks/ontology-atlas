@@ -30,6 +30,8 @@ struct IndexedDocument {
     path: String,
     /// The path as written, which a caller reads the file by.
     file: Box<str>,
+    /// The slug as written, which the question desk orders and names claims by.
+    written_slug: Box<str>,
     ranked: RankedFields,
 }
 
@@ -50,6 +52,7 @@ fn prepared(document: SearchDocument) -> Arc<IndexedDocument> {
         slug: normalize_for_match(&document.slug),
         path: normalize_for_match(&document.path),
         file: document.path.into_boxed_str(),
+        written_slug: document.slug.into_boxed_str(),
     })
 }
 
@@ -79,6 +82,17 @@ impl DocumentIndex {
     /// The path of the document at `position`, as written.
     pub(crate) fn file(&self, position: usize) -> Option<&str> {
         self.documents.get(position).map(|document| &*document.file)
+    }
+
+    /// The slug and the title of the document at `position`, as written; a document without a
+    /// title has an empty one.
+    pub(crate) fn slug_and_title(&self, position: usize) -> Option<(&str, &str)> {
+        self.documents.get(position).map(|document| {
+            (
+                &*document.written_slug,
+                document.names.title().unwrap_or_default(),
+            )
+        })
     }
 
     /// What the palette ranks of each document, in list order.

@@ -25,7 +25,7 @@ use crate::vault::scope::{canonical_root, normalize_relative_path};
 /// The most documents one request reads the text of: the hits the palette asks the index for.
 pub(crate) const DOCUMENT_BODIES_MAX: u32 = 15;
 /// A file over this many bytes is ranked by its names alone, as the folder's batch read skips it.
-const DOCUMENT_FILE_BYTES_MAX: u64 = 4 * 1024 * 1024;
+pub(super) const DOCUMENT_FILE_BYTES_MAX: u64 = 4 * 1024 * 1024;
 
 /// The documents whose text the folder's index found for the query, read from the folder Rust
 /// holds a grant for, by their positions in the snapshot: a path from the page is never read.
@@ -179,7 +179,7 @@ pub(crate) fn bounded_request(request: &RankDocumentsRequest) -> Result<(), Open
 }
 
 /// A Markdown file outside every dot folder, as the folder's batch read admits.
-fn is_visible_markdown(relative: &Path) -> bool {
+pub(super) fn is_visible_markdown(relative: &Path) -> bool {
     relative
         .extension()
         .is_some_and(|extension| extension == "md")
