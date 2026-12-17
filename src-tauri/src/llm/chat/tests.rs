@@ -3,6 +3,7 @@ mod cancellation;
 #[cfg(unix)]
 use super::request::ANTHROPIC_CHAT_URL;
 use super::*;
+#[cfg(unix)]
 use crate::llm::local_endpoint::LOCAL_DEFAULT_BASE_URL;
 use crate::llm::tests::temp_vault;
 use std::cell::Cell;
