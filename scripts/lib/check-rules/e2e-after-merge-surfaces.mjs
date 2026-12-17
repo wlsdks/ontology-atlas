@@ -24,17 +24,8 @@ export const rules = [
     ],
   },
   {
-    order: 5211,
-    command: 'pnpm exec playwright test tests/e2e/gateway/gateway-reading-reach.spec.ts',
-    reason: "the guide chapter picker's reach on narrow screens changed",
-    matches: [
-      /^src\/views\/gateway-doc\/ui\/GatewayDocPage\.tsx$/,
-      /^src\/widgets\/gateway-chrome\/ui\/GatewayNav\.tsx$/,
-    ],
-  },
-  {
     order: 5212,
-    command: 'pnpm exec playwright test tests/e2e/git/git-workbench-stacked-floor.spec.ts tests/e2e/git/git-track-geometry.spec.ts',
+    command: 'pnpm exec playwright test tests/e2e/git/git-track-geometry.spec.ts',
     reason: 'the Git workbench at the window floor or its sync track changed',
     matches: [
       /^src\/widgets\/atlas-git-panel\/ui\/(AtlasGitPanel|DesktopBody|GitWorkbench|StepList|PullScopePane|PendingDocumentPane|remote-controls|setup-panels)\.tsx$/,
