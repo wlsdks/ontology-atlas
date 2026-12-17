@@ -250,6 +250,7 @@ pub fn run() {
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(AcpSessions::default())
         .manage(open_vault::OpenVaults::default())
+        .manage(open_vault::session::HeldFolders::default())
         .manage(git::kept_dates::KeptDates::default())
         .manage(source_search::SourceSearches::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
@@ -260,6 +261,9 @@ pub fn run() {
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::agent_turn::command::end_window(Some(webview.label()));
+                webview
+                    .state::<open_vault::session::HeldFolders>()
+                    .forget_window(webview.label());
                 webview
                     .state::<open_vault::OpenVaults>()
                     .forget_window(webview.label());
@@ -502,6 +506,8 @@ pub fn run() {
             library::dropped::arm_source_drop,
             vault::watch::start_vault_watch,
             open_vault::open_vault_snapshot,
+            open_vault::session::open_vault_start,
+            open_vault::session::open_vault_resync,
             open_vault::layout::open_vault_layout,
             open_vault::search::open_vault_search,
             open_vault::search::open_vault_name_filter,
@@ -678,6 +684,9 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
         } => {
             llm::agent_turn::command::end_window(Some(&label));
             audit_read::cancel_owner(Some(&label));
+            app_handle
+                .state::<open_vault::session::HeldFolders>()
+                .forget_window(&label);
             app_handle
                 .state::<open_vault::OpenVaults>()
                 .forget_window(&label);

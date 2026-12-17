@@ -11,15 +11,19 @@
 //! the new page's numbering at its own number, and the new page's lower numbers are refused as
 //! `cancelled` until they pass it. A per-page epoch on the wire would close it.
 
+mod changes;
 pub(crate) mod layout;
 pub(crate) mod pool;
 pub(crate) mod protocol;
 mod requests;
 pub(crate) mod search;
+pub(crate) mod session;
 pub(crate) mod snapshot;
 
 #[cfg(test)]
 mod bindings_tests;
+#[cfg(test)]
+mod session_tests;
 #[cfg(test)]
 mod tests;
 
