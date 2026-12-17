@@ -45,6 +45,8 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
   }
   const host = window as unknown as FakeOpenFolderWindow & {
     __askOpenFolder(question: Record<string, unknown>): Promise<FolderAnswer>;
+    /** `fake-name-search-commands.ts`, when the fake routes the name commands too. */
+    __fakeNameSearch?: { held(openId: number, revision: number, snapshot: number): void };
   };
   /** The window's open: the program's number for it and the channel that hears it. */
   let open: { openId: number; channel: { onmessage(message: FolderMessage): void } } | null = null;
@@ -72,7 +74,11 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
     if ("error" in answered) return Promise.reject(answered.error);
     // A window that opened another folder since hears nothing more of this one.
     if (open !== heard) return undefined;
-    for (const message of answered.ok.messages) heard.channel.onmessage(message as unknown as FolderMessage);
+    const { messages, snapshot } = answered.ok;
+    // Rust hands a revision's names to the searches before the message that moves the page to it.
+    const revision = Math.max(0, ...messages.map((message) => message.revision));
+    if (snapshot !== undefined) host.__fakeNameSearch?.held(heard.openId, revision, snapshot);
+    for (const message of messages) heard.channel.onmessage(message as unknown as FolderMessage);
     return undefined;
   };
 

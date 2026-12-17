@@ -22,6 +22,8 @@ function sentFiles(files: Readonly<Record<string, HeldFile | null>>) {
 export interface FolderThroughRust {
   mirror: FolderMirror;
   identity: OpenVaultIdentity;
+  /** The number `site-data serve` holds the newest revision's names under, which its searches ask by. */
+  names: number | null;
   /** Hands Rust a batch of saved files (`null` for a deleted one) and resolves with the next mirror. */
   save(files: Readonly<Record<string, HeldFile | null>>): Promise<FolderMirror>;
 }
@@ -52,9 +54,11 @@ export async function heldFolderThroughRust(
       throw new Error('the page missed a message of the folder');
     },
   );
-  const told = (answered: { ok: { openId: number; messages: unknown[] } } | { error: string }) => {
+  let names: number | null = null;
+  const told = (answered: { ok: { openId: number; messages: unknown[]; snapshot?: number } } | { error: string }) => {
     if ('error' in answered) throw new Error(answered.error);
     for (const message of answered.ok.messages) stream.take(message as FolderMessage);
+    names = answered.ok.snapshot ?? names;
     return answered.ok.openId;
   };
   const openId = told(await startOpenFolder(sentFiles(files), ask as never));
@@ -65,10 +69,12 @@ export async function heldFolderThroughRust(
   const folder: FolderThroughRust = {
     mirror: settled(),
     identity: latest!.identity,
+    names,
     async save(saved) {
       told(await changeOpenFolder(openId, sentFiles(saved), ask as never));
       folder.mirror = settled();
       folder.identity = latest!.identity;
+      folder.names = names;
       return folder.mirror;
     },
   };

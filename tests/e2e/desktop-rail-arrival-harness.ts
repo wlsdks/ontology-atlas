@@ -91,9 +91,15 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * answer with `holdDesktopReads(page, [FLAT_LAYOUTS])` and makes them fail with
  * `refuseDesktopLayouts`.
  *
- * Name searches: `open_vault_snapshot` and the palette's, INDEX's, documents tree's and create
- * form's questions are answered by the app's own Rust code (`fake-name-search-commands.ts`), with
- * the app's rules for an open, a revision and a request number. A spec holds their answers with
+ * The open folder: `open_vault_start` and `open_vault_resync` are answered by the app's own Rust
+ * code (`fake-open-folder.ts`) from the served folder's files, and every change the watcher reports
+ * is handed to that folder first, as Rust's watcher does. A held path holds the whole open, since
+ * Rust reads every note before its first rows.
+ *
+ * Name searches: the palette's, INDEX's, documents tree's and create form's questions are asked of
+ * the names the open folder's newest revision made and answered by the app's own Rust code
+ * (`fake-name-search-commands.ts`), with the app's rules for an open, a revision and a request
+ * number. A spec holds their answers with
  * `holdDesktopReads(page, NAME_SEARCHES)` and makes them fail with `refuseDesktopSearches`.
  *
  * Documents reaching `sources/`: `options.proposeSources` makes `discover_source_candidates`
