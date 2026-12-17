@@ -116,8 +116,7 @@ export function AttachedList({
                   checked={on}
                   disabled={problems.length > 0}
                   onChange={(event) => onToggle(connector.id, event.target.checked)}
-                  /* `atlas-touch-floor-wide`: "On"/"Off" is too short for the 44px floor (`app/globals.css`, coarse-pointer block). */
-                  className="atlas-touch-floor-wide justify-center text-label text-[color:var(--color-text-secondary)]"
+                  className="justify-center text-label text-[color:var(--color-text-secondary)]"
                 />
                 <IconButton
                   data-testid={`${testIdPrefix}-item-menu`}

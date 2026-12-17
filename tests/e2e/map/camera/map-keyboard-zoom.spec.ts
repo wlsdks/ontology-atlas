@@ -4,6 +4,8 @@ import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForMapSettled, waitForMapStill } from "../../settle";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /**
  * Reads the camera through `?e2e=1` rather than pixels: a zoom and a pan look alike and only
  * the scale says which happened. Every wait is the camera spring coming to rest.

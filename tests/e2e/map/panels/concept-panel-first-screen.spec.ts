@@ -322,17 +322,3 @@ test.describe("the concept panel's first screen", () => {
     });
   });
 });
-
-test.describe("the concept panel on a coarse pointer", () => {
-  test.use({ hasTouch: true });
-
-  test("gives each reach row a finger-sized target", async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.setViewportSize({ width: 1512, height: 949 });
-    await openVault(page);
-    await select(page, "capability:hub");
-    const heights = await page.getByTestId("map-detail-panel").locator("[data-reach-row]").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
-    expect(heights.length).toBe(10);
-    for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);
-  });
-});

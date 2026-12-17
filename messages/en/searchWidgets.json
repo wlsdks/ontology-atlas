@@ -242,11 +242,5 @@
     "replayHint": "Redraws concepts in the order they appeared",
     "replayUnavailableHint": "Replay works on the Flat map",
     "manageSetsLabel": "Manage concept sets…"
-  },
-  "gestureHint": {
-    "eyebrow": "Map gestures",
-    "body": "Two-finger pinch to zoom, drag to pan. Tap a concept to open details.",
-    "tapDetail": "Tap = details",
-    "closeAriaLabel": "Close hint"
   }
 }

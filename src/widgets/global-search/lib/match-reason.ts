@@ -47,8 +47,8 @@ export function describeMatchReason(input: {
  * its own line under the name; an unmarked summary stays an md-and-up column.
  */
 export function reasonLineClass(reason: MatchReason): string {
-  const shared = "min-w-0 truncate text-body text-[color:var(--color-text-tertiary)] md:w-[14rem] md:shrink-0";
-  return reason.query ? `block ${shared}` : `hidden md:block ${shared}`;
+  const shared = "min-w-0 truncate text-body text-[color:var(--color-text-tertiary)] w-[14rem] shrink-0";
+  return reason.query ? `block ${shared}` : `block ${shared}`;
 }
 
 /** A summary as one line of prose: code ticks, emphasis marks and link targets are not shown. */

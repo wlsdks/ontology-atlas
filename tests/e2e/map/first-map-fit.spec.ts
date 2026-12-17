@@ -7,6 +7,8 @@ import { openMapOnApp } from "./open-map-on-app";
 import { waitForMapStill } from "../settle";
 import type { DialProbe } from "../../../src/widgets/ontology-map/dial/dial-shapes";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /** One project, six domains whose titles are long enough to collide, eighteen capabilities and one shared element. */
 const DOMAINS: readonly (readonly [title: string, capabilities: readonly string[]])[] = [
   ["Accounts", ["Manage customer types", "Manage customers and staff", "Manage own account", "Sign in and manage tokens"]],

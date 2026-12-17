@@ -7,6 +7,8 @@ import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-ar
 import { FIXTURE_MAP_GRAPH, FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge";
 import { AGENT_RUNTIME } from "./organization-screen-harness";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../../../templates/organization/_template.md"), "utf8");
 /** A folder holding one organization document beyond its template: something to draw on the Map. */
 const FOLDER_WITH_DOCUMENTS = {

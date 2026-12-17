@@ -252,7 +252,6 @@ export function ProjectQuickEditPanel({
         variant={open ? "outline" : triggerVariant}
         size="sm"
         data-testid="public-quick-edit-toggle"
-        className="atlas-touch-floor atlas-touch-floor-wide"
         onClick={(event) => {
           // Pointer activation does not focus the button in WebKit, but the modal
           // contract restores its captured opener after Escape or close.
@@ -321,7 +320,7 @@ export function ProjectQuickEditPanel({
               />
             </label>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 grid-cols-2">
               <label className="block">
                 <FieldLabel optional={t("optionalHint")}>{t("fieldOwner")}</FieldLabel>
                 <input

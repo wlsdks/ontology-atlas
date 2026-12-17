@@ -219,7 +219,7 @@ export function OrganizationDrawing({
           shape: 'card',
           active: pressed,
           className: cn(
-            'atlas-touch-floor h-[4.25rem] min-w-0 flex-col items-start justify-center gap-0.5 px-4 text-left',
+            'h-[4.25rem] min-w-0 flex-col items-start justify-center gap-0.5 px-4 text-left',
             FOCUS_RING,
             pressed ? PRESSED_FIGURE : 'bg-[color:var(--color-overlay-1)] hover:bg-[color:var(--color-overlay-2)]',
           ),

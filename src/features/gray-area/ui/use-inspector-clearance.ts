@@ -12,15 +12,9 @@ export function useInspectorClearance(): RefCallback<HTMLElement> {
     if (!panel) return;
     const toolbar = document.querySelector<HTMLElement>('[data-popover-boundary="free-map"]');
     if (!toolbar) return;
-    const desktop = window.matchMedia('(min-width: 64rem)');
     let frame = 0;
     const position = () => {
       frame = 0;
-      if (!desktop.matches) {
-        panel.style.removeProperty('top');
-        panel.style.removeProperty('max-height');
-        return;
-      }
       const scale = Number(getComputedStyle(panel).zoom) || 1;
       const inset = parseFloat(getComputedStyle(toolbar).rowGap) || 0;
       const top = toolbar.getBoundingClientRect().bottom / scale + inset;
@@ -33,12 +27,10 @@ export function useInspectorClearance(): RefCallback<HTMLElement> {
     const observer = new ResizeObserver(schedule);
     observer.observe(toolbar);
     window.addEventListener('resize', schedule);
-    desktop.addEventListener('change', schedule);
     position();
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', schedule);
-      desktop.removeEventListener('change', schedule);
       if (frame) cancelAnimationFrame(frame);
       panel.style.removeProperty('top');
       panel.style.removeProperty('max-height');

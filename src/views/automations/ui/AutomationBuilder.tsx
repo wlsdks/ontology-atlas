@@ -164,7 +164,7 @@ export function AutomationBuilder({
           data-testid="automation-name" />
       </header>
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+      <div className="grid min-w-0 gap-6 grid-cols-[minmax(0,1fr)_18rem] items-start">
         <div className="flex min-w-0 flex-col gap-5">
           <AutomationChain ref={doRef} chain={chain} name={name} problem={problem} selected={view.slot} running={running}
             summaries={summaries} onSelect={(slot) => setView(insetFor(slot))} />
@@ -196,7 +196,7 @@ export function AutomationBuilder({
           {chainNeedsAgent(chain) && !agentReady ? (
             <div data-testid="automation-no-agent" className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <p className={cn('text-body leading-body break-keep', WARNING_INK)}>{t('builder.noAgent')}</p>
-              <Link {...DESTINATION_ADDRESS.agents} className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor')}>{t('openAgents')}</Link>
+              <Link {...DESTINATION_ADDRESS.agents} className={controlClass({ shape: 'link', size: 'lg', tone: 'accent' })}>{t('openAgents')}</Link>
             </div>
           ) : null}
         </div>
@@ -212,8 +212,8 @@ export function AutomationBuilder({
       {failed ? <p role="alert" data-testid="automation-save-failed" className="text-body leading-body text-[color:var(--color-danger-text)]">{t('saveFailed')}</p> : null}
 
       <footer className="flex justify-end gap-2 border-t border-[color:var(--color-divider)] pt-4">
-        <Button variant="ghost" onClick={onClose} disabled={saving} data-testid="automation-cancel" className="atlas-touch-floor atlas-touch-floor-wide">{t('cancel')}</Button>
-        <Button onClick={() => void save()} disabled={!canSave} data-testid="automation-save" className="atlas-touch-floor atlas-touch-floor-wide">
+        <Button variant="ghost" onClick={onClose} disabled={saving} data-testid="automation-cancel">{t('cancel')}</Button>
+        <Button onClick={() => void save()} disabled={!canSave} data-testid="automation-save">
           {saving ? (round ? t('savingChanges') : t('saving')) : !round ? t('allowAndSchedule') : asksToAllow ? t('allowAndSave') : t('saveChanges')}
         </Button>
       </footer>

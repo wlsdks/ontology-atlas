@@ -80,7 +80,7 @@ export function ProjectMoreMenu({ label, items }: { label: string; items: readon
         aria-label={label}
         data-testid="project-detail-more"
         onClick={() => setOpen((value) => !value)}
-        className="atlas-touch-floor w-8 px-0"
+        className="w-8 px-0"
       >
         <MoreHorizontal size={ICON_SIZE.md} aria-hidden />
       </Button>

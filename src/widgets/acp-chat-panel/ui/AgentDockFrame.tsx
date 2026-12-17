@@ -147,7 +147,7 @@ export function AgentDockFrame({
          * in from the right.
          */
         "sticky top-0 z-30 min-h-0 shrink-0 self-start overflow-hidden bg-[color:var(--color-canvas)]",
-        "h-[calc(100dvh-var(--topology-mobile-bottom-tab-reserve)-0.75rem)] lg:h-dvh xl:z-auto",
+        "h-[calc(100dvh-0.75rem)] lg:h-dvh xl:z-auto",
         open
           ? "-ml-[100%] w-full xl:ml-0 xl:w-[var(--agent-dock-chat-width)]"
           : "pointer-events-none ml-0 w-0 xl:w-0",

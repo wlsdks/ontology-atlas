@@ -57,7 +57,7 @@ export function ChatAgentsTab({
       </div>
       <div
         data-testid="agents-chat"
-        className="grid min-h-0 flex-1 overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] lg:grid-cols-[minmax(17.5rem,22.5rem)_minmax(0,1fr)]"
+        className="grid min-h-0 flex-1 overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] grid-cols-[minmax(17.5rem,22.5rem)_minmax(0,1fr)]"
       >
         <ChatAgentList list={list} detecting={runtimes.runtimes === null} selectedId={selected?.id ?? null} onSelect={setSelectedId} />
         <div className="atlas-scroll-quiet min-h-0 min-w-0 overflow-y-auto">

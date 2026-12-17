@@ -46,7 +46,7 @@ export function ImproveHeaderActions({ improve }: { improve: HarnessImprove }) {
   return (
     <span className="inline-flex items-center gap-2">
       <span className="inline-flex items-center gap-1 text-label text-[color:var(--color-text-tertiary)]">
-        <span aria-hidden className="max-sm:sr-only">{t('header.auto')}</span>
+        <span aria-hidden>{t('header.auto')}</span>
         <Select
           quiet
           size="sm"

@@ -4,6 +4,8 @@ import { expectSmoothMotion, startSmoothness, stopSmoothness } from './motion-sa
 import { installReleasesRuntime, SMALL_HISTORY } from './projects/change-releases-fixture';
 import { waitForAnimationsDone } from './settle';
 
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 /*
  * Releases in Changes say which span is read by shape and motion: the span mark slides and stretches
  * along the branch line, measured per frame in full Chromium's headless mode, which composites on the

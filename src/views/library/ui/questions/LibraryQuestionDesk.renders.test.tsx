@@ -92,7 +92,7 @@ function deskOf(vaultRoot: string) {
       <LibraryQuestionDesk docs={docs} pageFacts={pageFacts} sources={sources} hashes={empty}
         vaultRoot={vaultRoot} vaultScope="folder" agentReady dockOpen={false} visible turnRunning={false} report={null}
         onSummarize={noop} onInvalidateReport={noop} onFileReport={null} filingReport={false} fileReportNote={null}
-        onBrowse={noop} onOpenWiki={noop} onOpenSource={noop} />
+        onOpenWiki={noop} onOpenSource={noop} />
     </IntlProvider>
   );
 }

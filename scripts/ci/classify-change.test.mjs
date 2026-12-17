@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
@@ -187,7 +187,6 @@ test('a filesystem-scanned UI file runs affected units, contracts, and mapped e2
   assert.deepEqual(plan.lanes.e2e.specs, [
     'tests/e2e/design-audits/document-scroll-lock.spec.ts',
     'tests/e2e/library/docs/docs-deeplink.spec.ts',
-    'tests/e2e/vault-session/vault-truth-telling.spec.ts',
   ]);
 });
 
@@ -198,21 +197,6 @@ test('an unmapped rendered dependency fails closed to the smoke suite', () => {
   assert.deepEqual(plan.lanes.e2e.unmappedPaths, [
     'src/views/guide/ui/GuidePage.tsx',
   ]);
-});
-
-test('every Sources home source runs its spec and its ui keeps the smoke sweep', () => {
-  const sources = readdirSync('src/widgets/library-sources-overview', { recursive: true })
-    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
-    .map((file) => `src/widgets/library-sources-overview/${file}`);
-  const specs = readdirSync('tests/e2e', { recursive: true })
-    .filter((file) => /(?:^|\/)sources-home\.spec\.ts$/.test(file))
-    .map((file) => `tests/e2e/${file}`);
-  assert.ok(sources.length > 0 && specs.length > 0, 'the Sources home or its spec moved; move this case');
-  for (const source of sources) {
-    const e2e = buildImpactPlan({ files: [source] }).lanes.e2e;
-    for (const spec of specs) assert.ok(e2e.specs.includes(spec), `${source} does not run ${spec}`);
-    if (source.includes('/ui/')) assert.equal(e2e.mode, 'smoke', `${source} dropped the smoke sweep`);
-  }
 });
 
 test('unmapped pure TypeScript runs its affected units and the merge smoke set', () => {
@@ -762,14 +746,14 @@ test('the forbidden-pattern and loaded-message contracts run before every merge'
   assert.ok(buildImpactPlan({ files: ['README.md'] }).lanes.unit.contractFiles.includes('tests/contract/copy/label-decoration.contract.test.ts'));
 });
 
-test('both workflows run exhaustively only by hand, isolated from ordinary push cancellation', async () => {
+test('checks runs exhaustively only by hand, the browser suite also nightly as a whole dispatch, both isolated from push cancellation', async () => {
   const { readFileSync } = await import('node:fs');
   const read = (name) => readFileSync(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), 'utf8');
-  for (const name of ['checks', 'e2e']) {
-    // A schedule is best-effort on GitHub, so exhaustive runs are dispatched: `docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`.
-    assert.doesNotMatch(read(name), /^  schedule:/m);
-    assert.match(read(name), /^  workflow_dispatch:/m);
-  }
+  for (const name of ['checks', 'e2e']) assert.match(read(name), /^  workflow_dispatch:/m);
+  // A schedule is best-effort on GitHub, so Checks is dispatched; the browser suite's nightly run has a landing fallback: `docs/records/decisions/2026-12-18-nightly-whole-browser-run-on-main-29c6a102-5a6b-4c8f-b1b8-d9f65afd365f.md`.
+  assert.doesNotMatch(read('checks'), /^  schedule:/m);
+  assert.match(read('e2e'), /^  schedule:/m);
+  assert.match(read('e2e'), /--event="\$\{EVENT_NAME\/schedule\/workflow_dispatch\}"/);
   const checks = read('checks');
   assert.match(checks, /PUSH_BEFORE: \$\{\{ github\.event\.before \}\}/);
   const group = checks.split('\n').find((line) => line.startsWith('  group:'));

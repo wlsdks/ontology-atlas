@@ -33,7 +33,7 @@ export function DocsVaultSidebar({
             onClick={() => setSourceTreeOpen(false)}
             aria-hidden
           />
-          <aside className="relative flex w-[300px] max-w-[84vw] flex-col overflow-auto border-r border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-dock-side)] md:w-[340px]">
+          <aside className="relative flex max-w-[84vw] flex-col overflow-auto border-r border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-dock-side)] w-[340px]">
             <div className="flex h-12 flex-none items-center justify-between border-b border-[color:var(--color-border-soft)] px-3">
               <span className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
                 {t('mobileDrawer.title')}
@@ -61,8 +61,8 @@ export function DocsVaultSidebar({
         className={cn(
           'hidden w-[var(--docs-list-width)] flex-none flex-col overflow-hidden border-r border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]',
           !docListCollapsed
-            ? cn('lg:flex', docListToggled && 'map-overlay-in')
-            : docListLeaving && 'map-overlay-out absolute inset-y-0 left-0 lg:flex',
+            ? cn('flex', docListToggled && 'map-overlay-in')
+            : docListLeaving && 'map-overlay-out absolute inset-y-0 left-0 flex',
         )}
       >
         {children('pane')}

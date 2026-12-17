@@ -8,7 +8,7 @@ import { toolLabel, type ConflictsT } from './conflict-text';
 
 const TERTIARY = 'text-label text-[color:var(--color-text-tertiary)]';
 /** Branch and folder, who works there, how far it went: one column each from 1040px, stacked below. */
-const ROW_COLUMNS = 'grid gap-x-6 gap-y-1 min-[1040px]:grid-cols-[minmax(0,1fr)_minmax(9rem,auto)_minmax(9rem,auto)] min-[1040px]:items-baseline';
+const ROW_COLUMNS = 'grid gap-x-6 gap-y-1 grid-cols-[minmax(0,1fr)_minmax(9rem,auto)_minmax(9rem,auto)] items-baseline';
 
 /** True when the read left the branch's pair with the base untried, so it holds no verdict on it. */
 function untriedWithBase(branch: string, base: string, untried: readonly UntriedPair[]): boolean {
@@ -51,7 +51,7 @@ export function ComparedBranches({
             <span className="text-body text-[color:var(--color-text-secondary)]">
               {row.agent ? <StateDot tone="live">{t('holder.live', { tool: toolLabel(row.agent) })}</StateDot> : null}
             </span>
-            <span className="flex flex-col gap-0.5 min-[1040px]:items-end">
+            <span className="flex flex-col gap-0.5 items-end">
               <span className="text-body text-[color:var(--color-text-secondary)]">
                 {t(untriedWithBase(row.branch, base, untried) ? 'compared.notCompared' : 'compared.clean', { base })}
               </span>

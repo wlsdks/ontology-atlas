@@ -12,7 +12,7 @@ export function LibraryNoFolderStage({ t }: { t: ReturnType<typeof useTranslatio
       tabIndex={-1}
       data-testid="library-page"
       data-library-state="no-folder"
-      className="relative flex min-h-0 flex-1 overflow-y-auto px-5 py-10 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)]"
+      className="relative flex min-h-0 flex-1 overflow-y-auto px-5 py-10"
     >
       <FeatureStage
         titleAs="h1"

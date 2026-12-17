@@ -148,8 +148,6 @@
       }
     },
     "title": "提出问题，顺着来源查证。",
-    "browse": "浏览页面",
-    "backToQuestion": "返回提问",
     "intro": "先找到一段内容，再打开来源判断依据。",
     "questionLabel": "你的问题",
     "questionPlaceholder": "想弄清哪项决定或规则？",
@@ -880,7 +878,6 @@
     "reviewDraft": "复核更新后的答案",
     "saved": "新答案草稿已保存。上一版本已保留。",
     "savedNeedsReview": "草稿已保存，但其对比输入需要再次检查。两个版本都已保留。",
-    "comparisonVersion": "要阅读的答案",
     "refreshHint": "向已连接的编码智能体及其服务商请求草稿。智能体沿用现有的文件夹权限。在 Atlas 中对比后点击“保存为新草稿”，即可保存新答案。",
     "paths": {
       "changed": "已变更的来源",

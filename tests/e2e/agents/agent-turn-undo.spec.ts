@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { seedFirstRunSeen } from '../first-run-seed';
 import { openFolderFromFirstRun } from '../open-folder';
-import { installLibraryWorkHarness, openLibraryWorkScenario } from '../library-work-harness';
+import { installLibraryWorkHarness } from '../library-work-harness';
 import { openWikiPlace } from '../library/wiki-place';
 
 interface UndoCall {
@@ -15,8 +15,8 @@ interface UndoCall {
  * in order beside the agent's prompts and answers as `src-tauri/crates/agent-undo` does, so the
  * panel's list and its Undo are driven exactly as the app drives them.
  */
-async function installUndoStore(page: Page, { refuseSnapshot = false } = {}) {
-  await page.addInitScript((refuseSnapshot) => {
+async function installUndoStore(page: Page) {
+  await page.addInitScript(() => {
     type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
     const log: { command: string; args: Record<string, unknown> }[] = [];
     const groups: { id: string; turn: number; undone: boolean; files: { path: string; change: string; editedSince: boolean }[] }[] = [];
@@ -25,7 +25,6 @@ async function installUndoStore(page: Page, { refuseSnapshot = false } = {}) {
     const changes = (conversationId: unknown) => ({ conversationId, groups: groups.map((group) => ({ ...group, files: [...group.files] })), unrecorded: false });
     const answer = (command: string, args: Record<string, unknown>): unknown => {
       if (command === 'agent_undo_begin_turn') {
-        if (refuseSnapshot) throw 'vault-too-large';
         turns += 1;
         open = turns;
         return { turnId: String(turns), cost: { files: 3, readFiles: 3, readBytes: 300, storedBytes: 300 }, elapsedMs: 1, storeBytes: 300 };
@@ -63,44 +62,9 @@ async function installUndoStore(page: Page, { refuseSnapshot = false } = {}) {
       },
     });
     (window as unknown as { __agentUndoLog: () => typeof log }).__agentUndoLog = () => [...log];
-  }, refuseSnapshot);
+  });
   return () => page.evaluate(() => (window as unknown as { __agentUndoLog: () => UndoCall[] }).__agentUndoLog());
 }
-
-test('with Ask before every write on, a turn snapshots before the agent hears it, asks, and its change can be undone from the list', async ({ page }) => {
-  const undoLog = await installUndoStore(page);
-  const harness = await openLibraryWorkScenario(page, { askBeforeEveryWrite: true });
-
-  // The snapshot is taken before the prompt reaches the agent, keyed by the ACP session.
-  const order = (await undoLog()).map((call) => call.command);
-  expect(order.indexOf('agent_undo_begin_turn')).toBeGreaterThanOrEqual(0);
-  expect(order.indexOf('agent_undo_begin_turn')).toBeLessThan(order.indexOf('prompt'));
-
-  await harness.read(page);
-  await harness.wait(page);
-  await page.getByTestId('acp-permission-allow').click();
-  await harness.write(page);
-  await harness.finish(page);
-
-  const changes = page.getByTestId('agent-undo-changes');
-  await expect(changes).toBeVisible();
-  await expect(changes).toContainText('Changed this conversation');
-  const group = changes.getByTestId('agent-undo-group');
-  await expect(group).toHaveCount(1);
-  await expect(group).toContainText('wiki/architecture.md');
-  await expect(group).toHaveAttribute('data-undone', 'false');
-
-  await group.getByTestId('agent-undo-group-button').click();
-  await expect(group).toHaveAttribute('data-undone', 'true');
-  await expect(group).toContainText('Undone');
-  await expect(changes.getByTestId('agent-undo-all')).toBeDisabled();
-
-  const calls = await undoLog();
-  const begin = calls.find((call) => call.command === 'agent_undo_begin_turn');
-  const undo = calls.find((call) => call.command === 'agent_undo_undo');
-  expect(undo?.args).toEqual({ rootPath: begin?.args.rootPath, conversationId: begin?.args.conversationId, groupId: '1-1' });
-  expect(calls.findIndex((call) => call.command === 'agent_undo_end_turn')).toBeLessThan(calls.indexOf(undo!));
-});
 
 /**
  * A turn the person types, asking for an Atlas concept patch: the write the app's own rule judges,
@@ -133,16 +97,14 @@ test('with undo ready, the write applies without a card and is listed for Undo',
   await expect(group).toHaveCount(1);
   await group.getByTestId('agent-undo-group-button').click();
   await expect(group).toHaveAttribute('data-undone', 'true');
-  const order = (await undoLog()).map((call) => call.command);
+  await expect(group).toContainText('Undone');
+  const calls = await undoLog();
+  const order = calls.map((call) => call.command);
+  expect(order.indexOf('agent_undo_begin_turn')).toBeGreaterThanOrEqual(0);
   expect(order.indexOf('agent_undo_begin_turn')).toBeLessThan(order.indexOf('prompt'));
-});
-
-test('with undo not ready, the same write asks on its card and the turn says why once', async ({ page }) => {
-  await installUndoStore(page, { refuseSnapshot: true });
-  await sendTypedPatchTurn(page);
-
-  await expect(page.getByTestId('acp-permission-card')).toBeVisible();
-  await expect(page.locator('[data-acp-entry="notice"]').filter({ hasText: /undo/i })).toHaveCount(1);
-  await expect(page.locator('[data-acp-entry="notice"]').filter({ hasText: 'Applied without review' })).toHaveCount(0);
-  await expect(page.getByTestId('agent-undo-changes')).toHaveCount(0);
+  // Undo names the snapshot's own folder and conversation, and the group, once the turn has ended.
+  const begin = calls.find((call) => call.command === 'agent_undo_begin_turn');
+  const undo = calls.find((call) => call.command === 'agent_undo_undo');
+  expect(undo?.args).toEqual({ rootPath: begin?.args.rootPath, conversationId: begin?.args.conversationId, groupId: '1-1' });
+  expect(order.indexOf('agent_undo_end_turn')).toBeLessThan(order.indexOf('agent_undo_undo'));
 });

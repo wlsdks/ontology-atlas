@@ -43,7 +43,7 @@ export const rules = [
   },
   {
     order: 5115,
-    command: 'pnpm exec playwright test tests/e2e/settings/settings-text-size.spec.ts',
+    command: 'pnpm exec playwright test tests/e2e/settings/settings-reading.spec.ts',
     reason: 'the text size setting changed',
     matches: [
       /^src\/shared\/lib\/preferences\/text-size\.ts$/,

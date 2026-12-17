@@ -4,6 +4,8 @@ import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForMapStill } from "../../settle";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 type MapNode = { id: string; kind: string; label: string; x: number; y: number; hidden: boolean;
 };
 type AtlasMap = { nodes: () => MapNode[]; cameraTarget: () => { x: number; y: number; scale: number }; selection: () => { nodeId: string | null;

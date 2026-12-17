@@ -53,7 +53,7 @@ export function WikiCheckStage({
       className="relative mt-4 flex min-h-44 items-center overflow-clip rounded-card bg-[color:var(--color-overlay-1)] py-4 pr-4"
     >
       {besideConversation ? null : <WorkRunMoru run={run} />}
-      <div className={cn("grid min-w-0 flex-1", besideConversation ? "pl-4" : "ml-[9rem] max-sm:ml-[5rem]")}>
+      <div className={cn("grid min-w-0 flex-1", besideConversation ? "pl-4" : "ml-[9rem]")}>
         <p
           data-testid="library-check-stage-title"
           className="truncate text-label leading-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]"

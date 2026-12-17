@@ -352,7 +352,7 @@ export function DeliverablesPage() {
               aria-describedby={held.length > 0 ? 'deliverable-copy-held' : undefined}
               // Held, the button still answers: it takes the person to the first place that holds it.
               onClick={() => void copy(deliverable)}
-              className="atlas-touch-floor aria-disabled:cursor-not-allowed aria-disabled:opacity-55 aria-disabled:shadow-none"
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-55 aria-disabled:shadow-none"
             >
               {t('deliverables.copy')}
             </Button>
@@ -371,7 +371,6 @@ export function DeliverablesPage() {
             disabled={blockedReason !== null}
             title={blockedReason ?? undefined}
             onClick={() => startFixShape(deliverable)}
-            className="atlas-touch-floor"
           >
             {t('deliverables.fixShape')}
           </Button>
@@ -384,7 +383,6 @@ export function DeliverablesPage() {
             disabled={blockedReason !== null}
             title={blockedReason ?? undefined}
             onClick={() => startFix(deliverable)}
-            className="atlas-touch-floor"
           >
             {t('deliverables.fix')}
           </Button>
@@ -394,7 +392,7 @@ export function DeliverablesPage() {
             type="button"
             data-testid="deliverable-reveal"
             onClick={() => void revealTauriVaultFile(rootPath, deliverable.path)}
-            className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: 'atlas-touch-floor' })}
+            className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong' })}
           >
             {t('reveal', { fileManager: fileManager() })}
           </button>
@@ -451,7 +449,7 @@ export function DeliverablesPage() {
               data-testid="deliverables-no-folder"
               art={() => <DeliverablesArtwork />}
               title={t('deliverables.title')}
-              action={<OpenVaultCta testId="deliverables-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
+              action={<OpenVaultCta testId="deliverables-open-vault" />}
             />
           ) : state === 'failed' ? (
             <WaitStage
@@ -459,7 +457,7 @@ export function DeliverablesPage() {
               data-testid="deliverables-failed"
               className={PAGE_WAIT_LIFT}
               action={(
-                <Button type="button" variant="outline" className="mt-5 atlas-touch-floor" onClick={() => void readNow()} data-testid="deliverables-read-again">
+                <Button type="button" variant="outline" className="mt-5" onClick={() => void readNow()} data-testid="deliverables-read-again">
                   {t('readAgain')}
                 </Button>
               )}
@@ -470,7 +468,7 @@ export function DeliverablesPage() {
               art={() => <DeliverablesArtwork />}
               title={t('deliverables.nothingTitle')}
               action={(
-                <Link to="/$locale/organization/" data-testid="deliverables-to-organization" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'atlas-touch-floor atlas-touch-floor-wide')}>
+                <Link to="/$locale/organization/" data-testid="deliverables-to-organization" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
                   {t('map.goToOrganization')}
                 </Link>
               )}

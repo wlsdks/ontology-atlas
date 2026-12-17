@@ -42,7 +42,7 @@ export const AutomationScheduleActions = forwardRef<HTMLButtonElement, {
     <Button variant="ghost" size="sm" onClick={() => runner.runNow(round.id)}
       disabled={runner.running !== null || change.pending || notAllowedSentenceId !== null}
       aria-describedby={notAllowedSentenceId ?? (runner.running ? AUTOMATIONS_RUNNING_ID : undefined)}
-      data-testid="automations-run-now" className="atlas-touch-floor whitespace-nowrap px-2.5">
+      data-testid="automations-run-now" className="whitespace-nowrap px-2.5">
       {t('runNow')}
     </Button>
     <AutomationRowMenu ref={menuTrigger} label={t('moreActions', { name: round.name })} open={menuOpen} onOpenChange={setMenuOpen}
@@ -83,9 +83,9 @@ export function AutomationRemoveConfirm({ round, runner, change, onClose }: {
       </p>
       {/* One unit, or at narrow widths the danger button wraps alone away from Cancel. */}
       <div className="flex shrink-0 items-center gap-2" data-testid="automations-remove-answers">
-        <Button ref={cancelButton} variant="outline" size="sm" disabled={change.pending} className="atlas-touch-floor"
+        <Button ref={cancelButton} variant="outline" size="sm" disabled={change.pending}
           onClick={onClose}>{t('cancel')}</Button>
-        <Button variant="danger" size="sm" disabled={change.pending} className="atlas-touch-floor" data-confirm-step
+        <Button variant="danger" size="sm" disabled={change.pending} data-confirm-step
           data-testid="automations-confirm-remove"
           onClick={() => void change.run(async () => {
             const removed = await runner.remove(round.id);

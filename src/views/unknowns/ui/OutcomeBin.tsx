@@ -66,7 +66,7 @@ export function OutcomeBin({
           data-count={count}
           aria-pressed={selected}
           onClick={onSelect}
-          className={cn(styles.binHead, 'atlas-touch-floor')}
+          className={cn(styles.binHead)}
         >
           {head}
         </button>

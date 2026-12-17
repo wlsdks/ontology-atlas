@@ -54,7 +54,7 @@ const TIDY_ROW_CLASS = controlClass({
   shape: "row",
   size: "sm",
   className:
-    "atlas-touch-floor w-full text-left border-transparent hover:bg-[color:var(--map-panel-row-hover)]",
+    "w-full text-left border-transparent hover:bg-[color:var(--map-panel-row-hover)]",
 });
 
 interface TopologyIndexPanelLabels {
@@ -387,7 +387,7 @@ export function TopologyIndexPanel({
         onEnablePlainMode={onEnablePlainMode}
         audiencePlain={plainMode}
       >
-      <div className="-mx-2 mb-3 flex items-center gap-1 max-md:pr-12">
+      <div className="-mx-2 mb-3 flex items-center gap-1">
       <button
         type="button"
         onClick={onCollapse}

@@ -4,7 +4,6 @@ import type { useTopologyAuthoring } from "../../model/authoring/use-topology-au
 import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-focus";
 import type { useTopologyCreateIntent } from "../../model/authoring/use-topology-create-intent";
 import type { useTopologyGraphProjection } from "../../model/map-canvas/use-topology-graph-projection";
-import type { useTopologyInspectorState } from "../../model/inspector/use-topology-inspector-state";
 import type { useTopologyNavigationActions } from "../../model/use-topology-navigation-actions";
 import type { useTopologyPreferences } from "../../model/use-topology-preferences";
 import type { useTopologyRouteControls } from "../../model/route-state/use-topology-route-controls";
@@ -52,13 +51,12 @@ interface TopologyIndexSlotProps {
     | "topologyTotalRelations"
     | "indexDomainCount"
   >;
-  topologyInspectorState: Pick<ReturnType<typeof useTopologyInspectorState>, "indexDemotedByNodeSheet">;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "selectedRelationActive">;
   topologyCreateIntent: Pick<ReturnType<typeof useTopologyCreateIntent>, "topologyCreateNodeBlockingActive">;
 }
 
 export function TopologyIndexSlot({
-  indexSlotFrames, setRouteState, recentWindow, topologyCanvasFocus, topologyInspectorState,
+  indexSlotFrames, setRouteState, recentWindow, topologyCanvasFocus,
   topologySceneControls, topologyGraphProjection, topologyVaultReadModel, topologyNavigationActions,
   topologyRouteControls, topologyPreferences, topologyAuthoring,
   topologySourceReadiness, acpRuntimeController, topologyAgentOrchestration, topologyCreateIntent
@@ -66,7 +64,6 @@ export function TopologyIndexSlot({
   const { topologyCreateNodeBlockingActive } = topologyCreateIntent;
 
   const { selectedRelationActive } = topologyCanvasFocus;
-  const { indexDemotedByNodeSheet } = topologyInspectorState;
   const {
     indexTreeResult, starterRecoveryActive, realmActive, realmLedgerModel, indexDomainCensus,
     topologyTotalNodes, topologyTotalRelations, indexDomainCount
@@ -96,17 +93,14 @@ export function TopologyIndexSlot({
           // The slot ignores pointer input, since INDEX ends under its last row; only the held
           // surface is live.
           className={`${frame.exiting ? "map-overlay-out" : "map-overlay-in"} pointer-events-none topology-ui-scale absolute z-20 ${
-            // Below `lg` the node sheet paints over this stack, so it recedes
-            // (see `indexDemotedByNodeSheet`).
-            frame.exiting || indexDemotedByNodeSheet ? "" : "[&>button]:pointer-events-auto [&_aside]:pointer-events-auto"
+            frame.exiting ? "" : "[&>button]:pointer-events-auto [&_aside]:pointer-events-auto"
             }`}
-          data-index-demoted-by-node-sheet={indexDemotedByNodeSheet || undefined}
           data-toast-wall={frame.exiting ? undefined : "left"}
           // The slot runs the column's height while INDEX ends above: names stay off the panel
           // and the folded tab, not off the empty slot below them.
           data-map-name-obstacle={frame.exiting ? undefined : "controls"}
           aria-hidden={frame.exiting || undefined}
-          inert={frame.exiting || indexDemotedByNodeSheet || undefined}
+          inert={frame.exiting || undefined}
           style={{
             left: frame.state === "expanded" ? "var(--topology-index-inset)" : 0,
             // Expanded rises to the chrome inset (24px); collapsed keeps `--topology-index-top`.
@@ -114,7 +108,7 @@ export function TopologyIndexSlot({
               frame.state === "expanded"
                 ? "var(--topology-index-inset)"
                 : "var(--topology-index-top)",
-            // Equals the chrome inset on desktop, one legend row up; below `md` it clears the `BottomTabBar` reserve.
+            // Equals the chrome inset, one legend row up.
             bottom:
               frame.state === "expanded"
                 ? "calc(var(--topology-index-bottom-inset) + var(--topology-index-legend-reserve))"

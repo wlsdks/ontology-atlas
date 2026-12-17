@@ -116,7 +116,6 @@ export function RemoteCheck({
           aria-expanded={remoteOpen}
           title={t("track.connectHint")}
           onClick={onToggleConnect}
-          className="atlas-touch-floor"
         >
           {remoteOpen ? t("remoteToggleClose") : t("remoteToggle")}
         </Button>
@@ -160,7 +159,7 @@ export function RemoteCheck({
             if (!checkInactive && !checkBusy) onCheck();
           }}
           className={cn(
-            "atlas-touch-floor -ml-2 gap-1.5 px-2",
+            "-ml-2 gap-1.5 px-2",
             checkInactive && "cursor-default text-[color:var(--color-text-tertiary)] hover:border-transparent hover:bg-transparent",
           )}
         >

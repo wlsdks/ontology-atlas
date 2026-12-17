@@ -577,7 +577,7 @@ describe('focused check suggestions', () => {
       'pnpm test:contracts',
       // This set includes `src/views/docs-vault/**`, so the docs e2e comes with it.
       'pnpm exec playwright test tests/e2e/library/docs/docs-deeplink.spec.ts ' +
-        'tests/e2e/design-audits/document-scroll-lock.spec.ts tests/e2e/vault-session/vault-truth-telling.spec.ts',
+        'tests/e2e/design-audits/document-scroll-lock.spec.ts',
       // A desktop change does not verify the web, which is unattended, so the smoke test is suggested in
       // the same set.
       'pnpm exec playwright test tests/e2e/web-surface-smoke.spec.ts',
@@ -725,15 +725,14 @@ describe('focused check suggestions', () => {
     );
   });
 
-  it('points the Agents destination at the three e2e specs that drive it', () => {
+  it('points the Agents destination at the two e2e specs that drive it', () => {
     /*
      * Without this rule none of these files suggests a Playwright spec, while
-     * `mcp-connector-add.spec.ts` proves the `install=` deep link still opens the connectors dialog.
-     * Delete the rule and this goes red.
+     * `agent-dock-interaction.spec.ts` drives the rail and the tab strip. Delete the rule and this
+     * goes red.
      */
     const command =
-      'pnpm exec playwright test tests/e2e/agents/mcp-connector-add.spec.ts ' +
-      'tests/e2e/agents/agent-connect-panel-census.spec.ts tests/e2e/web-surface-smoke.spec.ts';
+      'pnpm exec playwright test tests/e2e/agents/agent-dock-interaction.spec.ts tests/e2e/web-surface-smoke.spec.ts';
     for (const path of [
       'src/views/agents/ui/AgentsPage.tsx',
       'src/views/agents/ui/mcp/FolderServer.tsx',
@@ -1039,23 +1038,15 @@ describe('focused check suggestions', () => {
     ]);
   });
 
-  it('keeps personal-save and verified-status journeys on their entry owners', () => {
-    for (const path of ['src/views/first-run/ui/FirstRunPage.tsx', 'src/views/home/ui/map-readouts/TopologyCommandChrome.tsx', 'src/features/agent-activity/ui/AgentActivityChip.tsx']) {
-      const result = suggestFocusedChecks([path]);
-      const row = result.commands.find((r) => r.command.includes('retired-game-storage.spec.ts'));
-      assert.ok(row, `missing retirement journey for ${path}`);
-    }
-  });
-
-  it('keeps the stacked Git reader E2E on the commit detail entry and its parts', () => {
+  it('keeps the Git track E2E on the commit detail entry and its parts', () => {
     for (const path of [
       'src/widgets/atlas-git-panel/ui/CommitDetail.tsx',
       'src/widgets/atlas-git-panel/ui/commit-detail/DocumentHistory.tsx',
     ]) {
       const result = suggestFocusedChecks([path]);
       assert.ok(
-        result.commands.some((row) => row.command.includes('git-workbench-stacked-floor.spec.ts')),
-        `missing stacked Git reader journey for ${path}`,
+        result.commands.some((row) => row.command.includes('git-track-geometry.spec.ts')),
+        `missing Git track journey for ${path}`,
       );
     }
   });

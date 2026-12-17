@@ -69,17 +69,17 @@ export function DigestGroups({ digest, selection, onSelection, conceptTitle, for
     const list = options.current.get(key)?.parentElement;
     if (panel && list && panel.getBoundingClientRect().top >= list.getBoundingClientRect().bottom) requestAnimationFrame(() => panel.scrollIntoView({ block: 'start' }));
   }
-  return <section aria-labelledby={headingId} data-testid="change-digest-groups" className="grid gap-x-6 gap-y-4 lg:grid-cols-3">
-    <div className="min-w-0 space-y-1 lg:col-span-3">
+  return <section aria-labelledby={headingId} data-testid="change-digest-groups" className="grid gap-x-6 gap-y-4 grid-cols-3">
+    <div className="min-w-0 space-y-1 col-span-3">
       <h3 id={headingId} className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('all.title')}</h3>
       <p className="text-body text-[color:var(--color-text-secondary)]">{digest.grouping === 'label' ? t('all.byScope') : t('all.byDirectory')}</p>
     </div>
-    <div className="min-w-0 pb-4 lg:col-span-3">{timeline}</div>
+    <div className="min-w-0 pb-4 col-span-3">{timeline}</div>
     <div role="listbox" aria-labelledby={headingId} onKeyDown={move} className="min-w-0 space-y-1 self-start">
       {digest.groups.map(entry => <GroupOption key={entry.key} group={entry} selected={entry === group}
         optionRef={element => { if (element) options.current.set(entry.key, element); else options.current.delete(entry.key); }} onPress={() => press(entry.key)} />)}
     </div>
-    <div ref={panelRef} className="min-w-0 lg:col-span-2">
+    <div ref={panelRef} className="min-w-0 col-span-2">
       <GroupPanel key={group.key} group={group} kinds={digest.kinds} selection={selection} onSelection={onSelection}
         conceptTitle={conceptTitle} formatTime={formatTime} pullUrl={pullUrl} onOpen={onOpen} />
     </div>
@@ -181,7 +181,7 @@ function GroupPanel({ group, kinds, selection, onSelection, conceptTitle, format
             <ChangeRow change={change} time={formatTime(change.commit.committedAt)} headless={group.kind === 'label'} selected={change === opened} onPress={() => select(change === opened ? null : change.commit.hash)} />
           </li>)}
         </ul>
-        {remaining > 0 && <Button className={cn('atlas-touch-floor atlas-touch-floor-wide mt-2', opened && 'hidden @[51.25rem]/scope:inline-flex')} variant="ghost" size="sm" onClick={() => onSelection({ ...selection, shown: { ...selection.shown, [group.key]: shown + PAGE_SIZE } })}>{t('more', { count: Math.min(PAGE_SIZE, remaining) })}</Button>}
+        {remaining > 0 && <Button className={cn('mt-2', opened && 'hidden @[51.25rem]/scope:inline-flex')} variant="ghost" size="sm" onClick={() => onSelection({ ...selection, shown: { ...selection.shown, [group.key]: shown + PAGE_SIZE } })}>{t('more', { count: Math.min(PAGE_SIZE, remaining) })}</Button>}
       </div>
       {opened && <ChangeDetail change={opened} time={formatTime(opened.commit.committedAt)} conceptTitle={conceptTitle} url={opened.number === null ? null : pullUrl(opened.number)} onOpen={onOpen} onClose={back} />}
     </div>
@@ -200,7 +200,7 @@ function ChangeRow({ change, time, headless, selected, onPress }: { change: Dige
     className={cn('min-h-10 min-w-0 gap-4 rounded-card px-3 py-2', selected && 'bg-[color:var(--color-overlay-2)]')}>
     <span className="w-14 shrink-0 whitespace-nowrap font-mono text-label tabular-nums text-[color:var(--color-text-tertiary)]">{time}</span>
     <span className={cn('min-w-0 flex-1 truncate text-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{headless ? titleWithoutHead(commit.subject, commit.message) : title}</span>
-    {change.type && <span className="shrink-0 text-label text-[color:var(--color-text-tertiary)] max-sm:hidden">{kindWord(t, change.type, 1)}</span>}
+    {change.type && <span className="shrink-0 text-label text-[color:var(--color-text-tertiary)]">{kindWord(t, change.type, 1)}</span>}
     {change.number !== null && <span className="shrink-0 font-mono text-label tabular-nums text-[color:var(--color-text-tertiary)]">#{change.number}</span>}
   </RowButton>;
 }
@@ -219,7 +219,7 @@ function ChangeDetail({ change, time, conceptTitle, url, onOpen, onClose }: { ch
         <p className="break-words text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{title}</p>
         <p className="font-mono text-label tabular-nums text-[color:var(--color-text-tertiary)]">{[change.number !== null ? `#${change.number}` : null, time, commit.hash.slice(0, 8)].filter(Boolean).join(' · ')}</p>
       </div>
-      <Button className="atlas-touch-floor atlas-touch-floor-wide -mr-2 -mt-1 shrink-0 gap-1.5" variant="ghost" size="sm" onClick={onClose}><X size={ICON_SIZE.sm} aria-hidden />{t('close')}</Button>
+      <Button className="-mr-2 -mt-1 shrink-0 gap-1.5" variant="ghost" size="sm" onClick={onClose}><X size={ICON_SIZE.sm} aria-hidden />{t('close')}</Button>
     </div>
     {body.length > 0 && <p className="whitespace-pre-line text-body text-[color:var(--color-text-secondary)]">{body.join('\n')}</p>}
     {change.concepts.length > 0 && <div className="flex flex-wrap items-center gap-2">
@@ -237,7 +237,7 @@ function ChangeDetail({ change, time, conceptTitle, url, onOpen, onClose }: { ch
       </ul>
     </div>}
     <div className="flex flex-wrap items-center gap-2">
-      <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" aria-label={t('readOriginal', { title })} onClick={() => onOpen(commit)}>{t('openOriginal')}</Button>
+      <Button variant="outline" size="sm" aria-label={t('readOriginal', { title })} onClick={() => onOpen(commit)}>{t('openOriginal')}</Button>
       {url && <a href={url} target="_blank" rel="noopener noreferrer" className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'touch-hit-expand px-2 text-label' })}>{t('onGitHub', { number: change.number ?? '' })}</a>}
     </div>
   </div>;

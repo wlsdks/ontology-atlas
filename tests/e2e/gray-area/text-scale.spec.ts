@@ -17,12 +17,10 @@ for (const [width, height] of [[1040, 720], [2560, 1440]]) {
     await expect.poll(() => page.getByTestId('gray-area-body').evaluate(el => el.scrollTop)).toBe(0);
     const arrangement = await panel.evaluate(el => {
       const r = el.getBoundingClientRect();
-      const bar = document.querySelector('[data-tabbar="primary"]');
-      const barRect = bar?.getBoundingClientRect();
-      return { top: r.top, bottom: r.bottom, navTop: barRect && barRect.height > 0 ? barRect.top : innerHeight };
+      return { top: r.top, bottom: r.bottom, viewportBottom: innerHeight };
     });
     expect(arrangement.top).toBeGreaterThanOrEqual(0);
-    expect(arrangement.bottom).toBeLessThanOrEqual(arrangement.navTop);
+    expect(arrangement.bottom).toBeLessThanOrEqual(arrangement.viewportBottom);
     const label = page.getByTestId('gray-area-missing-link').getByRole('button', { expanded: true }).first();
     expect(await label.evaluate(el => [...el.querySelectorAll('span')].every(span => span.scrollWidth <= span.clientWidth + 1))).toBe(true);
     for (const name of ['Show both concepts on map', 'Hide for now', 'Scope, limits and permissions']) {

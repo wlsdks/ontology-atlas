@@ -102,16 +102,6 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const [selected, setSelected] = useState<
     { kind: "wiki"; slug: string } | { kind: "source"; path: string } | { kind: "report" } | null
   >(null);
-  const [mobileBrowseOpen, setMobileBrowseOpen] = useState(false);
-  const mobileBrowseBackRef = useRef<HTMLButtonElement | null>(null);
-  const browseFocusPendingRef = useRef(false);
-  useEffect(() => {
-    if (mobileBrowseOpen) mobileBrowseBackRef.current?.focus();
-    else if (browseFocusPendingRef.current) {
-      browseFocusPendingRef.current = false;
-      document.querySelector<HTMLButtonElement>('[data-testid="question-desk-browse"]')?.focus();
-    }
-  }, [mobileBrowseOpen]);
   const latestSelectedRef = useRef<typeof selected>(null);
   useEffect(() => {
     latestSelectedRef.current = selected;
@@ -284,7 +274,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const answerFiling = answerFilingKind(lastAnswer, deskReport, workVaultScope);
   const agentDoor = nativeVaultRootPath !== null && (agent.route === "unavailable" || agent.route === "local");
   const { readerRef, paneBodyRef } = useLibraryFocus({
-    selected, setSelected, mobileBrowseOpen, mobileBrowseBackRef, homeSurface,
+    selected, setSelected, homeSurface,
     answerComparisonOpen, skipReaderFocusRef, placeSwitchFocusRef, indexSegment, agent, sources, workActivity,
   });
   const templateProblems = useWikiTemplateProblems({
@@ -400,7 +390,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   }
 
 
-  const narrowShowsReader = selected !== null || localReviewVisible;
+  const readerShowsPage = selected !== null || localReviewVisible;
 
   const openConversation = conversationDoor && !agent.open ? () => agent.setOpen(true) : null;
   const reviewAnswer = answerRefresh.proposal ? () => setAnswerComparisonOpen(true) : null;
@@ -442,7 +432,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
       tabIndex={-1}
       data-testid="library-page"
       data-library-state={localReviewVisible ? "local-review" : opened ? opened.kind : "nothing-open"}
-      className="topology-ui-scale relative flex min-h-0 w-full flex-1 bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] max-lg:flex-col"
+      className="topology-ui-scale relative flex min-h-0 w-full flex-1 bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]"
     >
       <h1 className="sr-only">{indexTitle}</h1>
       {placesHost && indexFolded && !libraryIsEmpty ? (
@@ -451,13 +441,11 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
       <LibraryIndexColumn
         segment={segment} onSegmentChange={changeSegment} toolsHost={toolsHost} t={t} localVault={localVault} workVaultScope={workVaultScope}
         handle={handle} nativeVaultRootPath={nativeVaultRootPath}
-        mobileBrowseOpen={mobileBrowseOpen} setMobileBrowseOpen={setMobileBrowseOpen}
-        mobileBrowseBackRef={mobileBrowseBackRef} browseFocusPendingRef={browseFocusPendingRef}
         searchHost={searchHost} setSearchHost={setSearchHost} setSourceCitation={setSourceCitation}
         sourceCitation={sourceCitation} runningSources={continueBatch.running}
         lintRunning={lintRunning}
         reportUnseen={reportUnseen} choose={choose} busy={busy} docs={docs} model={model}
-        openImport={openImport} narrowShowsReader={narrowShowsReader}
+        openImport={openImport}
         indexTitle={indexTitle} reader={reader} sources={sources} home={home} turns={turns}
         indexColumn={indexColumn} stateFilter={sourceFilter.state} groupFilter={sourceGroupFilter}
         headerDoors={headerDoors}
@@ -470,10 +458,10 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
         }}
         tabIndex={-1}
         data-testid="library-reader"
-        className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-lg:order-first focus-visible:outline-none", indexSegment === 'wiki' && homeVisible && mobileBrowseOpen && 'max-lg:hidden')}
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden focus-visible:outline-none"
       >
         <div ref={paneBodyRef} data-testid="library-pane-body" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          {narrowShowsReader ? (
+          {readerShowsPage ? (
             // One height for every open page, so a page, a source and Check results never move the reader under it.
             <div className="flex h-[var(--control-h-lg)] flex-none items-center gap-2 border-b border-[color:var(--color-border-soft)] px-3">
               {localReviewVisible ? (
@@ -560,7 +548,6 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
               onFileReport={deskReport && deskReport.answer === lastAnswer ? () => void handleFileReport() : null}
               filingReport={lastAnswer !== null && filingAnswer === lastAnswer}
               fileReportNote={fileAnswerNote}
-              onBrowse={() => setMobileBrowseOpen(true)}
               onOpenWiki={(slug, claim) => {
                 landingRef.current = claim ? { slug, ...claim } : null;
                 choose({ kind: 'wiki', slug });

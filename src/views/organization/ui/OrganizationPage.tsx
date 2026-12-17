@@ -95,7 +95,6 @@ import { OrganizationRow } from './OrganizationRow';
 import { problemReasonKey } from './problem-reason';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
-const TOUCH = 'atlas-touch-floor atlas-touch-floor-wide';
 const NO_DOCUMENTS: ReadonlyMap<string, OverviewDocument> = new Map();
 const NOTHING_DIFFERS: ReadonlySet<string> = new Set();
 
@@ -560,7 +559,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       disabled={blockedReason !== null || toSend.length === 0}
       aria-describedby={blockedReason ? 'organization-read-blocked' : undefined}
       onClick={startReading}
-      className={cn('gap-2', size === 'lg' ? TOUCH : 'atlas-touch-floor')}
+      className="gap-2"
     >
       {t('readSources')}
       {overview && overview.sourcesUnread.length > 0 ? (
@@ -640,7 +639,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       disabled={!rootPath}
       aria-haspopup="dialog"
       onClick={() => setAdding(true)}
-      className={cn('gap-2', size === 'lg' ? TOUCH : 'atlas-touch-floor')}
+      className="gap-2"
     >
       <FilePlus2 size={ICON_SIZE.sm} aria-hidden />
       {t('addSources')}
@@ -686,7 +685,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           actions={hasRows || state === 'sources' ? (
             <>
               {addButton('organization-add-sources')}
-              {hasRows ? <Button variant="outline" size="sm" data-testid="organization-copy-ask" disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()} className="atlas-touch-floor">
+              {hasRows ? <Button variant="outline" size="sm" data-testid="organization-copy-ask" disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()}>
                 {t('copyAsk')}
               </Button> : null}
               {hasRows && sourcesWaiting && !reading ? readButton('organization-read-sources') : null}
@@ -707,7 +706,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               data-testid="organization-no-folder"
               art={() => <OrganizationArtwork />}
               title={t('lede')}
-              action={<OpenVaultCta testId="organization-open-vault" className={TOUCH} />}
+              action={<OpenVaultCta testId="organization-open-vault" />}
             />
           ) : state === 'codebase' ? (
             <FeatureStage
@@ -722,7 +721,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               art={() => <OrganizationArtwork />}
               title={t('readFailed')}
               action={(
-                <Button size="sm" data-testid="organization-read-again" onClick={() => void readNow()} className="atlas-touch-floor">
+                <Button size="sm" data-testid="organization-read-again" onClick={() => void readNow()}>
                   {t('readAgain')}
                 </Button>
               )}
@@ -747,7 +746,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                     type="button"
                     data-testid="organization-open-sources"
                     onClick={() => openSourcesFolder(rootPath)}
-                    className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'atlas-touch-floor' })}
+                    className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' })}
                   >
                     {t('openSources')}
                   </button>
@@ -804,7 +803,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                 art={() => <OrganizationArtwork />}
                 title={t('readFailed')}
                 action={(
-                  <Button size="sm" data-testid="organization-chart-read-again" onClick={readChartNow} className="atlas-touch-floor">
+                  <Button size="sm" data-testid="organization-chart-read-again" onClick={readChartNow}>
                     {t('readAgain')}
                   </Button>
                 )}
@@ -850,7 +849,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       disabled={blockedReason !== null}
                       aria-describedby={blockedReason ? 'organization-read-blocked' : undefined}
                       onClick={startRepair}
-                      className="atlas-touch-floor"
                     >
                       {t('repair')}
                     </Button>

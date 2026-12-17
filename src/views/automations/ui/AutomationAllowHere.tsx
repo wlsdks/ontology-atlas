@@ -41,7 +41,7 @@ export function AutomationAllowHere({ round, runner, cadence, changed, sentenceI
 
   return (
     <div data-testid="automation-allow-here" data-allow-changed={changed ? 'true' : 'false'}
-      className="flex flex-col gap-3 md:flex-row md:items-center md:gap-6">
+      className="flex flex-row items-center gap-6">
       <div className="min-w-0 flex-1 space-y-1">
         <p id={sentenceId} role="status" className="break-words text-body text-[color:var(--color-status-warning)]">
           {changed ? t('allowHere.changed') : round.enabled ? t('allowHere.waiting') : t('allowHere.paused')}
@@ -51,7 +51,7 @@ export function AutomationAllowHere({ round, runner, cadence, changed, sentenceI
         </p>
         {failed ? <p role="alert" className="text-body text-[color:var(--color-danger-text)]">{t('changeFailed')}</p> : null}
       </div>
-      <Button variant="outline" size="sm" data-testid="automation-allow-here-button" className="atlas-touch-floor self-start md:self-center"
+      <Button variant="outline" size="sm" data-testid="automation-allow-here-button" className="self-center"
         onClick={() => setFailed(!runner.allow(round.id))}>
         <ShieldCheck size={ICON_SIZE.sm} aria-hidden />{t('allowHere.button')}
       </Button>

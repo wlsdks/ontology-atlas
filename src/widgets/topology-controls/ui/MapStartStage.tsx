@@ -33,7 +33,7 @@ export function MapStartStage({ showArt = true, children, ...rest }: {
           data-map-start-art
           data-reduced-motion={reduced}
           aria-hidden
-          className="relative mb-8 w-full max-w-[17rem] sm:max-w-[25rem] [@media(max-height:640px)]:hidden"
+          className="relative mb-8 w-full max-w-[25rem] [@media(max-height:640px)]:hidden"
         >
           <MapConstellationArtwork arriving={!reduced && arriving} engaged={engaged} reduced={reduced} />
         </div>

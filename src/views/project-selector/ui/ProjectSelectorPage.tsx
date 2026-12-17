@@ -99,7 +99,6 @@ function ProjectSelectorContent() {
         tabIndex={-1}
         className={cn(
           "flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)]",
-          !(placedOnStage || loading) && "max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)]",
         )}
       >
         <PageHeaderBar
@@ -109,7 +108,7 @@ function ProjectSelectorContent() {
             loading ? null : (
               <span
                 data-testid="project-selector-count"
-                className="text-label tracking-[var(--tracking-caps-08)] text-[color:var(--color-text-tertiary)] max-sm:sr-only"
+                className="text-label tracking-[var(--tracking-caps-08)] text-[color:var(--color-text-tertiary)]"
               >
                 {t("projectCount", { count: projects.length })}
               </span>
@@ -118,13 +117,13 @@ function ProjectSelectorContent() {
           actions={
             <>
               {dataSourceMode === "no-folder" ? <OpenVaultCta testId="project-selector-open-vault" /> : null}
-              <div className="lg:hidden">
+              <div className="hidden">
                 <AppSettingsMenu mode={dataSourceMode} triggerVariant="chrome-tile" />
               </div>
             </>
           }
         />
-        <div className={cn(PAGE_FRAME, "relative", placedOnStage || loading ? PAGE_STAGE_FILL : "pt-8 md:pt-10 pb-6 md:pb-10")}>
+        <div className={cn(PAGE_FRAME, "relative", placedOnStage || loading ? PAGE_STAGE_FILL : "md:pt-10 pb-10")}>
           {loading ? (
             <WaitStage
               mark="reading"
@@ -142,7 +141,7 @@ function ProjectSelectorContent() {
               aria-hidden={stage.exiting || undefined}
               className={cn(
                 "flex min-w-0 flex-1 flex-col",
-                stage.exiting && cn("motion-swap-out pointer-events-none absolute inset-x-0 top-0 min-h-full px-5 md:px-10", PAGE_STAGE_FILL),
+                stage.exiting && cn("motion-swap-out pointer-events-none absolute inset-x-0 top-0 min-h-full px-10", PAGE_STAGE_FILL),
               )}
             >
               <FirstProjectStage t={t} />
@@ -164,7 +163,7 @@ function ProjectSelectorContent() {
 
             <ul
               data-testid="project-selector-grid"
-              className={cn("mt-7 grid list-none grid-cols-1 gap-[var(--card-gap)] p-0 md:grid-cols-2")}
+              className={cn("mt-7 grid list-none gap-[var(--card-gap)] p-0 grid-cols-2")}
             >
               {orderedProjects.map((project) => {
                 const doc = findProjectDocInList(docs, project.slug);
@@ -308,7 +307,7 @@ function NextProjectSection({ t }: { t: SelectorTranslator }) {
       <Link
         {...NEW_PROJECT_ADDRESS}
         data-testid="project-selector-new-cta"
-        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "atlas-touch-floor")}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
       >
         <Plus size={ICON_SIZE.sm} aria-hidden />
         {t("ctaNewProject")}
@@ -351,7 +350,7 @@ function FirstProjectStage({ t }: { t: SelectorTranslator }) {
           <Link
             {...NEW_PROJECT_ADDRESS}
             data-testid="project-selector-new-cta"
-            className={cn(buttonVariants({ variant: "primary", size: "lg" }), "atlas-touch-floor atlas-touch-floor-wide")}
+            className={buttonVariants({ variant: "primary", size: "lg" })}
           >
             <Plus size={ICON_SIZE.lg} aria-hidden />
             {t("ctaNewProject")}

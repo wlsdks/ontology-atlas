@@ -307,6 +307,18 @@ export function createGithub(slug, run = ghRun) {
     markReady: (number) => ok(['pr', 'ready', String(number)]),
     markDraft: (number) => ok(['pr', 'ready', String(number), '--undo']),
     rerunFailed: (runId) => ok(['run', 'rerun', String(runId), '--failed']),
+    /** Whether a whole browser run on main is queued or running; `null` when unreadable. */
+    wholeBrowserRunInFlight: () => {
+      const out = run(['run', 'list', '--workflow', 'e2e.yml', '--branch', 'main', '--limit', '20', '--json', 'status,displayTitle'], { allowFailure: true });
+      if (typeof out !== 'string') return null;
+      try {
+        return JSON.parse(out).some((row) => row.status !== 'completed' && row.displayTitle === WHOLE_RUN_TITLE);
+      } catch {
+        return null;
+      }
+    },
+    /** Dispatches a whole browser run on main; false when GitHub refused it. */
+    startWholeBrowserRun: () => typeof run(['workflow', 'run', 'e2e.yml', '--ref', 'main'], { allowFailure: true }) === 'string',
     /** Every workflow run for one head sha, or `null` when unreadable. */
     listWorkflowRuns: (sha) => {
       const runs = read(['api', `repos/${slug}/actions/runs?head_sha=${sha}&per_page=100`,

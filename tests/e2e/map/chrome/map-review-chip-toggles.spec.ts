@@ -4,6 +4,8 @@ import { openMapOnApp, READY_AGENT } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForMapStill } from "../../settle";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /**
  * A control may wear the active tone and `aria-pressed` only while the thing it names is on,
  * so pressing the review chip again must close the panel.

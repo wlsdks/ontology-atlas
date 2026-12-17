@@ -171,7 +171,7 @@ test('before merge every shard balances the mapped specs with the merge smoke se
     const commands = commandsForLane({ lane: 'e2e', plan, shard });
     assert.equal(commands.length, 1);
     assert.match(commands[0], new RegExp(`run-playwright-ci\\.mjs --shard=${shard} `));
-    for (const file of ['docs-deeplink.spec.ts', 'document-scroll-lock.spec.ts', 'vault-truth-telling.spec.ts', ...MERGE_SMOKE_SPECS]) {
+    for (const file of ['docs-deeplink.spec.ts', 'document-scroll-lock.spec.ts', ...MERGE_SMOKE_SPECS]) {
       assert.ok(commands[0].includes(`--only=`) && commands[0].includes(file), `${shard} misses ${file}`);
     }
     assert.doesNotMatch(commands[0], /--project=/, 'a mapped post-merge spec must stay reachable');

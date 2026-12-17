@@ -375,7 +375,7 @@ function WideRecentVaultRow({
         ) : null}
       </span>
       {/* What is inside and when it was open: one right-aligned column, so rows compare at a glance. */}
-      <span className="hidden shrink-0 justify-items-end gap-0.5 text-right text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)] sm:grid">
+      <span className="shrink-0 justify-items-end gap-0.5 text-right text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)] grid">
         <span>
           {contents}
           {countedLabel ? <span className="text-[color:var(--color-text-quaternary)]"> ({countedLabel})</span> : null}
@@ -621,7 +621,6 @@ function RecentVaultRowView({
           tone="muted"
           onClick={() => onForget(row.record)}
           disabled={busy}
-          className="atlas-touch-floor-wide"
         >
           <X size={ICON_SIZE.sm} aria-hidden />
         </IconButton>

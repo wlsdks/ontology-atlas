@@ -92,7 +92,7 @@ export function HubRail({
           type="button"
           onClick={() => setOpenPersisted(true)}
           aria-label={t('expandAriaLabel')}
-          className="pointer-events-auto absolute left-0 top-1/2 z-10 hidden h-16 w-5 -translate-y-1/2 items-center justify-center rounded-r-chip border border-l-0 border-[color:var(--color-divider)] bg-[color:var(--color-panel)] text-[color:var(--color-text-quaternary)] transition-colors hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-strong)] focus-visible:ring-inset md:flex"
+          className="pointer-events-auto absolute left-0 top-1/2 z-10 h-16 w-5 -translate-y-1/2 items-center justify-center rounded-r-chip border border-l-0 border-[color:var(--color-divider)] bg-[color:var(--color-panel)] text-[color:var(--color-text-quaternary)] transition-colors hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-strong)] focus-visible:ring-inset flex"
         >
           <ChevronRight className="h-3 w-3" />
         </button>
@@ -111,7 +111,7 @@ export function HubRail({
       role="listbox"
       aria-label={railLabel}
       data-testid="topology-hub-rail"
-      className="pointer-events-auto absolute bottom-[212px] left-4 top-[140px] z-10 hidden max-h-[calc(100vh-352px)] w-[180px] flex-col gap-1 overflow-auto rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-2 py-2 md:left-[var(--chrome-inset)] md:flex"
+      className="pointer-events-auto absolute bottom-[212px] top-[140px] z-10 max-h-[calc(100vh-352px)] w-[180px] flex-col gap-1 overflow-auto rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-2 py-2 left-[var(--chrome-inset)] flex"
     >
       <div className="flex items-center justify-between px-1 pb-1">
         <span className="font-mono text-caption uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">

@@ -30,18 +30,12 @@ function ignoreHeldKey(target: HTMLElement): void {
   window.addEventListener("keyup", () => released.abort(), { signal: released.signal });
 }
 
-function isNarrow(): boolean {
-  return window.matchMedia("(max-width: 1023px)").matches;
-}
-
 export function useLibraryFocus({
-  selected, setSelected, mobileBrowseOpen, mobileBrowseBackRef, homeSurface, answerComparisonOpen,
+  selected, setSelected, homeSurface, answerComparisonOpen,
   skipReaderFocusRef, placeSwitchFocusRef, indexSegment, agent, sources, workActivity,
 }: {
   selected: LibrarySelection;
   setSelected: Dispatch<SetStateAction<LibrarySelection>>;
-  mobileBrowseOpen: boolean;
-  mobileBrowseBackRef: RefObject<HTMLButtonElement | null>;
   homeSurface: LibraryHomeSurface;
   answerComparisonOpen: boolean;
   skipReaderFocusRef: RefObject<boolean>;
@@ -85,13 +79,10 @@ export function useLibraryFocus({
     }
     librarySelectionFocusTarget({
       selected,
-      mobileBrowseOpen,
-      narrow: isNarrow(),
-      browseBack: mobileBrowseBackRef.current,
       reader: readerRef.current,
       homeRow: indexHomeRow(),
     })?.focus({ preventScroll: true });
-  }, [mobileBrowseBackRef, mobileBrowseOpen, selected, skipReaderFocusRef]);
+  }, [selected, skipReaderFocusRef]);
 
   // Each place draws its own index rows, so the pressed row is gone; a press that held no focus moves none.
   useLayoutEffect(() => {
@@ -101,9 +92,6 @@ export function useLibraryFocus({
     const match = pressed.matches(`[data-testid="${OTHER_PLACE_MATCHES_TEST_ID}"]`) ? indexListStop() : null;
     const target = librarySelectionFocusTarget({
       selected: null,
-      mobileBrowseOpen: mobileBrowseOpen && match === null,
-      narrow: isNarrow(),
-      browseBack: mobileBrowseBackRef.current,
       reader: readerRef.current,
       homeRow: match ?? indexHomeRow(),
     });

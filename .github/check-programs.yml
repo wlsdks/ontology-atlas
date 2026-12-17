@@ -169,6 +169,8 @@ programs:
   - command: node scripts/ci/quarantine.mjs run-unit
     checks:
       - ci-quarantine-run-unit
+  - command: node scripts/ci/rerun-lost-jobs.mjs
+    checks: []
   - command: node scripts/ci/run-ci-lane.mjs --lane=e2e
     checks:
       - ci-run-playwright-ci

@@ -94,7 +94,14 @@ const journeysOnly = runsJourneysOnly(process.env);
 function projects(): Project[] {
   if (runsProbes) return [{ name: 'probe', testMatch: '**/*.probe.ts', workers: 1, use: { baseURL: appOrigin.origin } }];
   const app: Project[] = [
-    { name: 'smoke', testIgnore: globs([...POST_MERGE_SPECS, ...WEBSITE_SPECS]), use: { baseURL: appOrigin.origin } },
+    // The journeys run under reduced motion, as the app honours it everywhere but the camera a person
+    // drives, so no spec waits out an animation; a spec that must see motion opts back in with
+    // `test.use({ contextOptions: { reducedMotion: 'no-preference' } })`.
+    {
+      name: 'smoke',
+      testIgnore: globs([...POST_MERGE_SPECS, ...WEBSITE_SPECS]),
+      use: { baseURL: appOrigin.origin, contextOptions: { reducedMotion: 'reduce' } },
+    },
     {
       name: 'post-merge',
       testMatch: globs(POST_MERGE_SPECS.filter((file) => !inBoth.includes(file))),

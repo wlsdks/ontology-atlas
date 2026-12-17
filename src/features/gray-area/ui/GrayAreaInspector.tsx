@@ -123,7 +123,7 @@ export function GrayAreaInspector({ open, vaultPath, vaultHandle, selection, onC
   };
   return <Surface ref={panelRef} open={open} onExited={onExited} as="aside" role="region" aria-labelledby="gray-area-title" origin="top right"
     data-testid="gray-area-inspector" data-topology-camera-obstacle="side-panel"
-    className={`${styles.inspector} topology-ui-scale pointer-events-auto fixed inset-x-3 bottom-[var(--map-panel-bottom-reserve)] z-40 flex max-h-[var(--map-inspector-max-height)] flex-col overflow-hidden rounded-panel border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] shadow-[var(--shadow-elevation-dock-side)] lg:inset-x-auto lg:right-[var(--topology-node-popover-right-inset)] lg:top-[var(--topology-node-popover-top)] lg:w-[var(--map-panel-width)]`}>
+    className={`${styles.inspector} topology-ui-scale pointer-events-auto fixed bottom-[var(--map-panel-bottom-reserve)] z-40 flex max-h-[var(--map-inspector-max-height)] flex-col overflow-hidden rounded-panel border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] shadow-[var(--shadow-elevation-dock-side)] inset-x-auto right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)] w-[var(--map-panel-width)]`}>
     <header className="flex shrink-0 items-start gap-3 border-b border-[color:var(--color-divider)] p-[var(--card-pad)]">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1"><p className="text-caption text-[color:var(--color-text-secondary)]">{t('eyebrow')}</p><p className="break-words text-body text-[color:var(--color-text-secondary)]">{selection.label}</p></div>

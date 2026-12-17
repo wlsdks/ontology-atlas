@@ -144,7 +144,7 @@ export function TodayPage() {
               data-testid="today-failed"
               className={PAGE_WAIT_LIFT}
               action={(
-                <Button type="button" variant="outline" className="mt-5 atlas-touch-floor" onClick={read.retry} data-testid="today-read-again">
+                <Button type="button" variant="outline" className="mt-5" onClick={read.retry} data-testid="today-read-again">
                   {t('readAgain')}
                 </Button>
               )}
@@ -155,7 +155,7 @@ export function TodayPage() {
               art={() => <TodayArtwork />}
               title={t('today.title')}
               body={t('today.purpose')}
-              action={<OpenVaultCta testId="today-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
+              action={<OpenVaultCta testId="today-open-vault" />}
             />
           ) : state === 'nothing-read' ? (
             <FeatureStage
@@ -164,7 +164,7 @@ export function TodayPage() {
               title={t('today.nothingReadTitle')}
               body={t('today.nothingReadBody')}
               action={(
-                <Link to="/$locale/organization/" data-testid="today-to-organization" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'atlas-touch-floor atlas-touch-floor-wide')}>
+                <Link to="/$locale/organization/" data-testid="today-to-organization" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
                   {t('map.goToOrganization')}
                 </Link>
               )}

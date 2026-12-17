@@ -5,6 +5,8 @@ import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { waitForMapStill } from "../../settle";
 import { navigateInApp } from "../../navigate-in-app";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /**
  * The INDEX has one job, getting to a concept, so a selection made on the map must not change its
  * shape: the panel and its footer stay where they were, the tree does not scroll, and the nearest

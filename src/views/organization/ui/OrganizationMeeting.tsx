@@ -105,7 +105,7 @@ export function OrganizationMeeting({
         art={() => <SeatArtwork />}
         title={t('readFailed')}
         action={(
-          <Button size="sm" data-testid="organization-meeting-read-again" onClick={readNow} className="atlas-touch-floor">
+          <Button size="sm" data-testid="organization-meeting-read-again" onClick={readNow}>
             {t('readAgain')}
           </Button>
         )}
@@ -162,7 +162,7 @@ export function OrganizationMeeting({
                     {brief.people.map((person) => person.seat.title).join(' · ')}
                   </h2>
                 ) : <span aria-hidden />}
-                <Button variant="outline" size="sm" data-testid="organization-copy-brief" onClick={() => void copyBrief()} className={cn('atlas-touch-floor flex-none')}>
+                <Button variant="outline" size="sm" data-testid="organization-copy-brief" onClick={() => void copyBrief()} className={cn('flex-none')}>
                   {t('meeting.copy')}
                 </Button>
               </div>

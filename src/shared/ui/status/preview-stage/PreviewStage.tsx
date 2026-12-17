@@ -14,7 +14,7 @@ export const PREVIEW_STAGE_LINK_CLASS = controlClass({
   shape: 'link',
   tone: 'secondary',
   hoverInk: 'strong',
-  className: 'atlas-touch-floor text-body underline decoration-[color:var(--color-border-strong)] underline-offset-4',
+  className: 'text-body underline decoration-[color:var(--color-border-strong)] underline-offset-4',
 });
 
 /** The house springs, written once on the plate for every part that rides one. */

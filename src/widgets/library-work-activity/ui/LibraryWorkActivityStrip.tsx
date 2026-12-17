@@ -71,12 +71,12 @@ export function LibraryWorkActivityStrip({ activity, onSelect, pageTitle, reserv
      * structural check itself"): at 390px one line pushed the receipt chip past the right edge.
      * 64px fits the 44px coarse-pointer chip plus inset.
      */
-    <div className={compact ? "flex-none" : "h-28 flex-none min-[601px]:h-16"} data-testid="library-work-lane">
+    <div className={compact ? "flex-none" : "flex-none h-16"} data-testid="library-work-lane">
     <Surface open={headline !== null} motion="overlay" as="section"
       aria-label={t("title")} data-testid="library-work-activity"
-      className={"relative flex min-w-0 flex-col justify-center gap-2 border-b border-[color:var(--color-border-soft)] min-[601px]:flex-row min-[601px]:items-center min-[601px]:gap-4 " + (compact ? "py-3" : "mx-5 h-full sm:mx-6 md:mx-10")}>
+      className={"relative flex min-w-0 justify-center border-b border-[color:var(--color-border-soft)] flex-row items-center gap-4 " + (compact ? "py-3" : "h-full mx-10")}>
       {headline ? <>
-        <div className="flex min-w-0 items-start gap-2 min-[601px]:flex-1" data-testid="library-work-current" data-work-kind={headline.kind} data-work-phase={headline.phase}>
+        <div className="flex min-w-0 items-start gap-2 flex-1" data-testid="library-work-current" data-work-kind={headline.kind} data-work-phase={headline.phase}>
           <span className={"flex-none " + INK[headline.kind]}><Icon size={20} aria-hidden="true" /></span>
           <div className="min-w-0">
             <div className="flex min-w-0 items-baseline gap-2">

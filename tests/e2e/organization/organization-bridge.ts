@@ -87,13 +87,6 @@ export type OrganizationMeasuresJson = {
 };
 
 /**
- * What `organization_report` answers for the crate's measures fixture folder on 2026-12-20: its
- * golden file, whose measures section holds a line for every verdict but one without a value, and
- * counts that one among what it leaves out.
- */
-export const FIXTURE_REPORT_MEASURES = GOLDEN("organization-report-measures.json") as OrganizationReportJson;
-
-/**
  * What `organization_flow` answers for the crate's flow fixture folder on 2026-12-10: its golden
  * file, a process with a manual's five steps and an observed three, a process with one account,
  * and a work with no steps.
@@ -112,7 +105,7 @@ export type OrganizationFlowJson = {
  * tomorrow and due in three days, and six open questions of which four are listed.
  */
 export const FIXTURE_TODAY = GOLDEN("organization-today.json") as OrganizationTodayJson;
-export const FIXTURE_CERTAINTY = GOLDEN("organization-certainty.json") as OrganizationCertaintyJson;
+const FIXTURE_CERTAINTY = GOLDEN("organization-certainty.json") as OrganizationCertaintyJson;
 
 type TodayRef = { slug: string; title: string };
 export type OrganizationTodayJson = {
@@ -129,13 +122,6 @@ export type OrganizationCertaintyJson = {
   today: string;
   windowDays: number;
   answers: Array<{ slug: string; says: string; answer: string; to: string | null; step: string; [key: string]: unknown }>;
-};
-
-/** A report with nothing in any section: what a folder answers before anything differs or falls due. */
-export const NOTHING_TO_REPORT: OrganizationReportJson = {
-  ...FIXTURE_REPORT,
-  measures: [],
-  paperAndPractice: [], moreThanOneAnswer: [], heldByNoOne: [], goalsPull: [], notKnown: [], pastDue: [],
 };
 
 /**
@@ -255,7 +241,7 @@ export interface OrganizationBridgeOptions {
   deliverables?: DeliverablesTable;
   /** Defaults to the crate's golden measures of its measures fixture folder. */
   measures?: OrganizationMeasuresJson;
-  /** Every `organization_measures` read fails until `letMeasuresRead`. */
+  /** Every `organization_measures` read fails. */
   measuresFail?: boolean;
   /** Defaults to the crate's golden flow of its flow fixture folder. */
   flow?: OrganizationFlowJson;
@@ -690,23 +676,3 @@ export const setOverview = (page: Page, overview: OrganizationOverviewJson) =>
 
 export const bridgeState = (page: Page) =>
   page.evaluate(() => (window as unknown as OrganizationBridgeWindow).__organization);
-
-/** Lets every later `organization_overview` read answer. */
-export const letReadsSucceed = (page: Page) =>
-  page.evaluate(() => { (window as unknown as OrganizationBridgeWindow).__organization.readsFail = false; });
-
-/** Replaces what the deliverable commands answer, as a turn's write would change the folder. */
-export const setDeliverables = (page: Page, deliverables: DeliverablesTable) =>
-  page.evaluate((next) => { (window as unknown as OrganizationBridgeWindow).__organization.deliverables = next; }, deliverables);
-
-/** Lets every later `organization_measures` read answer. */
-export const letMeasuresRead = (page: Page) =>
-  page.evaluate(() => { (window as unknown as OrganizationBridgeWindow).__organization.measuresFail = false; });
-
-/** Replaces what `organization_measures` answers, as a turn's writes would change the folder. */
-export const setMeasures = (page: Page, measures: OrganizationMeasuresJson) =>
-  page.evaluate((next) => { (window as unknown as OrganizationBridgeWindow).__organization.measures = next; }, measures);
-
-/** Replaces what `organization_today` answers, as a write or a new day would change it. */
-export const setToday = (page: Page, today: OrganizationTodayJson) =>
-  page.evaluate((next) => { (window as unknown as OrganizationBridgeWindow).__organization.today = next; }, today);

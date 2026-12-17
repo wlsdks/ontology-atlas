@@ -4,6 +4,8 @@ import { agentTurnPlayerState, installAgentTurnPlayer, releaseAgentTurn } from "
 import { CODE_CONCEPTS, REFUSED_CONCEPTS, installCodeReaderRuntime, openConceptOnMap } from "./code-reader-fixture";
 import { waitForAnimationsDone, waitForBoxStill, waitForMapStill } from "./settle";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /*
  * The code reader: a concept's cited lines read in place beside the concept panel, in the app.
  * The two code reader commands are stubbed as Rust answers them; Rust's own refusals are proven in

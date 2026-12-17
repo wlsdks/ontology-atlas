@@ -27,6 +27,10 @@ async function openProjectPage(page: Page) {
   await page.getByTestId("project-detail-map").evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)));
 }
 
+/**
+ * The Overview's real layout. What each block holds, the drift count, the reading state, the
+ * inspector and the menu are proven in `ProjectDetailPage.test.tsx` and `ProjectDetailPage.now.test.tsx`.
+ */
 test.describe("the Overview reads as a map of the project", () => {
   test.use({ viewport: { width: 1512, height: 982 } });
 
@@ -50,38 +54,6 @@ test.describe("the Overview reads as a map of the project", () => {
       const [map, drift] = [(await page.getByTestId("project-detail-map").boundingBox())!, (await page.getByTestId("project-detail-drift").boundingBox())!];
       expect(drift.x, `what to check falls under the map at ${width}`).toBeGreaterThanOrEqual(map.x + map.width);
     }
-  });
-
-  test("a capability whose code changed after its document is counted in one row to Changes and folds its tile's corner", async ({ page }) => {
-    await openProjectPage(page);
-    // The rows are listed in Changes; the Overview keeps the count and the way there.
-    const link = page.getByTestId("project-detail-to-check-link");
-    await expect(link).toHaveAttribute("data-to-check-count", "1");
-    await expect(link).toHaveText("다시 볼 것 1개 · 변경에서 보기");
-    await expect(link).toHaveAttribute("href", /\/changes\/$/);
-    const cell = page.locator('[data-testid="project-detail-capability-cell"][data-cell-id="capability:checkout"]');
-    await expect(cell).toHaveAttribute("data-stale", "true");
-    await expect(cell.getByTestId("project-detail-capability-fold")).toBeVisible();
-    await expect(cell).toContainText("문서 6일 전 · 코드 어제");
-    await expect(page.getByTestId("project-detail-changed-map-link")).toHaveAttribute("href", /\/topology\/\?recent=auto$/);
-  });
-
-  test("while Git is still read, the fold key dims and what to check says it is reading, not a verdict", async ({ page }) => {
-    await installDesktopRailRuntime(page, {}, undefined, { gitPathChanges: GIT_PATH_CHANGES });
-    // The walk never answers here, so the page stays in the state it shows while Git is read.
-    await page.addInitScript(() => {
-      const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: unknown): Promise<unknown> } }).__TAURI_INTERNALS__;
-      const invoke = internals.invoke.bind(internals);
-      internals.invoke = (command, args) => (command === "git_dates_since" ? new Promise(() => {}) : invoke(command, args));
-    });
-    await mountDesktopVault(page, "ko");
-    await page.goto(PROJECT_PAGE);
-    await expect(page.getByTestId("project-detail-to-check-reading")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("project-detail-drift")).toHaveAttribute("aria-busy", "true");
-    await expect(page.getByTestId("project-detail-stale-legend")).toHaveCSS("opacity", "0.4");
-    await expect(page.getByTestId("project-detail-to-check-link")).toHaveCount(0);
-    await expect(page.getByTestId("project-detail-to-check-empty")).toHaveCount(0);
-    await expect(page.getByTestId("project-detail-capability-fold")).toHaveCount(0);
   });
 
   for (const [width, height] of [
@@ -136,34 +108,6 @@ test.describe("the Overview reads as a map of the project", () => {
       "주문–카탈로그, 관계 3개",
       "카탈로그–정산, 관계 1개",
     ]);
-  });
-
-  test("a selected capability opens its inspector beside the map, and Escape puts it back", async ({ page }) => {
-    await openProjectPage(page);
-    const cell = page.locator('[data-testid="project-detail-capability-cell"][data-cell-id="capability:checkout"]');
-    await cell.click();
-    const inspector = page.getByTestId("project-detail-inspector");
-    await expect(inspector).toBeVisible();
-    await expect(inspector.getByTestId("project-detail-inspector-map")).toHaveAttribute("href", /\/topology\/\?mode=focus&p=capability%3Acheckout$/);
-    await expect(inspector.getByTestId("project-detail-inspector-drift")).toBeVisible();
-    // A seat beside the map, never a modal over it.
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    const [inspectorBox, mapBox] = [(await inspector.boundingBox())!, (await page.getByTestId("project-detail-map").boundingBox())!];
-    expect(inspectorBox.x).toBeGreaterThanOrEqual(mapBox.x + mapBox.width);
-    await page.keyboard.press("Escape");
-    await expect(inspector).toHaveCount(0);
-    await expect(cell).toHaveAttribute("aria-pressed", "false");
-  });
-
-  test("nothing unfolds in place, and the hand-off preview opens a dialog from the menu", async ({ page }) => {
-    await openProjectPage(page);
-    // The rail's settings menu is shell chrome; the page is everything inside `main`.
-    await expect(page.locator("#main details")).toHaveCount(0);
-    await page.getByTestId("project-detail-more").click();
-    await page.getByTestId("project-detail-handoff-preview").click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    await expect(dialog.locator("pre")).toContainText('get_concepts({slugs:["storefront"]})');
   });
 
   test("the overflow menu opens under its trigger with right edges aligned", async ({ page }) => {

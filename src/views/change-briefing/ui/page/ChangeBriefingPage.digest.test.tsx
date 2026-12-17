@@ -1,0 +1,100 @@
+import { openChanges, press } from '@/tests/helpers/change-briefing-page-harness';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+const GIT_READS = new Set(['git_change_briefing', 'git_source_briefing', 'git_briefing_repositories']);
+const key = (name: string) => fireEvent.keyDown(document.activeElement!, { key: name });
+
+describe('Changes page digest', () => {
+  it('walks the groups by key and opens a change, its original and the Originals, reading only local Git', async () => {
+    const page = await openChanges({ mode: 'digest' });
+    const digest = await screen.findByTestId('change-digest');
+    await waitFor(() => expect(within(digest).getAllByRole('heading')[0]).toHaveTextContent('33'));
+    expect(page.bridge.probe.calls.map(call => call.command).filter(command => !GIT_READS.has(command))).toEqual([]);
+
+    const listbox = within(screen.getByTestId('change-digest-groups')).getByRole('listbox');
+    expect(digest.querySelectorAll('[aria-expanded]')).toHaveLength(0);
+    expect(listbox.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(1);
+    const option = (name: string) => within(listbox).getByRole('option', { name });
+    option('map: 18 changes').focus();
+    key('ArrowDown');
+    await waitFor(() => expect(option('brand: 6 changes')).toHaveFocus());
+    expect(option('brand: 6 changes')).toHaveAttribute('aria-selected', 'true');
+    expect(within(screen.getByTestId('change-digest-group')).getAllByRole('heading')[0].textContent).toMatch(/^brand\s*6$/);
+    key('End');
+    await waitFor(() => expect(option('Other changes: 2 changes')).toHaveAttribute('aria-selected', 'true'));
+    key('Home');
+    await waitFor(() => expect(option('map: 18 changes')).toHaveFocus());
+    expect(option('map: 18 changes')).toHaveAttribute('aria-selected', 'true');
+
+    const rows = () => document.querySelectorAll<HTMLElement>('[data-digest-list="label:map"] [data-change-hash]');
+    expect(rows()).toHaveLength(18);
+    expect(screen.getAllByRole('link', { name: 'Checkout' })[0].getAttribute('href')).toMatch(/\/topology\/\?p=/);
+    const row = rows()[2];
+    const title = row.getAttribute('title')!;
+    expect(row).not.toHaveTextContent('(map)');
+    press(row);
+    expect(row).toHaveAttribute('aria-pressed', 'true');
+    const detail = screen.getByTestId('change-detail');
+    expect(detail.textContent).toMatch(/files? changed/);
+    press(within(detail).getByRole('button', { name: `Read commit: ${title}` }));
+    const reader = await waitFor(() => {
+      const opened = document.querySelector<HTMLElement>('[data-commit-reader]')!;
+      expect(within(opened).getAllByRole('heading').find(heading => heading.textContent?.includes(title))).toBeVisible();
+      return opened;
+    });
+    expect(digest).not.toBeVisible();
+    press(within(reader).getByRole('button', { name: 'Back to summary' }));
+    await waitFor(() => expect(rows()[2]).toHaveFocus());
+    expect(option('map: 18 changes')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByTestId('change-detail')).toHaveLength(1);
+    press(within(screen.getByTestId('change-detail')).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByTestId('change-detail')).toBeNull());
+    await waitFor(() => expect(rows()[2]).toHaveFocus());
+    press(rows()[2]);
+    expect(screen.getByTestId('change-detail')).toBeVisible();
+    key('Escape');
+    await waitFor(() => expect(screen.queryByTestId('change-detail')).toBeNull());
+    await waitFor(() => expect(rows()[2]).toHaveFocus());
+
+    const range = screen.getByTestId('briefing-range').textContent;
+    const originals = screen.getByTestId('change-originals');
+    press(originals);
+    expect(await screen.findByTestId('briefing-prs')).toBeVisible();
+    expect(screen.getByTestId('briefing-commits')).toBeVisible();
+    expect(screen.getByTestId('briefing-source-browser')).toBeVisible();
+    expect(screen.getByTestId('briefing-range')).toHaveTextContent(range!);
+    press(screen.getByTestId('change-back-to-summary'));
+    await waitFor(() => expect(originals).toHaveFocus());
+    expect(screen.getByTestId('change-digest')).toBeVisible();
+  });
+
+  it('picks the group and change of a timeline mark', async () => {
+    await openChanges({ mode: 'digest' });
+    const timeline = await screen.findByTestId('change-digest-timeline');
+    const marks = timeline.querySelectorAll<HTMLElement>('[data-timeline-mark]');
+    expect(marks).toHaveLength(33);
+    const mark = marks[26];
+    expect(mark).toHaveAttribute('aria-label', '15:30: 1 change');
+    mark.focus();
+    fireEvent.focus(mark);
+    await waitFor(() => expect(screen.getByTestId('change-digest-timeline-readout')).toHaveTextContent('15:30 · design(harness): tell guidance lines apart 2'));
+    press(mark);
+    const listbox = within(screen.getByTestId('change-digest-groups')).getByRole('listbox');
+    await waitFor(() => expect(within(listbox).getByRole('option', { name: 'harness: 3 changes' })).toHaveAttribute('aria-selected', 'true'));
+    const marked = document.querySelector<HTMLElement>(`[data-digest-list="label:harness"] [data-change-hash="${mark.getAttribute('data-timeline-mark')}"]`)!;
+    expect(marked).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(marked).toHaveFocus());
+    expect(screen.getByTestId('change-detail')).toBeVisible();
+  });
+
+  it('offers the latest changes from an empty period the person chose', async () => {
+    await openChanges({ mode: 'digest-latest' });
+    await screen.findByTestId('change-digest');
+    press(screen.getByRole('button', { name: 'Next period' }));
+    await waitFor(() => expect(screen.getByTestId('change-digest-empty')).toHaveTextContent('Nothing was merged in this period.'));
+    expect(screen.queryByTestId('change-digest-groups')).toBeNull();
+    press(screen.getByRole('button', { name: 'Go to the latest changes' }));
+    await waitFor(() => expect(within(screen.getByTestId('change-digest')).getAllByRole('heading')[0]).toHaveTextContent('33'));
+  });
+});

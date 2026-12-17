@@ -109,7 +109,7 @@ export function UnknownDetail({
   const raised = row.state === 'raised';
   const reservedQuestion = reserved && row.state === 'question';
   const subject: AnswerSubject | null = reserved ? null : row.state === 'needsRun' ? 'run' : row.state === 'question' ? 'question' : null;
-  const linkClass = cn(controlClass({ shape: 'link', size: 'sm', tone: 'accent' }), 'atlas-touch-floor');
+  const linkClass = controlClass({ shape: 'link', size: 'sm', tone: 'accent' });
   const shownSiblings = siblings.slice(0, SIBLINGS_SHOWN);
   const lastOpen = !siblings.some((sibling) => sibling.state !== 'raised');
 
@@ -302,7 +302,6 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
           data-testid="unknowns-record-answer"
           disabled={!ready}
           aria-describedby={blockedReason ? 'unknowns-answer-blocked' : undefined}
-          className="atlas-touch-floor"
         >
           {t(subject === 'run' ? 'resultAction' : 'answerAction')}
         </Button>
@@ -310,7 +309,7 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
           <p id="unknowns-answer-blocked" className={quiet}>{blockedReason}</p>
         ) : null}
         {elsewhere ? (
-          <button type="button" data-testid="unknowns-answer-elsewhere" onClick={elsewhere.onPress} className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'accent' }), 'atlas-touch-floor')}>
+          <button type="button" data-testid="unknowns-answer-elsewhere" onClick={elsewhere.onPress} className={controlClass({ shape: 'link', size: 'sm', tone: 'accent' })}>
             {elsewhere.label}
           </button>
         ) : null}

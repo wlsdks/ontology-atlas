@@ -63,7 +63,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
           title={t('workspace.title')}
           titleAs="p"
           // The places stand here only while the index is folded, so the title keeps its seat at every width.
-          titleClassName="max-sm:not-sr-only"
+          titleClassName=""
           meta={vault.manifest ? (
             <span data-testid="library-wiki-count" title={t('workspace.wikiCount')} className="text-label tabular-nums text-[color:var(--color-text-tertiary)]">
               {format.number(wikiCount)}

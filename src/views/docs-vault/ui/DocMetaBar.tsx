@@ -66,7 +66,7 @@ export function DocMetaBar({
   return (
     <section
       aria-label={inGraph ? t("recordProofAria") : t("notOnMapAria")}
-      className="mx-auto flex max-w-[var(--measure-doc-column)] flex-col gap-2 border-b border-[color:var(--color-overlay-2)] px-6 py-2 text-label text-[color:var(--color-text-quaternary)] md:px-10"
+      className="mx-auto flex max-w-[var(--measure-doc-column)] flex-col gap-2 border-b border-[color:var(--color-overlay-2)] py-2 text-label text-[color:var(--color-text-quaternary)] px-10"
     >
       {proofBody ? (
         <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1.5">

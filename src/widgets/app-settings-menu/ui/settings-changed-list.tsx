@@ -84,7 +84,7 @@ export function SettingsChangedList({
                 <li
                   key={item.id}
                   data-setting-result={item.id}
-                  className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]"
+                  className="grid min-w-0 items-center gap-x-4 gap-y-1 px-4 py-2.5 grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]"
                 >
                   <button
                     type="button"
@@ -102,7 +102,7 @@ export function SettingsChangedList({
                   <p
                     data-testid={`app-settings-changed-value-${item.id}`}
                     aria-label={sheet('changedValueAria', { from: fromName, to: toName })}
-                    className="col-start-1 row-start-2 flex min-w-0 items-baseline gap-2 text-body md:col-start-2 md:row-start-1"
+                    className="flex min-w-0 items-baseline gap-2 text-body col-start-2 row-start-1"
                   >
                     <span className="truncate text-[color:var(--color-text-quaternary)] line-through decoration-[color:var(--color-text-quaternary)]">{fromName}</span>
                     <span aria-hidden className="text-[color:var(--color-text-quaternary)]">→</span>
@@ -114,7 +114,7 @@ export function SettingsChangedList({
                     data-testid={`app-settings-changed-reset-${item.id}`}
                     aria-label={sheet('resetRow', { setting: item.label })}
                     onClick={() => resetRow(item)}
-                    className="col-start-2 row-span-2 row-start-1 md:col-start-3 md:row-span-1"
+                    className="col-start-3 row-span-1"
                   >
                     {sheet('rowReset')}
                   </Button>

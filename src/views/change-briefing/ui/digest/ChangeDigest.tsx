@@ -15,9 +15,9 @@ import { MapReach } from './MapReach';
 
 export type { DigestSelection } from './DigestGroups';
 
-const CARD_COLUMNS = ['', 'md:grid-cols-2', 'md:grid-cols-3'] as const;
+const CARD_COLUMNS = ['', 'grid-cols-2', 'grid-cols-3'] as const;
 /** Even space above and below the stage; on wide screens the frame's bottom breath and main's padding (72px) are the lower half. */
-const STAGE_BELOW_BAND = 'flex flex-1 flex-col py-8 md:py-10 lg:pt-18 lg:pb-0';
+const STAGE_BELOW_BAND = 'flex flex-1 flex-col py-10 pt-18 pb-0';
 
 interface ChangeDigestProps {
   digest: Digest;
@@ -38,12 +38,12 @@ interface ChangeDigestProps {
 }
 
 function HeadlineBand({ count, children, story }: { count: number; children?: ReactNode; story: ReactNode }) {
-  return <section data-testid="change-digest-headline" className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-3">
+  return <section data-testid="change-digest-headline" className="grid items-start gap-x-10 gap-y-6 grid-cols-3">
     <div className="min-w-0 space-y-2">
       <h2 className={cn('font-mono text-hero-lg leading-display-tight font-[var(--font-weight-strong)] tabular-nums', count ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)]')}>{count.toLocaleString()}</h2>
       {children}
     </div>
-    <div className="min-w-0 space-y-3 lg:col-span-2 lg:pt-2">{story}</div>
+    <div className="min-w-0 space-y-3 col-span-2 pt-2">{story}</div>
   </section>;
 }
 

@@ -2,7 +2,6 @@ import { useTranslations } from 'use-intl';
 
 import { buttonVariants } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
-import { cn } from '@/shared/lib/cn';
 
 import { folderNameOf } from '../lib/source-grant';
 import { HarnessConnectNote, HarnessUnreadStage } from './HarnessUnreadStage';
@@ -20,7 +19,7 @@ export function HarnessRebindSource({ sourceRoot, code }: { sourceRoot: string; 
     folder={{ name, path: sourceRoot, testId: 'harness-rebind-path' }}
     body={t('rebindBody', { name })}
     note={<HarnessConnectNote />}
-    action={<Link to="/$locale/projects/" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'atlas-touch-floor atlas-touch-floor-wide')}>
+    action={<Link to="/$locale/projects/" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
       {t('connectSourceAction')}
     </Link>}
   />;

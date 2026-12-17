@@ -109,7 +109,7 @@ function AddAction({ automation, busy, disabled, failure, saysNotRun = false, on
   const t = useTranslations('automations.organization');
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-      <Button type="button" variant="outline" disabled={disabled || busy} onClick={onAdd} data-testid="ready-made-add" className="atlas-touch-floor">
+      <Button type="button" variant="outline" disabled={disabled || busy} onClick={onAdd} data-testid="ready-made-add">
         <Plus size={ICON_SIZE.sm} aria-hidden />
         {busy ? t('adding') : t('add')}
       </Button>

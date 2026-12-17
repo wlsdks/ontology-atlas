@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/shared/ui";
 
-export const CONFIRM_PLACEMENT = "atlas-touch-floor";
-
 /**
  * Focus for a confirm that swaps in where its trigger stood. The trigger unmounts on press, so
  * without this hook, focus falls to `<body>` and Escape does nothing. Opening focuses the step;
@@ -126,7 +124,6 @@ export function DocumentConfirmStep({
                 if (ok) close();
               });
             }}
-            className={CONFIRM_PLACEMENT}
           >
             {busy ? busyLabel : confirmLabel}
           </Button>
@@ -141,7 +138,6 @@ export function DocumentConfirmStep({
             data-testid={`${testIdPrefix}-cancel`}
             disabled={busy}
             onClick={close}
-            className={CONFIRM_PLACEMENT}
           >
             {cancelLabel}
           </Button>
@@ -160,7 +156,7 @@ export function DocumentConfirmStep({
         aria-label={doorName === doorLabel ? undefined : doorName}
         title={doorName === doorLabel ? undefined : doorName}
         onClick={() => setConfirming(true)}
-        className={`${CONFIRM_PLACEMENT} self-start`}
+        className="self-start"
       >
         {doorLabel}
       </Button>

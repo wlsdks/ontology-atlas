@@ -1,5 +1,5 @@
 /**
- * Re-export of the shared ladder in `@/shared/lib/navigation/nav-destination`, which BottomTabBar also uses.
+ * Re-export of the shared ladder in `@/shared/lib/navigation/nav-destination`.
  */
 export {
   resolveActiveNavDestination as resolveActiveNavRailItem,

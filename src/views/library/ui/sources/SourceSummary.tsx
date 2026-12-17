@@ -78,7 +78,7 @@ export function SourceSummary({
     <div
       data-testid="library-source-summary"
       /* `pb-8` mirrors `pt-8` so the last block is not flush with the bottom of the window. */
-      className="mx-auto w-full max-w-[var(--measure-doc-column)] px-6 pb-8 pt-8 md:px-10"
+      className="mx-auto w-full max-w-[var(--measure-doc-column)] pb-8 pt-8 px-10"
     >
       <h2 className="break-all text-display font-[var(--font-weight-signature)] tracking-[var(--tracking-card)] text-[color:var(--color-text-primary)]">
         {row.name}
@@ -97,9 +97,9 @@ export function SourceSummary({
           <div
             key={fact.key}
             data-fact={fact.key}
-            className={cn("flex flex-wrap items-baseline gap-x-3 gap-y-0.5", fact.wideHidden && "lg:hidden")}
+            className={cn("flex flex-wrap items-baseline gap-x-3 gap-y-0.5", fact.wideHidden && "hidden")}
           >
-            <dt className="w-full flex-none font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)] sm:w-[148px]">
+            <dt className="flex-none font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)] w-[148px]">
               {fact.label}
             </dt>
             <dd

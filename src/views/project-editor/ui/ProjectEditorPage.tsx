@@ -251,7 +251,7 @@ function EditorContent({
     // No `shrink-0` here: `AppShell`'s body slot owns it for every page.
     <div className="flex min-h-full w-full">
       {/* Base `pb` plus `lg:pb`: `max-lg:pb-[...]` loses to `md:py-10` by stylesheet order. */}
-      <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)] lg:pb-10">
+      <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-10">
       {/* The bar names the place, as on Overview's other screens; the page keeps the one h1. */}
       <PageHeaderBar
         frame="page"
@@ -286,7 +286,7 @@ function EditorContent({
               {t("eyebrowEdit")}
             </p>
           )}
-          <div className="mt-2 flex max-w-[var(--measure-stage-column)] flex-col gap-2 md:flex-row md:items-baseline md:justify-between">
+          <div className="mt-2 flex max-w-[var(--measure-stage-column)] gap-2 flex-row items-baseline justify-between">
             <h1 className={PAGE_TITLE}>{pageTitle}</h1>
             {mode === "create" && isDirty && (
               <span
@@ -376,8 +376,8 @@ function EditorContent({
         <h2 id="project-discard-title" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('discardTitle')}</h2>
         <p className="mt-3 text-body text-[color:var(--color-text-secondary)]">{t('confirmDiscardChanges')}</p>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" className="atlas-touch-floor" onClick={() => setPendingAddress(null)}>{t('keepEditing')}</Button>
-          <Button variant="primary" className="atlas-touch-floor" onClick={() => {
+          <Button variant="ghost" onClick={() => setPendingAddress(null)}>{t('keepEditing')}</Button>
+          <Button variant="primary" onClick={() => {
             if (pendingAddress === null) return;
             const address = pendingAddress;
             setPendingAddress(null);

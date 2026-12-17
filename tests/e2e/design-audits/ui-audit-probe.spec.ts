@@ -15,7 +15,7 @@ const FIXTURE = `<!doctype html><html><head><style>
   #tiny { width: 20px; height: 20px; }
   .stage { position: relative; height: 56px; }
   #cover { position: absolute; left: 0; top: 0; width: 60px; height: 56px; background: #ddd; }
-  #wide { width: 500px; height: 8px; background: #ccc; }
+  #wide { width: 1200px; height: 8px; background: #ccc; }
   #fits { width: 300px; height: 8px; background: #ccc; }
   #offramp { font-size: 13px; margin: 0; }
   #onramp { margin: 0; }
@@ -48,9 +48,11 @@ const FIXTURE = `<!doctype html><html><head><style>
 </body></html>`;
 
 const RAMP_NAMES = { text: ["--text-body"], leading: ["--leading-body"], radius: ["--radius-card"], shadow: [] };
+/** The widest window the probe still judges 44px targets at (`judgeRaw` in `ui-audit-checks.mjs`). */
+const TARGET_JUDGED_WIDTH = 768;
 
 test("inert controls are excluded and a canvas remains reachable outside its centre overlay", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1040, height: 900 });
   await page.setContent(`<style>
     body { margin:0 } .stage { position:relative; width:300px; height:200px }
     canvas { width:300px; height:200px } .cover { position:absolute; inset:0; background:white }
@@ -59,23 +61,23 @@ test("inert controls are excluded and a canvas remains reachable outside its cen
   <div class="stage"><canvas id="reachable" tabindex="0"></canvas><div class="cover partial"></div></div>
   <div class="stage"><canvas id="blocked" tabindex="0"></canvas><div class="cover"></div></div>
   <div class="stage"><button id="inert-self" inert></button><div inert><button id="inert-parent"></button></div><div class="cover"></div></div>`);
-  const { findings } = await auditPage(page, { width: 390, rampNames: RAMP_NAMES });
+  const { findings } = await auditPage(page, { width: 1040, rampNames: RAMP_NAMES });
   expect(findings.occluded).toHaveLength(1);
   expect(findings.occluded[0].selector).toContain("#blocked");
   expect(findings.overlap).toHaveLength(0);
 });
 
 test("ui-audit probe finds each planted defect and none of its clean counterparts", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1040, height: 900 });
   await page.setContent(FIXTURE);
   await page.addStyleTag({ content: FREEZE_CSS });
-  const { findings } = await auditPage(page, { width: 390, rampNames: RAMP_NAMES });
+  const { findings } = await auditPage(page, { width: 1040, rampNames: RAMP_NAMES });
   const selectors = (check: keyof typeof findings) => findings[check].map((f: { selector: string }) => f.selector);
 
   expect(selectors("overflow")).toEqual(["document", "body > div#wide"]);
   expect(selectors("occluded")).toEqual(["body > div.stage > button#covered"]);
   expect(selectors("overlap")).toEqual(["body > div.lap > button#lap-a"]);
-  expect(selectors("target")).toEqual(["body > div.stage > button#tiny"]);
+  expect(selectors("target")).toEqual([]);
   expect(findings["off-ramp"].map((f: { selector: string; property: string }) => `${f.selector} ${f.property}`)).toEqual([
     "body > p#offramp font-size",
   ]);
@@ -83,10 +85,13 @@ test("ui-audit probe finds each planted defect and none of its clean counterpart
   expect(findings.regularity).toHaveLength(1);
   expect(findings.regularity[0].heights).toEqual([30, 50, 30]);
   expect(selectors("scroll-end")).toEqual(["body > div#tight.box"]);
+  await page.setViewportSize({ width: TARGET_JUDGED_WIDTH, height: 900 });
+  const narrow = await auditPage(page, { width: TARGET_JUDGED_WIDTH, rampNames: RAMP_NAMES });
+  expect(narrow.findings.target.map((f: { selector: string }) => f.selector)).toEqual(["body > div.stage > button#tiny"]);
 });
 
 test("clipped scroll controls use their painted region while real overlays still fail", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1040, height: 900 });
   await page.setContent(`<!doctype html><html><head><style>
     body { margin: 0; }
     button { position: absolute; width: 60px; height: 44px; padding: 0; border: 0; }
@@ -110,7 +115,7 @@ test("clipped scroll controls use their painted region while real overlays still
     <div class="overlay-case"><div class="clip"><div class="plane"><button id="blocked-part"></button></div></div><div id="sibling-cover"></div></div>
     <div class="clip" id="bottom"><div class="plane"><button id="fixed-covered"></button></div></div><div id="fixed-cover"></div>
   </body></html>`);
-  const { findings } = await auditPage(page, { width: 390, rampNames: RAMP_NAMES });
+  const { findings } = await auditPage(page, { width: 1040, rampNames: RAMP_NAMES });
   const occluded = findings.occluded.map((item: { selector: string }) => item.selector);
   expect(occluded).toHaveLength(2);
   expect(occluded.some((name: string) => name.includes('#blocked-part'))).toBe(true);
@@ -124,17 +129,18 @@ test("clipped scroll controls use their painted region while real overlays still
   });
   expect(await page.locator('#clip-x').evaluate(element => element.scrollLeft)).toBe(30);
   expect(await page.locator('#clip-y').evaluate(element => element.scrollTop)).toBe(30);
-  const scrolled = await auditPage(page, { width: 390, rampNames: RAMP_NAMES });
+  const scrolled = await auditPage(page, { width: 1040, rampNames: RAMP_NAMES });
   expect(scrolled.findings.occluded).toEqual(findings.occluded);
   expect(scrolled.findings.overlap).toHaveLength(0);
   await page.locator('#partial-x').evaluate(element => { element.style.height = '32px'; });
-  const small = await auditPage(page, { width: 390, rampNames: RAMP_NAMES });
+  await page.setViewportSize({ width: TARGET_JUDGED_WIDTH, height: 900 });
+  const small = await auditPage(page, { width: TARGET_JUDGED_WIDTH, rampNames: RAMP_NAMES });
   expect(small.findings.target).toHaveLength(1);
   expect(small.findings.target[0]).toMatchObject({ intrinsicSize: '60x32', availableSize: '50x32', clipped: true });
 });
 
 test("positioned controls that escape an overflow ancestor remain audited against real covers", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1040, height: 900 });
   await page.setContent(`<!doctype html><html><head><style>
     body { margin: 0; position: relative; }
     button { width: 48px; height: 48px; padding: 0; border: 0; }
@@ -157,7 +163,7 @@ test("positioned controls that escape an overflow ancestor remain audited agains
     <div class="cover" style="top:20px"></div><div class="cover" id="fixed-cover"></div><div class="cover" style="top:200px"></div>
     <div class="clip" id="bounded"><button id="bounded-fixed"></button></div>
   </body></html>`);
-  const { findings } = await auditPage(page, { width: 390, rampNames: RAMP_NAMES });
+  const { findings } = await auditPage(page, { width: 1040, rampNames: RAMP_NAMES });
   expect(findings.occluded).toHaveLength(3);
   for (const id of ['covered-absolute', 'covered-fixed', 'covered-descendant']) {
     expect(findings.occluded.some((item: { selector: string }) => item.selector.includes(`#${id}`))).toBe(true);
@@ -174,8 +180,8 @@ const MODAL_FIXTURE = `<style>
 
 test('a scoped audit ignores the modal background and still detects a real cover inside it', async ({ page }) => {
   await page.setContent(MODAL_FIXTURE);
-  const options = { width: 390, rampNames: RAMP_NAMES, scope: '#dialog' };
-  const unscoped = await auditPage(page, { width: 390, rampNames: RAMP_NAMES });
+  const options = { width: 1040, rampNames: RAMP_NAMES, scope: '#dialog' };
+  const unscoped = await auditPage(page, { width: 1040, rampNames: RAMP_NAMES });
   expect(unscoped.findings.occluded.some((item: { selector: string }) => item.selector.includes('#behind'))).toBe(true);
   const clean = await auditPage(page, options);
   expect(clean.measuredElements).toBeGreaterThan(1);
@@ -198,37 +204,37 @@ test('a scoped audit ignores the modal background and still detects a real cover
 test('a scoped audit refuses missing, ambiguous or hidden subjects and empty inventories', async ({ page }) => {
   await page.setContent(MODAL_FIXTURE);
   for (const scope of ['#absent', 'button']) {
-    await expect(auditPage(page, { width: 390, rampNames: RAMP_NAMES, scope })).rejects.toThrow(/exactly one/);
+    await expect(auditPage(page, { width: 1040, rampNames: RAMP_NAMES, scope })).rejects.toThrow(/exactly one/);
   }
   await page.locator('#dialog').evaluate(el => { el.style.display = 'none'; });
-  await expect(auditPage(page, { width: 390, rampNames: RAMP_NAMES, scope: '#dialog' })).rejects.toThrow(/visible/);
+  await expect(auditPage(page, { width: 1040, rampNames: RAMP_NAMES, scope: '#dialog' })).rejects.toThrow(/visible/);
   await page.setContent('');
-  await expect(auditPage(page, { width: 390, rampNames: RAMP_NAMES })).rejects.toThrow(/no visible elements/);
+  await expect(auditPage(page, { width: 1040, rampNames: RAMP_NAMES })).rejects.toThrow(/no visible elements/);
 });
 
 test('does not sample outside the viewport for one-pixel edge slivers', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
-  await page.setContent('<style>body{margin:0}button{position:fixed;width:44px;height:44px}</style><button id="bottom" style="left:16px;top:899px">B</button><button id="right" style="left:389px;top:16px">R</button>');
-  const result = await auditPage(page, { width: 390, rampNames: RAMP_NAMES });
+  await page.setViewportSize({ width: 1040, height: 900 });
+  await page.setContent('<style>body{margin:0}button{position:fixed;width:44px;height:44px}</style><button id="bottom" style="left:16px;top:899px">B</button><button id="right" style="left:1039px;top:16px">R</button>');
+  const result = await auditPage(page, { width: 1040, rampNames: RAMP_NAMES });
   expect(result.measuredElements).toBeGreaterThan(0);
   expect(result.findings.occluded).toEqual([]);
   await page.evaluate(() => {
-    for (const [left, top, width, height] of [[16, 899, 44, 1], [389, 16, 1, 44]]) {
+    for (const [left, top, width, height] of [[16, 899, 44, 1], [1039, 16, 1, 44]]) {
       const cover = document.createElement('div');
       cover.style.cssText = `position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px;background:red;z-index:9`;
       document.body.append(cover);
     }
   });
-  const covered = await auditPage(page, { width: 390, rampNames: RAMP_NAMES });
+  const covered = await auditPage(page, { width: 1040, rampNames: RAMP_NAMES });
   expect(covered.findings.occluded.map((value: { selector: string }) => value.selector).sort()).toEqual(['body > button#bottom', 'body > button#right']);
 });
 
 test('samples a one-pixel sliver at a scroll edge on its own row, not the cover just below it', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1040, height: 900 });
   await page.setContent(`<style>body{margin:0} #scroller{position:fixed;inset:0 0 57px 0;overflow:auto} #pad{height:842px} button{display:block;width:44px;height:66px} #bar{position:fixed;inset:auto 0 0 0;height:57px;background:red}</style>
     <div id="scroller"><div id="pad"></div><button id="sliver">S</button></div><div id="bar"></div>`);
   expect(await page.locator('#sliver').evaluate(element => element.getBoundingClientRect().top)).toBe(842);
-  const clear = await auditPage(page, { width: 390, rampNames: RAMP_NAMES });
+  const clear = await auditPage(page, { width: 1040, rampNames: RAMP_NAMES });
   expect(clear.measuredElements).toBeGreaterThan(0);
   expect(clear.findings.occluded).toEqual([]);
   await page.evaluate(() => {
@@ -236,7 +242,7 @@ test('samples a one-pixel sliver at a scroll edge on its own row, not the cover 
     cover.style.cssText = 'position:fixed;left:0;top:842px;width:44px;height:1px;background:red;z-index:9';
     document.body.append(cover);
   });
-  const covered = await auditPage(page, { width: 390, rampNames: RAMP_NAMES });
+  const covered = await auditPage(page, { width: 1040, rampNames: RAMP_NAMES });
   expect(covered.findings.occluded.map((value: { selector: string }) => value.selector)).toEqual(['body > div#scroller > button#sliver']);
 });
 

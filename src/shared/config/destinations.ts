@@ -110,18 +110,6 @@ export const FOLDER_OPTIONAL_RAIL_DESTINATIONS: ReadonlySet<DestinationId> = new
   [...FOLDER_OPTIONAL_DESTINATIONS].filter((id) => !OFF_CODEBASE_RAIL.has(id)),
 );
 
-/*
- * Persistent bottom tabs below `lg`; web may add Get App as a sixth tab. Architecture stays so a
- * selected route remains visible. MCP and Agents are absent on purpose: they are desk work,
- * reached below `lg` from their contextual entry points and typed addresses.
- */
-export const MOBILE_DESTINATION_IDS = [
-  'map',
-  'architecture',
-  'library',
-  'projects',
-] as const satisfies ReadonlyArray<DestinationId>;
-
 /**
  * Default addresses. In one place the rail may supply a different one from context
  * (`docs` goes to a project's own workspace inside a project), and there the
@@ -262,9 +250,3 @@ export function landingForVaultShape(shape: DestinationShape | null | undefined)
   if (shape.organization) return shape.organizationDocuments ? 'today' : 'organization';
   return shape.wiki ? 'library' : null;
 }
-
-/** The bottom tabs for a wiki without a map: the Wiki is the one place to go. */
-export const WIKI_ONLY_MOBILE_DESTINATION_IDS = ['library'] as const satisfies ReadonlyArray<DestinationId>;
-
-/** The bottom tabs for an organization folder: its own five screens, as on its rail. */
-export const ORGANIZATION_MOBILE_DESTINATION_IDS = ['today', 'organizationMap', 'organization', 'measures', 'deliverables'] as const satisfies ReadonlyArray<DestinationId>;

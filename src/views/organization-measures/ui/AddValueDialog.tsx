@@ -236,10 +236,10 @@ export function AddValueDialog({
         {fieldAlert('general')}
 
         <DialogFooter>
-          <Button variant="ghost" size="sm" onClick={onClose} data-testid="measure-add-value-cancel" className="atlas-touch-floor">
+          <Button variant="ghost" size="sm" onClick={onClose} data-testid="measure-add-value-cancel">
             {t('map.hand.cancel')}
           </Button>
-          <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="measure-add-value-save" className="atlas-touch-floor">
+          <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="measure-add-value-save">
             {t('measures.addValue.add')}
           </Button>
         </DialogFooter>
