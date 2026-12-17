@@ -320,10 +320,6 @@
       "seconds": 51.374,
       "tests": 6
     },
-    "library/sources-home.spec.ts": {
-      "seconds": 92.089,
-      "tests": 10
-    },
     "library/wiki/library-wiki-reader.spec.ts": {
       "seconds": 21.157,
       "tests": 9
