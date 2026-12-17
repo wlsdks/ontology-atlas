@@ -35,7 +35,7 @@ import { childrenOf, footprintCategories, footprints, MACOS_TOOL, processName, v
 import { ensurePerfApp, OUT_OF_SIGHT_ENV, PERF_APP_IDENTIFIER, runsOutOfSight, unregisterPerfApp } from './lib/perf-app.mjs';
 import { captureWindow } from '../lib/verify-macos/visual-evidence.mjs';
 import { parseOnscreenWindows, readOnscreenWindows } from '../lib/verify-macos/window-accessibility.mjs';
-import { searchFigures, snapshotFigures, typedQueries } from './lib/search-figures.mjs';
+import { searchFigures, typedQueries } from './lib/search-figures.mjs';
 import { capSeconds, cleanVaults, listVaultFiles, parseOpenArgs, PERF_WORK, prepareFolderVault, prepareVault } from './lib/vaults.mjs';
 
 if (process.platform !== 'darwin') {
@@ -364,6 +364,7 @@ async function measure(vault) {
       'app-webview-peak': { value: peakMb(first, wc), note: webContentDied },
       'app-webview-library-added': libraryMb !== null && webSteady !== null ? libraryMb - webSteady : null,
       'app-main-steady': mainSteady,
+      'app-steady-sum': webSteady !== null && mainSteady !== null ? webSteady + mainSteady : null,
       'app-main-peak': mainPid ? peakMb(first, [mainPid]) : null,
       'first-concepts-app-reopen': seconds(reopen, 'firstConcepts'),
       'loaded-app-reopen': seconds(reopen, 'loaded'),
@@ -419,10 +420,6 @@ async function measure(vault) {
   if (typed) {
     const spread = ({ p50, p95, max }) => `p50 ${fmt(p50, 'ms')}, p95 ${fmt(p95, 'ms')}, largest ${fmt(max, 'ms')}`;
     console.log(`- name search, ${typed.keystrokes} keystrokes: to the rows ${spread(typed.rows)}; the bridge round trip alone ${spread(typed.invoke)}; ${typed.unchanged} answer(s) left the list as it was, ${typed.unanswered} never came (WebKit's clock rounds to 1 ms)`);
-  }
-  for (const [name, run] of [['first open', first], ['reopen', reopen]]) {
-    const sent = snapshotFigures(run.page?.search?.snapshots);
-    if (sent) console.log(`- ${name}: ${sent.sends} folder snapshot(s) sent to Rust, the largest ${(sent.bytes / 1048576).toFixed(2)} MB, answered within ${sent.ms} ms; the longest frame gap across a send ${sent.longestGapMs} ms`);
   }
   if (at(first, 'libraryNav') !== null) console.log(`- WebView peak before the Library walk ${fmt(peakMb(first, wc, at(first, 'libraryNav')), 'MB')}, by the end of it ${fmt(peakMb(first, wc), 'MB')}`);
   if (libraryMb !== null) console.log(`- WebView with the Library open ${libraryMb.toFixed(0)} MB`);

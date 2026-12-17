@@ -35,3 +35,5 @@ export {
   buildMcpConfigJson,
 } from './lib/agent-mcp-config';
 export { useVaultCreateFlow, type CreationReport } from './model/vault-opening/use-vault-create-flow';
+export { heldFolderOf, type HeldFolderState } from './model/held-folder/held-open';
+export { ontologyOfManifest, projectsOfManifest } from './model/held-folder/read-held';

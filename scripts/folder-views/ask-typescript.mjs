@@ -1,11 +1,13 @@
 /**
  * Asks the app's TypeScript for every list `src-tauri/crates/folder-views` answers, in the compact
  * form the Rust tests read: concepts, relations and documents by position, text only as input.
- * Vite loads the modules as the app does.
+ * Vite loads the modules as the app does; the folder itself is read by the app's Rust open.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { startOpenFolder } from '../design/look/open-folder-program.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const LANGUAGES = ['ko', 'en', 'ja', 'zh'];
@@ -16,6 +18,8 @@ const TODAY = 20804;
 
 const FILES = {
   vault: '/src/entities/docs-vault/index.ts',
+  stream: '/src/entities/vault-session/model/held-folder/folder-stream.ts',
+  mirror: '/src/entities/vault-session/model/held-folder/folder-mirror.ts',
   insight: '/src/features/vault-ontology/model/use-ontology-insight.ts',
   tree: '/src/entities/knowledge-graph/lib/ontology-tree/build-tree.ts',
   census: '/src/entities/knowledge-graph/lib/ontology-tree/census/domain-census.ts',
@@ -67,21 +71,29 @@ export function inLanguage(language, run) {
   }
 }
 
-/** A folder in memory, read through the browser's file API. */
-function folderHandle(files, name, prefix = '') {
-  const children = new Map();
-  for (const [file, text, modified] of files) {
-    if (!file.startsWith(prefix)) continue;
-    const rest = file.slice(prefix.length);
-    const slash = rest.indexOf('/');
-    const child = slash < 0 ? rest : rest.slice(0, slash);
-    if (children.has(child)) continue;
-    const below = slash < 0 ? null : files.filter(([other]) => other.startsWith(`${prefix}${child}/`));
-    children.set(child, slash < 0
-      ? { kind: 'file', name: child, getFile: async () => new File([text], child, { lastModified: modified }) }
-      : folderHandle(below, child, `${prefix}${child}/`));
-  }
-  return { kind: 'directory', name, entries: async function* entries() { yield* children; } };
+/** The folder `files` as the app's Rust opens it and the page's mirror holds it. */
+async function mirrorThroughRust(modules, files) {
+  let lists = null;
+  const stream = new modules.stream.FolderStream(
+    {
+      progress() {},
+      arriving() {},
+      settled(settled) {
+        lists = settled;
+      },
+      failed(error) {
+        throw new Error(`Rust could not read the folder: ${error}`);
+      },
+    },
+    () => {
+      throw new Error('a message of the folder was missed');
+    },
+  );
+  const answered = await startOpenFolder(files.map(([relativePath, text, mtimeMs]) => ({ relativePath, mtimeMs, content: text })));
+  if ('error' in answered) throw new Error(answered.error);
+  for (const message of answered.ok.messages) stream.take(message);
+  if (!lists) throw new Error('Rust sent no whole folder');
+  return modules.mirror.mirrorOf(lists, 'vault', modules.mirror.createMirrorMemory());
 }
 
 const frontmatterText = (text) => /^\uFEFF?(---\r?\n[\s\S]*?\r?\n---)(?:\r?\n|$)/.exec(text)?.[1] ?? '';
@@ -89,10 +101,9 @@ const frontmatterText = (text) => /^\uFEFF?(---\r?\n[\s\S]*?\r?\n---)(?:\r?\n|$)
 /** The lists' input: what the app holds of a folder once it has read it. */
 export async function heldFolder(modules, files) {
   const textAt = new Map(files.map(([file, text]) => [file.normalize('NFC'), text]));
-  const { build } = await modules.vault.buildLocalManifestWithEntries(folderHandle(files, 'vault'));
-  const derivation = modules.vault.deriveOntologyFromVault(build.manifest);
-  const insights = Object.fromEntries(LANGUAGES.map((language) => [language, modules.insight.derivationToInsight(derivation, language)]));
-  return { manifest: build.manifest, insights, frontmatter: build.manifest.docs.map((doc) => frontmatterText(textAt.get(doc.path) ?? '')) };
+  const { manifest, ontology } = await mirrorThroughRust(modules, files);
+  const insights = Object.fromEntries(LANGUAGES.map((language) => [language, modules.insight.derivationToInsight(ontology, language)]));
+  return { manifest, insights, frontmatter: manifest.docs.map((doc) => frontmatterText(textAt.get(doc.path) ?? '')) };
 }
 
 const positions = (items, key) => new Map(items.map((item, at) => [key(item), at]));

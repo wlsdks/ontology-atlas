@@ -19,15 +19,7 @@ export {
   vaultIdentityScope,
   type VaultIdentityScope,
 } from './lib/vault-scope-key';
-export {
-  buildLocalManifestWithEntries,
-  rebuildLocalManifestIncremental,
-  computeLocalVaultFingerprintWithStamps,
-} from './lib/local-manifest/build-local-manifest';
-export { applyVaultChanges } from './lib/local-manifest/apply-vault-changes';
-export type { LocalVaultSnapshot } from './lib/local-manifest/apply-vault-changes';
-export type { VaultBuildObserver, VaultStampIndex } from './lib/local-manifest/build-local-manifest';
-export { VAULT_SOURCES_DIR, vaultWalkSkipsFolder } from './lib/local-manifest/walk-vault';
+export { VAULT_SOURCES_DIR } from '@/shared/lib/vault-folder/vault-sources-dir';
 export { buildLibraryModel, createLibraryModelBuilder, isBlankSource, sourceNeedsCompile } from './lib/library/vault-library';
 export type { LibraryModel, LibraryOriginalLink, LibrarySourceRow, LibraryWriteUpLink } from './lib/library/vault-library';
 export { countWikiPages, isWikiPage, newestWikiPage, selectWikiPages } from './lib/library/wiki-page-facts';
@@ -43,11 +35,9 @@ export {
   isStarterProjectDescription,
 } from './lib/projects/project-frontmatter';
 export { buildNewNodeDoc } from './lib/authoring/build-vault-markdown';
-export {
-  deriveArrivedOntology,
-  deriveOntologyFromVault,
-} from './lib/derive-ontology-from-vault';
+export { deriveOntologyFromVault } from './lib/derive-ontology-from-vault';
 export { borrowedDescription, deriveProjectsFromVault, writtenDescription } from './lib/projects/derive-projects-from-vault';
+export { projectOfRow, type FolderProject } from './lib/projects/project-of-row';
 export {
   computeProjectSlug,
   findProjectVaultDoc,
@@ -55,9 +45,7 @@ export {
   resolveSoleProjectSlug,
 } from './lib/projects/project-slug';
 export { extractProjectBody } from './lib/projects/resolve-project-body';
-export type {
-  VaultOntologyDerivation,
-} from './lib/derive-ontology-from-vault';
+export type { VaultOntologyDerivation } from './model/vault-ontology';
 export { findRelatedDocs } from './lib/doc-navigation/related-docs';
 export { docsVaultAddress } from './lib/doc-navigation/docs-vault-address';
 export { applyFrontmatterUpdates } from './lib/authoring/frontmatter-updates';

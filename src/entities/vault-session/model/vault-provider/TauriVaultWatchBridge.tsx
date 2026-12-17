@@ -8,7 +8,7 @@ import { useLocalVaultActions, useLocalVaultState } from "./local-vault-context"
 /** How often the watcher is asked for again; Rust answers with the one it has unless that one failed. */
 const RESTART_CHECK_MS = 60_000;
 
-/** Under Tauri, starts the Rust file watcher and hands each `vault-changed` batch to `applyVaultChangeBatch`, so the screen follows an agent's writes at the cost of the files that changed. The callback goes through a ref so a reload does not resubscribe; a batch for another root (a late event from the folder just left) is dropped. */
+/** Under Tauri, keeps the Rust file watcher running and hands each `vault-changed` batch to `applyVaultChangeBatch`. Rust gives every note, source and image of a batch to the folder it holds and sends the page the rows that changed; the page reads only the hidden files a batch names. The callback goes through a ref so a reload does not resubscribe; a batch for another root (a late event from the folder just left) is dropped. */
 export function TauriVaultWatchBridge() {
   const { status, handle } = useLocalVaultState("status", "handle");
   const { applyVaultChangeBatch } = useLocalVaultActions();

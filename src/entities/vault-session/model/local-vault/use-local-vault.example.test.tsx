@@ -23,29 +23,25 @@ const store = vi.hoisted(() => ({
   verifyHandlePermission: vi.fn(async () => 'granted' as PermissionState),
 }));
 
-const docsVault = vi.hoisted(() => ({
-  buildLocalManifestWithEntries: vi.fn(async () => ({
-    build: {
-      manifest: { version: '1', generatedAt: '', docs: [], backlinkSources: {}, tags: {}, tree: { name: 'root', path: '', type: 'dir' as const } },
-      fileHandles: new Map(),
-      imageHandles: new Map(),
-      fingerprint: 'fp',
-    },
-    entries: [],
-  })),
-  rebuildLocalManifestIncremental: vi.fn(),
-  computeLocalVaultFingerprint: vi.fn(async () => 'fp'),
-}));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => tauri);
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
-vi.mock('@/entities/docs-vault', () => docsVault);
+vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
+vi.mock('@/entities/vault-session/model/held-folder/folder-stamps', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedFolderStampsModule(importOriginal));
 
-import { ExampleReadOnlyError } from './example-vault';
+import { ExampleReadOnlyError, exampleFiles } from './example-vault';
+import { heldOpens } from '@/tests/helpers/fake-held-open';
+import { heldFolderThroughRust } from '@/tests/helpers/held-folder-through-rust';
 import { useLocalVaultInternal } from './use-local-vault';
+heldOpens.read.mockImplementation(async () => ({
+  manifest: { version: '1', generatedAt: '', docs: [], backlinkSources: {}, tags: {}, tree: { name: 'root', path: '', type: 'dir' as const } },
+}));
+
 
 const REFUND = '---\nkind: capability\ntitle: Refund\n---\n\n# Refund\n\nMoney goes back.\n';
 
@@ -66,6 +62,19 @@ function folder(rootPath: string): LocalFsHandleRecord {
   const handle = { kind: 'directory', name: rootPath.split('/').pop(), rootPath } as unknown as FileSystemDirectoryHandle;
   return { id: 'current', handle, desktopRootPath: rootPath, name: rootPath, createdAt: 1, lastAccessedAt: 1 };
 }
+
+/** The example as the app's Rust code opens the files the page sends, and each document's file. */
+heldOpens.readSent.mockImplementation(async (source) => {
+  const sent = Object.fromEntries(
+    exampleFiles(example).files.map((file) => [file.relativePath, { content: Buffer.from(file.bytes, 'base64').toString('utf8'), mtimeMs: file.mtimeMs }]),
+  );
+  const { manifest } = (await heldFolderThroughRust(sent, source.name)).mirror;
+  const fileHandles = new Map(manifest.docs.flatMap((doc) => {
+    const file = source.fileAt(doc.path);
+    return file ? [[doc.slug, file] as const] : [];
+  }));
+  return { manifest, fileHandles };
+});
 
 async function openedExample() {
   const hook = renderHook(() => useLocalVaultInternal());

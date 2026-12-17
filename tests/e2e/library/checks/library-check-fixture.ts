@@ -1,5 +1,6 @@
 import { answerSourceText } from "../../answer-source-text";
 import { answerFlatLayouts } from "../../fake-layout-command";
+import { serveOpenFolderFromReads } from "../../fake-open-folder";
 import { expect, type Page } from "@playwright/test";
 import { openWikiPlace } from "../wiki-place";
 
@@ -190,6 +191,7 @@ export async function installLibraryCheckBridge(page: Page) {
   );
   await answerSourceText(page);
   await answerFlatLayouts(page);
+  await serveOpenFolderFromReads(page);
 }
 
 /**

@@ -86,12 +86,6 @@
       "witness": "resetStaticVaultSourcesForTests"
     },
     {
-      "key": "frontend:runtime:exports:src/entities/docs-vault/lib/local-manifest/vault-entry-rows.ts:vaultRowWritesSettled",
-      "reason": "Tests wait for the module's queued row writes before reading the rows back; the queue is module state; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "src/entities/docs-vault/lib/local-manifest/build-local-manifest.rows.test.ts",
-      "witness": "vaultRowWritesSettled"
-    },
-    {
       "key": "frontend:runtime:exports:src/entities/library-round/model/round-ledger.ts:createMemoryRoundLedger",
       "reason": "The rounds tests run the ledger over memory; it needs the module-private createRoundLedger, and the rounds runner's tests import it through the slice index; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "src/entities/library-round/model/round-ledger.test.ts",

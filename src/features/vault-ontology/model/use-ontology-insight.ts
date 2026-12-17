@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useLocale } from 'use-intl';
-import { useArrivingManifest } from '@/entities/vault-session';
+import { heldFolderOf, useArrivingManifest } from '@/entities/vault-session';
 import {
   type KnowledgeGraphNode,
   type KnowledgeGraphEdge,
@@ -8,10 +8,7 @@ import {
   stripVaultSlugPrefix,
   isContainmentRelation,
 } from '@/entities/knowledge-graph';
-import {
-  deriveArrivedOntology,
-  type VaultOntologyDerivation,
-} from '@/entities/docs-vault';
+import type { VaultOntologyDerivation } from '@/entities/docs-vault';
 import { keepEqualItems, sameRecord, sharesItem } from '@/shared/lib/identity/keep-if-equal';
 import { useVaultOntology } from './use-vault-ontology';
 
@@ -114,7 +111,8 @@ export function derivationToInsight(
   options?: { agentSlugPrefix?: string },
 ): KnowledgeProjectInsight {
   const agentSlugPrefix = options?.agentSlugPrefix;
-  const projectIds = projectIdsByNode(d);
+  // Rust sends each concept's projects; only a graph made without them is walked here.
+  const projectIds = d.nodes.some((node) => node.projectIds === undefined) ? projectIdsByNode(d) : null;
   const cacheKey = `${locale ?? ''}\u0000${agentSlugPrefix ?? ''}`;
   let cache = nodeByStub.get(cacheKey);
   if (!cache) {
@@ -122,7 +120,7 @@ export function derivationToInsight(
     nodeByStub.set(cacheKey, cache);
   }
   const nodes = d.nodes.map((stub): KnowledgeGraphNode => {
-    const ids = projectIds.get(stub.id) ?? NO_PROJECTS;
+    const ids = stub.projectIds ?? projectIds?.get(stub.id) ?? NO_PROJECTS;
     const kept = cache.get(stub);
     if (kept && sameStrings(kept.projectIds, ids)) return kept;
     const node: KnowledgeGraphNode = {
@@ -207,7 +205,10 @@ export function useArrivingOntologyInsight(): KnowledgeProjectInsight | null {
   const partialManifest = useArrivingManifest();
   const locale = useLocale();
   return useMemo(
-    () => (partialManifest ? localInsight(deriveArrivedOntology(partialManifest), locale) : null),
+    () => {
+      const arriving = heldFolderOf(partialManifest)?.ontology;
+      return arriving ? localInsight(arriving, locale) : null;
+    },
     [partialManifest, locale],
   );
 }

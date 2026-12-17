@@ -16,7 +16,7 @@ import {
  * The faked runtime's name commands answer as the app's do: the captured questions of
  * `search-parity-fixture.json`, the table the app's own commands are tested against
  * (`src-tauri/src/open_vault/search_tests.rs`), and the commands' refusals by code. The page is
- * blank, so only this spec opens a folder in Rust and numbers requests.
+ * blank, so only this spec gives the window's open its names and numbers requests.
  */
 
 interface ParityPage {
@@ -39,23 +39,19 @@ const FIXTURE = JSON.parse(readFileSync(path.join(process.cwd(), "src/shared/lib
 const BLANK = "/search-probe";
 const DRAWN_KINDS = ["project", "domain", "capability", "element", "other", "unknown"];
 
-type Sent = { command: string; args?: unknown; hex?: string };
+type Sent = { command: string; args?: unknown };
 type Answered = { ok: unknown } | { refused: unknown };
 
 /**
- * Sends each command in turn through the bridge: `args` as they are and `hex` as bytes. A reply in bytes comes back as a list of numbers.
+ * Sends each command in turn through the bridge. A reply in bytes comes back as a list of numbers.
  */
 function send(page: Page, asked: Sent[]): Promise<Answered[]> {
   return page.evaluate(async (commands) => {
     const { invoke } = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args: unknown): Promise<unknown> } }).__TAURI_INTERNALS__;
     const answers: ({ ok: unknown } | { refused: unknown })[] = [];
-    for (const { command, args, hex } of commands) {
-      const body =
-        hex !== undefined
-          ? Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16))
-          : args;
+    for (const { command, args } of commands) {
       answers.push(
-        await invoke(command, body).then(
+        await invoke(command, args).then(
           (ok) => ({ ok: ok instanceof ArrayBuffer ? [...new Uint8Array(ok)] : ok }),
           (refused: unknown) => ({ refused }),
         ),
@@ -69,13 +65,23 @@ async function sendOne(page: Page, asked: Sent): Promise<Answered> {
   return (await send(page, [asked]))[0]!;
 }
 
-const snapshot = (): Sent => ({ command: "open_vault_snapshot", hex: FIXTURE.bytesHex });
-
-/** Opens the fixture's folder in the page and answers the identity it is known by. */
-async function openFolder(page: Page): Promise<OpenVaultIdentity> {
-  const answered = await sendOne(page, snapshot());
-  if (!("ok" in answered)) throw new Error(`the snapshot was refused: ${String(answered.refused)}`);
-  return answered.ok as OpenVaultIdentity;
+/**
+ * Opens a folder of the fixture's names in the page: the program holds them, and the window's
+ * open moves to them as Rust's held folder hands a revision's names to the searches. Answers the
+ * identity the folder is known by.
+ */
+async function openFolder(page: Page, identity: OpenVaultIdentity): Promise<OpenVaultIdentity> {
+  await page.evaluate(async ({ hex, openId, revision }) => {
+    const host = window as unknown as {
+      __askNameSearch(question: { command: string; bytes: string }): Promise<{ ok: { snapshot: number } } | { error: string }>;
+      __fakeNameSearch: { held(openId: number, revision: number, snapshot: number): void };
+    };
+    const bytes = Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
+    const answered = await host.__askNameSearch({ command: "open_vault_snapshot", bytes: btoa(String.fromCharCode(...bytes)) });
+    if ("error" in answered) throw new Error(`the names were refused: ${answered.error}`);
+    host.__fakeNameSearch.held(openId, revision, answered.ok.snapshot);
+  }, { hex: FIXTURE.bytesHex, ...identity });
+  return identity;
 }
 
 const search = (identity: OpenVaultIdentity, request: number, query: string, kinds: string[] = DRAWN_KINDS, limit = FIXTURE.resultLimit): Sent => ({
@@ -110,8 +116,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("every captured question is answered as the app answers it", async ({ page }) => {
-  const identity = await openFolder(page);
-  expect(identity).toEqual({ openId: 1, revision: 1 });
+  const identity = await openFolder(page, { openId: 1, revision: 1 });
 
   const chip = FIXTURE.chipKinds.indexOf("unknown");
   expect(chip, "the fixture lost the unknown chip").toBeGreaterThanOrEqual(0);
@@ -152,7 +157,7 @@ test("every captured question is answered as the app answers it", async ({ page 
 });
 
 test("an older number is cancelled within its own kind, and an older revision or open is refused", async ({ page }) => {
-  const identity = await openFolder(page);
+  const identity = await openFolder(page, { openId: 1, revision: 1 });
   const answers = await send(page, [
     filter(identity, 2, "concepts", "atlas"),
     filter(identity, 2, "concepts", "atlas"),
@@ -165,64 +170,28 @@ test("an older number is cancelled within its own kind, and an older revision or
     "answered", "cancelled", "answered", "answered", "answered", "cancelled",
   ]);
 
-  // Bytes 1 to 4 hold the open a snapshot continues: the same one is its next revision.
-  const continued = (openId: number): Sent => ({ command: "open_vault_snapshot", hex: `03${openId.toString(16).padStart(2, "0")}000000${FIXTURE.bytesHex.slice(10)}` });
-  expect(await sendOne(page, continued(1))).toEqual({ ok: { openId: 1, revision: 2 } });
-  expect(await sendOne(page, continued(7))).toEqual({ refused: "stale-open" });
+  // The open's next revision outdates every request of the one before.
+  await openFolder(page, { openId: 1, revision: 2 });
   expect(await sendOne(page, search(identity, 2, "atlas"))).toEqual({ refused: "stale-revision" });
-  expect(await openFolder(page)).toEqual({ openId: 2, revision: 1 });
+  await openFolder(page, { openId: 2, revision: 1 });
   expect(await sendOne(page, search({ openId: 1, revision: 2 }, 3, "atlas"))).toEqual({ refused: "stale-open" });
   // A new open numbers its requests afresh.
   expect(await sendOne(page, search({ openId: 2, revision: 1 }, 1, "atlas"))).toHaveProperty("ok");
 });
 
-test("a change makes the next revision of the one it names, and any other is refused with that one whole", async ({ page }) => {
-  const shared = JSON.parse(readFileSync(path.join(process.cwd(), "src/shared/lib/open-vault/snapshot-fixture.json"), "utf8")) as {
-    bytesHex: string;
-    change: { bytesHex: string; after: { nodeIds: string[] } };
-  };
-  const u32 = (value: number) => `${value.toString(16).padStart(2, "0")}000000`;
-  /** The fixtures name open 3; byte 0 is the format, then the open, then a change's base revision. */
-  const whole = (openId: number): Sent => ({ command: "open_vault_snapshot", hex: `03${u32(openId)}${shared.bytesHex.slice(10)}` });
-  const change = (openId: number, revision: number, cut = 0): Sent => {
-    const rest = shared.change.bytesHex.slice(18);
-    return { command: "open_vault_snapshot", hex: `83${u32(openId)}${u32(revision)}${rest.slice(0, rest.length - 2 * cut)}` };
-  };
-  const found = async (revision: number, request: number) => {
-    const answered = await sendOne(page, search({ openId: 1, revision }, request, "ledger"));
-    return (answered as { ok: SearchReply }).ok.rows.map((row) => row.node);
-  };
-
-  expect(await sendOne(page, change(1, 1))).toEqual({ refused: "stale-open" });
-  expect(await sendOne(page, whole(0))).toEqual({ ok: { openId: 1, revision: 1 } });
-  expect(await found(1, 1)).toEqual([]);
-  expect(await send(page, [change(2, 1), change(1, 2), change(1, 1, 1)])).toEqual([
-    { refused: "stale-open" },
-    { refused: "stale-revision" },
-    { refused: "snapshot-malformed" },
-  ]);
-  expect(await found(1, 2)).toEqual([]);
-
-  expect(await sendOne(page, change(1, 1))).toEqual({ ok: { openId: 1, revision: 2 } });
-  expect(await found(2, 3)).toEqual([shared.change.after.nodeIds.indexOf("elements/ledger")]);
-  expect(await sendOne(page, change(1, 1))).toEqual({ refused: "stale-revision" });
-});
-
 test("a body or query past its limit is refused as malformed before it takes a number", async ({ page }) => {
-  const identity = await openFolder(page);
+  const identity = await openFolder(page, { openId: 1, revision: 1 });
   const long = "a".repeat(4097);
   expect(
     await send(page, [
       filter(identity, 5, "concepts", long),
       similar(identity, 5, long, "domain"),
       ranking(identity, 5, long),
-      { command: "open_vault_snapshot", hex: "030000" },
     ]),
   ).toEqual([
     { refused: "search-malformed" },
     { refused: "search-malformed" },
     { refused: "search-malformed" },
-    { refused: "snapshot-malformed" },
   ]);
   const rows = (await send(page, [filter(identity, 1, "concepts", "a"), similar(identity, 1, "a", "domain"), ranking(identity, 1, "a"), search(identity, 1, "", DRAWN_KINDS, 5000)])) as { ok: SearchReply }[];
   expect(rows.map((answer) => "ok" in answer)).toEqual([true, true, true, true]);
@@ -230,7 +199,7 @@ test("a body or query past its limit is refused as malformed before it takes a n
 });
 
 test("a held search waits for its release, and a newer one or a new folder outdates it meanwhile", async ({ page }) => {
-  const identity = await openFolder(page);
+  const identity = await openFolder(page, { openId: 1, revision: 1 });
   await holdDesktopReads(page, NAME_SEARCHES);
   const older = sendOne(page, search(identity, 1, "atlas"));
   const newer = sendOne(page, search(identity, 2, "atlas"));
@@ -246,13 +215,13 @@ test("a held search waits for its release, and a newer one or a new folder outda
   await holdDesktopReads(page, NAME_SEARCHES);
   const ofOldFolder = sendOne(page, search(identity, 3, "atlas"));
   await asked(3);
-  await openFolder(page);
+  await openFolder(page, { openId: 2, revision: 1 });
   await releaseDesktopReads(page);
   expect(await ofOldFolder).toEqual({ refused: "cancelled" });
 });
 
 test("a refused search fails with the command's code until the refusal is lifted", async ({ page }) => {
-  const identity = await openFolder(page);
+  const identity = await openFolder(page, { openId: 1, revision: 1 });
   await refuseDesktopSearches(page, "search-failed");
   expect(await send(page, [search(identity, 1, "atlas"), filter(identity, 1, "documents", "atlas"), ranking(identity, 1, "ledger")])).toEqual([
     { refused: "search-failed" },

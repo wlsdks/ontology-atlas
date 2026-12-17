@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
-import { useOpenFolderManifest } from '@/entities/vault-session';
-import { deriveOntologyFromVault } from '@/entities/docs-vault';
+import { ontologyOfManifest, useOpenFolderManifest } from '@/entities/vault-session';
 import {
   isAuthorableOntologyDocument,
   resolveDocsVaultSlugAlias,
@@ -45,7 +44,7 @@ export function useVaultManifest({
     [scopedDocs],
   );
   const ontologyDerivation = useMemo(
-    () => deriveOntologyFromVault(manifest),
+    () => ontologyOfManifest(manifest),
     [manifest],
   );
 

@@ -21,6 +21,7 @@ import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "
 import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
 import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
 import { NAME_SEARCH_COMMANDS, serveFakeNameSearch, type FakeNameSearchWindow } from "./fake-name-search-commands";
+import { serveFakeOpenFolder, type FakeFolderFile, type FakeOpenFolderWindow } from "./fake-open-folder";
 import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
 /**
@@ -90,9 +91,15 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * answer with `holdDesktopReads(page, [FLAT_LAYOUTS])` and makes them fail with
  * `refuseDesktopLayouts`.
  *
- * Name searches: `open_vault_snapshot` and the palette's, INDEX's, documents tree's and create
- * form's questions are answered by the app's own Rust code (`fake-name-search-commands.ts`), with
- * the app's rules for an open, a revision and a request number. A spec holds their answers with
+ * The open folder: `open_vault_start` and `open_vault_resync` are answered by the app's own Rust
+ * code (`fake-open-folder.ts`) from the served folder's files, and every change the watcher reports
+ * is handed to that folder first, as Rust's watcher does. A held path holds the whole open, since
+ * Rust reads every note before its first rows.
+ *
+ * Name searches: the palette's, INDEX's, documents tree's and create form's questions are asked of
+ * the names the open folder's newest revision made and answered by the app's own Rust code
+ * (`fake-name-search-commands.ts`), with the app's rules for an open, a revision and a request
+ * number. A spec holds their answers with
  * `holdDesktopReads(page, NAME_SEARCHES)` and makes them fail with `refuseDesktopSearches`.
  *
  * Documents reaching `sources/`: `options.proposeSources` makes `discover_source_candidates`
@@ -330,6 +337,7 @@ export async function installDesktopRailRuntime(
   await serveFakeSourceSearch(page);
   await serveFakeLayoutCommand(page);
   await serveFakeNameSearch(page);
+  await serveFakeOpenFolder(page);
   const served = options.replaceFixture ? { ...extraFiles } : { ...FIXTURE_VAULT, ...extraFiles };
   const proposed = options.proposeSources ? documentsTheWalkProposes(served) : [];
   const externalFiles = {
@@ -652,9 +660,45 @@ export async function installDesktopRailRuntime(
         }
       };
       type FolderChange = { path: string; kind: string; lastModified?: number; size?: number };
+      /**
+       * The folder Rust holds for this window (`fake-open-folder.ts`), the root it opened and every
+       * path it was handed, so a rescan can tell it which files went.
+       */
+      const openFolder = (window as unknown as FakeOpenFolderWindow).__fakeOpenFolder;
+      let opened: { root: string; paths: Set<string> } | null = null;
+      const isHidden = (path: string) => path.split("/").some((part) => part.startsWith("."));
+      const folderFileOf = (folder: Folder, path: string): FakeFolderFile | null => {
+        if (path in folder.files) return { mtimeMs: lastModifiedOf(folder, path), content: folder.files[path] };
+        if (path in folder.binaries) return { mtimeMs: lastModifiedOf(folder, path), content: folder.binaries[path] };
+        return null;
+      };
+      const folderFilesOf = (folder: Folder): Record<string, FakeFolderFile> => {
+        const all: Record<string, FakeFolderFile> = {};
+        for (const path of [...Object.keys(folder.files), ...Object.keys(folder.binaries)]) {
+          if (!isHidden(path)) all[path] = folderFileOf(folder, path)!;
+        }
+        return all;
+      };
+      /** Rust's watcher hands a batch to the folder it holds before it tells the page. */
+      const tellHeldFolder = (folderRoot: string, changes: FolderChange[], rescan: boolean) => {
+        const folder = folders.get(folderRoot);
+        if (!opened || opened.root !== folderRoot || !folder) return;
+        const paths = rescan ? [...new Set([...opened.paths, ...Object.keys(folderFilesOf(folder))])] : changes.map((change) => change.path);
+        const batch: Record<string, FakeFolderFile> = {};
+        for (const path of paths) {
+          if (isHidden(path)) continue;
+          const file = folderFileOf(folder, path);
+          batch[path] = file ?? { mtimeMs: 0, content: null };
+          if (file) opened.paths.add(path);
+          else opened.paths.delete(path);
+        }
+        if (Object.keys(batch).length > 0) void openFolder.saved(batch);
+      };
       /** What the native watcher reports when a file changes outside the app. */
-      const reportChange = (folderRoot: string, changes: FolderChange[], rescan = false) =>
+      const reportChange = (folderRoot: string, changes: FolderChange[], rescan = false) => {
+        tellHeldFolder(folderRoot, changes, rescan);
         emitEvent("vault-changed", { root: folderRoot, changes: rescan ? [] : changes, rescan });
+      };
       /**
        * The native watcher sees the whole folder, so it reports the app's own writes as well, once
        * its 500ms debounce has passed (`start_vault_watch`, `src-tauri/src/vault/watch.rs`): after
@@ -845,6 +889,21 @@ export async function installDesktopRailRuntime(
           return Promise.reject(new Error("vault-root-not-granted"));
         }
         switch (command) {
+          case "open_vault_start":
+          case "open_vault_resync":
+            return openFolder.invoke(
+              command,
+              args,
+              async (rootPath) => {
+                const folder = folders.get(rootPath);
+                if (!folder) throw enoent(rootPath);
+                const files = folderFilesOf(folder);
+                opened = { root: rootPath, paths: new Set(Object.keys(files)) };
+                return slow(files);
+              },
+              // A held path is read last: the open shows the rest read and arrives once it is released.
+              (paths) => (paths.some((path) => held.has(path)) ? heldReads.promise : null),
+            );
           case "git_probe":
             return slow({ installed: true, version: "git version 2.49.0", path: "/usr/bin/git" });
           case "git_status":

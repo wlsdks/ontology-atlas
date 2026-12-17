@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { buildLocalManifestWithEntries } from '@/entities/docs-vault';
+import type { VaultManifest } from '@/entities/docs-vault';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 
 /**
@@ -15,31 +15,10 @@ import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
  *  C. saveDoc — VaultConflictError when the file no longer holds the save's base text, plus the "nothing was written"
  *     guarantee (pinning the phantom-clean regression from persistence.ts at this layer)
  *  D. updateFrontmatter — the same conflict contract
- *  E. refresh() — fingerprint-based poll merging (an unchanged fingerprint skips the rebuild)
+ *  E. refresh() — a stamp check against the folder Rust holds (unchanged stamps keep the open)
  *  F. auto-refresh on tab focus — the path where a poll detects and merges a disk change
  *  G. createDoc / renameDoc — the guard against silently overwriting an existing file
  */
-
-type VaultBuildResult = Awaited<ReturnType<typeof buildLocalManifestWithEntries>>;
-type LocalVaultBuild = VaultBuildResult['build'];
-
-const entitiesMocks = vi.hoisted(() => ({
-  buildLocalManifestWithEntries: vi.fn(),
-  rebuildLocalManifestIncremental: vi.fn(),
-  computeLocalVaultFingerprint: vi.fn(),
-}));
-
-vi.mock('@/entities/docs-vault', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/entities/docs-vault')>()),
-  buildLocalManifestWithEntries: entitiesMocks.buildLocalManifestWithEntries,
-  rebuildLocalManifestIncremental: entitiesMocks.rebuildLocalManifestIncremental,
-  computeLocalVaultFingerprint: entitiesMocks.computeLocalVaultFingerprint,
-  /* Delegates to `computeLocalVaultFingerprint` so every scenario is steered from one mock value. */
-  computeLocalVaultFingerprintWithStamps: async (root: unknown) => ({
-    fingerprint: await entitiesMocks.computeLocalVaultFingerprint(root),
-    nativeStamps: null,
-  }),
-}));
 
 const fsHandleMocks = vi.hoisted(() => ({
   getLocalFsHandle: vi.fn(),
@@ -66,9 +45,20 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
   pickTauriVaultDirectory: vi.fn(),
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
-  getTauriVaultRootPath: vi.fn(() => null),
+  getTauriVaultRootPath: vi.fn(() => '/Users/dana/my-vault'),
 }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-files')>()),
+  tauriVaultPathExists: vi.fn(async () => true),
+  listTauriDirectoryNames: vi.fn(async () => []),
+  readTauriVaultTextTail: vi.fn(async () => ''),
+}));
+vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
+vi.mock('@/entities/vault-session/model/held-folder/folder-stamps', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedFolderStampsModule(importOriginal));
 
+import { heldOpens, type FakeFolderRead } from '@/tests/helpers/fake-held-open';
 import { useLocalVaultInternal } from './use-local-vault';
 import { VaultConflictError } from './vault-identity-guards';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
@@ -84,7 +74,7 @@ function emptyManifest() {
   };
 }
 
-function manifestWithDoc(slug: string, frontmatter: Record<string, unknown>): LocalVaultBuild['manifest'] {
+function manifestWithDoc(slug: string, frontmatter: Record<string, unknown>): VaultManifest {
   return {
     ...emptyManifest(),
     docs: [
@@ -103,17 +93,13 @@ function manifestWithDoc(slug: string, frontmatter: Record<string, unknown>): Lo
   };
 }
 
-function makeBuildResult(
-  overrides: Partial<LocalVaultBuild> = {},
-): VaultBuildResult {
-  const build = {
-    manifest: emptyManifest(),
+function makeBuildResult(overrides: Partial<FakeFolderRead> = {}): FakeFolderRead {
+  return {
+    manifest: emptyManifest() as VaultManifest,
     fileHandles: new Map<string, FileSystemFileHandle>(),
     imageHandles: new Map<string, FileSystemFileHandle>(),
-    fingerprint: 'fp-1',
     ...overrides,
-  } as LocalVaultBuild;
-  return { build, entries: [] };
+  };
 }
 
 /** The vault root — a minimal stub that deliberately defines neither getFileHandle nor
@@ -162,6 +148,7 @@ function makeRecord(handle: FileSystemDirectoryHandle): LocalFsHandleRecord {
 
 afterEach(() => {
   vi.clearAllMocks();
+  heldOpens.reset();
   // Reset the defaults for every test, so a test that does not override explicitly never depends on
   // mock residue from the previous one.
   fsHandleMocks.listRecentLocalFsHandles.mockResolvedValue([]);
@@ -209,19 +196,19 @@ describe('useLocalVaultInternal: restoring the handle on mount', () => {
     await waitFor(() => expect(result.current.restoreAttempted).toBe(true));
 
     expect(result.current.status).toBe('idle');
-    expect(entitiesMocks.buildLocalManifestWithEntries).not.toHaveBeenCalled();
+    expect(heldOpens.read).not.toHaveBeenCalled();
   });
 
   it('loads the vault automatically when permission is restored as granted', async () => {
     const root = fakeRootHandle('my-vault');
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(makeBuildResult());
+    heldOpens.read.mockResolvedValue(makeBuildResult());
 
     const { result } = renderHook(() => useLocalVaultInternal());
 
     await waitFor(() => expect(result.current.status).toBe('loaded'));
-    expect(entitiesMocks.buildLocalManifestWithEntries).toHaveBeenCalledTimes(1);
+    expect(heldOpens.read).toHaveBeenCalledTimes(1);
   });
 
   it('waits in permission-needed without rebuilding when permission is missing (prompt/denied)', async () => {
@@ -234,7 +221,7 @@ describe('useLocalVaultInternal: restoring the handle on mount', () => {
     await waitFor(() => expect(result.current.status).toBe('permission-needed'));
     // The core guard: no disk rebuild (which presumes an implicit write) may happen while permission
     // has not been granted.
-    expect(entitiesMocks.buildLocalManifestWithEntries).not.toHaveBeenCalled();
+    expect(heldOpens.read).not.toHaveBeenCalled();
   });
 });
 
@@ -243,7 +230,7 @@ describe('useLocalVaultInternal: recovery through requestPermission', () => {
     const root = fakeRootHandle('my-vault');
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValueOnce('prompt');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(makeBuildResult());
+    heldOpens.read.mockResolvedValue(makeBuildResult());
 
     const { result } = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(result.current.status).toBe('permission-needed'));
@@ -269,7 +256,7 @@ describe('useLocalVaultInternal: recovery through requestPermission', () => {
     });
 
     expect(result.current.status).toBe('permission-needed');
-    expect(entitiesMocks.buildLocalManifestWithEntries).not.toHaveBeenCalled();
+    expect(heldOpens.read).not.toHaveBeenCalled();
   });
 });
 
@@ -278,16 +265,8 @@ describe('useLocalVaultInternal: saveDoc conflict contract (regression guard aga
     const root = fakeRootHandle('my-vault');
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
+    heldOpens.read.mockResolvedValue(
       makeBuildResult({
-        fileHandles: new Map([['note', fh.handle]]),
-      }),
-    );
-    // After saveDoc succeeds, the follow-up load() takes the incremental path that reuses the
-    // previous entries, so that is mocked too.
-    entitiesMocks.rebuildLocalManifestIncremental.mockResolvedValue(
-      makeBuildResult({
-        fingerprint: 'fp-2',
         fileHandles: new Map([['note', fh.handle]]),
       }),
     );
@@ -331,7 +310,8 @@ describe('useLocalVaultInternal: saveDoc conflict contract (regression guard aga
     });
 
     expect(fh.write).toHaveBeenCalledWith('new content');
-    expect(entitiesMocks.rebuildLocalManifestIncremental).toHaveBeenCalledTimes(1);
+    // The open itself and the wait for Rust's revision of the save.
+    expect(heldOpens.read).toHaveBeenCalledTimes(2);
   });
 
   it('throws VaultConflictError, writes no file and does not rescan when the file holds another text', async () => {
@@ -352,8 +332,7 @@ describe('useLocalVaultInternal: saveDoc conflict contract (regression guard aga
     expect(fh.createWritable).not.toHaveBeenCalled();
     expect(fh.write).not.toHaveBeenCalled();
     expect(fh.state.text).toBe('disk content after external edit');
-    expect(entitiesMocks.rebuildLocalManifestIncremental).not.toHaveBeenCalled();
-    expect(entitiesMocks.buildLocalManifestWithEntries).toHaveBeenCalledTimes(1); // the initial mount load only
+    expect(heldOpens.read).toHaveBeenCalledTimes(1); // the initial mount load only
   });
 
   it('refuses a save made from a fresh read when the file moved past the version the person saw', async () => {
@@ -385,7 +364,7 @@ describe('useLocalVaultInternal: saveDoc conflict contract (regression guard aga
 
     expect(refusal).toBeInstanceOf(VaultConflictError);
     expect(refusal).toMatchObject({ slug: 'note', expectedMtime: 1000, currentMtime: 3000 });
-    expect(entitiesMocks.rebuildLocalManifestIncremental).not.toHaveBeenCalled();
+    expect(heldOpens.read).toHaveBeenCalledTimes(1);
   });
 
   it('throws and writes nothing when saving a slug that has no handle', async () => {
@@ -423,7 +402,7 @@ describe('useLocalVaultInternal: updateFrontmatter conflict contract', () => {
     const root = fakeRootHandle('my-vault');
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
+    heldOpens.read.mockResolvedValue(
       makeBuildResult({ fileHandles: new Map([['legacy', fh.handle]]) }),
     );
 
@@ -451,7 +430,7 @@ describe('useLocalVaultInternal: updateFrontmatter conflict contract', () => {
     const root = fakeRootHandle('my-vault');
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
+    heldOpens.read.mockResolvedValue(
       makeBuildResult({
         manifest: manifestWithDoc('note', { uid, kind: 'project', title: 'A' }),
         fileHandles: new Map([['note', fh.handle]]),
@@ -488,7 +467,7 @@ describe('useLocalVaultInternal: updateFrontmatter conflict contract', () => {
     const root = fakeRootHandle('my-vault');
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
+    heldOpens.read.mockResolvedValue(
       makeBuildResult({ fileHandles: new Map([['note', fh.handle]]) }),
     );
 
@@ -512,7 +491,7 @@ describe('useLocalVaultInternal: updateFrontmatter conflict contract', () => {
   it('refuses a frontmatter edit of a document that is not UTF-8, so its bytes stay', async () => {
     const fh = fakeFileHandle({ text: '', bytes: NOT_UTF8, lastModified: 1000 });
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(fakeRootHandle('my-vault')));
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
+    heldOpens.read.mockResolvedValue(
       makeBuildResult({ fileHandles: new Map([['note', fh.handle]]) }),
     );
     const { result } = renderHook(() => useLocalVaultInternal());
@@ -529,99 +508,71 @@ describe('useLocalVaultInternal: updateFrontmatter conflict contract', () => {
   });
 });
 
-describe('useLocalVaultInternal: refresh() and poll merging', () => {
-  it('skips the full rebuild when the fingerprint is unchanged (no change, only a free comparison)', async () => {
-    const root = fakeRootHandle('my-vault');
-    fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
+describe('useLocalVaultInternal: refresh() against the folder Rust holds', () => {
+  async function loadedHook() {
+    fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(fakeRootHandle('my-vault')));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
-      makeBuildResult({ fingerprint: 'fp-same' }),
-    );
-    entitiesMocks.computeLocalVaultFingerprint.mockResolvedValue('fp-same');
+    heldOpens.read.mockResolvedValue(makeBuildResult());
+    const hook = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(hook.result.current.status).toBe('loaded'));
+    return hook.result;
+  }
 
-    const { result } = renderHook(() => useLocalVaultInternal());
-    await waitFor(() => expect(result.current.status).toBe('loaded'));
-    expect(entitiesMocks.buildLocalManifestWithEntries).toHaveBeenCalledTimes(1);
+  it('keeps the open while the folder\'s stamps are unchanged, comparing only them', async () => {
+    const result = await loadedHook();
 
     await act(async () => {
       await result.current.refresh();
+      await result.current.refresh();
     });
 
-    // Only the fingerprint is compared — no rebuild (load) call.
-    expect(entitiesMocks.buildLocalManifestWithEntries).toHaveBeenCalledTimes(1);
-    expect(entitiesMocks.rebuildLocalManifestIncremental).not.toHaveBeenCalled();
+    expect(heldOpens.digest).toHaveBeenCalledTimes(2);
+    expect(heldOpens.opens).toHaveLength(1);
+    expect(heldOpens.read).toHaveBeenCalledTimes(1);
   });
 
-  it('has refresh run a full rebuild (load) and merge disk changes when the fingerprint changes', async () => {
-    const root = fakeRootHandle('my-vault');
-    fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
-    fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
-      makeBuildResult({ fingerprint: 'fp-1' }),
-    );
-    entitiesMocks.rebuildLocalManifestIncremental.mockResolvedValue(
-      makeBuildResult({ fingerprint: 'fp-2' }),
-    );
-    entitiesMocks.computeLocalVaultFingerprint.mockResolvedValue('fp-2');
-
-    const { result } = renderHook(() => useLocalVaultInternal());
-    await waitFor(() => expect(result.current.status).toBe('loaded'));
+  it('opens the folder again when its stamps changed and Rust told no revision', async () => {
+    const result = await loadedHook();
+    await act(async () => {
+      await result.current.refresh();
+    });
+    heldOpens.digest.mockResolvedValue('stamps-2');
 
     await act(async () => {
       await result.current.refresh();
     });
 
-    expect(entitiesMocks.rebuildLocalManifestIncremental).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(heldOpens.opens).toHaveLength(2));
+    await waitFor(() => expect(result.current.status).toBe('loaded'));
   });
 
-  it('falls back safely to a full rebuild when the fingerprint calculation fails', async () => {
-    const root = fakeRootHandle('my-vault');
-    fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
-    fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(makeBuildResult());
-    entitiesMocks.rebuildLocalManifestIncremental.mockResolvedValue(makeBuildResult());
-    entitiesMocks.computeLocalVaultFingerprint.mockRejectedValue(new Error('fs error'));
-
-    const { result } = renderHook(() => useLocalVaultInternal());
-    await waitFor(() => expect(result.current.status).toBe('loaded'));
+  it('keeps the open when the stamps cannot be read', async () => {
+    const result = await loadedHook();
+    heldOpens.digest.mockRejectedValue(new Error('fs error'));
 
     await act(async () => {
       await result.current.refresh();
+      await result.current.refresh();
     });
 
-    expect(entitiesMocks.rebuildLocalManifestIncremental).toHaveBeenCalledTimes(1);
+    expect(heldOpens.opens).toHaveLength(1);
+    expect(result.current.status).toBe('loaded');
   });
 });
 
-describe('useLocalVaultInternal: auto-refresh on returning to the tab (poll to merge path)', () => {
-  it('reloads automatically when a fingerprint change is detected on focus return', async () => {
-    const root = fakeRootHandle('my-vault');
-    fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
+describe('useLocalVaultInternal: checking on returning to the tab', () => {
+  it('compares the folder\'s stamps when the window regains focus', async () => {
+    fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(fakeRootHandle('my-vault')));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
-      makeBuildResult({ fingerprint: 'fp-1' }),
-    );
-    entitiesMocks.rebuildLocalManifestIncremental.mockResolvedValue(
-      makeBuildResult({ fingerprint: 'fp-2' }),
-    );
-    entitiesMocks.computeLocalVaultFingerprint.mockResolvedValue('fp-2');
-
+    heldOpens.read.mockResolvedValue(makeBuildResult());
     const { result } = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(result.current.status).toBe('loaded'));
-    expect(entitiesMocks.buildLocalManifestWithEntries).toHaveBeenCalledTimes(1);
 
-    await act(async () => {
+    act(() => {
       window.dispatchEvent(new Event('focus'));
-      // The fingerprint comparison and the conditional load() inside fire() are all microtask and
-      // promise chains, so they are flushed.
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
     });
 
-    await waitFor(() =>
-      expect(entitiesMocks.rebuildLocalManifestIncremental).toHaveBeenCalledTimes(1),
-    );
+    await waitFor(() => expect(heldOpens.digest).toHaveBeenCalledTimes(1));
   });
 });
 
@@ -639,7 +590,7 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
     } as unknown as FileSystemDirectoryHandle;
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(makeBuildResult());
+    heldOpens.read.mockResolvedValue(makeBuildResult());
 
     const { result } = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(result.current.status).toBe('loaded'));
@@ -668,7 +619,7 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
     } as unknown as FileSystemDirectoryHandle;
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
+    heldOpens.read.mockResolvedValue(
       makeBuildResult({
         manifest: manifestWithDoc('existing', {
           uid,
@@ -719,7 +670,7 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
     } as unknown as FileSystemDirectoryHandle;
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(makeBuildResult());
+    heldOpens.read.mockResolvedValue(makeBuildResult());
 
     const { result } = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(result.current.status).toBe('loaded'));
@@ -742,7 +693,7 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
     const root = fakeRootHandle('my-vault');
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
+    heldOpens.read.mockResolvedValue(
       makeBuildResult({ fileHandles: new Map([['note', fh.handle]]) }),
     );
 
@@ -765,7 +716,7 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
     const root = fakeRootHandle('my-vault');
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
+    heldOpens.read.mockResolvedValue(
       makeBuildResult({
         fileHandles: new Map([
           ['a', source.handle],
@@ -809,10 +760,9 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
     } as unknown as FileSystemDirectoryHandle;
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
+    heldOpens.read.mockResolvedValue(
       makeBuildResult({ fileHandles: new Map([['capabilities/a', source.handle]]) }),
     );
-    entitiesMocks.rebuildLocalManifestIncremental.mockResolvedValue(makeBuildResult());
 
     const { result } = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(result.current.status).toBe('loaded'));
@@ -854,7 +804,7 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     // Set here, not only by the file's afterEach, so the test also runs alone (`-t`).
     fsHandleMocks.listRecentLocalFsHandles.mockResolvedValue([]);
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
+    heldOpens.read.mockResolvedValue(
       makeBuildResult({
         manifest,
         fileHandles: new Map([
@@ -863,7 +813,6 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
         ]),
       }),
     );
-    entitiesMocks.rebuildLocalManifestIncremental.mockResolvedValue(makeBuildResult());
     return { source, referrer, created, removeEntry };
   }
 
@@ -957,7 +906,7 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
       getDirectoryHandle: vi.fn(async () => capabilities),
     } as unknown as FileSystemDirectoryHandle;
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
+    heldOpens.read.mockResolvedValue(
       makeBuildResult({ fileHandles: new Map([['capabilities/a', source.handle]]) }),
     );
     const { result } = renderHook(() => useLocalVaultInternal());
@@ -995,8 +944,7 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
         ['domains/d', referrer.handle],
       ]),
     });
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(build);
-    entitiesMocks.rebuildLocalManifestIncremental.mockResolvedValue(build);
+    heldOpens.read.mockResolvedValue(build);
     const { result } = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(result.current.status).toBe('loaded'));
 
@@ -1031,7 +979,7 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
     const root = { kind: 'directory', name: 'my-vault', getDirectoryHandle } as unknown as FileSystemDirectoryHandle;
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
+    heldOpens.read.mockResolvedValue(
       makeBuildResult({ fileHandles: new Map([['capabilities/a', source.handle]]) }),
     );
 
@@ -1053,7 +1001,7 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
     const root = fakeRootHandle('my-vault');
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(
+    heldOpens.read.mockResolvedValue(
       makeBuildResult({ fileHandles: new Map([['note', fh.handle]]) }),
     );
 
@@ -1087,7 +1035,7 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
     const root = fakeRootHandle('my-vault');
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    entitiesMocks.buildLocalManifestWithEntries.mockResolvedValue(makeBuildResult());
+    heldOpens.read.mockResolvedValue(makeBuildResult());
 
     const { result } = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(result.current.status).toBe('loaded'));

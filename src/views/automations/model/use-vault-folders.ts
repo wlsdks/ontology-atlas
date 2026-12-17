@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { vaultWalkSkipsFolder } from "@/entities/docs-vault";
+import { vaultWalkSkipsFolder } from "@/shared/lib/vault-folder/walk-skips";
 import { useLocalVaultState } from "@/entities/vault-session";
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
 

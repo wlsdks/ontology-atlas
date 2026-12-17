@@ -1,13 +1,11 @@
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 
 import { codedFailure } from '@/shared/lib/failures/failure-code';
+import { vaultIndexPreference } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 
-import { encodeOpenVaultSnapshot } from './encode-snapshot';
-import { encodeOpenVaultChange, type GraphSnapshotChange } from './encode-snapshot-change';
 import {
-  SNAPSHOT_BYTES_MAX,
   type DeskProgress,
-  type GraphSnapshot,
+  type FolderMessage,
   type NameFilterRequest,
   type OpenVaultIdentity,
   type QuestionDeskReply,
@@ -25,44 +23,49 @@ import {
 
 /**
  * The only caller of the `open_vault_*` commands (`src-tauri/src/open_vault/`). Outside the app a
- * snapshot send answers `null`; a layout request, a name filter, a near-title check, a project or a documents
- * ranking and a question of the desk reject with `no-runtime`.
+ * layout request, a name filter, a near-title check, a project or a documents ranking, a question
+ * of the desk and an open reject with `no-runtime`.
  */
 
-let lastSnapshotSent: Promise<unknown> = Promise.resolve();
+/**
+ * Opens the granted folder at `rootPath` in this window, in place of the one it had, and resolves
+ * with the open's identity. Rust reads the folder and sends its rows to `onMessage` in order, which
+ * may hear the first of them before this resolves; then every change the folder's watcher sees.
+ */
+export async function startOpenVault(
+  rootPath: string,
+  onMessage: (message: FolderMessage) => void,
+): Promise<OpenVaultIdentity> {
+  if (!isTauri()) throw codedFailure('no-runtime');
+  // Rust keeps each note's row for the next open only while the derived index is on.
+  const keepRows = vaultIndexPreference.read() === 'on';
+  return invoke<OpenVaultIdentity>('open_vault_start', { rootPath, keepRows, messages: new Channel<FolderMessage>(onMessage) });
+}
 
-/** A revision Rust took, and how much was sent for it. */
-export interface SentSnapshot {
-  identity: OpenVaultIdentity;
-  bytes: number;
+/** A file of a folder with no place on disk, sent whole: its time and its bytes as base64. */
+export interface SentVaultFile {
+  relativePath: string;
+  mtimeMs: number;
+  bytes: string;
 }
 
 /**
- * Hands one revision's graph to Rust whole and resolves with the identity it is now known by. Sends
- * queue behind each other, so Rust numbers revisions in the order the WebView made them. `openId`
- * is the identity's `openId` for the same folder and 0 for a newly opened one.
+ * Opens `files` in this window as a folder, in place of the one it had: Rust holds them in a
+ * private folder removed with the open and reads it as it reads one on disk. For the bundled
+ * example, which has no folder; nothing it holds is ever written back.
  */
-export function sendOpenVaultSnapshot(openId: number, snapshot: GraphSnapshot): Promise<SentSnapshot | null> {
-  if (!isTauri()) return Promise.resolve(null);
-  return sendBody(encodeOpenVaultSnapshot(openId, snapshot));
+export async function startOpenVaultOfFiles(
+  files: readonly SentVaultFile[],
+  onMessage: (message: FolderMessage) => void,
+): Promise<OpenVaultIdentity> {
+  if (!isTauri()) throw codedFailure('no-runtime');
+  return invoke<OpenVaultIdentity>('open_vault_start', { files, messages: new Channel<FolderMessage>(onMessage) });
 }
 
-/**
- * Hands Rust the revision after `base` as what differs from it, in the same queue. Refused as
- * `stale-open` or `stale-revision` when Rust holds another, and as `snapshot-malformed` when the
- * result would be more than one snapshot may hold; `base` then still answers.
- */
-export function sendOpenVaultChange(base: OpenVaultIdentity, change: GraphSnapshotChange): Promise<SentSnapshot | null> {
-  if (!isTauri()) return Promise.resolve(null);
-  return sendBody(encodeOpenVaultChange(base, change));
-}
-
-function sendBody(body: Uint8Array): Promise<SentSnapshot> {
-  // Rust refuses it unread; copying it across the bridge first would only cost the main thread.
-  if (body.length > SNAPSHOT_BYTES_MAX) return Promise.reject(codedFailure('snapshot-malformed'));
-  const sent = lastSnapshotSent.then(() => invoke<OpenVaultIdentity>('open_vault_snapshot', body));
-  lastSnapshotSent = sent.catch(() => undefined);
-  return sent.then((identity) => ({ identity, bytes: body.length }));
+/** Asks Rust to send the open folder again under a new revision: the page missed a message. */
+export async function resyncOpenVault(openId: number): Promise<void> {
+  if (!isTauri()) throw codedFailure('no-runtime');
+  await invoke('open_vault_resync', { openId });
 }
 
 /**
