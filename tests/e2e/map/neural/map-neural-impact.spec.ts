@@ -57,11 +57,37 @@ function impactFromFiles(files: Record<string, string>, slug: string) {
   };
 }
 
+/**
+ * A whole page pixel on the subject's drawn cell that the map's own picking gives to the subject, with the
+ * most room to any point it gives another concept: in the cloud a nearer cell may cover the subject's centre.
+ */
 async function subjectOnCanvas(page: Page, id: string) {
-  const canvas = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
   const cell = (await probe(page, (p) => p.nodes())).find((n) => n.id === id);
   expect(cell && !cell.hidden, `${id} is not drawn`).toBe(true);
-  return { x: canvas.x + cell!.x, y: canvas.y + cell!.y };
+  const aim = await page.evaluate(({ id, x, y, r }) => {
+    const map = (window as unknown as { __atlasMap: { nodeAt(x: number, y: number): string | null } }).__atlasMap;
+    const canvas = document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect();
+    const others: { x: number; y: number }[] = [];
+    for (let dx = -r; dx <= r; dx += 0.25) {
+      for (let dy = -r; dy <= r; dy += 0.25) {
+        if (Math.hypot(dx, dy) <= r && map.nodeAt(x + dx, y + dy) !== id) others.push({ x: x + dx, y: y + dy });
+      }
+    }
+    let best: { x: number; y: number; room: number } | null = null;
+    for (let px = Math.ceil(canvas.x + x - r); px <= canvas.x + x + r; px += 1) {
+      for (let py = Math.ceil(canvas.y + y - r); py <= canvas.y + y + r; py += 1) {
+        const cx = px - canvas.x;
+        const cy = py - canvas.y;
+        if (Math.hypot(cx - x, cy - y) > r || map.nodeAt(cx, cy) !== id) continue;
+        let room = r - Math.hypot(cx - x, cy - y);
+        for (const other of others) room = Math.min(room, Math.hypot(other.x - cx, other.y - cy));
+        if (best === null || room > best.room) best = { x: px, y: py, room };
+      }
+    }
+    return best;
+  }, { id, x: cell!.x, y: cell!.y, r: cell!.radius });
+  expect(aim, `a nearer cell covers all of ${id}`).not.toBeNull();
+  return { x: aim!.x, y: aim!.y };
 }
 
 /** The idle gate's last awake frame, in the page's clock. */
