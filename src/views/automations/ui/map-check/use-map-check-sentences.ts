@@ -31,6 +31,7 @@ export function useMapCheckSentences(): (facts: MapCheckOutcomeFacts) => MapChec
 
   const countedNotes = ({ kind, compared, newKnown, totalFindings, notes }: CountedFacts) => [
     ...(notes.notDated > 0 ? [t('notDated', { count: notes.notDated })] : []),
+    ...(notes.partlyListed ? [t('partlyListed')] : []),
     ...(notes.noCode && compared > 0 ? [t('noCode')] : []),
     // A long path can fill the result file before it holds `MAX_KEPT_FINDINGS`.
     ...(notes.tooMany ? [t('tooMany', { limit: Math.min(MAX_KEPT_FINDINGS, totalFindings - 1) })] : []),

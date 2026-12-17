@@ -15,7 +15,7 @@ const MAX_KEPT_BYTES = 1_900_000;
 const identityOf = (finding: MapCheckFinding): MapCheckIdentity => [finding.conceptId, finding.rule, finding.path];
 const keyOf = (finding: MapCheckFinding) => JSON.stringify(identityOf(finding));
 
-/** What the next check is measured from, with each finding the check before did not have marked new. O(findings). */
+/** What the next check is measured from, with each finding known to be new since the check before marked. O(findings). */
 export function finishMapCheck({ result, previous, id, endedAt }: {
   result: MapCheckResult;
   previous: MapCheckReading;
@@ -25,8 +25,11 @@ export function finishMapCheck({ result, previous, id, endedAt }: {
   const kept = findingsThatFit(result.findings);
   const tooMany = kept.length < result.findings.length || result.totalFindings > kept.length;
   const before = previous.status === 'ok' ? previous.check : null;
-  const newKnown = !tooMany && previous.status !== 'unreadable' && !before?.tooMany;
-  const known = new Set(newKnown ? before?.findings.map(keyOf) : []);
+  const canCompare = !tooMany && previous.status !== 'unreadable' && !before?.tooMany;
+  const known = new Set(before?.findings.map(keyOf));
+  const unseen = canCompare ? kept.filter((finding) => !known.has(keyOf(finding))) : [];
+  const mayBeOld = mayBeLeftOutOf(before);
+  const fresh = new Set(unseen.filter((finding) => !mayBeOld(finding)));
   return {
     v: 1,
     id,
@@ -36,12 +39,24 @@ export function finishMapCheck({ result, previous, id, endedAt }: {
     concepts: result.concepts,
     compared: result.compared,
     notDated: result.notDated,
+    partlyListed: result.partlyListed,
     hasCode: result.hasCode,
     totalFindings: Math.max(result.totalFindings, result.findings.length),
     tooMany,
-    newKnown,
-    findings: kept.map((finding) => ({ ...finding, isNew: newKnown && !known.has(keyOf(finding)) })),
+    newKnown: canCompare && (unseen.length === 0 || fresh.size > 0),
+    findings: kept.map((finding) => ({ ...finding, isNew: fresh.has(finding) })),
   };
+}
+
+/**
+ * Whether a finding may be as old as the check before. A check names no concept it left out, but it
+ * compared every one it found something in, and a change dated after it is new whatever it compared.
+ */
+function mayBeLeftOutOf(before: FinishedMapCheck | null): (finding: MapCheckFinding) => boolean {
+  if (!before || (before.notDated === 0 && !before.partlyListed)) return () => false;
+  const compared = new Set(before.findings.map((finding) => finding.conceptId));
+  const endedAt = Date.parse(before.endedAt);
+  return ({ conceptId, date }) => !compared.has(conceptId) && (date === null || Date.parse(date) <= endedAt);
 }
 
 function findingsThatFit(findings: readonly MapCheckFinding[]): MapCheckFinding[] {
@@ -65,6 +80,7 @@ export function mapCheckCounts(check: FinishedMapCheck): MapCheckCounts {
     concepts: check.concepts,
     compared: check.compared,
     notDated: check.notDated,
+    partlyListed: check.partlyListed,
     hasCode: check.hasCode,
     totalFindings: check.totalFindings,
     newFindings: newFindings.length,

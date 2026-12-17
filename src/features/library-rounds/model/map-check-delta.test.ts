@@ -10,7 +10,7 @@ const gone: MapCheckFinding = { conceptId: 'elements/memory', rule: 'namesGoneFi
 const behind: MapCheckFinding = { conceptId: 'domains/shop', rule: 'descriptionBehind', path: '', date: null, daysBehind: 19 };
 
 const result = (findings: MapCheckFinding[], overrides: Partial<MapCheckResult> = {}): MapCheckResult => ({
-  outcome: 'checked', branch: 'main', concepts: 87, compared: 84, notDated: 3, hasCode: true,
+  outcome: 'checked', branch: 'main', concepts: 87, compared: 87, notDated: 0, partlyListed: false, hasCode: true,
   findings, totalFindings: findings.length, wallMs: 2_000, cpuMs: 6_000, ...overrides,
 });
 
@@ -76,6 +76,35 @@ describe('what a map check finds new', () => {
     const check = finish(result([changed, gone]), { status: 'unreadable' });
     expect(newMapCheckIdentities(check)).toEqual([]);
     expect(check).toMatchObject({ newKnown: false, totalFindings: 2 });
+  });
+
+  describe('after a check that left some concepts out', () => {
+    const before = { ...changed, conceptId: 'capabilities/ship', path: 'src/ship.ts', date: '2026-12-10T00:00:00Z' };
+    const after = { ...changed, conceptId: 'capabilities/refund', path: 'src/refund.ts', date: '2026-12-18T00:00:00Z' };
+    const undated = { ...gone, date: null };
+    const previous = (overrides: Partial<MapCheckResult>) => kept(finish(result([changed], overrides), { status: 'none' }));
+    const newIn = (check: FinishedMapCheck) => newMapCheckIdentities(check).map(([, , path]) => path);
+
+    it('calls a concept it may have left out new only when its change is dated after that check', () => {
+      const check = finish(result([changed, before, undated, after]), previous({ notDated: 3 }));
+      expect(newIn(check)).toEqual(['src/refund.ts']);
+      expect(check.newKnown).toBe(true);
+    });
+
+    it('still calls new what it did not find in a concept it had compared', () => {
+      expect(newIn(finish(result([changed, { ...changed, path: 'src/pay-old.ts' }]), previous({ notDated: 3 })))).toEqual(['src/pay-old.ts']);
+    });
+
+    it('says it cannot tell instead of nothing new', () => {
+      const check = finish(result([changed, before]), previous({ partlyListed: true, notDated: 0 }));
+      expect(newIn(check)).toEqual([]);
+      expect(check.newKnown).toBe(false);
+      expect(finish(result([changed]), previous({ notDated: 3 })).newKnown).toBe(true);
+    });
+
+    it('doubts nothing after a check that compared every concept', () => {
+      expect(newIn(finish(result([changed, before]), previous({ notDated: 0 })))).toEqual(['src/ship.ts']);
+    });
   });
 
   it('writes a file it can read again when Git answers a date nobody can read', () => {

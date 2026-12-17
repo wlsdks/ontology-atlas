@@ -308,7 +308,8 @@
     "summary": "{checked, plural, one {# concept compared} other {# concepts compared}}: {fresh, number} new to recheck, {listed, number} found by this check in all.",
     "nothingNew": "{checked, plural, one {# concept compared} other {# concepts compared}}. Nothing new since the last check; this check found {listed, number} still to recheck.",
     "nothingFound": "{checked, plural, one {# concept compared} other {# concepts compared}}. This check found nothing to recheck.",
-    "notDated": "{count, plural, one {# concept could not be dated, so it was not compared.} other {# concepts could not be dated, so they were not compared.}}",
+    "notDated": "{count, plural, one {# concept could not be compared.} other {# concepts could not be compared.}}",
+    "partlyListed": "Some folders were not read, so any concepts in them were not compared.",
     "noCode": "This folder is not connected to code, so Atlas compared only each area's description with its list of concepts.",
     "noGit": "This folder is not in a Git repository, so nothing could be compared.",
     "otherBranch": "The last check ran on {branch}, so “new” compares that branch with this one.",
@@ -323,9 +324,9 @@
       "git": "Git did not answer{hasDetail, select, yes { ({detail})} other {}}, so nothing was compared and this check does not count. Open Git to see what it reports, then press Run now.",
       "record": "The result could not be saved to {file}, so this check does not count. Check that the folder can be written, then press Run now."
     },
-    "newUnknown": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} to recheck. The earlier result could not be used, so Atlas cannot say which are new.",
+    "newUnknown": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} to recheck. The last check could not be read or left something out, so Atlas cannot say which are new.",
     "manyFound": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} things to recheck.",
-    "nothingCompared": "None of the concepts could be dated in Git, so nothing was compared.",
+    "nothingCompared": "None of the concepts could be compared, so this check does not count.",
     "outcomeStopped": "Stopped",
     "outcomeNotCompared": "Not compared",
     "unread": "Atlas could not read {file}, so the map check's schedule is not shown and does not run. Other schedules are not affected."

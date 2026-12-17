@@ -32,11 +32,13 @@ export interface FinishedMapCheck {
   concepts: number;
   compared: number;
   notDated: number;
+  /** Some folders were not read, so their concepts are in none of the counts. */
+  partlyListed: boolean;
   hasCode: boolean;
   totalFindings: number;
   /** More was found than is kept, so nothing is marked new. */
   tooMany: boolean;
-  /** False when the check before this one could not be compared with, so nothing is marked new. */
+  /** False when which findings are new cannot be told, so nothing is marked new. */
   newKnown: boolean;
   findings: KeptMapCheckFinding[];
 }
@@ -60,11 +62,11 @@ function readFinding(value: unknown): KeptMapCheckFinding | null {
 
 function readFinished(value: unknown): FinishedMapCheck | null {
   if (!value || typeof value !== 'object') return null;
-  const { id, endedAt, branch, otherBranch, concepts, compared, notDated, hasCode, totalFindings, tooMany, newKnown, findings, v } =
+  const { id, endedAt, branch, otherBranch, concepts, compared, notDated, partlyListed, hasCode, totalFindings, tooMany, newKnown, findings, v } =
     value as Record<string, unknown>;
   if (v !== 1 || typeof id !== 'string' || !isTime(endedAt) || !isBranch(branch) || !isBranch(otherBranch)) return null;
   if (!isCount(concepts) || !isCount(compared) || !isCount(notDated) || !isCount(totalFindings)) return null;
-  if (typeof hasCode !== 'boolean' || typeof tooMany !== 'boolean' || typeof newKnown !== 'boolean') return null;
+  if (typeof partlyListed !== 'boolean' || typeof hasCode !== 'boolean' || typeof tooMany !== 'boolean' || typeof newKnown !== 'boolean') return null;
   if (!Array.isArray(findings) || findings.length > MAX_KEPT_FINDINGS || findings.length > totalFindings) return null;
   if (!tooMany && findings.length !== totalFindings) return null;
   const kept: KeptMapCheckFinding[] = [];
@@ -73,7 +75,7 @@ function readFinished(value: unknown): FinishedMapCheck | null {
     if (!finding || (finding.isNew && (tooMany || !newKnown))) return null;
     kept.push(finding);
   }
-  return { v: 1, id, endedAt, branch, otherBranch, concepts, compared, notDated, hasCode, totalFindings, tooMany, newKnown, findings: kept };
+  return { v: 1, id, endedAt, branch, otherBranch, concepts, compared, notDated, partlyListed, hasCode, totalFindings, tooMany, newKnown, findings: kept };
 }
 
 /** An empty file is one whose first write was cut short, so no check has finished. */

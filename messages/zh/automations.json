@@ -308,7 +308,8 @@
     "summary": "已对照 {checked, number} 个概念：新出现 {fresh, number} 项需要复查，这次检查共发现 {listed, number} 项。",
     "nothingNew": "已对照 {checked, number} 个概念。上次检查之后没有新出现的内容，这次检查发现仍有 {listed, number} 项需要复查。",
     "nothingFound": "已对照 {checked, number} 个概念。这次检查没有发现需要复查的内容。",
-    "notDated": "有 {count, number} 个概念无法确定日期，所以没有对照。",
+    "notDated": "有 {count, number} 个概念无法对照。",
+    "partlyListed": "有些文件夹没有读取，所以没有对照其中的概念。",
     "noCode": "这个文件夹没有连接代码，所以 Atlas 只对照了每个领域的说明和它的概念列表。",
     "noGit": "这个文件夹不在 Git 仓库里，所以什么都无法对照。",
     "otherBranch": "上次检查是在 {branch} 分支上进行的，所以“新出现”是那个分支与当前分支对照的结果。",
@@ -323,9 +324,9 @@
       "git": "Git 没有响应{hasDetail, select, yes {（{detail}）} other {}}，所以什么都没有对照，这次检查不计入。请打开 Git 查看它报告的情况，然后按“立即运行”。",
       "record": "无法把结果保存到 {file}，所以这次检查不计入。请确认文件夹可以写入，然后按“立即运行”。"
     },
-    "newUnknown": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项需要复查。上次的结果无法使用，所以 Atlas 无法判断哪些是新出现的。",
+    "newUnknown": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项需要复查。上次检查无法读取或有遗漏，所以 Atlas 无法判断哪些是新出现的。",
     "manyFound": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项需要复查。",
-    "nothingCompared": "没有一个概念能在 Git 中确定日期，所以什么都没有对照。",
+    "nothingCompared": "没有一个概念可以对照，所以这次检查不计入。",
     "outcomeStopped": "已停止",
     "outcomeNotCompared": "未对照",
     "unread": "Atlas 无法读取 {file}，所以地图检查的计划不会显示，也不会运行。其他计划不受影响。"

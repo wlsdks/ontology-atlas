@@ -64,15 +64,16 @@ describe('To recheck in Changes', () => {
   const withCheck = (found: MapCheckRecheck, scheduleId: string | null = null, locale: 'en' | 'ko' = 'en') =>
     view({ recheck: buildRecheck({ nodes, reviewRows: [], stalePaths: new Map(), mapCheck: found }), availability: 'measured', reading: found.state === 'reading', mapCheck: { found, scheduleId } }, locale);
   const ready: Extract<MapCheckRecheck, { state: 'ready' }> = {
-    state: 'ready', checkedAt: '2026-12-17T03:00:02.000Z', notDated: 0, tooMany: false, namesGone: [], areaBehind: [], newlyStale: new Set(),
+    state: 'ready', checkedAt: '2026-12-17T03:00:02.000Z', notDated: 0, partlyListed: false, tooMany: false, namesGone: [], areaBehind: [], newlyStale: new Set(),
   };
 
   it('lists what the last map check alone can find under its date, and names a new finding', () => {
-    render(withCheck({ ...ready, notDated: 3, areaBehind: [{ conceptId: 'capabilities/refund', daysBehind: 19, isNew: false }],
+    render(withCheck({ ...ready, notDated: 3, partlyListed: true, areaBehind: [{ conceptId: 'capabilities/refund', daysBehind: 19, isNew: false }],
       namesGone: [{ conceptId: 'capabilities/account-closure', isNew: true, files: [{ path: 'src/closure.ts', deletedAt: '2026-11-02T12:00:00Z', isNew: true }] }] }, 'nightly'));
     const check = screen.getByTestId('recheck-map-check');
     expect(check).toHaveTextContent(/From the check of Dec 17/);
-    expect(check).toHaveTextContent('3 concepts could not be dated in that check, so they are not compared here.');
+    expect(check).toHaveTextContent('3 concepts could not be compared in that check.');
+    expect(check).toHaveTextContent('Some folders were not read in that check, so any concepts in them were not compared.');
     const [gone, behind] = within(check).getAllByTestId('recheck-row');
     expect(gone).toHaveTextContent('Its text names src/closure.ts, deleted on Nov 2, 2026');
     expect(gone).toHaveTextContent('New since the last check');

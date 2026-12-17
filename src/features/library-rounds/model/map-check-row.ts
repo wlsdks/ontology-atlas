@@ -3,8 +3,10 @@ import { MAP_CHECK_RESULT_PATH, type MapCheckCounts, type MapCheckRun, type MapC
 import type { SchedulesRunnerValue } from './rounds-runner-value';
 
 export interface MapCheckNotes {
-  /** Concepts Git could not date, so they were not compared; 0 when every one was. */
+  /** Concepts that could not be compared; 0 when every one was. */
   notDated: number;
+  /** Some folders were not read, so their concepts were not compared. */
+  partlyListed: boolean;
   noCode: boolean;
   tooMany: boolean;
   /** The branch the check before ran on, when it was another one. */
@@ -19,16 +21,14 @@ export interface MapCheckFigures {
   /** Distinct concepts with any finding, before what a person raised is added; `null` when `tooMany`. */
   foundConcepts: number | null;
   totalFindings: number;
-  /** False when the check before could not be compared with, so "nothing new" is not known. */
+  /** False when which findings are new cannot be told, so "nothing new" is not known. */
   newKnown: boolean;
 }
 
 /** What one check's run says, for its schedule's row and its line in Run history. */
 export type MapCheckOutcomeFacts =
   | ({ kind: 'somethingNew' | 'nothingNew' | 'nothingFound' } & MapCheckFigures & { notes: MapCheckNotes })
-  /** Inside Git, with concepts, and not one of them could be dated: `nothingFound` would be false. */
-  | { kind: 'nothingCompared'; notes: MapCheckNotes }
-  | { kind: 'noGit' | 'stopped' | 'overTime' | 'failedFolder' }
+  | { kind: 'nothingCompared' | 'noGit' | 'stopped' | 'overTime' | 'failedFolder' }
   | { kind: 'failedRecord'; file: string }
   | { kind: 'failedGit'; detail: string };
 
@@ -39,11 +39,13 @@ export function selectMapCheckOutcome(run: MapCheckRun): MapCheckOutcomeFacts {
   return { kind: run.end };
 }
 
-function outcomeOfCounts({ concepts, notDated, hasCode, tooMany, ...counts }: MapCheckCounts, otherBranch: string | null): MapCheckOutcomeFacts {
-  const notes: MapCheckNotes = { notDated, noCode: !hasCode, tooMany, otherBranch };
-  if (concepts > 0 && counts.compared === 0) return { kind: 'nothingCompared', notes };
-  const kind = counts.totalFindings === 0 ? 'nothingFound' : counts.newFindings > 0 ? 'somethingNew' : 'nothingNew';
-  return { kind, ...counts, notes };
+function outcomeOfCounts(counts: MapCheckCounts, otherBranch: string | null): MapCheckOutcomeFacts {
+  const { compared, newConcepts, newFindings, foundConcepts, totalFindings, newKnown, notDated, partlyListed, hasCode, tooMany } = counts;
+  return {
+    kind: totalFindings === 0 ? 'nothingFound' : newFindings > 0 ? 'somethingNew' : 'nothingNew',
+    compared, newConcepts, newFindings, foundConcepts, totalFindings, newKnown,
+    notes: { notDated, partlyListed, noCode: !hasCode, tooMany, otherBranch },
+  };
 }
 
 export interface MapCheckRow {

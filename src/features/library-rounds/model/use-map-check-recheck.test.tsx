@@ -8,7 +8,7 @@ import { useMapCheckRecheck } from './use-map-check-recheck';
 const finished: MapCheckReading = {
   status: 'ok',
   check: {
-    v: 1, id: 'm1', endedAt: '2026-12-17T03:00:02.000Z', branch: 'main', otherBranch: null, concepts: 1, compared: 1, notDated: 0,
+    v: 1, id: 'm1', endedAt: '2026-12-17T03:00:02.000Z', branch: 'main', otherBranch: null, concepts: 1, compared: 1, notDated: 0, partlyListed: false,
     hasCode: true, totalFindings: 0, tooMany: false, newKnown: true, findings: [],
   },
 };

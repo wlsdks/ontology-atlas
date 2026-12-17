@@ -26,6 +26,7 @@ export function MapCheckFindings({ mapCheck, children }: { mapCheck: RecheckMapC
       <div className="space-y-1 text-label text-[color:var(--color-text-tertiary)]">
         <p>{t('checkFrom', { date: new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(found.checkedAt)) })}</p>
         {found.notDated > 0 ? <p>{t('checkPartial', { count: found.notDated })}</p> : null}
+        {found.partlyListed ? <p>{t('checkPartlyListed')}</p> : null}
         {found.tooMany ? <p>{t('checkTooMany')}</p> : null}
       </div>
       {children}

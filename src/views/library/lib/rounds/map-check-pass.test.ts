@@ -20,7 +20,7 @@ const finding = (index: number, overrides: Partial<MapCheckFinding> = {}): MapCh
   conceptId: `capabilities/c${index}`, rule: "codeChanged", path: `src/c${index}.ts`, date: "2026-12-01T00:00:00Z", daysBehind: null, ...overrides,
 });
 const answer = (findings: MapCheckFinding[], overrides: Partial<MapCheckResult> = {}): MapCheckResult => ({
-  outcome: "checked", branch: "main", concepts: 84, compared: 84, notDated: 0, hasCode: true, findings, totalFindings: findings.length,
+  outcome: "checked", branch: "main", concepts: 84, compared: 84, notDated: 0, partlyListed: false, hasCode: true, findings, totalFindings: findings.length,
   wallMs: 2_100, cpuMs: 6_600, ...overrides,
 });
 
@@ -116,6 +116,7 @@ describe("a map check's pass", () => {
     ["the bridge failed in its own words", () => Promise.reject(new Error("task panicked")), { end: "failedGit", detail: "task panicked" }],
     ["it ran over time", async () => answer([], { outcome: "overTime" }), { end: "overTime" }],
     ["it was stopped", async () => answer([], { outcome: "stopped" }), { end: "stopped" }],
+    ["not one concept could be compared", async () => answer([finding(2)], { compared: 0, notDated: 84 }), { end: "nothingCompared", branch: "main" }],
     ["the folder is outside Git", async () => answer([], { outcome: "noGit", branch: null }), { end: "noGit" }],
   ])("leaves every byte of the last finished check when %s", async (_name, check, end) => {
     const files = await checkedFolder();
@@ -144,6 +145,12 @@ describe("a map check's pass", () => {
     });
     expect(late).toMatchObject({ end: "stopped", counts: null });
     expect(files).toEqual(before);
+  });
+
+  it("finishes a check of a folder that holds no concept", async () => {
+    const files = await checkedFolder();
+    expect(await pass(files, async () => answer([], { concepts: 0, compared: 0 }))).toMatchObject({ end: "checked", counts: { concepts: 0 } });
+    expect(JSON.parse(files.get(RESULT)!)).toMatchObject({ id: "run-1", findings: [] });
   });
 
   it("says the result could not be saved and does not count the check", async () => {
