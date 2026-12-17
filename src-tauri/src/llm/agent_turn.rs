@@ -36,6 +36,8 @@ mod provider_tests;
 #[cfg(test)]
 mod rounds_tests;
 #[cfg(test)]
+mod scope_tests;
+#[cfg(test)]
 mod tests;
 
 /// Text as the panel's JavaScript read it: its whitespace class (`\s`, `trim`) is Unicode's
