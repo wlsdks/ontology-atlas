@@ -47,6 +47,7 @@ const labels: HexBoardLabels = {
   projectMeta: null,
   plateSub: () => "sub",
   relief: "relief",
+  tileTrust: (trust) => trust,
   dependents: (count) => String(count),
   regionDependents: (count) => String(count),
 };

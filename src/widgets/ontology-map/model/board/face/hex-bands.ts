@@ -6,7 +6,7 @@ const HEX_MAX_FIT_RADIUS = 60;
 export const HEX_MIN_RADIUS = 8;
 export const HEX_MAX_RADIUS = 96;
 /** Semantic zoom thresholds (spec §7). */
-export const HEX_BAND_PIPS = 28;
+export const HEX_BAND_TILES = 28;
 export const HEX_BAND_NAMES = 44;
 
 export function fitHexRadius(bounds: HexBoardLayout["bounds"], room: { width: number; height: number }): number {
@@ -21,10 +21,10 @@ export function hexGutter(R: number): number {
   return R >= 44 ? 4 : R >= 28 ? 3 : 1.5;
 }
 
-export type HexBand = "regions" | "pips" | "names";
+export type HexBand = "regions" | "tiles" | "names";
 
 export function hexBandFor(R: number, namesFrom: number): HexBand {
   if (R >= namesFrom) return "names";
-  if (R >= HEX_BAND_PIPS) return "pips";
+  if (R >= HEX_BAND_TILES) return "tiles";
   return "regions";
 }

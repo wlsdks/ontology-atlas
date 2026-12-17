@@ -89,20 +89,14 @@
        rgb(94,106,210) = same hue as --color-indigo-brand(#5e6ad2), only
        alpha differs — not violating "no multiple coloring systems" (maintain single indigo). */
         /*
-         * Spent only by `render/hex-board.ts` through `tokens/read-hex-board-tokens.ts`. The face ladder is
-         * luminance only, by element-count bucket. Ink on face-4 measures 9:1; dimmed ink on a 30% face
-         * stays above 4.5:1.
+         * Spent only by the hex board through `tokens/read-hex-board-tokens.ts`. A capability face says
+         * one thing at rest: its code matches its description (neutral), or the code changed after it
+         * (amber). Ink on the changed hover face measures 7:1; dimmed ink on a 30% face stays above 4.5:1.
          */
-    --map-hex-face-0: #141419;
-    --map-hex-face-1: #18181f;
-    --map-hex-face-2: #1d1d25;
-    --map-hex-face-3: #23232c;
-    --map-hex-face-4: #2a2a35;
-    --map-hex-face-stale-0: #18150f;
-    --map-hex-face-stale-1: #1c1812;
-    --map-hex-face-stale-2: #221d15;
-    --map-hex-face-stale-3: #282218;
-    --map-hex-face-stale-4: #2f281b;
+    --map-hex-face: #1a1a21;
+    --map-hex-face-hover: #25252e;
+    --map-hex-face-changed: #3a2e16;
+    --map-hex-face-changed-hover: #47391c;
     --map-hex-face-domain-top: #20213a;
     --map-hex-face-domain-bottom: #16172a;
     --map-hex-face-selected-top: #2a2c55;
@@ -123,8 +117,6 @@
     --map-hex-moat: rgba(255, 255, 255, 0.022);
     --map-hex-glow: rgba(94, 106, 210, 0.08);
     --map-hex-accent: #9aa0f0;
-    --map-hex-canal: #5c5f79;
-    --map-hex-canal-head: #6d7090;
     --map-hex-ink-meta: #a3a6ae;
     --map-hex-dim-alpha: 0.3;
     --map-hex-dim-far-alpha: 0.16;

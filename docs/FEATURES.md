@@ -66,6 +66,10 @@ map's dependencies. Pointing at a concept lights its reach and sinks the rest;
 selecting one lights what depends on it hop by hop, fading with distance.
 The view picker offers Flat and Neural; Hex and 3D still open by link or an
 earlier choice.
+Hex is the trust board: every code feature is one equal tile, grey where its
+description still matches its code, amber where the code changed after it,
+hatched where nothing was compared; the legend counts the three, and the five
+changed features most depended on are numbered to check first.
 Names are admitted per zoom step without overlap and stay inside the free map;
 a selected concept and the concept an agent is working on are always named.
 The map rests on one neutral ink, and the domain a pointer or selection sits in

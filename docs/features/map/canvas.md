@@ -213,24 +213,31 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   current its row is listed, checked, in the menu and in Settings → Map → *Map
   view*, so nobody on it is stranded; arrowing off it keeps the row until the
   menu closes (in Settings, until the sheet closes), and once left it is gone.
-  The **Hex board** gives every capability one hexagonal tile: a domain is a
+  The **Hex board** is the trust board: which parts still match the code. It
+  gives every capability (code feature) one equal hexagonal tile: a domain is a
   contiguous region of tiles around its title tile, the project sits at the centre
   with the folder's concept count (the map INDEX's rule),
-  and empty cells between regions keep them apart. A tile's brightness and its row
-  of dots count its elements (a gold dot is a stale element); a gold rim is stale
-  and a dashed, hatched tile is unknown, by the same rule and Git walk as
-  the MCP server. Where the evidence was not read at all (a folder without
-  Git history) no tile is marked and one line under the legend says so. Placement is append-only per folder: a new capability takes a free
+  and empty cells between regions keep them apart. At rest a tile says one of
+  three things: its code matches its description (neutral grey), the code changed
+  after the description (amber), or it was not compared (hatched, dashed rim), by
+  the same rule and Git walk as the MCP server's `validate_vault`; a capability
+  whose agent recheck still stands reads as matching. The legend counts the three
+  states, which sum to the capability tiles. The five changed tiles with the most
+  direct dependents (ties by name) carry the numbers 1 to 5, "check first", and a
+  full amber rim; the legend names number 1, or, with none changed, says every code
+  feature matches its code. Hex alone rests coloured, in amber for that one fact
+  (decision 0b5c2103). Where the evidence was not read (a folder without Git
+  history) every tile is not compared, none is numbered, and one line under the
+  legend says why. Placement is append-only per folder: a new capability takes a free
   cell of its region and a new domain the next free slot, so nothing already placed
   moves; only a region that outgrows its room re-seeds the board, and the board says
-  so. Strokes between regions, thicker with their dependencies, show at rest at
-  every zoom and step back while a concept is selected. Hovering a tile shows a one-line summary; hovering or selecting a capability
+  so. Nothing is drawn between regions at rest. Hovering a tile shows a one-line summary; hovering or selecting a capability
   routes what it needs and what uses it, and selecting a region routes what it
   needs. Selecting opens the flat map's inspector with those routes kept. Routes run only in the
-  gaps between tiles, never across one. "◐ Stale only" keeps stale tiles, naming the
+  gaps between tiles, never across one. "◐ Code changed only" keeps the changed tiles, naming the
   moved file, and recedes the rest; arrow keys move the selection to the
   neighbouring tile, crossing to the next region when there is none. The wheel scales
-  the tiles (8–96 px): names appear once every name fits its face, dots and title
+  the tiles (8–96 px): names appear once every name fits its face, title
   names from 28 px, and below that each region is one nameplate; "⬡ Region names
   only" holds that band. The address carries `?view=hex`.
   A pick that leaves or enters the Hex board carries each concept

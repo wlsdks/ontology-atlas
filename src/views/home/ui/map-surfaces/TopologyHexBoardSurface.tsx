@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ComponentProps } from "react";
+import { useCallback, useId, useMemo, type ComponentProps } from "react";
 import { useTranslations } from "use-intl";
 import { isMapConcept, type KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { type MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
@@ -67,32 +67,29 @@ export function TopologyHexBoardSurface({
       projectMeta: conceptCount != null ? t("projectMeta", { count: conceptCount }) : null,
       plateSub: ({ capabilities, stale }) => (stale ? t("plateSubStale", { capabilities, stale }) : t("plateSub", { capabilities })),
       relief: tr("toggle"),
+      tileTrust: (trust, checkFirst) =>
+        trust === "matches" ? t("trustMatches") : trust === "unchecked" ? t("trustUnchecked") : checkFirst ? t("trustCheckFirst", { rank: checkFirst }) : t("trustChanged"),
       dependents: (count) => tr("dependents", { count }),
       regionDependents: (count) => tr("regionDependents", { count }),
     }),
     [t, tr, conceptCount],
   );
 
-  const capabilityCount = useMemo(() => nodes.filter((n) => n.kind === "capability").length, [nodes]);
-  const countOf = (state: "stale" | "unknown") =>
-    measured ? nodes.filter((n) => n.kind === "capability" && (evidence.states.get(n.id) ?? "unknown") === state).length : 0;
-  const staleTotal = countOf("stale");
   const capabilityIds = useMemo(() => new Set(nodes.filter((n) => n.kind === "capability").map((n) => n.id)), [nodes]);
   const isCurrentCapability = useCallback(
     (id: string) => measured && capabilityIds.has(id) && evidence.states.get(id) === "current",
     [capabilityIds, evidence.states, measured],
   );
   const rechecked = useRecheckedConcepts({ nodes: insightNodes, current: isCurrentCapability }).size;
-  const unknownTotal = countOf("unknown");
   const note: Record<MapEvidenceAvailability, string> = {
-    measured: t("evidenceMeasured", { stale: staleTotal, total: capabilityCount }),
+    measured: t("evidenceCompared"),
     reading: t("evidenceReading"),
     "app-only": t("evidenceNeedsFolder"),
     unreadable: t("evidenceUnreadable"),
     "no-paths": t("evidenceNoPaths"),
   };
 
-  const legend: ComponentProps<typeof OntologyHexBoardMap>["legend"] = ({ focused, canals, relief: tilted, dependentsMax }) => (
+  const legend: ComponentProps<typeof OntologyHexBoardMap>["legend"] = ({ focused, relief: tilted, dependentsMax, tally, checkFirst }) => (
     <div
       data-testid="hex-board-legend"
       data-evidence-availability={evidence.availability}
@@ -100,38 +97,18 @@ export function TopologyHexBoardSurface({
     >
       <div data-testid="hex-board-legend-marks" className="flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1">
         {tilted ? <span data-testid="hex-board-relief-legend">{dependentsMax > 0 ? tr("legend") : tr("legendNone")}</span> : null}
-        <span className="flex items-center gap-1.5">
-          <svg aria-hidden width="46" height="14" viewBox="0 0 46 14">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <rect key={i} x={i * 9} y="1" width="8" height="12" rx="1.5" style={{ fill: `var(--map-hex-face-${i})`, stroke: "var(--map-hex-rim)" }} strokeWidth="0.6" />
-            ))}
-          </svg>
-          {t("legendBrightness")}
+        <span data-testid="hex-board-legend-matches" className="flex items-center gap-1.5">
+          <TrustSwatch fill="var(--map-hex-face)" stroke="var(--map-hex-rim)" />
+          {t("legendMatches", { count: tally.matches })}
         </span>
-        <span className="flex items-center gap-1.5">
-          <svg aria-hidden width="30" height="14" viewBox="0 0 30 14">
-            {[0, 1, 2].map((i) => (
-              <circle key={i} cx={5 + i * 8} cy="7" r="2.6" style={{ fill: measured && i === 2 ? "var(--color-status-warning)" : "var(--map-hex-accent)" }} />
-            ))}
-          </svg>
-          {measured ? t("legendPipsStale") : t("legendPips")}
+        <span data-testid="hex-board-legend-changed" className="flex items-center gap-1.5">
+          <TrustSwatch fill="var(--map-hex-face-changed)" stroke="var(--color-status-warning)" strokeWidth={1.6} />
+          {t("legendChanged", { count: tally.changed })}
         </span>
-        {staleTotal > 0 ? (
-          <span className="flex items-center gap-1.5">
-            <svg aria-hidden width="16" height="14" viewBox="0 0 16 14">
-              <polygon points={HEX_SWATCH} style={{ fill: "var(--map-hex-face-stale-2)", stroke: "var(--color-status-warning)" }} strokeWidth="1.6" />
-            </svg>
-            {t("legendStale")}
-          </span>
-        ) : null}
-        {unknownTotal > 0 ? (
-          <span className="flex items-center gap-1.5">
-            <svg aria-hidden width="16" height="14" viewBox="0 0 16 14">
-              <polygon points={HEX_SWATCH} style={{ fill: "var(--map-hex-face-0)", stroke: "var(--map-hex-rim-unknown)" }} strokeDasharray="3 2" />
-            </svg>
-            {t("legendUnknown")}
-          </span>
-        ) : null}
+        <span data-testid="hex-board-legend-unchecked" className="flex items-center gap-1.5">
+          <TrustSwatch fill="var(--map-hex-face)" stroke="var(--map-hex-rim-unknown)" dashed />
+          {t("legendUnchecked", { count: tally.unchecked })}
+        </span>
         {focused ? (
           <>
             <span className="flex items-center gap-1.5">
@@ -149,16 +126,27 @@ export function TopologyHexBoardSurface({
               {t("legendUsers")}
             </span>
           </>
-        ) : canals ? (
-          <span className="flex items-center gap-1.5">
-            <svg aria-hidden width="24" height="14" viewBox="0 0 24 14">
-              <line x1="2" y1="7" x2="15" y2="7" strokeWidth="2.4" strokeLinecap="round" style={{ stroke: "var(--map-hex-canal)" }} />
-              <polygon points="14,3 22,7 14,11" style={{ fill: "var(--map-hex-canal-head)" }} />
-            </svg>
-            {t("legendCanals")}
-          </span>
         ) : null}
       </div>
+      {measured ? (
+        <span data-testid="hex-board-check-first" className="flex items-center gap-1.5 text-center text-[color:var(--map-panel-text-primary)]">
+          {checkFirst ? (
+            <>
+              <span
+                aria-hidden
+                className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full bg-[color:var(--color-status-warning)] text-caption font-[var(--font-weight-strong)] text-[color:var(--color-canvas)]"
+              >
+                1
+              </span>
+              {t("checkFirst", { name: checkFirst })}
+            </>
+          ) : tally.unchecked > 0 ? (
+            t("allComparedMatch")
+          ) : (
+            t("allMatch")
+          )}
+        </span>
+      ) : null}
       <span data-testid="hex-board-evidence-note" className="text-center text-[color:var(--map-panel-text-tertiary)]">
         {note[evidence.availability]}
       </span>
@@ -196,5 +184,26 @@ export function TopologyHexBoardSurface({
       relief={relief}
       onReliefChange={writeHexRelief}
     />
+  );
+}
+
+/** One tile of the legend in the state it names. */
+function TrustSwatch({ fill, stroke, strokeWidth = 1, dashed = false }: { fill: string; stroke: string; strokeWidth?: number; dashed?: boolean }) {
+  const hatchId = useId();
+  return (
+    <svg aria-hidden width="16" height="14" viewBox="0 0 16 14">
+      {dashed ? (
+        <pattern id={hatchId} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="4" height="4" style={{ fill }} />
+          <line x1="0" y1="0" x2="0" y2="4" strokeWidth="1.4" style={{ stroke: "var(--map-hex-hatch)" }} />
+        </pattern>
+      ) : null}
+      <polygon
+        points={HEX_SWATCH}
+        style={{ fill: dashed ? `url(#${hatchId})` : fill, stroke }}
+        strokeWidth={strokeWidth}
+        strokeDasharray={dashed ? "3 2" : undefined}
+      />
+    </svg>
   );
 }
