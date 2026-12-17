@@ -122,6 +122,29 @@ pub(super) fn every_file(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTim
     found
 }
 
+/// The files that differ between two `every_file` readings, each with how: added, gone, bytes or time.
+pub(super) fn changed_files(
+    before: &BTreeMap<PathBuf, (Vec<u8>, SystemTime)>,
+    after: &BTreeMap<PathBuf, (Vec<u8>, SystemTime)>,
+) -> Vec<String> {
+    let mut changed = Vec::new();
+    for (path, now) in after {
+        match before.get(path) {
+            None => changed.push(format!("added {}", path.display())),
+            Some(was) if was.0 != now.0 => changed.push(format!("bytes {}", path.display())),
+            Some(was) if was.1 != now.1 => changed.push(format!("time {}", path.display())),
+            Some(_) => {}
+        }
+    }
+    changed.extend(
+        before
+            .keys()
+            .filter(|path| !after.contains_key(*path))
+            .map(|path| format!("gone {}", path.display())),
+    );
+    changed
+}
+
 #[test]
 fn a_check_writes_no_file_and_its_answer_holds_no_text_of_a_document() {
     let project = Project::with_findings("writes-nothing");
@@ -131,7 +154,8 @@ fn a_check_writes_no_file_and_its_answer_holds_no_text_of_a_document() {
 
     let result = project.run().unwrap();
 
-    assert_eq!(every_file(&project.folder), before);
+    let changed = changed_files(&before, &every_file(&project.folder));
+    assert!(changed.is_empty(), "the check changed files: {changed:?}");
     let answer = serde_json::to_value(&result).unwrap();
     assert!(!answer.to_string().contains(MARKER));
     assert!(!answer.to_string().contains(".env"));

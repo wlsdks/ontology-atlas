@@ -13,7 +13,7 @@ use std::process::{Command, Stdio};
 
 use vault_validation::MapCheckRule;
 
-use super::tests::{every_file, git};
+use super::tests::{changed_files, every_file, git};
 use super::*;
 use crate::child_process::no_console::hide_console;
 use crate::test_folder::TestFolder;
@@ -162,7 +162,8 @@ fn every_concept_of_a_generated_vault_is_compared_and_a_run_cut_short_leaves_the
     assert_every_concept_is_compared(&planted, &result);
     let cut = check_folder(&vault, Arc::default(), Duration::ZERO).unwrap();
     assert_eq!(cut.outcome, Outcome::OverTime);
-    assert_eq!(every_file(&planted.folder), before);
+    let changed = changed_files(&before, &every_file(&planted.folder));
+    assert!(changed.is_empty(), "the check changed files: {changed:?}");
 }
 
 /// This process's memory now, as Activity Monitor counts it; Git's own is not in it.
