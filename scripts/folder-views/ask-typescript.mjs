@@ -3,6 +3,7 @@
  * form the Rust tests read: concepts, relations and documents by position, text only as input.
  * Vite loads the modules as the app does.
  */
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -83,7 +84,7 @@ function folderHandle(files, name, prefix = '') {
   return { kind: 'directory', name, entries: async function* entries() { yield* children; } };
 }
 
-const frontmatterText = (text) => /^﻿?(---\r?\n[\s\S]*?\r?\n---)(?:\r?\n|$)/.exec(text)?.[1] ?? '';
+const frontmatterText = (text) => /^\uFEFF?(---\r?\n[\s\S]*?\r?\n---)(?:\r?\n|$)/.exec(text)?.[1] ?? '';
 
 /** The lists' input: what the app holds of a folder once it has read it. */
 export async function heldFolder(modules, files) {
@@ -129,7 +130,7 @@ export function indexTree(modules, { nodes, edges }) {
 }
 
 /** One domain or project's ledger: its counts, every relation that leaves it, and the first crossings. */
-function realmOf(modules, { nodes, edges }, roots, nodeById, at, relationAt, id) {
+function realmOf(modules, { edges }, roots, nodeById, at, relationAt, id) {
   const { findRealmSubtree, computeRealmCensus, computeRealmBoundary, collectRealmMemberIds } = modules.realm;
   const subtree = findRealmSubtree(roots, id);
   if (!subtree) return [at.get(id), null];
@@ -196,9 +197,10 @@ export function treeOrders(modules, { docs, tree }, language) {
   });
 }
 
+const KOREAN_NAME = JSON.parse(readFileSync(new URL('names.json', import.meta.url), 'utf8')).askedInKorean;
 export const RELATED_ASKED = [
   { projectSlug: 'store', projectName: 'Order', aliases: ['second'] },
-  { projectSlug: '결제', projectName: '결제' },
+  { projectSlug: KOREAN_NAME, projectName: KOREAN_NAME },
 ];
 
 export function relatedDocuments(modules, docs, asked, limit) {

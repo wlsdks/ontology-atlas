@@ -5,6 +5,8 @@
  * counts match.
  */
 
+import { readFileSync } from 'node:fs';
+
 /** A 32-bit generator (xorshift); the same seed draws the same folder everywhere. */
 export function createDraws(seed) {
   let state = seed >>> 0 || 1;
@@ -20,8 +22,9 @@ export function createDraws(seed) {
   return { below, chance: (share) => next() < share, pick: (items) => items[below(items.length)] };
 }
 
-const NAMES = ['Refund', 'refund', 'Order flow', 'Order-flow', 'order_flow', 'Résumé', 'resume', 'Zebra', 'Ångström', 'co-op', 'coop', 'Batch 2', 'Batch 10', 'Batch 02', '결제', '결제 취소', '환불', '가격', '각주', 'ㄱ 묶음', '漢字', '注文', '注文の取消', '返金', 'カート', 'かーと', 'ガイド', '検索', '搜索', '订单', '訂單', '退款', '价格', '北京', '上海', '重庆', '银行', '行李', '𠮷野家', 'Ελλάδα', 'Жизнь', 'a.b', 'a b', '(beta)', '#1', '10', '9', '①', 'ﬁle', 'I', 'ı', 'ß', 'ss', 'がき', 'かき', 'は゛', 'ば'];
-const PARAGRAPHS = ['Takes an order from the cart to a paid receipt, and gives the money back when it fails twice.', '주문을 받아 영수증까지 이어 준다. 자세한 내용은 /project/store 에 있다.', 'Short.', 'Read [[project:store]] and [[project:second]] before this one, then come back for the rest of it.', ''];
+/** Names and texts that meet every script, width and case a title is written in. */
+const WORDS = JSON.parse(readFileSync(new URL('names.json', import.meta.url), 'utf8'));
+const { names: NAMES, paragraphs: PARAGRAPHS } = WORDS;
 const DATES = ['2026-12-10', '2026-12-10T09:30:00Z', '2026-12-10T09:30:00+09:00', '2026-12-09T23:30:00.5-0530', '2026-11-02', '2026-12-18', '2026-12-31T00:00:00Z', '1999-12-31', '2026-02-30', 'build 12', '2026-12-10T24:00', '2026-12-10T08:15'];
 const RULE_CODES = ['uncited-fact', 'missing-field:title', 'missing-field:sources', 'bad-citation', 'dangling-wikilink', 'section-order', 'orphan-page', 'kind-present', 'shared-source-unlinked', 'citation-target-missing'];
 const STATES = ['compiled', 'compiled', 'partial', 'stale', 'checking', 'unreadable', 'not-compiled', 'not-compiled'];
@@ -38,10 +41,10 @@ export function generatedNotes(seed, count) {
   const slugs = kinds.map((kind, at) => {
     const name = `${draws.pick(NAMES).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')}-${at}`;
     if (kind === 'project') return ['store', 'second'][at];
-    if (kind === 'wiki') return draws.chance(0.2) ? `wiki/${draws.pick(['answers', 'teams', '팀'])}/${name}` : `wiki/${name}`;
-    if (kind === 'guide') return draws.chance(0.5) ? `guides/${draws.pick(['setup', 'release', '운영'])}/${name}` : name;
+    if (kind === 'wiki') return draws.chance(0.2) ? `wiki/${draws.pick(WORDS.wikiFolders)}/${name}` : `wiki/${name}`;
+    if (kind === 'guide') return draws.chance(0.5) ? `guides/${draws.pick(WORDS.guideFolders)}/${name}` : name;
     if (kind === 'organization') return `organization/${name}`;
-    return draws.chance(0.2) ? `${FOLDER_OF[kind]}/${draws.pick(['billing', 'cart', '결제'])}/${name}` : `${FOLDER_OF[kind]}/${name}`;
+    return draws.chance(0.2) ? `${FOLDER_OF[kind]}/${draws.pick(WORDS.conceptFolders)}/${name}` : `${FOLDER_OF[kind]}/${name}`;
   });
   const of = (kind) => slugs.filter((_, at) => kinds[at] === kind);
   const domains = of('domain');
@@ -53,10 +56,10 @@ export function generatedNotes(seed, count) {
     const title = `${draws.pick(NAMES)}${draws.chance(0.4) ? '' : ` ${draws.below(60)}`}`;
     if (FOLDER_OF[kind] || kind === 'project') lines.push(`kind: ${draws.chance(0.01) ? '[project]' : kind}`);
     if (!draws.chance(0.05)) lines.push(`title: ${JSON.stringify(title)}`);
-    if (draws.chance(0.3)) lines.push(`display_ko: ${draws.pick(['결제', '환불', '가격표', '각주'])} ${draws.below(40)}`);
-    if (draws.chance(0.1)) lines.push(`display_ja: ${draws.pick(['注文', '返金', 'カート'])} ${draws.below(40)}`);
-    if (draws.chance(0.1)) lines.push(`display_zh: ${draws.pick(['订单', '退款', '重庆'])} ${draws.below(40)}`);
-    if (draws.chance(0.25)) lines.push(`tags: [${Array.from({ length: 1 + draws.below(3) }, () => draws.pick(['store', 'Second', 'billing', '결제', '12', '3'])).join(', ')}]`);
+    if (draws.chance(0.3)) lines.push(`display_ko: ${draws.pick(WORDS.display.ko)} ${draws.below(40)}`);
+    if (draws.chance(0.1)) lines.push(`display_ja: ${draws.pick(WORDS.display.ja)} ${draws.below(40)}`);
+    if (draws.chance(0.1)) lines.push(`display_zh: ${draws.pick(WORDS.display.zh)} ${draws.below(40)}`);
+    if (draws.chance(0.25)) lines.push(`tags: [${Array.from({ length: 1 + draws.below(3) }, () => draws.pick(WORDS.tags)).join(', ')}]`);
     if (draws.chance(0.06)) lines.push(draws.pick(['projects: [store]', 'projects: "second , Store"', 'project: STORE', 'projects: []']));
     if (kind === 'project') lines.push(`domains: [${domains.filter((_, index) => index % 2 === at).join(', ')}]`);
     if (kind === 'domain' && domains.length > 0 && draws.chance(0.2)) lines.push(`domain: ${draws.pick(domains)}`);
@@ -101,7 +104,7 @@ export function generatedWikiFacts(seed, slugs) {
 /** `count` originals as the Sources table receives them; many folders hold one file each, so their counts match. */
 export function generatedSources(seed, count) {
   const draws = createDraws(seed);
-  const folders = Array.from({ length: Math.max(6, Math.ceil(count / 12)) }, (_, at) => draws.pick([`batch-${at}`, `Batch-${at}`, `회의록 ${at}`, `${at}`, `議事録${at}`]));
+  const folders = Array.from({ length: Math.max(6, Math.ceil(count / 12)) }, (_, at) => draws.pick(WORDS.sourceFolders).replace('{}', at));
   return Array.from({ length: count }, (_, at) => {
     const folder = draws.chance(0.1) ? '' : `${at < folders.length ? folders[at] : draws.pick(folders.slice(0, 5 + Math.ceil(folders.length / 3)))}/${draws.chance(0.2) ? 'deeper/' : ''}`;
     const format = draws.pick(['pdf', 'pdf', 'docx', 'md', '']);
