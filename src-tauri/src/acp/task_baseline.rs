@@ -13,7 +13,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use confined_files::{is_credential_name, is_hidden_name, sha256_hex, utf16_order, VaultRoot};
+use confined_files::{VaultRoot, is_credential_name, is_hidden_name, sha256_hex, utf16_order};
 use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;

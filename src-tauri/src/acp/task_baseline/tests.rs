@@ -3,15 +3,15 @@ use std::path::Path;
 use std::time::{Duration, UNIX_EPOCH};
 
 use super::{
-    capture, AskedDocument, BaselineDocument, CaptureFailure, TaskBaselineReply,
-    MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_TOTAL_BYTES,
+    AskedDocument, BaselineDocument, CaptureFailure, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS,
+    MAX_TOTAL_BYTES, TaskBaselineReply, capture,
 };
 use crate::test_folder::TestFolder;
 use crate::vault::grants::EnforcedScope;
 
 fn vault(label: &str) -> (TestFolder, EnforcedScope) {
     let folder = TestFolder::canonical(&format!("task-baseline-{label}"));
-    let scope = EnforcedScope::granting(&[folder.to_path_buf()]);
+    let scope = EnforcedScope::granting(std::slice::from_ref(&*folder));
     (folder, scope)
 }
 
@@ -54,7 +54,10 @@ fn failure(reply: &TaskBaselineReply) -> Option<(CaptureFailure, u32, u64)> {
 fn a_complete_baseline_keeps_each_note_s_exact_text_and_hashes_as_the_page_did() {
     let (root, _scope) = vault("complete");
     write_note(&root, "capabilities/refund.md", b"before", 10);
-    let reply = run(&root, vec![asked("capabilities/refund", Some("capabilities/refund.md"))]);
+    let reply = run(
+        &root,
+        vec![asked("capabilities/refund", Some("capabilities/refund.md"))],
+    );
     // Digests from Node: sha256("before"), then of `JSON.stringify([{ slug, mtime, contentDigest }])`.
     let digest = "sha256:6db7d803e74f1ffa7d8f5adc0bf95b3e15bf4c8373fffadf546227cc6c6742cb";
     let expected_document = BaselineDocument {
@@ -75,10 +78,14 @@ fn a_complete_baseline_keeps_each_note_s_exact_text_and_hashes_as_the_page_did()
     assert_eq!(slugs, vec!["capabilities/refund".to_string()]);
     assert_eq!(documents, vec![expected_document]);
     assert_eq!(bytes, 6);
-    let json = format!(r#"[{{"slug":"capabilities/refund","mtime":10,"contentDigest":"{digest}"}}]"#);
+    let json =
+        format!(r#"[{{"slug":"capabilities/refund","mtime":10,"contentDigest":"{digest}"}}]"#);
     assert_eq!(
         meaning_basis,
-        format!("meaning:sha256:{}", confined_files::sha256_hex(json.as_bytes()))
+        format!(
+            "meaning:sha256:{}",
+            confined_files::sha256_hex(json.as_bytes())
+        )
     );
 }
 
@@ -112,7 +119,8 @@ fn a_byte_order_mark_is_kept_and_bytes_that_are_not_utf8_are_refused() {
     let (root, _scope) = vault("utf8");
     let raw = "\u{feff}---\ntitle: 한글\n---\n";
     write_note(&root, "node.md", raw.as_bytes(), 1);
-    let TaskBaselineReply::Complete { documents, .. } = run(&root, vec![asked("node", Some("node.md"))])
+    let TaskBaselineReply::Complete { documents, .. } =
+        run(&root, vec![asked("node", Some("node.md"))])
     else {
         panic!("a note with a byte-order mark is read");
     };
@@ -160,11 +168,17 @@ fn the_scope_is_trimmed_deduplicated_and_sorted_by_utf16_units() {
             asked("  ", None),
         ],
     );
-    let TaskBaselineReply::Complete { slugs, documents, .. } = reply else {
+    let TaskBaselineReply::Complete {
+        slugs, documents, ..
+    } = reply
+    else {
         panic!("expected a complete baseline, got {reply:?}");
     };
     assert_eq!(slugs, vec!["a", "b", "\u{1f600}", "\u{ff21}"]);
-    assert_eq!(documents[1].raw, "b", "a repeated slug keeps its first path");
+    assert_eq!(
+        documents[1].raw, "b",
+        "a repeated slug keeps its first path"
+    );
 }
 
 #[test]
@@ -195,12 +209,20 @@ fn an_empty_scope_too_many_notes_and_a_note_without_a_file_take_no_baseline() {
 fn a_note_over_the_cap_and_a_scope_over_the_total_are_refused_with_their_progress() {
     let (root, _scope) = vault("sizes");
     write_note(&root, "a.md", b"small", 1);
-    write_note(&root, "b.md", &vec![b'x'; MAX_DOCUMENT_BYTES as usize + 1], 1);
+    write_note(
+        &root,
+        "b.md",
+        &vec![b'x'; MAX_DOCUMENT_BYTES as usize + 1],
+        1,
+    );
     let reply = run(
         &root,
         vec![asked("a", Some("a.md")), asked("b", Some("b.md"))],
     );
-    assert_eq!(failure(&reply), Some((CaptureFailure::DocumentTooLarge, 1, 5)));
+    assert_eq!(
+        failure(&reply),
+        Some((CaptureFailure::DocumentTooLarge, 1, 5))
+    );
 
     let notes = MAX_TOTAL_BYTES / MAX_DOCUMENT_BYTES + 1;
     let full = vec![b'x'; MAX_DOCUMENT_BYTES as usize];
@@ -224,10 +246,10 @@ fn a_note_over_the_cap_and_a_scope_over_the_total_are_refused_with_their_progres
 
 #[test]
 fn only_visible_markdown_inside_the_vault_is_read() {
-    let (base, _scope) = vault("confined");
+    let base = TestFolder::canonical("task-baseline-confined");
     let root = base.join("vault");
     fs::create_dir_all(&root).unwrap();
-    let _granted = EnforcedScope::granting(&[root.clone()]);
+    let _granted = EnforcedScope::granting(std::slice::from_ref(&root));
     write_note(&base, "outside.md", b"secret", 1);
     write_note(&root, ".hidden/note.md", b"hidden", 1);
     write_note(&root, "notes.txt", b"plain", 1);

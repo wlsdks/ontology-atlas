@@ -6,9 +6,7 @@ use std::path::Path;
 
 use ts_rs::{Config, TS};
 
-use super::{
-    AskedDocument, BaselineDocument, CaptureFailure, TaskBaselineReply, MAX_DOCUMENTS,
-};
+use super::{AskedDocument, BaselineDocument, CaptureFailure, MAX_DOCUMENTS, TaskBaselineReply};
 
 const BINDINGS: &str = "src/features/acp-session/model/task-baseline-protocol.ts";
 const WRITE_ENV: &str = "TASK_BASELINE_WRITE_BINDINGS";
