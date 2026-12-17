@@ -1492,7 +1492,6 @@
     "unit-node:src/views/project-selector/lib/authored-description.test.ts": 0.043,
     "unit-node:src/views/project-selector/lib/recent-activity.test.ts": 0.12,
     "unit-node:src/views/project-selector/lib/rise-rule.test.ts": 0.053,
-    "unit-node:src/views/sample-map/lib/sample-map-graph.test.ts": 0.522,
     "unit-node:src/views/unknowns/lib/answer-diff.test.ts": 0.053,
     "unit-node:src/views/unknowns/lib/answer-request.test.ts": 0.069,
     "unit-node:src/views/unknowns/lib/settle-request.test.ts": 0.074,

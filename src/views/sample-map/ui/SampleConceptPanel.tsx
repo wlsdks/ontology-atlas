@@ -4,12 +4,12 @@ import { cn } from '@/shared/lib/cn';
 import { CloseButton } from '@/shared/ui/controls/close-button';
 import { controlClass } from '@/shared/ui/control-class';
 import { Surface } from '@/shared/ui/surfaces/surface';
-import type { SampleConceptFacts } from '../lib/sample-map-graph';
+import type { SampleConceptFacts } from '../lib/graph/sample-graph-file';
 
 /** Rows a relation group shows before the rest fold behind "show more". */
 const ROWS_BEFORE_FOLD = 5;
 
-type Role = keyof SampleConceptFacts['connections'];
+type Role = 'needs' | 'neededBy' | 'contains' | 'belongsTo' | 'related';
 
 /**
  * The compact panel at the map's right inset: what the concept is, and what it is joined to. It
@@ -62,8 +62,8 @@ function PanelBody({
   const tControls = useTranslations('topology.controls');
 
   const groups: ReadonlyArray<{ role: Role; label: string }> = [
-    { role: 'dependsOn', label: tReach('needs') },
-    { role: 'usedBy', label: tReach('neededBy') },
+    { role: 'needs', label: tReach('needs') },
+    { role: 'neededBy', label: tReach('neededBy') },
     { role: 'contains', label: tEdge('contains') },
     { role: 'belongsTo', label: tEdge('belongs_to') },
     { role: 'related', label: tEdge('related_to') },
@@ -88,7 +88,7 @@ function PanelBody({
         </p>
       ) : null}
       {groups.map(({ role, label }) => (
-        <RelationGroup key={role} label={label} rows={facts.connections[role]} onSelect={onSelect} />
+        <RelationGroup key={role} label={label} rows={facts[role]} onSelect={onSelect} />
       ))}
       <div className="h-[var(--map-panel-pad)] shrink-0" />
     </div>
@@ -101,7 +101,7 @@ function RelationGroup({
   onSelect,
 }: {
   label: string;
-  rows: SampleConceptFacts['connections'][Role];
+  rows: SampleConceptFacts[Role];
   onSelect: (id: string) => void;
 }) {
   const tKinds = useTranslations('kinds');
@@ -133,7 +133,7 @@ function RelationGroup({
                 className: 'justify-between gap-3',
               })}
             >
-              <span className="min-w-0 truncate">{row.title}</span>
+              <span className="min-w-0 truncate">{row.name}</span>
               <span className="shrink-0 font-mono text-caption uppercase text-[color:var(--map-panel-text-quaternary)]">
                 {tKinds(row.kind)}
               </span>

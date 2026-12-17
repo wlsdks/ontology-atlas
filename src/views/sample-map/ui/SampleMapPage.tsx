@@ -12,8 +12,8 @@ export interface SampleCensus {
 
 /**
  * The words around the sample map are prerendered markup, so they read before any script runs; the map
- * itself is the client's. The counts come from the same sample file the map loads, read at build time
- * (`readSampleCensus`): a sample that holds no concept fails the build instead of publishing an empty map.
+ * itself is the client's. The counts come from the same graph file the map loads, read at build time
+ * (`readSampleCensus`); `pnpm sample:graph` writes no file for a sample that holds no concept.
  * Without them, as in the dev server, the size line is left out.
  */
 export function SampleMapPage({ locale, census }: { locale: string; census?: SampleCensus | undefined }) {

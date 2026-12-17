@@ -16,8 +16,9 @@ import "../atlas-map-probe";
 /**
  * `/sample` on the built site draws positions the app's Rust layout wrote ahead of time
  * (`src/views/sample-map/lib/layout/storefront.<locale>.json`): every concept where the file puts it,
- * and no map at all from a file written for another sample. It serves the site folder itself, so it
- * reads the build whichever project runs it.
+ * and no map at all from a file written for another sample. The concepts themselves come from the graph
+ * Rust read from `samples/storefront` (`lib/graph/storefront.<locale>.json`). Those tests serve the site
+ * folder themselves, so they read the build whichever project runs them.
  */
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const LAYOUT_FOLDER = path.join(ROOT, "src/views/sample-map/lib/layout");
@@ -36,14 +37,21 @@ const readPositions = (locale: string): PositionsFile =>
 /** The server's untyped `fallback = null` default reads as `null` to TypeScript; it takes a file name. */
 const startServer = startStaticExportServer as (options: { root: string; port: number; fallback?: string }) => Server;
 
+interface GraphFile {
+  concepts: { id: string; name: string }[];
+}
+
+const readGraph = (locale: string): GraphFile =>
+  JSON.parse(readFileSync(path.join(ROOT, "src/views/sample-map/lib/graph", `storefront.${locale}.json`), "utf8")) as GraphFile;
+
 let server: Server | null = null;
 let origin = "";
 
-async function openSettled(page: Page, locale: string): Promise<void> {
+async function openSettled(page: Page, locale: string, from = origin): Promise<void> {
   await seedFirstRunSeen(page);
   await page.setViewportSize(FRAME);
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
-  await page.goto(`${origin}/${locale}/sample/?e2e=1`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${from}/${locale}/sample/?e2e=1`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(
     () => {
       const dial = window.__atlasMap?.dial?.();
@@ -124,4 +132,31 @@ test.describe("the sample map from the build", () => {
     const carrying = firstLoad.filter((file) => readFileSync(path.join(ROOT, SITE_FOLDER, file), "utf8").includes(model));
     expect(carrying, "a script of the first load holds the positions").toEqual([]);
   });
+});
+
+test.describe("the sample map's graph file", () => {
+  for (const locale of ["en", "ko"] as const) {
+    test(`/${locale}/sample draws the 125 concepts of its committed file, and names them from it`, async ({ page }) => {
+      const { concepts } = readGraph(locale);
+      expect(concepts).toHaveLength(125);
+      const order = concepts.find(({ id }) => id === "capability:order-placement")!;
+      // Its chunk on the built site, its module on the dev server: one name in it is changed on the way.
+      await page.route(/\/assets\/.+\.js$|\/lib\/graph\/storefront\./, async (route) => {
+        const response = await route.fetch();
+        // The build writes a string in any of the three quotes.
+        const named = new RegExp(`(["'\`])${order.name}\\1`, "g");
+        return route.fulfill({ response, body: (await response.text()).replaceAll(named, "$1Named by the file$1") });
+      });
+      await openSettled(page, locale, "");
+
+      const drawn = await page.evaluate(() => window.__atlasMap!.nodes());
+      expect(drawn.map(({ id }) => id).sort()).toEqual(concepts.map(({ id }) => id).sort());
+
+      const { x, y } = drawn.find(({ id }) => id === order.id)!;
+      await page.getByTestId("ontology-map-canvas").click({ position: { x, y } });
+      const panel = page.getByTestId("sample-concept-panel");
+      await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Named by the file");
+      await expect(panel.getByTestId("sample-concept-neighbor")).not.toHaveCount(0);
+    });
+  }
 });
