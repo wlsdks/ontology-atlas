@@ -6,6 +6,7 @@
 //! frozen corpus (`tests/fixtures/parity-corpus.json`). [`wire`] answers the open folder's
 //! requests from the snapshot bytes the WebView sends.
 
+pub mod desk;
 mod document_filter;
 mod document_rank;
 mod hangul;

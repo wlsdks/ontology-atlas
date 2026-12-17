@@ -22,6 +22,10 @@ icu_properties = { version = "=2.4.0", default-features = false, features = ["co
 # One substring searcher per keystroke, run over every name and summary; Unlicense OR MIT, already
 # in the lockfile.
 memchr = "2"
+# The question desk reads a wiki page's body and `source_hash` with the vault's own parser.
+vault-document = { path = "../vault-document" }
+# `Math.log` as V8 computes it (fdlibm), for the desk's term weights; MIT, already in the lockfile.
+libm = "0.2"
 
 [dev-dependencies]
 # The recorded TypeScript answers are gzipped JSON; MIT OR Apache-2.0, already in the lock.
