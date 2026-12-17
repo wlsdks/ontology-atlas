@@ -836,6 +836,79 @@ export async function installDesktopRailRuntime(
         ...(input.gitStatus ?? {}),
       };
 
+      /**
+       * The editor's saves, made by the app's own Rust (`site-data serve`, `serve/vault_edit.rs`):
+       * a line carries the note and, for a rename or a kind change, the folder's notes; the answer
+       * names what to write, which lands here as the app's writer would land it.
+       */
+      type EditSaved = { texts: Record<string, string>; removed: string | null; reply: { written: string[]; referrers: { slug: string; failed: boolean }[] } };
+      const askEdit = async (request: Record<string, unknown>): Promise<unknown> => {
+        const answered = await (window as unknown as { __readSourceText: (line: unknown) => Promise<SourceTextAnswer> }).__readSourceText(request);
+        if ("ok" in answered) return answered.ok;
+        throw answered.error;
+      };
+      const notesOf = (folder: Folder) =>
+        Object.fromEntries(
+          Object.entries(folder.files).filter(([path]) => path.endsWith(".md") && !path.split("/").some((part) => part.startsWith("."))),
+        );
+      const editNote = (command: string, args: Record<string, unknown>, target: Folder | null): Promise<unknown> => {
+        if (command === "vault_edit_slug") return askEdit({ command, title: args.title, kind: args.kind ?? null });
+        if (command === "vault_edit_text") return askEdit({ command, text: args.text, updates: args.updates });
+        if (command === "vault_edit_new_file" && args.preview === true) {
+          return askEdit({ command, node: args.node, uid: crypto.randomUUID() });
+        }
+        if (!persist && args.preview !== true) return Promise.reject(new Error(`read-only fake: ${command}`));
+        if (!target) return Promise.reject(enoent(String(args.rootPath)));
+        const folderRoot = folderRootOf(args);
+        if (command === "vault_edit_new_file") {
+          return askEdit({ command, node: args.node, uid: crypto.randomUUID() }).then((made) => {
+            const { slug, text } = made as { slug: string; text: string };
+            const path = `${slug}.md`;
+            if (hasEntry(target, path)) throw new Error(`already-exists: Document already exists: "${slug}"`);
+            const refused = refusedWrite(path);
+            if (refused) return refused;
+            putText(folderRoot, target, path, text);
+            echoAppWrite(folderRoot, [fileChange(target, path)]);
+            return made;
+          });
+        }
+        const slug = String(command === "vault_edit_rename" ? args.oldSlug : args.slug);
+        const path = `${slug}.md`;
+        if (path in target.binaries) return Promise.reject(new Error("stream did not contain valid UTF-8"));
+        if (!(path in target.files)) return Promise.reject(new Error(`Local vault: no file for "${slug}"`));
+        const note = { text: target.files[path], modifiedMs: lastModifiedOf(target, path) };
+        const line =
+          command === "vault_edit_body"
+            ? { command, slug, ...note, body: args.body, expectedText: args.expectedText ?? null }
+            : command === "vault_edit_rename"
+              ? { command, oldSlug: slug, newSlug: args.newSlug, ...note, taken: hasEntry(target, `${String(args.newSlug)}.md`), updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: notesOf(target), preview: args.preview === true }
+              : { command, slug, ...note, updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: args.moveReferrers === true ? notesOf(target) : {}, relation: args.relation ?? null, heading: args.heading ?? null, preview: args.preview === true };
+        return askEdit(line).then((answered) => {
+          const saved = answered as EditSaved;
+          const own = command === "vault_edit_rename" ? `${String(args.newSlug)}.md` : path;
+          const refused = refusedWrite(own);
+          if (refused) return refused;
+          const changes: FolderChange[] = [];
+          for (const [written, text] of Object.entries(saved.texts)) {
+            const writtenPath = `${written}.md`;
+            if (writtenPath !== own && refusedWrite(writtenPath)) {
+              const referrer = saved.reply.referrers.find((entry) => entry.slug === written);
+              if (referrer) referrer.failed = true;
+              saved.reply.written = saved.reply.written.filter((entry) => entry !== written);
+              continue;
+            }
+            putText(folderRoot, target, writtenPath, text);
+            changes.push(fileChange(target, writtenPath));
+          }
+          if (saved.removed !== null) {
+            dropEntry(folderRoot, target, `${saved.removed}.md`);
+            changes.push({ path: `${saved.removed}.md`, kind: "missing" });
+          }
+          if (changes.length > 0) echoAppWrite(folderRoot, changes);
+          return saved.reply;
+        });
+      };
+
       const answer = (command: string, args: Record<string, unknown>): Promise<unknown> | null => {
         /** The folder a command works in; `null` when it names one that is not served (strict mode). */
         const target: Folder | null =
@@ -1285,6 +1358,13 @@ export async function installDesktopRailRuntime(
             } else return Promise.reject(enoent(path));
             return slow(null);
           }
+          case "vault_edit_frontmatter":
+          case "vault_edit_body":
+          case "vault_edit_rename":
+          case "vault_edit_new_file":
+          case "vault_edit_slug":
+          case "vault_edit_text":
+            return editNote(command, args, target);
           default:
             return null;
         }

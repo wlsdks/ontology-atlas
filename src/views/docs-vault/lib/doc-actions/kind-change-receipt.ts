@@ -1,4 +1,4 @@
-import type { ReferrerListMove } from "@/entities/docs-vault";
+import type { ReferrerListMove } from "@/entities/vault-session";
 import type { ReferrerRewriteReport } from "@/entities/vault-session";
 
 export interface KindChangeReceipt {

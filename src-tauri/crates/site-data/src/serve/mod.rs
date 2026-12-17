@@ -164,6 +164,8 @@ enum Request {
     VaultEditRename(vault_edit::RenameAsked),
     #[serde(rename = "vault_edit_slug")]
     VaultEditSlug(vault_edit::SlugAsked),
+    #[serde(rename = "vault_edit_text")]
+    VaultEditText(vault_edit::TextAsked),
     #[serde(rename = "wiki_judge_page_write")]
     WikiJudgePageWrite(wiki_judgement::JudgePageWriteAsked),
     #[serde(rename = "meaning_transition_prepare")]
@@ -253,6 +255,7 @@ fn answer_line(
         Ok(Request::VaultEditNewFile(asked)) => answered(vault_edit::new_file(asked)),
         Ok(Request::VaultEditRename(asked)) => answered(vault_edit::rename(asked)),
         Ok(Request::VaultEditSlug(asked)) => answered(vault_edit::slug(asked)),
+        Ok(Request::VaultEditText(asked)) => answered(vault_edit::text(asked)),
         Ok(Request::WikiJudgePageWrite(asked)) => answered(wiki_judgement::judge_page_write(asked)),
         Ok(Request::MeaningTransitionPrepare(asked)) => {
             answered(meaning_transition::prepare(asked))

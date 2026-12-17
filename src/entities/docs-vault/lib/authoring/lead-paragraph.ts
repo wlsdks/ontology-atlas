@@ -1,13 +1,11 @@
 import { parseFrontmatter, readLeadParagraph, recordedTitles } from "@/shared/lib/vault-document/parse-frontmatter";
-import { applyFrontmatterUpdates } from "./frontmatter-updates";
 
 /**
- * The concept panel's description is the paragraph `readLeadParagraph` finds. These edit that
- * paragraph and the title heading in the raw file, leaving every other byte alone.
+ * The concept panel's description is the paragraph `readLeadParagraph` finds. This edits that
+ * paragraph in the raw file, leaving every other byte alone.
  */
 
 const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
-const TITLE_HEADING = /^ {0,3}#\s+(.+?)(?:\s+#+)?\s*$/;
 
 function splitBody(raw: string): { head: string; lines: string[] } {
   const match = raw.match(FRONTMATTER);
@@ -40,20 +38,20 @@ export function replaceLeadParagraph(raw: string, next: string, titles: readonly
   return head + lines.join("\n");
 }
 
-/** A document's description where it stands: the frontmatter's when one is written, else the first paragraph. */
-export function replaceDescription(raw: string, next: string): string {
+/**
+ * Where a document's description changes: its `description:` key when one is written, which Rust
+ * edits, else the first paragraph, as the whole new text. `null` when nothing changes.
+ */
+export function descriptionEdit(
+  raw: string,
+  next: string,
+): { description: string | null } | { content: string } | null {
   const { frontmatter } = parseFrontmatter(raw);
   const written = frontmatter.description;
-  return typeof written === "string" && written.trim()
-    ? applyFrontmatterUpdates(raw, { description: next.trim() || null })
-    : replaceLeadParagraph(raw, next, recordedTitles(frontmatter));
-}
-
-export function renameTitleHeading(raw: string, previous: string, next: string): string {
-  const { head, lines } = splitBody(raw);
-  const i = skipBlank(lines, 0);
-  const heading = lines[i]?.match(TITLE_HEADING);
-  if (!heading || heading[1].trim() !== previous.trim()) return raw;
-  lines[i] = `# ${next.trim()}`;
-  return head + lines.join("\n");
+  if (typeof written === "string" && written.trim()) {
+    const description = next.trim() || null;
+    return description === written ? null : { description };
+  }
+  const content = replaceLeadParagraph(raw, next, recordedTitles(frontmatter));
+  return content === raw ? null : { content };
 }

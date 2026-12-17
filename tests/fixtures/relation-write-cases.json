@@ -1,0 +1,227 @@
+{
+  "//": "One relation written two ways from the same source document: by hand on the map (vault-edit editor_relation_change) and by add_relations over MCP. src-tauri/crates/mcp-server/tests/writes_a_relation_as_the_map_does.rs runs every row through both; both must leave the same bytes.",
+  "cases": [
+    {
+      "name": "a dependency with its reason",
+      "source": {
+        "slug": "capabilities/refunds",
+        "kind": "capability",
+        "frontmatter": [
+          "title: Refunds",
+          "domain: domains/billing",
+          "elements: []"
+        ]
+      },
+      "target": {
+        "slug": "capabilities/invoices",
+        "kind": "capability",
+        "frontmatter": [
+          "title: Invoices",
+          "domain: domains/billing",
+          "elements: []"
+        ]
+      },
+      "others": [
+        {
+          "slug": "domains/billing",
+          "kind": "domain",
+          "frontmatter": [
+            "title: Billing",
+            "capabilities: [capabilities/refunds]"
+          ]
+        }
+      ],
+      "hand": "dependsOn",
+      "mcp": "depends_on",
+      "why": "A refund reverses an issued invoice."
+    },
+    {
+      "name": "a dependency joins a sorted list",
+      "source": {
+        "slug": "capabilities/refunds",
+        "kind": "capability",
+        "frontmatter": [
+          "title: Refunds",
+          "domain: domains/billing",
+          "elements: []",
+          "dependencies: [capabilities/zebra]"
+        ]
+      },
+      "target": {
+        "slug": "capabilities/invoices",
+        "kind": "capability",
+        "frontmatter": [
+          "title: Invoices",
+          "domain: domains/billing",
+          "elements: []"
+        ]
+      },
+      "others": [
+        {
+          "slug": "domains/billing",
+          "kind": "domain",
+          "frontmatter": [
+            "title: Billing",
+            "capabilities: [capabilities/refunds]"
+          ]
+        },
+        {
+          "slug": "capabilities/zebra",
+          "kind": "capability",
+          "frontmatter": [
+            "title: Zebra",
+            "domain: domains/billing",
+            "elements: []"
+          ]
+        }
+      ],
+      "hand": "dependsOn",
+      "mcp": "depends_on",
+      "why": "A refund reverses an issued invoice."
+    },
+    {
+      "name": "a dependency folds the alias spelling into one key",
+      "source": {
+        "slug": "capabilities/refunds",
+        "kind": "capability",
+        "frontmatter": [
+          "title: Refunds",
+          "domain: domains/billing",
+          "elements: []",
+          "depends_on: [elements/ledger]"
+        ]
+      },
+      "target": {
+        "slug": "capabilities/invoices",
+        "kind": "capability",
+        "frontmatter": [
+          "title: Invoices",
+          "domain: domains/billing",
+          "elements: []"
+        ]
+      },
+      "others": [
+        {
+          "slug": "domains/billing",
+          "kind": "domain",
+          "frontmatter": [
+            "title: Billing",
+            "capabilities: [capabilities/refunds]"
+          ]
+        },
+        {
+          "slug": "elements/ledger",
+          "kind": "element",
+          "frontmatter": [
+            "title: Ledger",
+            "domain: domains/billing"
+          ]
+        }
+      ],
+      "hand": "dependsOn",
+      "mcp": "depends_on",
+      "why": "A refund reverses an issued invoice."
+    },
+    {
+      "name": "a plain relation without a reason",
+      "source": {
+        "slug": "capabilities/refunds",
+        "kind": "capability",
+        "frontmatter": [
+          "title: Refunds",
+          "domain: domains/billing",
+          "elements: []"
+        ]
+      },
+      "target": {
+        "slug": "capabilities/invoices",
+        "kind": "capability",
+        "frontmatter": [
+          "title: Invoices",
+          "domain: domains/billing",
+          "elements: []"
+        ]
+      },
+      "others": [
+        {
+          "slug": "domains/billing",
+          "kind": "domain",
+          "frontmatter": [
+            "title: Billing",
+            "capabilities: [capabilities/refunds]"
+          ]
+        }
+      ],
+      "hand": "relates",
+      "mcp": "relates",
+      "why": ""
+    },
+    {
+      "name": "a capability holding an element is stored under elements",
+      "source": {
+        "slug": "capabilities/refunds",
+        "kind": "capability",
+        "frontmatter": [
+          "title: Refunds",
+          "domain: domains/billing",
+          "elements: []"
+        ]
+      },
+      "target": {
+        "slug": "elements/ledger",
+        "kind": "element",
+        "frontmatter": [
+          "title: Ledger",
+          "domain: domains/billing"
+        ]
+      },
+      "others": [
+        {
+          "slug": "domains/billing",
+          "kind": "domain",
+          "frontmatter": [
+            "title: Billing",
+            "capabilities: [capabilities/refunds]"
+          ]
+        }
+      ],
+      "hand": "contains",
+      "mcp": "contains",
+      "why": ""
+    },
+    {
+      "name": "a domain holding a capability is stored under capabilities",
+      "source": {
+        "slug": "domains/billing",
+        "kind": "domain",
+        "frontmatter": [
+          "title: Billing",
+          "capabilities: [capabilities/refunds]"
+        ]
+      },
+      "target": {
+        "slug": "capabilities/invoices",
+        "kind": "capability",
+        "frontmatter": [
+          "title: Invoices",
+          "domain: domains/billing",
+          "elements: []"
+        ]
+      },
+      "others": [
+        {
+          "slug": "capabilities/refunds",
+          "kind": "capability",
+          "frontmatter": [
+            "title: Refunds",
+            "domain: domains/billing",
+            "elements: []"
+          ]
+        }
+      ],
+      "hand": "contains",
+      "mcp": "contains",
+      "why": ""
+    }
+  ]
+}

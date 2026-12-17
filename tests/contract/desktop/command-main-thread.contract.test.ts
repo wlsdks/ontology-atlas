@@ -130,6 +130,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'vault/edit.rs', fn: 'vault_edit_new_file', because: 'syncs a new vault file' },
   { file: 'vault/edit.rs', fn: 'vault_edit_rename', because: 'moves a vault file and rewrites the files that link to it' },
   { file: 'vault/edit.rs', fn: 'vault_edit_slug', because: 'is asked per keystroke while a save may be running' },
+  { file: 'vault/edit.rs', fn: 'vault_edit_text', because: 'edits a held text while a save may be running' },
   { file: 'library/page_write_judgement.rs', fn: 'wiki_judge_page_write', because: 'reads the wiki folder' },
   { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_prepare', because: 'digests a record of up to 1 MB' },
   { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_verify', because: 'digests a record of up to 1 MB' },

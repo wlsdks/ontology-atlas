@@ -5,7 +5,17 @@ import enMessages from "../../../../messages/en.json";
 import koMessages from "../../../../messages/ko.json";
 import type { VaultDoc } from "@/entities/docs-vault";
 import type { AgentActivityStatus } from "@/entities/vault-session";
+import type { NewNodeRequest } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
 import { DocFrontmatterBlock } from "./DocFrontmatterBlock";
+
+// The example is the file Rust's editor would create; this stands in for its answer.
+vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-edit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/vault-folder/native-vault/tauri-vault-edit")>()),
+  previewNodeFile: async (node: NewNodeRequest) => ({
+    slug: "example",
+    text: `---\nkind: ${node.kind}\n${node.domain ? `domain: ${node.domain}\n` : ""}title: ${node.title}\n---\n`,
+  }),
+}));
 
 const doc: VaultDoc = {
   slug: "capabilities/cli-developer-entry",
@@ -49,12 +59,12 @@ describe("DocFrontmatterBlock", () => {
   });
 
   /** A teaching line that never varies per document lives with the fields, not on the reading screen. */
-  it("keeps the spec example toggle off the reading screen until the fields open", () => {
+  it("keeps the spec example toggle off the reading screen until the fields open", async () => {
     renderBlock();
     expect(screen.queryByTestId("doc-frontmatter-example-toggle")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
-    const toggle = screen.queryByTestId("doc-frontmatter-example-toggle");
+    const toggle = await screen.findByTestId("doc-frontmatter-example-toggle");
     expect(toggle, "this fixture has no spec example, so the test would pass idly").not.toBeNull();
     expect(screen.getByTestId("doc-frontmatter-dialog")).toContainElement(toggle);
   });
@@ -321,8 +331,8 @@ describe("DocFrontmatterBlock", () => {
     expect(rows.some((element) => element.getAttribute("data-issue-code") === "dangling-graph-reference")).toBe(false);
   });
 
-  it("names, before Save, each document whose list a kind change moves or leaves", () => {
-    const kindChangeReferrers = vi.fn((newKind: string, newSlug: string) =>
+  it("names, before Save, each document whose list a kind change moves or leaves", async () => {
+    const kindChangeReferrers = vi.fn(async (newKind: string, newSlug: string) =>
       newKind === "element"
         ? [
             {
@@ -354,7 +364,7 @@ describe("DocFrontmatterBlock", () => {
     fireEvent.click(screen.getByRole("option", { name: "요소" }));
     // Asked about the future address.
     expect(kindChangeReferrers).toHaveBeenLastCalledWith("element", "elements/cli-developer-entry");
-    const lines = screen.getAllByTestId("doc-frontmatter-kind-referrer");
+    const lines = await screen.findAllByTestId("doc-frontmatter-kind-referrer");
     expect(lines.map((line) => line.getAttribute("data-outcome"))).toEqual(["moved", "kept"]);
     expect(lines[0]).toHaveTextContent("Developer experience: 역량 목록에 있는 이 문서를 저장하면 요소 목록으로 옮겨요.");
     expect(lines[1]).toHaveTextContent(
@@ -454,12 +464,12 @@ describe("DocFrontmatterBlock", () => {
     expect(within(warnings).queryByText("missing-expected-field")).not.toBeInTheDocument();
   });
 
-  it("offers a collapsed spec-example disclosure for a known kind, derived from the shared new-doc starter", () => {
+  it("offers a collapsed spec-example disclosure for a known kind, derived from the shared new-doc starter", async () => {
     renderBlock();
     fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     expect(screen.queryByTestId("doc-frontmatter-example")).not.toBeInTheDocument();
 
-    const toggle = screen.getByTestId("doc-frontmatter-example-toggle");
+    const toggle = await screen.findByTestId("doc-frontmatter-example-toggle");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(toggle);
 

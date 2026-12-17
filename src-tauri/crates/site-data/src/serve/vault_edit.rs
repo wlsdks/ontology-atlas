@@ -1,48 +1,606 @@
-//! The faked runtime's answer to the editor's saves, as the app's command gives it.
-//! Registered ahead of the build; every line is answered `not-built` until it is.
+//! The faked runtime's answer to the editor's saves, made by the `vault-edit` editor entries the
+//! app's commands call. The caller holds the folder, so a line carries the note's text and time,
+//! and for a rename or a kind change every note of the folder; the answer names each text to write
+//! and the reply the app's command gives a screen.
+//!
+//! ```text
+//! {"command":"vault_edit_frontmatter","slug":"elements/a","text":"…","modifiedMs":…,"updates":[…],"expectedModifiedMs":…,"moveReferrers":true,"files":{"domains/b.md":"…"}}
+//! {"command":"vault_edit_body","slug":"elements/a","text":"…","modifiedMs":…,"body":"…","expectedText":"…"}
+//! {"command":"vault_edit_new_file","node":{"kind":"element","title":"A"},"uid":"…","taken":false}
+//! {"command":"vault_edit_rename","oldSlug":"elements/a","newSlug":"elements/b","text":"…","modifiedMs":…,"taken":false,"updates":[],"moveReferrers":true,"files":{…}}
+//! {"command":"vault_edit_slug","title":"Pay: by card","kind":"capability"}
+//! {"command":"vault_edit_text","text":"…","updates":[…]}
+//! ```
+//!
+//! `files` maps each note's path (`domains/b.md`) to its text and holds the edited note too. A
+//! save answers `{"texts":{"elements/a":"…"},"removed":null,"reply":{"written":[…],"referrers":[…]}}`.
 
-use serde::Deserialize;
-// Linked ahead of the build so the registries need no edit; the build replaces this line.
-use vault_edit as _;
+use std::collections::BTreeMap;
+use std::path::Path;
 
-const NOT_BUILT: &str = "not-built";
+use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
+use serde::{Deserialize, Serialize};
+use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
+use vault_edit::{
+    check_node_identity, editor_alongside, editor_check_identity, editor_check_patch,
+    editor_edit_frontmatter, editor_identity_error, editor_kind_change, editor_moved_self,
+    editor_new_node, editor_new_slug, editor_plan_redirect, editor_replace_body, editor_slug,
+    EditorAlongside, EditorNewNode, EditorRelation, KeyChange, NodeFields, Setting,
+};
+
+/// The files of a line could not be laid out to be read.
+const FOLDER_FAILED: &str = "folder-failed";
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum MemberValue {
+    Flag(bool),
+    Number(f64),
+    Text(String),
+}
+
+#[derive(Debug, Deserialize)]
+struct MapMember {
+    key: String,
+    value: MemberValue,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum KeyValue {
+    Removed(()),
+    Flag(bool),
+    Number(f64),
+    Text(String),
+    Texts(Vec<String>),
+    Map(Vec<MapMember>),
+}
+
+#[derive(Debug, Deserialize)]
+pub(super) struct KeyUpdate {
+    key: String,
+    value: KeyValue,
+}
+
+fn changes_of(updates: &[KeyUpdate]) -> Vec<KeyChange> {
+    let member = |value: &MemberValue| match value {
+        MemberValue::Flag(flag) => Setting::Bool(*flag),
+        MemberValue::Number(number) => Setting::Number(*number),
+        MemberValue::Text(text) => Setting::text(text),
+    };
+    updates
+        .iter()
+        .map(|update| {
+            let value = match &update.value {
+                KeyValue::Removed(()) => return KeyChange::remove(update.key.clone()),
+                KeyValue::Flag(flag) => Setting::Bool(*flag),
+                KeyValue::Number(number) => Setting::Number(*number),
+                KeyValue::Text(text) => Setting::text(text),
+                KeyValue::Texts(items) => Setting::texts(items.iter().cloned()),
+                KeyValue::Map(members) => Setting::Map(
+                    members
+                        .iter()
+                        .map(|entry| (entry.key.clone(), member(&entry.value)))
+                        .collect(),
+                ),
+            };
+            KeyChange::set(update.key.clone(), value)
+        })
+        .collect()
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MovedListEntry {
+    reference: String,
+    from: String,
+    to: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct KeptListEntry {
+    reference: String,
+    key: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ReferrerOutcome {
+    slug: String,
+    moved: Vec<MovedListEntry>,
+    kept: Vec<KeptListEntry>,
+    failed: bool,
+}
+
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EditReply {
+    written: Vec<String>,
+    referrers: Vec<ReferrerOutcome>,
+}
+
+/// What the caller writes, and the reply the app's command gives.
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Saved {
+    /// Each note to write, by slug, with its new text.
+    texts: BTreeMap<String, String>,
+    /// The note a rename takes away.
+    removed: Option<String>,
+    reply: EditReply,
+}
+
+/// A preview keeps the reply's referrers and writes nothing.
+fn previewed(mut saved: Saved, preview: bool) -> Saved {
+    if preview {
+        saved.texts.clear();
+        saved.removed = None;
+        saved.reply.written.clear();
+    }
+    saved
+}
+
+fn conflict(slug: &str, expected_ms: Option<f64>, current_ms: f64) -> String {
+    VaultConflict {
+        slug: format!("{slug}.md"),
+        expected_modified: expected_ms.map(ModifiedTime::from_milliseconds),
+        current_modified: Some(ModifiedTime::from_milliseconds(current_ms)),
+    }
+    .to_string()
+}
+
+fn check_version(slug: &str, expected_ms: Option<f64>, current_ms: f64) -> Result<(), String> {
+    match expected_ms {
+        Some(expected) if expected.floor() != current_ms.floor() => {
+            Err(conflict(slug, Some(expected), current_ms))
+        }
+        _ => Ok(()),
+    }
+}
+
+fn fields_of(text: &str) -> NodeFields {
+    NodeFields::from_frontmatter(Document::from_text(text).frontmatter())
+}
+
+/// The sent notes laid out in a private folder, read as the app reads its folder. The folder lives
+/// as long as the documents are used: a plan reads each referrer from it again.
+fn documents_of(
+    files: &BTreeMap<String, String>,
+) -> Result<(tempfile::TempDir, Vec<LoadedDocument>), String> {
+    let folder = tempfile::tempdir().map_err(|_| FOLDER_FAILED.to_string())?;
+    for (relative, text) in files {
+        let relative = Path::new(relative);
+        if relative.is_absolute()
+            || relative
+                .components()
+                .any(|part| !matches!(part, std::path::Component::Normal(_)))
+        {
+            return Err(FOLDER_FAILED.to_string());
+        }
+        let path = folder.path().join(relative);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|_| FOLDER_FAILED.to_string())?;
+        }
+        std::fs::write(&path, text).map_err(|_| FOLDER_FAILED.to_string())?;
+    }
+    let root = VaultRoot::open(folder.path()).map_err(|_| FOLDER_FAILED.to_string())?;
+    let documents = LoadedVault::load(&root, &DocumentCache::new())
+        .map(|loaded| loaded.documents().to_vec())
+        .map_err(|_| FOLDER_FAILED.to_string())?;
+    Ok((folder, documents))
+}
+
+fn check_identity(
+    slug: &str,
+    before: Option<&NodeFields>,
+    after: &NodeFields,
+    files: &BTreeMap<String, String>,
+) -> Result<(), String> {
+    let claims_more = editor_check_identity(slug, before, after)
+        .map_err(|refusal| editor_identity_error(&refusal))?;
+    if !claims_more {
+        return Ok(());
+    }
+    let (_folder, documents) = documents_of(files)?;
+    check_node_identity(&documents, slug, after).map_err(|refusal| editor_identity_error(&refusal))
+}
+
+/// Every referrer the editor's plan rewrites; a referrer the plan could not rewrite is failed.
+fn moved_referrers(
+    documents: &[LoadedDocument],
+    from: &str,
+    to: &str,
+    kind: Option<&str>,
+    saved: &mut Saved,
+) {
+    let plan = editor_plan_redirect(documents, from, to, kind);
+    for referrer in plan.referrers {
+        let slug = referrer.source.slug.clone();
+        if referrer.text != referrer.source.raw {
+            saved.texts.insert(slug.clone(), referrer.text);
+            saved.reply.written.push(slug.clone());
+        }
+        saved.reply.referrers.push(ReferrerOutcome {
+            slug,
+            moved: referrer
+                .moved
+                .iter()
+                .map(|entry| MovedListEntry {
+                    reference: entry.reference.clone(),
+                    from: entry.from.to_string(),
+                    to: entry.to.to_string(),
+                })
+                .collect(),
+            kept: referrer
+                .kept
+                .iter()
+                .map(|entry| KeptListEntry {
+                    reference: entry.reference.clone(),
+                    key: entry.key.clone(),
+                })
+                .collect(),
+            failed: false,
+        });
+    }
+    saved
+        .reply
+        .referrers
+        .extend(plan.failed.into_iter().map(|slug| ReferrerOutcome {
+            slug,
+            moved: Vec::new(),
+            kept: Vec::new(),
+            failed: true,
+        }));
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct RelationSide {
+    relation: String,
+    target: String,
+    target_kind: Option<String>,
+}
+
+/// A relation written with the keys: `to` replacing `from`, or `from` alone removed.
+#[derive(Debug, Default, Deserialize)]
+pub(super) struct RelationRequest {
+    from: Option<RelationSide>,
+    to: Option<RelationSide>,
+    why: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(super) struct HeadingRename {
+    previous: String,
+    next: String,
+}
+
+fn alongside<'a>(
+    relation: Option<&'a RelationRequest>,
+    heading: Option<&'a HeadingRename>,
+) -> EditorAlongside<'a> {
+    let side = |side: &'a RelationSide| EditorRelation {
+        relation: &side.relation,
+        target: &side.target,
+        target_kind: side.target_kind.as_deref(),
+    };
+    EditorAlongside {
+        relation_from: relation.and_then(|request| request.from.as_ref()).map(side),
+        relation_to: relation.and_then(|request| request.to.as_ref()).map(side),
+        why: relation
+            .and_then(|request| request.why.as_deref())
+            .unwrap_or(""),
+        heading: heading.map(|rename| (rename.previous.as_str(), rename.next.as_str())),
+    }
+}
 
 /// What a `vault_edit_frontmatter` line carries.
 #[derive(Debug, Deserialize)]
-pub(super) struct FrontmatterAsked {}
+#[serde(rename_all = "camelCase")]
+pub(super) struct FrontmatterAsked {
+    slug: String,
+    text: String,
+    modified_ms: f64,
+    updates: Vec<KeyUpdate>,
+    expected_modified_ms: Option<f64>,
+    #[serde(default)]
+    move_referrers: bool,
+    #[serde(default)]
+    files: BTreeMap<String, String>,
+    relation: Option<RelationRequest>,
+    heading: Option<HeadingRename>,
+    /// Plans and writes nothing: the reply names the referrers and what each would get.
+    #[serde(default)]
+    preview: bool,
+}
 
-pub(super) fn frontmatter(_asked: FrontmatterAsked) -> Result<(), &'static str> {
-    Err(NOT_BUILT)
+pub(super) fn frontmatter(asked: FrontmatterAsked) -> Result<Saved, String> {
+    check_version(&asked.slug, asked.expected_modified_ms, asked.modified_ms)?;
+    let changes = changes_of(&asked.updates);
+    let before = fields_of(&asked.text);
+    editor_check_patch(&before, &changes).map_err(|refusal| editor_identity_error(&refusal))?;
+    let along = alongside(asked.relation.as_ref(), asked.heading.as_ref());
+    let after = editor_alongside(editor_edit_frontmatter(&asked.text, &changes), &along)
+        .map_err(|refusal| format!("edit-refused: {refusal}"))?;
+    let mut saved = Saved::default();
+    if after == asked.text {
+        return Ok(saved);
+    }
+    check_identity(&asked.slug, Some(&before), &fields_of(&after), &asked.files)?;
+    let kind = asked
+        .move_referrers
+        .then(|| editor_kind_change(&asked.text, &changes))
+        .flatten();
+    saved.texts.insert(asked.slug.clone(), after);
+    saved.reply.written.push(asked.slug.clone());
+    if let Some(kind) = kind {
+        let (_folder, documents) = documents_of(&asked.files)?;
+        moved_referrers(
+            &documents,
+            &asked.slug,
+            &asked.slug,
+            Some(&kind),
+            &mut saved,
+        );
+    }
+    Ok(previewed(saved, asked.preview))
 }
 
 /// What a `vault_edit_body` line carries.
 #[derive(Debug, Deserialize)]
-pub(super) struct BodyAsked {}
-
-pub(super) fn body(_asked: BodyAsked) -> Result<(), &'static str> {
-    Err(NOT_BUILT)
+#[serde(rename_all = "camelCase")]
+pub(super) struct BodyAsked {
+    slug: String,
+    text: String,
+    modified_ms: f64,
+    body: String,
+    expected_text: Option<String>,
 }
 
-/// What a `vault_edit_new_file` line carries.
-#[derive(Debug, Deserialize)]
-pub(super) struct NewFileAsked {}
+pub(super) fn body(asked: BodyAsked) -> Result<Saved, String> {
+    if asked
+        .expected_text
+        .as_ref()
+        .is_some_and(|expected| *expected != asked.text)
+    {
+        return Err(conflict(&asked.slug, None, asked.modified_ms));
+    }
+    let after = editor_replace_body(&asked.text, &asked.body);
+    let mut saved = Saved::default();
+    if after != asked.text {
+        saved.texts.insert(asked.slug.clone(), after);
+        saved.reply.written.push(asked.slug);
+    }
+    Ok(saved)
+}
 
-pub(super) fn new_file(_asked: NewFileAsked) -> Result<(), &'static str> {
-    Err(NOT_BUILT)
+#[derive(Debug, Deserialize)]
+pub(super) struct DisplayName {
+    locale: String,
+    name: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct NewNodeRequest {
+    kind: String,
+    title: String,
+    domain: Option<String>,
+    #[serde(default)]
+    display_names: Vec<DisplayName>,
+    created_by: Option<String>,
+    description: Option<String>,
+    slug: Option<String>,
+    #[serde(default)]
+    keys: Vec<KeyUpdate>,
+}
+
+/// What a `vault_edit_new_file` line carries; the caller mints the uid the app would.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct NewFileAsked {
+    node: NewNodeRequest,
+    uid: String,
+    /// A note is already at the address the title gives.
+    #[serde(default)]
+    taken: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub(super) struct NewFile {
+    slug: String,
+    text: String,
+}
+
+pub(super) fn new_file(asked: NewFileAsked) -> Result<NewFile, String> {
+    let keys = changes_of(&asked.node.keys);
+    let node = EditorNewNode {
+        kind: asked.node.kind,
+        title: asked.node.title,
+        domain: asked.node.domain,
+        display_names: asked
+            .node
+            .display_names
+            .into_iter()
+            .map(|display| (display.locale, display.name))
+            .collect(),
+        created_by: asked.node.created_by,
+        description: asked.node.description,
+        slug: asked.node.slug,
+    };
+    let made = editor_new_node(&node, &asked.uid)
+        .map_err(|refusal| format!("invalid-title: {refusal}"))?;
+    if asked.taken {
+        return Err(format!(
+            "already-exists: Document already exists: \"{}\"",
+            made.slug
+        ));
+    }
+    editor_check_patch(&fields_of(&made.text), &keys)
+        .map_err(|refusal| editor_identity_error(&refusal))?;
+    Ok(NewFile {
+        slug: made.slug,
+        text: editor_edit_frontmatter(&made.text, &keys),
+    })
 }
 
 /// What a `vault_edit_rename` line carries.
 #[derive(Debug, Deserialize)]
-pub(super) struct RenameAsked {}
+#[serde(rename_all = "camelCase")]
+pub(super) struct RenameAsked {
+    old_slug: String,
+    new_slug: String,
+    text: String,
+    modified_ms: f64,
+    /// A note is already at the new address.
+    #[serde(default)]
+    taken: bool,
+    #[serde(default)]
+    updates: Vec<KeyUpdate>,
+    expected_modified_ms: Option<f64>,
+    #[serde(default)]
+    move_referrers: bool,
+    #[serde(default)]
+    files: BTreeMap<String, String>,
+    #[serde(default)]
+    preview: bool,
+}
 
-pub(super) fn rename(_asked: RenameAsked) -> Result<(), &'static str> {
-    Err(NOT_BUILT)
+pub(super) fn rename(asked: RenameAsked) -> Result<Saved, String> {
+    let mut saved = Saved::default();
+    if asked.old_slug == asked.new_slug {
+        return Ok(saved);
+    }
+    if asked.old_slug.to_lowercase() == asked.new_slug.to_lowercase() {
+        return Err(format!(
+            "case-only-rename: Case-only rename is not supported: \"{}\" → \"{}\"",
+            asked.old_slug, asked.new_slug
+        ));
+    }
+    if asked.taken {
+        return Err(format!(
+            "already-exists: Document already exists: \"{}\"",
+            asked.new_slug
+        ));
+    }
+    check_version(
+        &asked.old_slug,
+        asked.expected_modified_ms,
+        asked.modified_ms,
+    )?;
+    let changes = changes_of(&asked.updates);
+    let before = fields_of(&asked.text);
+    editor_check_patch(&before, &changes).map_err(|refusal| editor_identity_error(&refusal))?;
+    let after = editor_moved_self(&asked.text, &asked.old_slug, &asked.new_slug, &changes);
+    check_identity(
+        &asked.new_slug,
+        Some(&before),
+        &fields_of(&after),
+        &asked.files,
+    )?;
+    let kind = editor_kind_change(&asked.text, &changes);
+    saved.texts.insert(asked.new_slug.clone(), after);
+    saved.removed = Some(asked.old_slug.clone());
+    if asked.move_referrers {
+        let (_folder, documents) = documents_of(&asked.files)?;
+        moved_referrers(
+            &documents,
+            &asked.old_slug,
+            &asked.new_slug,
+            kind.as_deref(),
+            &mut saved,
+        );
+    }
+    saved.reply.written.insert(0, asked.new_slug);
+    Ok(previewed(saved, asked.preview))
 }
 
 /// What a `vault_edit_slug` line carries.
 #[derive(Debug, Deserialize)]
-pub(super) struct SlugAsked {}
+pub(super) struct SlugAsked {
+    title: String,
+    kind: Option<String>,
+}
 
-pub(super) fn slug(_asked: SlugAsked) -> Result<(), &'static str> {
-    Err(NOT_BUILT)
+pub(super) fn slug(asked: SlugAsked) -> Result<String, String> {
+    match asked.kind {
+        Some(kind) => editor_new_slug(&kind, &asked.title)
+            .map_err(|refusal| format!("invalid-title: {refusal}")),
+        None => Ok(editor_slug(&asked.title)),
+    }
+}
+
+/// What a `vault_edit_text` line carries: a text a screen holds and the keys to set.
+#[derive(Debug, Deserialize)]
+pub(super) struct TextAsked {
+    text: String,
+    updates: Vec<KeyUpdate>,
+}
+
+pub(super) fn text(asked: TextAsked) -> Result<String, String> {
+    let changes = changes_of(&asked.updates);
+    editor_check_patch(&fields_of(&asked.text), &changes)
+        .map_err(|refusal| editor_identity_error(&refusal))?;
+    Ok(editor_edit_frontmatter(&asked.text, &changes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line<T: for<'de> Deserialize<'de>>(text: &str) -> T {
+        serde_json::from_str(text).expect("a line")
+    }
+
+    #[test]
+    fn a_save_answers_the_text_to_write_and_the_app_s_reply() {
+        let saved = frontmatter(line(
+            r#"{"slug":"elements/a","text":"---\nuid: 0f1e2d3c-4b5a-4678-9abc-def012345678\nkind: element\ntitle: A\n---\n","modifiedMs":5,"updates":[{"key":"title","value":"B"}]}"#,
+        ))
+        .expect("saves");
+        assert_eq!(
+            saved.texts["elements/a"],
+            "---\nuid: 0f1e2d3c-4b5a-4678-9abc-def012345678\nkind: element\ntitle: B\n---\n"
+        );
+        assert_eq!(saved.reply.written, ["elements/a"]);
+        let refused = frontmatter(line(
+            r#"{"slug":"elements/a","text":"---\nkind: element\n---\n","modifiedMs":5,"updates":[],"expectedModifiedMs":4}"#,
+        ))
+        .expect_err("an older version");
+        assert!(refused.starts_with("Vault conflict"), "{refused}");
+    }
+
+    #[test]
+    fn a_rename_moves_its_referrers_from_the_sent_folder() {
+        let saved = rename(line(
+            r#"{"oldSlug":"elements/a","newSlug":"elements/b","text":"---\nuid: 0f1e2d3c-4b5a-4678-9abc-def012345678\nslug: elements/a\nkind: element\n---\n","modifiedMs":1,
+               "moveReferrers":true,"files":{"elements/a.md":"---\nuid: 0f1e2d3c-4b5a-4678-9abc-def012345678\nslug: elements/a\nkind: element\n---\n",
+               "domains/d.md":"---\nuid: 1f1e2d3c-4b5a-4678-9abc-def012345678\nkind: domain\nelements: [elements/a]\n---\n"}}"#,
+        ))
+        .expect("renames");
+        assert_eq!(saved.removed.as_deref(), Some("elements/a"));
+        assert_eq!(
+            saved.texts["elements/b"],
+            "---\nuid: 0f1e2d3c-4b5a-4678-9abc-def012345678\nslug: elements/b\nkind: element\n---\n"
+        );
+        assert_eq!(
+            saved.texts["domains/d"],
+            "---\nuid: 1f1e2d3c-4b5a-4678-9abc-def012345678\nkind: domain\nelements: [elements/b]\n---\n"
+        );
+        assert_eq!(saved.reply.written, ["elements/b", "domains/d"]);
+    }
+
+    #[test]
+    fn a_new_note_and_a_slug_follow_the_editor_s_rule() {
+        let made = new_file(line(
+            r#"{"node":{"kind":"element","title":"Card form"},"uid":"0f1e2d3c-4b5a-4678-9abc-def012345678"}"#,
+        ))
+        .expect("made");
+        assert_eq!(made.slug, "elements/card-form");
+        assert_eq!(
+            slug(line(r#"{"title":"결제 흐름"}"#)),
+            Ok("결제-흐름".to_string())
+        );
+    }
 }

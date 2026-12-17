@@ -1,4 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Stands in for Rust's key edit (pinned by vault-edit's tests): a flow list on one line, replacing
+// the key's line or added before the closing fence.
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', () => ({
+  editText: async (text: string, updates: Record<string, string[]>) => {
+    let next = text;
+    for (const [key, list] of Object.entries(updates)) {
+      const line = `${key}: [${list.join(', ')}]`;
+      const existing = new RegExp(`^${key}:.*$`, 'm');
+      next = existing.test(next) ? next.replace(existing, line) : next.replace(/\n---\n/, `\n${line}\n---\n`);
+    }
+    return next;
+  },
+}));
 
 import {
   detectMentionTrigger,
@@ -67,9 +81,9 @@ describe('insertMentionRelation writes prose to the body and facts to frontmatte
     return hit;
   };
 
-  it('adds the relation to frontmatter canonically and leaves only the name in the body', () => {
+  it('adds the relation to frontmatter canonically and leaves only the name in the body', async () => {
     const content = `${DOC}@베`;
-    const result = insertMentionRelation({
+    const result = await insertMentionRelation({
       content,
       editingSlug: 'capabilities/alpha',
       trigger: trigger(content),
@@ -85,9 +99,9 @@ describe('insertMentionRelation writes prose to the body and facts to frontmatte
     expect(result.content).not.toContain('@베');
   });
 
-  it('places the cursor after the inserted name even when frontmatter grew', () => {
+  it('places the cursor after the inserted name even when frontmatter grew', async () => {
     const content = `${DOC}@베`;
-    const result = insertMentionRelation({
+    const result = await insertMentionRelation({
       content,
       editingSlug: 'capabilities/alpha',
       trigger: trigger(content),
@@ -98,13 +112,13 @@ describe('insertMentionRelation writes prose to the body and facts to frontmatte
     expect(result.content.slice(result.caret - 1, result.caret)).toBe(')');
   });
 
-  it('leaves frontmatter untouched when the relation already exists', () => {
+  it('leaves frontmatter untouched when the relation already exists', async () => {
     const withRelation = DOC.replace(
       'domain: domains/orders',
       'domain: domains/orders\nrelates: [capabilities/beta]',
     );
     const content = `${withRelation}@베`;
-    const result = insertMentionRelation({
+    const result = await insertMentionRelation({
       content,
       editingSlug: 'capabilities/alpha',
       trigger: trigger(content),
@@ -124,13 +138,13 @@ describe('insertMentionRelation writes prose to the body and facts to frontmatte
    * The sort rule matches `non-canonical-graph-array` in `validate-vault-document.ts`, or our own
    * check would warn.
    */
-  it('merges into existing entries as a sorted set', () => {
+  it('merges into existing entries as a sorted set', async () => {
     const withRelation = DOC.replace(
       'domain: domains/orders',
       'domain: domains/orders\nrelates: [capabilities/zeta, capabilities/alpha2]',
     );
     const content = `${withRelation}@베`;
-    const result = insertMentionRelation({
+    const result = await insertMentionRelation({
       content,
       editingSlug: 'capabilities/alpha',
       trigger: trigger(content),
@@ -142,9 +156,9 @@ describe('insertMentionRelation writes prose to the body and facts to frontmatte
     );
   });
 
-  it('writes the slug into the body when the title is empty', () => {
+  it('writes the slug into the body when the title is empty', async () => {
     const content = `${DOC}@x`;
-    const result = insertMentionRelation({
+    const result = await insertMentionRelation({
       content,
       editingSlug: 'capabilities/alpha',
       trigger: trigger(content),
@@ -158,9 +172,9 @@ describe('insertMentionRelation writes prose to the body and facts to frontmatte
   /**
    * A node cannot link to itself; the assertion throws if the chosen target is passed as the base.
    */
-  it('rejects picking the document being edited', () => {
+  it('rejects picking the document being edited', async () => {
     const content = `${DOC}@알`;
-    expect(() =>
+    await expect(
       insertMentionRelation({
         content,
         editingSlug: 'capabilities/alpha',
@@ -168,12 +182,12 @@ describe('insertMentionRelation writes prose to the body and facts to frontmatte
         target: { slug: 'capabilities/alpha', title: '알파' },
         relationId: 'relates',
       }),
-    ).toThrow(/itself|same document/i);
+    ).rejects.toThrow(/itself|same document/i);
   });
 
-  it('resolves the link relative to the document being edited, not the picked one', () => {
+  it('resolves the link relative to the document being edited, not the picked one', async () => {
     const content = `${DOC}@베`;
-    const result = insertMentionRelation({
+    const result = await insertMentionRelation({
       content,
       // The document being edited is under domains/, the chosen one under capabilities/.
       editingSlug: 'domains/orders',
@@ -185,10 +199,10 @@ describe('insertMentionRelation writes prose to the body and facts to frontmatte
     expect(result.content).toContain('[베타](../capabilities/beta.md)');
   });
 
-  it('writes every direction to a real frontmatter key', () => {
+  it('writes every direction to a real frontmatter key', async () => {
     for (const relation of MENTION_RELATIONS) {
       const content = `${DOC}@베`;
-      const result = insertMentionRelation({
+      const result = await insertMentionRelation({
         content,
         editingSlug: 'capabilities/alpha',
         trigger: trigger(content),
