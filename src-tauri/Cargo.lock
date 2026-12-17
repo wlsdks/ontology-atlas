@@ -4019,6 +4019,7 @@ name = "open-folder"
 version = "0.1.0"
 dependencies = [
  "answer-format",
+ "base64 0.22.1",
  "confined-files",
  "flate2",
  "icu_normalizer",

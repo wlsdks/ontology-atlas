@@ -416,7 +416,8 @@ Beside it, `rows.sqlite` holds per file and per producer what a program
 computed from that file (`vault-index::rows`, `vault_index_rows_get` and
 `_put`). The page no longer reads or writes it: the folder is opened in Rust
 (`open-folder`), which reads and parses every note itself, in parallel, and
-streams the page its rows. Delete, turning the switch off and the folder sweep
+streams the page its rows; the open folder keeps each note's row under
+`open-folder/<hash>` and reads only changed notes. Delete, turning the switch off and the folder sweep
 remove the file with the index. Searching is one rule shared by indexing and queries: words of
 alphabetic scripts stay whole and lowercased, and Hangul, kana and CJK runs
 become overlapping pairs, so a Korean term is found inside a word that carries

@@ -54,6 +54,8 @@ const FAMILY: [(&str, &[&str]); 28] = [
         "open-folder",
         &[
             "answer-format",
+            // A folder sent as bytes: base64 text written to a private folder (`sent.rs`).
+            "base64",
             "confined-files",
             "icu_normalizer",
             "indexmap",
@@ -62,6 +64,9 @@ const FAMILY: [(&str, &[&str]); 28] = [
             "project-source",
             "rayon",
             "serde",
+            // The rows a reopen takes from the derived index, kept as JSON (`rows_cache.rs`).
+            "serde_json",
+            "tempfile",
             "thiserror",
             "ts-rs",
             "vault-document",

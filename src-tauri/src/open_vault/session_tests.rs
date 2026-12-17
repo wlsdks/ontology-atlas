@@ -373,3 +373,154 @@ fn a_question_of_an_open_let_go_before_its_turn_is_stale_open() {
     release.send(()).unwrap();
     assert_eq!(asked.join().unwrap(), Err(OpenVaultError::StaleOpen));
 }
+
+/// A save of the app's own moves the revision before `note_written` returns, and the watcher's echo
+/// of the same bytes sends nothing.
+#[test]
+fn a_written_file_moves_the_revision_at_once_and_its_echo_sends_nothing() {
+    let dir = folder(3);
+    let folders = HeldFolders::default();
+    let inbox = start(&folders, "main", dir.path(), 6);
+    until(&inbox, is_ready);
+    let root = dir.path().canonicalize().unwrap();
+    fs::write(
+        dir.path().join("domains/d1.md"),
+        "---\nuid: 00000000-0000-4000-8000-000000000001\nkind: domain\ntitle: Saved\n---\n",
+    )
+    .unwrap();
+    let paths = vec!["domains/d1.md".to_string()];
+    tauri::async_runtime::block_on(folders.note_written(&root, &paths));
+    let changed = inbox
+        .try_recv()
+        .expect("the revision was sent before the save returned");
+    assert!(is_changed(&changed.event), "{changed:?}");
+    assert_eq!((changed.open_id, changed.revision), (6, 2));
+
+    folders.tell(
+        &root,
+        &PathBatch {
+            paths,
+            rescan: false,
+        },
+    );
+    assert!(is_silent(&inbox), "the watcher's echo changed nothing");
+    assert_eq!(
+        graph_held(&folders, "main", identity(6, 2)).map(|_| ()),
+        Ok(()),
+        "the echo made no revision"
+    );
+}
+
+#[test]
+fn a_write_under_a_folder_no_window_holds_returns_at_once() {
+    let dir = folder(1);
+    let folders = HeldFolders::default();
+    tauri::async_runtime::block_on(folders.note_written(
+        &dir.path().canonicalize().unwrap(),
+        &["domains/d0.md".into()],
+    ));
+}
+
+/// The bundled example is sent as bytes and held as a folder on disk is: its rows, `ready`, and the
+/// names its searches read; its private folder goes when the window lets it go.
+#[test]
+fn a_folder_sent_as_bytes_opens_as_one_on_disk_and_is_removed_with_its_open() {
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD;
+    use open_folder::{SentFile, SentFolder};
+
+    let files: Vec<SentFile> = (0..3)
+        .map(|note| SentFile {
+            relative_path: format!("domains/d{note}.md"),
+            mtime_ms: 1_765_000_000_000,
+            bytes: Some(STANDARD.encode(format!(
+                "---\nuid: 00000000-0000-4000-8000-{note:012}\nkind: domain\ntitle: Sent {note}\n---\n"
+            ))),
+        })
+        .collect();
+    let sent = SentFolder::new(&files).unwrap();
+    let private = sent.root().path().to_path_buf();
+    let folders = HeldFolders::default();
+    let (sender, inbox) = channel();
+    let identity = folders.start_sent(
+        "main",
+        sent,
+        8,
+        Arc::new(Cancellation::default()),
+        Box::new(move |message: FolderMessage| {
+            let _ = sender.send(message);
+        }),
+    );
+    assert_eq!((identity.open_id, identity.revision), (8, 1));
+    let opened = until(&inbox, is_ready);
+    assert!(
+        opened
+            .iter()
+            .any(|message| matches!(message.event, FolderEvent::Rows(_)))
+    );
+    assert!(graph_held(&folders, "main", identity).is_ok());
+    assert!(private.exists());
+
+    folders.forget_window("main");
+    let gone = (0..100).any(|_| {
+        std::thread::sleep(Duration::from_millis(20));
+        !private.exists()
+    });
+    assert!(gone, "the private folder outlived its open");
+
+    let refused = SentFolder::new(&[SentFile {
+        relative_path: "../outside.md".into(),
+        mtime_ms: 0,
+        bytes: Some(String::new()),
+    }]);
+    assert!(refused.is_err());
+}
+
+/// Opens `dir` keeping rows, waits for ready and answers with every row the folder holds.
+fn notes_kept(dir: &Path, open_id: u32) -> Vec<open_folder::DocumentRow> {
+    let folders = HeldFolders::default();
+    let (sender, inbox) = channel();
+    folders.start_keeping_rows(
+        "main",
+        root_of(dir),
+        open_id,
+        Arc::new(Cancellation::default()),
+        Box::new(move |message: FolderMessage| {
+            let _ = sender.send(message);
+        }),
+    );
+    until(&inbox, is_ready);
+    tauri::async_runtime::block_on(folders.ask("main", identity(open_id, 1), |folder| {
+        Ok(folder.notes().iter().map(|row| (**row).clone()).collect())
+    }))
+    .unwrap()
+}
+
+#[test]
+fn a_reopen_takes_the_rows_the_index_kept_and_holds_what_a_read_holds() {
+    let dir = crate::test_folder::TestFolder::indexed("kept-rows");
+    let written = folder(4);
+    fs::rename(written.path().join("domains"), dir.join("domains")).unwrap();
+    for note in 0..4 {
+        fs::File::options()
+            .write(true)
+            .open(dir.join(format!("domains/d{note}.md")))
+            .and_then(|file| {
+                file.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(1_750_000_000))
+            })
+            .unwrap();
+    }
+    let paths: Vec<String> = (0..4).map(|note| format!("domains/d{note}.md")).collect();
+    let hits = || {
+        vault_index::rows::lookup(&dir, open_folder::ROWS_NAMESPACE, &paths)
+            .unwrap()
+            .0
+            .iter()
+            .filter(|found| matches!(found, vault_index::rows::Found::Hit(_)))
+            .count()
+    };
+    assert_eq!(hits(), 0);
+    let read = notes_kept(&dir, 1);
+    assert_eq!(hits(), 4, "the open kept every note's row");
+    assert_eq!(notes_kept(&dir, 2), read);
+}

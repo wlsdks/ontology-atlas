@@ -10,10 +10,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use confined_files::VaultRoot;
 use name_match::wire::PreparedSnapshot;
-use open_folder::{Cancellation, FolderMessage, OpenFolder, PathBatch, Receiver};
+use open_folder::{
+    Cancellation, FolderMessage, KeptValue, Looked, OpenFolder, PathBatch, ROWS_NAMESPACE,
+    Receiver, RowStore, SentFile, SentFolder,
+};
 use tauri::Manager;
 use tauri::ipc::Channel;
 use tokio::sync::oneshot;
+use vault_index::rows::{Found, NewRow};
 
 use super::changes::join;
 use super::pool::{Pool, run_on};
@@ -27,7 +31,8 @@ type Question = Box<dyn FnOnce(&mut OpenFolder) + Send>;
 
 enum Job {
     Open,
-    Apply(PathBatch),
+    /// The paths to read again, and who waits until they are applied (a write of the app's own).
+    Apply(PathBatch, Vec<oneshot::Sender<()>>),
     Resync,
     #[cfg_attr(
         not(test),
@@ -48,21 +53,28 @@ struct Told {
 impl Told {
     /// A panic leaves rows half moved, so it ends the open the way an unreadable folder does. A
     /// question guards itself: it moves no row.
-    fn run(&mut self, job: Job, cancellation: &Cancellation) {
+    fn run(&mut self, mut job: Job, cancellation: &Cancellation) {
         let Self { folder, receiver } = self;
         if let Job::Ask(question) = job {
             question(folder);
             return;
         }
+        let waiting = match &mut job {
+            Job::Apply(_, waiting) => std::mem::take(waiting),
+            _ => Vec::new(),
+        };
         let ran = catch_unwind(AssertUnwindSafe(|| match job {
             Job::Open => folder.open(cancellation, &mut **receiver),
-            Job::Apply(batch) => folder.apply(&batch, cancellation, &mut **receiver),
+            Job::Apply(batch, _) => folder.apply(&batch, cancellation, &mut **receiver),
             Job::Resync => folder.resync(cancellation, &mut **receiver),
             Job::Ask(_) => {}
         }));
         if ran.is_err() {
             log::error!("an open folder stopped unexpectedly");
             folder.give_up(&mut **receiver);
+        }
+        for done in waiting {
+            let _ = done.send(());
         }
     }
 }
@@ -77,6 +89,8 @@ struct Waiting {
 struct Session {
     open_id: u32,
     root: PathBuf,
+    /// The private folder of a folder sent as bytes, removed when the open ends.
+    _sent: Option<SentFolder>,
     cancellation: Arc<Cancellation>,
     waiting: Mutex<Waiting>,
 }
@@ -87,7 +101,10 @@ impl Session {
         let told = {
             let mut waiting = locked(&self.waiting);
             match (waiting.jobs.back_mut(), job) {
-                (Some(Job::Apply(batch)), Job::Apply(next)) => join(batch, next),
+                (Some(Job::Apply(batch, waiting)), Job::Apply(next, more)) => {
+                    join(batch, next);
+                    waiting.extend(more);
+                }
                 (_, job) => waiting.jobs.push_back(job),
             }
             waiting.idle.take()
@@ -145,16 +162,58 @@ impl HeldFolders {
         cancellation: Arc<Cancellation>,
         receiver: Box<dyn Receiver>,
     ) -> OpenVaultIdentity {
+        let folder = OpenFolder::new(root, open_id);
+        self.hold(window, folder, None, cancellation, receiver)
+    }
+
+    /// As [`Self::start`], keeping the folder's rows in the app's derived index (`rows.sqlite`)
+    /// so the next open reads only the notes that changed.
+    pub(super) fn start_keeping_rows(
+        &self,
+        window: &str,
+        root: VaultRoot,
+        open_id: u32,
+        cancellation: Arc<Cancellation>,
+        receiver: Box<dyn Receiver>,
+    ) -> OpenVaultIdentity {
+        let store = Arc::new(IndexRows {
+            root: root.path().to_path_buf(),
+        });
+        let folder = OpenFolder::new(root, open_id).with_row_store(store);
+        self.hold(window, folder, None, cancellation, receiver)
+    }
+
+    /// Holds a folder sent as bytes, as [`Self::start`] holds one on disk. No watcher follows it:
+    /// nobody else writes its private folder.
+    pub(super) fn start_sent(
+        &self,
+        window: &str,
+        sent: SentFolder,
+        open_id: u32,
+        cancellation: Arc<Cancellation>,
+        receiver: Box<dyn Receiver>,
+    ) -> OpenVaultIdentity {
+        let folder = OpenFolder::new(sent.root().clone(), open_id);
+        self.hold(window, folder, Some(sent), cancellation, receiver)
+    }
+
+    fn hold(
+        &self,
+        window: &str,
+        folder: OpenFolder,
+        sent: Option<SentFolder>,
+        cancellation: Arc<Cancellation>,
+        receiver: Box<dyn Receiver>,
+    ) -> OpenVaultIdentity {
+        let open_id = folder.open_id();
         let session = Arc::new(Session {
             open_id,
-            root: root.path().to_path_buf(),
+            root: folder.root_path().to_path_buf(),
+            _sent: sent,
             cancellation,
             waiting: Mutex::new(Waiting {
                 jobs: VecDeque::new(),
-                idle: Some(Told {
-                    folder: OpenFolder::new(root, open_id),
-                    receiver,
-                }),
+                idle: Some(Told { folder, receiver }),
             }),
         });
         let replaced = locked(&self.by_window).insert(window.to_string(), Arc::clone(&session));
@@ -218,14 +277,46 @@ impl HeldFolders {
 
     /// Hands `changed` to every window that holds `root`.
     pub(super) fn tell(&self, root: &Path, changed: &PathBatch) {
-        let sessions: Vec<Arc<Session>> = locked(&self.by_window)
+        for session in self.holding(root) {
+            session.ask(Job::Apply(changed.clone(), Vec::new()));
+        }
+    }
+
+    /// Reads again the files the app itself just wrote under the canonical folder `root`
+    /// (vault-relative, `/`-separated), in every window that holds it, and returns once each has
+    /// sent the revision they make; a save then waits on no watcher. The watcher's later batch for
+    /// the same bytes finds every row as held and sends nothing. A window whose open ends first
+    /// stops the wait for it.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the editor's `vault_edit_*` commands call it after a write"
+        )
+    )]
+    pub(crate) async fn note_written(&self, root: &Path, paths: &[String]) {
+        let mut answers = Vec::new();
+        for session in self.holding(root) {
+            let (done, answer) = oneshot::channel();
+            let batch = PathBatch {
+                paths: paths.to_vec(),
+                rescan: false,
+            };
+            session.ask(Job::Apply(batch, vec![done]));
+            answers.push(answer);
+        }
+        for answer in answers {
+            // A dropped sender is an open let go: nothing is left to wait for.
+            let _ = answer.await;
+        }
+    }
+
+    fn holding(&self, root: &Path) -> Vec<Arc<Session>> {
+        locked(&self.by_window)
             .values()
             .filter(|session| session.root == root)
             .cloned()
-            .collect();
-        for session in sessions {
-            session.ask(Job::Apply(changed.clone()));
-        }
+            .collect()
     }
 
     /// Runs `then` only while `open_id` is what `window` has open, which it stays until `then`
@@ -327,34 +418,105 @@ fn granted_root(root_path: &str) -> Result<VaultRoot, OpenVaultError> {
     VaultRoot::open(&root).map_err(|_| OpenVaultError::ReadFailed)
 }
 
-/// Opens a granted folder in this window: answers with the open's identity at once and sends the
-/// folder over `messages`, which may carry the first of them before the answer arrives. The
-/// window's folder before it is let go. The folder is watched before it is read, so a file saved
-/// during the read comes as the first batch after it.
+/// Opens a folder in this window: a granted folder on disk named by `root_path`, or one sent as
+/// `files` (the bundled example), read the same way from a private folder. Answers with the open's
+/// identity at once and sends the folder over `messages`, which may carry the first of them before
+/// the answer arrives. The window's folder before it is let go. A folder on disk is watched before
+/// it is read, so a file saved during the read comes as the first batch after it. Exactly one of
+/// `root_path` and `files` is given; otherwise, or for a sent path that leaves the folder, the open
+/// is refused as `read-failed`. With `keep_rows` (the page's switch for the derived index) a folder
+/// on disk keeps its rows in `rows.sqlite`, so a reopen reads only the notes that changed.
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a command's arguments are the fields the page names"
+)]
 pub(crate) async fn open_vault_start(
     webview: tauri::Webview,
     folders: tauri::State<'_, HeldFolders>,
     opens: tauri::State<'_, OpenVaults>,
     watcher: tauri::State<'_, VaultWatcherState>,
-    root_path: String,
+    root_path: Option<String>,
+    files: Option<Vec<SentFile>>,
+    keep_rows: Option<bool>,
     messages: Channel<FolderMessage>,
 ) -> Result<OpenVaultIdentity, String> {
-    let root = run_on(Pool::Read, move || granted_root(&root_path)).await?;
-    if watch_folder(webview.app_handle(), &watcher, root.path()).is_err() {
-        // The folder still opens; it follows no saved file until the watcher starts.
-        log::warn!("the open folder is not watched");
-    }
+    let opened = match (root_path, files) {
+        (Some(root_path), None) => {
+            let root = run_on(Pool::Read, move || granted_root(&root_path)).await?;
+            if watch_folder(webview.app_handle(), &watcher, root.path()).is_err() {
+                // The folder still opens; it follows no saved file until the watcher starts.
+                log::warn!("the open folder is not watched");
+            }
+            Opened::Disk(root)
+        }
+        (None, Some(files)) => Opened::Sent(
+            run_on(Pool::Read, move || {
+                SentFolder::new(&files).map_err(|_| OpenVaultError::ReadFailed)
+            })
+            .await?,
+        ),
+        _ => return Err(OpenVaultError::ReadFailed.into()),
+    };
     let open_id = opens.next_open_id();
     let cancellation = Arc::new(Cancellation::default());
-    let page = Page {
+    let page = Box::new(Page {
         app: webview.app_handle().clone(),
         window: webview.label().to_string(),
         open_id,
         channel: messages,
         cancellation: Arc::clone(&cancellation),
-    };
-    Ok(folders.start(webview.label(), root, open_id, cancellation, Box::new(page)))
+    });
+    let window = webview.label();
+    Ok(match opened {
+        Opened::Disk(root) if keep_rows == Some(true) => {
+            folders.start_keeping_rows(window, root, open_id, cancellation, page)
+        }
+        Opened::Disk(root) => folders.start(window, root, open_id, cancellation, page),
+        Opened::Sent(sent) => folders.start_sent(window, sent, open_id, cancellation, page),
+    })
+}
+
+enum Opened {
+    Disk(VaultRoot),
+    Sent(SentFolder),
+}
+
+/// The folder's rows in the app's derived index, under the open-folder producer's namespace. The
+/// store hands a row back only while its file is the version the row was made from, and keeps
+/// nothing after a Delete or a switch-off it learns of.
+struct IndexRows {
+    root: PathBuf,
+}
+
+impl RowStore for IndexRows {
+    fn look_up(&self, paths: &[String]) -> Vec<Looked> {
+        match vault_index::rows::lookup(&self.root, ROWS_NAMESPACE, paths) {
+            Ok((found, _)) => found
+                .into_iter()
+                .map(|found| match found {
+                    Found::Hit(value) => Looked::Hit(value),
+                    Found::Miss(token) => Looked::Miss(token),
+                })
+                .collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    fn keep(&self, values: Vec<KeptValue>, retain: Option<Vec<String>>) {
+        let rows: Vec<NewRow> = values
+            .into_iter()
+            .map(|value| NewRow {
+                path: value.path,
+                token: value.token,
+                last_modified_ms: value.last_modified_ms,
+                value: value.value,
+            })
+            .collect();
+        if vault_index::rows::put(&self.root, ROWS_NAMESPACE, &rows, retain.as_deref()).is_err() {
+            log::warn!("the open folder's rows were not kept; the next open reads every note");
+        }
+    }
 }
 
 /// Sends the open folder again under a new revision: the page saw a gap in the revisions, or the
