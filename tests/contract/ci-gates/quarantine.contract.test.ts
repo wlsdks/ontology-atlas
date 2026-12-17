@@ -23,7 +23,7 @@ import {
 const ROOT = process.cwd();
 const registry = JSON.parse(readFileSync(join(ROOT, QUARANTINE_REGISTRY), 'utf8'));
 
-const REAL_SPEC = 'tests/e2e/library/library-check-background.spec.ts';
+const REAL_SPEC = 'tests/e2e/library/library-turn-background.spec.ts';
 const entry = (overrides: Record<string, string> = {}) => ({
   file: REAL_SPEC,
   owner: 'octocat',
@@ -93,7 +93,7 @@ describe('the quarantine commands', () => {
     const planted = { entries: [entry()] };
     const late = quiet();
     expect(runQuarantine(['check-expiry', '--today=2026-12-07'], { registry: planted, log: late.log, env: {} })).toBe(1);
-    expect(late.lines.join('\n')).toMatch(/expired: tests\/e2e\/library\/library-check-background\.spec\.ts \(owner octocat\)/);
+    expect(late.lines.join('\n')).toMatch(/expired: tests\/e2e\/library\/library-turn-background\.spec\.ts \(owner octocat\)/);
     expect(runQuarantine(['check-expiry', '--today=2026-12-06'], { registry: planted, log: quiet().log, env: {} })).toBe(0);
     expect(runQuarantine(['check-expiry', '--today=2099-01-01'], { registry: { entries: [] }, log: quiet().log, env: {} })).toBe(0);
   });

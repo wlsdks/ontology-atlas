@@ -256,10 +256,6 @@
       "seconds": 26.049,
       "tests": 7
     },
-    "library/checks/library-check-computed.spec.ts": {
-      "seconds": 9.86,
-      "tests": 3
-    },
     "library/compile/library-incremental-compile.spec.ts": {
       "seconds": 2.904,
       "tests": 1
@@ -291,10 +287,6 @@
     "library/first-run-drop.spec.ts": {
       "seconds": 39.47,
       "tests": 5
-    },
-    "library/library-check-background.spec.ts": {
-      "seconds": 23.093,
-      "tests": 6
     },
     "library/library-day-one.spec.ts": {
       "seconds": 10.767,

@@ -20,6 +20,7 @@ import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { LibraryFolderMirror, LibraryRoundsProvider } from '@/views/library';
 import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
 import { useRouterState } from '@tanstack/react-router';
+import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
 import { WorkRunSeat } from '@/features/work-run/ui/WorkRunSeat';
 import enMessages from '../../messages/en.json';
 import { renderScreenInRouter } from './app-router';
@@ -155,6 +156,8 @@ export async function openLibrary({ address = '/en/library/', storage = {}, firs
   opened += 1;
   const bridge = createLibraryBridge({ root: `${LIBRARY_VAULT_ROOT} ${opened}`, ...options });
   current = bridge;
+  // A fresh launch asks this computer's agents again; the app reuses a login check for a minute.
+  await detectAcpRuntimes({ probeLogin: true, force: true });
   if (vectorChoice) localStorage.setItem(VECTOR_CHOICE_KEY, JSON.stringify({ [bridge.root]: vectorChoice }));
   const initial = { ...ACTIONS, ...pageWrites(bridge), ...(await readFolder(bridge)) } as FixedVault;
   const visit = async (to = address) => {
