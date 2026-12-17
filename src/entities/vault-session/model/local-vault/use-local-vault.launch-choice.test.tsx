@@ -34,13 +34,6 @@ const store = vi.hoisted(() => ({
   verifyHandlePermission: vi.fn<() => Promise<PermissionState>>(async () => 'granted'),
 }));
 
-const docsVault = vi.hoisted(() => ({
-  buildLocalManifestWithEntries: vi.fn(),
-  rebuildLocalManifestIncremental: vi.fn(),
-  computeLocalVaultFingerprint: vi.fn(async () => 'fp'),
-  computeLocalVaultFingerprintWithStamps: vi.fn(async () => ({ fingerprint: 'changed', nativeStamps: null })),
-}));
-
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauri);
@@ -49,10 +42,14 @@ vi.mock('@/entities/local-fs-handle', () => ({
   CURRENT_LOCAL_FS_HANDLE_ID: 'current',
   ...store,
 }));
-vi.mock('@/entities/docs-vault', () => docsVault);
+vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
+vi.mock('@/entities/vault-session/model/held-folder/folder-stamps', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedFolderStampsModule(importOriginal));
 const forgetVaultIndex = vi.hoisted(() => vi.fn(async (_rootPath: string) => {}));
 vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({ forgetVaultIndex }));
 
+import { heldOpens, type FakeFolderRead } from '@/tests/helpers/fake-held-open';
 import { useLocalVaultInternal } from './use-local-vault';
 
 function record(name: string, docs = 0, concepts = 0): LocalFsHandleRecord {
@@ -74,26 +71,19 @@ function record(name: string, docs = 0, concepts = 0): LocalFsHandleRecord {
   };
 }
 
-function successfulBuild(slug = 'project') {
+function successfulBuild(slug = 'project'): FakeFolderRead {
   return {
-    build: {
-      manifest: {
-        version: '1',
-        generatedAt: '',
-        docs: [
-          { slug, path: `${slug}.md`, frontmatter: { kind: 'project' } },
-          { slug: 'wiki/notes', path: 'wiki/notes.md', frontmatter: {} },
-        ],
-        backlinkSources: {},
-        tags: {},
-        tree: { name: 'root', path: '', type: 'dir' as const },
-      },
-      fileHandles: new Map(),
-      imageHandles: new Map(),
-      sourceHandles: new Map(),
-      fingerprint: 'fp',
-    },
-    entries: [],
+    manifest: {
+      version: '1',
+      generatedAt: '',
+      docs: [
+        { slug, path: `${slug}.md`, frontmatter: { kind: 'project' } },
+        { slug: 'wiki/notes', path: 'wiki/notes.md', frontmatter: {} },
+      ],
+      backlinkSources: {},
+      tags: {},
+      tree: { name: 'root', path: '', type: 'dir' as const },
+    } as never,
   };
 }
 
@@ -102,8 +92,7 @@ beforeEach(() => {
   tauri.listTauriDirectoryNames.mockResolvedValue([]);
   store.getLocalFsHandle.mockResolvedValue(undefined);
   store.listRecentLocalFsHandles.mockResolvedValue([]);
-  docsVault.buildLocalManifestWithEntries.mockResolvedValue(successfulBuild());
-  docsVault.rebuildLocalManifestIncremental.mockResolvedValue(successfulBuild());
+  heldOpens.read.mockResolvedValue(successfulBuild());
 });
 
 function deferred<T>() {
@@ -121,7 +110,7 @@ describe('obsolete vault reads', () => {
     const b = record('B');
     const started = deferred<void>();
     const delayed = deferred<ReturnType<typeof successfulBuild>>();
-    docsVault.buildLocalManifestWithEntries.mockImplementationOnce(() => {
+    heldOpens.read.mockImplementationOnce(() => {
       started.resolve();
       return delayed.promise;
     });
@@ -148,7 +137,7 @@ describe('obsolete vault reads', () => {
   it('does not publish counts or report an open after unmount', async () => {
     const started = deferred<void>();
     const delayed = deferred<ReturnType<typeof successfulBuild>>();
-    docsVault.buildLocalManifestWithEntries.mockImplementationOnce(() => {
+    heldOpens.read.mockImplementationOnce(() => {
       started.resolve();
       return delayed.promise;
     });
@@ -176,25 +165,26 @@ describe('obsolete vault reads', () => {
     await act(async () => { delayed.resolve(exists); expect((await pending).opened).toBe(false); });
     expect(hook.result.current.handle).toBe(b.handle);
     expect(hook.result.current.status).toBe('loaded');
-    expect(docsVault.buildLocalManifestWithEntries.mock.calls.map(([handle]) => handle)).toEqual([b.handle]);
+    expect(heldOpens.read.mock.calls.map(([handle]) => handle)).toEqual([b.handle]);
     hook.unmount();
   });
 
-  it.each(['refresh', 'syncWithDisk'] as const)('ignores an obsolete fingerprint from %s before it reloads the previous folder', async (method) => {
+  it.each(['refresh', 'syncWithDisk'] as const)('ignores an obsolete stamp check from %s before it reopens the previous folder', async (method) => {
     const a = record('A');
     const b = record('B');
     const hook = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
     await act(async () => { await hook.result.current.openRecent(a); });
     const started = deferred<void>();
-    const delayed = deferred<{ fingerprint: string; nativeStamps: null }>();
-    docsVault.computeLocalVaultFingerprintWithStamps.mockImplementationOnce(() => { started.resolve(); return delayed.promise; });
+    await act(async () => { await hook.result.current[method](); });
+    const delayed = deferred<string>();
+    heldOpens.digest.mockImplementationOnce(() => { started.resolve(); return delayed.promise; });
     let pending!: Promise<void | boolean>;
     await act(async () => { pending = hook.result.current[method](); await started.promise; });
     await act(async () => { await hook.result.current.openRecent(b); });
-    await act(async () => { delayed.resolve({ fingerprint: 'changed', nativeStamps: null }); await pending; });
+    await act(async () => { delayed.resolve('changed'); await pending; });
     expect(hook.result.current.handle).toBe(b.handle);
-    expect(docsVault.buildLocalManifestWithEntries).toHaveBeenCalledTimes(2);
+    expect(heldOpens.opens.map((open) => open.root)).toEqual([a.handle, b.handle]);
     hook.unmount();
   });
 
@@ -207,37 +197,19 @@ describe('obsolete vault reads', () => {
     await act(async () => { delayed.resolve(record('A')); });
     await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
     expect(hook.result.current.handle).toBe(b.handle);
-    expect(docsVault.buildLocalManifestWithEntries).toHaveBeenCalledTimes(1);
+    expect(heldOpens.read).toHaveBeenCalledTimes(1);
     hook.unmount();
   });
 
-  it('keeps the newer same-folder rebuild after an older rebuild completes', async () => {
-    const hook = renderHook(() => useLocalVaultInternal());
-    await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
-    await act(async () => { await hook.result.current.openRecent(record('A')); });
-    const started = deferred<void>();
-    const delayed = deferred<ReturnType<typeof successfulBuild>>();
-    docsVault.rebuildLocalManifestIncremental
-      .mockImplementationOnce(() => { started.resolve(); return delayed.promise; })
-      .mockResolvedValueOnce(successfulBuild('newer'));
-    let pending!: Promise<void>;
-    await act(async () => { pending = hook.result.current.refresh(); await started.promise; });
-    await act(async () => { await hook.result.current.refresh(); });
-    expect(hook.result.current.manifest?.docs[0]?.slug).toBe('newer');
-    await act(async () => { delayed.resolve(successfulBuild('older')); await pending; });
-    expect(hook.result.current.manifest?.docs[0]?.slug).toBe('newer');
-    hook.unmount();
-  });
-
-  it('rebuilds a reopened folder without retaining its closed-session entries', async () => {
+  it('opens a folder closed and chosen again from nothing', async () => {
     const a = record('A');
     const hook = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
     await act(async () => { await hook.result.current.openRecent(a); });
     await act(async () => { await hook.result.current.close(); });
     await act(async () => { await hook.result.current.openRecent(a); });
-    expect(docsVault.buildLocalManifestWithEntries).toHaveBeenCalledTimes(2);
-    expect(docsVault.rebuildLocalManifestIncremental).not.toHaveBeenCalled();
+    expect(heldOpens.opens).toHaveLength(2);
+    expect(heldOpens.opens[0]!.closed).toBe(true);
     hook.unmount();
   });
 
@@ -255,7 +227,7 @@ describe('obsolete vault reads', () => {
     await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
     await act(async () => { picking.resolve(b.handle); expect((await pending).opened).toBe(true); });
     expect(hook.result.current.handle).toBe(b.handle);
-    expect(docsVault.buildLocalManifestWithEntries).toHaveBeenCalledTimes(1);
+    expect(heldOpens.read).toHaveBeenCalledTimes(1);
     hook.unmount();
   });
 
@@ -289,23 +261,23 @@ describe('obsolete vault reads', () => {
     hook.unmount();
   });
 
-  it('retries a failed rebuild even when the disk fingerprint matches the last success', async () => {
+  it('opens the folder again on a refresh after Rust reported it could not read it', async () => {
     const hook = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
     await act(async () => { await hook.result.current.openRecent(record('A')); });
-    docsVault.rebuildLocalManifestIncremental.mockRejectedValueOnce(new Error('Fixture incremental failure'));
-    docsVault.buildLocalManifestWithEntries.mockRejectedValueOnce(new Error('Fixture rebuild failure'));
-    await act(async () => { await hook.result.current.refresh(); });
+    act(() => heldOpens.opens[0]!.fail('read-failed'));
     expect(hook.result.current.status).toBe('error');
-    docsVault.computeLocalVaultFingerprintWithStamps.mockResolvedValueOnce({ fingerprint: 'fp', nativeStamps: null });
     await act(async () => { await hook.result.current.refresh(); });
     expect(hook.result.current.status).toBe('loaded');
+    expect(heldOpens.opens).toHaveLength(2);
     hook.unmount();
   });
+
 });
 
 afterEach(() => {
   vi.clearAllMocks();
+  heldOpens.reset();
 });
 
 describe('taking a folder off the list', () => {
@@ -331,7 +303,7 @@ describe('useLocalVaultInternal launch path', () => {
 
     await waitFor(() => expect(hook.result.current.status).toBe('loaded'));
     expect(hook.result.current.awaitingVaultChoice).toBe(false);
-    expect(docsVault.buildLocalManifestWithEntries).toHaveBeenCalledTimes(1);
+    expect(heldOpens.read).toHaveBeenCalledTimes(1);
   });
 
   it('stops at the chooser when two folders are known, and reads neither', async () => {
@@ -351,7 +323,7 @@ describe('useLocalVaultInternal launch path', () => {
     // Not one folder was walked. Loading the last one "just in case" would spend a full
     // vault read on a folder the person may not have picked, and would then have to be
     // thrown away.
-    expect(docsVault.buildLocalManifestWithEntries).not.toHaveBeenCalled();
+    expect(heldOpens.read).not.toHaveBeenCalled();
   });
 
   it('reopens the last folder with two known when the launch setting says so', async () => {
@@ -377,7 +349,7 @@ describe('useLocalVaultInternal launch path', () => {
 
     await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
     expect(hook.result.current.awaitingVaultChoice).toBe(true);
-    expect(docsVault.buildLocalManifestWithEntries).not.toHaveBeenCalled();
+    expect(heldOpens.read).not.toHaveBeenCalled();
     window.localStorage.removeItem('ontology-atlas:launch-folder:v1');
   });
 

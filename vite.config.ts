@@ -6,7 +6,6 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 import packageJson from './package.json' with { type: 'json' };
-import { rowProducerHash } from './scripts/lib/row-producer.mjs';
 import { APP_FOLDER as DEFAULT_APP_FOLDER, SITE_FOLDER as DEFAULT_SITE_FOLDER } from './scripts/lib/web/built-folders.mjs';
 import { atlasAppFolder } from './scripts/vite/atlas-app-folder.ts';
 import { atlasIndexHtml } from './scripts/vite/atlas-index-html.ts';
@@ -61,8 +60,6 @@ export default defineConfig(({ command, mode }) => ({
   envPrefix: 'ATLAS_PUBLIC_',
   define: {
     'import.meta.env.ATLAS_PUBLIC_RELEASE_VERSION': JSON.stringify(packageJson.version),
-    // The dev server reloads source without a restart, so it names no producer and keeps no cached rows.
-    ...(command === 'build' ? { 'import.meta.env.ATLAS_PUBLIC_ROW_PRODUCER': JSON.stringify(rowProducerHash()) } : {}),
   },
   build: {
     outDir: mode === 'site' ? SITE_FOLDER : APP_FOLDER,

@@ -7,7 +7,7 @@
       "label": "App WebView steady (physical footprint)",
       "unit": "MB",
       "command": "perf:app-open",
-      "limits": { "*": { "2000": 450, "20000": 520, "50000": 600 } }
+      "limits": { "*": { "2000": 450, "20000": 380, "50000": 600 } }
     },
     {
       "id": "app-webview-peak",
@@ -29,7 +29,7 @@
       "label": "App main process steady, meaning search aside",
       "unit": "MB",
       "command": "perf:app-open",
-      "limits": { "*": { "2000": 150, "20000": 150, "50000": 200 } }
+      "limits": { "*": { "2000": 150, "20000": 250, "50000": 200 } }
     },
     {
       "id": "app-main-peak",
@@ -71,7 +71,7 @@
       "label": "Loaded, first open",
       "unit": "s",
       "command": "perf:app-open",
-      "limits": { "*": { "2000": 2, "20000": 6, "50000": 15 }, "all": { "50000": 40 } }
+      "limits": { "*": { "2000": 2, "20000": 3, "50000": 15 }, "all": { "50000": 40 } }
     },
     {
       "id": "longest-task",

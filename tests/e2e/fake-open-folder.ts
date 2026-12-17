@@ -12,10 +12,10 @@ import type { FolderMessage } from "../../src/shared/lib/open-vault/open-vault-p
  */
 export const OPEN_FOLDER_COMMANDS = ["open_vault_start", "open_vault_resync"] as const;
 
-/** A file of the faked folder: its time and bytes, or `null` once it is deleted. */
+/** A file of the faked folder: its time and its text or bytes, or `null` once it is deleted. */
 export interface FakeFolderFile {
   mtimeMs: number;
-  content: string | null;
+  content: string | number[] | null;
 }
 
 export interface FakeOpenFolder {
@@ -51,8 +51,8 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
   /** Every call of one open runs in turn, as the app's read pool runs them. */
   let queue: Promise<unknown> = Promise.resolve();
 
-  const base64Of = (text: string) => {
-    const bytes = new TextEncoder().encode(text);
+  const base64Of = (content: string | number[]) => {
+    const bytes = typeof content === "string" ? new TextEncoder().encode(content) : Uint8Array.from(content);
     let binary = "";
     for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
     return btoa(binary);

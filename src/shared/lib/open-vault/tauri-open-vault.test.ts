@@ -11,19 +11,25 @@ const tauriApiMock = vi.hoisted(() => ({
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: tauriApiMock.invoke,
   isTauri: () => tauriApiMock.runtimeAvailable,
+  Channel: class {
+    onmessage: (message: unknown) => void;
+    constructor(onmessage: (message: unknown) => void) {
+      this.onmessage = onmessage;
+    }
+  },
 }));
 
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 
 import { decodeFlatLayoutReply } from './flat-layout-wire';
-import { SNAPSHOT_BYTES_MAX, type GraphSnapshot } from './open-vault-protocol';
 import {
   filterOpenVaultNames,
   findSimilarOpenVaultTitle,
   isKeptAt,
   rankOpenVaultProjects,
   requestOpenVaultLayout,
-  sendOpenVaultSnapshot,
+  resyncOpenVault,
+  startOpenVault,
 } from './tauri-open-vault';
 
 const installInvoke = (handler: Parameters<typeof installInvokeCalls>[1]) => installInvokeCalls(tauriApiMock, handler);
@@ -122,28 +128,27 @@ describe('outside the app', () => {
   });
 });
 
-describe('sendOpenVaultSnapshot', () => {
-  it('refuses a snapshot past the size Rust reads, without sending it', async () => {
-    const calls = installInvoke(() => ({ openId: 1, revision: 1 }));
-    const oversized: GraphSnapshot = {
-      nodeIds: ['a'],
-      nodeKinds: ['domain'],
-      nodeNames: [[]],
-      nodeSummaries: ['a'.repeat(SNAPSHOT_BYTES_MAX)],
-      nodeProjects: [[]],
-      projectIds: [],
-      documentKinds: [],
-      documentSlugs: [],
-      documentPaths: [],
-      documentNames: [],
-      documentSummaries: [],
-      documentTags: [],
-      projects: [],
-    };
+describe('startOpenVault', () => {
+  it('names the folder and hands Rust the channel its messages arrive on', async () => {
+    const calls = installInvoke(() => ({ openId: 3, revision: 1 }));
+    const received: unknown[] = [];
 
-    const refusal = await sendOpenVaultSnapshot(0, oversized).catch((error: unknown) => error);
+    const identity = await startOpenVault('/vault', (message) => received.push(message));
+    const { messages } = calls[0]!.args as { messages: { onmessage: (message: unknown) => void } };
+    messages.onmessage({ type: 'ready' });
 
-    expect(failureCodeOf(refusal)).toBe('snapshot-malformed');
-    expect(calls).toEqual([]);
+    expect(identity).toEqual({ openId: 3, revision: 1 });
+    expect(calls[0]).toMatchObject({ command: 'open_vault_start', args: { rootPath: '/vault' } });
+    expect(received).toEqual([{ type: 'ready' }]);
+  });
+
+  it('refuses outside the app and asks nothing', async () => {
+    const refusals = await Promise.all([
+      startOpenVault('/vault', () => undefined).catch((error: unknown) => error),
+      resyncOpenVault(1).catch((error: unknown) => error),
+    ]);
+
+    expect(refusals.map(failureCodeOf)).toEqual(['no-runtime', 'no-runtime']);
+    expect(tauriApiMock.invoke).not.toHaveBeenCalled();
   });
 });

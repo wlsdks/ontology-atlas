@@ -2,7 +2,7 @@ import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import type { AgentActivityEntry } from '@/shared/lib/agent-activity/agent-activity-log';
 import { ABSENT_MAP_ANALYSIS_RECORD, type MapAnalysisRecordState } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
-import type { VaultManifest, VaultStampIndex } from '@/entities/docs-vault';
+import type { VaultManifest } from '@/entities/docs-vault';
 import { emptyAgentActivityStatus, type AgentActivityStatus } from '../agent-activity-status';
 import type { AgentConfigStatus } from './vault-sidecars';
 import type { VaultOpenOptions, VaultOpenResult } from './vault-starter';
@@ -104,6 +104,5 @@ export interface VaultSessionCore {
   load: (
     handle: FileSystemDirectoryHandle,
     options?: VaultOpenOptions,
-    nativeStamps?: VaultStampIndex | null,
   ) => Promise<Omit<VaultOpenResult, 'opened'> | null>;
 }

@@ -32,13 +32,6 @@ const store = vi.hoisted(() => ({
   recordLocalFsHandleContents: vi.fn(async () => {}),
 }));
 
-const docsVault = vi.hoisted(() => ({
-  applyVaultChanges: vi.fn(),
-  buildLocalManifestWithEntries: vi.fn(),
-  rebuildLocalManifestIncremental: vi.fn(),
-  computeLocalVaultFingerprintWithStamps: vi.fn(async () => ({ fingerprint: 'fp-0', nativeStamps: null })),
-}));
-
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauri);
@@ -48,8 +41,12 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record', () =
   nativeMapAnalysisRecord: tauri.nativeMapAnalysisRecord,
 }));
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
-vi.mock('@/entities/docs-vault', () => docsVault);
+vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
+vi.mock('@/entities/vault-session/model/held-folder/folder-stamps', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedFolderStampsModule(importOriginal));
 
+import { heldOpens } from '@/tests/helpers/fake-held-open';
 import { SIDECAR_PATHS, VAULT_SIDECARS } from './sidecar-paths';
 import { useLocalVaultInternal } from './use-local-vault';
 
@@ -66,23 +63,16 @@ function folder(rootPath = '/Users/dana/vault', under = ''): FileSystemDirectory
   } as unknown as FileSystemDirectoryHandle;
 }
 
-function snapshot(fingerprint: string, slugs: string[] = []) {
+function snapshot(slugs: string[] = []) {
   return {
-    build: {
-      manifest: {
-        version: '1',
-        generatedAt: '',
-        docs: slugs.map((slug) => ({ slug })),
-        backlinksDetail: {},
-        tags: {},
-        tree: { name: 'root', path: '', type: 'dir' as const },
-      },
-      fileHandles: new Map(),
-      imageHandles: new Map(),
-      sourceHandles: new Map(),
-      fingerprint,
-    },
-    entries: [],
+    manifest: {
+      version: '1',
+      generatedAt: '',
+      docs: slugs.map((slug) => ({ slug })),
+      backlinkSources: {},
+      tags: {},
+      tree: { name: 'root', path: '', type: 'dir' as const },
+    } as never,
   };
 }
 
@@ -93,153 +83,125 @@ async function openVault() {
   store.getLocalFsHandle.mockResolvedValue({ id: 'current', handle, desktopRootPath: '/Users/dana/vault', name: 'vault', createdAt: 1, lastAccessedAt: 1 });
   const hook = renderHook(() => useLocalVaultInternal());
   await vi.waitFor(() => expect(hook.result.current.status).toBe('loaded'));
-  docsVault.computeLocalVaultFingerprintWithStamps.mockClear();
+  heldOpens.read.mockClear();
+  heldOpens.digest.mockClear();
   return hook;
 }
 
+const openOf = (rootPath = '/Users/dana/vault') => heldOpens.opens.findLast((open) => open.rootPath === rootPath)!;
+
 beforeEach(() => {
-  docsVault.buildLocalManifestWithEntries.mockResolvedValue(snapshot('fp-0'));
+  heldOpens.read.mockResolvedValue(snapshot());
 });
 
 afterEach(() => {
   vi.clearAllMocks();
+  heldOpens.reset();
 });
 
-describe('applying the app watcher\'s changed paths', () => {
-  it('patches the open manifest without a fingerprint walk', async () => {
+describe('following the folder Rust holds', () => {
+  it('shows the revision Rust tells without reading the folder again', async () => {
     const hook = await openVault();
-    const next = snapshot('fp-1', ['notes/a']);
-    docsVault.applyVaultChanges.mockResolvedValue({ kind: 'applied', snapshot: next, dotPaths: [] });
+    const next = snapshot(['notes/a']);
+
+    act(() => openOf().tell(next));
+
+    expect(hook.result.current.manifest).toBe(next.manifest);
+    expect(heldOpens.read).not.toHaveBeenCalled();
+    expect(heldOpens.digest).not.toHaveBeenCalled();
+  });
+
+  it('leaves the notes of a watcher batch to Rust: the page reads nothing for them', async () => {
+    const hook = await openVault();
+    const before = hook.result.current.manifest;
 
     await act(() => hook.result.current.applyVaultChangeBatch(edited, hook.result.current.handle!));
 
-    expect(docsVault.applyVaultChanges).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ entries: [] }), edited.changes);
-    expect(hook.result.current.manifest).toBe(next.build.manifest);
-    expect(docsVault.computeLocalVaultFingerprintWithStamps).not.toHaveBeenCalled();
-    expect(docsVault.rebuildLocalManifestIncremental).not.toHaveBeenCalled();
+    expect(hook.result.current.manifest).toBe(before);
+    expect(heldOpens.read).not.toHaveBeenCalled();
+    expect(heldOpens.digest).not.toHaveBeenCalled();
   });
 
   it('rewrites the folder\'s map picture when a change moves a concept without changing the count, and only then', async () => {
-    const withDomain = (domain: string) => {
-      const next = snapshot('fp-x');
-      next.build.manifest.docs = [
-        { slug: 'shop', frontmatter: { kind: 'project' } },
-        { slug: 'payments', frontmatter: { kind: 'domain' } },
-        { slug: 'orders', frontmatter: { kind: 'domain' } },
-        { slug: 'refund', frontmatter: { kind: 'capability', domain } },
-      ] as never;
-      return next;
-    };
-    docsVault.buildLocalManifestWithEntries.mockResolvedValue(withDomain('payments'));
-    const hook = await openVault();
+    const withDomain = (domain: string) => ({
+      manifest: {
+        ...snapshot().manifest as object,
+        docs: [
+          { slug: 'shop', frontmatter: { kind: 'project' } },
+          { slug: 'payments', frontmatter: { kind: 'domain' } },
+          { slug: 'orders', frontmatter: { kind: 'domain' } },
+          { slug: 'refund', frontmatter: { kind: 'capability', domain } },
+        ],
+      } as never,
+    });
+    heldOpens.read.mockResolvedValue(withDomain('payments'));
+    await openVault();
     const written = () => store.recordLocalFsHandleContents.mock.calls.length;
     const afterOpen = written();
 
-    docsVault.applyVaultChanges.mockResolvedValue({ kind: 'applied', snapshot: withDomain('orders'), dotPaths: [] });
-    await act(() => hook.result.current.applyVaultChangeBatch(edited, hook.result.current.handle!));
+    act(() => openOf().tell(withDomain('orders')));
     expect(written()).toBe(afterOpen + 1);
 
     // The same map again writes nothing.
-    docsVault.applyVaultChanges.mockResolvedValue({ kind: 'applied', snapshot: withDomain('orders'), dotPaths: [] });
-    await act(() => hook.result.current.applyVaultChangeBatch(edited, hook.result.current.handle!));
+    act(() => openOf().tell(withDomain('orders')));
     expect(written()).toBe(afterOpen + 1);
   });
 
-  it('falls back to the fingerprint check for a rescan and for paths the delta cannot apply', async () => {
+  it('checks the folder\'s stamps on a rescan and keeps the open while they match', async () => {
     const hook = await openVault();
     await act(() => hook.result.current.applyVaultChangeBatch({ root: null, rescan: true, changes: [] }, hook.result.current.handle!));
-    expect(docsVault.applyVaultChanges).not.toHaveBeenCalled();
-    expect(docsVault.computeLocalVaultFingerprintWithStamps).toHaveBeenCalledTimes(1);
+    await act(() => hook.result.current.applyVaultChangeBatch({ root: null, rescan: true, changes: [] }, hook.result.current.handle!));
 
-    docsVault.applyVaultChanges.mockResolvedValue({ kind: 'rescan' });
-    await act(() => hook.result.current.applyVaultChangeBatch(edited, hook.result.current.handle!));
-    expect(docsVault.computeLocalVaultFingerprintWithStamps).toHaveBeenCalledTimes(2);
+    expect(heldOpens.digest).toHaveBeenCalledTimes(2);
+    expect(heldOpens.opens).toHaveLength(1);
   });
 
-  it('waits for a load in flight and patches the build it commits', async () => {
+  it('opens the folder again when its stamps changed and Rust told no revision for it', async () => {
     const hook = await openVault();
-    let finishRebuild: (value: unknown) => void = () => {};
-    docsVault.computeLocalVaultFingerprintWithStamps.mockResolvedValue({ fingerprint: 'fp-disk', nativeStamps: null });
-    docsVault.rebuildLocalManifestIncremental.mockReturnValue(new Promise((resolve) => { finishRebuild = resolve; }));
-    docsVault.applyVaultChanges.mockResolvedValue({ kind: 'unchanged', dotPaths: [] });
+    const rescan = () => hook.result.current.applyVaultChangeBatch({ root: null, rescan: true, changes: [] }, hook.result.current.handle!);
+    await act(rescan);
+    const missed = snapshot(['notes/missed']);
+    heldOpens.digest.mockResolvedValue('stamps-2');
+    heldOpens.read.mockResolvedValue(missed);
 
-    let refreshing: Promise<void> = Promise.resolve();
-    let applying: Promise<void> = Promise.resolve();
-    await act(async () => {
-      refreshing = hook.result.current.refresh();
-      await vi.waitFor(() => expect(docsVault.rebuildLocalManifestIncremental).toHaveBeenCalled());
-      applying = hook.result.current.applyVaultChangeBatch(edited, hook.result.current.handle!);
-    });
-    expect(docsVault.applyVaultChanges).not.toHaveBeenCalled();
+    // The open itself answers the wait with the same manifest, so no revision came.
+    heldOpens.read.mockResolvedValueOnce({ manifest: hook.result.current.manifest! });
+    await act(rescan);
 
-    const reloaded = snapshot('fp-disk', ['notes/a']);
-    await act(async () => {
-      finishRebuild(reloaded);
-      await Promise.all([refreshing, applying]);
-    });
-    expect(docsVault.applyVaultChanges).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ build: reloaded.build }), edited.changes);
+    await vi.waitFor(() => expect(hook.result.current.manifest).toBe(missed.manifest));
+    expect(heldOpens.opens).toHaveLength(2);
+    expect(heldOpens.opens[0]!.closed).toBe(true);
+    expect(hook.result.current.status).toBe('loaded');
   });
 
-  it('merges batches that arrive while one is applied into the next delta', async () => {
+  it('keeps the open when the stamps changed and Rust told the revision', async () => {
     const hook = await openVault();
-    let finishFirst: (value: unknown) => void = () => {};
-    docsVault.applyVaultChanges
-      .mockReturnValueOnce(new Promise((resolve) => { finishFirst = resolve; }))
-      .mockResolvedValue({ kind: 'unchanged', dotPaths: [] });
-    const change = (path: string, lastModified: number) => ({ path, kind: 'file' as const, lastModified, size: 1 });
+    const rescan = () => hook.result.current.applyVaultChangeBatch({ root: null, rescan: true, changes: [] }, hook.result.current.handle!);
+    await act(rescan);
+    const told = snapshot(['notes/a']);
+    act(() => openOf().tell(told));
+    heldOpens.digest.mockResolvedValue('stamps-2');
 
-    await act(async () => {
-      const first = hook.result.current.applyVaultChangeBatch({ root: '/Users/dana/vault', rescan: false, changes: [change('a.md', 1)] }, hook.result.current.handle!);
-      await vi.waitFor(() => expect(docsVault.applyVaultChanges).toHaveBeenCalledTimes(1));
-      void hook.result.current.applyVaultChangeBatch({ root: '/Users/dana/vault', rescan: false, changes: [change('b.md', 1), change('a.md', 2)] }, hook.result.current.handle!);
-      void hook.result.current.applyVaultChangeBatch({ root: '/Users/dana/vault', rescan: false, changes: [change('c.md', 1)] }, hook.result.current.handle!);
-      finishFirst({ kind: 'unchanged', dotPaths: [] });
-      await first;
-    });
+    await act(rescan);
 
-    expect(docsVault.applyVaultChanges).toHaveBeenCalledTimes(2);
-    expect(docsVault.applyVaultChanges.mock.calls[1][2]).toEqual([change('b.md', 1), change('a.md', 2), change('c.md', 1)]);
+    expect(heldOpens.opens).toHaveLength(1);
+    expect(hook.result.current.manifest).toBe(told.manifest);
   });
 
-  it('keeps the same manifest object when a batch changes nothing, as an in-app save\'s echo does', async () => {
+  it('drops a revision told for the folder the app has since left', async () => {
     const hook = await openVault();
-    const before = hook.result.current.manifest;
-    docsVault.applyVaultChanges.mockResolvedValue({ kind: 'unchanged', dotPaths: [] });
-
-    await act(() => hook.result.current.applyVaultChangeBatch(edited, hook.result.current.handle!));
-
-    expect(docsVault.applyVaultChanges).toHaveBeenCalledTimes(1);
-    expect(hook.result.current.manifest).toBe(before);
-  });
-
-  it('drops a batch watched for the folder the app has since left, queued or late', async () => {
-    const hook = await openVault();
-    const previous = hook.result.current.handle!;
-    let finishFirst: (value: unknown) => void = () => {};
-    docsVault.applyVaultChanges.mockReturnValueOnce(new Promise((resolve) => { finishFirst = resolve; }));
+    const left = openOf();
     const next = folder('/Users/dana/other');
-    docsVault.buildLocalManifestWithEntries.mockResolvedValue(snapshot('fp-other', ['other']));
+    heldOpens.read.mockResolvedValue(snapshot(['other']));
 
-    let first: Promise<void> = Promise.resolve();
-    await act(async () => {
-      first = hook.result.current.applyVaultChangeBatch(edited, previous);
-      await vi.waitFor(() => expect(docsVault.applyVaultChanges).toHaveBeenCalledTimes(1));
-      // A second batch for the old folder waits in the queue while the person switches folders.
-      void hook.result.current.applyVaultChangeBatch(edited, previous);
-      await hook.result.current.openRecent({ id: 'other', handle: next, desktopRootPath: '/Users/dana/other', name: 'other', createdAt: 2, lastAccessedAt: 2 });
-    });
-    await vi.waitFor(() => expect(hook.result.current.handle).toBe(next));
+    await act(() => hook.result.current.openRecent({ id: 'other', handle: next, desktopRootPath: '/Users/dana/other', name: 'other', createdAt: 2, lastAccessedAt: 2 }));
     await vi.waitFor(() => expect(hook.result.current.status).toBe('loaded'));
     const otherManifest = hook.result.current.manifest;
 
-    await act(async () => {
-      finishFirst({ kind: 'applied', snapshot: snapshot('fp-stale', ['notes/a']), dotPaths: [] });
-      await first;
-      // And one that arrives after the switch.
-      await hook.result.current.applyVaultChangeBatch(edited, previous);
-    });
+    act(() => left.tell(snapshot(['notes/a'])));
 
-    expect(docsVault.applyVaultChanges).toHaveBeenCalledTimes(1);
+    expect(left.closed).toBe(true);
+    expect(hook.result.current.handle).toBe(next);
     expect(hook.result.current.manifest).toBe(otherManifest);
   });
 });
@@ -249,9 +211,9 @@ describe('the hidden files the app reads again', () => {
 
   /** Every hidden file read after one batch that named `dotPaths` and no document. */
   async function readAfter(hook: Awaited<ReturnType<typeof openVault>>, dotPaths: readonly string[]) {
-    docsVault.applyVaultChanges.mockResolvedValue({ kind: 'unchanged', dotPaths });
+    const changes = [...edited.changes, ...dotPaths.map((path) => ({ path, kind: 'file' as const, lastModified: 2, size: 1 }))];
     opened.clear();
-    await act(() => hook.result.current.applyVaultChangeBatch(edited, hook.result.current.handle!));
+    await act(() => hook.result.current.applyVaultChangeBatch({ ...edited, changes }, hook.result.current.handle!));
     return opened.paths.toSorted();
   }
 

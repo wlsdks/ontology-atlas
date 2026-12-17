@@ -55,7 +55,6 @@ checks:
   perf-graph-check: pnpm perf:graph:check
   perf-graph-scale: pnpm perf:graph:scale
   perf-perf-vault-10: node scripts/perf/perf-vault.mjs 10
-  perf-vault-rows-equality: node scripts/perf/vault-rows-equality.mjs
   playwright-test-tests-e2e-contextual-meaning-editor-spec-ts: playwright test tests/e2e/contextual-meaning-editor.spec.ts
   playwright-test-tests-e2e-web-surface-smoke-spec-ts: playwright test tests/e2e/web-surface-smoke.spec.ts
   release-verify-updater-signature: node scripts/release/verify-updater-signature.mjs
@@ -359,9 +358,6 @@ programs:
   - command: node scripts/packaging/verify-mcp-binary.mjs
     checks:
       - mcp-verify-binary
-  - command: node scripts/perf/vault-rows-equality.mjs
-    checks:
-      - perf-vault-rows-equality
   - command: node scripts/registry-snapshots/build-acp-registry.mjs --check
     checks:
       - acp-registry-check

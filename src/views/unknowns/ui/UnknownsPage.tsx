@@ -4,8 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
-import { deriveOntologyFromVault } from '@/entities/docs-vault';
-import { useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { ontologyOfManifest, useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import {
   turnScreen,
@@ -146,7 +145,7 @@ export function UnknownsPage() {
   const shownEmptyPick = emptyPick && emptyPick.rootPath === rootPath && counts[emptyPick.figure] === 0 ? emptyPick.figure : null;
   const figure: UnknownFigure = shownEmptyPick ?? (selected ? figureOf(selected.state) : arrival);
   const domains = useMemo(
-    () => conceptDomains(vault.manifest ? deriveOntologyFromVault(vault.manifest) : { nodes: [], edges: [] }),
+    () => conceptDomains(vault.manifest ? ontologyOfManifest(vault.manifest) : { nodes: [], edges: [] }),
     [vault.manifest],
   );
   const field = useMemo(() => unknownsField(rows, domains), [rows, domains]);
