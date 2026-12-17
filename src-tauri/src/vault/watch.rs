@@ -278,9 +278,9 @@ pub(crate) fn watch_folder(
             if let Some(batch) = batch_of(&watched_root, &has_failed, &result) {
                 // Before the event, so the pass the page asks for finds these paths.
                 super::index::note_changes(&watched_root, &batch);
-                app_handle
-                    .state::<HeldFolders>()
-                    .folder_changed(&watched_root, &batch);
+                if let Some(held) = app_handle.try_state::<HeldFolders>() {
+                    held.folder_changed(&watched_root, &batch);
+                }
                 let _ = app_handle.emit("vault-changed", batch);
             }
         },
