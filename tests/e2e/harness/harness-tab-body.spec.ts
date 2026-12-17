@@ -174,7 +174,7 @@ test.describe("harness tab body", () => {
 
 });
 
-test.describe("harness four tabs", () => {
+test.describe("the tab row and the rail", () => {
   /**
    * **Harness in four tabs: Improve, Context, Guardrails, Checks, on one page scroll.**
    *
@@ -365,7 +365,7 @@ test.describe("harness four tabs", () => {
   });
 });
 
-test.describe("harness checks path layout", () => {
+test.describe("the Checks path", () => {
   /**
    * **Harness › Checks as the path one change takes** (`docs/specs/2026-12-14-harness-checks-path.md`).
    *
