@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 
 import type { VaultManifest } from '@/entities/docs-vault';
 import { EMPTY_HELD_LISTS } from '@/entities/vault-session/model/held-folder/held-lists';
-import type { HeldFolderState, HeldOpenListener } from '@/entities/vault-session/model/held-folder/held-open';
+import type { HeldFolderState, HeldOpenListener, HeldSource } from '@/entities/vault-session/model/held-folder/held-open';
 import type { FolderFailure } from '@/shared/lib/open-vault/open-vault-protocol';
 
 /** What a faked open reads of a folder: the manifest and the files it names. */
@@ -20,10 +20,13 @@ export interface FakeFolderRead {
 export const heldOpens = {
   /** `open` lets a read report progress or rows still arriving before it resolves. */
   read: vi.fn<(root: FileSystemDirectoryHandle, rootPath: string, open: FakeHeldOpen) => Promise<FakeFolderRead>>(),
+  /** Answers an open of files sent whole, which have no folder (the bundled example). */
+  readSent: vi.fn<(source: HeldSource) => Promise<FakeFolderRead>>(),
   digest: vi.fn<(rootPath: string) => Promise<string | null>>(async () => 'stamps-1'),
   opens: [] as FakeHeldOpen[],
   reset() {
     heldOpens.read.mockReset();
+    heldOpens.readSent.mockReset();
     heldOpens.digest.mockReset();
     heldOpens.digest.mockImplementation(async () => 'stamps-1');
     heldOpens.opens.length = 0;
@@ -38,24 +41,31 @@ let nextOpenId = 1;
  * tells it when its manifest is another object, which is what the watcher would have sent.
  */
 export class FakeHeldOpen {
-  readonly root: FileSystemDirectoryHandle;
-  readonly rootPath: string;
+  readonly source: HeldSource;
+  /** `null` for files sent whole. */
+  readonly root: FileSystemDirectoryHandle | null;
+  readonly rootPath: string | null;
   readonly openId = nextOpenId++;
   closed = false;
   private readonly listener: HeldOpenListener;
   private latest: HeldFolderState | null = null;
 
-  constructor(root: FileSystemDirectoryHandle, rootPath: string, listener: HeldOpenListener) {
-    this.root = root;
-    this.rootPath = rootPath;
+  constructor(source: HeldSource & { root?: FileSystemDirectoryHandle; rootPath?: string }, listener: HeldOpenListener) {
+    this.source = source;
+    this.root = source.root ?? null;
+    this.rootPath = source.rootPath ?? null;
     this.listener = listener;
     heldOpens.opens.push(this);
   }
 
   async start() {
-    const read = await heldOpens.read(this.root, this.rootPath, this);
+    const read = await this.readFolder();
     if (!this.closed) this.settle(read);
     return { openId: this.openId, revision: 1 };
+  }
+
+  private readFolder(): Promise<FakeFolderRead> {
+    return this.root && this.rootPath !== null ? heldOpens.read(this.root, this.rootPath, this) : heldOpens.readSent(this.source);
   }
 
   held(): HeldFolderState | null {
@@ -64,7 +74,7 @@ export class FakeHeldOpen {
 
   async nextRevision(): Promise<void> {
     if (this.closed) return;
-    const read = await heldOpens.read(this.root, this.rootPath, this);
+    const read = await this.readFolder();
     if (!this.closed && read.manifest !== this.latest?.manifest) this.settle(read);
   }
 

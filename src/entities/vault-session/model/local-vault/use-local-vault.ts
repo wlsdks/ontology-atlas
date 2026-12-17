@@ -26,12 +26,12 @@ import {
   type VaultOpenOptions,
   type VaultOpenResult,
 } from './vault-starter';
-import { exampleVault, type ExampleOpening, type ExampleSource } from './example-vault';
+import { exampleSource, type ExampleOpening, type ExampleSource } from './example-vault';
 import { verifyRead } from './vault-handle';
 import { emptyState, withArrivedPart, type State, type VaultSessionCore } from './vault-state';
 import { useVaultChoice } from './use-vault-choice';
 import { useVaultDocWrites } from './use-vault-doc-writes';
-import { HeldOpen, type HeldFolderState } from '../held-folder/held-open';
+import { folderOnDisk, HeldOpen, type HeldFolderState } from '../held-folder/held-open';
 import { dotPathsOf, folderStampDigest } from '../held-folder/folder-stamps';
 
 /** Throttle: every quick trip to an IDE and back would otherwise flash the UI. */
@@ -48,7 +48,8 @@ const NEXT_REVISION_WAIT_MS = 1500;
 
 /** The open Rust holds for this window, and the folder handle it was asked for. */
 interface WindowOpen {
-  handle: FileSystemDirectoryHandle;
+  /** `null` for the bundled example, which has no folder. */
+  handle: FileSystemDirectoryHandle | null;
   open: HeldOpen;
   /** Ends a first read still waiting, so the load awaiting it returns. */
   abandon(): void;
@@ -143,7 +144,7 @@ export function useLocalVaultInternal() {
     const opened = new Promise<HeldFolderState>((resolve, reject) => {
       first = { resolve, reject };
     });
-    const open = new HeldOpen(handle, rootPath, {
+    const open = new HeldOpen(folderOnDisk(handle, rootPath), {
       progress: (progress) => {
         total = progress.total;
         if (first && isCurrent()) loadProgressStore.set(progress);
@@ -207,6 +208,30 @@ export function useLocalVaultInternal() {
     });
     return opened;
   }, [arrivalStore, closeWindowOpen, failedState, loadProgressStore, writeFolderContents]);
+
+  /**
+   * Asks Rust to open the bundled example's files in this window and resolves with its one
+   * revision: the example has no folder, so nothing watches it or changes it after.
+   */
+  const readExample = useCallback((source: ExampleSource): Promise<HeldFolderState> => {
+    closeWindowOpen();
+    return new Promise<HeldFolderState>((resolve, reject) => {
+      let waiting = true;
+      const settle = (done: () => void) => {
+        if (!waiting) return;
+        waiting = false;
+        done();
+      };
+      const open = new HeldOpen(exampleSource(source), {
+        progress: () => undefined,
+        arriving: () => undefined,
+        settled: (held) => settle(() => resolve(held)),
+        failed: (failure) => settle(() => reject(codedFailure(failure))),
+      });
+      windowOpenRef.current = { handle: null, open, abandon: () => settle(() => reject(codedFailure('cancelled'))) };
+      open.start().catch((error: unknown) => settle(() => reject(error)));
+    });
+  }, [closeWindowOpen]);
 
   const load = useCallback(async (
     handle: FileSystemDirectoryHandle,
@@ -504,11 +529,21 @@ export function useLocalVaultInternal() {
     if (!mountedRef.current || pickerSequenceRef.current !== pressed) return 'superseded';
     if (!source) return 'missing';
     beginVaultReadSession(null);
+    const held = await readExample(source).catch(() => null);
+    if (!mountedRef.current || pickerSequenceRef.current !== pressed) return 'superseded';
+    if (!held) return 'missing';
     setAwaitingVaultChoice(false);
-    const { manifest, fileHandles } = exampleVault(source);
-    setState({ ...emptyState('loaded'), manifest, fileHandles, lastLoadedAt: Date.now(), example: true });
+    setState({
+      ...emptyState('loaded'),
+      manifest: held.manifest,
+      fileHandles: held.fileHandles,
+      imageHandles: held.imageHandles,
+      sourceHandles: held.sourceHandles,
+      lastLoadedAt: Date.now(),
+      example: true,
+    });
     return 'opened';
-  }, [beginVaultReadSession]);
+  }, [beginVaultReadSession, readExample]);
 
   const core: VaultSessionCore = {
     setState,

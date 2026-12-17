@@ -28,6 +28,27 @@ export function heldFolderOf(manifest: VaultManifest | null | undefined): HeldFo
   return manifest ? heldByManifest.get(manifest) ?? null : null;
 }
 
+/**
+ * What an open reads: a granted folder on disk, or files sent whole that have no folder (the
+ * bundled example). `name` is the tree's root name; `fileAt` the file a held path opens.
+ */
+export interface HeldSource {
+  readonly name: string;
+  start(onMessage: (message: FolderMessage) => void): Promise<OpenVaultIdentity>;
+  fileAt(path: string): FileSystemFileHandle | null;
+}
+
+/** The granted folder `root` at `rootPath`, read and watched by Rust. */
+export function folderOnDisk(root: FileSystemDirectoryHandle, rootPath: string): HeldSource & { root: FileSystemDirectoryHandle; rootPath: string } {
+  return {
+    root,
+    rootPath,
+    name: root.name,
+    start: (onMessage) => startOpenVault(rootPath, onMessage),
+    fileAt: (path) => tauriVaultFileHandleAt(root, path),
+  };
+}
+
 export interface HeldOpenListener {
   progress(progress: { read: number; total: number }): void;
   arriving(held: HeldFolderState): void;
@@ -65,12 +86,10 @@ export class HeldOpen {
    */
   private readonly relay: { to: ((message: FolderMessage) => void) | null } = { to: null };
 
-  private readonly root: FileSystemDirectoryHandle;
-  private readonly rootPath: string;
+  private readonly source: HeldSource;
 
-  constructor(root: FileSystemDirectoryHandle, rootPath: string, listener: HeldOpenListener) {
-    this.root = root;
-    this.rootPath = rootPath;
+  constructor(source: HeldSource, listener: HeldOpenListener) {
+    this.source = source;
     this.stream = new FolderStream(
       {
         progress: (progress) => listener.progress(progress),
@@ -93,7 +112,7 @@ export class HeldOpen {
   async start(): Promise<OpenVaultIdentity> {
     const relay = this.relay;
     relay.to = (message) => this.stream.take(message);
-    const identity = await startOpenVault(this.rootPath, forwarderOf(relay));
+    const identity = await this.source.start(forwarderOf(relay));
     this.stream.identify(identity.openId);
     return identity;
   }
@@ -126,7 +145,7 @@ export class HeldOpen {
   private handleAt(path: string): FileSystemFileHandle | null {
     let handle = this.handles.get(path);
     if (!handle) {
-      const made = tauriVaultFileHandleAt(this.root, path);
+      const made = this.source.fileAt(path);
       if (!made) return null;
       this.handles.set(path, (handle = made));
     }
@@ -144,7 +163,7 @@ export class HeldOpen {
 
   private stateOf(lists: HeldLists, identity: OpenVaultIdentity | null): HeldFolderState {
     const before = this.memory.previous;
-    const mirror = mirrorOf(lists, this.root.name, this.memory);
+    const mirror = mirrorOf(lists, this.source.name, this.memory);
     const previous = this.latest;
     const docs = mirror.manifest.docs;
     const fileHandles =
