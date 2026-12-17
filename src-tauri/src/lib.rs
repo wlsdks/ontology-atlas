@@ -563,6 +563,7 @@ pub fn run() {
             git::recheck::git_recheck_commit,
             git::recheck::git_recheck_recover,
             git::recheck::git_recheck_undo,
+            git::recheck::causes::git_recheck_causes,
             git::commits::git_diff,
             git::commits::git_commit_diff,
             git::remote::git_pull,

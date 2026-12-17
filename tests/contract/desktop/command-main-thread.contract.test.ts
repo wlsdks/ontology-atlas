@@ -106,6 +106,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'git/recheck.rs', fn: 'git_recheck_commit', because: 'writes documents and runs the commit hooks of the repository' },
   { file: 'git/recheck.rs', fn: 'git_recheck_recover', because: 'reads and writes vault documents' },
   { file: 'git/recheck.rs', fn: 'git_recheck_undo', because: 'writes documents and runs the commit hooks of the repository' },
+  { file: 'git/recheck/causes.rs', fn: 'git_recheck_causes', because: 'runs git log' },
   { file: 'git/setup.rs', fn: 'git_probe', because: 'runs git' },
   { file: 'git/setup.rs', fn: 'git_init', because: 'runs git' },
   { file: 'git/remote.rs', fn: 'git_set_remote', because: 'runs git' },
