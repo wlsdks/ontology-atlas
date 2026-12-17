@@ -39,7 +39,10 @@ describe('a Compile door sends exactly the sources it names', () => {
 
     page.bridge.agent.read();
     page.bridge.agent.wait();
-    press(await screen.findByTestId('acp-permission-allow'));
+    const allow = await screen.findByTestId('acp-permission-allow');
+    // The card keeps Allow disabled until the turn's review answers.
+    await waitFor(() => expect(allow).toBeEnabled());
+    press(allow);
     await waitFor(() => expect(page.bridge.agent.phase).toBe('approved'));
     page.bridge.agent.write();
     page.bridge.agent.finish();
