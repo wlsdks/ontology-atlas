@@ -4,9 +4,13 @@
  * Japanese, Chinese, mixed scripts, punctuation, empty fields and very long ones. The same seed
  * draws the same queries.
  */
+import { readFileSync } from 'node:fs';
+
 import { createDraws } from '../folder-views/generated-folder.mjs';
 
-const INITIALS = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+/** The Korean initials and the words a folder without such text falls back to. */
+const WORDS = JSON.parse(readFileSync(new URL('query-words.json', import.meta.url), 'utf8'));
+const INITIALS = WORDS.initials;
 const SYLLABLE_FIRST = 0xac00;
 const SYLLABLE_LAST = 0xd7a3;
 const isSyllable = (character) => {
@@ -54,22 +58,22 @@ export function paletteQueries(seed, texts, count) {
     return words.slice(from, from + 2 + draws.below(3)).join(draws.pick([' ', '  ', ' ']));
   };
   const classes = [
-    () => [...pick(hangul, '결제 취소')].filter(isSyllable).slice(0, 1 + draws.below(4)).map(initialOf).join(''),
+    () => [...pick(hangul, WORDS.hangulPhrase)].filter(isSyllable).slice(0, 1 + draws.below(4)).map(initialOf).join(''),
     () => {
-      const syllables = [...pick(hangul, '결제')].filter(isSyllable);
+      const syllables = [...pick(hangul, WORDS.hangulWord)].filter(isSyllable);
       const at = draws.below(syllables.length);
       const typed = draws.chance(0.5) ? initialOf(syllables[at]) : withoutFinal(syllables[at]);
       return `${syllables.slice(0, at).join('')}${typed}`;
     },
-    () => cut(pick(hangul, '환불')),
+    () => cut(pick(hangul, WORDS.hangulCut)),
     () => cased(pick(latin, 'order')),
     () => cut(pick(latin, 'refund').toLowerCase()),
     () => `${pick(latin, 'order')} ${pick(latin, 'cart')}`,
     () => phrase(),
-    () => cut(pick(kana, 'カート')),
-    () => cut(pick(han, '注文')),
-    () => `${pick(latin, 'order')} ${pick(hangul, '결제')}`,
-    () => `${pick(han, '订单')}${draws.chance(0.5) ? ' ' : ''}${pick(kana, 'の')}`,
+    () => cut(pick(kana, WORDS.kanaWord)),
+    () => cut(pick(han, WORDS.hanWord)),
+    () => `${pick(latin, 'order')} ${pick(hangul, WORDS.hangulWord)}`,
+    () => `${pick(han, WORDS.hanMixed)}${draws.chance(0.5) ? ' ' : ''}${pick(kana, WORDS.kanaParticle)}`,
     () => draws.pick(PUNCTUATION),
     () => draws.pick(EMPTY),
     () => pick(texts, 'Order').repeat(1 + draws.below(12)).slice(0, 200 + draws.below(1800)),
