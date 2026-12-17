@@ -314,7 +314,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
   const names = createOpenVaultNames(() => [...files.keys()].map((path) => [path, carried(path)!] as [string, { mtimeMs: number; bytes: Uint8Array }]));
 
   const sha256 = async (bytes: Uint8Array) => {
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
     return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   };
 
@@ -497,7 +497,9 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     /** Runs `handler` on every write the folder's watcher would report. */
     onChange(handler: () => void) {
       changeHandlers.add(handler);
-      return () => changeHandlers.delete(handler);
+      return () => {
+        changeHandlers.delete(handler);
+      };
     },
     /** Registers `callback` as the runtime's `transformCallback` does. */
     register(callback: Callback) {
