@@ -11,5 +11,6 @@ pub(crate) mod launch;
 pub(crate) mod registry;
 pub(crate) mod runtime;
 pub(crate) mod session;
+pub(crate) mod task_baseline;
 #[cfg(test)]
 mod test_support;
