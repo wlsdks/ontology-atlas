@@ -207,6 +207,12 @@ map-analysis-record = { path = "crates/map-analysis-record" }
 # The Harness tab's one pass over the connected repository (`src/agent_files/`), and the paths a
 # harness read may open.
 agent-file-scan = { path = "crates/agent-file-scan" }
+# The Compile turn's text rules (`src/llm/agent_turn/compile/`): the template check and the lengths,
+# spaces, order and dates the MCP server also answers with, and the copies of regex and the
+# normalizer those crates link (`answer-format` is linked above). No new crate.
+wiki-pages = { path = "crates/wiki-pages" }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; tokenizers and
 # safetensors are the copies candle already resolves (`fancy-regex` keeps them pure Rust); url is
 # already in the graph through tauri and parses the download's redirect targets.

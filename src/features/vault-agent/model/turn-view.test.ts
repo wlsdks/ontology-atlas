@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { CONSTRUCTION_ROUND_CAP } from './agent-turn';
+import { CONSTRUCTION_ROUND_CAP } from './turn-view';
 
 describe('the Build from code round cap', () => {
   it('is the cap the runner enforces', () => {

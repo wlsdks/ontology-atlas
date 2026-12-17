@@ -6,7 +6,6 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
-use std::fs;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, MutexGuard};
@@ -17,7 +16,7 @@ mod log_file;
 #[cfg(test)]
 mod tests;
 
-use log_file::{canonical_vault_dir, ensure_reservation_path, open_audit_file};
+use log_file::{LockedLog, canonical_vault_dir, ensure_reservation_path, open_audit_file};
 
 const SIDECAR_DIR: &str = ".ontology-atlas";
 const AUDIT_FILE: &str = "llm-audit.jsonl";
@@ -138,11 +137,11 @@ pub struct AuditOutcome {
 #[derive(Debug)]
 pub struct AuditReservation {
     path: PathBuf,
-    file: fs::File,
+    file: LockedLog,
     offset: u64,
     reserved_line: Vec<u8>,
     draft: AuditDraft,
-    /// Declared last: fields drop in order, so the `flock` closes before the path is
+    /// Declared last: fields drop in order, so the `flock` is released before the path is
     /// handed to the next reservation.
     _claim: ReservedPath,
 }
@@ -225,7 +224,8 @@ pub fn reserve(vault_dir: &Path, draft: AuditDraft) -> Result<AuditReservation, 
     // Claim first, so a second reservation is refused here rather than by `flock`.
     let canonical_vault = canonical_vault_dir(vault_dir)?;
     let claim = ReservedPath::claim(&audit_log_path(&canonical_vault))?;
-    let (path, mut file) = open_audit_file(&canonical_vault)?;
+    let (path, file) = open_audit_file(&canonical_vault)?;
+    let mut file = LockedLog(file);
     ensure_reservation_path(&path, &file)?;
     let mut reserved_line =
         serde_json::to_string(&draft).map_err(|err| coded("audit-log-write-failed", err))?;

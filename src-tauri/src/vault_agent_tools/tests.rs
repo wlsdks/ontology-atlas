@@ -487,7 +487,7 @@ fn a_body_that_spells_a_revision_does_not_lift_the_cap() {
     assert!(truncated && cut.contains(&format!("cut this reply at {REPLY_CHAR_CAP}")));
 }
 
-/// For `llm_chat`'s own test: a reply remembered by the app's bridge.
+/// For the logged chat's own test: a reply remembered by the app's bridge.
 #[cfg(unix)]
 pub(crate) fn remember_globally(tool: &str, text: &str) {
     CONVERSATIONS.remember(&conversation_key("test", tool), tool, text);
