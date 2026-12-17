@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'use-intl';
 import type { FlatLayoutSource } from '@/shared/lib/open-vault/flat-layout-client';
 import { loadSampleGraph, sampleMapGraph, type SampleMapGraph } from '../lib/graph/sample-graph-file';
@@ -63,7 +63,7 @@ export function useSampleMap(): SampleMap {
   );
   // A browser answers a failed `import()` with the same failure while the document lives, so the
   // third try is a new document.
-  const retry = useCallback(reloadThisDocument, []);
+  const retry = reloadThisDocument;
 
   if (files.state === 'ready' && layout) return { status: 'ready', graph: files.graph, layout };
   return files.state === 'loading' ? { status: 'loading' } : { status: 'failed', retry };
