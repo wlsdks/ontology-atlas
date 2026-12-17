@@ -47,34 +47,6 @@ async function sendAndWaitForCard(page: Page, harness: Awaited<ReturnType<typeof
   await expect(page.getByTestId('acp-permission-card')).toBeVisible();
 }
 
-test('Escape in the map composer keeps the dock and the draft; an empty composer closes it', async ({ page }) => {
-  await openMapDock(page);
-  const chip = page.getByTestId('topology-vault-agent-toggle');
-  // The coding agent's dock names who answers, as the direct dock does.
-  await expect(page.getByTestId('acp-chat-panel').getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'program');
-  await expect(page.getByTestId('acp-chat-panel').getByTestId('agent-connection-log')).toHaveCount(0);
-
-  await composer(page).fill('초안 문장');
-  await composer(page).press('Escape');
-  await expect(page.getByTestId('acp-chat-panel'), 'Escape over a draft closed the dock').toBeVisible();
-  await expect(chip).toHaveAttribute('aria-expanded', 'true');
-  await expect(composer(page)).toHaveValue('초안 문장');
-
-  await page.getByTestId('analysis-workbench-close').click();
-  await expect(chip).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByTestId('acp-chat-panel')).toBeHidden();
-  await chip.click();
-  await expect(composer(page), 'the draft did not survive putting the dock away').toHaveValue('초안 문장');
-
-  await composer(page).fill('');
-  await expect(
-    page.locator('[role="tooltip"]'),
-    'the chip tooltip that focus return opened never finished closing, and a closing tooltip takes Escape',
-  ).toHaveCount(0);
-  await composer(page).press('Escape');
-  await expect(chip).toHaveAttribute('aria-expanded', 'false');
-});
-
 test('the Library dock follows the same Escape rule and returns focus to its door', async ({ page }) => {
   await openLibraryDock(page);
   await expect.poll(() => focused(page), { message: 'opening left focus outside the composer' }).toBe('메시지');

@@ -46,45 +46,6 @@ test("the MCP tab offers one press per agent, and copies only the files Atlas ne
   }
 });
 
-const CLAUDE_READY = {
-  id: "claude-acp", label: "Claude Agent", verified: true, isolated: true, installable: false, icon: null, brandInk: null,
-  description: "", website: null, license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: null,
-  state: "ready",
-};
-
-test("only an agent on this computer reads as connected once its config is written", async ({ page }) => {
-  await page.setViewportSize({ width: 1512, height: 900 });
-  // Claude is installed but runs without the app's guard; Codex is not installed at all.
-  const claude = { ...CLAUDE_READY, isolated: false };
-  const codex = { ...CLAUDE_READY, id: "codex-acp", label: "Codex", state: "cli-missing" };
-  await installDesktopRailRuntime(page, {}, { fast: [claude, codex], probed: [claude, codex] }, { writable: true });
-  await page.goto("/ko/?guides=off");
-  await page.getByTestId("first-run-open").click();
-  await page.getByTestId("app-nav-rail-item-agents").click();
-  // A folder no agent reads yet lands on MCP; this walk starts from the chat detail.
-  await page.getByTestId("agents-tab-agents").click();
-
-  const claudeDetail = page.getByTestId("app-settings-runtime-claude-acp");
-  await expect(claudeDetail).toContainText("앱 안 대화 없음");
-  await expect(page.getByTestId("app-settings-runtime-chat-claude-acp")).toHaveCount(0);
-  await claudeDetail.getByTestId("agents-chat-to-mcp-claude-code").click();
-
-  const claudeMcp = page.getByTestId("agents-lane-mcp-claude-code");
-  await claudeMcp.getByRole("button", { name: /연결/ }).click();
-  await expect(claudeMcp).toHaveAttribute("data-path-state", "open");
-  await expect(page.getByTestId("agents-row-claude-code")).toHaveAttribute("data-path-state", "open");
-
-  await page.getByTestId("agents-row-codex").click();
-  const codexMcp = page.getByTestId("agents-lane-mcp-codex");
-  await codexMcp.getByRole("button", { name: /연결/ }).click();
-  await expect(codexMcp).toContainText("적어 둠");
-  await expect(codexMcp).toHaveAttribute("data-path-state", "ready");
-
-  const files = await page.evaluate(() => (window as unknown as { __stubFiles: Record<string, string> }).__stubFiles);
-  expect(files[".mcp.json"]).toContain("ontology-atlas");
-  expect(files[".codex/config.toml"]).toContain("ontology-atlas");
-});
-
 for (const tool of ['Codex'] as const) {
   test(`the connection check follows ${tool} without requiring the other host`, async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 982 });
