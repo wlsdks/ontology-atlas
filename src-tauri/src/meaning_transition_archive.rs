@@ -5,6 +5,7 @@ pub(crate) mod append;
 mod confined;
 mod envelope;
 pub(crate) mod read;
+pub(crate) mod record;
 
 use serde::{Deserialize, Serialize};
 #[cfg(unix)]
