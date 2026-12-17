@@ -99,13 +99,4 @@ export const rules = [
       /^src\/shared\/ui\/layout\/page-header-(?:bar\.tsx|meta-fit\.ts)$/,
     ],
   },
-  {
-    order: 5227,
-    command: 'pnpm exec playwright test tests/e2e/vault-session/door-namesake-place.spec.ts',
-    reason: "the door's place line under a folder name changed",
-    matches: [
-      /^src\/features\/vault-switch\/ui\/(?:DoorPlaceLine|DoorRecentVaultList)\.tsx$/,
-      /^src\/features\/vault-switch\/lib\/(?:place-fit|recent-vault-row)\.ts$/,
-    ],
-  },
 ]

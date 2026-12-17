@@ -56,10 +56,6 @@
       "seconds": 11.288,
       "tests": 3
     },
-    "app-shell/destination-shortcuts.spec.ts": {
-      "seconds": 46.905,
-      "tests": 5
-    },
     "app-shell/focus-before-hydration.spec.ts": {
       "seconds": 6.584,
       "tests": 1
@@ -92,14 +88,6 @@
       "seconds": 58.097,
       "tests": 3
     },
-    "app-shell/search-palette-folder-documents.spec.ts": {
-      "seconds": 6.88,
-      "tests": 1
-    },
-    "app-shell/shell-keyboard-surfaces.spec.ts": {
-      "seconds": 11.101,
-      "tests": 1
-    },
     "app-shell/touch-target-map.spec.ts": {
       "seconds": 7.413,
       "tests": 1
@@ -115,10 +103,6 @@
     "changes-releases-motion.spec.ts": {
       "seconds": 28.953,
       "tests": 3
-    },
-    "changes-releases.spec.ts": {
-      "seconds": 86.5,
-      "tests": 4
     },
     "code-reader-motion.spec.ts": {
       "seconds": 89.796,
@@ -680,14 +664,6 @@
       "seconds": 6.109,
       "tests": 3
     },
-    "projects/briefing-custom-period.spec.ts": {
-      "seconds": 60.782,
-      "tests": 9
-    },
-    "projects/briefing-file-navigation.spec.ts": {
-      "seconds": 70.588,
-      "tests": 14
-    },
     "projects/briefing-file-workspace.spec.ts": {
       "seconds": 58.297,
       "tests": 9
@@ -696,61 +672,13 @@
       "seconds": 3.615,
       "tests": 1
     },
-    "projects/briefing-original-reading.spec.ts": {
-      "seconds": 54.664,
-      "tests": 8
-    },
-    "projects/briefing-overview-originals.spec.ts": {
-      "seconds": 66.931,
-      "tests": 4
-    },
-    "projects/briefing-plan-preview.spec.ts": {
-      "seconds": 119.004,
-      "tests": 16
-    },
-    "projects/briefing-pr-inventory.spec.ts": {
-      "seconds": 149.913,
-      "tests": 18
-    },
-    "projects/briefing-reader-return.spec.ts": {
-      "seconds": 33.184,
-      "tests": 4
-    },
     "projects/change-briefing-layout.spec.ts": {
       "seconds": 71.214,
       "tests": 2
     },
-    "projects/change-briefing.spec.ts": {
-      "seconds": 88.308,
-      "tests": 21
-    },
-    "projects/changes-digest.spec.ts": {
-      "seconds": 68.591,
-      "tests": 13
-    },
-    "projects/git-pr-briefing-explanation.spec.ts": {
-      "seconds": 95.66,
-      "tests": 12
-    },
-    "projects/git-pr-briefing-reading.spec.ts": {
-      "seconds": 75.778,
-      "tests": 11
-    },
-    "projects/git-pr-briefing-retries.spec.ts": {
-      "seconds": 102.073,
-      "tests": 11
-    },
-    "projects/git-pr-briefing-saved-copies.spec.ts": {
-      "seconds": 99.828,
-      "tests": 10
-    },
     "projects/ix-projects-agents-git.spec.ts": {
       "seconds": 48.171,
       "tests": 8
-    },
-    "projects/project-agent-dock.spec.ts": {
-      "seconds": 5.844,
-      "tests": 1
     },
     "projects/project-brief-page.spec.ts": {
       "seconds": 49.415,
@@ -767,10 +695,6 @@
     "projects/project-missing-portrait.spec.ts": {
       "seconds": 7.677,
       "tests": 1
-    },
-    "projects/project-switch.spec.ts": {
-      "seconds": 9.16,
-      "tests": 2
     },
     "projects/user-journey-a.spec.ts": {
       "seconds": 10.701,
@@ -800,10 +724,6 @@
       "seconds": 1.359,
       "tests": 1
     },
-    "vault-session/first-run-just-start-starter.spec.ts": {
-      "seconds": 16.823,
-      "tests": 2
-    },
     "vault-session/folder-chooser-layout.spec.ts": {
       "seconds": 15.041,
       "tests": 3
@@ -816,17 +736,9 @@
       "seconds": 10.488,
       "tests": 2
     },
-    "vault-session/missing-folders-quiet-line.spec.ts": {
-      "seconds": 9.583,
-      "tests": 3
-    },
     "vault-session/not-utf8-writes.spec.ts": {
       "seconds": 9.466,
       "tests": 1
-    },
-    "vault-session/retired-game-storage.spec.ts": {
-      "seconds": 9.871,
-      "tests": 3
     },
     "vault-session/vault-launch-chooser.spec.ts": {
       "seconds": 16.773,
@@ -836,10 +748,6 @@
       "seconds": 13.977,
       "tests": 2
     },
-    "vault-session/vault-reflect-loop.spec.ts": {
-      "seconds": 3.715,
-      "tests": 1
-    },
     "vault-session/vault-start-recovery.spec.ts": {
       "seconds": 79.146,
       "tests": 4
@@ -847,10 +755,6 @@
     "vault-session/vault-switch-release.spec.ts": {
       "seconds": 57.622,
       "tests": 1
-    },
-    "vault-session/vault-truth-telling.spec.ts": {
-      "seconds": 21.662,
-      "tests": 3
     },
     "visual-ready.spec.ts": {
       "seconds": 0.468,

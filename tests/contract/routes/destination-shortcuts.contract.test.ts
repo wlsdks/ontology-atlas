@@ -11,7 +11,7 @@ import {
 
 /**
  * Destination shortcuts: one table (`shared/config/destinations.ts`) gives each destination its
- * letter and address. Pressing them is `tests/e2e/app-shell/destination-shortcuts.spec.ts`.
+ * letter and address. Pressing them is `src/shared/lib/keyboard/use-destination-shortcuts.test.ts`.
  */
 
 const REPO = process.cwd();
