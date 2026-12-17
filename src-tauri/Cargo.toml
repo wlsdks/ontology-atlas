@@ -211,6 +211,9 @@ agent-file-scan = { path = "crates/agent-file-scan" }
 # spaces, order and dates the MCP server also answers with, and the copies of regex and the
 # normalizer those crates link (`answer-format` is linked above). No new crate.
 wiki-pages = { path = "crates/wiki-pages" }
+# The editor's saves (`src/vault/edit.rs`): the frontmatter, body, new-file and rename edits the MCP
+# server writes with. A workspace crate whose dependencies are all linked above; no new crate.
+vault-edit = { path = "crates/vault-edit" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; tokenizers and
