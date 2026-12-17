@@ -1,15 +1,9 @@
 import type { MapLayoutMark } from "@/shared/lib/map-canvas/map-layout-morph-store";
+import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex-layout-wire";
 import { collectCanvasObstacles, computeFreeArea, type Rect } from "../interaction/free-area";
-import {
-  computeHexBoard,
-  hexBandFor,
-  HEX_BAND_NAMES,
-  fitHexRadius,
-  hexGutter,
-  type HexBoardLayout,
-  type HexPlacementRecord,
-  type HexTile,
-} from "../model/board/hex-board";
+import { fitHexRadius, hexBandFor, HEX_BAND_NAMES, hexGutter } from "../model/board/face/hex-bands";
+import { askHexBoard } from "../model/board/hex-board-answer";
+import type { HexBoardLayout, HexTile } from "../model/board/hex-board-shapes";
 import { buildBoardScene, isSlabBand, reliefLiftPx } from "../board/board-scene";
 import { declaredDependents } from "../board/relief-metric";
 import { projectReliefPoint, RELIEF_PITCH_REST, type ReliefView } from "../board/relief-projection";
@@ -132,31 +126,34 @@ export function hexMarks(
   }));
 }
 
+/**
+ * The marks the board draws at rest over `host`, on the layout it will ask for itself, so both
+ * share one. Rejects when there is none.
+ */
 export function predictHexMarks({
   nodes,
   edges,
-  prior,
+  kept,
   host,
   tokens,
   relief = false,
 }: {
   nodes: readonly OntologyMapNode[];
   edges: readonly OntologyMapEdge[];
-  prior: HexPlacementRecord | null;
+  kept: HexPlacementRecord | null;
   host: HTMLCanvasElement;
   tokens: HexBoardTokens;
   relief?: boolean;
-}): MapLayoutMark[] | null {
+}): Promise<MapLayoutMark[]> | null {
   const box = host.getBoundingClientRect();
   if (box.width <= 0 || box.height <= 0) return null;
   const room = readHexRoom(host, box.width, box.height);
-  const treeNodes = nodes.map((n) => ({ id: n.id, label: n.label, kind: n.kind }));
-  const treeEdges = edges.map((e) => ({ source: e.source, target: e.target, kind: e.kind, relationType: e.relationType }));
-  const layout = computeHexBoard(treeNodes, treeEdges, { prior, aspect: room.width / Math.max(1, room.height) });
-  const cam = hexRestCamera(layout, room);
-  if (!relief) return hexMarks(layout, cam, tokens, () => 1);
-  const scene = buildBoardScene(layout, declaredDependents(treeNodes, treeEdges));
-  const slabs = isSlabBand(hexBandFor(cam.R, HEX_BAND_NAMES), cam.R);
-  const heightOf = (tile: HexTile) => reliefLiftPx(scene, layout, tile, cam.R, slabs);
-  return hexMarks(layout, cam, tokens, () => 1, { pitch: RELIEF_PITCH_REST, pivotY: room.y + room.height / 2, heightOf });
+  return askHexBoard(nodes, edges, { aspect: room.width / Math.max(1, room.height), kept }).then(({ layout }) => {
+    const cam = hexRestCamera(layout, room);
+    if (!relief) return hexMarks(layout, cam, tokens, () => 1);
+    const scene = buildBoardScene(layout, declaredDependents(nodes, edges));
+    const slabs = isSlabBand(hexBandFor(cam.R, HEX_BAND_NAMES), cam.R);
+    const heightOf = (tile: HexTile) => reliefLiftPx(scene, layout, tile, cam.R, slabs);
+    return hexMarks(layout, cam, tokens, () => 1, { pitch: RELIEF_PITCH_REST, pivotY: room.y + room.height / 2, heightOf });
+  });
 }

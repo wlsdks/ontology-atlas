@@ -2,9 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { layOutTree } from "../../../../../tests/helpers/view-layouts";
 import { aimTreeProjector, TREE_POSE_REST } from "../../model/tree-view/tree-camera";
-import { layoutTree } from "../../model/tree-view/tree-layout";
-import { buildTreeModel } from "../../model/tree-view/tree-model";
 import { trunkBlockReservePx } from "../../model/tree-view/tree-names";
 import type { TreeModel } from "../../model/tree-view/tree-shapes";
 import { readTreeTokens } from "../../tokens/read-tree-tokens";
@@ -37,15 +36,13 @@ function stubTreeTokens(): void {
 }
 
 const contains = (source: string, target: string) => ({ source, target, kind: "contains" as const, relationType: "contains" });
-const layout = layoutTree(
-  buildTreeModel(
-    [
-      { id: "project:p", label: "Project", kind: "project" },
-      { id: "domain:d", label: "Domain", kind: "domain" },
-      { id: "capability:c", label: "Capability", kind: "capability" },
-    ],
-    [contains("project:p", "domain:d"), contains("domain:d", "capability:c")],
-  ),
+const layout = layOutTree(
+  [
+    { id: "project:p", label: "Project", kind: "project" },
+    { id: "domain:d", label: "Domain", kind: "domain" },
+    { id: "capability:c", label: "Capability", kind: "capability" },
+  ],
+  [contains("project:p", "domain:d"), contains("domain:d", "capability:c")],
 );
 const FREE = { x: 0, y: 0, width: 800, height: 600 };
 const noSub = () => null;

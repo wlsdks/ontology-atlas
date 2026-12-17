@@ -1,4 +1,5 @@
-import { hexGutter, type HexTile } from "../model/board/hex-board";
+import { hexGutter } from "../model/board/face/hex-bands";
+import type { HexTile } from "../model/board/hex-board-shapes";
 import { SQRT3 } from "../model/board/hex-grid";
 import { lowerBound, type BoardScene } from "./board-scene";
 import { groundInverseY, type ReliefView } from "./relief-projection";

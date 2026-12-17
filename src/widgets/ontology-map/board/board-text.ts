@@ -1,14 +1,6 @@
-import {
-  HEX_TYPE,
-  hexGutter,
-  hexLineSpills,
-  hexTileLines,
-  middleTruncate,
-  type HexBoardLayout,
-  type HexMeasure,
-  type HexTextLine,
-  type HexTile,
-} from "../model/board/hex-board";
+import { hexGutter } from "../model/board/face/hex-bands";
+import { HEX_TYPE, hexLineSpills, hexTileLines, middleTruncate, type HexMeasure, type HexTextLine } from "../model/board/face/hex-tile-text";
+import type { HexBoardLayout, HexTile } from "../model/board/hex-board-shapes";
 import { SQRT3 } from "../model/board/hex-grid";
 import { hexFonts, type HexDrawState, type HexTextBox } from "../render/hex-board";
 

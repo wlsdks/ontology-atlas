@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hexGutter, type HexTile } from "../model/board/hex-board";
+import { hexGutter } from "../model/board/face/hex-bands";
+import type { HexTile } from "../model/board/hex-board-shapes";
 import { SQRT3 } from "../model/board/hex-grid";
 import { RELIEF_PITCH_REST } from "./relief-projection";
 import { pickReliefTile } from "./relief-pick";

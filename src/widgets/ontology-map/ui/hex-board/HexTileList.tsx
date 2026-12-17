@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import type { declaredDependents } from "../../board/relief-metric";
-import type { HexBoardLayout } from "../../model/board/hex-board";
+import type { HexBoardLayout } from "../../model/board/hex-board-shapes";
 import type { HexEvidenceState } from "../../render/hex-board";
 import type { HexBoardLabels } from "./hex-board-labels";
 

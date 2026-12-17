@@ -1,5 +1,5 @@
-import type { HexBoardLayout } from "./hex-board";
-import type { HexRouteJob } from "./hex-router";
+import type { HexBoardLayout } from "./hex-board-shapes";
+import type { HexRouteJob } from "./routes/hex-routes";
 
 /** Domain-to-domain canals drawn at rest, at every band (spec §7). */
 const REST_CANALS = 14;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { layOutHexBoard } from "../../../../../tests/helpers/view-layouts";
 import type { TreeInputEdge, TreeInputNode } from "../containment-tree";
-import { computeHexBoard, type HexBoardLayout } from "./hex-board";
+import type { HexBoardLayout } from "./hex-board-shapes";
 import { computeFocusPlan, NO_FOCUS, planCanals } from "./hex-focus-plan";
 
 const contains = (source: string, target: string): TreeInputEdge => ({ source, target, kind: "contains", relationType: "contains" });
@@ -26,7 +27,7 @@ function board(): HexBoardLayout {
     needs("capability:c4", "capability:c3"),
     needs("capability:c2", "capability:c5"),
   ];
-  return computeHexBoard(nodes, edges);
+  return layOutHexBoard(nodes, edges).layout;
 }
 
 const none = new Map<string, string>();

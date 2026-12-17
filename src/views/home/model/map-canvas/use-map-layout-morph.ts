@@ -10,7 +10,8 @@ interface MorphTransition {
   id: number;
   job: MapLayoutMorphJob;
   phase: "travel" | "handoff";
-  drawn: boolean;
+  /** What the incoming view came to: nothing yet, its first frame, or no layout to draw. */
+  incoming: "awaited" | "drawn" | "failed";
 }
 
 export interface MapLayoutMorph {
@@ -20,10 +21,13 @@ export interface MapLayoutMorph {
     id: number;
     job: MapLayoutMorphJob;
     holding: boolean;
+    arrangeFailed: boolean;
     onTravelEnd: () => void;
     onDone: () => void;
   } | null;
   onIncomingDrawn: () => void;
+  /** The incoming view's layout gave no picture: the outgoing frame stays until one does. */
+  onIncomingFailed: () => void;
 }
 
 export function useMapLayoutMorph({
@@ -76,7 +80,7 @@ export function useMapLayoutMorph({
           id: (previous?.id ?? 0) + 1,
           job,
           phase: kind === "ghost" ? "travel" : "handoff",
-          drawn: !swapsSurface,
+          incoming: swapsSurface ? "awaited" : "drawn",
         }));
       } else if (transition) {
         setTransition(null);
@@ -96,14 +100,17 @@ export function useMapLayoutMorph({
   const onDone = useCallback(() => {
     setTransition((t) => (t && t.id === id ? null : t));
   }, [id]);
-  const onIncomingDrawn = useCallback(() => {
-    setTransition((t) => (t && t.phase === "handoff" && !t.drawn ? { ...t, drawn: true } : t));
+  const settleIncoming = useCallback((incoming: "drawn" | "failed") => {
+    setTransition((t) => (t && t.phase === "handoff" && t.incoming !== "drawn" && t.incoming !== incoming ? { ...t, incoming } : t));
   }, []);
+  const onIncomingDrawn = useCallback(() => settleIncoming("drawn"), [settleIncoming]);
+  const onIncomingFailed = useCallback(() => settleIncoming("failed"), [settleIncoming]);
 
   return {
     surface: transition?.phase === "travel" ? null : surfaceOf(shown),
     arrivedByMorph: transition !== null,
-    overlay: transition ? { id: transition.id, job: transition.job, holding: !transition.drawn, onTravelEnd, onDone } : null,
+    overlay: transition ? { id: transition.id, job: transition.job, holding: transition.incoming !== "drawn", arrangeFailed: transition.incoming === "failed", onTravelEnd, onDone } : null,
     onIncomingDrawn,
+    onIncomingFailed,
   };
 }

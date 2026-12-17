@@ -1,21 +1,23 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
 import {
   DEFAULT_MAP_NAVIGATION_SPEED,
   type MapNavigationSpeed,
 } from "@/shared/lib/preferences/map-navigation-speed-preferences";
-import { layoutTree } from "../model/tree-view/tree-layout";
-import { buildTreeModel, readTreeFocus } from "../model/tree-view/tree-model";
-import type { TreeDrawList, TreeDrawMark, TreeModel, TreeNamePlacement, TreePose, TreeRect } from "../model/tree-view/tree-shapes";
+import { askTree } from "../model/tree-view/tree-answer";
+import { readTreeFocus } from "../model/tree-view/tree-focus";
+import type { TreeDrawList, TreeDrawMark, TreeLayout, TreeModel, TreeNamePlacement, TreePose, TreeRect } from "../model/tree-view/tree-shapes";
 import { treeMarks } from "../morph/tree-marks";
 import { adoptBodyLabelFont, labelFontFamily } from "../render/labels";
 import { readTreeTokens } from "../tokens/read-tree-tokens";
+import { ArrangeFailedNotice } from "./ArrangeFailedNotice";
 import type { OntologyMapEdge, OntologyMapNode } from "./OntologyMap";
 import { readTreeFreeArea, useTreeFrame } from "./tree-view/use-tree-frame";
 import { treeMarkOf, useTreeInput } from "./tree-view/use-tree-input";
 import { useTreeKeyboard } from "./tree-view/use-tree-keyboard";
 import { useTreeMorphSnapshot } from "./tree-view/use-tree-morph-snapshot";
 import { useTreeMotion } from "./tree-view/use-tree-motion";
+import { useHeldLayout } from "./use-held-layout";
 
 export type TreeEvidenceState = "current" | "stale" | "unknown";
 
@@ -48,6 +50,8 @@ export interface OntologyTreeMapProps {
   onSelect?: (id: string) => void;
   onPaneClick?: () => void;
   onDrawnCountChange?: (drawn: number) => void;
+  /** The tree's layout gave no picture; the view offers Arrange again over the tree it last drew. */
+  onArrangeFailed?: () => void;
   canvasLabel?: string;
   listLabel?: string;
   legend?: (state: { focused: boolean }) => ReactNode;
@@ -91,12 +95,43 @@ function listedNodes(model: TreeModel, selected: number): number[] {
 }
 
 /**
- * The 3D view: the containment drawn as a tree the person turns, zooms and walks. Frames are drawn
- * only while the pose, the growth or the free area moves, or when a source changes.
+ * The 3D view: the containment drawn as a tree the person turns, zooms and walks. The tree drawn
+ * stays until a changed graph's layout settles; before the first one, the map's ground is shown.
  */
-export function OntologyTreeMap({
-  nodes,
-  edges,
+export function OntologyTreeMap({ nodes, edges, onArrangeFailed, ...view }: OntologyTreeMapProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const askLayout = useMemo(() => () => askTree(nodes, edges), [nodes, edges]);
+  const { laid, failure } = useHeldLayout(askLayout, onArrangeFailed);
+  return (
+    <>
+      {laid ? (
+        <TreeMapView {...view} layout={laid} canvasRef={canvasRef} />
+      ) : (
+        <div className="absolute inset-0" data-testid="tree-map" data-tree-ready="false">
+          <canvas
+            ref={canvasRef}
+            data-role={MAP_CANVAS_SURFACE_ROLE}
+            role={view.canvasLabel ? "img" : undefined}
+            aria-label={view.canvasLabel}
+            tabIndex={0}
+            className="absolute inset-0 h-full w-full outline-none"
+          />
+        </div>
+      )}
+      {failure ? <ArrangeFailedNotice code={failure.code} onArrangeAgain={failure.arrangeAgain} canvasRef={canvasRef} /> : null}
+    </>
+  );
+}
+
+interface TreeMapViewProps extends Omit<OntologyTreeMapProps, "nodes" | "edges" | "onArrangeFailed"> {
+  layout: TreeLayout;
+  canvasRef: RefObject<HTMLCanvasElement | null>;
+}
+
+/** Frames are drawn only while the pose, the growth or the free area moves, or when a source changes. */
+function TreeMapView({
+  layout,
+  canvasRef,
   selectedId,
   evidence,
   evidenceMeasured,
@@ -115,9 +150,9 @@ export function OntologyTreeMap({
   reducedMotion = false,
   arrivedByMorph = false,
   navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED,
-}: OntologyTreeMapProps) {
+}: TreeMapViewProps) {
+  const { model } = layout;
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
   const footerRef = useRef<HTMLDivElement | null>(null);
   const tipRef = useRef<HTMLDivElement | null>(null);
@@ -134,8 +169,6 @@ export function OntologyTreeMap({
   const pickedRef = useRef(-1);
   const replayingRef = useRef(false);
 
-  const model = useMemo(() => buildTreeModel(nodes, edges), [nodes, edges]);
-  const layout = useMemo(() => layoutTree(model), [model]);
   const nameModel = useMemo((): TreeModel => {
     if (model.looseRoot < 0) return model;
     const named = model.labels.slice();
@@ -185,7 +218,7 @@ export function OntologyTreeMap({
         onDrawnCountChange?.(drawn.count);
       }
     },
-    [model, onDrawnCountChange],
+    [model, canvasRef, onDrawnCountChange],
   );
 
   /** The hovered concept's tooltip; hidden for the selection, which the panel names. */
@@ -228,7 +261,7 @@ export function OntologyTreeMap({
     if (arrivalKey != null && (reducedMotion || arrivedByMorph)) grownKeys.add(arrivalKey);
   }, [reducedMotion, arrivedByMorph, arrivalKey]);
 
-  const labelText = useMemo(() => nodes.map((node) => node.label).join(" "), [nodes]);
+  const labelText = useMemo(() => model.labels.join(" "), [model]);
   useEffect(() => {
     let live = true;
     void adoptBodyLabelFont(labelText).then((adopted) => {
@@ -278,7 +311,7 @@ export function OntologyTreeMap({
       mo.disconnect();
       if (settle != null) window.clearTimeout(settle);
     };
-  }, []);
+  }, [canvasRef]);
 
   useEffect(() => {
     readChromeRef.current();

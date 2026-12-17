@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { TreeInputEdge, TreeInputNode } from "../containment-tree";
-import { computeHexBoard, type HexBoardLayout } from "./hex-board";
-import { buildHexLattice, HexFocusRoutes, HexRouteRun, HexRouter, type HexRouteJob } from "./hex-router";
-import { layCanals } from "./hex-canals.fixture";
+import { layOutHexBoard } from "../../../../../../tests/helpers/view-layouts";
+import type { TreeInputEdge, TreeInputNode } from "../../containment-tree";
+import { layCanals } from "../hex-canals.fixture";
+import type { HexBoard, HexBoardLayout } from "../hex-board-shapes";
+import { dogfoodGraph, syntheticGraph } from "../hex-graphs.fixture";
+import { hexHalfWidthAt, SQRT3 } from "../hex-grid";
+import { closedNodes, HexFocusRoutes, HexRouteRun, HexRouter, type HexRouteJob } from "./hex-routes";
 
-function board(capabilityCount: number, domainCount: number): HexBoardLayout {
+function board(capabilityCount: number, domainCount: number): HexBoard {
   const nodes: TreeInputNode[] = [{ id: "project:p", label: "Project", kind: "project" }];
   const edges: TreeInputEdge[] = [];
   for (let d = 0; d < domainCount; d++) {
@@ -21,7 +24,7 @@ function board(capabilityCount: number, domainCount: number): HexBoardLayout {
       edges.push({ source: id, target: `capability:c${(c * hop) % c}`, kind: "depends", relationType: "depends_on" });
     }
   }
-  return computeHexBoard(nodes, edges);
+  return layOutHexBoard(nodes, edges);
 }
 
 const shape = (routes: readonly { nodes: readonly number[]; sourceId: string; targetId: string; stub?: boolean }[]) =>
@@ -32,8 +35,7 @@ afterEach(() => {
 });
 
 describe("routes laid a slice at a time", () => {
-  const layout = board(220, 9);
-  const lattice = buildHexLattice(layout);
+  const { layout, lattice } = board(220, 9);
   const hub = layout.capabilities.reduce((best, c) =>
     layout.dependencies.filter((d) => d.to === c.id).length > layout.dependencies.filter((d) => d.to === best.id).length ? c : best,
   );
@@ -64,7 +66,7 @@ function seeded(seed: number) {
   return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 }
 
-function seededBoard(caps: number, doms: number, seed: number, hub: boolean): HexBoardLayout {
+function seededBoard(caps: number, doms: number, seed: number, hub: boolean): HexBoard {
   const r = seeded(seed);
   const nodes: TreeInputNode[] = [{ id: "project:p", label: "P", kind: "project" }];
   const edges: TreeInputEdge[] = [];
@@ -84,7 +86,7 @@ function seededBoard(caps: number, doms: number, seed: number, hub: boolean): He
     }
     if (hub && c > 0) edges.push({ source: `capability:c${c}`, target: "capability:c0", kind: "depends", relationType: "depends_on" });
   }
-  return computeHexBoard(nodes, edges);
+  return layOutHexBoard(nodes, edges);
 }
 
 describe("the router against the one it replaced", () => {
@@ -96,8 +98,7 @@ describe("the router against the one it replaced", () => {
   ];
 
   it.each(golden)("lays every route and canal of a %i-capability board exactly as before", (caps, doms, seed, hub, blockFrac, expected) => {
-    const layout = seededBoard(caps, doms, seed, hub);
-    const lattice = buildHexLattice(layout);
+    const { layout, lattice } = seededBoard(caps, doms, seed, hub);
     const r = seeded(seed * 7 + 1);
     const blocked = blockFrac > 0 ? new Uint8Array(lattice.xs.length) : null;
     if (blocked) for (let i = 0; i < blocked.length; i++) if (r() < blockFrac) blocked[i] = 1;
@@ -123,8 +124,7 @@ describe("the router against the one it replaced", () => {
 });
 
 describe("a focus's routes across route frames", () => {
-  const layout = board(220, 9);
-  const lattice = buildHexLattice(layout);
+  const { layout, lattice } = board(220, 9);
   const jobsFor = (id: string): HexRouteJob<"need" | "use">[] => [
     ...layout.dependencies.filter((d) => d.from === id).map((d) => ({ from: [id], to: [d.to], bundle: "need", role: "need" as const })),
     ...layout.dependencies.filter((d) => d.to === id).map((d) => ({ from: [d.from], to: [id], bundle: "use", role: "use" as const })),
@@ -155,5 +155,119 @@ describe("a focus's routes across route frames", () => {
     const switching = layer.lay(lattice, focusB, jobsFor(focusB.id), moved, 1.15, time + 1, slow);
     expect(switching.pending).toBe(true);
     expect(switching.routes).toEqual([]);
+  });
+});
+
+/** Whether a point at offset (dx, dy) from a flat-topped tile's centre lies on its face. */
+function insideHex(dx: number, dy: number, radius: number): boolean {
+  const ay = Math.abs(dy);
+  if (ay > (radius * SQRT3) / 2) return false;
+  return Math.abs(dx) <= hexHalfWidthAt(radius, ay);
+}
+
+describe("hex board router", () => {
+  const offFaces = (layout: HexBoardLayout, route: { points: { x: number; y: number }[] }, R: number) => {
+    // Face = R − gutter.
+    const face = (R - (R >= 44 ? 4 : R >= 28 ? 3 : 1.5)) / R;
+    const bad: string[] = [];
+    for (let i = 0; i < route.points.length - 1; i++) {
+      const a = route.points[i]!;
+      const b = route.points[i + 1]!;
+      for (let s = 0; s <= 20; s++) {
+        const x = a.x + ((b.x - a.x) * s) / 20;
+        const y = a.y + ((b.y - a.y) * s) / 20;
+        for (const t of layout.tiles) if (insideHex(x - t.x, y - t.y, face * 0.999)) bad.push(`${t.id} @ ${x.toFixed(2)},${y.toFixed(2)}`);
+      }
+    }
+    return bad;
+  };
+
+  it("routes every dogfood dependency without entering a tile", () => {
+    const { nodes, edges } = dogfoodGraph();
+    const { layout, lattice } = layOutHexBoard(nodes, edges);
+    const router = new HexRouter(lattice);
+    let routed = 0;
+    for (const d of layout.dependencies) {
+      const route = router.route([d.from], [d.to], `need:${layout.byId.get(d.to)!.domainId}`);
+      expect(route, `${d.from} → ${d.to}`).not.toBeNull();
+      expect(route!.sourceId).toBe(d.from);
+      expect(route!.targetId).toBe(d.to);
+      for (const R of [8, 30, 55]) expect(offFaces(layout, route!, R)).toEqual([]);
+      routed++;
+    }
+    expect(routed).toBe(layout.dependencies.length);
+  });
+
+  it("routes canals region to region without entering a tile", () => {
+    const { nodes, edges } = syntheticGraph(300, 18);
+    const { layout, lattice } = layOutHexBoard(nodes, edges);
+    const router = new HexRouter(lattice, 1.8);
+    for (const canal of layout.canals.slice(0, 14)) {
+      const a = layout.regions.find((r) => r.domainId === canal.fromDomain)!;
+      const b = layout.regions.find((r) => r.domainId === canal.toDomain)!;
+      const route = router.route([a.domainId, ...a.capabilityIds], [b.domainId, ...b.capabilityIds], `${a.domainId}>${b.domainId}`);
+      expect(route).not.toBeNull();
+      expect(offFaces(layout, route!, 8)).toEqual([]);
+    }
+  });
+
+  it("routes into one region share a trunk", () => {
+    const { nodes, edges } = dogfoodGraph();
+    const { layout, lattice } = layOutHexBoard(nodes, edges);
+    // Two sources in one region, one target region: with bundling the second route reuses edges.
+    const region = layout.regions.find((r) => r.capabilityIds.length >= 4)!;
+    const target = layout.regions.find((r) => r.domainId !== region.domainId)!;
+    const shared = (bundleB: string) => {
+      const router = new HexRouter(lattice);
+      const a = router.route([region.capabilityIds[0]!], [target.domainId], "T")!;
+      const b = router.route([region.capabilityIds[3]!], [target.domainId], bundleB)!;
+      const edgesOf = (r: typeof a) => new Set(r.nodes.slice(0, -1).map((n, i) => `${Math.min(n, r.nodes[i + 1]!)}-${Math.max(n, r.nodes[i + 1]!)}`));
+      const ea = edgesOf(a);
+      return [...edgesOf(b)].filter((e) => ea.has(e)).length;
+    };
+    expect(shared("T")).toBeGreaterThanOrEqual(shared("other"));
+  });
+
+  it("never enters a closed node: with the strip above the board closed, routes stay under it", () => {
+    const { nodes, edges } = dogfoodGraph();
+    const { layout, lattice } = layOutHexBoard(nodes, edges);
+    const b = layout.bounds;
+    // The strip above the top row is chrome (the tool lane), so it is closed.
+    const top = b.minY + 0.5;
+    const closed = closedNodes(lattice, (_x, y) => y >= top);
+    const open = new HexRouter(lattice, 1.15);
+    const shut = new HexRouter(lattice, 1.15, closed);
+    let aboveBefore = 0;
+    let routed = 0;
+    for (const d of layout.dependencies) {
+      const before = open.route([d.from], [d.to], "x");
+      if (before && before.points.some((p) => p.y < top)) aboveBefore += 1;
+      const r = shut.route([d.from], [d.to], "x");
+      if (!r) continue;
+      routed += 1;
+      expect(r.nodes.every((n) => !closed[n]), `${d.from} -> ${d.to} entered a closed node`).toBe(true);
+      expect(r.points.every((p) => p.y >= top)).toBe(true);
+      expect(offFaces(layout, r, 30)).toEqual([]);
+    }
+    expect(aboveBefore).toBeGreaterThan(0);
+    expect(routed).toBeGreaterThan(layout.dependencies.length * 0.8);
+  });
+
+  it("runs a stub toward a target it cannot reach, never an arrival", () => {
+    const { nodes, edges } = dogfoodGraph();
+    const { layout, lattice } = layOutHexBoard(nodes, edges);
+    const cut = layout.bounds.maxX - (layout.bounds.maxX - layout.bounds.minX) / 3;
+    const closed = closedNodes(lattice, (x) => x <= cut);
+    const dep = layout.dependencies.find((d) => layout.byId.get(d.from)!.x < cut - 4 && layout.byId.get(d.to)!.x > cut + 1.5);
+    expect(dep, "a dependency crossing the cut").toBeTruthy();
+    const r = new HexRouter(lattice, 1.15, closed).route([dep!.from], [dep!.to], "x");
+    expect(r).not.toBeNull();
+    expect(r!.stub).toBe(true);
+    expect(r!.targetId).toBe(dep!.to);
+    expect(r!.nodes.every((n) => !closed[n])).toBe(true);
+    const target = layout.byId.get(dep!.to)!;
+    const first = r!.points[0]!;
+    const last = r!.points[r!.points.length - 1]!;
+    expect(Math.hypot(last.x - target.x, last.y - target.y)).toBeLessThan(Math.hypot(first.x - target.x, first.y - target.y) - 1);
   });
 });

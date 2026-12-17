@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildTreeModel } from "../../model/tree-view/tree-model";
+import { layOutTree } from "../../../../../tests/helpers/view-layouts";
 import { treeWalkTarget } from "./use-tree-keyboard";
 
 const contains = (source: string, target: string) => ({ source, target, kind: "contains" as const, relationType: "contains" });
 const capabilities = ["c0", "c1", "c2", "c3", "c4", "c5"].map((id) => `capability:${id}`);
 /** Six capabilities under one domain: more than three, so they hang from forks. */
-const model = buildTreeModel(
+const { model } = layOutTree(
   [
     { id: "project:p", label: "Project", kind: "project" },
     { id: "domain:d", label: "Domain", kind: "domain" },

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -306,5 +307,10 @@ describe("tree camera", () => {
       frames++;
     }
     expect(v).toBe(0);
+  });
+
+  it("rests at the pitch Rust spaces the tree's leaves for", () => {
+    const layout = readFileSync("src-tauri/crates/map-layout/src/tree/layout.rs", "utf8");
+    expect(Number(/REST_PITCH: f64 = ([\d.]+);/.exec(layout)?.[1])).toBe(TREE_POSE_REST.pitch);
   });
 });

@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { askLayoutProgramSync } from "../../../../scripts/design/look/layout-program.mjs";
+import { settleLayouts } from "../../../../tests/helpers/settle-layouts";
+import { layOutTree } from "../../../../tests/helpers/view-layouts";
 import { createTreeProjector, TREE_POSE_REST } from "../model/tree-view/tree-camera";
 import { TREE_MARK_BUDGET } from "../model/tree-view/tree-detail";
-import { layoutTree } from "../model/tree-view/tree-layout";
-import { buildTreeModel } from "../model/tree-view/tree-model";
 import type { TreeDrawList } from "../model/tree-view/tree-shapes";
 import { readTreeTokens } from "../tokens/read-tree-tokens";
 import type { OntologyMapEdge, OntologyMapNode } from "../ui/OntologyMap";
@@ -13,6 +14,9 @@ import { OntologyTreeMap } from "../ui/OntologyTreeMap";
 import { cutTreeAtPose } from "../ui/tree-view/use-tree-frame";
 import { containmentParents, planLayoutMorph, sampleLayoutMorph } from "./layout-morph";
 import { predictTreeTarget, treeMarks } from "./tree-marks";
+
+const layOut = vi.hoisted(() => vi.fn<(body: Uint8Array) => Promise<Uint8Array>>());
+vi.mock("@/shared/lib/open-vault/tauri-open-vault", () => ({ requestOpenVaultLayout: layOut }));
 
 const BORROWED_INKS: Record<string, string> = {
   "--map-graph-project": "#9aa2ff",
@@ -86,6 +90,7 @@ const labels = { domainMeta: () => "meta", projectMeta: () => "meta", looseCapti
 
 describe("the tree's morph marks", () => {
   beforeEach(() => {
+    layOut.mockImplementation((body) => Promise.resolve(askLayoutProgramSync(body)));
     stubTreeTokens();
     stubLayoutBoxes();
     const toolbar = document.createElement("div");
@@ -97,14 +102,16 @@ describe("the tree's morph marks", () => {
     document.body.innerHTML = "";
   });
 
-  it("predicts the marks the tree draws at rest", () => {
+  it("predicts the marks the tree draws at rest, on the one layout both ask for", async () => {
     const { nodes, edges } = vault(5, 6, 8);
     const host = document.body.appendChild(document.createElement("canvas"));
-    const predicted = predictTreeTarget(nodes, edges, host)!;
+    const predicted = await predictTreeTarget(nodes, edges, host)!;
     host.remove();
     const { container } = render(
       <OntologyTreeMap nodes={nodes} edges={edges} selectedId={null} evidence={new Map()} evidenceMeasured={false} labels={labels} />,
     );
+    await settleLayouts();
+    expect(layOut).toHaveBeenCalledTimes(1);
     const drawn = [...container.querySelectorAll<HTMLElement>("[data-tree-id]")].filter((domElement) => domElement.dataset.mark);
     const at = new Map(predicted.marks.map((m) => [m.id, `${Math.round(m.x)},${Math.round(m.y)},${Math.round(m.size)}`]));
     expect(drawn.length).toBeGreaterThan(30);
@@ -114,8 +121,8 @@ describe("the tree's morph marks", () => {
   it("carries a concept folded in the tree to the closed mark that holds it", () => {
     const { nodes, edges } = vault(3, 9, 4);
     const tokens = readTreeTokens();
-    const model = buildTreeModel(nodes, edges);
-    const layout = layoutTree(model);
+    const layout = layOutTree(nodes, edges);
+    const { model } = layout;
     const list: TreeDrawList = { marks: [], count: 0, visited: 0, folded: 0 };
     const view = { width: 320, height: 220 };
     cutTreeAtPose(layout, tokens, TREE_POSE_REST, view, { x: 0, y: 0, ...view }, [], createTreeProjector(), list);
@@ -130,11 +137,11 @@ describe("the tree's morph marks", () => {
     expect(sampleLayoutMorph(plan, plan.durationMs).find((m) => m.id === folded)?.alpha).toBe(1);
   });
 
-  it("predicts at most the mark budget of places at 10,000 concepts", () => {
+  it("predicts at most the mark budget of places at 10,000 concepts", async () => {
     const { nodes, edges } = vault(40, 25, 9);
     expect(nodes.length).toBeGreaterThan(10_000);
     const host = document.body.appendChild(document.createElement("canvas"));
-    const { marks } = predictTreeTarget(nodes, edges, host)!;
+    const { marks } = await predictTreeTarget(nodes, edges, host)!;
     expect(new Set(marks.map((m) => `${m.x},${m.y}`)).size).toBeLessThanOrEqual(TREE_MARK_BUDGET);
   });
 });

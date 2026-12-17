@@ -1,31 +1,13 @@
 /**
- * The hex board's lattice router (spec §4). Routes never cross a tile because the search
- * graph has no edge over an occupied face. Nodes: hex vertices (the gutter), empty cell
- * centres (the moat), and occupied cells' edge midpoints (terminals open only to their own
- * route). Edge cost is length × weight: seams 1.0 in the moat, 1.05 beside a tile, 1.35
- * between tiles; empty centre ↔ vertices 1.0, ↔ empty neighbour 0.85; terminal ↔ empty
- * neighbour 0.75, ↔ own vertices 1.9 (5.0 on a shared edge). Multi-source Dijkstra on a
- * binary heap, O((V + E) log V). A shared ledger makes same-bundle edges cost ×0.5 and
- * other-bundle edges ×`otherPenalty`. Scale-free: built once per board.
+ * Routes over the hex board's lattice, which Rust builds with the board
+ * (`src-tauri/crates/map-layout/src/hex/lattice.rs`). They are laid here because they depend on
+ * what the pointer is over and on the chrome over the map, in slices of the frame that draws them.
+ * Routes never cross a tile because the lattice has no edge over an occupied face. Multi-source
+ * Dijkstra on a binary heap, O((V + E) log V). A shared ledger makes same-bundle edges cost ×0.5
+ * and other-bundle edges ×`otherPenalty`.
  */
 
-import { axialToUnit, hexKey, HEX_NEIGHBORS, SQRT3 } from "./hex-grid";
-import type { HexBoardLayout } from "./hex-board";
-
-type NodeKind = "v" | "c" | "m";
-
-export interface HexLattice {
-  xs: Float64Array;
-  ys: Float64Array;
-  kind: NodeKind[];
-  /** [neighbour, cost, edge id] */
-  adj: [number, number, number][][];
-  /** Two tiles on a shared seam. */
-  terminalOwners: (string[] | null)[];
-  terminalsOf: Map<string, number[]>;
-  edgeCount: number;
-  buildMs: number;
-}
+import type { HexLattice } from "../hex-board-shapes";
 
 export interface HexRoute {
   /** Source terminal first. */
@@ -52,113 +34,6 @@ export function closedNodes(lattice: HexLattice, open: (x: number, y: number) =>
   return out;
 }
 
-const APO = SQRT3 / 2;
-
-/** The margin lets a route run round the board's edge when that is the only way. */
-export function buildHexLattice(layout: HexBoardLayout, pad = 2): HexLattice {
-  const t0 = typeof performance !== "undefined" ? performance.now() : 0;
-  const xs: number[] = [];
-  const ys: number[] = [];
-  const kind: NodeKind[] = [];
-  const adj: [number, number, number][][] = [];
-  const terminalOwners: (string[] | null)[] = [];
-  const ids = new Map<string, number>();
-  const edgeSeen = new Set<string>();
-  let edgeCount = 0;
-  const node = (x: number, y: number, k: NodeKind): number => {
-    const key = `${Math.round(x * 1000)},${Math.round(y * 1000)}${k === "v" ? "" : k}`;
-    let i = ids.get(key);
-    if (i === undefined) {
-      i = xs.length;
-      ids.set(key, i);
-      xs.push(x);
-      ys.push(y);
-      kind.push(k);
-      adj.push([]);
-      terminalOwners.push(null);
-    }
-    return i;
-  };
-  const link = (a: number, b: number, w: number) => {
-    const key = a < b ? `${a}-${b}` : `${b}-${a}`;
-    if (edgeSeen.has(key)) return;
-    edgeSeen.add(key);
-    const L = Math.hypot(xs[a]! - xs[b]!, ys[a]! - ys[b]!);
-    const id = edgeCount++;
-    adj[a]!.push([b, L * w, id]);
-    adj[b]!.push([a, L * w, id]);
-  };
-
-  let qMin = Infinity;
-  let qMax = -Infinity;
-  let rMin = Infinity;
-  let rMax = -Infinity;
-  for (const t of layout.tiles) {
-    qMin = Math.min(qMin, t.q);
-    qMax = Math.max(qMax, t.q);
-    rMin = Math.min(rMin, t.r);
-    rMax = Math.max(rMax, t.r);
-  }
-  const occ = layout.occupied;
-  const inWindow = (q: number, r: number) => q >= qMin - pad && q <= qMax + pad && r >= rMin - pad && r <= rMax + pad;
-  const terminalsOf = new Map<string, number[]>();
-
-  for (let q = qMin - pad; q <= qMax + pad; q += 1) {
-    for (let r = rMin - pad; r <= rMax + pad; r += 1) {
-      const here = occ.get(hexKey(q, r)) ?? null;
-      const { x, y } = axialToUnit(q, r);
-      const V = Array.from({ length: 6 }, (_, i) => node(x + Math.cos((i * Math.PI) / 3), y + Math.sin((i * Math.PI) / 3), "v"));
-      HEX_NEIGHBORS.forEach(([dq, dr], i) => {
-        const nq = q + dq;
-        const nr = r + dr;
-        const there = occ.get(hexKey(nq, nr)) ?? null;
-        const nOcc = (here ? 1 : 0) + (there ? 1 : 0);
-        link(V[i]!, V[(i + 1) % 6]!, nOcc === 0 ? 1.0 : nOcc === 1 ? 1.05 : 1.35);
-        if (here) {
-          const a = ((i + 0.5) * Math.PI) / 3;
-          const m = node(x + APO * Math.cos(a), y + APO * Math.sin(a), "m");
-          const owners = (terminalOwners[m] ??= []);
-          if (!owners.includes(here)) owners.push(here);
-          const list = terminalsOf.get(here);
-          if (list) {
-            if (!list.includes(m)) list.push(m);
-          } else terminalsOf.set(here, [m]);
-          const wm = there ? 5 : 1.9;
-          link(m, V[i]!, wm);
-          link(m, V[(i + 1) % 6]!, wm);
-          if (!there && inWindow(nq, nr)) {
-            const c = axialToUnit(nq, nr);
-            link(m, node(c.x, c.y, "c"), 0.75);
-          }
-        }
-      });
-      if (!here) {
-        const c = node(x, y, "c");
-        for (const v of V) link(c, v, 1.0);
-        for (const [dq, dr] of HEX_NEIGHBORS) {
-          const nq = q + dq;
-          const nr = r + dr;
-          if (!occ.has(hexKey(nq, nr)) && inWindow(nq, nr)) {
-            const n = axialToUnit(nq, nr);
-            link(c, node(n.x, n.y, "c"), 0.85);
-          }
-        }
-      }
-    }
-  }
-  const t1 = typeof performance !== "undefined" ? performance.now() : 0;
-  return {
-    xs: Float64Array.from(xs),
-    ys: Float64Array.from(ys),
-    kind,
-    adj,
-    terminalOwners,
-    terminalsOf,
-    edgeCount,
-    buildMs: t1 - t0,
-  };
-}
-
 interface Csr {
   start: Int32Array;
   to: Int32Array;
@@ -181,29 +56,36 @@ interface Scratch {
 const csrs = new WeakMap<HexLattice, Csr>();
 const scratches = new WeakMap<HexLattice, Scratch>();
 
+/** Neighbours in edge order, which decides between routes of one cost. Built on the first route. O(V + E). */
 function csrOf(L: HexLattice): Csr {
   let csr = csrs.get(L);
   if (csr) return csr;
-  const n = L.adj.length;
+  const { edgeFrom, edgeTo, edgeCost, terminal } = L;
+  const n = L.xs.length;
   const start = new Int32Array(n + 1);
-  for (let i = 0; i < n; i += 1) start[i + 1] = start[i]! + L.adj[i]!.length;
+  for (const ends of [edgeFrom, edgeTo]) for (const node of ends) start[node + 1]! += 1;
+  for (let i = 0; i < n; i += 1) start[i + 1]! += start[i]!;
+  const fill = start.slice(0, n);
   const to = new Int32Array(start[n]!);
   const cost = new Float64Array(start[n]!);
   const edge = new Int32Array(start[n]!);
-  const terminal = new Uint8Array(n);
-  for (let i = 0; i < n; i += 1) {
-    if (L.kind[i] === "m") terminal[i] = 1;
-    let k = start[i]!;
-    for (const [v, w, e] of L.adj[i]!) {
-      to[k] = v;
-      cost[k] = w;
+  for (let e = 0; e < edgeFrom.length; e += 1) {
+    for (const [a, b] of [[edgeFrom[e]!, edgeTo[e]!], [edgeTo[e]!, edgeFrom[e]!]] as const) {
+      const k = fill[a]!;
+      fill[a] = k + 1;
+      to[k] = b;
+      cost[k] = edgeCost[e]!;
       edge[k] = e;
-      k += 1;
     }
   }
   csr = { start, to, cost, edge, terminal };
   csrs.set(L, csr);
   return csr;
+}
+
+/** The tile of `ids` a node opens, or an empty id. */
+function ownerAmong({ firstTile, secondTile, tileIds }: HexLattice, node: number, ids: ReadonlySet<string>): string {
+  return [firstTile[node]!, secondTile[node]!].map((tile) => tileIds[tile]).find((id) => id !== undefined && ids.has(id)) ?? "";
 }
 
 function scratchOf(L: HexLattice): Scratch {
@@ -357,7 +239,7 @@ export class HexRouter {
 
   private record(path: readonly number[], bundle: string) {
     const { start, to, edge } = csrOf(this.lattice);
-    const used = (this.used ??= new Uint8Array(this.lattice.edgeCount));
+    const used = (this.used ??= new Uint8Array(this.lattice.edgeFrom.length));
     for (let i = 0; i < path.length - 1; i += 1) {
       const a = path[i]!;
       const b = path[i + 1]!;
@@ -414,8 +296,8 @@ export class HexRouter {
     return {
       nodes: path,
       points: path.map((i) => ({ x: L.xs[i]!, y: L.ys[i]! })),
-      sourceId: L.terminalOwners[path[0]!]?.find((id) => fromIds.has(id)) ?? "",
-      targetId: stub ? ([...toIds][0] ?? "") : (L.terminalOwners[path.at(-1)!]?.find((id) => toIds.has(id)) ?? ""),
+      sourceId: ownerAmong(L, path[0]!, fromIds),
+      targetId: stub ? ([...toIds][0] ?? "") : ownerAmong(L, path.at(-1)!, toIds),
       ...(stub ? { stub: true } : {}),
     };
   }

@@ -1,5 +1,6 @@
 import { BOARD_ARRIVAL } from "../board/board-scene";
-import { HEX_TYPE, type HexBand, type HexMeasure, type HexTextRole } from "../model/board/hex-board";
+import type { HexBand } from "../model/board/face/hex-bands";
+import { HEX_TYPE, type HexMeasure, type HexTextRole } from "../model/board/face/hex-tile-text";
 import { productFontFamily } from "./labels";
 
 export type HexEvidenceState = "current" | "stale" | "unknown";
@@ -39,7 +40,7 @@ export function hexFonts(): Record<HexTextRole, string> {
   return resolvedFonts;
 }
 
-/** A route to draw, in unit space, already searched by `model/board/hex-router.ts`. */
+/** A route to draw, in unit space, already searched by `model/board/routes/hex-routes.ts`. */
 export interface HexDrawRoute {
   points: readonly { x: number; y: number }[];
   /** Lattice node indices (canals keep them to seat their pill). */

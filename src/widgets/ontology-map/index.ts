@@ -10,7 +10,6 @@ export { predictTreeTarget } from './morph/tree-marks';
 export type { HexBoardLabels } from './ui/hex-board/hex-board-labels';
 export { OntologyTreeMap } from './ui/OntologyTreeMap';
 export type { TreeMapLabels } from './ui/OntologyTreeMap';
-export type { HexPlacementRecord } from './model/board/hex-board';
 export type { DialLabels, DialMemory } from './dial/dial-shapes';
 export { capabilityTierRead } from './dial/placement';
 export { adoptBodyLabelFont, bodyLabelFontAdopted, bodyLabelFontSettled } from './render/labels';

@@ -1,4 +1,4 @@
-import type { HexBoardLayout, HexTile } from "../model/board/hex-board";
+import type { HexBoardLayout, HexTile } from "../model/board/hex-board-shapes";
 import { hexKey, SQRT3 } from "../model/board/hex-grid";
 import { hexFonts, type HexDrawState, type HexTextBox } from "../render/hex-board";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";

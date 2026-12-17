@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { layOutHexBoard } from "../../../../tests/helpers/view-layouts";
 import type { TreeInputEdge, TreeInputNode } from "../model/containment-tree";
-import { computeHexBoard, hexGutter, HEX_TYPE, type HexBoardLayout, type HexTextRole } from "../model/board/hex-board";
+import { hexGutter } from "../model/board/face/hex-bands";
+import { HEX_TYPE, type HexTextRole } from "../model/board/face/hex-tile-text";
+import type { HexBoardLayout } from "../model/board/hex-board-shapes";
 import { SQRT3 } from "../model/board/hex-grid";
 import type { HexDrawRoute, HexDrawState, HexEvidenceState } from "../render/hex-board";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
@@ -115,7 +118,7 @@ function board(): HexBoardLayout {
       edges.push({ source: d, target: `${d}${i}`, kind: "contains", relationType: "contains" });
     }
   }
-  return computeHexBoard(nodes, edges, { aspect: 1.6 });
+  return layOutHexBoard(nodes, edges, { aspect: 1.6 }).layout;
 }
 
 const layout = board();

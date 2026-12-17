@@ -18,6 +18,7 @@ export function TopologyHexBoardSurface({
   onSelect,
   onPaneClick,
   onDrawnCountChange,
+  onArrangeFailed,
   reducedMotion,
   arrivedByMorph,
   synthEvidence = null,
@@ -31,6 +32,7 @@ export function TopologyHexBoardSurface({
   onSelect: (id: string) => void;
   onPaneClick: () => void;
   onDrawnCountChange?: (drawn: number) => void;
+  onArrangeFailed?: () => void;
   reducedMotion: boolean;
   arrivedByMorph: boolean;
   synthEvidence?: MapEvidence | null;
@@ -184,6 +186,7 @@ export function TopologyHexBoardSurface({
       onSelect={onSelect}
       onPaneClick={onPaneClick}
       onDrawnCountChange={onDrawnCountChange}
+      onArrangeFailed={onArrangeFailed}
       canvasLabel={t("canvasAriaLabel")}
       listLabel={t("listLabel")}
       legend={legend}
