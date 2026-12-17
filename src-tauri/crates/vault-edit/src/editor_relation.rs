@@ -291,6 +291,38 @@ mod tests {
         assert!(!none_left.contains("capabilities/card"), "{none_left}");
     }
 
+    const WIKI_PAGES: &str = "---\nuid: c9f6fc1b-8321-47ce-bd51-78b1f1c1389f\nslug: capabilities/wiki-pages\nkind: capability\ntitle: Wiki pages\ndomain: domains/meaning-layer\nelements: []\npath: mcp/src/library/wiki-schema.mjs\ndependencies: [elements/frontmatter-parser]\nrelation_notes: { elements/frontmatter-parser: \"wiki-schema.mjs imports parseFrontmatter from parser.mjs.\" }\n---\n\nA second page format in the same folder for prose that must cite its sources.\n";
+
+    #[test]
+    fn removing_the_only_entry_of_a_relation_list_takes_its_key_away() {
+        let with_relates = WIKI_PAGES.replace(
+            "relation_notes: {",
+            "relates: [capabilities/library-workspace]\nrelation_notes: {",
+        );
+        let removed = editor_relation_removal(
+            &with_relates,
+            relation("relates", "capabilities/library-workspace", "capability"),
+        )
+        .expect("removed");
+        assert_eq!(removed, WIKI_PAGES);
+    }
+
+    #[test]
+    fn removing_the_only_dependency_takes_its_only_reason_and_keeps_the_kind_s_list() {
+        let removed = editor_relation_removal(
+            WIKI_PAGES,
+            relation("dependsOn", "elements/frontmatter-parser", "element"),
+        )
+        .expect("removed");
+        let expected = WIKI_PAGES
+            .replace("dependencies: [elements/frontmatter-parser]\n", "")
+            .replace(
+                "relation_notes: { elements/frontmatter-parser: \"wiki-schema.mjs imports parseFrontmatter from parser.mjs.\" }\n",
+                "",
+            );
+        assert_eq!(removed, expected);
+    }
+
     #[test]
     fn a_bare_name_means_the_target_but_another_folder_does_not() {
         assert!(names_target("card", "capabilities/card"));

@@ -69,7 +69,15 @@ createdBy?: string,
 /**
  * Text after the title heading.
  */
-description?: string, };
+description?: string,
+/**
+ * The last part of the address a person chose; absent takes it from the title.
+ */
+slug?: string,
+/**
+ * Further keys the note starts with, set after the kind's own.
+ */
+keys?: Array<KeyUpdate>, };
 
 /**
  * A new note: where it is and what it holds.

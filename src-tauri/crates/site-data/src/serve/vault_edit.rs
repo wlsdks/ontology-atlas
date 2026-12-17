@@ -377,6 +377,9 @@ pub(super) struct NewNodeRequest {
     display_names: Vec<DisplayName>,
     created_by: Option<String>,
     description: Option<String>,
+    slug: Option<String>,
+    #[serde(default)]
+    keys: Vec<KeyUpdate>,
 }
 
 /// What a `vault_edit_new_file` line carries; the caller mints the uid the app would.
@@ -397,6 +400,7 @@ pub(super) struct NewFile {
 }
 
 pub(super) fn new_file(asked: NewFileAsked) -> Result<NewFile, String> {
+    let keys = changes_of(&asked.node.keys);
     let node = EditorNewNode {
         kind: asked.node.kind,
         title: asked.node.title,
@@ -409,6 +413,7 @@ pub(super) fn new_file(asked: NewFileAsked) -> Result<NewFile, String> {
             .collect(),
         created_by: asked.node.created_by,
         description: asked.node.description,
+        slug: asked.node.slug,
     };
     let made = editor_new_node(&node, &asked.uid)
         .map_err(|refusal| format!("invalid-title: {refusal}"))?;
@@ -418,9 +423,11 @@ pub(super) fn new_file(asked: NewFileAsked) -> Result<NewFile, String> {
             made.slug
         ));
     }
+    editor_check_patch(&fields_of(&made.text), &keys)
+        .map_err(|refusal| editor_identity_error(&refusal))?;
     Ok(NewFile {
         slug: made.slug,
-        text: made.text,
+        text: editor_edit_frontmatter(&made.text, &keys),
     })
 }
 

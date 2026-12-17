@@ -254,6 +254,7 @@ fn new_node_of(args: &Json) -> EditorNewNode {
         display_names,
         created_by: text("createdBy"),
         description: None,
+        slug: None,
     }
 }
 

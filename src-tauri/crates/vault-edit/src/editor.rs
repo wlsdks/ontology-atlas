@@ -154,6 +154,8 @@ pub struct EditorNewNode {
     pub created_by: Option<String>,
     /// Text after the title heading.
     pub description: Option<String>,
+    /// The last part of the address a person chose; `None` takes it from the title.
+    pub slug: Option<String>,
 }
 
 /// A new note's address and text.
@@ -197,7 +199,13 @@ pub fn editor_new_node(
     uid: &str,
 ) -> Result<EditorNewFile, EditorNewNodeRefusal> {
     let title = node.title.trim();
-    let slug = editor_new_slug(&node.kind, title)?;
+    let slug = match node.slug.as_deref() {
+        Some(chosen) => editor_new_slug(&node.kind, chosen)?,
+        None => editor_new_slug(&node.kind, title)?,
+    };
+    if title.is_empty() {
+        return Err(EditorNewNodeRefusal::EmptyTitle);
+    }
     let domain = node
         .domain
         .as_deref()
@@ -548,14 +556,14 @@ pub fn editor_rename_heading(raw: &str, previous: &str, next: &str) -> String {
     let head = FRONTMATTER_BLOCK.find(raw).map_or(0, |found| found.end());
     let (frontmatter, body) = raw.split_at(head);
     let mut lines: Vec<&str> = body.split('\n').collect();
-    let Some(index) = lines.iter().position(|line| !trim(line).is_empty()) else {
+    let Some(first) = lines.iter_mut().find(|line| !trim(line).is_empty()) else {
         return raw.to_string();
     };
-    let renamed = match TITLE_HEADING.captures(lines[index]) {
+    let renamed = match TITLE_HEADING.captures(first) {
         Some(heading) if trim(&heading[1]) == trim(previous) => format!("# {}", trim(next)),
         _ => return raw.to_string(),
     };
-    lines[index] = &renamed;
+    *first = &renamed;
     format!("{frontmatter}{}", lines.join("\n"))
 }
 

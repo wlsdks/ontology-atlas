@@ -180,7 +180,7 @@ pub(crate) struct DisplayName {
 }
 
 /// A node a person creates.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct NewNodeRequest {
@@ -196,6 +196,12 @@ pub(crate) struct NewNodeRequest {
     /// Text after the title heading.
     #[cfg_attr(test, ts(optional))]
     pub description: Option<String>,
+    /// The last part of the address a person chose; absent takes it from the title.
+    #[cfg_attr(test, ts(optional))]
+    pub slug: Option<String>,
+    /// Further keys the note starts with, set after the kind's own.
+    #[cfg_attr(test, ts(optional))]
+    pub keys: Option<Vec<KeyUpdate>>,
 }
 
 impl NewNodeRequest {
@@ -211,6 +217,7 @@ impl NewNodeRequest {
                 .collect(),
             created_by: self.created_by.clone(),
             description: self.description.clone(),
+            slug: self.slug.clone(),
         }
     }
 }

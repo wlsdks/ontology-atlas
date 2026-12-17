@@ -96,6 +96,7 @@ fn a_new_node_has_the_agent_s_shape_with_the_editor_s_slug_and_no_unknown_author
             ],
             created_by: Some("human".into()),
             description: Some("Takes a card.".into()),
+            slug: None,
         },
         uid,
     )

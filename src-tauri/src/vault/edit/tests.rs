@@ -210,6 +210,8 @@ fn a_new_note_is_made_at_the_editor_s_address_and_never_over_another() {
         }],
         created_by: Some("human".into()),
         description: None,
+        slug: None,
+        keys: None,
     };
     let preview =
         block_on(vault_edit_new_file(None, request("Refund"), Some(true))).expect("a preview");
@@ -393,4 +395,29 @@ fn a_rename_leaves_a_referrer_that_is_not_utf8_as_it_was_and_reports_it() {
         reply.referrers
     );
     assert!(folder.has("capabilities/y.md"));
+}
+
+#[test]
+fn a_project_starts_at_the_address_its_person_chose_with_the_form_s_keys() {
+    let folder = Folder::with(&[]);
+    let made = block_on(vault_edit_new_file(
+        Some(folder.path()),
+        NewNodeRequest {
+            kind: "project".into(),
+            title: "Shop front".into(),
+            domain: None,
+            display_names: Vec::new(),
+            created_by: Some("human".into()),
+            description: None,
+            slug: Some("store".into()),
+            keys: Some(vec![text("owner", "Mina"), text("slug", "store")]),
+        },
+        None,
+    ))
+    .expect("made");
+    assert_eq!(made.slug, "projects/store");
+    let written = folder.text("projects/store.md");
+    assert!(written.contains("title: Shop front\n"), "{written}");
+    assert!(written.contains("owner: Mina\n"), "{written}");
+    assert!(written.contains("slug: store\n"), "{written}");
 }

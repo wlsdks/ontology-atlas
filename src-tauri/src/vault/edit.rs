@@ -359,9 +359,11 @@ pub(crate) async fn vault_edit_new_file(
 ) -> Result<NewFileReply, String> {
     let uid = uuid::Uuid::new_v4().to_string();
     let made = editor_new_node(&node.node(), &uid).map_err(|refusal| new_node_error(&refusal))?;
+    let keys: Vec<KeyChange> = node.keys.iter().flatten().map(KeyUpdate::change).collect();
+    check_patch(&fields_of(&made.text), &keys)?;
     let reply = NewFileReply {
         slug: made.slug,
-        text: made.text,
+        text: editor_edit_frontmatter(&made.text, &keys),
     };
     if preview.unwrap_or(false) {
         return Ok(reply);
