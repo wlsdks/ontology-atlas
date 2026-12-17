@@ -5,7 +5,7 @@
 //! nothing for this one. A row the store cannot give back exactly, one with frontmatter
 //! diagnostics or a finding code this module does not know, is not kept; its note is read again.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use confined_files::FileStamp;
@@ -50,6 +50,9 @@ pub struct KeptValue {
 /// Where a folder's rows are kept between opens: the app's `rows.sqlite`, under [`ROWS_NAMESPACE`].
 /// A store that fails answers every path as a miss and keeps nothing.
 pub trait RowStore: Send + Sync {
+    /// Every path the store holds a row of, each answered as [`Self::look_up`] would; a path it
+    /// holds nothing of is left out. Needs no paths, so it runs while the folder is listed.
+    fn kept(&self) -> Vec<(String, Looked)>;
     /// One answer per path, in order; fewer answers count as misses.
     fn look_up(&self, paths: &[String]) -> Vec<Looked>;
     /// Keeps `values`; with `retain` (every note of a complete walk) it drops the rows of others.
@@ -61,15 +64,15 @@ pub trait RowStore: Send + Sync {
 pub(crate) struct KeptRows {
     hits: HashMap<Arc<str>, Arc<DocumentRow>>,
     tokens: HashMap<Arc<str>, String>,
+    /// Every path the store answered, kept or not.
+    answered: HashSet<Arc<str>>,
 }
 
 impl KeptRows {
-    /// Asks `store` about every path; the kept values are parsed in parallel. O(paths) lookups
-    /// and the parse of each hit.
-    pub fn look_up(store: &dyn RowStore, paths: &[Arc<str>]) -> Self {
-        let asked: Vec<String> = paths.iter().map(|path| path.to_string()).collect();
-        let looked: Vec<(&Arc<str>, Looked)> = paths.iter().zip(store.look_up(&asked)).collect();
-        let hits = looked
+    /// What `store` holds, with each kept value parsed, in parallel. O(rows kept).
+    pub fn of_store(store: &dyn RowStore) -> Self {
+        let kept = store.kept();
+        let hits = kept
             .par_iter()
             .filter_map(|(path, looked)| {
                 let Looked::Hit(value) = looked else {
@@ -78,18 +81,56 @@ impl KeptRows {
                 let row = serde_json::from_str::<StoredRow>(value)
                     .ok()
                     .and_then(restored)
-                    .filter(|row| row.path == **path)?;
-                Some((Arc::clone(path), Arc::new(row)))
+                    .filter(|row| *row.path == **path)?;
+                Some((Arc::clone(&row.path), Arc::new(row)))
             })
             .collect();
-        let tokens = looked
-            .into_iter()
-            .filter_map(|(path, looked)| match looked {
-                Looked::Miss(token) if !token.is_empty() => Some((Arc::clone(path), token)),
-                _ => None,
-            })
+        let mut answered = HashSet::with_capacity(kept.len());
+        let mut tokens = HashMap::new();
+        for (path, looked) in kept {
+            let path: Arc<str> = path.into();
+            if let Looked::Miss(token) = looked
+                && !token.is_empty()
+            {
+                tokens.insert(Arc::clone(&path), token);
+            }
+            answered.insert(path);
+        }
+        Self {
+            hits,
+            tokens,
+            answered,
+        }
+    }
+
+    /// Asks `store` about the listed notes it held no row of, for the tokens their rows are kept
+    /// with. O(notes) on a first open, O(new notes) after.
+    pub fn complete(&mut self, store: &dyn RowStore, paths: &[Arc<str>]) {
+        let unasked: Vec<&Arc<str>> = paths
+            .iter()
+            .filter(|path| !self.answered.contains(&***path))
             .collect();
-        Self { hits, tokens }
+        if unasked.is_empty() {
+            return;
+        }
+        let asked: Vec<String> = unasked.iter().map(|path| path.to_string()).collect();
+        for (path, looked) in unasked.into_iter().zip(store.look_up(&asked)) {
+            match looked {
+                Looked::Hit(value) => {
+                    if let Some(row) = serde_json::from_str::<StoredRow>(&value)
+                        .ok()
+                        .and_then(restored)
+                        .filter(|row| row.path == *path)
+                    {
+                        self.hits.insert(Arc::clone(path), Arc::new(row));
+                    }
+                }
+                Looked::Miss(token) if !token.is_empty() => {
+                    self.tokens.insert(Arc::clone(path), token);
+                }
+                Looked::Miss(_) => {}
+            }
+        }
     }
 
     /// The values to keep for the rows of `notes` read now, made in parallel.

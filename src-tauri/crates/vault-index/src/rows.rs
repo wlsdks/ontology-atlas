@@ -8,7 +8,10 @@ use crate::lifecycle::{
     lock_writer, open_store_reader, open_store_writer, set_aside_file, write_meta,
 };
 use crate::stamps::{is_racy, now_ns};
-use crate::{Error, Result, Stamp, canonical_vault_root, index_dir, stat_all};
+use crate::{
+    Error, INLINE_WORK_FILES, Result, Stamp, canonical_vault_root, index_dir, stat_all,
+    worker_count,
+};
 use miniz_oxide::deflate::compress_to_vec;
 use miniz_oxide::inflate::decompress_to_vec_with_limit;
 use rusqlite::{Connection, params};
@@ -168,6 +171,99 @@ pub fn lookup(root: &Path, namespace: &str, paths: &[String]) -> Result<(Vec<Fou
     let mut found = Vec::with_capacity(paths.len());
     let counts = look_up(root, namespace, paths, &mut found, Vec::clear)?;
     Ok((found, counts))
+}
+
+/// Every row `namespace` holds, read in one pass of its key range, answered as [`lookup`] would
+/// answer its path: a hit while the file still has the stamp the row was made from, else a miss
+/// with the token a `put` needs (`""` for a file that is gone or not admitted). Paths with no row
+/// are not answered; ask [`lookup`] for them. Needs no list of paths, so a caller can run it while
+/// it walks the folder. A missing, older, newer or damaged file answers nothing.
+/// O(rows) stats and inflates, spread over the stat workers.
+pub fn lookup_namespace(root: &Path, namespace: &str) -> Result<Vec<(String, Found)>> {
+    let root = canonical_vault_root(root)?;
+    producer_of(namespace)?;
+    let seen_at = now_ns();
+    let dir = index_dir(&root)?;
+    let deletions = deletions(&dir);
+    let stored = match open_store_reader(&dir, &ROWS) {
+        Ok(Some(conn)) => match stored_rows(&conn, namespace) {
+            Ok(stored) => stored,
+            Err(error) if is_damage(&error) => return Ok(Vec::new()),
+            Err(error) => return Err(error.into()),
+        },
+        Ok(None) => return Ok(Vec::new()),
+        Err(error) if is_damage(&error) => return Ok(Vec::new()),
+        Err(error) => return Err(error.into()),
+    };
+    let paths: Vec<String> = stored.iter().map(|row| row.path.clone()).collect();
+    let stamps = stat_all(&root, &paths);
+    let answer = |(row, stamp): (StoredRow, Option<Stamp>)| {
+        let Some(stamp) = stamp.filter(Stamp::is_vouched) else {
+            return (row.path, Found::Miss(String::new()));
+        };
+        if row.stamp == stamp
+            && !is_racy(stamp.mtime_ns, row.read_at_ns)
+            && let Ok(value) = decompress_to_vec_with_limit(&row.packed, VALUE_MAX_BYTES)
+            && is_value(&value)
+            && let Ok(value) = String::from_utf8(value)
+        {
+            return (row.path, Found::Hit(value));
+        }
+        let seen = Seen {
+            stamp,
+            at_ns: seen_at,
+            deletions,
+        };
+        (row.path, Found::Miss(seen.token()))
+    };
+    let pairs: Vec<(StoredRow, Option<Stamp>)> = stored.into_iter().zip(stamps).collect();
+    let threads = if pairs.len() <= INLINE_WORK_FILES {
+        1
+    } else {
+        worker_count()
+    };
+    let chunk = pairs.len().div_ceil(threads).max(1);
+    let mut chunks: Vec<Vec<(StoredRow, Option<Stamp>)>> = Vec::new();
+    let mut pairs = pairs.into_iter().peekable();
+    while pairs.peek().is_some() {
+        chunks.push(pairs.by_ref().take(chunk).collect());
+    }
+    Ok(std::thread::scope(|scope| {
+        let handles: Vec<_> = chunks
+            .into_iter()
+            .map(|chunk| scope.spawn(|| chunk.into_iter().map(answer).collect::<Vec<_>>()))
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|handle| handle.join().unwrap_or_default())
+            .collect()
+    }))
+}
+
+struct StoredRow {
+    path: String,
+    stamp: Stamp,
+    read_at_ns: i64,
+    packed: Vec<u8>,
+}
+
+fn stored_rows(conn: &Connection, namespace: &str) -> rusqlite::Result<Vec<StoredRow>> {
+    let mut statement = conn.prepare(
+        "SELECT path, mtime_ns, size, ctime_ns, read_at_ns, value FROM rows WHERE namespace = ?1",
+    )?;
+    let rows = statement.query_map([namespace], |row| {
+        Ok(StoredRow {
+            path: row.get(0)?,
+            stamp: Stamp {
+                mtime_ns: row.get(1)?,
+                size: row.get(2)?,
+                ctime_ns: row.get(3)?,
+            },
+            read_at_ns: row.get(4)?,
+            packed: row.get(5)?,
+        })
+    })?;
+    rows.collect()
 }
 
 /// Looks up every path in `paths` (relative, `/`-separated, as the caller's folder walk listed
