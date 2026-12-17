@@ -1,6 +1,6 @@
 //! The order `Intl.Collator('en')` gives two strings: the one fixed order every list uses, whatever
-//! language the process or the person's terminal is set to. [`korean`] holds the order of the lists
-//! the app draws.
+//! language the process or the person's terminal is set to. [`korean`], [`japanese`] and [`chinese`]
+//! hold the orders the app's lists are drawn in.
 
 use std::cmp::Ordering;
 use std::sync::OnceLock;
@@ -9,7 +9,8 @@ use icu_collator::options::CollatorOptions;
 use icu_collator::{Collator, CollatorPreferences};
 use icu_locale_core::locale;
 
-pub mod korean;
+mod tailored;
+pub use tailored::{chinese, japanese, korean};
 
 /// The tables of the English collator, generated for it alone: see `collation_data/README.md`.
 /// They cover Unicode 18 (ICU 79.1rc); a JavaScript runtime on Unicode 17 orders the code points
@@ -138,11 +139,11 @@ mod tests {
                 "\u{3042}",
                 "\u{30a2}",
                 "\u{ff76}",
-                "\u{4e16}",
+                "\u{20000}",
                 "\u{4e17}",
+                "\u{4e16}",
                 "\u{6c49}",
                 "\u{6f22}",
-                "\u{20000}",
             ]
         );
     }

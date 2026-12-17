@@ -7,12 +7,16 @@ the root). Source: CLDR 49.0.0 and the ICU `release-79.1rc` export, the defaults
 in the binary. The data is the Unicode 18 repertoire; a JavaScript runtime on Unicode 17 orders the
 code points Unicode 18 newly assigned as unassigned.
 
+`--collation-root-han unihan` orders Han characters by radical and stroke, as a JavaScript runtime
+does. The generator's own default, by code point, is 349 KB smaller and misplaces the rare ones in
+every language.
+
 To regenerate, in two runs into empty directories (the second replaces one file of the first), in
 bash, which splits `$common` into words where zsh would not:
 
     cargo install icu4x-datagen@2.4.0
     common="--format baked --use-separate-crates --no-internal-fallback \
-            --deduplication retain-base-languages -l en"
+            --deduplication retain-base-languages --collation-root-han unihan -l en"
     icu4x-datagen $common \
       -m CollationRootV1 CollationTailoringV1 CollationDiacriticsV1 CollationJamoV1 \
          CollationMetadataV1 CollationReorderingV1 CollationSpecialPrimariesV1 \

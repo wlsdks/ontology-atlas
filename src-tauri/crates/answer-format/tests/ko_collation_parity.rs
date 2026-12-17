@@ -1,16 +1,24 @@
-//! The Korean order beside a JavaScript runtime's: every neighbouring pair of a recorded order
-//! compares, and its sort keys compare, as they did there
+//! The order of each language of the app beside a JavaScript runtime's: every neighbouring pair of
+//! a recorded order compares, and its sort keys compare, as they did there
 //! (`scripts/open-folder/write-collation-golden.mjs`).
+
+#![allow(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    reason = "a test file: a fixture of another shape should fail loudly"
+)]
 
 use std::cmp::Ordering;
 
-use answer_format::collation::korean::{compare_text, sort_key};
+use answer_format::collation::{self, chinese, japanese, korean};
 
-#[test]
-fn every_recorded_neighbour_keeps_its_order() {
-    let recorded: Vec<Vec<String>> =
-        serde_json::from_str(include_str!("fixtures/korean-order.json")).unwrap();
-    assert!(recorded.len() > 4000);
+fn assert_recorded_order(
+    recorded: &str,
+    compare_text: fn(&str, &str) -> Ordering,
+    sort_key: fn(&str) -> Vec<u8>,
+) {
+    let recorded: Vec<Vec<String>> = serde_json::from_str(recorded).unwrap();
+    assert!(recorded.len() > 2_500);
     let differing: Vec<String> = recorded
         .windows(2)
         .filter_map(|pair| {
@@ -34,5 +42,41 @@ fn every_recorded_neighbour_keeps_its_order() {
         differing.len(),
         recorded.len() - 1,
         differing[..differing.len().min(40)].join("\n")
+    );
+}
+
+#[test]
+fn every_recorded_korean_neighbour_keeps_its_order() {
+    assert_recorded_order(
+        include_str!("fixtures/order-ko.json"),
+        korean::compare_text,
+        korean::sort_key,
+    );
+}
+
+#[test]
+fn every_recorded_english_neighbour_keeps_its_order() {
+    assert_recorded_order(
+        include_str!("fixtures/order-en.json"),
+        collation::compare_text,
+        collation::sort_key,
+    );
+}
+
+#[test]
+fn every_recorded_japanese_neighbour_keeps_its_order() {
+    assert_recorded_order(
+        include_str!("fixtures/order-ja.json"),
+        japanese::compare_text,
+        japanese::sort_key,
+    );
+}
+
+#[test]
+fn every_recorded_chinese_neighbour_keeps_its_order() {
+    assert_recorded_order(
+        include_str!("fixtures/order-zh.json"),
+        chinese::compare_text,
+        chinese::sort_key,
     );
 }
