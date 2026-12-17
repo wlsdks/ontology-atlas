@@ -1,6 +1,7 @@
 import { BOARD_ARRIVAL } from "../board/board-scene";
 import type { HexBand } from "../model/board/face/hex-bands";
 import { HEX_TYPE, type HexMeasure, type HexTextRole } from "../model/board/face/hex-tile-text";
+import type { TileTrust } from "../model/board/trust-board";
 import { productFontFamily } from "./labels";
 
 export type HexEvidenceState = "current" | "stale" | "unknown";
@@ -43,15 +44,9 @@ export function hexFonts(): Record<HexTextRole, string> {
 /** A route to draw, in unit space, already searched by `model/board/routes/hex-routes.ts`. */
 export interface HexDrawRoute {
   points: readonly { x: number; y: number }[];
-  /** Lattice node indices (canals keep them to seat their pill). */
-  nodes?: readonly number[];
   targetId: string;
   sourceId: string;
-  role: "need" | "use" | "need-inside" | "canal";
-  /** Canal only: relations counted, both directions, and where its pill sits (unit space). */
-  count?: number;
-  twoWay?: boolean;
-  pill?: { x: number; y: number } | null;
+  role: "need" | "use" | "need-inside";
   /** The route stops short of its target: the free map had no way through, so it runs as far as it can and ends in an arrow pointing at it. */
   stub?: boolean;
 }
@@ -77,9 +72,10 @@ export interface HexDrawState {
   focusRegion: string | null;
   /** 0 → nothing dimmed, 1 → the rest fully receded. */
   dimT: number;
-  evidence: ReadonlyMap<string, HexEvidenceState>;
-  /** Unknown is hatched only on a measured board, where it is the exception rather than every tile. */
-  evidenceMeasured: boolean;
+  /** Capability → whether its code still matches its description; an absent capability was not compared. */
+  trust: ReadonlyMap<string, TileTrust>;
+  /** The changed capabilities to check first, each with its number from 1. */
+  checkFirst: ReadonlyMap<string, number>;
   /** Capability → the moved file's name, shown under the name in stale-only mode. */
   staleFiles: ReadonlyMap<string, string>;
   /** Stale capabilities per domain; null when evidence is not measured. */
@@ -106,8 +102,8 @@ export interface HexFrameStats {
   /** Tiles whose name was held back because it did not fit (should be 0 in the names band). */
   spills: number;
   routes: number;
-  canals: number;
-  pills: number;
+  /** "Check first" numbers drawn. */
+  checkFirst: number;
   plates: number;
   dimT: number;
   focus: string | null;

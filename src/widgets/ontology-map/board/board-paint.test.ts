@@ -5,14 +5,16 @@ import { hexGutter } from "../model/board/face/hex-bands";
 import { HEX_TYPE, type HexTextRole } from "../model/board/face/hex-tile-text";
 import type { HexBoardLayout } from "../model/board/hex-board-shapes";
 import { SQRT3 } from "../model/board/hex-grid";
-import type { HexDrawRoute, HexDrawState, HexEvidenceState } from "../render/hex-board";
+import type { TileTrust } from "../model/board/trust-board";
+import type { HexDrawRoute, HexDrawState } from "../render/hex-board";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
 import { drawBoard } from "./board-paint";
 import { buildBoardScene } from "./board-scene";
 import type { PaintedFace } from "./board-geometry";
 import { declaredDependents } from "./relief-metric";
 import { RELIEF_PITCH_REST } from "./relief-projection";
-import { cssOf, solid } from "./board-tones";
+import { cssOf, rgbOf, solid } from "./board-tones";
+import { hexMarks, hexRestCamera } from "../morph/hex-marks";
 
 interface Call {
   op: string;
@@ -66,8 +68,10 @@ function recorder() {
 }
 
 const T: HexBoardTokens = {
-  face: ["#141419", "#18181f", "#1d1d25", "#23232c", "#2a2a35"],
-  faceStale: ["#18150f", "#1c1812", "#221d15", "#282218", "#2f281b"],
+  face: "#1a1a21",
+  faceHover: "#25252e",
+  faceChanged: "#3a2e16",
+  faceChangedHover: "#47391c",
   faceDomain: ["#20213a", "#16172a"],
   faceSelected: ["#2a2c55", "#1b1c36"],
   faceProject: ["#262219", "#15130f"],
@@ -84,8 +88,6 @@ const T: HexBoardTokens = {
   moat: "rgba(255,255,255,0.022)",
   glow: "rgba(94,106,210,0.08)",
   accent: "#9aa0f0",
-  canal: "#5c5f79",
-  canalHead: "#6d7090",
   inkMeta: "#a3a6ae",
   dimAlpha: 0.3,
   dimFarAlpha: 0.16,
@@ -139,8 +141,8 @@ function stateFor(over: Partial<HexDrawState> = {}): HexDrawState {
     staleOnly: false,
     focusRegion: null,
     dimT: 0,
-    evidence: new Map(layout.capabilities.map((c) => [c.id, "current" as HexEvidenceState])),
-    evidenceMeasured: true,
+    trust: new Map(layout.capabilities.map((c) => [c.id, "matches" as TileTrust])),
+    checkFirst: new Map(),
     staleFiles: new Map(),
     staleByDomain: null,
     domainMeta: new Map(),
@@ -184,12 +186,21 @@ describe("drawBoard at pitch 0", () => {
     }
   });
 
-  it("puts arrival notches at a two-way canal's ends and a stub head on a stub", () => {
-    const twoWay = paint({ band: "regions", R: 20, routes: [route("a", "b", "canal", { twoWay: true, count: 3 })] });
-    expect(twoWay.calls.filter((c) => c.op === "fill" && c.fillStyle === T.canalHead)).toHaveLength(2);
-    const stub = paint({ band: "regions", R: 20, routes: [route("a", "b", "canal", { stub: true, count: 1 })] });
-    expect(stub.calls.filter((c) => c.op === "fill" && c.fillStyle === T.canalHead)).toHaveLength(0);
-    expect(stub.calls.filter((c) => c.op === "stroke" && c.strokeStyle === T.canalHead && c.lineWidth === 1.6)).toHaveLength(1);
+  it("draws no route at rest", () => {
+    const { calls, stats } = paint();
+    expect(stats.routes).toBe(0);
+    expect(calls.filter((c) => c.op === "stroke" && (c.strokeStyle === T.accent || c.strokeStyle === T.usedBy))).toHaveLength(0);
+  });
+
+  it("rims changed tiles in amber, the numbered ones fully, and numbers them over the tiles", () => {
+    const trust = new Map(caps.map((c, i) => [c.id, (i < 3 ? "changed" : "matches") as TileTrust]));
+    const { calls, stats } = paint({ trust, checkFirst: new Map([[caps[0]!.id, 1]]) });
+    const amberRims = calls.filter((c) => c.op === "stroke" && c.strokeStyle === cssOf(rgbOf(T.stale)));
+    expect(amberRims.map((c) => [c.lineWidth, c.globalAlpha]).sort()).toEqual([[1.2, 0.4], [1.2, 0.4], [2.2, 1]]);
+    expect(stats.checkFirst).toBe(1);
+    const badge = calls.findIndex((c) => c.op === "fill" && c.fillStyle === T.stale);
+    expect(badge).toBeGreaterThan(lastTileFill(calls));
+    expect(calls.find((c, i) => i > badge && c.op === "fillText")?.args[0]).toBe("1");
   });
 
   it("starts a focus route with a dot and ends it with a notch, both over the tiles, its stroke under them", () => {
@@ -205,8 +216,8 @@ describe("drawBoard at pitch 0", () => {
   });
 
   it("lays stale-only and hover halos under the tiles", () => {
-    const stale = new Map(caps.map((c, i) => [c.id, (i % 2 ? "stale" : "current") as HexEvidenceState]));
-    const { calls } = paint({ staleOnly: true, dimT: 1, lit: new Set(caps.filter((_, i) => i % 2).map((c) => c.id)), evidence: stale, hoverId: caps[0]!.id });
+    const trust = new Map(caps.map((c, i) => [c.id, (i % 2 ? "changed" : "matches") as TileTrust]));
+    const { calls } = paint({ staleOnly: true, dimT: 1, lit: new Set(caps.filter((_, i) => i % 2).map((c) => c.id)), trust, hoverId: caps[0]!.id });
     const staleHalos = calls.filter((c) => c.op === "fill" && c.shadowBlur === 16);
     expect(staleHalos).toHaveLength(caps.filter((_, i) => i % 2).length);
     expect(staleHalos[0]!.globalAlpha).toBeCloseTo(0.22, 9);
@@ -217,16 +228,16 @@ describe("drawBoard at pitch 0", () => {
   });
 
   it("sweeps one gradient across the stale tiles only while the sweep runs", () => {
-    const evidence = new Map(caps.map((c) => [c.id, "stale" as HexEvidenceState]));
-    const gradients = (sweep: number | null) => paint({ staleOnly: true, evidence, sweep }).calls.filter((c) => c.op === "createLinearGradient" || c.op === "createRadialGradient").length;
+    const trust = new Map(caps.map((c) => [c.id, "changed" as TileTrust]));
+    const gradients = (sweep: number | null) => paint({ staleOnly: true, trust, sweep }).calls.filter((c) => c.op === "createLinearGradient" || c.op === "createRadialGradient").length;
     expect(gradients(0.4)).toBe(2);
     expect(gradients(null)).toBe(1);
-    expect(paint({ staleOnly: true, evidence, sweep: 0.4 }).calls.some((c) => c.op === "clip")).toBe(true);
+    expect(paint({ staleOnly: true, trust, sweep: 0.4 }).calls.some((c) => c.op === "clip")).toBe(true);
   });
 
   it("writes the moved file under a stale name in stale-only mode, in the stale ink", () => {
-    const evidence = new Map(caps.map((c) => [c.id, "stale" as HexEvidenceState]));
-    const { calls } = paint({ R: 80, staleOnly: true, evidence, staleFiles: new Map([[caps[0]!.id, "graph.mjs"]]) });
+    const trust = new Map(caps.map((c) => [c.id, "changed" as TileTrust]));
+    const { calls } = paint({ R: 80, staleOnly: true, trust, staleFiles: new Map([[caps[0]!.id, "graph.mjs"]]) });
     const file = calls.find((c) => c.op === "fillText" && c.args[0] === "graph.mjs");
     expect(file?.fillStyle).toBe(T.staleInk);
   });
@@ -263,7 +274,7 @@ describe("drawBoard at pitch 0", () => {
   });
 
   it("makes one gradient per frame at rest, the ground glow", () => {
-    const { calls } = paint({ band: "pips", R: 36 });
+    const { calls } = paint({ band: "tiles", R: 36 });
     expect(calls.filter((c) => c.op === "createLinearGradient" || c.op === "createRadialGradient")).toHaveLength(1);
   });
 
@@ -298,20 +309,19 @@ describe("drawBoard and unknown evidence", () => {
   const hatchedFills = (calls: Call[]) => calls.filter((c) => c.op === "fill" && c.fillStyle === PATTERN).length;
   const dashedRims = (calls: Call[]) => calls.filter((c) => c.op === "setLineDash" && (c.args[0] as number[]).length > 0).length;
 
-  it("paints an unmeasured board top-down exactly as one whose capabilities are all current", () => {
+  it("hatches and dashes every capability when nothing was compared, and numbers none", () => {
     hatchable();
-    const unmeasured = paint({ evidence: new Map(), evidenceMeasured: false }).calls;
-    expect(hatchedFills(unmeasured)).toBe(0);
-    expect(dashedRims(unmeasured)).toBe(0);
-    const ink = (v: unknown) => (typeof v === "string" ? v : v === PATTERN ? "pattern" : "gradient");
-    const style = (calls: Call[]) => calls.map((c) => [c.op, c.args, ink(c.fillStyle), ink(c.strokeStyle), c.lineWidth]);
-    expect(style(unmeasured)).toEqual(style(paint().calls));
+    const { calls, stats } = paint({ trust: new Map() });
+    expect(hatchedFills(calls)).toBe(caps.length);
+    expect(dashedRims(calls)).toBe(caps.length);
+    expect(stats.checkFirst).toBe(0);
+    expect(calls.filter((c) => c.strokeStyle === T.stale)).toHaveLength(0);
   });
 
-  it("hatches and dashes the one unknown capability on a measured board", () => {
+  it("hatches and dashes the one capability that was not compared", () => {
     hatchable();
-    const evidence = new Map(caps.map((c, i) => [c.id, (i === 0 ? "unknown" : "current") as HexEvidenceState]));
-    const { calls } = paint({ evidence, evidenceMeasured: true });
+    const trust = new Map(caps.map((c, i) => [c.id, (i === 0 ? "unchecked" : "matches") as TileTrust]));
+    const { calls } = paint({ trust });
     expect(hatchedFills(calls)).toBe(1);
     expect(dashedRims(calls)).toBe(1);
   });
@@ -351,5 +361,17 @@ describe("drawBoard in relief", () => {
     drawBoard(ctx, layout, stateFor(), T, scene, { pitch: RELIEF_PITCH_REST * 0.2, pivotY: 491 });
     const number = calls.find((c) => c.op === "fillText" && c.args[0] === "2")!;
     expect(number.globalAlpha).toBeCloseTo(0.3, 6);
+  });
+});
+
+describe("the morph's hex marks", () => {
+  // The travel knows no trust, so a capability travels on the face a matching tile rests on.
+  it("fills every capability with the resting face colour, never a fragment of it", () => {
+    const layout = board();
+    const marks = hexMarks(layout, hexRestCamera(layout, { x: 0, y: 0, width: 800, height: 600 }), T, () => 1);
+    const capabilities = new Set(layout.tiles.filter((tile) => tile.kind === "capability").map((tile) => tile.id));
+    const fills = marks.filter((mark) => capabilities.has(mark.id)).map((mark) => mark.fill);
+    expect(fills.length).toBe(capabilities.size);
+    expect(new Set(fills)).toEqual(new Set([T.face]));
   });
 });

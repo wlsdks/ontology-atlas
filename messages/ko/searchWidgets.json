@@ -221,6 +221,11 @@
       "hex": "육각",
       "coupling": "뉴런"
     },
+    "view3dHint": {
+      "flat": "어떻게 만들어졌고 무엇이 무엇에 기대는지",
+      "hex": "어디가 아직 코드와 맞는지",
+      "coupling": "이걸 바꾸면 무엇이 흔들리는지"
+    },
     "mapViewAriaLabel": "지도 보기",
     "view3dPickerHelp": "지도 보기를 고르세요. 현재: {view}.",
     "searchAriaLabel": "개념 검색",

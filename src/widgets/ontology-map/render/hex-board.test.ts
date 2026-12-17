@@ -6,7 +6,8 @@ import { HEX_TYPE, type HexTextRole } from "../model/board/face/hex-tile-text";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
 import { drawBoard } from "../board/board-paint";
 import { buildBoardScene } from "../board/board-scene";
-import type { HexDrawState, HexEvidenceState } from "./hex-board";
+import type { TileTrust } from "../model/board/trust-board";
+import type { HexDrawState } from "./hex-board";
 
 /** A 2D context that records the text it is asked to draw and answers every other call. */
 function recordingContext() {
@@ -33,8 +34,10 @@ function recordingContext() {
 }
 
 const T: HexBoardTokens = {
-  face: ["#141419", "#18181f", "#1d1d25", "#23232c", "#2a2a35"],
-  faceStale: ["#18150f", "#1c1812", "#221d15", "#282218", "#2f281b"],
+  face: "#1a1a21",
+  faceHover: "#25252e",
+  faceChanged: "#3a2e16",
+  faceChangedHover: "#47391c",
   faceDomain: ["#20213a", "#16172a"],
   faceSelected: ["#2a2c55", "#1b1c36"],
   faceProject: ["#262219", "#15130f"],
@@ -51,8 +54,6 @@ const T: HexBoardTokens = {
   moat: "rgba(255,255,255,0.022)",
   glow: "rgba(94,106,210,0.08)",
   accent: "#9aa0f0",
-  canal: "#5c5f79",
-  canalHead: "#6d7090",
   inkMeta: "#a3a6ae",
   dimAlpha: 0.3,
   dimFarAlpha: 0.16,
@@ -105,7 +106,7 @@ describe("hex board stale-only paint", () => {
     ".",
     "…",
   ];
-  const evidence = new Map<string, HexEvidenceState>(caps.map((c) => [c.id, "stale"]));
+  const trust = new Map<string, TileTrust>(caps.map((c) => [c.id, "changed"]));
   const staleFiles = new Map<string, string>();
   caps.forEach((c, i) => {
     // Some stale capabilities have no moved file at all (a missing path, or folder-only).
@@ -121,7 +122,7 @@ describe("hex board stale-only paint", () => {
         R,
         ox: 2000,
         oy: 1500,
-        band: R >= 46 ? "names" : R >= 28 ? "pips" : "regions",
+        band: R >= 46 ? "names" : R >= 28 ? "tiles" : "regions",
         selectedId: null,
         hoverId: caps[3]!.id,
         focusId: null,
@@ -129,8 +130,8 @@ describe("hex board stale-only paint", () => {
         staleOnly: true,
         focusRegion: null,
         dimT: 1,
-        evidence,
-        evidenceMeasured: true,
+        trust,
+        checkFirst: new Map(caps.slice(0, 5).map((c, i) => [c.id, i + 1])),
         staleFiles,
         staleByDomain: new Map(layout.regions.map((r) => [r.domainId, r.capabilityIds.length])),
         domainMeta: new Map(layout.regions.map((r) => [r.domainId, { meta: `역량 ${r.capabilityIds.length} · 요소 ${r.elementCount}`, stale: `◐ 낡음 ${r.capabilityIds.length}` }])),

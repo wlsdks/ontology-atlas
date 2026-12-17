@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { layOutHexBoard } from "../../../../../tests/helpers/view-layouts";
 import type { TreeInputEdge, TreeInputNode } from "../containment-tree";
 import type { HexBoardLayout } from "./hex-board-shapes";
-import { computeFocusPlan, NO_FOCUS, planCanals } from "./hex-focus-plan";
+import { computeFocusPlan, NO_FOCUS } from "./hex-focus-plan";
 
 const contains = (source: string, target: string): TreeInputEdge => ({ source, target, kind: "contains", relationType: "contains" });
 const needs = (source: string, target: string): TreeInputEdge => ({ source, target, kind: "depends", relationType: "depends_on" });
@@ -96,21 +96,5 @@ describe("computeFocusPlan", () => {
     const plan = computeFocusPlan(layout, "capability:c3", null, true, evidence);
     expect(plan.lit!.has("capability:c3")).toBe(true);
     expect(plan.lit!.has("capability:c1")).toBe(false);
-  });
-});
-
-describe("planCanals", () => {
-  it("is empty without a board", () => {
-    expect(planCanals(null)).toEqual({ jobs: [], flows: new Map() });
-  });
-
-  it("makes one job per domain pair, from the domain tile to the other's, and keeps its flow", () => {
-    const plan = planCanals(board());
-    expect(plan.jobs).toHaveLength(1);
-    const job = plan.jobs[0]!;
-    expect(job.role).toBe("canal");
-    expect(job.from[0]).toMatch(/^domain:/);
-    expect(job.to[0]).toMatch(/^domain:/);
-    expect(plan.flows.get(job.bundle)).toEqual({ count: 2, twoWay: true });
   });
 });

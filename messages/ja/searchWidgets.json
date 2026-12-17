@@ -221,6 +221,11 @@
       "hex": "ヘックス",
       "coupling": "神経網"
     },
+    "view3dHint": {
+      "flat": "どう作られ、何が何に頼っているか",
+      "hex": "どこがまだコードと合っているか",
+      "coupling": "これを変えると何が揺らぐか"
+    },
     "mapViewAriaLabel": "マップの表示",
     "view3dPickerHelp": "マップの表示を選びます。現在：{view}。",
     "searchAriaLabel": "概念の検索",

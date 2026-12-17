@@ -12,7 +12,8 @@ import type { OntologyMapEdge, OntologyMapNode } from "../ui/OntologyMap";
 
 const ROOM_TOP = 96;
 const ROOM_UNDER_TOOLBAR = 24;
-const ROOM_BOTTOM = 96;
+/** The board's footer, toggles over a three-line legend, standing one chrome tile above the map's bottom row. */
+const ROOM_BOTTOM = 168;
 const ROOM_RIGHT = 72;
 const ROOM_LEFT_PAD = 16;
 const TOP_LANE_REACH = 48;
@@ -100,7 +101,7 @@ export function hexRestCamera(layout: HexBoardLayout, room: Rect): HexCamera {
 function hexFace(tile: HexTile, T: HexBoardTokens): { fill: string; stroke: string } {
   if (tile.kind === "project") return { fill: T.faceProject[0], stroke: T.hub };
   if (tile.kind === "domain") return { fill: T.faceDomain[0], stroke: T.rimDomain };
-  return { fill: T.face[Math.min(4, tile.bucket)] ?? T.face[0]!, stroke: T.rim };
+  return { fill: T.face, stroke: T.rim };
 }
 
 export interface HexMarkRelief extends ReliefView {

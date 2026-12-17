@@ -221,6 +221,11 @@
       "hex": "六边形",
       "coupling": "神经"
     },
+    "view3dHint": {
+      "flat": "它如何构成，谁依赖谁",
+      "hex": "哪些部分仍与代码一致",
+      "coupling": "改动它会牵动什么"
+    },
     "mapViewAriaLabel": "地图视图",
     "view3dPickerHelp": "选择地图视图。当前：{view}。",
     "searchAriaLabel": "概念搜索",

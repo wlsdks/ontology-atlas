@@ -6,8 +6,11 @@
  */
 
 export interface HexBoardTokens {
-  face: readonly string[];
-  faceStale: readonly string[];
+  /** A capability's face at rest and under the pointer: its code matches, or it changed. */
+  face: string;
+  faceHover: string;
+  faceChanged: string;
+  faceChangedHover: string;
   faceDomain: readonly [string, string];
   faceSelected: readonly [string, string];
   faceProject: readonly [string, string];
@@ -24,12 +27,10 @@ export interface HexBoardTokens {
   moat: string;
   glow: string;
   accent: string;
-  canal: string;
-  canalHead: string;
   inkMeta: string;
   dimAlpha: number;
   dimFarAlpha: number;
-  /** Borrowed: the product's one warning hue marks stale; its text step writes stale words. */
+  /** Borrowed: the product's one warning hue marks changed code; its text step writes those words. */
   stale: string;
   staleInk: string;
   /** Borrowed: pale indigo for used-by, the brand indigo for halos, the hub's warm rim. */
@@ -47,14 +48,10 @@ export interface HexBoardTokens {
 }
 
 const VARS = {
-  face: ["--map-hex-face-0", "--map-hex-face-1", "--map-hex-face-2", "--map-hex-face-3", "--map-hex-face-4"],
-  faceStale: [
-    "--map-hex-face-stale-0",
-    "--map-hex-face-stale-1",
-    "--map-hex-face-stale-2",
-    "--map-hex-face-stale-3",
-    "--map-hex-face-stale-4",
-  ],
+  face: "--map-hex-face",
+  faceHover: "--map-hex-face-hover",
+  faceChanged: "--map-hex-face-changed",
+  faceChangedHover: "--map-hex-face-changed-hover",
   faceDomain: ["--map-hex-face-domain-top", "--map-hex-face-domain-bottom"],
   faceSelected: ["--map-hex-face-selected-top", "--map-hex-face-selected-bottom"],
   faceProject: ["--map-hex-face-project-top", "--map-hex-face-project-bottom"],
@@ -71,8 +68,6 @@ const VARS = {
   moat: "--map-hex-moat",
   glow: "--map-hex-glow",
   accent: "--map-hex-accent",
-  canal: "--map-hex-canal",
-  canalHead: "--map-hex-canal-head",
   inkMeta: "--map-hex-ink-meta",
   dimAlpha: "--map-hex-dim-alpha",
   dimFarAlpha: "--map-hex-dim-far-alpha",
@@ -109,8 +104,10 @@ function resolveHexBoardTokens(get: (cssVar: string) => string): HexBoardTokens 
   };
   const many = (vs: readonly string[]) => vs.map(one);
   const out = {
-    face: many(VARS.face),
-    faceStale: many(VARS.faceStale),
+    face: one(VARS.face),
+    faceHover: one(VARS.faceHover),
+    faceChanged: one(VARS.faceChanged),
+    faceChangedHover: one(VARS.faceChangedHover),
     faceDomain: many(VARS.faceDomain) as unknown as [string, string],
     faceSelected: many(VARS.faceSelected) as unknown as [string, string],
     faceProject: many(VARS.faceProject) as unknown as [string, string],
@@ -127,8 +124,6 @@ function resolveHexBoardTokens(get: (cssVar: string) => string): HexBoardTokens 
     moat: one(VARS.moat),
     glow: one(VARS.glow),
     accent: one(VARS.accent),
-    canal: one(VARS.canal),
-    canalHead: one(VARS.canalHead),
     inkMeta: one(VARS.inkMeta),
     dimAlpha: Number(one(VARS.dimAlpha)),
     dimFarAlpha: Number(one(VARS.dimFarAlpha)),
@@ -156,7 +151,7 @@ export function readHexBoardTokensOrNull(): HexBoardTokens | null {
   if (typeof window === "undefined") return null;
   const style = getComputedStyle(document.documentElement);
   // One cheap probe decides whether the stylesheet changed since the last full read.
-  const key = `${style.getPropertyValue("--map-hex-face-4")}|${style.getPropertyValue("--map-hex-accent")}`;
+  const key = `${style.getPropertyValue("--map-hex-face-changed")}|${style.getPropertyValue("--map-hex-accent")}`;
   if (cached && cached.key === key) return cached.tokens;
   try {
     const tokens = resolveHexBoardTokens((v) => style.getPropertyValue(v));

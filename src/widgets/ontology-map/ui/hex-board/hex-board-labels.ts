@@ -1,3 +1,5 @@
+import type { TileTrust } from "../../model/board/trust-board";
+
 export interface HexBoardLabels {
   staleOnly: (count: number) => string;
   regionsOnly: string;
@@ -9,6 +11,8 @@ export interface HexBoardLabels {
   projectMeta: string | null;
   plateSub: (facts: { capabilities: number; stale: number | null }) => string;
   relief: string;
+  /** A capability tile's state for a screen reader, with its "check first" number when it has one. */
+  tileTrust: (trust: TileTrust, checkFirst: number | null) => string;
   dependents: (count: number) => string;
   regionDependents: (count: number) => string;
 }
