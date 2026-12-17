@@ -9,7 +9,6 @@ import type { FootprintInk } from "@/shared/lib/map-canvas/footprint-glyph";
 import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
 import type { FootprintPreference } from "@/shared/lib/preferences/footprint-preferences";
 import type { DomeNodeFrame } from "../../model/dome-view/runtime";
-import type { DomeViewKind } from "../../model/dome-view/dome-shapes";
 import type { DomeLightFrame } from "../../render/dome-view/dome-light";
 import type { TierRevealConfig } from "../../model/visibility/tier-visibility";
 import type { CanvasBackgroundVariant } from "../../render/grid";
