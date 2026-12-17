@@ -149,14 +149,15 @@ impl Folder {
                     _ => None,
                 }))
                 .collect();
-            let arriving = HeldRows::of(
+            let (arriving, changes) = HeldRows::of_after(
                 in_order(notes, |note| note),
                 sources.clone(),
                 images.clone(),
                 notice.clone(),
                 Scope::Arriving,
+                std::mem::take(&mut sent),
             );
-            tell(Reading::Rows(Box::new(arriving.changes_from(&sent))));
+            tell(Reading::Rows(Box::new(changes)));
             sent = arriving;
             sent_at = Some(Instant::now());
         })?;
@@ -181,22 +182,20 @@ impl Folder {
         }
         answer_format::utf16::sort(&mut unread);
         let notes = in_order(notes, |note| &note.row);
-        let folder = Self {
-            root,
-            stamps: notes.iter().map(|note| note.stamp).collect(),
-            rows: HeldRows::of(
-                notes.into_iter().map(|note| note.row).collect(),
-                sources,
-                images,
-                Arc::new(WalkNotice {
-                    unread_notes: unread,
-                    ..listing.notice
-                }),
-                Scope::Whole,
-            ),
-        };
-        let last = Box::new(folder.rows.changes_from(&sent));
-        Ok((folder, kept, last))
+        let stamps = notes.iter().map(|note| note.stamp).collect();
+        let (rows, last) = HeldRows::of_after(
+            notes.into_iter().map(|note| note.row).collect(),
+            sources,
+            images,
+            Arc::new(WalkNotice {
+                unread_notes: unread,
+                ..listing.notice
+            }),
+            Scope::Whole,
+            sent,
+        );
+        let folder = Self { root, stamps, rows };
+        Ok((folder, kept, Box::new(last)))
     }
 
     /// Reads what `batch` names and moves to the next revision. `None` when every file is the

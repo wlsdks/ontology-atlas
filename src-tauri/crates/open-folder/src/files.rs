@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use confined_files::{
     ConfinedPath, FileStamp, StableReadError, VAULT_NOTE_MAX_BYTES, VaultRoot, WalkedFile,
-    WalkedKind, walk_vault_files,
+    WalkedKind,
 };
 
 use crate::named_by::nfc;
@@ -34,15 +34,15 @@ pub(crate) struct Listing {
 pub(crate) fn list(root: &VaultRoot) -> io::Result<Listing> {
     let mut sources = Vec::new();
     let mut images: Vec<Arc<str>> = Vec::new();
-    let outcome = walk_vault_files(root.path(), &mut |found| match found.kind {
+    // One walk lists the notes and every other file.
+    let (files, outcome) = root.markdown_files_and_others(&mut |found| match found.kind {
         WalkedKind::Note => {}
         WalkedKind::Image => images.push(nfc(found.relative).into()),
         WalkedKind::Source => sources.extend(source_row(&found).map(Arc::new)),
     })?;
     sort_by_name(&mut images, |path| path);
     sort_by_name(&mut sources, |source: &Arc<SourceFileRow>| &source.path);
-    let mut notes: Vec<NoteFile> = root
-        .markdown_files()
+    let mut notes: Vec<NoteFile> = files
         .into_iter()
         .filter_map(|file| {
             let path = format!("{}.md", root.slug_of(&file)?).into();

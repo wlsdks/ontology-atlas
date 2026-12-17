@@ -60,6 +60,72 @@ impl HeldRows {
         }
     }
 
+    /// [`Self::of`], and what turns `sent` into it as [`Self::changes_from`] says. After rows were
+    /// sent, the lists are made one at a time and each of `sent`'s is let go once its changes are
+    /// made, so the graphs, trees and back-links of both are never held at once; before any were,
+    /// they are made side by side.
+    pub fn of_after(
+        notes: Vec<Arc<DocumentRow>>,
+        sources: List<SourceFileRow>,
+        images: List<str>,
+        notice: Arc<WalkNotice>,
+        scope: Scope,
+        sent: Self,
+    ) -> (Self, RowChanges) {
+        if sent.notes.is_empty() {
+            let rows = Self::of(notes, sources, images, notice, scope);
+            let changes = rows.changes_from(&sent);
+            return (rows, changes);
+        }
+        let Self {
+            notes: sent_notes,
+            graph: sent_graph,
+            projects: sent_projects,
+            sources: sent_sources,
+            images: sent_images,
+            tree: sent_tree,
+            named_by: sent_named_by,
+            notice: _,
+        } = sent;
+        let graph = Graph::of(&notes, scope);
+        let concepts = list_changes(&sent_graph.concepts, &graph.concepts, concept_key);
+        let relations = list_changes(&sent_graph.relations, &graph.relations, relation_key);
+        drop(sent_graph);
+        let tree = Tree::of(&notes);
+        let tree_changes = tree.changes_from(&sent_tree);
+        drop(sent_tree);
+        let named_by = NamedBy::of(&notes);
+        let (backlinks, tags) = named_by.changes_from(&sent_named_by);
+        drop(sent_named_by);
+        let projects = Arc::new(projects(&notes));
+        let notes = Arc::new(notes);
+        let changes = RowChanges {
+            documents: splices_between(&sent_notes, &notes, note_key),
+            tree: tree_changes,
+            backlinks,
+            tags,
+            concepts,
+            relations,
+            projects: list_changes(&sent_projects, &projects, |row| RowKey::Name(&row.slug)),
+            sources: list_changes(&sent_sources, &sources, |row| RowKey::Name(&row.path)),
+            images: list_changes(&sent_images, &images, |path| RowKey::Name(path)),
+            census: Some(graph.census.clone()),
+            walk: Some(notice.clone()),
+            ..RowChanges::default()
+        };
+        let rows = Self {
+            notes,
+            graph,
+            projects,
+            sources,
+            images,
+            tree,
+            named_by,
+            notice,
+        };
+        (rows, changes)
+    }
+
     /// What turns `held` into these rows, O(rows of both). The census and the walk notice are
     /// always among them: a WebView told of no folder yet holds neither.
     pub fn changes_from(&self, held: &Self) -> RowChanges {
@@ -210,4 +276,66 @@ fn concept_key(concept: &ConceptRow) -> RowKey<'_> {
 
 fn relation_key(relation: &RelationRow) -> RowKey<'_> {
     RowKey::Relation(&relation.from, relation.relation_type, &relation.to)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::HeldRows;
+    use crate::graph::Scope;
+    use crate::note::document_row;
+    use crate::rows::{DocumentRow, WalkNotice};
+
+    fn note(at: usize) -> Arc<DocumentRow> {
+        let text = format!(
+            "---\nkind: capability\ntitle: Pay {at}\ndepends_on: [c{}, c{}]\ntags: [t{}]\n---\n\nSee [[c{}]].\n",
+            (at + 1) % 12,
+            (at + 5) % 12,
+            at % 3,
+            (at + 7) % 12,
+        );
+        Arc::new(document_row(
+            &format!("capabilities/c{at}.md"),
+            text.into_bytes(),
+            1,
+        ))
+    }
+
+    fn rows_of(notes: &[Arc<DocumentRow>], scope: Scope) -> HeldRows {
+        HeldRows::of(
+            notes.to_vec(),
+            Arc::default(),
+            Arc::default(),
+            Arc::new(WalkNotice::default()),
+            scope,
+        )
+    }
+
+    #[test]
+    fn lists_made_one_at_a_time_after_rows_were_sent_say_what_the_whole_diff_says() {
+        let notes: Vec<Arc<DocumentRow>> = (0..12).map(note).collect();
+        for sent_count in [0, 1, 5, 12] {
+            let sent_notes = &notes[..sent_count];
+            let whole = rows_of(&notes, Scope::Whole);
+            let expected = whole.changes_from(&rows_of(sent_notes, Scope::Arriving));
+
+            let (made, changes) = HeldRows::of_after(
+                notes.clone(),
+                Arc::default(),
+                Arc::default(),
+                Arc::new(WalkNotice::default()),
+                Scope::Whole,
+                rows_of(sent_notes, Scope::Arriving),
+            );
+
+            assert_eq!(changes, expected, "after {sent_count} sent");
+            let empty = HeldRows::default();
+            assert_eq!(
+                made.changes_from(&empty),
+                whole.changes_from(&empty),
+                "after {sent_count} sent"
+            );
+        }
+    }
 }
