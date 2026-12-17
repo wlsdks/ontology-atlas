@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { DEFAULT_RECHECK_LIMIT, DEFAULT_SERVICE_ROUND_LIMIT, type RoundRecord, roundWidens, turnsPerDay } from '@/entities/library-round';
+import { DEFAULT_RECHECK_LIMIT, DEFAULT_SERVICE_ROUND_LIMIT, roundWidens, type ScheduleRecord, turnsPerDay } from '@/entities/library-round';
 import { RECHECK_MAX_SENT_BYTES } from '@/features/library-rounds';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
@@ -12,6 +12,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { Button } from '@/shared/ui';
 
 import {
+  NIGHTLY,
   chainNeedsAgent,
   chainOfRecord,
   chainPreviewKey,
@@ -44,7 +45,9 @@ const COST_ALARM_TURNS_PER_DAY = 48;
 export interface AutomationBuilderProps {
   lane: AutomationLane;
   /** The automation being edited; `null` builds a new one from the lane's default chain. */
-  round: RoundRecord | null;
+  round: ScheduleRecord | null;
+  /** The blocks a new one starts on, when a screen asked for them by name. */
+  startsOn?: Chain;
   allowedHere: boolean;
   agentReady: boolean;
   inRepository: boolean | null;
@@ -56,7 +59,7 @@ export interface AutomationBuilderProps {
   /** Whether any automation is running now; a new source check then waits for its next due time. */
   anyRunning: boolean;
   lastFailed: boolean;
-  onSave: (record: RoundRecord) => Promise<boolean>;
+  onSave: (record: ScheduleRecord) => Promise<boolean>;
   onClose: () => void;
   onShowHistory: () => void;
 }
@@ -67,7 +70,7 @@ const WARNING_INK = 'text-[color:var(--color-amber-source-a90)]';
 const insetFor = (slot: ChainSlot): InsetView => ({ slot, mode: slot === 'then' ? 'palette' : 'settings' });
 
 export function AutomationBuilder({
-  lane, round, allowedHere, agentReady, inRepository, connectors, folders, existingNames, running, anyRunning, lastFailed, onSave, onClose, onShowHistory,
+  lane, round, startsOn, allowedHere, agentReady, inRepository, connectors, folders, existingNames, running, anyRunning, lastFailed, onSave, onClose, onShowHistory,
 }: AutomationBuilderProps) {
   const t = useTranslations('automations');
   const tRounds = useTranslations('library.rounds');
@@ -75,8 +78,12 @@ export function AutomationBuilder({
   const cadenceLabel = useCadenceLabel();
   const titleId = useId();
   const doRef = useRef<HTMLButtonElement>(null);
-  const [chain, setChain] = useState<Chain>(() => (round ? chainOfRecord(round) : defaultChain(lane)));
-  const [settings, setSettings] = useState<AutomationSettings>(() => settingsOfRecord(round, lane));
+  const [chain, setChain] = useState<Chain>(() => (round ? chainOfRecord(round) : startsOn ?? defaultChain(lane)));
+  const [settings, setSettings] = useState<AutomationSettings>(() => {
+    const start = settingsOfRecord(round, lane);
+    return round === null && startsOn?.do === 'checkMap' ? { ...start, ...NIGHTLY } : start;
+  });
+  const [cadenceChosen, setCadenceChosen] = useState(false);
   const [view, setView] = useState<InsetView>(() => insetFor('do'));
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -102,6 +109,7 @@ export function AutomationBuilder({
     const slot = slotOfBlock(block);
     setChain((current) => ({ ...current, [slot]: block }));
     if (block === 'importService' && settings.services.length === 0) setSettings((current) => ({ ...current, services: firstServiceDraft(connectors) }));
+    if (block === 'checkMap' && round === null && !cadenceChosen) setSettings((current) => ({ ...current, ...NIGHTLY }));
     setView(insetFor(slot));
   };
 
@@ -195,7 +203,10 @@ export function AutomationBuilder({
 
         <AutomationBlockInset view={view} block={chain[view.slot]} settings={settings} connectors={connectors} folders={folders}
           onPick={pick} onChangeBlock={() => setView({ slot: view.slot, mode: 'palette' })}
-          onSettings={(change) => setSettings((current) => ({ ...current, ...change }))} />
+          onSettings={(change) => {
+            if (view.slot === 'when') setCadenceChosen(true);
+            setSettings((current) => ({ ...current, ...change }));
+          }} />
       </div>
 
       {failed ? <p role="alert" data-testid="automation-save-failed" className="text-body leading-body text-[color:var(--color-danger-text)]">{t('saveFailed')}</p> : null}
@@ -223,6 +234,8 @@ function derivedNameOf(step: DoBlock, settings: AutomationSettings, existing: re
       return unusedRoundName(tRounds('name.consistency'), existing);
     case 'reviewOntology':
       return t('ontology.defaultName');
+    case 'checkMap':
+      return t('mapCheck.defaultName');
   }
 }
 
@@ -238,6 +251,8 @@ function doSummary(step: DoBlock, settings: AutomationSettings, serviceNames: st
       return `${t('recheck.sheet.limit')} · ${recheckLimitOf(settings) ?? '–'}`;
     case 'reviewOntology':
       return settings.focus.trim() ? `${t('scopeLabel')} · ${settings.focus.trim()}` : null;
+    case 'checkMap':
+      return t('allowHere.wholeFolder');
   }
 }
 
@@ -249,6 +264,7 @@ function costLine(chain: Chain, perDay: number, settings: AutomationSettings, lo
       alarming: perDay >= COST_ALARM_TURNS_PER_DAY,
     };
   }
+  if (chain.do === 'checkMap') return { text: tRounds('sheet.costNone'), alarming: false };
   if (chain.do === 'checkSources') return { text: tRounds(chain.then === 'writeDraft' ? 'sheet.costOnStale' : 'sheet.costNone'), alarming: false };
   return { text: tRounds('sheet.costPerPass', { count: perDay }), alarming: perDay >= COST_ALARM_TURNS_PER_DAY };
 }

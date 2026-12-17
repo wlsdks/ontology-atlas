@@ -111,6 +111,18 @@ describe('the work card in the notice seat', () => {
     expect(workRuns.read().run).toMatchObject({ unseen: false, card: 'closed' });
   });
 
+  it('counts no document while a map check runs, and says what it found when it ends', () => {
+    act(() => workRuns.leaveFolder(FOLDER, 10_000));
+    const key = workRuns.beginScheduled({ id: 'check-1', roundId: 'r-map', name: 'Check the map every night', lane: 'ontology', folder: FOLDER, startedAt: 10_000 });
+    renderCard();
+    act(() => void vi.advanceTimersByTime(5_000));
+    expect(screen.getByTestId('work-run-figures')).toHaveTextContent(/^5s$/);
+
+    act(() => workRuns.finishScheduled(key, { stopped: false, result: { outcome: 'stale', checked: 84, stale: 2, written: 0, summary: '' } }, 16_000));
+    expect(screen.getByTestId('work-run-title')).toHaveTextContent('2 new to recheck');
+    expect(screen.getByTestId('work-run-detail')).toHaveTextContent('Check the map every night compared 84 concepts. They are listed in Changes, under To recheck.');
+  });
+
   it('carries a scheduled check with its counted documents, then changes in place to its result with one door', () => {
     act(() => workRuns.leaveFolder(FOLDER, 10_000));
     const key = workRuns.beginScheduled({ id: 'pass-7', roundId: 'r-pages', name: 'Pages still match', lane: 'documents', folder: FOLDER, startedAt: 10_000 });

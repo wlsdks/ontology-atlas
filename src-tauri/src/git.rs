@@ -23,5 +23,5 @@ pub(crate) mod summary_freshness;
 #[cfg(test)]
 mod test_support;
 
-pub(crate) use repo::find_repo_root;
-pub(crate) use runner::{git_command, validate_vault_dir};
+pub(crate) use repo::{find_repo_root, trusted_root};
+pub(crate) use runner::{git_command, hardened_repository, validate_vault_dir};

@@ -1,6 +1,6 @@
 # vault-validation
 
-What `validate_vault` answers, built from the parts below. It reads files through `confined-files`
+What `validate_vault` and the app's nightly map check answer, built from the parts below. It reads files through `confined-files`
 and runs `git` through `hardened-git`; it opens and spawns nothing itself.
 
 | Part | What it decides |
@@ -13,6 +13,7 @@ and runs `git` through `hardened-git`; it opens and spawns nothing itself.
 | `evidence_verdict`, `evidence_drift` | whether the code a concept cites moved after the concept was last written |
 | `path_drift` | a cited `path:` or element that is no longer in the repository, with a likely move |
 | `kept_history` | what the history said, kept for the next call: the dating of cited code and documents and the revisions of summary nodes under the commit and the files that shape history, and whether a moved file changed only cosmetically under the file's stamp |
+| `map_check`, `named_file_gone`, `history_pages` | the nightly check by fixed rules: the rules above over every concept Git can date, plus a text that names a deleted file, paged so no row is lost; what could not be read, dated or told is counted, never passed over |
 | `validation_page` | the page of rows, cut by count or size, a code's repeated guidance said once as its `remedy`, and each code listing only the files the page does not show |
 
 The depth findings (`rule-without-read-lines`, `dependency-both-ways`) are in `build-depth`.

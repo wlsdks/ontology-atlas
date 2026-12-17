@@ -1,20 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "use-intl";
 
 import { buildLibraryModel, type VaultDoc, type VaultSourceFile } from "@/entities/docs-vault";
 import {
   DEFAULT_RECHECK_LIMIT,
+  type MapCheckRun,
+  type MapCheckSchedule,
   type RoundLedger,
   type RoundPassEntry,
   type RoundRecord,
   type RoundState,
   type RoundStore,
   type RoundUndone,
+  type ScheduleRecord,
+  createVaultFileMapCheckStore,
   createVaultFileRoundStore,
   createVaultRoundLedger,
   isOntologyRoundKind,
   isRoundDue,
   nextDueAt,
+  openFinishedMapCheckFile,
   recheckUndonePaths,
   roundFingerprint,
   roundPlaceLabels,
@@ -44,6 +49,7 @@ import {
   citedSourcePaths,
   createLandings,
   createPassPages,
+  isLongOverdue,
   judgeRoundScope,
   planTick,
   readOrMissing,
@@ -54,11 +60,12 @@ import {
   type PassPages,
   type ScopeRequest,
 } from "@/features/library-rounds";
-import type { RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus } from "@/features/library-rounds";
+import type { MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, SchedulesRunnerValue } from "@/features/library-rounds";
 import { useVaultConnectors } from "@/features/mcp-connectors";
 import { workRuns } from "@/features/work-run";
 import { isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
-import { forgetApproval, readMachineApprovals, recordApproval, useMachineApprovals } from "@/shared/lib/connectors/machine-approvals";
+import { mapCheckMayStart, runMapCheck, stopMapCheck } from "@/shared/lib/automations/tauri-map-check";
+import { forgetApproval, readMachineApprovals, recordApproval, subscribeMachineApprovals, useMachineApprovals } from "@/shared/lib/connectors/machine-approvals";
 import {
   listTauriVaultLinks,
   readTauriVaultText,
@@ -79,6 +86,7 @@ import {
 
 import { summarizeAgentTurn } from "./agent-turn-summary";
 import { runHeadlessTurn } from "./headless-turn";
+import { runMapCheckPass } from "./map-check-pass";
 import { unallowedRoundIds } from "./round-allowance";
 import { reconcileRoundDueTimes } from "./round-due-times";
 import { readStaleCandidates } from "./recheck-candidates";
@@ -112,7 +120,12 @@ interface PassData {
 
 const EMPTY_ROUNDS: RoundRecord[] = [];
 const NO_UNRECORDED: ReadonlyMap<string, RoundUnrecorded> = new Map();
+const EMPTY_MAP_CHECKS: MapCheckSchedule[] = [];
+const NO_MAP_CHECK_RUNS: MapCheckRun[] = [];
+const NO_MAP_CHECK_UNRECORDED: MapCheckRunnerValue["unrecorded"] = new Map();
+const NONE_WAITING: ReadonlySet<string> = new Set();
 const SCHEDULE_FILE = ".ontology-atlas/rounds.json";
+const MAP_CHECK_SCHEDULE_FILE = ".ontology-atlas/map-check-schedule.json";
 const LEDGER_FILE = ".ontology-atlas/rounds-ledger.jsonl";
 
 const emptyPassData = (): PassData => ({
@@ -129,13 +142,38 @@ function newId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
 }
 
-export function useRoundsRunner(): RoundsRunnerValue {
+/** The file a kind of schedule is kept in, and the next times that file refused. */
+interface ScheduleFile {
+  store: RoundStore<ScheduleRecord>;
+  held: Map<string, string>;
+  path: string;
+}
+
+/** The turn one pass holds from its start to its ledger line. */
+interface PassClaim {
+  passId: string;
+  seatKey: string;
+  /** Set once the person ended it, took its permission back or left its folder. */
+  stopped: boolean;
+  /** The folder was left, which is not a word about the schedule: a stopped run stays due there. */
+  folderLeft: boolean;
+  aborted: Promise<void>;
+  mark: (phase: NonNullable<RoundsRunnerValue["running"]>["phase"]) => void;
+}
+
+export function useRoundsRunner(): SchedulesRunnerValue {
   const vault = useLocalVault("agentConfigStatus", "handle", "manifest", "status");
   const locale = useLocale();
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;
   const store: RoundStore | null = useMemo(() => (handle && rootPath ? createVaultFileRoundStore(handle) : null), [handle, rootPath]);
   const ledger: RoundLedger | null = useMemo(() => (handle && rootPath ? createVaultRoundLedger(handle) : null), [handle, rootPath]);
+
+  const mapCheckStore: RoundStore<MapCheckSchedule> | null = useMemo(
+    () => (handle && rootPath ? createVaultFileMapCheckStore(handle) : null),
+    [handle, rootPath],
+  );
+  const finishedCheck = useMemo(() => (handle && rootPath ? openFinishedMapCheckFile(handle) : null), [handle, rootPath]);
 
   const [storeStatus, setStoreStatus] = useState<RoundsStoreStatus>("no-vault");
   const [state, setState] = useState<RoundState | null>(null);
@@ -145,39 +183,91 @@ export function useRoundsRunner(): RoundsRunnerValue {
   const [revision, setRevision] = useState(0);
   const [inRepository, setInRepository] = useState<boolean | null>(null);
 
+  const [mapCheckStatus, setMapCheckStatus] = useState<RoundsStoreStatus>("no-vault");
+  const [mapChecks, setMapChecks] = useState<MapCheckSchedule[]>(EMPTY_MAP_CHECKS);
+  const [mapCheckRuns, setMapCheckRuns] = useState<MapCheckRun[]>(NO_MAP_CHECK_RUNS);
+  const [mapCheckUnrecorded, setMapCheckUnrecorded] = useState(NO_MAP_CHECK_UNRECORDED);
+  const [waiting, setWaiting] = useState<ReadonlySet<string>>(NONE_WAITING);
+  const waitingRef = useRef(waiting);
+  const showWaiting = useCallback((ids: readonly string[]) => {
+    // Called every minute: an unchanged answer must not render the shell above every screen.
+    if (ids.length === waitingRef.current.size && ids.every((id) => waitingRef.current.has(id))) return;
+    waitingRef.current = ids.length > 0 ? new Set(ids) : NONE_WAITING;
+    setWaiting(waitingRef.current);
+  }, []);
+
+  const mapChecksRef = useRef<MapCheckSchedule[]>(EMPTY_MAP_CHECKS);
+  const heldMapCheckDueRef = useRef(new Map<string, string>());
   const stateRef = useRef<RoundState | null>(null);
   const runningRef = useRef<RoundsRunnerValue['running']>(null);
   const lastTickRef = useRef<Date | null>(null);
   const heldDueRef = useRef(new Map<string, string>());
   const [unrecorded, setUnrecorded] = useState<ReadonlyMap<string, RoundUnrecorded>>(NO_UNRECORDED);
   const manifestRef = useLatestRef(vault.manifest);
+  /** Nothing read from one folder may stand for the next one while that one is being read. */
+  const forgetFolder = useCallback(() => {
+    stateRef.current = null;
+    mapChecksRef.current = EMPTY_MAP_CHECKS;
+    heldDueRef.current = new Map();
+    heldMapCheckDueRef.current = new Map();
+    setStoreStatus("no-vault");
+    setState(null);
+    setEntries([]);
+    setInRepository(null);
+    setUnrecorded(NO_UNRECORDED);
+    setMapCheckStatus("no-vault");
+    setMapChecks(EMPTY_MAP_CHECKS);
+    setMapCheckRuns(NO_MAP_CHECK_RUNS);
+    setMapCheckUnrecorded(NO_MAP_CHECK_UNRECORDED);
+    showWaiting([]);
+  }, [showWaiting]);
+
+  const abortRef = useRef<{ roundId: string; stop: () => void; stopIfNotAllowed: () => void; leaveFolder: () => void } | null>(null);
+  const tickRef = useRef<() => Promise<void>>(async () => {});
+
+  /** The folder on screen. What ends after its own folder was left writes there and changes nothing here. */
+  const openFolderRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    openFolderRef.current = rootPath;
+    return () => {
+      openFolderRef.current = null;
+      abortRef.current?.leaveFolder();
+      forgetFolder();
+    };
+  }, [forgetFolder, rootPath]);
+  const isOpenFolder = useCallback(() => openFolderRef.current === rootPath, [rootPath]);
+
   const codexRegisteredCommand = vault.agentConfigStatus?.codexRegisteredCommand ?? null;
   const codexConfigValid = vault.agentConfigStatus?.codexConfigValid === true;
 
   const refresh = useCallback(async () => {
     await Promise.resolve();
-    if (!store || !ledger) {
-      setStoreStatus("no-vault");
-      setState(null);
-      stateRef.current = null;
-      setEntries([]);
-      return;
-    }
-    const [read, lines, git] = await Promise.all([
+    if (!store || !mapCheckStore || !ledger || !isOpenFolder()) return;
+    const [read, checks, lines, git] = await Promise.all([
       store.read(),
-      ledger.read().catch(() => [] as RoundPassEntry[]),
+      mapCheckStore.read(),
+      ledger.read().catch(() => ({ passes: [], mapChecks: [] })),
       rootPath ? gitRecheckState(rootPath).catch(() => null) : Promise.resolve(null),
     ]);
-    setInRepository(git ? git.repository : null);
+    if (!isOpenFolder()) return;
     const now = new Date();
-    const rounds = await reconcileRoundDueTimes(read.state.rounds, heldDueRef.current, store, now);
+    const [rounds, schedules] = await Promise.all([
+      reconcileRoundDueTimes(read.state.rounds, heldDueRef.current, store, now),
+      reconcileRoundDueTimes(checks.state.rounds, heldMapCheckDueRef.current, mapCheckStore, now),
+    ]);
+    if (!isOpenFolder()) return;
+    setInRepository(git ? git.repository : null);
+    setMapCheckStatus(checks.status);
+    setMapChecks(schedules);
+    mapChecksRef.current = schedules;
+    setMapCheckRuns(lines.mapChecks);
     const current: RoundState = { ...read.state, rounds };
     setStoreStatus(read.status);
     setState(current);
     stateRef.current = current;
-    setEntries(lines);
+    setEntries(lines.passes);
     setRevision((value) => value + 1);
-  }, [ledger, rootPath, store]);
+  }, [isOpenFolder, ledger, mapCheckStore, rootPath, store]);
 
   useEffect(() => {
     void (async () => {
@@ -207,19 +297,19 @@ export function useRoundsRunner(): RoundsRunnerValue {
 
   // Read live, not from a render's snapshot, so a stale closure cannot run an unallowed round.
   const allowedNow = useCallback(
-    (round: RoundRecord) => readMachineApprovals().approves("round", rootPath, round.id, roundFingerprint(round)),
+    (round: ScheduleRecord) => readMachineApprovals().approves("round", rootPath, round.id, roundFingerprint(round)),
     [rootPath],
   );
 
   const agentReady = Boolean(runtimeId && rootPath && agentServer.launch);
 
-  const activeRef = useRef<{ round: RoundRecord; data: PassData; landings: ReturnType<typeof createLandings> } | null>(null);
+  const activeRef = useRef<{ round: RoundRecord; claim: PassClaim; data: PassData; landings: ReturnType<typeof createLandings> } | null>(null);
   const completionRef = useRef<((completion: AcpTurnCompletion) => void) | null>(null);
   const landingsRef = useRef<ReturnType<typeof createLandings> | null>(null);
 
   const autoDecide = useCallback((request: ScopeRequest & { title?: string | null; toolCallId?: string | null }) => {
     const active = activeRef.current;
-    if (!active || !rootPath) return { reject: "no-round" };
+    if (!active || active.claim.stopped || !rootPath) return { reject: "no-round" };
     const verdict = judgeRoundScope({
       request,
       round: {
@@ -299,7 +389,7 @@ export function useRoundsRunner(): RoundsRunnerValue {
     for (const ref of found.reverse()) workRuns.observeScheduledDocument(seat.key, ref, seat.counts);
   }, [rootPath, sessionEvents]);
 
-  const abortRef = useRef<{ roundId: string; stop: () => void } | null>(null);
+  useEffect(() => subscribeMachineApprovals(() => abortRef.current?.stopIfNotAllowed()), []);
 
   const stopPassFor = useCallback((roundId: string) => {
     const abort = abortRef.current;
@@ -344,39 +434,131 @@ export function useRoundsRunner(): RoundsRunnerValue {
     return { sources, docs, concepts: wikiNodeIndexOfDocs(docs), hashes, pageTexts, pages: createPassPages({ ...scan, complete: true, nodes }), knownSources: new Set(sources.map((source) => source.path)) };
   }, [handle, manifestRef, rootPath]);
 
-  const runPass = useCallback(async (round: RoundRecord, trigger: RoundPassEntry["trigger"]) => {
-    if (!store || !ledger || !rootPath || !handle || runningRef.current) return;
-    if (!allowedNow(round)) return;
-    const vault = handle;
-    const startedAt = new Date();
+  /** Takes the one turn every pass waits for; the caller gives it back when its record is written. */
+  const claimTurn = useCallback((schedule: ScheduleRecord, startedAt: Date): PassClaim => {
     const passId = newId();
     const seatKey = workRuns.beginScheduled({
       id: passId,
-      roundId: round.id,
-      name: round.name,
-      lane: isOntologyRoundKind(round.kind) ? "ontology" : "documents",
+      roundId: schedule.id,
+      name: schedule.name,
+      lane: isOntologyRoundKind(schedule.kind) ? "ontology" : "documents",
       folder: workRuns.read().folder,
       startedAt: startedAt.getTime(),
     });
-    // Each kind counts what its ledger line calls checked; an ontology review, the files its agent read.
-    const seat = { key: seatKey, counts: round.kind === "ontology", settled: [] as string[] };
-    seatRef.current = seat;
-    const mark = (phase: NonNullable<RoundsRunnerValue['running']>['phase']) => {
-      const next: NonNullable<RoundsRunnerValue['running']> = { roundId: round.id, roundName: round.name, startedAt: startedAt.toISOString(), phase };
+    const mark: PassClaim["mark"] = (phase) => {
+      const next: NonNullable<RoundsRunnerValue['running']> = { roundId: schedule.id, roundName: schedule.name, startedAt: startedAt.toISOString(), phase };
       runningRef.current = next;
       setRunning(next);
       workRuns.observeScheduledStep(seatKey, phase);
     };
-    mark("checking");
-    let stoppedByPerson = false;
+    let stop = () => {};
     const aborted = new Promise<void>((resolve) => {
-      const stop = () => {
-        stoppedByPerson = true;
-        resolve();
-      };
-      abortRef.current = { roundId: round.id, stop };
-      workRuns.setScheduledStop(seatKey, stop);
+      stop = resolve;
     });
+    const claim: PassClaim = { passId, seatKey, stopped: false, folderLeft: false, aborted, mark };
+    const stopByPerson = () => {
+      claim.stopped = true;
+      stop();
+    };
+    abortRef.current = {
+      roundId: schedule.id,
+      stop: stopByPerson,
+      stopIfNotAllowed: () => {
+        if (!allowedNow(schedule)) stopByPerson();
+      },
+      leaveFolder: () => {
+        claim.folderLeft ||= !claim.stopped;
+        stopByPerson();
+      },
+    };
+    workRuns.setScheduledStop(seatKey, stopByPerson);
+    mark("checking");
+    return claim;
+  }, [allowedNow]);
+
+  /** Gives the turn back. The clock of a folder opened meanwhile found the turn taken, so it looks again. */
+  const releaseTurn = useCallback(() => {
+    runningRef.current = null;
+    setRunning(null);
+    if (!isOpenFolder()) void tickRef.current();
+  }, [isOpenFolder]);
+
+  const fileOfKind = useCallback((kind: ScheduleRecord["kind"]): ScheduleFile | null => {
+    // The file answers for `kind` alone, so a record of that kind is one its store takes.
+    const anyStore = (kind === "mapCheck" ? mapCheckStore : store) as RoundStore<ScheduleRecord> | null;
+    if (!anyStore) return null;
+    return kind === "mapCheck"
+      ? { store: anyStore, held: heldMapCheckDueRef.current, path: MAP_CHECK_SCHEDULE_FILE }
+      : { store: anyStore, held: heldDueRef.current, path: SCHEDULE_FILE };
+  }, [mapCheckStore, store]);
+
+  /** Moves a schedule past its run. Returns the file when it refused, and the next time is held here. */
+  const moveOn = useCallback(async (schedule: ScheduleRecord, endedAt: Date): Promise<string[]> => {
+    const file = fileOfKind(schedule.kind);
+    if (!file) return [];
+    let next = afterPass(schedule, endedAt);
+    const advanced = await file.store
+      .patch(schedule.id, (current) => {
+        next = afterPass(current, endedAt);
+        return next;
+      })
+      .catch(() => null);
+    if (advanced?.status === "saved") {
+      file.held.delete(schedule.id);
+      return [];
+    }
+    if (isOpenFolder()) file.held.set(schedule.id, next.nextDueAt);
+    return [file.path];
+  }, [fileOfKind, isOpenFolder]);
+
+  const runMapCheckSchedule = useCallback(async (schedule: MapCheckSchedule, trigger: MapCheckRun["trigger"]) => {
+    if (!finishedCheck || !ledger || !rootPath || !isOpenFolder() || runningRef.current || !allowedNow(schedule)) return;
+    const startedAt = new Date();
+    const claim = claimTurn(schedule, startedAt);
+    showWaiting([...waitingRef.current].filter((id) => id !== schedule.id));
+    const run = await runMapCheckPass({
+      schedule,
+      passId: claim.passId,
+      trigger,
+      startedAt,
+      check: (runId) => runMapCheck(rootPath, runId),
+      stop: stopMapCheck,
+      finished: finishedCheck,
+      aborted: claim.aborted,
+    });
+    abortRef.current = null;
+    try {
+      const staysDue = claim.folderLeft && run.end === "stopped";
+      const files = staysDue ? [] : await moveOn(schedule, new Date(run.endedAt));
+      if (!await ledger.append(run).then(() => true, () => false)) files.push(LEDGER_FILE);
+      if (isOpenFolder()) setMapCheckUnrecorded((current) => {
+        if (files.length === 0 && !current.has(schedule.id)) return current;
+        const changed = new Map(current);
+        if (files.length > 0) changed.set(schedule.id, { run, files });
+        else changed.delete(schedule.id);
+        return changed;
+      });
+      await refresh();
+    } finally {
+      releaseTurn();
+      // Only something new rings the rail tile; every other end is read on the schedule's row.
+      const newConcepts = run.counts?.newConcepts ?? 0;
+      workRuns.finishScheduled(claim.seatKey, newConcepts > 0
+        ? { stopped: false, result: { outcome: "stale", checked: run.counts!.compared, stale: newConcepts, written: 0, summary: "" } }
+        : { stopped: true }, Date.parse(run.endedAt));
+    }
+  }, [allowedNow, claimTurn, finishedCheck, isOpenFolder, ledger, moveOn, refresh, releaseTurn, rootPath, showWaiting]);
+
+  const runPass = useCallback(async (round: RoundRecord, trigger: RoundPassEntry["trigger"]) => {
+    if (!store || !ledger || !rootPath || !handle || !isOpenFolder() || runningRef.current) return;
+    if (!allowedNow(round)) return;
+    const vault = handle;
+    const startedAt = new Date();
+    const claim = claimTurn(round, startedAt);
+    const { passId, seatKey, mark, aborted } = claim;
+    // Each kind counts what its ledger line calls checked; an ontology review, the files its agent read.
+    const seat = { key: seatKey, counts: round.kind === "ontology", settled: [] as string[] };
+    seatRef.current = seat;
     const places = roundPlaces(round);
     const watched = vaultPlace(places);
     const services = servicePlaces(places);
@@ -420,14 +602,14 @@ export function useRoundsRunner(): RoundsRunnerValue {
       let refreshed = 0;
       let recheck: RecheckPassResult | null = null;
       const turn = async (brief: string): Promise<Awaited<ReturnType<typeof agentTurn>> & { undone: RoundUndone[]; leftAsIs: string[]; agentTurns: 0 | 1 }> => {
-        if (stoppedByPerson || !allowedNow(round)) {
-          stoppedByPerson = true;
+        if (claim.stopped || !allowedNow(round)) {
+          claim.stopped = true;
           return { failed: true, written: [], refused: [], called: [], answer: null, reply: null, sourceReads: [], undone: [], leftAsIs: [], agentTurns: 0 };
         }
         const read = readOrMissing(vault, (path) => readTauriVaultText(rootPath, path));
         const landings = createLandings(data.pages, read);
         landingsRef.current = landings;
-        activeRef.current = { round, data, landings };
+        activeRef.current = { round, claim, data, landings };
         mark("agent");
         const result = await agentTurn(brief, aborted);
         activeRef.current = null;
@@ -519,7 +701,7 @@ export function useRoundsRunner(): RoundsRunnerValue {
             diffs: (requests, maxLines) => gitRecheckDiffs(rootPath, requests, maxLines),
             agentTurn: async (brief) => {
               const result = await turn(brief);
-              return { ...result, stopped: stoppedByPerson };
+              return { ...result, stopped: claim.stopped };
             },
             commit: (input) => gitRecheckCommit({ vaultPath: rootPath, ...input }),
           },
@@ -560,11 +742,11 @@ export function useRoundsRunner(): RoundsRunnerValue {
         answer,
         undone,
         leftAsIs,
-        stoppedByPerson,
+        stoppedByPerson: claim.stopped,
         note,
       });
     } catch (error) {
-      entry = buildFailedPassEntry({ start, endedAt: new Date(), error, stoppedByPerson });
+      entry = buildFailedPassEntry({ start, endedAt: new Date(), error, stoppedByPerson: claim.stopped });
     } finally {
       activeRef.current = null;
       landingsRef.current = null;
@@ -572,23 +754,11 @@ export function useRoundsRunner(): RoundsRunnerValue {
       if (seatRef.current === seat) seatRef.current = null;
     }
     const record = async () => {
-      const endedAt = new Date(entry.endedAt);
-      let next = afterPass(round, endedAt);
-      const advanced = await store
-        .patch(round.id, (current) => {
-          next = afterPass(current, endedAt);
-          return { lastPassAt: next.lastPassAt, nextDueAt: next.nextDueAt };
-        })
-        .catch(() => null);
-      const files: string[] = [];
-      if (advanced?.status === "saved") heldDueRef.current.delete(round.id);
-      else {
-        heldDueRef.current.set(round.id, next.nextDueAt);
-        files.push(SCHEDULE_FILE);
-      }
+      const staysDue = claim.folderLeft && entry.note === "stopped";
+      const files = staysDue ? [] : await moveOn(round, new Date(entry.endedAt));
       const logged = await ledger.append(entry).then(() => true, () => false);
       if (!logged) files.push(LEDGER_FILE);
-      setUnrecorded((current) => {
+      if (isOpenFolder()) setUnrecorded((current) => {
         if (files.length === 0 && !current.has(round.id)) return current;
         const changed = new Map(current);
         if (files.length > 0) changed.set(round.id, { endedAt: entry.endedAt, outcome: entry.outcome, files });
@@ -602,8 +772,7 @@ export function useRoundsRunner(): RoundsRunnerValue {
       await record().catch(() => undefined);
       await refresh();
     } finally {
-      runningRef.current = null;
-      setRunning(null);
+      releaseTurn();
       const ended = Date.parse(entry.endedAt);
       if (entry.note === "stopped") workRuns.finishScheduled(seatKey, { stopped: true }, ended);
       else if (entry.outcome !== "asleep") {
@@ -613,20 +782,43 @@ export function useRoundsRunner(): RoundsRunnerValue {
         }, ended);
       }
     }
-  }, [agentReady, agentTurn, allowedNow, entriesRef, handle, ledger, locale, manifestRef, readPassData, refresh, rootPath, runtimeId, store]);
+  }, [agentReady, agentTurn, allowedNow, claimTurn, entriesRef, handle, isOpenFolder, ledger, locale, manifestRef, moveOn, readPassData, refresh, releaseTurn, rootPath, runtimeId, store]);
+
+  const runSchedule = useCallback(
+    (schedule: ScheduleRecord, trigger: RoundPassEntry["trigger"]) =>
+      schedule.kind === "mapCheck" ? runMapCheckSchedule(schedule, trigger) : runPass(schedule, trigger),
+    [runMapCheckSchedule, runPass],
+  );
+
+  /** An id both files use names the map check, the one of the two that can do nothing but read. */
+  const findSchedule = useCallback(
+    (id: string): ScheduleRecord | undefined =>
+      mapChecksRef.current.find((entry) => entry.id === id) ?? stateRef.current?.rounds.find((entry) => entry.id === id),
+    [],
+  );
 
   const tick = useCallback(async () => {
-    if (!store || !ledger) return;
+    if (!store || !ledger || !isOpenFolder()) return;
     const now = new Date();
+    const schedules: ScheduleRecord[] = [...(stateRef.current?.rounds ?? []), ...mapChecksRef.current];
+    const withRoom = new Set<string>();
+    for (const schedule of schedules) {
+      if (runningRef.current || schedule.kind !== "mapCheck" || !isRoundDue(schedule, now) || !allowedNow(schedule)) continue;
+      if (await mapCheckMayStart({ overdue: isLongOverdue(schedule, now) }).catch(() => false)) withRoom.add(schedule.id);
+    }
+    if (!isOpenFolder()) return;
+    const running = runningRef.current !== null;
     const plan = planTick({
-      rounds: stateRef.current?.rounds ?? [],
+      rounds: schedules,
       now,
       lastTickAt: lastTickRef.current,
-      running: runningRef.current !== null,
+      running,
+      hasRoom: (check) => withRoom.has(check.id),
       allowedHere: allowedNow,
-      ready: (round) => round.kind === "ontology" || manifestRef.current !== null,
+      ready: (round) => round.kind === "ontology" || round.kind === "mapCheck" || manifestRef.current !== null,
     });
     lastTickRef.current = now;
+    if (!running) showWaiting(plan.waiting.map((schedule) => schedule.id));
     if (plan.asleep) {
       await ledger.append({
         v: 1,
@@ -646,14 +838,13 @@ export function useRoundsRunner(): RoundsRunnerValue {
       await refresh();
     }
     for (const planned of plan.due) {
-      if (runningRef.current) break;
-      const round = stateRef.current?.rounds.find((entry) => entry.id === planned.id);
+      if (runningRef.current || !isOpenFolder()) break;
+      const round = findSchedule(planned.id);
       if (!round || !isRoundDue(round, new Date()) || !allowedNow(round)) continue;
-      await runPass(round, triggerFor(round, now));
+      await runSchedule(round, triggerFor(round, now));
     }
-  }, [allowedNow, ledger, manifestRef, refresh, runPass, store]);
+  }, [allowedNow, findSchedule, isOpenFolder, ledger, manifestRef, refresh, runSchedule, showWaiting, store]);
 
-  const tickRef = useRef(tick);
   useEffect(() => {
     tickRef.current = tick;
   }, [tick]);
@@ -685,68 +876,60 @@ export function useRoundsRunner(): RoundsRunnerValue {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [refresh, store]);
 
-  const save = useCallback(async (round: RoundRecord) => {
-    if (!store) return { ok: false, startedNow: false };
-    const result = await store.upsert(round);
+  const save = useCallback(async (round: ScheduleRecord) => {
+    const file = fileOfKind(round.kind);
+    if (!file) return { ok: false, startedNow: false };
+    const result = await file.store.upsert(round);
     if (result.status === "saved") recordApproval("round", rootPath, round.id, roundFingerprint(round));
     await refresh();
-    const startedNow = result.status === "saved" && round.kind === "consistency" && round.enabled && !runningRef.current;
+    const startedNow = result.status === "saved" && round.kind === "consistency" && round.enabled && isOpenFolder() && !runningRef.current;
     if (startedNow) void runPass(round, "manual");
     return { ok: result.status === "saved", startedNow };
-  }, [refresh, rootPath, runPass, store]);
+  }, [fileOfKind, isOpenFolder, refresh, rootPath, runPass]);
 
   const remove = useCallback(async (id: string) => {
-    if (!store) return false;
+    const file = fileOfKind(findSchedule(id)?.kind ?? "ontology");
+    if (!file) return false;
     stopPassFor(id);
-    heldDueRef.current.delete(id);
-    const result = await store.remove(id);
+    file.held.delete(id);
+    const result = await file.store.remove(id);
     if (result.status === "saved") forgetApproval("round", rootPath, id);
     await refresh();
     return result.status === "saved";
-  }, [refresh, rootPath, stopPassFor, store]);
+  }, [fileOfKind, findSchedule, refresh, rootPath, stopPassFor]);
 
-  const update = useCallback(async (next: RoundRecord) => {
-    if (!store) return false;
-    const before = stateRef.current?.rounds.find((entry) => entry.id === next.id);
-    if (!before) return false;
+  const update = useCallback(async (next: ScheduleRecord) => {
+    const before = findSchedule(next.id);
+    const from = before && fileOfKind(before.kind);
+    const to = fileOfKind(next.kind);
+    if (!from || !to) return false;
     const prior = readMachineApprovals().allowed("round", rootPath, next.id);
     if (roundFingerprint(before) !== roundFingerprint(next)) stopPassFor(next.id);
     recordApproval("round", rootPath, next.id, roundFingerprint(next));
-    heldDueRef.current.delete(next.id);
-    const result = await store.patch(next.id, {
-      name: next.name,
-      kind: next.kind,
-      cadence: next.cadence,
-      places: next.places,
-      onStale: next.onStale,
-      query: next.query,
-      connectorId: next.connectorId,
-      connectorName: next.connectorName,
-      limit: next.limit,
-      nextDueAt: next.nextDueAt,
-    }).catch(() => null);
-    const saved = result?.status === "saved";
+    from.held.delete(next.id);
+    const saved = from.path === to.path ? await changeInPlace(to.store, next) : await moveBetweenFiles(from.store, to.store, next);
     if (!saved && prior) recordApproval("round", rootPath, next.id, prior);
     else if (!saved) forgetApproval("round", rootPath, next.id);
     await refresh();
     return saved;
-  }, [refresh, rootPath, stopPassFor, store]);
+  }, [fileOfKind, findSchedule, refresh, rootPath, stopPassFor]);
 
   const setEnabled = useCallback(async (id: string, enabled: boolean) => {
-    if (!store) return false;
+    const shown = findSchedule(id);
+    const file = fileOfKind(shown?.kind ?? "ontology");
+    if (!file) return false;
     if (!enabled) stopPassFor(id);
-    else heldDueRef.current.delete(id);
-    const shown = stateRef.current?.rounds.find((entry) => entry.id === id);
+    else file.held.delete(id);
     if (enabled && shown) recordApproval("round", rootPath, id, roundFingerprint(shown));
     const now = new Date();
     const change: Partial<RoundRecord> = { enabled };
     if (enabled && shown && !(Date.parse(shown.nextDueAt) > now.getTime())) {
       change.nextDueAt = nextDueAt(shown.cadence, now).toISOString();
     }
-    const result = await store.patch(id, change);
+    const result = await file.store.patch(id, change);
     await refresh();
     return result.status === "saved";
-  }, [refresh, rootPath, stopPassFor, store]);
+  }, [fileOfKind, findSchedule, refresh, rootPath, stopPassFor]);
 
   // A run Atlas quit in the middle of committing is put back once, when its folder opens.
   useEffect(() => {
@@ -754,7 +937,7 @@ export function useRoundsRunner(): RoundsRunnerValue {
     void (async () => {
       const recovered = await gitRecheckRecover(rootPath).catch(() => null);
       if (!recovered || recovered.restored.length === 0 || !recovered.roundId) return;
-      const round = stateRef.current?.rounds.find((item) => item.id === recovered.roundId);
+      const round = isOpenFolder() ? stateRef.current?.rounds.find((item) => item.id === recovered.roundId) : undefined;
       await ledger.append(buildInterruptedRecheckEntry({
         id: newId(),
         roundId: recovered.roundId,
@@ -764,7 +947,7 @@ export function useRoundsRunner(): RoundsRunnerValue {
       })).catch(() => undefined);
       await refresh();
     })();
-  }, [ledger, refresh, rootPath]);
+  }, [isOpenFolder, ledger, refresh, rootPath]);
 
   const undoRecheck = useCallback(async (runId: string, paths?: readonly string[]): Promise<RecheckUndoOutcome | null> => {
     if (!rootPath || !ledger || runningRef.current) return null;
@@ -791,23 +974,26 @@ export function useRoundsRunner(): RoundsRunnerValue {
   }, [entriesRef, ledger, refresh, rootPath]);
 
   const runNow = useCallback((id: string) => {
-    const round = stateRef.current?.rounds.find((entry) => entry.id === id);
+    const round = findSchedule(id);
     if (!round || runningRef.current) return;
-    void runPass(round, "manual");
-  }, [runPass]);
+    void runSchedule(round, "manual");
+  }, [findSchedule, runSchedule]);
 
   // The clock looks at once, so an overdue round runs now rather than at the next minute.
   const allow = useCallback((id: string) => {
-    const round = stateRef.current?.rounds.find((entry) => entry.id === id);
+    const round = findSchedule(id);
     if (!round) return false;
     const allowed = recordApproval("round", rootPath, id, roundFingerprint(round));
     if (allowed) void tickRef.current();
     return allowed;
-  }, [rootPath]);
+  }, [findSchedule, rootPath]);
 
   const rounds = state?.rounds ?? EMPTY_ROUNDS;
   const approvals = useMachineApprovals();
-  const { notAllowedHere, changedSinceAllowed } = useMemo(() => unallowedRoundIds(rounds, approvals, rootPath), [approvals, rootPath, rounds]);
+  const { notAllowedHere, changedSinceAllowed } = useMemo(
+    () => unallowedRoundIds([...rounds, ...mapChecks], approvals, rootPath),
+    [approvals, mapChecks, rootPath, rounds],
+  );
   const connectorIsOnHere = connectors.isOnHere;
   const connectorRows = useMemo(
     () => connectors.connectors.map((connector) => ({ id: connector.id, name: connector.name, enabled: connectorIsOnHere(connector) })),
@@ -817,6 +1003,26 @@ export function useRoundsRunner(): RoundsRunnerValue {
   const shownStoreStatus: RoundsStoreStatus = store && storeStatus === "no-vault" ? "loading" : storeStatus;
 
   const agentLabel = runtime?.label ?? null;
+
+  const readFinished = useCallback(
+    (): ReturnType<MapCheckRunnerValue["readFinished"]> => finishedCheck?.read() ?? Promise.resolve({ status: "none" }),
+    [finishedCheck],
+  );
+  const shownMapCheckStatus: RoundsStoreStatus = mapCheckStore && mapCheckStatus === "no-vault" ? "loading" : mapCheckStatus;
+  const mapCheck = useMemo((): MapCheckRunnerValue => {
+    const finished = [...mapCheckRuns, ...[...mapCheckUnrecorded.values()].map((held) => held.run)]
+      .filter((run) => run.end === "checked")
+      .sort((a, b) => Date.parse(a.endedAt) - Date.parse(b.endedAt));
+    return {
+      storeStatus: shownMapCheckStatus,
+      schedules: mapChecks,
+      runs: mapCheckRuns,
+      waiting,
+      unrecorded: mapCheckUnrecorded,
+      finishedId: finished.at(-1)?.id ?? null,
+      readFinished,
+    };
+  }, [mapCheckRuns, mapCheckUnrecorded, mapChecks, readFinished, shownMapCheckStatus, waiting]);
 
   // The provider sits above every route, so a new object here re-renders every screen that reads it.
   return useMemo(() => ({
@@ -841,8 +1047,33 @@ export function useRoundsRunner(): RoundsRunnerValue {
     runNow,
     undoRecheck,
     refresh,
+    mapCheck,
   }), [
-    agentLabel, agentReady, allow, changedSinceAllowed, connectorRows, entries, inRepository, notAllowedHere, refresh, remove, revision,
+    agentLabel, agentReady, allow, changedSinceAllowed, connectorRows, entries, inRepository, mapCheck, notAllowedHere, refresh, remove, revision,
     rounds, runNow, running, save, setEnabled, shownStoreStatus, state, undoRecheck, unrecorded, update,
   ]);
+}
+
+async function changeInPlace(store: RoundStore<ScheduleRecord>, next: ScheduleRecord): Promise<boolean> {
+  const result = await store.patch(next.id, {
+    name: next.name,
+    kind: next.kind,
+    cadence: next.cadence,
+    places: next.places,
+    onStale: next.onStale,
+    query: next.query,
+    connectorId: next.connectorId,
+    connectorName: next.connectorName,
+    limit: next.limit,
+    nextDueAt: next.nextDueAt,
+  }).catch(() => null);
+  return result?.status === "saved";
+}
+
+/** An edit that turns a map check into another kind, or back. A refused removal takes the new record out again. */
+async function moveBetweenFiles(from: RoundStore<ScheduleRecord>, to: RoundStore<ScheduleRecord>, next: ScheduleRecord): Promise<boolean> {
+  if ((await to.upsert(next)).status !== "saved") return false;
+  if ((await from.remove(next.id)).status === "saved") return true;
+  await to.remove(next.id);
+  return false;
 }

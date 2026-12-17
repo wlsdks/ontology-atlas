@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { type RoundRecord, serializeRoundState } from './round-record';
-import { createMemoryRoundStore, createRoundStore } from './round-store';
+import { type MapCheckSchedule, type RoundRecord, parseMapCheckState, parseRoundState, serializeRoundState } from './round-record';
+import { createMemoryRoundStore, createRoundStore, createVaultFileMapCheckStore, createVaultFileRoundStore } from './round-store';
 
 function round(overrides: Partial<RoundRecord> = {}): RoundRecord {
   return {
@@ -15,6 +15,54 @@ function round(overrides: Partial<RoundRecord> = {}): RoundRecord {
     ...overrides,
   };
 }
+
+const nightly: MapCheckSchedule = {
+  ...round({ id: 'nightly', name: 'Check the map every night' }),
+  kind: 'mapCheck',
+  cadence: { daily: '03:00', weekdaysOnly: false },
+};
+
+/** The sidecar folder as a map of file name to text. */
+function sidecarFolder(files: Map<string, string>): FileSystemDirectoryHandle {
+  const sidecar = {
+    getFileHandle: async (name: string, options?: { create?: boolean }) => {
+      if (!files.has(name) && !options?.create) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
+      return {
+        getFile: async () => ({ text: async () => files.get(name) ?? '' }),
+        createWritable: async () => ({ write: async (text: string) => void files.set(name, text), close: async () => {} }),
+      };
+    },
+  };
+  return { getDirectoryHandle: async () => sidecar } as unknown as FileSystemDirectoryHandle;
+}
+
+describe('the map check schedule', () => {
+  it('is saved, changed and removed in its own file, leaving rounds.json byte for byte', async () => {
+    const before = `${JSON.stringify({ v: 1, rounds: [round()] })}   `;
+    const files = new Map([['.gitignore', '*'], ['rounds.json', before]]);
+    const store = createVaultFileMapCheckStore(sidecarFolder(files));
+    expect((await store.upsert(nightly)).status).toBe('saved');
+    expect(parseMapCheckState(files.get('map-check-schedule.json')!).state.rounds).toEqual([nightly]);
+    await store.patch('nightly', { enabled: false });
+    expect((await store.read()).state.rounds[0]).toEqual({ ...nightly, enabled: false });
+    await store.remove('nightly');
+    expect(files.get('rounds.json')).toBe(before);
+    expect((await createVaultFileRoundStore(sidecarFolder(files)).read()).state.rounds).toEqual([round()]);
+  });
+
+  it('reads no other kind, and rounds.json still reads no map check, as an older build does not', () => {
+    const text = (item: unknown) => JSON.stringify({ v: 1, rounds: [item] });
+    expect(parseMapCheckState(text(round())).status).toBe('malformed');
+    expect(parseMapCheckState(text({ ...nightly, id: 'x'.repeat(201) })).status).toBe('malformed');
+    expect(parseRoundState(text(nightly)).status).toBe('malformed');
+  });
+
+  it('is not written over when it could not be read', async () => {
+    const files = new Map([['.gitignore', '*'], ['map-check-schedule.json', '{ not json']]);
+    expect((await createVaultFileMapCheckStore(sidecarFolder(files)).upsert(nightly)).status).toBe('blocked_malformed');
+    expect(files.get('map-check-schedule.json')).toBe('{ not json');
+  });
+});
 
 describe('round store', () => {
   it('starts empty, then upserts, patches and removes by id', async () => {

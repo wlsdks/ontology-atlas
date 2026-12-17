@@ -26,10 +26,24 @@ pub(crate) const LITERAL_PATHSPECS: &str = "--literal-pathspecs";
 /// `git` reads as a plain path: magic must start the name.
 const REFUSES_LITERAL_PATHSPECS: [&str; 1] = ["check-ignore"];
 
+/// Settings that would change an answer, or have `git` read a file for nothing.
+///
 /// A person's `log.follow=true` makes `git log -- <one path>` follow renames, so a file's history
 /// would silently include the history of the file it was renamed from. Every read asks for the
 /// history of the name it gave, whatever the person configured.
-const LOG_HARDENING: [&str; 2] = ["-c", "log.follow=false"];
+///
+/// `diff.orderFile` and `mailmap.file` each name a file that `git` reads whole, however long it is,
+/// and the repository's config may name any: the first on `diff`, `log`, `status` and `commit`, of
+/// which the last two have no option to say no, the second on every `log` and `show`. No answer here
+/// asks for an order or a mapped name. `git` itself reads `/dev/null` as "no order", on Windows too.
+const READ_HARDENING: [&str; 6] = [
+    "-c",
+    "log.follow=false",
+    "-c",
+    "log.mailmap=false",
+    "-c",
+    "diff.orderFile=/dev/null",
+];
 
 /// Repository hooks run a repository-controlled command (`post-index-change` on `status`,
 /// `post-checkout` on `restore`, `post-merge` on `pull`), so they are disabled for every verb
@@ -139,7 +153,7 @@ pub fn hardened_git_argv<S: AsRef<str>>(
     if !subcommand.is_some_and(|name| REFUSES_LITERAL_PATHSPECS.contains(&name)) {
         argv.push(OsString::from(LITERAL_PATHSPECS));
     }
-    argv.extend(LOG_HARDENING.iter().map(OsString::from));
+    argv.extend(READ_HARDENING.iter().map(OsString::from));
     let overrides = config_overrides_for(cwd, subcommand, environment)?;
     if subcommand != Some("commit") {
         argv.extend(HOOKS_HARDENING.iter().map(OsString::from));
@@ -326,6 +340,12 @@ mod tests {
             "-c".to_string(),
             "core.fsmonitor=false".to_string(),
         ]));
-        assert!(argv.contains(&"log.follow=false".to_string()));
+        for setting in [
+            "log.follow=false",
+            "log.mailmap=false",
+            "diff.orderFile=/dev/null",
+        ] {
+            assert!(argv.contains(&setting.to_string()), "{setting}");
+        }
     }
 }

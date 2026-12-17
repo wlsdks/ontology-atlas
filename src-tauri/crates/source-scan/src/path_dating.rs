@@ -4,7 +4,7 @@
 //! bytes: the first commit at which it held the bytes it holds now, so a commit that only puts
 //! earlier bytes back (an undo, a revert) returns the earlier date instead of a new one.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use hardened_git::{CommitId, GitReadError, RepoPath, Repository, TouchedCommit};
 
@@ -56,6 +56,9 @@ fn one_utc_form(committed_at: &str) -> String {
 /// be read is never mistaken for a quiet one. The walk starts at `from`, or at what `HEAD` names
 /// while it runs ([`Repository::touch_history`]).
 ///
+/// A commit at which a shallow clone cuts the history dates nothing: Git shows it as if it had added
+/// every file, so the path may be far older.
+///
 /// Known limit: where both sides of a merge made the same change, the date of a path can depend on
 /// which paths are asked with it, because Git drops a side that adds nothing to the asked paths.
 pub fn date_paths(
@@ -70,9 +73,28 @@ pub fn date_paths(
     }
     let paths: Vec<RepoPath> = asked.iter().map(|path| path.resolved.clone()).collect();
     let commits = repository.touch_history(from, &paths, max_commits)?;
-    let mut dated = fold_dating(asked, &commits);
+    let mut dated = fold_dating(asked, &commits, &repository.shallow_commits()?);
     dated.resize(wanted.len(), None);
     Ok(dated)
+}
+
+/// [`date_paths`] for any number of paths below `folder`, asked by the folder's name alone. Git
+/// compares every entry of a changed folder with every path it is asked about, so thousands of
+/// wanted files in one folder cost their square by name and one comparison each this way. `None`
+/// when `max_commits` or more touched the folder: a quiet file's commit may lie past them.
+pub fn date_folder(
+    repository: &Repository,
+    from: Option<&CommitId>,
+    folder: &RepoPath,
+    wanted: &[WantedPath],
+    max_commits: usize,
+) -> Result<Option<Vec<Option<DatingCommit>>>, GitReadError> {
+    let commits = repository.touch_history(from, std::slice::from_ref(folder), max_commits)?;
+    if commits.len() >= max_commits {
+        return Ok(None);
+    }
+    let cut_at = repository.shallow_commits()?;
+    Ok(Some(fold_dating(wanted, &commits, &cut_at)))
 }
 
 /// What is known about one wanted path while the commits are read newest first.
@@ -83,10 +105,15 @@ struct Reading {
     dated_by: Option<usize>,
 }
 
-/// The rule of [`date_paths`] over the commits git listed, newest first. Each touched path is
+/// The rule of [`date_paths`] over the commits git listed, newest first, with `cut_at` the ones a
+/// shallow clone ends at. Each touched path is
 /// looked up as itself and as each folder above it, so the work is the lines of the log times
 /// their depth, not times the number of wanted paths.
-fn fold_dating(wanted: &[WantedPath], commits: &[TouchedCommit]) -> Vec<Option<DatingCommit>> {
+fn fold_dating(
+    wanted: &[WantedPath],
+    commits: &[TouchedCommit],
+    cut_at: &HashSet<CommitId>,
+) -> Vec<Option<DatingCommit>> {
     let mut by_place: HashMap<&str, Vec<usize>> = HashMap::new();
     for (position, path) in wanted.iter().enumerate() {
         by_place
@@ -119,7 +146,9 @@ fn fold_dating(wanted: &[WantedPath], commits: &[TouchedCommit]) -> Vec<Option<D
     readings
         .iter()
         .map(|reading| {
-            let commit = commits.get(reading.dated_by?)?;
+            let commit = commits
+                .get(reading.dated_by?)
+                .filter(|commit| !cut_at.contains(&commit.commit))?;
             Some(DatingCommit {
                 commit: commit.commit.clone(),
                 committed_at: one_utc_form(&commit.committed_at),
@@ -189,6 +218,7 @@ mod tests {
                 wanted("src/b.ts", Dating::NewestCommit),
             ],
             &history,
+            &HashSet::new(),
         );
         assert_eq!(at(&dated, 0), Some("2026-09-21T14:13:20Z"));
         assert_eq!(at(&dated, 1), Some("2026-09-21T23:13:20+09:00"));
@@ -221,7 +251,7 @@ mod tests {
             wanted("src/lib", Dating::NewestCommit),
             wanted("src/never.ts", Dating::NewestCommit),
         ];
-        let dated = fold_dating(&asked, &history);
+        let dated = fold_dating(&asked, &history, &HashSet::new());
         assert_eq!(
             at(&dated, 0),
             Some("2026-01"),

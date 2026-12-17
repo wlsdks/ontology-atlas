@@ -1,5 +1,6 @@
-//! The keys of a config that name a program, as one table: what `git config` is asked for, and what
-//! a config's text must hold for the question to be worth asking, both come from it.
+//! The keys of a config that name a program, or a file `git` reads whole, as one table: what
+//! `git config` is asked for, and what a config's text must hold for the question to be worth
+//! asking, both come from it.
 
 /// Whether a key has a name between its section and its last part.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,12 +29,12 @@ const fn keys(section: &'static str, name: Name, last: &'static [&'static str]) 
     }
 }
 
-/// The keys that name a program for a verb this crate's callers run, and those that say where else
-/// to look. `crate::named_programs` says what each comes to.
+/// The keys that name a program for a verb this crate's callers run, those that name a file it reads
+/// whole (`crate::text_files`), and those that say where else to look. `crate::named_programs` says what each comes to.
 ///
 /// `git` starts a remote or credential helper as `git remote-<helper>`, and an alias answers for a
 /// helper that is not installed, so an alias by such a name is a program too.
-const TABLE: [ProgramKeys; 15] = [
+const TABLE: [ProgramKeys; 16] = [
     keys(
         "filter",
         Name::Always,
@@ -47,6 +48,7 @@ const TABLE: [ProgramKeys; 15] = [
         Name::Never,
         &["alternaterefscommand", "sshcommand", "gitproxy"],
     ),
+    keys("core", Name::Never, &["attributesfile", "excludesfile"]),
     keys("gc", Name::Never, &["recentobjectshook"]),
     keys("include", Name::Never, &["path"]),
     keys("includeif", Name::Always, &["path"]),

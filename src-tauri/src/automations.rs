@@ -15,6 +15,8 @@ use crate::vault::create::create_vault_text_file;
 use crate::vault::scope::canonical_root;
 use crate::vault::write::ensure_vault_directory;
 
+pub(crate) mod map_check;
+
 /// The name is none of the ready-made automations of an organization folder.
 const NOT_READY_MADE: &str = "automation-not-ready-made";
 /// The folder already holds a file of that name; it is kept as it is.
