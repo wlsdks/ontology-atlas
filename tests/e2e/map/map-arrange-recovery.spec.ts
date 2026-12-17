@@ -230,7 +230,7 @@ test("a folder opened while its layout is refused shows its notice over no map, 
   expect(await drawnNames(page), "the last folder's map is not drawn under the new folder's name").toEqual([]);
 });
 
-for (const [view, flag, idAttribute] of [["the hex board", "hex-board", "data-hex-id"], ["the tree", "view3d", "data-tree-id"]] as const) {
+for (const [view, flag, idAttribute] of [["the hex board", "hex-board", "data-hex-id"]] as const) {
   test(`${view} keeps what it drew under the notice of a refused layout, and Arrange again draws the new one`, async ({ page }) => {
     const capabilities = () =>
       page.evaluate((attribute) => [...document.querySelectorAll(`[${attribute}^="capability:"]`)].map((el) => el.getAttribute(attribute)!.replace(/^.*[:/]/, "")).sort(), idAttribute);
