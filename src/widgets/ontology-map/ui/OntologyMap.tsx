@@ -29,7 +29,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { measureCanvasInsets } from "../interaction/free-area";
 import type { NeuralLabels } from "./frame-draw/neural/paint-neural";
-import { askRustForFlatLayout, type FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import { askRustForFlatLayout } from "@/shared/lib/open-vault/flat-layout-client";
 import type { ArrangeFailure } from "./world/lifecycle/use-topology-world-lifecycle";
 import { ArrangeFailedNotice } from "./ArrangeFailedNotice";
 
@@ -368,11 +368,6 @@ export interface OntologyMapProps {
    * mouse resets the clock.
    */
   ambientSleepDelayMs?: number;
-  /**
-   * Where the Flat map's positions come from. The app asks its Rust layout (the default); only the
-   * website's sample passes positions written ahead of time.
-   */
-  flatLayoutSource?: FlatLayoutSource;
 }
 
 export function OntologyMap(props: OntologyMapProps) {
@@ -526,7 +521,7 @@ export function OntologyMap(props: OntologyMapProps) {
       flatRingMemory: props.flatRingMemory ?? null,
       loadProgress: props.loadProgress ?? null,
       placingTierRead: props.placingTierRead ?? false,
-      flatLayoutSource: props.flatLayoutSource ?? askRustForFlatLayout,
+      flatLayoutSource: askRustForFlatLayout,
       onArrangeFailureChange: setArrangeFailure,
       detailPanelVisible,
       footprint,

@@ -204,9 +204,8 @@ function siteDataRunner(cwd, testReach) {
 export const STATIC_BUILD_PAYS_OFF_AT_SPECS = 3;
 
 /**
- * Specs that assert markup only the build writes, so the dev server cannot pass them: the sample
- * page's size line is the prerender's census (`SampleMapPage`), and an app address's own HTML is the
- * prerendered app-only page.
+ * Specs that assert markup only the build writes, so the dev server cannot pass them: an app
+ * address's own HTML is the prerendered app-only page, and web smoke reads the prerendered website.
  */
 const SPECS_THAT_READ_THE_BUILT_SITE = new Set([
   'tests/e2e/web-surface-smoke.spec.ts',
