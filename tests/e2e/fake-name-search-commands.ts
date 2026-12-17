@@ -4,7 +4,7 @@ import { serveNameSearch, type NameSearchAnswer, type NameSearchQuestion } from 
 import { SEARCH_LIMIT_MAX, SNAPSHOT_BYTES_MAX, SNAPSHOT_CHANGE_VERSION, type OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
 /**
- * The open folder's name commands for a faked app runtime: `open_vault_snapshot` and the five of
+ * The open folder's name commands for a faked app runtime: `open_vault_snapshot` and the six of
  * `NAME_SEARCH_COMMANDS`, answered by the app's own Rust code through `site-data serve`
  * (`scripts/design/look/search-program.mjs`). What the app keeps per window is kept here per
  * document, as `src-tauri/src/open_vault/{mod,requests,search}.rs` keeps it: the open and its
@@ -19,6 +19,7 @@ export const NAME_SEARCH_COMMANDS = [
   "open_vault_rank_projects",
   "open_vault_similar_title",
   "open_vault_rank_documents",
+  "open_vault_question_desk",
 ] as const;
 
 /** The app's limits and the first byte of a change; `queryBytes` is `src-tauri/src/open_vault/search.rs`'s, which no TypeScript reads. */
@@ -64,6 +65,7 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
     list?: string;
     limit?: number;
     bodies?: unknown;
+    question?: string;
   }
   const SNAPSHOT = "open_vault_snapshot";
   const host = window as unknown as FakeNameSearchWindow & {
@@ -82,9 +84,10 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
     return btoa(text);
   };
   const tooLong = (text: string) => new TextEncoder().encode(text).length > limits.queryBytes;
-  /** `NameFilterList::request_kind` and `RankDocumentsRequest::request_kind`: each pair is numbered apart. */
+  /** `NameFilterList::request_kind`, `RankDocumentsRequest::request_kind` and the desk's: each pair is numbered apart. */
   const kindOf = (command: string, request: Stamped) => {
     if (command === "open_vault_name_filter") return `${command}:${request.list}`;
+    if (command === "open_vault_question_desk") return request.question === undefined ? `${command}:read` : command;
     return command === "open_vault_rank_documents" && request.bodies ? `${command}:bodies` : command;
   };
 
@@ -118,13 +121,14 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
 
   /** What to ask and which number to hold it to, or the code the app refuses it with unasked. */
   const begin = (command: string, args: unknown) => {
-    const { request } = args as { request: Stamped };
-    if (command !== "open_vault_search" && tooLong(request.query ?? request.title ?? "")) return "search-malformed";
+    const { request, files } = args as { request: Stamped; files?: Record<string, { mtimeMs: number; bytes: string }> };
+    if (command !== "open_vault_search" && tooLong(request.query ?? request.title ?? request.question ?? "")) return "search-malformed";
     const { openId, revision, request: number } = request.stamp;
     if (open?.openId !== openId) return "stale-open";
     if (open.revision !== revision) return "stale-revision";
     const asked = request.limit !== undefined ? { ...request, limit: Math.min(request.limit, limits.rows) } : request;
-    return { question: { command, snapshot: open.snapshot, request: asked }, numbers: open.newest, kind: kindOf(command, request), number };
+    const carried = files === undefined ? {} : { files };
+    return { question: { command, snapshot: open.snapshot, request: asked, ...carried }, numbers: open.newest, kind: kindOf(command, request), number };
   };
 
   host.__fakeNameSearch = {

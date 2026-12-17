@@ -1062,7 +1062,6 @@
     "unit-node:src/features/library/lib/questions/answer-revision-store.test.ts": 0.098,
     "unit-node:src/features/library/lib/questions/answer-revision.test.ts": 0.069,
     "unit-node:src/features/library/lib/questions/ask-brief.test.ts": 0.038,
-    "unit-node:src/features/library/lib/questions/lead-fusion.test.ts": 0.043,
     "unit-node:src/features/library/lib/sources/source-drop.test.ts": 0.036,
     "unit-node:src/features/library/lib/wiki/compile/compile-brief-pages.test.ts": 0.057,
     "unit-node:src/features/library/lib/wiki/compile/compile-brief.test.ts": 0.935,

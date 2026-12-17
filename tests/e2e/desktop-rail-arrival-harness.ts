@@ -758,8 +758,24 @@ export async function installDesktopRailRuntime(
 
       /** The name commands (`fake-name-search-commands.ts`), each held by `<command>`. */
       const nameSearch = (window as unknown as FakeNameSearchWindow).__fakeNameSearch;
+      /**
+       * The question desk reads its pages and sources from the folder in Rust; here every file of the
+       * folder it names goes with the request, as the app would find it on disk.
+       */
+      const withDeskFiles = (command: string, args: unknown): unknown => {
+        if (command !== "open_vault_question_desk") return args;
+        const asked = args as { request: Record<string, unknown> };
+        const folder = folders.get(folderRootOf(asked.request));
+        if (!folder) return args;
+        const files: Record<string, { mtimeMs: number; bytes: string }> = {};
+        for (const path of [...Object.keys(folder.files), ...Object.keys(folder.binaries)]) {
+          const bytes = bytesOf(folder, path);
+          if (bytes) files[path] = { mtimeMs: lastModifiedOf(folder, path), bytes: btoa(String.fromCharCode(...bytes)) };
+        }
+        return { ...asked, files };
+      };
       const searchNames = (command: string, args: unknown): Promise<unknown> =>
-        nameSearch.invoke(command, args, (ask) =>
+        nameSearch.invoke(command, withDeskFiles(command, args), (ask) =>
           afterHeldReads([`<${command}>`], ask).then(async (answered) => {
             // The program's answer is a later task already; a timer would wait on a paused page clock.
             if (latency > 0) await slow(null);

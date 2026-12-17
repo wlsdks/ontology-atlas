@@ -12,14 +12,16 @@ const NAME_COMMANDS = new Set([
   "open_vault_similar_title",
   "open_vault_rank_projects",
   "open_vault_rank_documents",
+  "open_vault_question_desk",
 ]);
 
 /**
  * A command as the page sends it: a snapshot body as base64, a change with the number of the
  * snapshot it changes as `base`, or a request with the number the
  * program gave the snapshot it is asked on; a documents ranking carries the text of the files it
- * names in `files`, by position.
- * @typedef {{ command: string, bytes?: string, base?: number, snapshot?: number, request?: unknown, files?: Record<string, string> }} NameSearchQuestion
+ * names in `files`, by position; a question of the desk carries the pages and sources it reads in
+ * `files`, by path, each as `{ mtimeMs, bytes }` with the bytes in base64.
+ * @typedef {{ command: string, bytes?: string, base?: number, snapshot?: number, request?: unknown, files?: Record<string, string | { mtimeMs: number, bytes: string }> }} NameSearchQuestion
  * `ok` is the command's reply, a name filter's as base64; `error` the code it fails with.
  * @typedef {{ ok: unknown } | { error: string }} NameSearchAnswer
  */
