@@ -1,11 +1,14 @@
 //! The folder as Compile's tools read it: each file is opened only below the folder the person
-//! granted, after every link is followed, and never grows past a size in memory.
+//! granted, by a read that refuses a link anywhere on its path and a hidden or credential name,
+//! and never grows past a size in memory. The bytes checked are the bytes sent: one open.
 
 use std::collections::HashSet;
-use std::path::PathBuf;
 use std::time::SystemTime;
 
-use confined_files::{FileSnapshot, VaultRoot, names_hidden_or_credential_file, sha256_hex};
+use confined_files::{
+    PlainParts, RawSourcePath, RepositoryFileRefusal, ScanRoots, SourceRoot, VaultRoot,
+    names_hidden_or_credential_file, sha256_hex,
+};
 
 use super::super::command::TurnControl;
 use super::super::ordered_json::Json;
@@ -20,6 +23,8 @@ const FILE_MAX_BYTES: u64 = raw_source_text::SOURCE_MAX_BYTES;
 
 pub(super) struct VaultFolder<'a> {
     vault: VaultRoot,
+    /// The same folder, for the no-follow read of a page, which is not below `sources/`.
+    pages_root: SourceRoot,
     /// The pages the Library lists.
     pages: &'a [CompilePage],
     listed: HashSet<&'a str>,
@@ -35,8 +40,14 @@ impl<'a> VaultFolder<'a> {
         pages: &'a [CompilePage],
         control: &'a TurnControl,
     ) -> Result<VaultFolder<'a>, String> {
+        let vault = VaultRoot::open(root).map_err(|error| error.to_string())?;
+        let pages_root = ScanRoots::new(vault.path().to_path_buf(), vault.path().to_path_buf())
+            .map_err(|error| error.to_string())?
+            .allow(vault.path(), "vault")
+            .map_err(|refused| refused.to_string())?;
         Ok(VaultFolder {
-            vault: VaultRoot::open(root).map_err(|error| error.to_string())?,
+            vault,
+            pages_root,
             pages,
             listed: pages.iter().map(|page| page.slug.as_str()).collect(),
             index: None,
@@ -44,49 +55,43 @@ impl<'a> VaultFolder<'a> {
         })
     }
 
-    /// One version of the file, or `None` when nothing is at that name.
-    fn read(&self, relative: &str) -> Result<Option<FileSnapshot>, Unreadable> {
-        // Asked at every read: the person may take the folder back while a turn runs.
-        if !is_vault_granted(self.vault.path()) {
-            return Err(Unreadable);
+    /// Asked at every read: the person may take the folder back while a turn runs.
+    fn granted(&self) -> Result<(), Unreadable> {
+        if is_vault_granted(self.vault.path()) {
+            Ok(())
+        } else {
+            Err(Unreadable)
         }
-        let file = self
-            .vault
-            .confined_file(&PathBuf::from(relative))
-            .ok_or(Unreadable)?;
-        let Some(stamp) = file.stamp().map_err(|_| Unreadable)? else {
-            // A link to nowhere and a folder are at that name too, and neither is a page.
-            return match std::fs::symlink_metadata(file.as_path()) {
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-                _ => Err(Unreadable),
-            };
-        };
-        if stamp.size() > FILE_MAX_BYTES || self.leads_to_a_private_file(relative, file.as_path()) {
-            return Err(Unreadable);
-        }
-        file.read_snapshot().map_err(|_| Unreadable)
     }
 
-    /// Whether a plain name is a link to a hidden or credential file of the folder.
-    fn leads_to_a_private_file(&self, relative: &str, path: &std::path::Path) -> bool {
-        let Ok(real) = std::fs::canonicalize(path) else {
-            return true;
-        };
-        let Ok(below) = real.strip_prefix(self.vault.path()) else {
-            return true;
-        };
-        let below = below.to_string_lossy().replace('\\', "/");
-        names_hidden_or_credential_file(&below) && !names_hidden_or_credential_file(relative)
+    /// The bytes of a raw source, read once. A link, a hidden or credential name and a file over
+    /// the size are refused by the read itself, whatever the page listed.
+    fn source_bytes(&self, path: &str) -> Result<Vec<u8>, Unreadable> {
+        self.granted()?;
+        let path = RawSourcePath::parse(path).map_err(|_| Unreadable)?;
+        self.vault
+            .read_raw_source(&path, FILE_MAX_BYTES)
+            .map_err(|_| Unreadable)
     }
 
+    /// A page as one version, or `None` when nothing is at that name. A link, a folder or a pipe at
+    /// the name is no page and is refused.
     fn page_text(&self, slug: &str) -> Result<Option<PageSnapshot>, Unreadable> {
-        Ok(self
-            .read(&format!("{slug}.md"))?
-            .map(|snapshot| PageSnapshot {
-                mtime: i64::try_from(snapshot.stamp.modified_whole_milliseconds())
-                    .unwrap_or_default(),
-                text: as_web_text(snapshot.bytes),
-            }))
+        self.granted()?;
+        let relative = format!("{slug}.md");
+        if names_hidden_or_credential_file(&relative) {
+            return Err(Unreadable);
+        }
+        let parts: Vec<&str> = relative.split('/').collect();
+        let parts = PlainParts::new(&parts).map_err(|_| Unreadable)?;
+        match self.pages_root.read_repository_file(&parts, FILE_MAX_BYTES) {
+            Ok(file) => Ok(Some(PageSnapshot {
+                mtime: i64::try_from(file.stamp.modified_whole_milliseconds()).unwrap_or_default(),
+                text: as_web_text(file.bytes),
+            })),
+            Err(RepositoryFileRefusal::NotFound) => Ok(None),
+            Err(_) => Err(Unreadable),
+        }
     }
 
     fn build_index(&self) -> PageIndex {
@@ -120,10 +125,10 @@ fn as_web_text(bytes: Vec<u8>) -> String {
 
 impl Surroundings for VaultFolder<'_> {
     fn source(&mut self, path: &str) -> Result<SourceFile, Unreadable> {
-        let snapshot = self.read(path)?.ok_or(Unreadable)?;
+        let bytes = self.source_bytes(path)?;
         Ok(SourceFile {
-            sha256: sha256_hex(&snapshot.bytes),
-            bytes: snapshot.bytes,
+            sha256: sha256_hex(&bytes),
+            bytes,
         })
     }
 

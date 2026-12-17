@@ -768,7 +768,7 @@ fn a_page_is_read_as_the_webview_read_it() {
 
 #[cfg(unix)]
 #[test]
-fn a_link_out_of_the_folder_or_to_a_private_file_is_not_read() {
+fn a_link_is_not_read_wherever_it_leads() {
     use std::os::unix::fs::symlink;
     let folder = folder("links");
     let outside = TestFolder::canonical("compile-links-outside");
@@ -779,14 +779,35 @@ fn a_link_out_of_the_folder_or_to_a_private_file_is_not_read() {
     symlink(&*outside, folder.join("wiki/away")).unwrap();
     symlink(folder.join("nowhere"), folder.join("wiki/dangling.md")).unwrap();
     symlink(folder.join("notes.md"), folder.join("sources/notes.md")).unwrap();
+    symlink(folder.join("notes.md"), folder.join("wiki/notes.md")).unwrap();
     with_folder(&folder, &[], |world| {
-        for path in ["sources/out.md", "sources/env.md"] {
+        // A link inside the folder too: the name checked would not be the file opened.
+        for path in ["sources/out.md", "sources/env.md", "sources/notes.md"] {
             assert!(world.source(path).is_err(), "{path} was read");
         }
-        assert!(world.page("wiki/away/secret").is_err());
-        assert!(world.page("wiki/dangling").is_err());
-        // A link to an ordinary file of the folder is the person's own arrangement.
-        assert!(world.source("sources/notes.md").is_ok());
+        for slug in ["wiki/away/secret", "wiki/dangling", "wiki/notes"] {
+            assert!(world.page(slug).is_err(), "{slug} was read");
+        }
+        assert!(world.source("sources/quarter-plan.md").is_ok());
+    });
+}
+
+#[test]
+fn a_hidden_or_credential_name_is_refused_though_the_page_lists_it() {
+    let folder = folder("private-names");
+    std::fs::write(folder.join("sources/.env"), "inside-marker").unwrap();
+    std::fs::write(folder.join("sources/id_rsa"), "inside-marker").unwrap();
+    std::fs::create_dir_all(folder.join("wiki/.hidden")).unwrap();
+    std::fs::write(folder.join("wiki/.hidden/page.md"), "inside-marker").unwrap();
+    let pages = [CompilePage {
+        slug: "wiki/.hidden/page".into(),
+        title: "Hidden".into(),
+    }];
+    with_folder(&folder, &pages, |world| {
+        for path in ["sources/.env", "sources/id_rsa"] {
+            assert!(world.source(path).is_err(), "{path} was read");
+        }
+        assert!(world.page("wiki/.hidden/page").is_err());
     });
 }
 
