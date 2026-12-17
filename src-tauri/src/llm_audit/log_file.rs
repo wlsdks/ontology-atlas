@@ -18,8 +18,8 @@ pub(super) const SIDECAR_DIR_C: &std::ffi::CStr = c".ontology-atlas";
 #[cfg(any(unix, test))]
 pub(super) const AUDIT_FILE_C: &std::ffi::CStr = c"llm-audit.jsonl";
 
-/// A busy `flock` may be our own child between `fork` and `exec` holding an inherited copy, so it
-/// is retried within a fixed budget, then fails closed.
+/// A busy `flock` is retried within a fixed budget, then fails closed. Our own child between
+/// `fork` and `exec` no longer holds it: a reservation unlocks before it closes (`LockedLog`).
 #[cfg(any(unix, windows, test))]
 pub(super) const AUDIT_LOCK_RETRY_PAUSE: Duration = Duration::from_micros(250);
 #[cfg(any(unix, windows, test))]
