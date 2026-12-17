@@ -404,6 +404,12 @@
       "witness": "serveSourceText"
     },
     {
+      "key": "scripts:runtime:exports:scripts/design/look/project-source-program.mjs:serveProjectSource",
+      "reason": "The browser specs' faked app runtimes answer connected-code commands through it.",
+      "consumer": "tests/e2e/desktop-rail-arrival-harness.ts",
+      "witness": "serveProjectSource"
+    },
+    {
       "key": "scripts:runtime:exports:scripts/lib/desktop-app/open-folder-in-app.mjs:openSurfaces",
       "reason": "The manual contrast and accessibility instruments open the website and the app side by side through it; manual instruments are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "scripts/design/measure-contrast.mjs",

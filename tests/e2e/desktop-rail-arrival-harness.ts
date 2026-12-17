@@ -8,12 +8,15 @@ import {
   discoveryAcceptsDirectory,
   discoveryAcceptsFile,
   discoverySkipReason,
+  discoveryExtension,
+  discoveryOffersNote,
   discoveryVaultOwns,
 } from "./source-discovery-rules";
-import { discoveryExtension, type DiscoverySkipReason } from "../../src/entities/docs-vault/lib/library/source-candidate";
+import type { DiscoverySkipReason } from "../../src/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
+import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
 import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
 import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
 import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
@@ -186,7 +189,7 @@ export const NAME_SEARCHES: readonly string[] = NAME_SEARCH_COMMANDS.map((comman
 export type LayoutRefusalCode = "cancelled" | "layout-malformed" | "layout-failed";
 
 /** When one path last changed, as the native `git_paths_last_change` walk answers it. */
-type ReadSourceText = (request: SourceTextRequest) => Promise<SourceTextAnswer>;
+type ReadSourceText = (request: SourceTextRequest | { command: string; lines: unknown }) => Promise<SourceTextAnswer>;
 
 export interface StubPathChange {
   exists: boolean;
@@ -1020,6 +1023,10 @@ export async function installDesktopRailRuntime(
             return slow(null);
           case "open_vault_layout":
             return layOut(args);
+          case "widest_mapped_share":
+            return (window as unknown as { __readSourceText: ReadSourceText })
+              .__readSourceText({ command, lines: args.lines })
+              .then((answered) => ("ok" in answered ? slow(answered.ok) : Promise.reject(answered.error)));
           case "read_map_analysis_record": {
             if (!target) return gone();
             // The one fixed file Rust reads (`map_analysis_record::RECORD_PATH`); the page names no path.
@@ -1093,14 +1100,12 @@ export async function installDesktopRailRuntime(
             return slow({ servers: [], problems: [] });
           case "discover_source_candidates": {
             // Only the open folder is walked, as with no project folder connected.
-            const roots = (args.roots as { rootPath: string; label: string; skipRelative?: string[] }[]) ?? [];
-            const candidates = roots.slice(0, 1).flatMap((walked) =>
-              input.sourceCandidates
-                .filter((file) => !(walked.skipRelative ?? []).some((skip) => file.relativePath.startsWith(`${skip}/`)))
-                .map((file) => ({ ...file, rootPath: walked.rootPath, rootLabel: walked.label, mtime: 1_700_000_000_000 })),
-            );
+            const imported = new Set(Object.keys(files).filter((path) => path.startsWith("sources/")).map((path) => path.split("/").at(-1)));
+            const candidates = input.sourceCandidates
+              .filter((file) => !imported.has(file.name))
+              .map((file) => ({ ...file, rootPath: String(args.vaultPath), rootLabel: String(args.label), mtime: 1_700_000_000_000 }));
             for (const candidate of candidates) rememberOffer(`${candidate.rootPath}/${candidate.relativePath}`, candidate.relativePath);
-            return slow({ candidates, truncated: false, unreadableRoots: [] });
+            return slow({ candidates, truncated: false, unreadableRoots: [], walkedRoots: [] });
           }
           case "mcp_bundled_server":
             return slow({ path: `${root}/ontology-atlas-mcp`, available: true, reason: null });
@@ -1311,6 +1316,7 @@ export async function installDesktopRailRuntime(
       layoutHold: FLAT_LAYOUTS,
     },
   );
+  await serveProjectSource(page);
 }
 
 interface ProposedDocument {
@@ -1329,7 +1335,7 @@ function documentsTheWalkProposes(files: Record<string, string>): ProposedDocume
     const name = parts[parts.length - 1]!;
     const size = byteLength(text);
     const walked = parts.slice(0, -1).every((_, at) => discoveryAcceptsDirectory(parts.slice(0, at + 1).join("/")));
-    if (!walked || discoveryVaultOwns(filePath) || !discoveryAcceptsFile(name) || size < DISCOVERY_MIN_FILE_BYTES) return [];
+    if (!walked || discoveryVaultOwns(filePath) || !discoveryOffersNote(filePath, text) || !discoveryAcceptsFile(name) || size < DISCOVERY_MIN_FILE_BYTES) return [];
     return [{ relativePath: filePath, name, extension: discoveryExtension(name), size }];
   });
 }

@@ -295,6 +295,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
+| `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |
@@ -543,9 +544,9 @@ over its default limit; `hookEventStep` in `entities/agent-files` is the one hoo
 `useHarnessSetupModel` applies the tool chip, and `HarnessSectionView` draws one section tab: its
 problems block, one table grouped by kind and the selected row's detail with an 8-line excerpt
 and Show all; marks, cause chain and config preview are pure modules in `lib/`.
-It reads files only, through the installed app's read-only harness commands
-(`src-tauri/src/harness_source/`), which serve only the connected repository's allowlisted harness
-files, and a refused read is named instead of drawing a shorter list.
+It reads files only, through the installed app's one read-only scan (`scan_agent_files`: the
+`agent-file-scan` crate over `src-tauri/src/harness_source/`), which reads only the connected
+repository's allowlisted harness files, and a refused read is named instead of drawing a shorter list.
 The retired `/ontology/insights?tab=harness` address replaces itself with
 `/architecture/?view=overview`, keeping the other flags and adding no history entry, and so lands on
 Context. The measured/null availability contract, scanner, join, and write
@@ -655,7 +656,7 @@ desktop-only ability. The canonical roster is the bridge table in
 | Vault absolute path | `src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts` | Returns an object shaped like a folder handle over native commands, and carries the absolute path |
 | Git | `src/shared/lib/git/tauri-git.ts` | Runs Git for the vault's history and snapshots |
 | Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/src/gray_area.rs` | Inspects the bound code root |
-| Harness source read | `src/shared/lib/project-source/tauri-harness-source.ts`, `src-tauri/src/harness_source/` | Reads the dot directories where a harness lives |
+| Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/src/agent_files/`, `src-tauri/src/harness_source/` | Scans the dot directories where a harness lives, in one command |
 | Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts` | Keeps API keys in the OS credential store |
 | LLM calls | `src/shared/lib/llm-connection/tauri-llm.ts`, `src-tauri/src/llm/agent_turn/` | Rust composes the request, writes the audit line, then sends; the agent's turn runs in Rust, and the WebView answers its gates and applies held writes by id |

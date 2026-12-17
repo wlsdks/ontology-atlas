@@ -30,6 +30,9 @@ thiserror = "2"
 
 [dev-dependencies]
 tempfile = "3"
+# Writes the TypeScript of this crate's answers (`src/bindings_tests.rs`); MIT, never in a build
+# that ships.
+ts-rs = "12.0.1"
 
 [lints]
 workspace = true

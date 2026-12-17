@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import ko from '../../../../messages/ko.json';
+import { mappingFiguresOf } from '../../../../tests/helpers/mapped-share-program';
 import { subscribeAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
-import type { MappingFigures, MappingRequestEnd } from '../model/mapping-run';
+import type { MappingRequestEnd } from '../model/mapping-run';
 import { workRuns } from '../model/work-run-store';
 import { MAP_CONVERSATION_WAIT_MS } from './use-run-doors';
 import { WorkRunCard } from './WorkRunCard';
@@ -38,7 +39,7 @@ function renderCard(locale: keyof typeof CATALOGUES = 'en') {
 const ROOT = '/Users/probe/Ontology Atlas/launch';
 const OTHER_ROOT = '/Users/probe/Ontology Atlas/atlas';
 
-const figures = (uncovered: number, total = 120): MappingFigures => ({ abilitiesUncovered: uncovered, abilitiesTotal: total });
+const figures = await mappingFiguresOf(120, 400);
 const requestEnd = (uncovered: number | null, at: number, outcome: MappingRequestEnd['outcome'] = { kind: 'completed' }): MappingRequestEnd =>
   ({ outcome, figures: uncovered === null ? null : figures(uncovered), draft: false, at, sessionId: `s-${at}` });
 

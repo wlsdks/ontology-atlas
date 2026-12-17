@@ -11,6 +11,9 @@
 //! {"command":"read_source_outline","relativePath":…,"mtimeMs":…,"bytes":…}
 //! {"command":"search_source_units","relativePath":…,"mtimeMs":…,"bytes":…,"needle":"fees"}
 //! {"command":"read_map_analysis_record","bytes":…}
+//! {"command":"widest_mapped_share","lines":[{"total":40,"offMap":15},null]}
+//! {"command":"read_project_source","files":{"shop.md":"LS0t…"},"projectSlug":"shop","scope":…,"inspection":…}
+//! {"command":"scan_agent_files","files":{"AGENTS.md":"# Guide"},"refused":{},"excludedFolder":null}
 //! ```
 //!
 //! The app searches many files a request; here it is one file a line, answered with its part of the
@@ -34,16 +37,24 @@ use std::io::{self, BufRead, Write};
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use map_analysis_record::{widest_share, MapAnalysisShare};
 use raw_source_text::{read_source_outline, read_source_passage, read_whole_source};
 use serde::{Deserialize, Serialize};
 
+use self::agent_files::{answer_scan, ScanAsked};
 use self::open_folder::HeldFolders;
+use self::project_source::{
+    answer_bindings, answer_measurement, answer_proposal, answer_reading, MeasureAsked,
+    ProjectAsked, SentFiles,
+};
 use self::source_text::{answer_map_analysis_record, answer_read, answer_search, SentFile};
 use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
 };
 
+mod agent_files;
 mod open_folder;
+mod project_source;
 mod source_text;
 
 /// The line is not JSON, names no command here, or lacks an argument.
@@ -70,6 +81,10 @@ enum Request {
     },
     #[serde(rename = "read_map_analysis_record")]
     MapAnalysisRecord { bytes: String },
+    #[serde(rename = "widest_mapped_share")]
+    WidestMappedShare {
+        lines: Vec<Option<MapAnalysisShare>>,
+    },
     #[serde(rename = "open_vault_snapshot")]
     Snapshot { bytes: String, base: Option<u32> },
     #[serde(rename = "open_vault_search")]
@@ -101,6 +116,16 @@ enum Request {
     },
     #[serde(rename = "open_vault_resync", rename_all = "camelCase")]
     OpenResync { open_id: u32 },
+    #[serde(rename = "read_project_source_bindings")]
+    ProjectSourceBindings { files: SentFiles },
+    #[serde(rename = "read_project_source")]
+    ProjectSource(ProjectAsked),
+    #[serde(rename = "propose_project_source")]
+    ProposeProjectSource(ProjectAsked),
+    #[serde(rename = "measure_project_source")]
+    MeasureProjectSource(MeasureAsked),
+    #[serde(rename = "scan_agent_files")]
+    ScanAgentFiles(ScanAsked),
 }
 
 #[derive(Debug, Serialize)]
@@ -138,6 +163,9 @@ fn answer_line(
         Ok(Request::Outline(file)) => answer_read(&file, read_source_outline),
         Ok(Request::SourceSearch { file, needle }) => answer_search(&file, &needle),
         Ok(Request::MapAnalysisRecord { bytes }) => answer_map_analysis_record(&bytes),
+        Ok(Request::WidestMappedShare { lines }) => {
+            serde_json::to_vec(&Answer::Ok(widest_share(&lines)))
+        }
         Ok(Request::Snapshot { bytes, base }) => match STANDARD.decode(bytes) {
             Ok(body) => answered(snapshots.hold(&body, base)),
             Err(error) => malformed(&error),
@@ -157,6 +185,11 @@ fn answer_line(
         Ok(Request::OpenStart { files }) => answered(folders.start(&files)),
         Ok(Request::OpenChanged { open_id, files }) => answered(folders.changed(open_id, &files)),
         Ok(Request::OpenResync { open_id }) => answered(folders.resync(open_id)),
+        Ok(Request::ProjectSourceBindings { files }) => answered(answer_bindings(&files)),
+        Ok(Request::ProjectSource(asked)) => answered(answer_reading(asked)),
+        Ok(Request::ProposeProjectSource(asked)) => answered(answer_proposal(asked)),
+        Ok(Request::MeasureProjectSource(asked)) => answered(answer_measurement(asked)),
+        Ok(Request::ScanAgentFiles(asked)) => answered(answer_scan(asked)),
         Err(error) => malformed(&error),
     }
 }

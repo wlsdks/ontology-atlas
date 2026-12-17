@@ -30,7 +30,13 @@ map-analysis-record = { path = "../map-analysis-record" }
 name-match = { path = "../name-match" }
 # `serve` holds a faked runtime's open folder with the crate the app holds one with.
 open-folder = { path = "../open-folder" }
-# The private folder a faked runtime's files are written to and read back from; already in the lock.
+# `serve` answers a project's connected code by the code the app's own commands call.
+project-source = { path = "../project-source" }
+# `serve` answers the Harness tab's scan by the code the app's own command calls.
+agent-file-scan = { path = "../agent-file-scan" }
+# A faked runtime's files, and the folder those answers read, are laid out in a private folder
+# and removed after it.
+# MIT or Apache-2.0, already in the lock; this program is never shipped.
 tempfile = "3"
 # A `serve` request carries the file's bytes as base64. The app already links this version.
 base64 = "0.22"

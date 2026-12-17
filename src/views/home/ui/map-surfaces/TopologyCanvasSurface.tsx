@@ -38,7 +38,7 @@ const HubRail = lazy(() => import("@/widgets/topology-controls").then((m) => ({ 
 
 type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   /** The code-coverage fact the legend carries beside the marks. */
-  mapAnalysis: MapAnalysisChipModel | null;
+  mapAnalysis: MapAnalysisChipModel | null | undefined;
   onCoverageShownChange: (shown: boolean) => void;
   acpRuntimeLabel: string | null;
   /** The in-app agent's turn is running; known here before its heartbeat file is read back. */
@@ -332,7 +332,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
            (`--topology-relation-legend-inset`). Below `md` only the camera group rises over the tab bar. */}
         <MapLegendRow
           keySlotRef={setFlatKeySlot}
-          keysPending={topologyRenderState.renderCanvas && !mapMountTaskReady}
+          pending={(topologyRenderState.renderCanvas && !mapMountTaskReady) || mapAnalysis === undefined}
           onCoverageShownChange={onCoverageShownChange}
           coverage={mapAnalysis && hasCoverageFact(mapAnalysis)
             ? <MapCoverageFact model={mapAnalysis} onMapTheRest={openVaultAgent} />

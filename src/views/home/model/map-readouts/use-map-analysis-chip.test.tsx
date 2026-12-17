@@ -2,6 +2,11 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MapAnalysisRecordState } from "@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record";
+import { askWidestMappedShare } from "../../../../../tests/helpers/mapped-share-program";
+import { waitFor } from "../../../../../tests/helpers/wait-for";
+
+vi.mock("@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record", () => ({ widestMappedShare: askWidestMappedShare }));
+
 import { useMapAnalysisChip } from "./use-map-analysis-chip";
 
 const START_MS = Date.parse("2026-11-24T09:00:00.000Z");
@@ -20,6 +25,7 @@ const readAfterLine = (atMs: number, added: number): MapAnalysisRecordState => (
       sourceCommit: null,
       sourceDirty: null,
       abilities: { total: 100, offMap: 38 },
+      share: { mapped: 62, total: 100, percent: 62 },
       areas: { total: 9, notMapped: 3 },
       concepts: { added, changed: 0, removed: 0 },
       sessions: 1,
@@ -64,6 +70,22 @@ describe("the map analysis chip as an agent's lines arrive", () => {
       rerender({ vault: vaultWith(readAfterLine(Date.now(), write)) });
     }
     expect(painted.every((kind) => kind === "running"), `painted ${painted.join(", ")}`).toBe(true);
+  });
+});
+
+describe("the map analysis chip while a folder's first share is asked for", () => {
+  const counted = (uncovered: number) => ({
+    ...vaultWith(readAfterLine(Date.now() - 3 * 86_400_000, 1)),
+    manifest: { docs: [{ slug: "storefront", frontmatter: { kind: "project" }, notMappedAreas: { abilitiesUncovered: uncovered, abilitiesTotal: 100 } }] },
+  });
+
+  it("is not settled until the note's share arrives, and keeps it while new counts are asked for", async () => {
+    const { result, rerender } = renderHook(({ vault }) => useMapAnalysisChip(vault as unknown as Vault, "/vault"), { initialProps: { vault: counted(25) } });
+    expect(result.current, "the record's older share is no answer while the note's own is asked for").toBeUndefined();
+    await waitFor(() => expect(result.current?.share?.percent).toBe(75));
+    rerender({ vault: counted(20) });
+    expect(result.current?.share?.percent).toBe(75);
+    await waitFor(() => expect(result.current?.share?.percent).toBe(80));
   });
 });
 

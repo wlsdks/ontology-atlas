@@ -35,10 +35,6 @@ export {
   useChangeBaseline,
   shouldAutoMarkBaseline,
 } from "./changes/change-baseline-store";
-export type { MeaningfulOntologyKind } from "./census/kind-stats";
-export {
-  MEANINGFUL_ONTOLOGY_KINDS,
-} from "./census/kind-stats";
 export type { AdaptiveRecentChangesResult } from "./changes/recent-changes";
 export {
   RECENT_CHANGES_DEFAULT_WINDOW_DAYS,

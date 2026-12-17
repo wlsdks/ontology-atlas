@@ -7,11 +7,28 @@
  * for secrets in document formats.
  */
 
-import {
-  discoveryExtension,
-  isMarkdownName,
-  type DiscoverySkipReason,
-} from '../../src/entities/docs-vault/lib/library/source-candidate';
+import type { DiscoverySkipReason } from '../../src/shared/lib/vault-folder/native-vault/source-discovery-protocol';
+
+/** Must equal Rust `DISCOVERY_MARKDOWN_EXTENSIONS`. */
+export const DISCOVERY_MARKDOWN_EXTENSIONS = ['md', 'markdown'] as const;
+
+/** `'Plan.PDF'` → `'pdf'`; `''` without an extension. */
+export function discoveryExtension(name: string): string {
+  const at = name.lastIndexOf('.');
+  return at > 0 ? name.slice(at + 1).toLowerCase() : '';
+}
+
+function isMarkdownName(name: string): boolean {
+  return (DISCOVERY_MARKDOWN_EXTENSIONS as readonly string[]).includes(discoveryExtension(name));
+}
+
+/** A `.md` file of the open folder is offered only as a note that names no kind (`source_discovery.rs`). */
+export function discoveryOffersNote(path: string, text: string): boolean {
+  if (discoveryExtension(path) !== 'md') return true;
+  const fields = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
+  const kind = /^kind:[ \t]*(.*)$/m.exec(fields)?.[1]?.replace(/^(["'])(.*)\1$/, '$2').trim() ?? '';
+  return path.endsWith('.md') && (kind === '' || /^\d+$/.test(kind));
+}
 
 /** Allow-list; must equal Rust `DISCOVERY_DOCUMENT_EXTENSIONS`. `log` is absent: logs are output. */
 export const DISCOVERY_DOCUMENT_EXTENSIONS = [

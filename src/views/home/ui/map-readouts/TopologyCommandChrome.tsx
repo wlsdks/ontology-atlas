@@ -61,7 +61,7 @@ const SEARCH_LABEL_FOLD_CLASS = "@max-[44rem]/map-toolbar:[&_[data-testid=topolo
 
 interface TopologyCommandChromeProps {
   /** The code-coverage fact; the folder popover carries it while the map's corner has no room. */
-  mapAnalysis: MapAnalysisChipModel | null;
+  mapAnalysis: MapAnalysisChipModel | null | undefined;
   coverageHidden: boolean;
   grayAreaAction?: {label:string;onOpen:()=>void};
   /** The selected concept's own document, which the Documents chip opens; without one it opens the last read. */

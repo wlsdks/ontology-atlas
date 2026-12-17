@@ -68,6 +68,10 @@ const FAMILY: [(&str, &[&str]); 26] = [
         ],
     ),
     (
+        "agent-file-scan",
+        &["answer-format", "regex", "serde", "serde_json"],
+    ),
+    (
         "answer-format",
         &[
             "icu_collator",
