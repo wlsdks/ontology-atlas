@@ -106,11 +106,7 @@ fn a_request_past_the_size_cap_is_refused_unread() {
 
 #[test]
 fn a_wrong_command_line_prints_the_usage_with_status_two() {
-    for args in [
-        &[][..],
-        &["layout", "--settled"][..],
-        &["draw"][..],
-    ] {
+    for args in [&[][..], &["layout", "--settled"][..], &["draw"][..]] {
         let output = run(args, b"");
         assert_eq!(output.status.code(), Some(2), "{args:?}");
         assert!(

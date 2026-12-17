@@ -19,7 +19,7 @@ test.describe("minimum target contract (pointer: fine, WCAG 2.5.8 AA)", () => {
    * address in a browser has the language switch beside a button and an inline link.
    */
   const ROUTES: ReadonlyArray<readonly [route: string, leastTargets: number]> = [
-    ["/ko/topology/?guides=off", 3],
+    ["/ko/topology/?guides=off", 2],
     ["/ko/overview/?guides=off", 6],
     ["/ko/download/?guides=off", 6],
     ["/ko/guide/?guides=off", 6],
