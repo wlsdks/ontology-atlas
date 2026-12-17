@@ -1152,6 +1152,7 @@ describe('structurallyEqualStatus: the polling guard actually works', () => {
       sourceCommit: null,
       sourceDirty: null,
       abilities: null,
+      share: null,
       areas: null,
       concepts: { added, changed: 0, removed: 0 },
       sessions: 1,

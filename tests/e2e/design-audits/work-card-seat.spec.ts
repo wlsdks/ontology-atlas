@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import type { workRuns } from "../../../src/features/work-run";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { installLibraryWorkHarness } from "../library-work-harness";
-import { waitForAnimationsDone } from "../settle";
+import { waitForAnimationsDone, waitForBoxStill } from "../settle";
 import { goToMap, startCheck } from "../library/library-check-run-fixture";
 
 /** Nine points across the card: each must hit the card itself, not a surface drawn over it. */
@@ -139,10 +139,10 @@ async function plantMappingRun(page: Page, locale = "en") {
   return page.evaluate(() => {
     const runs = (window as unknown as ProbeWindow).__atlasWorkRuns!;
     const folder = runs.read().folderRoot!;
-    const figures = (uncovered: number) => ({ abilitiesUncovered: uncovered, abilitiesTotal: 1240 });
+    const figures = (uncovered: number, percent: number) => ({ abilitiesUncovered: uncovered, abilitiesTotal: 1240, share: { mapped: 1240 - uncovered, total: 1240, percent } });
     const now = Date.now();
-    runs.beginMapping({ folder, folderName: "launch", project: "project", agent: "Claude Agent", figures: figures(1012), startedAt: now - 130_000 });
-    runs.endMappingBatch(folder, { outcome: { kind: "completed" }, figures: figures(828), draft: false, at: now - 10_000 });
+    runs.beginMapping({ folder, folderName: "launch", project: "project", agent: "Claude Agent", figures: figures(1012, 18), startedAt: now - 130_000 });
+    runs.endMappingBatch(folder, { outcome: { kind: "completed" }, figures: figures(828, 33), draft: false, at: now - 10_000 });
     runs.observeMappingWork(folder, { kind: "reading", label: null, target: "src/routes/checkout/payment-intent.ts", asking: false }, now);
     return folder;
   });
@@ -174,12 +174,15 @@ test.describe("a mapping run in the notice seat", () => {
       const card = page.getByTestId("work-run-card");
       await expect(card).toHaveAttribute("data-run-kind", "mapping");
       await waitForAnimationsDone(card);
+      // The start steps rise clear of the card a frame after it lands, gliding unless the launch
+      // cover still holds transitions off; read what lies under the card once they rest.
+      await waitForBoxStill(page.getByTestId("vault-start-steps"));
       expect(await topmostAtNinePoints(card), "something covers the card").toEqual([]);
       expect(await controlsUnderCard(card), "the running card covers a control").toEqual([]);
 
       await page.evaluate((key) => {
         const runs = (window as unknown as ProbeWindow).__atlasWorkRuns!;
-        const figures = { abilitiesUncovered: 828, abilitiesTotal: 1240 };
+        const figures = { abilitiesUncovered: 828, abilitiesTotal: 1240, share: { mapped: 412, total: 1240, percent: 33 } };
         runs.endMappingBatch(key, { outcome: { kind: "completed" }, figures, draft: false, at: Date.now() });
       }, folder);
       await expect(card).toHaveAttribute("data-phase", "stopped");

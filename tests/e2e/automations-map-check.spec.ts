@@ -10,7 +10,7 @@ import { openFolderFromFirstRun } from "./open-folder";
 import { waitForPageSettled } from "./settle";
 
 /**
- * The nightly map check as a person meets it: each state's sentence on its row and in To recheck,
+ * The nightly map check as a person meets it: each state's sentence on its row and in Recheck,
  * over the stubbed app. The rules it runs are Rust's (`src-tauri/src/automations/map_check.rs`).
  */
 
@@ -122,8 +122,8 @@ for (const locale of FIT_LOCALES) {
     await expect(section).toContainText(t("namesGoneHeader", { count: 1 }));
     await expect(section).toContainText(t("areaBehind", { days: 19 }));
     await expect(section.getByText(t("newSinceCheck"))).toHaveCount(1);
-    await expect(page.getByTestId("recheck-section")).toContainText(t("staleHeader", { count: 1 }));
-    expect(await recheckTotal(page)).toBe("3");
+    await expect(page.getByTestId("recheck-section").getByRole("heading", { level: 2 }).first()).toHaveText(t("lede", { count: 1 }));
+    expect(await recheckTotal(page)).toBe("1");
     await expectToFit(page, '[data-testid="recheck-section"]', `to recheck in ${locale}`);
     await shoot(page, locale, "to-recheck");
 
@@ -224,19 +224,23 @@ test("a check being read, one that cannot be read, and a folder outside Git neve
   await expect(row(page)).toBeVisible();
 });
 
-test("outside Git To recheck offers no check that could compare nothing", async ({ page }) => {
+test("outside Git Recheck offers no check that could compare nothing", async ({ page }) => {
   await installMapCheckBridge(page, { inGit: false });
-  await openChanges(page, "en");
+  await openFolderFromFirstRun(page, "en");
+  await navigateInApp(page, "/en/changes/");
+  // With nothing listed the page opens on Merged; Recheck is one tab over.
+  await page.getByTestId("changes-tab-recheck").click();
+  await page.getByTestId("recheck-section").waitFor();
   await expect(page.getByTestId("recheck-map-check")).toHaveCount(0);
   await shoot(page, "en", "to-recheck-no-git");
 });
 
 const PAGE_ROWS = 40;
 
-test("5,000 findings open To recheck as one page of rows", async ({ page }, testInfo: TestInfo) => {
+test("5,000 findings open Recheck as one page of rows", async ({ page }, testInfo: TestInfo) => {
   test.setTimeout(180_000);
   const { docs, findings } = manyConcepts(5_000);
-  // To recheck's total is one more: the concept whose code its own Git walk finds changed.
+  // Recheck's own count is the one concept whose code its Git walk finds changed; the check's findings list below it.
   await installMapCheckBridge(page, { schedules: [NIGHTLY], docs, result: JSON.stringify(finishedCheck(findings, [], { concepts: 5_000, compared: 5_000 })) });
   await openFolderFromFirstRun(page, "en");
   await waitForPageSettled(page);
@@ -252,7 +256,7 @@ test("5,000 findings open To recheck as one page of rows", async ({ page }, test
   const openingMs = (await page.evaluate(() => performance.now())) - opened;
   await waitForPageSettled(page);
   await expect(rows).toHaveCount(PAGE_ROWS);
-  expect(await recheckTotal(page)).toBe("5001");
+  expect(await recheckTotal(page)).toBe("1");
   await page.getByTestId("recheck-show-more").click();
   await expect(rows).toHaveCount(PAGE_ROWS * 2);
   await expect(rows.nth(PAGE_ROWS).getByRole("link").first()).toBeFocused();

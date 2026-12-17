@@ -26,7 +26,7 @@ describe('parseNativeError', () => {
   });
 
   it('keeps the two prefixes this codebase already minted parseable', () => {
-    // `agent-loop.ts` still matches these by `startsWith`; the parser must agree.
+    // Minted with a prefix before codes had one parser; it must read them the same way.
     expect(parseNativeError('vault-root-rejected:filesystem-root')).toMatchObject({
       code: 'vault-root-rejected',
       detail: 'filesystem-root',

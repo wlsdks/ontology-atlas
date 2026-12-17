@@ -1,0 +1,237 @@
+//! `serve`: the app's three source-text commands, its source search, its map analysis record read and
+//! the open folder's name commands answered from bytes the caller holds, so the faked app runtime of
+//! the browser tests gives a screen what the app gives it.
+//!
+//! One request per line, named as the app's command and its arguments are, with the file's bytes in
+//! base64 and its modification time instead of a root on disk:
+//!
+//! ```text
+//! {"command":"read_source_units","relativePath":"sources/notes.md","mtimeMs":978307200123,"bytes":"IyBGZWVzCg=="}
+//! {"command":"read_source_passage","relativePath":…,"mtimeMs":…,"bytes":…,"anchor":"l3"}
+//! {"command":"read_source_outline","relativePath":…,"mtimeMs":…,"bytes":…}
+//! {"command":"search_source_units","relativePath":…,"mtimeMs":…,"bytes":…,"needle":"fees"}
+//! {"command":"read_map_analysis_record","bytes":…}
+//! {"command":"widest_mapped_share","lines":[{"total":40,"offMap":15},null]}
+//! {"command":"read_project_source","files":{"shop.md":"LS0t…"},"projectSlug":"shop","scope":…,"inspection":…}
+//! {"command":"scan_agent_files","files":{"AGENTS.md":"# Guide"},"refused":{},"excludedFolder":null}
+//! ```
+//!
+//! The app searches many files a request; here it is one file a line, answered with its part of the
+//! app's reply (`matches` and `unit`) or `null` when nothing in it matches.
+//!
+//! The open folder's `open_vault_start`, `open_vault_changed` and `open_vault_resync` lines are in
+//! `open_folder.rs`: the folder is sent once and held, as the app holds it.
+//!
+//! The other `open_vault_*` lines are in `name_search.rs`: a snapshot is sent once and held, so the program
+//! remembers the last few between lines. Everything else a line asks, it carries.
+//!
+//! The record's request carries no path: the app reads one fixed file, and a faked folder without it
+//! is answered `absent` by the caller. Its bytes are the whole file, read at this program's clock;
+//! the faked runtime's records stay under the app's tail bound.
+//!
+//! One answer per line, in order: `{"ok":<reply>}` with the reply the command gives a screen, or
+//! `{"error":"<code>: <detail>"}` with the text the command fails with. A line that is no request is
+//! answered `request-malformed`, and the next line is read.
+
+use std::io::{self, BufRead, Write};
+
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+use map_analysis_record::{widest_share, MapAnalysisShare};
+use raw_source_text::{read_source_outline, read_source_passage, read_whole_source};
+use serde::{Deserialize, Serialize};
+
+use self::agent_files::{answer_scan, ScanAsked};
+use self::document_rank::{rank_documents, RankDocumentsRequest};
+use self::open_folder::HeldFolders;
+use self::project_source::{
+    answer_bindings, answer_measurement, answer_proposal, answer_reading, MeasureAsked,
+    ProjectAsked, SentFiles,
+};
+use self::question_desk::{question_desk, QuestionDeskRequest, SentDeskFile};
+use self::source_text::{answer_map_analysis_record, answer_read, answer_search, SentFile};
+use crate::name_search::{
+    HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
+};
+
+mod agent_files;
+mod document_rank;
+mod open_folder;
+mod project_source;
+mod question_desk;
+mod source_text;
+
+/// The line is not JSON, names no command here, or lacks an argument.
+const MALFORMED: &str = "request-malformed";
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "command")]
+enum Request {
+    #[serde(rename = "read_source_units")]
+    Units(SentFile),
+    #[serde(rename = "read_source_passage")]
+    Passage {
+        #[serde(flatten)]
+        file: SentFile,
+        anchor: String,
+    },
+    #[serde(rename = "read_source_outline")]
+    Outline(SentFile),
+    #[serde(rename = "search_source_units")]
+    SourceSearch {
+        #[serde(flatten)]
+        file: SentFile,
+        needle: String,
+    },
+    #[serde(rename = "read_map_analysis_record")]
+    MapAnalysisRecord { bytes: String },
+    #[serde(rename = "widest_mapped_share")]
+    WidestMappedShare {
+        lines: Vec<Option<MapAnalysisShare>>,
+    },
+    #[serde(rename = "open_vault_snapshot")]
+    Snapshot { bytes: String, base: Option<u32> },
+    #[serde(rename = "open_vault_search")]
+    Search {
+        snapshot: u32,
+        request: SearchRequest,
+    },
+    #[serde(rename = "open_vault_name_filter")]
+    NameFilter {
+        snapshot: u32,
+        request: NameFilterRequest,
+    },
+    #[serde(rename = "open_vault_similar_title")]
+    SimilarTitle {
+        snapshot: u32,
+        request: SimilarTitleRequest,
+    },
+    #[serde(rename = "open_vault_rank_projects")]
+    RankProjects {
+        snapshot: u32,
+        request: RankProjectsRequest,
+    },
+    #[serde(rename = "open_vault_start")]
+    OpenStart { files: Vec<open_folder::SentFile> },
+    #[serde(rename = "open_vault_changed", rename_all = "camelCase")]
+    OpenChanged {
+        open_id: u32,
+        files: Vec<open_folder::SentFile>,
+    },
+    #[serde(rename = "open_vault_resync", rename_all = "camelCase")]
+    OpenResync { open_id: u32 },
+    #[serde(rename = "read_project_source_bindings")]
+    ProjectSourceBindings { files: SentFiles },
+    #[serde(rename = "read_project_source")]
+    ProjectSource(ProjectAsked),
+    #[serde(rename = "propose_project_source")]
+    ProposeProjectSource(ProjectAsked),
+    #[serde(rename = "measure_project_source")]
+    MeasureProjectSource(MeasureAsked),
+    #[serde(rename = "scan_agent_files")]
+    ScanAgentFiles(ScanAsked),
+    #[serde(rename = "open_vault_rank_documents")]
+    RankDocuments {
+        snapshot: u32,
+        request: RankDocumentsRequest,
+        /// By position written as text: a tagged line reads no number as a key.
+        #[serde(default)]
+        files: std::collections::BTreeMap<String, String>,
+    },
+    #[serde(rename = "open_vault_question_desk")]
+    QuestionDesk {
+        snapshot: u32,
+        request: QuestionDeskRequest,
+        /// By path, each page and source the app would read.
+        #[serde(default)]
+        files: std::collections::BTreeMap<String, SentDeskFile>,
+    },
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Answer<T> {
+    Ok(T),
+    Error(String),
+}
+
+/// Answers every line of `input` until it ends. O(the line's bytes) a line, then the read's own cost.
+pub(crate) fn answer_lines(input: &mut dyn BufRead, output: &mut dyn Write) -> io::Result<()> {
+    let mut line = Vec::new();
+    let mut snapshots = HeldSnapshots::default();
+    let mut folders = HeldFolders::default();
+    while input.read_until(b'\n', &mut line)? > 0 {
+        let mut answer = answer_line(&line, &mut snapshots, &mut folders)?;
+        answer.push(b'\n');
+        output.write_all(&answer)?;
+        output.flush()?;
+        line.clear();
+    }
+    Ok(())
+}
+
+fn answer_line(
+    line: &[u8],
+    snapshots: &mut HeldSnapshots,
+    folders: &mut HeldFolders,
+) -> serde_json::Result<Vec<u8>> {
+    match serde_json::from_slice(line) {
+        Ok(Request::Units(file)) => answer_read(&file, read_whole_source),
+        Ok(Request::Passage { file, anchor }) => answer_read(&file, |bytes, extension| {
+            read_source_passage(bytes, extension, &anchor)
+        }),
+        Ok(Request::Outline(file)) => answer_read(&file, read_source_outline),
+        Ok(Request::SourceSearch { file, needle }) => answer_search(&file, &needle),
+        Ok(Request::MapAnalysisRecord { bytes }) => answer_map_analysis_record(&bytes),
+        Ok(Request::WidestMappedShare { lines }) => {
+            serde_json::to_vec(&Answer::Ok(widest_share(&lines)))
+        }
+        Ok(Request::Snapshot { bytes, base }) => match STANDARD.decode(bytes) {
+            Ok(body) => answered(snapshots.hold(&body, base)),
+            Err(error) => malformed(&error),
+        },
+        Ok(Request::Search { snapshot, request }) => answered(snapshots.search(snapshot, request)),
+        Ok(Request::NameFilter { snapshot, request }) => answered(
+            snapshots
+                .filter_names(snapshot, request)
+                .map(|reply| STANDARD.encode(reply)),
+        ),
+        Ok(Request::SimilarTitle { snapshot, request }) => {
+            answered(snapshots.similar_title(snapshot, request))
+        }
+        Ok(Request::RankProjects { snapshot, request }) => {
+            answered(snapshots.rank_projects(snapshot, request))
+        }
+        Ok(Request::OpenStart { files }) => answered(folders.start(&files)),
+        Ok(Request::OpenChanged { open_id, files }) => answered(folders.changed(open_id, &files)),
+        Ok(Request::OpenResync { open_id }) => answered(folders.resync(open_id)),
+        Ok(Request::ProjectSourceBindings { files }) => answered(answer_bindings(&files)),
+        Ok(Request::ProjectSource(asked)) => answered(answer_reading(asked)),
+        Ok(Request::ProposeProjectSource(asked)) => answered(answer_proposal(asked)),
+        Ok(Request::MeasureProjectSource(asked)) => answered(answer_measurement(asked)),
+        Ok(Request::ScanAgentFiles(asked)) => answered(answer_scan(asked)),
+        Ok(Request::RankDocuments {
+            snapshot,
+            request,
+            files,
+        }) => answered(rank_documents(snapshots, snapshot, request, &files)),
+        Ok(Request::QuestionDesk {
+            snapshot,
+            request,
+            files,
+        }) => answered(question_desk(snapshots, snapshot, request, &files)),
+        Err(error) => malformed(&error),
+    }
+}
+
+/// A command's reply, or the text it fails with.
+fn answered<T: Serialize, E: ToString>(reply: Result<T, E>) -> serde_json::Result<Vec<u8>> {
+    serde_json::to_vec(&match reply {
+        Ok(reply) => Answer::Ok(reply),
+        Err(error) => Answer::Error(error.to_string()),
+    })
+}
+
+fn malformed(error: &dyn std::fmt::Display) -> serde_json::Result<Vec<u8>> {
+    serde_json::to_vec(&Answer::<()>::Error(format!("{MALFORMED}: {error}")))
+}

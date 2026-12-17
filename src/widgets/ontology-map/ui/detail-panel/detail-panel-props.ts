@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-receipt";
+import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-protocol";
 import type { ConceptReach } from "../../model/concept-reach";
 import type { ConnectionGroupsView } from "./map-datasheet";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";

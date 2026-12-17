@@ -14,10 +14,8 @@ import type { ForceSimulation } from "../../model/layout/force-layout";
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
 import { isPreviewEndpoint, isPreviewEndpointHidden } from "../../render/preview-edge";
 import type { OntologyMapProps } from "../OntologyMap";
-import type { StrataLodState } from "../../model/dome-view/strata/strata-lod";
 import {
   lastDrawnLabelBoxes,
-  lastDrawnLod,
   lastDrawnNodeAlphas,
   lastDrawnRelationCaptions,
   lastDrawnSkyTimeMs,
@@ -28,7 +26,6 @@ import type {
   NodeDragState,
   TopologyPointerHandlers,
 } from "../input/topology-pointer-types";
-import { lastTierPlanes } from "../frame-loop/topology-presentation-frame-stage";
 import { describeLastDialFrame, lastDialFrame } from "../../dial/frame/frame";
 import type { DialProbe } from "../../dial/dial-shapes";
 import { requestOntologyMapFrame } from "../frame-loop/use-topology-frame-loop";
@@ -51,7 +48,6 @@ export interface TopologyMapInstrumentationSources {
     previewEdgeHeldRef: SourceRef<OntologyMapProps["previewEdge"]>;
     domeRuntimeRef: SourceRef<DomeRuntime | null>;
     domeModelBuildRef: SourceRef<unknown>;
-    domeLodRef: SourceRef<StrataLodState>;
     neuralRampRef: SourceRef<number>;
     reducedMotionRef: SourceRef<boolean>;
     appearRef: SourceRef<Map<string, number>>;
@@ -106,7 +102,6 @@ export function useTopologyMapInstrumentation({
     previewEdgeHeldRef,
     domeRuntimeRef,
     domeModelBuildRef,
-    domeLodRef,
     neuralRampRef,
     reducedMotionRef,
     appearRef,
@@ -186,7 +181,7 @@ export function useTopologyMapInstrumentation({
             ? domeRuntimeRef.current.frame
             : null;
         const drawnAlphas = lastDrawnNodeAlphas();
-        const neuralDome = domeRuntimeRef.current?.model.arrangement === "coupling" ? domeRuntimeRef.current : null;
+        const neuralDome = domeRuntimeRef.current;
         return world.nodes.map((n) => {
           const dOff = domeFrame?.get(n.id) ?? { dx: 0, dy: 0, s: 1 };
           return {
@@ -252,13 +247,13 @@ export function useTopologyMapInstrumentation({
         const EDGE_ZERO = { dx: 0, dy: 0, s: 1 };
         const edgeOff = (nodeId: string) => domeFrame?.get(nodeId) ?? EDGE_ZERO;
         const dome = domeRuntimeRef.current;
-        const tracts = domeFrame !== null && dome !== null && dome.model.arrangement === "coupling" ? neuralTractsFor(world, domeFrame, dome.frameEpoch) : null;
+        const tracts = domeFrame !== null && dome !== null ? neuralTractsFor(world, domeFrame, dome.frameEpoch) : null;
                 return world.edges
           .filter((e) => !clustered?.has(e.sourceId) && !clustered?.has(e.targetId))
           .map((e) => {
             const offA = edgeOff(e.sourceId);
             const offB = edgeOff(e.targetId);
-            const control = projectDomeEdgeControl(e, domeFrame, domeRuntimeRef.current?.model.arrangement ?? "ownership", camera.scale.value, reducedMotionRef.current ? undefined : neuralRampRef.current, tracts);
+            const control = projectDomeEdgeControl(e, domeFrame, camera.scale.value, reducedMotionRef.current ? undefined : neuralRampRef.current, tracts);
             const visible = tracts === null || isNeuralDependency(e);
                     return {
                         sourceId: e.sourceId,
@@ -377,7 +372,7 @@ export function useTopologyMapInstrumentation({
                     orbiting: d.orbiting,
                     /*
                      * Tier torsion (follow-through): from outside the canvas, the only evidence that the dome reacts to its own motion, since pixels cannot
-                     * tell a lagged ring from one drawn that way. It must be non-zero during a programmatic pose move, so a click reframe is verifiably not a rigid block.
+                     * tell a lagged tier from one drawn that way. It must be non-zero during a programmatic pose move, so a click reframe is verifiably not a rigid block.
                      */
                     lag: { ...d.lag },
                     /*
@@ -405,25 +400,6 @@ export function useTopologyMapInstrumentation({
                     /** Neural's lit focus: its direct ends, a selection's impact by distance, and how far the spread has run. */
                     /** `painter`: whether WebGL or canvas 2D drew the last Neural frame. */
                     neural: { ...lastNeuralLit(), painter: neuralPainterOf(canvasRef.current) },
-                    lod: {
-                        active: domeLodRef.current.active,
-                        capability: domeLodRef.current.planeResolve.capability,
-                        element: domeLodRef.current.planeResolve.element,
-                        spacingPx: { ...domeLodRef.current.spacingPx },
-                        gap: domeLodRef.current.index === null ? null : { ...domeLodRef.current.index.planeGap },
-                        count: domeLodRef.current.index === null ? null : { ...domeLodRef.current.index.planeCount },
-                        hoverSlot: domeLodRef.current.hoverSlot,
-                        hoverRamp: domeLodRef.current.hoverSlot >= 0 ? domeLodRef.current.ramps[domeLodRef.current.hoverSlot] ?? 0 : 0,
-                        focusSlot: domeLodRef.current.focusSlot,
-                        sheets: domeLodRef.current.shapeCount,
-                        dust: lastDrawnLod().dust,
-                        dustStates: lastDrawnLod().dustStates,
-                        evidenceRamp: domeLodRef.current.evidenceRamp,
-                        chords: lastDrawnLod().chords,
-                        chordEdges: lastDrawnLod().represented,
-                        hiddenEdges: lastDrawnLod().hidden,
-                        settling: domeLodRef.current.settling,
-                    },
                 };
             },
             /**
@@ -468,8 +444,6 @@ export function useTopologyMapInstrumentation({
             /** Whether the drawn attention motion has landed; cheap enough to poll every frame. */
             dialMotionSettled: () => lastDialFrame()?.branchMembersAnimating !== true,
             relationCaptions: () => lastDrawnRelationCaptions(),
-            /** Strata's planes as the last frame drew them — what the tier names are placed against. */
-            tierPlanes: () => lastTierPlanes(),
             chips: () => {
                 const world = worldRef.current;
                 const clustered = clusteredIdsRef.current;
@@ -520,7 +494,6 @@ export function useTopologyMapInstrumentation({
         canvasRef,
         clusterChipsRef,
         clusteredIdsRef,
-        domeLodRef,
         domeModelBuildRef,
         domeRuntimeRef,
         drawnFarTRef,

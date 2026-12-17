@@ -425,7 +425,7 @@ function buildAxons(f: NeuralFrame, frame: NeuralFrameInputs, camera: ScreenCame
     const e = indexOf.get(edge.targetId);
     if (s === undefined || e === undefined || s === e) continue;
     if (Math.min(sa[s], sa[e]) <= 0.004 && sets === null) continue;
-    const control = projectDomeEdgeControl(edge, domeFrame, "coupling", camScale, reducedMotion ? undefined : neural, tracts);
+    const control = projectDomeEdgeControl(edge, domeFrame, camScale, reducedMotion ? undefined : neural, tracts);
     ax[axons] = sx[s]; ay[axons] = sy[s]; abx[axons] = sx[e]; aby[axons] = sy[e];
     acx[axons] = (control.x - camX) * camScale + halfW; acy[axons] = (control.y - camY) * camScale + halfH;
     const minX = Math.min(ax[axons], abx[axons], acx[axons]);

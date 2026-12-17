@@ -15,4 +15,4 @@ Each file is one rule and is named for what it exports; start at the one you nee
 
 A rule joins this crate when two crates would otherwise write it twice: JavaScript's whole-number-first
 key order joined (`key_order`) when the frontmatter reader and the analysis archive both needed it.
-The `'en'` sort order is `collation`.
+The `'en'` sort order is `collation`, with `korean`, `japanese` and `chinese` beside it.

@@ -8,6 +8,10 @@ pub(crate) fn counted_chars(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
+/// The longest target an audit line keeps for one call. Every later send of the turn copies all
+/// targets, so a model that names a megabyte path would otherwise grow each line by as much.
+pub(crate) const TOOL_TARGET_MAX_BYTES: usize = 1024;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ToolRef {
     pub name: String,
@@ -41,7 +45,7 @@ impl ScopeCount {
         self.vault_chars += chars;
         self.tools.push(ToolRef {
             name: name.to_string(),
-            target: target.to_string(),
+            target: target[..target.floor_char_boundary(TOOL_TARGET_MAX_BYTES)].to_string(),
         });
     }
 

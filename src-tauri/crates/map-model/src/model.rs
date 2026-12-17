@@ -1,0 +1,335 @@
+//! What every view of the map is laid out and drawn from: the project, its domains with their
+//! capabilities and elements, the flows between domains and the relations between concepts. A
+//! [`MapModel`] borrows its names from the [`MapGraph`] it reads.
+
+use std::collections::{HashMap, HashSet};
+
+use answer_format::utf16;
+use serde::Serialize;
+
+use crate::graph::{MapGraph, RelationType, Slot};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct MapProject<'a> {
+    pub id: &'a str,
+    pub name: &'a str,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MapDomain<'a> {
+    pub id: &'a str,
+    pub name: &'a str,
+    pub capabilities: Vec<&'a str>,
+    /// The elements it holds outside any capability.
+    pub elements: Vec<&'a str>,
+    /// Every element in it, its capabilities' included.
+    pub element_count: usize,
+    /// The domains that depend on it.
+    pub dependents: usize,
+    /// The lines it draws when opened: each joined pair of capabilities once, a capability of
+    /// another domain counted as that domain.
+    pub own_links: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MapCapability<'a> {
+    pub id: &'a str,
+    pub name: &'a str,
+    pub domain: &'a str,
+    pub elements: Vec<&'a str>,
+    /// The `depends_on` relations it and its elements have to other domains, and from them.
+    pub needs_across: u32,
+    pub used_across: u32,
+}
+
+/// The relations between two domains, `a` before `b` by id. Both counts are 0 when only
+/// `related_to` joins them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct DomainFlow<'a> {
+    pub a: &'a str,
+    pub b: &'a str,
+    /// `depends_on` relations from `a`'s concepts to `b`'s, and back.
+    pub ab: u32,
+    pub ba: u32,
+}
+
+/// One `depends_on` relation between two capabilities, an element's counted as its capability's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct CapabilityDependency<'a> {
+    pub from: &'a str,
+    pub to: &'a str,
+}
+
+/// Two capabilities `related_to` joins, `a` before `b` by id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct CapabilityPair<'a> {
+    pub a: &'a str,
+    pub b: &'a str,
+}
+
+/// How a concept's own relation reads on the map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StatedKind {
+    /// `from` needs `to`.
+    Depends,
+    /// `from` is a kind of `to`.
+    Broader,
+    /// Neither end comes first.
+    Relates,
+}
+
+/// One relation a concept states itself, not its capability's or its domain's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct StatedRelation<'a> {
+    pub from: &'a str,
+    pub to: &'a str,
+    pub kind: StatedKind,
+}
+
+/// The map of a folder. Every list is in id order except `capabilities`, which follow their
+/// domains, `flows`, the fullest first, `dependencies` and `relations`, in the folder's order of
+/// relations, and `order`, the domains' order round the circle.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct MapModel<'a> {
+    /// The first project by id.
+    pub project: Option<MapProject<'a>>,
+    pub domains: Vec<MapDomain<'a>>,
+    /// The capabilities a domain holds.
+    pub capabilities: Vec<MapCapability<'a>>,
+    pub flows: Vec<DomainFlow<'a>>,
+    pub dependencies: Vec<CapabilityDependency<'a>>,
+    pub related: Vec<CapabilityPair<'a>>,
+    /// Capabilities in no domain, and elements in no domain.
+    pub loose: Vec<&'a str>,
+    pub relations: Vec<StatedRelation<'a>>,
+    pub order: Vec<&'a str>,
+}
+
+/// A partner domain and the `depends_on` relations in one direction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct DomainPartner<'a> {
+    pub domain: &'a str,
+    pub links: u32,
+}
+
+/// The domains one domain needs and the ones that need it, in flow order. A pair that only
+/// `related_to` joins is in neither.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DomainPartners<'a> {
+    pub needs: Vec<DomainPartner<'a>>,
+    pub used_by: Vec<DomainPartner<'a>>,
+}
+
+/// What a model counts per capability while it reads the relations once.
+#[derive(Default)]
+struct Read<'a> {
+    across: HashMap<Slot, (u32, u32)>,
+    dependencies: Vec<CapabilityDependency<'a>>,
+    /// A domain and the two ends of a line it draws when opened.
+    own_lines: HashSet<(Slot, Slot, Slot)>,
+    related: HashSet<(Slot, Slot)>,
+    relations: Vec<StatedRelation<'a>>,
+}
+
+impl MapGraph {
+    fn id(&self, slot: Slot) -> &str {
+        &self.concept(slot).id
+    }
+
+    fn ids<'a>(&'a self, slots: &[Slot]) -> Vec<&'a str> {
+        slots.iter().map(|&slot| self.id(slot)).collect()
+    }
+
+    fn read_relations(&self) -> Read<'_> {
+        let mut read = Read::default();
+        // Two relation types can read alike (`describes` and `depends_on`): the first is the one.
+        let mut stated: HashSet<(Slot, Slot)> = HashSet::new();
+        for relation in self.drawn_relations() {
+            let kind = match relation.relation_type {
+                RelationType::Contains => continue,
+                RelationType::RelatedTo => StatedKind::Relates,
+                RelationType::IsA => StatedKind::Broader,
+                RelationType::DependsOn | RelationType::Describes => StatedKind::Depends,
+            };
+            if kind != StatedKind::Depends || stated.insert((relation.from, relation.to)) {
+                read.relations.push(StatedRelation {
+                    from: self.id(relation.from),
+                    to: self.id(relation.to),
+                    kind,
+                });
+            }
+            let (from, to) = (
+                self.capability_of(relation.from),
+                self.capability_of(relation.to),
+            );
+            match relation.relation_type {
+                RelationType::DependsOn => self.read_dependency(&mut read, &relation, from, to),
+                RelationType::RelatedTo => {
+                    if let (Some(from), Some(to)) = (from, to)
+                        && from != to
+                    {
+                        read.related.insert((from.min(to), from.max(to)));
+                    }
+                }
+                _ => {}
+            }
+        }
+        read
+    }
+
+    fn read_dependency<'a>(
+        &'a self,
+        read: &mut Read<'a>,
+        relation: &crate::graph::HeldRelation,
+        from: Option<Slot>,
+        to: Option<Slot>,
+    ) {
+        let (Some(from_domain), Some(to_domain)) =
+            (self.domain_of(relation.from), self.domain_of(relation.to))
+        else {
+            return;
+        };
+        if let (Some(from), Some(to)) = (from, to)
+            && from != to
+        {
+            read.dependencies.push(CapabilityDependency {
+                from: self.id(from),
+                to: self.id(to),
+            });
+            let mut line = |domain, one: Slot, other: Slot| {
+                read.own_lines
+                    .insert((domain, one.min(other), one.max(other)));
+            };
+            if from_domain == to_domain {
+                line(from_domain, from, to);
+            } else {
+                line(from_domain, from, to_domain);
+                line(to_domain, from_domain, to);
+            }
+        }
+        if from_domain == to_domain {
+            return;
+        }
+        if let Some(from) = from {
+            read.across.entry(from).or_default().0 += 1;
+        }
+        if let Some(to) = to {
+            read.across.entry(to).or_default().1 += 1;
+        }
+    }
+
+    /// The map of the folder as it is now. O(N + E + R log R) for R pairs `related_to` joins.
+    pub fn model(&self) -> MapModel<'_> {
+        let read = self.read_relations();
+        let mut dependents: HashMap<Slot, usize> = HashMap::with_capacity(self.domains().len());
+        for flow in self.flows() {
+            if flow.ab > 0 {
+                *dependents.entry(flow.b).or_default() += 1;
+            }
+            if flow.ba > 0 {
+                *dependents.entry(flow.a).or_default() += 1;
+            }
+        }
+        let mut own_links: HashMap<Slot, usize> = HashMap::with_capacity(self.domains().len());
+        for &(domain, _, _) in &read.own_lines {
+            *own_links.entry(domain).or_default() += 1;
+        }
+        let mut capabilities = Vec::new();
+        let mut domains = Vec::with_capacity(self.domains().len());
+        for &slot in self.domains() {
+            let held = self.concept(slot);
+            let mut element_count = held.elements.len();
+            for &capability in &held.capabilities {
+                let inside = self.concept(capability);
+                let (needs_across, used_across) =
+                    read.across.get(&capability).copied().unwrap_or_default();
+                element_count += inside.elements.len();
+                capabilities.push(MapCapability {
+                    id: &inside.id,
+                    name: &inside.name,
+                    domain: &held.id,
+                    elements: self.ids(&inside.elements),
+                    needs_across,
+                    used_across,
+                });
+            }
+            domains.push(MapDomain {
+                id: &held.id,
+                name: &held.name,
+                capabilities: self.ids(&held.capabilities),
+                elements: self.ids(&held.elements),
+                element_count,
+                dependents: dependents.get(&slot).copied().unwrap_or(0),
+                own_links: own_links.get(&slot).copied().unwrap_or(0),
+            });
+        }
+        let mut related: Vec<CapabilityPair<'_>> = read
+            .related
+            .into_iter()
+            .map(|(one, other)| {
+                let (one, other) = (self.id(one), self.id(other));
+                if utf16::compare(one, other).is_lt() {
+                    CapabilityPair { a: one, b: other }
+                } else {
+                    CapabilityPair { a: other, b: one }
+                }
+            })
+            .collect();
+        related.sort_by(|one, other| {
+            utf16::compare(one.a, other.a).then_with(|| utf16::compare(one.b, other.b))
+        });
+        MapModel {
+            project: self.project().map(|slot| {
+                let project = self.concept(slot);
+                MapProject {
+                    id: &project.id,
+                    name: &project.name,
+                }
+            }),
+            domains,
+            capabilities,
+            flows: self
+                .flows()
+                .iter()
+                .map(|flow| DomainFlow {
+                    a: self.id(flow.a),
+                    b: self.id(flow.b),
+                    ab: flow.ab,
+                    ba: flow.ba,
+                })
+                .collect(),
+            dependencies: read.dependencies,
+            related,
+            loose: self.ids(self.loose()),
+            relations: read.relations,
+            order: self.ids(self.domain_order()),
+        }
+    }
+}
+
+impl<'a> MapModel<'a> {
+    /// The domains `domain` needs and the ones that need it. O(flows).
+    pub fn partners(&self, domain: &str) -> DomainPartners<'a> {
+        let mut partners = DomainPartners::default();
+        for flow in &self.flows {
+            let (partner, out, back) = if flow.a == domain {
+                (flow.b, flow.ab, flow.ba)
+            } else if flow.b == domain {
+                (flow.a, flow.ba, flow.ab)
+            } else {
+                continue;
+            };
+            let one_way = |links| DomainPartner {
+                domain: partner,
+                links,
+            };
+            partners.needs.extend((out > 0).then(|| one_way(out)));
+            partners.used_by.extend((back > 0).then(|| one_way(back)));
+        }
+        partners
+    }
+}

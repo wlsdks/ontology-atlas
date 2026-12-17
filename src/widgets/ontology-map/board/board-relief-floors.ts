@@ -1,10 +1,11 @@
-import type { HexTile } from "../model/board/hex-board";
+import type { HexTile } from "../model/board/hex-board-shapes";
 import { hexFonts, type HexDrawState } from "../render/hex-board";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
 import { face, FRONT_SIDES, prismPolygons, wall, type PaintedFace } from "./board-geometry";
 import type { TileRects } from "./board-plates";
 import type { BoardScene } from "./board-scene";
-import { hatch, tileMaterial } from "./board-tones";
+import { trustOf } from "../model/board/trust-board";
+import { hatch, tileMaterial, trustRim } from "./board-tones";
 
 interface FloorsFrame {
   pivot: number;
@@ -64,39 +65,37 @@ function buildRow(tiles: readonly HexTile[], state: HexDrawState, T: HexBoardTok
     return l.path as unknown as CanvasRenderingContext2D;
   };
   for (const t of tiles) {
-    const ev = t.kind === "capability" ? (state.evidence.get(t.id) ?? "unknown") : "current";
+    const trust = trustOf(state.trust, t);
     const isSel = t.id === state.selectedId;
     const isHov = t.id === state.hoverId || t.id === state.focusId;
     const alpha = f.alphaOf(t);
-    const m = tileMaterial(T, t.kind, t.bucket, ev, isSel, isHov, light);
+    const m = tileMaterial(T, t.kind, trust, isSel, isHov, light);
     const h = f.lift(t);
     const x = t.x * R;
     const yb = t.y * R * c;
     const yt = yb - h;
     if (isSel && t.kind === "capability") face(at(0, "glow", alpha * 0.55, T.indigo), x, yt, RI + 4, c);
     if (h > 0.3) for (const k of FRONT_SIDES) wall(at(1, "fill", alpha, m.walls[k]!), x, yt, yb, RI, c, k);
-    const unknown = state.evidenceMeasured && t.kind === "capability" && ev === "unknown";
-    face(at(2, "fill", alpha, m.topCss, 0, false, unknown && !isSel), x, yt, RI, c);
-    const [color, width, dash] =
+    face(at(2, "fill", alpha, m.topCss, 0, false, trust === "unchecked" && !isSel), x, yt, RI, c);
+    const resting = trustRim(T, trust, state.checkFirst.has(t.id), f.rimLit);
+    const [color, width, dash, rimAlpha] =
       t.kind === "domain"
         ? state.focusRegion === t.id
-          ? [T.rimSelected, 2, false]
-          : [T.rimDomain, 1.5, false]
+          ? [T.rimSelected, 2, false, 1]
+          : [T.rimDomain, 1.5, false, 1]
         : t.kind === "project"
-          ? [T.hub, 1.4, false]
+          ? [T.hub, 1.4, false, 1]
           : isSel
-            ? [T.rimSelected, 2, false]
+            ? [T.rimSelected, 2, false, 1]
             : isHov
-              ? [T.indigoBright, 2, false]
-              : ev === "stale"
-                ? [f.staleRim, 1.6 + 0.4 * light, false]
-                : unknown
-                  ? [T.rimUnknown, 1, true]
-                  : [f.rimLit, 1, false];
-    face(at(3, "stroke", alpha, color, width, dash), x, yt, RI, c);
+              ? [T.indigoBright, 2, false, 1]
+              : trust === "changed"
+                ? [f.staleRim, resting.width + 0.4 * light, false, resting.alpha]
+                : [resting.color, resting.width, resting.dashed, resting.alpha];
+    face(at(3, "stroke", alpha * rimAlpha, color, width, dash), x, yt, RI, c);
     if (R >= 20 && t.kind === "domain") face(at(4, "stroke", alpha * 0.35, T.rimDomain, 1), x, yt, RI - 5, c);
     if (R >= 20 && t.kind === "project") face(at(4, "stroke", alpha, T.hubHairline, 1), x, yt, RI - 6, c);
-    if ((isSel || isHov) && ev === "stale") face(at(4, "stroke", alpha * 0.9, T.stale, 1.2), x, yt, RI - 4, c);
+    if ((isSel || isHov) && trust === "changed") face(at(4, "stroke", alpha * 0.9, T.stale, 1.2), x, yt, RI - 4, c);
     if (f.usedBy.has(t.id)) face(at(4, "stroke", 0.8 * state.dimT, T.usedBy, 1.4), x, yt, RI - 3.5, c);
   }
   return phases.flatMap((p) => [...p.values()]);
@@ -137,7 +136,7 @@ export function drawReliefFloors(
   const { c, RI, FAPO } = f;
   const { R, ox, oy, width, height } = state;
   const dy = f.pivot * (1 - c) + oy * c;
-  const key = [R, c, state.dimT, state.staleOnly, f.light, f.rimLit, state.evidenceMeasured, identity(state.evidence), identity(state.lit)].join("|");
+  const key = [R, c, state.dimT, state.staleOnly, f.light, f.rimLit, identity(state.trust), identity(state.checkFirst), identity(state.lit)].join("|");
   const marked = (t: HexTile) =>
     t.id === state.selectedId || t.id === state.hoverId || t.id === state.focusId || t.id === state.focusRegion || f.usedBy.has(t.id);
   let rc = cache.get(scene);

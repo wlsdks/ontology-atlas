@@ -27,14 +27,15 @@ const RUST_LINT_INPUTS = [
   /^src-tauri\/crates\/[^/]+\/(?:Cargo\.toml|tests\/.+\.rs)$/,
 ];
 
-const RUST_TEST = 'cargo test --manifest-path src-tauri/Cargo.toml';
+/** cargo-nextest on `src-tauri/Cargo.toml` (`scripts/ci/rust-test.mjs`), as CI runs the tests. */
+const RUST_TEST = 'pnpm rust:test';
 const APP_PACKAGE = 'ontology-atlas';
 const CRATE_FILE = /^src-tauri\/crates\/([^/]+)\/(?!.*\.md$)(?!clippy\.toml$).+$/;
 const APP_FILE = /^src-tauri\/(?:src\/.+\.rs|build\.rs)$/;
 const PACKAGE_NAME = /^\[package\]\s*$[\s\S]*?^\s*name\s*=\s*"([^"]+)"/m;
 
 /**
- * The `cargo test` row for the workspace packages a change reaches: each file under
+ * The Rust test row for the workspace packages a change reaches: each file under
  * `src-tauri/crates/<folder>/` (prose and the lint file aside) selects the package its manifest
  * names, a Rust file of the app selects the app, whose build needs the MCP sidecar first, and any
  * other file selects the packages `readersOf` gives for it (`rust-named-paths.mjs`: the packages
@@ -76,7 +77,7 @@ export function rustCrateTestRow(
 
 /** Whether `command` is a row of `rustCrateTestRow`, which needs a native toolchain. */
 export function isRustCrateTestCommand(command) {
-  return new RegExp(`^(?:pnpm mcp:build-binary && )?${RUST_TEST.replaceAll('.', '\\.')}(?: -p [a-z0-9_-]+)+$`).test(command);
+  return new RegExp(`^(?:pnpm mcp:build-binary && )?${RUST_TEST}(?: -p [a-z0-9_-]+)+$`).test(command);
 }
 
 export const rules = [
@@ -141,7 +142,7 @@ export const rules = [
       /^src\/widgets\/app-settings-menu\/ui\/AppSettingsMenu(?:\.test)?\.tsx$/,
     ],
   },
-  // `cargo test` needs the gitignored MCP sidecar binary; `test:desktop:bridge` builds it first.
+  // The app's test build needs the gitignored MCP sidecar binary; `test:desktop:bridge` builds it first.
   {
     order: 370,
     command: 'pnpm test:desktop:bridge',

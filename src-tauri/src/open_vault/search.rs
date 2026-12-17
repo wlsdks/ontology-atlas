@@ -19,6 +19,15 @@ use super::protocol::{OpenVaultError, RequestKind, RequestStamp};
 use super::requests::Cancellation;
 use super::snapshot::{KindByName, PreparedSnapshot};
 
+pub(crate) mod desk;
+pub(crate) mod documents;
+
+#[cfg(test)]
+pub(crate) use documents::{
+    DOCUMENT_BODIES_MAX, DocumentBodiesRequest, DocumentMark, DocumentSnippet, RankDocumentsReply,
+    RankDocumentsRequest, RankedDocumentRow,
+};
+
 /// The most rows one search reply carries, whatever the request asks.
 pub(crate) const SEARCH_LIMIT_MAX: u32 = 200;
 /// The longest query or title a name filter or near-title request may carry, in UTF-8 bytes.

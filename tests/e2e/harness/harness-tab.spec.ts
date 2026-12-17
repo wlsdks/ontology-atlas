@@ -54,8 +54,9 @@ test.describe("harness tab", () => {
       await expect(detail).toContainText("PreToolUse");
       const hit = detail.locator("[data-harness-config-hit]");
       await expect(hit).toContainText(".claude/hooks/block-npm-publish.sh");
-      // The calling line as numbered on disk: line 23 of the indented settings file.
-      await expect(hit).toHaveAttribute("data-harness-config-line", "23");
+      // The app hands over the settings file's hooks in one line, so its lines are unnumbered.
+      await expect(detail.getByTestId("harness-config-preview")).toHaveAttribute("data-harness-config-reformatted", "true");
+      await expect(hit).not.toHaveAttribute("data-harness-config-line");
       await expect(tab(page, "guardrails").locator("[data-tab-warning]")).toBeVisible();
     });
 

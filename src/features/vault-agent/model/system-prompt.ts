@@ -4,7 +4,7 @@
  * byte-equal by tests/contract/mcp/ontology-meta-model.contract.test.ts and vault-schema.contract.test.ts.
  */
 
-import { NEXT_STEP_MAX_CHARS } from './next-step';
+import { NEXT_STEP_MAX_CHARS } from '@/shared/lib/llm-connection/agent-turn-protocol';
 
 const AGENT_INSTRUCTIONS_FILE = '.ontology-atlas/agent-instructions.md';
 

@@ -1,6 +1,5 @@
-import type { MapAnalysis, MapAnalysisRecordState } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
+import type { MapAnalysis, MapAnalysisRecordState, MappedShare } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import { calendarDaysBetween } from '@/shared/lib/locale-text/calendar-days';
-import { mappingShare, type MappingShareFigures } from '@/shared/lib/vault-document/mapping-share';
 
 /**
  * What the map's analysis chip and its panel say, from the project note's line, the analysis
@@ -44,7 +43,7 @@ export interface MapAnalysisRow {
 
 export interface MapAnalysisChipModel {
   pill: MapAnalysisPill;
-  share: { mapped: number; total: number; percent: number } | null;
+  share: MappedShare | null;
   /** The latest analysis that counted the share. */
   counted: { number: number; when: MapAnalysisWhen } | null;
   rows: MapAnalysisRow[];
@@ -59,8 +58,8 @@ export interface MapAnalysisChipModel {
 export interface MapAnalysisChipInput {
   /** The open folder holds a project concept (never the sample map). */
   hasProject: boolean;
-  /** The widest `Not mapped yet` line of the folder's project notes. */
-  noteFigures: MappingShareFigures | null;
+  /** The share the widest `Not mapped yet` line of the folder's project notes states. */
+  noteShare: MappedShare | null;
   record: MapAnalysisRecordState;
   /** A press of Map the rest of the code is sending requests for this folder. */
   pressRunning: boolean;
@@ -81,16 +80,12 @@ export function analysisWhen(atMs: number, nowMs: number): MapAnalysisWhen {
   return { kind: 'days', days };
 }
 
-function figuresOf(analysis: MapAnalysis): MappingShareFigures | null {
-  return analysis.abilities ? { abilitiesTotal: analysis.abilities.total, abilitiesUncovered: analysis.abilities.offMap } : null;
-}
-
 /** Newest first, each with the share the analysis before it left. O(analyses). */
 function rowsOf(analyses: readonly MapAnalysis[]): MapAnalysisRow[] {
   const rows: MapAnalysisRow[] = [];
   let before: number | null = null;
   for (const analysis of analyses) {
-    const after = mappingShare(figuresOf(analysis))?.percent ?? null;
+    const after = analysis.share?.percent ?? null;
     rows.push({
       id: analysis.id,
       number: analysis.number,
@@ -121,8 +116,8 @@ export function mapAnalysisChipModel(input: MapAnalysisChipInput): MapAnalysisCh
   const latest = analyses.at(-1) ?? null;
   const latestCounted = [...analyses].reverse().find((analysis) => analysis.abilities !== null) ?? null;
   // The note's line wins: it travels with the folder, and a hand edit or merge is newer than the record.
-  const noteShare = mappingShare(input.noteFigures);
-  const share = noteShare ?? (input.noteFigures === null && latestCounted ? mappingShare(figuresOf(latestCounted)) : null);
+  const { noteShare } = input;
+  const share = noteShare ?? latestCounted?.share ?? null;
   if (share === null && latest === null) return starting;
 
   const latestAtMs = latest ? Date.parse(latest.at) : null;

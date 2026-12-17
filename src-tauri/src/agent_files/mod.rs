@@ -1,0 +1,84 @@
+//! The Harness tab's one pass over a project's connected repository (`agent-file-scan`), each
+//! question answered through `harness_source`'s checked reads.
+
+use std::path::{Path, PathBuf};
+
+use agent_file_scan::{
+    AgentFileScan, AgentFileSource, EntryKind, FolderEntry, Refusal, ScanProgress, SourceText,
+    scan_agent_files as scan,
+};
+use tauri::ipc::Channel;
+
+use crate::harness_source::{authorized_source_root, list_directory, path_exists, read_text};
+
+// Windows refuses every harness read (`harness-unsupported-platform`), so the scan is tested on Unix.
+#[cfg(test)]
+#[cfg(unix)]
+mod tests;
+
+/// The repository a binding names, resolved once for the scan.
+struct Repository {
+    root: PathBuf,
+}
+
+impl AgentFileSource for Repository {
+    fn list(&self, path: &str) -> Result<Vec<FolderEntry>, Refusal> {
+        let entries = list_directory(&self.root, path).map_err(Refusal)?;
+        Ok(entries
+            .into_iter()
+            .map(|entry| FolderEntry {
+                name: entry.name,
+                kind: if entry.kind == "directory" {
+                    EntryKind::Directory
+                } else {
+                    EntryKind::File
+                },
+            })
+            .collect())
+    }
+
+    fn read(&self, path: &str) -> Result<SourceText, Refusal> {
+        let file = read_text(&self.root, path).map_err(Refusal)?;
+        Ok(SourceText {
+            text: file.text,
+            bytes: file.bytes,
+        })
+    }
+
+    fn exists(&self, path: &str) -> bool {
+        path_exists(&self.root, path).unwrap_or(false)
+    }
+}
+
+/// An ontology folder inside the checkout is not one of the repository's own top-level folders.
+fn folder_of_vault(root: &Path, vault_path: &str) -> Option<String> {
+    let vault = crate::canonical_root(vault_path).ok()?;
+    let below = vault.strip_prefix(root).ok()?;
+    crate::harness_source::relative_text(below).filter(|folder| !folder.is_empty())
+}
+
+/// Scans the repository bound to `project_slug` in the vault at `vault_path`. The page sends no
+/// source path. O(the agent files read, and their bytes).
+fn scan_bound(
+    vault_path: &str,
+    project_slug: &str,
+    report: impl FnMut(ScanProgress),
+) -> Result<AgentFileScan, String> {
+    let root = authorized_source_root(vault_path, project_slug)?;
+    let excluded = folder_of_vault(&root, vault_path);
+    let repository = Repository { root };
+    scan(&repository, excluded.as_deref(), report).map_err(|refusal| refusal.0)
+}
+
+/// [`scan_bound`], each step sent to `progress` as it finishes.
+#[tauri::command(async)]
+pub(crate) fn scan_agent_files(
+    vault_path: String,
+    project_slug: String,
+    progress: Channel<ScanProgress>,
+) -> Result<AgentFileScan, String> {
+    scan_bound(&vault_path, &project_slug, |step| {
+        // A page that has gone has no use for the steps.
+        let _ = progress.send(step);
+    })
+}

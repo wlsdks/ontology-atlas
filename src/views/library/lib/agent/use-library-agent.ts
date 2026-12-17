@@ -9,7 +9,7 @@ import {
 } from "@/shared/lib/llm-connection/local-endpoint";
 import { useVaultAgentRuntime } from "@/widgets/acp-chat-panel";
 
-import type { LibrarySourceRow, WikiRetrievalPage } from "@/entities/docs-vault";
+import type { LibrarySourceRow } from "@/entities/docs-vault";
 
 import { isLoopbackAuthority } from "@/shared/lib/llm-connection/loopback";
 import { resolveCompileBrain, useCompileBrainChoice } from "../compile/compile-brain";
@@ -45,7 +45,6 @@ export function useLibraryAgent(
     createFile: (path: string) => string;
     modifyFile: (path: string) => string;
   } = DEFAULT_COMPILE_LABELS,
-  wikiPages?: ReadonlyMap<string, WikiRetrievalPage>,
 ) {
   // Runtime, vault MCP server and connectors are read the one way every dock reads them.
   const vaultAgent = useVaultAgentRuntime(vaultRoot);
@@ -136,7 +135,6 @@ export function useLibraryAgent(
     endpoint: localEndpoint,
     sources,
     labels: compileLabels,
-    wikiPages,
   });
 
   const start = useCallback(

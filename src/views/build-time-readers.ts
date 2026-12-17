@@ -5,4 +5,4 @@
  * and stops on the first one (`build-time-readers.contract.test.ts` keeps `src/` from importing it).
  */
 export { readGatewayDocument, readVaultDoc } from './gateway-doc/lib/read-vault-doc';
-export { readSampleCensus } from './sample-map/lib/read-sample-census';
+export { readSampleCensus } from './sample-map/lib/graph/sample-graph-file';

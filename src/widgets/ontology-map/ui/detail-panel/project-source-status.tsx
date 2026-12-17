@@ -1,7 +1,7 @@
 import { AlertCircle, CheckCircle2, CircleDashed, CircleHelp } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { controlClass } from "@/shared/ui";
-import type { ProjectSourceStatus } from "@/shared/lib/project-source/project-source-receipt";
+import type { ProjectSourceStatus } from "@/shared/lib/project-source/project-source-protocol";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 
 /**

@@ -31,29 +31,44 @@ pub(crate) struct RequestStamp {
 
 /// The requests a newer one of the same kind cancels. A request of one kind never cancels
 /// another kind, so typing never restarts the layout, and the INDEX filter and the documents tree
-/// filter, which can be on screen together, never cancel each other. Layouts carry their own input
-/// and are numbered per window; the others per open.
+/// filter, which can be on screen together, never cancel each other. Each view of the map is a
+/// kind, so one view's layout never stops another's. Layouts carry their own input and are
+/// numbered per window; the others per open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum RequestKind {
     Layout,
+    HexLayout,
     Search,
     IndexFilter,
     DocumentsFilter,
     SimilarTitle,
     Projects,
+    /// The documents palette ranked by names, summary, slug and tags.
+    Documents,
+    /// The documents palette ranked with the text of the documents the folder's index found.
+    DocumentBodies,
+    /// The question desk reading the pages and sources it searches, beside search by meaning.
+    DeskRead,
+    /// The question desk's list for a question.
+    Desk,
 }
 
 impl RequestKind {
     #[cfg(test)]
-    pub(crate) const ALL: [RequestKind; 6] = [
+    pub(crate) const ALL: [RequestKind; 11] = [
         RequestKind::Layout,
+        RequestKind::HexLayout,
         RequestKind::Search,
         RequestKind::IndexFilter,
         RequestKind::DocumentsFilter,
         RequestKind::SimilarTitle,
         RequestKind::Projects,
+        RequestKind::Documents,
+        RequestKind::DocumentBodies,
+        RequestKind::DeskRead,
+        RequestKind::Desk,
     ];
 }
 
@@ -80,11 +95,13 @@ pub(crate) enum OpenVaultError {
     /// A query or title is over its size limit.
     SearchMalformed,
     ReadFailed,
+    /// The folder is not one the person gave Atlas.
+    VaultRootNotGranted,
 }
 
 impl OpenVaultError {
     #[cfg(test)]
-    pub(crate) const ALL: [OpenVaultError; 9] = [
+    pub(crate) const ALL: [OpenVaultError; 10] = [
         OpenVaultError::SnapshotMalformed,
         OpenVaultError::StaleOpen,
         OpenVaultError::StaleRevision,
@@ -94,6 +111,7 @@ impl OpenVaultError {
         OpenVaultError::SearchFailed,
         OpenVaultError::SearchMalformed,
         OpenVaultError::ReadFailed,
+        OpenVaultError::VaultRootNotGranted,
     ];
 
     pub(crate) fn code(self) -> &'static str {
@@ -107,6 +125,7 @@ impl OpenVaultError {
             OpenVaultError::SearchFailed => "search-failed",
             OpenVaultError::SearchMalformed => "search-malformed",
             OpenVaultError::ReadFailed => "read-failed",
+            OpenVaultError::VaultRootNotGranted => "vault-root-not-granted",
         }
     }
 }

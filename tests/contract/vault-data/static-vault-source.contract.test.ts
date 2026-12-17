@@ -29,10 +29,7 @@ const FORBIDDEN_BINDINGS = [
  * `resolveStaticVaultSource` carries all five files and runs only at build time.
  */
 const STATIC_IMPORTERS: Record<string, Set<string>> = {
-  resolveStaticVaultSource: new Set([
-    path.join('src', 'views', 'gateway-doc', 'lib', 'read-vault-doc.ts'),
-    path.join('src', 'views', 'sample-map', 'lib', 'read-sample-census.ts'),
-  ]),
+  resolveStaticVaultSource: new Set([path.join('src', 'views', 'gateway-doc', 'lib', 'read-vault-doc.ts')]),
 };
 
 /** Captures an `import ... from '...'` whole, even spanning several lines. */
@@ -50,7 +47,8 @@ function collectSourceFiles(dir: string, acc: string[] = []): string[] {
       continue;
     }
     if (!/\.tsx?$/.test(entry.name)) continue;
-    if (/\.(test|spec)\.tsx?$/.test(entry.name)) continue;
+    // Tests and their shared fixtures are not shipped, so they may read the bundled vault.
+    if (/\.(test|spec|fixture)\.tsx?$/.test(entry.name)) continue;
     acc.push(full);
   }
   return acc;

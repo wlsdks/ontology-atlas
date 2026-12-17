@@ -2,7 +2,7 @@
 //! in `src/widgets/harness-setup/model/harness-setup.ts` applies: `CLAUDE.md`, every
 //! `.claude/rules/**/*.md` with no `paths:`, and root `AGENTS.md` when `CLAUDE.md` imports it;
 //! `None` when none of them is read. Claude Code loads those rules with or without a `CLAUDE.md`. Files are listed and read as the Harness scan reads them
-//! (`repo-scan.ts` over `harness_source`). `fixtures/instruction-bytes.json` is run by this
+//! (`agent-file-scan` over `harness_source`). `fixtures/instruction-bytes.json` is run by this
 //! module's tests from disk and by `instruction-bytes.fixture.test.ts` through the scan.
 
 use super::super::contract::{ConfigFs, EntryKind};
@@ -11,9 +11,9 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 const RULES_FOLDER: &str = ".claude/rules";
-/// `SCAN_MAX_DEPTH` of `repo-scan.ts`: files four folders below the rules folder are read.
+/// `MAX_DEPTH` of `agent-file-scan`'s scan: files four folders below the rules folder are read.
 const RULES_DEPTH: usize = 4;
-/// `SKIPPED_DIRS` of `repo-scan.ts`.
+/// `SKIPPED_FOLDERS` of `agent-file-scan`'s scan.
 const SKIPPED_DIRS: [&str; 9] = [
     "node_modules",
     ".git",

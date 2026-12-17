@@ -1,4 +1,36 @@
+import type {
+  ProjectSourceBindings,
+  ProjectSourceMeasurement,
+  ProjectSourceReading,
+  ProjectSourceScope,
+  ProposedProjectSource,
+} from '@/shared/lib/project-source/project-source-protocol';
 import { getTauriInvoke } from './tauri-vault-runtime';
+
+/** One project of the open folder, asked of Rust. */
+export interface ProjectSourceQuestion {
+  vaultPath: string;
+  projectSlug: string;
+  scope: ProjectSourceScope;
+}
+
+async function ask<T>(command: string, args: Record<string, unknown>): Promise<T | null> {
+  const invoke = getTauriInvoke();
+  return invoke ? invoke<T | null>(command, args) : null;
+}
+
+export const readTauriProjectSourceBindings = (vaultPath: string) =>
+  ask<ProjectSourceBindings>('read_project_source_bindings', { vaultPath });
+
+export const readTauriProjectSource = (question: ProjectSourceQuestion) =>
+  ask<ProjectSourceReading>('read_project_source', { ...question });
+
+export const proposeTauriProjectSource = (question: ProjectSourceQuestion) =>
+  ask<ProposedProjectSource>('propose_project_source', { ...question });
+
+/** Measures `rootPath`, or the folder the project is already bound to, and stores the receipt. */
+export const measureTauriProjectSource = (question: ProjectSourceQuestion & { rootPath: string | null }) =>
+  ask<ProjectSourceMeasurement>('measure_project_source', { ...question });
 
 export interface ProjectSourceInspection {
   rootPath: string;

@@ -1,5 +1,6 @@
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import { askRustForFlatLayout, type FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex-layout-wire";
 import type { ExpandStructure } from "@/shared/lib/preferences/expand-preferences";
 import type { MapLayoutMark, MapLayoutMarkShape, MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { lastDialFrame } from "../dial/frame/frame";
@@ -15,7 +16,6 @@ import type { FlatGraphTokens } from "../flat-graph/flat-graph-shapes";
 import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import { measureCanvasInsets, measureEdgeFitObstacle } from "../interaction/free-area";
 import type { DomeNodeFrame, DomeRuntime } from "../model/dome-view/runtime";
-import type { HexPlacementRecord } from "../model/board/hex-board";
 import { HITTABLE_MIN_TIER_ALPHA } from "../model/visibility/tier-visibility";
 import { readHexBoardTokensOrNull } from "../tokens/read-hex-board-tokens";
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
@@ -292,17 +292,18 @@ export interface MapLayoutTargetInput {
 }
 
 /**
- * The marks of `view` as it will open on `host`. Hex answers at once; Flat waits for the map's own
- * layout and rejects with its code when that gives no settled picture. `signal` stops a wait.
+ * The marks of `view` as it will open on `host`, on the layout the view asks for itself. Rejects
+ * with the layout's code when that gives no settled picture. `signal` stops Flat's sliced build.
  */
-export function predictMapLayoutTarget(view: MapLayoutView, input: MapLayoutTargetInput, host: HTMLCanvasElement, signal: AbortSignal): MapLayoutTarget | Promise<MapLayoutTarget | null> | null {
+export function predictMapLayoutTarget(view: MapLayoutView, input: MapLayoutTargetInput, host: HTMLCanvasElement, signal: AbortSignal): Promise<MapLayoutTarget> | null {
   const tokens = readOntologyMapTokensOrNull();
   if (!tokens) return null;
   const { nodes, edges } = input;
   if (view === "hex") {
     const hexTokens = readHexBoardTokensOrNull();
-    const marks = hexTokens ? predictHexMarks({ nodes, edges, prior: input.hexPlacement, host, tokens: hexTokens, relief: input.hexRelief }) : null;
-    return marks && hexTokens ? { marks, ground: hexTokens.ground } : null;
+    if (!hexTokens) return null;
+    const marks = predictHexMarks({ nodes, edges, kept: input.hexPlacement, host, tokens: hexTokens, relief: input.hexRelief });
+    return marks ? marks.then((placed) => ({ marks: placed, ground: hexTokens.ground })) : null;
   }
   if (view !== "flat") return null;
   const marks = predictOntologyMapMarks({ ...input, host, tokens, signal });

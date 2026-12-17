@@ -1,4 +1,4 @@
-import type { ScreenContextSnapshot } from './agent-turn';
+import type { ScreenContextSnapshot } from './turn-view';
 
 /** What the screen shows, injected every turn; map state arrives as a prop to respect FSD direction. */
 

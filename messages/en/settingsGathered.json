@@ -8,17 +8,16 @@
     "viewOption": {
       "flat": "Flat",
       "hex": "Hex",
-      "3d": "3D",
       "neural": "Neural"
     },
-    "viewKeywords": "view mode layout flat hex 3d neural tree picker",
+    "viewKeywords": "view mode layout flat hex neural picker",
     "reliefLabel": "Hex relief",
     "reliefCaption": "In the Hex view, each tile rises by how many concepts declare a dependency on it.",
     "reliefKeywords": "relief height tilt tiles dependents hex 3d"
   },
   "workshop": {
     "openLabel": "Open Workshop",
-    "openCaption": "A code folder's rail has no Workshop. Open it here or with g w.",
+    "openCaption": "Open it here or with g w.",
     "openKeywords": "open workshop worktrees sessions rooms shortcut g w",
     "arrangeGroup": "Arrangement",
     "arrangeLabel": "Arrange by",

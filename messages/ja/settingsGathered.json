@@ -8,17 +8,16 @@
     "viewOption": {
       "flat": "フラット",
       "hex": "ヘックス",
-      "3d": "3D",
       "neural": "神経網"
     },
-    "viewKeywords": "表示 モード レイアウト フラット ヘックス 神経網　3D view",
+    "viewKeywords": "表示 モード レイアウト フラット ヘックス 神経網　view",
     "reliefLabel": "ヘックスの起伏",
     "reliefCaption": "ヘックス表示で、各タイルがそれに依存すると明記した概念の数だけ高くなります。",
     "reliefKeywords": "起伏 高さ 傾き タイル 依存 ヘックス　relief"
   },
   "workshop": {
     "openLabel": "作業室を開く",
-    "openCaption": "コードフォルダーのレールには作業室がありません。ここから、または「g w」で開きます。",
+    "openCaption": "ここから、または「g w」で開きます。",
     "openKeywords": "作業室 開く ワークツリー セッション 部屋 ショートカット　workshop g w",
     "arrangeGroup": "並べ方",
     "arrangeLabel": "並べ方",

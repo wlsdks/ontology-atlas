@@ -385,3 +385,5 @@ proved or removed by its own record's falsifier.
   became a requirement of every kept view, with a row per view and criteria 2 and 6.
 - 2026-11-25: after the removal's review, the Structure section records what the concept list
   already does and keeps one owed slice, the "also under" line in the list.
+- 2026-12-17: the 3D tree is retired (the owner, 2026-12-17: "the tree map is probably a
+  feature that can go"); its rows above record the plan as it stood.

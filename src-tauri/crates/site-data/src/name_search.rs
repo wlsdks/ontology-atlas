@@ -192,7 +192,7 @@ impl HeldSnapshots {
         })
     }
 
-    fn held_as(&self, snapshot: u32) -> Result<&PreparedSnapshot, &'static str> {
+    pub(crate) fn held_as(&self, snapshot: u32) -> Result<&PreparedSnapshot, &'static str> {
         self.held
             .iter()
             .find(|(number, _)| *number == snapshot)

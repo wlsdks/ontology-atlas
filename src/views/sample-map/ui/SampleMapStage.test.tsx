@@ -33,7 +33,7 @@ describe('SampleMapStage', () => {
 
   it("lays the map out from the sample's positions, never in the visitor's browser", () => {
     const layout = vi.fn();
-    mocks.sample = { status: 'ready', graph: { nodes: [], edges: [], census: {} as never, conceptById: new Map() }, layout };
+    mocks.sample = { status: 'ready', graph: { nodes: [], edges: [], conceptById: new Map() }, layout };
     renderStage();
 
     expect(screen.getByTestId('ontology-map')).toBeInTheDocument();

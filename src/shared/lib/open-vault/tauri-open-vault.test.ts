@@ -136,6 +136,8 @@ describe('sendOpenVaultSnapshot', () => {
       documentSlugs: [],
       documentPaths: [],
       documentNames: [],
+      documentSummaries: [],
+      documentTags: [],
       projects: [],
     };
 

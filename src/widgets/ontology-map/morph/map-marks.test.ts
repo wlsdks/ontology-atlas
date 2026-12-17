@@ -23,6 +23,9 @@ const mapTokens = {
 const layOut = vi.fn((bytes: Uint8Array): Promise<Uint8Array> => askLayoutProgram(bytes));
 
 vi.mock("../tokens/topology-read-tokens", () => ({ readOntologyMapTokensOrNull: () => mapTokens }));
+vi.mock("../tokens/read-hex-board-tokens", () => ({
+  readHexBoardTokensOrNull: () => ({ faceProject: ["#111"], hub: "#222", faceDomain: ["#333"], rimDomain: "#444", face: ["#555"], rim: "#666", ground: "#777" }),
+}));
 vi.mock("../dial/tokens", async (load) => ({ ...(await load<typeof import("../dial/tokens")>()), readDialTokens: () => dialTokens }));
 vi.mock("../flat-graph/tokens", async (load) => ({ ...(await load<typeof import("../flat-graph/tokens")>()), readFlatGraphTokens: () => graphTokens }));
 vi.mock("@/shared/lib/open-vault/tauri-open-vault", async (load) => ({
@@ -139,5 +142,29 @@ describe("predicted Flat marks under the domain graph", () => {
     const { failureCodeOf } = await import("@/shared/lib/failures/failure-code");
     const failure = await predicted().then(() => null, (error: unknown) => error);
     expect(failureCodeOf(failure), String(failure)).toBe(code);
+  });
+});
+
+describe("predicted marks of the hex board", () => {
+  const predictHex = async () => {
+    const { predictMapLayoutTarget } = await import("./map-marks");
+    return predictMapLayoutTarget("hex", { nodes, edges, hexPlacement: null, expandStructure: "disc", overviewFit: "spine", expandedParents: new Set() }, host, new AbortController().signal);
+  };
+
+  it("stand on the tiles of the layout the board then asks for itself, fitted to the room", async () => {
+    const target = (await predictHex())!;
+    const { readHexRoom, hexRestCamera } = await import("./hex-marks");
+    const { askHexBoard } = await import("../model/board/hex-board-answer");
+    const room = readHexRoom(host, 1200, 800);
+    const { layout } = await askHexBoard(nodes, edges, { aspect: room.width / room.height, kept: null });
+    expect(layOut, "the board shares the prediction's layout").toHaveBeenCalledTimes(1);
+    const cam = hexRestCamera(layout, room);
+    expect(target.ground).toBe("#777");
+    expect(target.marks.map((m) => [m.id, m.x, m.y])).toEqual(layout.tiles.map((t) => [t.id, cam.ox + t.x * cam.R, cam.oy + t.y * cam.R]));
+  });
+
+  it("reject with the layout's code when there is no board", async () => {
+    layOut.mockImplementation(() => Promise.reject("layout-failed"));
+    await expect(predictHex()).rejects.toBe("layout-failed");
   });
 });

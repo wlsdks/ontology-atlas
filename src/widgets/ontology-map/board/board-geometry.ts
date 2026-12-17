@@ -1,7 +1,3 @@
-import type { HexTile } from "../model/board/hex-board";
-import { hexFonts } from "../render/hex-board";
-import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
-
 export const COS = [0, 1, 2, 3, 4, 5].map((i) => Math.cos((i * Math.PI) / 3));
 export const SIN = [0, 1, 2, 3, 4, 5].map((i) => Math.sin((i * Math.PI) / 3));
 export const FRONT_SIDES = [0, 1, 2] as const;
@@ -120,38 +116,3 @@ export function startDot(ctx: CanvasRenderingContext2D, at: Point, r: number, co
   ctx.stroke();
 }
 
-export function pips(
-  ctx: CanvasRenderingContext2D,
-  t: HexTile,
-  x: number,
-  bottom: number,
-  R: number,
-  c: number,
-  alpha: number,
-  more: boolean,
-  isStale: (id: string) => boolean,
-  T: HexBoardTokens,
-) {
-  const n = t.elementCount;
-  const show = n > 8 ? 7 : n;
-  const pr = R >= 44 ? 2.7 : 2.2;
-  const sp = pr * 2.7;
-  const w = (show - 1) * sp + (n > 8 ? 14 : 0);
-  const py = bottom - (pr + (R >= 44 ? 9 : 5)) * c;
-  for (let k = 0; k < show; k += 1) {
-    const stale = isStale(t.elementIds[k]!);
-    ctx.fillStyle = stale ? T.stale : T.accent;
-    ctx.globalAlpha = alpha * (stale ? 1 : 0.85);
-    ctx.beginPath();
-    face(ctx, x - w / 2 + k * sp, py, pr, 1);
-    ctx.fill();
-  }
-  if (n > 8 && more) {
-    ctx.globalAlpha = alpha;
-    ctx.font = hexFonts().meta;
-    ctx.fillStyle = T.inkMeta;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
-    ctx.fillText(`+${n - show}`, x - w / 2 + show * sp - 2, py + 3.5);
-  }
-}

@@ -174,7 +174,7 @@
       "copyDocUrl": "현재 문서 URL 클립보드 복사",
       "tagFilter": "태그 칩 클릭 → 트리 필터",
       "modeToggle": "모드 토글: 해당 모드 문서만",
-      "goTo_changes": "변경으로",
+      "goTo_changes": "다시 확인으로",
       "goTo_workStatus": "작업실로",
       "goTo_unknowns": "모르는 것으로",
       "goTo_today": "오늘로",
@@ -219,8 +219,12 @@
     "view3dChoice": {
       "flat": "평면",
       "hex": "육각",
-      "3d": "3D",
       "coupling": "뉴런"
+    },
+    "view3dHint": {
+      "flat": "어떻게 만들어졌고 무엇이 무엇에 기대는지",
+      "hex": "어디가 아직 코드와 맞는지",
+      "coupling": "이걸 바꾸면 무엇이 흔들리는지"
     },
     "mapViewAriaLabel": "지도 보기",
     "view3dPickerHelp": "지도 보기를 고르세요. 현재: {view}.",

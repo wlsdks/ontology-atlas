@@ -5,7 +5,6 @@ import { MOTION } from "@/shared/motion/tokens";
 import {
   ZOOM_STEP_TAU_MS,
   easeZoomScale,
-  rubberband,
   springAngularFrequency,
   zoomStepProgress,
 } from "./motion-physics";
@@ -40,31 +39,5 @@ describe("zoom step easing", () => {
     expect(easeZoomScale(4, 1, 0.5)).toBeCloseTo(2, 12);
     expect(easeZoomScale(1.5, 3, 0)).toBe(1.5);
     expect(easeZoomScale(1.5, 3, 1)).toBeCloseTo(3, 12);
-  });
-});
-
-describe("rubberband", () => {
-  it("is 0 at the boundary (no overshoot, no resistance offset)", () => {
-    expect(rubberband(0, 800)).toBe(0);
-  });
-
-  it("follows less than 1:1 — resistance grows the further past the bound", () => {
-    const small = rubberband(50, 800);
-    const large = rubberband(400, 800);
-    expect(small).toBeGreaterThan(0);
-    expect(small).toBeLessThan(50);
-    expect(large).toBeLessThan(400);
-    expect(large).toBeGreaterThan(small);
-  });
-
-  it("is an odd function of overshoot (symmetric past either edge)", () => {
-    expect(rubberband(-120, 800)).toBeCloseTo(-rubberband(120, 800), 10);
-  });
-
-  it("matches the closed form (overshoot·dim·c)/(dim + c·|overshoot|)", () => {
-    const c = 0.55;
-    const dim = 800;
-    const o = 300;
-    expect(rubberband(o, dim, c)).toBeCloseTo((o * dim * c) / (dim + c * Math.abs(o)), 10);
   });
 });

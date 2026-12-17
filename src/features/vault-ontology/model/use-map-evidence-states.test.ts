@@ -348,8 +348,8 @@ describe("useMapEvidenceStates", () => {
     const { result } = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
     await waitFor(() => expect(result.current.availability).toBe("measured"));
     expect(result.current.states.get("capability:list")).toBe("current");
-    expect(result.current.stalePaths.get("capability:pay")).toEqual({ path: "src/pay.ts", gone: false, changedAt: CODE_TIME, documentChangedAt: DOC_TIME });
-    expect(result.current.stalePaths.get("capability:ship")).toEqual({ path: "src/ship.ts", gone: true, changedAt: null, documentChangedAt: DOC_TIME });
+    expect(result.current.stalePaths.get("capability:pay")).toEqual({ path: "src/pay.ts", gone: false, changedAt: CODE_TIME, documentChangedAt: DOC_TIME, commit: null });
+    expect(result.current.stalePaths.get("capability:ship")).toEqual({ path: "src/ship.ts", gone: true, changedAt: null, documentChangedAt: DOC_TIME, commit: null });
     expect(result.current.stalePaths.has("capability:list")).toBe(false);
   });
 
@@ -365,8 +365,24 @@ describe("useMapEvidenceStates", () => {
     ]);
     const { result } = renderHook(() => useMapEvidenceStates({ nodes: [node("pay")], enabled: true }));
     await waitFor(() => expect(result.current.availability).toBe("measured"));
-    expect(result.current.stalePaths.get("capability:pay")).toEqual({ path: "src/pay.ts", gone: false, changedAt: CODE_TIME, documentChangedAt: DOC_TIME });
+    expect(result.current.stalePaths.get("capability:pay")).toEqual({ path: "src/pay.ts", gone: false, changedAt: CODE_TIME, documentChangedAt: DOC_TIME, commit: null });
     expect(result.current.movedPaths.get("capability:pay")).toBe("src/pay.ts");
+  });
+
+  it("names the cited file that moved last, with the commit that moved it, as the concept's cause", async () => {
+    git.docs = [
+      { slug: "capabilities/pay", frontmatter: { kind: "capability", path: "src/pay.ts", elements: ["elements/ledger"] } },
+      { slug: "elements/ledger", frontmatter: { kind: "element", path: "src/ledger.ts" } },
+    ];
+    const LATER = "2026-12-01T00:00:00Z";
+    commit([
+      { path: "capabilities/pay.md", exists: true, isDir: false, lastChangedAt: DOC_TIME },
+      { path: "src/ledger.ts", exists: true, isDir: false, lastChangedAt: LATER, lastCommit: "b".repeat(40) },
+      { path: "src/pay.ts", exists: true, isDir: false, lastChangedAt: CODE_TIME, lastCommit: "a".repeat(40) },
+    ]);
+    const { result } = renderHook(() => useMapEvidenceStates({ nodes: [node("pay")], enabled: true }));
+    await waitFor(() => expect(result.current.availability).toBe("measured"));
+    expect(result.current.stalePaths.get("capability:pay")).toEqual({ path: "src/ledger.ts", gone: false, changedAt: LATER, documentChangedAt: DOC_TIME, commit: "b".repeat(40) });
   });
 
   it("builds the concepts once for repeated renders, and not at all without a folder or for a view that draws no evidence", async () => {

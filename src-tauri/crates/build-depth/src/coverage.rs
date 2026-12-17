@@ -4,6 +4,7 @@
 //! and the next files to map. A reader who wants the rest asks for the next page; a full list in
 //! every answer was about 7,000 tokens a call.
 
+use answer_format::number::percent;
 use confined_files::SourceFiles;
 use repository_survey::{AbilityRow, Survey};
 use serde::Serialize;
@@ -224,20 +225,9 @@ impl Coverage {
     }
 }
 
-/// The share of surveyed abilities on the map in whole percent, never 100 while any is
-/// uncovered; `None` without abilities.
+/// The share of surveyed abilities on the map in whole percent; `None` without abilities.
 fn mapped_percent(abilities: usize, uncovered: usize) -> Option<u8> {
-    if abilities == 0 {
-        return None;
-    }
-    let mapped = abilities - uncovered;
-    let percent = (200 * mapped + abilities) / (2 * abilities);
-    let percent = if uncovered > 0 {
-        percent.min(99)
-    } else {
-        percent
-    };
-    u8::try_from(percent).ok()
+    percent((abilities - uncovered) as u64, abilities as u64)
 }
 
 fn map_next(coverage: &AreaCoverage<'_>) -> Vec<MapNext> {

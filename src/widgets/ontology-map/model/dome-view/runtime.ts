@@ -1,5 +1,5 @@
 import { clampDomePitch, DOME_PITCH_DEFAULT, DOME_YAW_DEFAULT, type DomeDragSpring } from './camera/orbit';
-import type { DomeCircle, DomeCoord, DomeModel, DomeViewKind } from './dome-shapes';
+import type { DomeCoord, DomeModel, DomeViewKind } from './dome-shapes';
 import type { DomeTurnReach } from './camera/turn-follow';
 
 type CameraPose = { tx: number; ty: number; tscale: number };
@@ -76,7 +76,7 @@ export function beginDomeMorph(runtime: DomeRuntime, next: DomeModel, nowMs: num
   runtime.model = next;
   runtime.morph =
     durationMs > 0
-      ? { fromCoords: previous.coords, fromCircles: previous.circles, startMs: nowMs, durationMs }
+      ? { fromCoords: previous.coords, startMs: nowMs, durationMs }
       : null;
 }
 
@@ -145,34 +145,14 @@ interface DomeFlight {
   returnCamera: { tx: number; ty: number; tscale: number };
 }
 
-/** Normalised like `DomeNodeFrame`, or equal depths would draw at different brightness. */
-interface DomeRingSample {
-  wx: number;
-  wy: number;
-  u: number;
-}
-
-interface DomeRing {
-  kind: DomeViewKind;
-  /** Rings rise and fall with their tier across the 2D↔3D transition. */
-  a: number;
-  points: DomeRingSample[];
-  /**
-   * The screen-rightmost sample, stable under rotation and on the side the index panel never
-   * covers; null for cone bases, which carry no name.
-   */
-  label: DomeRingSample | null;
-}
-
 /**
- * Frames between one model and the next when the arrangement or world changes on screen:
- * each node draws at `lerp(from, to, ease(t))`, one without a previous coordinate takes its
- * target, and old bases fade out as new ones fade in. `DOME_POSE_MS` long, so a refit runs
- * on the same clock; reduced motion passes 0 and gets the cut.
+ * Frames between one model and the next when the world changes on screen: each node draws at
+ * `lerp(from, to, ease(t))`, and one without a previous coordinate takes its target.
+ * `DOME_POSE_MS` long, so a refit runs on the same clock; reduced motion passes 0 and gets the
+ * cut.
  */
 interface DomeMorph {
   fromCoords: ReadonlyMap<string, DomeCoord>;
-  fromCircles: readonly DomeCircle[];
   startMs: number;
   durationMs: number;
 }
@@ -186,8 +166,6 @@ export interface DomeRuntime {
   model: DomeModel;
   /** The idle gate counts a morph as motion. */
   morph: DomeMorph | null;
-  /** Updated in place by `updateDomeFrame`; entries and arrays are reused. */
-  rings: DomeRing[];
   /**
    * A pending fly-to: a slug flies to that node, null flies back; consumed by the next dome
    * frame. `nudge` is the one camera move a click may make: slide sideways just enough that
@@ -202,8 +180,6 @@ export interface DomeRuntime {
   nudgeReturn: { before: { tx: number; ty: number; tscale: number }; landed: { tx: number; ty: number; tscale: number } } | null;
   /** null when no fly-to has moved the view. */
   flight: DomeFlight | null;
-  /** Read by `projectDomePlanePoint`. */
-  kindTrig: Record<DomeViewKind, [number, number]>;
   /** The lit stage rises with its tier. */
   kindRamp: Record<DomeViewKind, number>;
   /** `u = (z − zMin) / zSpan`; zSpan 0 means no depth. */
@@ -293,11 +269,9 @@ export function createDomeRuntime(model: DomeModel): DomeRuntime {
     model,
     morph: null,
     frame: new Map(),
-    rings: [],
     flyRequest: null,
     nudgeReturn: null,
     flight: null,
-    kindTrig: { project: [1, 0], domain: [1, 0], capability: [1, 0], element: [1, 0] },
     kindRamp: { project: 0, domain: 0, capability: 0, element: 0 },
     zMin: 0,
     zSpan: 0,

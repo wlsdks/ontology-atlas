@@ -83,13 +83,6 @@ export const rules = [
   spec(5335, 'map/neural/map-neural-edge-picking.spec.ts', 'picking a Neural stroke changed', NEURAL),
   spec(5336, 'map/hex-board/map-hex-board.spec.ts', 'the hex board changed', HEX),
   spec(5337, 'map/hex-board/map-hex-frame-work.spec.ts', 'per-frame work on the hex board changed', HEX),
-  spec(5338, 'map/tree/map-tree.spec.ts', 'the tree view changed', [
-    under(`${MAP}/tree-view`),
-    under(`${MAP}/model/tree-view`),
-    under(`${MAP}/ui/tree-view`),
-    /^src\/widgets\/ontology-map\/ui\/OntologyTreeMap\.tsx$/,
-    /^app\/styles\/map-tree-tokens\.css$/,
-  ]),
   // Map chrome and panels
   spec(5340, 'map/chrome/map-trail.spec.ts', 'the map footprint trail changed', [
     /^src\/views\/home\/ui\/map-readouts\/TopologyTrailChip\.tsx$/,

@@ -9,7 +9,7 @@ export { createLandings, createPassPages, pageIdentity, settlePassPages, undoneR
 export { readOrMissing, scanPassFolders } from './model/pass-folder-scan';
 export type { PassPages } from './model/pass-pages';
 export { TICK_MS, afterPass, isLongOverdue, planTick, triggerFor } from './model/round-schedule';
-export { applyRecheckReply } from './model/recheck-apply';
+export { applyRecheckReply, markEvidenceChecked } from './model/recheck-apply';
 export type { TakenConcept } from './model/recheck-apply';
 export { buildRecheckBrief, recheckBriefHeader, recheckBriefSection } from './model/recheck-brief';
 export {

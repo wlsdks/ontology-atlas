@@ -376,7 +376,7 @@ When editing the server from the monorepo, run the focused checks for what
 changed before escalating:
 
 ```bash
-cargo test -p mcp-server --manifest-path src-tauri/Cargo.toml   # the program's own tests
+pnpm rust:test -p mcp-server       # the program's own tests (cargo-nextest)
 pnpm test:mcp:unit                 # the launcher, the stdio clients and the after-pull build hook
 pnpm mcp:verify-binary             # the built program boots and answers a read and a survey
 pnpm mcp:differential              # every corpus case against the recorded goldens

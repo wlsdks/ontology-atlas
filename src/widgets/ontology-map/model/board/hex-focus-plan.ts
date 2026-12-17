@@ -1,17 +1,7 @@
-import type { HexBoardLayout } from "./hex-board";
-import type { HexRouteJob } from "./hex-router";
-
-/** Domain-to-domain canals drawn at rest, at every band (spec §7). */
-const REST_CANALS = 14;
+import type { HexBoardLayout } from "./hex-board-shapes";
+import type { HexRouteJob } from "./routes/hex-routes";
 
 export type FocusJob = HexRouteJob<"need" | "use" | "need-inside">;
-export type CanalJob = HexRouteJob<"canal">;
-
-export interface CanalPlan {
-  jobs: CanalJob[];
-  /** `from>to` domain ids → the flow a laid route draws. */
-  flows: Map<string, { count: number; twoWay: boolean }>;
-}
 
 export interface FocusPlan {
   lit: Set<string> | null;
@@ -21,26 +11,10 @@ export interface FocusPlan {
 
 export const NO_FOCUS: FocusPlan = { lit: null, jobs: [], region: null };
 
-/** The resting canals as routing jobs: the busiest domain pairs, up to `REST_CANALS`. */
-export function planCanals(layout: HexBoardLayout | null): CanalPlan {
-  const plan: CanalPlan = { jobs: [], flows: new Map() };
-  if (!layout) return plan;
-  const regionById = new Map(layout.regions.map((r) => [r.domainId, r] as const));
-  for (const flow of layout.canals.slice(0, REST_CANALS)) {
-    const a = regionById.get(flow.fromDomain);
-    const b = regionById.get(flow.toDomain);
-    if (!a || !b) continue;
-    const bundle = `${a.domainId}>${b.domainId}`;
-    plan.jobs.push({ from: [a.domainId, ...a.capabilityIds], to: [b.domainId, ...b.capabilityIds], bundle, role: "canal" });
-    plan.flows.set(bundle, { count: flow.count, twoWay: flow.twoWay });
-  }
-  return plan;
-}
-
 /**
  * Who stays lit, and the focus routes, for the selection, or for the hover when nothing is
- * selected. Stale-only with no selection lights every stale capability and its domain, with no
- * routes. A project or element tile focuses nothing.
+ * selected. Changed-only with no selection lights every capability whose code changed and its
+ * domain, with no routes. A project or element tile focuses nothing.
  */
 export function computeFocusPlan(
   layout: HexBoardLayout | null,
