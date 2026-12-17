@@ -48,8 +48,8 @@ vi.mock('@/features/acp-session', async () => ({
 vi.mock('@/features/library', async () => ({
   appendWikiLog: vi.fn(async () => undefined),
   buildCompileBrief: () => 'compile brief',
-  judgePageWrite: (await import('@/features/library/lib/wiki/judge-page-write')).judgePageWrite,
-  wikiNodeIndexOfDocs: (await import('@/features/library/lib/wiki/judge-page-write')).wikiNodeIndexOfDocs,
+  judgePageWrite: (await import('@/tests/helpers/page-write-judge-through-rust')).judgePageWriteThroughRust(() => h.files),
+  wikiPagePathOf: (await import('@/features/library/lib/wiki/tauri-wiki-judgement')).wikiPagePathOf,
   writeWikiFile: vi.fn(async (_vault: unknown, path: string, text: string) => {
     h.files[path] = text;
   }),
@@ -98,6 +98,7 @@ const folder = (prefix: string): unknown => ({
 
 type Request = Record<string, unknown>;
 type Decision = string | { reject: string } | null;
+type AutoDecide = (request: Request) => Decision | Promise<Decision>;
 const relative = (request: Request) => String(request.filePath ?? '').replace('/vault/', '');
 const tool = (request: Request) => {
   const next = proposedPageText(request.rawInput as Record<string, unknown>, h.files[relative(request)] ?? null);
@@ -112,23 +113,23 @@ function scriptedSession(requests: Request[], decisions: Decision[], apply: (req
     stop: vi.fn(async () => {}),
     send: vi.fn(async () => {
       const options = h.options!;
-      const autoDecide = options.autoDecide as (request: Request) => Decision;
+      const autoDecide = options.autoDecide as AutoDecide;
       const settled = options.onToolSettled as (id: string, status: string) => void;
       const onTurnStarted = options.onTurnStarted as (turn: Record<string, unknown>) => ((completion: unknown) => void) | null;
       const start = { runtimeId: 'claude-acp', sessionId: 's-1', vaultRoot: '/vault', userEventId: 'u-1', text: 'brief', startedAt: new Date().toISOString() };
       const observer = onTurnStarted(start);
       const events: Record<string, unknown>[] = [];
       const late: Array<() => void> = [];
-      requests.forEach(({ status = 'completed', late: after = false, ...request }, index) => {
-        const decided = autoDecide({ ...request, toolCallId: `call-${index}` });
+      for (const [index, { status = 'completed', late: after = false, ...request }] of requests.entries()) {
+        const decided = await autoDecide({ ...request, toolCallId: `call-${index}` });
         decisions.push(decided);
         if (decided && typeof decided === 'object') events.push({ kind: 'notice', id: `n${index}`, text: 'auto-refused', detail: decided.reject });
-        if (typeof decided !== 'string') return;
+        if (typeof decided !== 'string') continue;
         events.push({ kind: 'notice', id: `n${index}`, text: 'auto-allowed', detail: decided });
         apply(request);
         if (after) late.push(() => settled(`call-${index}`, String(status)));
         else settled(`call-${index}`, String(status));
-      });
+      }
       person?.();
       events.push({ kind: 'agent', id: 'a1', text: 'done' });
       observer?.({ ...start, endedAt: new Date().toISOString(), outcome: 'completed', stopReason: 'end_turn', events });

@@ -98,8 +98,8 @@ vi.mock('@/features/library', async () => ({
   appendWikiLog: vi.fn(async () => undefined),
   completedAcpReadEvent: (await import('@/features/library/model/library-work-activity')).completedAcpReadEvent,
   buildCompileBrief: () => 'compile brief',
-  judgePageWrite: (await import('@/features/library/lib/wiki/judge-page-write')).judgePageWrite,
-  wikiNodeIndexOfDocs: (await import('@/features/library/lib/wiki/judge-page-write')).wikiNodeIndexOfDocs,
+  judgePageWrite: (await import('@/tests/helpers/page-write-judge-through-rust')).judgePageWriteThroughRust(() => h.files),
+  wikiPagePathOf: (await import('@/features/library/lib/wiki/tauri-wiki-judgement')).wikiPagePathOf,
   writeWikiFile: vi.fn(async (_vault: unknown, path: string, text: string) => {
     h.files[path] = text;
   }),
@@ -392,13 +392,13 @@ describe('the clock, the lock and the folder', () => {
       start: vi.fn(async () => {}),
       send: vi.fn(async () => {
         const options = h.options!;
-        const autoDecide = options.autoDecide as (request: Record<string, unknown>) => Decision;
+        const autoDecide = options.autoDecide as (request: Record<string, unknown>) => Decision | Promise<Decision>;
         const onTurnStarted = options.onTurnStarted as (turn: Record<string, unknown>) => ((completion: unknown) => void) | null;
         const start = { runtimeId: 'claude-acp', sessionId: 's-1', vaultRoot: '/vault', userEventId: 'u-1', text: 'brief', startedAt: new Date().toISOString() };
         const observer = onTurnStarted(start);
         const events: Record<string, unknown>[] = [];
         for (const request of requests) {
-          const decided = autoDecide(request);
+          const decided = await autoDecide(request);
           decisions.push(decided);
           if (decided && typeof decided === 'object') events.push({ kind: 'notice', id: `n${events.length}`, text: 'auto-refused', detail: decided.reject });
           else if (typeof decided === 'string') events.push({ kind: 'notice', id: `n${events.length}`, text: 'auto-allowed', detail: decided });

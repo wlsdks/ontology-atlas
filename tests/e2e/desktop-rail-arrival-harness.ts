@@ -189,7 +189,7 @@ export const NAME_SEARCHES: readonly string[] = NAME_SEARCH_COMMANDS.map((comman
 export type LayoutRefusalCode = "cancelled" | "layout-malformed" | "layout-failed";
 
 /** When one path last changed, as the native `git_paths_last_change` walk answers it. */
-type ReadSourceText = (request: SourceTextRequest | { command: string; lines: unknown }) => Promise<SourceTextAnswer>;
+type ReadSourceText = (request: SourceTextRequest | { command: string; [field: string]: unknown }) => Promise<SourceTextAnswer>;
 
 export interface StubPathChange {
   exists: boolean;
@@ -1092,6 +1092,18 @@ export async function installDesktopRailRuntime(
                 return { relativePath, sha256: bytes === null ? null : await sha256Of(bytes) };
               }),
             ).then(slow);
+          }
+          case "wiki_judge_page_write": {
+            // The page, sources and concepts are read from the served folder by the app's own Rust.
+            const asked = args.request as Record<string, unknown>;
+            const folder = folders.get(folderRootOf(asked));
+            if (!folder || (input.ungrantedFolders ?? []).includes(String(asked.rootPath))) return Promise.reject("vault-root-not-granted");
+            const paths = [...Object.keys(folder.files), ...Object.keys(folder.binaries)];
+            const isSource = (path: string) => path.startsWith("sources/");
+            const files = Object.fromEntries(Object.entries(folder.files).filter(([path]) => path.endsWith(".md") && !isSource(path)));
+            return (window as unknown as { __readSourceText: ReadSourceText })
+              .__readSourceText({ command, request: asked, files, sources: paths.filter(isSource) })
+              .then((answered) => ("ok" in answered ? slow(answered.ok) : Promise.reject(answered.error)));
           }
           case "plugin:event|listen": {
             const id = Number(args.handler);
