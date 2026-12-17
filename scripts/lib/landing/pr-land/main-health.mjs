@@ -120,7 +120,7 @@ export function mainBrowserNotes(deps) {
 }
 
 /** How old main's newest whole browser run may grow before a landing starts one: GitHub may skip a nightly schedule. */
-export const WHOLE_RUN_EVERY_MS = 24 * 60 * 60_000;
+const WHOLE_RUN_EVERY_MS = 24 * 60 * 60_000;
 
 /** Whether a landing should start a whole browser run on main: none in flight, and none started within a day. */
 export function wholeRunDue({ newest, inFlight, nowMs }) {

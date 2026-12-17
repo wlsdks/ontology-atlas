@@ -105,6 +105,11 @@ async function open(
 const section = (page: Page, id: string) => page.locator(`[data-testid="harness-section"][data-harness-section="${id}"]`);
 const scroller = (page: Page) => page.getByTestId("harness-scroll");
 
+async function openChecks(page: Page, sourceOverrides: Record<string, string>) {
+  await installHarnessRuntime(page, { sourceOverrides });
+  return sourceOverrides;
+}
+
 test.describe("harness tab body", () => {
   test.use({ colorScheme: "dark" });
 
@@ -398,11 +403,6 @@ test.describe("the Checks path", () => {
     files[".github/check-programs.yml"] = readFileSync(path.join(ROOT, ".github/check-programs.yml"), "utf8");
     files["package.json"] = readFileSync(path.join(ROOT, "package.json"), "utf8");
     return files;
-  }
-
-  async function openChecks(page: Page, sourceOverrides: Record<string, string>) {
-    await installHarnessRuntime(page, { sourceOverrides });
-    return sourceOverrides;
   }
 
   const section = (page: Page) => page.locator('[data-testid="harness-section"][data-harness-section="checks"]');
