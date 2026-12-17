@@ -5,7 +5,7 @@
 //! and the fake MCP child of `vault_agent_tools/tests.rs`.
 
 mod door_scan;
-mod fake_provider;
+pub(super) mod fake_provider;
 mod harness;
 
 use serde_json::{Value, json};

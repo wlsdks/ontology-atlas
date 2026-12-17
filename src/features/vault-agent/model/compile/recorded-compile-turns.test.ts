@@ -1414,6 +1414,8 @@ async function recordAccumulation(fixture: AccumulationCase): Promise<GoldenCase
     name: fixture.id,
     locale: fixture.locale,
     target: fixture.target,
+    page: { slug: fixture.existing.slug, title: fixture.existing.title, raw: fixture.existing.raw },
+    sources,
     retrieval: index.search(fixture.target, sources[fixture.target]!),
     steps,
     reads: executor.reads(),
@@ -1431,6 +1433,7 @@ async function recordWikiAccumulation(): Promise<GoldenFile> {
       "The accumulation fixtures (tests/fixtures/wiki-accumulation-cases.mjs) through the production Compile executor, as tests/contract/library/wiki-accumulation.contract.test.ts runs them: the related-page ranking for the case's target, then every source read, every Wiki cursor step and the oracle's proposal, with the executor's reads and proposals. The index holds the fixture's 36 distractor pages and the case's existing page; `negative-retrieval` ranks an unrelated source against the first case's index. Model `fixture-oracle`, clock 2026-09-10T00:00:00Z, every source hash `a` × 64, page mtime 10.",
     recordedBy: RECORDED_BY,
     markers: { 'wiki-receipt-N': MARKERS['wiki-receipt-N']!, $utf16: LONE_SURROGATE_MARKER },
+    inputs: { distractors: distractors.map(({ slug, title, raw }) => ({ slug, title, raw })) },
     cases,
   };
 }

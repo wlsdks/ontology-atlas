@@ -522,6 +522,7 @@ pub fn run() {
             llm::chat::llm_chat,
             llm::agent_turn::command::agent_turn,
             llm::agent_turn::command::agent_turn_gate,
+            llm::agent_turn::compile::command::compile_turn,
             llm::requests::llm_chat_prepare,
             llm::requests::llm_chat_cancel,
             git::status::git_status,

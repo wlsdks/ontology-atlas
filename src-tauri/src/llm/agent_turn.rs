@@ -9,6 +9,7 @@
 
 pub(crate) mod citation;
 pub(crate) mod command;
+pub(crate) mod compile;
 pub(crate) mod next_step;
 pub(crate) mod notice;
 pub(crate) mod ordered_json;
