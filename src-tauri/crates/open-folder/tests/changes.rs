@@ -381,6 +381,35 @@ fn a_large_folder_comes_in_small_messages_and_a_rewritten_one_comes_whole() {
     assert_as_a_fresh_read(&opened, &vault, "rewritten");
 }
 
+/// A watcher batch past its cap names no path: the page gets `reset` and the folder again under one
+/// new revision, and a rescan that finds nothing changed sends nothing.
+#[test]
+fn a_rescan_comes_as_reset_then_the_folder_under_one_new_revision() {
+    let vault = shop();
+    let mut opened = vault.open(3);
+    assert!(opened.rescan().is_empty());
+    assert_eq!(opened.folder.revision(), 1);
+
+    vault.write(
+        "capabilities/refund.md",
+        "---\nkind: capability\ntitle: Refund\n---\n",
+        SAVED_AT,
+    );
+    vault.remove("notes/plain.md");
+    opened.rescan();
+    let types = opened.types();
+    assert_eq!(types.first().map(String::as_str), Some("reset"));
+    assert_eq!(types.last().map(String::as_str), Some("ready"));
+    assert!(
+        opened
+            .messages
+            .iter()
+            .all(|message| (message.open_id, message.revision) == (3, 2))
+    );
+    assert_eq!(opened.folder.revision(), 2);
+    assert_as_a_fresh_read(&opened, &vault, "after a rescan");
+}
+
 /// A xorshift draw, so a failure names the same steps every time.
 struct Draws(u64);
 

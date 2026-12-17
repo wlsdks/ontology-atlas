@@ -8,7 +8,7 @@ use confined_files::VaultRoot;
 use open_folder::{Cancellation, FolderEvent, FolderMessage, PathBatch};
 
 use super::changes::join;
-use super::protocol::OpenVaultError;
+use super::protocol::{OpenVaultError, OpenVaultIdentity};
 use super::session::HeldFolders;
 
 const WAIT: Duration = Duration::from_secs(20);
@@ -17,7 +17,9 @@ fn folder(notes: usize) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("domains")).unwrap();
     for note in 0..notes {
-        let text = format!("---\nkind: domain\ntitle: Domain {note}\n---\n\nIt holds {note}.\n");
+        let text = format!(
+            "---\nuid: 00000000-0000-4000-8000-{note:012}\nkind: domain\ntitle: Domain {note}\n---\n\nIt holds {note}.\n"
+        );
         fs::write(dir.path().join(format!("domains/d{note}.md")), text).unwrap();
     }
     dir
@@ -265,4 +267,109 @@ fn a_save_reaches_every_window_that_holds_its_folder_and_no_other() {
     assert_eq!(until(&one, is_changed).last().map(|m| m.open_id), Some(1));
     assert_eq!(until(&two, is_changed).last().map(|m| m.open_id), Some(2));
     assert!(is_silent(&three));
+}
+
+fn identity(open_id: u32, revision: u32) -> OpenVaultIdentity {
+    OpenVaultIdentity { open_id, revision }
+}
+
+/// The held graph's hash, which only a folder read to its end has.
+fn graph_held(
+    folders: &HeldFolders,
+    window: &str,
+    at: OpenVaultIdentity,
+) -> Result<String, OpenVaultError> {
+    tauri::async_runtime::block_on(folders.ask(window, at, |folder| {
+        let graph = folder
+            .agent_graph()
+            .map_err(|_| OpenVaultError::ReadFailed)?;
+        Ok(graph.graph_hash().to_string())
+    }))
+}
+
+#[test]
+fn a_question_is_answered_from_the_revision_it_names_and_refused_for_any_other() {
+    let dir = folder(3);
+    let folders = HeldFolders::default();
+    let inbox = start(&folders, "main", dir.path(), 4);
+    // Asked before the read ends, it waits for it.
+    let first = graph_held(&folders, "main", identity(4, 1)).unwrap();
+    until(&inbox, is_ready);
+
+    assert_eq!(
+        graph_held(&folders, "main", identity(3, 1)),
+        Err(OpenVaultError::StaleOpen)
+    );
+    assert_eq!(
+        graph_held(&folders, "other", identity(4, 1)),
+        Err(OpenVaultError::StaleOpen)
+    );
+    assert_eq!(
+        graph_held(&folders, "main", identity(4, 2)),
+        Err(OpenVaultError::StaleRevision)
+    );
+
+    fs::write(
+        dir.path().join("domains/d2.md"),
+        "---\nuid: 00000000-0000-4000-8000-000000000002\nkind: domain\ntitle: Moved on\n---\n",
+    )
+    .unwrap();
+    folders.tell(
+        &dir.path().canonicalize().unwrap(),
+        &PathBatch {
+            paths: vec!["domains/d2.md".into()],
+            rescan: false,
+        },
+    );
+    // Asked after the batch, it is answered after it: the revision it names has gone.
+    assert_eq!(
+        graph_held(&folders, "main", identity(4, 1)),
+        Err(OpenVaultError::StaleRevision)
+    );
+    until(&inbox, is_changed);
+    assert_ne!(graph_held(&folders, "main", identity(4, 2)).unwrap(), first);
+}
+
+#[test]
+fn a_question_that_panics_is_read_failed_and_the_folder_stays_held() {
+    let dir = folder(2);
+    let folders = HeldFolders::default();
+    let inbox = start(&folders, "main", dir.path(), 9);
+    until(&inbox, is_ready);
+    let panicked: Result<(), OpenVaultError> =
+        tauri::async_runtime::block_on(
+            folders.ask("main", identity(9, 1), |_| panic!("a question that breaks")),
+        );
+    assert_eq!(panicked, Err(OpenVaultError::ReadFailed));
+    assert!(is_silent(&inbox), "the open did not end");
+    assert!(graph_held(&folders, "main", identity(9, 1)).is_ok());
+}
+
+#[test]
+fn a_question_of_an_open_let_go_before_its_turn_is_stale_open() {
+    let dir = folder(2);
+    let folders = Arc::new(HeldFolders::default());
+    let (sender, inbox) = channel();
+    let (release, gate) = channel::<()>();
+    let receiver = move |message: FolderMessage| {
+        let is_last = is_ready(&message.event);
+        let _ = sender.send(message);
+        if is_last {
+            let _ = gate.recv_timeout(WAIT);
+        }
+    };
+    folders.start(
+        "main",
+        root_of(dir.path()),
+        2,
+        Arc::new(Cancellation::default()),
+        Box::new(receiver),
+    );
+    until(&inbox, is_ready);
+    let asking = Arc::clone(&folders);
+    let asked = std::thread::spawn(move || graph_held(&asking, "main", identity(2, 1)));
+    std::thread::sleep(Duration::from_millis(200));
+    folders.forget_window("main");
+    release.send(()).unwrap();
+    assert_eq!(asked.join().unwrap(), Err(OpenVaultError::StaleOpen));
 }

@@ -15,6 +15,7 @@ use crate::held_rows::HeldRows;
 use crate::message::{FolderEvent, FolderFailure, FolderMessage, RowChanges};
 use crate::names::Names;
 use crate::parts::{parts_of, row_count};
+use crate::rows::DocumentRow;
 use crate::splices::position;
 
 /// Past one row in this many, a folder sent again costs the WebView no more than its changes.
@@ -85,6 +86,14 @@ impl OpenFolder {
         self.revision
     }
 
+    /// The notes of the revision held, in the app's order; none before the first read ends or
+    /// after a failure.
+    pub fn notes(&self) -> &[Arc<DocumentRow>] {
+        self.held
+            .as_ref()
+            .map_or(&[], |folder| folder.rows.notes.as_slice())
+    }
+
     /// The graph an agent is answered from, of exactly the revision held.
     pub fn agent_graph(&mut self) -> Result<&CompiledGraph, AgentGraphError> {
         let folder = self.held.as_ref().ok_or(AgentGraphError::NotHeld)?;
@@ -137,7 +146,8 @@ impl OpenFolder {
     }
 
     /// Reads what the batch names and sends one change under the next revision, or the whole
-    /// folder when that is as cheap to take. A batch that changes nothing sends nothing.
+    /// folder when that is as cheap to take or the batch is a rescan, whose paths say nothing of
+    /// how much changed. A batch that changes nothing sends nothing.
     pub fn apply(
         &mut self,
         batch: &PathBatch,
@@ -156,8 +166,9 @@ impl OpenFolder {
                     .as_ref()
                     .map(|names| names.after(&changes, &folder.rows));
                 let changed = row_count(&changes);
-                let is_too_large = changed > CHANGED_ROWS_ALWAYS_TOLD
-                    && changed * RESET_SHARE > folder.rows.row_count();
+                let is_too_large = batch.rescan
+                    || changed > CHANGED_ROWS_ALWAYS_TOLD
+                        && changed * RESET_SHARE > folder.rows.row_count();
                 self.tell_names(receiver);
                 if is_too_large {
                     self.send_whole(receiver);

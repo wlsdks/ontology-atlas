@@ -150,3 +150,54 @@ fn a_path_that_leaves_the_folder_or_an_open_never_made_is_refused() {
     assert_eq!(answers[2]["error"], "stale-open");
     assert_eq!(answers[4]["error"], "file-malformed");
 }
+
+fn search(snapshot: &Value, query: &str) -> Value {
+    json!({
+        "command": "open_vault_search",
+        "snapshot": snapshot,
+        "request": {
+            "stamp": { "openId": 1, "revision": 1, "request": 1 },
+            "query": query, "kinds": [], "projectIds": [], "limit": 10,
+        },
+    })
+}
+
+/// The names a search reads are the held folder's own, numbered in each answer that makes a
+/// revision; the app's page sends no snapshot of its own.
+#[test]
+fn each_revision_answers_with_the_number_its_names_are_searched_by() {
+    let retitled = "---\nkind: domain\ntitle: Every order\ncapabilities: [pay]\n---\n\nOrders.\n";
+    let opened = serve(&[start()]);
+    let first = opened[0]["ok"]["snapshot"].clone();
+    assert!(first.is_u64(), "{}", opened[0]);
+
+    let answers = serve(&[
+        start(),
+        json!({ "command": "open_vault_changed", "openId": 1,
+                "files": [file("domains/orders.md", Some(retitled))] }),
+        json!({ "command": "open_vault_changed", "openId": 1,
+                "files": [file("notes/none.md", None)] }),
+        search(&first, "every"),
+        search(&first, "orders"),
+    ]);
+    let second = answers[1]["ok"]["snapshot"].clone();
+    assert_ne!(second, first);
+    assert!(
+        answers[2]["ok"].get("snapshot").is_none(),
+        "a batch that changes nothing makes no names"
+    );
+    assert!(!answers[3]["ok"].to_string().contains("Every order"));
+    assert!(answers[4]["ok"].to_string().contains("Orders"));
+
+    let after = serve(&[
+        start(),
+        json!({ "command": "open_vault_changed", "openId": 1,
+                "files": [file("domains/orders.md", Some(retitled))] }),
+        search(&second, "every"),
+    ]);
+    assert!(
+        after[2]["ok"].to_string().contains("Every order"),
+        "{}",
+        after[2]
+    );
+}

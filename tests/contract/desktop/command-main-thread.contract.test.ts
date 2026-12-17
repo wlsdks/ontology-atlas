@@ -135,7 +135,6 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'library/reveal.rs', fn: 'reveal_vault_file', because: 'waits on the file manager, over D-Bus on Linux' },
   { file: 'vault/location.rs', fn: 'open_vault_in_finder', because: 'waits on the file manager, over D-Bus on Linux' },
   { file: 'open_vault/layout.rs', fn: 'open_vault_layout', because: 'lays out up to 11,000 concepts, 0.35 s measured at 20,000 files' },
-  { file: 'open_vault/mod.rs', fn: 'open_vault_snapshot', because: 'decodes a snapshot body of up to 32 MiB' },
   { file: 'open_vault/search.rs', fn: 'open_vault_search', because: 'ranks every concept of the open folder' },
   { file: 'open_vault/search.rs', fn: 'open_vault_name_filter', because: 'matches every concept or document of the open folder' },
   { file: 'open_vault/search.rs', fn: 'open_vault_similar_title', because: 'compares the title with every concept of its kind' },

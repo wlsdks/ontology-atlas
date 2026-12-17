@@ -11,7 +11,9 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::open_vault::session::HeldFolders;
 use vault_index::Volume;
 
 /// Past this many paths in one debounced batch, re-reading the folder is the cheaper answer.
@@ -222,7 +224,8 @@ pub(crate) struct VaultWatcherState {
     watch: Mutex<Option<VaultWatch>>,
 }
 
-/// Emits `vault-changed` with a `VaultChangeBatch` for what a refresh reads, debounced 500ms. Idempotent per canonical
+/// Hands each `VaultChangeBatch`, debounced 500ms, to the windows that hold the folder, then emits
+/// it as `vault-changed` for what a refresh reads. Idempotent per canonical
 /// root while its watcher works, so the page may ask again and again; a replaced debouncer drops on a
 /// background thread because FSEvents teardown joins its run loop.
 /// Deliberately `async` with no await: Tauri then runs it off the macOS main thread.
@@ -234,6 +237,17 @@ pub(crate) async fn start_vault_watch(
     state: State<'_, VaultWatcherState>,
 ) -> Result<String, String> {
     let canonical = canonical_root(&root_path)?;
+    watch_folder(&app, &state, &canonical)
+}
+
+/// Watches the canonical folder `canonical`, as [`start_vault_watch`] does: each batch goes to every
+/// window that holds the folder (`open_vault::session`), then to the page as `vault-changed`.
+pub(crate) fn watch_folder(
+    app: &AppHandle,
+    state: &VaultWatcherState,
+    canonical: &Path,
+) -> Result<String, String> {
+    let canonical = canonical.to_path_buf();
     let watched = canonical.to_string_lossy().into_owned();
     let mut watch = state
         .watch
@@ -264,6 +278,9 @@ pub(crate) async fn start_vault_watch(
             if let Some(batch) = batch_of(&watched_root, &has_failed, &result) {
                 // Before the event, so the pass the page asks for finds these paths.
                 super::index::note_changes(&watched_root, &batch);
+                app_handle
+                    .state::<HeldFolders>()
+                    .folder_changed(&watched_root, &batch);
                 let _ = app_handle.emit("vault-changed", batch);
             }
         },

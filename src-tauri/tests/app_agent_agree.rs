@@ -2,7 +2,12 @@
 //! to the folder the app holds, the graph an agent is answered from (`OpenFolder::agent_graph`, a
 //! patch of the one before) has the hash of a cold read of the same files by the app, and of the
 //! MCP server's first read of them (`KeptGraph` with nothing kept: a fresh document cache and
-//! `ontology_graph::compile`).
+//! `ontology_graph::compile`). Its health answer is the server's, its notes are the server's as a
+//! set (the app orders them by Korean collation), and each note's meaning findings are the warnings
+//! the server's validation gives it. Run on the storefront sample and on this repository's vault.
+//!
+//! The mapping share is not compared here: the app computes it from no Rust row yet, and the
+//! slice that moves it compares it with `build-depth`'s.
 #![allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,
@@ -17,9 +22,21 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use confined_files::VaultRoot;
+use ontology_graph::{CompiledGraph, Operation, QueryRequest, SelectionOperation, run_query};
 use open_folder::{Cancellation, FolderEvent, FolderMessage, OpenFolder, PathBatch};
 use vault_document::{DocumentCache, LoadedVault};
+
+/// The warnings `body_findings` and the kind-folder check give, which the app keeps on each note.
+const MEANING_CODES: [&str; 5] = [
+    "definition-missing",
+    "boundary-missing",
+    "uncertainty-missing",
+    "epistemic-exclusion",
+    "slug-outside-kind-folder",
+];
 
 const BATCHES: usize = 50;
 /// Old enough that every document cache trusts a file's stamp.
@@ -188,25 +205,83 @@ fn opened(root: VaultRoot) -> OpenFolder {
     folder
 }
 
-fn agent_hash(folder: &mut OpenFolder) -> String {
-    folder.agent_graph().unwrap().graph_hash().to_string()
+/// What the app answers from the folder it holds and an agent from a cold read must share.
+#[derive(Debug, PartialEq, Eq)]
+struct Answers {
+    graph_hash: String,
+    health: String,
+    notes: BTreeSet<String>,
+    findings: BTreeMap<String, BTreeSet<String>>,
 }
 
-fn mcp_cold_hash(root: &VaultRoot) -> String {
+fn health_of(graph: &CompiledGraph) -> String {
+    let request = QueryRequest::new(Operation::Selection(SelectionOperation::Health));
+    serde_json::to_string(&run_query(graph, &request).unwrap()).unwrap()
+}
+
+fn app_answers(folder: &mut OpenFolder) -> Answers {
+    let notes = folder
+        .notes()
+        .iter()
+        .map(|note| note.slug.to_string())
+        .collect();
+    let findings = folder
+        .notes()
+        .iter()
+        .filter_map(|note| {
+            let codes: BTreeSet<String> = note
+                .meaning_findings
+                .iter()
+                .flatten()
+                .map(ToString::to_string)
+                .collect();
+            (!codes.is_empty()).then(|| (note.slug.to_string(), codes))
+        })
+        .collect();
+    let graph = folder.agent_graph().unwrap();
+    Answers {
+        graph_hash: graph.graph_hash().to_string(),
+        health: health_of(graph),
+        notes,
+        findings,
+    }
+}
+
+fn mcp_cold_answers(root: &VaultRoot) -> Answers {
     let vault = LoadedVault::load(root, &DocumentCache::default()).unwrap();
-    ontology_graph::compile(vault.documents())
-        .unwrap()
-        .graph_hash()
-        .to_string()
+    let graph = ontology_graph::compile(vault.documents()).unwrap();
+    let findings = vault
+        .documents()
+        .iter()
+        .filter_map(|document| {
+            let codes: BTreeSet<String> = document
+                .issues_at_slug()
+                .into_iter()
+                .map(|issue| issue.code.to_string())
+                .filter(|code| MEANING_CODES.contains(&code.as_str()))
+                .collect();
+            (!codes.is_empty()).then(|| (document.slug().to_string(), codes))
+        })
+        .collect();
+    Answers {
+        graph_hash: graph.graph_hash().to_string(),
+        health: health_of(&graph),
+        notes: vault
+            .documents()
+            .iter()
+            .map(|document| document.slug().to_string())
+            .collect(),
+        findings,
+    }
 }
 
-#[test]
-fn after_each_of_fifty_saved_batches_the_app_and_an_agent_answer_from_one_graph() {
-    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../samples/storefront");
-    let mut vault = Vault::copy_of(&sample);
+fn agree_after_fifty_batches(sample: &Path, seed: u32) {
+    let mut vault = Vault::copy_of(sample);
     let mut held = opened(vault.root());
-    assert_eq!(agent_hash(&mut held), mcp_cold_hash(&vault.root()));
-    let mut draws = Draws(0x2026_1217);
+    let first = app_answers(&mut held);
+    let mut findings_compared = first.findings.len();
+    assert_eq!(first, mcp_cold_answers(&vault.root()));
+    let mut draws = Draws(seed);
     for batch in 0..BATCHES {
         let paths = save_batch(&mut vault, &mut draws, batch);
         held.apply(
@@ -217,16 +292,30 @@ fn after_each_of_fifty_saved_batches_the_app_and_an_agent_answer_from_one_graph(
             &Cancellation::default(),
             &mut |_: FolderMessage| {},
         );
-        let found = agent_hash(&mut held);
+        let found = app_answers(&mut held);
+        findings_compared += found.findings.len();
         assert_eq!(
-            found,
-            agent_hash(&mut opened(vault.root())),
+            found.graph_hash,
+            app_answers(&mut opened(vault.root())).graph_hash,
             "batch {batch}: a cold read by the app"
         );
         assert_eq!(
             found,
-            mcp_cold_hash(&vault.root()),
+            mcp_cold_answers(&vault.root()),
             "batch {batch}: the MCP server's first read"
         );
     }
+    assert!(findings_compared > 0, "every finding compared was absent");
+}
+
+#[test]
+fn after_each_of_fifty_saved_batches_the_app_and_an_agent_answer_from_one_graph() {
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../samples/storefront");
+    agree_after_fifty_batches(&sample, 0x2026_1217);
+}
+
+#[test]
+fn on_this_repositorys_vault_the_app_and_an_agent_answer_alike_after_fifty_batches() {
+    let vault = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/ontology");
+    agree_after_fifty_batches(&vault, 0x2026_1218);
 }

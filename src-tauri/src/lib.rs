@@ -516,7 +516,6 @@ pub fn run() {
             library::reveal::reveal_sources_folder,
             library::dropped::arm_source_drop,
             vault::watch::start_vault_watch,
-            open_vault::open_vault_snapshot,
             open_vault::session::open_vault_start,
             open_vault::session::open_vault_resync,
             open_vault::layout::open_vault_layout,
