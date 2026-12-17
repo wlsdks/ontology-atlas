@@ -14,7 +14,7 @@ afterEach(() => {
 it('never starts a check in a browser and never claims one ran', async () => {
   await expect(runMapCheck('/vault', 'run-1')).rejects.toThrow('no-app-runtime');
   await stopMapCheck('run-1');
-  expect(await mapCheckMayStart()).toBe(false);
+  expect(await mapCheckMayStart({ overdue: true })).toBe(false);
   expect(native.invoke).not.toHaveBeenCalled();
 });
 
@@ -28,8 +28,8 @@ it('names the folder and the run to the app and hands its answers back as they a
   await stopMapCheck('run-1');
   expect(native.invoke).toHaveBeenLastCalledWith('stop_map_check', { runId: 'run-1' });
   native.invoke.mockResolvedValueOnce(true);
-  expect(await mapCheckMayStart()).toBe(true);
-  expect(native.invoke).toHaveBeenLastCalledWith('map_check_may_start');
+  expect(await mapCheckMayStart({ overdue: true })).toBe(true);
+  expect(native.invoke).toHaveBeenLastCalledWith('map_check_may_start', { overdue: true });
 });
 
 it('passes a coded refusal on', async () => {
