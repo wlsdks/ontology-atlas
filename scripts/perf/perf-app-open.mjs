@@ -68,6 +68,7 @@ const app = ensurePerfApp({ reportDir: realpathSync(REPORTS), rebuild: Boolean(o
 // Out of sight the app turns WebKit's occlusion check off, so only a shown window's page hides.
 if (VISIBLE && screenLocked()) console.log('The screen is locked: WebKit hides the page, so the map, frames and walks cannot be measured; footprint and census times still are.');
 console.log(`app-open perf · ${cpus().length} cores · load ${loadavg().map((n) => n.toFixed(1)).join(' ')} · ${app.bundle}`);
+for (const [name, value] of Object.entries(app.environment)) console.log(`launch environment from the bundle's LSEnvironment: ${name}=${value}`);
 
 const reports = new Map();
 /** Reads every page report the probe wrote into the report folder. */
@@ -166,6 +167,7 @@ async function launch(vault, { walks, idleS, capMs, label, composition }) {
     cwd: join(app.bundle, 'Contents', 'MacOS'),
     env: {
       ...process.env,
+      ...app.environment,
       HOME,
       ONTOLOGY_ATLAS_VERIFY_WEBVIEW: '1',
       ONTOLOGY_ATLAS_VERIFY_VAULT: vault.dir,
