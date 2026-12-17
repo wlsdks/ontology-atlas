@@ -11,11 +11,11 @@
   "agents": "Agents",
   "mcp": "MCP",
   "git": "Git",
-  "changes": "Changes",
+  "changes": "Recheck",
   "workStatus": "Workshop",
   "hints": {
     "map": "What the code does, drawn as connected concepts",
-    "changes": "What to recheck after an agent's work, and what was merged",
+    "changes": "Parts of the map whose code changed, to confirm or update",
     "unknowns": "What the documents say is not known yet",
     "projects": "One page per project: its parts and what to check",
     "library": "Your own files, turned into cited pages",
