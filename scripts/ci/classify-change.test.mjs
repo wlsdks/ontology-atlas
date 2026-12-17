@@ -30,6 +30,8 @@ import {
   isRelatedSweep,
   lanesNeedingLayoutProgram,
   LAYOUT_PROGRAM_GATES,
+  VAULT_VALIDATOR_CLIENT,
+  VAULT_VALIDATOR_GATES,
   layoutProgramUse,
   needsMcpProgram,
   programSizePlanned,
@@ -1025,6 +1027,28 @@ test('each lane whose tests reach the layout program asks for it', () => {
   const measured = readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT]).perf;
   assert.ok(measured.length > 0);
   assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files: [measured[0]] })).perf, true);
+});
+
+test('each gate that runs the vault validator asks for the site-data program', () => {
+  const scripts = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).scripts;
+  const runsValidator = (command) => {
+    const body = scripts[/^pnpm ([\w:-]+)$/.exec(command)?.[1]] ?? command.replace(/^pnpm exec /, '');
+    if (body === `node ${VAULT_VALIDATOR_CLIENT}`) return true;
+    const files = body.startsWith('node --test ') ? body.match(/\S+\.test\.mjs/g) ?? [] : [];
+    return files.some((file) => importClosure([file]).has(VAULT_VALIDATOR_CLIENT));
+  };
+  // Every gate a full run, a vault change or a validator change plans.
+  const planned = [
+    ...FULL_LANE_COMMANDS.gates,
+    ...buildImpactPlan({ files: ['docs/ontology/README.md'] }).lanes.gates.commands,
+    ...buildImpactPlan({ files: [VAULT_VALIDATOR_CLIENT] }).lanes.gates.commands,
+  ];
+  const validating = [...new Set(planned.filter(runsValidator))].sort();
+  assert.deepEqual(validating, [...VAULT_VALIDATOR_GATES].sort(), 'a gate that runs the validator is not listed, or a listed one stopped');
+
+  for (const files of [['docs/ontology/README.md'], [VAULT_VALIDATOR_CLIENT]]) {
+    assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files })).gates, true, files[0]);
+  }
 });
 
 test('a plan whose unit verdict hides a layout program need, or asks for one with nothing to run, is refused', () => {
