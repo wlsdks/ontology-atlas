@@ -50,7 +50,7 @@
     "rowLine": "{area} · {when} 바뀜 · {file}",
     "rowLinePlain": "{when} 바뀜 · {file}",
     "stillTrue": "그대로 맞음",
-    "stillTrueLabel": "{concept}을(를) 그대로 맞음으로 표시",
+    "stillTrueLabel": "{concept}: 그대로 맞음으로 표시",
     "allStillTrue": "{count}개 모두 그대로 맞음",
     "settled": "{count}개를 그대로 맞음으로 표시했어요.",
     "undo": "되돌리기",
