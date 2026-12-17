@@ -324,10 +324,6 @@
       "seconds": 21.157,
       "tests": 9
     },
-    "library/wiki/wiki-index.spec.ts": {
-      "seconds": 58.782,
-      "tests": 7
-    },
     "map/analysis-workbench.spec.ts": {
       "seconds": 112.985,
       "tests": 16

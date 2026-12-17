@@ -90,7 +90,6 @@ export const POST_MERGE_SPECS = [
   "code-reader-motion.spec.ts",
   "design-audits/work-card-meaning.spec.ts",
   "design-audits/work-card-seat.spec.ts",
-  "library/wiki/wiki-index.spec.ts",
   "projects/project-brief-page.spec.ts",
   "projects/project-composition-width.spec.ts",
   "work-status-pulse.spec.ts",
