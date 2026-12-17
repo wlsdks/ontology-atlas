@@ -61,7 +61,6 @@ test('every workspace crate lands in exactly one set and the app runs where it s
   assert.equal(new Set(all).size, members.length + 1);
   assert.ok(portable.length > 0, 'no crate runs on Linux');
   assert.ok(platform.includes('vault-index'), 'the index branches on the OS and must run on macOS and Windows');
-  assert.ok(installed.includes('site-data'), 'site-data measures the font in node_modules');
 });
 
 test('a selection keeps only the crates it names, and all is every set', () => {

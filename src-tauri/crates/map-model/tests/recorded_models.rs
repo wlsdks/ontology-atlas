@@ -3,7 +3,7 @@
 
 mod support;
 
-use map_model::{ConceptKind, GraphChange, SampleNode, sample_graph};
+use map_model::{ConceptKind, GraphChange};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -16,12 +16,10 @@ struct RecordedGraph {
     name: String,
     concepts: Vec<ConceptRow>,
     relations: Vec<RelationRow>,
-    summaries: Option<Vec<Option<String>>>,
     model: Value,
     partners: Value,
     previous: Vec<String>,
     order_after: Vec<String>,
-    sample: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -110,38 +108,6 @@ fn an_order_a_map_already_showed_is_kept_as_recorded() {
             recorded.name
         );
     }
-}
-
-#[test]
-fn each_sample_graph_is_the_recorded_one() {
-    let mut compared = 0;
-    for recorded in recorded_graphs() {
-        let (Some(summaries), Some(mut sample)) = (recorded.summaries, recorded.sample) else {
-            continue;
-        };
-        // The recorded rows also name the note that states each relation, which the page never read.
-        for relation in sample["relations"].as_array_mut().into_iter().flatten() {
-            relation.as_array_mut().and_then(Vec::pop);
-        }
-        let nodes: Vec<SampleNode> = concepts(&recorded.concepts)
-            .into_iter()
-            .zip(summaries)
-            .map(|(concept, summary)| SampleNode { concept, summary })
-            .collect();
-        let stated = relations(&recorded.relations);
-        let mut made = json!(sample_graph(&nodes, &stated));
-        // The recorded concepts leave out what is empty.
-        for concept in made["concepts"].as_array_mut().into_iter().flatten() {
-            if let Some(concept) = concept.as_object_mut() {
-                concept.retain(|_, value| {
-                    !matches!(value, Value::Null | Value::Bool(false)) && *value != json!([])
-                });
-            }
-        }
-        assert_same(&recorded.name, &made, &sample);
-        compared += 1;
-    }
-    assert!(compared >= 58, "only {compared} sample graphs are recorded");
 }
 
 /// 200 saves, each held to the folder read again from nothing and to the TypeScript's model.

@@ -1,8 +1,8 @@
 //! The built program against the case table both wire codecs read
 //! (`tests/fixtures/flat-layout-wire-cases.json`): `layout` answers each request with the table's
 //! reply and `layout --seeded` with its seeded reply; a malformed or oversized request and a wrong
-//! command line are refused with their exit status; `measure` answers JSON with widths; `serve`
-//! answers each line in order, a malformed one with an error.
+//! command line are refused with their exit status; `serve` answers each line in order, a malformed
+//! one with an error.
 #![allow(
     clippy::indexing_slicing,
     clippy::unwrap_used,
@@ -109,7 +109,6 @@ fn a_wrong_command_line_prints_the_usage_with_status_two() {
     for args in [
         &[][..],
         &["layout", "--settled"][..],
-        &["measure"][..],
         &["draw"][..],
     ] {
         let output = run(args, b"");
@@ -119,38 +118,6 @@ fn a_wrong_command_line_prints_the_usage_with_status_two() {
             "{args:?}"
         );
     }
-}
-
-#[test]
-fn measure_answers_a_json_question_with_one_width_per_text() {
-    let font = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../../node_modules/pretendard/dist/public/variable/PretendardVariable.ttf"
-    );
-    let question = br#"{"texts": [{"text": "Orders", "weight": 650, "px": 15}, {"text": "", "weight": 400, "px": 12}]}"#;
-    let output = run(&["measure", "--font", font], question);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let answer: Value = serde_json::from_slice(&output.stdout).unwrap();
-    let widths = answer["widths"].as_array().unwrap();
-    assert_eq!(widths.len(), 2);
-    assert!(widths[0].as_f64().unwrap() > 0.0);
-    assert_eq!(widths[1].as_f64(), Some(0.0));
-
-    let endless = run(
-        &["measure", "--font", font],
-        br#"{"texts": [{"text": "Orders", "weight": 650, "px": 1e308}]}"#,
-    );
-    assert_eq!(endless.status.code(), Some(1));
-    assert!(endless.stdout.is_empty());
-
-    let refused = run(&["measure", "--font", font], b"[1, 2]");
-    assert_eq!(refused.status.code(), Some(1));
-    let missing = run(&["measure", "--font", "no-such-font.ttf"], question);
-    assert_eq!(missing.status.code(), Some(1));
 }
 
 fn ask(command: &str, relative_path: &str, bytes: &[u8], anchor: Option<&str>) -> Value {
