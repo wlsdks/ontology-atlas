@@ -1,6 +1,5 @@
 import {
   CLUSTER_CHIP_LABEL_PRIORITY,
-  NODE_DISC_LABEL_PRIORITY,
   type ReservedBox,
 } from "../../../render/label-layout";
 import { drawClusterChip } from "../../../render/cluster-chips";
@@ -21,11 +20,11 @@ let clusterChipHoverAnim: {
 
 export function paintClusterChips(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlpha, layer: NodeLayer): ReservedBox[] {
   const { camera, hoveredClusterId, clusterChips, reducedMotion, now, world, tokens, spotlightIds,
-    chipRevealById, expand, clusterBarLabels, focusedNodeId, tierNameBoxes, spotlightSink,
-    trailLensActive, trailRamp, domeOn, domeFrameFor } = frame;
+    chipRevealById, expand, clusterBarLabels, focusedNodeId, spotlightSink,
+    trailLensActive, trailRamp, domeFrameFor } = frame;
   const { project } = focus;
   const { effectiveAlphaById } = alpha;
-  const { ctx, nodeDiscReservations } = layer;
+  const { ctx } = layer;
   const chipScale = clusterChipScale(camera.scale.value);
   if (clusterChipHoverAnim !== null && clusterChipHoverAnim.id !== hoveredClusterId) {
     clusterChipHoverAnim = null;
@@ -100,14 +99,6 @@ export function paintClusterChips(frame: FrameInputs, focus: FrameFocus, alpha: 
         hoverInk: tokens.indigoBright,
       });
     ctx.globalAlpha = 1;
-  }
-  if (domeOn && tierNameBoxes !== null) {
-    for (const box of tierNameBoxes) {
-      nodeDiscReservations.push({
-        priority: NODE_DISC_LABEL_PRIORITY,
-        bbox: { minX: box.minX, maxX: box.maxX, minY: box.minY, maxY: box.maxY },
-      });
-    }
   }
   return chipReservations;
 }

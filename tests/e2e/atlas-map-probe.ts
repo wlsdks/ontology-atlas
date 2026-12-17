@@ -4,7 +4,6 @@
  */
 
 import type { DialProbe } from "../../src/widgets/ontology-map/dial/dial-shapes";
-import type { TreePose } from "../../src/widgets/ontology-map/model/tree-view/tree-shapes";
 
 export interface AtlasMapCamera {
   x: number;
@@ -75,20 +74,8 @@ export interface AtlasMapProbe {
   hover: () => string | null;
 }
 
-/** The 3D tree's hooks (`OntologyTreeMap.tsx`). */
-export interface AtlasTreeProbe {
-  /** A copy of the camera pose the next frame draws. */
-  pose: () => TreePose;
-  /** Jumps the camera to `pose`, stopping any motion. */
-  setPose: (pose: TreePose) => void;
-  flyTo: (id: string) => void;
-  /** Frames drawn since the tree mounted. */
-  frames: () => number;
-}
-
 declare global {
   interface Window {
     __atlasMap?: AtlasMapProbe;
-    __atlasTree?: AtlasTreeProbe;
   }
 }

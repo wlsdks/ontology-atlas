@@ -29,7 +29,6 @@ import { computeDomeFitCameraTarget, domeFitFreeHalfSize } from "./target/fit-ta
 interface Dependencies {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   panelInsetsRef: RefObject<PanelInsets | null>;
-  domeFitInsetsRef: RefObject<{ left: number; right: number; top: number; bottom: number; } | null>;
   reducedMotionRef: RefObject<boolean>;
   cameraTweenRef: RefObject<CameraTween | null>;
   cameraRef: RefObject<CameraAxes>;
@@ -53,7 +52,6 @@ interface ChromeWatch {
 export function useTopologyCameraPolicy({
   canvasRef,
   panelInsetsRef,
-  domeFitInsetsRef,
   reducedMotionRef,
   cameraTweenRef,
   cameraRef,
@@ -156,9 +154,9 @@ export function useTopologyCameraPolicy({
   }, [canvasRef, panelInsetsRef, view3dRef, watchChrome]);
 
   /**
-   * The camera target that puts the cone on the canvas: one function for entry, fit and deselect.
+   * The camera target that puts the cloud on the canvas: one function for entry, fit and deselect.
    * It hands `computeDomeFitCameraTarget` the measured panel obstruction (`measureCanvasInsets`) plus
-   * the cone's own top and bottom bands, with no padding beyond `domeFitFill`.
+   * the cloud's own top and bottom bands, with no padding beyond `domeFitFill`.
    */
   const domeFitTarget = useCallback(
     (
@@ -192,8 +190,7 @@ export function useTopologyCameraPolicy({
       };
       /*
        * The edge chrome's columns (utility rail, folded INDEX tab) are not panels, but drawings are centred
-       * between the chrome on both sides, so they count where they cost the drawing nothing. Strata keeps
-       * its width where a column covers none of it.
+       * between the chrome on both sides, so they count where they cost the drawing nothing.
        */
       const chromed = {
         ...panels,
@@ -214,13 +211,6 @@ export function useTopologyCameraPolicy({
           used = chromed;
         }
       }
-      /*
-       * Strata's tier names stand beside their rims in the free map between the chrome (`tier-names.ts`), the chrome's columns
-       * excluded whether or not the drawing uses them, so the frame reads this measured box. No column is reserved: a name with
-       * no clear place beside its rim goes unnamed.
-       */
-      domeFitInsetsRef.current = chromed;
-      if (model.arrangement !== "coupling") return target;
       // Neural fits the pose it is asked for; turning from it then zooms out only as far as each yaw needs.
       const free = domeFitFreeHalfSize(width, height, used, DOME_NODE_FIT_ALLOWANCE_PX, tokens);
       return {
@@ -229,7 +219,7 @@ export function useTopologyCameraPolicy({
         freeArea: { centreX: (used.left - used.right) / 2, centreY: (used.top - used.bottom) / 2, ...free },
       };
     },
-    [canvasRef, domeFitInsetsRef],
+    [canvasRef],
   );
 
   /**

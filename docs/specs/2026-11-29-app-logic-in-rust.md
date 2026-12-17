@@ -74,8 +74,8 @@ Measured at `origin/main` `afc4cbb28e`.
   map area and each domain's measured title block (`flat-graph/flat-graph-shapes.ts:180-186`).
   Dragging runs a second graphology FA2 over the dragged node's neighbourhood
   (`model/layout/force-layout.ts:1-11`); "Dragging a hub makes 1-hop + 2-hop most of the graph"
-  (`ui/frame-loop/topology-world-motion-frame-stage.ts:305`). The hex board, the 3D view and
-  Neural have layouts of their own (`model/board/hex-board.ts`, `model/tree-view/tree-layout.ts`,
+  (`ui/frame-loop/topology-world-motion-frame-stage.ts:305`). The hex board and
+  Neural have layouts of their own (`model/board/hex-board.ts`,
   `model/dome-view/coupling/coupling-cloud.ts`).
 - **Search.** One pass over every node per keystroke (`src/widgets/global-search/lib/match.ts:62`,
   `:85`) with the Hangul rule of `src/shared/lib/search-match/hangul-match.ts:151` and the name rule
@@ -396,7 +396,7 @@ its 154 move and duplicate rows are in this spec's pull request description.
 A module moves only if its input carries no screen size, font, `measureText`, attention, pointer,
 frame time or copy, and its answer is not due within the frame that asks. A hook whose rule moved is
 re-filed `stays` once it holds request state only. By that rule `dial/ledger.ts`, `dial/far-counts.ts`, `dial/placement.ts`,
-`model/dome-view/strata/strata-lod.ts`, `model/board/hex-focus-plan.ts` and
+`model/board/hex-focus-plan.ts` and
 `changes/change-baseline-store.ts` stay. The change baseline stays in `localStorage`; Rust
 computes the diff against it and stores nothing.
 
@@ -462,7 +462,7 @@ of what remains is the three rounds of the 2026-12-17 revision.
 5. **The agent loop runs beside its log.** New `src-tauri/src/llm/agent_turn/`; deletes
    `agent-loop.ts`, `providers/`, `citation.ts` and `next-step.ts`; the panel renders the events.
    Criterion 7.
-6. **Every view and the drag.** Hex, tree, 3D and Neural layouts in `map-layout`; the bounded
+6. **Every view and the drag.** Hex and Neural layouts in `map-layout`; the bounded
    drag step replaces `force-layout.ts`; graphology leaves. Updates the docs that still describe
    graphology as current: `docs/features/map/canvas.md:11`,
    `docs/PRODUCT-DESIGN-OPERATING-SYSTEM.md:156`, `docs/design/topology-focus-and-scale.md:117`,
@@ -794,3 +794,6 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   that stayed inside the folder; a hidden or credential name is refused by the reader itself,
   whatever the page listed. An audit line keeps at most 1 KiB of each tool call's target, for the
   panel's turn as well, since every later line of a turn copies all of them.
+- 2026-12-17: the 3D tree and Neural's earlier Cone and Strata arrangements are retired (the
+  owner, 2026-12-17), so slice 6 moves only the Hex and Neural layouts; the inventory table keeps
+  its 2026-11-29 counts.

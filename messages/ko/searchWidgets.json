@@ -219,7 +219,6 @@
     "view3dChoice": {
       "flat": "평면",
       "hex": "육각",
-      "3d": "3D",
       "coupling": "뉴런"
     },
     "mapViewAriaLabel": "지도 보기",

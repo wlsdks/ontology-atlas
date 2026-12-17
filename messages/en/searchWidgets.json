@@ -219,7 +219,6 @@
     "view3dChoice": {
       "flat": "Flat",
       "hex": "Hex",
-      "3d": "3D",
       "coupling": "Neural"
     },
     "mapViewAriaLabel": "Map view",

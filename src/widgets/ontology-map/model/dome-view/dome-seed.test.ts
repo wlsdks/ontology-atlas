@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type ConeInputNode, layoutCone } from './cone-layout';
+import { type DomeInputNode, seedDomeCoords } from './dome-seed';
 
-const NODES: ConeInputNode[] = [
+const NODES: DomeInputNode[] = [
   { id: 'atlas', kind: 'project', x: 0, y: 0, parentId: null },
   { id: 'graph', kind: 'domain', x: 0, y: 0, parentId: 'atlas' },
   { id: 'vault', kind: 'domain', x: 0, y: 0, parentId: 'atlas' },
@@ -23,9 +23,9 @@ const GOLDEN: [string, number, number, number][] = [
   ['renderer', 154.03861012472814, -120, 35.15830756509767],
 ];
 
-describe('layoutCone', () => {
-  it('places an eight-node tree where the ownership cone placed it', () => {
-    const { coords } = layoutCone(NODES);
+describe('seedDomeCoords', () => {
+  it('starts an eight-concept folder where Neural has always started it', () => {
+    const coords = seedDomeCoords(NODES);
     expect(coords.size).toBe(GOLDEN.length);
     for (const [id, px, py, pz] of GOLDEN) {
       const c = coords.get(id);

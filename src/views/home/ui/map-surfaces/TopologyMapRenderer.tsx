@@ -24,7 +24,6 @@ import {
   conceptDegrees,
   containmentParents,
   predictMapLayoutTarget,
-  predictTreeTarget,
   type FlatDialState,
 } from "@/widgets/ontology-map";
 import { lazy, useCallback, useMemo, useRef, useState } from "react";
@@ -41,7 +40,6 @@ import { neuralImpactOfMapEdges } from "@/widgets/ontology-map";
 import { TopologyFlatKey } from "../map-readouts/TopologyScopeReadout";
 
 const TopologyHexBoardSurface = lazy(() => import("./TopologyHexBoardSurface").then((module) => ({ default: module.TopologyHexBoardSurface })));
-const TopologyTreeSurface = lazy(() => import("./TopologyTreeSurface").then((module) => ({ default: module.TopologyTreeSurface })));
 
 export interface TopologyMapRendererProps {
   localGraphRoot: string | null;
@@ -71,7 +69,6 @@ export interface TopologyMapRendererProps {
     | "audiencePlain"
     | "glyphSet"
     | "canvasBackground"
-    | "view3d"
     | "neural"
     | "footprint"
     | "expand"
@@ -106,7 +103,6 @@ export interface TopologyMapRendererProps {
     | "allExpandedParentIds"
     | "realmCaption"
     | "clusterBarLabels"
-    | "domeTierLabels"
     | "dialLabels"
   >;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "setFullDetailSlug" | "handleContextMenuNode" | "panelHoverNodeIdRef">;
@@ -128,7 +124,7 @@ export function TopologyMapRenderer({
   topologyVaultReadModel, topologyAuthoring, topologySceneControls, topologyCanvasFocus, topologyExplorationLenses,
   topologyIndexPresentation, topologyCreateIntent, impactLensActive, selectionReframeToken, flatKeySlot = null,
 }: TopologyMapRendererProps) {
-  const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, glyphSet, canvasBackground, view3d, neural, footprint, expand, navigationSpeed } = topologyPreferences;
+  const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, glyphSet, canvasBackground, neural, footprint, expand, navigationSpeed } = topologyPreferences;
   const { ontologyMapGraph, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
   const { deeplinkSourceReady, vaultIdentity, spotlightFitToken, selectedOntologyNode, ontologyInsight, vault } = topologyVaultReadModel;
   const arrivingDocuments = vault.partialTotal;
@@ -153,7 +149,7 @@ export function TopologyMapRenderer({
   const { handleClose, handleSelect } = topologyNavigationActions;
   const { expandedParentSet, handleToggleCluster, handleEnterRealm } = topologyRouteControls;
   const { nodePanelMounted } = topologyInspectorState;
-  const measuredMapEvidence = useMapEvidenceStates({ nodes: ontologyInsight?.nodes, enabled: !hexBoard && (!view3d || neural) });
+  const measuredMapEvidence = useMapEvidenceStates({ nodes: ontologyInsight?.nodes, enabled: !hexBoard });
   const mapEvidence = topologyGraphProjection.synthEvidence ?? measuredMapEvidence;
   const evidenceStates = mapEvidence.availability === "measured" ? mapEvidence.states : null;
   const dialEvidence = mapEvidence.availability === "reading" ? null : mapEvidence.states;
@@ -161,7 +157,6 @@ export function TopologyMapRenderer({
   const labelText = useMemo(() => mapLabelText(ontologyMapGraph.nodes, dialLabels), [ontologyMapGraph.nodes, dialLabels]);
   const labelFont = useBodyLabelFont(labelText);
   const dialLabelsInFont = useMemo(() => (labelFont.adopted && dialLabels ? { ...dialLabels } : dialLabels), [dialLabels, labelFont.adopted]);
-  const [hiddenDependencyCount, setHiddenDependencyCount] = useState(0);
   const [flatLineKinds, setFlatLineKinds] = useState<number | null>(null);
   const [flatLinks, setFlatLinks] = useState<{ shown: number; total: number } | null>(null);
   const handleFlatDialChange = useCallback((state: FlatDialState) => {
@@ -173,15 +168,15 @@ export function TopologyMapRenderer({
     });
   }, []);
   const [hexFailed, setHexFailed] = useState(false);
-  const layoutView: MapLayoutView = hexBoard && !hexFailed ? "hex" : view3d ? (neural ? "neural" : "3d") : "flat";
+  const layoutView: MapLayoutView = hexBoard && !hexFailed ? "hex" : neural ? "neural" : "flat";
   const expandedParents =
     pathExpandedParents ?? (expandAllActive ? allExpandedParentIds : null) ?? spotlightExpandedParents ?? expandedParentSet;
   const overviewFit = expandAllActive ? "full" : "spine";
   const frameRef = useRef<HTMLDivElement | null>(null);
   const { nodes, edges } = ontologyMapGraph;
   const neuralIndirect = useMemo(
-    () => view3d && neural && canvasSelectedSlug !== null && neuralImpactOfMapEdges(edges, canvasSelectedSlug).hops > 1,
-    [view3d, neural, canvasSelectedSlug, edges],
+    () => neural && canvasSelectedSlug !== null && neuralImpactOfMapEdges(edges, canvasSelectedSlug).hops > 1,
+    [neural, canvasSelectedSlug, edges],
   );
   // Flat lights what the person's selection reaches; an agent's focus and a hover never ask for it.
   const flatSelectionImpact = useMemo(
@@ -198,7 +193,7 @@ export function TopologyMapRenderer({
     anchorId: canvasSelectedSlug ?? null,
     degreeOf: () => conceptDegrees(edges),
     targetFor: (to) => (host, signal) =>
-      to === "3d" ? predictTreeTarget(nodes, edges, host) : predictMapLayoutTarget(
+      predictMapLayoutTarget(
         to,
         { nodes, edges, hexPlacement: readHexPlacement(vaultIdentity), hexRelief: readHexRelief(), expandStructure: expand.structure, overviewFit, expandedParents, dialLabels, dialMemory: flatRingMemory.current() },
         host,
@@ -267,28 +262,6 @@ export function TopologyMapRenderer({
                 />
               </SilentSuspense>
             </ErrorBoundary>
-          ) : morph.surface === "tree" ? (
-            <SilentSuspense>
-              <TopologyTreeSurface
-                nodes={nodes}
-                edges={edges}
-                insightNodes={ontologyInsight?.nodes}
-                vaultKey={vaultIdentity}
-                selectedId={canvasSelectedSlug}
-                onSelect={select}
-                onPaneClick={clear}
-                onDrawnCountChange={onDrawnCountChange}
-                onArrangeFailed={onArrangeFailed}
-                onLaidOut={morph.onIncomingLaidOut}
-                reducedMotion={reducedMotion}
-                arrivedByMorph={morph.arrivedByMorph}
-                synthEvidence={topologyGraphProjection.synthEvidence}
-                navigationSpeed={navigationSpeed}
-                fitToken={combinedFitToken}
-                growthReplayToken={growthReplayToken}
-                onGrowthReplayingChange={setGrowthReplaying}
-              />
-            </SilentSuspense>
           ) : !labelFont.ready ? null : (
           <OntologyMap
             nodes={nodes}
@@ -359,9 +332,7 @@ export function TopologyMapRenderer({
             glyphSet={glyphSet}
             canvasBackground={canvasBackground}
             view3d={neural}
-            mapArrangement="coupling"
             domeEvidence={evidenceStates}
-            onHiddenDependenciesChange={setHiddenDependencyCount}
             neuralLabels={neuralLabels}
             // Seated in the bottom-left legend beside the coverage fact, clear of the camera group.
             domeLightLegend={flatKeySlot ? createPortal(
@@ -370,7 +341,6 @@ export function TopologyMapRenderer({
                 nodeIds={nodes.map((node) => node.id)}
                 focused={canvasSelectedSlug !== null}
                 indirect={neuralIndirect}
-                hiddenDependencies={hiddenDependencyCount}
               />,
               flatKeySlot,
             ) : null}

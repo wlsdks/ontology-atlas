@@ -1,5 +1,5 @@
 //! The map's layouts: the WebView sends what it is about to draw as the bytes `map_layout::wire`
-//! reads, the first naming the view (Flat, hex board or tree), and the reply is the bytes it
+//! reads, the first naming the view (Flat or hex board), and the reply is the bytes it
 //! writes. The request carries its own input, so a layout needs no open folder; it is numbered per
 //! window and view, and a newer number outdates every older job of both (`OpenVaults::begin_layout`).
 //!
@@ -38,7 +38,6 @@ const fn kind_of(view: View) -> RequestKind {
     match view {
         View::Flat => RequestKind::Layout,
         View::Hex => RequestKind::HexLayout,
-        View::Tree => RequestKind::TreeLayout,
     }
 }
 

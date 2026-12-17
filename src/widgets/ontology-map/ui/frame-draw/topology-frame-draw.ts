@@ -1,6 +1,6 @@
 import { computeNodeAlpha } from "./nodes/node-alpha";
 import { beginFrame } from "./frame-begin";
-import { beginNodeLayer, paintStrataDust } from "./nodes/node-layer";
+import { beginNodeLayer } from "./nodes/node-layer";
 import { paintBackdrop } from "./paint-backdrop";
 import { paintClusterChips } from "./labels/paint-chips";
 import { paintBranchContext, paintDial, prepareBranchContext } from "./paint-dial";
@@ -23,12 +23,10 @@ import type { NodeLayer } from "./nodes/node-layer";
 export type { FrameDrawParams } from "./frame-draw-params";
 export {
   lastDrawnLabelBoxes,
-  lastDrawnLod,
   lastDrawnNodeAlphas,
   lastDrawnNodeCount,
   lastDrawnRelationCaptions,
   lastDrawnSkyTimeMs,
-  lastHiddenDependencies,
   lastLitStateCounts,
   setMapComets,
 } from "./frame-state";
@@ -79,7 +77,7 @@ export function drawTopologyFrame(params: FrameDrawParams): void {
     return;
   }
   const edges = prepareEdges(frame, focus, alpha);
-  const stage = paintDomeStage(frame, focus, edges);
+  const stage = paintDomeStage(frame, edges);
   paintEdges(frame, focus, alpha, edges, stage);
   const layer = beginNodeLayer(frame);
   if (branch) {
@@ -93,7 +91,6 @@ export function drawTopologyFrame(params: FrameDrawParams): void {
     paintNeural(frame, focus, layer, frame.neuralLabels ?? null);
     return;
   }
-  paintStrataDust(frame, focus, layer);
   paintNodes(frame, focus, alpha, stage, layer);
   paintWardingRing(frame, focus, layer);
   const chipReservations = paintClusterChips(frame, focus, alpha, layer);

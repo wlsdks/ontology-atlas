@@ -125,14 +125,14 @@ pub fn lay_out_board<'a>(
     stopped: Stopped<'_>,
 ) -> Option<HexBoard<'a>> {
     let stop = Stop::new(stopped);
-    let mut tree = Containment::read(graph);
+    let mut containment = Containment::read(graph);
     let mut capabilities: HashMap<usize, Vec<usize>> = HashMap::new();
-    for &capability in &tree.capabilities {
-        if let Some(domain) = tree.owner_of(capability) {
+    for &capability in &containment.capabilities {
+        if let Some(domain) = containment.owner_of(capability) {
             capabilities.entry(domain).or_default().push(capability);
         }
     }
-    let of_domain: Vec<Vec<usize>> = tree
+    let of_domain: Vec<Vec<usize>> = containment
         .domains
         .iter()
         .map(|domain| capabilities.remove(domain).unwrap_or_default())
@@ -141,7 +141,7 @@ pub fn lay_out_board<'a>(
     let widest = counts.iter().copied().max().unwrap_or(0);
 
     let kept = kept.filter(|record| record.is_a_boards());
-    let places = kept.map(|record| kept_places(graph, record, &tree.domains, &of_domain));
+    let places = kept.map(|record| kept_places(graph, record, &containment.domains, &of_domain));
     let placer = Placer {
         counts: &counts,
         aspect,
@@ -172,11 +172,11 @@ pub fn lay_out_board<'a>(
             elements,
         });
     };
-    if let Some(project) = tree.project {
+    if let Some(project) = containment.project {
         add(project, TileKind::Project, Cell::CENTRE, None, Vec::new());
     }
-    let first_domain = usize::from(tree.project.is_some());
-    for (k, (&domain, &seed)) in tree.domains.iter().zip(&placed.seeds).enumerate() {
+    let first_domain = usize::from(containment.project.is_some());
+    for (k, (&domain, &seed)) in containment.domains.iter().zip(&placed.seeds).enumerate() {
         add(
             domain,
             TileKind::Domain,
@@ -186,8 +186,8 @@ pub fn lay_out_board<'a>(
         );
     }
     let mut regions = Vec::with_capacity(of_domain.len());
-    let mut next = first_domain + tree.domains.len();
-    for (k, ((&domain, members), cells)) in tree
+    let mut next = first_domain + containment.domains.len();
+    for (k, ((&domain, members), cells)) in containment
         .domains
         .iter()
         .zip(&of_domain)
@@ -195,9 +195,9 @@ pub fn lay_out_board<'a>(
         .enumerate()
     {
         let start = next;
-        let mut element_count = tree.elements_of(domain).len();
+        let mut element_count = containment.elements_of(domain).len();
         for (&capability, &cell) in members.iter().zip(cells) {
-            let elements = tree
+            let elements = containment
                 .own_elements
                 .get_mut(capability)
                 .map(std::mem::take)
@@ -225,7 +225,7 @@ pub fn lay_out_board<'a>(
             *slot = Some(at);
         }
     }
-    let dependencies = roll_dependencies(graph, &tree, &tile_of);
+    let dependencies = roll_dependencies(graph, &containment, &tile_of);
     let canals = roll_canals(graph, &tiles, &dependencies);
     Some(HexBoard {
         record: next_record(graph, &tiles, &tile_of, kept.filter(|_| !reflowed), reg),
@@ -268,15 +268,16 @@ fn kept_places(
 /// capability, in the order of the stated ids. O(E log E).
 fn roll_dependencies(
     graph: &ConceptGraph<'_>,
-    tree: &Containment,
+    containment: &Containment,
     tile_of: &[Option<usize>],
 ) -> Vec<(usize, usize)> {
-    let is_capability: HashSet<usize> = tree.capabilities.iter().copied().collect();
+    let is_capability: HashSet<usize> = containment.capabilities.iter().copied().collect();
     let capability_of = |concept: usize| {
         if is_capability.contains(&concept) {
             return Some(concept);
         }
-        tree.owner_of(concept)
+        containment
+            .owner_of(concept)
             .filter(|owner| is_capability.contains(owner))
     };
     let mut stated: Vec<(usize, usize)> = graph.depends_on().to_vec();

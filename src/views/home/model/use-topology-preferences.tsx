@@ -14,7 +14,6 @@ import {
 import {
   useHexBoard,
   useMapView,
-  useView3d,
 } from "@/shared/lib/preferences/map-view-preferences";
 import { useAudiencePlain } from "@/shared/lib/preferences/audience-preference";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
@@ -49,7 +48,6 @@ export function useTopologyPreferences() {
   const [audiencePlain, setAudiencePlain] = useAudiencePlain();
   // App-wide stores the DOM glyphs also subscribe to, so canvas and DOM swap in lockstep.
   const canvasBackground = useCanvasBackground();
-  const view3d = useView3d();
   const neural = useMapView() === "neural";
   const hexBoard = useHexBoard();
   const footprint = useFootprint();
@@ -65,7 +63,7 @@ export function useTopologyPreferences() {
   );
   return {
     expand, t, audiencePlain, setAudiencePlain, reducedMotion, tMeaningEditor, relationVocabulary,
-    relationRegister, siteT, relationLabelInRegister, activeLocale, view3d, neural, hexBoard, businessFlowRequestText,
+    relationRegister, siteT, relationLabelInRegister, activeLocale, neural, hexBoard, businessFlowRequestText,
     tKinds, tWorkbench, tAtlasGit, kindCountsTitle, tTopologyKeyboardWalk, glyphSet, canvasBackground,
     footprint, navigationSpeed
   };

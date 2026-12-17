@@ -24,7 +24,7 @@ function vault(size: number): { nodes: DomeInputNode[]; edges: { sourceId: strin
 
 function layoutMs(graph: ReturnType<typeof vault>): number {
   const spent = startWorkClock();
-  const model = buildDomeModel(graph.nodes, { arrangement: "coupling", edges: graph.edges });
+  const model = buildDomeModel(graph.nodes, graph.edges);
   const elapsed = spent();
   expect(model.coords.size).toBe(graph.nodes.length);
   return elapsed;

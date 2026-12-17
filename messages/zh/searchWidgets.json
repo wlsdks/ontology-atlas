@@ -219,7 +219,6 @@
     "view3dChoice": {
       "flat": "平面",
       "hex": "六边形",
-      "3d": "3D",
       "coupling": "神经"
     },
     "mapViewAriaLabel": "地图视图",
