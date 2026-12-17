@@ -15,7 +15,7 @@ function git(cwd, args) {
 }
 
 /** The repository holding `directory` and the vault's place in it, or `null` outside Git. */
-export function repositoryOf(directory) {
+function repositoryOf(directory) {
   try {
     const root = git(directory, ["rev-parse", "--show-toplevel"]).trim();
     const prefix = path.relative(root, directory).split(path.sep).join("/");
@@ -37,7 +37,7 @@ function citedPaths(files) {
 }
 
 /** The newest commit in the window that touched each path, a folder by any file below it. O(commits × files × folders). */
-export function readHistory(root, prefix, files) {
+function readHistory(root, prefix, files) {
   const documents = Object.keys(files).map((relative) => ({ key: relative, repoPath: `${prefix}${relative}`, document: true }));
   const cited = citedPaths(files).map((repoPath) => ({ key: repoPath, repoPath: repoPath.replace(/\/$/, ""), document: false }));
   const wanted = [...documents, ...cited].map((entry) => {
