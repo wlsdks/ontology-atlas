@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { createDraws } from './generated-vault.mjs';
 
 const FIXTURES = new URL('../../src-tauri/crates/answer-format/tests/fixtures/', import.meta.url);
-const WORDS = ['결제', '환불 정책', '가', '가가', '각', '갂', '힣', 'ㄱ', 'ㅏ', '漢字', '伽', '佳', '一', '中國', '日本語', 'あ', 'ア', 'ｱ', 'README', 'readme', 'résumé', 'resume', 'Résumé', 'Ångström', 'ß', 'ss', 'ﬁ', 'fi', 'æ', 'œ', 'ø', 'ł', 'İ', 'ı', 'i', 'Я', 'я', 'Ω', 'ω', 'א', 'ا', 'ไทย', 'हिन्दी', '①', '１', '1', '10', '2', '½', '€', '$', '₩', '🙂', '👨‍👩‍👧', '—', '–', '…'];
+const WORDS = ['\u{ACB0}\u{C81C}', '\u{D658}\u{BD88} \u{C815}\u{CC45}', '\u{AC00}', '\u{AC00}\u{AC00}', '\u{AC01}', '\u{AC02}', '\u{D7A3}', '\u{3131}', '\u{314F}', '\u{6F22}\u{5B57}', '\u{4F3D}', '\u{4F73}', '\u{4E00}', '\u{4E2D}\u{570B}', '\u{65E5}\u{672C}\u{8A9E}', '\u{3042}', '\u{30A2}', '\u{FF71}', 'README', 'readme', 'résumé', 'resume', 'Résumé', 'Ångström', 'ß', 'ss', 'ﬁ', 'fi', 'æ', 'œ', 'ø', 'ł', 'İ', 'ı', 'i', 'Я', 'я', 'Ω', 'ω', 'א', 'ا', 'ไทย', 'हिन्दी', '①', '１', '1', '10', '2', '½', '€', '$', '₩', '🙂', '👨‍👩‍👧', '—', '–', '…'];
 const MARKS = ['', ' ', '-', '_', '.', ',', '(', ')', '[', '&', '+', '#', '@', "'", '"', '!', '~', ' ', '　', '́', '‍', '·', '/'];
 
 /** The characters of rows `first` to `last` of a national standard, 94 a row. */

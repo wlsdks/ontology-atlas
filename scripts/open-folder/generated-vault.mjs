@@ -20,8 +20,8 @@ export function createDraws(seed) {
 }
 
 const KIND_FOLDERS = [['domains', 'domain'], ['capabilities', 'capability'], ['elements', 'element'], ['projects', 'project'], ['documents', 'document']];
-const WORDS = ['order', 'Payment Flow', 'refund', '결제', '환불 정책', 'cart', 'Ångström', 'search', '검색어', 'ship-ping', 'tax_rate', 'ID', 'résumé', '가격', '장바구니', 'x2', '10', '2'];
-const TITLES = ['Payment flow', 'Keeps the cart (checkout, legacy)', '결제 흐름', '"Quoted: title"', "'single'", 'src/features/user-auth/index.ts', '.claude/skills/ontology-sync/SKILL.md', 'mcp/src/index.js', 'lib/utils/api/http.ts', 'A (b) (c)', '2048', 'true', ' (leading)', 'Σίσυφος ΟΔΟΣ', 'src/parseHTTPBody2Json.ts', 'docs/a b.md'];
+const WORDS = ['order', 'Payment Flow', 'refund', '\u{ACB0}\u{C81C}', '\u{D658}\u{BD88} \u{C815}\u{CC45}', 'cart', 'Ångström', 'search', '\u{AC80}\u{C0C9}\u{C5B4}', 'ship-ping', 'tax_rate', 'ID', 'résumé', '\u{AC00}\u{ACA9}', '\u{C7A5}\u{BC14}\u{AD6C}\u{B2C8}', 'x2', '10', '2'];
+const TITLES = ['Payment flow', 'Keeps the cart (checkout, legacy)', '\u{ACB0}\u{C81C} \u{D750}\u{B984}', '"Quoted: title"', "'single'", 'src/features/user-auth/index.ts', '.claude/skills/ontology-sync/SKILL.md', 'mcp/src/index.js', 'lib/utils/api/http.ts', 'A (b) (c)', '2048', 'true', ' (leading)', 'Σίσυφος ΟΔΟΣ', 'src/parseHTTPBody2Json.ts', 'docs/a b.md'];
 const PARAGRAPHS = [
   'Takes an order from the cart to a paid receipt, and gives the money back when it fails twice.',
   'Short.',
@@ -38,7 +38,7 @@ const PARAGRAPHS = [
   '---\n\nafter a rule',
   '***\n\nafter stars',
   '1. one\n2. two',
-  '두 문장으로 된 설명이다. 주문을 받아 영수증까지 이어 준다.',
+  '\u{B450} \u{BB38}\u{C7A5}\u{C73C}\u{B85C} \u{B41C} \u{C124}\u{BA85}\u{C774}\u{B2E4}. \u{C8FC}\u{BB38}\u{C744} \u{BC1B}\u{C544} \u{C601}\u{C218}\u{C99D}\u{AE4C}\u{C9C0} \u{C774}\u{C5B4} \u{C900}\u{B2E4}.',
   'tabs\tand no-break　spaces   collapse',
   '```js\n# not a title\n## Includes\n```\n\nafter a fence',
   '~~~\n## Excludes\n~~~\n\nafter tildes',
@@ -101,11 +101,11 @@ export function drawnNote(draws, slug, kind, slugs) {
   if (kind && !draws.chance(0.03)) lines.push(`kind: ${draws.chance(0.04) ? `" ${kind} "` : draws.chance(0.03) ? 'Custom Kind' : kind}`);
   if (draws.chance(0.8)) lines.push(`title: ${draws.chance(0.7) ? `${draws.pick(WORDS)} ${draws.below(900)}` : draws.pick(TITLES)}`);
   if (draws.chance(0.25)) lines.push(`slug: ${draws.pick([slug, slug.slice(slug.lastIndexOf('/') + 1), `named-${draws.below(40)}`, '" "', '12'])}`);
-  if (draws.chance(0.3)) lines.push(`display_ko: ${draws.pick(['결제', '" 환불 "', '""', 'bad\u0085name', '7'])}`);
+  if (draws.chance(0.3)) lines.push(`display_ko: ${draws.pick(['\u{ACB0}\u{C81C}', '" \u{D658}\u{BD88} "', '""', 'bad\u0085name', '7'])}`);
   if (draws.chance(0.2)) lines.push(`display_en: ${draws.pick(['Payment', 'Cart line'])}`);
   if (draws.chance(0.06)) lines.push(`display: ${draws.pick(['Short name', '" "', '9'])}`);
   if (draws.chance(0.2)) lines.push(`description: ${draws.pick(['What it says it does.', '" padded "', '""', '12', '|\n  two\n  lines'])}`);
-  if (draws.chance(0.3)) lines.push(`tags: ${draws.pick(['[a, b]', 'one two  three', '"a, b , c"', '\n  - 한글\n  - a', '5', '[]', '[a, a]'])}`.replace(': \n', ':\n'));
+  if (draws.chance(0.3)) lines.push(`tags: ${draws.pick(['[a, b]', 'one two  three', '"a, b , c"', '\n  - \u{D55C}\u{AE00}\n  - a', '5', '[]', '[a, a]'])}`.replace(': \n', ':\n'));
   if (draws.chance(0.1)) lines.push(`created_by: ${draws.pick(['human', 'agent:codex', '" agent:x "', '3'])}`);
   if (slugs.length > 0) {
     if (draws.chance(0.5)) lines.push(`domain: ${reference(draws, draws.pick(slugs))}`);
