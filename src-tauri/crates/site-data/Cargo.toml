@@ -1,7 +1,7 @@
 [package]
 name = "site-data"
 version = "0.1.0"
-description = "The site-data program: answers a Flat layout request, measures title widths, reads a source's text, searches a folder's names and makes the website sample's graph outside the app, for the site build and the tests"
+description = "The site-data program: answers a Flat layout request, measures title widths, reads a source's text, searches a folder's names, makes the website sample's graph, and validates a vault and reads its notes for the scripts, outside the app"
 edition = "2021"
 license = "MIT"
 publish = false
@@ -41,6 +41,10 @@ tempfile = "3"
 # `graph` reads the website's sample folder and makes its graph by the code the app reads folders with.
 vault-document = { path = "../vault-document" }
 map-model = { path = "../map-model" }
+# `validate` reports a folder's findings by the code the MCP server's `validate_vault` reports them with.
+vault-validation = { path = "../vault-validation" }
+# `findings` reads a body's lines by the whitespace rule the app's note reader uses.
+answer-format = { path = "../answer-format" }
 thiserror = "2"
 # A `serve` request carries the file's bytes as base64. The app already links this version.
 base64 = "0.22"
