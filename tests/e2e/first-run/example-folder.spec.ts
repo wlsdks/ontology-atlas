@@ -84,7 +84,7 @@ test('the door opens the example as a read-only map, named Example, in General, 
   const railItems = page.locator('[data-testid^="app-nav-rail-item-"]');
   await expect(railItems).toHaveCount(4);
   expect(await railItems.evaluateAll((items) => items.map((item) => item.getAttribute('data-testid')))).toEqual(
-    ['map', 'changes', 'unknowns', 'projects'].map((id) => `app-nav-rail-item-${id}`),
+    ['map', 'projects', 'unknowns', 'changes'].map((id) => `app-nav-rail-item-${id}`),
   );
   await page.getByTestId('topology-view-3d').click();
   await expect(page.getByTestId('topology-view-menu-words-general')).toHaveAttribute('aria-checked', 'true');

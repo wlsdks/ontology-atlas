@@ -224,9 +224,13 @@ test("a check being read, one that cannot be read, and a folder outside Git neve
   await expect(row(page)).toBeVisible();
 });
 
-test("outside Git To recheck offers no check that could compare nothing", async ({ page }) => {
+test("outside Git Recheck offers no check that could compare nothing", async ({ page }) => {
   await installMapCheckBridge(page, { inGit: false });
-  await openChanges(page, "en");
+  await openFolderFromFirstRun(page, "en");
+  await navigateInApp(page, "/en/changes/");
+  // With nothing listed the page opens on Merged; Recheck is one tab over.
+  await page.getByTestId("changes-tab-recheck").click();
+  await page.getByTestId("recheck-section").waitFor();
   await expect(page.getByTestId("recheck-map-check")).toHaveCount(0);
   await shoot(page, "en", "to-recheck-no-git");
 });
