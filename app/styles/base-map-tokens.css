@@ -214,12 +214,6 @@
     --map-vignette-far-alpha: 0.18;
 
     /*
-     * The ring is only three lines on screen, so it needs more ink than the planar `--map-grid-major`.
-     * Capped below `--map-ink-depth-leaf` so it never competes with data.
-     */
-    --map-dome-ring: #43434f;
-
-    /*
      * Background always loses to data: no background may exceed `--canvas-bg-ink-max`, and only near the
      * cursor up to that limit.
      */

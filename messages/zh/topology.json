@@ -175,7 +175,6 @@
     "legendLabel": "3D 地图图例",
     "focusFacts": "依赖 {needs} · 被依赖 {users}",
     "focusImpact": "影响范围 {count}",
-    "dependenciesHidden": "已隐藏 {count} 个依赖",
     "evidenceNeedsFolder": "打开文件夹后，会根据 Git 历史标记过时的概念",
     "evidenceNoPaths": "没有概念写明代码路径，依据未知"
   },

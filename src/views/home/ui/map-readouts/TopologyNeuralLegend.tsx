@@ -15,13 +15,11 @@ export function TopologyNeuralLegend({
   nodeIds,
   focused,
   indirect = false,
-  hiddenDependencies = 0,
 }: {
   evidence: MapEvidence;
   nodeIds: readonly string[];
   focused: boolean;
   indirect?: boolean;
-  hiddenDependencies?: number;
 }) {
   const t = useTranslations("topology.light3d");
   const tHex = useTranslations("topology.hexBoard");
@@ -81,16 +79,6 @@ export function TopologyNeuralLegend({
               </span>
             ) : null}
           </>
-        ) : null}
-        {hiddenDependencies > 0 ? (
-          <span
-            data-legend-key
-            data-testid="topology-neural-legend-hidden-dependencies"
-            data-hidden-dependencies={hiddenDependencies}
-            className={key}
-          >
-            {t("dependenciesHidden", { count: hiddenDependencies })}
-          </span>
         ) : null}
         {evidence.availability === "measured" ? null : (
           <span data-legend-key data-testid="topology-neural-legend-note" className={`${key} text-[color:var(--map-panel-text-tertiary)]`}>

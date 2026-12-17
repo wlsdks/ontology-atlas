@@ -169,8 +169,8 @@ describe("View3dMenu view picker", () => {
     expect(checkedIds()).toEqual(["topology-view-3d-choice-flat"]);
   });
 
-  // A stored choice of the retired 3D tree, Strata's included, opens the flat map.
-  it("checks flat for a stored choice of the retired 3D tree", () => {
+  // A stored choice of a retired 3D view opens the flat map.
+  it("checks flat for a stored choice of a retired 3D view", () => {
     window.localStorage.setItem("atlas.appearance.view3d", "on");
     window.localStorage.setItem("atlas.appearance.map-arrangement", "strata");
     mount();

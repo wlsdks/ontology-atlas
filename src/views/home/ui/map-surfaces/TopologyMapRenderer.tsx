@@ -103,7 +103,6 @@ export interface TopologyMapRendererProps {
     | "allExpandedParentIds"
     | "realmCaption"
     | "clusterBarLabels"
-    | "domeTierLabels"
     | "dialLabels"
   >;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "setFullDetailSlug" | "handleContextMenuNode" | "panelHoverNodeIdRef">;
@@ -158,7 +157,6 @@ export function TopologyMapRenderer({
   const labelText = useMemo(() => mapLabelText(ontologyMapGraph.nodes, dialLabels), [ontologyMapGraph.nodes, dialLabels]);
   const labelFont = useBodyLabelFont(labelText);
   const dialLabelsInFont = useMemo(() => (labelFont.adopted && dialLabels ? { ...dialLabels } : dialLabels), [dialLabels, labelFont.adopted]);
-  const [hiddenDependencyCount, setHiddenDependencyCount] = useState(0);
   const [flatLineKinds, setFlatLineKinds] = useState<number | null>(null);
   const [flatLinks, setFlatLinks] = useState<{ shown: number; total: number } | null>(null);
   const handleFlatDialChange = useCallback((state: FlatDialState) => {
@@ -334,9 +332,7 @@ export function TopologyMapRenderer({
             glyphSet={glyphSet}
             canvasBackground={canvasBackground}
             view3d={neural}
-            mapArrangement="coupling"
             domeEvidence={evidenceStates}
-            onHiddenDependenciesChange={setHiddenDependencyCount}
             neuralLabels={neuralLabels}
             // Seated in the bottom-left legend beside the coverage fact, clear of the camera group.
             domeLightLegend={flatKeySlot ? createPortal(
@@ -345,7 +341,6 @@ export function TopologyMapRenderer({
                 nodeIds={nodes.map((node) => node.id)}
                 focused={canvasSelectedSlug !== null}
                 indirect={neuralIndirect}
-                hiddenDependencies={hiddenDependencyCount}
               />,
               flatKeySlot,
             ) : null}

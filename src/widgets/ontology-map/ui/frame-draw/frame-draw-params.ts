@@ -131,27 +131,6 @@ export interface FrameDrawParams {
   clusterBarLabels?: ClusterBarLabels | null;
   domeFrame?: ReadonlyMap<string, DomeNodeFrame> | null;
   domeRamp?: number;
-  domeRings?: readonly {
-    kind: DomeViewKind;
-    a: number;
-    points: readonly {
-      wx: number;
-      wy: number;
-      u: number;
-    }[];
-    label?: {
-      wx: number;
-      wy: number;
-    } | null;
-  }[] | null;
-  domeRingAlpha?: number;
-  tierNameBoxes?: readonly {
-    minX: number;
-    maxX: number;
-    minY: number;
-    maxY: number;
-  }[] | null;
-  domeTierRaisedKind?: DomeViewKind | null;
   domeControlFor?: ((edge: WorldEdge) => {
     x: number;
     y: number;

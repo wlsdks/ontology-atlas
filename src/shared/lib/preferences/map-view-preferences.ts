@@ -36,7 +36,7 @@ export const DEFAULT_MAP_VIEW: MapLayoutView = "flat";
 
 /**
  * The picker's view from its stored flags; Neural wins over the flat-plane views. The 3D flag
- * without Neural's arrangement is the retired 3D tree, which opens the flat map.
+ * without Neural's arrangement belonged to a retired 3D view, which opens the flat map.
  */
 export function readMapView(): MapLayoutView {
   if (readView3d() && readNeuralArrangement()) return "neural";
@@ -65,14 +65,10 @@ export function useHexRelief(): boolean {
   return useSyncExternalStore(subscribeToPreferenceChange, getSnapshot, getServerSnapshot);
 }
 
-export type MapArrangement = "strata" | "coupling";
-
-export const DEFAULT_MAP_ARRANGEMENT: MapArrangement = "strata";
-
 /**
  * With the 3D flag on, `coupling` here opens Neural, the value older builds stored for it; any
- * other value, Strata's included, was the retired 3D tree and opens the flat map. Picking any
- * other view removes it.
+ * other value belonged to a retired 3D view and opens the flat map. Picking any other view
+ * removes it.
  */
 const MAP_ARRANGEMENT_KEY = "atlas.appearance.map-arrangement";
 const NEURAL_ARRANGEMENT = "coupling";

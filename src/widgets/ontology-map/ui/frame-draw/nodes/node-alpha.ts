@@ -1,7 +1,7 @@
 import { egoRestSink } from "../../../model/visibility/focus-state";
 import { effectiveNodeAlpha, nodeTierAlpha } from "../../../model/visibility/tier-visibility";
 import { isPreviewEndpoint, isPreviewEndpointHidden } from "../../../render/preview-edge";
-import { passState, domeNodeFrameReused, effectiveAlphaByIdReused, lodHoverEgoReused } from "../frame-state";
+import { passState, domeNodeFrameReused, effectiveAlphaByIdReused } from "../frame-state";
 import type { FrameInputs } from "../frame-begin";
 import type { FrameFocus } from "../frame-focus";
 
@@ -12,7 +12,7 @@ export function computeNodeAlpha(frame: FrameInputs, focus: FrameFocus) {
     selectedEdge, spotlightIds, spotlightRamp, expandRevealById, bornNodeIds, appearById,
     egoRevealById, realmOutsideReturnAlphaById, focusRampById, tokens, agentFocusNodeId,
     emphasisById, clusterChips, spotlightRevealActive, trailLensActive, isTrailKept, domeOn } = frame;
-  const { neighborsOfFocusedRaw, neighborsOfFocused, lod } = focus;
+  const { neighborsOfFocusedRaw, neighborsOfFocused } = focus;
   if (passState.effectiveAlphaWorld?.deref() !== world) {
     effectiveAlphaByIdReused.clear();
     passState.effectiveAlphaWorld = new WeakRef(world);
@@ -64,23 +64,8 @@ export function computeNodeAlpha(frame: FrameInputs, focus: FrameFocus) {
     }
     if (domeOn) {
       const domeA = domeNodeFrameReused[nodeIndex].a;
-      let presence = 1;
-      if (lod !== null) {
-        presence = lod.presence[nodeIndex] ?? 1;
-        if (presence < 1) {
-          const attended = Math.max(
-            isPairMember || trailKept || previewEndpoint || node.id === agentFocusNodeId ? 1 : 0,
-            focusedNodeId !== null && (node.id === focusedNodeId || neighborsOfFocusedRaw.has(node.id))
-              ? (egoRevealById.get(node.id) ?? 0)
-              : 0,
-            lodHoverEgoReused.has(node.id) ? (emphasisById.get(node.id) ?? 0) : 0,
-            spotlightReveal,
-            bornReveal);
-          if (attended > presence) presence = attended;
-        }
-        passState.lodPresenceReused[nodeIndex] = presence;
-      }
-      if (domeA > 0) outAlpha = outAlpha + (presence - outAlpha) * domeA;
+      // Neural shows every concept it draws: its alpha rises to 1 with its kind's ramp.
+      if (domeA > 0) outAlpha = outAlpha + (1 - outAlpha) * domeA;
     }
     effectiveAlphaById.set(node.id, outAlpha);
     effectiveAlphaByIndex[nodeIndex] = outAlpha;

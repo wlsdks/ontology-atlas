@@ -732,10 +732,6 @@
       "seconds": 61.391,
       "tests": 3
     },
-    "map/tree/map-tree.spec.ts": {
-      "seconds": 37.53,
-      "tests": 6
-    },
     "moru-companion.spec.ts": {
       "seconds": 6.81,
       "tests": 3
