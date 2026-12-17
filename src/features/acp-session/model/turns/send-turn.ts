@@ -6,7 +6,7 @@ import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { nextEventId, type AcpEvent, type AcpSessionStatus } from '../conversation/acp-events';
 import { investigationPermissionVerified, type InvestigationSendGuard } from '../investigation/guard';
 import type { ReportedPlan } from '../investigation/reported-plan';
-import { unavailableTaskBaseline, type TaskBaselineCaptureResult } from '../task-baseline';
+import { unavailableTaskBaseline, type TaskBaselineCaptureResult } from '../tauri-task-baseline';
 import type { AcpTurnCompletion, AcpTurnStart, ActiveTurn } from './acp-turn';
 import { startTurnUndo, turnTakesUndo } from './turn-undo';
 
