@@ -100,6 +100,25 @@ const ACTIONS: FixedVault = {
   syncWithDisk: async () => {},
 } as unknown as FixedVault;
 
+/**
+ * The folder's page writes, with the checks the app's writer makes before it writes: an unchanged
+ * time and text when the caller names them, and no page over one already there.
+ */
+const pageWrites = (bridge: LibraryBridge) => ({
+  saveDoc: async (slug: string, content: string, options: { expectedText?: string; expectedMtime?: number } = {}) => {
+    const relativePath = `${slug}.md`;
+    const text = bridge.text(relativePath);
+    if (text === undefined) throw new Error(`Local vault: no file handle for "${slug}"`);
+    if (options.expectedMtime !== undefined && options.expectedMtime !== bridge.mtimes.get(relativePath)) throw new Error(`"${slug}" changed on disk`);
+    if (options.expectedText !== undefined && options.expectedText !== text) throw new Error(`"${slug}" changed on disk`);
+    await bridge.invoke('write_vault_text_file', { rootPath: bridge.root, relativePath, content });
+  },
+  createDoc: async (slug: string, content: string) => {
+    const created = await bridge.invoke('create_vault_text_file', { rootPath: bridge.root, relativePath: `${slug}.md`, content });
+    if (!created) throw new Error(`Document already exists: "${slug}"`);
+  },
+});
+
 export interface LibraryPage {
   bridge: LibraryBridge;
   /** Draws the whole app again at `address`, after `leave()`, as a relaunch that keeps storage does. */
@@ -137,7 +156,7 @@ export async function openLibrary({ address = '/en/library/', storage = {}, firs
   const bridge = createLibraryBridge({ root: `${LIBRARY_VAULT_ROOT} ${opened}`, ...options });
   current = bridge;
   if (vectorChoice) localStorage.setItem(VECTOR_CHOICE_KEY, JSON.stringify({ [bridge.root]: vectorChoice }));
-  const initial = { ...ACTIONS, ...(await readFolder(bridge)) };
+  const initial = { ...ACTIONS, ...pageWrites(bridge), ...(await readFolder(bridge)) } as FixedVault;
   const visit = async (to = address) => {
     window.history.replaceState(null, '', to);
     const view = await renderScreenInRouter(

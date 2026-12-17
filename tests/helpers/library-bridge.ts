@@ -81,6 +81,8 @@ export type LibraryScenario = 'successful-write' | 'failed-unknown-target';
 export interface LibraryBridgeOptions {
   /** The folder's absolute path; module stores keyed by folder keep nothing across two roots. */
   root?: string;
+  /** The time every first file carries; a later write is one tick past the last. */
+  mtime?: number;
   /** Text files by vault-relative path; `LAUNCH_FILES` when absent. */
   files?: Record<string, string>;
   /** Files that hold bytes, not text, by vault-relative path (a DOCX, an XLSX). */
@@ -131,7 +133,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
   const modes = options.modes ?? [{ id: 'default', name: 'Default' }];
   const files = new Map<string, Uint8Array>();
   const mtimes = new Map<string, number>();
-  let nextMtime = 1_727_000_000_000;
+  let nextMtime = options.mtime ?? 1_727_000_000_000;
   const encode = (text: string) => new TextEncoder().encode(text);
   for (const [path, text] of Object.entries(options.files ?? LAUNCH_FILES)) files.set(path, encode(text));
   for (const [path, bytes] of Object.entries(options.binaryFiles ?? {})) files.set(path, bytes);
@@ -507,6 +509,16 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       callbacks.delete(id);
     },
     emit,
+    /** Sends each message down the `Channel` a command was handed, in order, as the runtime does. */
+    channel(arg: unknown) {
+      const id = (arg as { id: number }).id;
+      let index = 0;
+      return (message: unknown) => callbacks.get(id)?.({ message, index: index++ });
+    },
+    /** Changes a file's text inside one filesystem timestamp tick, before any watcher would see it. */
+    replaceInPlace(path: string, content: string) {
+      files.set(path, encode(content));
+    },
     /** Writes as another program would, then the watcher reports it. */
     write,
     writeFiles(batch: Record<string, string>) {

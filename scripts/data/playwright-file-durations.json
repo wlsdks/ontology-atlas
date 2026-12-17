@@ -260,25 +260,9 @@
       "seconds": 9.86,
       "tests": 3
     },
-    "library/compile/library-compile-dock.spec.ts": {
-      "seconds": 20.238,
-      "tests": 5
-    },
-    "library/compile/library-compile-sends-named.spec.ts": {
-      "seconds": 5.218,
-      "tests": 2
-    },
     "library/compile/library-incremental-compile.spec.ts": {
       "seconds": 2.904,
       "tests": 1
-    },
-    "library/compile/library-lint-dock.spec.ts": {
-      "seconds": 7.157,
-      "tests": 2
-    },
-    "library/compile/library-local-wiki-context.spec.ts": {
-      "seconds": 16.69,
-      "tests": 4
     },
     "library/compile/library-spine.spec.ts": {
       "seconds": 23.158,
