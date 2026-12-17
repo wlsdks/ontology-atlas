@@ -14,6 +14,7 @@ import type { PaintedFace } from "./board-geometry";
 import { declaredDependents } from "./relief-metric";
 import { RELIEF_PITCH_REST } from "./relief-projection";
 import { cssOf, rgbOf, solid } from "./board-tones";
+import { hexMarks, hexRestCamera } from "../morph/hex-marks";
 
 interface Call {
   op: string;
@@ -360,5 +361,17 @@ describe("drawBoard in relief", () => {
     drawBoard(ctx, layout, stateFor(), T, scene, { pitch: RELIEF_PITCH_REST * 0.2, pivotY: 491 });
     const number = calls.find((c) => c.op === "fillText" && c.args[0] === "2")!;
     expect(number.globalAlpha).toBeCloseTo(0.3, 6);
+  });
+});
+
+describe("the morph's hex marks", () => {
+  // The travel knows no trust, so a capability travels on the face a matching tile rests on.
+  it("fills every capability with the resting face colour, never a fragment of it", () => {
+    const layout = board();
+    const marks = hexMarks(layout, hexRestCamera(layout, { x: 0, y: 0, width: 800, height: 600 }), T, () => 1);
+    const capabilities = new Set(layout.tiles.filter((tile) => tile.kind === "capability").map((tile) => tile.id));
+    const fills = marks.filter((mark) => capabilities.has(mark.id)).map((mark) => mark.fill);
+    expect(fills.length).toBe(capabilities.size);
+    expect(new Set(fills)).toEqual(new Set([T.face]));
   });
 });
