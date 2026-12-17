@@ -666,7 +666,7 @@ export async function installDesktopRailRuntime(
       };
 
       /** Counts what the arriving screen asked the native side for, per command. */
-      const calls: { command: string; at: number }[] = [];
+      const calls: { command: string; at: number; args?: { relativePath?: string } }[] = [];
       (window as unknown as { __nativeCalls: typeof calls }).__nativeCalls = calls;
 
       const relative = (value: unknown): string =>
@@ -1385,7 +1385,7 @@ export async function installDesktopRailRuntime(
           return id;
         },
         invoke(command, args = {}) {
-          calls.push({ command, at: Math.round(performance.now()) });
+          calls.push({ command, at: Math.round(performance.now()), args: { relativePath: (args as { relativePath?: unknown }).relativePath as string | undefined } });
           const handled = nameSearch.answers(command) ? searchNames(command, args) : answer(command, args);
           // An unknown command must reject rather than hang: a pending promise would be
           // indistinguishable from a slow machine and would make every measurement below a lie.

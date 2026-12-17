@@ -137,11 +137,15 @@ test("a 2,000-document vault draws its overview while it is still being read, an
   expect(read).toBeLessThan(DOCUMENTS);
   expect(arrival.jumped).toEqual([]);
 
+  // The faked runtime's code-folder program reads its own state file one at a time; only notes count.
   const reads = await page.evaluate(() =>
-    (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.map((call) => call.command),
+    (window as unknown as { __nativeCalls: { command: string; args?: { relativePath?: string } }[] }).__nativeCalls.map((call) => ({
+      command: call.command,
+      note: call.args?.relativePath?.endsWith(".md") ?? true,
+    })),
   );
-  expect(reads.filter((command) => command === "read_vault_text_file"), "a batch fell back to single reads").toEqual([]);
-  expect(reads.filter((command) => command === "read_vault_text_files").length).toBeGreaterThan(0);
+  expect(reads.filter((read) => read.command === "read_vault_text_file" && read.note), "a batch fell back to single reads").toEqual([]);
+  expect(reads.filter((read) => read.command === "read_vault_text_files").length).toBeGreaterThan(0);
 });
 
 test("a large folder of wiki pages that arrives in parts reaches the Library without drawing the map", async ({ page }) => {
