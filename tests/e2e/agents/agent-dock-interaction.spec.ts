@@ -1,9 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
-
-import { seedFirstRunSeen } from '../first-run-seed';
-import { installLibraryWorkHarness } from '../library-work-harness';
-import { openFolderFromFirstRun } from '../open-folder';
-import { openWikiPlace } from '../library/wiki-place';
+import { expect, test, type Page } from "@playwright/test";
+import { seedFirstRunSeen } from "../first-run-seed";
+import { installLibraryWorkHarness } from "../library-work-harness";
+import { openFolderFromFirstRun } from "../open-folder";
+import { openWikiPlace } from "../library/wiki-place";
+import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 
 async function openMapDock(page: Page, size = { width: 1512, height: 949 }) {
   await page.setViewportSize(size);
@@ -46,34 +46,6 @@ async function sendAndWaitForCard(page: Page, harness: Awaited<ReturnType<typeof
   await harness.wait(page);
   await expect(page.getByTestId('acp-permission-card')).toBeVisible();
 }
-
-test('Escape in the map composer keeps the dock and the draft; an empty composer closes it', async ({ page }) => {
-  await openMapDock(page);
-  const chip = page.getByTestId('topology-vault-agent-toggle');
-  // The coding agent's dock names who answers, as the direct dock does.
-  await expect(page.getByTestId('acp-chat-panel').getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'program');
-  await expect(page.getByTestId('acp-chat-panel').getByTestId('agent-connection-log')).toHaveCount(0);
-
-  await composer(page).fill('초안 문장');
-  await composer(page).press('Escape');
-  await expect(page.getByTestId('acp-chat-panel'), 'Escape over a draft closed the dock').toBeVisible();
-  await expect(chip).toHaveAttribute('aria-expanded', 'true');
-  await expect(composer(page)).toHaveValue('초안 문장');
-
-  await page.getByTestId('analysis-workbench-close').click();
-  await expect(chip).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByTestId('acp-chat-panel')).toBeHidden();
-  await chip.click();
-  await expect(composer(page), 'the draft did not survive putting the dock away').toHaveValue('초안 문장');
-
-  await composer(page).fill('');
-  await expect(
-    page.locator('[role="tooltip"]'),
-    'the chip tooltip that focus return opened never finished closing, and a closing tooltip takes Escape',
-  ).toHaveCount(0);
-  await composer(page).press('Escape');
-  await expect(chip).toHaveAttribute('aria-expanded', 'false');
-});
 
 test('the Library dock follows the same Escape rule and returns focus to its door', async ({ page }) => {
   await openLibraryDock(page);
@@ -179,4 +151,143 @@ test('returns to the map agent door when a pointer press does not focus buttons'
   await chip.press('Enter');
   await expect(chip).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByTestId('analysis-workbench-close')).toBeFocused();
+});
+
+test.describe("agent destination chat", () => {
+  // A quick detection does not establish login readiness. Codex must survive the
+  // empty usable-list phase even when Claude is the first verified runner later.
+  test('Agents opens the requested runner after the login scan completes', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const runners = [
+      { id: 'claude-acp', label: 'Claude Agent' },
+      { id: 'codex-acp', label: 'Codex' },
+    ].map(runner => ({ ...runner, verified: true, isolated: true, icon: null, brandInk: null, description: '', website: null, license: null, launchKind: 'npx', cliPath: '/fixture/cli', adapterPath: null, adapterPackage: null }));
+    await installDesktopRailRuntime(page, {}, {
+      fast: runners.map(runner => ({ ...runner, state: 'login-unknown' })),
+      probed: runners.map(runner => ({ ...runner, state: 'ready' })),
+    });
+    await page.goto('/ko/?guides=off&e2e=1');
+    await page.getByTestId('first-run-open').click();
+    await page.getByTestId('app-nav-rail').getByRole('link', { name: '에이전트', exact: true }).click();
+    // A folder no agent reads yet lands on MCP; the runner is chosen on the chat tab.
+    await page.getByTestId('agents-tab-agents').click();
+    await page.getByTestId('agents-chat-row-codex-acp').click();
+    await expect(page.getByTestId('app-settings-runtime-codex-acp')).toHaveAttribute('data-runtime-row-state', 'ready');
+    await page.getByTestId('app-settings-runtime-chat-codex-acp').click();
+    const panel = page.getByTestId('acp-chat-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveAttribute('aria-label', /Codex/);
+    const calls = await page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls);
+    expect(calls.filter(call => call.command === 'acp_detect_runtimes').length).toBeGreaterThanOrEqual(4);
+    expect(calls.some(call => call.command === 'acp_send')).toBe(false);
+    await page.getByTestId('analysis-workbench').getByRole('button', { name: '대화 닫기', exact: true }).click();
+    await expect(panel).toBeHidden();
+  });
+
+
+  test('a queued task without a named runner waits for verified detection', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const runtime = { id: 'claude-acp', label: 'Claude Agent', verified: true, isolated: true, icon: null, brandInk: null, description: '', website: null, license: null, launchKind: 'npx', cliPath: '/fixture/cli', adapterPath: null, adapterPackage: null };
+    await installDesktopRailRuntime(page, {}, {
+      fast: [{ ...runtime, state: 'login-unknown' }],
+      probed: [{ ...runtime, state: 'ready' }],
+    });
+    await page.addInitScript(() => {
+      sessionStorage.setItem('ontology-atlas:agent-chat-intent:pending', JSON.stringify({ runtimeId: null, prompt: 'Inspect the existing structure.' }));
+    });
+    await page.goto('/ko/?guides=off&e2e=1');
+    await page.getByTestId('first-run-open').click();
+    await expect(page.getByTestId('acp-chat-panel')).toBeVisible();
+    await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('aria-label', /Claude Agent/);
+    // The fixture stops at session creation; no user turn or provider request runs.
+    expect(await page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.some(call => call.command === 'acp_send'))).toBe(false);
+  });
+});
+
+test.describe("agent connect panel census", () => {
+  /**
+   * The installed app connects Claude Code and Codex by a press in the MCP tab; only the two files Atlas
+   * neither writes nor reads back (Cursor's, Antigravity's) are handed over as a config to copy. Each
+   * agent's detail offers one press at most: a connect press where the file is missing, a copy where
+   * Atlas never writes it. Another copy, or a connect press for a hand-copied file, means the hand-copy
+   * flow came back; the list and the detail must both sit on the first 900px screen.
+   */
+  test("the MCP tab offers one press per agent, and copies only the files Atlas never writes", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    await installDesktopRailRuntime(page);
+    await mountDesktopVault(page, "ko");
+    await page.getByTestId("app-nav-rail-item-agents").click();
+    await page.getByTestId("agents-tab-mcp").click();
+
+    const mcp = page.getByTestId("agents-mcp");
+    await expect(mcp).toBeVisible();
+    const census: Record<string, { state: string | null; presses: string[]; onFirstScreen: boolean }> = {};
+    for (const id of ["claude-code", "codex", "cursor", "antigravity"]) {
+      await page.getByTestId(`agents-row-${id}`).click();
+      const lane = page.getByTestId(`agents-lane-mcp-${id}`);
+      await expect(lane).toBeVisible();
+      census[id] = await lane.evaluate((root) => {
+        const presses = [...root.querySelectorAll<HTMLElement>("button")];
+        const box = root.getBoundingClientRect();
+        return {
+          state: root.getAttribute("data-path-state"),
+          presses: presses.map((press) => (press.textContent ?? "").trim()),
+          onFirstScreen: presses.every((press) => press.getBoundingClientRect().bottom <= window.innerHeight) && box.top < window.innerHeight,
+        };
+      });
+    }
+    await testInfo.attach("agents-mcp-census.json", { body: JSON.stringify(census, null, 2), contentType: "application/json" });
+    for (const id of ["claude-code", "codex"]) {
+      expect(census[id]!.presses, `${id}: one connect press while its file is missing`).toEqual(["연결"]);
+    }
+    for (const id of ["cursor", "antigravity"]) {
+      expect(census[id]!.presses, `${id}: handed a config to copy, never a connect press`).toEqual(["설정 복사"]);
+    }
+    for (const [id, entry] of Object.entries(census)) {
+      expect(entry.state, id).toBe("ready");
+      expect(entry.onFirstScreen, `${id}: the press is on the first screen`).toBe(true);
+    }
+  });
+
+  for (const tool of ['Codex'] as const) {
+    test(`the connection check follows ${tool} without requiring the other host`, async ({ page }) => {
+      await page.setViewportSize({ width: 1512, height: 982 });
+      const entry = { command: '/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp', args: [], env: { OATLAS_VAULT: '.' } };
+      const path = tool === 'Codex' ? '.codex/config.toml' : '.mcp.json';
+      const absent = tool === 'Codex' ? '.mcp.json' : '.codex/config.toml';
+      const body = tool === 'Codex'
+        ? `[mcp_servers.ontology-atlas]\ncommand = ${JSON.stringify(entry.command)}\nargs = []\n[mcp_servers.ontology-atlas.env]\nOATLAS_VAULT = "."\n`
+        : JSON.stringify({ mcpServers: { 'ontology-atlas': entry } });
+      await installDesktopRailRuntime(page, { [path]: body }, undefined, { writable: true });
+      await page.goto('/ko/?guides=off');
+      await page.getByTestId('first-run-open').click();
+      await page.getByTestId('app-nav-rail-item-agents').click();
+      await page.getByTestId('agents-tab-mcp').click();
+      const opener = page.getByTestId('agent-setup-verify-open');
+      // Reproduce WebKit pointer activation: clicking need not move DOM focus onto a button.
+      await opener.evaluate((button) => button.addEventListener('mousedown', (event) => event.preventDefault(), { once: true }));
+      await opener.click();
+      const dialog = page.getByTestId('agent-setup-verify-dialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByTestId('agent-setup-status-summary')).toContainText('1/2');
+      await expect(dialog.getByTestId('agent-setup-status-next')).not.toContainText(absent);
+      const readyRow = dialog.locator('dl > div').filter({ has: page.locator('dt', { hasText: tool }) });
+      await expect(readyRow.locator('dd')).toContainText(tool === 'Codex' ? 'codex mcp list' : '/mcp');
+      const pendingRow = dialog.locator('dl > div').filter({ has: page.locator('dt', { hasText: tool === 'Codex' ? 'Claude Code' : 'Codex' }) });
+      await expect(pendingRow.locator('dd')).toContainText(absent);
+      await expect(pendingRow.locator('dd')).not.toContainText(tool === 'Codex' ? '/mcp' : 'codex mcp list');
+      await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+      // Use the next key during the exit, with normal motion, rather than waiting for it to settle.
+      await page.keyboard.press('Enter');
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect(opener).toBeFocused();
+      const files = await page.evaluate(() => (window as unknown as { __stubFiles: Record<string, string> }).__stubFiles);
+      expect(files[path]).toBe(body);
+      expect(files[absent]).toBeUndefined();
+    });
+  }
 });

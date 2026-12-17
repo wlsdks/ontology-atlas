@@ -63,14 +63,12 @@ export const rules = [
   {
     order: 830,
     /*
-     * Each spec drives these files: `mcp-connector-add` via `/mcp/`'s redirect,
-     * `agent-connect-panel-census` via the rail and tab strip, `web-surface-smoke` for the degradation
-     * cards and tab address.
+     * Each spec drives these files: `agent-dock-interaction` via the rail and tab strip (its connect
+     * panel census), `web-surface-smoke` for the degradation cards and tab address.
      */
     command:
-      'pnpm exec playwright test tests/e2e/agents/mcp-connector-add.spec.ts ' +
-      'tests/e2e/agents/agent-connect-panel-census.spec.ts tests/e2e/web-surface-smoke.spec.ts',
-    reason: 'the Agents destination changed — three e2e specs drive its tabs, its connectors card and its deep link',
+      'pnpm exec playwright test tests/e2e/agents/agent-dock-interaction.spec.ts tests/e2e/web-surface-smoke.spec.ts',
+    reason: 'the Agents destination changed — two e2e specs drive its tabs and its degradation cards',
     matches: [
       /^src\/views\/agents\/.+\.tsx?$/,
       /^src\/app\/agents-workspace\/.+\.tsx?$/,

@@ -7,12 +7,11 @@ import { CHECK_FILES } from "../library/library-check-run-fixture";
 import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
 import { navigateInApp } from "../navigate-in-app";
 import { openFolderFromFirstRun } from "../open-folder";
-import { openWikiPlace } from "../library/wiki-place";
 
 const VAULT_ROOT = "/Users/probe/Ontology Atlas/launch";
 
 /** An ontology review the clock never reaches on its own: every run here is a "Run now". */
-export const REVIEW: RoundRecord = {
+const REVIEW: RoundRecord = {
   id: "r-review",
   name: "Source gaps",
   kind: "ontology",
@@ -126,7 +125,7 @@ async function tapAgents(page: Page) {
   });
 }
 
-export const agentSessions = (page: Page) =>
+const agentSessions = (page: Page) =>
   page.evaluate(() => (window as unknown as TapWindow).__agentTap?.sessions() ?? []);
 
 /** One completed read in the scheduled review's turn. */
@@ -141,9 +140,6 @@ export const reviewSession = async (page: Page) =>
   (await agentSessions(page)).find((session) => session.prompt?.includes(REVIEW_BRIEF)) ?? null;
 
 export const rail = (page: Page) => page.getByTestId("app-nav-rail");
-
-export const roundsFile = async (harness: LibraryWorkHarness, page: Page) =>
-  JSON.parse((await harness.snapshot(page)).files[".ontology-atlas/rounds.json"] ?? "{}") as { rounds: RoundRecord[] };
 
 /** The Library check's folder with one ontology review this Mac allowed, opened on its map. */
 export async function openFolderWithReview(page: Page, options: { locale?: string; offerUpdate?: boolean } = {}): Promise<LibraryWorkHarness> {
@@ -182,16 +178,6 @@ export async function runReviewNow(page: Page) {
   const row = page.getByTestId(`automation-${REVIEW.id}`);
   await row.getByTestId("automations-run-now").click();
   await expect.poll(async () => (await reviewSession(page))?.prompt ?? null, { message: "the review's brief reaches the agent" }).not.toBeNull();
-}
-
-/** Presses Check wiki in the Library and waits for its brief to reach its own agent session. */
-export async function startWikiCheck(page: Page) {
-  await rail(page).getByTestId("app-nav-rail-item-library").click();
-  await openWikiPlace(page);
-  await page.getByTestId("library-open-report").click();
-  await page.getByTestId("library-check-report-lint").click();
-  await expect.poll(async () => (await agentSessions(page)).filter((session) => session.prompt && !session.prompt.includes(REVIEW_BRIEF)).length,
-    { message: "the check's brief reaches the agent" }).toBe(1);
 }
 
 export async function goToMap(page: Page) {

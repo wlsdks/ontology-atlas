@@ -64,6 +64,13 @@ describe('map dock conversation frame', () => {
     fireEvent.keyDown(screen.getByTestId('analysis-workbench'), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+  it('stays open when something inside already claimed Escape, as a composer holding a draft does', () => {
+    const onClose = vi.fn();
+    render(wrapper(<AnalysisWorkbench context={context} contextLabel="Refund" open onClose={onClose}
+      conversation={<textarea data-testid="claiming-box" onKeyDown={(event) => { if (event.key === 'Escape') event.preventDefault(); }} />} />));
+    fireEvent.keyDown(screen.getByTestId('claiming-box'), { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+  });
   it('announces a saved record once, even when the workbench remounts with the same save state', () => {
     const state = { status: 'saved' as const, id: '2b5f1c3e-7a44-4d9b-9c1e-0f5a6b7c8d9e', handle, record: null, error: null };
     const props = { context, contextLabel: 'Refund', open: true, onClose: () => {}, capture: { state, setState: vi.fn() } };

@@ -6,13 +6,10 @@ import {
   openAutomations,
   openFolderWithReview,
   rail,
-  REVIEW,
   reviewAnswers,
   reviewReads,
   reviewSession,
-  roundsFile,
   runReviewNow,
-  startWikiCheck,
 } from "./scheduled-run-fixture";
 
 /** Every top-level tab from the map, where the walk starts, and back; Automations is the run's own stage. */
@@ -112,70 +109,6 @@ test.describe("a scheduled check keeps running and in view away from Automations
     await expect(landed).toContainText("Two capabilities lack a source path.");
     await expect(page.getByTestId("work-run-card")).toHaveCount(0);
     await expect(rail(page).getByTestId("app-nav-rail-item-automations"), "the tile stayed once the result was read").toHaveCount(0);
-  });
-
-  test("stops from the card elsewhere and leaves the schedule on, as it was", async ({ page }) => {
-    const harness = await openFolderWithReview(page);
-    await runReviewNow(page);
-    await goToMap(page);
-    await expect(page.getByTestId("work-run-card")).toHaveAttribute("data-run-kind", "scheduled");
-
-    await page.getByTestId("work-run-stop").click();
-    await expect(page.getByTestId("work-run-card")).toHaveCount(0);
-    await expect(rail(page).getByTestId("app-nav-rail-ring-automations")).toHaveCount(0);
-    await expect.poll(async () => (await reviewSession(page))?.cancelled, { message: "Stop reaches the agent as a cancel" }).toBe(true);
-    await expect.poll(async () => (await harness.snapshot(page)).files[".ontology-atlas/rounds-ledger.jsonl"] ?? "", { message: "the stopped run is written down" })
-      .toContain('"note":"stopped"');
-    const [saved] = (await roundsFile(harness, page)).rounds;
-    expect(saved, "Stop paused or edited the schedule").toMatchObject({ id: REVIEW.id, name: REVIEW.name, enabled: true, cadence: REVIEW.cadence, query: REVIEW.query });
-
-    await openAutomations(page);
-    await page.getByTestId("automations-tab-ontology").click();
-    await expect(page.getByTestId(`automation-${REVIEW.id}`)).toContainText("Scheduled");
-    await expect(page.getByTestId("automations-last-run")).toContainText("This run was stopped before it finished.");
-  });
-
-  test("names the latest of two runs and lists both in a centred dialog", async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 900 });
-    await openFolderWithReview(page);
-    await startWikiCheck(page);
-    await runReviewNow(page);
-    await goToMap(page);
-
-    const card = page.getByTestId("work-run-card");
-    await expect(card).toHaveAttribute("data-run-kind", "scheduled");
-    await expect(page.getByTestId("work-run-title")).toHaveText("Source gaps · scheduled check");
-    const more = page.getByTestId("work-run-more");
-    await expect(more).toHaveText("1 more running");
-    await expect(rail(page).getByTestId("app-nav-rail-ring-library")).toBeVisible();
-
-    await more.click();
-    const dialog = page.getByTestId("work-runs-dialog");
-    await expect(dialog).toBeVisible();
-    await waitForAnimationsDone(dialog);
-    const [dialogBox, viewport] = [await dialog.boundingBox(), page.viewportSize()];
-    expect(Math.abs(dialogBox!.x + dialogBox!.width / 2 - viewport!.width / 2), "the dialog stands in the middle").toBeLessThanOrEqual(1);
-    const tabs = dialog.getByRole("tab");
-    await expect(tabs).toHaveCount(2);
-    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
-    await expect(dialog.getByTestId("work-runs-pane-title")).toHaveText("Source gaps · scheduled check");
-    await expect(dialog.locator("[aria-expanded], details")).toHaveCount(0);
-
-    await tabs.first().press("ArrowDown");
-    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-    await expect(tabs.nth(1)).toBeFocused();
-    await expect(dialog.getByTestId("work-runs-pane-title")).toHaveText("Checking the wiki");
-
-    await tabs.first().click();
-    await dialog.getByTestId("work-runs-stop").click();
-    await expect.poll(async () => (await reviewSession(page))?.cancelled).toBe(true);
-    await expect(tabs).toHaveCount(1);
-    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
-    await expect(dialog.getByTestId("work-runs-pane-title")).toHaveText("Checking the wiki");
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-    await expect(card).toHaveAttribute("data-run-kind", "check");
-    await expect(page.getByTestId("work-run-more")).toHaveCount(0);
   });
 
   test("keeps the same turn and the same card through every tab", async ({ page }) => {

@@ -21,7 +21,6 @@ export const MERGE_SMOKE_SPECS = Object.freeze([
   // The agent panel opens and sends.
   'agents/agent-turn-survives-navigation.spec.ts',
   'agents/agent-dock-interaction.spec.ts',
-  'agents/agent-destination-chat.spec.ts',
   // The download and gateway pages arrive.
   'gateway/public-surface-health.spec.ts',
 ]);

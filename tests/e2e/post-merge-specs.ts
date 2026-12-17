@@ -54,7 +54,7 @@ export const POST_MERGE_SPECS = [
   // Width, locale and text-size sweeps
   "typography/cjk-locale-sweep.spec.ts",
   "typography/cjk-font-fallback.spec.ts",
-  "settings/settings-text-size.spec.ts",
+  "settings/settings-reading.spec.ts",
   // Layout and visual geometry of single screens
   "library/answers/library-question-desk.spec.ts",
   "git/git-workbench-stacked-floor.spec.ts",

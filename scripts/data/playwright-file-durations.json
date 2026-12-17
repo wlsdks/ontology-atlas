@@ -8,33 +8,13 @@
     37961508864
   ],
   "files": {
-    "agents/acp-permission-profiles.spec.ts": {
-      "seconds": 8.077,
-      "tests": 2
-    },
-    "agents/agent-activity-chip.spec.ts": {
-      "seconds": 14.311,
-      "tests": 2
-    },
     "agents/agent-auto-allowed-receipt.spec.ts": {
       "seconds": 14.452,
       "tests": 5
     },
-    "agents/agent-connect-panel-census.spec.ts": {
-      "seconds": 17.769,
-      "tests": 3
-    },
-    "agents/agent-destination-chat.spec.ts": {
-      "seconds": 12.574,
-      "tests": 3
-    },
     "agents/agent-dock-interaction.spec.ts": {
-      "seconds": 15.168,
-      "tests": 6
-    },
-    "agents/agent-trouble-next-step.spec.ts": {
-      "seconds": 25.973,
-      "tests": 5
+      "seconds": 45.511,
+      "tests": 12
     },
     "agents/agent-turn-survives-navigation.spec.ts": {
       "seconds": 10.754,
@@ -44,33 +24,13 @@
       "seconds": 19.857,
       "tests": 3
     },
-    "agents/agent-usage-meter.spec.ts": {
-      "seconds": 15.785,
-      "tests": 2
-    },
-    "agents/agents-models-tab.spec.ts": {
-      "seconds": 65.862,
-      "tests": 8
-    },
-    "agents/api-key-agent-tools.spec.ts": {
-      "seconds": 20.112,
-      "tests": 3
-    },
     "agents/chat-transcript-free-scroll.spec.ts": {
       "seconds": 52.933,
       "tests": 4
     },
-    "agents/map-conversation-resumes.spec.ts": {
-      "seconds": 8.715,
-      "tests": 1
-    },
     "agents/mapping-run.spec.ts": {
       "seconds": 52.593,
       "tests": 7
-    },
-    "agents/mcp-connector-add.spec.ts": {
-      "seconds": 31.116,
-      "tests": 6
     },
     "agents/permission-decision-paint.spec.ts": {
       "seconds": 10.539,
@@ -151,14 +111,6 @@
     "app-shell/workbench-three-budget.spec.ts": {
       "seconds": 12.384,
       "tests": 2
-    },
-    "automations/recheck.spec.ts": {
-      "seconds": 16.691,
-      "tests": 3
-    },
-    "automations/scheduled-check-background.spec.ts": {
-      "seconds": 30.012,
-      "tests": 4
     },
     "changes-releases-motion.spec.ts": {
       "seconds": 28.953,
@@ -288,14 +240,6 @@
       "seconds": 6.231,
       "tests": 6
     },
-    "git/git-concepts-reader-publish.spec.ts": {
-      "seconds": 7.682,
-      "tests": 2
-    },
-    "git/git-document-jump.spec.ts": {
-      "seconds": 12.628,
-      "tests": 2
-    },
     "git/git-workbench-stacked-floor.spec.ts": {
       "seconds": 10.745,
       "tests": 2
@@ -308,10 +252,6 @@
       "seconds": 21.802,
       "tests": 4
     },
-    "harness-scopes.spec.ts": {
-      "seconds": 8.968,
-      "tests": 2
-    },
     "harness/architecture-workbench.spec.ts": {
       "seconds": 31.88,
       "tests": 9
@@ -319,22 +259,6 @@
     "harness/automations-document-sheet.spec.ts": {
       "seconds": 15.302,
       "tests": 3
-    },
-    "harness/automations-workspace.spec.ts": {
-      "seconds": 45.941,
-      "tests": 14
-    },
-    "harness/harness-auto-insights-interactions.spec.ts": {
-      "seconds": 3.306,
-      "tests": 2
-    },
-    "harness/harness-connect.spec.ts": {
-      "seconds": 2.488,
-      "tests": 1
-    },
-    "harness/harness-guides.spec.ts": {
-      "seconds": 25.738,
-      "tests": 7
     },
     "harness/harness-tab.spec.ts": {
       "seconds": 31.391,
@@ -693,8 +617,8 @@
       "tests": 1
     },
     "map/panels/full-detail-dialog.spec.ts": {
-      "seconds": 11.497,
-      "tests": 2
+      "seconds": 70.052,
+      "tests": 9
     },
     "map/panels/index-no-growth.spec.ts": {
       "seconds": 39.964,
@@ -707,14 +631,6 @@
     "map/panels/map-inspector-text-zoom.spec.ts": {
       "seconds": 4.498,
       "tests": 1
-    },
-    "map/panels/source-repair-target.spec.ts": {
-      "seconds": 35.36,
-      "tests": 4
-    },
-    "map/panels/source-role-request.spec.ts": {
-      "seconds": 23.195,
-      "tests": 3
     },
     "map/selection/map-constellation-region.spec.ts": {
       "seconds": 7.799,
@@ -860,17 +776,9 @@
       "seconds": 10.701,
       "tests": 1
     },
-    "settings/clear-all-concepts.spec.ts": {
-      "seconds": 18.818,
-      "tests": 1
-    },
     "settings/settings-reading.spec.ts": {
-      "seconds": 36.85,
-      "tests": 8
-    },
-    "settings/settings-text-size.spec.ts": {
-      "seconds": 71.396,
-      "tests": 19
+      "seconds": 108.246,
+      "tests": 27
     },
     "settings/text-zoom-layout.spec.ts": {
       "seconds": 18.213,
@@ -951,10 +859,6 @@
     "web-surface-smoke.spec.ts": {
       "seconds": 37.359,
       "tests": 14
-    },
-    "work-harness-drives-what-it-says.spec.ts": {
-      "seconds": 18.332,
-      "tests": 6
     },
     "work-status-load.spec.ts": {
       "seconds": 26.668,

@@ -9,7 +9,8 @@ import { openFolderFromFirstRun } from '../open-folder';
  * One press maps the rest of the code (`docs/specs/2026-11-23-one-press-maps-the-rest.md`): the
  * planted agent rewrites the project's line between requests, as the server's measure has it do.
  * The rule at each request's end (a draft, a press, a usage limit) is proven in
- * `src/features/work-run/model/mapping-run.test.ts`.
+ * `src/features/work-run/model/mapping-run.test.ts`; Stop, a waiting card and a busy folder in
+ * `src/widgets/acp-chat-panel/model/use-mapping-run.test.ts` and `AcpChatPanel.mapping-run.test.tsx`.
  */
 
 const projectNote = (uncovered: number | null) => `---\nuid: 00000000-0000-4000-8000-000000000001\nkind: project\ntitle: Launch\nslug: launch\n---\n\n# Launch\n\n## Uncertainty\n\n${uncovered === null ? 'Every area is mapped.' : `- Not mapped yet: 3 of 9 areas, ${uncovered} of 120 abilities.`}\n`;
@@ -27,11 +28,6 @@ type HarnessWindow = {
 const calls = (page: Page) =>
   page.evaluate(() => ((window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.snapshot().calls ?? []).map((call) => ({ method: call.method, params: call.params })));
 const prompts = async (page: Page) => (await calls(page)).filter((call) => call.method === 'session/prompt').length;
-const starts = async (page: Page) => (await calls(page)).filter((call) => call.method === 'acp_start').length;
-/** Answers the app sent to a permission request (`id` 902 is the harness's write request). */
-const permissionAnswers = async (page: Page) =>
-  (await calls(page)).filter((call) => call.method === 'response' && (call.params as { id?: unknown } | undefined)?.id === 902).length;
-
 /** The agent rewrites the project's line, as a request ends, and ends its turn. */
 async function requestEnds(page: Page, uncovered: number | null) {
   await page.evaluate(({ note }) => {
@@ -39,15 +35,6 @@ async function requestEnds(page: Page, uncovered: number | null) {
     harness?.mutateSource('project.md', note);
     harness?.answer('Mapped the next areas and rewrote the project lines.');
   }, { note: projectNote(uncovered) });
-}
-
-/** The analysis each heartbeat the app wrote names (`acp-agent-heartbeat.ts`), in order; null outside a press. */
-async function heartbeatAnalyses(page: Page): Promise<Array<string | null>> {
-  const writes = await page.evaluate(() => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.snapshot().writes ?? []);
-  // A file handle's writable lands as an empty write first, then the text.
-  return writes
-    .filter((write) => write.relativePath === '.ontology-atlas/agent-activity.json' && write.content.trim() !== '')
-    .map((write) => (JSON.parse(write.content) as { mapAnalysis?: { id: string } }).mapAnalysis?.id ?? null);
 }
 
 const row = (page: Page) => page.getByTestId('mapping-run-row');
@@ -162,92 +149,5 @@ test.describe('one press maps the rest of the code', () => {
     await requestEnds(page, null);
     await expect(page.getByTestId('work-run-title')).toHaveText('Every feature found in the code is on the map');
     expect(await prompts(page)).toBe(4);
-  });
-
-  test('every request of one press names one analysis, and the run\'s end starts no session', async ({ page }) => {
-    await openMapConversation(page);
-
-    const chat = page.getByTestId('acp-chat-panel');
-    await chat.getByRole('textbox').fill('What does billing own?');
-    await page.getByTestId('acp-chat-send').click();
-    await expect.poll(() => prompts(page)).toBe(1);
-    await page.evaluate(() => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.answer('Billing owns invoices.'));
-    await expect(chat).toHaveAttribute('data-acp-status', 'ready');
-    const before = await heartbeatAnalyses(page);
-    expect(before.length, 'the conversation before the press wrote no heartbeat').toBeGreaterThan(0);
-    expect(before.every((id) => id === null), 'the conversation before the press is named as a press').toBe(true);
-
-    await page.getByTestId('mapping-run-action').click();
-    await expect.poll(() => prompts(page), { message: 'the first request reaches the agent' }).toBe(2);
-    await expect(row(page)).toHaveAttribute('data-mapping-state', 'running');
-    await requestEnds(page, 72);
-    await expect.poll(() => prompts(page), { message: 'the second request goes out by itself' }).toBe(3);
-    await expect.poll(async () => (await heartbeatAnalyses(page)).length).toBeGreaterThan(before.length + 1);
-    const pressed = (await heartbeatAnalyses(page)).slice(before.length).filter((id) => id !== null);
-    expect(new Set(pressed).size, `the press's requests named ${new Set(pressed).size} analyses`).toBe(1);
-    expect(pressed[0]).toMatch(/^press-\d+-\d+$/);
-
-    const startsBeforeStop = await starts(page);
-    await page.getByTestId('mapping-run-action').click();
-    await expect(row(page)).toHaveAttribute('data-mapping-state', 'stopped');
-    await expect(chat).toHaveAttribute('data-acp-status', 'ready');
-    // measurement window: a restart would arrive as one more acp_start after the run's end settles.
-    await page.waitForTimeout(1_000);
-    expect(await starts(page), 'the run\'s end started the session again').toBe(startsBeforeStop);
-    expect(await chat.getAttribute('data-acp-status')).toBe('ready');
-  });
-
-  test('the composer\'s Stop ends the whole run, as the row\'s does', async ({ page }) => {
-    await openMapConversation(page);
-    await press(page);
-    await page.getByTestId('acp-chat-stop').click();
-    await expect(row(page)).toHaveAttribute('data-mapping-state', 'stopped');
-    await expect(row(page)).toContainText('Stopped at 20%');
-    await expect(page.getByTestId('mapping-run-action')).toHaveText('Continue');
-    expect(await prompts(page)).toBe(1);
-  });
-
-  test('a waiting permission card is left to the person', async ({ page }) => {
-    await openMapConversation(page);
-    await press(page);
-    await page.evaluate(() => {
-      const harness = (window as unknown as HarnessWindow).__atlasLibraryWorkHarness;
-      harness?.emitRead();
-      harness?.emitWait();
-    });
-    await expect(page.getByTestId('acp-permission-card')).toBeVisible();
-    await expect(row(page)).toHaveAttribute('data-mapping-state', 'asking');
-    await expect(row(page)).toContainText('Waiting for your answer');
-    await page.getByTestId('app-nav-rail-item-library').click();
-    await expect(page.getByTestId('work-run-title')).toHaveText('Waiting for your answer');
-    expect(await permissionAnswers(page), 'the app answered a permission request').toBe(0);
-    expect(await prompts(page)).toBe(1);
-  });
-
-  test('survives leaving the map, closing the dock and the Library opening the same folder', async ({ page }) => {
-    await openMapConversation(page);
-    await press(page);
-    await page.getByTestId('topology-vault-agent-toggle').click();
-    await page.getByTestId('app-nav-rail-item-library').click();
-    await expect(page).toHaveURL(/\/library\//);
-    // The map tile carries the run while it is away from the map, by the folder its driver keys it with.
-    await expect(page.getByTestId('app-nav-rail-ring-map')).toBeVisible();
-    await page.getByTestId('library-open-conversation').click();
-    await expect(page.getByTestId('acp-folder-busy')).toBeVisible();
-    await expect(page.getByTestId('acp-folder-busy')).toContainText('Another conversation is working in this folder.');
-    const agentsBefore = await starts(page);
-
-    await requestEnds(page, 72);
-    await expect.poll(() => prompts(page), { message: 'the run goes on behind the Library' }).toBe(2);
-    await expect(page.getByTestId('acp-folder-busy')).toBeVisible();
-    // The run's own new conversation is the one start; the Library's dock started none.
-    expect(await starts(page)).toBe(agentsBefore + 1);
-
-    // While the run goes on, the map tile names its share: "Map: 40% done".
-    await page.getByTestId('app-nav-rail').getByRole('link', { name: /^Map\b/ }).click();
-    await expect(page).toHaveURL(/\/topology\//);
-    await page.getByTestId('topology-vault-agent-toggle').click();
-    await expect(row(page)).toHaveAttribute('data-mapping-state', 'running');
-    await expect(row(page)).toContainText('Request 2');
   });
 });

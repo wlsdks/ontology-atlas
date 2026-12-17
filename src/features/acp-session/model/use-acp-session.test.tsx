@@ -1231,6 +1231,16 @@ describe('the adapter moves the session itself', () => {
     await act(async () => { await result.current.stop(); });
   });
 
+  it('leaves an unsolicited profile move for the one offered mode that still asks', async () => {
+    const { result } = await started();
+    moveTo('permission-profile:local');
+    await act(async () => { await result.current.chooseMode('default'); });
+    const modeCalls = bridge.sent.filter(message => message.method === 'session/set_mode');
+    expect(modeCalls.at(-1)?.params).toMatchObject({ modeId: 'default' });
+    expect(result.current.choices.currentModeId).toBe('default');
+    await act(async () => { await result.current.stop(); });
+  });
+
   it('follows a clamp into a gate-removing mode and stops claiming the gate stands', async () => {
     const { result } = await started();
     expect(result.current.choices.currentModeId).toBe('default');
