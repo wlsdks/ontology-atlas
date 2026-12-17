@@ -185,7 +185,6 @@ test('a filesystem-scanned UI file runs affected units, contracts, and mapped e2
   assert.deepEqual(plan.lanes.e2e.specs, [
     'tests/e2e/design-audits/document-scroll-lock.spec.ts',
     'tests/e2e/library/docs/docs-deeplink.spec.ts',
-    'tests/e2e/vault-session/vault-truth-telling.spec.ts',
   ]);
 });
 

@@ -8,17 +8,6 @@ export const rules = [
     matches: [/^tests\/e2e\/.+\.ts$/, /^scripts\/quality\/check-e2e-sleeps(?:\.test)?\.mjs$/],
   },
   {
-    order: 420,
-    command: 'pnpm exec playwright test tests/e2e/vault-session/retired-game-storage.spec.ts',
-    reason: 'folder entry and work status must preserve personal saves and verified activity after game retirement',
-    matches: [
-      /^src\/views\/first-run\/ui\/FirstRunPage\.tsx$/,
-      /^src\/views\/home\/ui\/map-readouts\/TopologyCommandChrome\.tsx$/,
-      /^src\/features\/agent-activity\/ui\/Agent(?:ActivityChip|MascotPresence)\.tsx$/,
-      /^tests\/e2e\/vault-session\/retired-game-storage\.spec\.ts$/,
-    ],
-  },
-  {
     order: 430,
     command: 'pnpm exec playwright test tests/e2e/harness/harness-tab.spec.ts',
     reason: 'the Harness screen, its views or their addresses changed',
@@ -53,7 +42,7 @@ export const rules = [
      * a screen's specs with the screen).
      */
     command:
-      'pnpm exec playwright test tests/e2e/library/docs/docs-deeplink.spec.ts tests/e2e/design-audits/document-scroll-lock.spec.ts tests/e2e/vault-session/vault-truth-telling.spec.ts',
+      'pnpm exec playwright test tests/e2e/library/docs/docs-deeplink.spec.ts tests/e2e/design-audits/document-scroll-lock.spec.ts',
     reason: 'the docs surface changed — its e2e specs drive that screen by role and testid',
     matches: [
       /^src\/views\/docs-vault\/.+\.tsx?$/,
@@ -111,11 +100,11 @@ export const rules = [
   },
   {
     order: 870,
-    // Two specs drive the Unknowns screen and its turns, and one measures its list at 3,150 rows; the
-    // reader's rows are their input.
+    // One spec measures the Unknowns pipeline's row and one its list at 3,150 rows; the reader's rows are
+    // their input.
     command:
-      'pnpm exec playwright test tests/e2e/unknowns/unknowns-screen.spec.ts tests/e2e/unknowns/unknowns-turn.spec.ts tests/e2e/unknowns/unknowns-list-window.spec.ts',
-    reason: 'the Unknowns screen or its reader changed — three e2e specs drive its rows, detail, turns and long list',
+      'pnpm exec playwright test tests/e2e/unknowns/unknowns-screen.spec.ts tests/e2e/unknowns/unknowns-list-window.spec.ts',
+    reason: 'the Unknowns screen or its reader changed — two e2e specs measure its pipeline row and long list',
     matches: [
       /^src\/views\/unknowns\//,
       /^src-tauri\/(?:src\/vault|crates\/vault-document\/src)\/recorded_unknowns\.rs$/,

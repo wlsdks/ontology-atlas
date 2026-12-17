@@ -577,7 +577,7 @@ describe('focused check suggestions', () => {
       'pnpm test:contracts',
       // This set includes `src/views/docs-vault/**`, so the docs e2e comes with it.
       'pnpm exec playwright test tests/e2e/library/docs/docs-deeplink.spec.ts ' +
-        'tests/e2e/design-audits/document-scroll-lock.spec.ts tests/e2e/vault-session/vault-truth-telling.spec.ts',
+        'tests/e2e/design-audits/document-scroll-lock.spec.ts',
       // A desktop change does not verify the web, which is unattended, so the smoke test is suggested in
       // the same set.
       'pnpm exec playwright test tests/e2e/web-surface-smoke.spec.ts',
@@ -1037,14 +1037,6 @@ describe('focused check suggestions', () => {
       'pnpm exec eslint --max-warnings 0 src/shared/config/site/site.ts src/shared/lib/theme.ts',
       'pnpm typecheck',
     ]);
-  });
-
-  it('keeps personal-save and verified-status journeys on their entry owners', () => {
-    for (const path of ['src/views/first-run/ui/FirstRunPage.tsx', 'src/views/home/ui/map-readouts/TopologyCommandChrome.tsx', 'src/features/agent-activity/ui/AgentActivityChip.tsx']) {
-      const result = suggestFocusedChecks([path]);
-      const row = result.commands.find((r) => r.command.includes('retired-game-storage.spec.ts'));
-      assert.ok(row, `missing retirement journey for ${path}`);
-    }
   });
 
   it('keeps the stacked Git reader E2E on the commit detail entry and its parts', () => {

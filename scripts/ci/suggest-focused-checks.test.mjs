@@ -591,7 +591,7 @@ describe('focused checks --slice', () => {
         spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
       });
       const e2e = ran.filter((c) => c.includes('playwright test'));
-      assert.ok(e2e.some((c) => c.includes('tests/e2e/unknowns/unknowns-screen.spec.ts') && c.includes('tests/e2e/unknowns/unknowns-turn.spec.ts')), `${path}: ${e2e.join(' | ')}`);
+      assert.ok(e2e.some((c) => c.includes('tests/e2e/unknowns/unknowns-screen.spec.ts') && c.includes('tests/e2e/unknowns/unknowns-list-window.spec.ts')), `${path}: ${e2e.join(' | ')}`);
       assert.ok(!ran.some((c) => /^pnpm build\b/.test(c)), `${path}: a slice builds nothing`);
     }
   });

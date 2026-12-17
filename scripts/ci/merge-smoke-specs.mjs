@@ -8,8 +8,7 @@
  * spec cannot silently shrink the set.
  */
 export const MERGE_SMOKE_SPECS = Object.freeze([
-  // First run: the starter is written and the app says where.
-  'vault-session/first-run-just-start-starter.spec.ts',
+  // First run and the launch chooser.
   'vault-session/vault-launch-chooser.spec.ts',
   'projects/user-journey-a.spec.ts',
   // Opening a vault folder.

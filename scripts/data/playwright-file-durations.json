@@ -96,10 +96,6 @@
       "seconds": 11.288,
       "tests": 3
     },
-    "app-shell/destination-shortcuts.spec.ts": {
-      "seconds": 46.905,
-      "tests": 5
-    },
     "app-shell/focus-before-hydration.spec.ts": {
       "seconds": 6.584,
       "tests": 1
@@ -131,14 +127,6 @@
     "app-shell/router-contract.spec.ts": {
       "seconds": 58.097,
       "tests": 3
-    },
-    "app-shell/search-palette-folder-documents.spec.ts": {
-      "seconds": 6.88,
-      "tests": 1
-    },
-    "app-shell/shell-keyboard-surfaces.spec.ts": {
-      "seconds": 11.101,
-      "tests": 1
     },
     "app-shell/touch-target-map.spec.ts": {
       "seconds": 7.413,
@@ -832,10 +820,6 @@
       "seconds": 48.171,
       "tests": 8
     },
-    "projects/project-agent-dock.spec.ts": {
-      "seconds": 5.844,
-      "tests": 1
-    },
     "projects/project-brief-page.spec.ts": {
       "seconds": 49.415,
       "tests": 9
@@ -851,10 +835,6 @@
     "projects/project-missing-portrait.spec.ts": {
       "seconds": 7.677,
       "tests": 1
-    },
-    "projects/project-switch.spec.ts": {
-      "seconds": 9.16,
-      "tests": 2
     },
     "projects/user-journey-a.spec.ts": {
       "seconds": 10.701,
@@ -892,10 +872,6 @@
       "seconds": 1.359,
       "tests": 1
     },
-    "vault-session/first-run-just-start-starter.spec.ts": {
-      "seconds": 16.823,
-      "tests": 2
-    },
     "vault-session/folder-chooser-layout.spec.ts": {
       "seconds": 15.041,
       "tests": 3
@@ -908,17 +884,9 @@
       "seconds": 10.488,
       "tests": 2
     },
-    "vault-session/missing-folders-quiet-line.spec.ts": {
-      "seconds": 9.583,
-      "tests": 3
-    },
     "vault-session/not-utf8-writes.spec.ts": {
       "seconds": 9.466,
       "tests": 1
-    },
-    "vault-session/retired-game-storage.spec.ts": {
-      "seconds": 9.871,
-      "tests": 3
     },
     "vault-session/vault-launch-chooser.spec.ts": {
       "seconds": 16.773,
@@ -928,10 +896,6 @@
       "seconds": 13.977,
       "tests": 2
     },
-    "vault-session/vault-reflect-loop.spec.ts": {
-      "seconds": 3.715,
-      "tests": 1
-    },
     "vault-session/vault-start-recovery.spec.ts": {
       "seconds": 79.146,
       "tests": 4
@@ -939,10 +903,6 @@
     "vault-session/vault-switch-release.spec.ts": {
       "seconds": 57.622,
       "tests": 1
-    },
-    "vault-session/vault-truth-telling.spec.ts": {
-      "seconds": 21.662,
-      "tests": 3
     },
     "visual-ready.spec.ts": {
       "seconds": 0.468,
