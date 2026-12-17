@@ -306,6 +306,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `map-layout` | rule | vault | `src-tauri/crates/map-layout` |
 | `map-model` | rule | vault | `src-tauri/crates/map-model` |
 | `meaning-findings` | rule | connected-source | `src-tauri/crates/meaning-findings` |
+| `meaning-transition-record` | rule | record | `src-tauri/crates/meaning-transition-record` |
 | `name-match` | rule | vault | `src-tauri/crates/name-match` |
 | `ontology-graph` | rule | vault | `src-tauri/crates/ontology-graph` |
 | `open-folder` | rule | vault | `src-tauri/crates/open-folder` |

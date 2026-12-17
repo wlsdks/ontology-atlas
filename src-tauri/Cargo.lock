@@ -3305,6 +3305,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "meaning-transition-record"
+version = "0.1.0"
+dependencies = [
+ "answer-format",
+ "serde",
+ "sha2 0.11.1",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3936,6 +3945,7 @@ dependencies = [
  "log",
  "map-analysis-record",
  "map-layout",
+ "meaning-transition-record",
  "minisign-verify",
  "name-match",
  "notify-debouncer-full",
@@ -5508,6 +5518,7 @@ dependencies = [
  "map-analysis-record",
  "map-layout",
  "map-model",
+ "meaning-transition-record",
  "name-match",
  "open-folder",
  "project-source",
