@@ -1,0 +1,211 @@
+//! What the editor and its save commands say to each other, written once here; the TypeScript copy
+//! in `src/shared/lib/vault-folder/native-vault/vault-edit-protocol.ts` is generated from these
+//! types (`bindings_tests.rs`).
+
+use serde::{Deserialize, Serialize};
+#[cfg(test)]
+use ts_rs::TS;
+use vault_edit::{KeyChange, Setting};
+
+/// A value inside a one-level map.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(untagged)]
+pub(crate) enum MemberValue {
+    Flag(bool),
+    Number(f64),
+    Text(String),
+}
+
+/// One member of a map value, in the order the editor gives it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(deny_unknown_fields)]
+pub(crate) struct MapMember {
+    pub key: String,
+    pub value: MemberValue,
+}
+
+/// What a key is set to; `null` removes it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(untagged)]
+pub(crate) enum KeyValue {
+    Removed(()),
+    Flag(bool),
+    Number(f64),
+    Text(String),
+    Texts(Vec<String>),
+    Map(Vec<MapMember>),
+}
+
+/// One key the editor sets or removes, in order.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(deny_unknown_fields)]
+pub(crate) struct KeyUpdate {
+    pub key: String,
+    pub value: KeyValue,
+}
+
+impl KeyUpdate {
+    pub(crate) fn change(&self) -> KeyChange {
+        let member = |value: &MemberValue| match value {
+            MemberValue::Flag(flag) => Setting::Bool(*flag),
+            MemberValue::Number(number) => Setting::Number(*number),
+            MemberValue::Text(text) => Setting::text(text),
+        };
+        let value = match &self.value {
+            KeyValue::Removed(()) => return KeyChange::remove(self.key.clone()),
+            KeyValue::Flag(flag) => Setting::Bool(*flag),
+            KeyValue::Number(number) => Setting::Number(*number),
+            KeyValue::Text(text) => Setting::text(text),
+            KeyValue::Texts(items) => Setting::texts(items.iter().cloned()),
+            KeyValue::Map(members) => Setting::Map(
+                members
+                    .iter()
+                    .map(|entry| (entry.key.clone(), member(&entry.value)))
+                    .collect(),
+            ),
+        };
+        KeyChange::set(self.key.clone(), value)
+    }
+}
+
+/// An entry a kind change moved from one of a referrer's lists to another.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct MovedListEntry {
+    pub reference: String,
+    pub from: String,
+    pub to: String,
+}
+
+/// An entry a kind change left where it was, because the referrer keeps no list for the new kind.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct KeptListEntry {
+    pub reference: String,
+    /// `domains`, `capabilities`, `elements` or `domain`.
+    pub key: String,
+}
+
+/// What a rename or a kind change did to one note that names the changed one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ReferrerOutcome {
+    pub slug: String,
+    pub moved: Vec<MovedListEntry>,
+    pub kept: Vec<KeptListEntry>,
+    /// It could not be read or rewritten, or its write failed; the file is as it was.
+    pub failed: bool,
+}
+
+/// What a save wrote.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct EditReply {
+    /// Every note this save wrote, the saved one first; empty when nothing changed.
+    pub written: Vec<String>,
+    pub referrers: Vec<ReferrerOutcome>,
+}
+
+/// A note's display name in one locale.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DisplayName {
+    pub locale: String,
+    pub name: String,
+}
+
+/// A node a person creates.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct NewNodeRequest {
+    pub kind: String,
+    pub title: String,
+    #[cfg_attr(test, ts(optional))]
+    pub domain: Option<String>,
+    #[serde(default)]
+    pub display_names: Vec<DisplayName>,
+    /// `human` from a screen that proves a person; absent is unknown.
+    #[cfg_attr(test, ts(optional))]
+    pub created_by: Option<String>,
+    /// Text after the title heading.
+    #[cfg_attr(test, ts(optional))]
+    pub description: Option<String>,
+}
+
+impl NewNodeRequest {
+    pub(crate) fn node(&self) -> vault_edit::EditorNewNode {
+        vault_edit::EditorNewNode {
+            kind: self.kind.clone(),
+            title: self.title.clone(),
+            domain: self.domain.clone(),
+            display_names: self
+                .display_names
+                .iter()
+                .map(|display| (display.locale.clone(), display.name.clone()))
+                .collect(),
+            created_by: self.created_by.clone(),
+            description: self.description.clone(),
+        }
+    }
+}
+
+/// A new note: where it is and what it holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct NewFileReply {
+    pub slug: String,
+    pub text: String,
+}
+
+/// Why a save was refused, as the code a screen branches on; the words follow after `: `.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(TS))]
+#[cfg_attr(test, ts(rename_all = "kebab-case"))]
+pub(crate) enum EditErrorCode {
+    /// `uid:` would change, or is not a lowercase UUIDv4.
+    #[expect(
+        dead_code,
+        reason = "named for the screens; `vault_edit::editor_identity_error` writes the answer"
+    )]
+    IdentityUid,
+    /// `merged_uids:` would change; it belongs to a merge.
+    #[expect(
+        dead_code,
+        reason = "named for the screens; `vault_edit::editor_identity_error` writes the answer"
+    )]
+    IdentityHistory,
+    /// A note already has the address.
+    AlreadyExists,
+    /// The old and new address differ only in letter case.
+    CaseOnlyRename,
+    /// The title is empty, gives no slug or names a kind that cannot be created.
+    InvalidTitle,
+}
+
+impl EditErrorCode {
+    /// `identity-uid` and `identity-history` are given by `vault_edit::editor_identity_error`.
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::IdentityUid => "identity-uid",
+            Self::IdentityHistory => "identity-history",
+            Self::AlreadyExists => "already-exists",
+            Self::CaseOnlyRename => "case-only-rename",
+            Self::InvalidTitle => "invalid-title",
+        }
+    }
+
+    pub(crate) fn with(self, words: impl std::fmt::Display) -> String {
+        format!("{}: {words}", self.code())
+    }
+}

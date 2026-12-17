@@ -1,33 +1,477 @@
-//! The editor's saves through `vault-edit`: frontmatter, body, a new file, a rename with its
-//! referrers, and the editor's slug rule. Registered ahead of the build; each command fails
-//! `not-built` until it is.
+//! The editor's saves through `vault-edit`: a frontmatter patch, a body, a new note, a rename with
+//! its referrers, and the editor's slug rule. Each save reads the note, checks the version the
+//! person saw and the note's identity, makes the new text with `vault-edit`'s editor entries and
+//! writes it through the person's writer, which checks the bytes again at its rename and lets
+//! undo see the write. The `human_decides` reservation is an agent's rule and is not read here.
 
-// Linked ahead of the build so the registries need no edit; the build replaces this line.
-use vault_edit as _;
+mod protocol;
 
-const NOT_BUILT: &str = "not-built";
+#[cfg(test)]
+mod bindings_tests;
+#[cfg(test)]
+mod tests;
 
-#[tauri::command(async)]
-pub(crate) fn vault_edit_frontmatter() -> Result<(), String> {
-    Err(NOT_BUILT.to_string())
+use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
+use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
+use vault_edit::{
+    EditorNewNodeRefusal, KeyChange, NodeFields, check_node_identity, editor_check_identity,
+    editor_check_patch, editor_edit_frontmatter, editor_identity_error, editor_kind_change,
+    editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect, editor_replace_body,
+    editor_slug,
+};
+
+use self::protocol::{
+    EditErrorCode, EditReply, KeptListEntry, KeyUpdate, MovedListEntry, NewFileReply,
+    NewNodeRequest, ReferrerOutcome,
+};
+use super::scope::{canonical_root, normalize_relative_path};
+use super::write::{remove_vault_entry, write_vault_text_file};
+use crate::blocking::run_blocking;
+
+/// A note as the save read it.
+struct ReadNote {
+    text: String,
+    modified_ms: i128,
 }
 
-#[tauri::command(async)]
-pub(crate) fn vault_edit_body() -> Result<(), String> {
-    Err(NOT_BUILT.to_string())
+fn relative_path(slug: &str) -> Result<String, String> {
+    let relative = format!("{slug}.md");
+    normalize_relative_path(&relative)?;
+    Ok(relative)
 }
 
-#[tauri::command(async)]
-pub(crate) fn vault_edit_new_file() -> Result<(), String> {
-    Err(NOT_BUILT.to_string())
+fn open_vault(root_path: &str) -> Result<VaultRoot, String> {
+    VaultRoot::open(&canonical_root(root_path)?).map_err(|error| error.to_string())
 }
 
-#[tauri::command(async)]
-pub(crate) fn vault_edit_rename() -> Result<(), String> {
-    Err(NOT_BUILT.to_string())
+/// The note's text and the time of that very version; `None` when nothing is at the address.
+fn read_note(vault: &VaultRoot, slug: &str) -> Result<Option<ReadNote>, String> {
+    let relative = relative_path(slug)?;
+    let file = vault
+        .confined_file(std::path::Path::new(&relative))
+        .ok_or_else(|| String::from("resolved path must stay inside the selected vault"))?;
+    let Some(snapshot) = file.read_snapshot().map_err(|error| error.to_string())? else {
+        return Ok(None);
+    };
+    let modified_ms = snapshot.stamp.modified_whole_milliseconds();
+    let text = String::from_utf8(snapshot.bytes)
+        .map_err(|_| String::from("stream did not contain valid UTF-8"))?;
+    Ok(Some(ReadNote { text, modified_ms }))
 }
 
+fn missing(slug: &str) -> String {
+    format!("Local vault: no file for \"{slug}\"")
+}
+
+/// The conflict sentence the WebView turns into its conflict error, as the writer words it.
+fn conflict(slug: &str, expected_ms: Option<f64>, current_ms: Option<i128>) -> String {
+    VaultConflict {
+        slug: format!("{slug}.md"),
+        expected_modified: expected_ms.map(ModifiedTime::from_milliseconds),
+        current_modified: current_ms.map(|ms| ModifiedTime::from_milliseconds(ms as f64)),
+    }
+    .to_string()
+}
+
+/// Refuses a note changed since the version the person saw, by its time in whole milliseconds.
+fn check_version(slug: &str, expected_ms: Option<f64>, note: &ReadNote) -> Result<(), String> {
+    match expected_ms {
+        Some(expected) if expected.floor() as i128 != note.modified_ms => {
+            Err(conflict(slug, Some(expected), Some(note.modified_ms)))
+        }
+        _ => Ok(()),
+    }
+}
+
+fn fields_of(text: &str) -> NodeFields {
+    NodeFields::from_frontmatter(Document::from_text(text).frontmatter())
+}
+
+/// Refuses a change of `uid:` or `merged_uids:`, a malformed identity, and one another note
+/// claims. The vault is read for the last only when the note claims an identity it did not.
+fn check_identity(
+    vault: &VaultRoot,
+    slug: &str,
+    before: Option<&NodeFields>,
+    after: &NodeFields,
+) -> Result<(), String> {
+    let claims_more = editor_check_identity(slug, before, after)
+        .map_err(|refusal| editor_identity_error(&refusal))?;
+    if !claims_more {
+        return Ok(());
+    }
+    let documents = load_documents(vault)?;
+    check_node_identity(&documents, slug, after).map_err(|refusal| editor_identity_error(&refusal))
+}
+
+fn load_documents(vault: &VaultRoot) -> Result<Vec<LoadedDocument>, String> {
+    LoadedVault::load(vault, &DocumentCache::new())
+        .map(|loaded| loaded.documents().to_vec())
+        .map_err(|error| error.to_string())
+}
+
+fn check_patch(before: &NodeFields, changes: &[KeyChange]) -> Result<(), String> {
+    editor_check_patch(before, changes).map_err(|refusal| editor_identity_error(&refusal))
+}
+
+/// A note's new text, ready to write: everything that may refuse it has been asked.
+struct PlannedSave {
+    slug: String,
+    before: String,
+    after: String,
+}
+
+fn plan_frontmatter(
+    root_path: &str,
+    slug: &str,
+    changes: &[KeyChange],
+    expected_ms: Option<f64>,
+) -> Result<(VaultRoot, PlannedSave), String> {
+    let vault = open_vault(root_path)?;
+    let note = read_note(&vault, slug)?.ok_or_else(|| missing(slug))?;
+    check_version(slug, expected_ms, &note)?;
+    let before = fields_of(&note.text);
+    check_patch(&before, changes)?;
+    let after = editor_edit_frontmatter(&note.text, changes);
+    if after != note.text {
+        check_identity(&vault, slug, Some(&before), &fields_of(&after))?;
+    }
+    Ok((
+        vault,
+        PlannedSave {
+            slug: slug.to_string(),
+            before: note.text,
+            after,
+        },
+    ))
+}
+
+/// Writes `save` unless the file no longer holds the text it was made from.
+async fn write_save(root_path: &str, save: &PlannedSave) -> Result<(), String> {
+    write_vault_text_file(
+        root_path.to_string(),
+        relative_path(&save.slug)?,
+        save.after.clone(),
+        Some(save.before.clone()),
+        None,
+        None,
+    )
+    .await
+}
+
+/// Writes every referrer whose text changed, each only over the text it was read with, and says
+/// what each got. A referrer that fails is reported and the others are still written.
+async fn write_referrers(
+    root_path: &str,
+    documents: &[LoadedDocument],
+    from: &str,
+    to: &str,
+    target_kind: Option<&str>,
+    reply: &mut EditReply,
+) {
+    let plan = editor_plan_redirect(documents, from, to, target_kind);
+    for referrer in plan.referrers {
+        let slug = referrer.source.slug.clone();
+        let changed = referrer.text != referrer.source.raw;
+        let mut outcome = ReferrerOutcome {
+            slug: slug.clone(),
+            moved: referrer
+                .moved
+                .iter()
+                .map(|entry| MovedListEntry {
+                    reference: entry.reference.clone(),
+                    from: entry.from.to_string(),
+                    to: entry.to.to_string(),
+                })
+                .collect(),
+            kept: referrer
+                .kept
+                .iter()
+                .map(|entry| KeptListEntry {
+                    reference: entry.reference.clone(),
+                    key: entry.key.clone(),
+                })
+                .collect(),
+            failed: false,
+        };
+        if changed {
+            let save = PlannedSave {
+                slug: slug.clone(),
+                before: referrer.source.raw.clone(),
+                after: referrer.text.clone(),
+            };
+            if write_save(root_path, &save).await.is_ok() {
+                reply.written.push(slug);
+            } else {
+                outcome.failed = true;
+                outcome.moved.clear();
+            }
+        }
+        reply.referrers.push(outcome);
+    }
+    reply
+        .referrers
+        .extend(plan.failed.into_iter().map(|slug| ReferrerOutcome {
+            slug,
+            moved: Vec::new(),
+            kept: Vec::new(),
+            failed: true,
+        }));
+}
+
+/// Sets and removes frontmatter keys of one note, keeping its body and every line no update
+/// names. `expected_modified_ms` is the time of the version the person saw. With
+/// `move_referrers`, a kind change also moves the note's entry in every referrer's lists.
+#[tauri::command]
+pub(crate) async fn vault_edit_frontmatter(
+    root_path: String,
+    slug: String,
+    updates: Vec<KeyUpdate>,
+    expected_modified_ms: Option<f64>,
+    move_referrers: Option<bool>,
+) -> Result<EditReply, String> {
+    let changes: Vec<KeyChange> = updates.iter().map(KeyUpdate::change).collect();
+    let (planned, referrers) = {
+        let root_path = root_path.clone();
+        let slug = slug.clone();
+        run_blocking(move || {
+            let (vault, save) =
+                plan_frontmatter(&root_path, &slug, &changes, expected_modified_ms)?;
+            let kind = move_referrers
+                .unwrap_or(false)
+                .then(|| editor_kind_change(&save.before, &changes))
+                .flatten();
+            let documents = match (&kind, save.after != save.before) {
+                (Some(_), true) => Some(load_documents(&vault)?),
+                _ => None,
+            };
+            Ok((save, documents.zip(kind)))
+        })
+        .await?
+    };
+    let mut reply = EditReply::default();
+    if planned.after == planned.before {
+        return Ok(reply);
+    }
+    write_save(&root_path, &planned).await?;
+    reply.written.push(slug.clone());
+    if let Some((documents, kind)) = referrers {
+        write_referrers(
+            &root_path,
+            &documents,
+            &slug,
+            &slug,
+            Some(&kind),
+            &mut reply,
+        )
+        .await;
+    }
+    Ok(reply)
+}
+
+/// Replaces the body of one note, keeping its frontmatter. `expected_text` is the text the person
+/// edited; a note that no longer holds it is refused.
+#[tauri::command]
+pub(crate) async fn vault_edit_body(
+    root_path: String,
+    slug: String,
+    body: String,
+    expected_text: Option<String>,
+) -> Result<EditReply, String> {
+    let planned = {
+        let root_path = root_path.clone();
+        let slug = slug.clone();
+        run_blocking(move || {
+            let vault = open_vault(&root_path)?;
+            let note = read_note(&vault, &slug)?.ok_or_else(|| missing(&slug))?;
+            if let Some(expected) = &expected_text
+                && *expected != note.text
+            {
+                return Err(conflict(&slug, None, Some(note.modified_ms)));
+            }
+            Ok(PlannedSave {
+                after: editor_replace_body(&note.text, &body),
+                before: note.text,
+                slug,
+            })
+        })
+        .await?
+    };
+    if planned.after == planned.before {
+        return Ok(EditReply::default());
+    }
+    write_save(&root_path, &planned).await?;
+    Ok(EditReply {
+        written: vec![slug],
+        referrers: Vec::new(),
+    })
+}
+
+fn new_node_error(refusal: &EditorNewNodeRefusal) -> String {
+    EditErrorCode::InvalidTitle.with(refusal)
+}
+
+fn already_exists(slug: &str) -> String {
+    EditErrorCode::AlreadyExists.with(format!("Document already exists: \"{slug}\""))
+}
+
+/// Makes a new note for a node a person creates, with a fresh `uid:`. With `preview` nothing is
+/// written and the text is the answer.
+#[tauri::command]
+pub(crate) async fn vault_edit_new_file(
+    root_path: Option<String>,
+    node: NewNodeRequest,
+    preview: Option<bool>,
+) -> Result<NewFileReply, String> {
+    let uid = uuid::Uuid::new_v4().to_string();
+    let made = editor_new_node(&node.node(), &uid).map_err(|refusal| new_node_error(&refusal))?;
+    let reply = NewFileReply {
+        slug: made.slug,
+        text: made.text,
+    };
+    if preview.unwrap_or(false) {
+        return Ok(reply);
+    }
+    let root_path = root_path.ok_or_else(|| String::from("Vault is not open"))?;
+    let checked = {
+        let root_path = root_path.clone();
+        let slug = reply.slug.clone();
+        let text = reply.text.clone();
+        run_blocking(move || {
+            let vault = open_vault(&root_path)?;
+            if read_note(&vault, &slug)?.is_some() {
+                return Err(already_exists(&slug));
+            }
+            check_node_identity(&[], &slug, &fields_of(&text))
+                .map_err(|refusal| editor_identity_error(&refusal))
+        })
+        .await
+    };
+    checked?;
+    write_vault_text_file(
+        root_path,
+        relative_path(&reply.slug)?,
+        reply.text.clone(),
+        None,
+        None,
+        Some(true),
+    )
+    .await?;
+    Ok(reply)
+}
+
+/// What a rename reads before it writes anything.
+struct PlannedRename {
+    moved: PlannedSave,
+    kind: Option<String>,
+    documents: Option<Vec<LoadedDocument>>,
+}
+
+fn plan_rename(
+    root_path: &str,
+    old_slug: &str,
+    new_slug: &str,
+    changes: &[KeyChange],
+    expected_ms: Option<f64>,
+    move_referrers: bool,
+) -> Result<PlannedRename, String> {
+    if old_slug.to_lowercase() == new_slug.to_lowercase() {
+        return Err(EditErrorCode::CaseOnlyRename.with(format!(
+            "Case-only rename is not supported: \"{old_slug}\" → \"{new_slug}\""
+        )));
+    }
+    relative_path(new_slug)?;
+    let vault = open_vault(root_path)?;
+    if read_note(&vault, new_slug)?.is_some() {
+        return Err(already_exists(new_slug));
+    }
+    let note = read_note(&vault, old_slug)?.ok_or_else(|| missing(old_slug))?;
+    check_version(old_slug, expected_ms, &note)?;
+    let before = fields_of(&note.text);
+    check_patch(&before, changes)?;
+    let after = editor_moved_self(&note.text, old_slug, new_slug, changes);
+    check_identity(&vault, new_slug, Some(&before), &fields_of(&after))?;
+    let kind = editor_kind_change(&note.text, changes);
+    let documents = if move_referrers {
+        Some(load_documents(&vault)?)
+    } else {
+        None
+    };
+    Ok(PlannedRename {
+        moved: PlannedSave {
+            slug: new_slug.to_string(),
+            before: note.text,
+            after,
+        },
+        kind,
+        documents,
+    })
+}
+
+/// Moves a note to a new address: the note is written there with `updates` applied, then the old
+/// file goes. With `move_referrers`, every note that names it is moved along, and a kind change
+/// moves its entry between their lists; a referrer that cannot change is reported, not undone.
+#[tauri::command]
+pub(crate) async fn vault_edit_rename(
+    root_path: String,
+    old_slug: String,
+    new_slug: String,
+    updates: Vec<KeyUpdate>,
+    expected_modified_ms: Option<f64>,
+    move_referrers: Option<bool>,
+) -> Result<EditReply, String> {
+    let mut reply = EditReply::default();
+    if old_slug == new_slug {
+        return Ok(reply);
+    }
+    let changes: Vec<KeyChange> = updates.iter().map(KeyUpdate::change).collect();
+    let planned = {
+        let root_path = root_path.clone();
+        let old_slug = old_slug.clone();
+        let new_slug = new_slug.clone();
+        run_blocking(move || {
+            plan_rename(
+                &root_path,
+                &old_slug,
+                &new_slug,
+                &changes,
+                expected_modified_ms,
+                move_referrers.unwrap_or(false),
+            )
+        })
+        .await?
+    };
+    write_vault_text_file(
+        root_path.clone(),
+        relative_path(&new_slug)?,
+        planned.moved.after.clone(),
+        None,
+        None,
+        Some(true),
+    )
+    .await?;
+    remove_vault_entry(root_path.clone(), relative_path(&old_slug)?, None).await?;
+    if let Some(documents) = &planned.documents {
+        write_referrers(
+            &root_path,
+            documents,
+            &old_slug,
+            &new_slug,
+            planned.kind.as_deref(),
+            &mut reply,
+        )
+        .await;
+    }
+    reply.written.insert(0, new_slug);
+    Ok(reply)
+}
+
+/// The editor's slug of a title. With `kind`, the address a new node of that kind gets
+/// (`capabilities/pay-by-card`); without, the bare name a rename or a project takes.
 #[tauri::command(async)]
-pub(crate) fn vault_edit_slug() -> Result<(), String> {
-    Err(NOT_BUILT.to_string())
+pub(crate) fn vault_edit_slug(title: String, kind: Option<String>) -> Result<String, String> {
+    match kind {
+        Some(kind) => editor_new_slug(&kind, &title).map_err(|refusal| new_node_error(&refusal)),
+        None => Ok(editor_slug(&title)),
+    }
 }

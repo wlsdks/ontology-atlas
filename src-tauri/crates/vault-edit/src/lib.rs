@@ -51,8 +51,9 @@ pub use comments::TakenText;
 pub use document_edit::{EditRefusal, KeyChange, edit_frontmatter, new_file, replace_body};
 pub use editor::{
     EditorNewFile, EditorNewNode, EditorNewNodeRefusal, EditorRedirectPlan, EditorReferrer,
-    editor_edit_frontmatter, editor_kind_change, editor_moved_self, editor_new_node,
-    editor_new_slug, editor_plan_redirect, editor_replace_body,
+    editor_check_identity, editor_check_patch, editor_edit_frontmatter, editor_identity_error,
+    editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect,
+    editor_replace_body,
 };
 pub use editor_slug::{editor_domain_ref, editor_kind_folder, editor_slug};
 pub use held_value::{HeldNote, NoteLines};

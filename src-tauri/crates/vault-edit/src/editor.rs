@@ -26,8 +26,10 @@ use crate::backlink_rewrite::{
 };
 use crate::document_edit::{KeyChange, apply, edit_frontmatter, new_file, replace_body};
 use crate::editor_slug::{editor_domain_ref, editor_kind_folder, editor_slug};
+use crate::identity::{IdentityRefusal, check_identity_patch, check_node_identity};
 use crate::key_patch::patch_frontmatter;
 use crate::new_node::{NewNode, new_node_fields};
+use crate::node_fields::NodeFields;
 use crate::node_fields::stored_setting;
 use crate::setting::Setting;
 use crate::source_document::SourceDocument;
@@ -468,6 +470,65 @@ pub fn editor_plan_redirect(
         }
     }
     plan
+}
+
+/// Why the editor may not give a note the identity a save would leave it with: the code a screen
+/// branches on, then the words.
+pub fn editor_identity_error(refusal: &IdentityRefusal) -> String {
+    let code = match refusal {
+        IdentityRefusal::MergeOwned | IdentityRefusal::NotCanonical => "identity-history",
+        _ => "identity-uid",
+    };
+    format!("{code}: {refusal}")
+}
+
+/// The identities a note claims: its `uid:` and the ones a merge gave it.
+fn claims(fields: &NodeFields) -> Vec<String> {
+    let mut held: Vec<String> = fields.text("uid").map(str::to_string).into_iter().collect();
+    if let Some(Setting::List(items)) = fields.get("merged_uids") {
+        held.extend(
+            items
+                .iter()
+                .filter_map(|item| item.as_text().map(str::to_string)),
+        );
+    }
+    held
+}
+
+/// Refuses a patch that names `merged_uids:` or changes a settled `uid:`.
+pub fn editor_check_patch(
+    before: &NodeFields,
+    changes: &[KeyChange],
+) -> Result<(), IdentityRefusal> {
+    let patch: Vec<(String, Setting)> = changes
+        .iter()
+        .map(|change| match change {
+            KeyChange::Set { key, value } => (key.clone(), value.clone()),
+            KeyChange::Remove { key } => (key.clone(), Setting::Null),
+        })
+        .collect();
+    check_identity_patch(before, &patch)
+}
+
+/// Refuses a save that changes a settled `uid:` or `merged_uids:`, or leaves a malformed identity.
+/// `Ok(true)` when the note now claims an identity it did not, so the caller must also ask
+/// [`check_node_identity`] against every other note.
+pub fn editor_check_identity(
+    slug: &str,
+    before: Option<&NodeFields>,
+    after: &NodeFields,
+) -> Result<bool, IdentityRefusal> {
+    if let Some(before) = before {
+        if before.has_settled_uid() && before.get("uid") != after.get("uid") {
+            return Err(IdentityRefusal::Immutable);
+        }
+        if before.get("merged_uids") != after.get("merged_uids") {
+            return Err(IdentityRefusal::MergeOwned);
+        }
+    }
+    check_node_identity(&[], slug, after)?;
+    let claimed_before = before.map(claims).unwrap_or_default();
+    Ok(after.node_kind().is_some() && claims(after) != claimed_before)
 }
 
 #[cfg(test)]

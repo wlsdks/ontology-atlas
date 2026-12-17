@@ -1,0 +1,314 @@
+use std::path::{Path, PathBuf};
+
+use tauri::async_runtime::block_on;
+
+use super::protocol::{DisplayName, KeyUpdate, KeyValue, NewNodeRequest};
+use super::*;
+
+const UID_A: &str = "0f1e2d3c-4b5a-4678-9abc-def012345678";
+const UID_B: &str = "1f1e2d3c-4b5a-4678-9abc-def012345678";
+
+struct Folder {
+    _temp: tempfile::TempDir,
+    root: PathBuf,
+}
+
+impl Folder {
+    fn with(files: &[(&str, &str)]) -> Self {
+        let temp = tempfile::tempdir().expect("a folder");
+        let root = std::fs::canonicalize(temp.path()).expect("a real path");
+        for (name, text) in files {
+            let path = root.join(name);
+            std::fs::create_dir_all(path.parent().expect("a parent")).expect("folders");
+            std::fs::write(path, text).expect("a file");
+        }
+        Self { _temp: temp, root }
+    }
+
+    fn path(&self) -> String {
+        self.root.to_string_lossy().to_string()
+    }
+
+    fn text(&self, name: &str) -> String {
+        std::fs::read_to_string(self.root.join(name)).expect("the file")
+    }
+
+    fn has(&self, name: &str) -> bool {
+        Path::new(&self.root.join(name)).exists()
+    }
+
+    fn modified_ms(&self, name: &str) -> f64 {
+        let modified = std::fs::metadata(self.root.join(name))
+            .and_then(|metadata| metadata.modified())
+            .expect("a time");
+        crate::vault::read::whole_milliseconds_since_epoch(modified) as f64
+    }
+}
+
+fn text(key: &str, value: &str) -> KeyUpdate {
+    KeyUpdate {
+        key: key.into(),
+        value: KeyValue::Text(value.into()),
+    }
+}
+
+fn node(title: &str, kind: &str) -> String {
+    format!("---\nuid: {UID_A}\nslug: {kind}s/{title}\nkind: {kind}\ntitle: {title}\n---\n\nBody\n")
+}
+
+#[test]
+fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
+    let folder = Folder::with(&[("elements/a.md", &node("a", "element"))]);
+    let reply = block_on(vault_edit_frontmatter(
+        folder.path(),
+        "elements/a".into(),
+        vec![
+            text("title", "A one"),
+            KeyUpdate {
+                key: "status".into(),
+                value: KeyValue::Removed(()),
+            },
+        ],
+        Some(folder.modified_ms("elements/a.md")),
+        None,
+    ))
+    .expect("saves");
+    assert_eq!(reply.written, ["elements/a"]);
+    assert_eq!(
+        folder.text("elements/a.md"),
+        format!("---\nuid: {UID_A}\nslug: elements/a\nkind: element\ntitle: A one\n---\n\nBody\n")
+    );
+    let unchanged = block_on(vault_edit_frontmatter(
+        folder.path(),
+        "elements/a".into(),
+        vec![text("title", "A one")],
+        None,
+        None,
+    ))
+    .expect("answers");
+    assert!(unchanged.written.is_empty());
+}
+
+#[test]
+fn a_note_reserved_for_a_person_saves_from_the_editor() {
+    let reserved = format!(
+        "---\nuid: {UID_A}\nkind: element\ntitle: Held\nreview_state: human_decides\n---\n\nOld\n"
+    );
+    let folder = Folder::with(&[("elements/held.md", &reserved)]);
+    block_on(vault_edit_frontmatter(
+        folder.path(),
+        "elements/held".into(),
+        vec![text("title", "Decided")],
+        None,
+        None,
+    ))
+    .expect("a person saves a reserved note");
+    block_on(vault_edit_body(
+        folder.path(),
+        "elements/held".into(),
+        "New\n".into(),
+        None,
+    ))
+    .expect("and its body");
+    assert_eq!(
+        folder.text("elements/held.md"),
+        format!(
+            "---\nuid: {UID_A}\nkind: element\ntitle: Decided\nreview_state: human_decides\n---\n\nNew\n"
+        )
+    );
+}
+
+#[test]
+fn a_note_changed_since_it_was_seen_is_refused_and_left_as_it_is() {
+    let folder = Folder::with(&[("elements/a.md", &node("a", "element"))]);
+    let refused = block_on(vault_edit_frontmatter(
+        folder.path(),
+        "elements/a".into(),
+        vec![text("title", "B")],
+        Some(folder.modified_ms("elements/a.md") - 5_000.0),
+        None,
+    ))
+    .expect_err("an older version");
+    assert!(refused.starts_with("Vault conflict"), "{refused}");
+    let refused = block_on(vault_edit_body(
+        folder.path(),
+        "elements/a".into(),
+        "x".into(),
+        Some("another text".into()),
+    ))
+    .expect_err("another text");
+    assert!(refused.starts_with("Vault conflict"), "{refused}");
+    assert_eq!(folder.text("elements/a.md"), node("a", "element"));
+}
+
+#[test]
+fn an_identity_change_is_refused_by_its_code() {
+    let folder = Folder::with(&[
+        ("elements/a.md", &node("a", "element")),
+        (
+            "elements/b.md",
+            &format!("---\nuid: {UID_B}\nkind: element\n---\n"),
+        ),
+        ("elements/bare.md", "---\nkind: element\n---\n"),
+    ]);
+    let changed = block_on(vault_edit_frontmatter(
+        folder.path(),
+        "elements/a".into(),
+        vec![text("uid", UID_B)],
+        None,
+        None,
+    ))
+    .expect_err("a uid is immutable");
+    assert!(changed.starts_with("identity-uid: "), "{changed}");
+    let merged = block_on(vault_edit_frontmatter(
+        folder.path(),
+        "elements/a".into(),
+        vec![KeyUpdate {
+            key: "merged_uids".into(),
+            value: KeyValue::Texts(vec![UID_B.into()]),
+        }],
+        None,
+        None,
+    ))
+    .expect_err("merge history belongs to a merge");
+    assert!(merged.starts_with("identity-history: "), "{merged}");
+    let collision = block_on(vault_edit_frontmatter(
+        folder.path(),
+        "elements/bare".into(),
+        vec![text("uid", UID_B)],
+        None,
+        None,
+    ))
+    .expect_err("another note holds it");
+    assert!(collision.contains("UID collision"), "{collision}");
+}
+
+#[test]
+fn a_new_note_is_made_at_the_editor_s_address_and_never_over_another() {
+    let folder = Folder::with(&[("capabilities/pay-by-card.md", "taken\n")]);
+    let request = |title: &str| NewNodeRequest {
+        kind: "capability".into(),
+        title: title.into(),
+        domain: Some("Billing".into()),
+        display_names: vec![DisplayName {
+            locale: "ko".into(),
+            name: "결제".into(),
+        }],
+        created_by: Some("human".into()),
+        description: None,
+    };
+    let preview =
+        block_on(vault_edit_new_file(None, request("Refund"), Some(true))).expect("a preview");
+    assert_eq!(preview.slug, "capabilities/refund");
+    assert!(!folder.has("capabilities/refund.md"));
+    let made = block_on(vault_edit_new_file(
+        Some(folder.path()),
+        request("Refund"),
+        None,
+    ))
+    .expect("made");
+    assert_eq!(folder.text("capabilities/refund.md"), made.text);
+    assert!(made.text.contains("domain: billing\n"), "{}", made.text);
+    let taken = block_on(vault_edit_new_file(
+        Some(folder.path()),
+        request("Pay: by card"),
+        None,
+    ))
+    .expect_err("the address is taken");
+    assert!(taken.starts_with("already-exists: "), "{taken}");
+    assert_eq!(folder.text("capabilities/pay-by-card.md"), "taken\n");
+}
+
+#[test]
+fn a_rename_moves_the_note_and_its_referrers_and_reports_one_it_cannot_change() {
+    let folder = Folder::with(&[
+        ("elements/search.md", &node("search", "element")),
+        (
+            "capabilities/find.md",
+            "---\nkind: capability\nelements: [elements/search]\n---\n\nSee [it](../elements/search.md).\n",
+        ),
+        (
+            "capabilities/stuck.md",
+            "---\nkind: capability\nrelates: [elements/search]\nrelation_notes:\n  elements/search: one\n  elements/lookup: two\n---\n",
+        ),
+    ]);
+    let reply = block_on(vault_edit_rename(
+        folder.path(),
+        "elements/search".into(),
+        "elements/lookup".into(),
+        Vec::new(),
+        None,
+        Some(true),
+    ))
+    .expect("renames");
+    assert!(!folder.has("elements/search.md"));
+    assert!(
+        folder
+            .text("elements/lookup.md")
+            .contains("slug: elements/lookup\n")
+    );
+    assert_eq!(
+        folder.text("capabilities/find.md"),
+        "---\nkind: capability\nelements: [elements/lookup]\n---\n\nSee [it](../elements/lookup.md).\n"
+    );
+    assert_eq!(reply.written, ["elements/lookup", "capabilities/find"]);
+    let stuck = reply
+        .referrers
+        .iter()
+        .find(|referrer| referrer.slug == "capabilities/stuck")
+        .expect("reported");
+    assert!(stuck.failed);
+    let case_only = block_on(vault_edit_rename(
+        folder.path(),
+        "elements/lookup".into(),
+        "elements/Lookup".into(),
+        Vec::new(),
+        None,
+        None,
+    ))
+    .expect_err("the same file on macOS");
+    assert!(case_only.starts_with("case-only-rename: "), "{case_only}");
+}
+
+#[test]
+fn a_kind_change_in_place_moves_each_referrer_s_entry() {
+    let folder = Folder::with(&[
+        ("elements/search.md", &node("search", "element")),
+        (
+            "domains/look.md",
+            "---\nkind: domain\ncapabilities: []\nelements: [elements/search]\n---\n",
+        ),
+    ]);
+    let reply = block_on(vault_edit_frontmatter(
+        folder.path(),
+        "elements/search".into(),
+        vec![text("kind", "capability")],
+        None,
+        Some(true),
+    ))
+    .expect("reclassifies");
+    assert_eq!(reply.written, ["elements/search", "domains/look"]);
+    assert_eq!(
+        folder.text("domains/look.md"),
+        "---\nkind: domain\ncapabilities: [elements/search]\nelements: []\n---\n"
+    );
+    let moved = &reply.referrers[0].moved[0];
+    assert_eq!(
+        (moved.from.as_str(), moved.to.as_str()),
+        ("elements", "capabilities")
+    );
+}
+
+#[test]
+fn the_slug_command_answers_the_editor_s_rule() {
+    assert_eq!(
+        vault_edit_slug("Pay: by card".into(), None),
+        Ok("pay-by-card".into())
+    );
+    assert_eq!(
+        vault_edit_slug("결제 흐름".into(), Some("domain".into())),
+        Ok("domains/결제-흐름".into())
+    );
+    let refused = vault_edit_slug("!!!".into(), Some("element".into())).expect_err("no letters");
+    assert!(refused.starts_with("invalid-title: "), "{refused}");
+}
