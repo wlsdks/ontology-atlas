@@ -225,7 +225,6 @@ const isolatedUnitFiles = [
   'src/features/acp-session/model/permissions/ask-permission.test.ts',
   'src/features/acp-session/model/turns/turn-undo.test.ts',
   'src/features/agent-attention/model/use-attention-readiness.test.ts',
-  'src/features/harness-report/model/bridge-port.test.ts',
   'src/features/library/lib/answer-language-briefs.test.ts',
   'src/features/library/lib/questions/answer-page.test.ts',
   'src/features/library/lib/questions/question-desk.test.ts',

@@ -40,6 +40,7 @@ members = [
   "crates/project-meaning",
   "crates/name-match",
   "crates/map-analysis-record",
+  "crates/agent-file-scan",
   "crates/mcp-server",
   "crates/map-layout",
   "crates/site-data",
@@ -196,6 +197,9 @@ ontology-graph = { path = "crates/ontology-graph" }
 # The map analysis record's place and reader (`src/vault/map_analysis_record.rs`), the one the MCP
 # server numbers analyses with.
 map-analysis-record = { path = "crates/map-analysis-record" }
+# The Harness tab's one pass over the connected repository (`src/agent_files/`), and the paths a
+# harness read may open.
+agent-file-scan = { path = "crates/agent-file-scan" }
 # The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; tokenizers and
 # safetensors are the copies candle already resolves (`fancy-regex` keeps them pure Rust); url is
 # already in the graph through tauri and parses the download's redirect targets.

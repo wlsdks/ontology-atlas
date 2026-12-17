@@ -1,12 +1,12 @@
+//! What of a repository may be read and listed, and the names that are never opened.
 //! `tests/fixtures/harness-read-scope-cases.json` pins this file to its TypeScript mirror.
 
-use crate::vault::scope::normalize_relative_path;
-use std::path::Path;
+use std::path::{Component, Path};
 
 const MAX_COMPONENTS: usize = 12;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ReadClass {
+pub enum ReadClass {
     Text,
     McpServers,
     ClaudeSettings,
@@ -19,16 +19,40 @@ pub(crate) enum ReadClass {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum ListClass {
+pub enum ListClass {
     Listable,
     NotAllowed,
     Denied,
     Invalid,
 }
 
+impl ReadClass {
+    /// The code a read of this class is refused with, or `None` when it may be read.
+    pub fn refusal(self) -> Option<&'static str> {
+        match self {
+            Self::Invalid => Some("harness-path-invalid"),
+            Self::Denied => Some("harness-path-denied"),
+            Self::NotAllowed => Some("harness-path-not-allowed"),
+            _ => None,
+        }
+    }
+}
+
+impl ListClass {
+    /// The code a listing of this class is refused with, or `None` when it may be listed.
+    pub fn refusal(self) -> Option<&'static str> {
+        match self {
+            Self::Listable => None,
+            Self::Invalid => Some("harness-path-invalid"),
+            Self::Denied => Some("harness-path-denied"),
+            Self::NotAllowed => Some("harness-path-not-allowed"),
+        }
+    }
+}
+
 #[cfg(test)]
 impl ReadClass {
-    pub(super) fn as_str(self) -> &'static str {
+    fn as_str(self) -> &'static str {
         match self {
             Self::Text => "text",
             Self::McpServers => "mcp-servers",
@@ -45,7 +69,7 @@ impl ReadClass {
 
 #[cfg(test)]
 impl ListClass {
-    pub(super) fn as_str(self) -> &'static str {
+    fn as_str(self) -> &'static str {
         match self {
             Self::Listable => "listable",
             Self::NotAllowed => "not-allowed",
@@ -100,7 +124,8 @@ const DENIED_EXTENSIONS: &[&str] = &[
     "pem", "key", "p8", "p12", "pfx", "jks", "keystore", "gpg", "kdbx", "ppk", "asc",
 ];
 
-pub(crate) fn is_denied_name(name: &str) -> bool {
+/// Whether a file or folder of this name may hold a secret: it is never opened, listed or named.
+pub fn is_denied_name(name: &str) -> bool {
     let lower = name.to_lowercase();
     if DENIED_NAMES.contains(&lower.as_str()) || lower.starts_with(".env.") {
         return true;
@@ -151,10 +176,13 @@ fn components_of(path: &str) -> Option<Vec<String>> {
     if path.contains('\0') || path.contains('\\') {
         return None;
     }
-    let normalized = normalize_relative_path(path).ok()?;
     let mut parts = Vec::new();
-    for part in normalized.components() {
-        parts.push(part.as_os_str().to_str()?.to_string());
+    for component in Path::new(path).components() {
+        match component {
+            Component::Normal(part) => parts.push(part.to_str()?.to_string()),
+            Component::CurDir => {}
+            Component::Prefix(_) | Component::RootDir | Component::ParentDir => return None,
+        }
     }
     (parts.len() <= MAX_COMPONENTS).then_some(parts)
 }
@@ -168,7 +196,8 @@ fn within(parts: &[String], tree: &[&str], strictly: bool) -> bool {
     long_enough && parts.iter().zip(tree).all(|(a, b)| a == b)
 }
 
-pub(crate) fn read_class(path: &str) -> ReadClass {
+/// What may be read of the file at `path`, by its name alone. O(path).
+pub fn read_class(path: &str) -> ReadClass {
     let Some(parts) = components_of(path) else {
         return ReadClass::Invalid;
     };
@@ -196,7 +225,8 @@ pub(crate) fn read_class(path: &str) -> ReadClass {
     }
 }
 
-pub(super) fn list_class(path: &str) -> ListClass {
+/// Whether the folder at `path` may be listed. O(path).
+pub fn list_class(path: &str) -> ListClass {
     let Some(parts) = components_of(path) else {
         return ListClass::Invalid;
     };
@@ -223,7 +253,7 @@ mod tests {
     #[test]
     fn the_shared_read_scope_table_holds() {
         let table: Value = serde_json::from_str(include_str!(
-            "../../../tests/fixtures/harness-read-scope-cases.json"
+            "../../../../tests/fixtures/harness-read-scope-cases.json"
         ))
         .unwrap();
         let cases = table["cases"].as_array().unwrap();

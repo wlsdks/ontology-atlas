@@ -13,6 +13,7 @@
 //! {"command":"read_map_analysis_record","bytes":…}
 //! {"command":"widest_mapped_share","lines":[{"total":40,"offMap":15},null]}
 //! {"command":"read_project_source","files":{"shop.md":"LS0t…"},"projectSlug":"shop","scope":…,"inspection":…}
+//! {"command":"scan_agent_files","files":{"AGENTS.md":"# Guide"},"refused":{},"excludedFolder":null}
 //! ```
 //!
 //! The app searches many files a request; here it is one file a line, answered with its part of the
@@ -37,6 +38,7 @@ use map_analysis_record::{widest_share, MapAnalysisShare};
 use raw_source_text::{read_source_outline, read_source_passage, read_whole_source};
 use serde::{Deserialize, Serialize};
 
+use self::agent_files::{answer_scan, ScanAsked};
 use self::project_source::{
     answer_bindings, answer_measurement, answer_proposal, answer_reading, MeasureAsked,
     ProjectAsked, SentFiles,
@@ -46,6 +48,7 @@ use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
 };
 
+mod agent_files;
 mod project_source;
 mod source_text;
 
@@ -107,6 +110,8 @@ enum Request {
     ProposeProjectSource(ProjectAsked),
     #[serde(rename = "measure_project_source")]
     MeasureProjectSource(MeasureAsked),
+    #[serde(rename = "scan_agent_files")]
+    ScanAgentFiles(ScanAsked),
 }
 
 #[derive(Debug, Serialize)]
@@ -162,6 +167,7 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots) -> serde_json::Result
         Ok(Request::ProjectSource(asked)) => answered(answer_reading(asked)),
         Ok(Request::ProposeProjectSource(asked)) => answered(answer_proposal(asked)),
         Ok(Request::MeasureProjectSource(asked)) => answered(answer_measurement(asked)),
+        Ok(Request::ScanAgentFiles(asked)) => answered(answer_scan(asked)),
         Err(error) => malformed(&error),
     }
 }

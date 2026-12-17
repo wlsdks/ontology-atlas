@@ -30,6 +30,8 @@ map-analysis-record = { path = "../map-analysis-record" }
 name-match = { path = "../name-match" }
 # `serve` answers a project's connected code by the code the app's own commands call.
 project-source = { path = "../project-source" }
+# `serve` answers the Harness tab's scan by the code the app's own command calls.
+agent-file-scan = { path = "../agent-file-scan" }
 # The folder those answers read is laid out from the files a request carries and removed after it.
 # MIT or Apache-2.0, already in the lock; this program is never shipped.
 tempfile = "3"

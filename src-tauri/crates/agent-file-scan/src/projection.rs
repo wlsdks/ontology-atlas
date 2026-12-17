@@ -1,9 +1,10 @@
 //! Env values, headers and permission rules never leave the disk; unparsable text projects to "".
 
-use super::scope::ReadClass;
+use crate::read_scope::ReadClass;
 use serde_json::{Map, Value, json};
 
-pub(super) fn project(class: ReadClass, text: &str) -> String {
+/// The part of a file of `class` that is kept, keys in order. O(text).
+pub fn project(class: ReadClass, text: &str) -> String {
     match class {
         ReadClass::Text => text.to_string(),
         ReadClass::TomlMcpHeaders => toml_mcp_headers(text),
@@ -11,7 +12,12 @@ pub(super) fn project(class: ReadClass, text: &str) -> String {
         | ReadClass::ClaudeSettings
         | ReadClass::CodexHooks
         | ReadClass::PackageScripts => match serde_json::from_str::<Value>(text) {
-            Ok(Value::Object(object)) => Value::Object(json_projection(class, &object)).to_string(),
+            Ok(Value::Object(object)) => {
+                let mut kept = Value::Object(json_projection(class, &object));
+                // Insertion order reaches here from the programs that link `serde_json` with it.
+                kept.sort_all_objects();
+                kept.to_string()
+            }
             Ok(_) => "{}".to_string(),
             Err(_) => String::new(),
         },

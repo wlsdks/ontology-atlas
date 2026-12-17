@@ -58,3 +58,36 @@ export function readText(root, relativePath, overlay, repository = ATLAS_REPOSIT
   if (full !== null && existsSync(full) && statSync(full).isFile()) return readFileSync(full, "utf8");
   throw new Error(`missing ${rel}`);
 }
+
+/** The largest file the app's harness read takes (`harness_source/read.rs`). */
+const HARNESS_TEXT_MAX_BYTES = 4 * 1024 * 1024;
+
+/**
+ * The repository as the app's agent-file scan meets it, for `scan_agent_files`: every path, with
+ * the text only of a root file, a top-level folder's `AGENTS.md` and a file below a dot folder, the
+ * only places the scan reads; the scan itself decides what it reads of them. An `.env` file is left
+ * out, as the app never lists one; a file too large or not text is refused as the app refuses it.
+ */
+export function harnessTree(repository = ATLAS_REPOSITORY) {
+  const tree = { files: {}, refused: {} };
+  const walk = (relative) => {
+    for (const entry of readdirSync(path.join(repository.dir, relative), { withFileTypes: true })) {
+      if (SKIP.has(entry.name) || entry.name.startsWith(".env")) continue;
+      const at = relative ? `${relative}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) walk(at);
+      if (!entry.isFile()) continue;
+      const read = !at.includes("/") || at.startsWith(".") || /^[^/]+\/AGENTS\.md$/.test(at);
+      if (!read) {
+        tree.files[at] = "";
+        continue;
+      }
+      const bytes = readFileSync(path.join(repository.dir, at));
+      tree.files[at] = "";
+      if (bytes.length > HARNESS_TEXT_MAX_BYTES) tree.refused[at] = "harness-file-too-large";
+      else if (bytes.includes(0)) tree.refused[at] = "harness-not-text";
+      else tree.files[at] = bytes.toString("utf8");
+    }
+  };
+  walk("");
+  return tree;
+}

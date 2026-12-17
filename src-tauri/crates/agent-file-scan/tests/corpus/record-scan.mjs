@@ -6,6 +6,9 @@
  *
  *   node src-tauri/crates/agent-file-scan/tests/corpus/record-scan.mjs
  *
+ * It ran before the TypeScript scan was deleted (`git log` of the fixture names that commit); it
+ * runs again only from a checkout of that commit's parent.
+ *
  * A case's files hold what `read_harness_source_text` gives the page: a config file is already cut
  * down to the part Atlas reads, and `refused` names the paths the app's read fails, by code.
  */

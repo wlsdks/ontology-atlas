@@ -15,6 +15,7 @@ use tauri::{Manager, RunEvent};
 
 mod acp;
 mod agent_attention;
+mod agent_files;
 mod agent_setup;
 mod agent_undo;
 mod analysis_archive;
@@ -381,9 +382,7 @@ pub fn run() {
             acp::session::acp_command_verdict,
             vault::location::pick_vault_directory,
             project_source::access::pick_source_directory,
-            harness_source::list_harness_source_directory,
-            harness_source::read_harness_source_text,
-            harness_source::harness_source_path_exists,
+            agent_files::scan_agent_files,
             code_reader::read_code_window,
             code_reader::code_file_stamp,
             harness_improve::runtime::commands::harness_improve_state,

@@ -1,13 +1,12 @@
 import type { Page } from "@playwright/test";
+import { askAgentFileScan } from "../../scripts/design/look/agent-file-scan-program.mjs";
 import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
 import { answerFlatLayouts } from "./fake-layout-command";
-
-import { harnessListClass, harnessReadClass } from "../../src/entities/agent-files/model/harness-read-scope";
 
 import { seedFirstRunSeen } from "./first-run-seed";
 
 /**
- * **A repository with a harness, served through the native file commands.**
+ * **A repository with a harness, scanned by the app's own Rust.**
  *
  * The Harness tab reads dot directories, and the browser's File System Access API cannot see a dot
  * entry at all — so there is no way to exercise this view through OPFS the way the other vault
@@ -29,11 +28,9 @@ export const HARNESS_VAULT_ROOT = "/Users/probe/atlas-vault";
 export const HARNESS_SOURCE_ROOT = "/Users/probe/storefront";
 export const HARNESS_PROJECT_SLUG = "projects/storefront";
 
-export const HARNESS_SOURCE_COMMANDS = [
-  "list_harness_source_directory",
-  "read_harness_source_text",
-  "harness_source_path_exists",
-] as const;
+/** The one command the page reads the connected repository's agent files with. */
+export const HARNESS_SOURCE_COMMANDS = ["scan_agent_files"] as const;
+
 
 function domainDoc(slug: string, title: string, capability: string, purpose: string): string {
   return ['---', `uid: ${fixtureUid(slug)}`, `slug: ${slug}`, 'kind: domain', `title: ${title}`, `capabilities: [${capability}]`, '---', '', '## Definition', purpose, ''].join('\n');
@@ -334,10 +331,7 @@ export async function installHarnessRuntime(
   await seedFirstRunSeen(page);
   if (!scopedPages.has(page)) {
     scopedPages.add(page);
-    await page.exposeFunction("__harnessScope", (path: string) => ({
-      read: harnessReadClass(path),
-      list: harnessListClass(path),
-    }));
+    await page.exposeFunction("__scanAgentFiles", askAgentFileScan);
   }
   await page.addInitScript(
     (input: {
@@ -362,52 +356,38 @@ export async function installHarnessRuntime(
         return null;
       };
 
-      const sourceFolder = (path: string): boolean =>
-        path === "" || Object.keys(sourceFiles).some((file) => file.startsWith(`${path}/`));
+      type ScanAnswer = { ok: { scan: unknown; progress: unknown[] } } | { error: string };
+      const scanOnce = (window as unknown as {
+        __scanAgentFiles(request: { files: Record<string, string>; refused: Record<string, string>; excludedFolder: null }): Promise<ScanAnswer>;
+      }).__scanAgentFiles;
 
-      const classify = (window as unknown as {
-        __harnessScope(path: string): Promise<{ read: string; list: string }>;
-      }).__harnessScope;
-
-      const answerSource = async (command: string, args: Record<string, unknown>): Promise<unknown> => {
+      /**
+       * `scan_agent_files` as the app answers it: each step on the page's channel, then the scan.
+       * A spec may change what the page scans before it does: `window.__harnessSourceOverrides`
+       * stands in for files, `window.__harnessRefused` names paths the app's read refuses, with
+       * its code (`""` refuses the whole repository).
+       */
+      const answerScan = async (args: Record<string, unknown>): Promise<unknown> => {
         if (args.vaultPath !== vaultRoot || args.projectSlug !== projectSlug) {
           throw "harness-binding-ambiguous";
         }
-        const path = trim(args.relativePath);
-        const scope = await classify(path);
-        const isRead = command === "read_harness_source_text";
-        const kind = isRead ? scope.read : scope.list;
-        if (scope.read === "invalid") throw "harness-path-invalid";
-        const isFile = path in sourceFiles;
-        if (command === "harness_source_path_exists") {
-          return scope.read !== "denied" && (isFile || sourceFolder(path));
-        }
-        if (kind === "denied") throw "harness-path-denied";
-        if (isRead ? kind === "not-allowed" : kind !== "listable") throw `harness-path-not-allowed: ${path}`;
-        if (isRead) {
-          if (!isFile) throw sourceFolder(path) ? "harness-not-a-file" : "harness-path-missing";
-          const text = sourceFiles[path]!;
-          return { text, lastModified: mtime, bytes: new TextEncoder().encode(text).length };
-        }
-        if (isFile) throw "harness-not-a-directory";
-        if (!sourceFolder(path)) throw "harness-path-missing";
-        const prefix = path ? `${path}/` : "";
-        const entries = new Map<string, "file" | "directory">();
-        for (const file of Object.keys(sourceFiles)) {
-          if (!file.startsWith(prefix)) continue;
-          const [name, child] = file.slice(prefix.length).split("/");
-          if ((await classify(`${prefix}${name}`)).list === "denied") continue;
-          entries.set(name!, child ? "directory" : "file");
-        }
-        return [...entries].map(([name, kind]) => ({ name, kind }));
+        const asked = window as unknown as { __harnessSourceOverrides?: Record<string, string>; __harnessRefused?: Record<string, string> };
+        const answer = await scanOnce({
+          files: { ...sourceFiles, ...asked.__harnessSourceOverrides },
+          refused: asked.__harnessRefused ?? {},
+          excludedFolder: null,
+        });
+        if ("error" in answer) throw answer.error;
+        const channel = args.progress as { id?: number } | undefined;
+        const deliver = channel?.id === undefined ? undefined : (callbacks.get(channel.id) as unknown as ((raw: { message: unknown; index: number }) => void) | undefined);
+        answer.ok.progress.forEach((message, index) => deliver?.({ message, index }));
+        return answer.ok.scan;
       };
 
       const answer = (command: string, args: Record<string, unknown>): Promise<unknown> | null => {
         switch (command) {
-          case "list_harness_source_directory":
-          case "read_harness_source_text":
-          case "harness_source_path_exists":
-            return answerSource(command, args);
+          case "scan_agent_files":
+            return answerScan(args);
           case "list_vault_directory": {
             const files = treeFor(args.rootPath);
             if (!files) return Promise.reject(new Error("unknown root"));
