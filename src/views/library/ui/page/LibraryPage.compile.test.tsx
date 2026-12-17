@@ -109,7 +109,7 @@ describe('Compile and Check the wiki open the agent dock', () => {
     press(await screen.findByTestId('library-progress-continue'));
     const dock = await screen.findByTestId('library-agent-dock');
     expect(dock).toHaveAttribute('data-agent-request-kind', 'compile');
-    expect(dock).toHaveTextContent('Claude Agent');
+    await waitFor(() => expect(dock).toHaveTextContent('Claude Agent'));
   });
 
   it('carries a lint request into the dock from Check the wiki', async () => {
