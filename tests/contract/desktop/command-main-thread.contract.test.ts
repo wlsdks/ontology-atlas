@@ -173,6 +173,7 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
   { file: 'agent_attention.rs', fn: 'attention_window_focused', because: 'reads the window focus, which the main thread serves' },
   { file: 'vault/map_analysis_record.rs', fn: 'widest_mapped_share', because: 'divides the few counts it is given' },
   { file: 'automations/map_check.rs', fn: 'stop_map_check', because: 'sets the stop flag of a map check' },
+  { file: 'open_vault/session.rs', fn: 'open_vault_resync', because: 'hands a resync to the open folder\'s own worker without waiting for it' },
   { file: 'library/dropped.rs', fn: 'arm_source_drop', because: 'sets one flag' },
   { file: 'library/running_imports.rs', fn: 'stop_source_import', because: 'sets the stop flag of a running import' },
   { file: 'llm/agent_turn/command.rs', fn: 'agent_turn_gate', because: 'stores the answer of the tool call a turn waits on and wakes it' },
