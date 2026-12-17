@@ -279,7 +279,7 @@ fn named_files_gone(
 }
 
 /// The summaries whose list of concepts changed after their description, by `summary_freshness`.
-/// One whose history is too short to tell is no finding; `unread` takes those Git did not read.
+/// `unread` takes those Git did not read and those whose history is too short to tell.
 fn descriptions_behind(
     history: &EvidenceHistory<'_>,
     from: &CommitId,
@@ -335,7 +335,10 @@ fn descriptions_behind(
             date: utc(&membership_changed_at),
             days_behind: Some(days_behind(behind_by_ms)),
         }),
-        StaleSummary::ShortHistory { .. } => None,
+        StaleSummary::ShortHistory { slug, .. } => {
+            unread.insert(format!("{slug}.md"));
+            None
+        }
     })
     .collect()
 }

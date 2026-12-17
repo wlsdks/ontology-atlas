@@ -16,7 +16,7 @@ use crate::pre_read::{Environment, Place, pre_read, printed_path, read_up_to};
 use crate::repository_files::rev_parse_path;
 
 /// A hundred times the longest list of ignored names a person writes.
-const TEXT_LIMIT: u64 = 16 * 1024 * 1024;
+pub(crate) const TEXT_LIMIT: u64 = 16 * 1024 * 1024;
 /// A path `git config` prints.
 const PATH_LIMIT: u64 = 64 * 1024;
 

@@ -183,6 +183,13 @@ impl Repository {
         &self.folder
     }
 
+    /// The environment every run starts from, before the hardening.
+    pub(crate) fn starting_environment(&self) -> Vec<(OsString, OsString)> {
+        self.environment
+            .clone()
+            .unwrap_or_else(|| std::env::vars_os().collect())
+    }
+
     fn run(
         &self,
         args: &[String],
@@ -246,6 +253,28 @@ impl Repository {
         let output = self.read(&["rev-parse", "--show-toplevel"])?;
         let text = output.stdout_text();
         Ok((output.success() && !text.trim().is_empty()).then(|| PathBuf::from(text.trim())))
+    }
+
+    /// [`Self::top_level`] for a caller that has to say why there is none: `git`'s refusal is the
+    /// error.
+    pub fn located_top_level(&self) -> Result<PathBuf, GitReadError> {
+        let output = self.succeeded_read(&["rev-parse", "--show-toplevel"])?;
+        Ok(PathBuf::from(output.stdout_text().trim()))
+    }
+
+    /// The checked-out branch as `HEAD` names it, `None` when detached. Read as a ref, because
+    /// `rev-parse --abbrev-ref` answers `heads/main` when a tag is also called `main`.
+    pub fn checked_out_branch(&self) -> Result<Option<String>, GitReadError> {
+        let output = self.read(&["symbolic-ref", "--quiet", "HEAD"])?;
+        if !output.success() {
+            return Ok(None);
+        }
+        Ok(output
+            .stdout_text()
+            .trim()
+            .strip_prefix("refs/heads/")
+            .filter(|name| !name.is_empty())
+            .map(str::to_string))
     }
 
     /// The top of the working tree and whether history is shallow, from one run, or `None` when
@@ -548,7 +577,7 @@ impl Repository {
     }
 
     /// The bytes of each blob through one `cat-file --batch`, in the order asked. `None` for a
-    /// missing object; a reply that does not parse ends the list early with `None`s, which a
+    /// missing object, which [`Self::holds`] tells from a file the commit does not have; a reply that does not parse ends the list early with `None`s, which a
     /// caller treats as unread.
     pub fn blobs(&self, blobs: &[BlobAt]) -> Result<Vec<Option<Vec<u8>>>, GitReadError> {
         if blobs.is_empty() {
@@ -557,6 +586,21 @@ impl Repository {
         let specs: Vec<String> = blobs.iter().map(BlobAt::spec).collect();
         let output = self.batch(&["cat-file", "--batch"], &specs)?;
         Ok(parse_batch(&output, specs.len()))
+    }
+
+    /// Whether the commit holds something at the path, asked of its folder lists and not of the
+    /// file, which a partial clone may not have.
+    pub fn holds(&self, blob: &BlobAt) -> Result<bool, GitReadError> {
+        let output = self.succeeded_read(&[
+            "ls-tree",
+            "--full-tree",
+            "--name-only",
+            "-z",
+            blob.commit.as_str(),
+            "--",
+            blob.path.as_str(),
+        ])?;
+        Ok(!output.stdout.is_empty())
     }
 
     fn batch(&self, args: &[&str], specs: &[String]) -> Result<Vec<u8>, GitReadError> {

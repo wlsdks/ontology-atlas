@@ -290,6 +290,15 @@ impl RepositoryFiles {
         Ok(asked.unwrap_or_else(|| self.common_dir.clone()))
     }
 
+    /// The file that names the commits a shallow clone cuts the history at.
+    pub(crate) fn shallow_file(
+        &self,
+        place: &Place,
+        environment: &Environment,
+    ) -> Result<PathBuf, HardeningError> {
+        Ok(self.shared_dir(place, environment)?.join("shallow"))
+    }
+
     pub(crate) fn may_be_kept(&self) -> bool {
         self.explained
     }
