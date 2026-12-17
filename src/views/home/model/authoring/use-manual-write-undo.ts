@@ -13,9 +13,11 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 
 interface ManualWriteRequest {
   slug: string;
+  /** A write that answers `false` changed nothing: no Undo is kept and no toast shows. */
   write: () => Promise<unknown>;
   message: string;
-  written?: string | null;
+  /** What the write left, when the caller knows it; a function is read once the write is done. */
+  written?: string | null | (() => string | null);
 }
 
 /**
@@ -99,12 +101,14 @@ export function useManualWriteUndo({
       // A file that is not UTF-8 is refused here, before its write: Undo would put back replacement characters.
       const before = await readText(slug);
       withdrawUndoToast();
-      await write();
-      const after = written !== undefined ? written : await readText(slug);
+      if ((await write()) === false) return false;
+      const after =
+        typeof written === "function" ? written() : written !== undefined ? written : await readText(slug);
       writeCountRef.current += 1;
       const id = writeCountRef.current;
       lastWriteRef.current = { id, folder: folderRef.current, slug, before, after };
       undoToastIdRef.current = toast.show(message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id) });
+      return true;
     },
     [readText, t, toast, undo, withdrawUndoToast],
   );

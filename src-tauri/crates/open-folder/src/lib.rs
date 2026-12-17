@@ -28,6 +28,8 @@ pub use changed_paths::PathBatch;
 pub use message::{
     FolderEvent, FolderFailure, FolderMessage, KeyedSplice, RowChanges, RowsPart, SavedTime, Splice,
 };
+// The site's vault generator (`site-data findings`) reads each note by the rule the app reads it by.
+pub use note::{document_row, excerpt};
 pub use open::{Cancellation, OpenFolder, Receiver};
 pub use rows::{
     ConceptRow, DocumentRow, FolderCensus, MapPosition, NotMappedAreas, ProjectRow,

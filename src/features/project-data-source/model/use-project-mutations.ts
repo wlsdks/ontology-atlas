@@ -3,16 +3,29 @@ import { useDataSourceMode } from '@/entities/vault-session';
 import { useLocalVault } from '@/entities/vault-session';
 import {
   borrowedDescription,
-  buildProjectMarkdown,
   buildStarterDisplaySync,
+  descriptionEdit,
   findProjectVaultDoc,
+  projectStartKeys,
   projectToFrontmatter,
-  replaceDescription,
   type VaultDoc,
   writtenDescription,
 } from '@/entities/docs-vault';
 import type { ProjectInput } from '@/entities/project';
 import type { DataSourceMode } from '@/shared/lib/vault-folder/data-source-mode';
+import { keyUpdatesOf, type NewNodeRequest } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
+
+/** A project the person creates, made in Rust at the address the form chose. */
+function newProjectRequest(input: ProjectInput): NewNodeRequest {
+  return {
+    kind: 'project',
+    title: input.name,
+    slug: input.slug,
+    createdBy: 'human',
+    displayNames: [],
+    keys: keyUpdatesOf(projectStartKeys(input)),
+  };
+}
 
 export interface ProjectFrontmatterPatch {
   name?: string;
@@ -68,8 +81,7 @@ export function useProjectMutations(): ProjectMutations {
       if (existing || vault.fileHandles.has(slug)) {
         throw new Error(`Project slug already exists: "${input.slug}"`);
       }
-      const md = buildProjectMarkdown(input);
-      await vault.createDoc(slug, md);
+      await vault.createNodeDoc(newProjectRequest(input));
     },
     [mode, vault],
   );
@@ -82,8 +94,7 @@ export function useProjectMutations(): ProjectMutations {
         : null;
       const slug = existing?.slug ?? `projects/${input.slug}`;
       if (!existing && !vault.fileHandles.has(slug)) {
-        const md = buildProjectMarkdown(input);
-        await vault.createDoc(slug, md);
+        await vault.createNodeDoc(newProjectRequest(input));
         return;
       }
       const fm = projectToFrontmatter(input);
@@ -161,9 +172,13 @@ export function useProjectMutations(): ProjectMutations {
       const handle = existing ? vault.fileHandles.get(existing.slug) : undefined;
       if (!existing || !handle) throw new Error(`Project not found: "${slug}"`);
       const raw = await (await handle.getFile()).text();
-      const content = replaceDescription(raw, next);
+      const change = descriptionEdit(raw, next);
       // The person saw the manifest's version; the text is what `content` was made from.
-      if (content !== raw) await vault.saveDoc(existing.slug, content, { expectedMtime: existing.mtime, expectedText: raw });
+      if (change && 'content' in change) {
+        await vault.saveDoc(existing.slug, change.content, { expectedMtime: existing.mtime, expectedText: raw });
+      } else if (change) {
+        await vault.updateFrontmatter(existing.slug, { description: change.description }, { expectedMtime: existing.mtime });
+      }
     },
     [mode, vault],
   );

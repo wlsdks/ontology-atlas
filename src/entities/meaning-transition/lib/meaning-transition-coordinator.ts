@@ -1,12 +1,10 @@
 import { previewDocumentPatch } from '@/shared/lib/meaning-transition/document-patch';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { MeaningTransitionV2, MeaningTransitionV2Input } from '@/shared/lib/meaning-transition/meaning-transition-protocol';
 import {
-  meaningTransitionV2DecisionArtifact,
-  meaningTransitionV2TextDigest,
-  prepareMeaningTransitionV2,
-  type MeaningTransitionV2,
-  type MeaningTransitionV2Input,
-} from '@/shared/lib/meaning-transition/meaning-transition-v2';
+  meaningTransitionTextDigest,
+  prepareMeaningTransition,
+} from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 
 import {
   meaningTransitionArtifactRef,
@@ -181,6 +179,7 @@ export function createMeaningTransitionCoordinator(dependencies: MeaningTransiti
     }
     const key = decisionKey(input);
     let sealed = decisionsByKey.get(key);
+    let record: MeaningTransitionV2;
     if (!sealed) {
       const currentCanonical = previewDocumentPatch({ rawBefore: captured.rawBefore });
       const preview = previewDocumentPatch({
@@ -201,16 +200,15 @@ export function createMeaningTransitionCoordinator(dependencies: MeaningTransiti
       const createdAt = now();
       const actionAt = captured.actionAt ?? createdAt;
 
-      const beforeDigest = await meaningTransitionV2TextDigest(captured.rawBefore);
+      const beforeDigest = await meaningTransitionTextDigest(captured.rawBefore);
       assertCurrent(isCurrent);
-      const previewDigest = await meaningTransitionV2TextDigest(preview.markdown);
+      const previewDigest = await meaningTransitionTextDigest(preview.markdown);
       assertCurrent(isCurrent);
       const retainedBefore = { digest: beforeDigest, content: captured.rawBefore };
       const previewArtifact = { digest: previewDigest, content: preview.markdown };
-      const artifactRefs = {
+      const artifactRefs: MeaningTransitionV2Input['proposal']['artifacts'] = {
         retainedBefore: { ref: meaningTransitionArtifactRef(beforeDigest), contentDigest: beforeDigest },
         preview: { ref: meaningTransitionArtifactRef(previewDigest), contentDigest: previewDigest },
-        decision: { ref: '', contentDigest: beforeDigest },
       };
       const sourceQuestions = dependencies.remainingSourceQuestions
         ? await dependencies.remainingSourceQuestions({ identity: captured.identity, isCurrent, phase: 'decision' })
@@ -246,25 +244,30 @@ export function createMeaningTransitionCoordinator(dependencies: MeaningTransiti
           ...sourceQuestions,
         ],
       };
-      const decisionContent = meaningTransitionV2DecisionArtifact(base);
-      const decisionDigest = await meaningTransitionV2TextDigest(decisionContent);
-      assertCurrent(isCurrent);
-      base.proposal.artifacts.decision = { ref: meaningTransitionArtifactRef(decisionDigest), contentDigest: decisionDigest };
-      assertCurrent(isCurrent);
+      // Rust seals the decision artifact, which names everything above, and gives its text.
+      const first = await prepareMeaningTransition(base);
+      const decisionRef = first.record.proposal.artifacts.decision;
+      base.proposal.artifacts.decision = decisionRef;
       const nextSealed: SealedDecision = { input: captured, recordInput: base,
-        artifacts: Object.freeze([retainedBefore, previewArtifact, { digest: decisionDigest, content: decisionContent }]
+        artifacts: Object.freeze([retainedBefore, previewArtifact,
+          { digest: decisionRef.contentDigest, content: first.decisionArtifact }]
           .map((artifact) => Object.freeze(artifact))),
-        eventId, createdAt, acpServer: captured.acpCorrelation.status === 'observed' ? captured.acpCorrelation.server : null };
+        eventId, createdAt, acpServer: captured.acpCorrelation.status === 'observed' ? captured.acpCorrelation.server : null,
+        record: first.record };
+      record = first.record;
       sealed = nextSealed;
       decisionsByKey.set(key, nextSealed);
       decisionsById.set(decisionId, nextSealed);
+      assertCurrent(isCurrent);
+    } else {
+      const prepared = await prepareMeaningTransition(sealed.recordInput);
+      assertCurrent(isCurrent);
+      sealed.record = prepared.record;
+      record = prepared.record;
     }
-    const prepared = await prepareMeaningTransitionV2(sealed.recordInput);
+    await dependencies.archive({ record: structuredClone(record), artifacts: structuredClone(sealed.artifacts), isCurrent });
     assertCurrent(isCurrent);
-    sealed.record = prepared.record;
-    await dependencies.archive({ record: structuredClone(prepared.record), artifacts: structuredClone(sealed.artifacts), isCurrent });
-    assertCurrent(isCurrent);
-    return { status: 'archived', record: prepared.record, artifacts: sealed.artifacts };
+    return { status: 'archived', record, artifacts: sealed.artifacts };
   }
 
   function recordDecision(input: MeaningTransitionDecisionInput): Promise<MeaningTransitionCoordinatorResult> {
@@ -336,7 +339,7 @@ export function createMeaningTransitionCoordinator(dependencies: MeaningTransiti
       } else if (first.status === 'missing' || first.content === undefined) {
         readback = 'missing'; error ??= 'Fresh writer readback was unavailable.';
       } else {
-        persistedDigest = await meaningTransitionV2TextDigest(first.content);
+        persistedDigest = await meaningTransitionTextDigest(first.content);
         assertCurrent(isCurrent);
         readback = persistedDigest === row.expectedPersistedDigest ? 'matched' : 'mismatched';
         if (readback === 'mismatched') error = 'Fresh writer readback did not match the sealed preview bytes.';
@@ -369,7 +372,7 @@ export function createMeaningTransitionCoordinator(dependencies: MeaningTransiti
       remainingQuestions: [...sealed.recordInput.remainingQuestions, ...sourceQuestions],
       rowEvidence: [{ rowId: row.rowId, execution, readback, persistedDigest, error }],
     };
-    const prepared = await prepareMeaningTransitionV2(terminalInput);
+    const prepared = await prepareMeaningTransition(terminalInput);
     assertCurrent(isCurrent);
     terminalSnapshots.set(terminalKey, prepared.record);
     await dependencies.archive({ record: structuredClone(prepared.record), artifacts: structuredClone(sealed.artifacts), isCurrent });

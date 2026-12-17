@@ -2,7 +2,8 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { createMeaningTransitionCoordinator, appendMeaningTransitionV2 } from '@/entities/meaning-transition';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
-import { meaningTransitionV2TextDigest, type MeaningTransitionV2 } from '@/shared/lib/meaning-transition/meaning-transition-v2';
+import type { MeaningTransitionV2 } from '@/shared/lib/meaning-transition/meaning-transition-protocol';
+import { meaningTransitionTextDigest } from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 import { canArchiveMeaningTransitions } from '@/shared/lib/meaning-transition/tauri-meaning-transition-archive';
 import {
   inspectTauriProjectSource,
@@ -134,7 +135,7 @@ export function useMeaningTransitionCapture(input: {
     const result = await state.coordinator.recordDecision({
       identity, sessionId: decision.origin.turn.sessionId,
       task: { label: decision.proposal.request.outcome,
-        digest: await meaningTransitionV2TextDigest(JSON.stringify(decision.proposal.request)) },
+        digest: await meaningTransitionTextDigest(JSON.stringify(decision.proposal.request)) },
       proposal: { digest: decision.proposal.digest as `sha256:${string}`, operation: 'patch_concept', rowId: target, target },
       rawBefore: decision.before,
       patch: { frontmatter: decision.request.rawInput.frontmatter as Record<string, unknown> | undefined,

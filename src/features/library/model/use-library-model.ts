@@ -9,8 +9,7 @@ import {
 import { nativeVaultFileHashResults } from "@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint";
 import { isRetainedAnswerPath, retainedAnswerHeads, type RetainedAnswerHead } from "../lib/questions/answer-revision";
 import { parseWikiLog, type WikiLogEntry } from "../lib/wiki/wiki-log";
-import { wikiNodeIndexOfDocs } from "../lib/wiki/judge-page-write";
-import { isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
+import { buildWikiNodeIndex, isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
 import { createVaultTextReader } from "@/shared/lib/vault-folder/vault-text-reader";
 import type { WikiReport } from "@/shared/lib/library/wiki-report";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
@@ -319,7 +318,10 @@ export function useLibraryModel({
 
   // The folder's concepts, so a `describes:` entry whose concept is gone is reported here as
   // `validate_wiki` reports it.
-  const concepts = useMemo(() => wikiNodeIndexOfDocs(docs), [docs]);
+  const concepts = useMemo(
+    () => buildWikiNodeIndex(docs.map((doc) => ({ slug: doc.slug, kind: doc.frontmatter.kind, alias: doc.frontmatter.slug }))),
+    [docs],
+  );
   const knownSources = useMemo(() => new Set((sources ?? []).map((source) => source.path)), [sources]);
   const pageFacts = useMemo(() => {
     const bySlug = new Map<string, LibraryPageFacts>();

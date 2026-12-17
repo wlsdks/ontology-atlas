@@ -3,15 +3,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { applyFrontmatterUpdates } from '@/entities/docs-vault';
 import {
-  buildOntologyRelationEditPlan,
   IMPACT_EDIT_RELATIONS,
   RELATION_EDGE_TYPE,
   type MeaningEditRelation,
 } from '@/entities/knowledge-graph';
 import { looksLikeCodePath } from '@/shared/lib/concept-display/humanize-code-path-title';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 
 import { noteText, projectSourceProgram } from '../../helpers/project-source-program';
 import { callServerTools } from '../server-session/call-server-tool';
@@ -34,21 +31,19 @@ const TARGET = 'capabilities/target';
 const sourceOf = (relation: MeaningEditRelation) => `capabilities/source-${relation.toLowerCase()}`;
 const goneOf = (relation: MeaningEditRelation) => `capabilities/gone-${relation.toLowerCase()}`;
 let uidSerial = 0;
-const doc = (title: string) =>
-  `---\nuid: 01890f3e-7b5d-4c0a-8f14-${String(++uidSerial).padStart(12, '0')}\nkind: capability\ntitle: ${title}\n---\n\n${title} body.\n`;
+const doc = (title: string, lines = '') =>
+  `---\nuid: 01890f3e-7b5d-4c0a-8f14-${String(++uidSerial).padStart(12, '0')}\nkind: capability\ntitle: ${title}\n${lines}---\n\n${title} body.\n`;
 
-/** Writes one relation line the way the map's editor does: plan, then patch the file. */
-function writeRelation(raw: string, sourceSlug: string, relation: MeaningEditRelation, targetSlug: string) {
-  const plan = buildOntologyRelationEditPlan({
-    sourceSlug,
-    targetSlug,
-    fromRelation: null,
-    toRelation: relation,
-    why: 'Fixture reason.',
-    frontmatter: parseFrontmatter(raw).frontmatter,
-  });
-  return applyFrontmatterUpdates(raw, plan.updates);
-}
+/**
+ * The key the map's editor writes each relation of one capability to another under; that the map
+ * and `add_relations` write the same bytes is `mcp-server`'s `writes_a_relation_as_the_map_does`.
+ */
+const WRITTEN_KEY: Record<MeaningEditRelation, string> = {
+  isA: 'broader',
+  dependsOn: 'dependencies',
+  relates: 'relates',
+  contains: 'contains',
+};
 
 // Every editor relation points at a target that exists and at one whose file
 // was later deleted: the dangling line a person meets in a real folder.
@@ -57,8 +52,7 @@ mkdirSync(join(vault, 'capabilities'));
 writeFileSync(join(vault, `${TARGET}.md`), doc('Target'));
 for (const relation of EDITOR_RELATIONS) {
   const slug = sourceOf(relation);
-  const raw = writeRelation(writeRelation(doc(slug), slug, relation, TARGET), slug, relation, goneOf(relation));
-  writeFileSync(join(vault, `${slug}.md`), raw);
+  writeFileSync(join(vault, `${slug}.md`), doc(slug, `${WRITTEN_KEY[relation]}: [${TARGET}, ${goneOf(relation)}]\n`));
 }
 
 type ValidateReport = { problems: { slug: string; issues: { code: string; severity: string }[] }[] };

@@ -71,7 +71,7 @@ export const ONTOLOGY_DESIGN_REQUIRED_SURFACE_MARKERS = [
     ],
     markers: [
       "MeaningEditorPanel",
-      "buildOntologyRelationEditPlan",
+      "RelationRequest",
       "<TopologyCanvasSurface",
       "previewEdge={mapRelationPreview}",
       "acp-ontology-change-review",

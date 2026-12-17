@@ -115,22 +115,6 @@ function isStructural(text: string): boolean {
 }
 
 /**
- * The frontmatter's margin, found one line at a time, the rule of `margin.rs` in the vault-document
- * crate: a line starts a top-level entry when no structural line above it is indented less. Each
- * call takes the next line and returns it without its indentation when it starts one, else null.
- */
-export function frontmatterMargin(): (line: string) => string | null {
-  let least: number | null = null;
-  return (line) => {
-    if (!isStructural(line)) return null;
-    const depth = indentationOf(line);
-    if (least !== null && depth > least) return null;
-    least = depth;
-    return line.replace(/^\s+/, '');
-  };
-}
-
-/**
  * Where the frontmatter sits in a text whose BOM and CRLF are gone: `start` is its first line, `end`
  * the line break before its closing fence, `bodyStart` the first character after that fence.
  */
@@ -272,7 +256,7 @@ export function parseFrontmatter(input: string): ParsedFrontmatter {
   const frontmatter: Record<string, unknown> = {};
   const diagnostics: FrontmatterDiagnostic[] = [];
   const lines = frontmatterBlockLines(raw, fences);
-  // A top-level line owns every line indented under it (`frontmatterMargin`); the loop visits the next.
+  // A top-level line owns every line indented under it (`margin.rs`); the loop visits the next.
   let i = 0;
   while (i < lines.length) {
     i = readEntryAt(lines, i, frontmatter, diagnostics);
@@ -732,31 +716,6 @@ export function extractOutLinkTargets(body: string, fromSlug: string): string[] 
     if (target && target !== fromSlug) targets.add(target);
   }
   return [...targets];
-}
-
-/** Restored on write: saving the normalised form would rewrite the line endings of the whole file. */
-export interface VaultSourceShape {
-  bom: string;
-  eol: "\n" | "\r\n";
-}
-
-export function readVaultSourceShape(raw: string): VaultSourceShape {
-  return {
-    bom: raw.startsWith("\uFEFF") ? "\uFEFF" : "",
-    // One CRLF makes it a CRLF file — for mixed endings the test is presence,
-    // not majority, because a Windows editor appends CRLF from there on.
-    eol: raw.includes("\r\n") ? "\r\n" : "\n",
-  };
-}
-
-/** Read-side normalisation — drop the BOM, unify on LF. Same as the parser's entry. */
-export function normalizeVaultSource(raw: string): string {
-  return raw.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
-}
-
-export function restoreVaultSourceShape(text: string, shape: VaultSourceShape): string {
-  const withEol = shape.eol === "\r\n" ? text.replace(/\n/g, "\r\n") : text;
-  return `${shape.bom}${withEol}`;
 }
 
 /**

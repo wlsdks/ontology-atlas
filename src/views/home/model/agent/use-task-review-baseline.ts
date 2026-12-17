@@ -15,10 +15,17 @@ import {
 
 const TASK_REVIEW_ONTOLOGY_KINDS = new Set(['project', 'domain', 'capability', 'element']);
 
+/** A note's slug and its path below the vault, as the manifest lists it. */
+interface ListedDocument {
+  slug: string;
+  path: string;
+}
+
 interface TaskReviewBaselineState {
   handle: FileSystemDirectoryHandle | null;
   vaultRoot: string | null;
   fileHandles: ReadonlyMap<string, FileSystemFileHandle>;
+  docs: readonly ListedDocument[];
   nodes: readonly KnowledgeGraphNode[];
   projectSlug: string | null;
 }
@@ -53,6 +60,8 @@ export async function captureTaskReviewBaseline(
     const handle = captured.fileHandles.get(slug);
     return handle ? [[slug, handle] as const] : [];
   }));
+  const paths = new Map(captured.docs.map((doc) => [doc.slug, doc.path]));
+  const documents = slugs.map((slug) => ({ slug, path: capturedHandles.has(slug) ? paths.get(slug) ?? null : null }));
   let sourceContextChanged = false;
 
   const isCurrent = () => {
@@ -89,8 +98,8 @@ export async function captureTaskReviewBaseline(
 
   return capture({
     vaultId: captured.vaultRoot ?? captured.handle?.name ?? 'unknown-vault',
-    slugs,
-    fileHandles: capturedHandles,
+    rootPath: captured.vaultRoot ?? '',
+    documents,
     isCurrent,
     inspectSource,
   });
@@ -103,10 +112,11 @@ export function useTaskReviewBaseline(state: TaskReviewBaselineState) {
     handle: state.handle,
     vaultRoot: state.vaultRoot,
     fileHandles: state.fileHandles,
+    docs: state.docs,
     nodes: state.nodes,
     projectSlug: state.projectSlug,
   }),
-    [state.fileHandles, state.handle, state.nodes, state.projectSlug, state.vaultRoot]);
+    [state.docs, state.fileHandles, state.handle, state.nodes, state.projectSlug, state.vaultRoot]);
   return useCallback(
     async (_turn: AcpTurnStart) => captureTaskReviewBaseline(capturedState, () => currentRef.current),
     [capturedState],

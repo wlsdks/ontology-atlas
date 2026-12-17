@@ -118,6 +118,12 @@ export function normalizeChangedPath(path) {
   return normalized.startsWith('-') ? `./${normalized}` : normalized;
 }
 
+// A vault `path:` names a file; a moved or deleted file leaves it pointing at nothing.
+function vaultPathAuditSuggestions(deletedPaths) {
+  if (deletedPaths.length === 0) return [];
+  return [{ command: 'pnpm vault:audit', reason: 'a deleted or moved file may leave a vault path pointing at nothing', paths: deletedPaths }];
+}
+
 export function suggestFocusedChecks(paths = [], { deletedPaths = [], commentOnlyPaths = [] } = {}) {
   const normalizedPaths = [...new Set(paths.map(normalizeChangedPath).filter(Boolean))];
   // Deleted paths take part in RULE matching only: the per-file suggestions embed paths into
@@ -170,7 +176,7 @@ export function suggestFocusedChecks(paths = [], { deletedPaths = [], commentOnl
   return {
     paths: normalizedPaths,
     deletedPaths: normalizedDeleted,
-    commands: uniqueCommands(withRustCrateTests),
+    commands: uniqueCommands([...withRustCrateTests, ...vaultPathAuditSuggestions(normalizedDeleted)]),
     escalations,
   };
 }

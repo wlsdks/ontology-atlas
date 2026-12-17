@@ -1,8 +1,9 @@
-//! Replays every save in `tests/fixtures/editor-save-golden.json` (written by
-//! `scripts/vault/write-editor-save-golden.mjs` from the app's TypeScript editors) through the
-//! matching vault-edit operation, as `patch_concept` and `add_concepts` call it, and fails on any
-//! byte difference that `KNOWN` does not name. vault-edit's bytes are what agents write, so a new
-//! difference is named here, never fixed in vault-edit to pass.
+//! Replays every save in `tests/fixtures/editor-save-golden.json`, the bytes the app's TypeScript
+//! editors saved before the editor moved to vault-edit (recorded once, kept as they were), through
+//! the editor entries the app now calls, and fails on any byte difference that `KNOWN` does not
+//! name. Each entry is a declared behaviour change of the app's editor, numbered as the spec
+//! `docs/specs/2026-11-29-app-logic-in-rust.md` lists it; none loses text. A new difference is
+//! declared there and named here, never fixed in vault-edit to pass.
 
 #![expect(
     clippy::panic,
@@ -11,8 +12,8 @@
 )]
 
 use vault_edit::{
-    KeyChange, NewNode, Setting, new_file, new_node_fields, patch_frontmatter, replace_body,
-    stored_setting,
+    EditorNewNode, KeyChange, Setting, editor_edit_frontmatter, editor_new_node,
+    editor_replace_body,
 };
 
 mod json {
@@ -226,9 +227,7 @@ fn key_changes(updates: &Json) -> Vec<KeyChange> {
         .map(|pair| match pair {
             Json::List(entry) => match entry.as_slice() {
                 [Json::Text(key), Json::Null] => KeyChange::remove(key.clone()),
-                [Json::Text(key), value] => {
-                    KeyChange::set(key.clone(), stored_setting(key, setting_of(value)))
-                }
+                [Json::Text(key), value] => KeyChange::set(key.clone(), setting_of(value)),
                 _ => panic!("an update is a [key, value] pair"),
             },
             _ => panic!("an update is a [key, value] pair"),
@@ -236,34 +235,30 @@ fn key_changes(updates: &Json) -> Vec<KeyChange> {
         .collect()
 }
 
-fn refused(refusal: impl std::fmt::Display) -> String {
-    format!("<refused: {refusal}>")
-}
-
-fn new_node_of(args: &Json) -> NewNode {
+fn new_node_of(args: &Json) -> EditorNewNode {
     let text = |key: &str| args.text(key).map(str::to_string);
     let display_names = match args.get("localeLabels") {
         Some(Json::Object(labels)) => labels
             .iter()
             .filter_map(|(locale, name)| match name {
-                Json::Text(name) => Some((format!("display_{locale}"), name.trim().to_string())),
+                Json::Text(name) => Some((locale.clone(), name.clone())),
                 _ => None,
             })
             .collect(),
         _ => Vec::new(),
     };
-    NewNode {
-        slug: text("slug").unwrap_or_default(),
+    EditorNewNode {
         kind: text("kind").unwrap_or_default(),
         title: text("title").unwrap_or_default(),
         domain: text("domain"),
         display_names,
-        created_by: text("createdBy").unwrap_or_default(),
-        ..NewNode::default()
+        created_by: text("createdBy"),
+        description: None,
+        slug: None,
     }
 }
 
-/// What vault-edit writes for one case.
+/// What the app's editor now writes for one case, through vault-edit's editor entries.
 fn replayed(case: &Json, inputs: &Json) -> String {
     let input = || {
         let name = case.text("input").expect("a case names its input");
@@ -271,15 +266,19 @@ fn replayed(case: &Json, inputs: &Json) -> String {
     };
     match case.text("op").expect("a case has an op") {
         "frontmatter" | "relation" => {
-            let changes = key_changes(case.get("updates").expect("updates"));
-            patch_frontmatter(input(), &changes).map_or_else(refused, |patched| patched.text)
+            editor_edit_frontmatter(input(), &key_changes(case.get("updates").expect("updates")))
         }
-        "body" => replace_body(input(), case.text("body").expect("a body")).unwrap_or_else(refused),
+        "body" => editor_replace_body(input(), case.text("body").expect("a body")),
         "newNode" => {
             let args = case.get("args").expect("args");
             let uid = args.text("uid").expect("a uid");
-            let fields = new_node_fields(&new_node_of(args), uid).expect("a creatable kind");
-            new_file(fields.entries(), case.text("body").expect("a body"))
+            let made = editor_new_node(&new_node_of(args), uid).expect("a creatable kind");
+            assert_eq!(
+                Some(made.slug.as_str()),
+                args.text("slug"),
+                "the editor's slug"
+            );
+            made.text
         }
         other => panic!("unknown op {other}"),
     }
@@ -291,17 +290,16 @@ fn golden() -> Json {
     ))
 }
 
-/// One known way vault-edit's bytes differ from the TypeScript editor's: in a case it names, the
-/// Rust output holds `rust` where the TypeScript output holds `ts`, and nothing else differs.
+/// One declared way the editor's bytes changed: in a case it names, the Rust output holds `rust`
+/// where the TypeScript output held `ts`, and nothing else differs.
 struct Known {
     /// `edit` (a frontmatter or relation save), `body` or `newNode`.
     op: &'static str,
+    /// The declared change's number, then what changed.
     name: &'static str,
     ts: &'static str,
     rust: &'static str,
 }
-
-const REFUSED_UNCLOSED: &str = "<refused: the frontmatter opens with --- and never closes, so no line of it can be changed safely. Close it with a --- line, then retry.>";
 
 /// Every known difference, one byte pair each. A case passes when swapping some of these fragments
 /// (`rust` for `ts`, first occurrence, in list order) turns the Rust bytes into the TypeScript bytes.
@@ -309,153 +307,123 @@ const REFUSED_UNCLOSED: &str = "<refused: the frontmatter opens with --- and nev
 const KNOWN: &[Known] = &[
     Known {
         op: "edit",
-        name: "graph list order: patch_concept sorts a relation list, the editor writes it as given",
+        name: "12, relation list order: the editor wrote a list as given, it is now stored trimmed, without repeats and sorted",
         ts: "relates: [elements/z, elements/a]",
         rust: "relates: [elements/a, elements/z]",
     },
     Known {
         op: "edit",
-        name: "multi-line value: the editor writes one escaped quoted line, vault-edit a |- block",
+        name: "13, multi-line value: the editor wrote one escaped quoted line, it now writes a |- block",
         ts: "note: \"first line\\nsecond line\"",
         rust: "note: |-\n  first line\n  second line",
     },
     Known {
         op: "edit",
-        name: "multi-line value: the editor writes one escaped quoted line, vault-edit a |- block",
+        name: "13, multi-line value: the editor wrote one escaped quoted line, it now writes a |- block",
         ts: "note: \"first line\\nsecond line\"",
         rust: "note: |-\r\n  first line\r\n  second line",
     },
     Known {
         op: "edit",
-        name: "frontmatter edit, gap after the fence: the editor writes one blank line, vault-edit keeps the file's",
+        name: "14, gap after the fence: a key edit wrote one blank line before the body, it now keeps the file's",
         ts: "\n---\n\n\u{0}",
         rust: "\n---\n\u{0}",
     },
     Known {
         op: "edit",
-        name: "frontmatter edit, gap after the fence: the editor writes one blank line, vault-edit keeps the file's",
+        name: "14, gap after the fence: a key edit wrote one blank line before the body, it now keeps the file's",
         ts: "\n---\n\nBody",
         rust: "\n---\nBody",
     },
     Known {
         op: "edit",
-        name: "frontmatter edit, gap after the fence: the editor writes one blank line, vault-edit keeps the file's",
+        name: "14, gap after the fence: a key edit wrote one blank line before the body, it now keeps the file's",
         ts: "\n---\n\n\u{0}",
         rust: "\n---\u{0}",
     },
     Known {
         op: "edit",
-        name: "frontmatter edit, gap after the fence: the editor writes one blank line, vault-edit keeps the file's",
+        name: "14, gap after the fence: a key edit wrote one blank line before the body, it now keeps the file's",
         ts: "\n---\n\nBody",
         rust: "\n---\n\n\n\nBody",
     },
     Known {
         op: "edit",
-        name: "frontmatter edit on a file without one: vault-edit drops the text's leading blank lines",
+        name: "15, first key of a plain note: the note's leading blank lines go",
         ts: "---\n\n\n\n# Heading",
         rust: "---\n\n# Heading",
     },
     Known {
-        op: "edit",
-        name: "unclosed frontmatter, edit: vault-edit refuses, the editor writes a new block above the whole file",
-        ts: "---\ntitle: Renamed note\nstatus: draft\n---\n\n---\nslug: elements/open\nkind: element\ntitle: Open\n\nBody\n",
-        rust: REFUSED_UNCLOSED,
-    },
-    Known {
         op: "body",
-        name: "unclosed frontmatter, body: vault-edit refuses, the editor replaces the whole file",
-        ts: "# New body\n\nText.\n",
-        rust: REFUSED_UNCLOSED,
-    },
-    Known {
-        op: "body",
-        name: "body without frontmatter: vault-edit adds an empty block, the editor writes the body alone",
-        ts: "",
-        rust: "---\n---\n\n",
-    },
-    Known {
-        op: "body",
-        name: "body end: the editor ends the file with one line ending, vault-edit writes the body as given",
+        name: "16, body end: the editor ended the file with one line ending, the body is now written as given",
         ts: "Text.\n\u{0}",
         rust: "Text.\u{0}",
     },
     Known {
         op: "body",
-        name: "body end: the editor ends the file with one line ending, vault-edit writes the body as given",
+        name: "16, body end: the editor ended the file with one line ending, the body is now written as given",
         ts: "Text.\r\n\u{0}",
         rust: "Text.\u{0}",
     },
     Known {
         op: "body",
-        name: "body edges: the editor trims spaces and blank lines around a body, vault-edit only leading newlines",
+        name: "17, body edges: the editor trimmed spaces and blank lines around a body, now only leading blank lines go",
         ts: "# Padded body\n\nText.\n",
         rust: "  # Padded body\n\nText.  \n\n",
     },
     Known {
         op: "body",
-        name: "body edges: the editor trims spaces and blank lines around a body, vault-edit only leading newlines",
+        name: "17, body edges: the editor trimmed spaces and blank lines around a body, now only leading blank lines go",
         ts: "# Padded body\r\n\r\nText.\r\n",
         rust: "  # Padded body\r\n\r\nText.  \r\n\r\n",
     },
     Known {
         op: "body",
-        name: "empty body: the editor ends at the closing fence, vault-edit adds a blank line",
+        name: "18, empty body: the editor ended at the closing fence, a blank line now follows it",
         ts: "\n---\n\u{0}",
         rust: "\n---\n\n\u{0}",
     },
     Known {
         op: "body",
-        name: "empty body: the editor ends at the closing fence, vault-edit adds a blank line",
+        name: "18, empty body: the editor ended at the closing fence, a blank line now follows it",
         ts: "\r\n---\r\n\u{0}",
         rust: "\r\n---\r\n\r\n\u{0}",
     },
     Known {
         op: "newNode",
-        name: "new node: vault-edit writes the kind's empty default lists",
+        name: "19, new node lists: a new node now has its kind's empty lists",
         ts: "",
         rust: "domains: []\ncapabilities: []\nelements: []\n",
     },
     Known {
         op: "newNode",
-        name: "new node: vault-edit writes the kind's empty default lists",
+        name: "19, new node lists: a new node now has its kind's empty lists",
         ts: "",
         rust: "capabilities: []\n",
     },
     Known {
         op: "newNode",
-        name: "new node: vault-edit writes the kind's empty default lists",
+        name: "19, new node lists: a new node now has its kind's empty lists",
         ts: "",
         rust: "elements: []\n",
     },
     Known {
         op: "newNode",
-        name: "new node: the editor writes domain before title and labels, vault-edit after them",
+        name: "20, new node order: domain: now follows the title and the display names",
         ts: "domain: domains/billing\ntitle: \"Pay: by card\"\n",
         rust: "title: \"Pay: by card\"\ndomain: domains/billing\n",
     },
     Known {
         op: "newNode",
-        name: "new node: the editor writes domain before title and labels, vault-edit after them",
+        name: "20, new node order: domain: now follows the title and the display names",
         ts: "domain: domains/billing\ntitle: Card form\ndisplay_de: Kartenmaske für Zahlungen\ndisplay_en: Card form\n",
         rust: "title: Card form\ndisplay_de: Kartenmaske für Zahlungen\ndisplay_en: Card form\ndomain: domains/billing\n",
     },
     Known {
         op: "newNode",
-        name: "new node: the editor writes domain before title and labels, vault-edit after them",
-        ts: "domain: Billing\ntitle: \"Quote \\\"this\\\"\"\n",
-        rust: "title: \"Quote \\\"this\\\"\"\ndomain: Billing\n",
-    },
-    Known {
-        op: "newNode",
-        name: "new node domain: the editor slugifies a bare domain, vault-edit writes it as given",
-        ts: "domain: billing\n",
-        rust: "domain: Billing\n",
-    },
-    Known {
-        op: "newNode",
-        name: "new node without an author: the editor omits created_by, vault-edit writes it empty",
-        ts: "",
-        rust: "created_by: \n",
+        name: "20, new node order: domain: now follows the title and the display names",
+        ts: "domain: billing\ntitle: \"Quote \\\"this\\\"\"\n",
+        rust: "title: \"Quote \\\"this\\\"\"\ndomain: billing\n",
     },
 ];
 
@@ -469,15 +437,9 @@ fn explanation(op: &str, ts: &str, rust: &str) -> Option<Vec<usize>> {
         return Some(Vec::new());
     }
     let of_op = |at: &usize| KNOWN[*at].op == op;
-    if rust.starts_with("<refused:") {
-        return (0..KNOWN.len())
-            .filter(of_op)
-            .find(|&at| KNOWN[at].rust == rust)
-            .map(|at| vec![at]);
-    }
     let applicable: Vec<usize> = (0..KNOWN.len())
         .filter(of_op)
-        .filter(|&at| !KNOWN[at].rust.starts_with("<refused:") && rust.contains(KNOWN[at].rust))
+        .filter(|&at| rust.contains(KNOWN[at].rust))
         .collect();
     for size in 1..=MOST_FRAGMENTS_PER_CASE.min(applicable.len()) {
         let mut picked: Vec<usize> = (0..size).collect();
@@ -516,13 +478,7 @@ fn every_editor_save_is_vault_edit_bytes_or_a_named_difference() {
     for case in cases {
         let ts = case.text("output").expect("an output");
         let rust = replayed(case, inputs);
-        let ended = |text: &str| {
-            if text.starts_with("<refused:") {
-                text.to_string()
-            } else {
-                format!("{text}{END_OF_FILE}")
-            }
-        };
+        let ended = |text: &str| format!("{text}{END_OF_FILE}");
         let op = match case.text("op").expect("a case has an op") {
             "frontmatter" | "relation" => "edit",
             other => other,
