@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
 import { answerFlatLayouts } from "./fake-layout-command";
 
 import { harnessListClass, harnessReadClass } from "../../src/entities/agent-files/model/harness-read-scope";
@@ -536,6 +537,7 @@ export async function installHarnessRuntime(
     },
   );
   await answerFlatLayouts(page);
+  await serveProjectSource(page);
 }
 
 /** Opens the installed-app entry point and mounts the fixture vault through the native picker. */
@@ -606,4 +608,5 @@ export async function installUnboundHarnessRuntime(page: Page): Promise<void> {
     },
     { sourceRoot: HARNESS_SOURCE_ROOT, sourceFiles: Object.keys(SOURCE_FILES) },
   );
+  await serveProjectSource(page);
 }

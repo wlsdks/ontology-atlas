@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 
 import { askLayoutProgram } from "../../design/look/layout-program.mjs";
+import { answerProjectSource } from "../../design/look/project-source-program.mjs";
 import { ATLAS_REPOSITORY, MTIME, sha256 } from "./capture-context.mjs";
 import * as files from "./fake-filesystem.mjs";
 import {
@@ -86,6 +87,20 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return gitHistory(input.limit, input.path, repository);
       case "summary_freshness":
         return { checked: false, verdicts: [], unavailable: [] };
+      case "read_project_source_bindings":
+      case "read_project_source":
+      case "propose_project_source":
+        // The connected repository is not walked for a picture.
+        return answerProjectSource(command, input, {
+          readText: async (relativePath) => {
+            try {
+              return readText(vaultRootOf(input), relativePath);
+            } catch {
+              return null;
+            }
+          },
+          inspect: async () => null,
+        });
       case "read_map_analysis_record":
         return { kind: "absent" };
       case "git_diff":

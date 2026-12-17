@@ -14,6 +14,7 @@ import { discoveryExtension, type DiscoverySkipReason } from "../../src/entities
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
+import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
 import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
 import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
 import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
@@ -1311,6 +1312,7 @@ export async function installDesktopRailRuntime(
       layoutHold: FLAT_LAYOUTS,
     },
   );
+  await serveProjectSource(page);
 }
 
 interface ProposedDocument {

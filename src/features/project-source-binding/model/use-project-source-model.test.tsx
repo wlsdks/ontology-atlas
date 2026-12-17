@@ -1,14 +1,12 @@
 import { act, renderHook } from "@testing-library/react";
+import { noteText, projectSourceProgram } from "@/tests/helpers/project-source-program";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { describe, expect, it, vi } from "vitest";
 
 import type { VaultDoc } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { buildProjectSourceReceipt, serializeProjectSourceState } from "@/shared/lib/project-source/project-source-receipt";
-import { createMemoryProjectSourceStore } from "@/shared/lib/project-source/project-source-store.fixture";
 import type { ProjectSourceInspection } from "@/shared/lib/vault-folder/native-vault/tauri-project-source";
 import {
-  readProjectSourceSnapshot,
   projectSlugForSource,
   projectSlugsOfDocs,
   useProjectSourceModel,
@@ -70,51 +68,32 @@ const inspection: ProjectSourceInspection = {
   files: ["src/play.ts"],
 };
 
-function createFakeVaultHandle() {
-  const files = new Map<string, string>();
-  const directories = new Set<string>();
-  const fileHandle = (path: string) => ({
-    getFile: async () => {
-      if (!files.has(path)) throw new DOMException("not found", "NotFoundError");
-      return { text: async () => files.get(path)! };
-    },
-    createWritable: async () => {
-      let text = "";
-      return {
-        write: async (chunk: string) => { text += chunk; },
-        close: async () => { files.set(path, text); },
-      };
-    },
-  });
-  const handle = {
-    getDirectoryHandle: async (name: string, options?: { create?: boolean }) => {
-      if (!directories.has(name)) {
-        if (!options?.create) throw new DOMException("not found", "NotFoundError");
-        directories.add(name);
-      }
-      return {
-        getFileHandle: async (name: string, options?: { create?: boolean }) => {
-          const path = `.ontology-atlas/${name}`;
-          if (!files.has(path) && !options?.create) {
-            throw new DOMException("not found", "NotFoundError");
-          }
-          return fileHandle(path);
-        },
-      };
-    },
-  };
-  return { handle: handle as unknown as FileSystemDirectoryHandle, files };
-}
+const VAULT_PATH = "/private/work/music/docs/ontology";
+const vaultHandle = { name: "music" } as FileSystemDirectoryHandle;
 
-function runtime(overrides: Partial<ProjectSourceRuntime> = {}): ProjectSourceRuntime {
-  return {
+/** The app's commands over the documents above, answered by the Rust the app runs. */
+function setup(overrides: Partial<ProjectSourceRuntime> = {}, inspect = vi.fn(async (): Promise<ProjectSourceInspection | null> => inspection)) {
+  const files = new Map(docs.map((doc) => [doc.path, noteText(doc.frontmatter)]));
+  const program = projectSourceProgram({ files, inspect });
+  const runtime: ProjectSourceRuntime = {
     pickRoot: async () => inspection.rootPath,
-    inspect: async () => inspection,
-    rootPathOf: () => null,
-    now: () => "2026-08-02T12:00:00.000Z",
+    rootPathOf: () => VAULT_PATH,
+    read: vi.fn(program.read),
+    propose: vi.fn(program.propose),
+    measure: vi.fn(program.measure),
     restoreFocus: vi.fn(),
     ...overrides,
   };
+  return { files, inspect, program, runtime };
+}
+
+function renderModel(runtime: ProjectSourceRuntime, initial: { projectSlug?: string | null; handle?: FileSystemDirectoryHandle | null; docs?: VaultDoc[] } = {}) {
+  return renderHook(
+    (props: { projectSlug: string | null; handle: FileSystemDirectoryHandle | null; docs: VaultDoc[] }) => useProjectSourceModel({
+      projectSlug: props.projectSlug, vaultHandle: props.handle, nodes, docs: props.docs, runtime,
+    }),
+    { initialProps: { projectSlug: "music", handle: vaultHandle, docs, ...initial } },
+  );
 }
 
 describe("projectSlugsOfDocs", () => {
@@ -134,113 +113,37 @@ describe("project source model", () => {
     expect(projectSlugForSource(nodes[1])).toBeNull();
   });
 
-  it("loads a missing sidecar as unmeasured rather than a failure or score", async () => {
-    const snapshot = await readProjectSourceSnapshot({
-      store: createMemoryProjectSourceStore(),
-      projectSlug: "music",
-      graphHash: "project-graph-v1:test",
-    });
+  it("shows a folder with no binding as unmeasured rather than a failure or score", async () => {
+    const { runtime } = setup();
+    const { result } = renderModel(runtime);
 
-    expect(snapshot.view).toMatchObject({
+    await waitFor(() => expect(result.current.view).not.toBeNull());
+    expect(result.current.view).toMatchObject({
       status: "not_measured",
       topGap: { id: "source_unbound" },
       nextAction: { id: "connect_source" },
       bindingCardinality: 0,
     });
-    expect(JSON.stringify(snapshot.view)).not.toMatch(/percent|confidence|score/i);
+    expect(JSON.stringify(result.current.view)).not.toMatch(/percent|confidence|score/i);
   });
 
-  // The folder is asked only when it can change the receipt; otherwise the probe walks the repo
-  // for nothing.
-  const { rootPath: _rootPath, ...probe } = inspection;
-  const binding = {
-    projectSlug: "music",
-    sourceId: inspection.sourceId,
-    rootPath: inspection.rootPath,
-    kind: "git" as const,
-    boundAt: "2026-08-02T12:00:00.000Z",
-  };
+  it("says the binding file is damaged, and offers no press that would write over it", async () => {
+    const { runtime, files } = setup();
+    files.set(".ontology-atlas/project-sources.json", "{");
+    const { result } = renderModel(runtime);
 
-  it("reads a bound folder with no receipt without walking it", async () => {
-    const inspect = vi.fn(async () => inspection);
-    const snapshot = await readProjectSourceSnapshot({
-      store: createMemoryProjectSourceStore(serializeProjectSourceState({ bindings: [binding] })),
-      projectSlug: "music",
-      graphHash: "project-graph-v1:test",
-      inspect,
-    });
-
-    expect(inspect).not.toHaveBeenCalled();
-    expect(snapshot.view).toMatchObject({
-      status: "needs_evidence",
-      topGap: { id: "receipt_missing" },
-      nextAction: { id: "measure_source" },
-      bindingCardinality: 1,
-    });
-  });
-
-  it("does not walk the folder for a receipt the ontology has already outdated", async () => {
-    const inspect = vi.fn(async () => inspection);
-    const receipt = buildProjectSourceReceipt({
-      projectSlug: "music",
-      graphHash: "project-graph-v1:before",
-      probe,
-      witnesses: [],
-      measuredAt: "2026-08-02T12:00:00.000Z",
-    });
-    const snapshot = await readProjectSourceSnapshot({
-      store: createMemoryProjectSourceStore(serializeProjectSourceState({ bindings: [{ ...binding, receipt }] })),
-      projectSlug: "music",
-      graphHash: "project-graph-v1:after",
-      inspect,
-    });
-
-    expect(inspect).not.toHaveBeenCalled();
-    expect(snapshot.view).toMatchObject({ topGap: { id: "ontology_changed" }, currentness: "stale" });
-  });
-
-  it("walks the folder once to settle a current receipt's currentness", async () => {
-    const inspect = vi.fn(async () => inspection);
-    const receipt = buildProjectSourceReceipt({
-      projectSlug: "music",
-      graphHash: "project-graph-v1:test",
-      probe,
-      witnesses: [],
-      measuredAt: "2026-08-02T12:00:00.000Z",
-    });
-    const snapshot = await readProjectSourceSnapshot({
-      store: createMemoryProjectSourceStore(serializeProjectSourceState({ bindings: [{ ...binding, receipt }] })),
-      projectSlug: "music",
-      graphHash: "project-graph-v1:test",
-      inspect,
-    });
-
-    expect(inspect).toHaveBeenCalledTimes(1);
-    expect(inspect).toHaveBeenCalledWith(inspection.rootPath);
-    expect(snapshot.view.currentness).toBe("current");
+    await waitFor(() => expect(result.current.error).toBe("sidecar_malformed"));
+    expect(result.current.view?.status).toBe("invalid");
+    expect(result.current.canRunSourceAction).toBe(false);
   });
 
   // The inspector keeps the project layout while this is true.
   it("says the receipt is being read until it is, and never where no receipt can exist", async () => {
-    const vault = createFakeVaultHandle();
+    const { runtime, program } = setup();
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => { release = resolve; });
-    const read = vault.handle.getDirectoryHandle.bind(vault.handle);
-    const slowHandle = {
-      getDirectoryHandle: async (name: string, options?: { create?: boolean }) => {
-        await gate;
-        return read(name, options);
-      },
-    } as unknown as FileSystemDirectoryHandle;
-    // A fresh object each render would restart the read forever.
-    const sourceRuntime = runtime();
-    const { result } = renderHook(() => useProjectSourceModel({
-      projectSlug: "music",
-      vaultHandle: slowHandle,
-      nodes,
-      docs,
-      runtime: sourceRuntime,
-    }));
+    const slow = { ...runtime, read: async (question: Parameters<typeof program.read>[0]) => { await gate; return program.read(question); } };
+    const { result } = renderModel(slow);
 
     expect(result.current.loading).toBe(true);
     expect(result.current.view).toBeNull();
@@ -248,62 +151,51 @@ describe("project source model", () => {
     await waitFor(() => expect(result.current.view?.status).toBe("not_measured"));
     expect(result.current.loading).toBe(false);
 
-    const noFolder = renderHook(() => useProjectSourceModel({
-      projectSlug: "music",
-      vaultHandle: null,
-      nodes,
-      docs,
-      runtime: sourceRuntime,
-    }));
-    expect(noFolder.result.current.loading).toBe(false);
-    const notAProject = renderHook(() => useProjectSourceModel({
-      projectSlug: null,
-      vaultHandle: vault.handle,
-      nodes,
-      docs,
-      runtime: sourceRuntime,
-    }));
-    expect(notAProject.result.current.loading).toBe(false);
+    expect(renderModel(runtime, { handle: null }).result.current.loading).toBe(false);
+    expect(renderModel(runtime, { projectSlug: null }).result.current.loading).toBe(false);
+  });
+
+  it("asks again when a field of the project changes, and not for a save that changes only a body", async () => {
+    const { runtime } = setup();
+    const { result, rerender } = renderModel(runtime);
+    await waitFor(() => expect(result.current.view).not.toBeNull());
+    const asked = (change: (doc: VaultDoc) => VaultDoc) => docs.map((doc) => doc.slug === "capabilities/play" ? change(doc) : doc);
+
+    await act(async () => rerender({ projectSlug: "music", handle: vaultHandle, docs: asked((doc) => ({ ...doc, updatedAt: "2026-08-03" })) }));
+    expect(runtime.read).toHaveBeenCalledTimes(1);
+    await act(async () => rerender({ projectSlug: "music", handle: vaultHandle, docs: asked((doc) => ({ ...doc, frontmatter: { ...doc.frontmatter, title: "Playback" } })) }));
+    expect(runtime.read).toHaveBeenCalledTimes(2);
   });
 
   it("rechecks a changed repair claim and clears it on a project switch", async () => {
-    const vault = createFakeVaultHandle();
     const inspect = vi.fn(async () => ({ ...inspection, files: [] }));
-    const sourceRuntime = runtime({ inspect });
-    const { result, rerender } = renderHook(({ projectSlug, currentDocs }) => useProjectSourceModel({
-      projectSlug, vaultHandle: vault.handle, nodes, docs: currentDocs, runtime: sourceRuntime,
-    }), { initialProps: { projectSlug: "music", currentDocs: docs } });
+    const { runtime, files } = setup({}, inspect);
+    const { result, rerender } = renderModel(runtime);
     await waitFor(() => expect(result.current.view?.status).toBe("not_measured"));
     await act(async () => { await result.current.runNextAction(); });
-    expect(result.current.repairTarget?.nodeId).toBe("capability:play");
+    expect(result.current.repairTarget).toEqual({ nodeId: "capability:play", title: "Play", nodeSlug: "capabilities/play", path: "src/play.ts" });
+
     const changed = docs.map((doc) => doc.slug === "capabilities/play"
       ? { ...doc, frontmatter: { ...doc.frontmatter, path: "src/moved.ts" } } : doc);
-    rerender({ projectSlug: "music", currentDocs: changed });
+    files.set("capabilities/play.md", noteText(changed[1]!.frontmatter));
+    rerender({ projectSlug: "music", handle: vaultHandle, docs: changed });
+    await waitFor(() => expect(result.current.view?.nextAction.id).toBe("remeasure_source"));
     expect(result.current.repairTarget).toBeNull();
-    expect(result.current.view?.nextAction.id).toBe("remeasure_source");
     await act(async () => { await result.current.runNextAction(); });
     await waitFor(() => expect(result.current.repairTarget?.path).toBe("src/moved.ts"));
-    expect(inspect).toHaveBeenCalledTimes(2);
-    rerender({ projectSlug: "other", currentDocs: changed });
+
+    rerender({ projectSlug: "other", handle: vaultHandle, docs: changed });
     expect(result.current.view).toBeNull();
     expect(result.current.repairTarget).toBeNull();
   });
 
   it("keeps cancellation silent, preserves the receipt view, and restores trigger focus", async () => {
-    const vault = createFakeVaultHandle();
-    const restoreFocus = vi.fn();
     const picker = vi.fn(async () => null);
-    const sourceRuntime = runtime({ pickRoot: picker, restoreFocus });
+    const { runtime, files } = setup({ pickRoot: picker });
     const trigger = document.createElement("button");
     document.body.append(trigger);
     trigger.focus();
-    const { result } = renderHook(() => useProjectSourceModel({
-      projectSlug: "music",
-      vaultHandle: vault.handle,
-      nodes,
-      docs,
-      runtime: sourceRuntime,
-    }));
+    const { result } = renderModel(runtime);
     await waitFor(() => expect(result.current.view?.status).toBe("not_measured"));
     const before = result.current.view;
 
@@ -312,27 +204,19 @@ describe("project source model", () => {
     expect(picker).toHaveBeenCalledTimes(1);
     expect(result.current.view).toEqual(before);
     expect(result.current.error).toBeNull();
-    expect(vault.files.has(".ontology-atlas/project-sources.json")).toBe(false);
-    expect(restoreFocus).toHaveBeenCalledWith(trigger);
+    expect(files.has(".ontology-atlas/project-sources.json")).toBe(false);
+    expect(runtime.restoreFocus).toHaveBeenCalledWith(trigger);
     trigger.remove();
   });
 
-  it("writes only after inspection and exposes the verified receipt immediately", async () => {
-    const vault = createFakeVaultHandle();
-    const inspect = vi.fn(async () => inspection);
-    const sourceRuntime = runtime({ inspect });
-    const { result } = renderHook(() => useProjectSourceModel({
-      projectSlug: "music",
-      vaultHandle: vault.handle,
-      nodes,
-      docs,
-      runtime: sourceRuntime,
-    }));
+  it("connects the folder a person picked and shows the verified receipt without its path", async () => {
+    const { runtime, files } = setup();
+    const { result } = renderModel(runtime);
     await waitFor(() => expect(result.current.view?.status).toBe("not_measured"));
 
     await act(async () => { await result.current.runNextAction(); });
 
-    expect(inspect).toHaveBeenCalledWith(inspection.rootPath, null);
+    expect(runtime.measure).toHaveBeenCalledWith(expect.objectContaining({ vaultPath: VAULT_PATH, rootPath: inspection.rootPath }));
     expect(result.current.view).toMatchObject({
       status: "verified_current",
       currentness: "current",
@@ -340,144 +224,73 @@ describe("project source model", () => {
       nextAction: { id: "use_current_evidence" },
       bindingCardinality: 1,
     });
-    const raw = vault.files.get(".ontology-atlas/project-sources.json") ?? "";
-    expect(raw).toContain(inspection.rootPath);
+    expect(files.get(".ontology-atlas/project-sources.json")).toContain(inspection.rootPath);
     expect(JSON.stringify(result.current.view)).not.toContain(inspection.rootPath);
   });
 
-  /**
-   * The contract: one measurement of the vault root and no folder walk; confirming skips the
-   * picker; the evidence is measured; without a measurement only the plain picker shows.
-   */
-  const vaultRootPath = "/private/work/music/docs/ontology";
+  it("says a folder could not be measured, and leaves the project as it was", async () => {
+    const { runtime, files } = setup({ propose: async () => null }, vi.fn(async () => null));
+    const { result } = renderModel(runtime);
+    await waitFor(() => expect(result.current.canRunSourceAction).toBe(true));
 
-  it("proposes the enclosing repository from one vault-root probe", async () => {
-    const vault = createFakeVaultHandle();
-    const inspect = vi.fn(async () => inspection);
-    const sourceRuntime = runtime({ inspect, rootPathOf: () => vaultRootPath });
-    const { result } = renderHook(() => useProjectSourceModel({
-      projectSlug: "music",
-      vaultHandle: vault.handle,
-      nodes,
-      docs,
-      runtime: sourceRuntime,
-    }));
+    await act(async () => { await result.current.runNextAction(); });
+
+    expect(result.current.error).toBe("measurement_failed");
+    expect(result.current.busy).toBe(false);
+    expect(result.current.view?.status).toBe("not_measured");
+    expect(files.has(".ontology-atlas/project-sources.json")).toBe(false);
+  });
+
+  it("proposes the enclosing repository from one walk, and connects it without the picker", async () => {
+    const pickRoot = vi.fn(async () => inspection.rootPath);
+    const { runtime, inspect, files } = setup({ pickRoot });
+    const { result } = renderModel(runtime);
 
     await waitFor(() => expect(result.current.proposedRoot).not.toBeNull());
-    expect(inspect).toHaveBeenCalledTimes(1);
-    expect(inspect).toHaveBeenCalledWith(vaultRootPath, vaultRootPath);
+    expect(inspect.mock.calls).toEqual([[VAULT_PATH]]);
     expect(result.current.proposedRoot).toEqual({
       rootPath: inspection.rootPath,
-      marker: "enclosing_git_repository",
       confidence: "high",
       // Measured: 1 declared path was really there.
       witnessSummary: { total: 1, supported: 1, missing: 0 },
     });
-  });
 
-  it("confirms the proposed root without opening the picker", async () => {
-    const vault = createFakeVaultHandle();
-    const pickRoot = vi.fn(async () => inspection.rootPath);
-    const sourceRuntime = runtime({ pickRoot, rootPathOf: () => vaultRootPath });
-    const { result } = renderHook(() => useProjectSourceModel({
-      projectSlug: "music",
-      vaultHandle: vault.handle,
-      nodes,
-      docs,
-      runtime: sourceRuntime,
-    }));
-    await waitFor(() => expect(result.current.proposedRoot).not.toBeNull());
-    const proposed = result.current.proposedRoot!.rootPath;
-
-    await act(async () => { await result.current.runNextAction({ rootPath: proposed }); });
+    await act(async () => { await result.current.runNextAction({ rootPath: result.current.proposedRoot!.rootPath }); });
 
     expect(pickRoot).not.toHaveBeenCalled();
-    expect(result.current.view).toMatchObject({
-      status: "verified_current",
-      currentness: "current",
-      bindingCardinality: 1,
-    });
-    expect(vault.files.get(".ontology-atlas/project-sources.json") ?? "").toContain(proposed);
+    expect(result.current.view).toMatchObject({ status: "verified_current", bindingCardinality: 1 });
+    expect(files.get(".ontology-atlas/project-sources.json")).toContain(inspection.rootPath);
     // Confirming removes the question.
     expect(result.current.proposedRoot).toBeNull();
   });
 
-  it("holds the prescription until the inference settles", async () => {
-    const vault = createFakeVaultHandle();
-    let release: (() => void) | null = null;
-    const inspect = vi.fn(
-      () => new Promise<ProjectSourceInspection | null>((resolve) => {
-        release = () => resolve(inspection);
-      }),
-    );
-    const sourceRuntime = runtime({ inspect, rootPathOf: () => vaultRootPath });
-    const { result } = renderHook(() => useProjectSourceModel({
-      projectSlug: "music",
-      vaultHandle: vault.handle,
-      nodes,
-      docs,
-      runtime: sourceRuntime,
-    }));
+  it("holds the prescription until the proposal settles", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const inspect = vi.fn(async () => { await gate; return inspection; });
+    const { runtime } = setup({}, inspect);
+    const { result } = renderModel(runtime);
 
     await waitFor(() => expect(inspect).toHaveBeenCalled());
     // Unknown yet, so nothing draws, or the button swaps its label 300 ms later.
     expect(result.current.proposalSettled).toBe(false);
 
-    await act(async () => { release?.(); });
+    await act(async () => { release(); });
     await waitFor(() => expect(result.current.proposalSettled).toBe(true));
     expect(result.current.proposedRoot?.rootPath).toBe(inspection.rootPath);
   });
 
-  it("stays silent when the vault has no enclosing repository", async () => {
-    const vault = createFakeVaultHandle();
-    const inspect = vi.fn(async () => ({ ...inspection, kind: "folder" as const }));
-    const sourceRuntime = runtime({ inspect, rootPathOf: () => vaultRootPath });
-    const { result } = renderHook(() => useProjectSourceModel({
-      projectSlug: "music",
-      vaultHandle: vault.handle,
-      nodes,
-      docs,
-      runtime: sourceRuntime,
-    }));
+  it.each([
+    ["no repository holds the folder", { ...inspection, kind: "folder" as const }],
+    // 0 of 1 declared path is too little to sell as a confirm button.
+    ["the declared paths are not in the repository", { ...inspection, files: ["README.md"] }],
+    ["the folder cannot be walked", null],
+  ])("settles with no proposal when %s", async (_why, answer) => {
+    const { runtime } = setup({}, vi.fn(async () => answer));
+    const { result } = renderModel(runtime);
 
-    await waitFor(() => expect(inspect).toHaveBeenCalledWith(vaultRootPath, vaultRootPath));
-    await waitFor(() => expect(result.current.canRunSourceAction).toBe(true));
-    expect(result.current.proposedRoot).toBeNull();
-  });
-
-  it("stays silent when the declared paths do not land in the candidate", async () => {
-    const vault = createFakeVaultHandle();
-    const inspect = vi.fn(async () => ({ ...inspection, files: ["README.md"] }));
-    const sourceRuntime = runtime({ inspect, rootPathOf: () => vaultRootPath });
-    const { result } = renderHook(() => useProjectSourceModel({
-      projectSlug: "music",
-      vaultHandle: vault.handle,
-      nodes,
-      docs,
-      runtime: sourceRuntime,
-    }));
-
-    await waitFor(() => expect(inspect).toHaveBeenCalledWith(vaultRootPath, vaultRootPath));
-    await waitFor(() => expect(result.current.canRunSourceAction).toBe(true));
-    // 0 of 1 declared path is low confidence, never sold as a confirm button.
-    expect(result.current.proposedRoot).toBeNull();
-  });
-
-  it("stays unmeasured and settles with no proposal when the native side answers nothing", async () => {
-    const vault = createFakeVaultHandle();
-    const inspect = vi.fn(async () => null);
-    const sourceRuntime = runtime({ inspect });
-    const { result } = renderHook(() => useProjectSourceModel({
-      projectSlug: "music",
-      vaultHandle: vault.handle,
-      nodes,
-      docs,
-      runtime: sourceRuntime,
-    }));
-
-    await waitFor(() => expect(result.current.view?.status).toBe("not_measured"));
-    // A surface that cannot measure does not wait: the degraded notice shows on the first frame.
-    expect(result.current.proposalSettled).toBe(true);
+    await waitFor(() => expect(result.current.canRunSourceAction && result.current.proposalSettled).toBe(true));
+    expect(runtime.propose).toHaveBeenCalledTimes(1);
     expect(result.current.proposedRoot).toBeNull();
   });
 });

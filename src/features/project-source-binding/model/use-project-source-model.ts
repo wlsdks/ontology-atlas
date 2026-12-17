@@ -2,53 +2,32 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { VaultDoc } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import type {
+  ProjectSourceFailure,
+  ProjectSourceReading,
+  ProjectSourceView,
+  ProposedProjectSource,
+} from "@/shared/lib/project-source/project-source-protocol";
 import {
-  buildProjectGraphHash,
-  buildProjectSourceReceipt,
-  deriveProjectSourceView,
-  PROJECT_SOURCE_RECEIPT_VERSION,
-  type ProjectSourceBinding,
-  type ProjectSourceProbe,
-  type ProjectSourceView,
-  type ProjectSourceWitnessInput,
-} from "@/shared/lib/project-source/project-source-receipt";
-import { proposeProjectSourceFromInspection } from "@/shared/lib/project-source/project-source-proposal";
-import {
-  createVaultFileProjectSourceStore,
-  type ProjectSourceStore,
-  type ProjectSourceStoreReadResult,
-} from "@/shared/lib/project-source/project-source-store";
-import {
-  inspectTauriProjectSource,
-  type ProjectSourceInspection,
+  measureTauriProjectSource,
+  proposeTauriProjectSource,
+  readTauriProjectSource,
+  type ProjectSourceQuestion,
 } from "@/shared/lib/vault-folder/native-vault/tauri-project-source";
 import { pickTauriVaultDirectory } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
-import { resolveProjectSourceRepair } from "./project-source-repair";
-import { deriveProjectSourceWitnesses } from "../lib/project-source-witnesses";
+import { askedProjectSource } from "../lib/project-source-scope";
 
-export type ProjectSourceModelError =
-  | "sidecar_malformed"
-  | "sidecar_unavailable"
-  | "picker_failed"
-  | "measurement_failed"
-  | "invalid_measurement"
-  | "persistence_failed";
+export type ProjectSourceModelError = ProjectSourceFailure | "picker_failed";
 
+/** The app's own commands; a test answers with a reading the app gave. */
 export interface ProjectSourceRuntime {
   pickRoot(title?: string): Promise<string | null>;
-  inspect(rootPath: string, vaultRoot?: string | null): Promise<ProjectSourceInspection | null>;
   rootPathOf(handle: FileSystemDirectoryHandle): string | null;
-  now(): string;
+  read: typeof readTauriProjectSource;
+  propose: typeof proposeTauriProjectSource;
+  measure: typeof measureTauriProjectSource;
   restoreFocus(element: HTMLElement): void;
-}
-
-/** Null for `low` confidence or no candidate, so the screen falls back to the plain picker. */
-export interface ProjectSourceProposedRoot {
-  rootPath: string;
-  marker: "enclosing_git_repository";
-  confidence: "high" | "medium";
-  witnessSummary: { total: number; supported: number; missing: number } | null;
 }
 
 const defaultRuntime: ProjectSourceRuntime = {
@@ -59,95 +38,16 @@ const defaultRuntime: ProjectSourceRuntime = {
     if (!rootPath) throw new Error("Native folder picker did not return a local root.");
     return rootPath;
   },
-  inspect: inspectTauriProjectSource,
   rootPathOf: (handle) => getTauriVaultRootPath(handle) ?? null,
-  now: () => new Date().toISOString(),
+  read: readTauriProjectSource,
+  propose: proposeTauriProjectSource,
+  measure: measureTauriProjectSource,
   restoreFocus: (element) => {
     window.requestAnimationFrame(() => {
       if (element.isConnected) element.focus({ preventScroll: true });
     });
   },
 };
-
-function probeFromInspection(inspection: ProjectSourceInspection): ProjectSourceProbe {
-  return {
-    sourceId: inspection.sourceId,
-    kind: inspection.kind,
-    revision: inspection.revision,
-    fingerprint: inspection.fingerprint,
-    dirty: inspection.dirty,
-    truncated: inspection.truncated,
-    files: inspection.files,
-  };
-}
-
-function invalidReadView(projectSlug: string): ProjectSourceView {
-  return {
-    contractVersion: PROJECT_SOURCE_RECEIPT_VERSION,
-    projectSlug,
-    status: "invalid",
-    currentness: "unavailable",
-    measuredAt: null,
-    topGap: { id: "receipt_malformed" },
-    nextAction: { id: "repair_source_binding" },
-    bindingCardinality: 0,
-    receipt: null,
-  };
-}
-
-export interface ProjectSourceSnapshot {
-  view: ProjectSourceView;
-  bindings: ProjectSourceBinding[];
-  readStatus: ProjectSourceStoreReadResult["status"];
-}
-
-export async function readProjectSourceSnapshot(input: {
-  store: ProjectSourceStore;
-  projectSlug: string;
-  graphHash: string;
-  inspect?: (rootPath: string) => Promise<ProjectSourceInspection | null>;
-}): Promise<ProjectSourceSnapshot> {
-  const result = await input.store.list(input.projectSlug);
-  if (result.status === "malformed" || result.status === "unavailable") {
-    return { view: invalidReadView(input.projectSlug), bindings: [], readStatus: result.status };
-  }
-  const bindings = result.status === "ok" ? result.bindings : [];
-  const unprobed = deriveProjectSourceView({
-    projectSlug: input.projectSlug,
-    bindings,
-    graphHash: input.graphHash,
-    probe: null,
-  });
-  // Probe only when the folder can change the receipt: a stored receipt whose currentness is open.
-  // Otherwise the probe walks the whole repository (hundreds of ms per walk) and discards the
-  // answer.
-  const probeCanDecide =
-    bindings.length === 1
-    && unprobed.receipt !== null
-    && unprobed.currentness === "unavailable";
-  if (!probeCanDecide || !input.inspect) {
-    return { view: unprobed, bindings, readStatus: result.status };
-  }
-  let probe: ProjectSourceProbe | null = null;
-  try {
-    const inspection = await input.inspect(bindings[0].rootPath);
-    probe = inspection ? probeFromInspection(inspection) : null;
-  } catch {
-    // A passive refresh keeps a valid receipt; currentness waits for an explicit remeasure.
-  }
-  return {
-    view: probe
-      ? deriveProjectSourceView({
-          projectSlug: input.projectSlug,
-          bindings,
-          graphHash: input.graphHash,
-          probe,
-        })
-      : unprobed,
-    bindings,
-    readStatus: result.status,
-  };
-}
 
 function sourceActionUsesPicker(view: ProjectSourceView): boolean {
   return view.nextAction.id === "connect_source" || view.nextAction.id === "repair_source_binding";
@@ -186,293 +86,129 @@ export function useProjectSourceModel(input: {
   runtime?: ProjectSourceRuntime;
 }) {
   const runtime = input.runtime ?? defaultRuntime;
-  const store = useMemo(
-    () => input.vaultHandle ? createVaultFileProjectSourceStore(input.vaultHandle) : null,
-    [input.vaultHandle],
-  );
-  const graphHash = useMemo(
-    () => input.projectSlug
-      ? buildProjectGraphHash({
-          projectSlug: input.projectSlug,
-          nodes: input.nodes,
-          docs: input.docs,
-        })
-      : null,
-    [input.projectSlug, input.nodes, input.docs],
-  );
-  const witnesses = useMemo<readonly ProjectSourceWitnessInput[]>(
-    () => input.projectSlug
-      ? deriveProjectSourceWitnesses({
-          projectSlug: input.projectSlug,
-          nodes: input.nodes,
-          docs: input.docs,
-        })
-      : [],
-    [input.projectSlug, input.nodes, input.docs],
-  );
-  const [snapshot, setSnapshot] = useState<ProjectSourceSnapshot | null>(null);
-  const [proposal, setProposal] = useState<{
-    key: string;
-    value: ProjectSourceProposedRoot | null;
-  } | null>(null);
-  const repairTarget = useMemo(() => resolveProjectSourceRepair({
-    view: snapshot?.view ?? null,
-    projectSlug: input.projectSlug,
-    graphHash,
-    nodes: input.nodes,
-    witnesses,
-  }), [snapshot, input.projectSlug, graphHash, input.nodes, witnesses]);
-  const repairUnavailable = Boolean(
-    snapshot?.view.projectSlug === input.projectSlug
-    && snapshot?.view.nextAction.id === "repair_source_path" && !repairTarget,
-  );
-  const currentView = useMemo<ProjectSourceView | null>(() => {
-    if (snapshot?.view.projectSlug !== input.projectSlug) return null;
-    if (!repairUnavailable) return snapshot?.view ?? null;
-    return {
-      ...snapshot.view,
-      status: "review_required",
-      currentness: "stale",
-      topGap: { id: snapshot.view.receipt?.graphHash === graphHash ? "receipt_malformed" : "ontology_changed" },
-      nextAction: { id: "remeasure_source" },
-    };
-  }, [snapshot, input.projectSlug, repairUnavailable, graphHash]);
-  const vaultRootPath = useMemo(
+  const vaultPath = useMemo(
     () => input.vaultHandle ? runtime.rootPathOf(input.vaultHandle) : null,
     [input.vaultHandle, runtime],
   );
+  const asked = useMemo(
+    () => input.projectSlug ? askedProjectSource(input.projectSlug, input.nodes, input.docs) : null,
+    [input.projectSlug, input.nodes, input.docs],
+  );
+  const askedKey = asked?.key ?? null;
+  // A save that changes no field of the project keeps its key, and then nothing is asked again.
+  const question = useMemo<ProjectSourceQuestion | null>(
+    () => vaultPath && input.projectSlug && asked
+      ? { vaultPath, projectSlug: input.projectSlug, scope: asked.scope }
+      : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [vaultPath, input.projectSlug, askedKey],
+  );
+  const [held, setHeld] = useState<ProjectSourceReading | null>(null);
+  const reading = question && held?.view.projectSlug === question.projectSlug ? held : null;
+  const view = reading?.view ?? null;
+  const [proposal, setProposal] = useState<{
+    project: string;
+    value: ProposedProjectSource | null;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ProjectSourceModelError | null>(null);
   const generation = useRef(0);
 
   useEffect(() => {
     const currentGeneration = ++generation.current;
-    let cancelled = false;
+    const isCurrent = () => generation.current === currentGeneration;
     window.queueMicrotask(() => {
-      if (!cancelled && generation.current === currentGeneration) setError(null);
+      if (!isCurrent()) return;
+      setError(null);
+      if (!question) setHeld(null);
     });
-    if (!store || !input.projectSlug || !graphHash) {
-      window.queueMicrotask(() => {
-        if (!cancelled && generation.current === currentGeneration) setSnapshot(null);
+    if (question) {
+      void runtime.read(question).then((next) => {
+        if (!isCurrent()) return;
+        setHeld(next);
+        if (next?.readStatus === "malformed") setError("sidecar_malformed");
+        else if (next?.readStatus === "unavailable") setError("sidecar_unavailable");
       });
-      return () => { cancelled = true; };
     }
-    void readProjectSourceSnapshot({
-      store,
-      projectSlug: input.projectSlug,
-      graphHash,
-      inspect: (rootPath) => runtime.inspect(rootPath, vaultRootPath),
-    }).then((next) => {
-      if (cancelled || generation.current !== currentGeneration) return;
-      setSnapshot(next);
-      if (next.readStatus === "malformed") setError("sidecar_malformed");
-      else if (next.readStatus === "unavailable") setError("sidecar_unavailable");
-    });
-    return () => { cancelled = true; };
-  }, [store, input.projectSlug, graphHash, runtime, vaultRootPath]);
+    return () => { if (isCurrent()) generation.current += 1; };
+  }, [question, runtime]);
 
   /**
-   * One `inspect_project_source` call already climbs to the enclosing git repository, so the app never scans folders itself, which local-first forbids. It runs only while the proposal is drawn (`.claude/rules/architecture.md`), or one click pays for two measurements; the receipt is built in memory, never written.
+   * Rust walks the repository around the vault for a proposal, so it is asked only while one is
+   * drawn (`.claude/rules/architecture.md`); nothing is written.
    */
-  const proposalWanted = Boolean(
-    vaultRootPath
-    && graphHash
-    && input.projectSlug
-    && snapshot
-    && snapshot.view.projectSlug === input.projectSlug
-    && snapshot.view.nextAction.id === "connect_source",
-  );
-  const proposalKey = `${input.projectSlug ?? ""}::${proposalWanted ? "want" : "skip"}`;
+  const proposalQuestion = view?.nextAction.id === "connect_source" ? question : null;
+  const projectKey = `${vaultPath}\n${input.projectSlug}`;
   useEffect(() => {
-    // Without a measurement no state changes: the stored `key` tells "not read yet" from "read,
-    // nothing found".
-    if (!proposalWanted || !vaultRootPath || !input.projectSlug || !graphHash) return;
-    const projectSlug = input.projectSlug;
+    if (!proposalQuestion) return;
     let cancelled = false;
-    void (async () => {
-      let inspection: ProjectSourceInspection | null;
-      try {
-        inspection = await runtime.inspect(vaultRootPath, vaultRootPath);
-      } catch {
-        inspection = null;
-      }
-      if (cancelled) return;
-      const witnessSummary = inspection && inspection.kind === "git"
-        ? buildProjectSourceReceipt({
-            projectSlug,
-            graphHash,
-            probe: probeFromInspection(inspection),
-            witnesses,
-          }).witnessSummary
-        : null;
-      const inferred = proposeProjectSourceFromInspection({
-        vaultRootPath,
-        inspection,
-        witnessSummary,
-      });
-      if (cancelled) return;
-      setProposal({
-        key: proposalKey,
-        value:
-          inferred.status === "proposed"
-          && inferred.candidate?.marker === "enclosing_git_repository"
-          && inferred.confidence !== "low"
-            ? {
-                rootPath: inferred.candidate.rootPath,
-                marker: "enclosing_git_repository",
-                confidence: inferred.confidence,
-                witnessSummary,
-              }
-            : null,
-      });
-    })();
+    const settle = (value: ProposedProjectSource | null) => {
+      if (!cancelled) setProposal({ project: projectKey, value });
+    };
+    void runtime.propose(proposalQuestion).then(settle, () => settle(null));
     return () => { cancelled = true; };
-  }, [
-    proposalWanted,
-    proposalKey,
-    vaultRootPath,
-    input.projectSlug,
-    graphHash,
-    witnesses,
-    runtime,
-  ]);
-  const proposalSettled = !proposalWanted || proposal?.key === proposalKey;
+  }, [proposalQuestion, projectKey, runtime]);
+  const settled = proposalQuestion !== null && proposal?.project === projectKey;
+  const proposalSettled = !proposalQuestion || settled;
+
+  const canRunSourceAction = Boolean(
+    reading
+    && reading.readStatus !== "malformed"
+    && reading.readStatus !== "unavailable"
+    && (sourceActionUsesPicker(reading.view) || sourceActionRemeasures(reading.view)),
+  );
 
   const runNextAction = useCallback(async (options?: { rootPath?: string }) => {
-    if (
-      !store
-      || !input.projectSlug
-      || !graphHash
-      || !snapshot
-      || snapshot.view.projectSlug !== input.projectSlug
-      || busy
-    ) return;
+    if (!question || !view || busy) return;
+    const picks = sourceActionUsesPicker(view);
+    if (!picks && !sourceActionRemeasures(view)) return;
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const actionGeneration = generation.current;
     setBusy(true);
     setError(null);
     try {
-      let rootPath: string | null = null;
-      if (sourceActionUsesPicker(currentView ?? snapshot.view)) {
-        if (typeof options?.rootPath === "string" && options.rootPath.length > 0) {
-          rootPath = options.rootPath;
-        } else {
-          try {
-            rootPath = await runtime.pickRoot(input.pickerTitle);
-          } catch {
-            setError("picker_failed");
-            return;
-          }
-          if (rootPath === null) return;
+      let rootPath = picks ? options?.rootPath || null : null;
+      if (picks && !rootPath) {
+        try {
+          rootPath = await runtime.pickRoot(input.pickerTitle);
+        } catch {
+          setError("picker_failed");
+          return;
         }
-      } else if (sourceActionRemeasures(currentView ?? snapshot.view) && snapshot.bindings.length === 1) {
-        rootPath = snapshot.bindings[0].rootPath;
-      } else {
-        return;
+        if (rootPath === null) return;
       }
-
-      let inspection: ProjectSourceInspection | null;
-      try {
-        inspection = await runtime.inspect(rootPath, vaultRootPath);
-      } catch {
-        inspection = null;
-      }
-      if (!inspection) {
-        setError("measurement_failed");
-        return;
-      }
-      const probe = probeFromInspection(inspection);
-      const boundAt = runtime.now();
-      const result = await store.replaceAfterMeasurement(
-        input.projectSlug,
-        {
-          projectSlug: input.projectSlug,
-          sourceId: probe.sourceId,
-          rootPath: inspection.rootPath,
-          kind: probe.kind,
-          boundAt,
-        },
-        async () => buildProjectSourceReceipt({
-          projectSlug: input.projectSlug!,
-          graphHash,
-          probe,
-          witnesses,
-          measuredAt: boundAt,
-        }),
-      );
+      const result = await runtime.measure({ ...question, rootPath }).catch(() => null);
       if (generation.current !== actionGeneration) return;
-      if (result.status === "replaced") {
-        setSnapshot({
-          view: deriveProjectSourceView({
-            projectSlug: input.projectSlug,
-            bindings: result.bindings,
-            graphHash,
-            probe,
-          }),
-          bindings: result.bindings.filter((binding) => binding.projectSlug === input.projectSlug),
-          readStatus: "ok",
-        });
-        return;
-      }
-      const errorByStatus: Partial<Record<typeof result.status, ProjectSourceModelError>> = {
-        blocked_malformed: "sidecar_malformed",
-        blocked_unavailable: "sidecar_unavailable",
-        measurement_failed: "measurement_failed",
-        invalid_measurement: "invalid_measurement",
-        persistence_failed: "persistence_failed",
-      };
-      setError(errorByStatus[result.status] ?? "measurement_failed");
+      if (result?.kind === "measured") setHeld(result.reading);
+      else setError(result?.failure ?? "measurement_failed");
     } finally {
-      if (generation.current === actionGeneration) setBusy(false);
+      setBusy(false);
       if (trigger) runtime.restoreFocus(trigger);
     }
-  }, [
-    store,
-    input.projectSlug,
-    graphHash,
-    snapshot,
-    busy,
-    runtime,
-    witnesses,
-    currentView,
-    input.pickerTitle,
-    vaultRootPath,
-  ]);
+  }, [question, view, busy, runtime, input.pickerTitle]);
 
-  const snapshotMatchesProject = Boolean(
-    snapshot && snapshot.view.projectSlug === input.projectSlug,
-  );
-  // "Not read yet" is its own state, so the panel keeps the receipt's place from the first frame
-  // instead of rebuilding once it lands.
-  const loading = Boolean(store && input.projectSlug && graphHash) && !snapshotMatchesProject;
-  const canRunSourceAction = Boolean(
-    snapshot
-    && snapshotMatchesProject
-    && snapshot.readStatus !== "malformed"
-    && snapshot.readStatus !== "unavailable"
-    && (sourceActionUsesPicker(currentView ?? snapshot.view) || sourceActionRemeasures(currentView ?? snapshot.view)),
-  );
+  const repairTarget = useMemo(() => {
+    const repair = reading?.repair;
+    const node = repair && input.nodes.find((one) => (one.agentSlug ?? one.id) === repair.nodeSlug);
+    return node ? { nodeId: node.id, title: node.title, ...repair } : null;
+  }, [reading, input.nodes]);
 
   return {
-    view: currentView,
+    view,
     repairTarget,
-    repairUnavailable,
-    loading,
+    repairUnavailable: reading?.repairUnavailable ?? false,
+    // "Not read yet" is its own state, so the panel keeps the receipt's place from the first frame
+    // instead of rebuilding once it lands.
+    loading: question !== null && reading === null,
     busy,
-    error: snapshotMatchesProject ? error : null,
+    error: reading ? error : null,
     canRunSourceAction,
     runNextAction,
+    /** Kept with the project it answers, so another project's proposal never draws for a frame. */
+    proposedRoot: settled && canRunSourceAction ? proposal.value : null,
     /**
-     * Carries what it was read from, so another project's inference never draws for a frame after
-     * switching.
-     */
-    proposedRoot:
-      proposal && proposal.key === proposalKey && canRunSourceAction
-        ? proposal.value
-        : null,
-    /**
-     * Until the async inference settles nothing is prescribed, or the button changes and shifts
-     * under the pointer.
+     * Until the proposal settles nothing is prescribed, or the button changes and shifts under the
+     * pointer.
      */
     proposalSettled,
   };

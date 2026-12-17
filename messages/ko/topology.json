@@ -127,7 +127,6 @@
     "sourceError_sidecar_unavailable": "로컬 코드 확인 기록을 읽을 수 없어 기존 연결을 그대로 뒀어요.",
     "sourceError_picker_failed": "코드 폴더 선택기를 열지 못했어요. 기존 연결은 그대로예요.",
     "sourceError_measurement_failed": "코드를 확인하지 못했어요. 기존 연결은 그대로예요.",
-    "sourceError_invalid_measurement": "확인 결과가 선택한 프로젝트와 맞지 않아 저장하지 않았어요.",
     "sourceError_persistence_failed": "코드 확인 기록을 저장하지 못했어요. 기존 연결은 그대로예요.",
     "sourceErrorUnbound_sidecar_unavailable": "로컬 코드 확인 기록을 읽을 수 없어 연결하지 않았어요.",
     "sourceErrorUnbound_picker_failed": "코드 폴더 선택기를 열지 못했어요. 다시 눌러 주세요.",

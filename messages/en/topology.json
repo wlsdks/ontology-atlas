@@ -127,7 +127,6 @@
     "sourceError_sidecar_unavailable": "Atlas could not read the local check record and kept the existing connection.",
     "sourceError_picker_failed": "Atlas could not open the code-folder picker. The existing connection is unchanged.",
     "sourceError_measurement_failed": "Atlas could not check the code. The existing connection is unchanged.",
-    "sourceError_invalid_measurement": "The check result did not match this project, so Atlas did not save it.",
     "sourceError_persistence_failed": "Atlas could not save the check record. The existing connection is unchanged.",
     "sourceErrorUnbound_sidecar_unavailable": "Atlas could not read the local check record, so it did not connect the folder.",
     "sourceErrorUnbound_picker_failed": "Atlas could not open the code-folder picker. Press it again.",
