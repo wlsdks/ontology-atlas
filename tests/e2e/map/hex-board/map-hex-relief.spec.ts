@@ -39,9 +39,9 @@ async function openBoard(page: Page, { reduced, relief, pick }: { reduced: boole
 }
 
 /**
- * The View menu lists Hex only while it is current, and keeps the row while it stays open, so the
- * glide from Flat starts on the board: an unasked switch (as another window makes) shows it, the
- * menu opens on it, and ArrowUp steps back to Flat with the menu left open on the Hex row.
+ * The glide from Flat starts on a board already laid out: an unasked switch (as another window
+ * makes) shows it, the menu opens on it, and ArrowUp steps back to Flat with the menu left open on
+ * the Hex row.
  */
 async function standOffHex(page: Page) {
   await page.evaluate(() => {

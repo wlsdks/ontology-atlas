@@ -238,8 +238,7 @@ async function pick(page: Page, view: View): Promise<void> {
 }
 
 /**
- * The View menu lists Hex only while it is current, and keeps that row while it stays open, so a
- * pick into it from Flat starts on it: an unasked switch (as another window
+ * A pick into Hex from Flat whose Hex layout already exists: an unasked switch (as another window
  * makes) puts `view` on screen, the menu opens on it, and ArrowUp steps back to Flat, leaving the
  * menu open with `view`'s row for `pick` or the arrow keys.
  */
@@ -293,7 +292,7 @@ const layoutsAsked = (page: Page) =>
     page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.filter((call) => call.command === "open_vault_layout").length);
 /**
  * On screen at another view, with the menu ready for a pick into `to`, whose layout nobody has asked for:
- * the menu reaches Hex only past a look at it, so a file changes after it.
+ * the menu is opened past a look at Hex, so a file changes after it.
  */
 async function openBeforeFirstLayout(page: Page, to: View): Promise<void> {
     if (to === "flat") {

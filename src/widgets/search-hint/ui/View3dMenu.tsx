@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Bookmark, BookmarkPlus, Check, Code, FileText, Hexagon, History, Map as MapIcon, Play, RefreshCcw, Square, Type, Waypoints } from 'lucide-react';
 import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
@@ -17,26 +17,15 @@ import type { MapLayoutView } from '@/shared/lib/map-canvas/map-layout-morph-sto
  * Map shape first (every offered view, flat included, is one radio list so the current view reads
  * from one place; rows name the visible shape, never the internal key), then the words (the open
  * folder's view mode), then the saved concept sets, the Recent lens, the rare layout actions, and
- * the documents door. Each row is its icon and its word;
- * only Replay, whose effect a word cannot show, keeps a line under it.
+ * the documents door. Each row is its icon and its word; a map shape names under it the question it
+ * answers, and Replay, whose effect a word cannot show, keeps a line under it too.
  */
 
 /** Developer, then General (plain words); the values `useAudiencePlain` keeps for the open folder. */
 const WORDS_CHOICES: readonly boolean[] = [false, true];
 
-/** Every view in list order. Hex is listed only while it is current. */
+/** Every view the menu offers, in list order. */
 const VIEW_ORDER: readonly MapLayoutView[] = ['flat', 'hex', 'neural'];
-
-/** The views the menu offers. A link (`?view=hex`) or an older stored choice still opens the others. */
-const OFFERED: ReadonlySet<MapLayoutView> = new Set(['flat', 'neural']);
-
-/**
- * The rows: the offered views, plus a view no longer offered while it is current or was when the
- * menu opened, so the person on it sees it checked and can arrow back to it before closing.
- */
-function viewMenuChoices(current: MapLayoutView, kept: MapLayoutView | null): readonly MapLayoutView[] {
-  return VIEW_ORDER.filter((view) => OFFERED.has(view) || view === current || view === kept);
-}
 
 const CHOICE_ICON: Record<MapLayoutView, typeof MapIcon> = {
   flat: MapIcon,
@@ -180,26 +169,10 @@ export function View3dMenu({
   };
 
   /*
-   * A view no longer offered, once current while the menu is open, stays listed until the menu
-   * next opens: arrowing away from Hex must not drop the row the person may arrow back to. Kept
-   * in state, adjusted during render, so the rows and the roving group agree in the same pass.
-   */
-  const [kept, setKept] = useState<MapLayoutView | null>(null);
-  const [keptWhileOpen, setKeptWhileOpen] = useState(open);
-  if (open !== keptWhileOpen) {
-    setKeptWhileOpen(open);
-    if (open) setKept(OFFERED.has(value) ? null : value);
-  } else if (open && !OFFERED.has(value) && kept !== value) {
-    setKept(value);
-  }
-  // Still read while closing, so the rows hold still through the exit fade.
-  const choices = viewMenuChoices(value, kept);
-
-  /*
    * Arrow keys change the view with the menu still open, so the map follows while
    * watching; a press, Enter included, chooses, closes and returns focus to the segment.
    */
-  const group = useRovingRadioGroup({ value, values: choices, onChange: write });
+  const group = useRovingRadioGroup({ value, values: VIEW_ORDER, onChange: write });
   const wordsGroup = useRovingRadioGroup({ value: audiencePlain, values: WORDS_CHOICES, onChange: setAudiencePlain });
 
   // On open, focus the checked view. The box mounts one commit after `open`, so both are
@@ -290,7 +263,7 @@ export function View3dMenu({
     >
       <SectionLabel>{t('viewMenuShape')}</SectionLabel>
       <div {...group.groupProps} id={groupId} aria-label={t('mapViewAriaLabel')} className="flex flex-col gap-0.5">
-        {choices.map((choice, index) => {
+        {VIEW_ORDER.map((choice, index) => {
           const active = choice === value;
           const item = group.itemProps(index);
           const Icon = CHOICE_ICON[choice];
@@ -306,6 +279,7 @@ export function View3dMenu({
               active={active}
               icon={<Icon aria-hidden />}
               label={t(`view3dChoice.${viewMessageKey(choice)}`)}
+              hint={t(`view3dHint.${viewMessageKey(choice)}`)}
               trailing={active ? <Check aria-hidden className="size-3.5 text-[color:var(--color-text-primary)]" /> : null}
             />
           );

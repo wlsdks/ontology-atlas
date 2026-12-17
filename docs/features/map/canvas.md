@@ -206,13 +206,11 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   No new keys; ⌘K, ⌘O, 0 and ? keep their jobs and their segments teach them.
 - **Map views, chosen in one picker** — the **View** segment of the command bar
   (`View Flat`) opens the View menu, whose first section offers **Flat** (the
-  ordinary 2D map, default) and **Neural**, one tab stop whose arrow keys switch
-  the view with the menu still open. **Hex board** left the picker (2026-12-12)
-  and its view remains: a stored choice or the address `?view=hex` still opens
-  it. While it is current its row is listed, checked, in the menu and in
-  Settings → Map → *Map view*, so nobody on it is stranded; arrowing off it
-  keeps the row until the menu closes (in Settings, until the sheet closes),
-  and once left it is gone.
+  ordinary 2D map, default: how it is built and what leans on what), **Hex**
+  (which parts still match the code) and **Neural** (what would shake if this
+  changes), each row naming its question under its title; one tab stop whose
+  arrow keys switch the view with the menu still open. Settings → Map → *Map
+  view* offers the same three, and the address `?view=hex` opens Hex.
   The **Hex board** is the trust board: which parts still match the code. It
   gives every capability (code feature) one equal hexagonal tile: a domain is a
   contiguous region of tiles around its title tile, the project sits at the centre

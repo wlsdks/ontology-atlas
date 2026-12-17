@@ -221,6 +221,11 @@
       "hex": "Hex",
       "coupling": "Neural"
     },
+    "view3dHint": {
+      "flat": "How it is built and what leans on what",
+      "hex": "Which parts still match the code",
+      "coupling": "What would shake if this changes"
+    },
     "mapViewAriaLabel": "Map view",
     "view3dPickerHelp": "Choose a map view. Current: {view}.",
     "searchAriaLabel": "Concept search",
