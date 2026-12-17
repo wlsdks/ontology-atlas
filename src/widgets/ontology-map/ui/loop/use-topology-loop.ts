@@ -743,7 +743,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       view3dRef,
       realmTransitionRef,
       domeFocusPendingRef,
-      bgPointerRef,
       growthReplayRef,
       growthReplayAppearRef,
       endGrowthReplay,

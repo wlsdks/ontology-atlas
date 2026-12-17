@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import { worldToScreen } from "../../ui/camera/topology-camera-math";
-import { computeDomeFitCameraTarget } from "../../ui/camera/target/fit-targets";
 import { findCouplingGroups } from "./coupling/coupling-groups";
 import { DOME_PLANE } from "./dome-seed";
 import { CLOUD_ITERATIONS } from "./coupling/coupling-cloud";
@@ -74,7 +73,7 @@ import {
   settleDomeRuntimeOffscreen,
   type DomeRuntime,
 } from "./runtime";
-import { type DomeCoord, type DomeInputNode, type DomeViewKind } from "./dome-shapes";
+import { type DomeInputNode, type DomeViewKind } from "./dome-shapes";
 
 const cam = (x: number, y: number, scale: number): CameraAxes => ({
   x: { value: x, velocity: 0 },

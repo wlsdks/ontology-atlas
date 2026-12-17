@@ -45,7 +45,6 @@ function restingGate(neuralRamp: number, world: unknown = { nodes: [], edges: []
     view3dRef: false,
     realmTransitionRef: { phase: "idle" },
     domeFocusPendingRef: null,
-    bgPointerRef: null,
     growthReplayRef: null,
     growthReplayAppearRef: new Map(),
     heatRef: 0,

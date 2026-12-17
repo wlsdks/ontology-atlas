@@ -3,7 +3,7 @@ import { codedFailure, failureCodeOf } from '@/shared/lib/failures/failure-code'
 import type { RequestKind } from '../open-vault-protocol';
 import { nextRequestNumber } from '../request-number';
 import { requestOpenVaultLayout } from '../tauri-open-vault';
-import { numberRequest, requestKey, type EncodedRequest, type LayoutGraph } from './graph-wire';
+import { numberRequest, requestKey, type EncodedRequest } from './graph-wire';
 import { decodeHexLayoutReply, encodeHexLayoutRequest, type HexLayoutReply, type HexLayoutRequest } from './hex-layout-wire';
 
 /** The code of a request a newer one of its view outdated: the newer one answers instead, so nothing is shown. */

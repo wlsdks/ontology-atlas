@@ -64,7 +64,6 @@ interface Dependencies {
   view3dRef: RefObject<boolean>;
   realmTransitionRef: RefObject<RealmTransitionState>;
   domeFocusPendingRef: RefObject<{ slug: string | null; } | null>;
-  bgPointerRef: RefObject<{ x: number; y: number; } | null>;
   growthReplayRef: RefObject<GrowthReplay | null>;
   growthReplayAppearRef: RefObject<Map<string, number>>;
   endGrowthReplay: () => void;
@@ -140,7 +139,6 @@ export function createFrameGate({
   view3dRef,
   realmTransitionRef,
   domeFocusPendingRef,
-  bgPointerRef,
   growthReplayRef,
   growthReplayAppearRef,
   endGrowthReplay,

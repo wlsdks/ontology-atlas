@@ -10,9 +10,9 @@ let effectiveAlphaByIndexReused = new Float64Array(0);
 export function computeNodeAlpha(frame: FrameInputs, focus: FrameFocus) {
   const { world, previewEdge, clusteredIds, realmTierKinds, zoomRatio, tierReveal, focusedNodeId,
     selectedEdge, spotlightIds, spotlightRamp, expandRevealById, bornNodeIds, appearById,
-    egoRevealById, realmOutsideReturnAlphaById, focusRampById, tokens, agentFocusNodeId,
-    emphasisById, clusterChips, spotlightRevealActive, trailLensActive, isTrailKept, domeOn } = frame;
-  const { neighborsOfFocusedRaw, neighborsOfFocused } = focus;
+    egoRevealById, realmOutsideReturnAlphaById, focusRampById, tokens,
+    clusterChips, spotlightRevealActive, trailLensActive, isTrailKept, domeOn } = frame;
+  const { neighborsOfFocused } = focus;
   if (passState.effectiveAlphaWorld?.deref() !== world) {
     effectiveAlphaByIdReused.clear();
     passState.effectiveAlphaWorld = new WeakRef(world);
