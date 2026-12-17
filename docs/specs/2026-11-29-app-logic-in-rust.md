@@ -778,3 +778,19 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   may slow a save (`pnpm perf:edit` against v2.16.0), a first open or a reopen.
   The editor's slug rule is ported beside the MCP server's, which is a public contract and does
   not change here.
+- 2026-12-17: round 6, part B: the Library's local-model Compile turn runs in Rust
+  (`src-tauri/src/llm/agent_turn/compile/`, command `compile_turn`). The Library names the folder,
+  its sources and its pages and receives progress and proposals; the app composes each body,
+  counts its scope from that body and sends it through the same logged send as the panel's turn.
+  Writing still waits for Allow. The 11 files part A kept for Compile (`agent-loop.ts`,
+  `agent-turn.ts`, `citation.ts`, `next-step.ts`, `providers/openai.ts`, `provider-adapter.ts`,
+  `provider-response.ts` and the four Compile modules) are deleted; their recorded turns, endings
+  and texts stay as the runner's goldens. `llm_chat`, whose page supplied both the body and the
+  scope its own audit line recorded, is retired; it had no other caller. So part A's "until part
+  B" ends here: criterion 7's first two clauses now hold for both callers. Compile's reads are
+  stricter than the page's were: a source is read once, through the raw-source reader, so the
+  bytes checked for size and hashed are the bytes sent; a link anywhere on a source's or a page's
+  path is refused, where the old file list skipped links and the first Rust reader followed one
+  that stayed inside the folder; a hidden or credential name is refused by the reader itself,
+  whatever the page listed. An audit line keeps at most 1 KiB of each tool call's target, for the
+  panel's turn as well, since every later line of a turn copies all of them.
