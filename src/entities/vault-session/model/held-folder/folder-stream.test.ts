@@ -56,6 +56,31 @@ describe('following one open folder', () => {
     expect(settled).toEqual([{ slugs: ['a', 'b'], revision: 1 }]);
   });
 
+  it('settles a folder whose rows all come after every note was read, without showing it as arriving', () => {
+    const { folder, arriving, settled } = stream();
+    const progress = (read: number): FolderMessage => ({ openId: OPEN, revision: 1, type: 'progress', read, total: 2 });
+    folder.take(progress(0));
+    folder.take(progress(2));
+    folder.take(rows(1, { documents: [{ position: 0, removed: 0, rows: [doc('a'), doc('b')] }] }));
+    folder.take(ready(1));
+
+    expect(arriving).toEqual([]);
+    expect(settled).toEqual([{ slugs: ['a', 'b'], revision: 1 }]);
+  });
+
+  it('keeps showing a read that began arriving as arriving until it settles', () => {
+    const { folder, arriving, settled } = stream();
+    const progress = (read: number): FolderMessage => ({ openId: OPEN, revision: 1, type: 'progress', read, total: 2 });
+    folder.take(progress(0));
+    folder.take(rows(1, { documents: [{ position: 0, removed: 0, rows: [doc('a')] }] }));
+    folder.take(progress(2));
+    folder.take(rows(1, { documents: [{ position: 1, removed: 0, rows: [doc('b')] }] }));
+    folder.take(ready(1));
+
+    expect(arriving).toEqual([['a'], ['a', 'b']]);
+    expect(settled).toEqual([{ slugs: ['a', 'b'], revision: 1 }]);
+  });
+
   it('applies the parts of one change together once the last arrives', () => {
     const { folder, settled } = opened();
     folder.take(changed(2, { part: 1, parts: 2, documents: [{ position: 0, removed: 1, rows: [] }] }));

@@ -9,7 +9,11 @@ import { appliedParts, EMPTY_HELD_LISTS, HeldListsGap, type HeldLists } from './
 /** What a held open tells the session, each once its rows are whole. */
 export interface FolderStreamListener {
   progress(progress: { read: number; total: number }): void;
-  /** Rows of a first read still going on: the notes read so far. */
+  /**
+   * Rows of a first read still going on: the notes read so far. When no rows arrived before every
+   * note was read (a reopen from kept rows, a small folder), the whole folder only settles: drawing
+   * it as arriving first would build the screen twice.
+   */
   arriving(lists: HeldLists): void;
   /** The folder at `identity`, whole: after a read, a change, or a folder sent again. */
   settled(lists: HeldLists, identity: OpenVaultIdentity): void;
@@ -30,6 +34,10 @@ export class FolderStream {
   private revision = 0;
   private parts: RowsPart[] = [];
   private openId: number | null = null;
+  /** The last progress of the read counted every note: the rows still to come are the whole folder. */
+  private readAll = false;
+  /** Rows of this read were shown as arriving. */
+  private arrived = false;
   private resyncing = false;
   private closed = false;
 
@@ -66,7 +74,9 @@ export class FolderStream {
   private apply(message: FolderMessage): void {
     switch (message.type) {
       case 'progress':
-        if (this.phase === 'reading') this.listener.progress({ read: message.read, total: message.total });
+        if (this.phase !== 'reading') return;
+        this.readAll = message.read >= message.total;
+        this.listener.progress({ read: message.read, total: message.total });
         return;
       case 'reset':
         this.phase = this.phase === 'reading' ? 'reading' : 'resending';
@@ -81,7 +91,10 @@ export class FolderStream {
         if (!whole) return;
         this.building = appliedParts(this.building, whole);
         this.revision = message.revision;
-        if (this.phase === 'reading') this.listener.arriving(this.building);
+        if (this.phase === 'reading' && (!this.readAll || this.arrived)) {
+          this.arrived = true;
+          this.listener.arriving(this.building);
+        }
         return;
       }
       case 'ready':

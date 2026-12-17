@@ -271,6 +271,12 @@ export function useLocalVaultInternal() {
       const onArrived = live.manifestHandle === handle ? null : () => {
         arrivedPart = true;
       };
+      /*
+       * The sidecar files are read while Rust reads the notes, so the screen is set once the rows are
+       * whole. A starter changes the folder first, so it reads them after. A failure surfaces below.
+       */
+      const sidecarsDuringRead = options.starter ? null : readVaultSidecarStatuses(handle);
+      sidecarsDuringRead?.catch(() => undefined);
       let result = await readFolder(handle, isCurrent, onArrived);
       if (!isCurrent()) return null;
       /*
@@ -302,7 +308,7 @@ export function useLocalVaultInternal() {
         if (!isCurrent()) return null;
       }
       const { agentConfigStatus, agentActivityStatus, agentActivityLog, acpWorkReceipts, mapAnalysisRecord } =
-        await readVaultSidecarStatuses(handle);
+        await (sidecarsDuringRead ?? readVaultSidecarStatuses(handle));
       if (!isCurrent()) return null;
       const current = windowOpenRef.current?.open.held() ?? result;
       loadProgressStore.set(null);
