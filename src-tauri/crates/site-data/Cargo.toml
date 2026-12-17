@@ -38,6 +38,8 @@ agent-file-scan = { path = "../agent-file-scan" }
 # commands call. Workspace crates whose dependencies are already in the lock.
 vault-edit = { path = "../vault-edit" }
 wiki-pages = { path = "../wiki-pages" }
+# `serve` answers the meaning-transition record by the rules the app's own commands call.
+meaning-transition-record = { path = "../meaning-transition-record" }
 # A faked runtime's files, and the folder those answers read, are laid out in a private folder
 # and removed after it.
 # MIT or Apache-2.0, already in the lock; this program is never shipped.
