@@ -1,5 +1,3 @@
-import v8 from 'node:v8';
-import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { heldFolderThroughRust } from '@/tests/helpers/held-folder-through-rust';
 import { deriveOntologyFromVault } from './derive-ontology-from-vault';
