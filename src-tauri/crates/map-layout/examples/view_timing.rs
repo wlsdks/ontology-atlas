@@ -1,6 +1,6 @@
-//! Times the hex board and the tree on a generated graph, through the wire as the app asks:
+//! Times the hex board on a generated graph, through the wire as the app asks:
 //! `cargo run --release -p map-layout --example view_timing -- <concepts> [runs]`. Prints the median
-//! time of each part, each answer's whole time, and the bytes of both messages.
+//! time of each part, the answer's whole time, and the bytes of both messages.
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -13,7 +13,6 @@ use std::time::Instant;
 
 use map_layout::concept_graph::{ConceptGraph, ConceptKind, Relation};
 use map_layout::hex::{lay_out_board, Lattice};
-use map_layout::tree::{lay_out_tree, TreeModel};
 use map_layout::wire::{answer, View};
 
 struct Generated {
@@ -71,9 +70,9 @@ fn generated(concepts: usize) -> Generated {
     graph
 }
 
-/// The request the WebView writes for the graph, the hex board's without a kept record.
-fn request(graph: &Generated, view: View) -> Vec<u8> {
-    let mut out = vec![view.tag()];
+/// The request the WebView writes for the graph's hex board, without a kept record.
+fn request(graph: &Generated) -> Vec<u8> {
+    let mut out = vec![View::Hex.tag()];
     let word = |out: &mut Vec<u8>, value: usize| out.extend((value as u32).to_le_bytes());
     word(&mut out, 1);
     word(&mut out, graph.ids.len());
@@ -101,10 +100,8 @@ fn request(graph: &Generated, view: View) -> Vec<u8> {
             Relation::DependsOn => 2,
         });
     }
-    if view == View::Hex {
-        out.extend(1.6_f64.to_le_bytes());
-        out.push(0);
-    }
+    out.extend(1.6_f64.to_le_bytes());
+    out.push(0);
     out
 }
 
@@ -143,8 +140,6 @@ fn main() {
     let (graph_ms, graph) = median(runs, read);
     let (board_ms, board) = median(runs, || lay_out_board(&graph, None, 1.6, &never).unwrap());
     let (lattice_ms, lattice) = median(runs, || Lattice::of(&board.tiles));
-    let (model_ms, model) = median(runs, || TreeModel::of(&graph));
-    let (tree_ms, _) = median(runs, || lay_out_tree(&model, &graph, &never).unwrap());
     println!(
         "{concepts} concepts, {} relations: graph {graph_ms:.2} ms",
         source.relations.len()
@@ -155,17 +150,11 @@ fn main() {
         lattice.nodes.len(),
         lattice.edges.len()
     );
+    let body = request(&source);
+    let (ms, reply) = median(runs, || answer(&body, 1, &never).unwrap());
     println!(
-        "  tree: model {model_ms:.2} ms, layout {tree_ms:.2} ms ({} nodes)",
-        model.len()
+        "  hex answer {ms:.2} ms: {} bytes asked, {} bytes answered",
+        body.len(),
+        reply.len()
     );
-    for (name, view) in [("hex", View::Hex), ("tree", View::Tree)] {
-        let body = request(&source, view);
-        let (ms, reply) = median(runs, || answer(&body, 1, &never).unwrap());
-        println!(
-            "  {name} answer {ms:.2} ms: {} bytes asked, {} bytes answered",
-            body.len(),
-            reply.len()
-        );
-    }
 }

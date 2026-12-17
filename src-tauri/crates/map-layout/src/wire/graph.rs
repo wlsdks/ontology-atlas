@@ -1,4 +1,4 @@
-//! What a hex board's and a tree's request share, and how both replies begin.
+//! The graph part of a hex board's request, and how its reply begins.
 //!
 //! Request: `u8` view tag; `u32` number; `u32` string count and the strings; `u32` concept count,
 //! each a `u32` string and `u8` kind (0 project, 1 domain, 2 capability, 3 element); `u32` relation
@@ -25,7 +25,7 @@ pub(super) struct GraphRequest<'a> {
     pub(super) graph: ConceptGraph<'a>,
 }
 
-/// Reads the shared part. More domains than [`MAX_DOMAINS`] are refused: both layouts compare
+/// Reads the graph part. More domains than [`MAX_DOMAINS`] are refused: the board compares
 /// domains with one another. O(bytes + V log V).
 pub(super) fn read_graph<'a>(
     read: &mut Reader<'a>,

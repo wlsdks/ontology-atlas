@@ -40,7 +40,6 @@ pub(crate) struct RequestStamp {
 pub(crate) enum RequestKind {
     Layout,
     HexLayout,
-    TreeLayout,
     Search,
     IndexFilter,
     DocumentsFilter,
@@ -50,10 +49,9 @@ pub(crate) enum RequestKind {
 
 impl RequestKind {
     #[cfg(test)]
-    pub(crate) const ALL: [RequestKind; 8] = [
+    pub(crate) const ALL: [RequestKind; 7] = [
         RequestKind::Layout,
         RequestKind::HexLayout,
-        RequestKind::TreeLayout,
         RequestKind::Search,
         RequestKind::IndexFilter,
         RequestKind::DocumentsFilter,

@@ -25,7 +25,7 @@ export type RequestStamp = { openId: number, revision: number, request: number, 
  * kind, so one view's layout never stops another's. Layouts carry their own input and are
  * numbered per window; the others per open.
  */
-export type RequestKind = "layout" | "hex-layout" | "tree-layout" | "search" | "index-filter" | "documents-filter" | "similar-title" | "projects";
+export type RequestKind = "layout" | "hex-layout" | "search" | "index-filter" | "documents-filter" | "similar-title" | "projects";
 
 /**
  * Every way an open-folder command fails. A command rejects with the code alone, which the

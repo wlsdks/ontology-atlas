@@ -6,8 +6,8 @@
 //! columns above it, a family of units in one row, the rows and loose groups placed one at a time
 //! by the length of their links.
 //!
-//! The hex board (`hex`) and the tree (`tree`) are laid out from the graph itself
-//! (`concept_graph`), arithmetic from one end to the other: nothing in them settles or searches.
+//! The hex board (`hex`) is laid out from the graph itself (`concept_graph`), arithmetic from one
+//! end to the other: nothing in it settles or searches.
 //!
 //! Pure: no Tauri, no async runtime, and every transcendental function from `libm`, so one input
 //! gives the same bytes on every OS and for any thread count. The look follows the WebView's
@@ -26,7 +26,6 @@ mod seed;
 mod seeded;
 mod separate;
 mod stop;
-pub mod tree;
 mod unit_layout;
 pub mod wire;
 
