@@ -1,5 +1,5 @@
 import { type MapCheckLedgerLine, type MapCheckRun, parseMapCheckRun } from './map-check-run';
-import { type SidecarFile, openSidecarFile } from './sidecar-file';
+import { type SidecarFile, openSharedSidecarFile, retryOnceIfChanged } from './sidecar-file';
 
 /**
  * `.ontology-atlas/rounds-ledger.jsonl`: one line per pass or gap, with no page text or tool
@@ -285,10 +285,12 @@ function createRoundLedger(file: SidecarFile): RoundLedger {
         return { passes: parseRoundLedger(text), mapChecks: parseMapCheckRuns(text) };
       }),
     append: (entry) =>
-      enqueue(async () => {
-        const current = (await file.read()) ?? '';
-        await file.write(appendToLedgerText(current, entry));
-      }),
+      enqueue(() =>
+        retryOnceIfChanged(async () => {
+          const current = (await file.read()) ?? '';
+          await file.write(appendToLedgerText(current, entry));
+        }),
+      ),
   };
 }
 
@@ -304,5 +306,5 @@ export function createMemoryRoundLedger(seed: string | null = null): RoundLedger
 }
 
 export function createVaultRoundLedger(handle: FileSystemDirectoryHandle): RoundLedger {
-  return createRoundLedger(openSidecarFile(handle, ROUNDS_LEDGER_FILE));
+  return createRoundLedger(openSharedSidecarFile(handle, ROUNDS_LEDGER_FILE));
 }
