@@ -25,12 +25,9 @@ const FIXTURE = path.join(ROOT, 'tests/fixtures/meaning-search');
 /** Passages the desk asks search by meaning for (`VECTOR_SEARCH_LIMIT`). */
 const MEANING_LIMIT = 24;
 const FIRST_MODIFIED = Date.parse('2026-11-01T00:00:00Z');
-/** Questions no reader would type, each aimed at one rule of the search. */
-const EDGE_QUESTIONS = [
-  '', '   ', '?', 'a', 'the and of', 'what is it', 'x y z', '어떻게 왜', 'ＲＥＦＵＮＤ ｓｔｏｃｋ', 'ΣΊΣΥΦΟΣ',
-  'delivery delivery DELIVERY', 'src sources l5', 'md', '배송은', '배송지연을', '냉동화물의 온도는', '오류코드',
-  'é', 'café', '2026', '09:00–12:00', 'Pro.', '[[src:sources', '😀 alarm', 'ﬁle', 'Ⅻ',
-];
+/** Questions no reader would type, each aimed at one rule of the search, kept as data with the particles. */
+const DESK_WORDS = JSON.parse(readFileSync(new URL('desk-words.json', import.meta.url), 'utf8'));
+const EDGE_QUESTIONS = DESK_WORDS.edgeQuestions;
 
 async function withDesk(run) {
   const { createServer } = await import('vite');
@@ -97,7 +94,7 @@ function drawnQuestions(draws, texts, count) {
   return Array.from({ length: count }, () => Array.from({ length: 1 + draws.below(5) }, () => {
     const word = draws.pick(words);
     // A Hangul word with a particle, or cut short, as people type them.
-    if (/^[가-힣]{2,}$/u.test(word) && draws.chance(0.5)) return draws.chance(0.5) ? `${word}${draws.pick(['은', '를', '에서', '으로'])}` : word.slice(0, -1);
+    if (/^[\u{AC00}-\u{D7A3}]{2,}$/u.test(word) && draws.chance(0.5)) return draws.chance(0.5) ? `${word}${draws.pick(DESK_WORDS.particles)}` : word.slice(0, -1);
     return draws.chance(0.2) ? word.toUpperCase() : word;
   }).join(' '));
 }
