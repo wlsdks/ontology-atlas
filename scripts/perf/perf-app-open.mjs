@@ -17,7 +17,8 @@
 // animation frames. The app runs out of sight, so a person can keep working: its window is fully
 // transparent and passes clicks through, and it has no Dock or menu bar icon and never takes the
 // focus. macOS still counts the window as visible, so WebKit draws at the display's rate, which the
-// probe counts and the run prints. After a minute without a change WebKit draws it at half that rate,
+// probe counts and the run prints; the app also turns WebKit's occlusion check off, so a covered
+// window or a locked screen leaves the page visible and its marks recorded. After a minute without a change WebKit draws it at half that rate,
 // so a run that measures frames in a walk passes `--idle=0`. `--visible` shows the window; only then
 // may `--shots` capture it every 20 s. CPU time of each process is read ten times a second; the map's
 // `layoutRequested` and `layoutDrawn` marks (world-swap.ts) bound the layout's time and CPU, and
@@ -63,7 +64,8 @@ mkdirSync(RUNS, { recursive: true });
 if (options.clean) cleanVaults();
 mkdirSync(REPORTS, { recursive: true });
 const app = ensurePerfApp({ reportDir: realpathSync(REPORTS), rebuild: Boolean(options.extra.build) });
-if (screenLocked()) console.log('The screen is locked: WebKit hides the page, so the map, frames and walks cannot be measured; footprint and census times still are.');
+// Out of sight the app turns WebKit's occlusion check off, so only a shown window's page hides.
+if (VISIBLE && screenLocked()) console.log('The screen is locked: WebKit hides the page, so the map, frames and walks cannot be measured; footprint and census times still are.');
 console.log(`app-open perf · ${cpus().length} cores · load ${loadavg().map((n) => n.toFixed(1)).join(' ')} · ${app.bundle}`);
 
 const reports = new Map();
