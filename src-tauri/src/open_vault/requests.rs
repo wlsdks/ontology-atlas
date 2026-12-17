@@ -10,6 +10,8 @@ use super::protocol::{OpenVaultError, RequestKind};
 #[derive(Debug, Default)]
 pub(crate) struct RequestRegistry {
     latest_layout: AtomicU32,
+    latest_hex_layout: AtomicU32,
+    latest_tree_layout: AtomicU32,
     latest_search: AtomicU32,
     latest_index_filter: AtomicU32,
     latest_documents_filter: AtomicU32,
@@ -47,6 +49,8 @@ impl RequestRegistry {
     fn latest(&self, kind: RequestKind) -> &AtomicU32 {
         match kind {
             RequestKind::Layout => &self.latest_layout,
+            RequestKind::HexLayout => &self.latest_hex_layout,
+            RequestKind::TreeLayout => &self.latest_tree_layout,
             RequestKind::Search => &self.latest_search,
             RequestKind::IndexFilter => &self.latest_index_filter,
             RequestKind::DocumentsFilter => &self.latest_documents_filter,

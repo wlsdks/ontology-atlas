@@ -31,13 +31,16 @@ pub(crate) struct RequestStamp {
 
 /// The requests a newer one of the same kind cancels. A request of one kind never cancels
 /// another kind, so typing never restarts the layout, and the INDEX filter and the documents tree
-/// filter, which can be on screen together, never cancel each other. Layouts carry their own input
-/// and are numbered per window; the others per open.
+/// filter, which can be on screen together, never cancel each other. Each view of the map is a
+/// kind, so one view's layout never stops another's. Layouts carry their own input and are
+/// numbered per window; the others per open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum RequestKind {
     Layout,
+    HexLayout,
+    TreeLayout,
     Search,
     IndexFilter,
     DocumentsFilter,
@@ -47,8 +50,10 @@ pub(crate) enum RequestKind {
 
 impl RequestKind {
     #[cfg(test)]
-    pub(crate) const ALL: [RequestKind; 6] = [
+    pub(crate) const ALL: [RequestKind; 8] = [
         RequestKind::Layout,
+        RequestKind::HexLayout,
+        RequestKind::TreeLayout,
         RequestKind::Search,
         RequestKind::IndexFilter,
         RequestKind::DocumentsFilter,

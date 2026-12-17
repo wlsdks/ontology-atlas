@@ -3,15 +3,15 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use map_layout::wire::{Outcome, Request, decode_reply, decode_request, encode_request};
+use map_layout::wire::{Outcome, Request, View, decode_reply, decode_request, encode_request};
 
 use super::{
-    LAYOUT_DEADLINE, LAYOUT_REQUEST_BYTES_MAX, answer_layout, lay_out, request_number, stop_when,
+    LAYOUT_DEADLINE, LAYOUT_REQUEST_BYTES_MAX, answer_layout, lay_out, request_head, stop_when,
     withholds_message,
 };
 use crate::open_vault::OpenVaults;
 use crate::open_vault::pool::{Pool, run_on};
-use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestStamp};
+use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use crate::open_vault::search::{SearchRequest, search_snapshot};
 use crate::open_vault::snapshot::{GraphSnapshot, NodeKind, SnapshotMessage};
 
@@ -70,17 +70,17 @@ fn digest_f32(positions: &[(String, f32, f32)]) -> u64 {
 #[test]
 fn a_body_too_large_of_another_version_or_too_short_is_refused_before_decoding() {
     let mut body = vec![map_layout::wire::WIRE_VERSION, 7, 1, 0, 0];
-    assert_eq!(request_number(&body), Ok(263));
+    assert_eq!(request_head(&body), Ok((RequestKind::Layout, 263)));
     body.resize(LAYOUT_REQUEST_BYTES_MAX, 0);
-    assert_eq!(request_number(&body), Ok(263));
+    assert_eq!(request_head(&body), Ok((RequestKind::Layout, 263)));
     body.push(0);
-    assert_eq!(request_number(&body), Err(OpenVaultError::LayoutMalformed));
+    assert_eq!(request_head(&body), Err(OpenVaultError::LayoutMalformed));
     assert_eq!(
-        request_number(&[2, 7, 0, 0, 0]),
+        request_head(&[4, 7, 0, 0, 0]),
         Err(OpenVaultError::LayoutMalformed)
     );
     assert_eq!(
-        request_number(&[1, 7, 0, 0]),
+        request_head(&[1, 7, 0, 0]),
         Err(OpenVaultError::LayoutMalformed)
     );
 }
@@ -168,7 +168,7 @@ fn a_job_that_panics_answers_seeded_not_a_rejection() {
 #[test]
 fn a_newer_number_makes_the_older_job_answer_cancelled() {
     let vaults = Arc::new(OpenVaults::default());
-    let older = vaults.begin_layout("main", 1).unwrap();
+    let older = vaults.begin_layout("main", RequestKind::Layout, 1).unwrap();
     let (started, wait_started) = channel();
     let (release, wait_release) = channel();
     let job = std::thread::spawn(move || {
@@ -177,7 +177,7 @@ fn a_newer_number_makes_the_older_job_answer_cancelled() {
         block_on(lay_out(request_bytes("repo-vault", 1), stop))
     });
     wait_started.recv().unwrap();
-    vaults.begin_layout("main", 2).unwrap();
+    vaults.begin_layout("main", RequestKind::Layout, 2).unwrap();
     release.send(()).unwrap();
     assert_eq!(job.join().unwrap(), Err(OpenVaultError::Cancelled));
 }
@@ -185,28 +185,65 @@ fn a_newer_number_makes_the_older_job_answer_cancelled() {
 #[test]
 fn numbers_are_per_window_and_a_late_one_is_refused() {
     let vaults = OpenVaults::default();
-    let main = vaults.begin_layout("main", 4).unwrap();
-    let other = vaults.begin_layout("other", 1).unwrap();
+    let main = vaults.begin_layout("main", RequestKind::Layout, 4).unwrap();
+    let other = vaults
+        .begin_layout("other", RequestKind::Layout, 1)
+        .unwrap();
     assert_eq!(
-        vaults.begin_layout("main", 3).unwrap_err(),
+        vaults
+            .begin_layout("main", RequestKind::Layout, 3)
+            .unwrap_err(),
         OpenVaultError::Cancelled
     );
     assert_eq!(
-        vaults.begin_layout("main", 4).unwrap_err(),
+        vaults
+            .begin_layout("main", RequestKind::Layout, 4)
+            .unwrap_err(),
         OpenVaultError::Cancelled
     );
     assert!(!main.is_cancelled() && !other.is_cancelled());
 }
 
+/// A hex board's or a tree's request over one project and nothing else.
+fn bare_view_request(view: View, number: u32) -> Vec<u8> {
+    let word = |value: u32| value.to_le_bytes();
+    let mut body = [&[view.tag()][..], &word(number), &word(1), &word(1), b"p"].concat();
+    body.extend([&word(1)[..], &word(0), &[0], &word(0)].concat());
+    if view == View::Hex {
+        body.extend([&1.35_f64.to_le_bytes()[..], &[0]].concat());
+    }
+    body
+}
+
+/// The views share the command and nothing else: a number one has used is free for the next, and
+/// the newest picture of one never stops another's.
+#[test]
+fn each_view_is_answered_and_numbered_by_itself() {
+    let vaults = OpenVaults::default();
+    let flat = vaults.begin_layout("main", RequestKind::Layout, 1).unwrap();
+    for view in [View::Hex, View::Tree] {
+        let body = bare_view_request(view, 1);
+        let reply = block_on(answer_layout(&vaults, "main", &body, Instant::now())).unwrap();
+        assert_eq!(reply[..5], body[..5]);
+        assert_eq!(
+            block_on(answer_layout(&vaults, "main", &body, Instant::now())),
+            Err(OpenVaultError::Cancelled)
+        );
+    }
+    assert!(!flat.is_cancelled());
+}
+
 #[test]
 fn a_reload_forgets_the_windows_numbers_and_cancels_its_job() {
     let vaults = OpenVaults::default();
-    let before = vaults.begin_layout("main", 9).unwrap();
-    let other = vaults.begin_layout("other", 9).unwrap();
+    let before = vaults.begin_layout("main", RequestKind::Layout, 9).unwrap();
+    let other = vaults
+        .begin_layout("other", RequestKind::Layout, 9)
+        .unwrap();
     vaults.forget_window("main");
     assert!(before.is_cancelled());
     assert!(!other.is_cancelled());
-    let after = vaults.begin_layout("main", 1).unwrap();
+    let after = vaults.begin_layout("main", RequestKind::Layout, 1).unwrap();
     assert!(!after.is_cancelled());
 }
 
@@ -214,7 +251,7 @@ fn a_reload_forgets_the_windows_numbers_and_cancels_its_job() {
 #[test]
 fn a_new_open_does_not_cancel_a_layout() {
     let vaults = OpenVaults::default();
-    let layout = vaults.begin_layout("main", 1).unwrap();
+    let layout = vaults.begin_layout("main", RequestKind::Layout, 1).unwrap();
     for _ in 0..2 {
         vaults
             .accept_snapshot(
@@ -260,7 +297,7 @@ fn a_request_that_arrived_a_deadline_ago_answers_cancelled() {
 #[test]
 fn a_layout_past_its_deadline_answers_cancelled_never_seeded() {
     let vaults = OpenVaults::default();
-    let cancellation = vaults.begin_layout("main", 1).unwrap();
+    let cancellation = vaults.begin_layout("main", RequestKind::Layout, 1).unwrap();
     assert_eq!(
         block_on(lay_out(
             request_bytes("repo-vault", 1),
@@ -275,7 +312,7 @@ fn a_layout_past_its_deadline_answers_cancelled_never_seeded() {
 #[test]
 fn a_deadline_reached_mid_layout_answers_cancelled() {
     let vaults = OpenVaults::default();
-    let cancellation = vaults.begin_layout("main", 1).unwrap();
+    let cancellation = vaults.begin_layout("main", RequestKind::Layout, 1).unwrap();
     let deadline = Instant::now() + Duration::from_secs(3600);
     let until = stop_when(cancellation, deadline);
     let asked = AtomicUsize::new(0);
