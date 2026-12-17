@@ -1,4 +1,5 @@
-import type { HexBand, HexBoardLayout, HexTile } from "../model/board/hex-board";
+import type { HexBand } from "../model/board/face/hex-bands";
+import type { HexBoardLayout, HexTile } from "../model/board/hex-board-shapes";
 import { hexKey, HEX_NEIGHBORS, SQRT3 } from "../model/board/hex-grid";
 import type { ReliefMetric } from "./relief-metric";
 import { reliefHeightPx, reliefRiseDelayMs } from "./relief-projection";

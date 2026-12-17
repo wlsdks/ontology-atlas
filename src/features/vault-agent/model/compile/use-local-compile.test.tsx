@@ -4,12 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   scope: 'local:first#1',
-  send: null as import('../agent-loop').AgentLoopDeps['send'] | null,
-  resolveRun: null as ((value: { turn: unknown }) => void) | null,
-  sourceHandles: new Map<string, { getFile: () => Promise<{ arrayBuffer: () => Promise<ArrayBuffer> }> }>(),
+  run: vi.fn(),
+  resolveRun: null as ((end: import('./compile-turn-protocol').CompileTurnEnd | null) => void) | null,
+  rejectRun: null as ((error: unknown) => void) | null,
   fileHandles: new Map<string, { getFile: () => Promise<{ text: () => Promise<string>; lastModified: number }> }>(),
   docs: [] as Array<{ slug: string; mtime: number; title?: string; frontmatter?: Record<string, unknown>; excerpt?: string; description?: string; tags?: string[] }>,
-  executor: vi.fn(),
   card: { proposal: null } as { proposal: unknown },
   createDoc: vi.fn(),
   saveDoc: vi.fn(),
@@ -18,7 +17,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/entities/vault-session', () => {
   const readVault = () => ({
-    sourceHandles: mocks.sourceHandles,
     fileHandles: mocks.fileHandles,
     manifest: { docs: mocks.docs },
     createDoc: mocks.createDoc,
@@ -33,37 +31,26 @@ vi.mock('@/entities/vault-session', () => {
   };
 });
 
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint', () => ({
-  nativeVaultFileHashes: vi.fn(),
-}));
-
-vi.mock('@/shared/lib/llm-connection/tauri-llm', () => ({
-  llmChat: vi.fn(),
-  llmChatErrorMessage: () => 'failed',
-}));
-
-vi.mock('../agent-loop', () => ({
-  startTurn: () => ({ id: 'turn-1' }),
-  runTurn: (deps: import('../agent-loop').AgentLoopDeps) => new Promise((resolve) => {
-    mocks.send = deps.send;
-    mocks.resolveRun = resolve as (value: { turn: unknown }) => void;
-  }),
-}));
-
-vi.mock('./compile-adapter', () => ({ compileAdapter: {} }));
-vi.mock('./compile-executor', () => ({
-  createCompileExecutor: (deps: unknown) => {
-    mocks.executor(deps);
-    return { execute: vi.fn(), proposals: () => [] };
+vi.mock('./run-compile-turn', () => ({
+  runCompileTurn: (args: TurnArgs) => {
+    mocks.run(args);
+    return new Promise((resolve, reject) => {
+      mocks.resolveRun = resolve;
+      mocks.rejectRun = reject;
+    });
   },
 }));
-vi.mock('./compile-system-prompt', () => ({ buildCompileSystemPrompt: () => 'system' }));
+
 vi.mock('./compile-consent-card', () => ({
   buildCompileConsentCard: () => mocks.card,
 }));
 
-import { useLocalCompile } from './use-local-compile';
-import { llmChat } from '@/shared/lib/llm-connection/tauri-llm';
+import { opensLocally, useLocalCompile } from './use-local-compile';
+
+type TurnArgs = Parameters<typeof import('./run-compile-turn').runCompileTurn>[0];
+const DONE = { kind: 'done', proposals: [] } as const;
+const turnArgs = () => mocks.run.mock.calls.at(-1)![0] as TurnArgs;
+const settle = (end: Parameters<NonNullable<typeof mocks.resolveRun>>[0] = { ...DONE, proposals: [] }) => act(async () => { mocks.resolveRun?.(end); });
 
 const args = {
   vaultRoot: '/vault',
@@ -79,7 +66,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.scope = 'local:first#1';
   mocks.resolveRun = null;
-  mocks.sourceHandles.clear();
   mocks.fileHandles.clear();
   mocks.docs = [];
   mocks.card = { proposal: null };
@@ -91,36 +77,46 @@ function setPage(text: string, mtime = 4242) {
   });
 }
 
-it('hashes the exact source bytes captured by the production SourceReadPort', async () => {
-  let text = 'A';
-  const getFile = vi.fn(async () => ({
-    arrayBuffer: async () => new TextEncoder().encode(text).buffer,
-  }));
-  mocks.sourceHandles.set('sources/plan.md', { getFile });
-  const source = { path: 'sources/plan.md', name: 'plan.md', format: 'md', bytes: 1, mtime: 1, state: 'not-compiled' as const, citedBy: [] };
-  const hook = renderHook(() => useLocalCompile({ ...args, sources: [source] }));
-  act(() => { void hook.result.current.run('compile plan'); });
-  await waitFor(() => expect(mocks.executor).toHaveBeenCalledOnce());
+const source = (path: string, extra: Record<string, unknown> = {}) => ({
+  path, name: path.split('/').at(-1)!, format: path.split('.').at(-1)!, bytes: 1, mtime: 1, state: 'not-compiled' as const, citedBy: [], ...extra,
+});
+const doc = (slug: string, title: string) => ({ slug, mtime: 1, title, frontmatter: {}, excerpt: '', description: '', tags: [] });
 
-  const sourcePort = mocks.executor.mock.calls[0][0].sourcePort as {
-    readSourceBytes: (path: string) => Promise<ArrayBuffer | null>;
-    hashSource: (path: string, bytes: ArrayBuffer) => Promise<string | null>;
-  };
-  const captured = await sourcePort.readSourceBytes('sources/plan.md');
-  text = 'B';
-  await expect(sourcePort.hashSource('sources/plan.md', captured!)).resolves.toBe(
-    '559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd',
-  );
-  expect(getFile).toHaveBeenCalledOnce();
+it('asks the app for one turn over the sources and pages the Library lists', async () => {
+  mocks.docs = [doc('wiki/records', 'Records'), doc('wiki/_compile-log', 'Log'), doc('capabilities/pay', 'Pay')];
+  const sources = [source('sources/plan.md', { reviewPages: ['wiki/records'] }), source('sources/scan.pdf', { reviewPages: ['wiki/records'] }), source('sources/b.md')];
+  const hook = renderHook(() => useLocalCompile({ ...args, sources }));
+  // With a page to revise, one source a turn leaves rounds for reading it.
+  expect(hook.result.current.targets).toEqual(['sources/plan.md']);
+  act(() => { void hook.result.current.run('compile plan', ['sources/plan.md', 'sources/scan.pdf']); });
+  expect(turnArgs().turn).toEqual({
+    vaultPath: '/vault', baseUrl: 'http://localhost:1234', model: 'local', brief: 'compile plan',
+    targets: ['sources/plan.md', 'sources/scan.pdf'], reviewPages: ['wiki/records'],
+    sources: [{ path: 'sources/plan.md', format: 'md' }, { path: 'sources/scan.pdf', format: 'pdf' }, { path: 'sources/b.md', format: 'md' }],
+    pages: [{ slug: 'wiki/records', title: 'Records' }],
+  });
+});
+
+it('opens the formats the app reads, however the row writes them', () => {
+  expect(['md', ' .MD ', 'Html', 'pdf', '', 'zip'].map((format) => opensLocally(source('sources/a.md', { format })))).toEqual([true, true, true, false, false, false]);
+});
+
+it('shows each tool call as it starts and as it ends', async () => {
+  const { result } = await start();
+  const call = { callId: 'c1', name: 'read_source_text', args: { path: 'sources/plan.md' } };
+  act(() => turnArgs().onEvent({ seq: 1, kind: 'toolCall', ...call, gate: null, previews: false }));
+  expect(result.current.toolActivity).toEqual({ id: 'c1', name: call.name, args: call.args, phase: 'active', outcome: null });
+  act(() => turnArgs().onEvent({ seq: 2, kind: 'toolResult', ...call, target: 'sources/plan.md', sentChars: 4, outcome: 'ok', summary: '', applied: false }));
+  expect(result.current.toolActivity).toMatchObject({ id: 'c1', phase: 'complete', outcome: 'ok' });
+  act(() => turnArgs().onEvent({ seq: 3, kind: 'sent', roundsUsed: 2, sentChars: 9, auditCount: 2 }));
+  expect(result.current.toolActivity).toMatchObject({ id: 'c1', phase: 'complete' });
 });
 
 async function start() {
   const hook = renderHook(() => useLocalCompile(args));
   act(() => { void hook.result.current.run('refresh wiki/records.md'); });
-  await waitFor(() => expect(mocks.executor).toHaveBeenCalledOnce());
-  const reader = mocks.executor.mock.calls[0][0].readExistingPage as
-    (slug: string) => Promise<{ text: string; mtime: number } | null>;
-  return { ...hook, reader };
+  await waitFor(() => expect(hook.result.current.status).toBe('running'));
+  return hook;
 }
 
 function replacementCard() {
@@ -134,31 +130,33 @@ function replacementCard() {
 }
 
 describe('local Compile reads and applies the same current Wiki snapshot', () => {
-  it('reads text and timestamp from the fresh File instead of a stale manifest', async () => {
-    setPage('fresh human note');
-    mocks.docs = [{ slug: 'wiki/records', mtime: 1000, title: 'Records', frontmatter: {}, excerpt: '', description: '', tags: [] }];
-    const { reader } = await start();
-    await expect(reader('wiki/records')).resolves.toEqual({ text: 'fresh human note', mtime: 4242 });
-    await expect(reader('wiki/new')).resolves.toBeNull();
-  });
-
-  it('does not turn an unreadable known page into a new-page absence', async () => {
+  it('refuses a page that can no longer be opened when Allow is pressed', async () => {
+    setPage('old human note');
+    replacementCard();
+    const { result } = await start();
+    await settle();
     mocks.fileHandles.set('wiki/records', { getFile: async () => { throw new Error('cannot read'); } });
-    const { reader } = await start();
-    await expect(reader('wiki/records')).rejects.toThrow('cannot read');
+    await act(async () => { await result.current.allow(); });
+    expect(result.current.status).toBe('failed');
+    expect(result.current.errorMessage).toContain('cannot read');
+    expect(mocks.saveDoc).not.toHaveBeenCalled();
   });
 
-  it('does not call a manifest-known page absent when its handle is missing', async () => {
-    mocks.docs = [{ slug: 'wiki/records', mtime: 4242, title: 'Records', frontmatter: {}, excerpt: '', description: '', tags: [] }];
-    const { reader } = await start();
-    await expect(reader('wiki/records')).rejects.toThrow();
+  it('refuses a page that is gone when Allow is pressed', async () => {
+    replacementCard();
+    const { result } = await start();
+    await settle();
+    await act(async () => { await result.current.allow(); });
+    expect(result.current.status).toBe('failed');
+    expect(result.current.errorMessage).toBe('wiki/records.md');
+    expect(mocks.createDoc).not.toHaveBeenCalled();
   });
 
   it('refuses a same-timestamp human edit after the card without writing', async () => {
     setPage('old human note');
     replacementCard();
     const { result } = await start();
-    await act(async () => { mocks.resolveRun?.({ turn: { id: 'turn-1' } }); });
+    await settle();
     expect(mocks.saveDoc).not.toHaveBeenCalled();
     setPage('new human correction');
     await act(async () => { await result.current.allow(); });
@@ -172,7 +170,7 @@ describe('local Compile reads and applies the same current Wiki snapshot', () =>
     mocks.docs = [{ slug: 'wiki/records', mtime: 1000, title: 'Records', frontmatter: {}, excerpt: '', description: '', tags: [] }];
     replacementCard();
     const { result } = await start();
-    await act(async () => { mocks.resolveRun?.({ turn: { id: 'turn-1' } }); });
+    await settle();
     await act(async () => { await result.current.allow(); });
     expect(mocks.saveDoc).toHaveBeenCalledWith('wiki/records', 'revised human note', { expectedText: 'old human note' });
     expect(result.current.status).toBe('written');
@@ -191,7 +189,7 @@ describe('local Compile reads and applies the same current Wiki snapshot', () =>
       getFile: async () => ({ text: async () => 'a later human correction', lastModified: 4242 }),
     });
     const { result } = await start();
-    await act(async () => { mocks.resolveRun?.({ turn: { id: 'turn-1' } }); });
+    await settle();
     await act(async () => { await result.current.allow(); });
     expect(result.current.status).toBe('failed');
     expect(mocks.saveDoc).not.toHaveBeenCalled();
@@ -208,7 +206,7 @@ describe('local Compile reads and applies the same current Wiki snapshot', () =>
     mocks.createDoc.mockRejectedValueOnce(new Error('disk full'));
     mocks.refresh.mockRejectedValueOnce(new Error('cannot reload'));
     const { result } = await start();
-    await act(async () => { mocks.resolveRun?.({ turn: { id: 'turn-1' } }); });
+    await settle();
     await act(async () => { await result.current.allow(); });
     expect(result.current.status).toBe('failed');
     expect(result.current.writtenPaths).toEqual(['wiki/records.md']);
@@ -223,7 +221,7 @@ describe('useLocalCompile vault origin', () => {
     const { result } = await start();
     act(() => result.current.stop());
     expect(result.current.status).toBe('idle');
-    await act(async () => { mocks.resolveRun?.({ turn: { id: 'stopped-turn' } }); });
+    await settle();
     expect(result.current.status).toBe('idle');
     expect(result.current.card).toBeNull();
   });
@@ -241,9 +239,7 @@ describe('useLocalCompile vault origin', () => {
 
     mocks.scope = 'local:second#2';
     rerender();
-    await act(async () => {
-      mocks.resolveRun?.({ turn: { id: 'turn-1' } });
-    });
+    await settle();
 
     expect(result.current.status).toBe('idle');
     expect(result.current.card).toBeNull();
@@ -252,38 +248,53 @@ describe('useLocalCompile vault origin', () => {
 });
 
 for (const retirement of ['stop', 'unmount'] as const) {
-  it(`passes cancellation to both requests and retires Compile on ${retirement}`, async () => {
-    vi.mocked(llmChat).mockResolvedValue({ status: 200, body: '{}', host: 'localhost', durationMs: 0, loggedAt: 'fixture' });
+  it(`stops the app's turn on ${retirement}`, async () => {
     const { result, unmount } = await start();
-    const payload = { model: 'local', body: '{}', question: 'question', scope: { nodes: [], promptChars: 0, vaultChars: 0, tools: [] } };
-    await mocks.send!(payload);
-    await mocks.send!(payload);
-    const signals = vi.mocked(llmChat).mock.calls.map(([request]) => request.signal);
-    expect(signals).toHaveLength(2);
-    expect(signals[0]).toBeInstanceOf(AbortSignal);
-    expect(signals[1]).toBe(signals[0]);
+    const { signal } = turnArgs();
+    expect(signal.aborted).toBe(false);
     act(() => { if (retirement === 'stop') result.current.stop(); else unmount(); });
-    expect(signals[0]?.aborted).toBe(true);
-    await act(async () => { mocks.resolveRun?.({ turn: { id: 'rejected' } }); });
+    expect(signal.aborted).toBe(true);
+    await settle({ kind: 'cancelled' });
   });
 }
+
 describe('useLocalCompile normalized failures', () => {
   it('keeps a failed model turn out of the approval state and allows retry', async () => {
     const { result } = await start();
-    const text = 'invalid-provider-response: $.choices[0].message';
-    await act(async () => {
-      mocks.resolveRun?.({ turn: { id: 'failed-turn', status: 'failed', events: [{ kind: 'notice', code: 'failed', text }] } });
-    });
+    await settle({ kind: 'failed', code: 'failed', detail: 'invalid-provider-response: $.choices[0].message' });
     expect(result.current.status).toBe('failed');
-    expect(result.current.errorMessage).toBe(text);
+    expect(result.current.errorMessage).toBe('The turn failed. (invalid-provider-response: $.choices[0].message)');
     expect(result.current.card).toBeNull();
     await act(async () => { await result.current.allow(); });
     expect(mocks.createDoc).not.toHaveBeenCalled();
     expect(mocks.saveDoc).not.toHaveBeenCalled();
     act(() => { void result.current.run('retry'); });
     await waitFor(() => expect(result.current.status).toBe('running'));
-    await act(async () => { mocks.resolveRun?.({ turn: { id: 'retry-turn', status: 'done', events: [] } }); });
+    await settle();
     expect(result.current.status).toBe('waiting');
     expect(result.current.errorMessage).toBeNull();
+  });
+
+  it('says which refusal it was in one sentence', async () => {
+    const { result } = await start();
+    await settle({ kind: 'failed', code: 'audit-blocked', detail: null });
+    expect(result.current.errorMessage).toBe('The audit log could not be written, so nothing was sent.');
+  });
+
+  it('says so when there is no app, and when the app refused to start', async () => {
+    const { result } = await start();
+    await settle(null);
+    expect(result.current.errorMessage).toContain('desktop_bridge_unavailable');
+    act(() => { void result.current.run('again'); });
+    await act(async () => { mocks.rejectRun?.('request-too-large: 262144'); });
+    expect(result.current.status).toBe('failed');
+    expect(result.current.errorMessage).toContain('request-too-large');
+  });
+
+  it('goes back to rest when the app itself ended the turn', async () => {
+    const { result } = await start();
+    await settle({ kind: 'cancelled' });
+    expect(result.current.status).toBe('idle');
+    expect(result.current.card).toBeNull();
   });
 });

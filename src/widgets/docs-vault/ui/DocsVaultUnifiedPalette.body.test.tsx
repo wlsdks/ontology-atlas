@@ -1,20 +1,39 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import koMessages from '../../../../messages/ko.json';
-import { DocsVaultUnifiedPalette } from './DocsVaultUnifiedPalette';
-import { buildBodyEntry, type DocsBodyIndex } from '../lib/body-index';
 import type { VaultDoc } from '@/entities/docs-vault';
+import type { OpenVaultRevisionState } from '@/features/vault-ontology';
 import type { VaultIndexStatus } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
+import { resetTauriApiMock } from '@/tests/helpers/tauri-invoke-calls';
+import type { TextSearchHits } from '../lib/use-vault-text-search';
+
+const tauriApiMock = vi.hoisted(() => ({ runtimeAvailable: false, invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: tauriApiMock.invoke,
+  isTauri: () => tauriApiMock.runtimeAvailable,
+}));
 
 const textSearch = vi.hoisted(() => ({
-  bodyIndex: undefined as DocsBodyIndex | undefined,
+  hits: undefined as TextSearchHits | undefined,
   status: null as VaultIndexStatus | null,
+  revisionState: { status: 'pending' } as OpenVaultRevisionState,
 }));
 
 vi.mock('../lib/use-vault-text-search', () => ({
-  useVaultTextSearch: () => ({ bodyIndex: textSearch.bodyIndex, status: textSearch.status }),
+  useVaultTextSearch: () => ({ hits: textSearch.hits, status: textSearch.status }),
 }));
+vi.mock('@/features/vault-ontology', () => ({
+  useOntologyInsight: () => ({ insight: null, error: null }),
+  useOpenVaultRevisionState: () => textSearch.revisionState,
+}));
+vi.mock('@/entities/vault-session', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useVaultSessionIdentityScope: () => 'folder',
+}));
+
+import { DocsVaultUnifiedPalette } from './DocsVaultUnifiedPalette';
+import { documentRowsThroughRust } from '@/tests/helpers/document-rows-through-rust';
 
 function indexStatus(state: VaultIndexStatus['state'], indexed = 0, total = 0): VaultIndexStatus {
   return { state, indexed, total, sizeBytes: 0, allBytes: 0, vaults: 0 };
@@ -46,20 +65,31 @@ function doc(slug: string, title: string): VaultDoc {
   };
 }
 
+const docs = [doc('alpha', 'Alpha Doc'), doc('beta', 'Beta Doc')];
+/** The files Rust reads for the index's hits, by path. */
+const FILES = {
+  'alpha.md': 'alpha appears in body too',
+  'beta.md': 'Intro paragraph.\n\nThe deterministic compile flow is described here in detail.',
+};
+
+beforeEach(async () => {
+  textSearch.revisionState = await documentRowsThroughRust(tauriApiMock, docs, FILES);
+});
+afterEach(() => resetTauriApiMock(tauriApiMock));
+
 function renderPalette({
   initialQuery = '',
-  bodyIndex,
+  hitPaths,
   status = null,
   onDocSelect = () => {},
 }: {
   initialQuery?: string;
-  bodyIndex?: DocsBodyIndex;
+  hitPaths?: string[];
   status?: VaultIndexStatus | null;
   onDocSelect?: (slug: string, query?: string) => void;
 } = {}) {
-  textSearch.bodyIndex = bodyIndex;
+  textSearch.hits = hitPaths ? { rootPath: '/vault', paths: hitPaths } : undefined;
   textSearch.status = status;
-  const docs = [doc('alpha', 'Alpha Doc'), doc('beta', 'Beta Doc')];
   return render(
     <DocsVaultUnifiedPalette
       onClose={() => {}}
@@ -76,20 +106,10 @@ function renderPalette({
 }
 
 describe('DocsVaultUnifiedPalette body search results', () => {
-  const bodyIndex: DocsBodyIndex = new Map([
-    [
-      'beta',
-      buildBodyEntry(
-        'Intro paragraph.\n\nThe deterministic compile flow is described here in detail.',
-        'beta@1',
-      ),
-    ],
-  ]);
-
-  it('shows body-only matches with a snippet', () => {
-    renderPalette({ initialQuery: 'deterministic', bodyIndex });
+  it('shows body-only matches with a snippet', async () => {
+    renderPalette({ initialQuery: 'deterministic', hitPaths: ['beta.md'] });
     // The result row itself (the title has no match).
-    expect(screen.getByText('Beta Doc')).toBeInTheDocument();
+    expect(await screen.findByText('Beta Doc')).toBeInTheDocument();
     // Snippet: the match is highlighted with <mark>.
     const marks = document.querySelectorAll('mark');
     const markTexts = Array.from(marks).map((m) => m.textContent);
@@ -100,17 +120,18 @@ describe('DocsVaultUnifiedPalette body search results', () => {
     ).toBeInTheDocument();
   });
 
-  it('passes the query to onDocSelect when a body hit is clicked', () => {
+  it('passes the query to onDocSelect when a body hit is clicked', async () => {
     const onDocSelect = vi.fn();
-    renderPalette({ initialQuery: 'deterministic', bodyIndex, onDocSelect });
-    screen.getByText('Beta Doc').closest('a')!.click();
+    renderPalette({ initialQuery: 'deterministic', hitPaths: ['beta.md'], onDocSelect });
+    (await screen.findByText('Beta Doc')).closest('a')!.click();
     expect(onDocSelect).toHaveBeenCalledWith('beta', 'deterministic');
   });
 
   // The Enter path must pass the query like the mouse path.
-  it('passes the query to onDocSelect when a body hit is chosen with Enter', () => {
+  it('passes the query to onDocSelect when a body hit is chosen with Enter', async () => {
     const onDocSelect = vi.fn();
-    renderPalette({ initialQuery: 'deterministic', bodyIndex, onDocSelect });
+    renderPalette({ initialQuery: 'deterministic', hitPaths: ['beta.md'], onDocSelect });
+    await screen.findByText('Beta Doc');
     const input = screen.getByRole('combobox');
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onDocSelect).toHaveBeenCalledWith('beta', 'deterministic');
@@ -159,11 +180,9 @@ describe('DocsVaultUnifiedPalette body search results', () => {
     expect(screen.queryByTestId('docs-palette-index-status')).not.toBeInTheDocument();
   });
 
-  it('does not repeat a snippet on title-match rows', () => {
-    const index: DocsBodyIndex = new Map([
-      ['alpha', buildBodyEntry('alpha appears in body too', 'alpha@1')],
-    ]);
-    renderPalette({ initialQuery: 'alpha', bodyIndex: index });
+  it('does not repeat a snippet on title-match rows', async () => {
+    renderPalette({ initialQuery: 'alpha', hitPaths: ['alpha.md'] });
+    await screen.findByText('Alpha');
     expect(screen.queryByText(/appears in body too/)).not.toBeInTheDocument();
   });
 });

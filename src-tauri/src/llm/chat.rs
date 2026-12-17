@@ -1,7 +1,6 @@
-// The logged send of a model round trip: the address and key header, the audit line before the
-// bytes, the send and the finalize. The API-key agent's turn composes its own bodies in Rust
-// (`agent_turn/`) and sends through the same lines; `llm_chat` is left for the Library's local
-// Compile turn, whose body the WebView still builds, and refuses every named vendor.
+// What a logged chat is made of: the address and key header, the audit line before the bytes, the
+// send and the finalize. Every body is composed in Rust. The agent panel's turn and Compile's
+// (`agent_turn/`) use the pieces; `source.rs` sends one briefing through `chat_with`.
 
 mod request;
 pub(crate) mod source;
@@ -12,16 +11,15 @@ use super::cloud_model::{
 };
 use super::http::{self, Call, Stop, send_text};
 use super::local_endpoint::{
-    LOCAL_DEFAULT_BASE_URL, LOCAL_PROVIDER, is_loopback_authority, is_loopback_url,
-    normalize_base_url,
+    LOCAL_PROVIDER, is_loopback_authority, is_loopback_url, normalize_base_url,
 };
 use super::requests;
-use super::verify::{AUTH_DENIED_STATUSES, Target, wrong_target};
+use super::verify::{AUTH_DENIED_STATUSES, Target};
 use super::{AUDIT_BLOCKED_PREFIX, host_of};
 use crate::coded_error::coded;
 use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope, AuditToolRef};
 use request::{ChatRequest, chat_request, model_placement, validate_model_id};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -50,27 +48,17 @@ pub struct LlmChatEcho {
     pub logged_at: String,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AuditScopeInput {
-    #[serde(default)]
+/// What one body carries, counted by the Rust that composed it. Not `Deserialize`: no page may
+/// declare one.
+#[derive(Debug)]
+pub(in crate::llm) struct AuditScopeInput {
     pub nodes: Vec<String>,
-    #[serde(default)]
     pub prompt_chars: usize,
-    #[serde(default)]
     pub vault_chars: usize,
-    #[serde(default)]
     pub tools: Vec<AuditToolRef>,
 }
 
-fn send_chat_cancellable(
-    request: &ChatRequest,
-    timeout: Duration,
-    cancellation: &mut tokio::sync::oneshot::Receiver<()>,
-) -> Result<ChatEcho, String> {
-    send_chat_with_policy(request, timeout, cancellation, false)
-}
-/// Construction sends source code, so it accepts only this computer and a bounded body; the
+/// A briefing sends source records, so it accepts only this computer and a bounded body; the
 /// proxy rule is `Route::for_url`'s, the same for every loopback request.
 fn construction_request_policy(request: &ChatRequest) -> Result<(), String> {
     let endpoint = normalize_base_url(&request.url)?;
@@ -82,15 +70,12 @@ fn construction_request_policy(request: &ChatRequest) -> Result<(), String> {
     }
     Ok(())
 }
-fn send_chat_with_policy(
+fn send_chat(
     request: &ChatRequest,
     timeout: Duration,
     cancellation: &mut tokio::sync::oneshot::Receiver<()>,
-    construction: bool,
 ) -> Result<ChatEcho, String> {
-    if construction {
-        construction_request_policy(request)?;
-    }
+    construction_request_policy(request)?;
     let call = Call::post(&request.url, request.body.as_bytes())
         .headers(&request.headers)
         .total(timeout);
@@ -157,44 +142,6 @@ pub(in crate::llm) fn verify_outcome(
         response_chars,
         duration_ms,
     }
-}
-
-/// The model check, recorded like every request Atlas makes to a model server: a `verify` line
-/// carrying only the model name is reserved before it is sent and finalized with its answer.
-fn show_audited<S>(
-    vault_dir: &Path,
-    url: &str,
-    body: &str,
-    send: S,
-) -> Result<(u16, String), String>
-where
-    S: FnOnce(&str, &str) -> Result<(u16, String), String>,
-{
-    let reservation = llm_audit::reserve(vault_dir, verify_draft(url, body))
-        .map_err(|error| format!("{AUDIT_BLOCKED_PREFIX}{error}"))?;
-    let started = Instant::now();
-    let answer = send(url, body);
-    let status = answer.as_ref().ok().map(|(status, _)| *status);
-    llm_audit::finalize(
-        reservation,
-        &verify_outcome(
-            status,
-            answer
-                .as_ref()
-                .ok()
-                .map_or(0, |(_, body)| body.chars().count()),
-            started.elapsed().as_millis() as u64,
-        ),
-    )?;
-    answer
-}
-
-fn show_over_http(url: &str, body: &str) -> Result<(u16, String), String> {
-    let headers = [("content-type".to_string(), "application/json".to_string())];
-    let call = Call::post(url, body.as_bytes())
-        .headers(&headers)
-        .total(SHOW_TIMEOUT);
-    send_text(&call, Stop::Never)
 }
 
 /// Where one agent round trip goes and what it carries besides its body. No `Debug`: a vendor's
@@ -330,107 +277,6 @@ where
         duration_ms,
         logged_at,
     })
-}
-
-/// `llm_chat` serves the local Compile turn only: a named vendor is refused before a vault, a
-/// ticket or a key is read, so the agent turn is the only chat that reads a provider key.
-fn compile_chat_base_url(provider: &str, base_url: Option<String>) -> Result<String, String> {
-    if provider != LOCAL_PROVIDER {
-        return Err(wrong_target(provider));
-    }
-    Ok(base_url.unwrap_or_else(|| LOCAL_DEFAULT_BASE_URL.to_string()))
-}
-
-/// Only within a turn where the user pressed [Send]; no vault path, no send. The local model only:
-/// the API-key agent's turn runs in `agent_turn`.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "each argument is a named field of the command the WebView sends"
-)]
-#[tauri::command(async)]
-pub async fn llm_chat(
-    window: tauri::WebviewWindow,
-    request_id: String,
-    provider: String,
-    vault_path: String,
-    model: String,
-    question: Option<String>,
-    body: String,
-    scope: AuditScopeInput,
-    base_url: Option<String>,
-) -> Result<LlmChatEcho, String> {
-    let base_url = compile_chat_base_url(&provider, base_url)?;
-    let mut owned = requests::registry().claim(window.label(), &request_id)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let vault_dir = crate::git::validate_vault_dir(&vault_path)?;
-        refuse_remote_local_model(&base_url, &model, |url, body| {
-            show_audited(&vault_dir, url, body, show_over_http)
-        })?;
-        chat_with(
-            LOCAL_PROVIDER,
-            &vault_dir,
-            &model,
-            question.as_deref(),
-            &Target::Address {
-                base_url: &base_url,
-            },
-            &body,
-            scope,
-            |request| send_chat_cancellable(request, LOCAL_CHAT_TIMEOUT, &mut owned.receiver),
-        )
-    })
-    .await
-    .map_err(|error| coded("request-failed", error))?
-}
-
-/// `show_audited` as the WebView's loop drove it for one recorded model check, with the test's
-/// own send, for the agent turn's proof that its lines equal the ones this wrote.
-#[cfg(test)]
-pub(in crate::llm) fn show_recorded<S>(
-    vault_dir: &Path,
-    url: &str,
-    body: &str,
-    send: S,
-) -> Result<(u16, String), String>
-where
-    S: FnOnce(&str, &str) -> Result<(u16, String), String>,
-{
-    show_audited(vault_dir, url, body, send)
-}
-
-/// `chat_with` as the WebView's loop drove it for one recorded send, for the agent turn's proof
-/// that its lines equal the ones this wrote (`agent_turn/tests.rs`).
-#[cfg(test)]
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the arguments of `chat_with`, which it drives"
-)]
-pub(in crate::llm) fn chat_with_recorded<S>(
-    provider: &str,
-    vault_dir: &Path,
-    model: &str,
-    question: Option<&str>,
-    target: &Target<'_>,
-    body: &str,
-    scope: AuditScopeInput,
-    send: S,
-) -> Result<LlmChatEcho, String>
-where
-    S: FnOnce(&str, &[(String, String)], &str) -> Result<(u16, String), String>,
-{
-    chat_with(
-        provider,
-        vault_dir,
-        model,
-        question,
-        target,
-        body,
-        scope,
-        |request| {
-            send(&request.url, &request.headers, &request.body)
-                .map(|(status, body)| ChatEcho { status, body })
-        },
-    )
 }
 
 #[cfg(test)]

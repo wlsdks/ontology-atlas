@@ -1,7 +1,7 @@
 [package]
 name = "site-data"
 version = "0.1.0"
-description = "The site-data program: answers a Flat layout request, measures title widths, reads a source's text and searches a folder's names outside the app, for the site build and the tests"
+description = "The site-data program: answers a Flat layout request, measures title widths, reads a source's text, searches a folder's names and makes the website sample's graph outside the app, for the site build and the tests"
 edition = "2021"
 license = "MIT"
 publish = false
@@ -28,6 +28,20 @@ confined-files = { path = "../confined-files" }
 map-analysis-record = { path = "../map-analysis-record" }
 # `serve` answers the open folder's name searches by the code the app's own commands call.
 name-match = { path = "../name-match" }
+# `serve` holds a faked runtime's open folder with the crate the app holds one with.
+open-folder = { path = "../open-folder" }
+# `serve` answers a project's connected code by the code the app's own commands call.
+project-source = { path = "../project-source" }
+# `serve` answers the Harness tab's scan by the code the app's own command calls.
+agent-file-scan = { path = "../agent-file-scan" }
+# A faked runtime's files, and the folder those answers read, are laid out in a private folder
+# and removed after it.
+# MIT or Apache-2.0, already in the lock; this program is never shipped.
+tempfile = "3"
+# `graph` reads the website's sample folder and makes its graph by the code the app reads folders with.
+vault-document = { path = "../vault-document" }
+map-model = { path = "../map-model" }
+thiserror = "2"
 # A `serve` request carries the file's bytes as base64. The app already links this version.
 base64 = "0.22"
 # Glyph advances and pair kerning from the font file `measure` is given, at the weight a title is

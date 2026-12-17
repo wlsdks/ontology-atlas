@@ -1,4 +1,9 @@
-import { candidateKey, type SourceCandidate } from "@/entities/docs-vault";
+import type { SourceCandidate } from "@/shared/lib/vault-folder/native-vault/source-discovery-protocol";
+
+/** Root plus path inside it: discovery reads nothing to hash, and no path holds a NUL. */
+export function candidateKey(candidate: SourceCandidate): string {
+  return `${candidate.rootPath}\u0000${candidate.relativePath}`;
+}
 
 /**
  * Refused candidates, remembered per browser only: a declined list in the vault would be a

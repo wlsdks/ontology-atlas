@@ -120,6 +120,23 @@ fn parse_state(text: &str) -> Option<Parsed> {
     Some(Parsed { bindings })
 }
 
+/// The file's text before it is judged, for a reader with its own rule of what it trusts.
+pub(crate) enum SourceStateText {
+    Missing,
+    /// Behind a link, too large, changed while it was read, or refused by the file system.
+    Unreadable,
+    Text(String),
+}
+
+pub(crate) fn read_source_state_text(vault: &Path) -> SourceStateText {
+    let sidecar = VaultSidecar::new(vault.to_path_buf());
+    match sidecar.read_text(SOURCE_STATE_FILENAME, SOURCE_STATE_MAX_BYTES) {
+        Ok(Some(stored)) => SourceStateText::Text(stored.text),
+        Ok(None) => SourceStateText::Missing,
+        Err(_) => SourceStateText::Unreadable,
+    }
+}
+
 struct Snapshot {
     read: BindingsRead,
     revision: Option<confined_files::Revision>,

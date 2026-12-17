@@ -65,7 +65,11 @@ export interface MapCheckFixture {
 type Stub = {
   __roundsStubFiles: Record<string, string>;
   __TAURI_INTERNALS__: { invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown> };
-  __mapCheck: { answer: unknown; failure: string | null; hold: boolean; inGit: boolean; refuseResult: boolean; holdResult: boolean; release: () => void };
+  __mapCheck: {
+    answer: unknown; failure: string | null; hold: boolean; inGit: boolean; refuseResult: boolean; holdResult: boolean; release: () => void;
+    /** Each Still true commit asked of Git, in order. */
+    commits: { message: string; documents: { path: string; before: string; after: string }[] }[];
+  };
 };
 
 export async function installMapCheckBridge(page: Page, { schedules = [], result, inGit = true, computerFree = true, docs = {} }: MapCheckFixture = {}) {
@@ -79,7 +83,7 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
     Object.assign(stub.__roundsStubFiles, files);
     if (window.localStorage.getItem(approvals.key) === null) window.localStorage.setItem(approvals.key, approvals.value);
     const waiting: (() => void)[] = [];
-    const state: Stub["__mapCheck"] = { answer: null, failure: null, hold: false, inGit, refuseResult: false, holdResult: false, release: () => waiting.splice(0).forEach((resolve) => resolve()) };
+    const state: Stub["__mapCheck"] = { answer: null, failure: null, hold: false, inGit, refuseResult: false, holdResult: false, release: () => waiting.splice(0).forEach((resolve) => resolve()), commits: [] };
     stub.__mapCheck = state;
     const held = () => new Promise<void>((resolve) => waiting.push(resolve));
     const dated = (path: string, document: boolean) => ({
@@ -93,6 +97,19 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
           return { repository: state.inGit, head: state.inGit ? commit : null, branch: "main", remoteDefault: "main", hold: null };
         case "git_recheck_recover":
           return null;
+        case "git_recheck_causes":
+          return (args.commits as string[]).filter((name) => name === commit).map((name) => ({ commit: name, subject: "feat(billing): charge a card in two steps", committedAt: "2026-12-10T09:00:00.000Z" }));
+        case "git_recheck_commit": {
+          const documents = args.documents as { path: string; before: string; after: string }[];
+          for (const document of documents) stub.__roundsStubFiles[document.path] = document.after;
+          state.commits.push({ message: String(args.message), documents });
+          return { outcome: "committed", commit: "e".repeat(40), written: documents.map((document) => document.path), changedMeanwhile: [], detail: null, hold: null, restored: [], left: [], copy: null, rewritten: [] };
+        }
+        case "git_recheck_undo": {
+          const pressed = state.commits.at(-1)?.documents ?? [];
+          for (const document of pressed) stub.__roundsStubFiles[document.path] = document.before;
+          return { outcome: "undone", commit: "f".repeat(40), undone: pressed.map((document) => document.path), skipped: [], detail: null };
+        }
         case "git_dates_since":
           if (!state.inGit) throw new Error("not a repository");
           return { history: "h1", reset: false, rows: args.history === "h1" ? [] : [...(args.vaultPaths as string[]).map((path) => dated(path, true)), ...(args.repoPaths as string[]).map((path) => dated(path, false))] };
@@ -128,8 +145,12 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
 }
 
 /** What the next `run_map_check` does: answer, refuse by name, or wait until it is stopped. */
-export async function nextCheck(page: Page, next: Partial<Omit<Stub["__mapCheck"], "release">>) {
+export async function nextCheck(page: Page, next: Partial<Omit<Stub["__mapCheck"], "release" | "commits">>) {
   await page.evaluate((change) => Object.assign((window as unknown as Stub).__mapCheck, { failure: null, hold: false, refuseResult: false, holdResult: false }, change), next);
+}
+
+export async function recheckCommits(page: Page): Promise<Stub["__mapCheck"]["commits"]> {
+  return page.evaluate(() => (window as unknown as Stub).__mapCheck.commits);
 }
 
 export async function releaseHeld(page: Page) {

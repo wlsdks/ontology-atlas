@@ -11,15 +11,19 @@
 //! the new page's numbering at its own number, and the new page's lower numbers are refused as
 //! `cancelled` until they pass it. A per-page epoch on the wire would close it.
 
+mod changes;
 pub(crate) mod layout;
 pub(crate) mod pool;
 pub(crate) mod protocol;
 mod requests;
 pub(crate) mod search;
+pub(crate) mod session;
 pub(crate) mod snapshot;
 
 #[cfg(test)]
 mod bindings_tests;
+#[cfg(test)]
+mod session_tests;
 #[cfg(test)]
 mod tests;
 
@@ -184,11 +188,12 @@ impl OpenVaults {
         Ok((Arc::clone(&open.names), cancellation))
     }
 
-    /// Makes `number` the window's newest layout request, which outdates every older one of the
-    /// window; a number at or below one already seen is refused as `cancelled`.
+    /// Makes `number` the window's newest layout request of `kind`, a view's, which outdates every
+    /// older one; a number at or below one already seen is refused as `cancelled`.
     pub(crate) fn begin_layout(
         &self,
         window: &str,
+        kind: RequestKind,
         number: u32,
     ) -> Result<Cancellation, OpenVaultError> {
         let registry = Arc::clone(
@@ -198,7 +203,7 @@ impl OpenVaults {
                 .entry(window.to_string())
                 .or_default(),
         );
-        registry.begin(RequestKind::Layout, number)
+        registry.begin(kind, number)
     }
 
     /// Ends the window's open and forgets its layout number: a reload or a closed

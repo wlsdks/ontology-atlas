@@ -36,6 +36,17 @@ const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("command.rs", "crate::vault_agent_tools"),
     ("command.rs", "crate::vault_agent_tools::Conversations"),
     ("command.rs", "crate::vault_agent_tools::Program"),
+    ("compile/command.rs", "crate::coded_error::coded"),
+    ("compile/command.rs", "crate::git::validate_vault_dir"),
+    ("compile/command.rs", "crate::llm::requests"),
+    (
+        "compile/folder.rs",
+        "crate::vault::grants::is_vault_granted",
+    ),
+    (
+        "compile/folder.rs",
+        "crate::vault::read::whole_milliseconds_since_epoch",
+    ),
     ("notice.rs", "crate::llm::AUDIT_BLOCKED_PREFIX"),
     ("notice.rs", "crate::llm::cloud_model::CLOUD_MODEL_REFUSED"),
     (

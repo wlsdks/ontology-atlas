@@ -1,21 +1,22 @@
-//! The Flat map's layout: the WebView sends the model it is about to draw as the bytes
-//! `map_layout::wire` reads, and the reply is the bytes it writes. The request carries its own
-//! input, so a layout needs no open folder; it is numbered per window, and a newer number outdates
-//! every older job of the window (`OpenVaults::begin_layout`).
+//! The map's layouts: the WebView sends what it is about to draw as the bytes `map_layout::wire`
+//! reads, the first naming the view (Flat or hex board), and the reply is the bytes it
+//! writes. The request carries its own input, so a layout needs no open folder; it is numbered per
+//! window and view, and a newer number outdates every older job of both (`OpenVaults::begin_layout`).
 //!
-//! The job runs on the layout pool and lays clusters out on as many scoped threads as the pool
-//! has, so a layout holds one pool thread plus that many workers. It stops at the next check once
-//! it is outdated or [`LAYOUT_DEADLINE`] after the request arrived, and answers `cancelled`; only a
-//! layout that panics or gives a number that is not finite is answered with the seeded placement.
+//! The job runs on the layout pool; the Flat map lays its clusters out on as many scoped threads as
+//! the pool has, so it holds one pool thread plus that many workers, and the other two views one.
+//! It stops at the next check once it is outdated or [`LAYOUT_DEADLINE`] after the request arrived,
+//! and answers `cancelled`. Only a Flat layout that panics or gives a number that is not finite is
+//! answered with the seeded placement; another view answers `layout-failed`.
 
 use std::time::{Duration, Instant};
 
-use map_layout::wire::{WIRE_VERSION, WireError, answer};
+use map_layout::wire::{View, WireError, answer};
 use tauri::ipc::{InvokeBody, Request, Response};
 
 use super::OpenVaults;
 use super::pool::{Pool, run_on};
-use super::protocol::OpenVaultError;
+use super::protocol::{OpenVaultError, RequestKind};
 use super::requests::Cancellation;
 
 /// One cap for the app and the site's layout program; the worst body and its peak are measured
@@ -26,26 +27,32 @@ pub(crate) use map_layout::wire::LAYOUT_REQUEST_BYTES_MAX;
 /// the same 10 s and keeps the picture it has, so a longer job would only hold the pool.
 pub(crate) const LAYOUT_DEADLINE: Duration = Duration::from_secs(10);
 
-/// Bytes 0 to 4 of a request: the wire version and the request number.
+/// Bytes 0 to 4 of a request: the view and the request number.
 const REQUEST_HEAD: usize = 5;
 
-/// The byte of a reply that holds its outcome (`map_layout::wire`: version, number, outcome).
+/// The byte of a reply that holds its outcome (`map_layout::wire`: view, number, outcome).
 const REPLY_OUTCOME_AT: usize = 5;
 const OUTCOME_SEEDED: u8 = 1;
 
-/// The request number a body claims, read before any decoding: a body over
-/// [`LAYOUT_REQUEST_BYTES_MAX`], of another wire version or too short to carry a number is refused
-/// as `layout-malformed`. O(1).
-pub(crate) fn request_number(body: &[u8]) -> Result<u32, OpenVaultError> {
+const fn kind_of(view: View) -> RequestKind {
+    match view {
+        View::Flat => RequestKind::Layout,
+        View::Hex => RequestKind::HexLayout,
+    }
+}
+
+/// The view and the request number a body claims, read before any decoding: a body over
+/// [`LAYOUT_REQUEST_BYTES_MAX`], of a view this app does not know or too short to carry a number is
+/// refused as `layout-malformed`. O(1).
+pub(crate) fn request_head(body: &[u8]) -> Result<(RequestKind, u32), OpenVaultError> {
     if body.len() > LAYOUT_REQUEST_BYTES_MAX {
         return Err(OpenVaultError::LayoutMalformed);
     }
-    match body.get(..REQUEST_HEAD) {
-        Some(&[version, a, b, c, d]) if version == WIRE_VERSION => {
-            Ok(u32::from_le_bytes([a, b, c, d]))
-        }
-        _ => Err(OpenVaultError::LayoutMalformed),
-    }
+    let Some(&[view, a, b, c, d]) = body.get(..REQUEST_HEAD) else {
+        return Err(OpenVaultError::LayoutMalformed);
+    };
+    let view = View::of(view).ok_or(OpenVaultError::LayoutMalformed)?;
+    Ok((kind_of(view), u32::from_le_bytes([a, b, c, d])))
 }
 
 /// The question a layout asks between units of work: outdated, or past its deadline. Two atomic
@@ -91,15 +98,15 @@ where
 }
 
 /// The command without Tauri: numbers the request for `window`, then lays it out until a newer
-/// request of the window, a reload, or [`LAYOUT_DEADLINE`] after `arrived`.
+/// request of the window for the same view, a reload, or [`LAYOUT_DEADLINE`] after `arrived`.
 pub(crate) async fn answer_layout(
     state: &OpenVaults,
     window: &str,
     body: &[u8],
     arrived: Instant,
 ) -> Result<Vec<u8>, OpenVaultError> {
-    let number = request_number(body)?;
-    let cancellation = state.begin_layout(window, number)?;
+    let (kind, number) = request_head(body)?;
+    let cancellation = state.begin_layout(window, kind, number)?;
     lay_out(
         body.to_vec(),
         stop_when(cancellation, arrived + LAYOUT_DEADLINE),
@@ -107,9 +114,9 @@ pub(crate) async fn answer_layout(
     .await
 }
 
-/// Lays out the Flat map the request body describes and answers with the reply bytes. Fails with a
-/// code: `layout-malformed`, `cancelled` (a newer request of this window, a reload, or the
-/// deadline) or `layout-failed`.
+/// Lays out the map the request body describes and answers with the reply bytes. Fails with a code:
+/// `layout-malformed`, `cancelled` (a newer request of this window for the same view, a reload, or
+/// the deadline) or `layout-failed`.
 #[tauri::command]
 pub(crate) async fn open_vault_layout<R: tauri::Runtime>(
     webview: tauri::Webview<R>,

@@ -3,7 +3,7 @@ import type { SourceTextAnswer, SourceTextRequest } from "../../scripts/design/l
 import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
 
 /**
- * Answers the source-text commands and the source search of a faked runtime that has none of its own, from the bytes its
+ * Answers the source-text commands, the source search and the share on the map of a faked runtime that has none of its own, from the bytes its
  * own `read_vault_binary_file` gives, so the fake keeps one copy of its files and its one record of
  * what was read. Call it after the script that installs the runtime.
  */
@@ -13,7 +13,7 @@ export async function answerSourceText(page: Page): Promise<void> {
     type Invoke = (command: string, args?: Record<string, unknown>, options?: unknown) => Promise<unknown>;
     const host = window as unknown as FakeSourceSearchWindow & {
       __TAURI_INTERNALS__: { invoke: Invoke };
-      __readSourceText(request: SourceTextRequest): Promise<SourceTextAnswer>;
+      __readSourceText(request: SourceTextRequest | { command: string; lines: unknown }): Promise<SourceTextAnswer>;
     };
     const runtime = host.__TAURI_INTERNALS__;
     const invoke = runtime.invoke.bind(runtime);
@@ -26,6 +26,11 @@ export async function answerSourceText(page: Page): Promise<void> {
       if (command === "close_source_search") return host.__fakeSourceSearch.close(args);
       if (command === "search_source_units") {
         return host.__fakeSourceSearch.search(args, (path) => fileAt(String(args.rootPath), path));
+      }
+      if (command === "widest_mapped_share") {
+        const answered = await host.__readSourceText({ command, lines: args.lines });
+        if ("ok" in answered) return answered.ok;
+        throw answered.error;
       }
       if (!["read_source_units", "read_source_passage", "read_source_outline"].includes(command)) return invoke(command, args, options);
       const { rootPath, relativePath, anchor } = args as { rootPath: string; relativePath: string; anchor?: string };

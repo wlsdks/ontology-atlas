@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MapArrangement } from "@/shared/lib/preferences/map-view-preferences";
 import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { DOME_ASSEMBLE_TOTAL_MS } from "../../model/dome-view/frame";
@@ -40,7 +39,8 @@ function mapEdge(source: string, target: string, kind: "contains" | "depends"): 
   return { source, target, relationType: kind === "contains" ? "contains" : "depends_on", relationQuality: null, evidenceCount: 0, kind, declaredBySlug: null };
 }
 
-function neuralWorld(): TopologyWorld {
+/** `extra` adds that many elements, so two worlds differ in what the cloud is built from. */
+function neuralWorld(extra = 0): TopologyWorld {
   const nodes = [mapNode("p", "project")];
   const edges: OntologyMapEdge[] = [];
   for (let d = 0; d < 4; d += 1) {
@@ -51,7 +51,7 @@ function neuralWorld(): TopologyWorld {
     nodes.push(mapNode(`c${c}`, "capability"));
     edges.push(mapEdge(`d${c % 4}`, `c${c}`, "contains"));
   }
-  for (let e = 0; e < 120; e += 1) {
+  for (let e = 0; e < 120 + extra; e += 1) {
     nodes.push(mapNode(`e${e}`, "element"));
     edges.push(mapEdge(`c${(e * 7) % 24}`, `e${e}`, "contains"));
     if (e % 6 === 0) edges.push(mapEdge(`e${e}`, `c${(e * 5 + 3) % 24}`, "depends"));
@@ -59,7 +59,7 @@ function neuralWorld(): TopologyWorld {
   return buildTopologyWorld(nodes, edges, tokens);
 }
 
-function stageSources(arrangement: MapArrangement, reducedMotion = false) {
+function stageSources(reducedMotion = false) {
   const camera: CameraAxes = {
     x: { value: 0, velocity: 0 },
     y: { value: 0, velocity: 0 },
@@ -71,7 +71,6 @@ function stageSources(arrangement: MapArrangement, reducedMotion = false) {
     domeRuntimeRef: { current: null as DomeRuntime | null },
     domeWorldSourceRef: { current: null as unknown },
     domeModelBuildRef: { current: null } as DomeFrameStageSources["domeModelBuildRef"],
-    mapArrangementRef: { current: arrangement },
     domeFitPendingRef: { current: false as boolean },
     domeFitDurationRef: { current: undefined as number | undefined },
     flatFitPendingRef: { current: false as boolean },
@@ -98,7 +97,7 @@ function stageSources(arrangement: MapArrangement, reducedMotion = false) {
 function pureCloud(world: TopologyWorld) {
   return buildDomeModel(
     world.nodes.map((n) => ({ id: n.id, kind: n.kind, x: n.x, y: n.y, parentId: n.parentId })),
-    { arrangement: "coupling", edges: world.edges },
+    world.edges,
   );
 }
 
@@ -117,7 +116,7 @@ describe("dome frame stage: a Neural layout that is still relaxing", () => {
 
   it("returns to the flat overview using the live panel insets, once, during teardown", () => {
     const world = neuralWorld();
-    const sources = stageSources("strata", true);
+    const sources = stageSources(true);
     const fitTokens = { ...tokens, cameraScaleMax: 2.6, cameraScaleMin: 0.01,
       cameraSmallGraphScaleMax: 1.3, overviewEntryRatio: 0.95,
       safeInsetLeft: 78, safeInsetRight: 120, safeInsetTop: 148, safeInsetBottom: 96 };
@@ -125,6 +124,7 @@ describe("dome frame stage: a Neural layout that is still relaxing", () => {
     sources.cameraTokens = vi.fn(() => measured);
     const run = createDomeFrameStage(sources);
     run(nextFrameMs(), 1 / 60, fitTokens, world, 1400, 860);
+    while (sources.domeModelBuildRef.current !== null) run(nextFrameMs(), 1 / 60, fitTokens, world, 1400, 860);
     sources.view3dRef.current = false;
     sources.flatFitPendingRef.current = true;
     sources.beginCameraTween.mockClear();
@@ -140,7 +140,7 @@ describe("dome frame stage: a Neural layout that is still relaxing", () => {
 
   it("draws its concepts on the first frame and settles on the layout the pure build computes", () => {
     const world = neuralWorld();
-    const sources = stageSources("coupling");
+    const sources = stageSources();
     const run = createDomeFrameStage(sources);
     expect(run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860)).toBe(true);
     const dome = sources.domeRuntimeRef.current;
@@ -158,7 +158,7 @@ describe("dome frame stage: a Neural layout that is still relaxing", () => {
 
   it("settles the cloud into its rest pose and never turns it by itself", () => {
     const world = neuralWorld();
-    const sources = stageSources("coupling");
+    const sources = stageSources();
     const run = createDomeFrameStage(sources);
     run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
     const dome = sources.domeRuntimeRef.current!;
@@ -175,7 +175,7 @@ describe("dome frame stage: a Neural layout that is still relaxing", () => {
 
   it("keeps the flat map under reduced motion until the layout is final, then shows it assembled", () => {
     const world = neuralWorld();
-    const sources = stageSources("coupling", true);
+    const sources = stageSources(true);
     const run = createDomeFrameStage(sources);
     let heldFrames = 0;
     while (sources.domeRuntimeRef.current === null && heldFrames < 1000) {
@@ -188,25 +188,21 @@ describe("dome frame stage: a Neural layout that is still relaxing", () => {
     for (const [id, coord] of pureCloud(world).coords) expect(sources.domeRuntimeRef.current!.model.coords.get(id)).toEqual(coord);
   });
 
-  it("morphs from the arrangement on screen toward the relaxing cloud on the switching frame", () => {
-    const world = neuralWorld();
-    const sources = stageSources("strata");
+  it("morphs from the cloud on screen toward the new one when the concepts change mid-settle", () => {
+    const sources = stageSources();
     const run = createDomeFrameStage(sources);
-    run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
-    const strata = sources.domeRuntimeRef.current!.model;
-    expect(strata.arrangement).toBe("strata");
-    sources.mapArrangementRef.current = "coupling";
-    sources.domeWorldSourceRef.current = null;
-    expect(run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860)).toBe(true);
+    run(nextFrameMs(), 1 / 60, tokens, neuralWorld(), 1400, 860);
+    const shown = sources.domeRuntimeRef.current!.model;
+    expect(run(nextFrameMs(), 1 / 60, tokens, neuralWorld(1), 1400, 860)).toBe(true);
     const dome = sources.domeRuntimeRef.current!;
-    expect(dome.model.arrangement).toBe("coupling");
-    expect(dome.morph?.fromCoords).toBe(strata.coords);
+    expect(dome.model).not.toBe(shown);
+    expect(dome.morph?.fromCoords).toBe(shown.coords);
     expect(sources.domeModelBuildRef.current?.build.model).toBe(dome.model);
   });
 
   it("holds a fly-to while the layout settles and flies once it is final", () => {
     const world = neuralWorld();
-    const sources = stageSources("coupling");
+    const sources = stageSources();
     const run = createDomeFrameStage(sources);
     run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
     const dome = sources.domeRuntimeRef.current!;
@@ -223,7 +219,7 @@ describe("dome frame stage: a Neural layout that is still relaxing", () => {
 
   it("pauses the layout while 3D is off and resumes the same settle on return", () => {
     const world = neuralWorld();
-    const sources = stageSources("coupling");
+    const sources = stageSources();
     const run = createDomeFrameStage(sources);
     run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
     run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
@@ -246,7 +242,7 @@ describe("dome frame stage: a Neural layout that is still relaxing", () => {
   });
 
   it("keeps its layout through a world rebuilt from the same concepts and relations", () => {
-    const sources = stageSources("coupling");
+    const sources = stageSources();
     const run = createDomeFrameStage(sources);
     run(nextFrameMs(), 1 / 60, tokens, neuralWorld(), 1400, 860);
     const build = sources.domeModelBuildRef.current!.build;
@@ -270,7 +266,7 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
   function settledNeural(panelRightPx = 0) {
     frame = 0;
     const world = neuralWorld();
-    const sources = stageSources("coupling");
+    const sources = stageSources();
     const fit = vi.fn(() => ({ ...REST }));
     sources.domeFitTarget = fit;
     sources.cameraTokens = (value: OntologyMapTokens) => ({ ...value, safeInsetLeft: 0, safeInsetRight: panelRightPx });

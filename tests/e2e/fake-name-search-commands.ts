@@ -4,20 +4,22 @@ import { serveNameSearch, type NameSearchAnswer, type NameSearchQuestion } from 
 import { SEARCH_LIMIT_MAX, SNAPSHOT_BYTES_MAX, SNAPSHOT_CHANGE_VERSION, type OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
 /**
- * The open folder's name commands for a faked app runtime: `open_vault_snapshot` and the four of
+ * The open folder's name commands for a faked app runtime: `open_vault_snapshot` and the six of
  * `NAME_SEARCH_COMMANDS`, answered by the app's own Rust code through `site-data serve`
  * (`scripts/design/look/search-program.mjs`). What the app keeps per window is kept here per
  * document, as `src-tauri/src/open_vault/{mod,requests,search}.rs` keeps it: the open and its
  * revision, the newest number of each request kind, and the size limits. A reload forgets them.
  *
  * Another command that asks the same snapshot needs three lines: its name here, its request kind in
- * `kindOf`, and its arm in `src-tauri/crates/site-data/src/serve.rs`.
+ * `kindOf`, and its arm in `src-tauri/crates/site-data/src/serve/mod.rs`.
  */
 export const NAME_SEARCH_COMMANDS = [
   "open_vault_search",
   "open_vault_name_filter",
   "open_vault_rank_projects",
   "open_vault_similar_title",
+  "open_vault_rank_documents",
+  "open_vault_question_desk",
 ] as const;
 
 /** The app's limits and the first byte of a change; `queryBytes` is `src-tauri/src/open_vault/search.rs`'s, which no TypeScript reads. */
@@ -54,6 +56,50 @@ export async function serveFakeNameSearch(page: Page): Promise<void> {
   await page.addInitScript(installFakeNameSearch, { searches: [...NAME_SEARCH_COMMANDS], limits: LIMITS });
 }
 
+/**
+ * Answers the name commands of a faked runtime that has none of its own, reading the files a
+ * question of the desk carries through the runtime's own `list_vault_directory` and
+ * `read_vault_binary_file`, so the fake keeps one copy of its files. Call it after the script that
+ * installs the runtime.
+ */
+export async function answerNameSearchCommands(page: Page): Promise<void> {
+  await serveFakeNameSearch(page);
+  await page.addInitScript(() => {
+    type Invoke = (command: string, args?: unknown, options?: unknown) => Promise<unknown>;
+    const host = window as unknown as FakeNameSearchWindow & { __TAURI_INTERNALS__?: { invoke: Invoke } };
+    const runtime = host.__TAURI_INTERNALS__;
+    // A document the fake left without a runtime has no command to answer.
+    if (!runtime) return;
+    const invoke = runtime.invoke.bind(runtime);
+    const filesUnder = async (rootPath: string, folder: string): Promise<string[]> => {
+      const entries = (await invoke("list_vault_directory", { rootPath, relativePath: folder })) as { name: string; kind: string }[];
+      const nested = await Promise.all(entries.map((entry) => {
+        const at = folder ? `${folder}/${entry.name}` : entry.name;
+        return entry.kind === "directory" ? filesUnder(rootPath, at) : Promise.resolve([at]);
+      }));
+      return nested.flat();
+    };
+    /** Every file of the folder, as the app would find it on disk: its time and its bytes in base64. */
+    const deskFiles = async (rootPath: string) => {
+      const files: Record<string, { mtimeMs: number; bytes: string }> = {};
+      for (const path of await filesUnder(rootPath, "")) {
+        const stamped = (await invoke("read_vault_binary_file", { rootPath, relativePath: path })) as ArrayBuffer;
+        const bytes = new Uint8Array(stamped, 8);
+        let text = "";
+        for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+        files[path] = { mtimeMs: Number(new DataView(stamped).getBigUint64(0, true)), bytes: btoa(text) };
+      }
+      return files;
+    };
+    runtime.invoke = async (command, args, options) => {
+      if (!host.__fakeNameSearch.answers(command)) return invoke(command, args, options);
+      if (command !== "open_vault_question_desk") return host.__fakeNameSearch.invoke(command, args);
+      const asked = args as { request: { rootPath: string } };
+      return host.__fakeNameSearch.invoke(command, { ...asked, files: await deskFiles(asked.request.rootPath) });
+    };
+  });
+}
+
 /** Runs in the page, so it uses nothing from this module. A command fails with a string, as the bridge delivers it. */
 function installFakeNameSearch({ searches, limits }: { searches: string[]; limits: typeof LIMITS }): void {
   interface Stamped {
@@ -62,6 +108,8 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
     title?: string;
     list?: string;
     limit?: number;
+    bodies?: unknown;
+    question?: string;
   }
   const SNAPSHOT = "open_vault_snapshot";
   const host = window as unknown as FakeNameSearchWindow & {
@@ -80,8 +128,12 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
     return btoa(text);
   };
   const tooLong = (text: string) => new TextEncoder().encode(text).length > limits.queryBytes;
-  /** `NameFilterList::request_kind`: the two tree filters are numbered apart. */
-  const kindOf = (command: string, request: Stamped) => (command === "open_vault_name_filter" ? `${command}:${request.list}` : command);
+  /** `NameFilterList::request_kind`, `RankDocumentsRequest::request_kind` and the desk's: each pair is numbered apart. */
+  const kindOf = (command: string, request: Stamped) => {
+    if (command === "open_vault_name_filter") return `${command}:${request.list}`;
+    if (command === "open_vault_question_desk") return request.question === undefined ? `${command}:read` : command;
+    return command === "open_vault_rank_documents" && request.bodies ? `${command}:bodies` : command;
+  };
 
   const acceptSnapshot = async (args: unknown, wait: (ask: () => Promise<NameSearchAnswer>) => Promise<NameSearchAnswer>) => {
     const body = bytesOf(args);
@@ -113,13 +165,14 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
 
   /** What to ask and which number to hold it to, or the code the app refuses it with unasked. */
   const begin = (command: string, args: unknown) => {
-    const { request } = args as { request: Stamped };
-    if (command !== "open_vault_search" && tooLong(request.query ?? request.title ?? "")) return "search-malformed";
+    const { request, files } = args as { request: Stamped; files?: Record<string, { mtimeMs: number; bytes: string }> };
+    if (command !== "open_vault_search" && tooLong(request.query ?? request.title ?? request.question ?? "")) return "search-malformed";
     const { openId, revision, request: number } = request.stamp;
     if (open?.openId !== openId) return "stale-open";
     if (open.revision !== revision) return "stale-revision";
     const asked = request.limit !== undefined ? { ...request, limit: Math.min(request.limit, limits.rows) } : request;
-    return { question: { command, snapshot: open.snapshot, request: asked }, numbers: open.newest, kind: kindOf(command, request), number };
+    const carried = files === undefined ? {} : { files };
+    return { question: { command, snapshot: open.snapshot, request: asked, ...carried }, numbers: open.newest, kind: kindOf(command, request), number };
   };
 
   host.__fakeNameSearch = {

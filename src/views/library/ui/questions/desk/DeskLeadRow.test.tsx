@@ -15,9 +15,9 @@ describe('Question desk lead row', () => {
     const after = 'stock moves, '.repeat(120_000);
     const text = `${before}the refund is queued for approval, ${after}`;
     expect(text.length).toBeGreaterThan(3_000_000);
-    const lead: DeskLead = { kind: 'source', key: 'source:sources/ledger.md#l1', hit: { path: 'sources/ledger.md', anchor: 'l1', text, score: 1 }, reason: 'words' };
+    const lead: DeskLead = { kind: 'source', key: 'source:sources/ledger.md#l1', hit: { path: 'sources/ledger.md', anchor: 'l1', text, score: 1 }, reason: 'words', pieces: ['refund', 'approval', 'stock'] };
     render(<IntlProvider locale="en" messages={en}>
-      <ul><DeskLeadRow lead={lead} terms={['refund', 'approval', 'stock']} reason={null} citationState={() => 'observed'} jev={null} jevResult={null}
+      <ul><DeskLeadRow lead={lead} reason={null} citationState={() => 'observed'} jev={null} jevResult={null}
         rise={false} riseDelay={0} onOpenWiki={vi.fn()} onOpenSource={vi.fn()} /></ul>
     </IntlProvider>);
     const open = screen.getByRole('button', { name: /the refund is queued/u });

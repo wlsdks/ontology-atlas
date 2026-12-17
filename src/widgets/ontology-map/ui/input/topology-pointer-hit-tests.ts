@@ -94,7 +94,7 @@ export function createPointerHitTests(ctx: PointerContext) {
   const domeRadiusScale = (world: TopologyWorld, node: { id: string; kind: "project" | "domain" | "capability" | "element" }, frame: ReadonlyMap<string, DomeNodeFrame>, scale: number): number => {
     const s = frame.get(node.id)?.s ?? 1;
     const dome = domeRuntimeRef?.current ?? null;
-    if (dome === null || dome.model.arrangement !== "coupling") return s;
+    if (dome === null) return s;
     return neuralRadiusScale(world, node, s, scale, dome.restFit?.target.tscale ?? dome.fitScale);
   };
 
@@ -338,7 +338,7 @@ export function createPointerHitTests(ctx: PointerContext) {
     const cam = cameraRef.current;
     const ZERO = { dx: 0, dy: 0, s: 1 };
     const dome = domeRuntimeRef?.current ?? null;
-    const neural = domeFrame !== null && dome !== null && dome.model.arrangement === "coupling";
+    const neural = domeFrame !== null && dome !== null;
     const tracts = neural ? neuralTractsFor(world, domeFrame, dome.frameEpoch) : null;
     for (const edge of world.edges) {
       if (!hittable.has(edge.sourceId) || !hittable.has(edge.targetId))
@@ -347,7 +347,7 @@ export function createPointerHitTests(ctx: PointerContext) {
         continue;
       const offA = domeFrame?.get(edge.sourceId) ?? ZERO;
       const offB = domeFrame?.get(edge.targetId) ?? ZERO;
-      const control = projectDomeEdgeControl(edge, domeFrame, domeRuntimeRef?.current?.model.arrangement ?? "ownership", scale, reducedMotionRef.current ? undefined : neuralRampRef?.current, tracts);
+      const control = projectDomeEdgeControl(edge, domeFrame, scale, reducedMotionRef.current ? undefined : neuralRampRef?.current, tracts);
       candidates.push({
         edge,
         ...clipBranchRelation(dial, edge.sourceId, edge.targetId, {

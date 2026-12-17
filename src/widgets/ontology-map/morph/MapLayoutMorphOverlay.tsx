@@ -10,7 +10,7 @@ import {
   type MapLayoutSnapshot,
 } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { cubicBezierAt } from "@/shared/motion/ease";
-import { EXIT_TRANSITION, MOTION, OVERLAY_SPRING_REDUCED } from "@/shared/motion/tokens";
+import { EXIT_TRANSITION, OVERLAY_SPRING_REDUCED } from "@/shared/motion/tokens";
 import { massForDegree } from "@/shared/lib/map-canvas/node-spring/mass-spring";
 import { readOntologyMapTokens } from "../tokens/read-map-tokens";
 import { createGlideFrame, glideVelocity, type GlideFrame } from "./glide";
@@ -23,20 +23,21 @@ export interface MapLayoutTarget {
 }
 
 export interface MapLayoutMorphJob {
-  mode: "ghost" | "fade";
+  /** `cut`: no motion; the outgoing frame stands until the incoming view draws, then goes at once. */
+  mode: "ghost" | "fade" | "cut";
   reducedMotion: boolean;
   parentOf: () => ReadonlyMap<string, string>;
   anchorId: string | null;
   degreeOf: () => ReadonlyMap<string, number>;
-  /** A target that waits for a layout holds the outgoing frame until it arrives; `signal` stops the wait. */
-  target: ((host: HTMLCanvasElement, signal: AbortSignal) => MapLayoutTarget | Promise<MapLayoutTarget | null> | null) | null;
+  /** The outgoing frame holds until the layout it waits for arrives; `signal` stops the wait. */
+  target: ((host: HTMLCanvasElement, signal: AbortSignal) => Promise<MapLayoutTarget> | null) | null;
   source: (() => HTMLCanvasElement | null) | null;
 }
 
 type Phase = "wait" | "travel" | "hold" | "fade" | "done";
 
 interface MorphRecord {
-  mode: "ghost" | "fade";
+  mode: "ghost" | "fade" | "cut";
   count: number;
   plannedMs: number;
   travelStartMs: number;
@@ -60,20 +61,20 @@ interface MorphRun {
   lifted: boolean;
   steppedAtMs: number;
   fadeStartMs: number;
-  holdFrames: number;
+  holdFromMs: number | null;
   /** The outgoing marks while the target is awaited: drawn over a carried backdrop and carried on. */
   waitMarks: readonly MapLayoutMark[] | null;
   waiting: AbortController | null;
   record: MorphRecord;
 }
 
-type Carried = { snapshot: MapLayoutSnapshot; velocity: ReadonlyMap<string, { vx: number; vy: number }>; atMs: number };
+type Carried = { snapshot: MapLayoutSnapshot; velocity: ReadonlyMap<string, { vx: number; vy: number }> };
 
-const TARGET_BUDGET_MS = MOTION.fast.duration * 1000;
 const GHOST_LIFT = 0.2;
 const CROSSFADE_FROM = 0;
 const GHOST_HANDOFF_FROM = 0.8;
-const HOLD_FRAME_LIMIT = 600;
+/** Past the 10 s a layout may take, after which its view says it failed; a view with no concept draws none. */
+const HOLD_LIMIT_MS = 12_000;
 const RECORD_LIMIT = 8;
 const HEX_UNIT = Array.from({ length: 6 }, (_, k) => [Math.cos((k * Math.PI) / 3), Math.sin((k * Math.PI) / 3)] as const);
 
@@ -210,7 +211,7 @@ function bitmapAt(canvas: HTMLCanvasElement, paint: (ctx: CanvasRenderingContext
   return bitmap;
 }
 
-function startTravel(run: MorphRun, canvas: HTMLCanvasElement, job: MapLayoutMorphJob, snapshot: MapLayoutSnapshot, carry: Carried | null, target: MapLayoutTarget, bitmap: HTMLCanvasElement | null, clockFrom: number | null): void {
+function startTravel(run: MorphRun, canvas: HTMLCanvasElement, job: MapLayoutMorphJob, snapshot: MapLayoutSnapshot, carry: Carried | null, target: MapLayoutTarget, bitmap: HTMLCanvasElement | null): void {
   run.mode = "ghost";
   run.phase = "travel";
   const degrees = job.degreeOf();
@@ -222,9 +223,8 @@ function startTravel(run: MorphRun, canvas: HTMLCanvasElement, job: MapLayoutMor
   });
   run.target = bitmap;
   run.progress = 0;
-  run.startMs = clockFrom;
+  run.startMs = null;
   run.lifted = carry !== null;
-  if (clockFrom !== null) run.record.travelStartMs = clockFrom;
   run.record.mode = "ghost";
   run.record.count = run.plan.ids.length;
   run.record.plannedMs = run.plan.durationMs;
@@ -247,7 +247,7 @@ function beginRun(canvas: HTMLCanvasElement, job: MapLayoutMorphJob, now: number
     lifted: false,
     fadeStartMs: now,
     steppedAtMs: now,
-    holdFrames: 0,
+    holdFromMs: null,
     waitMarks: null,
     waiting: null,
     record,
@@ -256,7 +256,7 @@ function beginRun(canvas: HTMLCanvasElement, job: MapLayoutMorphJob, now: number
   if (job.mode === "ghost" && job.target && snapshot) {
     const waiting = new AbortController();
     const target = job.target(canvas, waiting.signal);
-    if (target instanceof Promise) {
+    if (target) {
       run.phase = "wait";
       run.waiting = waiting;
       run.waitMarks = snapshot.marks;
@@ -266,8 +266,7 @@ function beginRun(canvas: HTMLCanvasElement, job: MapLayoutMorphJob, now: number
         (arrived) => {
           if (run.waiting !== waiting) return;
           run.waiting = null;
-          const bitmap = arrived?.paint ? bitmapAt(canvas, arrived.paint) : null;
-          if (arrived) startTravel(run, canvas, job, snapshot, carry, arrived, bitmap, null);
+          startTravel(run, canvas, job, snapshot, carry, arrived, arrived.paint ? bitmapAt(canvas, arrived.paint) : null);
           onTarget(arrived);
         },
         () => {
@@ -276,14 +275,10 @@ function beginRun(canvas: HTMLCanvasElement, job: MapLayoutMorphJob, now: number
           onTarget(null);
         },
       );
-    } else {
-      const bitmap = target?.paint ? bitmapAt(canvas, target.paint) : null;
-      if (target && performance.now() - now <= TARGET_BUDGET_MS) startTravel(run, canvas, job, snapshot, carry, target, bitmap, carry ? carry.atMs : null);
-      else if (bitmap) bitmap.width = 0;
     }
   }
   carried = null;
-  record.mode = run.mode;
+  record.mode = job.mode === "cut" ? "cut" : run.mode;
   records.push(record);
   if (records.length > RECORD_LIMIT) records.shift();
   return run;
@@ -309,9 +304,9 @@ function snapshotOf(run: MorphRun, canvas: HTMLCanvasElement): void {
   };
   carried =
     run.plan && run.phase === "travel"
-      ? { snapshot, velocity: glideVelocity(run.plan.glide, run.plan, run.elapsedMs), atMs: run.steppedAtMs }
+      ? { snapshot, velocity: glideVelocity(run.plan.glide, run.plan, run.elapsedMs) }
       : run.phase === "wait"
-        ? { snapshot, velocity: new Map(), atMs: run.steppedAtMs }
+        ? { snapshot, velocity: new Map() }
         : null;
   publishMapLayoutSnapshot(snapshot);
 }
@@ -319,11 +314,15 @@ function snapshotOf(run: MorphRun, canvas: HTMLCanvasElement): void {
 export function MapLayoutMorphOverlay({
   job,
   holding,
+  arrangeFailed,
   onTravelEnd,
   onDone,
 }: {
   job: MapLayoutMorphJob;
+  /** The incoming view has drawn nothing yet. */
   holding: boolean;
+  /** The incoming view has no layout to draw: the outgoing frame stays until it has one. */
+  arrangeFailed: boolean;
   onTravelEnd: () => void;
   onDone: () => void;
 }) {
@@ -331,11 +330,13 @@ export function MapLayoutMorphOverlay({
   const runRef = useRef<MorphRun | null>(null);
   const rafRef = useRef<number | null>(null);
   const holdingRef = useRef(holding);
+  const arrangeFailedRef = useRef(arrangeFailed);
   const callbacksRef = useRef({ onTravelEnd, onDone });
   const stepRef = useRef<() => void>(() => {});
   const arrivalRef = useRef<(target: MapLayoutTarget | null) => void>(() => {});
   useLayoutEffect(() => {
     holdingRef.current = holding;
+    arrangeFailedRef.current = arrangeFailed;
     callbacksRef.current = { onTravelEnd, onDone };
   });
 
@@ -396,7 +397,8 @@ export function MapLayoutMorphOverlay({
     const settle = (by: string) => {
       if (run.phase === "travel") endTravel(by);
       else if (run.phase === "wait") fallBackToFade(by);
-      else if (run.phase !== "done") finish(by);
+      // Under a frame that still stands in for the incoming view there is nothing to show yet.
+      else if (run.phase === "fade" || (run.phase === "hold" && !holdingRef.current)) finish(by);
     };
     const fadeMs = (job.reducedMotion ? OVERLAY_SPRING_REDUCED.duration : EXIT_TRANSITION.duration) * 1000;
     const startDpr = window.devicePixelRatio || 1;
@@ -418,9 +420,15 @@ export function MapLayoutMorphOverlay({
         else paint();
       }
       if (run.phase === "hold") {
-        run.holdFrames += 1;
-        if (holdingRef.current && run.holdFrames < HOLD_FRAME_LIMIT) {
+        run.holdFromMs ??= now;
+        // The held frame is already drawn; the view's first draw asks for the next one.
+        if (holdingRef.current && arrangeFailedRef.current) return;
+        if (holdingRef.current && now - run.holdFromMs < HOLD_LIMIT_MS) {
           rafRef.current = requestAnimationFrame(step);
+          return;
+        }
+        if (job.mode === "cut") {
+          finish(null, now);
           return;
         }
         run.phase = "fade";
@@ -476,10 +484,10 @@ export function MapLayoutMorphOverlay({
   }, [job]);
 
   useEffect(() => {
-    if (!holding && runRef.current?.phase === "hold" && rafRef.current == null) {
+    if ((!holding || !arrangeFailed) && runRef.current?.phase === "hold" && rafRef.current == null) {
       rafRef.current = requestAnimationFrame(() => stepRef.current());
     }
-  }, [holding]);
+  }, [holding, arrangeFailed]);
 
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 z-10">

@@ -44,8 +44,33 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 24] = [
+const FAMILY: [(&str, &[&str]); 28] = [
     ("analysis-archive-format", &[]),
+    (
+        "folder-views",
+        &["answer-format", "icu_normalizer", "vault-document"],
+    ),
+    (
+        "open-folder",
+        &[
+            "answer-format",
+            "confined-files",
+            "icu_normalizer",
+            "indexmap",
+            "name-match",
+            "ontology-graph",
+            "project-source",
+            "rayon",
+            "serde",
+            "thiserror",
+            "ts-rs",
+            "vault-document",
+        ],
+    ),
+    (
+        "agent-file-scan",
+        &["answer-format", "regex", "serde", "serde_json"],
+    ),
     (
         "answer-format",
         &[
@@ -325,9 +350,11 @@ const FAMILY: [(&str, &[&str]); 24] = [
             "icu_normalizer",
             "icu_properties",
             "memchr",
+            "vault-document",
         ],
     ),
     ("map-layout", &["libm"]),
+    ("map-model", &["answer-format", "serde"]),
     (
         "map-analysis-record",
         &["answer-format", "serde", "serde_json"],
@@ -865,7 +892,12 @@ const DOMAINS: [&str; 15] = [
 /// The only edges from a rule crate to another rule crate. The list only shrinks: a new edge needs
 /// a line here and its reason in the pull request, and a line whose edge is gone fails until it is
 /// removed.
-const RULE_EDGES: [(&str, &str); 14] = [
+const RULE_EDGES: [(&str, &str); 17] = [
+    // The folder Rust holds keeps its graph, the names its searches read and its projects' source
+    // paths by the rules the app and the MCP server share, so neither has a copy of them.
+    ("open-folder", "ontology-graph"),
+    ("open-folder", "name-match"),
+    ("open-folder", "project-source"),
     ("vault-validation", "build-depth"),
     ("vault-validation", "meaning-findings"),
     ("vault-validation", "source-scan"),

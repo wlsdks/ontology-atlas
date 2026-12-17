@@ -80,6 +80,8 @@ impl Sent {
                 text(&mut row, &graph.document_slugs[at]);
                 text(&mut row, &graph.document_paths[at]);
                 texts(&mut row, &graph.document_names[at]);
+                text(&mut row, &graph.document_summaries[at]);
+                texts(&mut row, &graph.document_tags[at]);
                 row
             })
             .collect();
@@ -220,6 +222,8 @@ fn add_document(graph: &mut GraphSnapshot, at: usize, serial: usize, dice: &mut 
     graph
         .document_names
         .insert(at, vec![name(dice), name(dice)]);
+    graph.document_summaries.insert(at, name(dice));
+    graph.document_tags.insert(at, vec![name(dice)]);
 }
 
 fn made_project(serial: usize, dice: &mut Dice) -> SearchProject {
@@ -246,7 +250,7 @@ fn move_item<T>(items: &mut Vec<T>, from: usize, to: usize) {
 fn edit(graph: &mut GraphSnapshot, serial: usize, dice: &mut Dice) {
     let (nodes, documents) = (graph.node_count(), graph.document_count());
     let (node, document) = (dice.below(nodes), dice.below(documents));
-    match dice.below(17) {
+    match dice.below(18) {
         0 | 1 => graph.node_names[node][0] = name(dice),
         2 => graph.node_summaries[node] = name(dice),
         3 => graph.node_kinds[node] = NodeKind::ALL[dice.below(8)],
@@ -288,12 +292,15 @@ fn edit(graph: &mut GraphSnapshot, serial: usize, dice: &mut Dice) {
             }
         }
         10 => graph.document_names[document][0] = name(dice),
+        16 => graph.document_tags[document].push(name(dice)),
         11 => add_document(graph, document, serial, dice),
         12 if documents > 5 => {
             graph.document_kinds.remove(document);
             graph.document_slugs.remove(document);
             graph.document_paths.remove(document);
             graph.document_names.remove(document);
+            graph.document_summaries.remove(document);
+            graph.document_tags.remove(document);
         }
         13 => graph.document_kinds[document] = NodeKind::ALL[dice.below(8)],
         14 => {
@@ -551,6 +558,8 @@ fn filled(documents: usize, bytes: usize) -> PreparedSnapshot {
         document_slugs: vec![String::new(); documents],
         document_paths: vec![String::new(); documents],
         document_names: vec![Vec::new(); documents],
+        document_summaries: vec![String::new(); documents],
+        document_tags: vec![Vec::new(); documents],
         ..GraphSnapshot::default()
     };
     PreparedSnapshot::new(&graph)
@@ -561,7 +570,7 @@ fn changes_never_grow_a_revision_past_the_caps_of_one_body() {
     // Entries: one document fits, then none, until one leaves.
     let document = [NodeKind::Document as u8; 1]
         .into_iter()
-        .chain([0; 12])
+        .chain([0; 20])
         .collect::<Vec<u8>>();
     let mut full = filled(SNAPSHOT_ENTRIES_MAX - 2, 0);
     full = full

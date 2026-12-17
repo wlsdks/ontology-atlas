@@ -35,8 +35,8 @@ describe("map view preferences", () => {
   });
 
   it.each([
-    ["ownership", "3d"],
-    ["strata", "3d"],
+    ["ownership", "flat"],
+    ["strata", "flat"],
     ["coupling", "neural"],
   ] as const)("a stored 3D flag with the %s arrangement opens %s", (arrangement, view) => {
     window.localStorage.setItem("atlas.appearance.view3d", "on");
@@ -44,11 +44,20 @@ describe("map view preferences", () => {
     expect(renderHook(() => useMapView()).result.current).toBe(view);
   });
 
-  it.each(["flat", "hex", "3d"] as const)("picking a view other than Neural removes the arrangement key (%s)", (view) => {
+  it("opens the flat map for a stored choice of the retired 3D tree, and the next pick clears it", () => {
+    window.localStorage.setItem("atlas.appearance.view3d", "on");
+    expect(readMapView()).toBe("flat");
+    expect(renderHook(() => useFlatMapView()).result.current).toBe(true);
+    writeMapView("hex");
+    expect(window.localStorage.getItem("atlas.appearance.view3d")).toBe("off");
+    expect(readMapView()).toBe("hex");
+  });
+
+  it.each(["flat", "hex"] as const)("picking a view other than Neural removes the arrangement key (%s)", (view) => {
     window.localStorage.setItem("atlas.appearance.map-arrangement", "coupling");
     writeMapView(view);
     expect(window.localStorage.getItem("atlas.appearance.map-arrangement")).toBeNull();
-    expect(window.localStorage.getItem("atlas.appearance.view3d")).toBe(view === "3d" ? "on" : "off");
+    expect(window.localStorage.getItem("atlas.appearance.view3d")).toBe("off");
   });
 
   it("picking Neural stores the 3D flag with the coupling arrangement, and reads back as Neural", () => {
@@ -72,7 +81,7 @@ describe("map view preferences", () => {
     expect(window.localStorage.getItem(`atlas.appearance.${key}`)).toBeNull();
   });
 
-  it.each(["flat", "hex", "3d", "neural"] as const)("reads the %s view back outside React, as the settings sheet does", (view) => {
+  it.each(["flat", "hex", "neural"] as const)("reads the %s view back outside React, as the settings sheet does", (view) => {
     expect(readMapView()).toBe(DEFAULT_MAP_VIEW);
     writeMapView(view);
     expect(readMapView()).toBe(view);

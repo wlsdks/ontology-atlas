@@ -6,7 +6,7 @@ import { buildFullDetailGroups } from "../lib/full-detail-groups";
 import { buildFullDetailReachModel } from "../lib/full-detail-reach";
 import { FullDetail } from "./FullDetail";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-receipt";
+import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-protocol";
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
@@ -179,7 +179,8 @@ function projectSourceView(overrides: Partial<ProjectSourceView> = {}): ProjectS
     topGap: { id: "ontology_changed" },
     nextAction: { id: "remeasure_source" },
     bindingCardinality: 1,
-    receipt: null,
+    sourceKind: null,
+    handoff: "PROJECT SOURCE",
     ...overrides,
   };
 }
@@ -402,7 +403,7 @@ describe("FullDetail — project source receipt parity", () => {
     expect(action).toHaveAttribute("aria-busy", "true");
   });
 
-  it('appends a copy-safe source receipt to the full-detail handoff', () => {
+  it('appends the source receipt text to the full-detail handoff', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     renderFullDetail({
@@ -418,6 +419,7 @@ describe("FullDetail — project source receipt parity", () => {
         currentness: "current",
         topGap: null,
         nextAction: { id: "use_current_evidence" },
+        handoff: "PROJECT SOURCE\nprojectSlug: ontology-atlas",
       }),
       projectSourceLabels: { ...sourceLabels, action: "현재 근거로 인계" },
     });
@@ -425,12 +427,7 @@ describe("FullDetail — project source receipt parity", () => {
     fireEvent.click(screen.getByTestId("full-detail-handoff-copy"));
     expect(writeText).toHaveBeenCalledTimes(1);
     const copied = String(writeText.mock.calls[0]?.[0]);
-    expect(copied).toContain("PROJECT SOURCE");
-    expect(copied).toContain("projectSlug: ontology-atlas");
-    expect(copied).toContain("sourceKind: unavailable");
-    expect(copied).toContain("nextAction: use_current_evidence");
-    expect(copied).not.toContain("rootPath");
-    expect(copied).not.toContain("remote");
+    expect(copied).toMatch(/\S\n\nPROJECT SOURCE\nprojectSlug: ontology-atlas$/);
   });
 });
 

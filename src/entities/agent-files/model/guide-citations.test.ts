@@ -45,3 +45,19 @@ describe('every tool×file claim is either cited or declared uncited', () => {
     }
   });
 });
+
+describe('guide citations', () => {
+  it('carries the document behind each claim the repository cannot verify itself', () => {
+    expect(guideCitation('agents-md', 'codex')?.source).toMatch(/developers\.openai\.com/);
+    expect(guideCitation('claude-md', 'claude-code')?.source).toMatch(/^https:\/\//);
+  });
+
+  it('states a condition the repository cannot see rather than a flat "reads it"', () => {
+    expect(guideCitation('agents-md', 'copilot')?.condition).toBe('coding-agent');
+    expect(guideCitation('agents-md', 'gemini-cli')?.condition).toBe('settings-context');
+  });
+
+  it('returns null for a claim with no source, so the screen can say so', () => {
+    expect(guideCitation('agents-md', 'antigravity')).toBeNull();
+  });
+});

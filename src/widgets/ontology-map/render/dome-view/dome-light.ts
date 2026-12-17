@@ -1,10 +1,8 @@
 /**
- * The lit hologram's light: Strata floors, emissive node halos and evidence rings on the canvas-2D
+ * Neural's light: emissive node halos and evidence rings on the canvas-2D
  * engine. Each halo colour is rasterised once into a sprite and only scaled per frame (no
  * `shadowBlur`). Unknown is never drawn as current. Token-free: colours arrive as `rgb` triples.
  */
-
-import type { StrataLodState } from "../../model/dome-view/strata/strata-lod";
 
 export type Rgb = readonly [number, number, number];
 
@@ -51,7 +49,6 @@ export interface DomeLightFrame {
   evidence: ReadonlyMap<string, EvidenceLight> | null;
   /** Reduced motion: no particles. The light itself is still, so it stays. */
   reducedMotion: boolean;
-  lod: StrataLodState | null;
 }
 
 /** While a focus exists, everything outside the lit line gains a depth factor from 1 (front) to 0.28 (back), scaled by the focus ramp; with no focus it is 1. */

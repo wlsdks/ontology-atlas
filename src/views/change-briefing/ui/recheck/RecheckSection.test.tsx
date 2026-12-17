@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { waitFor } from '@/tests/helpers/wait-for';
 import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,7 +9,10 @@ vi.mock('@/shared/ui/routing/link', () => ({
   Link: ({ to, search, children, ...rest }: { to: string; search?: Record<string, string>; children: ReactNode }) => <a href={`${to}?${new URLSearchParams(search)}`} {...rest}>{children}</a>,
 }));
 import type { MapCheckRecheck } from '@/features/library-rounds';
-import { buildRecheck } from '../../model/recheck';
+import { buildRecheck, type Recheck } from '../../model/recheck';
+import { triageRecheck, type RecheckCauseInfo } from '../../model/recheck-triage';
+import type { RecheckBoard } from '../../model/use-recheck-board';
+import type { RecheckReading } from '../../model/use-recheck';
 import { RecheckSection } from './RecheckSection';
 
 const nodes = [
@@ -26,25 +28,32 @@ const sample = buildRecheck({
   stalePaths: new Map(),
 });
 
-const view = (props: Parameters<typeof RecheckSection>[0], locale: 'en' | 'ko' = 'en') => (
-  <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en}>
-    <RecheckSection {...props} />
+const NOW = new Date('2026-12-17T09:00:00Z');
+
+function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
+  return { triage: triageRecheck(recheck, causes), settled: 0, readingCauses: false, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
+}
+
+const view = (reading: RecheckReading, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
+  <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} now={NOW} timeZone="UTC">
+    <RecheckSection reading={reading} board={board} onSeeMerged={onSeeMerged} />
   </IntlProvider>
 );
 
-describe('To recheck in Changes', () => {
-  it('lists the sample in two groups, Needs a decision 1 and Changed after review 1, each row with its document and its place on the map', () => {
+describe('Recheck', () => {
+  it('opens with a person’s groups first, each row one plain line, and the selected row’s document and place in the side pane', () => {
     render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }));
     const section = screen.getByTestId('recheck-section');
     expect(section).toHaveAttribute('data-recheck-total', '2');
-    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('To recheck2');
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('2 parts of the map may be out of date');
     const groups = screen.getAllByTestId('recheck-group');
-    expect(groups.map((group) => within(group).getByRole('heading', { level: 3 }).textContent)).toEqual(['Needs a decision · 1', 'Changed after review · 1']);
-    const raised = within(groups[0]).getByTestId('recheck-row');
-    expect(raised).toHaveTextContent('How long do records stay?');
-    expect(within(raised).getByRole('link', { name: 'Open the document of Account closure' }).getAttribute('href')).toContain('slug=capabilities%2Faccount-closure');
-    expect(within(raised).getByRole('link', { name: 'Show Account closure on the map' }).getAttribute('href')).toContain('capability%3Aclosure');
+    expect(groups.map((group) => within(group).getByTestId('recheck-group-title').textContent)).toEqual(['Needs a decision · 1', 'Changed after review · 1']);
+    expect(within(groups[0]).getByTestId('recheck-row')).toHaveTextContent('How long do records stay?');
     expect(within(groups[1]).getByTestId('recheck-row')).toHaveTextContent('dana confirmed it, and it changed afterwards');
+    const pane = screen.getByTestId('recheck-pane');
+    expect(within(pane).getByRole('link', { name: 'Open the document of Account closure' }).getAttribute('href')).toContain('slug=capabilities%2Faccount-closure');
+    expect(within(pane).getByRole('link', { name: 'Show Account closure on the map' }).getAttribute('href')).toContain('capability%3Aclosure');
+    expect(screen.queryByTestId('recheck-pane-still-true')).not.toBeInTheDocument();
   });
 
   it('says the code was not compared yet instead of claiming nothing changed', () => {
@@ -79,7 +88,7 @@ describe('To recheck in Changes', () => {
     expect(gone).toHaveTextContent('New since the last check');
     expect(behind).toHaveTextContent('Its list of concepts changed 19 days after its description was last written');
     expect(behind).not.toHaveTextContent('New since the last check');
-    expect(screen.getByTestId('recheck-section')).toHaveAttribute('data-recheck-total', '2');
+    expect(screen.getByTestId('recheck-section')).toHaveAttribute('data-recheck-total', '0');
   });
 
   it('names three files of a concept that names more, and says how many are left', () => {
@@ -107,15 +116,81 @@ describe('To recheck in Changes', () => {
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
   });
 
-  it('draws a page of a long group and moves focus to the first row it adds', async () => {
-    const many = Array.from({ length: 90 }, (_, index) => ({ id: `capability:${index}`, title: `Concept ${String(index).padStart(2, '0')}`, kind: 'capability', projectIds: [], evidenceIds: [`capabilities/c${index}`] }));
-    const recheck = buildRecheck({ nodes: many as never, reviewRows: [], stalePaths: new Map(many.map((node) => [node.id, { path: 'src/a.ts', gone: false }])) });
-    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }));
-    expect(screen.getAllByTestId('recheck-row')).toHaveLength(40);
-    fireEvent.click(screen.getByRole('button', { name: 'Show 40 more' }));
-    expect(screen.getAllByTestId('recheck-row')).toHaveLength(80);
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Open the document of Concept 40' })).toHaveFocus());
-    fireEvent.click(screen.getByRole('button', { name: 'Show 10 more' }));
-    expect(screen.queryByTestId('recheck-show-more')).not.toBeInTheDocument();
+  it('draws six rows of a group, then the rest on one press', () => {
+    const many = Array.from({ length: 9 }, (_, index) => ({ id: `capability:${index}`, title: `Concept ${index}`, kind: 'capability', projectIds: [], evidenceIds: [`capabilities/c${index}`] }));
+    const recheck = buildRecheck({ nodes: many as never, reviewRows: [], stalePaths: new Map(many.map((node) => [node.id, { path: 'src/a.ts', gone: false, commit: SHA, changedAt: '2026-12-16T10:00:00Z' }])) });
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, {}, new Map([[SHA, FEAT]]))));
+    expect(screen.getAllByTestId('recheck-row')).toHaveLength(6);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 3 more' }));
+    expect(screen.getAllByTestId('recheck-row')).toHaveLength(9);
+  });
+
+  const SHA = 'a'.repeat(40);
+  const TIDY = 'b'.repeat(40);
+  const FEAT: RecheckCauseInfo = { subject: 'Merge #4643: feat(vault): compute only what a save changed', committedAt: '2026-12-16T05:02:00Z' };
+  const STYLE: RecheckCauseInfo = { subject: 'refactor(rust): write nested conditions as let chains', committedAt: '2026-12-14T05:02:00Z' };
+  const stalePage = () => {
+    const parts = ['parser', 'schema', 'relations'].map((name) => ({ id: `capability:${name}`, title: name, kind: 'capability', projectIds: [], evidenceIds: [`capabilities/${name}`] }));
+    return buildRecheck({ nodes: parts as never, reviewRows: [], stalePaths: new Map([
+      ['capability:parser', { path: 'src-tauri/crates/vault-index/src/parse.rs', gone: false, commit: SHA, changedAt: '2026-12-16T05:02:00Z' }],
+      ['capability:schema', { path: 'src-tauri/crates/vault-index/src/schema.rs', gone: false, commit: TIDY, changedAt: '2026-12-14T05:02:00Z' }],
+      ['capability:relations', { path: 'src-tauri/crates/vault-index/src/relations.rs', gone: false, commit: TIDY, changedAt: '2026-12-14T05:02:00Z' }],
+    ]) });
+  };
+
+  it.each([
+    ['en', 'Vault index · changed yesterday · parse.rs', 'compute only what a save changed', 'write nested conditions as let chains'],
+    ['ko', 'Vault index · 어제 바뀜 · parse.rs', 'compute only what a save changed', 'write nested conditions as let chains'],
+  ] as const)('in %s, splits tidy-ups from a feature by the change behind them, with plain lines and titles without their type', (locale, line, first, tidy) => {
+    const recheck = stalePage();
+    const board = boardFor(recheck, {}, new Map([[SHA, FEAT], [TIDY, STYLE]]));
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, locale, board));
+    const firstTier = screen.getByTestId('recheck-tier-first');
+    expect(within(firstTier).getByTestId('recheck-group-title')).toHaveTextContent(first);
+    expect(within(firstTier).getByTestId('recheck-row')).toHaveTextContent(line);
+    expect(within(firstTier).queryByTestId('recheck-all-still-true')).not.toBeInTheDocument();
+    const tidyTier = screen.getByTestId('recheck-tier-tidy');
+    expect(within(tidyTier).getByTestId('recheck-group-title')).toHaveTextContent(tidy);
+    expect(within(tidyTier).getByTestId('recheck-group-title').textContent).not.toMatch(/refactor|\(/);
+    for (const row of screen.getAllByTestId('recheck-row')) expect(row.textContent).not.toMatch(/^src/);
+  });
+
+  it('settles one row from the pane and a tidy-up group from its header, and offers Undo where it was pressed', () => {
+    const recheck = stalePage();
+    const board = boardFor(recheck, {}, new Map([[SHA, FEAT], [TIDY, STYLE]]));
+    const { rerender } = render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
+    fireEvent.click(screen.getByTestId('recheck-pane-still-true'));
+    expect(board.settle).toHaveBeenCalledWith('row:capability:parser', [expect.objectContaining({ name: 'parser' })], expect.objectContaining({ tier: 'first' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All 2 still true' }));
+    expect(board.settle).toHaveBeenLastCalledWith(TIDY, [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'schema' })], expect.objectContaining({ tier: 'tidy', groupKey: TIDY }));
+    const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }, { key: 'capability:relations', path: 'capabilities/relations.md' }], names: ['schema', 'relations'], place: { groupKey: TIDY, tier: 'tidy' as const, title: 'write nested conditions as let chains', meta: 'Restructuring · Dec 14' } };
+    const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), new Set(['capability:schema', 'capability:relations'])), settled: 2, presses: { [TIDY]: press } };
+    rerender(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', settled));
+    expect(screen.getByTestId('recheck-progress')).toHaveTextContent('2 of 3 settled');
+    expect(screen.getByTestId('recheck-settled')).toHaveTextContent('Marked 2 as still true.');
+    fireEvent.click(screen.getByTestId('recheck-undo'));
+    expect(board.undo).toHaveBeenCalledWith(TIDY);
+  });
+
+  it('names a document left as it was because it changed after the list was read', () => {
+    const recheck = stalePage();
+    const board = boardFor(recheck, { notices: { [TIDY]: { kind: 'edited', keys: ['capability:schema'] } } }, new Map([[SHA, FEAT], [TIDY, STYLE]]));
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
+    fireEvent.click(within(screen.getByTestId('recheck-tier-tidy')).getAllByRole('button', { expanded: false })[0]);
+    const schema = screen.getAllByTestId('recheck-row').find((row) => row.textContent?.startsWith('schema'))!;
+    expect(schema).toHaveTextContent('This document changed after the list was read, so it was left as it is.');
+  });
+
+  it('says all is settled without claiming the map is right, and offers what was merged', () => {
+    const recheck = stalePage();
+    const onSeeMerged = vi.fn();
+    const board = boardFor(recheck, { settled: 3 });
+    board.triage = triageRecheck(recheck, new Map(), new Set(['capability:parser', 'capability:schema', 'capability:relations']));
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board, onSeeMerged));
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('All settled. No document is older than the code it cites.');
+    expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
+    expect(screen.getByTestId('recheck-progress')).toHaveTextContent('3 of 3 settled');
+    fireEvent.click(screen.getByRole('button', { name: 'See what was merged' }));
+    expect(onSeeMerged).toHaveBeenCalled();
   });
 });

@@ -133,6 +133,9 @@ pub(crate) mod typescript {
         pub document_paths: Vec<String>,
         /// The title first, then every `display_<locale>` value.
         pub document_names: Vec<Vec<String>>,
+        /// The description, else the definition's first sentence, else empty.
+        pub document_summaries: Vec<String>,
+        pub document_tags: Vec<Vec<String>>,
         pub projects: Vec<ProjectCard>,
     }
 
@@ -153,6 +156,8 @@ pub(crate) mod typescript {
                 document_slugs: json.document_slugs,
                 document_paths: json.document_paths,
                 document_names: json.document_names,
+                document_summaries: json.document_summaries,
+                document_tags: json.document_tags,
                 projects: json.projects.into_iter().map(SearchProject::from).collect(),
             }
         }

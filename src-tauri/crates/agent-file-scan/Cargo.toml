@@ -1,0 +1,30 @@
+[package]
+name = "agent-file-scan"
+version = "0.1.0"
+description = "Which of a repository's agent files Atlas may read, the part of each it keeps, and what one pass over them finds"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "harness"
+
+[dependencies]
+# JavaScript's whitespace, text order and the English collation the screens listed hooks in.
+answer-format = { path = "../answer-format" }
+# The path filters a rule, a Git hook and a workflow write; already linked.
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
+# The scan as the page reads it.
+serde = { version = "1", features = ["derive"] }
+# An agent's config files are JSON; only their hook commands, server names and counts are kept.
+serde_json = "1.0.157"
+
+[dev-dependencies]
+# Writes the TypeScript of this crate's answers (`src/bindings_tests.rs`); MIT, never in a build
+# that ships.
+ts-rs = "12.0.1"
+
+[lints]
+workspace = true

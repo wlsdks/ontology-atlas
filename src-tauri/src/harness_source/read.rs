@@ -1,13 +1,11 @@
 use std::fs;
 use std::io::Read;
 use std::path::Path;
-use std::time::UNIX_EPOCH;
 
 pub(super) const HARNESS_TEXT_MAX_BYTES: u64 = 4 * 1024 * 1024;
 
 pub(super) struct BoundedText {
     pub text: String,
-    pub last_modified: u64,
     pub bytes: u64,
 }
 
@@ -67,14 +65,8 @@ pub(super) fn read_bounded_text(root: &Path, relative: &Path) -> Result<BoundedT
         return Err("harness-not-text".into());
     }
     let text = String::from_utf8(bytes).map_err(|_| "harness-not-text".to_string())?;
-    let last_modified = metadata
-        .modified()
-        .ok()
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |elapsed| elapsed.as_millis() as u64);
     Ok(BoundedText {
         text,
-        last_modified,
         bytes: metadata.len(),
     })
 }

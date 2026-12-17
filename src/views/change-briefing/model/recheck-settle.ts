@@ -1,0 +1,107 @@
+import { markEvidenceChecked } from '@/features/library-rounds';
+import type { RecheckCommitResult, RecheckDocumentWrite, RecheckGitState, RecheckUndoResult } from '@/shared/lib/git/tauri-recheck';
+
+/**
+ * A person's Still true on Recheck: the scheduled recheck's own mark, written and committed by its
+ * own writer (decision `docs/records/decisions/2026-12-17-recheck-press-may-write-evidence-checked-b105d2c9-76ca-49d7-8986-0a1b899a6d7c.md`).
+ */
+
+/** The round id the recheck's commit journal files a press under; a scheduled run's is its schedule's. */
+export const RECHECK_PAGE_ROUND = 'recheck-page';
+
+export interface SettleTarget {
+  /** The row's key on the page. */
+  key: string;
+  docSlug: string;
+}
+
+/** One press that committed, so one Undo can take it back. */
+export interface SettledPress {
+  commit: string;
+  /** Rows the commit marked, each with its vault-relative document. */
+  rows: { key: string; path: string }[];
+}
+
+export type SettleOutcome =
+  | { kind: 'settled'; press: SettledPress; edited: string[] }
+  | { kind: 'edited'; edited: string[] }
+  | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
+  | { kind: 'head-moved' }
+  | { kind: 'refused'; detail: string };
+
+export type UndoOutcome = { kind: 'undone'; keys: string[] } | { kind: 'refused'; detail: string };
+
+export interface SettleBridge {
+  state(): Promise<RecheckGitState | null>;
+  read(path: string): Promise<string | null>;
+  commit(input: { roundId: string; passId: string; expectedHead: string; message: string; documents: readonly RecheckDocumentWrite[] }): Promise<RecheckCommitResult | null>;
+  undo(input: { runCommit: string; paths: readonly string[]; message: string }): Promise<RecheckUndoResult | null>;
+}
+
+const plural = (count: number) => (count === 1 ? 'concept' : 'concepts');
+
+export function stillTrueMessage(slugs: readonly string[]): string {
+  return [`docs: mark ${slugs.length} ${plural(slugs.length)} still true against the code`, '', 'Marked by a person on Recheck:', ...slugs.map((slug) => `- ${slug}`)].join('\n') + '\n';
+}
+
+export function stillTrueUndoMessage(slugs: readonly string[]): string {
+  return [`docs: undo still true on ${slugs.length} ${plural(slugs.length)}`, '', ...slugs.map((slug) => `- ${slug}`)].join('\n') + '\n';
+}
+
+const documentPath = (slug: string) => `${slug}.md`;
+const slugOf = (path: string) => path.replace(/\.md$/, '');
+
+/**
+ * Marks each target's document at the current `HEAD` and commits just those documents. A document
+ * the mark cannot be added to by that line alone, or one with an edit Git has not committed, is left
+ * as it is and named in `edited`.
+ */
+export async function settleStillTrue(bridge: SettleBridge, targets: readonly SettleTarget[], passId: string): Promise<SettleOutcome> {
+  const state = await bridge.state();
+  if (!state?.repository || !state.head) return { kind: 'refused', detail: state?.repository === false ? 'no Git repository' : 'Git did not answer' };
+  if (state.hold) return { kind: 'held', reason: state.hold.reason, detail: state.hold.detail };
+  const head = state.head;
+  const edited: string[] = [];
+  const documents: RecheckDocumentWrite[] = [];
+  const keyByPath = new Map<string, string>();
+  for (const target of targets) {
+    const path = documentPath(target.docSlug);
+    const before = await bridge.read(path).catch(() => null);
+    const after = before === null ? null : markEvidenceChecked(before, head);
+    if (before === null || after === null) edited.push(target.key);
+    else {
+      documents.push({ path, before, after });
+      keyByPath.set(path, target.key);
+    }
+  }
+  if (documents.length === 0) return { kind: 'edited', edited };
+  const result = await bridge
+    .commit({ roundId: RECHECK_PAGE_ROUND, passId, expectedHead: head, message: stillTrueMessage(documents.map((document) => slugOf(document.path))), documents })
+    .catch((error: unknown) => ({ outcome: 'refused', detail: error instanceof Error ? error.message : String(error) }) as RecheckCommitResult);
+  if (!result) return { kind: 'refused', detail: 'Git did not answer' };
+  for (const path of result.changedMeanwhile ?? []) edited.push(keyByPath.get(path)!);
+  switch (result.outcome) {
+    case 'committed':
+      return { kind: 'settled', edited, press: { commit: result.commit ?? head, rows: result.written.map((path) => ({ key: keyByPath.get(path)!, path })) } };
+    case 'nothing':
+      return { kind: 'edited', edited };
+    case 'held':
+      return { kind: 'held', reason: result.hold?.reason ?? 'git', detail: result.hold?.detail ?? '' };
+    case 'head-moved':
+      return { kind: 'head-moved' };
+    case 'refused':
+      return { kind: 'refused', detail: result.detail ?? '' };
+  }
+}
+
+/** Commits the bytes each document had before `press`, for those still exactly as the press left them. */
+export async function undoStillTrue(bridge: SettleBridge, press: SettledPress): Promise<UndoOutcome> {
+  const paths = press.rows.map((row) => row.path);
+  const result = await bridge
+    .undo({ runCommit: press.commit, paths, message: stillTrueUndoMessage(paths.map(slugOf)) })
+    .catch((error: unknown) => ({ outcome: 'refused', detail: error instanceof Error ? error.message : String(error) }) as RecheckUndoResult);
+  if (!result) return { kind: 'refused', detail: 'Git did not answer' };
+  if (result.outcome !== 'undone') return { kind: 'refused', detail: result.outcome === 'gone' ? 'gone' : (result.detail ?? result.outcome) };
+  const undone = new Set(result.undone);
+  return { kind: 'undone', keys: press.rows.filter((row) => undone.has(row.path)).map((row) => row.key) };
+}

@@ -1,10 +1,9 @@
 //! A semantic change detector for one project's ontology documents: a short hash of the slug, kind,
 //! title, domain, path and relation lists of every node in the project's containment, so a receipt
 //! can say that the ontology moved since it was measured. The caller owns containment; this owns
-//! the canonical text, which the app's screens hash the same way
-//! (`tests/fixtures/project-graph-hash-cases.json`). Slugs and lists are in UTF-16 code-unit order:
-//! a collator would not do, since two ICU builds order Han differently and each side compares the
-//! other's hashes.
+//! the canonical text, whose hashes are recorded (`tests/fixtures/project-graph-hash-cases.json`).
+//! Slugs and lists are in UTF-16 code-unit order: a collator would not do, since two ICU builds
+//! order Han differently and a receipt outlives the build that wrote it.
 
 use answer_format::utf16;
 use answer_format::whitespace::trim;

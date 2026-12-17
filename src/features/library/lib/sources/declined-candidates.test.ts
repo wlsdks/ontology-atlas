@@ -7,7 +7,7 @@ import {
   readDeclinedCandidates,
   rememberDeclinedCandidates,
 } from "./declined-candidates";
-import type { SourceCandidate } from "@/entities/docs-vault";
+import type { SourceCandidate } from "@/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 
 function candidate(relativePath: string, rootPath = "/Users/x/project"): SourceCandidate {
   return {

@@ -23,7 +23,7 @@ const VALUES: Record<string, readonly unknown[]> = {
   'view-mode': [true, false],
   'type-size': TEXT_SIZES,
   'concept-icons': GLYPH_SETS,
-  'map-view': ['flat', 'hex', '3d', 'neural'],
+  'map-view': ['flat', 'hex', 'neural'],
   'hex-relief': [true, false],
   'canvas-background': CANVAS_BACKGROUNDS,
   'pan-speed': MAP_SPEEDS,

@@ -156,6 +156,8 @@ fn bodies() -> Vec<(&'static str, Vec<u8>)> {
         body.text("notes/a");
         body.text("notes/a.md");
         body.texts(&listed);
+        body.text(&listed[0]);
+        body.texts(&listed);
         body.project(&listed[0], [&listed, &listed, &listed]);
         made.push((label, body));
     }
@@ -173,6 +175,8 @@ fn bodies() -> Vec<(&'static str, Vec<u8>)> {
         for _ in 0..20_000 {
             concepts.concept(text, listed, text, 0);
             documents.text(text);
+            documents.text(text);
+            documents.texts(listed);
             documents.text(text);
             documents.texts(listed);
             projects.project(text, [listed, listed, listed]);
@@ -228,6 +232,8 @@ fn a_change_takes_memory_for_itself_and_a_forged_one_is_refused_before_any() {
         held.text(&format!("notes/{at}"));
         held.text(&format!("notes/{at}.md"));
         held.texts(&[format!("Note {at}")]);
+        held.text("");
+        held.texts(&[]);
     }
     let base = PreparedSnapshot::new(&decode_snapshot(&held.0).unwrap().snapshot);
 
@@ -235,6 +241,8 @@ fn a_change_takes_memory_for_itself_and_a_forged_one_is_refused_before_any() {
     row.text("notes/7");
     row.text("notes/7.md");
     row.texts(&["Renamed".to_string()]);
+    row.text("");
+    row.texts(&[]);
     let renamed = change(&[0, 0, 1, 7, 1, 1, 0], &row.0);
     let peak = peak_during(|| base.changed(&renamed).unwrap());
     let bound = PEAK_PER_HELD_ROW * count + PEAK_PER_BODY_BYTE * renamed.len();

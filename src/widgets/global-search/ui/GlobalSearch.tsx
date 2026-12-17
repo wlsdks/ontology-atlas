@@ -13,10 +13,7 @@ import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { buildProjectChips } from "../lib/project-chips";
 import { projectDisplayName, type Project } from "@/entities/project";
 import { cn } from "@/shared/lib/cn";
-import {
-  MEANINGFUL_ONTOLOGY_KINDS,
-  type MeaningfulOntologyKind,
-} from "@/entities/knowledge-graph";
+import type { NodeKind } from "@/shared/lib/open-vault/open-vault-protocol";
 import { CloseButton, controlClass, HighlightedText } from "@/shared/ui";
 import { isPathLikeTitle, type OntologySearchPage } from "../lib/search-rows";
 import { useConceptsByText } from "../model/use-concepts-by-text";
@@ -25,6 +22,10 @@ import type { OpenVaultRevisionState } from "@/features/vault-ontology";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { describeMatchReason, reasonLineClass } from "../lib/match-reason";
 import { focusMapCanvasWhenReady, MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
+
+/** The ontology's own kinds, each a filter chip: not project or document. */
+const FILTER_KINDS = ["domain", "capability", "element", "unknown"] as const satisfies readonly NodeKind[];
+type FilterKind = (typeof FILTER_KINDS)[number];
 
 /**
  * How many rows each group draws. The heading says "shown / found" whenever this
@@ -130,7 +131,7 @@ export function GlobalSearch({
     () => new Set(),
   );
 
-  const toggleKind = useCallback((kind: MeaningfulOntologyKind) => {
+  const toggleKind = useCallback((kind: FilterKind) => {
     setSelectedKinds((previous) => toggledSet(previous, kind));
   }, []);
 
@@ -520,7 +521,7 @@ export function GlobalSearch({
             >
               {t('kindLabel')}
             </span>
-            {MEANINGFUL_ONTOLOGY_KINDS.map((kind) => {
+            {FILTER_KINDS.map((kind) => {
               const active = selectedKinds.has(kind);
               return (
                 <button

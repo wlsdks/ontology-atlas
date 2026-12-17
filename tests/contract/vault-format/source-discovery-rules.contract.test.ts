@@ -7,6 +7,7 @@ import {
   DISCOVERY_DENIED_NAME_FRAGMENTS,
   DISCOVERY_DOCUMENT_EXTENSIONS,
   DISCOVERY_GUIDE_STEMS,
+  DISCOVERY_MARKDOWN_EXTENSIONS,
   DISCOVERY_VAULT_OWNED_DIRS,
   discoveryVaultOwns,
   DISCOVERY_MAX_CANDIDATES,
@@ -18,7 +19,6 @@ import {
   DISCOVERY_PRUNE_DIR_PATHS,
   discoveryAcceptsFile,
 } from '../../e2e/source-discovery-rules';
-import { DISCOVERY_MARKDOWN_EXTENSIONS } from '@/entities/docs-vault/lib/library/source-candidate';
 
 /**
  * **Two walks, one rule.**
@@ -114,8 +114,7 @@ describe('the discovery rule is the same in both walks', () => {
 
   /**
    * Markdown is offered only when the vault does not own it: from the open folder, outside
-   * Atlas's own folders, never a repository guide, and never a node (the page's filter reads
-   * `kind:` from the index it already holds). Both walks must hold the same lists.
+   * Atlas's own folders, never a repository guide, and never a node. Both walks must hold the same lists.
    */
   it('offers Markdown under the same limits', () => {
     expect(rustList('DISCOVERY_MARKDOWN_EXTENSIONS').sort()).toEqual(
