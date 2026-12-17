@@ -17,21 +17,21 @@ const MODULE = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.ur
 
 test("a question reaches the program as the page sent it and its answer comes back", async () => {
   const asked = [];
-  const answers = [{ ok: { snapshot: 1, openId: 0 } }, { error: "search-malformed" }];
+  const answers = [{ ok: { stamp: { openId: 1, revision: 1, request: 1 }, rows: [] } }, { error: "search-malformed" }];
   const ask = async (question) => {
     asked.push(question);
     return answers[asked.length - 1];
   };
-  const snapshot = { command: "open_vault_snapshot", bytes: "AgAAAAA=" };
+  const search = { command: "open_vault_search", snapshot: 1, request: { query: "pay" } };
   const ranking = { command: "open_vault_rank_projects", request: { request: 1 } };
-  assert.deepEqual(await answerNameSearch(snapshot, ask), answers[0]);
+  assert.deepEqual(await answerNameSearch(search, ask), answers[0]);
   assert.deepEqual(await answerNameSearch(ranking, ask), answers[1]);
-  assert.deepEqual(asked, [snapshot, ranking]);
+  assert.deepEqual(asked, [search, ranking]);
 });
 
 test("a command that is no name search is refused unasked", async () => {
   const ask = () => assert.fail("the program was asked");
-  for (const question of [{ command: "read_source_units" }, {}, null]) {
+  for (const question of [{ command: "read_source_units" }, { command: "open_vault_snapshot" }, {}, null]) {
     await assert.rejects(answerNameSearch(question, ask), /answers no name command/);
   }
 });

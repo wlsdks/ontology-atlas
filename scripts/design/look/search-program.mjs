@@ -4,9 +4,8 @@
 // kept in the page (`tests/e2e/fake-name-search-commands.ts`). No matcher is written here.
 import { askServeProgram } from "./source-text-program.mjs";
 
-/** The commands the program answers from a snapshot or from the cards a request carries. */
+/** The commands the program answers from an open folder's names or from the cards a request carries. */
 const NAME_COMMANDS = new Set([
-  "open_vault_snapshot",
   "open_vault_search",
   "open_vault_name_filter",
   "open_vault_similar_title",
@@ -16,12 +15,11 @@ const NAME_COMMANDS = new Set([
 ]);
 
 /**
- * A command as the page sends it: a snapshot body as base64, a change with the number of the
- * snapshot it changes as `base`, or a request with the number the
- * program gave the snapshot it is asked on; a documents ranking carries the text of the files it
+ * A command as the page sends it: a request with the number the program gave the names of the
+ * revision it is asked on (`open-folder-program.mjs` answers carry it); a documents ranking carries the text of the files it
  * names in `files`, by position; a question of the desk carries the pages and sources it reads in
  * `files`, by path, each as `{ mtimeMs, bytes }` with the bytes in base64.
- * @typedef {{ command: string, bytes?: string, base?: number, snapshot?: number, request?: unknown, files?: Record<string, string | { mtimeMs: number, bytes: string }> }} NameSearchQuestion
+ * @typedef {{ command: string, snapshot?: number, request?: unknown, files?: Record<string, string | { mtimeMs: number, bytes: string }> }} NameSearchQuestion
  * `ok` is the command's reply, a name filter's as base64; `error` the code it fails with.
  * @typedef {{ ok: unknown } | { error: string }} NameSearchAnswer
  */

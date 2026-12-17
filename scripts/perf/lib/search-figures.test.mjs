@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { frontmatterNames, searchFigures, snapshotFigures, typedQueries } from './search-figures.mjs';
+import { frontmatterNames, searchFigures, typedQueries } from './search-figures.mjs';
 
 describe('frontmatterNames', () => {
   it('reads the title and every display name, and nothing of the body', () => {
@@ -47,13 +47,5 @@ describe('searchFigures', () => {
     assert.equal(searchFigures(null), null);
     assert.equal(searchFigures([]), null);
     assert.equal(searchFigures([sample(null, null)]).rows.p95, null);
-  });
-});
-
-describe('snapshotFigures', () => {
-  it('keeps the worst of several sends', () => {
-    const sends = [{ bytes: 10, ms: 4, longestGapMs: 17 }, { bytes: 90, ms: null, longestGapMs: 33 }];
-    assert.deepEqual(snapshotFigures(sends), { sends: 2, bytes: 90, ms: 4, longestGapMs: 33 });
-    assert.equal(snapshotFigures([]), null);
   });
 });

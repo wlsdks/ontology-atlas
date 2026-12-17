@@ -98,7 +98,6 @@
         state.maxGap = gap;
         state.maxGapAt = last;
       }
-      window.__perfSearch?.frame(last, t);
       if (gap > LONG_GAP_MS) keepGap({ at: Math.round(last), ms: Math.round(gap), segment: segment?.name ?? null });
     }
     last = t;
