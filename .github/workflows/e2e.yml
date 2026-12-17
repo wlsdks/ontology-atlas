@@ -1,8 +1,10 @@
-# The browser suite runs after merge, never on a pull request and never on a schedule: on a release
+# The browser suite runs after merge, never on a pull request: every night on main, on a release
 # tag when `pnpm desktop:release-run` dispatches it, and on any branch an author dispatches by hand.
-# Merging waits only for `Required checks` in checks.yml (owner, 2026-11-22).
+# Merging waits only for `Required checks` in checks.yml (owner, 2026-11-22). The nightly run finds a
+# spec a merged change made stale days before a release would
+# (`docs/records/decisions/2026-12-18-nightly-whole-browser-run-on-main-29c6a102-5a6b-4c8f-b1b8-d9f65afd365f.md`).
 #
-# - A whole run (a dispatch with an empty `plan_from`) runs every journey spec, both
+# - A whole run (the nightly run, or a dispatch with an empty `plan_from`) runs every journey spec, both
 #   surfaces, the quarantined specs and the quarantine expiry. Its title says so, and
 #   `pnpm desktop:release-browser-gate` admits a stable release only over a green whole run on
 #   that commit.
@@ -24,9 +26,12 @@
 # and a whole run dispatched with `measure` runs them all.
 name: Browser suite
 # Quoted: an unquoted YAML value may not hold ': ', and the title holds one.
-run-name: "${{ (github.event_name == 'workflow_dispatch' && inputs.plan_from == '') && 'Browser suite: whole run' || '' }}"
+run-name: "${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plan_from == '')) && 'Browser suite: whole run' || '' }}"
 
 on:
+  # 19:40 UTC, early morning in Korea, when no one is landing work.
+  schedule:
+    - cron: "40 19 * * *"
   workflow_dispatch:
     inputs:
       plan_from:
@@ -89,7 +94,8 @@ jobs:
             fi
             node scripts/ci/classify-change.mjs --event=pull_request --base="$PLAN_FROM"
           else
-            node scripts/ci/classify-change.mjs --event="$EVENT_NAME"
+            # The nightly run plans as a whole dispatch: every spec.
+            node scripts/ci/classify-change.mjs --event="${EVENT_NAME/schedule/workflow_dispatch}"
           fi
 
       - name: Count quarantined specs
