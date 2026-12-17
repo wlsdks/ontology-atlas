@@ -47,7 +47,7 @@ fn js_trim(input: &str) -> &str {
     input.trim_matches(is_js_white_space)
 }
 
-/// The file name part a title becomes: `Pay: by card` → `pay-by-card`, `결제 흐름` → `결제-흐름`.
+/// The file name part a title becomes: `Pay: by card` → `pay-by-card`; letters and digits of every script stay.
 /// Empty when the title holds no letter or digit.
 pub fn editor_slug(input: &str) -> String {
     let lowered = js_trim(input).to_lowercase();

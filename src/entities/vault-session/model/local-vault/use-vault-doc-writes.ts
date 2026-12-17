@@ -9,6 +9,9 @@ import {
 import { verifyHandlePermission } from '@/entities/local-fs-handle';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
+import { getTauriInvoke, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { editFrontmatter, renameNote, type EditReply } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
+import { editFailureOf, referrerReportOf } from './native-edit-reply';
 import {
   VaultConflictError,
   assertExpectedMtime,
@@ -165,6 +168,33 @@ export function useVaultDocWrites(
   );
 
   /**
+   * The folder's path when the app's Rust reads and writes its notes; `null` for a folder the page
+   * holds itself, which keeps the in-page writer.
+   */
+  const nativeRootOf = useCallback((handle: FileSystemDirectoryHandle): string | null => {
+    const rootPath = getTauriVaultRootPath(handle);
+    return rootPath && getTauriInvoke() ? rootPath : null;
+  }, []);
+  /** Runs a vault-edit command, marking every note it wrote as the app's own save. */
+  const runEdit = useCallback(
+    async (slug: string, edit: () => Promise<EditReply>): Promise<EditReply> => {
+      let reply: EditReply;
+      try {
+        reply = await edit();
+      } catch (error) {
+        const failure = editFailureOf(error, slug);
+        if (failure instanceof VaultConflictError) {
+          reportedConflictsRef.current.set(failure.slug, failure.currentMtime);
+        }
+        throw failure;
+      }
+      for (const written of reply.written) markSelfWrite(written);
+      return reply;
+    },
+    [markSelfWrite],
+  );
+
+  /**
    * Rewrites one slug's markdown file, requesting readwrite permission first, then rescans.
    * `options.expectedText` is the text `content` was made from: a file that no longer holds exactly
    * it throws `VaultConflictError` and nothing is written. `options.expectedMtime` is for a caller
@@ -268,6 +298,17 @@ export function useVaultDocWrites(
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
       await requireWritePermission(fh);
+      const rootPath = nativeRootOf(live.handle);
+      if (rootPath) {
+        const reply = await runEdit(slug, () =>
+          editFrontmatter(rootPath, slug, updates, {
+            expectedModifiedMs: options.expectedMtime,
+            moveReferrers: options.rewriteBacklinks ?? false,
+          }),
+        );
+        if (reply.written.length > 0 && !options.skipRefresh) await reloadIfOpen(live.handle);
+        return referrerReportOf(reply);
+      }
       const file = await fh.getFile();
       guardExpectedMtime(slug, options.expectedMtime, file.lastModified);
       const raw = await readStrictUtf8Text(file, `${slug}.md`);
@@ -294,7 +335,7 @@ export function useVaultDocWrites(
       if (!options.skipRefresh) await reloadIfOpen(live.handle);
       return report;
     },
-    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, guardExpectedMtime, closeSave],
+    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, guardExpectedMtime, closeSave, nativeRootOf, runEdit],
   );
 
   const updateFrontmatter = useCallback(
@@ -353,6 +394,18 @@ export function useVaultDocWrites(
       }
       const oldFh = live.fileHandles.get(oldSlug);
       if (!oldFh) throw new Error(`Local vault: no file handle for "${oldSlug}"`);
+      const rootPath = nativeRootOf(live.handle);
+      if (rootPath) {
+        const reply = await runEdit(oldSlug, () =>
+          renameNote(rootPath, oldSlug, newSlug, {
+            updates: options.frontmatterUpdates,
+            expectedModifiedMs: options.expectedMtime,
+            moveReferrers: options.rewriteBacklinks ?? false,
+          }),
+        );
+        await reloadIfOpen(live.handle);
+        return referrerReportOf(reply);
+      }
       const file = await oldFh.getFile();
       guardExpectedMtime(oldSlug, options.expectedMtime, file.lastModified);
       const raw = await readStrictUtf8Text(file, `${oldSlug}.md`);
@@ -397,7 +450,7 @@ export function useVaultDocWrites(
       await reloadIfOpen(live.handle);
       return report;
     },
-    [openState, getParentAndName, reloadIfOpen, markSelfWrite, guardExpectedMtime],
+    [openState, getParentAndName, reloadIfOpen, markSelfWrite, guardExpectedMtime, nativeRootOf, runEdit],
   );
 
   /**
