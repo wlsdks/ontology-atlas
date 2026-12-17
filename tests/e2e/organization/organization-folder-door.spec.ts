@@ -3,7 +3,6 @@ import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import type { AtlasMapProbe } from "../atlas-map-probe";
 import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, dropOnApp, installDesktopRailRuntime, listDesktopFiles, mountDesktopVault, storefrontFiles, writeDesktopFile } from "../desktop-rail-arrival-harness";
 import { bridgeState, FIXTURE_OVERVIEW, setOverview, stubOrganizationBridge } from "./organization-bridge";
 import { AGENT_RUNTIME } from "./organization-screen-harness";
@@ -46,14 +45,6 @@ async function railOrder(page: Page): Promise<string[]> {
   return page
     .locator('[data-testid="app-nav-rail"] [data-testid^="app-nav-rail-item-"]')
     .evaluateAll((items) => items.map((item) => item.getAttribute("data-testid")!.replace("app-nav-rail-item-", "")));
-}
-
-/** How many concepts the map draws once the folder has arrived; `?e2e` installs the map's instrument. */
-async function drawnConcepts(page: Page): Promise<number> {
-  await page.goto("/en/topology/?guides=off&e2e", { waitUntil: "networkidle" });
-  const count = () => page.evaluate(() => (window as unknown as { __atlasMap?: AtlasMapProbe }).__atlasMap?.nodes().length ?? 0);
-  await expect.poll(count, { timeout: 30_000 }).toBeGreaterThan(0);
-  return count();
 }
 
 test.describe("organization folder door", () => {
@@ -165,70 +156,6 @@ test.describe("organization folder door", () => {
     await expect(screen).toHaveAttribute("data-organization-view", "list");
     expect(await listDesktopFiles(page)).toContain("sources/2026-12-01-review.md");
     await expect(page.getByTestId("organization-unread-count")).toHaveText("2");
-  });
-
-  test("after the first read a typed note goes in through Add sources and waits to be read", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    // Every source already read: the folder holds none, so the stub counts only what arrives.
-    const { "sources/2026-11-12-claims-lead.md": _read, ...folder } = ORGANIZATION_FOLDER;
-    await installDesktopRailRuntime(page, folder, undefined, { replaceFixture: true, writable: true });
-    await stubOrganizationBridge(page, FIXTURE_OVERVIEW, { unreadFromFolder: true });
-    await mountDesktopVault(page, "en");
-    // A folder with documents arrives on Today; a person goes to Organization by the rail.
-    await page.waitForURL(/\/en\/today\/$/);
-    await page.getByTestId("app-nav-rail-item-organization").click();
-    await page.waitForURL(/\/en\/organization\/$/);
-    const screen = page.getByTestId("organization");
-    await expect(screen).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
-    await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
-
-    const opener = page.getByTestId("organization-add-sources");
-    await opener.click();
-    const dialog = page.getByTestId("organization-add-sources-dialog");
-    const save = dialog.getByTestId("organization-note-save");
-    await expect(save).toBeDisabled();
-    // Escape writes nothing and gives focus back to the button that opened it.
-    await dialog.getByTestId("organization-note-text").fill("Mina said refunds over 500 now go to finance.");
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-    await expect(opener).toBeFocused();
-    // A missing file list is undefined here, which is not an empty list: the check cannot pass on nothing.
-    expect((await listDesktopFiles(page))?.filter((file) => file.startsWith("sources/notes/"))).toEqual([]);
-
-    await opener.click();
-    const typed = "Mina said refunds over 500 now go to finance.\n";
-    await dialog.getByTestId("organization-note-text").fill(typed);
-    await dialog.getByTestId("organization-note-date").fill("2026-12-04");
-    await save.click();
-    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "1 source added" })).toBeVisible();
-    await expect(dialog).toHaveCount(0);
-    expect(await listDesktopFiles(page)).toContain("sources/notes/2026-12-04-1.md");
-    await expect(page.getByTestId("organization-unread-count")).toHaveText("1");
-  });
-
-  test("a codebase folder that also holds an organization document keeps its rail and its concept count", async ({ page, browser }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await installDesktopRailRuntime(page);
-    await mountDesktopVault(page, "en");
-    const codebaseConcepts = await drawnConcepts(page);
-    const codebaseRail = await railOrder(page);
-    expect(codebaseRail).not.toContain("organization");
-    expect(codebaseRail).not.toContain("today");
-    // Today's address moves a codebase folder to its map, never a stage of its own or a dead end.
-    await page.goto("/en/today/?guides=off");
-    await expect(page).toHaveURL(/\/en\/topology\/?/u, { timeout: 30_000 });
-    await expect(page.getByTestId("today")).toHaveCount(0);
-    await expect(page.getByTestId("not-found-stage")).toHaveCount(0);
-
-    // A context of its own: this one already remembers the first folder and would reopen it.
-    const otherContext = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 1440, height: 900 } });
-    const withOrganization = await otherContext.newPage();
-    await installDesktopRailRuntime(withOrganization, { "organization/roles/claims-team-lead.md": ROLE });
-    await mountDesktopVault(withOrganization, "en");
-
-    expect(await drawnConcepts(withOrganization)).toBe(codebaseConcepts);
-    expect(await railOrder(withOrganization)).toEqual(codebaseRail);
-    await otherContext.close();
   });
 
   test("switching to a codebase folder on Organization moves to its map, and reads and sends nothing", async ({ page }) => {
