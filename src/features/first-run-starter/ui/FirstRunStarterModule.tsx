@@ -39,7 +39,7 @@ const SECONDARY_ACTION_CLASS = controlClass({
   scope: "panel",
   tone: "muted",
   hoverInk: "strong",
-  className: "atlas-touch-floor whitespace-nowrap text-left",
+  className: "whitespace-nowrap text-left",
 });
 
 export function FirstRunStarterModule({
@@ -207,7 +207,7 @@ export function FirstRunStarterModule({
             onClick={() => setGuideOpen(true)}
             disabled={busy}
             data-testid="first-run-starter-open"
-            className="atlas-touch-floor w-full"
+            className="w-full"
           >
             <FolderOpen size={ICON_SIZE.md} aria-hidden />
             {busy && !scaffolding ? t("openBusy") : t("openLabel")}

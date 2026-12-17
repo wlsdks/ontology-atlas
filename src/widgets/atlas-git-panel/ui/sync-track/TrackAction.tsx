@@ -79,7 +79,7 @@ export const TrackAction = forwardRef<
             if (!transition.inactive && !transition.busy) onPress();
           }}
           className={cn(
-            "relative atlas-touch-floor gap-1.5",
+            "relative gap-1.5",
             // One quiet button for every waiting press, so the lane always reads count, verb, count, verb.
             transition.inactive &&
               "cursor-default border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] text-[color:var(--color-text-tertiary)] shadow-none hover:border-[color:var(--color-border-soft)] hover:bg-[color:var(--color-canvas)] active:shadow-none",

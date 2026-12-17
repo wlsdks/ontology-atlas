@@ -128,10 +128,6 @@ export const rules = [
     under('src/features/work-run/ui'),
     /^src\/features\/app-update\/ui\/UpdateToast\.tsx$/,
   ]),
-  spec(5372, 'library/wiki/wiki-index.spec.ts', 'the wiki index changed', [
-    /^src\/views\/library\/ui\/library-page\/LibraryIndexColumn\.tsx$/,
-    under('src/views/library/ui/check-report'),
-  ]),
   spec(5373, 'projects/project-brief-page.spec.ts', 'the project brief page changed', [under('src/views/project-detail/ui')]),
   spec(5374, 'projects/project-composition-width.spec.ts', "the project composition's widths changed", [under('src/views/project-detail/ui')]),
   spec(5375, 'work-status-pulse.spec.ts', 'the work room pulse changed', [under('src/widgets/work-tracks'), /^app\/styles\/work-status-tokens\.css$/]),

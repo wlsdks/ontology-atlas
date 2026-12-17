@@ -10,7 +10,6 @@ const INDEX_COLUMN_PX = 280;
 // The gap between the two thresholds stops a one-pixel drag from flapping the index.
 const FOLD_BELOW_READER_PX = 420;
 const UNFOLD_AT_READER_PX = 460;
-const WIDE_QUERY = "(min-width: 1024px)";
 
 /**
  * Whether the index column stands folded beside a reader this wide. A folded column has given the
@@ -40,9 +39,7 @@ export function useLibraryIndexColumn({
     if (!el || typeof ResizeObserver === "undefined") return;
     const observe = () => {
       const width = el.getBoundingClientRect().width;
-      // Below `lg` the column stacks under the reader and has no width to give.
-      const wide = window.matchMedia(WIDE_QUERY).matches;
-      setIndexFolded((folded) => wide && indexFoldsAt(width, folded));
+      setIndexFolded((folded) => indexFoldsAt(width, folded));
     };
     observe();
     const frame = window.requestAnimationFrame(() => setFoldMoves(true));

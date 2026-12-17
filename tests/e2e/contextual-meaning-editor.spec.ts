@@ -115,8 +115,6 @@ test('contextual editor stays inside the responsive workbench and every control 
       const panel = document.querySelector<HTMLElement>('[data-testid="meaning-editor-panel"]');
       if (!panel) return null;
       const rect = panel.getBoundingClientRect();
-      const tabbar = document.querySelector<HTMLElement>('nav[data-tabbar="primary"]');
-      const tabRect = tabbar?.getClientRects().length ? tabbar.getBoundingClientRect() : null;
       const controls = [...panel.querySelectorAll<HTMLElement>('button:not(:disabled), [role="combobox"]:not([aria-disabled="true"]), textarea:not(:disabled)')];
       // The relation list scrolls inside the panel, so a control counts once it is scrolled to.
       const blocked = controls.flatMap((control) => {
@@ -133,7 +131,6 @@ test('contextual editor stays inside the responsive workbench and every control 
       const indexRect = index?.getClientRects().length ? index.getBoundingClientRect() : null;
       return {
         rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height },
-        tabTop: tabRect?.top ?? null,
         blocked,
         docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         mapGap: indexRect ? rect.left - indexRect.right : null,
@@ -147,7 +144,6 @@ test('contextual editor stays inside the responsive workbench and every control 
     expect(metrics!.rect.bottom).toBeLessThanOrEqual(viewport.height + 1);
     expect(metrics!.blocked).toEqual([]);
     expect(metrics!.docOverflow).toBeLessThanOrEqual(1);
-    if (metrics!.tabTop !== null) expect(metrics!.rect.bottom).toBeLessThanOrEqual(metrics!.tabTop);
     expect(metrics!.mapGap).toBeGreaterThanOrEqual(480);
     console.log(`[contextual-editor-responsive] ${viewport.width}x${viewport.height} ${JSON.stringify(metrics)}`);
   }

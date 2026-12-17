@@ -115,7 +115,7 @@ export function GatewayDocPage({
            * unconditional base plus an `lg:` override, because a `max-lg:` variant can lose on CSS
            * order (`.claude/rules/design.md`).
            */
-          'pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:pb-20',
+          'pb-[var(--page-bottom-breath)] lg:pb-20',
         )}
       >
         <div className={cn(PAGE_COLUMN, 'mx-auto')}>

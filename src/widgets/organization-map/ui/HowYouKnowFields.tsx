@@ -86,7 +86,7 @@ export function HowYouKnowFields({
       </section>
 
       {basis === 'said' ? (
-        <div className={cn('grid gap-4', beside && 'sm:grid-cols-[minmax(0,1fr)_auto]')}>
+        <div className={cn('grid gap-4', beside && 'grid-cols-[minmax(0,1fr)_auto]')}>
           <section className="flex min-w-0 flex-col gap-2" aria-label={t('map.hand.byWhom')}>
             <h3 className={HAND_LEGEND}>{t('map.hand.byWhom')}</h3>
             <Input

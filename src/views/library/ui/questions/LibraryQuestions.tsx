@@ -64,7 +64,7 @@ export function LibraryQuestions({ answers, knownSources, hashes, onOpen, onAsk,
            * `Button sm` would mix two grammars in one popover.
            */
           <Chip
-            className="atlas-touch-floor max-w-full"
+            className="max-w-full"
             tone="strong"
             hoverSurface="lift"
             hoverBorder="strong"

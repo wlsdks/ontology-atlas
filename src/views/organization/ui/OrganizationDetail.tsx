@@ -276,7 +276,7 @@ function RelationBlock({
                   disabled={rulingBlockedReason !== null}
                   title={rulingBlockedReason ?? undefined}
                   onClick={() => onRule(answer)}
-                  className="atlas-touch-floor ml-auto"
+                  className="ml-auto"
                 >
                   {t('settle')}
                 </Button>

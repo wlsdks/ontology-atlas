@@ -8,6 +8,8 @@ import { storefrontSampleFiles } from "./storefront-sample-files";
 import "../atlas-map-probe";
 import { waitForMapStill, waitForPageSettled, waitFrames } from "../settle";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /**
  * **Walking the map by keyboard.**
  *

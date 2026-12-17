@@ -305,3 +305,90 @@ describe('HarnessSectionView lists', () => {
     expect(document.querySelector('[data-harness-group="permissions"] [role="option"]')).toHaveTextContent('금지 2 · 확인 0 · 허용 1');
   });
 });
+
+describe('hooks from this computer’s own settings', () => {
+  const USER_FILE: ScopeFile = {
+    ...scopeFile('claude-user', 'claude-code', '/Users/probe/.claude/settings.json', [
+      scopeHook('PreToolUse', 'bash ~/.claude/hooks/agent-status.sh pre-tool', 'Bash', 0, 0),
+      scopeHook('Stop', 'bash ~/.claude/hooks/agent-status.sh stop', '', 1, 0),
+    ]),
+    scope: 'user',
+    hooksTruncated: 497,
+    unknownEvents: 2,
+  };
+  const WITH_USER: HarnessScopes = {
+    ...SCOPES,
+    files: [
+      scopeFile('claude-project', 'claude-code', '/repo/.claude/settings.json', [
+        scopeHook('PreToolUse', 'bash .claude/hooks/block-unsafe-git.sh', 'Bash', 0, 0),
+        scopeHook('PostToolUse', 'bash .claude/hooks/check-generated-edit.sh', 'Edit|Write|MultiEdit|NotebookEdit', 1, 0),
+      ]),
+      USER_FILE,
+    ],
+  };
+
+  it('counts the rows under the My computer heading on the tab that lists them, and Show selects that hook', () => {
+    renderSection('guardrails', null, WITH_USER);
+    const line = screen.getByTestId('harness-outside-hooks');
+    expect(line).toHaveTextContent('내 컴퓨터 설정의 훅 1개도 이 저장소에서 실행돼요');
+    expect(document.querySelectorAll('[data-scope-section="user"] [role=option]')).toHaveLength(1);
+    expect(document.querySelector('[data-scope-heading="user"]')).toHaveTextContent('내 컴퓨터 (모든 저장소)');
+    expect(document.querySelector('[data-scope-heading="project"]')).toHaveTextContent('이 저장소 (팀과 공유)');
+
+    fireEvent.click(within(line).getByRole('button', { name: '내 컴퓨터 훅 보기' }));
+    const detail = screen.getByTestId('scope-hook-detail');
+    expect(detail).toHaveAttribute('data-scope-hook', 'scope:claude-user:PreToolUse:0:0');
+    expect(detail.querySelector('[data-scope-source]')).toHaveTextContent('Claude Code · 내 컴퓨터 설정');
+    expect(detail.querySelector('[data-scope-hook-when]')).toHaveTextContent(
+      'Claude Code가 터미널 명령을 실행하기 직전에 돌아요. 이 스크립트가 거절하면 그 일은 실행되지 않아요.',
+    );
+    expect(detail).toHaveTextContent('나에게만, 이 컴퓨터의 모든 저장소에서');
+    expect(within(detail).queryByTestId('scope-hook-excerpt')).toBeNull();
+    fireEvent.click(within(detail).getByTestId('scope-hook-raw'));
+    expect(within(detail).getByTestId('scope-hook-excerpt')).toHaveTextContent('"command": "bash ~/.claude/hooks/agent-status.sh pre-tool"');
+    expect(document.querySelector('[data-scope-file-note="truncated"]')).toHaveTextContent('이 파일의 훅 499개 중 처음 2개만');
+    expect(document.querySelector('[data-scope-file-note="unknown-events"]')).toHaveTextContent('도구 문서에 없는 이벤트 2개');
+  });
+
+  it('says a Checks hook runs after a file edit in a few words on its row and in one sentence in its detail', () => {
+    renderSection('checks', null, WITH_USER);
+    const row = document.querySelector<HTMLElement>('[role=option][data-scope-hook="scope:claude-project:PostToolUse:1:0"]')!;
+    expect(row.querySelector('[data-hook-when]')).toHaveTextContent('파일 수정 후');
+    expect(row).not.toHaveTextContent('PostToolUse');
+    fireEvent.click(row);
+    const detail = screen.getByTestId('scope-hook-detail');
+    expect(detail.querySelector('[data-scope-hook-when]')).toHaveTextContent('Claude Code가 파일을 고치거나 쓴 직후에 돌아요. 결과를 에이전트에게 알려 줘요.');
+    expect(detail.querySelector('[data-scope-source]')).toHaveTextContent('Claude Code · 이 저장소 설정');
+    expect(detail).toHaveTextContent('저장소에 커밋돼 있어서 팀원도 같은 훅을 받아요.');
+  });
+
+  it('draws no such line on Context, where hooks are not the question', () => {
+    renderSection('context', null, WITH_USER);
+    expect(screen.queryByTestId('harness-outside-hooks')).toBeNull();
+  });
+});
+
+describe('a skill copied for another tool', () => {
+  const skill = (lines: string[]) => ['---', 'name: po-pass', 'description: Reviews a pass.', '---', ...lines].join('\n');
+  beforeEach(async () => {
+    report = await reportOf({
+      ...FILES,
+      '.claude/skills/po-pass/SKILL.md': skill(['Step one.', 'Step two.']),
+      '.agents/skills/po-pass/SKILL.md': skill(['Step one.', 'Diverged line.', 'Another line.']),
+    });
+  });
+
+  it('names where it is read, the copy that differs and the lines only the copy holds, and shows both on a press', async () => {
+    renderSection('context');
+    fireEvent.click(document.querySelector<HTMLElement>('[role=option][data-option-key="skill:.claude/skills/po-pass"]')!);
+    const detail = screen.getByTestId('harness-item-detail');
+    expect(detail.querySelector('[data-harness-detail-path]')).toHaveTextContent('.claude/skills/po-pass/SKILL.md');
+    expect(detail.querySelector('[data-harness-read-when]')).toHaveTextContent('Claude Code가 이 스킬을 쓸 때만 전부 읽어요. 평소에는 이름과 설명만 읽어요.');
+    const callout = detail.querySelector('[data-harness-drift-callout]');
+    expect(callout).toHaveTextContent('같은 스킬이 .agents/skills/po-pass/에도 있어요.');
+    expect(detail.querySelectorAll('[data-harness-drift-line="only-here"]').length).toBeGreaterThan(0);
+    expect(detail).toHaveTextContent('Diverged line.');
+    fireEvent.click(within(detail).getByTestId('harness-drift-both'));
+    expect(await screen.findByTestId('harness-drift-both-dialog')).toHaveTextContent('Claude Code 파일에는 없는 줄 2개');
+  });
+});

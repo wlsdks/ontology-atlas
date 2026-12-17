@@ -13,7 +13,7 @@ import { cn } from "@/shared/lib/cn";
 import type { Translator } from "../lib/translator";
 import { GitHistoryArtwork } from "./GitHistoryArtwork";
 
-export const SETUP_ACTION_PLACEMENT = "atlas-touch-floor atlas-touch-floor-wide shrink-0";
+export const SETUP_ACTION_PLACEMENT = "shrink-0";
 
 export type SetupStep = 1 | 2 | 3;
 

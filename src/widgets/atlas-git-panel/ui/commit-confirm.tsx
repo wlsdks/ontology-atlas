@@ -8,7 +8,6 @@ import { fieldClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { GitRemoteState } from "../lib/remote-state";
 import type { Translator } from "../lib/translator";
-import { CONFIRM_PLACEMENT } from "./DocumentConfirmStep";
 
 /**
  * The commit confirm, opened inside the not-committed stretch right after the documents it
@@ -88,7 +87,6 @@ export function CommitComposer({
           data-testid="atlas-git-cancel-button"
           disabled={snapshotting}
           onClick={onCancel}
-          className={CONFIRM_PLACEMENT}
         >
           {t("cancelButton")}
         </Button>
@@ -98,7 +96,6 @@ export function CommitComposer({
           data-testid="atlas-git-confirm-button"
           disabled={snapshotting}
           onClick={onConfirm}
-          className={CONFIRM_PLACEMENT}
         >
           {snapshotting ? t("snapshotRunning") : t("confirmButton")}
         </Button>

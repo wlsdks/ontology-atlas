@@ -148,8 +148,6 @@
       }
     },
     "title": "Ask a question. Follow its sources.",
-    "browse": "Browse pages",
-    "backToQuestion": "Back to question",
     "intro": "Find a passage, then open its source to judge the evidence.",
     "questionLabel": "Your question",
     "questionPlaceholder": "Which decision or rule do you want to understand?",
@@ -880,7 +878,6 @@
     "reviewDraft": "Review updated answer",
     "saved": "New answer draft saved. The previous version is preserved.",
     "savedNeedsReview": "Draft saved, but its comparison inputs need another check. Both versions are preserved.",
-    "comparisonVersion": "Which answer to read",
     "refreshHint": "Sends a draft request to your connected coding agent and its provider. The agent keeps its existing folder permissions. Atlas saves the new draft when you compare and choose Save as new draft.",
     "paths": {
       "changed": "Changed sources",

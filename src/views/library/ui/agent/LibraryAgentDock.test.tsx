@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
 import type { ComponentProps, ReactNode } from "react";
@@ -256,5 +256,41 @@ describe("the Library's own paragraph and the filing refusal", () => {
     mount("wide");
     render(dock(true, undefined, { onFileAnswer: () => {} }));
     expect(screen.queryByTestId("library-file-answer-note")).toBeNull();
+  });
+});
+
+describe("Escape in the open dock", () => {
+  it("puts the dock away, unless the composer inside claimed the key for a draft", async () => {
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: (query: string) => ({ matches: query.includes("1280"), media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }),
+    });
+    const onClose = vi.fn();
+    render(
+      <IntlProvider locale="en" messages={enMessages}>
+        <LibraryAgentDock
+          chatWidth={{ width: 420, setWidth: () => {}, commitWidth: () => {} }}
+          open
+          runtime={RUNTIME}
+          runtimes={[RUNTIME]}
+          onRuntimeChange={() => {}}
+          vaultRoot="/Users/probe/atlas"
+          mcpServers={[]}
+          openingRequest={{ kind: "lint", text: "Check the wiki", nonce: 1 }}
+          knownSlugs={new Set()}
+          onClose={onClose}
+        />
+      </IntlProvider>,
+    );
+    const inside = await screen.findByTestId("chat-panel");
+    // The composer claims Escape over a draft by preventing its default, before the frame hears it.
+    const claim = (event: Event) => event.preventDefault();
+    inside.addEventListener("keydown", claim);
+    fireEvent.keyDown(inside, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    inside.removeEventListener("keydown", claim);
+    fireEvent.keyDown(inside, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

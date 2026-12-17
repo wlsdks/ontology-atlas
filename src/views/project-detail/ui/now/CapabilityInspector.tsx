@@ -113,7 +113,7 @@ export function CapabilityInspector({
           <Link
             {...topologyFocusAddress(cell.capabilityId)}
             data-testid="project-detail-inspector-map"
-            className={cn(buttonVariants({ variant: "primary", size: "sm" }), "atlas-touch-floor")}
+            className={buttonVariants({ variant: "primary", size: "sm" })}
           >
             {t("changedViewOnMap")}
           </Link>
@@ -122,7 +122,7 @@ export function CapabilityInspector({
           <Link
             {...docsVaultAddress({ slug: cell.docSlug })}
             data-testid="project-detail-inspector-document"
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "atlas-touch-floor")}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             {t("toCheckActionOpenDocument")}
           </Link>

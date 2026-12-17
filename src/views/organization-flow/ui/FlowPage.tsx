@@ -129,7 +129,7 @@ export function FlowPage() {
               detail={read.failedReason ?? undefined}
               data-testid="flow-failed"
               action={(
-                <Button type="button" variant="outline" className="mt-5 atlas-touch-floor" onClick={read.retry} data-testid="flow-read-again">
+                <Button type="button" variant="outline" className="mt-5" onClick={read.retry} data-testid="flow-read-again">
                   {t('readAgain')}
                 </Button>
               )}
@@ -142,7 +142,7 @@ export function FlowPage() {
               art={() => <FlowArtwork />}
               title={t('flow.title')}
               body={t('flow.emptyBody')}
-              action={<OpenVaultCta testId="flow-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
+              action={<OpenVaultCta testId="flow-open-vault" />}
             />
           </div>
         ) : flow ? (
@@ -175,7 +175,7 @@ export function FlowPage() {
                   title={t('flow.emptyTitle')}
                   body={flow.withoutSteps.length > 0 ? t('flow.emptyBody') : t('flow.noWorkBody')}
                   action={flow.withoutSteps[0] ? findAction(flow.withoutSteps[0], 'stage', 'flow-find-stage') : (
-                    <Link to="/$locale/organization/" data-testid="flow-to-organization" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'atlas-touch-floor atlas-touch-floor-wide')}>
+                    <Link to="/$locale/organization/" data-testid="flow-to-organization" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
                       {t('map.goToOrganization')}
                     </Link>
                   )}
@@ -463,7 +463,7 @@ function FindFlowArrivalLine({ arrival }: { arrival: FindFlowArrival }) {
     <p data-testid="flow-arrival" role="status" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-body leading-body text-[color:var(--color-text-secondary)]">
       <span>{arrival.steps > 0 ? t('flow.foundSteps', { count: arrival.steps, title: arrival.title }) : t('flow.foundNothing', { title: arrival.title })}</span>
       {arrival.questions > 0 ? (
-        <Link to="/$locale/organization/" data-testid="flow-arrival-questions" className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent', hoverInk: 'strong' }), 'atlas-touch-floor tabular-nums')}>
+        <Link to="/$locale/organization/" data-testid="flow-arrival-questions" className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent', hoverInk: 'strong' }), 'tabular-nums')}>
           {t('measures.questionsAsked', { count: arrival.questions })}
         </Link>
       ) : null}

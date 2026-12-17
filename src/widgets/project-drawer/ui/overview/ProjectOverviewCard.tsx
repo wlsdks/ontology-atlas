@@ -159,7 +159,7 @@ export function ProjectOverviewCard({
           ) : project.isHub && activeProjectId ? (
             null
           ) : (
-            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+            <div className="grid gap-2 grid-cols-[minmax(0,1fr)_auto_auto]">
               {detailAddress && <Link
                 {...detailAddress}
                 onClick={handleDetailClick}

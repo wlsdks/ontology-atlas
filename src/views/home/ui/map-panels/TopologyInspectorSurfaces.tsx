@@ -320,9 +320,9 @@ export function TopologyInspectorSurfaces({
       data-testid="topology-create-node-panel"
       data-placement-contract="selected-inspector-aligns-to-right-inset"
       data-topology-camera-obstacle="side-panel"
-      className="topology-ui-scale pointer-events-auto fixed inset-x-3 bottom-[var(--map-panel-bottom-reserve)] z-30 flex justify-center lg:inset-x-auto lg:bottom-auto lg:right-[var(--topology-node-popover-right-inset)] lg:top-[var(--topology-node-popover-top)] lg:block"
+      className="topology-ui-scale pointer-events-auto fixed z-30 justify-center inset-x-auto bottom-auto right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)] block"
     >
-      <div className="w-[var(--map-panel-width)] max-lg:w-[min(520px,calc(100vw-1.5rem))]">
+      <div className="w-[var(--map-panel-width)]">
         <CreateNodeForm
           key={createNodeDefaults.opening}
           defaultKind={createNodeDefaults.kind}
@@ -359,7 +359,7 @@ export function TopologyInspectorSurfaces({
         // meaning editor keeps `--map-panel-max-height` for its submit row. The wrapper ignores
         // pointers so its unpainted width does not eat map taps; `computeFreeArea` reads the
         // measured width of the obstacle marker.
-        className="topology-ui-scale pointer-events-none fixed inset-x-3 bottom-[var(--map-panel-bottom-reserve)] z-30 flex justify-center lg:inset-x-auto lg:bottom-auto lg:right-[var(--topology-node-popover-right-inset)] lg:top-[var(--topology-node-popover-top)] lg:block"
+        className="topology-ui-scale pointer-events-none fixed z-30 justify-center inset-x-auto bottom-auto right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)] block"
       >
         <div className="pointer-events-none relative flex items-start justify-end">
         {/* Holds the reader's width in the panel's box, so the camera and the map's names keep
@@ -369,7 +369,7 @@ export function TopologyInspectorSurfaces({
           aria-hidden
           data-testid="code-reader-slot"
           style={{ width: readerSpacerPx, transitionDelay: readerShown ? undefined : "var(--motion-fast)" }}
-          className={`shrink-0 transition-[width] duration-[var(--agent-panel-reflow-duration)] ease-[var(--topology-motion-ease-out)] max-lg:hidden ${readerShown ? "h-[var(--map-inspector-max-height)]" : ""}`}
+          className={`shrink-0 transition-[width] duration-[var(--agent-panel-reflow-duration)] ease-[var(--topology-motion-ease-out)] ${readerShown ? "h-[var(--map-inspector-max-height)]" : ""}`}
         />
         <div className="pointer-events-none grid">
           {panelDatasheetModel ? (
@@ -522,7 +522,6 @@ export function TopologyInspectorSurfaces({
                 onToggle: conceptCode.toggle,
                 changedEvidence: changedEvidence ? { path: changedEvidence.path, gone: changedEvidence.gone } : null,
               } : undefined}
-              className="max-lg:w-[min(520px,calc(100vw-1.5rem))]"
             />
             </div>
           ) : null}
@@ -547,7 +546,7 @@ export function TopologyInspectorSurfaces({
                 if (!panelOpen) setNodePanelMounted(false);
                 returnFocusIfDropped("map-detail-panel-edit-menu-trigger");
               }}
-              className="col-start-1 row-start-1 max-lg:w-[min(520px,calc(100vw-1.5rem))]"
+              className="col-start-1 row-start-1"
             />
           ) : null}
         </div>
@@ -555,7 +554,7 @@ export function TopologyInspectorSurfaces({
           <div
             data-testid="code-reader-seat"
             style={{ translate: `${-readerOffsetPx}px 0` }}
-            className="pointer-events-none absolute right-0 max-lg:bottom-0 lg:top-0 transition-[translate] duration-[var(--agent-panel-reflow-duration)] ease-[var(--topology-motion-ease-out)]"
+            className="pointer-events-none absolute right-0 top-0 transition-[translate] duration-[var(--agent-panel-reflow-duration)] ease-[var(--topology-motion-ease-out)]"
           >
             {codeReaderSurface}
           </div>
@@ -592,7 +591,7 @@ export function TopologyInspectorSurfaces({
         // With the dock open, globals.css moves this card left by the dock width, like the node
         // inspector.
         data-fixed-surface-role="selected-node-inspector"
-        className="topology-ui-scale fixed inset-x-3 top-[72px] z-30 flex justify-center lg:inset-x-auto lg:right-[var(--topology-node-popover-right-inset)] lg:top-[var(--topology-node-popover-top)] lg:block"
+        className="topology-ui-scale fixed z-30 justify-center inset-x-auto right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)] block"
       >
         <OntologyMapEdgePanel
           sentence={heldEdgePanelModel.sentence}
@@ -639,7 +638,7 @@ export function TopologyInspectorSurfaces({
             handleSelect(id);
           }}
           onClose={() => setSelectedEdge(null)}
-          className="pointer-events-auto max-lg:w-[min(400px,calc(100vw-1.5rem))]"
+          className="pointer-events-auto"
         />
       </Surface>
     ) : null}

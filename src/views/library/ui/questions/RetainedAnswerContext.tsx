@@ -46,7 +46,7 @@ export function RetainedAnswerContext({ observation, phase, historyState, older,
      * cap on each `p`. `[&_p]:[word-break:keep-all]` stops Hangul breaking between syllables; the paths
      * paragraph keeps `break-words` (`overflow-wrap`) for long unspaced paths.
      */
-    <section data-testid="retained-answer-context" className="mx-auto mt-4 w-full max-w-[var(--measure-doc-column)] px-6 [&_p]:[word-break:keep-all] md:px-10" aria-label={t('answers.evidence')}>
+    <section data-testid="retained-answer-context" className="mx-auto mt-4 w-full max-w-[var(--measure-doc-column)] [&_p]:[word-break:keep-all] px-10" aria-label={t('answers.evidence')}>
       <div role="group" aria-label={t('answers.refresh')} className="border-b border-[color:var(--color-divider)] pb-4">
         <p role="status" aria-live="polite" className="sr-only">{working ? t(`answers.phase.${phase}`) : ''}</p>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -77,13 +77,13 @@ export function RetainedAnswerContext({ observation, phase, historyState, older,
               data-testid="answer-evidence-detail-open"
               aria-haspopup="dialog"
               onClick={() => setDetailOpen(true)}
-              className={controlClass({ shape: 'link', size: 'md', tone: 'default', hoverInk: 'strong', className: 'atlas-touch-floor whitespace-nowrap' })}
+              className={controlClass({ shape: 'link', size: 'md', tone: 'default', hoverInk: 'strong', className: 'whitespace-nowrap' })}
             >
               {t('answers.evidenceMore')}
             </button>
             <Button
               ref={refreshButtonRef}
-              className="atlas-touch-floor max-w-full"
+              className="max-w-full"
               size="sm"
               variant="outline"
               disabled={working || !refusable}
@@ -148,14 +148,14 @@ export function RetainedAnswerFooter({ onHome, onPrevious, t }: {
   t: ReturnType<typeof useTranslations<'library'>>;
 }) {
   return (
-    <section data-testid="retained-answer-footer" className="mx-auto mt-6 w-full max-w-[var(--measure-doc-column)] px-6 pb-8 md:px-10">
+    <section data-testid="retained-answer-footer" className="mx-auto mt-6 w-full max-w-[var(--measure-doc-column)] pb-8 px-10">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[color:var(--color-divider)] pt-4">
-        {onPrevious ? <Button className="atlas-touch-floor max-w-full" size="sm" variant="ghost" data-testid="answer-previous" onClick={onPrevious}>{t('answers.previous')}</Button> : null}
+        {onPrevious ? <Button className="max-w-full" size="sm" variant="ghost" data-testid="answer-previous" onClick={onPrevious}>{t('answers.previous')}</Button> : null}
         <button
           type="button"
           onClick={onHome}
           data-testid="answer-back-home"
-          className={controlClass({ shape: 'link', tone: 'muted', hoverInk: 'strong', className: 'atlas-touch-floor text-body' })}
+          className={controlClass({ shape: 'link', tone: 'muted', hoverInk: 'strong', className: 'text-body' })}
         >
           {t('answers.back')}
         </button>

@@ -5,6 +5,8 @@ import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { waitForMapStill } from "../../settle";
 import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 const DOMAINS = ["orders", "catalog", "payments", "inventory", "shipping", "returns"];
 const CAPABILITIES_PER_DOMAIN = 3;
 /** One cross-domain dependency: it draws the one resting line, and pointing at `orders` lights `returns` so the gate reads a lit mark. */

@@ -172,7 +172,7 @@ export function CategoryStatusFields({
   const t = useTranslations("settings.projectForm");
   const { values, errors, setValue } = form;
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div className="grid gap-4 grid-cols-2">
       {withCategory ? (
       <FieldRow
         label={t("fields.category")}
@@ -270,7 +270,7 @@ export function TagsStackFields({ form }: { form: ProjectFormBinding }) {
   const t = useTranslations("settings.projectForm");
   const { values, setValue } = form;
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div className="grid gap-4 grid-cols-2">
       <FieldRow label={t("fields.tagsCsv")} fieldId={PROJECT_FIELD_IDS.tagsCsv}>
         <Input
           id={PROJECT_FIELD_IDS.tagsCsv}
@@ -359,7 +359,7 @@ export function OperationsFields({ form }: { form: ProjectFormBinding }) {
   const { values, errors, setValue } = form;
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid gap-4 grid-cols-2">
         <FieldRow
           label={t("fields.startedAt")}
           error={errors.startedAt}
@@ -395,7 +395,7 @@ export function OperationsFields({ form }: { form: ProjectFormBinding }) {
         </FieldRow>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid gap-4 grid-cols-3">
         <FieldRow label={t("fields.owner")} fieldId={PROJECT_FIELD_IDS.owner}>
           <Input
             id={PROJECT_FIELD_IDS.owner}

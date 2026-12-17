@@ -242,11 +242,5 @@
     "replayHint": "按概念出现的顺序重新绘制",
     "replayUnavailableHint": "在平面地图上可以回放",
     "manageSetsLabel": "管理概念集…"
-  },
-  "gestureHint": {
-    "eyebrow": "地图手势",
-    "body": "双指捏合缩放，拖动平移。轻点概念可打开详情。",
-    "tapDetail": "轻点 = 详情",
-    "closeAriaLabel": "关闭提示"
   }
 }

@@ -1,7 +1,7 @@
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 
 import { installDesktopBridge, openOntologyAutomations } from "../rounds-desktop-bridge";
-import { waitForPageSettled } from "../settle";
+import { waitForAnimationsDone, waitForPageSettled } from "../settle";
 
 /**
  * The automation builder's geometry at the two widths the spec names, in dark mode: the chain and
@@ -58,3 +58,105 @@ test.describe("the automation builder's widths", () => {
     });
   }
 });
+
+/** A schedule row's own geometry: its menu, its remove question and one height across widths. */
+test.describe("the automation rows", () => {
+  async function openFolderThen(page: Page, path: string) {
+    await page.goto("/en/");
+    await page.getByTestId("first-run-open").click();
+    await expect(page.getByTestId("app-nav-rail")).toBeVisible();
+    await page.goto(path);
+  }
+
+  async function box(locator: Locator) {
+    const rect = await locator.boundingBox();
+    expect(rect, "measured element has no box").not.toBeNull();
+    return rect!;
+  }
+
+  test("a row's menu opens above its trigger with right edges aligned, over the table, and Escape gives focus back", async ({ page }) => {
+    await installDesktopBridge(page, { seedRounds: true });
+    await openFolderThen(page, '/en/automations/?guides=off&kind=documents');
+    for (const id of ['r-consistency', 'r-confluence']) {
+      const row = page.getByTestId(`automation-${id}`);
+      const trigger = row.getByTestId('automations-row-menu');
+      await trigger.click();
+      const menu = page.getByRole('menu');
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole('menuitem').first()).toBeFocused();
+      await expect(menu).toHaveAttribute('data-surface-state', 'entered');
+      const [menuBox, triggerBox] = await Promise.all([menu.boundingBox(), trigger.boundingBox()]);
+      if (!menuBox || !triggerBox) throw new Error('the menu or its trigger was not drawn');
+      expect(menuBox.y + menuBox.height, `${id}: the menu ends above its trigger`).toBeLessThanOrEqual(triggerBox.y);
+      expect(Math.abs(menuBox.x + menuBox.width - (triggerBox.x + triggerBox.width)), `${id}: right edges align`).toBeLessThanOrEqual(1);
+      const onTop = await menu.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return [0.2, 0.5, 0.8].map((fy) => {
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height * fy);
+          return !!hit && el.contains(hit);
+        });
+      });
+      expect(onTop, `${id}: nothing covers the menu`).toEqual([true, true, true]);
+      await expect(row).toHaveAttribute('aria-selected', 'false');
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    }
+  });
+
+  test('a pass that had no agent says so on its row in one line, and every row keeps one height', async ({ page }) => {
+    await installDesktopBridge(page, { seedRounds: true });
+    // The local check's newest pass found a stale page, and no agent was ready to redraft it.
+    await page.addInitScript(() => {
+      const files = (window as unknown as { __roundsStubFiles: Record<string, string> }).__roundsStubFiles;
+      const path = '.ontology-atlas/rounds-ledger.jsonl';
+      const endedAt = new Date().toISOString();
+      files[path] += `${JSON.stringify({ v: 1, id: 'p-no-agent', roundId: 'r-consistency', roundName: 'Pages still match',
+        kind: 'consistency', startedAt: endedAt, endedAt, outcome: 'stale', checked: 4, stale: ['wiki/design-system'],
+        written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'manual', note: 'no-agent' })}\n`;
+    });
+    await openFolderThen(page, '/en/automations/?guides=off&kind=documents');
+    await expect(page.getByTestId('automation-r-consistency').getByTestId('automation-summary')).toHaveText('Checked 4 documents.');
+    // The Library ledger's own sentence for the same stored fact.
+    await expect(page.getByTestId('round-ledger-pass-p-no-agent')).toContainText('No coding agent was ready on this computer, so nothing was redrafted.');
+
+    for (const width of [1280, 1040]) {
+      await page.setViewportSize({ width, height: 800 });
+      const rows = page.locator('[data-schedule-row]');
+      await expect(rows).toHaveCount(2);
+      const heights = await rows.evaluateAll((elements) => elements.map((el) => Math.round(el.getBoundingClientRect().height)));
+      expect(new Set(heights).size, `${width}: one row height (${heights.join(', ')})`).toBe(1);
+      const summaryLines = await page.getByTestId('automation-summary').evaluateAll((elements) => elements.map((el) =>
+        Math.round(el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight))));
+      expect(summaryLines, `${width}: each summary is one line`).toEqual([1, 1]);
+    }
+  });
+
+  test('the question stands under its row, takes focus, and Escape gives it back', async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 949 });
+    await installDesktopBridge(page, { seedRounds: true });
+    await page.goto('/en/');
+    await page.getByTestId('first-run-open').click();
+    await expect(page.getByTestId('app-nav-rail')).toBeVisible();
+    await page.goto('/ko/automations/?guides=off&kind=documents');
+    const row = page.locator('[data-schedule-row]').filter({ visible: true }).first();
+    const menu = row.getByTestId('automations-row-menu');
+    await expect(menu).toBeVisible({ timeout: 30_000 });
+    const rowBox = await box(row);
+    await menu.click();
+    const rowMenu = page.getByRole('menu');
+    // A click sent while the menu still opens makes the driver scroll the page under it.
+    await waitForAnimationsDone(rowMenu);
+    await rowMenu.getByTestId('automations-remove').click();
+    const confirm = page.getByTestId('automations-confirm-remove').filter({ visible: true }).first();
+    await expect(confirm).toBeVisible();
+    const group = await box(page.getByTestId('automations-remove-confirm').filter({ visible: true }).first());
+    /* The question belongs to the row it asks about: no divider or other row between them. */
+    expect(group.y - (rowBox.y + rowBox.height), 'the confirm opened away from its row').toBeLessThanOrEqual(16);
+    expect(group.y, 'the confirm covered its row').toBeGreaterThanOrEqual(rowBox.y + rowBox.height);
+    expect((await box(row)).y, 'the row moved when the question opened').toBe(rowBox.y);
+    await expect(page.getByRole('button', { name: '취소', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(confirm).toHaveCount(0);
+    await expect(menu).toBeFocused();
+  });});

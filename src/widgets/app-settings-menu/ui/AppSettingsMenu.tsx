@@ -362,7 +362,7 @@ export function AppSettingsMenu({
           />
         ) : null}
         {triggerVariant === 'header-pill' ? (
-          <span className="hidden font-mono text-label uppercase tracking-[var(--tracking-caps-08)] sm:inline">
+          <span className="font-mono text-label uppercase tracking-[var(--tracking-caps-08)] inline">
             {t('settingsLabel')}
           </span>
         ) : null}
@@ -372,7 +372,7 @@ export function AppSettingsMenu({
         ? createPortal(
             <div
               ref={overlayRef}
-              className={`${settingsPresence.exiting ? 'app-settings-scrim-out' : 'app-settings-scrim-in'} fixed inset-0 z-40 flex items-center justify-center overflow-hidden bg-[color:var(--color-backdrop-strong)] p-3 sm:p-6`}
+              className={`${settingsPresence.exiting ? 'app-settings-scrim-out' : 'app-settings-scrim-in'} fixed inset-0 z-40 flex items-center justify-center overflow-hidden bg-[color:var(--color-backdrop-strong)] p-6`}
               aria-hidden={settingsPresence.exiting || undefined}
               inert={settingsPresence.exiting || undefined}
               {...transientSurface('sheet')}
@@ -396,14 +396,14 @@ export function AppSettingsMenu({
                 aria-labelledby={titleId}
                 data-surface-role="settings-dock"
                 tabIndex={-1}
-                className={`${settingsPresence.exiting ? 'app-settings-panel-out' : 'app-settings-panel-in'} relative flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] sm:h-[min(var(--dialog-h-xl),calc(100dvh-5rem))] sm:w-[min(var(--dialog-w-xl),calc(100vw-6rem))] focus:outline-none flex-col overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] text-body shadow-[var(--shadow-elevation-3)]`}
+                className={`${settingsPresence.exiting ? 'app-settings-panel-out' : 'app-settings-panel-in'} relative flex h-[min(var(--dialog-h-xl),calc(100dvh-5rem))] w-[min(var(--dialog-w-xl),calc(100vw-6rem))] focus:outline-none flex-col overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] text-body shadow-[var(--shadow-elevation-3)]`}
                 data-testid="app-settings-popover"
               >
-                <div className="flex min-h-0 flex-1 flex-col sm:flex-row" data-testid="app-settings-body">
+                <div className="flex min-h-0 flex-1 flex-row" data-testid="app-settings-body">
                   <SettingsNav
                     navRef={navRef}
                     heading={
-                      <div className="sticky left-0 flex min-h-8 min-w-0 items-center gap-2 px-1 sm:min-h-6 sm:pb-1">
+                      <div className="sticky left-0 flex min-w-0 items-center gap-2 px-1 min-h-6 pb-1">
                         <AtlasIcon name="settings" size={ICON_SIZE.md} className="shrink-0 text-[color:var(--color-indigo-accent)]" />
                         <h2
                           id={titleId}
@@ -447,7 +447,7 @@ export function AppSettingsMenu({
                     ref={paneRef}
                     key={listing ? 'search' : section}
                     className={cn(
-                      'grid min-h-0 min-w-0 flex-1 content-start gap-6 overflow-y-auto p-4 sm:pt-6 sm:pr-14 sm:pb-8 sm:pl-8',
+                      'grid min-h-0 min-w-0 flex-1 content-start gap-6 overflow-y-auto p-4 pt-6 pr-14 pb-8 pl-8',
                       animateSection && 'settings-section-in',
                     )}
                     onAnimationEnd={(event) => {
@@ -510,7 +510,7 @@ export function AppSettingsMenu({
                   </div>
                   </div>
                 </div>
-                <div className="absolute right-2 top-2 sm:right-3 sm:top-5">
+                <div className="absolute right-3 top-5">
                   <CloseButton label={t('closeLabel')} onClick={() => closePanel()} />
                 </div>
               </div>

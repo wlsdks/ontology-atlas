@@ -624,7 +624,7 @@ export function DocsVaultEditor({
               });
             }}
             spellCheck={false}
-            className="absolute inset-0 resize-none bg-[color:var(--color-surface-deep-a40)] px-6 py-6 font-mono text-body leading-prose text-[color:var(--color-text-secondary)] outline-none md:px-10"
+            className="absolute inset-0 resize-none bg-[color:var(--color-surface-deep-a40)] py-6 font-mono text-body leading-prose text-[color:var(--color-text-secondary)] outline-none px-10"
           />
           {heldAutocomplete ? (
             <MentionTargetMenu

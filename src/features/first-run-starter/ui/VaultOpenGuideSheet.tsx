@@ -64,7 +64,7 @@ export function VaultOpenGuideSheet({
           transition={MOTION.base}
           /* At 200% browser text the rem breakpoints keep the fixed bottom bar in a wide window, so
              this consumer reserves its own bar space to keep the actions inside the viewport. */
-          className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--color-backdrop-medium)] p-4 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+1rem)] sm:p-6 sm:max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+1.5rem)]"
+          className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--color-backdrop-medium)] p-4 sm:p-6"
           onClick={onClose}
           data-testid="vault-guide-scrim"
         >

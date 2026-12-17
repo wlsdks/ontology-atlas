@@ -24,7 +24,6 @@ export function ChatAgentsEmpty({ checking, onFindAgain }: { checking: boolean; 
             data-testid="agents-find-again"
             disabled={checking}
             onClick={onFindAgain}
-            className="atlas-touch-floor atlas-touch-floor-wide"
           >
             {checking ? t('board.finding') : t('board.findAgain')}
           </Button>

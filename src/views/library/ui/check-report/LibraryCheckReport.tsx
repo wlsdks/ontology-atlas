@@ -122,7 +122,7 @@ export function LibraryCheckReport({
   const semanticCount = findings.length + candidates.length;
 
   return (
-    <article data-testid="library-check-report" className="mx-auto w-full max-w-[var(--measure-doc-column)] px-6 pb-[var(--page-bottom-breath)] pt-8 md:px-10">
+    <article data-testid="library-check-report" className="mx-auto w-full max-w-[var(--measure-doc-column)] pb-[var(--page-bottom-breath)] pt-8 px-10">
       <header>
         <h2 className="text-display font-[var(--font-weight-signature)] leading-title tracking-[var(--tracking-card)] text-[color:var(--color-text-primary)]">
           {t("report.title")}

@@ -42,7 +42,7 @@ export function DoorExampleRow({ busy, onOpen }: { busy: boolean; onOpen: LocalV
         onClick={() => void open(false)}
         disabled={busy || load !== "idle"}
         aria-busy={load === "loading"}
-        className={controlClass({ shape: "row", className: "atlas-touch-floor w-auto min-w-0 justify-self-start gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
+        className={controlClass({ shape: "row", className: "w-auto min-w-0 justify-self-start gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
       >
         <span className="grid w-5 shrink-0 place-items-center text-[color:var(--color-text-tertiary)]"><AtlasIcon name="map" size={18} /></span>
         <span className="grid min-w-0 text-left">

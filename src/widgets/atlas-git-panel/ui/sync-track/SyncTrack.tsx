@@ -11,7 +11,7 @@ import { TrackStation } from "./TrackStation";
 
 /** The ends take what their words need up to a cap; the lanes take the rest. */
 const TRACK_GRID =
-  "lg:grid-cols-[fit-content(110px)_minmax(0,1fr)_fit-content(190px)] lg:grid-rows-[var(--git-lane-h)_var(--git-lane-h)_auto] lg:gap-x-4 xl:grid-cols-[fit-content(132px)_minmax(0,1fr)_fit-content(236px)] xl:gap-x-5";
+  "grid-cols-[fit-content(110px)_minmax(0,1fr)_fit-content(190px)] grid-rows-[var(--git-lane-h)_var(--git-lane-h)_auto] gap-x-4 xl:grid-cols-[fit-content(132px)_minmax(0,1fr)_fit-content(236px)] xl:gap-x-5";
 /**
  * Both lanes in one grid, so a station and the press under it share a column line: arrowhead,
  * first station, connector, Commit, the stretch, second station, connector, Push, gap, arrowhead.
@@ -155,9 +155,9 @@ export function SyncTrack({
       aria-label={t("track.aria")}
       data-testid="atlas-git-track"
       data-clean={model.clean ? "true" : undefined}
-      className={cn("grid flex-none grid-cols-1 gap-y-2 lg:gap-y-0", TRACK_GRID)}
+      className={cn("grid flex-none grid-cols-1 gap-y-0", TRACK_GRID)}
     >
-      <div className="flex min-w-0 lg:col-start-1 lg:row-start-1">
+      <div className="flex min-w-0 col-start-1 row-start-1">
         <LocalEnd
           t={t}
           folderName={folderName}
@@ -169,7 +169,7 @@ export function SyncTrack({
       <div
         data-testid="git-track-lanes"
         className={cn(
-          "grid min-w-0 grid-rows-[var(--git-lane-h)_var(--git-lane-h)] items-center justify-items-start lg:col-start-2 lg:row-span-2 lg:row-start-1",
+          "grid min-w-0 grid-rows-[var(--git-lane-h)_var(--git-lane-h)] items-center justify-items-start col-start-2 row-span-2 row-start-1",
           LANES_GRID,
         )}
       >
@@ -300,10 +300,10 @@ export function SyncTrack({
           </>
         ) : null}
       </div>
-      <div className="flex min-w-0 lg:col-start-3 lg:row-start-1">
+      <div className="flex min-w-0 col-start-3 row-start-1">
         <RemoteEnd t={t} fact={model.plate} remoteState={remoteState} upstream={upstream} />
       </div>
-      <div className="flex min-w-0 lg:col-start-3 lg:row-start-2">
+      <div className="flex min-w-0 col-start-3 row-start-2">
         <RemoteCheck
           t={t}
           fact={model.plate}
@@ -318,7 +318,7 @@ export function SyncTrack({
         />
       </div>
       {/* A result appears at the right of a band that is always there, so it moves nothing. */}
-      <div className="flex min-h-5 min-w-0 items-start gap-x-6 lg:col-span-3 lg:row-start-3">
+      <div className="flex min-h-5 min-w-0 items-start gap-x-6 col-span-3 row-start-3">
         {held ? (
           // Pull's caption hangs into this band's top; the stopped operation starts below it.
           <div className="min-w-0 flex-1 pt-4">

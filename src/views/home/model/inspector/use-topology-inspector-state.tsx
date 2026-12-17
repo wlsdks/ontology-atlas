@@ -7,7 +7,7 @@ import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model
 import { docsVaultAddress } from "@/entities/docs-vault";
 import { topologyMeaningEditorNodeAddress, buildConnections, buildTopologyReturnMarker, resolveNodeAgentTarget, resolveNodeDocument } from "@/entities/knowledge-graph";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
-import { LG_BREAKPOINT_PX, useViewportBelow } from "@/shared/lib/use-viewport-below";
+import { useViewportBelow } from "@/shared/lib/use-viewport-below";
 import { buildConnectionGroups, buildEvidenceDocumentRows, formatNodeHandoffText, readDomainUsage } from "@/widgets/ontology-map";
 import type { OntologyMapGraph } from "../../lib/map-canvas/map-adapter";
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
@@ -26,7 +26,7 @@ interface Options {
   analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
   selectedSlug: string | null;
   topologyIndexPresentation: Pick<ReturnType<typeof useTopologyIndexPresentation>, "agentDockRequestedOpen" | "renderedIndexState">;
-  homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpen" | "agentDockUsesSheet">;
+  homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpen">;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
     | "nodeBody"
@@ -64,7 +64,7 @@ export function useTopologyInspectorState({
   } = topologyCanvasFocus;
   const { ontologyInsight, handoffSource, selectedOntologyNode, changedSlugs, vault } = topologyVaultReadModel;
   const { nodeBody, nodeEditTarget, saveNodeExplanation, meaningEditorState, meaningEditorSource, createNodeOpen, edgePanelOpen } = topologyAuthoring;
-  const { acpDockFrameOpen, agentDockUsesSheet } = homeWorkbenchController;
+  const { acpDockFrameOpen } = homeWorkbenchController;
   const { agentDockRequestedOpen, renderedIndexState } = topologyIndexPresentation;
 
   const handleSetPathSource = useCallback(
@@ -216,16 +216,11 @@ export function useTopologyInspectorState({
       : selectedSlug
         ? "compact-focus"
         : "visible";
-  const topologyUtilityChromeCompact = agentDockUsesSheet || agentDockRequestedOpen;
+  const topologyUtilityChromeCompact = agentDockRequestedOpen;
   const searchLaneCrowded = isSearchLaneCrowded({
     viewportBelowCrowdedWidth: useViewportBelow(SEARCH_LANE_CROWDED_BELOW_PX),
     indexExpanded: renderedIndexState === "expanded",
   });
-  // Below `lg` the node sheet covers the expanded INDEX, whose controls stay tabbable but
-  // unpressable, so INDEX is demoted there; at `lg` and above both coexist. `inert` removes rows
-  // from focus and the a11y tree, `pointer-events-none` stops stray taps.
-  const indexDemotedByNodeSheet =
-    useViewportBelow(LG_BREAKPOINT_PX) && nodePanelMounted && Boolean(panelDatasheetModel);
   // Raised only while the activity inbox is open: the lane's `z-20` context traps the inbox under
   // later tiles, and a permanent raise pokes through the scrim (`--z-map-scrim`, 25).
   const [activityInboxOpen, setActivityInboxOpen] = useState(false);
@@ -238,7 +233,7 @@ export function useTopologyInspectorState({
     panelDatasheetModel, nodePopoverVisible, topologyUtilityChromeState, topologyUtilityChromeCompact,
     topologyUtilityLaneSuppressionContract, searchLaneCrowded, selectedNodeFocusActive, nodePanelMounted,
     inspectorOwnsRightRail, activityInboxOpen, selectedEdgeOwnsRightRail, setActivityInboxOpen,
-    indexDemotedByNodeSheet, panelOpen, meaningEditorOpen, setNodePanelMounted, heldContextMenu,
+    panelOpen, meaningEditorOpen, setNodePanelMounted, heldContextMenu,
     contextMenuModel, handleSetPathSource, heldFullDetailModel, fullDetailModel
   } as const;
 }

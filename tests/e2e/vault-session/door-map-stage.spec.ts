@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { holdDesktopReads, installDesktopRailRuntime, seedKnownDesktopFolders, storefrontFiles } from '../desktop-rail-arrival-harness';
 import { summarizeVaultMap, type MapSummaryDoc } from '../../../src/shared/lib/vault-folder/map-summary/map-summary';
 
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 /** A project with `domains` domains, each holding two capabilities of one element. */
 function vault(domains: number): MapSummaryDoc[] {
   const docs: MapSummaryDoc[] = [{ slug: 'project', frontmatter: { kind: 'project', domains: Array.from({ length: domains }, (_, d) => `domains/d${d}`) } }];

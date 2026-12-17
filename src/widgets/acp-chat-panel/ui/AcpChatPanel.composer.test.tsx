@@ -295,3 +295,16 @@ describe('AcpChatPanel composer — IME composition', () => {
     await waitFor(() => expect(bridge.sent.some((message) => message.method === 'session/prompt')).toBe(true));
   });
 });
+
+describe('composer: Escape never takes an unsent sentence', () => {
+  it('claims Escape while the box holds a draft, so the dock around it stays open, and lets it through once empty', async () => {
+    await bootSession();
+    const box = screen.getByRole('textbox');
+    fireEvent.change(box, { target: { value: 'A draft sentence' } });
+    // `fireEvent` returns false when a handler called preventDefault: the hosts stand down on it.
+    expect(fireEvent.keyDown(box, { key: 'Escape' })).toBe(false);
+    expect(box).toHaveValue('A draft sentence');
+    fireEvent.change(box, { target: { value: '   ' } });
+    expect(fireEvent.keyDown(box, { key: 'Escape' })).toBe(true);
+  });
+});

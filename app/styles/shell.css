@@ -1,17 +1,4 @@
 /*
- * BottomTabBar hide — when dead-end surfaces (404, etc.) set `data-no-tabbar` on body, the mobile tab bar itself is hidden so users see only the clear exit within the card. The selector uses a locale-stable data attribute — aria-labels
- * are translated, so using them as selectors fails to match in en locale (regression).
- */
-body[data-no-tabbar] [data-tabbar="primary"] {
-  display: none;
-}
-
-/* A browser never reaches the workbench, so the bar its HTML carries at `/` is never shown to one. */
-html:not([data-shell="desktop"]) [data-tabbar="primary"] {
-  display: none;
-}
-
-/*
  * Document header tab strip (docs-chrome-round slice B) — allows horizontal scroll within the strip on overflow but hides the scrollbar itself (design-prescription.md
  * ③-3 "overflow = horizontal scroll within strip, hidden scrollbar"). Scroll behavior is preserved so no accessibility regression — keyboard/trackpad scroll both work normally.
  */
@@ -128,10 +115,8 @@ body *::-webkit-scrollbar {
   transition: right var(--agent-panel-reflow-duration) var(--topology-motion-ease-out);
 }
 
-@media (min-width: 1024px) {
-  [data-agent-panel-open='true'] [data-fixed-surface-role='selected-node-inspector'] {
-    right: calc(var(--topology-node-popover-right-inset) + var(--agent-panel-width));
-  }
+[data-agent-panel-open='true'] [data-fixed-surface-role='selected-node-inspector'] {
+  right: calc(var(--topology-node-popover-right-inset) + var(--agent-panel-width));
 }
 
 /*
@@ -152,10 +137,8 @@ body *::-webkit-scrollbar {
     var(--motion-ease);
 }
 
-@media (min-width: 768px) {
-  [data-agent-panel-open='true'] [data-agent-dock-adjacent-rail='true'] {
-    right: calc(var(--chrome-inset) / 2);
-  }
+[data-agent-panel-open='true'] [data-agent-dock-adjacent-rail='true'] {
+  right: calc(var(--chrome-inset) / 2);
 }
 
 @media (min-width: 1280px) {
@@ -192,19 +175,13 @@ body *::-webkit-scrollbar {
 }
 
 /*
- * A pane-anchored toast has two walls that exist only at some widths: the conversation dock (from
- * `xl`) and the bottom tab bar (`lg:hidden`). Each reserve collapses to 0 where its wall is absent;
- * each dock writes `--app-right-dock-width` on the root (`right-dock-reserve.ts` names it), fallback 0.
+ * A pane-anchored toast's right wall, the conversation dock, exists only from `xl`; the reserve
+ * collapses to 0 below it. Each dock writes `--app-right-dock-width` on the root
+ * (`right-dock-reserve.ts` names it), fallback 0.
  */
 :root {
   --app-toast-dock-reserve: 0px;
-  --app-toast-bottom-reserve: var(--topology-mobile-bottom-tab-reserve);
-}
-
-@media (min-width: 1024px) {
-  :root {
-    --app-toast-bottom-reserve: 0px;
-  }
+  --app-toast-bottom-reserve: 0px;
 }
 
 @media (min-width: 1280px) {

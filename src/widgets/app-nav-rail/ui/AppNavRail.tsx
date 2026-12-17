@@ -194,8 +194,8 @@ export function AppNavRail({
          * Not named for the view transition: in WebKit the root group paints over named groups and
          * blanked the rail; the crossfade captures only the pane.
          */
-        "hidden w-[var(--app-nav-rail-width)] shrink-0 flex-col items-center bg-[color:var(--color-canvas)] lg:flex",
-        hidden && "lg:hidden",
+        "w-[var(--app-nav-rail-width)] shrink-0 flex-col items-center bg-[color:var(--color-canvas)] flex",
+        hidden && "hidden",
         className,
       )}
     >

@@ -57,7 +57,7 @@ export function OrganizationAutomationsPage() {
               title={t('readFailed')}
               data-testid="organization-automations-failed"
               className={PAGE_WAIT_LIFT}
-              action={<Button type="button" variant="outline" className="mt-5 atlas-touch-floor" onClick={read.reread}>{t('readAgain')}</Button>}
+              action={<Button type="button" variant="outline" className="mt-5" onClick={read.reread}>{t('readAgain')}</Button>}
             />
           ) : state === 'empty' ? (
             <ReadyMadeAutomations readyMade={read.readyMade} rootPath={rootPath} onAdded={(path) => { setChosen(path); read.reread(); }} />

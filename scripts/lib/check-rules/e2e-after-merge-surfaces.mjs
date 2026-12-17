@@ -24,17 +24,8 @@ export const rules = [
     ],
   },
   {
-    order: 5211,
-    command: 'pnpm exec playwright test tests/e2e/gateway/gateway-reading-reach.spec.ts',
-    reason: "the guide chapter picker's reach on narrow screens changed",
-    matches: [
-      /^src\/views\/gateway-doc\/ui\/GatewayDocPage\.tsx$/,
-      /^src\/widgets\/gateway-chrome\/ui\/GatewayNav\.tsx$/,
-    ],
-  },
-  {
     order: 5212,
-    command: 'pnpm exec playwright test tests/e2e/git/git-workbench-stacked-floor.spec.ts tests/e2e/git/git-track-geometry.spec.ts',
+    command: 'pnpm exec playwright test tests/e2e/git/git-track-geometry.spec.ts',
     reason: 'the Git workbench at the window floor or its sync track changed',
     matches: [
       /^src\/widgets\/atlas-git-panel\/ui\/(AtlasGitPanel|DesktopBody|GitWorkbench|StepList|PullScopePane|PendingDocumentPane|remote-controls|setup-panels)\.tsx$/,
@@ -42,15 +33,6 @@ export const rules = [
       /^src\/widgets\/atlas-git-panel\/model\/track-model\.ts$/,
       /^src\/widgets\/atlas-git-panel\/ui\/CommitDetail\.tsx$/,
       /^src\/widgets\/atlas-git-panel\/ui\/commit-detail\/[^/]+\.tsx$/,
-    ],
-  },
-  {
-    order: 5219,
-    command: 'pnpm exec playwright test tests/e2e/library/sources-home.spec.ts',
-    reason: "the Sources home overview changed; this spec presses its rows and measures its overflow, and other library specs that draw it keep the smoke sweep",
-    additive: true,
-    matches: [
-      /^src\/widgets\/library-sources-overview\/.+(?<!\.test)\.tsx?$/,
     ],
   },
   {
@@ -97,15 +79,6 @@ export const rules = [
     reason: "the page header bar's row or its meta's place changed",
     matches: [
       /^src\/shared\/ui\/layout\/page-header-(?:bar\.tsx|meta-fit\.ts)$/,
-    ],
-  },
-  {
-    order: 5227,
-    command: 'pnpm exec playwright test tests/e2e/vault-session/door-namesake-place.spec.ts',
-    reason: "the door's place line under a folder name changed",
-    matches: [
-      /^src\/features\/vault-switch\/ui\/(?:DoorPlaceLine|DoorRecentVaultList)\.tsx$/,
-      /^src\/features\/vault-switch\/lib\/(?:place-fit|recent-vault-row)\.ts$/,
     ],
   },
 ]

@@ -292,7 +292,7 @@ function WhereSettingsBody({
         role="tabpanel"
         id={`where-settings-tabpanel-${shownKind}`}
         aria-labelledby={`where-settings-tab-${shownKind}`}
-        className="grid min-h-0 flex-1 grid-cols-1 gap-x-8 gap-y-6 overflow-y-auto overscroll-contain border-t border-[color:var(--color-border-soft)] px-6 pb-5 pt-[1.125rem] min-[1008px]:grid-cols-[24.5rem_minmax(0,1fr)] min-[1008px]:content-start"
+        className="grid min-h-0 flex-1 gap-x-8 gap-y-6 overflow-y-auto overscroll-contain border-t border-[color:var(--color-border-soft)] px-6 pb-5 pt-[1.125rem] grid-cols-[24.5rem_minmax(0,1fr)] content-start"
       >
         <div className="min-w-0">
           <p id={stackId} className="px-0.5 pb-2 text-label text-[color:var(--color-text-tertiary)]">{say({ key: 'scopes.order' })}</p>

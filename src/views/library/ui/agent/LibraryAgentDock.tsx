@@ -292,10 +292,10 @@ export function LibraryAgentDock({
       }
       className={cn(
         "absolute right-0 top-0 z-30 min-h-0 overflow-hidden bg-[color:var(--color-canvas)]",
-        "bottom-[calc(var(--topology-mobile-bottom-tab-reserve)+0.75rem)] lg:bottom-0",
+        "bottom-0",
         "xl:relative xl:inset-auto xl:z-auto xl:shrink-0",
         open
-          ? cn("w-full xl:w-[var(--library-agent-chat-width)]", indexBeside && "lg:w-[calc(100%-var(--docs-list-width))]")
+          ? cn("w-full xl:w-[var(--library-agent-chat-width)]", indexBeside && "w-[calc(100%-var(--docs-list-width))]")
           : "pointer-events-none w-0 xl:w-0",
       )}
     >

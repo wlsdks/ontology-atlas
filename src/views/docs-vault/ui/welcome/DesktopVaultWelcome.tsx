@@ -122,13 +122,13 @@ export function DesktopVaultWelcome({
     <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 overflow-auto bg-[color:var(--color-canvas)]">
       {/* `my-auto` centres only when there is spare room; taller content scrolls from the top
          instead of being clipped as fixed centring would. */}
-      <div className="mx-auto my-auto grid w-full max-w-6xl content-start gap-8 px-5 py-8 md:px-8 md:py-12 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-12">
+      <div className="mx-auto my-auto grid w-full max-w-6xl content-start px-8 py-12 grid-cols-[minmax(0,1fr)_360px] items-start gap-12">
         <div className="grid min-w-0 gap-7">
           <section className="grid max-w-3xl gap-3">
             <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">
               {choosing ? tSwitch("choose.eyebrow") : t("desktopWelcome.eyebrow")}
             </p>
-            <h2 className="max-w-2xl text-hero font-[var(--font-weight-strong)] leading-hero-lg text-[color:var(--color-text-primary)] md:text-hero-lg">
+            <h2 className="max-w-2xl font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] text-hero-lg">
               {choosing
                 ? tSwitch("choose.title")
                 : showDogfoodHint
@@ -177,7 +177,7 @@ export function DesktopVaultWelcome({
             scopeKey="desktop-welcome:contract"
             as="section"
             ariaLabel={t("desktopWelcome.contractAriaLabel")}
-            className="grid overflow-hidden rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] md:grid-cols-3"
+            className="grid overflow-hidden rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] grid-cols-3"
           >
             {contractItems.map((item, index) => {
               const Icon = item.icon;
@@ -186,7 +186,7 @@ export function DesktopVaultWelcome({
                   key={item.label}
                   className={`min-w-0 px-4 py-3 ${
                     index > 0
-                      ? "border-t border-[color:var(--color-border-soft)] md:border-l md:border-t-0"
+                      ? "border-[color:var(--color-border-soft)] border-l border-t-0"
                       : ""
                   }`}
                 >

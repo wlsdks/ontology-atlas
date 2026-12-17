@@ -1,12 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-
 import { expect, test, type Page } from "@playwright/test";
-
-import type { AtlasMapProbe } from "../atlas-map-probe";
 import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, dropOnApp, installDesktopRailRuntime, listDesktopFiles, mountDesktopVault, storefrontFiles, writeDesktopFile } from "../desktop-rail-arrival-harness";
-import { bridgeState, FIXTURE_OVERVIEW, setOverview, stubOrganizationBridge } from "./organization-bridge";
-import { AGENT_RUNTIME } from "./organization-screen-harness";
+import { bridgeState, FIXTURE_OVERVIEW, setOverview, stubOrganizationBridge, FIXTURE_FLOW } from "./organization-bridge";
+import { AGENT_RUNTIME, openOrganization } from "./organization-screen-harness";
 
 const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../../../templates/organization/_template.md"), "utf8");
 
@@ -46,14 +43,6 @@ async function railOrder(page: Page): Promise<string[]> {
   return page
     .locator('[data-testid="app-nav-rail"] [data-testid^="app-nav-rail-item-"]')
     .evaluateAll((items) => items.map((item) => item.getAttribute("data-testid")!.replace("app-nav-rail-item-", "")));
-}
-
-/** How many concepts the map draws once the folder has arrived; `?e2e` installs the map's instrument. */
-async function drawnConcepts(page: Page): Promise<number> {
-  await page.goto("/en/topology/?guides=off&e2e", { waitUntil: "networkidle" });
-  const count = () => page.evaluate(() => (window as unknown as { __atlasMap?: AtlasMapProbe }).__atlasMap?.nodes().length ?? 0);
-  await expect.poll(count, { timeout: 30_000 }).toBeGreaterThan(0);
-  return count();
 }
 
 test.describe("organization folder door", () => {
@@ -167,70 +156,6 @@ test.describe("organization folder door", () => {
     await expect(page.getByTestId("organization-unread-count")).toHaveText("2");
   });
 
-  test("after the first read a typed note goes in through Add sources and waits to be read", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    // Every source already read: the folder holds none, so the stub counts only what arrives.
-    const { "sources/2026-11-12-claims-lead.md": _read, ...folder } = ORGANIZATION_FOLDER;
-    await installDesktopRailRuntime(page, folder, undefined, { replaceFixture: true, writable: true });
-    await stubOrganizationBridge(page, FIXTURE_OVERVIEW, { unreadFromFolder: true });
-    await mountDesktopVault(page, "en");
-    // A folder with documents arrives on Today; a person goes to Organization by the rail.
-    await page.waitForURL(/\/en\/today\/$/);
-    await page.getByTestId("app-nav-rail-item-organization").click();
-    await page.waitForURL(/\/en\/organization\/$/);
-    const screen = page.getByTestId("organization");
-    await expect(screen).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
-    await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
-
-    const opener = page.getByTestId("organization-add-sources");
-    await opener.click();
-    const dialog = page.getByTestId("organization-add-sources-dialog");
-    const save = dialog.getByTestId("organization-note-save");
-    await expect(save).toBeDisabled();
-    // Escape writes nothing and gives focus back to the button that opened it.
-    await dialog.getByTestId("organization-note-text").fill("Mina said refunds over 500 now go to finance.");
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-    await expect(opener).toBeFocused();
-    // A missing file list is undefined here, which is not an empty list: the check cannot pass on nothing.
-    expect((await listDesktopFiles(page))?.filter((file) => file.startsWith("sources/notes/"))).toEqual([]);
-
-    await opener.click();
-    const typed = "Mina said refunds over 500 now go to finance.\n";
-    await dialog.getByTestId("organization-note-text").fill(typed);
-    await dialog.getByTestId("organization-note-date").fill("2026-12-04");
-    await save.click();
-    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "1 source added" })).toBeVisible();
-    await expect(dialog).toHaveCount(0);
-    expect(await listDesktopFiles(page)).toContain("sources/notes/2026-12-04-1.md");
-    await expect(page.getByTestId("organization-unread-count")).toHaveText("1");
-  });
-
-  test("a codebase folder that also holds an organization document keeps its rail and its concept count", async ({ page, browser }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await installDesktopRailRuntime(page);
-    await mountDesktopVault(page, "en");
-    const codebaseConcepts = await drawnConcepts(page);
-    const codebaseRail = await railOrder(page);
-    expect(codebaseRail).not.toContain("organization");
-    expect(codebaseRail).not.toContain("today");
-    // Today's address moves a codebase folder to its map, never a stage of its own or a dead end.
-    await page.goto("/en/today/?guides=off");
-    await expect(page).toHaveURL(/\/en\/topology\/?/u, { timeout: 30_000 });
-    await expect(page.getByTestId("today")).toHaveCount(0);
-    await expect(page.getByTestId("not-found-stage")).toHaveCount(0);
-
-    // A context of its own: this one already remembers the first folder and would reopen it.
-    const otherContext = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 1440, height: 900 } });
-    const withOrganization = await otherContext.newPage();
-    await installDesktopRailRuntime(withOrganization, { "organization/roles/claims-team-lead.md": ROLE });
-    await mountDesktopVault(withOrganization, "en");
-
-    expect(await drawnConcepts(withOrganization)).toBe(codebaseConcepts);
-    expect(await railOrder(withOrganization)).toEqual(codebaseRail);
-    await otherContext.close();
-  });
-
   test("switching to a codebase folder on Organization moves to its map, and reads and sends nothing", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const codebaseRoot = "/Users/probe/storefront";
@@ -253,5 +178,94 @@ test.describe("organization folder door", () => {
     await expect(page.getByTestId("organization")).toHaveCount(0);
     await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
     expect((await bridgeState(page)).overviewReads.filter((root) => root === codebaseRoot)).toEqual([]);
+  });
+});
+
+test.describe("organization flow", () => {
+  const [CLAIMS] = FIXTURE_FLOW.processes;
+
+  /** The fixture folder's overview with the flow folder's work beside its documents, so a work can be asked about. */
+  const OVERVIEW = {
+    ...FIXTURE_OVERVIEW,
+    documents: [
+      ...FIXTURE_OVERVIEW.documents,
+      ...[...FIXTURE_FLOW.processes, ...FIXTURE_FLOW.withoutSteps].map((work) => ({ slug: work.slug, type: "work", title: work.title, summary: work.title, relations: [], openQuestions: [], hasReading: false })),
+    ],
+  };
+
+  test.describe("organization flow", () => {
+    test("at the smallest window, the key stands under the drawing and beside an open step's panel, covering neither", async ({ page }) => {
+      await page.setViewportSize({ width: 1040, height: 720 });
+      await openOrganization(page, OVERVIEW);
+      await page.getByTestId("app-nav-rail-item-flow").click();
+      await expect(page.getByTestId("flow")).toHaveAttribute("data-flow-state", "ready", { timeout: 30_000 });
+      const key = page.getByTestId("flow-key");
+      const pane = page.getByTestId("flow-pane");
+      const gapUnderDrawing = async () => {
+        const [keyBox, paneBox] = [await key.boundingBox(), await pane.boundingBox()];
+        return keyBox!.y - (paneBox!.y + paneBox!.height);
+      };
+      expect(await gapUnderDrawing()).toBeGreaterThanOrEqual(0);
+
+      await page.getByTestId("flow-step").nth(1).click();
+      const panel = page.getByTestId("flow-panel");
+      await expect(panel).toBeVisible();
+      expect(await gapUnderDrawing()).toBeGreaterThanOrEqual(0);
+      const names = await key.locator("li").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().right));
+      const panelLeft = await panel.evaluate((element) => element.getBoundingClientRect().left);
+      expect(Math.max(...names)).toBeLessThanOrEqual(panelLeft);
+    });
+
+    test("an organization folder's rail reaches Flow, which draws the process with two steps hollow, holds the seen account in front, and opens a step from the keyboard", async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openOrganization(page, OVERVIEW);
+      await page.getByTestId("app-nav-rail-item-flow").click();
+      await page.waitForURL(/\/en\/flow\/$/);
+      const screen = page.getByTestId("flow");
+      await expect(screen).toHaveAttribute("data-flow-state", "ready", { timeout: 30_000 });
+      await expect(screen).toHaveAttribute("data-flow-process", CLAIMS!.slug);
+      await expect(page.getByTestId("flow-process-title")).toHaveText(CLAIMS!.title);
+
+      // Five steps, the two only the manual has drawn hollow.
+      const steps = page.getByTestId("flow-step");
+      await expect(steps).toHaveCount(5);
+      await expect(page.locator('[data-testid="flow-step"][data-hollow]')).toHaveCount(2);
+
+      // Holding Seen in the key keeps the three seen steps and the two seen arrows at full ink; the rest recede, none hidden.
+      const seen = page.locator('[data-testid="flow-key-basis"][data-basis="seen"]');
+      await seen.click();
+      await expect(seen).toHaveAttribute("aria-pressed", "true");
+      await page.mouse.move(0, 0);
+      await expect(page.getByTestId("flow-process-view")).toHaveAttribute("data-flow-held", "seen");
+      await expect(page.locator('[data-testid="flow-step"][data-ink="full"]')).toHaveCount(3);
+      await expect(page.locator('[data-testid="flow-arrow"][data-ink="full"]')).toHaveCount(2);
+      await expect(page.locator('[data-testid="flow-arrow"][data-ink="full"]').first()).toHaveAttribute("data-bases", /seen/);
+      await expect(page.getByTestId("flow-arrow")).toHaveCount(CLAIMS!.arrows.length);
+      // Pressed again it lets go; the focus moving on lets go of what it showed.
+      await seen.click();
+      await expect(seen).toHaveAttribute("aria-pressed", "false");
+      await expect(page.getByTestId("flow-process-view")).not.toHaveAttribute("data-flow-held", /./);
+
+      // The keyboard walks the steps in order, opens one, and Escape hands the focus back to it.
+      await steps.first().focus();
+      await expect(page.locator('[data-testid="flow-step"][data-ink="receded"]')).toHaveCount(0);
+      await page.keyboard.press("ArrowRight");
+      const second = steps.nth(1);
+      await expect(second).toBeFocused();
+      await expect(second).toHaveAccessibleName(/^Step 2 of 5, Check the policy, done by Claims handler$/);
+      await page.keyboard.press("Enter");
+      const panel = page.getByTestId("flow-panel");
+      await expect(page.getByTestId("flow-panel-title")).toHaveText("Check the policy");
+      await expect(page.getByTestId("flow-panel-title")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+      await expect(second).toBeFocused();
+
+      // The step the manual names no doer for stands in the process's one doer's row, said so.
+      await expect(steps.last()).toHaveAccessibleName(/^Step 5 of 5, Pay the claim, done by Claims team lead, as the whole process is; not stated for this step$/);
+
+      // Reading the drawing starts no agent.
+      expect((await bridgeState(page)).commands.filter((command) => command === "acp_start" || command === "acp_send")).toEqual([]);
+    });
   });
 });

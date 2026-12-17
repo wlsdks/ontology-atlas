@@ -24,7 +24,7 @@ export function DocsVaultEmptyState({
         <p className="mx-auto mt-2 max-w-[var(--dialog-w-sm)] text-body leading-prose text-[color:var(--color-text-tertiary)]">
           {t("body")}
         </p>
-        <div className="mt-5 grid gap-2 sm:grid-cols-2">
+        <div className="mt-5 grid gap-2 grid-cols-2">
           <button
             type="button"
             onClick={onOpenTree}

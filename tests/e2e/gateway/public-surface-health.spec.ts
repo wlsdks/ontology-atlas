@@ -23,7 +23,7 @@ const STRUCTURE_ROUTES = new Set<string>(["/en/sample/"]);
 const VAULT_FREE_EN_ROUTES = new Set<string>(["/en/download/"]);
 
 /** The phone reference width is kept for the pages a shared link lands on. */
-const GATEWAY_ROUTES = ["/en/download/", "/en/sample/", "/en/topology/"] as const;
+const GATEWAY_ROUTES = ["/en/download/", "/en/topology/"] as const;
 
 const DESKTOP = { width: 1512, height: 950 };
 const PHONE = { width: 390, height: 844 };

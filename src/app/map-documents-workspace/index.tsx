@@ -56,7 +56,7 @@ export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
               className={controlClass({ shape: 'chip', size: 'lg', hoverSurface: 'lift', hoverInk: 'strong' })}
             >
               <MapIcon size={ICON_SIZE.md} aria-hidden />
-              <span className="max-sm:sr-only">{t('backToMap')}</span>
+              <span>{t('backToMap')}</span>
             </Link>
           )}
         />

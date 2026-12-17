@@ -192,7 +192,7 @@ export function DocumentPanel({
                 aria-pressed={drawing ?? false}
                 data-testid="organization-map-draw-relation"
                 onClick={(event) => onDrawRelation(event.detail === 0 ? 'keyboard' : 'pointer')}
-                className="atlas-touch-floor gap-2"
+                className="gap-2"
               >
                 <Spline size={ICON_SIZE.sm} aria-hidden />
                 {t('map.hand.drawRelation')}
@@ -206,7 +206,7 @@ export function DocumentPanel({
                 aria-pressed={findingWay ?? false}
                 data-testid="organization-map-find-way"
                 onClick={(event) => onFindWay(event.detail === 0 ? 'keyboard' : 'pointer')}
-                className="atlas-touch-floor gap-2"
+                className="gap-2"
               >
                 <Route size={ICON_SIZE.sm} aria-hidden />
                 {t('map.way.findWay')}

@@ -48,8 +48,6 @@ missing.
   size: inspect the requested class, not only the value.
 - Adjacent marks that differ only by hue need a non-colour separator (WCAG
   1.4.11's 3:1 for non-text).
-- Below `lg`, the scroll end must also clear
-  `--topology-mobile-bottom-tab-reserve` and the safe-area inset.
 
 ### Canvas nodes are not DOM
 

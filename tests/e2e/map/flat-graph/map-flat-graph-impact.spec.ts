@@ -5,6 +5,8 @@ import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { waitForMapStill } from "../../settle";
 import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /**
  * A chain of capabilities, each depending on the one before (`chain-1` on `chain-0`, ...), and one
  * capability in another domain depending on `chain-2`. Selecting `chain-0` reaches `chain-1` by its

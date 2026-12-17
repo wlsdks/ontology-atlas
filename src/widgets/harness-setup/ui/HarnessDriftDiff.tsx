@@ -77,7 +77,7 @@ function LegacyFile({
           /* Under the docked width it holds an excerpt's eight lines; docked, the height it is given,
              one file line per row so the count of lines shown is the count of rows that fit. */
           fill
-            ? 'min-h-0 shrink overflow-hidden whitespace-pre max-[1040px]:max-h-[calc(var(--leading-label)*8+1.5rem)]'
+            ? 'min-h-0 shrink overflow-hidden whitespace-pre'
             : 'flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]',
         )}
       >
@@ -314,7 +314,7 @@ export function HarnessDriftDiff({
         className={cn(
           'mt-2 grid gap-3',
           twin && '@min-[40rem]/guide-detail:grid-cols-2',
-          fill && !twin && 'flex flex-1 flex-col min-[1040px]:min-h-48',
+          fill && !twin && 'flex flex-1 flex-col min-h-48',
         )}
         data-testid={current ? 'harness-drift-diff' : undefined}
       >

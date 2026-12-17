@@ -1,6 +1,8 @@
 import { renderHook, act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LG_BREAKPOINT_PX, useViewportBelow } from "./use-viewport-below";
+import { useViewportBelow } from "./use-viewport-below";
+
+const LG_BREAKPOINT_PX = 1024;
 
 type Listener = () => void;
 

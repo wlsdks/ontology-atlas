@@ -101,7 +101,7 @@ export function JudgmentZone({ items }: { items: readonly JudgmentItem[] }) {
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
           data-testid="map-detail-panel-judgment-more"
-          className="atlas-touch-floor ml-5 inline-flex min-h-7 items-center self-start rounded-chip px-1 text-label text-[color:var(--map-panel-text-tertiary)] hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-primary)]"
+          className="ml-5 inline-flex min-h-7 items-center self-start rounded-chip px-1 text-label text-[color:var(--map-panel-text-tertiary)] hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-primary)]"
         >
           {open ? tReach("showFewer") : tDial("more", { count: rest.length })}
         </button>

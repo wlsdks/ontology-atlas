@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { navigateInApp } from "../../navigate-in-app";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 const TREE = '[data-testid="topology-index-tree"]';
 const LOOSE_CONCEPTS = 120;
 

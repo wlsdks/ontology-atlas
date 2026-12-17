@@ -10,7 +10,7 @@ import { ComputerVerdict } from './ComputerVerdict';
 
 /** The name column and the now column, as the tower lines them up: narrow, then from 1400 px. */
 const ROW_CLASS =
-  'grid flex-none grid-cols-[276px_minmax(0,1fr)_166px] gap-x-6 border-b border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-6 py-4 min-[1400px]:grid-cols-[340px_minmax(0,1fr)_252px] md:px-10';
+  'grid flex-none grid-cols-[276px_minmax(0,1fr)_166px] gap-x-6 border-b border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] py-4 min-[1400px]:grid-cols-[340px_minmax(0,1fr)_252px] px-10';
 const NAME_LINE_CLASS = 'flex flex-wrap items-center gap-x-3 text-body-lg leading-body-lg';
 const NAME_CLASS = 'text-[color:var(--color-text-secondary)]';
 const CAUSE_CLASS = 'mt-1 text-body leading-body text-[color:var(--color-text-secondary)]';

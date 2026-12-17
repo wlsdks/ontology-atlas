@@ -42,7 +42,7 @@ export function FindFlowAction({ place, dockReady, connecting, finding, running,
       <Link
         {...DESTINATION_ADDRESS.agents}
         data-testid="flow-agent-setup"
-        className={cn(controlClass({ shape: 'link', size: stage ? 'lg' : 'md', tone: 'accent', hoverInk: 'strong' }), 'atlas-touch-floor gap-1.5')}
+        className={cn(controlClass({ shape: 'link', size: stage ? 'lg' : 'md', tone: 'accent', hoverInk: 'strong' }), 'gap-1.5')}
       >
         <Plug size={ICON_SIZE.sm} aria-hidden />
         {tConnect('title')}
@@ -60,7 +60,7 @@ export function FindFlowAction({ place, dockReady, connecting, finding, running,
         disabled={running}
         title={running && !finding ? t('turnRunning') : undefined}
         onClick={onPress}
-        className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'accent' }), 'atlas-touch-floor flex-none')}
+        className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'accent' }), 'flex-none')}
       >
         {finding ? t('flow.finding') : t('flow.find')}
       </button>
@@ -78,7 +78,7 @@ export function FindFlowAction({ place, dockReady, connecting, finding, running,
       disabled={running}
       title={running && !finding ? t('turnRunning') : undefined}
       onClick={onPress}
-      className={cn('gap-2', stage ? 'atlas-touch-floor atlas-touch-floor-wide' : 'atlas-touch-floor')}
+      className="gap-2"
     >
       <Route size={ICON_SIZE.sm} aria-hidden />
       {finding ? t('flow.finding') : t('flow.find')}

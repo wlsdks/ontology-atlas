@@ -1647,7 +1647,6 @@ describe("AtlasGitPanel single-document revert", () => {
     // The same 32px text-body step as the restore door and every confirm pair.
     expect(discard.className).toContain("text-body");
     expect(discard.className).not.toContain("text-caption");
-    expect(discard.className).toContain("atlas-touch-floor");
     // In the reader's header, beside the document's name, path and +/− counts.
     const header = screen.getByTestId("atlas-git-change-groups");
     expect(header.contains(discard), "the discard control must sit in the reader header").toBe(true);

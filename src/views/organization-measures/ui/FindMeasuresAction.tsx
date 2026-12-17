@@ -39,7 +39,7 @@ export function FindMeasuresAction({ place, dockReady, connecting, finding, runn
       <Link
         {...DESTINATION_ADDRESS.agents}
         data-testid="measures-agent-setup"
-        className={cn(controlClass({ shape: 'link', size: stage ? 'lg' : 'md', tone: 'accent', hoverInk: 'strong' }), 'atlas-touch-floor gap-1.5')}
+        className={cn(controlClass({ shape: 'link', size: stage ? 'lg' : 'md', tone: 'accent', hoverInk: 'strong' }), 'gap-1.5')}
       >
         <Plug size={ICON_SIZE.sm} aria-hidden />
         {tConnect('title')}
@@ -58,7 +58,7 @@ export function FindMeasuresAction({ place, dockReady, connecting, finding, runn
       disabled={running}
       title={running && !finding ? t('turnRunning') : undefined}
       onClick={onPress}
-      className={cn('gap-2', stage ? 'atlas-touch-floor atlas-touch-floor-wide' : 'atlas-touch-floor')}
+      className="gap-2"
     >
       <FileSearch size={ICON_SIZE.sm} aria-hidden />
       {finding ? t('measures.finding') : t(stage ? 'measures.find' : 'measures.findMore')}

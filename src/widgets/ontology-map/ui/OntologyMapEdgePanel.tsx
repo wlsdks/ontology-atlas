@@ -13,7 +13,7 @@ import { AuthoredText } from "@/shared/ui/authored-text/authored-text";
  * radius. A `<Link>` cannot be a `<Button>`, so both branches use the Button's own variant
  * string.
  */
-const EDIT_RELATION_ACTION_TRIM = "atlas-touch-floor w-full rounded-chip";
+const EDIT_RELATION_ACTION_TRIM = "w-full rounded-chip";
 /** The same class for the `<Link>` branch, which cannot be a `<Button>`. */
 const EDIT_RELATION_ACTION_CLASS = cn(buttonVariants({ variant: "primary", size: "sm" }), EDIT_RELATION_ACTION_TRIM);
 

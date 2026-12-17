@@ -6,6 +6,8 @@ import { openFolderFromFirstRun } from '../open-folder';
 import { waitFrames } from '../settle';
 import { openWikiPlace } from '../library/wiki-place';
 
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 /** A person scrolls up and reads while an answer streams: a real wheel against the protocol harness. */
 
 const RATE = 45;

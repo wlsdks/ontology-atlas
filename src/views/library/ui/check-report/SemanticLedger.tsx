@@ -141,7 +141,7 @@ export function SemanticLedger({
                       disabled={busy}
                       tone="secondary"
                       hoverInk="strong"
-                      className="atlas-touch-floor-wide flex-none"
+                      className="flex-none"
                       aria-label={`${t("wiki.fix")}: ${finding.summary}`}
                     >
                       {t("wiki.fix")}
@@ -191,7 +191,7 @@ export function SemanticLedger({
                       disabled={busy}
                       tone="secondary"
                       hoverInk="strong"
-                      className="atlas-touch-floor-wide flex-none"
+                      className="flex-none"
                       aria-label={`${t("wiki.propose")}: ${candidate.name}`}
                     >
                       {t("wiki.propose")}

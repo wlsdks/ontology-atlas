@@ -248,7 +248,7 @@ function PulledGoal({ goal, line, onOpen }: { goal: { slug: string; title: strin
       data-report-line-key={line}
       data-slug={goal.slug}
       onClick={() => onOpen({ slug: goal.slug, relation: 'pulls_against', questions: false, line })}
-      className="atlas-touch-floor inline-flex min-h-7 min-w-0 max-w-full items-center rounded-chip border border-[color:var(--color-organization-tension-a42)] bg-[color:var(--color-organization-tension-a12)] px-2.5 text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] hover:border-[color:var(--color-organization-tension)]"
+      className="inline-flex min-h-7 min-w-0 max-w-full items-center rounded-chip border border-[color:var(--color-organization-tension-a42)] bg-[color:var(--color-organization-tension-a12)] px-2.5 text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] hover:border-[color:var(--color-organization-tension)]"
     >
       <span className="min-w-0 break-words text-left">{goal.title}</span>
     </button>

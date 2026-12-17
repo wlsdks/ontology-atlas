@@ -240,7 +240,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
             data-testid="first-run-open"
             onClick={() => void handleOpen()}
             disabled={busy}
-            className={controlClass({ shape: "row", className: "atlas-touch-floor w-auto min-w-0 justify-self-start gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
+            className={controlClass({ shape: "row", className: "w-auto min-w-0 justify-self-start gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
           >
             <span className="grid w-5 shrink-0 place-items-center text-[color:var(--color-text-tertiary)]"><FolderPlus size={ICON_SIZE.lg} aria-hidden /></span>
             <span className="truncate">{browseLabel}</span>
@@ -270,7 +270,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
             data-testid="first-run-open"
             onClick={() => void handleOpen()}
             disabled={busy}
-            className={controlClass({ shape: "row", className: "atlas-touch-floor w-auto min-w-0 gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
+            className={controlClass({ shape: "row", className: "w-auto min-w-0 gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
           >
             <span className="grid w-5 shrink-0 place-items-center text-[color:var(--color-text-tertiary)]"><FolderPlus size={ICON_SIZE.lg} aria-hidden /></span>
             <span className="truncate">{opening && !flow.scaffolding ? t("busy") : tSwitch("door.another")}</span>
@@ -300,7 +300,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
       <div
         data-testid="door-pane"
         className={cn(
-          "flex w-[var(--door-pane-width)] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10 max-lg:w-full max-lg:border-r-0",
+          "flex w-[var(--door-pane-width)] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10",
           /* The app's shortest window tightens the pane's air, never its type, so three folders and the footer fit. */
           placing ? "pt-10" : "pt-16 [@media(max-height:800px)]:pt-10",
         )}
@@ -355,7 +355,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
         </footer>
       </div>
 
-      <div className="flex min-w-0 flex-1 max-lg:hidden">
+      <div className="flex min-w-0 flex-1">
         <DoorStage firstRun={firstRun} record={firstRun ? null : activeRecord} unreached={active.unreached} preview={stagePreview} />
       </div>
 
@@ -368,7 +368,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
           <p>{tSwitch('choose.releaseValve')}</p>
           <p>{t('trustLine')}</p>
         </div>
-        <div className="mt-6 flex justify-end"><Button variant="outline" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => setChooserHelpOpen(false)}>{tSwitch('choose.closeHelp')}</Button></div>
+        <div className="mt-6 flex justify-end"><Button variant="outline" onClick={() => setChooserHelpOpen(false)}>{tSwitch('choose.closeHelp')}</Button></div>
       </Dialog>
     </main>
   );

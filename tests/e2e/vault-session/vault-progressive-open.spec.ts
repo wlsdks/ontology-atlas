@@ -5,6 +5,8 @@ import { installDesktopRailRuntime, NATIVE_LATENCY_MS } from "../desktop-rail-ar
 import { LARGE_FOLDER_DOCUMENTS, LARGE_FOLDER_UNREAD_UNTIL_DRAWN, largeFolderFiles } from "../large-folder-fixture";
 import { waitForMapStill } from "../settle";
 
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 const DOCUMENTS = LARGE_FOLDER_DOCUMENTS;
 const UNREAD_UNTIL_DRAWN = LARGE_FOLDER_UNREAD_UNTIL_DRAWN;
 

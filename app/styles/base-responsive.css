@@ -29,10 +29,8 @@
      follows it: 12 + tile 36 + air 52 = 100. Keyed on the attribute that moves the
      rail, so the lane and the rail change in the same style pass; the viewport
      commit the dock's reflow causes re-reads it (`refreshIndexDependentTokens`). */
-  @media (min-width: 768px) {
-    :root:has(main[data-agent-panel-open="true"]) {
-      --map-safe-inset-right: 100;
-    }
+  :root:has(main[data-agent-panel-open="true"]) {
+    --map-safe-inset-right: 100;
   }
 
   /* A map with no app chrome over it (`/sample`): only air, so the drawing fills its room. */
@@ -93,22 +91,12 @@
       --control-h-md: max(32px, var(--touch-target-min));
       --control-h-lg: max(40px, var(--touch-target-min));
 
-      --app-nav-rail-tile-height: max(
-        calc(32px * var(--topology-ui-scale-factor)),
-        var(--touch-target-min)
-      );
-      --topology-chrome-control-height: var(--touch-target-min);
       /*
-       * `ChromeTile` and `ChromeChip` read `--chrome-tile-size`, not `--topology-chrome-control-height`,
-       * so coarse promotion must raise this token; 36px is the fine-pointer spec.
+       * `ChromeTile` and `ChromeChip` read `--chrome-tile-size`, so coarse promotion raises this
+       * token; 36px is the fine-pointer spec.
        */
       --chrome-tile-size: max(36px, var(--touch-target-min));
       --overlay-close-size: var(--touch-target-min);
-      /* Change rows in the workbench are **clickable rows** (clicking them brings
-         the changed row of that concept into the evidence column). Passing 26px desktop density
-         directly to touch means hitting adjacent rows — pointer, not width, determines this
-         (design.md touch contract). */
-      --git-row-h: var(--touch-target-min);
     }
 
     /*
@@ -131,16 +119,9 @@
     }
   }
 
-  /*
-   * `<lg` (BottomTabBar display zone) data sheet max-height — subtract reservation
-   * for bottom fixed tab bar (56px + safe-area) to remove underlap (responsive audit rank3).
-   * Match `lg:hidden` in rem so enlarged default text keeps the same reservation.
-   */
+  /* Below `lg` the website's sample map stands its panels as bottom sheets; the app is never this narrow. */
   @media (width < 64rem) {
     :root {
-      --map-panel-bottom-reserve: calc(
-        var(--topology-mobile-bottom-tab-reserve) + 8px
-      );
       /*
        * `<lg` the selected-node inspector is a **bottom sheet**, and this cap is the
        * map's share rather than the sheet's appetite (2026-09-05 audit, F1).
@@ -174,56 +155,7 @@
       --map-inspector-max-height: calc(
         45dvh / var(--topology-ui-scale-factor)
       );
-      /*
-       * Expanded INDEX rises above the tab bar reservation throughout `<lg` (768 to 1023 included), or its
-       * footer sits behind the tab bar.
-       */
-      --topology-index-bottom-inset: calc(
-        var(--topology-mobile-bottom-tab-reserve) + 12px
-      );
-      /* Bottom-right readout (legend + status) same — remove tab bar occlusion. */
-      --topology-relation-legend-bottom-inset: calc(
-        var(--topology-mobile-bottom-tab-reserve) + 12px
-      );
-      /*
-       * The back-to-top pill is bottom-anchored in the pane, so below `lg` the fixed tab bar covers it;
-       * same `+ 12px` step above the reserve as the rows above.
-       */
-      --doc-reading-back-to-top-inset: calc(
-        var(--topology-mobile-bottom-tab-reserve) + 12px
-      );
-    }
-
-    /* rank2/18 — Secure reservation so SearchPalette bottom CTA/footer doesn't penetrate
-       behind BottomTabBar (same pattern as GlobalSearch sheet, single source `--topology-mobile-
-       bottom-tab-reserve`). */
-    [data-search-palette-panel] {
-      padding-bottom: var(--topology-mobile-bottom-tab-reserve);
-    }
-  }
-
-  /*
-   * rank2 — Set transform-origin for SearchPalette in <lg(BottomTabBar zone) + coarse-pointer(touch
-   * devices) to be perceived as a sheet "growing from below". Current entry motion is only
-   * translateY+opacity (no scale/rotate), so this value itself is visually no-op, but we set the
-   * anchor contract now in preparation for future scale/rotation on this surface (require pointer:
-   * coarse alongside width to avoid inferring touch from width alone — design.md touch contract).
-   */
-  @media (max-width: 1023.98px) and (pointer: coarse) {
-    [data-search-palette-panel] {
-      transform-origin: bottom;
-    }
-  }
-
-  /*
-   * Below `md` the expanded INDEX is a full-bleed sheet: a 300px overlay would cover over half the
-   * canvas. Bottom rises above the BottomTabBar reservation.
-   */
-  @media (max-width: 767px) {
-    :root {
-      --topology-index-width: calc(100vw - 2 * var(--topology-index-inset));
-      /* The sheet has no legend below it: the legend surface is drawn from `md`. */
-      --topology-index-legend-reserve: 0px;
+      --topology-relation-legend-bottom-inset: 12px;
     }
   }
 

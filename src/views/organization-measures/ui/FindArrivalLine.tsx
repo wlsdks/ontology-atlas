@@ -22,7 +22,7 @@ export function FindArrivalLine({ arrival }: { arrival: FindArrival }) {
         <Link
           to="/$locale/organization/"
           data-testid="measures-arrival-questions"
-          className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent', hoverInk: 'strong' }), 'atlas-touch-floor tabular-nums')}
+          className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent', hoverInk: 'strong' }), 'tabular-nums')}
         >
           {t('measures.questionsAsked', { count: arrival.questions })}
         </Link>

@@ -27,6 +27,3 @@ export function useViewportBelow(minWidthPx: number, serverBelow = false): boole
 
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
-
-/** The Tailwind `lg` breakpoint — the narrowest width at which the desktop rail (`lg:flex`) stands. */
-export const LG_BREAKPOINT_PX = 1024;

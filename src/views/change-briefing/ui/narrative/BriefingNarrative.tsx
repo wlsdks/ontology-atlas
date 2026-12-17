@@ -221,10 +221,10 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
     })}</div>;
   }
   const modelReady = isLocalEndpointReady(local);
-  const prAction = !commitOnly && (repository || Boolean(repositories?.length)) && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" aria-describedby={prFailure ? 'git-pr-rate-limit' : undefined} disabled={!repository || prLoading || prCooldown || Boolean(activeBusy)} onClick={() => { void readPrs(); }}><FileText size={16} aria-hidden />{t(prLoading ? 'prLoading' : hasPrDescriptions ? 'prRefresh' : 'readPrs')}</Button>;
+  const prAction = !commitOnly && (repository || Boolean(repositories?.length)) && <Button variant="outline" size="sm" aria-describedby={prFailure ? 'git-pr-rate-limit' : undefined} disabled={!repository || prLoading || prCooldown || Boolean(activeBusy)} onClick={() => { void readPrs(); }}><FileText size={16} aria-hidden />{t(prLoading ? 'prLoading' : hasPrDescriptions ? 'prRefresh' : 'readPrs')}</Button>;
   const modelAction = modelReady
-    ? <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" aria-describedby={!current && !hasPrDescriptions ? 'git-briefing-commit-only-note' : undefined} disabled={Boolean(activeBusy) || prLoading} onClick={event => { void prepare(event.currentTarget); }}><Sparkles size={16} aria-hidden />{t(current ? 'rebuildSummary' : hasPrDescriptions ? 'analyse' : 'analyseCommits')}</Button>
-    : <Link to="/$locale/agents/" search={{ tab: 'models', returnTo: 'changes' }} className={controlClass({ shape: 'chip', size: 'lg', tone: 'secondary', hoverSurface: 'lift', hoverInk: 'strong', className: 'atlas-touch-floor atlas-touch-floor-wide' })}><Settings2 size={16} aria-hidden />{t('chooseModel')}</Link>;
+    ? <Button variant="outline" size="sm" aria-describedby={!current && !hasPrDescriptions ? 'git-briefing-commit-only-note' : undefined} disabled={Boolean(activeBusy) || prLoading} onClick={event => { void prepare(event.currentTarget); }}><Sparkles size={16} aria-hidden />{t(current ? 'rebuildSummary' : hasPrDescriptions ? 'analyse' : 'analyseCommits')}</Button>
+    : <Link to="/$locale/agents/" search={{ tab: 'models', returnTo: 'changes' }} className={controlClass({ shape: 'chip', size: 'lg', tone: 'secondary', hoverSurface: 'lift', hoverInk: 'strong' })}><Settings2 size={16} aria-hidden />{t('chooseModel')}</Link>;
   const actions = (forView: 'summary' | 'sources') => <div className="space-y-3">
     {!commitOnly && repositories && repositories.length > 1 && <Select ariaLabel={t('remoteSelection')} value={repository} onChange={setRepository} placeholder={t('remoteSelection')} options={repositories.map(value => ({ value, label: value }))} />}
     <div className="flex flex-wrap items-center gap-3">
@@ -254,10 +254,10 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
   </div>;
   const periodStatus = <>
     <PeriodRunStatus api={api} />
-    {activeBusy && <div role="status" className="flex flex-wrap items-center gap-3"><p>{t(activeBusy === 'cancelling' ? 'periodStopping' : activeBusy === 'preparing' ? 'preparing' : api.run?.execution.status === 'overview' ? 'periodSynthesizing' : 'periodProgress', { current: Math.min((api.run?.execution.accepted.length ?? 0) + 1, api.run?.plan.parts.length ?? 0), parts: api.run?.plan.parts.length ?? 0, completed: api.run?.execution.accepted.length ?? 0 })}</p><Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" disabled={activeBusy === 'cancelling'} onClick={api.stop}>{t('stop')}</Button></div>}
+    {activeBusy && <div role="status" className="flex flex-wrap items-center gap-3"><p>{t(activeBusy === 'cancelling' ? 'periodStopping' : activeBusy === 'preparing' ? 'preparing' : api.run?.execution.status === 'overview' ? 'periodSynthesizing' : 'periodProgress', { current: Math.min((api.run?.execution.accepted.length ?? 0) + 1, api.run?.plan.parts.length ?? 0), parts: api.run?.plan.parts.length ?? 0, completed: api.run?.execution.accepted.length ?? 0 })}</p><Button variant="outline" size="sm" disabled={activeBusy === 'cancelling'} onClick={api.stop}>{t('stop')}</Button></div>}
   </>;
   return <section aria-label={t('title')} className="space-y-6" data-testid="briefing-narrative">
-    {coverageSeat && createPortal(<Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" data-testid="briefing-coverage" onClick={event => openScope(event.currentTarget)}>{t('scopeDetails')}</Button>, coverageSeat)}
+    {coverageSeat && createPortal(<Button variant="ghost" size="sm" data-testid="briefing-coverage" onClick={event => openScope(event.currentTarget)}>{t('scopeDetails')}</Button>, coverageSeat)}
     {reader && mode === 'sources' && api.run ? <div className="flex min-h-10 items-center">{periodStatus}</div> : periodStatus}
     {hasSavedCopies && <p className="text-label text-[color:var(--color-text-secondary)]">{t('savedPrStatus')}</p>}
     {(prError || matchedPulls?.status === 'unavailable') && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t(hasPrDescriptions ? 'prRefreshFailed' : 'prUnavailable')}</p>}
@@ -266,13 +266,13 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
     {matchedPulls?.saved && isSavedReportWarning(matchedPulls.saved.status) && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t(savedReportKey(matchedPulls.saved.status)!)}</p>}
     {matchedPulls && (matchedPulls.status === 'partial' || matchedPulls.unchecked > 0) && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t('prUnchecked')}</p>}
     {matchedPulls && matchedPulls.unlinked > 0 && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t('prUnlinked')}</p>}
-    {prLoading && <div role="status" className="flex flex-wrap items-center gap-3"><p>{t('prLoading')}</p><Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" onClick={() => prController.current?.abort()}>{t('stop')}</Button></div>}
+    {prLoading && <div role="status" className="flex flex-wrap items-center gap-3"><p>{t('prLoading')}</p><Button variant="outline" size="sm" onClick={() => prController.current?.abort()}>{t('stop')}</Button></div>}
     {prStopped && <p role="status" className="max-w-prose text-body text-[color:var(--color-text-secondary)]">{t('prCancelled')}</p>}
     {saved && saved.omitted > 0 && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t('prSavedOmitted', { count: saved.omitted })}</p>}
     {saved && saved.ignored > 0 && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t('prSavedIgnored', { count: saved.ignored })}</p>}
     {matchedPulls?.saved && matchedPulls.saved.unsaved > 0 && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t('prSaveTooLarge', { count: matchedPulls.saved.unsaved })}</p>}
     {matchedPulls?.saved && matchedPulls.saved.evicted > 0 && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t('prSavedEvicted', { count: matchedPulls.saved.evicted })}</p>}
-    {error && <div className="space-y-3" data-testid="briefing-error" data-briefing-error={error}><p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t(error)}</p>{failure?.response && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" onClick={event => openScope(event.currentTarget)}>{t('rejectedResponse')}</Button>}</div>}
+    {error && <div className="space-y-3" data-testid="briefing-error" data-briefing-error={error}><p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t(error)}</p>{failure?.response && <Button variant="outline" size="sm" onClick={event => openScope(event.currentTarget)}>{t('rejectedResponse')}</Button>}</div>}
     <div hidden={mode !== 'summary'} className="max-w-4xl space-y-7" data-testid="briefing-summary">
       <header className="flex flex-wrap items-start justify-between gap-5">
         <div className="min-w-0 space-y-2">
@@ -288,7 +288,7 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
             <span className="min-w-0 flex-1 py-2"><span className="block break-words text-body">{source.title}</span><span className="block text-label text-[color:var(--color-text-secondary)]">{source.kind === 'pr' ? `PR #${source.id.split(':')[1]} · ${copyLabel(source)}` : t('commitIdentity', { hash: source.integration.slice(0, 8) })}</span></span><ChevronRight size={16} aria-hidden />
           </RowButton>)}
         </div>
-        {displaySources.length > 5 && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" onClick={showSourceList}>{t('allOriginals')}</Button>}
+        {displaySources.length > 5 && <Button variant="ghost" size="sm" onClick={showSourceList}>{t('allOriginals')}</Button>}
         <div className="border-t border-[color:var(--color-border-soft)] pt-4">{actions('summary')}</div>
       </section>}
     {current && <>
@@ -306,27 +306,27 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
     <div hidden={mode !== 'sources'} className="space-y-5" data-testid="briefing-sources">
       <div hidden={Boolean(reader)} className="space-y-5">
         <header className="flex flex-wrap items-center justify-between gap-3"><h2 ref={originalsHeading} tabIndex={-1} className="text-display font-[var(--font-weight-strong)]">{t('sourceListTitle')}</h2>{actions('sources')}</header>
-      <div ref={originalsList} className="max-w-4xl space-y-2">{displaySources.slice(0, visibleSources).map(source => <RowButton key={source.id} data-briefing-origin={source.id} onClick={event => openSource(source, null, event.currentTarget, true)}><span className="min-w-0 py-2"><span className="block break-words text-body">{source.title}</span><span className="block text-label text-[color:var(--color-text-secondary)]">{source.kind === 'pr' ? `PR #${source.id.split(':')[1]} · ${copyLabel(source)}` : source.integration.slice(0, 8)}{source.kind === 'commit' && matchedPulls?.uncheckedCommits.includes(source.integration) && ` · ${t('prUnchecked')}`}{api.coverage && !api.stale && ` · ${t(api.coverage.linked.has(source.id) ? 'includedSource' : api.coverage.sent.has(source.id) ? 'unexplainedSource' : api.coverage.uncertain.has(source.id) ? 'periodDeliveryUnknown' : 'excludedSource')}`}</span></span></RowButton>)}{displaySources.length > visibleSources && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" onClick={() => {
+      <div ref={originalsList} className="max-w-4xl space-y-2">{displaySources.slice(0, visibleSources).map(source => <RowButton key={source.id} data-briefing-origin={source.id} onClick={event => openSource(source, null, event.currentTarget, true)}><span className="min-w-0 py-2"><span className="block break-words text-body">{source.title}</span><span className="block text-label text-[color:var(--color-text-secondary)]">{source.kind === 'pr' ? `PR #${source.id.split(':')[1]} · ${copyLabel(source)}` : source.integration.slice(0, 8)}{source.kind === 'commit' && matchedPulls?.uncheckedCommits.includes(source.integration) && ` · ${t('prUnchecked')}`}{api.coverage && !api.stale && ` · ${t(api.coverage.linked.has(source.id) ? 'includedSource' : api.coverage.sent.has(source.id) ? 'unexplainedSource' : api.coverage.uncertain.has(source.id) ? 'periodDeliveryUnknown' : 'excludedSource')}`}</span></span></RowButton>)}{displaySources.length > visibleSources && <Button variant="outline" size="sm" onClick={() => {
         setVisibleSources(visibleSources + 40);
         requestAnimationFrame(() => { const next = originalsList.current?.querySelectorAll<HTMLElement>('[data-control="row"]')[visibleSources]; next?.focus(); next?.scrollIntoView({ block: 'nearest' }); });
       }}>{t('moreSources', { count: Math.min(40, displaySources.length - visibleSources) })}</Button>}</div>
       </div>
     {reader && <section data-testid="briefing-original" ref={sourceRef} tabIndex={-1} aria-label={t('sourceHeading')} className="max-w-4xl space-y-4 rounded-panel border border-[color:var(--color-border-soft)] p-[var(--card-pad)]">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="min-w-0 flex-1 break-words text-title font-[var(--font-weight-strong)]">{reader.source.title}</h3><Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" onClick={closeReader}>{t(reader.fromList ? 'backSources' : 'backSummary')}</Button></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="min-w-0 flex-1 break-words text-title font-[var(--font-weight-strong)]">{reader.source.title}</h3><Button variant="ghost" size="sm" onClick={closeReader}>{t(reader.fromList ? 'backSources' : 'backSummary')}</Button></div>
       <p className="break-all font-mono text-label text-[color:var(--color-text-secondary)]">{reader.source.kind === 'pr' ? reader.source.version : t('sourceVersion', { hash: reader.source.integration.slice(0, 8), snapshot: reader.head.slice(0, 8) })}</p>
       {reader.source.kind === 'pr' && <p className="text-label text-[color:var(--color-text-secondary)]">{copyLabel(reader.source)} · {t('prVersion', { number: Number(reader.source.id.split(':')[1]), updatedAt: formatPrTime(reader.source.updatedAt ?? '', locale), fetchedAt: formatPrTime(reader.source.fetchedAt ?? '', locale) })} · {t('prSnapshotNote')}</p>}
       {!reader.source.text.trim() && <p role="status">{t('sourceUnavailableInline')}</p>}
       <OriginalSourceBody key={reader.id} readerId={reader.id} source={reader.source} passage={reader.passage} memory={memory} rawLabel={t('viewSourceText')} readingLabel={t('viewFormattedText')} />
       <div className="flex flex-wrap items-center gap-3">
-        <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="primary" size="sm" onClick={closeReader}>{t(reader.fromList ? 'backSources' : 'backSummary')}</Button>
-        <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" onClick={showSourceList}>{t('sourceList')}</Button>
-        <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" disabled={api.stale} onClick={onReadCode}>{t('readPeriodCode')}</Button>
+        <Button variant="primary" size="sm" onClick={closeReader}>{t(reader.fromList ? 'backSources' : 'backSummary')}</Button>
+        <Button variant="outline" size="sm" onClick={showSourceList}>{t('sourceList')}</Button>
+        <Button variant="outline" size="sm" disabled={api.stale} onClick={onReadCode}>{t('readPeriodCode')}</Button>
         {reader.source.url && <a href={reader.source.url} target="_blank" rel="noopener noreferrer" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong' })}>{reader.source.url}</a>}
       </div>
     </section>}
     </div>
     <Dialog open={scopeOpen} onClose={closeScope} labelledBy={scopeId} size="md" testId="briefing-coverage-dialog">
-      <div className="flex items-center justify-between gap-3"><h2 id={scopeId} className="text-title font-[var(--font-weight-strong)]">{t('scopeTitle')}</h2><Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" onClick={closeScope}>{t('closeScope')}</Button></div>
+      <div className="flex items-center justify-between gap-3"><h2 id={scopeId} className="text-title font-[var(--font-weight-strong)]">{t('scopeTitle')}</h2><Button variant="ghost" size="sm" onClick={closeScope}>{t('closeScope')}</Button></div>
       <div className="max-h-[70vh] space-y-6 overflow-y-auto pb-4 pt-5">
         <section className="space-y-3"><h3 className="text-body-lg font-[var(--font-weight-strong)]">{t('collectionHeading')}</h3><p>{t('sourceCount', { count: data.commits.length })}{matchedPulls && ` · ${t('prCount', { count: matchedPulls.descriptions.length })}`}</p>{!commitOnly && prMessages}</section>
         <section className="space-y-3 border-t border-[color:var(--color-border-soft)] pt-5"><h3 className="text-body-lg font-[var(--font-weight-strong)]">{t('processingHeading')}</h3>{api.run ? <PeriodRunStatus api={api} detail /> : <p>{t('summaryNotStarted')}</p>}

@@ -108,7 +108,7 @@ export function createMarkdownComponents({
       if (!isBlock) {
         return (
           <code
-            className="rounded-micro bg-[color:var(--color-indigo-line-a06)] px-1 py-0.5 font-mono text-label text-[color:var(--color-indigo-pale-a95)] md:text-body"
+            className="rounded-micro bg-[color:var(--color-indigo-line-a06)] px-1 py-0.5 font-mono text-[color:var(--color-indigo-pale-a95)] text-body"
             {...rest}
           >
             {children}
@@ -116,7 +116,7 @@ export function createMarkdownComponents({
         );
       }
       return (
-        <code className={`${className} font-mono text-label md:text-body`} {...rest}>
+        <code className={`${className} font-mono text-body`} {...rest}>
           {children}
         </code>
       );
@@ -124,7 +124,7 @@ export function createMarkdownComponents({
     pre(props) {
       return (
         <pre
-          className="my-4 overflow-x-auto rounded-chip border border-[color:var(--color-overlay-2)] bg-[color:var(--color-surface-deep-a80)] p-3 font-mono text-label leading-body text-[color:var(--color-indigo-pale-a92)] md:text-body"
+          className="my-4 overflow-x-auto rounded-chip border border-[color:var(--color-overlay-2)] bg-[color:var(--color-surface-deep-a80)] p-3 font-mono text-[color:var(--color-indigo-pale-a92)] text-body"
           {...props}
         />
       );

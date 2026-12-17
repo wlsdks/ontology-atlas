@@ -21,7 +21,7 @@ export type AppNavDestinationId =
   | "workStatus";
 
 /**
- * `AppNavRail` and `BottomTabBar` must agree on the active destination. `/ontology/edit` and
+ * `AppNavRail` and every other surface must agree on the active destination. `/ontology/edit` and
  * `/ontology/studio` fold into `map`; other redirects match nothing.
  */
 export function resolveActiveNavDestination(pathname: string): AppNavDestinationId | null {

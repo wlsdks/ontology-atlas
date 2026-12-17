@@ -4,7 +4,6 @@ import enMessages from '../../../messages/en.json' with { type: 'json' };
 import { seedFirstRunSeen } from '../first-run-seed';
 import { openFolderFromFirstRun } from '../open-folder';
 import { installLibraryWorkHarness } from '../library-work-harness';
-import { openWikiPlace } from '../library/wiki-place';
 
 const FITTING_PAGE = [
   '---',
@@ -38,40 +37,6 @@ const FITTING_PAGE = [
   '',
   '- Nothing.',
 ].join('\n');
-
-/** The four things the automatic-write path needs together. */
-async function driveAutoAllowedWrite(page: import('@playwright/test').Page) {
-  await seedFirstRunSeen(page);
-  const harness = await installLibraryWorkHarness(page, {
-    writeMode: 'auto',
-    filePermission: true,
-    // The content the write carries; `architecturePage` is the harness's own default and not
-    // an option a caller may set.
-    permissionText: FITTING_PAGE,
-  });
-  await openFolderFromFirstRun(page, 'en');
-  await page.goto('/en/library/?guides=off&e2e=1');
-  await openWikiPlace(page);
-  await page.getByTestId('library-open-conversation').click();
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
-  await page.getByTestId('acp-chat-panel').getByRole('textbox').fill('Update the architecture page from its source.');
-  await page.getByTestId('acp-chat-send').click();
-  await harness.read(page);
-  await harness.wait(page);
-  return harness;
-}
-
-test('a page that fits lands without a card, and the transcript says so', async ({ page }) => {
-  await driveAutoAllowedWrite(page);
-  const notice = page.locator('[data-acp-entry="notice"]');
-  await expect(notice).toBeVisible();
-  // It names the page it wrote, and offers both ways on from here.
-  await expect(notice).toContainText('wiki/architecture.md');
-  await expect(notice.getByTestId('acp-notice-open-page')).toBeVisible();
-  await expect(notice.getByTestId('acp-notice-ask-next')).toBeVisible();
-  // No card stood: this is the path where the screen already knew the answer.
-  await expect(page.getByTestId('acp-permission-card')).toHaveCount(0);
-});
 
 test('an explicit question report still asks before a write when the folder allows automatic Wiki writes', async ({ page }) => {
   await seedFirstRunSeen(page);

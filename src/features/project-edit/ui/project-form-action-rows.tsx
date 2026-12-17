@@ -91,11 +91,11 @@ export function EditSaveBand({
   const dirtyStateLabel = isDirty ? t("actions.dirty") : t("actions.clean");
   return (
     /* This band floats over the scrolling form, so it takes the ladder's lowest floating shadow. */
-    <div className="flex flex-col gap-2 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] p-[var(--card-pad)] shadow-[inset_0_1px_0_var(--color-overlay-2),var(--shadow-elevation-1)] md:flex-row md:items-center md:justify-between">
+    <div className="flex gap-2 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] p-[var(--card-pad)] shadow-[inset_0_1px_0_var(--color-overlay-2),var(--shadow-elevation-1)] flex-row items-center justify-between">
       <p data-testid="project-save-state" data-dirty={isDirty} className={cn("shrink-0 text-body", isDirty ? "text-[color:var(--color-text-primary)]" : "text-[color:var(--color-text-tertiary)]")}>
         {dirtyStateLabel}
       </p>
-      <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:justify-end">
+      <div className="grid-cols-2 gap-2 flex flex-wrap items-center justify-end">
         <Button
           data-testid="project-cancel-top"
           type="button"
@@ -127,7 +127,7 @@ export function EditSaveBand({
             onChooseBehavior("stay");
           }}
           disabled={submitting || deleting || writeDisabled}
-          className="col-span-2 justify-center md:col-span-1 md:min-w-[88px]"
+          className="justify-center col-span-1 min-w-[88px]"
         >
           {primarySubmitLabel}
         </Button>

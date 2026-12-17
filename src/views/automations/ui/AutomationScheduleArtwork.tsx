@@ -146,7 +146,7 @@ export function AutomationScheduleArtwork({ engaged, reduced, name, cadence }: F
   return <div ref={sceneRef} data-automation-artwork data-scene-motion={onscreen ? 'running' : 'paused'} data-review-slips={slips}>
     <motion.div data-testid="automations-ghost-row" {...enter(0)}
       className="overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] text-left shadow-[var(--shadow-elevation-1)]">
-      <div className="grid grid-cols-1 items-center gap-x-4 px-[var(--card-pad)] py-3.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="grid items-center gap-x-4 px-[var(--card-pad)] py-3.5 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="min-w-0">
           <span className="block truncate text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{name}</span>
           <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-body text-[color:var(--color-text-tertiary)]">
@@ -154,7 +154,7 @@ export function AutomationScheduleArtwork({ engaged, reduced, name, cadence }: F
             <span className="truncate">{t('state.on')}</span>
           </span>
         </div>
-        <span className="mt-0.5 block truncate text-body text-[color:var(--color-text-secondary)] sm:mt-0">{cadence}</span>
+        <span className="block truncate text-body text-[color:var(--color-text-secondary)] mt-0">{cadence}</span>
       </div>
     </motion.div>
     <div className="mt-3 flex items-end justify-center">
