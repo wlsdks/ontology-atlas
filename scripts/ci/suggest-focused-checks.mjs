@@ -15,6 +15,9 @@ import { readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
 import { SITE_DATA_BUILD_COMMAND, siteDataRefusal as readSiteDataRefusal } from '../packaging/build-site-data.mjs';
 import { contentTree, proofFile, proofToRecord, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
+import {
+  quarantinedBrowserSpecs, quarantinedVitestFiles, readQuarantine, vitestExcludeGlob,
+} from '../lib/ci/quarantine.mjs';
 
 import {
   formatFocusedCheckSuggestions,
@@ -269,6 +272,41 @@ export function collapsePlaywrightCommands(commands, { staticBuild = true } = {}
     }
   }
   return out;
+}
+
+const VITEST_RUN_PREFIX = 'pnpm exec vitest run ';
+const VITEST_RELATED_PREFIX = 'pnpm exec vitest related ';
+
+/**
+ * The suggestions with every file in `tests/quarantine.json` left out, as CI's gating runs leave
+ * them: a named spec or Vitest file is dropped from its command (the command too once it names
+ * none), and a `vitest related` sweep excludes them. Quarantined names never need shell quoting,
+ * so a whole-token match is exact. `held` lists the files dropped, in order.
+ */
+export function withoutQuarantinedChecks(commands, registry) {
+  const browser = new Set(quarantinedBrowserSpecs(registry).map((spec) => `tests/e2e/${spec}`));
+  const vitest = quarantinedVitestFiles(registry);
+  const held = [];
+  const out = [];
+  const dropNamed = (row, prefix, quarantined) => {
+    const tokens = row.command.slice(prefix.length).split(' ');
+    const kept = tokens.filter((token) => {
+      if (!quarantined.has(token)) return true;
+      if (!held.includes(token)) held.push(token);
+      return false;
+    });
+    if (kept.length === tokens.length) out.push(row);
+    else if (kept.some((token) => token && !token.startsWith('-'))) out.push({ ...row, command: prefix + kept.join(' ') });
+  };
+  for (const row of commands) {
+    const single = !row.command.includes('&&');
+    if (single && row.command.startsWith(PLAYWRIGHT_PREFIX)) dropNamed(row, PLAYWRIGHT_PREFIX, browser);
+    else if (single && row.command.startsWith(VITEST_RUN_PREFIX)) dropNamed(row, VITEST_RUN_PREFIX, new Set(vitest));
+    else if (single && row.command.startsWith(VITEST_RELATED_PREFIX) && vitest.length > 0) {
+      out.push({ ...row, command: `${row.command}${vitest.map((file) => ` --exclude='${vitestExcludeGlob(file)}'`).join('')}` });
+    } else out.push(row);
+  }
+  return { commands: out, held };
 }
 
 export function collapseCoveredContractCommands(commands, scripts = packageScripts(process.cwd())) {
@@ -616,6 +654,7 @@ export function runSuggestFocusedChecks({
   spawn = spawnSync,
   siteDataRefusal = readSiteDataRefusal,
   testReach = readTestReach,
+  quarantine: registry = undefined,
 } = {}) {
   const args = stripLeadingSeparator(argv);
   if (args.includes('--help') || args.includes('-h')) {
@@ -657,7 +696,12 @@ export function runSuggestFocusedChecks({
     if (commentOnlyPaths.length > 0) {
       stdout.write(`[focused-checks] ${commentOnlyPaths.length} file(s) changed only in comments or formatting; their tests are skipped\n`);
     }
-    const planned = suggestFocusedChecks(paths, { deletedPaths, commentOnlyPaths });
+    const suggested = suggestFocusedChecks(paths, { deletedPaths, commentOnlyPaths });
+    const quarantine = withoutQuarantinedChecks(suggested.commands, registry ?? readQuarantine({ root: cwd }));
+    if (quarantine.held.length > 0) {
+      stdout.write(`[focused-checks] ${quarantine.held.length} quarantined file(s) left out, as CI leaves them: ${quarantine.held.join(', ')}\n`);
+    }
+    const planned = { ...suggested, commands: quarantine.commands };
     const suggestions = slice ? sliceOnlySuggestions(planned) : planned;
     // The list shows the Playwright runs as `--run` would start them, so a spec that reads the built
     // site is listed with its build and `PLAYWRIGHT_STATIC=1`: copied by hand onto the dev server it
