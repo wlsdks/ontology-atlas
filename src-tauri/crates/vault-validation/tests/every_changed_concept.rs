@@ -76,7 +76,7 @@ fn every_concept_with_changed_code_has_its_row_and_an_undated_one_is_counted_and
     assert_eq!(check.findings.len(), CHANGED);
     assert_eq!(check.findings, expected);
     assert_eq!(
-        (check.concepts, check.compared, check.not_dated),
+        (check.concepts, check.compared, check.left_out.len()),
         (CONCEPTS, CONCEPTS - 3, 3)
     );
     assert!(check.has_code);

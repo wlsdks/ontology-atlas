@@ -10,6 +10,7 @@
 
 mod support;
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use hardened_git::{
@@ -536,4 +537,93 @@ fn a_stopped_read_ends_at_once_kills_its_git_and_starts_no_other() {
         reader.head(),
         Err(GitReadError::Run(GitRunError::Stopped))
     ));
+}
+
+/// `git` refuses a repository that belongs to another account, which every file of a drive written
+/// elsewhere does; the variable is how `git`'s own tests make one.
+#[test]
+fn a_repository_git_refuses_says_so_where_a_folder_without_one_says_there_is_none() {
+    let base = TempDir::new("typed-refused");
+    let repo = new_repository(&base, "repo");
+    let mut environment = isolated_environment();
+    environment.push(("GIT_TEST_ASSUME_DIFFERENT_OWNER".into(), "1".into()));
+    let refused = Repository::at(&repo)
+        .with_environment(environment)
+        .located_top_level();
+    assert!(
+        matches!(&refused, Err(GitReadError::Failed { message, .. }) if message.contains("dubious ownership")),
+        "{refused:?}"
+    );
+    let located = repository(&repo).located_top_level().expect("located");
+    assert_eq!(Some(located), repository(&repo).top_level().expect("top"));
+}
+
+#[test]
+fn a_branch_is_named_past_a_tag_of_its_name_and_a_detached_head_has_none() {
+    let base = TempDir::new("typed-branch");
+    let repo = new_repository(&base, "repo");
+    plain_git(&repo, &["checkout", "-q", "-b", "feat/one"]);
+    commit_note(&repo);
+    plain_git(&repo, &["tag", "feat/one"]);
+    let reader = repository(&repo);
+    let branch = || reader.checked_out_branch().expect("a branch or none");
+    assert_eq!(branch().as_deref(), Some("feat/one"));
+    plain_git(&repo, &["checkout", "-q", "--detach"]);
+    assert_eq!(branch(), None);
+}
+
+#[test]
+fn the_commit_a_shallow_clone_ends_at_is_named_also_from_a_worktree_of_it() {
+    let base = TempDir::new("typed-shallow");
+    let repo = new_repository(&base, "repo");
+    commit_note(&repo);
+    std::fs::write(repo.join("note.md"), "# two\n").expect("note");
+    plain_git(&repo, &["commit", "-qam", "two"]);
+    let newest = head_of(&repo);
+    assert!(
+        repository(&repo)
+            .shallow_commits()
+            .expect("read")
+            .is_empty()
+    );
+
+    let address = format!(
+        "file://{}{}",
+        if cfg!(windows) { "/" } else { "" },
+        support::for_git(&repo).replace('\\', "/")
+    );
+    plain_git(
+        &repo,
+        &["clone", "-q", "--depth", "1", &address, "../clone"],
+    );
+    let clone = base.join("clone");
+    plain_git(&clone, &["worktree", "add", "-q", "--detach", "../tree"]);
+    for folder in [clone, base.join("tree")] {
+        let cut_at = repository(&folder).shallow_commits().expect("read");
+        assert_eq!(cut_at, HashSet::from([newest.clone()]));
+    }
+}
+
+#[test]
+fn a_commit_holds_a_file_until_it_is_deleted_even_when_its_text_is_not_here() {
+    let base = TempDir::new("typed-holds");
+    let repo = new_repository(&base, "repo");
+    commit_note(&repo);
+    let first = head_of(&repo);
+    let text = plain_git(&repo, &["rev-parse", "HEAD:note.md"]);
+    plain_git(&repo, &["rm", "-q", "note.md"]);
+    plain_git(&repo, &["commit", "-qm", "gone"]);
+    let (fan, rest) = text.trim().split_at(2);
+    let object = repo.join(".git/objects").join(fan).join(rest);
+    // Renamed, because Windows deletes no read-only file and git makes its objects so.
+    std::fs::rename(&object, object.with_extension("lost")).expect("the object");
+    let reader = repository(&repo);
+    let at = |commit: CommitId| BlobAt {
+        commit,
+        path: path("note.md"),
+    };
+    let asked = [at(first.clone()), at(head_of(&repo))];
+    assert_eq!(reader.blobs(&asked).expect("blobs"), [None, None]);
+    assert!(reader.holds(&at(first)).expect("read"));
+    assert!(!reader.holds(&at(head_of(&repo))).expect("read"));
 }

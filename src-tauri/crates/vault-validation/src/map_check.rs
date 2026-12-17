@@ -1,8 +1,8 @@
 //! The nightly check of a map by fixed rules (`docs/specs/2026-12-16-atlas-improves-by-itself.md`):
 //! code changed after its document, a cited file gone, a text that names a deleted file, a
 //! description behind its list of concepts. Unlike `validate_vault` it keeps every row, and it
-//! speaks only of a concept whose document and every cited file Git could date; the others are
-//! counted. It writes nothing.
+//! calls a concept compared only when its document and every cited file could be read and dated;
+//! the others are counted. It writes nothing.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -23,7 +23,7 @@ use crate::evidence_drift::{
     Changes, EvidenceConcept, EvidenceHistory, change_of, cosmetic_pairs, evidence_concepts,
     judge_concept, named,
 };
-use crate::evidence_verdict::PathChange;
+use crate::evidence_verdict::{PathChange, Verdict};
 use crate::history_pages::in_pages;
 use crate::kept_history::KeptHistory;
 use crate::named_file_gone::{deletion_dates, named_files};
@@ -61,9 +61,11 @@ pub struct MapCheck {
     /// Documents of a concept's kind: every known kind but the vault's own README. Each has a text
     /// that can name a file.
     pub concepts: usize,
-    /// Those whose document and every cited file were dated.
+    /// Those whose document and every cited file were read and dated. One that cites a folder which
+    /// changed after its document is not among them: which of its files matter is not said.
     pub compared: usize,
-    pub not_dated: usize,
+    /// The slug of each of the others, for whatever reason, sorted.
+    pub left_out: Vec<String>,
     /// Whether any concept cites code.
     pub has_code: bool,
     /// Every one, sorted.
@@ -279,7 +281,7 @@ fn named_files_gone(
 }
 
 /// The summaries whose list of concepts changed after their description, by `summary_freshness`.
-/// One whose history is too short to tell is no finding; `unread` takes those Git did not read.
+/// `unread` takes those Git did not read and those whose history is too short to tell.
 fn descriptions_behind(
     history: &EvidenceHistory<'_>,
     from: &CommitId,
@@ -335,24 +337,36 @@ fn descriptions_behind(
             date: utc(&membership_changed_at),
             days_behind: Some(days_behind(behind_by_ms)),
         }),
-        StaleSummary::ShortHistory { .. } => None,
+        StaleSummary::ShortHistory { slug, .. } => {
+            unread.insert(format!("{slug}.md"));
+            None
+        }
     })
     .collect()
 }
 
 /// The check of `documents` against the history that ends at `from`, the commit `HEAD` names;
-/// `None` before the first commit, when nothing can be dated. `history.repository` carries the
+/// `None` before the first commit, when nothing can be dated. `unreadable` names the notes that are
+/// there and could not be read: each is counted as a concept that was not compared, and so is one
+/// that cites a file through it. `history.repository` carries the
 /// stop: once it says so the answer is [`GitRunError::Stopped`] and no part of it is kept.
 ///
 /// O(concepts + cited and named paths) beside sorting the findings: one Git walk for each
 /// [`MAX_DATED_PATHS`] paths or crowded folder, and two short runs for each project and domain.
 pub fn check_map(
     documents: &[LoadedDocument],
+    unreadable: &[String],
     history: &EvidenceHistory<'_>,
     from: Option<&CommitId>,
 ) -> Result<MapCheck, GitReadError> {
     let mut concepts = concepts_of(documents);
-    let count = concepts.len();
+    let mut left_out: Vec<String> = concepts
+        .iter()
+        .map(|concept| concept_id(concept).to_string())
+        .chain(unreadable.iter().cloned())
+        .collect();
+    left_out.sort_unstable();
+    let count = left_out.len();
     let has_code = concepts
         .iter()
         .any(|concept| !concept.evidence_paths.is_empty());
@@ -360,7 +374,7 @@ pub fn check_map(
         return Ok(MapCheck {
             concepts: count,
             compared: 0,
-            not_dated: count,
+            left_out,
             has_code,
             findings: Vec::new(),
         });
@@ -382,7 +396,17 @@ pub fn check_map(
         .iter()
         .map(|document| (format!("{}.md", document.slug()), document))
         .collect();
-    let mut unread: HashSet<String> = HashSet::new();
+    let unreadable: HashSet<&str> = unreadable.iter().map(String::as_str).collect();
+    let mut unread: HashSet<String> = documents
+        .iter()
+        .filter(|document| {
+            let elements = document.frontmatter().list("elements").unwrap_or_default();
+            elements
+                .iter()
+                .any(|element| unreadable.contains(element.as_str()))
+        })
+        .map(|document| format!("{}.md", document.slug()))
+        .collect();
     let mut findings = named_files_gone(history, from, &concepts, &by_path, &mut unread)?;
     findings.extend(descriptions_behind(
         history,
@@ -399,8 +423,15 @@ pub fn check_map(
         cited: &dated_cited,
     };
     let unchanged = cosmetic_pairs(history, &concepts, changes);
+    let mut compared: HashSet<&str> = HashSet::new();
     for concept in &concepts {
         let judged = judge_concept(concept, changes, unchanged.as_ref());
+        // Its other findings stand: what the text names and what the area lists need no folder.
+        let only_a_folder_changed =
+            judged.verdict == Verdict::Unknown && judged.reason == Some("folder-only");
+        if !only_a_folder_changed {
+            compared.insert(concept_id(concept));
+        }
         let finding = |rule, path: String, changed_at: Option<&str>| MapCheckFinding {
             rule,
             concept_id: concept_id(concept).to_string(),
@@ -437,10 +468,11 @@ pub fn check_map(
             || !cited_gone.contains(&(finding.concept_id.clone(), finding.path.clone()))
     });
     findings.sort_unstable();
+    left_out.retain(|slug| !compared.contains(slug.as_str()));
     Ok(MapCheck {
         concepts: count,
-        compared: concepts.len(),
-        not_dated: count - concepts.len(),
+        compared: count - left_out.len(),
+        left_out,
         has_code,
         findings,
     })

@@ -31,9 +31,11 @@ export interface MapCheckResult {
   concepts: number;
   compared: number;
   notDated: number;
+  /** The slugs of the concepts not compared, sorted: at most 5,000; `notDated` is the true number. */
+  leftOut: string[];
   /** Whether any concept cites code. */
   hasCode: boolean;
-  /** The folder holds notes the check was not given, so its counts are not of the whole folder. */
+  /** A folder was too deep, refused or past a limit, so the counts are not of the whole folder. */
   partlyListed: boolean;
   /** At most 5,000; `totalFindings` is the true number. */
   findings: MapCheckFinding[];

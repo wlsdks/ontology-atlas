@@ -93,10 +93,27 @@ pub struct SummaryFreshness {
     pub hint: String,
 }
 
+impl SummaryFreshness {
+    /// Those whose description is behind, without those whose history is too short to tell.
+    pub(crate) fn behind(&self) -> usize {
+        behind_in(&self.stale)
+    }
+}
+
+fn behind_in(stale: &[StaleSummary]) -> usize {
+    stale
+        .iter()
+        .filter(|row| matches!(row, StaleSummary::Behind { .. }))
+        .count()
+}
+
 struct Movement {
     body_changed_at: String,
     membership_changed_at: String,
     truncated: bool,
+    /// The description changed within `revisions` and the membership did not, so the membership is
+    /// the older of the two whatever its time is.
+    description_is_newer: bool,
 }
 
 /// When each clock last moved over `revisions` (newest first). A value unchanged back to the oldest
@@ -120,10 +137,12 @@ fn last_movement(revisions: &[Revision]) -> Option<Movement> {
         }
     }
     let truncated = body.is_none() || membership.is_none();
+    let description_is_newer = body.is_some() && membership.is_none();
     Some(Movement {
         body_changed_at: body.unwrap_or_else(|| oldest.clone()),
         membership_changed_at: membership.unwrap_or(oldest),
         truncated,
+        description_is_newer,
     })
 }
 
@@ -185,7 +204,7 @@ fn find_stale(
         let membership_time = parse_iso(&movement.membership_changed_at);
         let slug = document.slug().to_string();
         let (Some(body_time), Some(membership_time)) = (body_time, membership_time) else {
-            if movement.truncated {
+            if movement.truncated && !movement.description_is_newer {
                 rows.push(StaleSummary::ShortHistory {
                     hint: description_of(&slug, children.len(), None),
                     slug,
@@ -279,21 +298,30 @@ pub fn summary_freshness(
             revisions.unread
         )
     };
+    let behind = behind_in(&stale);
+    let too_short = stale.len() - behind;
+    let unread = if too_short == 0 {
+        unread
+    } else {
+        format!(
+            " The history of {too_short} summary node(s) does not go back far enough to tell, as in a shallow clone.{unread}"
+        )
+    };
     let hint = if stale.is_empty() && revisions.is_complete() {
         format!(
             "all {} summary node(s) were described after their membership last changed.",
             summaries.len()
         )
-    } else if stale.is_empty() {
+    } else if behind == 0 {
         format!(
             "{} of {} summary node(s) were described after their membership last changed.{unread}",
-            summaries.len() - revisions.unread,
+            summaries.len() - revisions.unread - too_short,
             summaries.len()
         )
     } else {
         format!(
             "{} summary node(s) declare a membership that changed after their description was last written. Nothing is blocked; read each against the nodes it contains and re-judge the body.{unread}",
-            stale.len()
+            behind
         )
     };
     SummaryFreshness {

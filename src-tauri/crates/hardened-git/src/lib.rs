@@ -25,6 +25,7 @@ mod repo_path;
 mod repository;
 mod repository_files;
 mod runner;
+mod text_files;
 mod touch_history;
 mod working_tree;
 
@@ -64,4 +65,9 @@ pub enum HardeningError {
     /// cannot list. `git` would run in each with its own config, so no `git` runs.
     #[error("the repositories inside this one could not all be checked")]
     NestedRepositoriesUnread,
+    /// `git` would read this file whole, and it is a pipe, a device or far larger than one a person
+    /// keeps, so no `git` runs. The name is the setting that names it, or its place in the
+    /// repository's own folder.
+    #[error("git would read {0} whole, and it is not an ordinary file or is too large")]
+    UnboundedFile(&'static str),
 }
