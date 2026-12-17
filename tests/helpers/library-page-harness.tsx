@@ -12,16 +12,18 @@ import { expect } from 'vitest';
 
 import { LibraryWorkspace } from '@/app-providers/library-workspace';
 import { buildLocalManifestWithEntries } from '@/entities/docs-vault/lib/local-manifest/build-local-manifest';
+import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { applyFirstRunSeen } from '@/shared/lib/preferences/first-run-seen';
 import { librarySearch, type LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
-import { LibraryRoundsProvider } from '@/views/library';
+import { LibraryFolderMirror, LibraryRoundsProvider } from '@/views/library';
+import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
+import { useRouterState } from '@tanstack/react-router';
 import { WorkRunSeat } from '@/features/work-run/ui/WorkRunSeat';
 import enMessages from '../../messages/en.json';
 import { renderScreenInRouter } from './app-router';
 import { createLibraryBridge, type LibraryBridge, type LibraryBridgeOptions } from './library-bridge';
 import { FixedLocalVault, type FixedVault } from './fixed-local-vault';
-import { MemoryVault } from './memory-vault';
 
 type Runtime = {
   transformCallback: (callback: (payload: unknown) => void) => number;
@@ -47,15 +49,23 @@ host.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (_event, id) => cu
 
 // jsdom lays nothing out; the page's reveals scroll, which here only needs to exist.
 Element.prototype.scrollIntoView = function scrollIntoView() {};
+// A shown element has a box in a browser; jsdom gives none. Here every element outside `hidden` has one,
+// so a popup can hang from its door and a focus rule can tell a drawn row from an undrawn one.
+const shown = (element: Element) => element.isConnected && element.closest('[hidden]') === null;
+Element.prototype.getClientRects = function getClientRects(this: Element) {
+  return (shown(this) ? [new DOMRect(0, 0, 120, 24)] : []) as unknown as DOMRectList;
+};
+Element.prototype.getBoundingClientRect = function getBoundingClientRect(this: Element) {
+  return shown(this) ? new DOMRect(0, 0, 120, 24) : new DOMRect();
+};
 
-/** The folder as the app reads it: a manifest built from the bridge's files, and the handle naming its path. */
+/** The folder as the app reads it: a manifest built through the app's own handle on the bridge. */
 async function readFolder(bridge: LibraryBridge): Promise<FixedVault> {
-  const memory = new MemoryVault();
-  for (const [path, bytes] of bridge.files) memory.write(path, new TextDecoder().decode(bytes), bridge.mtimes.get(path));
-  const { build } = await buildLocalManifestWithEntries(memory.root('launch'));
+  const handle = createTauriVaultHandle(bridge.root);
+  const { build } = await buildLocalManifestWithEntries(handle);
   return {
     status: 'loaded',
-    handle: { ...memory.root('launch'), rootPath: bridge.root } as unknown as FileSystemDirectoryHandle,
+    handle,
     manifest: build.manifest,
     fileHandles: build.fileHandles,
     imageHandles: build.imageHandles,
@@ -85,9 +95,15 @@ const ACTIONS: FixedVault = {
 
 export interface LibraryPage {
   bridge: LibraryBridge;
-  /** Draws the Library again at `address`, as a route back to it does. */
+  /** Draws the whole app again at `address`, after `leave()`, as a relaunch that keeps storage does. */
   visit: (address?: string) => Promise<void>;
   leave: () => void;
+  /** Moves the router to `address`; the app's shell and the kept conversations stay. */
+  goTo: (address: string) => Promise<void>;
+  /** A route to the map, which unmounts the Library. */
+  away: () => Promise<void>;
+  /** A route back to the Library. */
+  back: () => Promise<void>;
 }
 
 export interface LibraryOptions extends LibraryBridgeOptions {
@@ -113,14 +129,16 @@ export async function openLibrary({ address = '/en/library/', storage = {}, firs
   const initial = { ...ACTIONS, ...(await readFolder(bridge)) };
   const visit = async (to = address) => {
     window.history.replaceState(null, '', to);
-    await renderScreenInRouter(
+    const view = await renderScreenInRouter(
       (search: LibrarySearch) => (
         <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
           <ToastProvider notificationsLabel="Notifications">
             <TooltipProvider delayDuration={0}>
               <Folder initial={initial} bridge={bridge}>
+                <AcpChatPanelKeeper />
                 <LibraryRoundsProvider>
-                  <LibraryWorkspace search={search} />
+                  <LibraryFolderMirror />
+                  <Screen search={search} />
                   <WorkRunSeat />
                 </LibraryRoundsProvider>
               </Folder>
@@ -130,10 +148,30 @@ export async function openLibrary({ address = '/en/library/', storage = {}, firs
       ),
       { validateSearch: librarySearch as (raw: Record<string, unknown>) => LibrarySearch },
     );
-    await screen.findByTestId('library-page');
+    router = view.router;
+    if (to.includes('/library/')) await screen.findByTestId('library-page');
   };
+  let router: Awaited<ReturnType<typeof renderScreenInRouter>>['router'] | null = null;
   await visit();
-  return { bridge, visit, leave: () => cleanup() };
+  const goTo = async (to: string) => {
+    await act(async () => { await router!.navigate({ href: to }); });
+    if (to.includes('/library/')) await screen.findByTestId('library-page');
+  };
+  return {
+    bridge,
+    visit,
+    leave: () => cleanup(),
+    goTo,
+    away: () => goTo('/en/topology/'),
+    back: () => goTo('/en/library/'),
+  };
+}
+
+/** The Library at its address and another screen elsewhere, so a route away unmounts it as the app does. */
+function Screen({ search }: { search: LibrarySearch }) {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  if (pathname.includes('/library/')) return <LibraryWorkspace search={search} />;
+  return <main data-testid="away-screen" />;
 }
 
 /** A pointer press as a browser makes it: the control takes focus, then the click lands. */

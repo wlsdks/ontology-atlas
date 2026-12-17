@@ -280,10 +280,6 @@
       "seconds": 117.381,
       "tests": 31
     },
-    "library/answers/library-question-consent.spec.ts": {
-      "seconds": 2.849,
-      "tests": 1
-    },
     "library/answers/library-question-desk.spec.ts": {
       "seconds": 26.049,
       "tests": 7
@@ -340,10 +336,6 @@
       "seconds": 39.47,
       "tests": 5
     },
-    "library/import-from-empty-library.spec.ts": {
-      "seconds": 10.949,
-      "tests": 2
-    },
     "library/library-check-background.spec.ts": {
       "seconds": 23.093,
       "tests": 6
@@ -351,10 +343,6 @@
     "library/library-day-one.spec.ts": {
       "seconds": 10.767,
       "tests": 4
-    },
-    "library/library-home-popups.spec.ts": {
-      "seconds": 4.311,
-      "tests": 1
     },
     "library/library-import-service.spec.ts": {
       "seconds": 27.057,
@@ -379,10 +367,6 @@
     "library/library-work-activity.spec.ts": {
       "seconds": 17.389,
       "tests": 3
-    },
-    "library/library-workspace.spec.ts": {
-      "seconds": 40.088,
-      "tests": 6
     },
     "library/library.spec.ts": {
       "seconds": 125.227,
