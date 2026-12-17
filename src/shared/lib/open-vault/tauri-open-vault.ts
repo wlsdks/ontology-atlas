@@ -9,6 +9,8 @@ import {
   type GraphSnapshot,
   type NameFilterRequest,
   type OpenVaultIdentity,
+  type RankDocumentsReply,
+  type RankDocumentsRequest,
   type RankProjectsReply,
   type RankProjectsRequest,
   type RequestStamp,
@@ -20,7 +22,7 @@ import {
 
 /**
  * The only caller of the `open_vault_*` commands (`src-tauri/src/open_vault/`). Outside the app a
- * snapshot send answers `null`; a layout request, a name filter, a near-title check and a project
+ * snapshot send answers `null`; a layout request, a name filter, a near-title check, a project or a documents
  * ranking reject with `no-runtime`.
  */
 
@@ -136,4 +138,10 @@ export async function findSimilarOpenVaultTitle(request: SimilarTitleRequest): P
 export async function rankOpenVaultProjects(request: RankProjectsRequest): Promise<RankProjectsReply> {
   if (!isTauri()) throw codedFailure('no-runtime');
   return invoke<RankProjectsReply>('open_vault_rank_projects', { request });
+}
+
+/** One keystroke of the documents palette, ranked by Rust; the bodies it names are read there, never here. */
+export async function rankOpenVaultDocuments(request: RankDocumentsRequest): Promise<RankDocumentsReply> {
+  if (!isTauri()) throw codedFailure('no-runtime');
+  return invoke<RankDocumentsReply>('open_vault_rank_documents', { request });
 }

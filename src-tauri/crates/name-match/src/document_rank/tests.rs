@@ -77,3 +77,14 @@ fn a_ranking_asks_whether_it_is_wanted_every_1024_documents() {
     );
     assert_eq!(stopped, Err(Stopped));
 }
+
+/// A word found only in the frontmatter shows its frontmatter line instead of dropping the hit.
+#[test]
+fn a_hit_reads_the_whole_file_when_the_body_lacks_a_word() {
+    let text = "---\ndomain: [domains/search]\n---\nBody without it.";
+    assert_eq!(DocumentBody::of_hit(text, "domains/search").text(), text);
+    assert_eq!(
+        DocumentBody::of_hit(text, "body").text(),
+        "Body without it."
+    );
+}

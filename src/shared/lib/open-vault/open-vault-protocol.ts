@@ -235,7 +235,7 @@ export type RankDocumentsRequest = { stamp: RequestStamp,
  */
 query: string,
 /**
- * At most [`SEARCH_LIMIT_MAX`].
+ * At most [`SEARCH_LIMIT_MAX`] rows are returned, whatever this asks.
  */
 limit: number,
 /**

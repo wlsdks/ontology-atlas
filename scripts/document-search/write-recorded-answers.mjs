@@ -2,7 +2,9 @@
 /**
  * Writes `src-tauri/crates/name-match/tests/recorded/*.json.gz`: the documents palette's ranked rows
  * and the question desk's leads as the app's TypeScript gave them, which `tests/document_rank.rs`
- * and `tests/desk.rs` ask of Rust. Each file holds its input, so an edit to a sample moves no answer.
+ * asks of Rust (the desk's calls wait in `test-calls.json.gz` for its port). Each file holds its
+ * input, so an edit to a sample moves no answer. The palette's TypeScript is deleted after commit
+ * 907e3cc61e, so this runs from a checkout of that commit.
  *
  *   node scripts/document-search/write-recorded-answers.mjs           writes every file
  *   node scripts/document-search/write-recorded-answers.mjs --check   exits 1 when the TypeScript

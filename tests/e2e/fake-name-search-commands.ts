@@ -4,7 +4,7 @@ import { serveNameSearch, type NameSearchAnswer, type NameSearchQuestion } from 
 import { SEARCH_LIMIT_MAX, SNAPSHOT_BYTES_MAX, SNAPSHOT_CHANGE_VERSION, type OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
 /**
- * The open folder's name commands for a faked app runtime: `open_vault_snapshot` and the four of
+ * The open folder's name commands for a faked app runtime: `open_vault_snapshot` and the five of
  * `NAME_SEARCH_COMMANDS`, answered by the app's own Rust code through `site-data serve`
  * (`scripts/design/look/search-program.mjs`). What the app keeps per window is kept here per
  * document, as `src-tauri/src/open_vault/{mod,requests,search}.rs` keeps it: the open and its
@@ -18,6 +18,7 @@ export const NAME_SEARCH_COMMANDS = [
   "open_vault_name_filter",
   "open_vault_rank_projects",
   "open_vault_similar_title",
+  "open_vault_rank_documents",
 ] as const;
 
 /** The app's limits and the first byte of a change; `queryBytes` is `src-tauri/src/open_vault/search.rs`'s, which no TypeScript reads. */
@@ -62,6 +63,7 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
     title?: string;
     list?: string;
     limit?: number;
+    bodies?: unknown;
   }
   const SNAPSHOT = "open_vault_snapshot";
   const host = window as unknown as FakeNameSearchWindow & {
@@ -80,8 +82,11 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
     return btoa(text);
   };
   const tooLong = (text: string) => new TextEncoder().encode(text).length > limits.queryBytes;
-  /** `NameFilterList::request_kind`: the two tree filters are numbered apart. */
-  const kindOf = (command: string, request: Stamped) => (command === "open_vault_name_filter" ? `${command}:${request.list}` : command);
+  /** `NameFilterList::request_kind` and `RankDocumentsRequest::request_kind`: each pair is numbered apart. */
+  const kindOf = (command: string, request: Stamped) => {
+    if (command === "open_vault_name_filter") return `${command}:${request.list}`;
+    return command === "open_vault_rank_documents" && request.bodies ? `${command}:bodies` : command;
+  };
 
   const acceptSnapshot = async (args: unknown, wait: (ask: () => Promise<NameSearchAnswer>) => Promise<NameSearchAnswer>) => {
     const body = bytesOf(args);

@@ -46,7 +46,7 @@ pub(crate) struct RankDocumentsRequest {
     pub stamp: RequestStamp,
     /// At most [`NAME_QUERY_BYTES_MAX`] bytes; words are separated by white space and all must match.
     pub query: String,
-    /// At most [`SEARCH_LIMIT_MAX`].
+    /// At most [`SEARCH_LIMIT_MAX`] rows are returned, whatever this asks.
     pub limit: u32,
     /// The documents the palette lists, one bit per snapshot document, lowest bit first, as
     /// base64; absent lists every one.
@@ -165,14 +165,14 @@ fn is_kept(bits: Option<&[u8]>, position: usize) -> bool {
     })
 }
 
-/// Refused before any work: a query, row count or list of bodies over its limit.
+/// Refused before any work: a query or list of bodies over its limit.
 pub(crate) fn bounded_request(request: &RankDocumentsRequest) -> Result<(), OpenVaultError> {
     bounded(&request.query)?;
     let over_bodies = request.bodies.as_ref().is_some_and(|bodies| {
         bodies.documents.len() > DOCUMENT_BODIES_MAX as usize
             || bodies.root_path.len() > NAME_QUERY_BYTES_MAX as usize
     });
-    if request.limit > SEARCH_LIMIT_MAX || over_bodies {
+    if over_bodies {
         return Err(OpenVaultError::SearchMalformed);
     }
     Ok(())
@@ -252,7 +252,7 @@ pub(crate) fn rank_documents(
     let rows = names
         .rank_documents(
             query,
-            request.limit as usize,
+            request.limit.min(SEARCH_LIMIT_MAX) as usize,
             |position| is_kept(kept.as_deref(), position),
             &bodies,
             || cancellation.is_cancelled(),

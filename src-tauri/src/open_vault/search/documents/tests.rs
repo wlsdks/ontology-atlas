@@ -9,7 +9,7 @@ use super::{
 };
 use crate::open_vault::OpenVaults;
 use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
-use crate::open_vault::search::{NAME_QUERY_BYTES_MAX, SEARCH_LIMIT_MAX};
+use crate::open_vault::search::NAME_QUERY_BYTES_MAX;
 use crate::open_vault::snapshot::{GraphSnapshot, NodeKind, SnapshotMessage};
 use crate::test_folder::TestFolder;
 use crate::vault::grants::EnforcedScope;
@@ -184,8 +184,6 @@ fn each_limit_is_refused_before_any_work() {
     let vaults = OpenVaults::default();
     let identity = opened(&vaults, snapshot(&NOTES));
     let long = request(identity, 1, &"a".repeat(NAME_QUERY_BYTES_MAX as usize + 1));
-    let mut many = request(identity, 2, "a");
-    many.limit = SEARCH_LIMIT_MAX + 1;
     let mut bodies = request(identity, 3, "a");
     bodies.bodies = Some(DocumentBodiesRequest {
         root_path: String::new(),
@@ -194,7 +192,7 @@ fn each_limit_is_refused_before_any_work() {
     let mut short_bits = request(identity, 4, "a");
     short_bits.kept = Some(STANDARD.encode([0b1111, 0]));
 
-    for refused in [long, many, bodies, short_bits] {
+    for refused in [long, bodies, short_bits] {
         assert_eq!(ask(&vaults, &refused), Err(OpenVaultError::SearchMalformed));
     }
 }
