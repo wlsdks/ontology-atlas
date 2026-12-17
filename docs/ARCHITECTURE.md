@@ -305,6 +305,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `meaning-findings` | rule | connected-source | `src-tauri/crates/meaning-findings` |
 | `name-match` | rule | vault | `src-tauri/crates/name-match` |
 | `ontology-graph` | rule | vault | `src-tauri/crates/ontology-graph` |
+| `open-folder` | rule | vault | `src-tauri/crates/open-folder` |
 | `organization-documents` | rule | organization | `src-tauri/crates/organization-documents` |
 | `project-meaning` | rule | connected-source | `src-tauri/crates/project-meaning` |
 | `project-source` | rule | connected-source | `src-tauri/crates/project-source` |

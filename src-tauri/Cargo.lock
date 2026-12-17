@@ -3914,6 +3914,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "ontology-graph",
+ "open-folder",
  "organization-documents",
  "project-source",
  "raw-source-text",
@@ -3980,6 +3981,28 @@ dependencies = [
  "dunce",
  "is-wsl",
  "libc",
+]
+
+[[package]]
+name = "open-folder"
+version = "0.1.0"
+dependencies = [
+ "answer-format",
+ "confined-files",
+ "flate2",
+ "icu_normalizer",
+ "indexmap 2.14.0",
+ "name-match",
+ "ontology-graph",
+ "project-source",
+ "rayon",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+ "thiserror 2.0.21",
+ "ts-rs",
+ "vault-document",
 ]
 
 [[package]]
@@ -5451,9 +5474,11 @@ dependencies = [
  "map-analysis-record",
  "map-layout",
  "name-match",
+ "open-folder",
  "raw-source-text",
  "serde",
  "serde_json",
+ "tempfile",
  "ttf-parser",
 ]
 

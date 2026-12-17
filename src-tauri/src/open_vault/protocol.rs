@@ -80,11 +80,13 @@ pub(crate) enum OpenVaultError {
     /// A query or title is over its size limit.
     SearchMalformed,
     ReadFailed,
+    /// The folder is not one the person gave Atlas.
+    VaultRootNotGranted,
 }
 
 impl OpenVaultError {
     #[cfg(test)]
-    pub(crate) const ALL: [OpenVaultError; 9] = [
+    pub(crate) const ALL: [OpenVaultError; 10] = [
         OpenVaultError::SnapshotMalformed,
         OpenVaultError::StaleOpen,
         OpenVaultError::StaleRevision,
@@ -94,6 +96,7 @@ impl OpenVaultError {
         OpenVaultError::SearchFailed,
         OpenVaultError::SearchMalformed,
         OpenVaultError::ReadFailed,
+        OpenVaultError::VaultRootNotGranted,
     ];
 
     pub(crate) fn code(self) -> &'static str {
@@ -107,6 +110,7 @@ impl OpenVaultError {
             OpenVaultError::SearchFailed => "search-failed",
             OpenVaultError::SearchMalformed => "search-malformed",
             OpenVaultError::ReadFailed => "read-failed",
+            OpenVaultError::VaultRootNotGranted => "vault-root-not-granted",
         }
     }
 }

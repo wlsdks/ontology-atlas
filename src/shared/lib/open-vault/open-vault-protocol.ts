@@ -30,7 +30,7 @@ export type RequestKind = "layout" | "search" | "index-filter" | "documents-filt
  * Every way an open-folder command fails. A command rejects with the code alone, which the
  * screen localizes (`coded_error.rs`).
  */
-export type OpenVaultError = "snapshot-malformed" | "stale-open" | "stale-revision" | "cancelled" | "layout-malformed" | "layout-failed" | "search-failed" | "search-malformed" | "read-failed";
+export type OpenVaultError = "snapshot-malformed" | "stale-open" | "stale-revision" | "cancelled" | "layout-malformed" | "layout-failed" | "search-failed" | "search-malformed" | "read-failed" | "vault-root-not-granted";
 
 /**
  * A concept's kind; in a snapshot one byte, its position in [`NodeKind::ALL`] (TypeScript:
@@ -211,3 +211,258 @@ export type RankProjectsReply = { stamp: RequestStamp, rows: Array<ProjectRow>,
  * Every match, not only the rows returned.
  */
 total: number, };
+
+export type FolderMessage = { openId: number,
+/**
+ * The state of the folder the message makes or describes; it goes up by one for each batch.
+ */
+revision: number, } & ({ "type": "progress", read: number, total: number, } | { "type": "rows" } & RowsPart | { "type": "ready" } | { "type": "changed" } & RowsPart | { "type": "reset" } | { "type": "failed", error: FolderFailure, });
+
+export type FolderFailure = "folder-gone" | "read-failed";
+
+/**
+ * One of the `parts` messages a set of changes came in, numbered from 1. They apply together
+ * once the last arrives; a list that did not change is absent.
+ *
+ * Notes, sources and images are in the app's order (Korean collation, then code units), projects
+ * in the order of their notes. Concepts are in the order of their notes, then the ones only a
+ * relation names; relations in the order of the notes that declare them.
+ */
+export type RowsPart = { part: number, parts: number, documents?: Array<Splice<DocumentRow>>,
+/**
+ * Notes saved with no other change to their row, by their position after `documents`.
+ */
+saved?: Array<SavedTime>, concepts?: Array<Splice<ConceptRow>>, relations?: Array<Splice<RelationRow>>, projects?: Array<Splice<FolderProjectRow>>, sources?: Array<Splice<SourceFileRow>>,
+/**
+ * The paths of the folder's images.
+ */
+images?: Array<Splice<string>>,
+/**
+ * The rows under each folder of the documents tree, keyed by its path (the root's is empty):
+ * folders first, then the app's order.
+ */
+tree?: Array<KeyedSplice<TreeRow>>,
+/**
+ * Per slug, the notes that link to it or name it in a relation, in the app's order.
+ */
+backlinks?: Array<KeyedSplice<string>>,
+/**
+ * Per tag, the slugs of its notes by code unit.
+ */
+tags?: Array<KeyedSplice<string>>,
+/**
+ * Replaces the one before it.
+ */
+census?: FolderCensus,
+/**
+ * Replaces the one before it.
+ */
+walk?: WalkNotice, };
+
+/**
+ * A run of a list that gives way: `removed` rows from `position` on leave and `rows` take their
+ * place. Splices come in order and never overlap, and every position is the list's own from
+ * before any of them; two at one position insert one after the other.
+ */
+export type Splice<Row> = { position: number, removed: number, rows: Array<Row>, };
+
+/**
+ * A [`Splice`] of the list kept under `key`. A list left empty leaves with its key, and a key
+ * never seen holds an empty list.
+ */
+export type KeyedSplice<Row> = { key: string, position: number, removed: number, rows: Array<Row>, };
+
+/**
+ * A note's position and the modification time it has now, written as a pair.
+ */
+export type SavedTime = [number, number];
+
+/**
+ * A note as lists, the graph and the map need it; its text stays on disk. Its own modification
+ * time travels apart when nothing else of the row changed (`RowChanges::saved`).
+ */
+export type DocumentRow = {
+/**
+ * The path without `.md`.
+ */
+slug: string, path: string, title: string, description?: string, tags: Array<string>, frontmatter: Record<string, FrontmatterValue>,
+/**
+ * What the parser could not read of the frontmatter.
+ */
+diagnostics?: Array<FrontmatterDiagnostic>,
+/**
+ * The whole first paragraph; a concept's summary on every surface.
+ */
+definitionPreview?: string,
+/**
+ * Present when there is no preview, yet the body holds prose where a definition belongs.
+ */
+definitionUnread?: true,
+/**
+ * Source paths a project's competency block names. Absent: not a project.
+ */
+meaningEvidencePaths?: Array<string>,
+/**
+ * Meaning finding codes. Absent: not a concept.
+ */
+meaningFindings?: Array<string>,
+/**
+ * Whether a capability's body cites read lines (`path:L12`). Absent: not a capability.
+ */
+citesReadLines?: boolean, notMappedAreas?: NotMappedAreas,
+/**
+ * The slugs the body links to, in the order it names them.
+ */
+linksOut: Array<string>,
+/**
+ * Whole milliseconds since 1970, of the version the row was read from; a save passes it back
+ * to notice an edit made elsewhere. `updatedAt` is this time written as ISO.
+ */
+mtime: number, };
+
+/**
+ * What a frontmatter key holds, as JSON. The vault format has no null and no nested list.
+ */
+export type FrontmatterValue = string | number | boolean | Array<string> | { [key in string]: string | number | boolean };
+
+/**
+ * A line of the frontmatter the parser could not honour.
+ */
+export type FrontmatterDiagnostic = { code: string, line: number, message: string, };
+
+/**
+ * How much of a repository a project records as not on the map yet: areas, and the abilities in
+ * them.
+ */
+export type NotMappedAreas = { remaining: number, total: number, abilitiesUncovered: number, abilitiesTotal: number, };
+
+/**
+ * One node of the graph: a note that names its `kind`, or a name a relation uses that no note
+ * defines.
+ */
+export type ConceptRow = {
+/**
+ * `<kind>:<name>`.
+ */
+id: string, title: string,
+/**
+ * The shorter name a drawing shows. Absent when it is the title.
+ */
+display?: string,
+/**
+ * Every `display_<locale>` value; the screen picks its language's.
+ */
+displayLocales?: { [locale in string]: string }, kind: string,
+/**
+ * The projects that contain it, through any number of steps.
+ */
+projectIds: Array<string>,
+/**
+ * The slug of its own note, or of the note that first names it.
+ */
+source: string,
+/**
+ * Whether `source` is its own note.
+ */
+hasOwnDocument: boolean, summary?: string,
+/**
+ * Present when there is no summary, yet its note holds prose where a definition belongs.
+ */
+summaryUnread?: true,
+/**
+ * The name as the relation wrote it, for a concept without its own note.
+ */
+ref?: string,
+/**
+ * `human` or `agent:<name>`. Absent: unknown, never `human`.
+ */
+createdBy?: string, };
+
+/**
+ * One relation between two concepts. Its id is `<from>--<type>--><to>`, which no other relation
+ * of the folder has.
+ */
+export type RelationRow = { from: string, to: string, type: RelationType,
+/**
+ * Why, as the note that declares it says.
+ */
+label?: string,
+/**
+ * The slug of the note that declares it.
+ */
+source: string, };
+
+export type RelationType = "contains" | "depends_on" | "describes" | "related_to" | "is_a";
+
+/**
+ * The concepts that have their own note, in all and per kind.
+ */
+export type FolderCensus = { sourceConceptCount: number, sourceKindCounts: { [kind in string]: number }, };
+
+/**
+ * A project as its note states it. A field the frontmatter leaves out is absent, never a default.
+ * Dates are milliseconds since 1970.
+ */
+export type FolderProjectRow = { slug: string, name: string,
+/**
+ * `display_<locale>` names.
+ */
+displayNames?: { [locale in string]: string }, category?: string, status?: string,
+/**
+ * What the frontmatter says, else the body's opening; empty for neither.
+ */
+description: string, detail?: string, tags: Array<string>, stack: Array<string>, dependencies: Array<string>, owner?: string, icon?: string, timeline?: ProjectTimeline,
+/**
+ * Present only where the frontmatter says so.
+ */
+isHub?: true, position?: MapPosition, createdAt: number, updatedAt: number, };
+
+export type ProjectTimeline = { startedAt?: number, launchedAt?: number, };
+
+export type MapPosition = { x: number, y: number, };
+
+/**
+ * A file under `sources/`, listed by its name and stamp and never read here.
+ */
+export type SourceFileRow = { path: string, name: string,
+/**
+ * The extension in lower case, empty for none.
+ */
+format: string, bytes: number,
+/**
+ * Whole milliseconds since 1970.
+ */
+mtime: number, };
+
+/**
+ * One line of the documents tree, under the folder its list is keyed by. A note beside a folder
+ * of the same name is one `doc` row whose path also keys a list.
+ */
+export type TreeRow = { name: string, path: string, type: TreeRowType,
+/**
+ * Of the note; absent for a folder.
+ */
+slug?: string, title?: string, };
+
+export type TreeRowType = "dir" | "doc";
+
+/**
+ * What the read left out, so a count of documents never passes for all of them.
+ */
+export type WalkNotice = {
+/**
+ * The walk stopped at its limit of files or of folder depth.
+ */
+walkTruncated: boolean,
+/**
+ * Folders never entered: dependencies, build output, declared caches.
+ */
+prunedDirs: Array<string>,
+/**
+ * The build output folders among them that hold notes.
+ */
+skippedNoteDirs: Array<string>,
+/**
+ * Notes over the size a note may have.
+ */
+unreadNotes: Array<string>, };
