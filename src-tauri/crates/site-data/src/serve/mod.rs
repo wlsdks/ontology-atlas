@@ -115,11 +115,11 @@ enum Request {
         request: RankProjectsRequest,
     },
     #[serde(rename = "open_vault_start")]
-    OpenStart { files: Vec<open_folder::SentFile> },
+    OpenStart { files: Vec<::open_folder::SentFile> },
     #[serde(rename = "open_vault_changed", rename_all = "camelCase")]
     OpenChanged {
         open_id: u32,
-        files: Vec<open_folder::SentFile>,
+        files: Vec<::open_folder::SentFile>,
     },
     #[serde(rename = "open_vault_resync", rename_all = "camelCase")]
     OpenResync { open_id: u32 },

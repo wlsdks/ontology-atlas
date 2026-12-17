@@ -15,18 +15,13 @@
 //! the names its held folder tells; it is absent when no revision was made.
 
 use std::collections::VecDeque;
-use std::fs::{self, File};
-use std::io;
-use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, UNIX_EPOCH};
 
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine;
-use confined_files::VaultRoot;
 use name_match::wire::PreparedSnapshot;
-use open_folder::{Cancellation, FolderMessage, OpenFolder, PathBatch, Receiver};
-use serde::{Deserialize, Serialize};
+use open_folder::{
+    Cancellation, FolderMessage, OpenFolder, PathBatch, Receiver, SentFile, SentFolder,
+};
+use serde::Serialize;
 
 use crate::name_search::HeldSnapshots;
 
@@ -35,19 +30,6 @@ const OPENS_HELD: usize = 8;
 
 /// The open was never made here, or has been let go: the app's `stale-open`.
 const STALE_OPEN: &str = "stale-open";
-/// A path that would leave the folder, or bytes that are no base64.
-const FILE_MALFORMED: &str = "file-malformed";
-const WRITE_FAILED: &str = "write-failed";
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct SentFile {
-    relative_path: String,
-    mtime_ms: i64,
-    /// Base64; `None` for a file the batch deleted.
-    bytes: Option<String>,
-}
-
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Told {
@@ -60,7 +42,7 @@ pub(super) struct Told {
 struct Held {
     folder: OpenFolder,
     /// Removed when the open is let go.
-    dir: tempfile::TempDir,
+    sent: SentFolder,
 }
 
 /// The last [`OPENS_HELD`] opens, the newest last.
@@ -77,16 +59,11 @@ impl HeldFolders {
         files: &[SentFile],
         names: &mut HeldSnapshots,
     ) -> Result<Told, &'static str> {
-        let dir = tempfile::tempdir().map_err(|_| WRITE_FAILED)?;
-        let root = dir.path().canonicalize().map_err(|_| WRITE_FAILED)?;
-        for file in files {
-            write(&root, file)?;
-        }
-        let vault = VaultRoot::open(&root).map_err(|_| WRITE_FAILED)?;
+        let sent = SentFolder::new(files).map_err(code)?;
         self.last_open_id = self.last_open_id.checked_add(1).unwrap_or(1);
         let mut held = Held {
-            folder: OpenFolder::new(vault, self.last_open_id),
-            dir,
+            folder: OpenFolder::new(sent.root().clone(), self.last_open_id),
+            sent,
         };
         let open_id = self.last_open_id;
         let told = told(open_id, names, |receiver| {
@@ -108,10 +85,7 @@ impl HeldFolders {
         names: &mut HeldSnapshots,
     ) -> Result<Told, &'static str> {
         let held = self.held_as(open_id)?;
-        let root = held.dir.path().canonicalize().map_err(|_| WRITE_FAILED)?;
-        for file in files {
-            write(&root, file)?;
-        }
+        held.sent.write(files).map_err(code)?;
         let batch = PathBatch {
             paths: files
                 .iter()
@@ -171,61 +145,9 @@ fn told(open_id: u32, held: &mut HeldSnapshots, run: impl FnOnce(&mut dyn Receiv
     }
 }
 
-/// `relative` under `root`, or `None` when it names the root itself or leaves it.
-fn inside(root: &Path, relative: &str) -> Option<PathBuf> {
-    let path = Path::new(relative);
-    let is_plain = !relative.contains('\\')
-        && path.components().count() > 0
-        && path
-            .components()
-            .all(|part| matches!(part, Component::Normal(_)));
-    is_plain.then(|| root.join(path))
-}
-
-fn write(root: &Path, file: &SentFile) -> Result<(), &'static str> {
-    let path = inside(root, &file.relative_path).ok_or(FILE_MALFORMED)?;
-    let Some(bytes) = &file.bytes else {
-        return match fs::remove_file(&path) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(WRITE_FAILED),
-            _ => Ok(()),
-        };
-    };
-    let bytes = STANDARD.decode(bytes).map_err(|_| FILE_MALFORMED)?;
-    let written = (|| {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write(&path, bytes)?;
-        let modified = UNIX_EPOCH + Duration::from_millis(file.mtime_ms.max(0).unsigned_abs());
-        File::options()
-            .write(true)
-            .open(&path)?
-            .set_modified(modified)
-    })();
-    written.map_err(|_| WRITE_FAILED)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::inside;
-    use std::path::Path;
-
-    #[test]
-    fn only_a_path_inside_the_folder_is_written() {
-        let root = Path::new("/held");
-        assert_eq!(
-            inside(root, "domains/a.md").as_deref(),
-            Some(Path::new("/held/domains/a.md"))
-        );
-        for refused in [
-            "",
-            "/etc/hosts",
-            "../a.md",
-            "a/../../b.md",
-            "./a.md",
-            "a\\b.md",
-        ] {
-            assert_eq!(inside(root, refused), None, "{refused}");
-        }
+fn code(error: open_folder::SentError) -> &'static str {
+    match error {
+        open_folder::SentError::Malformed => "file-malformed",
+        open_folder::SentError::WriteFailed => "write-failed",
     }
 }
