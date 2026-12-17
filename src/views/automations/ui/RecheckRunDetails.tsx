@@ -156,7 +156,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
         </div>
         <CloseButton label={close('close')} onClick={() => setOpen(false)} className="-mr-1 -mt-1 flex-none" />
       </div>
-      <DialogBody className="grid min-h-0 gap-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+      <DialogBody className="grid min-h-0 gap-5 grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
         <nav aria-label={t('dialog.listLabel')} className="flex min-w-0 flex-col gap-4">
           {GROUPS.map((group) => {
             const members = recheck.concepts.filter((concept) => groupOf(concept) === group);

@@ -68,9 +68,9 @@ export function McpTab({
         </h2>
         <div
           data-testid="agents-mcp"
-          className="grid min-w-0 overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] lg:grid-cols-[minmax(17.5rem,22.5rem)_minmax(0,1fr)]"
+          className="grid min-w-0 overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] grid-cols-[minmax(17.5rem,22.5rem)_minmax(0,1fr)]"
         >
-          <div className="flex min-w-0 flex-col border-[color:var(--color-border-soft)] lg:border-r">
+          <div className="flex min-w-0 flex-col border-[color:var(--color-border-soft)] border-r">
             <ul aria-label={t('mcp.clientsTitle')} className="grid content-start gap-px p-2">
               {rows.map((row) => (
                 <li key={row.id}>
@@ -78,7 +78,7 @@ export function McpTab({
                 </li>
               ))}
             </ul>
-            <p className="mx-2 hidden border-t border-[color:var(--color-border-soft)] px-2.5 pt-4 pb-4 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)] lg:block">
+            <p className="mx-2 border-t border-[color:var(--color-border-soft)] px-2.5 pt-4 pb-4 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)] block">
               {t('mcp.othersNote')}
             </p>
           </div>

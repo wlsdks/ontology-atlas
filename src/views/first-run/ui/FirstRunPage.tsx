@@ -300,7 +300,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
       <div
         data-testid="door-pane"
         className={cn(
-          "flex w-[var(--door-pane-width)] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10 max-lg:w-full max-lg:border-r-0",
+          "flex w-[var(--door-pane-width)] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10",
           /* The app's shortest window tightens the pane's air, never its type, so three folders and the footer fit. */
           placing ? "pt-10" : "pt-16 [@media(max-height:800px)]:pt-10",
         )}
@@ -355,7 +355,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
         </footer>
       </div>
 
-      <div className="flex min-w-0 flex-1 max-lg:hidden">
+      <div className="flex min-w-0 flex-1">
         <DoorStage firstRun={firstRun} record={firstRun ? null : activeRecord} unreached={active.unreached} preview={stagePreview} />
       </div>
 

@@ -123,12 +123,12 @@ export function ProjectFormPreview({
 
   return (
     <aside className="order-none">
-      <div className="lg:sticky lg:top-[calc(var(--app-title-bar-height)+0.5rem)]">
+      <div className="sticky top-[calc(var(--app-title-bar-height)+0.5rem)]">
         <button
           type="button"
           data-testid="project-mobile-preview-toggle"
           onClick={() => setMobilePreviewOpen((open) => !open)}
-          className={controlClass({ shape: "row", className: "mb-4 justify-between rounded-panel border border-[color:var(--color-overlay-2)] bg-[color:var(--color-panel)] px-4 py-4 lg:hidden" })}
+          className={controlClass({ shape: "row", className: "mb-4 justify-between rounded-panel border border-[color:var(--color-overlay-2)] bg-[color:var(--color-panel)] px-4 py-4 hidden" })}
         >
           <div>
             <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] text-[color:var(--color-text-quaternary)]">
@@ -146,7 +146,7 @@ export function ProjectFormPreview({
             )}
           />
         </button>
-        <div className={cn("hidden lg:block", mobilePreviewOpen && "block")}>
+        <div className={cn("block", mobilePreviewOpen && "block")}>
           {(mode === "edit" || saveNotice) && (
             <div className="mb-4 rounded-panel border border-[color:var(--color-overlay-2)] bg-[color:var(--color-panel)] p-[var(--card-pad)]">
               <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] text-[color:var(--color-text-quaternary)]">

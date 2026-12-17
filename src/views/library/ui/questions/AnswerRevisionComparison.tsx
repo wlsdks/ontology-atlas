@@ -1,6 +1,6 @@
 import type { useTranslations } from 'use-intl';
 import { useTranslations as useViewerTranslations } from 'use-intl';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { answerObservation, sourceCitationWords } from '@/features/library';
@@ -14,8 +14,6 @@ import {
 } from '@/shared/lib/library/source-citation';
 import { WIKI_SECTION_ORDER } from '@/shared/lib/library/wiki-page-schema';
 import { Button, controlClass, Dialog, Disclosure } from '@/shared/ui';
-import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
-import { LG_BREAKPOINT_PX, useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { describeWikiProblem, type WikiTemplateProblem } from '@/features/library';
 import { sectionSlices } from '@/features/library';
 
@@ -182,8 +180,6 @@ export function AnswerRevisionComparison({ open, question, before, after, proble
   knownOriginalPaths?: ReadonlySet<string>;
   t: ReturnType<typeof useTranslations<'library'>>;
 }) {
-  const [mobileSide, setMobileSide] = useState<'before' | 'after'>('after');
-  const narrow = useViewportBelow(LG_BREAKPOINT_PX);
   const originals = (raw: string) => {
     const sources = parseFrontmatter(raw).frontmatter.sources;
     return Array.isArray(sources) ? sources.filter((path): path is string => typeof path === 'string') : [];
@@ -231,7 +227,7 @@ export function AnswerRevisionComparison({ open, question, before, after, proble
   const panes = [
     { id: 'before', title: t('answers.before'), text: before, sources: oldSources, slices: beforeSlices },
     { id: 'after', title: t('answers.after'), text: after, sources: newSources, slices: afterSlices },
-  ].filter((pane) => !narrow || mobileSide === pane.id);
+  ];
 
   const blockingWords = problems[0] ? describeWikiProblem(problems[0], t) : null;
 
@@ -311,16 +307,12 @@ export function AnswerRevisionComparison({ open, question, before, after, proble
           </Disclosure> : null}
           <p className="mt-2 text-caption leading-body text-[color:var(--color-text-secondary)]">{t('answers.provenance')}</p>
         </div>
-        {narrow ? <div className="mt-3">
-          <SegmentedControl ariaLabel={t('answers.comparisonVersion')} value={mobileSide} onChange={setMobileSide}
-            options={[{ value: 'before', label: t('answers.before') }, { value: 'after', label: t('answers.after') }]} />
-        </div> : null}
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto" data-testid="answer-comparison-scroll">
         {/* `subgrid` makes the row heights belong to the parent grid so matching headings align across both
            columns; each column stays its own scrollable pane. */}
         <div
-          className={`${COMPARISON_SPAN} grid justify-center gap-x-[var(--measure-doc-gutter)] gap-y-4 grid-cols-[minmax(0,var(--measure-prose))] lg:grid-cols-[repeat(2,minmax(0,var(--measure-prose)))]`}
+          className={`${COMPARISON_SPAN} grid justify-center gap-x-[var(--measure-doc-gutter)] gap-y-4 grid-cols-[repeat(2,minmax(0,var(--measure-prose)))]`}
           style={{ gridTemplateRows: `repeat(${rows.length}, auto)` }}
         >
           {panes.map((pane) => (
@@ -337,7 +329,7 @@ export function AnswerRevisionComparison({ open, question, before, after, proble
       <footer className={`${COMPARISON_SPAN} flex flex-none flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-[color:var(--color-divider)] pt-3`}>
         {/* The reason stands beside the disabled control: a block above the footer can be off screen at 390
            while the button is not. */}
-        {error || blockingWords ? <div role="alert" data-testid="answer-comparison-blocked" className="min-w-0 flex-1 basis-full text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all] sm:basis-0">
+        {error || blockingWords ? <div role="alert" data-testid="answer-comparison-blocked" className="min-w-0 flex-1 text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all] basis-0">
           {error ? <p data-testid="answer-comparison-error" data-failure-detail={error.detail ?? undefined} className="max-w-[var(--measure-prose)]">{error.sentence}</p> : null}
           {blockingWords ? <p className="max-w-[var(--measure-prose)]">{blockingWords.sentence}{blockingWords.action ? ` ${blockingWords.action}` : ''}</p> : null}
           {problems.length > 1 ? <p className="mt-1 font-mono text-caption text-[color:var(--color-text-tertiary)]">{problems.slice(1).map((problem) => problem.code).join(' · ')}</p> : null}

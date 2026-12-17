@@ -164,7 +164,7 @@ export function AutomationBuilder({
           data-testid="automation-name" />
       </header>
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+      <div className="grid min-w-0 gap-6 grid-cols-[minmax(0,1fr)_18rem] items-start">
         <div className="flex min-w-0 flex-col gap-5">
           <AutomationChain ref={doRef} chain={chain} name={name} problem={problem} selected={view.slot} running={running}
             summaries={summaries} onSelect={(slot) => setView(insetFor(slot))} />

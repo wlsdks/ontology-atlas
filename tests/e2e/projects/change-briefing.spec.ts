@@ -285,7 +285,6 @@ test('starts from a cold native launch and reads source history without opening 
   await page.setViewportSize({ width: 1040, height: 720 });
   await page.goto('/en/');
   await page.getByRole('link', { name: new RegExp(`^${en.gitBriefing.title}`) }).click();
-  await expect(page.locator('[data-tabbar=primary]')).toHaveCount(0);
   await expect(page).toHaveURL(/\/changes/);
   await page.getByRole('button', { name: en.gitBriefing.connectRepository, exact: true }).click();
   await openOriginals(page);
@@ -300,7 +299,6 @@ test('starts from a cold native launch and reads source history without opening 
   await page.getByTestId('briefing-settings').click();
   await page.getByRole('link', { name: 'Choose model', exact: true }).click();
   await expect(page).toHaveURL(/tab=models/);
-  await expect(page.locator('[data-tabbar=primary]')).toHaveCount(0);
   await page.getByRole('link', { name: 'Back to summary', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Period', exact: true })).toHaveText('Month');
   await expect(page.getByTestId('briefing-range')).toHaveText('October 2026');

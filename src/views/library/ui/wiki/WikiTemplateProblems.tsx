@@ -252,7 +252,7 @@ function ProblemGroup({
     <section
       aria-label={ariaLabel}
       data-testid={testId}
-      className="mx-auto mt-4 max-w-[var(--measure-doc-column)] px-6 md:px-10"
+      className="mx-auto mt-4 max-w-[var(--measure-doc-column)] px-10"
     >
       <div className="rounded-chip border border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)] px-4 py-3">
         {/* The count and the kind on the left, the codes and the one way out on the right — the

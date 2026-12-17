@@ -29,10 +29,8 @@
      follows it: 12 + tile 36 + air 52 = 100. Keyed on the attribute that moves the
      rail, so the lane and the rail change in the same style pass; the viewport
      commit the dock's reflow causes re-reads it (`refreshIndexDependentTokens`). */
-  @media (min-width: 768px) {
-    :root:has(main[data-agent-panel-open="true"]) {
-      --map-safe-inset-right: 100;
-    }
+  :root:has(main[data-agent-panel-open="true"]) {
+    --map-safe-inset-right: 100;
   }
 
   /* A map with no app chrome over it (`/sample`): only air, so the drawing fills its room. */
@@ -93,22 +91,12 @@
       --control-h-md: max(32px, var(--touch-target-min));
       --control-h-lg: max(40px, var(--touch-target-min));
 
-      --app-nav-rail-tile-height: max(
-        calc(32px * var(--topology-ui-scale-factor)),
-        var(--touch-target-min)
-      );
-      --topology-chrome-control-height: var(--touch-target-min);
       /*
-       * `ChromeTile` and `ChromeChip` read `--chrome-tile-size`, not `--topology-chrome-control-height`,
-       * so coarse promotion must raise this token; 36px is the fine-pointer spec.
+       * `ChromeTile` and `ChromeChip` read `--chrome-tile-size`, so coarse promotion raises this
+       * token; 36px is the fine-pointer spec.
        */
       --chrome-tile-size: max(36px, var(--touch-target-min));
       --overlay-close-size: var(--touch-target-min);
-      /* Change rows in the workbench are **clickable rows** (clicking them brings
-         the changed row of that concept into the evidence column). Passing 26px desktop density
-         directly to touch means hitting adjacent rows — pointer, not width, determines this
-         (design.md touch contract). */
-      --git-row-h: var(--touch-target-min);
     }
 
     /*
@@ -131,10 +119,9 @@
     }
   }
 
-  /* Below `lg` the map's panels stand as bottom sheets, in rem so enlarged text keeps the step. */
+  /* Below `lg` the website's sample map stands its panels as bottom sheets; the app is never this narrow. */
   @media (width < 64rem) {
     :root {
-      --map-panel-bottom-reserve: 8px;
       /*
        * `<lg` the selected-node inspector is a **bottom sheet**, and this cap is the
        * map's share rather than the sheet's appetite (2026-09-05 audit, F1).
@@ -168,21 +155,7 @@
       --map-inspector-max-height: calc(
         45dvh / var(--topology-ui-scale-factor)
       );
-      --topology-index-bottom-inset: 12px;
       --topology-relation-legend-bottom-inset: 12px;
-      --doc-reading-back-to-top-inset: 12px;
-    }
-  }
-
-  /*
-   * Below `md` the expanded INDEX is a full-bleed sheet: a 300px overlay would cover over half the
-   * canvas.
-   */
-  @media (max-width: 767px) {
-    :root {
-      --topology-index-width: calc(100vw - 2 * var(--topology-index-inset));
-      /* The sheet has no legend below it: the legend surface is drawn from `md`. */
-      --topology-index-legend-reserve: 0px;
     }
   }
 

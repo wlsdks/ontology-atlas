@@ -353,11 +353,11 @@ export function GlobalSearch({
           <OntologyMapKindGlyph kind={node.kind} />
           <span className="sr-only">{kindLabel(node.kind)}</span>
         </span>
-        <div className="flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-2">
+        <div className="flex min-w-0 flex-1 flex-row items-center gap-2">
           <span
             data-search-result-path-like={pathLike ? "true" : undefined}
             className={cn(
-              "min-w-0 truncate md:flex-1",
+              "min-w-0 truncate flex-1",
               pathLike
                 ? "font-mono text-body text-[color:var(--color-text-tertiary)]"
                 : "text-[color:var(--color-text-primary)]",
@@ -433,7 +433,7 @@ export function GlobalSearch({
           // Animation classes sit on Dialog.Content: Radix Presence listens only to animationend on
           // its own node, so a child's animation would unmount early.
           className={cn(
-            "fixed inset-0 z-50 flex items-stretch justify-center md:items-start md:px-4 md:pt-[12vh]",
+            "fixed inset-0 z-50 flex justify-center items-start px-4 pt-[12vh]",
             reducedMotion ? "overlay-fade-only" : "overlay-spring-surface",
           )}
           onOpenAutoFocus={(event) => {
@@ -482,7 +482,7 @@ export function GlobalSearch({
             value={selectedRowValue}
             onValueChange={(value) => setPick({ answer, value })}
             onKeyDown={handleCommandKeyDown}
-            className="flex h-dvh w-full flex-col overflow-hidden border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-2)] md:h-auto md:max-w-[var(--topology-search-sheet-floating-width)] md:rounded-sheet"
+            className="flex w-full flex-col overflow-hidden border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-2)] h-auto max-w-[var(--topology-search-sheet-floating-width)] rounded-sheet"
             onClick={(event) => event.stopPropagation()}
           >
         <div
@@ -501,7 +501,7 @@ export function GlobalSearch({
             }
             className="flex-1 bg-transparent text-body-lg text-[color:var(--color-text-primary)] placeholder:text-[color:var(--color-text-quaternary)] focus:outline-hidden"
           />
-          <kbd className="hidden shrink-0 rounded-micro border border-[color:var(--color-overlay-3)] bg-[color:var(--color-overlay-2)] px-1.5 py-0.5 font-mono text-caption text-[color:var(--color-text-tertiary)] sm:inline-block">
+          <kbd className="shrink-0 rounded-micro border border-[color:var(--color-overlay-3)] bg-[color:var(--color-overlay-2)] px-1.5 py-0.5 font-mono text-caption text-[color:var(--color-text-tertiary)] inline-block">
             ESC
           </kbd>
           <CloseButton label={t(placed("closeAriaLabel"))} onClick={closeAndClear} data-testid="global-search-close" />
@@ -625,7 +625,7 @@ export function GlobalSearch({
           data-answered-query={search.held || answer ? answeredQuery : undefined}
           aria-busy={search.behind}
           onPointerMove={() => setPickedByPerson(true)}
-          className="flex-1 overflow-y-auto overscroll-y-contain px-2 py-2 md:max-h-[52vh] md:flex-none"
+          className="overflow-y-auto overscroll-y-contain px-2 py-2 max-h-[52vh] flex-none"
         >
           {failure ? (
             failureNote("global-search-failed", t("searchFailed", { code: failure.code }))
@@ -686,8 +686,8 @@ export function GlobalSearch({
                     {project.isHub ? t('hub') : t('project')}
                   </span>
                   {/* The reason: the slug until another field earned the row. */}
-                  <div className="flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-2">
-                    <span className="min-w-0 truncate text-[color:var(--color-text-primary)] md:flex-1">
+                  <div className="flex min-w-0 flex-1 flex-row items-center gap-2">
+                    <span className="min-w-0 truncate text-[color:var(--color-text-primary)] flex-1">
                       <HighlightedText
                         text={projectDisplayName(project, locale)}
                         query={isEmptyQuery ? undefined : answeredQuery}

@@ -32,7 +32,7 @@ export function BriefingOverview({ sourceOnly = false, grouped, commits, selecte
         <div className="space-y-1"><dt className="text-label text-[color:var(--color-text-secondary)]">{t('commitsLabel')}</dt><dd className="font-mono text-hero font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-secondary)]">{commits.toLocaleString()}</dd></div>
       </dl>
     </div>
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className="grid items-start gap-8 grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       {shown.length > 0 && <section aria-labelledby="briefing-areas-title" className="min-w-0 space-y-3">
         <div className="flex items-center gap-2"><FolderCode size={16} aria-hidden className="text-[color:var(--color-text-secondary)]" /><h3 id="briefing-areas-title" className="text-title font-[var(--font-weight-strong)]">{t(sourceOnly ? 'sourceAreas' : 'sourceAreasHeading')}</h3></div>
         <div className="space-y-1">

@@ -68,14 +68,8 @@ export function DocReadingPane({
         ref={scrollRef}
         className={cn(
           "min-h-0 flex-1 overflow-auto",
-          /*
-           * The scroll end reserves room for what covers it: the tab bar below lg, and the
-           * back-to-top pill. The clearance token already includes the tab reserve, so one branch
-           * picks one `pb` utility (two would conflict).
-           */
-          backToTop
-            ? "pb-[var(--doc-reading-back-to-top-clearance)]"
-            : "max-lg:pb-3",
+          /* The scroll end reserves room for the back-to-top pill that covers it. */
+          backToTop && "pb-[var(--doc-reading-back-to-top-clearance)]",
           /* The rail's lane, reserved on the rail's own side so the centred column stops
              half a lane left of the pane's centre and the rail lands one gap past it. */
           outline && fit === "wide" ? OUTLINE_RAIL_LANE_CLASS.wide : null,

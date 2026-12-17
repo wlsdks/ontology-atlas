@@ -49,7 +49,7 @@ export function LibraryHomeStrip({
 }) {
   return (
     <span data-testid="library-doors" className="flex min-w-0 items-center gap-2">
-      <span className="flex min-w-0 items-center gap-2 max-lg:hidden">
+      <span className="flex min-w-0 items-center gap-2">
         {/* First, so the doors that are always there keep their place when it comes and goes. */}
         {review}
         {doors.map((door) => {
@@ -84,7 +84,7 @@ export function LibraryHomeStrip({
         active={overflowOpen}
         compact
         icon={<MoreHorizontal aria-hidden />}
-        className={cn("flex-none shadow-none lg:hidden", overflowOpen && OPEN_DOOR_CLASS)}
+        className={cn("flex-none shadow-none hidden", overflowOpen && OPEN_DOOR_CLASS)}
       />
     </span>
   );

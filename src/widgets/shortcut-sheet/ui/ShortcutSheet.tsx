@@ -410,7 +410,7 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
           data-shortcut-sheet-responsive-contract="mobile-sheet-sm-floating"
           data-shortcut-sheet-floating-width-token="--topology-shortcut-sheet-floating-width"
           data-shortcut-sheet-radius-token="--radius-sheet"
-          className="pointer-events-auto fixed inset-0 z-50 flex items-stretch justify-center bg-[color:var(--color-backdrop-medium)] sm:items-center sm:p-6"
+          className="pointer-events-auto fixed inset-0 z-50 flex justify-center bg-[color:var(--color-backdrop-medium)] items-center p-6"
           onClick={onClose}
         >
           <motion.section
@@ -426,7 +426,7 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
             aria-label={t("dialogAriaLabel")}
             aria-modal="true"
             aria-describedby="shortcut-sheet-help"
-            className="flex h-dvh w-full flex-col overflow-hidden border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-3)] sm:h-auto sm:max-h-[calc(100vh-3rem)] sm:max-w-[var(--topology-shortcut-sheet-floating-width)] sm:rounded-sheet"
+            className="flex w-full flex-col overflow-hidden border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-3)] h-auto max-h-[calc(100vh-3rem)] max-w-[var(--topology-shortcut-sheet-floating-width)] rounded-sheet"
           >
             <header className="flex shrink-0 items-center justify-between border-b border-[color:var(--color-border-soft)] px-5 py-4">
               <div>
@@ -493,7 +493,7 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
                 role="group"
                 aria-label={t("scrollRegionLabel")}
               >
-              <div className="grid grid-cols-1 gap-x-6 divide-y divide-[color:var(--color-overlay-2)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+              <div className="grid gap-x-6 divide-[color:var(--color-overlay-2)] grid-cols-2 divide-x divide-y-0">
                 {visibleSections.map((section) => (
                   <section
                     key={section.titleKey}

@@ -471,17 +471,17 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
     </div>}
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
   </main>;
-  const groupingControl = <SegmentedControl<Grouping> className="-my-0.5 max-[769px]:[&_[role=radio]]:min-h-11" size="md" ariaLabel={releaseCopy('grouping')} value={grouping} onChange={setGrouping} testId="change-grouping"
+  const groupingControl = <SegmentedControl<Grouping> className="-my-0.5" size="md" ariaLabel={releaseCopy('grouping')} value={grouping} onChange={setGrouping} testId="change-grouping"
     options={[{ value: 'date', label: releaseCopy('byDate') }, { value: 'release', label: releaseCopy('byRelease') }]} />;
   const periodBar = <section aria-label={t('period')} className="flex min-w-0 flex-wrap items-center gap-2">
     {groupingControl}
     {!byRelease && <>
-    <div className="flex min-h-8 min-w-0 basis-full items-center gap-1 max-sm:order-last sm:basis-auto">
+    <div className="flex min-h-8 min-w-0 items-center gap-1 basis-auto">
       {period !== 'custom' && <IconButton label={t('previous')} onClick={() => setAnchor(movePeriod(period, anchor, -1))}><ChevronLeft size={16} /></IconButton>}
       <p data-testid="briefing-range" className="min-w-0 break-words px-1 text-title font-[var(--font-weight-strong)]">{range ? periodLabel(period, range, locale, today) : t('invalidRange')}</p>
       {period !== 'custom' && <IconButton label={t('next')} onClick={() => setAnchor(movePeriod(period, anchor, 1))}><ChevronRight size={16} /></IconButton>}
     </div>
-    <Select size="md" className="max-[769px]:[&>button]:min-h-11" ariaLabel={t('period')} value={period} onChange={value => changePeriod(value as BriefingPeriod)} options={PERIODS.map(value => ({ value, label: t(value) }))} />
+    <Select size="md" ariaLabel={t('period')} value={period} onChange={value => changePeriod(value as BriefingPeriod)} options={PERIODS.map(value => ({ value, label: t(value) }))} />
     <IconButton label={t('chooseDates')} aria-haspopup="dialog" aria-expanded={datesOpen} onClick={event => { event.currentTarget.focus({ preventScroll: true }); setDatesOpen(true); }}><CalendarDays size={16} /></IconButton>
     {period !== 'custom' && range && (today < range.start || today > range.end) && <Button variant="ghost" size="sm" onClick={() => setAnchor(today)}>{t('today')}</Button>}
     </>}
@@ -536,23 +536,23 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
         pullUrl={number => githubRepository ? `https://github.com/${githubRepository}/pull/${number}` : null} onOpen={openChange} />}
       {view === 'digest' && !byRelease && !digestStatus && !digest && data?.status === 'partial' && <p role="status" className="text-body text-[color:var(--color-status-warning)]">{t('partial')}</p>}
     </div>
-    {originalsStarted && <div hidden={view !== 'originals'} className="mx-auto w-full max-w-screen-xl space-y-4 px-4 pt-5 md:px-8">
+    {originalsStarted && <div hidden={view !== 'originals'} className="mx-auto w-full max-w-screen-xl space-y-4 pt-5 px-8">
       <header className="space-y-4 border-b border-[color:var(--color-border-soft)] pb-5">
       <button type="button" data-testid="change-back-to-summary" className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'gap-2' })} onClick={backToSummary}><ArrowLeft size={ICON_SIZE.md} aria-hidden />{digestCopy('backToSummary')}</button>
       {view === 'originals' && periodBar}
       </header>
       <div ref={modesRef} className="flex flex-wrap items-center justify-between gap-3">
-        {section !== 'mixed' ? <SegmentedControl<Exclude<BriefingSection, 'mixed'>> className="max-[769px]:[&_[role=radio]]:min-h-11 max-[769px]:[&_[role=radio]]:min-w-11" ariaLabel={git('readingModes')} value={section} onChange={changeSection} options={[
+        {section !== 'mixed' ? <SegmentedControl<Exclude<BriefingSection, 'mixed'>> ariaLabel={git('readingModes')} value={section} onChange={changeSection} options={[
           { value: 'prs', label: review('prTab'), testId: 'briefing-prs' },
           { value: 'commits', label: review('commitsTab'), testId: 'briefing-commits' },
           { value: 'files', label: review('filesTab'), testId: 'briefing-source-browser' },
-        ]} /> : <Button className="max-[769px]:min-h-11" variant="ghost" size="sm" onClick={() => { changeSection('prs'); requestAnimationFrame(() => mixedEntryRef.current?.focus({ preventScroll: true })); }}>{review('backToPrs')}</Button>}
-        {validData && data.commits.length > 0 && section !== 'mixed' && <Button className="max-[769px]:min-h-11" variant="ghost" size="sm" data-testid="briefing-mixed" ref={mixedEntryRef} onClick={() => { setMixedStarted(true); changeSection('mixed'); requestAnimationFrame(() => mixedHeadingRef.current?.focus({ preventScroll: true })); }}>{review('previousCombined')}</Button>}
+        ]} /> : <Button variant="ghost" size="sm" onClick={() => { changeSection('prs'); requestAnimationFrame(() => mixedEntryRef.current?.focus({ preventScroll: true })); }}>{review('backToPrs')}</Button>}
+        {validData && data.commits.length > 0 && section !== 'mixed' && <Button variant="ghost" size="sm" data-testid="briefing-mixed" ref={mixedEntryRef} onClick={() => { setMixedStarted(true); changeSection('mixed'); requestAnimationFrame(() => mixedHeadingRef.current?.focus({ preventScroll: true })); }}>{review('previousCombined')}</Button>}
         <div hidden={!(section === 'mixed' || (section === 'commits' && commitExplain))} ref={setCoverageSeat} />
       </div>
-      {publicRead && section !== 'prs' && <div role="status" className="flex flex-wrap items-center gap-3"><p>{review('prLoading')}</p><Button className="max-[769px]:min-h-11" variant="outline" size="sm" onClick={() => publicRead.abort()}>{git('stop')}</Button></div>}
-      {commitActivity && (section !== 'commits' || !commitExplain) && <div role="status" className="flex flex-wrap items-center gap-3"><p>{review('commitRunning')}</p><Button className="max-[769px]:min-h-11" variant="outline" size="sm" disabled={commitActivity.busy === 'cancelling'} onClick={commitActivity.stop}>{git('stop')}</Button></div>}
-      {mixedActivity && section !== 'mixed' && <div role="status" className="flex flex-wrap items-center gap-3"><p>{review('combinedRunning')}</p><Button className="max-[769px]:min-h-11" variant="outline" size="sm" disabled={mixedActivity.busy === 'cancelling'} onClick={mixedActivity.stop}>{git('stop')}</Button></div>}
+      {publicRead && section !== 'prs' && <div role="status" className="flex flex-wrap items-center gap-3"><p>{review('prLoading')}</p><Button variant="outline" size="sm" onClick={() => publicRead.abort()}>{git('stop')}</Button></div>}
+      {commitActivity && (section !== 'commits' || !commitExplain) && <div role="status" className="flex flex-wrap items-center gap-3"><p>{review('commitRunning')}</p><Button variant="outline" size="sm" disabled={commitActivity.busy === 'cancelling'} onClick={commitActivity.stop}>{git('stop')}</Button></div>}
+      {mixedActivity && section !== 'mixed' && <div role="status" className="flex flex-wrap items-center gap-3"><p>{review('combinedRunning')}</p><Button variant="outline" size="sm" disabled={mixedActivity.busy === 'cancelling'} onClick={mixedActivity.stop}>{git('stop')}</Button></div>}
       {status === 'noCommits' && <NoCommitsStage testId="briefing-status" onRefresh={refresh} />}
       {status === 'noTags' && <NoTagsStage onRefresh={refresh} />}
       {status && status !== 'noCommits' && status !== 'noTags' && !(status === 'empty' && (section === 'prs' || activeFileOrigin)) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
@@ -566,11 +566,11 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
         <div hidden={section !== 'prs'}><PublicPullInventory data={data} memory={scopeKey} onActivity={setPublicRead} onFiles={() => openOriginalFiles('prs', data.commits.flatMap(commit => commit.paths))} /></div>
         {data.commits.length > 0 && <>
           <div hidden={section !== 'commits' || commitExplain}><CommitInventory data={data} opened={activeDigestOrigin && { hash: activeDigestOrigin.hash, backLabel: digestCopy('backToSummary'), onBack: returnToChange }} onFiles={paths => openOriginalFiles('commits', paths)} onExplain={() => { setCommitExplainStarted(true); setCommitExplain(true); changeMode('summary'); }} /></div>
-          {commitExplainStarted && <div hidden={section !== 'commits' || !commitExplain} className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><Button className="max-[769px]:min-h-11" variant="ghost" size="sm" onClick={() => setCommitExplain(false)}>{review('backToCommits')}</Button><SegmentedControl<'summary' | 'sources'> className="max-[769px]:[&_[role=radio]]:min-h-11 max-[769px]:[&_[role=radio]]:min-w-11" ariaLabel={git('readingModes')} value={explanationMode === 'sources' ? 'sources' : 'summary'} onChange={changeMode} options={[{ value: 'summary', label: git('summaryMode') }, { value: 'sources', label: git('sourcesMode') }]} /></div><BriefingNarrative key={scopeKey} data={data} clearedAt={clearedAt} period={range ? `${range.start} – ${range.end}` : ''} mode={explanationMode} onMode={changeMode} repository={repository} setRepository={setRepository} onReadCode={openCode} coverageSeat={section === 'commits' && commitExplain ? coverageSeat : null} commitOnly onActivity={setCommitActivity} /></div>}
+          {commitExplainStarted && <div hidden={section !== 'commits' || !commitExplain} className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><Button variant="ghost" size="sm" onClick={() => setCommitExplain(false)}>{review('backToCommits')}</Button><SegmentedControl<'summary' | 'sources'> ariaLabel={git('readingModes')} value={explanationMode === 'sources' ? 'sources' : 'summary'} onChange={changeMode} options={[{ value: 'summary', label: git('summaryMode') }, { value: 'sources', label: git('sourcesMode') }]} /></div><BriefingNarrative key={scopeKey} data={data} clearedAt={clearedAt} period={range ? `${range.start} – ${range.end}` : ''} mode={explanationMode} onMode={changeMode} repository={repository} setRepository={setRepository} onReadCode={openCode} coverageSeat={section === 'commits' && commitExplain ? coverageSeat : null} commitOnly onActivity={setCommitActivity} /></div>}
           {(mixedStarted || section === 'mixed') && <div hidden={section !== 'mixed'} className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h2 ref={mixedHeadingRef} tabIndex={-1} className="text-body-lg font-[var(--font-weight-strong)]">{review('previousCombined')}</h2><p className="text-label text-[color:var(--color-text-secondary)]">{review('previousCombinedScope')}</p></div>
-              <SegmentedControl<'summary' | 'sources'> className="max-[769px]:[&_[role=radio]]:min-h-11 max-[769px]:[&_[role=radio]]:min-w-11" ariaLabel={git('readingModes')} value={explanationMode === 'sources' ? 'sources' : 'summary'} onChange={changeMode} options={[{ value: 'summary', label: git('summaryMode'), testId: 'briefing-summary-mode' }, { value: 'sources', label: git('sourcesMode'), testId: 'briefing-originals' }]} />
+              <SegmentedControl<'summary' | 'sources'> ariaLabel={git('readingModes')} value={explanationMode === 'sources' ? 'sources' : 'summary'} onChange={changeMode} options={[{ value: 'summary', label: git('summaryMode'), testId: 'briefing-summary-mode' }, { value: 'sources', label: git('sourcesMode'), testId: 'briefing-originals' }]} />
             </div>
             <BriefingNarrative key={`mixed:${scopeKey}`} data={data} clearedAt={clearedAt} period={range ? `${range.start} – ${range.end}` : ''} mode={explanationMode} onMode={changeMode} repository={repository} setRepository={setRepository} onReadCode={openCode} coverageSeat={section === 'mixed' ? coverageSeat : null} onActivity={setMixedActivity} />
           </div>}

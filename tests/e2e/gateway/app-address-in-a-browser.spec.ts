@@ -115,7 +115,6 @@ test.describe("an app address in a plain browser", () => {
     await page.goto("/ko/");
     await expect(page).toHaveURL(/\/ko\/overview\/?$/, { timeout: 15_000 });
     await expect(page.getByTestId("app-only-page")).toHaveCount(0);
-    await expect(page.locator('[data-tabbar="primary"]')).toBeHidden();
     expect(documents).toEqual(["/ko/", "/ko/overview/"]);
   });
 });

@@ -79,7 +79,7 @@ export function ChatAgentDetail({
           // The row is the full-width item and the text holds the reading width: a width limit on the
           // row itself lets the description fit beside the name and squeeze it.
           <div className="basis-full" data-testid="agents-chat-description">
-            <p className="break-keep text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)] lg:max-w-[42rem]">
+            <p className="break-keep text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)] max-w-[42rem]">
               {runtime.description}
             </p>
           </div>
@@ -119,7 +119,7 @@ export function ChatAgentDetail({
       ) : null}
 
       {mcpLane ? (
-        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="grid min-w-0 gap-4 grid-cols-2">
           <AgentFacts entry={entry} guarded={guarded} />
           <section aria-labelledby="agents-chat-mcp-title" className={cn(CARD, 'grid content-start gap-3 p-5')}>
             <h3 id="agents-chat-mcp-title" className={cn(EYEBROW, 'flex items-center gap-2')}>
@@ -167,10 +167,10 @@ function NextStepCard({ entry, terminalCommand, press }: { entry: ChatAgentEntry
       aria-labelledby="agents-chat-next-title"
       data-testid="agents-chat-next"
       data-next-step={next}
-      className={cn(CARD, 'grid overflow-hidden', steps && 'md:grid-cols-[minmax(11rem,13.5rem)_minmax(0,1fr)]')}
+      className={cn(CARD, 'grid overflow-hidden', steps && 'grid-cols-[minmax(11rem,13.5rem)_minmax(0,1fr)]')}
     >
       {steps ? (
-        <div className="border-b border-[color:var(--color-border-soft)] px-5 py-5 md:border-r md:border-b-0">
+        <div className="border-[color:var(--color-border-soft)] px-5 py-5 border-r border-b-0">
           <h3 className={cn(EYEBROW, 'pb-4')}>{t('stepsTitle')}</h3>
           <StepTrack steps={steps} />
         </div>

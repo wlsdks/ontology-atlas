@@ -320,7 +320,7 @@ export function ProjectQuickEditPanel({
               />
             </label>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 grid-cols-2">
               <label className="block">
                 <FieldLabel optional={t("optionalHint")}>{t("fieldOwner")}</FieldLabel>
                 <input

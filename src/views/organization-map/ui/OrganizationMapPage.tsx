@@ -403,7 +403,7 @@ export function OrganizationMapPage() {
           />
           {/* The map has no title bar, so the open folder's switcher leads the free map's top line; below `lg` no chrome names the folder. */}
           {folderChip ? (
-            <div data-testid="organization-map-folder-chip" className="pointer-events-auto absolute top-4 z-20 max-lg:hidden" style={{ left: LIST_COVER_PX + CARD_EDGE_PX }}>
+            <div data-testid="organization-map-folder-chip" className="pointer-events-auto absolute top-4 z-20" style={{ left: LIST_COVER_PX + CARD_EDGE_PX }}>
               {folderChip}
             </div>
           ) : null}

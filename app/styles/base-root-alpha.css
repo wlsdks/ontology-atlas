@@ -68,11 +68,8 @@
        32px at ≥1920 for a 1.15 chrome zoom that was since retired, while the rail stepped
        to 32px at 1280, so the two columns sat 8px apart from 1280 to 1919. */
     --topology-relation-legend-inset: var(--chrome-inset);
-    /* Bottom-only inset for the bottom-right readout stack — default matches left/right, but shifts upward above <lg
-       (BottomTabBar section) to avoid overlap(owner measurement 2026-07-23,
-       tablet bottom overlap — readout hidden behind tab bar). */
+    /* Bottom-only inset for the bottom-right readout stack; it matches left and right. */
     --topology-relation-legend-bottom-inset: var(--topology-relation-legend-inset);
-    --topology-floating-control-phone-bottom: 56px;
     /* panel surface/border/shadow/divider are shared by the `TopologyTrailChip` popover. */
     /* Opaque (2026-09-25): at 0.92 with no blur the map's labels and edges read
        through the trail popover and the activity inbox, which then looked drawn
@@ -288,10 +285,6 @@
        deprecated on 2026-08-04 by `--radius-sheet` (18) inclusion — values doing the same thing (floating sheet radius) were split into two outside the ramp. Sheet radius is rounded-sheet. */
     /* #67 — Scrollable signal (scroll edge). Bottom fade indicating "more below" rather than "end here" when a list is clipped. Only one step lighter than panel color, not a decorative gradient, and does not move. */
     --topology-shortcut-sheet-scroll-fade: 28px;
-    --topology-bottom-tab-min-height: 56px;
-    --topology-bottom-tab-surface: #0b0b0a;
-    /* 2026-08-06 audit: value was `rgba(255,255,255,0.09)` — the third value **sandwiched between** global `--color-divider` (0.08) and `--color-overlay-3` (0.1). The job of this line is to separate the bar from content, which is the definition of a divider, so it now references the global token. Alpha difference of 0.01 means screen appearance is effectively unchanged. */
-    --topology-bottom-tab-border: var(--color-divider);
     /* Settings gear (formerly OntologyMapSettingsGear — settings integration after 2026-07-24,
        AppSettingsMenu trigger) —
        one row below the "?" button on the right utility rail. Shares hide conditions with fit/filter stack (createNodeOpen/selectedRelationActive/blocking-overlay/
@@ -333,9 +326,6 @@
      * `clamp(24px, 2.1vw, 44px)` already used by right inset for top/bottom as well.
      * Result (1512×862): top/right/bottom all 31.8px, panel height increases from 770 → 798px
      * **actually growing** (gaining 52px from top, giving 24px to bottom).
-     *
-     * `<lg` has no relevance — positioner in that range centers via
-     * `top-[72px] inset-x-3` using this token, and bottom reservation remains owned by BottomTabBar override (below `@media (width < 64rem)`).
      */
     --topology-node-popover-inset: clamp(24px, 2.1vw, 44px);
     --topology-node-popover-top: var(--topology-node-popover-inset);
@@ -472,19 +462,6 @@
        the same number as a literal and `tests/e2e/library/compile/library-spine.spec.ts` reads this token
        to prove the two still agree. */
     --library-spine-collapse-height: 640px;
-    /* **The least height the Library's index column keeps below `lg`.**
-       Below that breakpoint the index is the bottom half of one column and shares the
-       height with the stage above it, so on a short pane it is squeezed until a search
-       that answered has nowhere to show the answer. Measured 2026-09-11 at 756×450 — the
-       200% zoom band — with the same build either side of this token: without a floor the
-       column stood at 226px and **none** of the two matching rows was on screen; with it,
-       296px and the first row is. It is a floor, not a fit: at 390×844 the pane already
-       gives the column 423px and both rows are visible at a fine pointer, while a coarse
-       pointer's 44px rows still leave the second under the fold — that one stays in
-       carry-forward rather than being bought with a bigger number here. `lg` and above the
-       column has the window's height and the floor never binds (measured 0px at 1024 and
-       1040). */
-    --library-index-min: 296px;
     /* drawer/audit modal shared scrim, single source — same value as existing sourceTreeOpen drawer. Dark-only (no light branch). */
     --docs-scrim: rgba(0, 0, 0, 0.5);
     /*

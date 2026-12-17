@@ -251,7 +251,7 @@ function EditorContent({
     // No `shrink-0` here: `AppShell`'s body slot owns it for every page.
     <div className="flex min-h-full w-full">
       {/* Base `pb` plus `lg:pb`: `max-lg:pb-[...]` loses to `md:py-10` by stylesheet order. */}
-      <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-6 lg:pb-10">
+      <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-10">
       {/* The bar names the place, as on Overview's other screens; the page keeps the one h1. */}
       <PageHeaderBar
         frame="page"
@@ -286,7 +286,7 @@ function EditorContent({
               {t("eyebrowEdit")}
             </p>
           )}
-          <div className="mt-2 flex max-w-[var(--measure-stage-column)] flex-col gap-2 md:flex-row md:items-baseline md:justify-between">
+          <div className="mt-2 flex max-w-[var(--measure-stage-column)] gap-2 flex-row items-baseline justify-between">
             <h1 className={PAGE_TITLE}>{pageTitle}</h1>
             {mode === "create" && isDirty && (
               <span

@@ -40,7 +40,7 @@ export function MapReach({ reach, conceptTitle, conceptDomain, formatTime, onRev
       <h3 id={headingId} className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('reach.title')}</h3>
       {drawn.length > 0 && <p className="text-body text-[color:var(--color-text-secondary)]">{t('reach.caption')}</p>}
     </div>
-    <ul className={cn('grid gap-4', cards >= 2 && 'md:grid-cols-2', cards >= 3 && '2xl:grid-cols-3')}>
+    <ul className={cn('grid gap-4', cards >= 2 && 'grid-cols-2', cards >= 3 && '2xl:grid-cols-3')}>
       {drawn.map(({ id, changes }) => {
         const title = conceptTitle(id);
         const domain = conceptDomain(id);

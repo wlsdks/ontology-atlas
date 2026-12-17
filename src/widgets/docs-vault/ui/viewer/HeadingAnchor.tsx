@@ -34,7 +34,7 @@ export function HeadingAnchor({
       active={copied}
       onClick={onClick}
       title={copied ? t('anchorCopiedTitle') : t('anchorCopyTitle')}
-      className={`absolute right-0 top-1/2 -translate-y-1/2 transition-[background-color,color,opacity] sm:-left-9 sm:right-auto ${
+      className={`absolute top-1/2 -translate-y-1/2 transition-[background-color,color,opacity] -left-9 right-auto ${
         copied
           ? 'opacity-100'
           : 'opacity-100 hover:bg-[color:var(--color-indigo-line-a06)] hover:text-[color:var(--color-indigo-line-a90)] [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100'

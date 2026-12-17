@@ -195,7 +195,7 @@ export function WorkStatusPage() {
       <PageHeaderBar
         frame="page"
         title={t('title')}
-        className="md:[&>[data-page-header-row]]:px-10"
+        className="[&>[data-page-header-row]]:px-10"
         meta={snapshot ? (
           <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-body leading-body text-[color:var(--color-text-tertiary)]">

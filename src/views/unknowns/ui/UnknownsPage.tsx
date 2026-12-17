@@ -409,7 +409,7 @@ export function UnknownsPage() {
         className={cn(
           'flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]',
           // With rows the page is one window: the list and the detail scroll inside it.
-          hasRows && 'lg:h-full lg:self-stretch',
+          hasRows && 'h-full self-stretch',
         )}
       >
         <PageHeaderBar
@@ -422,7 +422,7 @@ export function UnknownsPage() {
           ) : null}
           actions={hasRows || state === 'empty' ? unreadable : null}
         />
-        <div className={cn(PAGE_FRAME, !showsPipeline && PAGE_STAGE_FILL, hasRows && 'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col')}>
+        <div className={cn(PAGE_FRAME, !showsPipeline && PAGE_STAGE_FILL, hasRows && 'flex min-h-0 flex-1 flex-col')}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
               mark="reading"
@@ -459,7 +459,7 @@ export function UnknownsPage() {
               )}
             />
           ) : (
-            <div className={cn(styles.page, 'lg:min-h-0 lg:flex-1')}>
+            <div className={cn(styles.page, 'min-h-0 flex-1')}>
               <UnknownsPipeline
                 field={{
                   rows: field,

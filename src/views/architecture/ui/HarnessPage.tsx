@@ -243,7 +243,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const chip =
     door || tools.length < 2 || section === null ? null : (
       <span data-testid="harness-tool-chip" className="inline-flex items-center gap-1 text-label text-[color:var(--color-text-tertiary)]">
-        <span aria-hidden className="max-sm:sr-only">
+        <span aria-hidden>
           {t('chip.label')}
         </span>
         <Select
@@ -396,7 +396,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           /* The header row ends in a rule, not padding, so the body brings its own top inset; the
              unread stage centres itself in its own inset, so it takes none and fits 1040x720. */
           className={cn(
-            'min-h-0 flex-1 overflow-y-auto max-lg:scroll-pb-[var(--page-bottom-breath)]',
+            'min-h-0 flex-1 overflow-y-auto',
             paned
               ? HARNESS_PANES_HOST
               : [

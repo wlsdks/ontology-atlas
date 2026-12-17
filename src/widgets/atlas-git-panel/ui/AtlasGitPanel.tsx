@@ -332,7 +332,7 @@ export function AtlasGitPanel({
           stage === "workbench"
             ? // Below `lg` the bottom tab bar overlays the page, so the last surface reserves
               // its height (design.md touch contract).
-              "pt-7 max-lg:pb-3 lg:overflow-hidden"
+              "pt-7 overflow-hidden"
             : PAGE_STAGE_FILL,
         )}
       >

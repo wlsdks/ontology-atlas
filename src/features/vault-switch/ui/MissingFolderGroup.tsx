@@ -226,7 +226,6 @@ export function MissingFolderReviewDialog({
             data-testid="recent-vault-forget-missing"
             onClick={forgetAll}
             disabled={busy}
-            className="max-sm:order-first max-sm:w-full"
           >
             {t('missing.forgetAll', { count })}
           </Button>

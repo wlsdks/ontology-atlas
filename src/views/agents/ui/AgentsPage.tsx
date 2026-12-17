@@ -31,7 +31,7 @@ import { McpTab } from './mcp/McpTab';
  * the bar's folder name and last action do, and wider windows add equal margins. The rhythm under
  * the bar stays the tabs' own.
  */
-const WORK_FRAME = cn(PAGE_FRAME, 'pt-5 md:pt-5 lg:pb-6');
+const WORK_FRAME = cn(PAGE_FRAME, 'md:pt-5 lg:pb-6');
 
 export function AgentsPage({ search }: { search: AgentsSearch }) {
   const t = useTranslations('agents');
@@ -123,9 +123,9 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
         data-testid="agents-tabpanel"
         className={cn(
           'min-w-0 pb-6',
-          tab === 'models' ? cn(PAGE_FRAME_FORM, 'pt-8 md:pt-10') : WORK_FRAME,
+          tab === 'models' ? cn(PAGE_FRAME_FORM, 'md:pt-10') : WORK_FRAME,
           fillsWindow && 'flex min-h-0 flex-1 flex-col',
-          tab === 'mcp' && 'pb-12 lg:pb-12',
+          tab === 'mcp' && 'lg:pb-12',
         )}
       >
         {current.returnTo === 'changes' ? (

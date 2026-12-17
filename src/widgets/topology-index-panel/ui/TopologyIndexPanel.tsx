@@ -387,7 +387,7 @@ export function TopologyIndexPanel({
         onEnablePlainMode={onEnablePlainMode}
         audiencePlain={plainMode}
       >
-      <div className="-mx-2 mb-3 flex items-center gap-1 max-md:pr-12">
+      <div className="-mx-2 mb-3 flex items-center gap-1">
       <button
         type="button"
         onClick={onCollapse}

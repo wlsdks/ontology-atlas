@@ -176,7 +176,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
           data-testid="automations-new">
           <Plus size={ICON_SIZE.sm} aria-hidden />{t("builder.new")}
         </Button> : null} />
-      <div className={cn(PAGE_FRAME_FORM, "relative", (staged || loading) && !building ? PAGE_STAGE_FILL : "flex flex-1 flex-col pt-8 md:pt-10 pb-[var(--page-bottom-breath)]")}>
+      <div className={cn(PAGE_FRAME_FORM, "relative", (staged || loading) && !building ? PAGE_STAGE_FILL : "flex flex-1 flex-col md:pt-10 pb-[var(--page-bottom-breath)]")}>
         {building && runner ? (
           <section id={`automations-tabpanel-${lane}`} role="tabpanel" aria-labelledby={`automations-tab-${lane}`} className="motion-swap-in flex min-w-0 flex-1 flex-col">
             <AutomationBuilder key={builder.key} lane={lane} round={builder.round} startsOn={builder.startsOn}

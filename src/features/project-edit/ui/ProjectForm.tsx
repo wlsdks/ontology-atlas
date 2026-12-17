@@ -432,7 +432,7 @@ export function ProjectForm({
       {writeDisabledBanner}
       {errorBanner}
 
-      <div className="flex flex-col gap-5 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-4 py-5 shadow-[inset_0_1px_0_var(--color-overlay-2)] md:px-5">
+      <div className="flex flex-col gap-5 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] py-5 shadow-[inset_0_1px_0_var(--color-overlay-2)] px-5">
         <div className="flex flex-col gap-2">
           {nameField}
           {slugFieldOpen ? (
@@ -578,7 +578,7 @@ export function ProjectForm({
 
   return (
     /* `minmax(0,…)` keeps long content inside the frame; the 640px form width is a single column, not a sidebar track. */
-    <div className={cn("grid grid-cols-1 gap-8", mode === "edit" ? "lg:grid-cols-[minmax(0,1fr)_260px]" : "max-w-[var(--measure-stage-column)]")}>
+    <div className={cn("grid grid-cols-1 gap-8", mode === "edit" ? "grid-cols-[minmax(0,1fr)_260px]" : "max-w-[var(--measure-stage-column)]")}>
       {mode === "create" ? createForm : editForm}
 
       {/* A new project's card preview and completeness score only restated the four fields beside them. */}

@@ -85,7 +85,7 @@ export function ProjectBasicInfo({
       />
 
       {(completenessInsight || freshnessInsight) && (
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <div className="mt-3 grid gap-2 grid-cols-2">
           {completenessInsight ? (
             <div className={INSIGHT_CELL_CLASS}>
               <p className={CAPTION_CLASS}>{t("completeness")}</p>

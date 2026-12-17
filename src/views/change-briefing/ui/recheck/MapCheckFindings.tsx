@@ -35,7 +35,7 @@ export function MapCheckFindings({ mapCheck, children }: { mapCheck: RecheckMapC
 }
 
 function NextStep({ sentence, address, label }: { sentence: string; address: AppAddress; label: string }) {
-  return <div className="flex flex-col items-start gap-3 md:flex-row md:items-center md:gap-6">
+  return <div className="flex flex-row items-center gap-6">
     <p className="min-w-0 max-w-[72ch] text-body text-[color:var(--color-text-secondary)]">{sentence}</p>
     <Link {...address} data-testid="recheck-map-check-next" className={NEXT_STEP}>{label}</Link>
   </div>;

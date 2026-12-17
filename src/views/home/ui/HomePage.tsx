@@ -139,7 +139,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const [routeState, setRouteState] = useHomeRouteState(search);
   useMapViewSync(routeState.mapView, setRouteState);
   const homeWorkbenchController = useHomeWorkbenchController();
-  const { setAcpChatOpen, acpDockFrameOpen, agentDockUsesSheet } = homeWorkbenchController;
+  const { setAcpChatOpen, acpDockFrameOpen } = homeWorkbenchController;
   /**
    * True only in the installed app with a key present (`null` = not known yet): a locked panel on a
    * machine without a key breaks the intent of "in view".
@@ -318,7 +318,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const topologyCanvasFocus = useTopologyCanvasFocus({ topologyVaultReadModel });
   const topologyCreateIntent = useTopologyCreateIntent({
-    analysisMode, createNodeIntent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen,
+    createNodeIntent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen,
     setShortcutsOpen, setDocsDrawerOpen, setRouteState, topologyAuthoring, topologyCanvasFocus
   });
   const { createNodePending } = topologyCreateIntent;
@@ -497,7 +497,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       {/* The map's column carries the map's own ground from the page's first frame: the map view
          mounts a task later, and the page's warm canvas showing until then cut to the map's cool
          ground in one frame. */}
-      <div className="relative h-full flex-1 overflow-hidden bg-[color:var(--map-canvas-bg-near)]" inert={agentDockUsesSheet && acpDockFrameOpen}>
+      <div className="relative h-full flex-1 overflow-hidden bg-[color:var(--map-canvas-bg-near)]">
         <h1 className="sr-only">
           {t('srHeading')}
         </h1>
@@ -565,7 +565,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             setRouteState={setRouteState}
             recentWindow={recentWindow}
             topologyCanvasFocus={topologyCanvasFocus}
-            topologyInspectorState={topologyInspectorState}
             topologySceneControls={topologySceneControls}
             topologyGraphProjection={topologyGraphProjection}
             topologyVaultReadModel={topologyVaultReadModel}

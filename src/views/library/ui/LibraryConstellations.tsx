@@ -104,7 +104,7 @@ export function LibraryConstellations({
   };
 
   const pageHeader = (
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <header className="flex gap-4 flex-row items-end justify-between">
       <div className="min-w-0">
         <p className={libraryEyebrowClass(locale)}>
           {t('eyebrow')}
@@ -182,7 +182,7 @@ export function LibraryConstellations({
           return (
             <li key={folder.id} className="border-b border-[color:var(--color-divider)] last:border-b-0">
               <article>
-                <div className="flex items-stretch gap-2 p-2 sm:p-3">
+                <div className="flex items-stretch gap-2 p-3">
                   <RowButton
                     data-testid={`library-constellation-${folder.id}`}
                     onClick={() => toggle(folder.id)}
@@ -226,7 +226,7 @@ export function LibraryConstellations({
                     className="shrink-0 self-center"
                   >
                     <Orbit size={ICON_SIZE.sm} aria-hidden />
-                    <span className="hidden sm:inline">{t('viewInMap')}</span>
+                    <span className="inline">{t('viewInMap')}</span>
                   </Button>
                 </div>
                 <Surface
@@ -237,7 +237,7 @@ export function LibraryConstellations({
                   aria-label={referenceCount > 0
                     ? t('membersWithReferencesNamed', { name: folder.name })
                     : t('membersNamed', { name: folder.name })}
-                  className="border-t border-[color:var(--color-divider)] bg-[color:var(--color-overlay-1)] px-2 py-2 sm:px-3 sm:py-3"
+                  className="border-t border-[color:var(--color-divider)] bg-[color:var(--color-overlay-1)] px-3 py-3"
                 >
                   {rows.length === 0 ? (
                     <p className="py-2 text-body leading-body text-[color:var(--color-text-tertiary)]">
@@ -335,8 +335,8 @@ export function LibraryConstellations({
 
   const empty = saved.status === 'ready' && saved.constellations.length === 0;
   return (
-    <main id="main" tabIndex={-1} data-testid="library-collections" className={`flex min-h-0 flex-1 flex-col overflow-y-auto bg-[color:var(--color-canvas)] ${empty ? 'py-6 md:py-12' : ''}`}>
-      <div data-testid="library-collections-content" className={`flex shrink-0 flex-col gap-6 ${empty ? `${PAGE_COLUMN_FORM} my-auto px-5 md:px-10` : `${PAGE_FRAME_FORM} pb-[var(--page-bottom-breath)]`}`}>
+    <main id="main" tabIndex={-1} data-testid="library-collections" className={`flex min-h-0 flex-1 flex-col overflow-y-auto bg-[color:var(--color-canvas)] ${empty ? 'py-12' : ''}`}>
+      <div data-testid="library-collections-content" className={`flex shrink-0 flex-col gap-6 ${empty ? `${PAGE_COLUMN_FORM} my-auto px-10` : `${PAGE_FRAME_FORM} pb-[var(--page-bottom-breath)]`}`}>
         {pageHeader}
         <div data-error-detail={saved.error ?? undefined}>{content}</div>
       </div>

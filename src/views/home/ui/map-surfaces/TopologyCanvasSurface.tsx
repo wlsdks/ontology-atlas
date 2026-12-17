@@ -93,7 +93,6 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
     | "openCreateNodeWithKind"
     | "openCreateNode"
     | "topologyBlockingOverlayActive"
-    | "topologyShortcutHelpPhoneVisible"
   >;
 };
 
@@ -108,8 +107,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
     topologyCreateIntent, topologyIndexPresentation,
   } = props;
   const {
-    topologyCreateNodeBlockingActive, openCreateNodeWithKind, openCreateNode, topologyBlockingOverlayActive,
-    topologyShortcutHelpPhoneVisible
+    topologyCreateNodeBlockingActive, openCreateNodeWithKind, openCreateNode, topologyBlockingOverlayActive
   } = topologyCreateIntent;
   const { startStepsVisible, renderedIndexState, dismissStartSteps, readoutStackRef } = topologyIndexPresentation;
   const { handleCanvasPointerDownCapture, nodePopoverDismissed } = topologyCanvasFocus;
@@ -318,7 +316,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
         </Surface>
 
         {topologyVisibleCount !== null && topologyVisibleCount < localGraphProjects.length ? (
-          <div data-toast-wall="bottom" className="pointer-events-none absolute bottom-6 left-[220px] z-10 rounded-chip border border-[color:var(--color-indigo-line-a32)] bg-[color:var(--color-panel)] px-3 py-1.5 font-mono text-label uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-indigo-line-a90)] md:left-[228px] xl:left-[236px]">
+          <div data-toast-wall="bottom" className="pointer-events-none absolute bottom-6 z-10 rounded-chip border border-[color:var(--color-indigo-line-a32)] bg-[color:var(--color-panel)] px-3 py-1.5 font-mono text-label uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-indigo-line-a90)] left-[228px] xl:left-[236px]">
             filter · {topologyVisibleCount} / {localGraphProjects.length}
           </div>
         ) : null}
@@ -339,8 +337,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
             : null}
           // A toast stands above this line (`src/shared/ui/toast/toast-walls.ts`).
           className={cn(
-            "absolute bottom-[var(--topology-floating-control-phone-bottom)] left-4 right-4 z-20 md:bottom-[var(--topology-relation-legend-bottom-inset)] md:left-[var(--topology-relation-legend-inset)] md:right-[var(--topology-relation-legend-inset)]",
-            renderedIndexState === "expanded" && "max-md:hidden",
+            "absolute z-20 bottom-[var(--topology-relation-legend-bottom-inset)] left-[var(--topology-relation-legend-inset)] right-[var(--topology-relation-legend-inset)]",
           )}
           camera={(
             <div data-testid="map-camera-line" data-toast-wall="bottom" data-map-name-obstacle="" className="flex items-center gap-3 whitespace-nowrap">
@@ -361,7 +358,6 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                   <MapCameraGroup
                     className={railMotion}
                     inert={railRecedes}
-                    shortcutsOnPhone={topologyShortcutHelpPhoneVisible}
                     scope={readoutStepsAside ? undefined : (
                       <TopologyScopeReadout
                         total={topologyRenderState.renderCanvas && mapMountTaskReady && vault.restoreAttempted && !vault.partialTotal ? ontologyMapGraph.nodes.length : null}

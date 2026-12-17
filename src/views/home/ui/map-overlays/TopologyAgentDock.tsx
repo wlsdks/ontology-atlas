@@ -60,7 +60,7 @@ interface TopologyAgentDockProps {
   >;
   homeWorkbenchController: Pick<
     ReturnType<typeof useHomeWorkbenchController>,
-    "acpDockFrameOpen" | "agentDockUsesSheet" | "acpChatOpen"
+    "acpDockFrameOpen" | "acpChatOpen"
   >;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect" | "handleChatSuggestionAction" | "handleAcpMapIntent">;
   topologyAgentOrchestration: Pick<
@@ -116,7 +116,7 @@ export function TopologyAgentDock({
     [codingAgentAnswerers, directAnswerers, chooseAnswerer],
   );
   const { handleSelect, handleChatSuggestionAction, handleAcpMapIntent } = topologyNavigationActions;
-  const { acpDockFrameOpen, agentDockUsesSheet, acpChatOpen } = homeWorkbenchController;
+  const { acpDockFrameOpen, acpChatOpen } = homeWorkbenchController;
   const {
     chatMounted, chatWidth, scheduleAcpSessionStart, setChatMounted, agentOpeningRequest,
     setAgentOpeningRequest, acpRuntime, acpRuntimes, chooseAcpRuntime, setAcpPresentationVisible,investigationBasis
@@ -180,9 +180,9 @@ export function TopologyAgentDock({
           onHoverSlug={handleChatHoverSlug}
           onOpenFolder={() => void vault.open()}
           onConnectSource={() => handleChatSuggestionAction({ kind: 'connectSource', params: {} })}
-          resizeHandle={agentDockUsesSheet ? null : (
+          resizeHandle={
             <AcpChatResizeHandle width={chatWidth.width} onWidth={chatWidth.setWidth} onCommit={chatWidth.commitWidth} />
-          )}
+          }
           prefillRequest={vaultAgentPrefill ?? askPrefill}
           takesFocusOnOpen={takesFocusOnOpen}
           putAway={conversationPutAway}
@@ -196,7 +196,7 @@ export function TopologyAgentDock({
         data-agent-dock-frame="true"
         data-right-dock={acpDockFrameOpen || chatMounted ? "chat" : undefined}
         style={{
-          width: acpDockFrameOpen ? agentDockUsesSheet ? '100%' : `${chatWidth.width}px` : "0px",
+          width: acpDockFrameOpen ? `${chatWidth.width}px` : "0px",
           ...agentDockReflowStyle("width"),
         }}
         onTransitionEnd={(event) => {
@@ -207,7 +207,7 @@ export function TopologyAgentDock({
           window.clearTimeout(reflowFallbackRef.current);
           scheduleAcpSessionStart();
         }}
-        className="absolute right-0 top-0 bottom-0 z-30 min-h-0 shrink-0 overflow-hidden bg-[color:var(--color-canvas)] lg:relative lg:inset-auto lg:z-auto"
+        className="relative min-h-0 shrink-0 overflow-hidden bg-[color:var(--color-canvas)]"
       >
         {runtimeChatOpen || chatMounted ? (
           <Surface
@@ -220,7 +220,7 @@ export function TopologyAgentDock({
             data-agent-dock-surface="inset"
             data-toast-wall="right"
             style={{
-              width: agentDockUsesSheet ? 'calc(100% - var(--chrome-inset) * 2)' : `calc(${chatWidth.width}px - var(--chrome-inset))`,
+              width: `calc(${chatWidth.width}px - var(--chrome-inset))`,
             }}
             // Only the outer frame animates, or the pinned content re-wraps every frame.
             className={`${AGENT_DOCK_INSET_SURFACE_CLASS} flex min-h-0 shrink-0 flex-col p-4`}

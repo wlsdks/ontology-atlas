@@ -28,7 +28,7 @@ export function ProgressAction({ complete, blocked, batch, running, agentName, w
   return (
     <div
       data-testid="library-progress-action"
-      className="flex min-w-0 flex-col justify-between gap-y-1.5 max-md:w-full md:flex-none @max-[60rem]:md:w-[17rem] @min-[60rem]:min-h-20 @min-[60rem]:w-[clamp(22.5rem,25vw,27.5rem)]"
+      className="flex min-w-0 flex-col justify-between gap-y-1.5 flex-none @max-[60rem]:w-[17rem] @min-[60rem]:min-h-20 @min-[60rem]:w-[clamp(22.5rem,25vw,27.5rem)]"
     >
       {complete ? (
         <p data-testid="library-progress-done" className="flex min-h-10 items-center gap-2 text-body-lg leading-body-lg text-[color:var(--color-success-text-a94)]">

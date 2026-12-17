@@ -105,7 +105,7 @@ function ProjectDetailShell({
   return (
     <div className="relative flex min-h-full w-full">
       {/* Below `lg` the main reserves the tab bar; from `lg` the frame carries the breath, as `PAGE_FRAME` does. */}
-      <main id="main" tabIndex={-1} inert={dockCoversPage} className={cn("topology-ui-scale flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-6 lg:pb-0")}>
+      <main id="main" tabIndex={-1} inert={dockCoversPage} className={cn("topology-ui-scale flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-0")}>
         {/* The page's one h1 is the project's name below, so the bar's title is a label. */}
         <PageHeaderBar frame="page" title={t("topBarProjectsLabel")} titleAs="p" actions={projectCount !== undefined && projectCount > 1 ? <ProjectDetailTopBar /> : undefined} />
         <motion.div
@@ -115,7 +115,7 @@ function ProjectDetailShell({
           transition={MOTION.base}
           // A named container: with the dock open the column is narrower than the viewport. The bottom
           // breath equals the composition map's, so a map that fills the window scrolls nothing.
-          className={cn("@container/project-page mx-auto w-full max-w-[var(--page-max)] px-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] pt-6 md:pt-10 md:pr-[max(2.5rem,env(safe-area-inset-right))] md:pl-[max(2.5rem,env(safe-area-inset-left))] lg:pb-[max(2.5rem,env(safe-area-inset-bottom))]", fillsHeight && "flex flex-1 flex-col")}
+          className={cn("@container/project-page mx-auto w-full max-w-[var(--page-max)] px-[max(1.5rem,env(safe-area-inset-left))] pt-10 pr-[max(2.5rem,env(safe-area-inset-right))] pl-[max(2.5rem,env(safe-area-inset-left))] pb-[max(2.5rem,env(safe-area-inset-bottom))]", fillsHeight && "flex flex-1 flex-col")}
         >
           {children}
         </motion.div>

@@ -30,7 +30,7 @@ export function MapNavigationOverlay() {
     <Surface open={pending !== null} motion="overlay" data-testid="map-navigation-wait" data-map-navigation-phase={pending?.phase}
       onExited={() => setSceneVisible(false)}
       data-map-navigation-scene={sceneVisible ? 'shown' : 'held'}
-      className="fixed inset-y-0 left-0 right-0 z-30 flex flex-col items-center justify-center bg-[color:var(--color-canvas)] px-6 lg:left-[var(--app-nav-rail-width)]">
+      className="fixed inset-y-0 right-0 z-30 flex flex-col items-center justify-center bg-[color:var(--color-canvas)] px-6 left-[var(--app-nav-rail-width)]">
       {sceneVisible ? (
         <div className="relative w-full flex-1">
           <MapEntryLoadingScene

@@ -22,7 +22,7 @@ export function MapCheckStatus({ row }: { row: MapCheckRow }) {
   const found = last !== null && 'totalFindings' in last.outcome && last.outcome.totalFindings > 0;
   return (
     <div data-testid="map-check-status" data-map-check-now={now} data-map-check-outcome={last?.outcome.kind}
-      className="flex min-h-8 flex-col gap-2 md:flex-row md:items-center md:gap-6">
+      className="flex min-h-8 flex-row items-center gap-6">
       <div role="status" className="min-w-0 flex-1 space-y-1">
         <p className="break-words text-pretty text-body text-[color:var(--color-text-primary)]">{inProgress ?? said?.result ?? t('noRuns')}</p>
         {inProgress === null && said ? said.notes.map((note) => (
@@ -34,7 +34,7 @@ export function MapCheckStatus({ row }: { row: MapCheckRow }) {
       </div>
       {found ? (
         <Link {...DESTINATION_ADDRESS.changes} data-testid="map-check-open-changes"
-          className={controlClass({ shape: 'chip', size: 'md', hoverInk: 'strong', hoverSurface: 'lift', className: 'flex-none self-start border-[color:var(--color-border-soft)] md:self-center' })}>
+          className={controlClass({ shape: 'chip', size: 'md', hoverInk: 'strong', hoverSurface: 'lift', className: 'flex-none border-[color:var(--color-border-soft)] self-center' })}>
           {t('mapCheck.openChanges')}
         </Link>
       ) : null}

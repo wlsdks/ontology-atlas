@@ -1,10 +1,9 @@
-import { useEffect, useRef, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
+import { useEffect, useRef, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useTranslations } from "use-intl";
 import { createPortal } from "react-dom";
 import { useVaultSessionIdentityScope, type LocalVaultState } from "@/entities/vault-session";
 import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
 import { cn } from "@/shared/lib/cn";
-import { Chip } from "@/shared/ui";
 import { useToast } from "@/shared/ui/toast/toast";
 import { LibrarySection, type SourceGroupFilter } from "../index-column/LibrarySection";
 import type { LibraryUiModel } from "@/features/library";
@@ -62,9 +61,9 @@ function usePageGone({ openWikiSlug, docs, reading, onGone, t }: {
 
 export function LibraryIndexColumn({
   segment, onSegmentChange, toolsHost, t, localVault, workVaultScope, handle, nativeVaultRootPath,
-  mobileBrowseOpen, setMobileBrowseOpen, mobileBrowseBackRef, browseFocusPendingRef, searchHost,
+  searchHost,
   setSearchHost, setSourceCitation, sourceCitation, runningSources, lintRunning, reportUnseen,
-  choose, busy, docs, model, openImport, narrowShowsReader, indexTitle,
+  choose, busy, docs, model, openImport, indexTitle,
   reader, sources, home, turns, indexColumn, stateFilter, groupFilter, headerDoors,
 }: {
   segment: LibraryIndexSegment | undefined;
@@ -75,10 +74,6 @@ export function LibraryIndexColumn({
   workVaultScope: ReturnType<typeof useVaultSessionIdentityScope>;
   handle: FileSystemDirectoryHandle | null;
   nativeVaultRootPath: string | null;
-  mobileBrowseOpen: boolean;
-  setMobileBrowseOpen: Dispatch<SetStateAction<boolean>>;
-  mobileBrowseBackRef: RefObject<HTMLButtonElement | null>;
-  browseFocusPendingRef: RefObject<boolean>;
   searchHost: HTMLDivElement | null;
   setSearchHost: Dispatch<SetStateAction<HTMLDivElement | null>>;
   setSourceCitation: Dispatch<SetStateAction<{ path: string; anchor?: string } | null>>;
@@ -92,7 +87,6 @@ export function LibraryIndexColumn({
   docs: VaultDoc[];
   model: LibraryUiModel;
   openImport: () => void;
-  narrowShowsReader: boolean;
   indexTitle: string;
   reader: ReturnType<typeof useLibraryReader>;
   sources: ReturnType<typeof useLibrarySources>;
@@ -135,20 +129,15 @@ export function LibraryIndexColumn({
       inert={indexFolded}
       style={foldMoves ? INDEX_FOLD_TRANSITION : undefined}
       className={cn(
-        "flex w-full min-w-0 min-h-0 flex-1 flex-col overflow-hidden bg-[color:var(--color-panel)] max-lg:min-h-[var(--library-index-min)] max-lg:border-t max-lg:border-[color:var(--color-border-soft)] lg:flex-none lg:border-[color:var(--color-border-soft)]",
-        indexFolded ? "lg:w-0" : "lg:w-[var(--docs-list-width)] lg:border-r",
-        narrowShowsReader && "max-lg:hidden",
-        indexSegment === 'wiki' && homeVisible && !mobileBrowseOpen && 'max-lg:hidden',
+        "flex w-full min-w-0 min-h-0 flex-col overflow-hidden bg-[color:var(--color-panel)] flex-none border-[color:var(--color-border-soft)]",
+        indexFolded ? "w-0" : "w-[var(--docs-list-width)] border-r",
       )}
     >
       {/* Held at the open column's width, so a fold slides the rows out of view instead of rewrapping them. */}
       <div
         style={foldMoves ? INDEX_ROWS_FADE : undefined}
-        className={cn("flex min-h-0 w-full flex-1 flex-col lg:min-w-[calc(var(--docs-list-width)-1px)]", indexFolded && "lg:opacity-0")}
+        className={cn("flex min-h-0 w-full flex-1 flex-col min-w-[calc(var(--docs-list-width)-1px)]", indexFolded && "opacity-0")}
       >
-        {indexSegment === 'wiki' && mobileBrowseOpen ? <div className="flex-none border-b border-[color:var(--color-border-soft)] px-3 py-2 lg:hidden">
-          <Chip ref={mobileBrowseBackRef} tone="muted" onClick={() => { browseFocusPendingRef.current = true; setMobileBrowseOpen(false); }} data-testid="question-desk-back">{t('questionDesk.backToQuestion')}</Chip>
-        </div> : null}
         <div className={segment && toolsHost ? "flex-none px-3 pt-3" : "flex-none border-b border-[color:var(--color-overlay-2)] px-3 pb-2.5 pt-4"}>
           {segment && toolsHost ? (
             createPortal(
@@ -165,7 +154,7 @@ export function LibraryIndexColumn({
           ref={indexScrollRef}
           onScroll={handleIndexScroll}
           style={indexMask ? { maskImage: indexMask, WebkitMaskImage: indexMask } : undefined}
-          className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto max-lg:pb-3"
+          className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto"
         >
           <LibrarySection
             model={model}
