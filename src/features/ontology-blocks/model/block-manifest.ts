@@ -1,8 +1,7 @@
-import { nodeUrn } from '@/shared/lib/ontology-graph/interop-format';
 
 /**
- * The block's one non-Markdown file, a calling card of where it came from; node identity uses
- * the `urn:uuid:<uid>` convention of `interop-format.ts`.
+ * The block's one non-Markdown file, a calling card of where it came from; a node is named by
+ * `urn:uuid:<uid>`.
  */
 export const BLOCK_MANIFEST_FILENAME = 'block-manifest.json';
 export const BLOCK_MANIFEST_SCHEMA_VERSION = 2;
@@ -38,6 +37,13 @@ export interface BuildBlockManifestInput {
   nodes: { uid: string; slug: string; kind: string; title: string }[];
 }
 
+const NODE_UID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** A node's identity outside its vault, so renaming a slug mints no new one; `null` for no valid uid. */
+function nodeUrn(uid: string): string | null {
+  return NODE_UID_RE.test(uid) ? `urn:uuid:${uid}` : null;
+}
+
 export function buildBlockManifest(input: BuildBlockManifestInput): BlockManifest {
   const bySlug = new Map<string, BlockManifestNode>();
   const slugByUid = new Map<string, string>();
@@ -45,10 +51,8 @@ export function buildBlockManifest(input: BuildBlockManifestInput): BlockManifes
     const slug = n.slug.trim();
     if (!slug || bySlug.has(slug)) continue;
     const uid = typeof n.uid === 'string' ? n.uid.trim() : '';
-    let urn: string;
-    try {
-      urn = nodeUrn(uid);
-    } catch {
+    const urn = nodeUrn(uid);
+    if (urn === null) {
       throw new Error(
         `Block manifest node "${slug}" requires a valid lowercase UUIDv4 \`uid\`.`,
       );
@@ -116,13 +120,9 @@ export function parseBlockManifest(raw: string): BlockManifest | null {
     if (typeof node.uid !== 'string' || typeof node.slug !== 'string' || typeof node.kind !== 'string') {
       return null;
     }
-    let urn: string;
-    try {
-      urn = nodeUrn(node.uid);
-    } catch {
-      return null;
-    }
+    const urn = nodeUrn(node.uid);
     if (
+      urn === null ||
       (node.urn !== undefined && node.urn !== urn) ||
       seenUids.has(node.uid) ||
       seenSlugs.has(node.slug)

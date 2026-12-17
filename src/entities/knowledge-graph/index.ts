@@ -84,7 +84,6 @@ export {
   useChangeBaseline,
   computeDegreeCentrality,
   formatAgentPostChangeSyncPacket,
-  MEANINGFUL_ONTOLOGY_KINDS,
   flattenTree,
   filterTreeByNodeIds,
   filterTreeByMatches,
@@ -95,7 +94,6 @@ export type {
   OntologyTreeNode,
   AdaptiveRecentChangesResult,
   OntologyChangeset,
-  MeaningfulOntologyKind,
   DomainCensusRow,
   OntologyTreeBuildResult,
 } from "./lib/ontology-tree";
