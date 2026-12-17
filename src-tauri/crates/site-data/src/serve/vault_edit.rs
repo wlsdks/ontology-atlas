@@ -130,6 +130,16 @@ pub(super) struct Saved {
     reply: EditReply,
 }
 
+/// A preview keeps the reply's referrers and writes nothing.
+fn previewed(mut saved: Saved, preview: bool) -> Saved {
+    if preview {
+        saved.texts.clear();
+        saved.removed = None;
+        saved.reply.written.clear();
+    }
+    saved
+}
+
 fn conflict(slug: &str, expected_ms: Option<f64>, current_ms: f64) -> String {
     VaultConflict {
         slug: format!("{slug}.md"),
@@ -299,6 +309,9 @@ pub(super) struct FrontmatterAsked {
     files: BTreeMap<String, String>,
     relation: Option<RelationRequest>,
     heading: Option<HeadingRename>,
+    /// Plans and writes nothing: the reply names the referrers and what each would get.
+    #[serde(default)]
+    preview: bool,
 }
 
 pub(super) fn frontmatter(asked: FrontmatterAsked) -> Result<Saved, String> {
@@ -330,7 +343,7 @@ pub(super) fn frontmatter(asked: FrontmatterAsked) -> Result<Saved, String> {
             &mut saved,
         );
     }
-    Ok(saved)
+    Ok(previewed(saved, asked.preview))
 }
 
 /// What a `vault_edit_body` line carries.
@@ -449,6 +462,8 @@ pub(super) struct RenameAsked {
     move_referrers: bool,
     #[serde(default)]
     files: BTreeMap<String, String>,
+    #[serde(default)]
+    preview: bool,
 }
 
 pub(super) fn rename(asked: RenameAsked) -> Result<Saved, String> {
@@ -497,7 +512,7 @@ pub(super) fn rename(asked: RenameAsked) -> Result<Saved, String> {
         );
     }
     saved.reply.written.insert(0, asked.new_slug);
-    Ok(saved)
+    Ok(previewed(saved, asked.preview))
 }
 
 /// What a `vault_edit_slug` line carries.

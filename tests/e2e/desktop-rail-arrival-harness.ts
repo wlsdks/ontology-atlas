@@ -856,7 +856,7 @@ export async function installDesktopRailRuntime(
         if (command === "vault_edit_new_file" && args.preview === true) {
           return askEdit({ command, node: args.node, uid: crypto.randomUUID() });
         }
-        if (!persist) return Promise.reject(new Error(`read-only fake: ${command}`));
+        if (!persist && args.preview !== true) return Promise.reject(new Error(`read-only fake: ${command}`));
         if (!target) return Promise.reject(enoent(String(args.rootPath)));
         const folderRoot = folderRootOf(args);
         if (command === "vault_edit_new_file") {
@@ -880,8 +880,8 @@ export async function installDesktopRailRuntime(
           command === "vault_edit_body"
             ? { command, slug, ...note, body: args.body, expectedText: args.expectedText ?? null }
             : command === "vault_edit_rename"
-              ? { command, oldSlug: slug, newSlug: args.newSlug, ...note, taken: hasEntry(target, `${String(args.newSlug)}.md`), updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: notesOf(target) }
-              : { command, slug, ...note, updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: args.moveReferrers === true ? notesOf(target) : {}, relation: args.relation ?? null, heading: args.heading ?? null };
+              ? { command, oldSlug: slug, newSlug: args.newSlug, ...note, taken: hasEntry(target, `${String(args.newSlug)}.md`), updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: notesOf(target), preview: args.preview === true }
+              : { command, slug, ...note, updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: args.moveReferrers === true ? notesOf(target) : {}, relation: args.relation ?? null, heading: args.heading ?? null, preview: args.preview === true };
         return askEdit(line).then((answered) => {
           const saved = answered as EditSaved;
           const own = command === "vault_edit_rename" ? `${String(args.newSlug)}.md` : path;

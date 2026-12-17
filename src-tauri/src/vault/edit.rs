@@ -187,6 +187,62 @@ async fn write_save(root_path: &str, save: &PlannedSave) -> Result<(), String> {
     .await
 }
 
+/// What the referrer pass would do to each note that names the moved one, with the text to write
+/// for each that changes. O(referrers) after the plan.
+fn referrer_outcomes(
+    referrers: &Referrers,
+    from: &str,
+    to: &str,
+    target_kind: Option<&str>,
+) -> Vec<(ReferrerOutcome, Option<PlannedSave>)> {
+    let plan = editor_plan_redirect(&referrers.documents, from, to, target_kind);
+    let failed = |slug: String| ReferrerOutcome {
+        slug,
+        moved: Vec::new(),
+        kept: Vec::new(),
+        failed: true,
+    };
+    plan.referrers
+        .into_iter()
+        .map(|referrer| {
+            let slug = referrer.source.slug.clone();
+            let save = (referrer.text != referrer.source.raw).then(|| PlannedSave {
+                slug: slug.clone(),
+                before: referrer.source.raw.clone(),
+                after: referrer.text.clone(),
+            });
+            let outcome = ReferrerOutcome {
+                slug,
+                moved: referrer
+                    .moved
+                    .iter()
+                    .map(|entry| MovedListEntry {
+                        reference: entry.reference.clone(),
+                        from: entry.from.to_string(),
+                        to: entry.to.to_string(),
+                    })
+                    .collect(),
+                kept: referrer
+                    .kept
+                    .iter()
+                    .map(|entry| KeptListEntry {
+                        reference: entry.reference.clone(),
+                        key: entry.key.clone(),
+                    })
+                    .collect(),
+                failed: false,
+            };
+            (outcome, save)
+        })
+        .chain(
+            plan.failed
+                .into_iter()
+                .chain(referrers.unread_naming.iter().cloned())
+                .map(|slug| (failed(slug), None)),
+        )
+        .collect()
+}
+
 /// Writes every referrer whose text changed, each only over the text it was read with, and says
 /// what each got. A referrer that fails is reported and the others are still written.
 async fn write_referrers(
@@ -197,39 +253,10 @@ async fn write_referrers(
     target_kind: Option<&str>,
     reply: &mut EditReply,
 ) {
-    let plan = editor_plan_redirect(&referrers.documents, from, to, target_kind);
-    for referrer in plan.referrers {
-        let slug = referrer.source.slug.clone();
-        let changed = referrer.text != referrer.source.raw;
-        let mut outcome = ReferrerOutcome {
-            slug: slug.clone(),
-            moved: referrer
-                .moved
-                .iter()
-                .map(|entry| MovedListEntry {
-                    reference: entry.reference.clone(),
-                    from: entry.from.to_string(),
-                    to: entry.to.to_string(),
-                })
-                .collect(),
-            kept: referrer
-                .kept
-                .iter()
-                .map(|entry| KeptListEntry {
-                    reference: entry.reference.clone(),
-                    key: entry.key.clone(),
-                })
-                .collect(),
-            failed: false,
-        };
-        if changed {
-            let save = PlannedSave {
-                slug: slug.clone(),
-                before: referrer.source.raw.clone(),
-                after: referrer.text.clone(),
-            };
+    for (mut outcome, save) in referrer_outcomes(referrers, from, to, target_kind) {
+        if let Some(save) = save {
             if write_save(root_path, &save).await.is_ok() {
-                reply.written.push(slug);
+                reply.written.push(save.slug);
             } else {
                 outcome.failed = true;
                 outcome.moved.clear();
@@ -237,23 +264,30 @@ async fn write_referrers(
         }
         reply.referrers.push(outcome);
     }
-    reply.referrers.extend(
-        plan.failed
-            .into_iter()
-            .chain(referrers.unread_naming.iter().cloned())
-            .map(|slug| ReferrerOutcome {
-                slug,
-                moved: Vec::new(),
-                kept: Vec::new(),
-                failed: true,
-            }),
-    );
+}
+
+/// What a write would do to the notes that name the moved one, writing nothing.
+fn preview_referrers(
+    referrers: &Referrers,
+    from: &str,
+    to: &str,
+    target_kind: Option<&str>,
+) -> Vec<ReferrerOutcome> {
+    referrer_outcomes(referrers, from, to, target_kind)
+        .into_iter()
+        .map(|(outcome, _)| outcome)
+        .collect()
 }
 
 /// Sets and removes frontmatter keys of one note, keeping its body and every line no update
 /// names. `expected_modified_ms` is the time of the version the person saw. With
 /// `move_referrers`, a kind change also moves the note's entry in every referrer's lists.
+/// With `preview`, nothing is written: the reply names the referrers and what each would get.
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a Tauri command takes each argument by its name"
+)]
 pub(crate) async fn vault_edit_frontmatter(
     root_path: String,
     slug: String,
@@ -262,6 +296,7 @@ pub(crate) async fn vault_edit_frontmatter(
     move_referrers: Option<bool>,
     relation: Option<RelationRequest>,
     heading: Option<HeadingRename>,
+    preview: Option<bool>,
 ) -> Result<EditReply, String> {
     let changes: Vec<KeyChange> = updates.iter().map(KeyUpdate::change).collect();
     let (planned, referrers) = {
@@ -285,6 +320,12 @@ pub(crate) async fn vault_edit_frontmatter(
     };
     let mut reply = EditReply::default();
     if planned.after == planned.before {
+        return Ok(reply);
+    }
+    if preview.unwrap_or(false) {
+        if let Some((documents, kind)) = referrers {
+            reply.referrers = preview_referrers(&documents, &slug, &slug, Some(&kind));
+        }
         return Ok(reply);
     }
     write_save(&root_path, &planned).await?;
@@ -455,6 +496,7 @@ pub(crate) async fn vault_edit_rename(
     updates: Vec<KeyUpdate>,
     expected_modified_ms: Option<f64>,
     move_referrers: Option<bool>,
+    preview: Option<bool>,
 ) -> Result<EditReply, String> {
     let mut reply = EditReply::default();
     if old_slug == new_slug {
@@ -477,6 +519,13 @@ pub(crate) async fn vault_edit_rename(
         })
         .await?
     };
+    if preview.unwrap_or(false) {
+        if let Some(documents) = &planned.documents {
+            reply.referrers =
+                preview_referrers(documents, &old_slug, &new_slug, planned.kind.as_deref());
+        }
+        return Ok(reply);
+    }
     write_vault_text_file(
         root_path.clone(),
         relative_path(&new_slug)?,

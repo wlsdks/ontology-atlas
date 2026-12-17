@@ -73,6 +73,7 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
         None,
         None,
         None,
+        None,
     ))
     .expect("saves");
     assert_eq!(reply.written, ["elements/a"]);
@@ -84,6 +85,7 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
         folder.path(),
         "elements/a".into(),
         vec![text("title", "A one")],
+        None,
         None,
         None,
         None,
@@ -103,6 +105,7 @@ fn a_note_reserved_for_a_person_saves_from_the_editor() {
         folder.path(),
         "elements/held".into(),
         vec![text("title", "Decided")],
+        None,
         None,
         None,
         None,
@@ -132,6 +135,7 @@ fn a_note_changed_since_it_was_seen_is_refused_and_left_as_it_is() {
         "elements/a".into(),
         vec![text("title", "B")],
         Some(folder.modified_ms("elements/a.md") - 5_000.0),
+        None,
         None,
         None,
         None,
@@ -167,6 +171,7 @@ fn an_identity_change_is_refused_by_its_code() {
         None,
         None,
         None,
+        None,
     ))
     .expect_err("a uid is immutable");
     assert!(changed.starts_with("identity-uid: "), "{changed}");
@@ -181,6 +186,7 @@ fn an_identity_change_is_refused_by_its_code() {
         None,
         None,
         None,
+        None,
     ))
     .expect_err("merge history belongs to a merge");
     assert!(merged.starts_with("identity-history: "), "{merged}");
@@ -188,6 +194,7 @@ fn an_identity_change_is_refused_by_its_code() {
         folder.path(),
         "elements/bare".into(),
         vec![text("uid", UID_B)],
+        None,
         None,
         None,
         None,
@@ -255,6 +262,7 @@ fn a_rename_moves_the_note_and_its_referrers_and_reports_one_it_cannot_change() 
         Vec::new(),
         None,
         Some(true),
+        None,
     ))
     .expect("renames");
     assert!(!folder.has("elements/search.md"));
@@ -281,6 +289,7 @@ fn a_rename_moves_the_note_and_its_referrers_and_reports_one_it_cannot_change() 
         Vec::new(),
         None,
         None,
+        None,
     ))
     .expect_err("the same file on macOS");
     assert!(case_only.starts_with("case-only-rename: "), "{case_only}");
@@ -301,6 +310,7 @@ fn a_kind_change_in_place_moves_each_referrer_s_entry() {
         vec![text("kind", "capability")],
         None,
         Some(true),
+        None,
         None,
         None,
     ))
@@ -356,6 +366,7 @@ fn a_relation_and_the_title_heading_change_with_the_keys_in_one_write() {
             previous: "Pay".into(),
             next: "Charge".into(),
         }),
+        None,
     ))
     .expect("written");
     assert_eq!(reply.written, ["capabilities/pay"]);
@@ -383,6 +394,7 @@ fn a_rename_leaves_a_referrer_that_is_not_utf8_as_it_was_and_reports_it() {
         Vec::new(),
         None,
         Some(true),
+        None,
     ))
     .expect("renamed");
     assert_eq!(std::fs::read(&legacy).expect("still there"), bytes);
@@ -420,4 +432,36 @@ fn a_project_starts_at_the_address_its_person_chose_with_the_form_s_keys() {
     assert!(written.contains("title: Shop front\n"), "{written}");
     assert!(written.contains("owner: Mina\n"), "{written}");
     assert!(written.contains("slug: store\n"), "{written}");
+}
+
+#[test]
+fn a_preview_names_the_referrers_a_kind_change_would_move_and_writes_nothing() {
+    let domain = format!(
+        "---\nuid: {UID_B}\nslug: domains/pay\nkind: domain\ntitle: Pay\ncapabilities: [capabilities/card]\n---\n"
+    );
+    let folder = Folder::with(&[
+        ("capabilities/card.md", &node("card", "capability")),
+        ("domains/pay.md", &domain),
+    ]);
+    let before = folder.text("capabilities/card.md");
+    let reply = block_on(vault_edit_frontmatter(
+        folder.path(),
+        "capabilities/card".into(),
+        vec![text("kind", "element")],
+        None,
+        Some(true),
+        None,
+        None,
+        Some(true),
+    ))
+    .expect("previewed");
+    assert!(reply.written.is_empty());
+    assert_eq!(folder.text("capabilities/card.md"), before);
+    assert_eq!(folder.text("domains/pay.md"), domain);
+    let pay = reply
+        .referrers
+        .iter()
+        .find(|referrer| referrer.slug == "domains/pay")
+        .expect("the domain names it");
+    assert_eq!(pay.moved.len(), 1, "{:?}", pay.moved);
 }
