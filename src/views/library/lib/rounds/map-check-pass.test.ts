@@ -116,7 +116,7 @@ describe("a map check's pass", () => {
     ["the bridge failed in its own words", () => Promise.reject(new Error("task panicked")), { end: "failedGit", detail: "task panicked" }],
     ["it ran over time", async () => answer([], { outcome: "overTime" }), { end: "overTime" }],
     ["it was stopped", async () => answer([], { outcome: "stopped" }), { end: "stopped" }],
-    ["not one concept could be compared", async () => answer([finding(2)], { compared: 0, notDated: 84 }), { end: "nothingCompared", branch: "main" }],
+    ["not one concept could be compared", async () => answer([], { compared: 0, notDated: 84 }), { end: "nothingCompared", branch: "main" }],
     ["the folder is outside Git", async () => answer([], { outcome: "noGit", branch: null }), { end: "noGit" }],
   ])("leaves every byte of the last finished check when %s", async (_name, check, end) => {
     const files = await checkedFolder();
@@ -145,6 +145,13 @@ describe("a map check's pass", () => {
     });
     expect(late).toMatchObject({ end: "stopped", counts: null });
     expect(files).toEqual(before);
+  });
+
+  it("keeps a missing file it found though no concept could be compared", async () => {
+    const files = await checkedFolder();
+    const gone = finding(2, { rule: "citedFileGone", path: "src/old.ts" });
+    expect(await pass(files, async () => answer([gone], { compared: 0, notDated: 84, leftOut: ["capabilities/c2"] }))).toMatchObject({ end: "checked" });
+    expect(JSON.parse(files.get(RESULT)!).findings).toMatchObject([{ path: "src/old.ts" }]);
   });
 
   it("finishes a check of a folder that holds no concept", async () => {

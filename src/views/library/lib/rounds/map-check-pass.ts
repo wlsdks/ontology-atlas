@@ -80,7 +80,7 @@ async function endOfCheck({ check, stop, finished, aborted, passId }: MapCheckPa
   }
   if (!result || stopped) return { end: "stopped" };
   if (result.outcome !== "checked") return { end: END_OF_OUTCOME[result.outcome], result };
-  if (result.concepts > 0 && result.compared === 0) return { end: "nothingCompared", result };
+  if (result.concepts > 0 && result.compared === 0 && result.findings.length === 0) return { end: "nothingCompared", result };
   const previous = await finished.read();
   if (stopped) return { end: "stopped", result };
   const next = finishMapCheck({ result, previous, id: passId, endedAt: new Date() });
