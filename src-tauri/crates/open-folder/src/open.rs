@@ -153,11 +153,13 @@ impl OpenFolder {
             },
         );
         match read {
-            Ok((folder, to_keep)) => {
+            Ok((folder, kept)) => {
                 let names = Names::of(&folder.rows);
                 receiver.names(revision, &names.prepared);
                 receiver.message(message(FolderEvent::Ready));
                 if let Some(store) = &store {
+                    // After ready, so a reopen's page is not kept waiting for what it keeps.
+                    let to_keep = kept.values_of(&folder.rows.notes);
                     let notice = &folder.rows.notice;
                     let retain = (!notice.walk_truncated).then(|| {
                         folder

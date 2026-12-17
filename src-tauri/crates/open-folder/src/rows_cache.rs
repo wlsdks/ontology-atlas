@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use confined_files::FileStamp;
 use indexmap::IndexMap;
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use vault_document::frontmatter::{Frontmatter, ReadEntry, Scalar, Value};
 
@@ -63,28 +64,43 @@ pub(crate) struct KeptRows {
 }
 
 impl KeptRows {
-    /// Asks `store` about every path. O(paths) lookups and the parse of each hit.
+    /// Asks `store` about every path; the kept values are parsed in parallel. O(paths) lookups
+    /// and the parse of each hit.
     pub fn look_up(store: &dyn RowStore, paths: &[Arc<str>]) -> Self {
         let asked: Vec<String> = paths.iter().map(|path| path.to_string()).collect();
-        let mut kept = Self::default();
-        for (path, looked) in paths.iter().zip(store.look_up(&asked)) {
-            match looked {
-                Looked::Hit(value) => {
-                    if let Some(row) = serde_json::from_str::<StoredRow>(&value)
-                        .ok()
-                        .and_then(restored)
-                        .filter(|row| row.path == *path)
-                    {
-                        kept.hits.insert(Arc::clone(path), Arc::new(row));
-                    }
-                }
-                Looked::Miss(token) if !token.is_empty() => {
-                    kept.tokens.insert(Arc::clone(path), token);
-                }
-                Looked::Miss(_) => {}
-            }
+        let looked: Vec<(&Arc<str>, Looked)> = paths.iter().zip(store.look_up(&asked)).collect();
+        let hits = looked
+            .par_iter()
+            .filter_map(|(path, looked)| {
+                let Looked::Hit(value) = looked else {
+                    return None;
+                };
+                let row = serde_json::from_str::<StoredRow>(value)
+                    .ok()
+                    .and_then(restored)
+                    .filter(|row| row.path == **path)?;
+                Some((Arc::clone(path), Arc::new(row)))
+            })
+            .collect();
+        let tokens = looked
+            .into_iter()
+            .filter_map(|(path, looked)| match looked {
+                Looked::Miss(token) if !token.is_empty() => Some((Arc::clone(path), token)),
+                _ => None,
+            })
+            .collect();
+        Self { hits, tokens }
+    }
+
+    /// The values to keep for the rows of `notes` read now, made in parallel.
+    pub fn values_of(&self, notes: &[Arc<DocumentRow>]) -> Vec<KeptValue> {
+        if self.tokens.is_empty() {
+            return Vec::new();
         }
-        kept
+        notes
+            .par_iter()
+            .filter_map(|row| self.value_of(row))
+            .collect()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -98,7 +114,7 @@ impl KeptRows {
     }
 
     /// The value to keep for a row read now, when the lookup gave its file a token.
-    pub fn value_of(&self, row: &DocumentRow) -> Option<KeptValue> {
+    fn value_of(&self, row: &DocumentRow) -> Option<KeptValue> {
         let token = self.tokens.get(&*row.path)?;
         let value = serde_json::to_string(&stored(row)?).ok()?;
         Some(KeptValue {

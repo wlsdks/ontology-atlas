@@ -16,7 +16,7 @@ use crate::message::{FolderFailure, RowChanges};
 use crate::named_by::NoteEdit;
 use crate::order;
 use crate::rows::{DocumentRow, SourceFileRow, WalkNotice};
-use crate::rows_cache::{KeptRows, KeptValue, RowStore};
+use crate::rows_cache::{KeptRows, RowStore};
 
 /// Why a folder gave no rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,14 +82,15 @@ pub(crate) struct Folder {
 impl Folder {
     /// Lists and reads the folder, handing on the rows as they arrive; after the last of them the
     /// caller holds every row. A note whose file is still the version `store` kept a row of is
-    /// not read again; the rows of the notes read are given back to keep there. O(files + bytes of
-    /// the notes read), and one assembly of every list for each time rows are handed on.
+    /// not read again; what the store answered comes back with the folder, to keep the rows read
+    /// there. O(files + bytes of the notes read), and one assembly of every list for each time
+    /// rows are handed on.
     pub fn read(
         root: VaultRoot,
         store: Option<&dyn RowStore>,
         is_cancelled: &(dyn Fn() -> bool + Sync),
         tell: &mut (dyn FnMut(Reading) + Send),
-    ) -> Result<(Self, Vec<KeptValue>), FolderError> {
+    ) -> Result<(Self, KeptRows), FolderError> {
         let started = Instant::now();
         let mut listing = list(&root).map_err(|_| FolderError::Failed(failure_of(&root)))?;
         listing.notes.sort_by_key(|note| read_tier(&note.path));
@@ -181,17 +182,7 @@ impl Folder {
             ),
         };
         tell(Reading::Rows(Box::new(folder.rows.changes_from(&sent))));
-        let to_keep = if store.is_some() {
-            folder
-                .rows
-                .notes
-                .iter()
-                .filter_map(|row| kept.value_of(row))
-                .collect()
-        } else {
-            Vec::new()
-        };
-        Ok((folder, to_keep))
+        Ok((folder, kept))
     }
 
     /// Reads what `batch` names and moves to the next revision. `None` when every file is the
