@@ -1,5 +1,6 @@
 import { answerSourceText } from "./answer-source-text";
 import { answerFlatLayouts } from "./fake-layout-command";
+import { answerNameSearchCommands } from "./fake-name-search-commands";
 import type { Page } from "@playwright/test";
 
 import { buildCodexConfigToml } from "../../src/entities/vault-session/lib/agent-mcp-config";
@@ -711,6 +712,7 @@ export async function installLibraryWorkHarness(
   );
   await answerSourceText(page);
   await answerFlatLayouts(page);
+  await answerNameSearchCommands(page);
   const call = (currentPage: Page, method: "emitRead" | "emitWait" | "emitWrite" | "finish") => currentPage.evaluate((name) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.[name](), method);
   return { snapshot: (currentPage) => currentPage.evaluate(() => {
     const harness = (window as unknown as HarnessWindow).__atlasLibraryWorkHarness;
