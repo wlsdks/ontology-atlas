@@ -45,8 +45,8 @@ interface Props {
   onTagSelect: (tag: string) => void;
   initialQuery?: string;
   getDocAddress?: (slug: string) => AppAddress;
-  /** Present where the folder's files can be searched; only its presence is read, since Rust reads the files. */
-  getDocContent?: (slug: string) => Promise<string>;
+  /** Whether the open folder's file text can be searched; Rust reads the files. */
+  searchesFileText?: boolean;
 }
 
 // One id rule for the listbox option and the input's aria-activedescendant (WAI-ARIA combobox).
@@ -153,7 +153,7 @@ export function DocsVaultUnifiedPalette({
   onTagSelect,
   initialQuery = '',
   getDocAddress = (slug) => docsVaultAddress({ slug }),
-  getDocContent,
+  searchesFileText = false,
 }: Props) {
   const t = useTranslations('vaultWidgets.palette');
   const locale = useLocale();
@@ -167,7 +167,7 @@ export function DocsVaultUnifiedPalette({
 
   const trimmedQuery = query.trim();
   const docQuery = trimmedQuery.startsWith('>') || trimmedQuery.startsWith('#') ? '' : trimmedQuery;
-  const { hits: textHits, status: indexStatus } = useVaultTextSearch({ query: docQuery, enabled: getDocContent !== undefined });
+  const { hits: textHits, status: indexStatus } = useVaultTextSearch({ query: docQuery, enabled: searchesFileText });
   const documentMatches = useDocumentRows({ query: docQuery, listed: docs, textHits });
 
   const bySlug = useMemo(() => {

@@ -564,7 +564,7 @@ function DocsVaultContent({
             onTagSelect={(tag) => setActiveTag(tag)}
             initialQuery={paletteQuery ?? ''}
             getDocAddress={getDocAddress}
-            getDocContent={getDocContent}
+            searchesFileText={getDocContent !== undefined}
           />
         ) : null}
       </AnimatePresence>
