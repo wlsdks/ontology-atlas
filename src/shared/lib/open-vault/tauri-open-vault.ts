@@ -1,6 +1,7 @@
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 
 import { codedFailure } from '@/shared/lib/failures/failure-code';
+import { vaultIndexPreference } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 
 import {
   type DeskProgress,
@@ -36,7 +37,29 @@ export async function startOpenVault(
   onMessage: (message: FolderMessage) => void,
 ): Promise<OpenVaultIdentity> {
   if (!isTauri()) throw codedFailure('no-runtime');
-  return invoke<OpenVaultIdentity>('open_vault_start', { rootPath, messages: new Channel<FolderMessage>(onMessage) });
+  // Rust keeps each note's row for the next open only while the derived index is on.
+  const keepRows = vaultIndexPreference.read() === 'on';
+  return invoke<OpenVaultIdentity>('open_vault_start', { rootPath, keepRows, messages: new Channel<FolderMessage>(onMessage) });
+}
+
+/** A file of a folder with no place on disk, sent whole: its time and its bytes as base64. */
+export interface SentVaultFile {
+  relativePath: string;
+  mtimeMs: number;
+  bytes: string;
+}
+
+/**
+ * Opens `files` in this window as a folder, in place of the one it had: Rust holds them in a
+ * private folder removed with the open and reads it as it reads one on disk. For the bundled
+ * example, which has no folder; nothing it holds is ever written back.
+ */
+export async function startOpenVaultOfFiles(
+  files: readonly SentVaultFile[],
+  onMessage: (message: FolderMessage) => void,
+): Promise<OpenVaultIdentity> {
+  if (!isTauri()) throw codedFailure('no-runtime');
+  return invoke<OpenVaultIdentity>('open_vault_start', { files, messages: new Channel<FolderMessage>(onMessage) });
 }
 
 /** Asks Rust to send the open folder again under a new revision: the page missed a message. */

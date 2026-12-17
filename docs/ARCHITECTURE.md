@@ -415,10 +415,10 @@ data shows the size, deletes the index and can turn it off.
 Beside it, `rows.sqlite` holds per file and per producer what a program
 computed from that file (`vault-index::rows`, `vault_index_rows_get` and
 `_put`). The page no longer reads or writes it: the folder is opened in Rust
-(`open-folder`), which reads and parses every note itself, in parallel, and
+(`open-folder`), which reads and parses the notes itself, in parallel, and
 streams the page its rows; the open folder keeps each note's row under
-`open-folder/<hash>` and reads only changed notes. Delete, turning the switch off and the folder sweep
-remove the file with the index. Searching is one rule shared by indexing and queries: words of
+`open-folder/<hash>` and reads only changed notes. Delete, turning the switch
+off and the folder sweep remove the file with the index. Searching is one rule shared by indexing and queries: words of
 alphabetic scripts stay whole and lowercased, and Hangul, kana and CJK runs
 become overlapping pairs, so a Korean term is found inside a word that carries
 a particle. The palette reads only the hit files to show their matching lines.

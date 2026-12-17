@@ -30,7 +30,9 @@ import {
   requestOpenVaultLayout,
   resyncOpenVault,
   startOpenVault,
+  startOpenVaultOfFiles,
 } from './tauri-open-vault';
+import { vaultIndexPreference } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 
 const installInvoke = (handler: Parameters<typeof installInvokeCalls>[1]) => installInvokeCalls(tauriApiMock, handler);
 
@@ -142,13 +144,35 @@ describe('startOpenVault', () => {
     expect(received).toEqual([{ type: 'ready' }]);
   });
 
+  it('asks Rust to keep the rows only while the derived index is on', async () => {
+    const calls = installInvoke(() => ({ openId: 1, revision: 1 }));
+    const read = vi.spyOn(vaultIndexPreference, 'read').mockReturnValueOnce('on').mockReturnValueOnce('off');
+    await startOpenVault('/vault', () => undefined);
+    await startOpenVault('/vault', () => undefined);
+    read.mockRestore();
+
+    expect(calls.map((call) => (call.args as { keepRows: boolean }).keepRows)).toEqual([true, false]);
+  });
+
+  it('opens sent files in place of a folder, with no path and no rows kept', async () => {
+    const calls = installInvoke(() => ({ openId: 4, revision: 1 }));
+    const files = [{ relativePath: 'a.md', mtimeMs: 1, bytes: 'YQ==' }];
+
+    await startOpenVaultOfFiles(files, () => undefined);
+
+    expect(calls[0]).toMatchObject({ command: 'open_vault_start', args: { files } });
+    expect(calls[0]!.args).not.toHaveProperty('rootPath');
+    expect(calls[0]!.args).not.toHaveProperty('keepRows');
+  });
+
   it('refuses outside the app and asks nothing', async () => {
     const refusals = await Promise.all([
       startOpenVault('/vault', () => undefined).catch((error: unknown) => error),
+      startOpenVaultOfFiles([], () => undefined).catch((error: unknown) => error),
       resyncOpenVault(1).catch((error: unknown) => error),
     ]);
 
-    expect(refusals.map(failureCodeOf)).toEqual(['no-runtime', 'no-runtime']);
+    expect(refusals.map(failureCodeOf)).toEqual(['no-runtime', 'no-runtime', 'no-runtime']);
     expect(tauriApiMock.invoke).not.toHaveBeenCalled();
   });
 });
