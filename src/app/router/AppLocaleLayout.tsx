@@ -14,7 +14,6 @@ import { LINUX_SHIPPED } from '@/shared/config/site/release-platforms.generated'
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { AppOnlyPage } from '@/views/app-only';
 import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
-import { BottomTabBar } from '@/widgets/bottom-tab-bar';
 
 import { BootFrameRemover } from './BootFrameRemover';
 import { LocaleDocumentChrome } from './LocaleDocumentChrome';
@@ -62,7 +61,6 @@ export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
                   <AppShell>
                     <Outlet />
                   </AppShell>
-                  <BottomTabBar />
                 </TooltipProvider>
               </LocalizedToastProvider>
             </LocalVaultProvider>

@@ -98,7 +98,7 @@ export function ImportChooseStep({
             className={controlClass({
               shape: 'link',
               tone: 'accent',
-              className: 'atlas-touch-floor atlas-touch-floor-wide mt-2 text-label font-[var(--font-weight-signature)]',
+              className: 'mt-2 text-label font-[var(--font-weight-signature)]',
             })}
           >
             {t('noAgentSeeRuntimes')}
@@ -106,7 +106,7 @@ export function ImportChooseStep({
         </div>
       )}
       <div className="mt-4 flex items-center justify-between gap-2">
-        <Button variant="ghost" className="atlas-touch-floor" onClick={onBack}>
+        <Button variant="ghost" onClick={onBack}>
           {t('back')}
         </Button>
         {canRunAgent ? (

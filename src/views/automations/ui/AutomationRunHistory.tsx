@@ -92,8 +92,7 @@ export function AutomationHistoryHeading({ name, onShowAll }: { name: string | n
       {t('historyTitle')}
       {name ? <span className="font-normal text-[color:var(--color-text-tertiary)]"> · {name}</span> : null}
     </h2>
-    {name ? <Chip size="md" hoverInk="strong" hoverSurface="lift" onClick={onShowAll} data-testid="automations-history-all"
-      className="atlas-touch-floor">{t('showAll')}</Chip> : null}
+    {name ? <Chip size="md" hoverInk="strong" hoverSurface="lift" onClick={onShowAll} data-testid="automations-history-all">{t('showAll')}</Chip> : null}
   </div>;
 }
 
@@ -129,7 +128,7 @@ export function AutomationRunHistory({ entries, named, landedRunId = null, ledge
       </ol>
       {more > 0 ? <div>
         <button type="button" onClick={() => setShown((count) => count + RUNS_PER_PAGE)} data-testid="automations-history-more"
-          className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong' }), 'atlas-touch-floor')}>
+          className={controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong' })}>
           {t('showMoreRuns', { count: Math.min(more, RUNS_PER_PAGE) })}
         </button>
       </div> : null}
@@ -198,12 +197,11 @@ function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck }: RunPl
       </dl> : null}
       {lead.noteText && !lead.note ? <p data-run-note={entry.note} className={cn('mt-2 break-words text-body', entry.note === 'no-agent' ? WARNING_INK : 'text-[color:var(--color-text-tertiary)]')}>{lead.noteText}</p> : null}
       {latest && entry.note === 'no-agent' ? <div className="mt-2">
-        <Link {...DESTINATION_ADDRESS.agents} className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor')}>{t('openAgents')}</Link>
+        <Link {...DESTINATION_ADDRESS.agents} className={controlClass({ shape: 'link', size: 'lg', tone: 'accent' })}>{t('openAgents')}</Link>
       </div> : null}
       {entry.refused.length > 0 ? <p className="mt-2 text-body text-[color:var(--color-text-secondary)]">{t('blockedActions', { count: entry.refused.length })}</p> : null}
       {tools ? <div className="mt-2">
-        <Chip size="md" hoverInk="strong" hoverSurface="lift" onClick={() => setToolsOpen(true)} data-testid="automations-tool-activity"
-          className="atlas-touch-floor">
+        <Chip size="md" hoverInk="strong" hoverSurface="lift" onClick={() => setToolsOpen(true)} data-testid="automations-tool-activity">
           {t('toolActivity')}
         </Chip>
         <Dialog open={toolsOpen} onClose={() => setToolsOpen(false)} labelledBy={toolsTitleId} size="md" testId="automations-tool-activity-dialog">

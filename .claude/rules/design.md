@@ -40,8 +40,7 @@ is a defect. Source: `docs/DESIGN-SYSTEM.md`, "Scale fixed contract" and
   title, and the page's `PageHeaderBar` reads folder chip (`features/vault-switch`),
   `/`, page name, live fact, actions. A page with views draws them and its
   actions in a toolbar row under it, `--page-toolbar-height` (48px). A map
-  without the bar leads its top chrome with the folder chip. Below `lg` no
-  chrome names the folder; a `BottomTabBar` folder seat is a separate decision.
+  without the bar leads its top chrome with the folder chip.
   Rules: `docs/DESIGN-SYSTEM.md`, "Title bar".
 - Do not scale UI at 1920px and wider; only 2400px and wider may use 1.1×.
 - Body type is self-hosted Pretendard Variable.
@@ -174,10 +173,9 @@ names the ones a change reaches.
   use `--topology-*`; camera and drag timings are canvas values
   (`motion-physics.ts`, `--map-*`). A new clamp, shadow, easing or duration
   needs a token name and a product reason.
-- Coarse-pointer targets come only from `@media (pointer: coarse)` and
-  `--touch-target-min`, never viewport guesses. Scrollable pages below `lg`
-  reserve `--topology-mobile-bottom-tab-reserve`; full-bleed map and docs
-  surfaces do not.
+- Atlas ships no phone app; app surfaces carry no touch-only floor or tab-bar
+  reserve. On the website, coarse-pointer targets come only from
+  `@media (pointer: coarse)` and `--touch-target-min`, never viewport guesses.
 - Never ship stacked floating panels, popup soup, tokenless positioning,
   non-blocking modals, or drag-only discovery. A new transient surface dismisses
   or recedes unrelated ones.

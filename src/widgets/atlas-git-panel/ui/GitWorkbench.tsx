@@ -375,7 +375,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     <div
       data-testid="atlas-git-workbench"
       data-shape="decide"
-      className="git-fade-in flex flex-1 flex-col lg:min-h-0"
+      className="git-fade-in flex flex-1 flex-col min-h-0"
     >
       <SyncTrack
         t={t}
@@ -435,17 +435,16 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       <div
         ref={columnsRef}
         className={cn(
-          "grid flex-1 grid-cols-1 border-t border-[color:var(--color-divider)] max-lg:content-start lg:min-h-0",
-          "lg:grid-cols-[var(--git-timeline-w)_minmax(0,1fr)]",
-          wide && "lg:grid-cols-[var(--git-timeline-w)_minmax(0,1fr)_var(--git-context-w)]",
+          "grid flex-1 grid-cols-1 border-t border-[color:var(--color-divider)] min-h-0",
+          "grid-cols-[var(--git-timeline-w)_minmax(0,1fr)]",
+          wide && "grid-cols-[var(--git-timeline-w)_minmax(0,1fr)_var(--git-context-w)]",
         )}
       >
-        <div ref={timelineRef} className="flex min-w-0 flex-col lg:min-h-0 lg:border-r lg:border-[color:var(--color-divider)]">
+        <div ref={timelineRef} className="flex min-w-0 flex-col min-h-0 border-r border-[color:var(--color-divider)]">
           <StepListScroller
             hasMore={historyHasMore}
             busy={props.historyMoreBusy}
             onMore={props.onMoreHistory}
-            className="max-lg:max-h-[var(--git-evidence-stack-max)]"
           >
             <StepList
               t={t}
@@ -494,7 +493,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
 
         <div
           data-testid="atlas-git-evidence"
-          className="flex min-w-0 flex-col max-lg:max-h-[var(--git-evidence-stack-max)] max-lg:overflow-y-auto lg:min-h-0 lg:overflow-y-auto"
+          className="flex min-w-0 flex-col min-h-0 overflow-y-auto"
         >
           {selection.kind === "pending" ? (
             <PendingDocumentPane
@@ -578,7 +577,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
           <aside
             ref={setContextHost}
             data-testid="atlas-git-context"
-            className="flex min-w-0 flex-col overflow-y-auto border-l border-[color:var(--color-divider)] px-2 pt-1 pb-3 lg:min-h-0"
+            className="flex min-w-0 flex-col overflow-y-auto border-l border-[color:var(--color-divider)] px-2 pt-1 pb-3 min-h-0"
           >
             {selection.kind === "pending" && shownDocument ? (
               <>

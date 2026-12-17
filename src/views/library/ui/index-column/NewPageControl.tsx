@@ -75,7 +75,7 @@ export function NewPageControl({
         tone="muted"
         hoverInk="strong"
         hoverSurface="lift"
-        className="atlas-touch-floor border border-[color:var(--color-border-soft)]"
+        className="border border-[color:var(--color-border-soft)]"
       >
         <Plus size={ICON_SIZE.sm} aria-hidden />
       </IconButton>
@@ -183,13 +183,12 @@ export function NewPageControl({
             </div>
           </section>
           <div className="-mx-4 -mb-4 flex justify-end gap-2 border-t border-[color:var(--color-divider)] px-4 py-3">
-            <Button variant="ghost" className="atlas-touch-floor" onClick={close}>
+            <Button variant="ghost" onClick={close}>
               {t("wiki.newPageCancel")}
             </Button>
             <Button
               data-testid="library-new-page-make"
               type="submit"
-              className="atlas-touch-floor"
               disabled={busy || creating || title.trim() === ""}
             >
               {t(opens ? "wiki.newPageOpen" : "wiki.newPageCreate")}

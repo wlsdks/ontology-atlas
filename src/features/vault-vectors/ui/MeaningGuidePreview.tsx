@@ -84,7 +84,7 @@ export function MeaningGuidePreview({ playing }: { playing: boolean }) {
 
   return (
     <figure className="m-0 flex flex-col gap-2" data-testid="meaning-guide-preview" data-guide-scene={frame.scene}>
-      <div ref={frameRef} inert aria-hidden="true" className="relative h-56 overflow-hidden rounded-panel sm:h-44 border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)]">
+      <div ref={frameRef} inert aria-hidden="true" className="relative overflow-hidden rounded-panel h-44 border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)]">
         <AnimatePresence initial={false}>
           <motion.div
             key={asking ? 'ask' : 'stage'}

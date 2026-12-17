@@ -72,7 +72,7 @@ export function FullDetailReachPanel({
       {topRows.length > 0 ? (
         <div
           data-fulldetail-domain-bars
-          className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] items-center gap-x-3.5 gap-y-1.5 sm:grid-cols-[170px_1fr_44px]"
+          className="mt-3 grid items-center gap-x-3.5 gap-y-1.5 grid-cols-[170px_1fr_44px]"
         >
           {topRows.map((row) => (
             <DomainBarRow

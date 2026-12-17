@@ -50,15 +50,15 @@ export function DocsVaultHeader({
     <div
       data-docs-header-zone="identity"
       className={cn(
-        "flex w-full min-w-0 flex-none flex-wrap items-center gap-2 md:w-auto md:flex-nowrap",
-        hostsTreeTools ? "md:gap-1.5" : "md:gap-3",
+        "flex min-w-0 flex-none items-center gap-2 w-auto flex-nowrap",
+        hostsTreeTools ? "gap-1.5" : "gap-3",
         legacyDocumentMode
-          ? "lg:w-auto"
+          ? "w-auto"
           : docListCollapsed
-          ? "lg:w-auto"
+          ? "w-auto"
           : hostsTreeTools
-          ? "lg:w-[calc(var(--docs-list-width)-1rem)]"
-          : "lg:w-[calc(var(--docs-list-width)-1.5rem)]",
+          ? "w-[calc(var(--docs-list-width)-1rem)]"
+          : "w-[calc(var(--docs-list-width)-1.5rem)]",
       )}
     >
       {legacyDocumentMode ? (
@@ -83,12 +83,12 @@ export function DocsVaultHeader({
       <Chip
         size="lg"
         onClick={() => setSourceTreeOpen(true)}
-        className="min-h-[var(--chrome-tile-size)] flex-none justify-center hover:border-[color:var(--color-indigo-line-a35)] hover:text-[color:var(--color-text-primary)] lg:hidden"
+        className="min-h-[var(--chrome-tile-size)] flex-none justify-center hover:border-[color:var(--color-indigo-line-a35)] hover:text-[color:var(--color-text-primary)] hidden"
         aria-label={t('header.openTreeAriaLabel')}
         title={t('header.openTreeTitle')}
       >
         <Menu size={ICON_SIZE.md} aria-hidden />
-        <span className="hidden sm:inline">{t('header.openTreeTitle')}</span>
+        <span className="inline">{t('header.openTreeTitle')}</span>
       </Chip>
       <DocsHeaderTile
         icon={<PanelLeft size={ICON_SIZE.lg} aria-hidden />}
@@ -96,7 +96,7 @@ export function DocsVaultHeader({
         active={docListCollapsed}
         aria-expanded={!docListCollapsed}
         onClick={toggleDocListCollapsed}
-        className="hidden lg:inline-flex"
+        className="inline-flex"
       />
       <DocsHeaderTile
         icon={<ClipboardCheck size={ICON_SIZE.lg} aria-hidden />}
@@ -105,7 +105,7 @@ export function DocsVaultHeader({
         onClick={openContract}
       />
       {hostsTreeTools ? (
-        <div ref={treeToolsHostRef} data-testid="docs-header-tree-tools" className="ml-auto hidden pr-1 lg:flex" />
+        <div ref={treeToolsHostRef} data-testid="docs-header-tree-tools" className="ml-auto pr-1 flex" />
       ) : null}
     </div>
   );
@@ -113,7 +113,7 @@ export function DocsVaultHeader({
   const tabsZone = (
     <div
       data-docs-header-zone="tabs"
-      className="hidden min-w-0 flex-1 self-stretch lg:flex"
+      className="min-w-0 flex-1 self-stretch flex"
     >
       <DocsVaultTabStrip
         tabs={openDocTabs}
@@ -125,7 +125,7 @@ export function DocsVaultHeader({
     </div>
   );
   const toolsZone = (
-    <div className={cn("flex w-full flex-none flex-wrap items-center justify-end gap-2 md:ml-auto md:w-auto md:flex-nowrap", hostsTreeTools && "lg:pl-2")}>
+    <div className={cn("flex flex-none items-center justify-end gap-2 ml-auto w-auto flex-nowrap", hostsTreeTools && "pl-2")}>
       <DocsHeaderTile
         icon={<Search size={ICON_SIZE.lg} aria-hidden />}
         title={t('header.paletteTooltip')}
@@ -135,7 +135,7 @@ export function DocsVaultHeader({
           setPaletteQuery('');
         }}
       />
-      <div className="lg:hidden">
+      <div className="hidden">
         <AppSettingsMenu mode="local" triggerVariant="chrome-tile" />
       </div>
     </div>
@@ -145,7 +145,7 @@ export function DocsVaultHeader({
   // lifts the header over the reading pane so its dropdowns are not covered. Keep it
   // below `--z-map-scrim` (25) and `--z-dialog` (60).
   return (
-    <header className={cn("relative isolate z-10 flex min-h-14 flex-none flex-wrap items-center gap-x-3 gap-y-2 bg-[color:var(--color-panel)] px-3 py-2 md:h-11 md:min-h-0 md:flex-nowrap md:gap-2 md:px-4 md:py-0", hostsTreeTools && "lg:gap-0")}>
+    <header className={cn("relative isolate z-10 flex flex-none items-center bg-[color:var(--color-panel)] h-11 min-h-0 flex-nowrap gap-2 px-4 py-0", hostsTreeTools && "gap-0")}>
       {showPageHeading ? (
         <h1 className="sr-only">
           {legacyDocumentMode ? t('compatibility.title') : t('header.title')}

@@ -67,8 +67,7 @@ export const StructuralLedger = memo(function StructuralLedger({
         </p>
       ) : null}
       {/* The outline rail needs a pane of 1045px; below that this page carries its own two-item jump, shown on the
-          attribute `DocReadingPane` emits for exactly this question (`data-outline-fit`). The chips carry no
-          `atlas-touch-floor`: `shape: "chip"` emits it from the value layer. */}
+          attribute `DocReadingPane` emits for exactly this question (`data-outline-fit`). */}
       {onJumpToSection ? (
         <nav
           data-testid="library-report-jump"

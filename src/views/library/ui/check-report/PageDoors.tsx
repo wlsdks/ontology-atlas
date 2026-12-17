@@ -30,7 +30,7 @@ export function PageDoors({
               size: "lg",
               tone: "strong",
               className:
-                "atlas-touch-floor px-1.5 underline decoration-[color:var(--color-indigo-line-a40)] underline-offset-2 hover:decoration-[color:var(--color-indigo-accent)]",
+                "px-1.5 underline decoration-[color:var(--color-indigo-line-a40)] underline-offset-2 hover:decoration-[color:var(--color-indigo-accent)]",
             })}
           >
             {pageName(slug)}

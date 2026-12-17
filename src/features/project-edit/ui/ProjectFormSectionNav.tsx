@@ -39,7 +39,7 @@ export function ProjectFormSectionNav() {
   );
   return (
     <div className="rounded-panel border border-[color:var(--color-overlay-2)] bg-[color:var(--color-panel)] p-[var(--card-pad)]">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="flex gap-3 flex-row items-center justify-between">
         <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] text-[color:var(--color-text-quaternary)]">
           {t("sections.navLabel")}
         </p>

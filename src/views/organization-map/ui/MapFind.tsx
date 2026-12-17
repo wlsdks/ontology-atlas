@@ -117,7 +117,7 @@ export function MapFind({
       <div
         data-testid="organization-map-find-box"
         data-picking={pickingFrom !== null || undefined}
-        className="atlas-touch-floor flex h-8 min-w-0 items-center gap-2 rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-2.5 transition-colors focus-within:border-[color:var(--color-indigo-focus-ring)] data-[picking=true]:border-[color:var(--organization-map-selected-ring)]"
+        className="flex h-8 min-w-0 items-center gap-2 rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-2.5 transition-colors focus-within:border-[color:var(--color-indigo-focus-ring)] data-[picking=true]:border-[color:var(--organization-map-selected-ring)]"
       >
         <Search size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]" />
         <Input

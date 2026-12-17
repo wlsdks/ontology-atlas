@@ -461,14 +461,14 @@ export function SavedConstellationsControl({
             createBlockedReason ? (
               <Tooltip content={createBlockedReason}>
                 <span className="inline-flex rounded-panel" tabIndex={0} role="note" aria-label={createBlockedReason} data-testid="saved-constellations-create-blocked">
-                  <Button size="sm" className="atlas-touch-floor atlas-touch-floor-wide" disabled aria-hidden="true" tabIndex={-1}>
+                  <Button size="sm" disabled aria-hidden="true" tabIndex={-1}>
                     <BookmarkPlus size={ICON_SIZE.sm} aria-hidden="true" />
                     {t('create')}
                   </Button>
                 </span>
               </Tooltip>
             ) : (
-              <Button size="sm" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => openEditor(null)} data-testid="saved-constellations-create">
+              <Button size="sm" onClick={() => openEditor(null)} data-testid="saved-constellations-create">
                 <BookmarkPlus size={ICON_SIZE.sm} aria-hidden="true" />
                 {t('create')}
               </Button>
@@ -492,7 +492,7 @@ export function SavedConstellationsControl({
               <CircleAlert size={ICON_SIZE.md} aria-hidden="true" className="mt-0.5 shrink-0 text-[color:var(--color-danger-text-strong)]" />
               <div className="min-w-0 flex-1 space-y-3">
                 <p className="text-body text-[color:var(--color-text-primary)]">{t('loadError')}</p>
-                <Button variant="outline" size="sm" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => void store.reload()}>{t('reload')}</Button>
+                <Button variant="outline" size="sm" onClick={() => void store.reload()}>{t('reload')}</Button>
               </div>
             </div>
           ) : store.constellations.length === 0 ? (
@@ -523,11 +523,11 @@ export function SavedConstellationsControl({
                 </RowButton>
                 <div className="flex shrink-0 flex-col gap-1">
                   <Tooltip content={t('prepare')}>
-                    <IconButton label={t('prepare')} size="sm" tone="accent" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => prepare(saved)}>
+                    <IconButton label={t('prepare')} size="sm" tone="accent" onClick={() => prepare(saved)}>
                       <MessageCircle size={ICON_SIZE.sm} aria-hidden="true" />
                     </IconButton>
                   </Tooltip>
-                  <Tooltip content={t('edit')}><IconButton label={t('edit')} size="sm" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => openEditor(saved)}><Pencil size={ICON_SIZE.sm} aria-hidden="true" /></IconButton></Tooltip>
+                  <Tooltip content={t('edit')}><IconButton label={t('edit')} size="sm" onClick={() => openEditor(saved)}><Pencil size={ICON_SIZE.sm} aria-hidden="true" /></IconButton></Tooltip>
                 </div>
               </div>
             );
@@ -672,16 +672,16 @@ export function SavedConstellationsControl({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               {editingId ? (
-                <Button variant="ghost" size="sm" className="atlas-touch-floor atlas-touch-floor-wide text-[color:var(--color-status-danger)]" onClick={() => void remove()} disabled={saving || Boolean(conflictReview)}>
+                <Button variant="ghost" size="sm" className="text-[color:var(--color-status-danger)]" onClick={() => void remove()} disabled={saving || Boolean(conflictReview)}>
                   <Trash2 size={ICON_SIZE.sm} aria-hidden="true" />{deleteArmed ? t('confirmDelete') : t('delete')}
                 </Button>
               ) : null}
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="ghost" className="atlas-touch-floor atlas-touch-floor-wide" onClick={closeEditor} disabled={saving}>{t('cancel')}</Button>
+              <Button variant="ghost" onClick={closeEditor} disabled={saving}>{t('cancel')}</Button>
               {conflictReview ? (
                 conflictReview.stage === 'ready' ? (
-                  <Button className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => void save(conflictReview.saveAsNew)} disabled={saving}>
+                  <Button onClick={() => void save(conflictReview.saveAsNew)} disabled={saving}>
                     {saving
                       ? t('saving')
                       : conflictReview.saveAsNew
@@ -689,12 +689,12 @@ export function SavedConstellationsControl({
                         : t('applyDraft')}
                   </Button>
                 ) : (
-                  <Button className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => void reviewConflict()} disabled={conflictReview.stage === 'loading'}>
+                  <Button onClick={() => void reviewConflict()} disabled={conflictReview.stage === 'loading'}>
                     {conflictReview.stage === 'loading' ? t('reviewingChanges') : t('reviewChanges')}
                   </Button>
                 )
               ) : (
-                <Button className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => void save()} disabled={saving || !name.trim() || memberDrafts.size === 0}>{saving ? t('saving') : t('save')}</Button>
+                <Button onClick={() => void save()} disabled={saving || !name.trim() || memberDrafts.size === 0}>{saving ? t('saving') : t('save')}</Button>
               )}
             </div>
           </div>

@@ -59,7 +59,7 @@ export function MissingFolderGroup({
               shape: 'link',
               tone: 'default',
               hoverInk: 'strong',
-              className: 'atlas-touch-floor gap-1.5 text-label tabular-nums',
+              className: 'gap-1.5 text-label tabular-nums',
             })}
           >
             <FolderX size={ICON_SIZE.sm} aria-hidden className="text-[color:var(--color-text-quaternary)]" />
@@ -85,7 +85,7 @@ export function MissingFolderGroup({
               stacked: true,
               hoverSurface: 'lift',
               className: cn(
-                'atlas-touch-floor grid w-full items-center border-0 text-left',
+                'grid w-full items-center border-0 text-left',
                 // `pr-8` ends the trailing word where the rows' "Open" ends.
                 wide
                   ? 'grid-cols-[32px_minmax(0,1fr)_auto] gap-3 py-3 pl-4 pr-8'
@@ -211,13 +211,13 @@ export function MissingFolderReviewDialog({
             aria-label={t('missing.locateLabel')}
             onClick={locate}
             disabled={busy}
-            className="atlas-touch-floor mr-auto gap-2"
+            className="mr-auto gap-2"
           >
             <FolderSearch size={ICON_SIZE.sm} aria-hidden />
             {t('missing.locate')}
           </Button>
         ) : null}
-        <Button variant="ghost" className="atlas-touch-floor" onClick={onClose}>
+        <Button variant="ghost" onClick={onClose}>
           {t('missing.close')}
         </Button>
         {count > 1 ? (
@@ -226,7 +226,6 @@ export function MissingFolderReviewDialog({
             data-testid="recent-vault-forget-missing"
             onClick={forgetAll}
             disabled={busy}
-            className="atlas-touch-floor max-sm:order-first max-sm:w-full"
           >
             {t('missing.forgetAll', { count })}
           </Button>
@@ -320,7 +319,7 @@ function MissingFolderRow({
         onClick={() => onForget(row.record)}
         disabled={busy}
         aria-label={[t('forgetFolder', { name: row.name }), row.path].filter(Boolean).join(' · ')}
-        className="atlas-touch-floor text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)]"
+        className="text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)]"
       >
         {t('forget')}
       </Button>

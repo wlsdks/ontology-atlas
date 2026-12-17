@@ -22,12 +22,12 @@ export function ProjectDrawerHeader({
   const { categoryLabel } = useTaxonomy();
 
   return (
-    <header className="sticky top-0 border-b border-[color:var(--color-overlay-2)] bg-[color:var(--color-panel)] px-4 py-3 md:px-6 md:py-4">
+    <header className="sticky top-0 border-b border-[color:var(--color-overlay-2)] bg-[color:var(--color-panel)] px-6 py-4">
       {/* The swipe area includes the handle's padding; on md+ no swipe is attached. */}
       <div
         onPointerDown={(event) => dragControls.start(event)}
         aria-hidden="true"
-        className="-mx-4 -mt-3 mb-2 flex cursor-grab touch-none justify-center py-3 active:cursor-grabbing md:hidden"
+        className="-mx-4 -mt-3 mb-2 cursor-grab touch-none justify-center py-3 active:cursor-grabbing hidden"
       >
         <span className="h-1 w-12 rounded-full bg-[color:var(--color-border-strong)]" />
       </div>

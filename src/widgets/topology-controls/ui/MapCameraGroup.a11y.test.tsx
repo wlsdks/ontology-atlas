@@ -36,17 +36,4 @@ describe('MapCameraGroup', () => {
     expect(screen.getByRole('group', { name: '화면 맞춤' })).toHaveAttribute('data-chrome-group', 'camera-help');
     expect(screen.getByTestId('topology-fit-control').className).toMatch(/focus-visible:ring-2/);
   });
-
-  it('keeps the shortcuts segment off phones unless the map has room for it there', () => {
-    const { rerender } = render(<MapCameraGroup onFitView={() => {}} onOpenShortcuts={() => {}} />);
-    expect(screen.getByTestId('topology-shortcuts-help-button')).toHaveClass('max-md:hidden');
-    rerender(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <TooltipProvider>
-          <MapCameraGroup onFitView={() => {}} onOpenShortcuts={() => {}} shortcutsOnPhone />
-        </TooltipProvider>
-      </IntlProvider>,
-    );
-    expect(screen.getByTestId('topology-shortcuts-help-button')).not.toHaveClass('max-md:hidden');
-  });
 });

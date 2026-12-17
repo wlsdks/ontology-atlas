@@ -68,7 +68,7 @@ export function ReleasesView(props: ReleasesViewProps) {
     </div>;
     return <section role="status" data-testid="releases-status" className="space-y-3 py-6">
       <h2 className="text-title font-[var(--font-weight-strong)]">{briefing(status)}</h2>
-      <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={reading.refresh}>{briefing('retry')}</Button>
+      <Button variant="outline" onClick={reading.refresh}>{briefing('retry')}</Button>
     </section>;
   }
   if (!list.tags.length) return <NoTagsStage onRefresh={reading.refresh} />;
@@ -117,7 +117,7 @@ function ReleasesLayout({ reading, ...pane }: ReleasesViewProps) {
         <div className={WIDE_ONLY}>
           {filtered.length === 0 && query ? <p role="status" className="py-3 text-body text-[color:var(--color-text-secondary)]">{t('find.none', { query })}</p>
             : <ReleaseList rows={visible} unreleased={showUnreleased ? reading.unreleased : null} selected={selected === null && !showUnreleased ? undefined : selected} since={sinceOnList} branch={branch} largest={largest} formatDate={formatDate} onSelect={reading.choose} />}
-          {filtered.length > shown && <Button className="atlas-touch-floor atlas-touch-floor-wide mt-2" variant="ghost" size="sm" onClick={() => setShown(shown + PAGE_SIZE)}>{t('more', { count: Math.min(PAGE_SIZE, filtered.length - shown) })}</Button>}
+          {filtered.length > shown && <Button className="mt-2" variant="ghost" size="sm" onClick={() => setShown(shown + PAGE_SIZE)}>{t('more', { count: Math.min(PAGE_SIZE, filtered.length - shown) })}</Button>}
         </div>
         {reading.counting && <p role="status" className="text-label text-[color:var(--color-text-tertiary)]">{t('counting')}</p>}
         {notes.map(note => <p key={String(note)} className="text-label text-[color:var(--color-status-warning)]">{note}</p>)}
@@ -174,7 +174,7 @@ function ReleasePane({ reading, branch, formatDate, digest, groups, showConcepts
     {reading.spanLoading && <div className="relative min-h-60"><WaitStage mark="reading" delayed data-testid="release-waiting" title={briefing('loading')} /></div>}
     {status && <section role="status" className="space-y-3 py-6">
       <h3 className="text-title font-[var(--font-weight-strong)]">{briefing(status)}</h3>
-      <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={reading.refresh}>{status === 'stale' ? briefing('refresh') : briefing('retry')}</Button>
+      <Button variant="outline" onClick={reading.refresh}>{status === 'stale' ? briefing('refresh') : briefing('retry')}</Button>
     </section>}
     {!reading.spanLoading && readable && data.commits.length === 0 && <p role="status" data-testid="release-nothing" className="py-6 text-body-lg text-[color:var(--color-text-secondary)]">
       {selected === null && reading.unreleased.after ? t('nothingUnreleased', { branch, release: reading.unreleased.after.names[0] }) : briefing('empty')}

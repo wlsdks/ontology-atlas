@@ -366,17 +366,15 @@
   min-width: 0;
 }
 
-@media (min-width: 1024px) {
-  .work {
-    min-height: 240px;
-  }
+.work {
+  min-height: 240px;
+}
 
-  .list,
-  .detail {
-    min-height: 0;
-    overflow-y: auto;
-    padding-bottom: 24px;
-  }
+.list,
+.detail {
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 24px;
 }
 
 @container unknowns-page (min-width: 1500px) {

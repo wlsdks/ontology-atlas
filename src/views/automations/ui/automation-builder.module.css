@@ -1,12 +1,8 @@
-/* The chain: three slots joined by connectors, read left to right. Below `sm` the slots stack in
-   reading order and the connectors are not drawn. */
+/* The chain: three slots joined by connectors, read left to right. */
 .chain {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: .5rem;
-}
-@media (min-width: 640px) {
-  .chain { grid-template-columns: minmax(0, 1fr) 2.75rem minmax(0, 1fr) 2.75rem minmax(0, 1fr); gap: 0; }
+  grid-template-columns: minmax(0, 1fr) 2.75rem minmax(0, 1fr) 2.75rem minmax(0, 1fr);
+  gap: 0;
 }
 
 .slot { display: flex; min-width: 0; flex-direction: column; gap: .5rem; }
@@ -71,14 +67,12 @@
 .portOut { right: -.25rem; }
 .port[data-joined="true"] { border-color: var(--color-text-tertiary); background: var(--color-text-tertiary); }
 .port[data-joined="broken"] { border-color: var(--color-amber-source-a90); background: var(--color-canvas); }
-@media (max-width: 639.98px) { .port { display: none; } }
 
 .placed { animation: blockSet var(--motion-settle) var(--motion-ease-place) both; }
 @keyframes blockSet { from { opacity: .4; transform: translateY(-3px) scale(.97); } }
 
 /* The connector sits in its own grid column, level with the blocks' middle. */
-.connector { position: relative; display: none; align-self: stretch; }
-@media (min-width: 640px) { .connector { display: block; margin-top: calc(var(--leading-caption) + .5rem); } }
+.connector { position: relative; display: block; align-self: stretch; margin-top: calc(var(--leading-caption) + .5rem); }
 .wire { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .wireDraw { transform-origin: left center; animation: wireDraw var(--motion-base) var(--motion-ease) both; }
 @keyframes wireDraw { from { transform: scaleX(0); } }

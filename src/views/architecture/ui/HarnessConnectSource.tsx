@@ -13,7 +13,6 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { folderNameOf } from '../lib/source-grant';
 import { HarnessConnectNote, HarnessUnreadStage } from './HarnessUnreadStage';
 
-const TOUCH = 'atlas-touch-floor atlas-touch-floor-wide';
 const NO_DOCS: readonly VaultDoc[] = [];
 
 export function HarnessConnectSource({ vaultHandle, projectSlug, docs, onConnected, runtime }: {
@@ -43,7 +42,7 @@ export function HarnessConnectSource({ vaultHandle, projectSlug, docs, onConnect
     return <HarnessUnreadStage
       body={t('noSourceBody')}
       note={(source.view?.bindingCardinality ?? 0) > 1 ? t('noSourceNote') : <HarnessConnectNote />}
-      action={<Link to="/$locale/projects/" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), TOUCH)}>{t('connectSourceAction')}</Link>}
+      action={<Link to="/$locale/projects/" className={buttonVariants({ variant: 'primary', size: 'lg' })}>{t('connectSourceAction')}</Link>}
     />;
   }
 
@@ -55,12 +54,12 @@ export function HarnessConnectSource({ vaultHandle, projectSlug, docs, onConnect
       ? <span role="alert" data-testid="harness-connect-error" data-failure-code={source.error} className="text-[color:var(--color-danger-text)]">{t('connectFailed')}</span>
       : <HarnessConnectNote />}
     action={proposed
-      ? <Button variant="primary" size="lg" className={TOUCH} disabled={source.busy} data-testid="harness-connect-found"
+      ? <Button variant="primary" size="lg" disabled={source.busy} data-testid="harness-connect-found"
           onClick={() => { void source.runNextAction({ rootPath: proposed.rootPath }); }}>
           <FolderCode size={ICON_SIZE.lg} aria-hidden />
           {t('connectFoundAction', { name: folderNameOf(proposed.rootPath) })}
         </Button>
-      : <Button variant="primary" size="lg" className={cn(TOUCH, !source.proposalSettled && 'invisible')} disabled={source.busy || !source.proposalSettled} data-testid="harness-connect-pick" onClick={pick}>
+      : <Button variant="primary" size="lg" className={cn(!source.proposalSettled && 'invisible')} disabled={source.busy || !source.proposalSettled} data-testid="harness-connect-pick" onClick={pick}>
           <FolderCode size={ICON_SIZE.lg} aria-hidden />
           {t('connectPickAction')}
         </Button>}

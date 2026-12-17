@@ -103,7 +103,7 @@ export function FindDocumentsDialog({
         <CloseButton
           label={t("close")}
           data-testid="find-documents-close"
-          className="atlas-touch-floor atlas-touch-floor-wide -mr-2 -mt-1 shrink-0"
+          className="-mr-2 -mt-1 shrink-0"
           onClick={onClose}
         />
       </div>
@@ -156,7 +156,7 @@ export function FindDocumentsDialog({
                     tone="strong"
                     hoverSurface="lift"
                     hoverBorder="strong"
-                    className="atlas-touch-floor gap-1.5 self-start"
+                    className="gap-1.5 self-start"
                     disabled={busy}
                     onClick={() => {
                       onClose();
@@ -178,7 +178,6 @@ export function FindDocumentsDialog({
             title={t('noMatches')}
             action={<Chip
               data-testid="find-documents-clear-search"
-              className="atlas-touch-floor"
               onClick={() => { setQuery(''); queryRef.current?.focus(); }}
             >{t('clearSearch')}</Chip>}
           />
@@ -236,7 +235,7 @@ export function FindDocumentsDialog({
           className="mt-2 flex items-center gap-2 text-label text-[color:var(--color-text-tertiary)]"
         >
           <span className="min-w-0 flex-1">{t("declined", { count: declinedCount })}</span>
-          <Button variant="ghost" size="sm" className="atlas-touch-floor" onClick={onForgetDeclined}>
+          <Button variant="ghost" size="sm" onClick={onForgetDeclined}>
             {t("forgetDeclined")}
           </Button>
         </p>
@@ -244,13 +243,12 @@ export function FindDocumentsDialog({
 
       {nothingToPick ? null : (
         <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" className="atlas-touch-floor" onClick={onClose} disabled={busy}>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
             {t("cancel")}
           </Button>
           <Button
             data-testid="find-documents-add"
             variant="primary"
-            className="atlas-touch-floor"
             disabled={busy || selected.length === 0}
             onClick={() => onAdd(selected, declined)}
           >

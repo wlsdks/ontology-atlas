@@ -16,7 +16,7 @@ const ROOTS = [join(ROOT, 'src'), join(ROOT, 'app')];
 const AA_MIN_PX = 24;
 const TAILWIND_STEP_PX = 4;
 
-/** Markers indicating a label carries the floor. `.atlas-touch-floor` is coarse-only, so it cannot satisfy AA alone. */
+/** Marker indicating a label carries the floor. */
 const AA_FLOOR_CLASS = /\bmin-h-(\d+(?:\.\d+)?)\b/;
 
 function walk(dir: string): string[] {
@@ -65,7 +65,6 @@ type Site = {
   className: string;
   ownPx: number | null;
   labelFloorPx: number | null;
-  hasCoarseFloor: boolean;
 };
 
 /**
@@ -107,7 +106,6 @@ function collectFromSource(label: string, raw: string): Site[] {
       className,
       ownPx: declaredPx(className),
       labelFloorPx: null,
-      hasCoarseFloor: false,
     });
   }
   return sites;
@@ -129,11 +127,10 @@ function collect(files: string[]): Site[] {
       const labelClose = before.lastIndexOf('</label>');
       const wrapped = labelOpen !== -1 && labelOpen > labelClose;
       let labelFloorPx: number | null = null;
-      let hasCoarseFloor = false;
       if (wrapped) {
         const labelTag = source.slice(labelOpen, source.indexOf('>', labelOpen) + 1);
         /*
-         * The floor arrives two ways — as a literal (`min-h-6 atlas-touch-floor`) or from
+         * The floor arrives two ways — as a literal (`min-h-6`) or from
          * the **value layer** (`fieldLabel({ row: true })`). Not knowing the latter makes
          * this gate **punish progress** the moment the spec moves into the value layer —
          * the failure hit twice today.
@@ -141,7 +138,6 @@ function collect(files: string[]): Site[] {
         const viaValueLayer = /fieldLabel\s*\(\s*\{[^}]*\brow:\s*true/.test(labelTag);
         const floor = labelTag.match(AA_FLOOR_CLASS);
         labelFloorPx = viaValueLayer ? AA_MIN_PX : floor ? Number(floor[1]) * TAILWIND_STEP_PX : null;
-        hasCoarseFloor = viaValueLayer || labelTag.includes('atlas-touch-floor');
       }
       sites.push({
         file: file.slice(ROOT.length + 1),
@@ -149,7 +145,6 @@ function collect(files: string[]): Site[] {
         className,
         ownPx: declaredPx(className),
         labelFloorPx,
-        hasCoarseFloor,
       });
     }
   }
@@ -212,16 +207,6 @@ describe('target size of native checkboxes and radios (WCAG 2.5.8 AA)', () => {
       ).not.toBeNull();
     },
   );
-
-  it('there is a floor for fingers too — spots targeted through a label also get coarse 44', () => {
-    const labelTargeted = sites.filter((s) => !(s.ownPx !== null && s.ownPx >= AA_MIN_PX));
-    expect(labelTargeted.length, 'if no spot is targeted through a label this assertion idles').toBeGreaterThan(0);
-    const missing = labelTargeted.filter((s) => !s.hasCoarseFloor);
-    expect(
-      missing.map((s) => s.file),
-      'AA 24 is a mouse standard. For fingers (coarse), `atlas-touch-floor` emits 44.',
-    ).toEqual([]);
-  });
 
   /**
    * Locks visual size against scattering. Before the fix the five places were 16 ·

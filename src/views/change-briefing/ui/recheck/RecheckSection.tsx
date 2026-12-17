@@ -48,12 +48,12 @@ export function RecheckSection({ reading, board, onSeeMerged }: { reading: Reche
     {allSettled ? <Button variant="outline" size="md" data-testid="recheck-see-merged" onClick={onSeeMerged}>{t('seeMerged')}</Button> : null}
     {nothingIsDue ? <p data-testid="recheck-empty" className="text-body text-[color:var(--color-text-secondary)]">{t('empty')}</p> : null}
     {unmeasured ? <p data-testid="recheck-unmeasured" className="text-body text-[color:var(--color-text-secondary)]">{t('unmeasured')}</p> : null}
-    {remaining > 0 ? <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-cols-[minmax(0,1fr)_22.5rem]">
+    {remaining > 0 ? <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-cols-[minmax(0,1fr)_22.5rem]">
       <div className="min-w-0 space-y-6">
         <TriageTierSection tier={triage.first} board={board} selectedKey={selection.key} onSelect={(row) => setChosen(rowKey(row))} />
         <TriageTierSection tier={triage.tidy} board={board} selectedKey={selection.key} onSelect={(row) => setChosen(rowKey(row))} />
       </div>
-      <aside aria-label={selection.row?.name} className="rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] lg:sticky lg:top-[calc(var(--app-title-bar-height)+var(--page-toolbar-height)+1rem)]">
+      <aside aria-label={selection.row?.name} className="rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] sticky top-[calc(var(--app-title-bar-height)+var(--page-toolbar-height)+1rem)]">
         <RecheckDetailPane row={selection.row} group={selection.group} place={selection.place} board={board} />
       </aside>
     </div> : <>

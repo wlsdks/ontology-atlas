@@ -90,14 +90,14 @@ describe("withoutInlineMarks", () => {
 });
 
 describe("reasonLineClass", () => {
-  it('uses a fixed-width cell with one start line from md upward', () => {
+  it('uses a fixed-width cell with one start line', () => {
     for (const reason of [
       { kind: "id" as const, text: "shipping-fee", query: "fee" },
       { kind: "summary" as const, text: "Decides who pays." },
     ]) {
       const className = reasonLineClass(reason);
-      expect(className).toContain("md:w-[14rem]");
-      expect(className).toContain("md:shrink-0");
+      expect(className).toContain("w-[14rem]");
+      expect(className).toContain("shrink-0");
       expect(className).not.toContain("max-w-");
     }
   });

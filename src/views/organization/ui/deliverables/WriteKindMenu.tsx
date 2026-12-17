@@ -64,7 +64,7 @@ export function WriteKindMenu({ blockedReason, onWrite }: {
         disabled={blockedReason !== null}
         title={blockedReason ?? undefined}
         onClick={() => setOpen((current) => !current)}
-        className="atlas-touch-floor gap-2"
+        className="gap-2"
       >
         <PenLine size={ICON_SIZE.sm} aria-hidden />
         {t('deliverables.write')}

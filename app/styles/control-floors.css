@@ -1,14 +1,8 @@
 /*
- * Unlayered on purpose: Tailwind utilities live in `@layer utilities` and layer order beats
- * specificity, so a rule inside `@layer base` is built but overridden. `min-height` makes controls
- * actually grow and push neighbours apart, unlike widened hit areas.
- */
-/*
- * The expanded rail tile's shared width — **unlayered on purpose**, exactly like
- * `.atlas-touch-floor` below and for the same reason. `ChromeTile`'s labelled shape
- * carries `min-w-[var(--chrome-tile-size)]`, a Tailwind utility, and layer order
- * beats specificity: written inside `@layer base` this rule would be built, shipped,
- * and silently overridden. Rationale for the value: `--chrome-tile-expanded-min`.
+ * The expanded rail tile's shared width, unlayered on purpose: `ChromeTile`'s labelled shape carries
+ * `min-w-[var(--chrome-tile-size)]`, a Tailwind utility in `@layer utilities`, and layer order beats
+ * specificity, so inside `@layer base` this rule would be built and silently overridden. Rationale
+ * for the value: `--chrome-tile-expanded-min`.
  */
 .chrome-tile-labelled {
   transition-delay: var(--motion-base);
@@ -18,22 +12,3 @@
   min-width: var(--chrome-tile-expanded-min);
   transition-delay: 0ms;
 }
-
-/*
- * `any-pointer`, not `pointer`: a hybrid machine (touchscreen laptop, iPad with trackpad) reports a
- * fine primary pointer yet has fingers. Browsers cannot emulate a fine primary beside a coarse
- * pointer, so no rendered measurement proves this line. Values still come from `--touch-target-min`.
- */
-@media (any-pointer: coarse) {
-  .atlas-touch-floor {
-    min-height: var(--touch-target-min);
-  }
-  /*
-   * Width pair for short-label, narrow controls such as segments: `min-width` pushes neighbours apart,
-   * so there is no overlap even in dense `gap-px` rows.
-   */
-  .atlas-touch-floor-wide {
-    min-width: var(--touch-target-min);
-  }
-}
-

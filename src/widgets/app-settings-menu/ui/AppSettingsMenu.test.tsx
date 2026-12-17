@@ -642,13 +642,13 @@ describe('AppSettingsMenu appearance pickers', () => {
     const sizeClasses = () =>
       panel.className
         .split(/\s+/)
-        .filter((c) => /^(?:sm:)?(?:max-)?[hw]-\[/.test(c))
+        .filter((c) => /^(?:max-)?[hw]-\[/.test(c))
         .sort()
         .join(' ');
     const baseline = sizeClasses();
     // It grows with the window to a ceiling: its size follows the window, never the content.
-    expect(baseline, 'the dialog needs a height set by the window').toContain('sm:h-[min(var(--dialog-h-xl),calc(100dvh-5rem))]');
-    expect(baseline, 'the dialog needs a width set by the window').toContain('sm:w-[min(var(--dialog-w-xl),calc(100vw-6rem))]');
+    expect(baseline, 'the dialog needs a height set by the window').toContain('h-[min(var(--dialog-h-xl),calc(100dvh-5rem))]');
+    expect(baseline, 'the dialog needs a width set by the window').toContain('w-[min(var(--dialog-w-xl),calc(100vw-6rem))]');
     for (const item of ['map', 'workshop', 'library', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
       fireEvent.click(screen.getByTestId(`app-settings-nav-${item}`));
       expect(sizeClasses(), `the dialog size changes in the ${item} section`).toBe(baseline);

@@ -156,7 +156,7 @@ export function FullDetailGroupsPanel({
   }
   return (
     <div className={className}>
-      <div className="grid items-start gap-x-10 gap-y-6 md:grid-cols-2">
+      <div className="grid items-start gap-x-10 gap-y-6 grid-cols-2">
         {columns.map((column) => (
           <div key={column[0].dataGroup} className="flex min-w-0 flex-col gap-6">
             {column.map((spec) => (

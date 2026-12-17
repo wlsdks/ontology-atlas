@@ -79,7 +79,7 @@ export function LibraryEmptyFolderStage({
   );
 
   return (
-    <div className={cn(stageStyles.pane, "relative flex min-h-0 min-w-0 flex-1 overflow-auto px-5 py-6 max-lg:pb-[var(--topology-mobile-bottom-tab-reserve)]")}>
+    <div className={cn(stageStyles.pane, "relative flex min-h-0 min-w-0 flex-1 overflow-auto px-5 py-6")}>
       <LibraryStartStage
         folderName={handle.name}
         fileManager={fileManager}

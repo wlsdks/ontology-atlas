@@ -59,21 +59,14 @@ test('a refused starter write stays recoverable after leaving the map and retryi
   await expect(page.locator('[data-sonner-toast][data-type="error"]')).toHaveCount(0);
 });
 
-test.describe('empty map controls', () => {
-  test.use({ isMobile: true, hasTouch: true });
-
-  test('waits for concepts before offering map exploration controls', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openEmptyFolder(page, 'ko');
-    await expect(page.getByTestId('vault-start-steps')).toHaveAttribute('data-step', 'analyze');
-    await expect(page.getByTestId('topology-index-tab')).toHaveCount(0);
-    await expect(page.getByTestId('topology-index-panel')).toHaveCount(0);
-    await expect(page.getByRole('status').filter({ hasText: '두 손가락으로' })).toHaveCount(0);
-    await page.getByTestId('start-step-skip').click();
-    await page.getByTestId('start-step-skip').click();
-    await page.getByTestId('start-step-cta-starter').click();
-    await expect(page.locator('canvas[data-surface-role="map-canvas"]')).toBeVisible();
-    await expect(page.getByTestId('topology-index-panel')).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: '두 손가락으로' })).toBeVisible();
-  });
+test('waits for concepts before offering map exploration controls', async ({ page }) => {
+  await openEmptyFolder(page, 'ko');
+  await expect(page.getByTestId('vault-start-steps')).toHaveAttribute('data-step', 'analyze');
+  await expect(page.getByTestId('topology-index-tab')).toHaveCount(0);
+  await expect(page.getByTestId('topology-index-panel')).toHaveCount(0);
+  await page.getByTestId('start-step-skip').click();
+  await page.getByTestId('start-step-skip').click();
+  await page.getByTestId('start-step-cta-starter').click();
+  await expect(page.locator('canvas[data-surface-role="map-canvas"]')).toBeVisible();
+  await expect(page.getByTestId('topology-index-panel')).toBeVisible();
 });

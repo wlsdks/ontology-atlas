@@ -155,7 +155,7 @@ function UpdateCard({
       inert={!open}
       className={cn(
         'app-update-card pointer-events-auto fixed z-50 w-[min(25rem,calc(100vw-2rem))] overflow-clip',
-        needsRoomForInstructions(layers.current) ? 'h-60' : 'h-36 max-sm:h-30',
+        needsRoomForInstructions(layers.current) ? 'h-60' : 'h-36',
         'right-[var(--app-toast-right-offset,16px)] bottom-[var(--app-toast-bottom-offset,calc(var(--app-toast-bottom-reserve,0px)_+_16px))]',
         'rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] shadow-[var(--shadow-elevation-2)]',
       )}
@@ -177,7 +177,7 @@ function UpdateCard({
 
 function MoruLight() {
   return (
-    <span aria-hidden className="pointer-events-none absolute bottom-3 left-3 size-32 max-sm:size-16">
+    <span aria-hidden className="pointer-events-none absolute bottom-3 left-3 size-32">
       <span className="absolute top-[72%] left-1/2 h-[130%] w-[150%] -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,var(--color-indigo-accent-a32),var(--color-indigo-accent-a12)_45%,transparent)]" />
       <span className="absolute top-[81%] left-1/2 h-[9%] w-[58%] -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,var(--color-shadow-a42),transparent)]" />
     </span>
@@ -280,7 +280,7 @@ function PhaseLayer({
     >
       <MoruStage phase={phase.kind} landed={landed} />
 
-      <div className="ml-[8.25rem] grid min-w-0 flex-1 gap-1 max-sm:ml-[4.5rem]">
+      <div className="ml-[8.25rem] grid min-w-0 flex-1 gap-1">
         <p
           data-testid={leaving ? undefined : 'app-update-title'}
           className={cn(
@@ -423,9 +423,9 @@ function MoruStage({ phase, landed }: { phase: DrawnPhase['kind']; landed: boole
       ref={stageRef}
       aria-hidden
       data-testid="app-update-moru"
-      className="pointer-events-none absolute bottom-3 left-3 flex size-32 items-end max-sm:size-16"
+      className="pointer-events-none absolute bottom-3 left-3 flex size-32 items-end"
     >
-      <span className="flex max-sm:[zoom:0.5]">
+      <span className="flex">
         <BrandWaitingMark key={landed ? 'live' : 'held'} active held={!landed} scale={2} motion={clip} initialVisibility="visible" />
       </span>
     </span>

@@ -62,7 +62,7 @@ export function MeetingSeatList({ seats, room, labelledBy, scrollerClassName, on
 
   return (
     <div className="flex min-h-0 min-w-0 flex-col gap-2">
-      <div className="atlas-touch-floor mx-2 flex h-8 min-w-0 flex-none items-center gap-1.5 rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-2.5 transition-colors focus-within:border-[color:var(--color-indigo-focus-ring)]">
+      <div className="mx-2 flex h-8 min-w-0 flex-none items-center gap-1.5 rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-2.5 transition-colors focus-within:border-[color:var(--color-indigo-focus-ring)]">
         <ListFilter size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]" />
         <Input
           data-testid="organization-seat-find"

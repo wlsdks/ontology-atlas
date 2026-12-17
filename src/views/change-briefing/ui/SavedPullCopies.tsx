@@ -14,7 +14,7 @@ export function SavedPullCopies({ onCleared }: { onCleared: () => void }) {
   }
   return <div className="max-w-prose space-y-3 text-body text-[color:var(--color-text-secondary)]">
       <p>{t('prSavedPolicy')}</p><p>{t('prSavedClearScope')}</p>
-      <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" disabled={status === 'clearing'} onClick={() => { void clear(); }}>{t(status === 'clearing' ? 'prClearingSaved' : 'prClearSaved')}</Button>
+      <Button variant="outline" size="sm" disabled={status === 'clearing'} onClick={() => { void clear(); }}>{t(status === 'clearing' ? 'prClearingSaved' : 'prClearSaved')}</Button>
       {status !== 'idle' && status !== 'clearing' && <p role="status" className={status === 'failed' ? 'text-[color:var(--color-status-warning)]' : undefined}>{t(status === 'cleared' ? 'prSavedCleared' : 'prClearFailed')}</p>}
   </div>;
 }

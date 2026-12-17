@@ -185,7 +185,6 @@ describe("SearchHint", () => {
     render(<SearchHint className="xl:ml-auto" onOpenSearch={vi.fn()} onRelayout={vi.fn()} />);
     const lane = screen.getByTestId("topology-search-action-lane");
     expect(lane).toHaveClass("xl:ml-auto");
-    expect(lane).toHaveClass("min-w-0");
     expect(lane.className).not.toMatch(/\b(absolute|left-1\/2|-translate-x-1\/2|topology-ui-scale)\b/);
   });
 

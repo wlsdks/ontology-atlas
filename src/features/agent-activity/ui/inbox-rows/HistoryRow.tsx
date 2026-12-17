@@ -66,7 +66,7 @@ export function HistoryRow({
     <li
       data-testid="agent-inbox-history-row"
       data-kind={row.kind}
-      className="atlas-touch-floor flex gap-2 px-1 py-1.5"
+      className="flex gap-2 px-1 py-1.5"
     >
       <RowMark />
       <span className="grid min-w-0 flex-1 gap-0.5">

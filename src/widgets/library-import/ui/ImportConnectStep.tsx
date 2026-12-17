@@ -83,7 +83,7 @@ export function ImportConnectStep({
               target="_blank"
               rel="noopener noreferrer"
               data-testid={`${testIdPrefix}-revoke`}
-              className={controlClass({ shape: 'link', tone: 'accent', className: 'atlas-touch-floor atlas-touch-floor-wide text-label' })}
+              className={controlClass({ shape: 'link', tone: 'accent', className: 'text-label' })}
             >
               <span aria-hidden data-external-link-marker>
                 ↗
@@ -117,7 +117,7 @@ export function ImportConnectStep({
               className={controlClass({
                 shape: 'link',
                 tone: 'accent',
-                className: 'atlas-touch-floor atlas-touch-floor-wide mt-2 text-label',
+                className: 'mt-2 text-label',
               })}
             >
               <span aria-hidden data-external-link-marker>
@@ -139,10 +139,10 @@ export function ImportConnectStep({
       ) : null}
       {checking || pending ? <p ref={saveStatus} tabIndex={-1} role="status" aria-live="polite" data-testid={`${testIdPrefix}-pending`} className="mt-3 text-label leading-prose text-[color:var(--color-text-tertiary)]">{t(checking ? 'checkingSetup' : 'savePendingBody', { service: serviceTitle })}</p> : null}
       {inspection?.existing && !inspection.hasSecret && !failed && !pending ? <p className="mt-3 text-label leading-prose text-[color:var(--color-text-tertiary)]">{t('resumeSetupBody', { service: serviceTitle })}</p> : null}
-      {failed === 'setupRuntimeUnavailable' ? <Button className="atlas-touch-floor mt-2" onClick={onAddFiles}>{t('addFiles')}</Button> : null}
-      {failed || inspection?.existing ? <Button variant="ghost" className="atlas-touch-floor mt-2" onClick={onOpenAdvanced}>{t('inspectSetup')}</Button> : null}
+      {failed === 'setupRuntimeUnavailable' ? <Button className="mt-2" onClick={onAddFiles}>{t('addFiles')}</Button> : null}
+      {failed || inspection?.existing ? <Button variant="ghost" className="mt-2" onClick={onOpenAdvanced}>{t('inspectSetup')}</Button> : null}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <Button variant="ghost" className="atlas-touch-floor" onClick={onBack}>
+        <Button variant="ghost" onClick={onBack}>
           {t('back')}
         </Button>
         <Chip

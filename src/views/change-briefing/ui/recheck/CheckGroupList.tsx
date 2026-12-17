@@ -43,8 +43,7 @@ export function CheckGroupList({ group }: { group: RecheckGroup & { reason: 'nam
     <ul ref={listRef} className="divide-y divide-[color:var(--color-border-soft)] border-y border-[color:var(--color-border-soft)]">
       {group.rows.slice(0, shown).map(row => <li key={row.nodeId ?? row.docSlug}><CheckRow row={row} /></li>)}
     </ul>
-    {remaining > 0 ? <Button variant="ghost" size="sm" aria-describedby={headerId} data-testid="recheck-show-more"
-      className="atlas-touch-floor atlas-touch-floor-wide" onClick={showMore}>{tDigest('more', { count: Math.min(PAGE_SIZE, remaining) })}</Button> : null}
+    {remaining > 0 ? <Button variant="ghost" size="sm" aria-describedby={headerId} data-testid="recheck-show-more" onClick={showMore}>{tDigest('more', { count: Math.min(PAGE_SIZE, remaining) })}</Button> : null}
   </div>;
 }
 

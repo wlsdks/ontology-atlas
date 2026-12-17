@@ -43,7 +43,7 @@ export function TrackStation({
         className={cn(
           // No border: the station is a fact on the lane, the buttons beside it are the actions. The
           // canvas fill only cuts the lane line behind the words.
-          "atlas-touch-floor relative z-[1] inline-flex h-8 flex-none items-center gap-[7px] rounded-[var(--radius-chip)] bg-[color:var(--color-canvas)] px-2 whitespace-nowrap transition-colors duration-[var(--motion-base)] ease-[var(--motion-ease)] hover:bg-[linear-gradient(var(--color-overlay-1),var(--color-overlay-1)),linear-gradient(var(--color-canvas),var(--color-canvas))]",
+          "relative z-[1] inline-flex h-8 flex-none items-center gap-[7px] rounded-[var(--radius-chip)] bg-[color:var(--color-canvas)] px-2 whitespace-nowrap transition-colors duration-[var(--motion-base)] ease-[var(--motion-ease)] hover:bg-[linear-gradient(var(--color-overlay-1),var(--color-overlay-1)),linear-gradient(var(--color-canvas),var(--color-canvas))]",
           "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)]",
         )}
       >

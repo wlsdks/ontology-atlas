@@ -33,7 +33,7 @@ export function ScheduledRunStage({ run }: { run: ScheduledRun }) {
       className="relative flex min-h-44 items-center overflow-clip rounded-card bg-[color:var(--color-overlay-1)] py-4 pr-4"
     >
       <WorkRunMoru run={copy.moru} />
-      <div className="ml-[9rem] grid min-w-0 flex-1 max-sm:ml-[5rem]">
+      <div className="ml-[9rem] grid min-w-0 flex-1">
         <p data-testid="automations-run-stage-title" className="truncate text-label leading-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">
           {copy.title}
         </p>

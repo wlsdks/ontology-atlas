@@ -20,7 +20,7 @@ export function ProjectNextProjects({
       initial={OVERLAY_RISE}
       animate={OVERLAY_SETTLED}
       transition={{ ...MOTION.base, delay: 0.03 }}
-      className="mt-5 md:mt-6"
+      className="mt-6"
     >
       <div className="flex items-center justify-between gap-4">
         <h3 className="font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] text-[color:var(--color-text-quaternary)]">

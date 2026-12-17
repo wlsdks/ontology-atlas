@@ -191,11 +191,11 @@ export function WorkStatusPage() {
   const arranged = building ? arrange : 'folder';
 
   return (
-    <main key="rooms" id="main" data-work-status-surface aria-busy={!plan} className="flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] lg:h-full">
+    <main key="rooms" id="main" data-work-status-surface aria-busy={!plan} className="flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
       <PageHeaderBar
         frame="page"
         title={t('title')}
-        className="md:[&>[data-page-header-row]]:px-10"
+        className="[&>[data-page-header-row]]:px-10"
         meta={snapshot ? (
           <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-body leading-body text-[color:var(--color-text-tertiary)]">

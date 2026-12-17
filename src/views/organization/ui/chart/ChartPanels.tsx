@@ -149,7 +149,7 @@ export function SeatPanel({
           {unitTitle ? <span className="inline-flex items-center gap-1"><Building2 size={12} strokeWidth={1.75} aria-hidden />{unitTitle}</span> : null}
           {seat.pastDue ? <PastDueMark days={seat.pastDue.daysLate} /> : null}
         </p>
-        <Button variant="outline" size="sm" data-testid="organization-chart-add-to-meeting" onClick={() => onAddToMeeting(seat.slug)} className="atlas-touch-floor mt-2 self-start">
+        <Button variant="outline" size="sm" data-testid="organization-chart-add-to-meeting" onClick={() => onAddToMeeting(seat.slug)} className="mt-2 self-start">
           {t('chart.addToMeeting')}
         </Button>
       </div>

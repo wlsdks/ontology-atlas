@@ -6,7 +6,6 @@ import { type CreateNodeKind } from "../../ui/create/CreateNodeForm";
 import { createDefaultsFromSelection } from "./create-defaults";
 
 interface Options {
-  analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
   createNodeIntent: boolean;
   ontologySearchOpen: boolean;
   shortcutsOpen: boolean;
@@ -25,14 +24,12 @@ export interface CreateNodeDefaults {
 }
 
 export function useTopologyCreateIntent({
-  analysisMode, createNodeIntent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen,
+  createNodeIntent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen,
   setShortcutsOpen, setDocsDrawerOpen, setRouteState, topologyAuthoring, topologyCanvasFocus
 }: Options) {
   const { canCreateNode, createNodeOpen, setCreateNodeOpen, createSelection } = topologyAuthoring;
   const { setFullDetailSlug } = topologyCanvasFocus;
 
-  const topologyShortcutHelpPhoneVisible =
-    analysisMode !== "path" && analysisMode !== "health";
   const createNodePending = createNodeIntent && !canCreateNode;
   // The create card sits beside the map like the concept panel, so only a pending create dims it.
   const topologyCreateNodeBlockingActive = createNodePending;
@@ -84,6 +81,5 @@ export function useTopologyCreateIntent({
   return {
     topologyBlockingOverlayState, createNodePending, topologyBlockingOverlayActive, createNodeDefaults,
     topologyCreateNodeBlockingActive, openCreateNodeWithKind, openCreateNode,
-    topologyShortcutHelpPhoneVisible,
   };
 }

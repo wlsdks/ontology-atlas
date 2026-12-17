@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { ArrowLeft, Map as MapIcon, Search } from 'lucide-react';
 import { Link } from '@/shared/ui/routing/link';
@@ -45,14 +44,6 @@ function NotFoundBody() {
   const t = useTranslations('notFound');
   const desktop = useIsDesktopShell();
   const answered = useClientAnswered();
-
-  // Hides the mobile tab bar, or "where to go" splits across two places (rule in `app/styles/shell.css`).
-  useEffect(() => {
-    document.body.setAttribute('data-no-tabbar', 'true');
-    return () => {
-      document.body.removeAttribute('data-no-tabbar');
-    };
-  }, []);
 
   const { pathname } = useCommittedAddress();
   // Here when the shell carries the search; otherwise on the map, which opens it on arrival.

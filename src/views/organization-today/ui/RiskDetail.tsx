@@ -97,13 +97,13 @@ export function RiskDetail({ risk, today, index, documents, words, onClose, onCo
               to="/$locale/organization/"
               search={{ document: subject.slug, says: risk.reasons.find((reason) => reason.slug === subject.slug)?.says }}
               data-testid="today-risk-open-organization"
-              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'atlas-touch-floor')}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
               {words.t('today.risks.openInOrganization')}
             </Link>
           ) : null}
           {risk.ask.length > 0 ? (
-            <Button size="sm" variant="outline" data-testid="today-risk-detail-copy" onClick={onCopy} className="atlas-touch-floor gap-1.5">
+            <Button size="sm" variant="outline" data-testid="today-risk-detail-copy" onClick={onCopy} className="gap-1.5">
               <Copy size={ICON_SIZE.sm} aria-hidden />
               {words.t('today.risks.copyAsk')}
             </Button>

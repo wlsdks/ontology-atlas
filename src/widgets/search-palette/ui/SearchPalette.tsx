@@ -408,7 +408,7 @@ function SearchPaletteDialog({
       transition={reducedMotion ? SCRIM_FADE_REDUCED : SCRIM_FADE}
       data-interactive-overlay="true"
       data-overlay-spring="true"
-      className="fixed inset-0 z-50 flex items-stretch justify-center md:items-start md:px-[max(1rem,env(safe-area-inset-left))] md:pt-[max(4rem,env(safe-area-inset-top))] md:pr-[max(1rem,env(safe-area-inset-right))]"
+      className="fixed inset-0 z-50 flex justify-center items-start px-[max(1rem,env(safe-area-inset-left))] pt-[max(4rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))]"
     >
       <div
         data-testid="search-palette-backdrop"
@@ -438,7 +438,7 @@ function SearchPaletteDialog({
         aria-modal="true"
         aria-labelledby="search-palette-title"
         aria-describedby="search-palette-help"
-        className="relative flex h-full w-full flex-col overflow-hidden border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-3)] md:h-auto md:max-w-xl md:rounded-sheet"
+        className="relative flex w-full flex-col overflow-hidden border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-3)] h-auto max-w-xl rounded-sheet"
       >
         <div className="flex items-center gap-3 border-b border-[color:var(--color-overlay-2)] px-4 py-3">
           <Search size={ICON_SIZE.lg} className="shrink-0 text-[color:var(--color-text-tertiary)]" />
@@ -467,7 +467,7 @@ function SearchPaletteDialog({
             // The value layer sets the type; a lookup's input must not outweigh its results.
             className={fieldClass({ frame: "bare", className: "flex-1" })}
           />
-          <kbd className="hidden rounded-micro border border-[color:var(--color-divider)] px-1.5 py-0.5 font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] text-[color:var(--color-text-quaternary)] sm:inline-block">
+          <kbd className="rounded-micro border border-[color:var(--color-divider)] px-1.5 py-0.5 font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] text-[color:var(--color-text-quaternary)] inline-block">
             ESC
           </kbd>
           <CloseButton label={t('closeAriaLabel')} onClick={onClose} />
@@ -582,7 +582,7 @@ function SearchPaletteDialog({
           data-answered-query={search.held ? answeredQuery : undefined}
           aria-busy={search.behind}
           onPointerMove={() => setPickedByPerson(true)}
-          className="flex-1 overflow-y-auto overscroll-y-contain md:max-h-[50vh] md:flex-none"
+          className="overflow-y-auto overscroll-y-contain max-h-[50vh] flex-none"
         >
           {docResults.length > 0 ? (
             <div className="border-b border-[color:var(--color-overlay-2)] px-3 py-2">
@@ -730,7 +730,7 @@ function SearchPaletteDialog({
                         shape: 'row',
                         stacked: true,
                         className: cn(
-                          'relative items-start gap-3 px-4 py-3 sm:py-3',
+                          'relative items-start gap-3 px-4 py-3',
                           isActive
                             ? 'bg-[color:var(--color-indigo-a14)]'
                             : 'hover:bg-[color:var(--color-overlay-1)]',
@@ -779,7 +779,7 @@ function SearchPaletteDialog({
                           )}
                         </div>
                       </div>
-                      <div className="hidden shrink-0 self-center text-right sm:block">
+                      <div className="shrink-0 self-center text-right block">
                         <div className="font-mono text-caption uppercase tracking-[var(--tracking-caps-10)] text-[color:var(--color-text-quaternary)]">
                           {String(rowIndex + 1).padStart(2, '0')}
                         </div>
