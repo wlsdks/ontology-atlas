@@ -725,15 +725,14 @@ describe('focused check suggestions', () => {
     );
   });
 
-  it('points the Agents destination at the three e2e specs that drive it', () => {
+  it('points the Agents destination at the two e2e specs that drive it', () => {
     /*
      * Without this rule none of these files suggests a Playwright spec, while
-     * `mcp-connector-add.spec.ts` proves the `install=` deep link still opens the connectors dialog.
-     * Delete the rule and this goes red.
+     * `agent-dock-interaction.spec.ts` drives the rail and the tab strip. Delete the rule and this
+     * goes red.
      */
     const command =
-      'pnpm exec playwright test tests/e2e/agents/mcp-connector-add.spec.ts ' +
-      'tests/e2e/agents/agent-connect-panel-census.spec.ts tests/e2e/web-surface-smoke.spec.ts';
+      'pnpm exec playwright test tests/e2e/agents/agent-dock-interaction.spec.ts tests/e2e/web-surface-smoke.spec.ts';
     for (const path of [
       'src/views/agents/ui/AgentsPage.tsx',
       'src/views/agents/ui/mcp/FolderServer.tsx',
