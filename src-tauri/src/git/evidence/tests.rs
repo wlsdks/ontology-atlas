@@ -457,6 +457,11 @@ mod since {
         let mut shallow = Page::of(&real[0], &["pay.md", "ship.md"], &["src/pay.ts"]);
         shallow.ask(&kept);
         let cut = shallow.shown();
+        assert!(
+            cut.values()
+                .all(|(_, _, changed_at, commit)| changed_at.is_none() && commit.is_none()),
+            "the one commit of the clone says nothing of when a file changed: {cut:?}"
+        );
         let clone_text = clone.to_str().unwrap();
         scratch.git(&["-C", clone_text, "fetch", "-q", "--unshallow"]);
         shallow.ask(&kept);

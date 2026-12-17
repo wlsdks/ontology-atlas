@@ -1,4 +1,4 @@
-import { BadgeCheck, CalendarClock, Cable, FilePen, FileSearch, Lightbulb, ListChecks, ScanSearch, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, CalendarClock, Cable, FilePen, FileSearch, Lightbulb, ListChecks, Map as MapIcon, ScanSearch, type LucideIcon } from 'lucide-react';
 
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -11,6 +11,7 @@ const BLOCK_ICONS: Record<ChainBlock, LucideIcon> = {
   importService: Cable,
   recheckConcepts: ScanSearch,
   reviewOntology: Lightbulb,
+  checkMap: MapIcon,
   leaveForReview: ListChecks,
   writeDraft: FilePen,
   markAccurate: BadgeCheck,

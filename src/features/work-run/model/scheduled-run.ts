@@ -116,6 +116,9 @@ export function markScheduledSeen(run: ScheduledRun): ScheduledRun {
   return { ...run, unseen: false, card: 'closed' };
 }
 
+/** An Ontology run ends `stale` only as a map check that found something new: no other one compares pages. */
+export const isMapCheckResult = (run: ScheduledRun): boolean => run.lane === 'ontology' && run.result?.outcome === 'stale';
+
 /** Held with nothing in scope: the run had no document to check, which is not "no changes". */
 export function checkedNothing(result: ScheduledRunResult): boolean {
   return result.outcome === 'held' && result.checked === 0;

@@ -4,8 +4,11 @@
 mod code_remedy;
 mod evidence_drift;
 mod evidence_verdict;
+mod history_pages;
 mod issue_collection;
 mod kept_history;
+mod map_check;
+mod named_file_gone;
 mod node_revisions;
 mod path_drift;
 mod problem_list;
@@ -21,6 +24,7 @@ pub use evidence_drift::{
 pub use evidence_verdict::{CitedEntry, Judgement, PathChange, Verdict, judge_evidence};
 pub use issue_collection::{IssueCollection, collect_issues};
 pub use kept_history::KeptHistory;
+pub use map_check::{MapCheck, MapCheckFinding, MapCheckRule, check_map};
 pub use node_revisions::{
     CONTAINMENT_KEYS, HISTORY_READ_BUDGET, MAX_REVISION_BYTES, MAX_REVISION_MEMBERS, NodeRevisions,
     Revision, budget_spent, contained_slugs, node_revisions,

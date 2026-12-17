@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { type RoundCadence, type RoundRecord, nextDueAt, parseRoundState, roundFingerprint } from "@/entities/library-round";
+import { type RoundCadence, type MapCheckSchedule, type RoundRecord, nextDueAt, parseRoundState, roundFingerprint } from "@/entities/library-round";
 
 import {
+  MAP_CHECK_CHAIN,
+  NIGHTLY,
   SLOT_BLOCKS,
+  chainNeedsAgent,
   chainOfRecord,
   chainPreviewKey,
   chainProblem,
@@ -131,14 +134,14 @@ describe("the closed vocabulary", () => {
   const settings = { ...settingsOfRecord(null, "documents"), services: [{ key: "k", connectorId: "c1", connectorName: "slack", location: "", query: "" }] };
   const pairs = SLOT_BLOCKS.do.flatMap((step) => SLOT_BLOCKS.then.map((then) => ({ step, then })));
 
-  it("saves exactly five of the twelve Do → Then pairs, each with its own sentence", () => {
-    expect(pairs).toHaveLength(12);
+  it("saves exactly six of the fifteen Do → Then pairs, each with its own sentence", () => {
+    expect(pairs).toHaveLength(15);
     const saving = pairs.filter(({ step, then }) => chainProblem({ when: "schedule", do: step, then }, settings, true) === null);
     expect(saving.map(({ step, then }) => `${step}>${then}`).sort()).toEqual([
-      "checkSources>leaveForReview", "checkSources>writeDraft", "importService>writeDraft", "recheckConcepts>markAccurate", "reviewOntology>leaveForReview",
+      "checkMap>leaveForReview", "checkSources>leaveForReview", "checkSources>writeDraft", "importService>writeDraft", "recheckConcepts>markAccurate", "reviewOntology>leaveForReview",
     ]);
     const sentences = saving.map(({ step, then }) => chainPreviewKey({ when: "schedule", do: step, then }));
-    expect(new Set(sentences).size).toBe(5);
+    expect(new Set(sentences).size).toBe(6);
     expect(sentences).not.toContain(null);
   });
 
@@ -161,5 +164,23 @@ describe("the closed vocabulary", () => {
     expect(chainProblem(chain, settings, false)).toEqual({ kind: "noGit" });
     expect(chainProblem(chain, settings, null)).toBeNull();
     expect(chainRecord({ chain, settings, round: null, name: "x", now: NOW })).not.toBeNull();
+  });
+});
+
+describe("the map check's chain", () => {
+  const settings = { ...settingsOfRecord(null, "ontology"), ...NIGHTLY };
+  it("saves a nightly record with nothing for an agent to read, needs no agent and runs outside Git", () => {
+    const saved = chainRecord({ chain: MAP_CHECK_CHAIN, settings, round: null, name: "Check the map", now: NOW });
+    expect(saved).toEqual({ id: expect.any(String), name: "Check the map", kind: "mapCheck", cadence: { daily: "03:00", weekdaysOnly: false },
+      enabled: true, createdAt: NOW.toISOString(), nextDueAt: due({ daily: "03:00", weekdaysOnly: false }) });
+    expect(chainNeedsAgent(MAP_CHECK_CHAIN)).toBe(false);
+    expect(chainProblem(MAP_CHECK_CHAIN, settings, false)).toBeNull();
+  });
+
+  it("re-saves an unchanged schedule with the same fingerprint", () => {
+    const stored: MapCheckSchedule = { id: "m", name: "Nightly", kind: "mapCheck", cadence: { daily: "02:30", weekdaysOnly: true }, enabled: false, createdAt: CREATED, nextDueAt: DUE, lastPassAt: LAST };
+    const saved = chainRecord({ chain: chainOfRecord(stored), settings: settingsOfRecord(stored, "ontology"), round: stored, name: stored.name, now: NOW })!;
+    expect(roundFingerprint(saved)).toBe(roundFingerprint(stored));
+    expect(saved).toEqual({ ...stored, nextDueAt: due(stored.cadence) });
   });
 });

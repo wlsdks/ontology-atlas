@@ -52,6 +52,7 @@ mod tests {
         let walk = vault_walk(&WalkNotice {
             partial: Some(WalkPartial::Depth),
             skipped_folders_with_notes: vec!["build".into()],
+            met_unreadable_folder: false,
         })
         .expect("a notice");
         let text = serde_json::to_value(&walk).expect("json");

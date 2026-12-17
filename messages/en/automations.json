@@ -172,8 +172,8 @@
   "recheck": {
     "defaultName": "Recheck changed concepts",
     "facts": {
-      "runs": "The coding agent reads the ontology and its linked code. An ontology check proposes one small improvement. A recheck rereads each concept whose code changed after its document.",
-      "writes": "An ontology check changes nothing. A recheck records, in the document of each concept that is still accurate, the commit it was checked at. It commits those documents and lists them under Run history, where one press undoes it."
+      "runs": "The coding agent reads the ontology and its linked code. An ontology check proposes one small improvement. A recheck rereads each concept whose code changed after its document. The map check compares each concept with your files and Git by fixed rules, with no agent and no AI.",
+      "writes": "An ontology check changes nothing. A recheck records, in the document of each concept that is still accurate, the commit it was checked at. It commits those documents and lists them under Run history, where one press undoes it. The map check changes no document."
     },
     "sheet": {
       "limit": "Concepts per run",
@@ -277,6 +277,10 @@
       "markAccurate": {
         "name": "Mark concepts still accurate",
         "hint": "Records evidence_checked in each concept the agent called accurate and commits those documents."
+      },
+      "checkMap": {
+        "name": "Check the map by fixed rules",
+        "hint": "No agent and no AI. Atlas compares each concept with your files and Git."
       }
     },
     "invalid": {
@@ -289,13 +293,43 @@
       "checkSourcesDraft": "{cadence}, while Atlas is open, Atlas compares each wiki page with the sources it cites. When a source changed, the agent runs once and writes an updated page as a draft. It never changes the ontology.",
       "importDraft": "{cadence}, while Atlas is open, the agent reads {service} and copies new or changed documents into sources/, at most {limit, plural, one {# document} other {# documents}} per run, then writes wiki pages from them as drafts. It never changes the ontology.",
       "reviewOntology": "{cadence}, while Atlas is open, the agent reads the ontology and its code and proposes one small improvement under Run history. No file changes; you apply a proposal on the map yourself.",
-      "recheckMark": "{cadence}, while Atlas is open, the agent rereads up to {limit, plural, one {# concept} other {# concepts}} whose code changed after their documents. Atlas records evidence_checked in each one still accurate and commits those documents on the checked-out branch, never pushing. One press under Run history undoes the run."
+      "recheckMark": "{cadence}, while Atlas is open, the agent rereads up to {limit, plural, one {# concept} other {# concepts}} whose code changed after their documents. Atlas records evidence_checked in each one still accurate and commits those documents on the checked-out branch, never pushing. One press under Run history undoes the run.",
+      "checkMapReview": "{cadence}, while Atlas is open, Atlas compares every concept with your files and Git by fixed rules and lists what is new under Changes, To recheck. No agent and no AI run, and nothing leaves this computer. No document changes."
     },
     "noAgent": "No coding agent is ready on this computer. You can save this automation; its runs stop until you sign an agent in under Agents.",
     "running": "Running now. Changes you save apply from the next run.",
     "lastFailed": "The last run failed. Run history says why.",
     "kindChanges": "This changes what the automation does. Saving allows it on this computer.",
     "otherServices": "Also reads"
+  },
+  "mapCheck": {
+    "defaultName": "Check the map every night",
+    "outcome": "Checked",
+    "summary": "{checked, plural, one {# concept compared} other {# concepts compared}}: {fresh, number} new to recheck, {listed, number} found by this check in all.",
+    "nothingNew": "{checked, plural, one {# concept compared} other {# concepts compared}}. Nothing new since the last check; this check found {listed, number} still to recheck.",
+    "nothingFound": "{checked, plural, one {# concept compared} other {# concepts compared}}. This check found nothing to recheck.",
+    "notDated": "{count, plural, one {# concept could not be compared.} other {# concepts could not be compared.}}",
+    "partlyListed": "Some folders were not read, so any concepts in them were not compared.",
+    "noCode": "This folder is not connected to code, so Atlas compared only each area's description with its list of concepts.",
+    "noGit": "This folder is not in a Git repository, so nothing could be compared.",
+    "otherBranch": "The last check ran on {branch}, so “new” compares that branch with this one.",
+    "tooMany": "More than {limit, number} things were found, so Atlas counted them without marking which are new.",
+    "openChanges": "Open Changes",
+    "waiting": "Waiting to start: this computer is busy right now. The check starts when it is free.",
+    "working": "Checking the map. This usually ends within a minute. You can keep working.",
+    "stopped": "Stopped before it finished, so this check does not count. No document was changed, and the last finished check still stands.",
+    "overTime": "Stopped after {minutes, number} minutes, before it finished, so this check does not count. No document was changed. Press Run now to try again.",
+    "failed": {
+      "folder": "The folder could not be read, so nothing was checked. Check that the folder is where Atlas opened it, then press Run now.",
+      "git": "Git did not answer{hasDetail, select, yes { ({detail})} other {}}, so nothing was compared and this check does not count. Open Git to see what it reports, then press Run now.",
+      "record": "The result could not be saved to {file}, so this check does not count. Check that the folder can be written, then press Run now."
+    },
+    "newUnknown": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} to recheck. The last check could not be read or left something out, so Atlas cannot say which are new.",
+    "manyFound": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} things to recheck.",
+    "nothingCompared": "None of the concepts could be compared, so this check does not count.",
+    "outcomeStopped": "Stopped",
+    "outcomeNotCompared": "Not compared",
+    "unread": "Atlas could not read {file}, so the map check's schedule is not shown and does not run. Other schedules are not affected."
   },
   "organization": {
     "purpose": "An automation does one piece of this folder's work for you: something starts it, it reads the record, and it leaves a draft or a message for you to check.",

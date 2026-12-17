@@ -19,13 +19,15 @@ pub(crate) fn find_repo_root(vault_dir: &Path) -> Result<Option<PathBuf>, String
     if trimmed.is_empty() {
         return Ok(None);
     }
+    Ok(trusted_root(vault_dir, PathBuf::from(trimmed)))
+}
+
+/// The top Git printed for `vault_dir`, when the app may read the repository there.
+pub(crate) fn trusted_root(vault_dir: &Path, printed: PathBuf) -> Option<PathBuf> {
     // Canonicalized to match vault_dir's pathspec base (for example /var vs /private/var).
-    let root = PathBuf::from(trimmed);
-    let canonical = fs::canonicalize(&root).unwrap_or(root);
-    if !repo_toplevel_is_trustworthy(&canonical) || !vault_dir.starts_with(&canonical) {
-        return Ok(None);
-    }
-    Ok(Some(canonical))
+    let canonical = fs::canonicalize(&printed).unwrap_or(printed);
+    (repo_toplevel_is_trustworthy(&canonical) && vault_dir.starts_with(&canonical))
+        .then_some(canonical)
 }
 
 pub(super) fn repo_toplevel_is_trustworthy(toplevel: &Path) -> bool {

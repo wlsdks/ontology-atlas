@@ -4,27 +4,30 @@
 //! deepens a shallow clone and a replacement ref each change it; a change in the working tree
 //! does not, because history never reads the working tree.
 
+use std::collections::HashSet;
 use std::path::Path;
 
+use crate::direct_read::read_whole;
+use crate::named_programs::ReadRepository;
+use crate::pre_read::Place;
 use crate::repository::{CommitId, GitReadError, Repository};
+use crate::runner::GitRunError;
+use crate::text_files::TEXT_LIMIT;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct HistoryState {
     head: CommitId,
-    shallow: Option<Vec<u8>>,
-    grafts: Option<Vec<u8>>,
+    shallow: Vec<u8>,
+    grafts: Vec<u8>,
     replaced: String,
 }
 
-fn file_or_none(path: &Path) -> Result<Option<Vec<u8>>, GitReadError> {
-    match std::fs::read(path) {
-        Ok(bytes) => Ok(Some(bytes)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(GitReadError::Failed {
-            subcommand: "rev-parse".to_string(),
-            message: format!("{}: {error}", path.display()),
-        }),
-    }
+/// The bytes of a file of the repository's own folder, none when it is missing.
+fn whole_file(path: &Path) -> Result<Vec<u8>, GitReadError> {
+    read_whole(path, TEXT_LIMIT).ok_or_else(|| GitReadError::Failed {
+        subcommand: "rev-parse".to_string(),
+        message: format!("{} could not be read", path.display()),
+    })
 }
 
 impl HistoryState {
@@ -70,9 +73,31 @@ impl Repository {
             .stdout_text();
         Ok(HistoryState {
             head,
-            shallow: file_or_none(&self.folder().join(shallow))?,
-            grafts: file_or_none(&self.folder().join(grafts))?,
+            shallow: whole_file(&self.folder().join(shallow))?,
+            grafts: whole_file(&self.folder().join(grafts))?,
             replaced,
         })
+    }
+
+    /// The commits a shallow clone cuts the history at; none in a whole one. `git log` shows such a
+    /// commit as if it had added every file it holds, so it says what a file was then and not when
+    /// the file became that.
+    pub fn shallow_commits(&self) -> Result<HashSet<CommitId>, GitReadError> {
+        let environment = self.starting_environment();
+        let place = Place::Around(self.folder().to_path_buf());
+        let file = ReadRepository::at(&place, &environment)
+            .and_then(|read| {
+                read.files
+                    .map(|files| files.shallow_file(&place, &environment))
+                    .transpose()
+            })
+            .map_err(GitRunError::from)?;
+        let Some(file) = file else {
+            return Ok(HashSet::new());
+        };
+        Ok(String::from_utf8_lossy(&whole_file(&file)?)
+            .lines()
+            .filter_map(CommitId::new)
+            .collect())
     }
 }

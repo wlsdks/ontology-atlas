@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReviewQueueRow } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
+import type { MapCheckRecheck } from '@/features/library-rounds';
 import { buildRecheck } from './recheck';
 
 const node = (id: string, title: string, slug: string | null, extra: Partial<KnowledgeGraphNode> = {}) =>
@@ -39,5 +40,42 @@ describe('the folder recheck list', () => {
 
   it('has no groups when nothing waits', () => {
     expect(buildRecheck({ nodes, reviewRows: [], stalePaths: new Map() })).toEqual({ groups: [], total: 0 });
+  });
+
+  const found = (change: Partial<Extract<MapCheckRecheck, { state: 'ready' }>>): MapCheckRecheck => ({
+    state: 'ready', checkedAt: '2026-12-17T03:00:02.000Z', notDated: 0, partlyListed: false, tooMany: false, namesGone: [], areaBehind: [], newlyStale: new Set(), ...change,
+  });
+  const gone = (conceptId: string, isNew = false) => ({ conceptId, isNew, files: [{ path: 'src/old.ts', deletedAt: null, isNew }] });
+
+  it('adds the two groups of the last map check to the list and to its one total, counting a concept once', () => {
+    const recheck = buildRecheck({
+      nodes,
+      reviewRows: [{ slug: 'capabilities/checkout', title: 'Checkout', reason: 'raised' }],
+      stalePaths: new Map([['capability:checkout', { path: 'src/checkout.ts', gone: false }]]),
+      mapCheck: found({ namesGone: [gone('capabilities/checkout'), gone('capabilities/refund')], areaBehind: [{ conceptId: 'capabilities/account-closure', daysBehind: 19, isNew: false }] }),
+    });
+    expect(recheck.groups.map((group) => [group.reason, group.rows.length])).toEqual([['raised', 1], ['stale', 1], ['names-gone', 2], ['area-behind', 1]]);
+    expect(recheck.groups[2].rows.map((row) => row.name)).toEqual(['Checkout', '환불 처리']);
+    expect(recheck.total).toBe(3);
+  });
+
+  it('puts what is new since the check before first, in the rows To recheck already had too', () => {
+    const recheck = buildRecheck({
+      nodes,
+      reviewRows: [],
+      stalePaths: new Map([['capability:checkout', { path: 'src/checkout.ts', gone: false }], ['capability:refund', { path: 'src/refund.ts', gone: false }]]),
+      mapCheck: found({ newlyStale: new Set(['capabilities/refund']), namesGone: [gone('capabilities/account-closure'), gone('capabilities/refund', true)] }),
+    });
+    expect(recheck.groups.map((group) => group.rows.map((row) => [row.name, row.isNew ?? false]))).toEqual([
+      [['환불 처리', true], ['Checkout', false]],
+      [['환불 처리', true], ['Account closure', false]],
+    ]);
+  });
+
+  it('draws no row for a concept removed since the check, and none while the check is unread', () => {
+    expect(buildRecheck({ nodes, reviewRows: [], stalePaths: new Map(), mapCheck: found({ namesGone: [gone('capabilities/removed')] }) })).toEqual({ groups: [], total: 0 });
+    for (const state of ['reading', 'none', 'failed'] as const) {
+      expect(buildRecheck({ nodes, reviewRows: [], stalePaths: new Map(), mapCheck: { state } }).total).toBe(0);
+    }
   });
 });

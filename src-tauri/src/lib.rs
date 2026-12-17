@@ -461,6 +461,9 @@ pub fn run() {
             automations::list_automations,
             automations::ready_made_automations,
             automations::add_ready_made_automation,
+            automations::map_check::run_map_check,
+            automations::map_check::stop_map_check,
+            automations::map_check::map_check_may_start,
             organization::organization_judge_write,
             organization::organization_rule,
             organization::organization_restore,
@@ -619,6 +622,7 @@ pub fn run() {
             llm::agent_turn::command::end_window(None);
             audit_read::cancel_owner(None);
             vault::vectors::stop_all_on_exit();
+            automations::map_check::stop_all_on_exit();
             terminate_all_acp_sessions(app_handle);
             acp::isolation::stop_sign_in();
             if let Some(fetches) = app_handle.try_state::<acp::install::adapter::AdapterFetches>() {
@@ -784,6 +788,11 @@ mod shutdown_tests {
         assert!(
             code.contains(&[".run(|app_handle,event|{letunfinished=", &call].concat()),
             "the event loop no longer hands each event to the shutdown step"
+        );
+        let step = ["automations::map_check::", "stop_all_on_exit();"].concat();
+        assert!(
+            code.contains(&step),
+            "quitting no longer ends the Git of a map check"
         );
     }
 }

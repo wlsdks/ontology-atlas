@@ -1,8 +1,8 @@
 import { useId, useState, type ReactNode } from 'react';
 import { FileText } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
-import type { RoundPassEntry } from '@/entities/library-round';
-import { type RoundUnrecorded, type RoundsRunnerValue, undoneReasonKey } from '@/features/library-rounds';
+import type { MapCheckRun, RoundPassEntry } from '@/entities/library-round';
+import { type RoundsRunnerValue, selectMapCheckOutcome, undoneReasonKey } from '@/features/library-rounds';
 import { docsVaultAddress } from '@/entities/docs-vault';
 import { Link } from '@/shared/ui/routing/link';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
@@ -14,6 +14,7 @@ import { LANDED, useLandOnce } from '@/widgets/round-ledger';
 import { runsNewestFirst } from '../model/run-order';
 import { automationDate } from './automation-date';
 import listStyles from './automation-list-frame.module.css';
+import { useMapCheckSentences } from './map-check/use-map-check-sentences';
 import { RecheckResults, RecheckRunLines, useRecheckLead } from './RecheckRunDetails';
 
 export const WARNING_INK = 'text-[color:var(--color-amber-source-a90)]';
@@ -63,14 +64,20 @@ export function useRunLead(): (entry: RoundPassEntry) => RunLead & { undone: str
   };
 }
 
-export function useUnrecordedText(): (unrecorded: RoundUnrecorded) => string {
+/** The files that refused a run's record, and when it ended. */
+export interface UnrecordedRun {
+  endedAt: string;
+  files: readonly string[];
+}
+
+export function useUnrecordedText(): (unrecorded: UnrecordedRun) => string {
   const t = useTranslations('automations');
   const locale = useLocale();
   return (unrecorded) => unrecorded.files.map((file) =>
     t(file.endsWith('.jsonl') ? 'unrecorded.ledger' : 'unrecorded.schedule', { time: automationDate(locale, unrecorded.endedAt), file })).join(' ');
 }
 
-export function AutomationUnrecorded({ unrecorded }: { unrecorded: readonly RoundUnrecorded[] }) {
+export function AutomationUnrecorded({ unrecorded }: { unrecorded: readonly UnrecordedRun[] }) {
   const text = useUnrecordedText();
   if (unrecorded.length === 0) return null;
   return <p data-testid="automations-unrecorded" role="status" className={cn('break-words text-body', WARNING_INK)}>
@@ -90,8 +97,13 @@ export function AutomationHistoryHeading({ name, onShowAll }: { name: string | n
   </div>;
 }
 
-export function AutomationRunHistory({ entries, named, landedRunId = null, ledger = entries, onUndoRecheck }: {
-  entries: readonly RoundPassEntry[];
+/** A line of Run history: any pass, or a map check, which has its own record. */
+export type HistoryRun = RoundPassEntry | MapCheckRun;
+
+const NO_ENTRIES: readonly RoundPassEntry[] = [];
+
+export function AutomationRunHistory({ entries, named, landedRunId = null, ledger = NO_ENTRIES, onUndoRecheck }: {
+  entries: readonly HistoryRun[];
   named: boolean;
   landedRunId?: string | null;
   /** The whole ledger, where a recheck run finds the lines that undid it. */
@@ -108,8 +120,12 @@ export function AutomationRunHistory({ entries, named, landedRunId = null, ledge
   return (
     <div className="flex flex-col gap-2">
       <ol data-testid="automations-history" className="divide-y divide-[color:var(--color-divider)] border-y border-[color:var(--color-divider)]">
-        {recent.slice(0, shown).map((entry, index) => <RunEntry key={entry.id} entry={entry} named={named} latest={index === 0}
-          landOn={entry.id === landedRunId ? landOn : null} ledger={ledger} onUndoRecheck={onUndoRecheck} />)}
+        {recent.slice(0, shown).map((entry, index) => {
+          const place = { named, latest: index === 0, landOn: entry.id === landedRunId ? landOn : null };
+          return entry.kind === 'mapCheck'
+            ? <MapCheckRunEntry key={entry.id} run={entry} {...place} />
+            : <RunEntry key={entry.id} entry={entry} {...place} ledger={ledger} onUndoRecheck={onUndoRecheck} />;
+        })}
       </ol>
       {more > 0 ? <div>
         <button type="button" onClick={() => setShown((count) => count + RUNS_PER_PAGE)} data-testid="automations-history-more"
@@ -121,11 +137,43 @@ export function AutomationRunHistory({ entries, named, landedRunId = null, ledge
   );
 }
 
-function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck }: {
-  entry: RoundPassEntry;
+interface RunPlace {
   named: boolean;
   latest: boolean;
   landOn: ((element: HTMLElement | null) => void) | null;
+}
+
+function RunFrame({ run, outcome, named, latest, landOn, children }: RunPlace & {
+  run: Pick<HistoryRun, 'id' | 'roundName' | 'endedAt'>;
+  outcome: string;
+  children: ReactNode;
+}) {
+  const locale = useLocale();
+  return (
+    <li data-testid={latest ? 'automations-last-run' : undefined} data-run-id={run.id} ref={landOn ?? undefined}
+      tabIndex={landOn ? -1 : undefined} data-landed={landOn ? '' : undefined} className={cn('py-4', landOn && cn(LANDED, '-mx-3 px-3'))}>
+      <div className="mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {named && run.roundName ? <span className="min-w-0 truncate text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{run.roundName}</span> : null}
+        <span className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">{outcome}</span>
+        <time dateTime={run.endedAt} className="text-label text-[color:var(--color-text-tertiary)]">{automationDate(locale, run.endedAt)}</time>
+      </div>
+      {children}
+    </li>
+  );
+}
+
+function MapCheckRunEntry({ run, ...place }: RunPlace & { run: MapCheckRun }) {
+  const said = useMapCheckSentences()(selectMapCheckOutcome(run));
+  return (
+    <RunFrame run={run} outcome={said.outcome} {...place}>
+      <p className="break-words text-body text-[color:var(--color-text-secondary)]">{said.result}</p>
+      {said.notes.map((note) => <p key={note} className="mt-1 break-words text-body text-[color:var(--color-text-tertiary)]">{note}</p>)}
+    </RunFrame>
+  );
+}
+
+function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck }: RunPlace & {
+  entry: RoundPassEntry;
   ledger: readonly RoundPassEntry[];
   onUndoRecheck?: RoundsRunnerValue['undoRecheck'];
 }) {
@@ -137,13 +185,7 @@ function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck }: {
   const toolsTitleId = useId();
   const tools = entry.refused.length > 0 || entry.called.length > 0;
   return (
-    <li data-testid={latest ? 'automations-last-run' : undefined} data-run-id={entry.id} ref={landOn ?? undefined}
-      tabIndex={landOn ? -1 : undefined} data-landed={landOn ? '' : undefined} className={cn('py-4', landOn && cn(LANDED, '-mx-3 px-3'))}>
-      <div className="mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        {named && entry.roundName ? <span className="min-w-0 truncate text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{entry.roundName}</span> : null}
-        <span className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">{outcomeLabel(entry.outcome)}</span>
-        <time dateTime={entry.endedAt} className="text-label text-[color:var(--color-text-tertiary)]">{automationDate(locale, entry.endedAt)}</time>
-      </div>
+    <RunFrame run={entry} outcome={outcomeLabel(entry.outcome)} named={named} latest={latest} landOn={landOn}>
       <p data-run-note={lead.note ?? undefined} className={cn('break-words text-body', lead.warning ? WARNING_INK : 'text-[color:var(--color-text-secondary)]')}>{lead.text}</p>
       {entry.recheck ? <RecheckRunLines recheck={entry.recheck} /> : null}
       {entry.recheck && onUndoRecheck ? <RecheckResults entry={entry} recheck={entry.recheck} ledger={ledger} onUndo={onUndoRecheck} /> : null}
@@ -175,7 +217,7 @@ function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck }: {
           </DialogBody>
         </Dialog>
       </div> : null}
-    </li>
+    </RunFrame>
   );
 }
 

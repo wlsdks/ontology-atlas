@@ -2,10 +2,11 @@ import {
   DEFAULT_RECHECK_LIMIT,
   DEFAULT_SERVICE_ROUND_LIMIT,
   MAX_RECHECK_LIMIT,
+  type MapCheckSchedule,
   type RoundCadence,
-  type RoundKind,
   type RoundOnStale,
   type RoundRecord,
+  type ScheduleRecord,
   cadenceFromMinutes,
   isValidClockTime,
   nextDueAt,
@@ -23,7 +24,7 @@ import { initialRoundDraft, newRoundId, placesOfDraft, roundRecordOf, type Servi
 export type AutomationLane = "ontology" | "documents";
 export type ChainSlot = "when" | "do" | "then";
 export type WhenBlock = "schedule";
-export type DoBlock = "checkSources" | "importService" | "recheckConcepts" | "reviewOntology";
+export type DoBlock = "checkSources" | "importService" | "recheckConcepts" | "reviewOntology" | "checkMap";
 export type ThenBlock = "leaveForReview" | "writeDraft" | "markAccurate";
 export type ChainBlock = WhenBlock | DoBlock | ThenBlock;
 
@@ -37,20 +38,21 @@ export const CHAIN_SLOTS: readonly ChainSlot[] = ["when", "do", "then"];
 
 export const SLOT_BLOCKS = {
   when: ["schedule"],
-  do: ["checkSources", "importService", "recheckConcepts", "reviewOntology"],
+  do: ["checkSources", "importService", "recheckConcepts", "reviewOntology", "checkMap"],
   then: ["leaveForReview", "writeDraft", "markAccurate"],
 } as const satisfies { when: readonly WhenBlock[]; do: readonly DoBlock[]; then: readonly ThenBlock[] };
 
 /** Which record a Do → Then pair saves; a pair absent here is one no runner executes. */
-const CHAIN_RECORDS: Partial<Record<`${DoBlock}>${ThenBlock}`, { kind: RoundKind; onStale?: RoundOnStale }>> = {
+const CHAIN_RECORDS: Partial<Record<`${DoBlock}>${ThenBlock}`, { kind: ScheduleRecord["kind"]; onStale?: RoundOnStale }>> = {
   "checkSources>leaveForReview": { kind: "consistency", onStale: "mark" },
   "checkSources>writeDraft": { kind: "consistency", onStale: "redraft" },
   "importService>writeDraft": { kind: "service" },
   "recheckConcepts>markAccurate": { kind: "recheck" },
   "reviewOntology>leaveForReview": { kind: "ontology" },
+  "checkMap>leaveForReview": { kind: "mapCheck" },
 };
 
-export function chainRecordShape(step: DoBlock, then: ThenBlock): { kind: RoundKind; onStale?: RoundOnStale } | null {
+export function chainRecordShape(step: DoBlock, then: ThenBlock): { kind: ScheduleRecord["kind"]; onStale?: RoundOnStale } | null {
   return CHAIN_RECORDS[`${step}>${then}`] ?? null;
 }
 
@@ -58,8 +60,10 @@ export function defaultChain(lane: AutomationLane): AutomationChain {
   return { when: "schedule", do: lane === "ontology" ? "reviewOntology" : "checkSources", then: "leaveForReview" };
 }
 
+export const MAP_CHECK_CHAIN: AutomationChain = { when: "schedule", do: "checkMap", then: "leaveForReview" };
+
 /** The chain a saved record reads as. A service record writes drafts whatever its stored stale action says. */
-export function chainOfRecord(round: RoundRecord): AutomationChain {
+export function chainOfRecord(round: ScheduleRecord): AutomationChain {
   switch (round.kind) {
     case "consistency":
       return { when: "schedule", do: "checkSources", then: round.onStale === "mark" ? "leaveForReview" : "writeDraft" };
@@ -69,6 +73,8 @@ export function chainOfRecord(round: RoundRecord): AutomationChain {
       return { when: "schedule", do: "recheckConcepts", then: "markAccurate" };
     case "ontology":
       return { when: "schedule", do: "reviewOntology", then: "leaveForReview" };
+    case "mapCheck":
+      return MAP_CHECK_CHAIN;
   }
 }
 
@@ -92,7 +98,7 @@ export interface AutomationSettings {
 }
 
 /** A new automation starts on its lane's cadence (six hours for the ontology, hourly for documents). */
-export function settingsOfRecord(round: RoundRecord | null, lane: AutomationLane): AutomationSettings {
+export function settingsOfRecord(round: ScheduleRecord | null, lane: AutomationLane): AutomationSettings {
   const start = initialRoundDraft(round);
   const fresh = round === null && lane === "ontology";
   return {
@@ -111,6 +117,9 @@ export function settingsOfRecord(round: RoundRecord | null, lane: AutomationLane
   };
 }
 
+/** The cadence a new map check starts on: once a night. */
+export const NIGHTLY: Pick<AutomationSettings, "unit" | "time" | "weekdaysOnly"> = { unit: "day", time: "03:00", weekdaysOnly: false };
+
 export function settingsTimeValid(settings: AutomationSettings): boolean {
   return settings.unit !== "day" || isValidClockTime(settings.time);
 }
@@ -126,9 +135,9 @@ export function recheckLimitOf(settings: AutomationSettings): number | null {
   return /^\d+$/.test(text) && limit >= 1 && limit <= MAX_RECHECK_LIMIT ? limit : null;
 }
 
-/** Whether a run of this chain needs the coding agent; a source check that only lists runs without one. */
+/** Whether a run of this chain needs the coding agent; a map check and a source check that only lists run without one. */
 export function chainNeedsAgent(chain: AutomationChain): boolean {
-  return !(chain.do === "checkSources" && chain.then === "leaveForReview");
+  return chain.do !== "checkMap" && !(chain.do === "checkSources" && chain.then === "leaveForReview");
 }
 
 type RecordProblem = { kind: "follow"; step: DoBlock; then: ThenBlock } | { kind: "noService" };
@@ -155,13 +164,26 @@ export function chainProblem(chain: AutomationChain, settings: AutomationSetting
 export function chainRecord({ chain, settings, round, name, now }: {
   chain: AutomationChain;
   settings: AutomationSettings;
-  round: RoundRecord | null;
+  round: ScheduleRecord | null;
   name: string;
   now: Date;
-}): RoundRecord | null {
+}): ScheduleRecord | null {
   if (recordProblem(chain, settings)) return null;
   const shape = chainRecordShape(chain.do, chain.then)!;
   const cadence = settingsCadence(settings);
+  if (shape.kind === "mapCheck") {
+    const schedule: MapCheckSchedule = {
+      id: round?.id ?? newRoundId(),
+      name,
+      kind: "mapCheck",
+      cadence,
+      enabled: round?.enabled ?? true,
+      createdAt: round?.createdAt ?? now.toISOString(),
+      nextDueAt: nextDueAt(cadence, now).toISOString(),
+    };
+    if (round?.lastPassAt) schedule.lastPassAt = round.lastPassAt;
+    return schedule;
+  }
   if (shape.kind === "ontology" || shape.kind === "recheck") {
     const recheck = shape.kind === "recheck";
     const limit = recheckLimitOf(settings);
@@ -194,7 +216,7 @@ export function chainRecord({ chain, settings, round, name, now }: {
   });
 }
 
-export type PreviewKey = "checkSourcesReview" | "checkSourcesDraft" | "importDraft" | "reviewOntology" | "recheckMark";
+export type PreviewKey = "checkSourcesReview" | "checkSourcesDraft" | "importDraft" | "reviewOntology" | "recheckMark" | "checkMapReview";
 
 /** The "What will happen" sentence a valid chain reads as. */
 export function chainPreviewKey(chain: AutomationChain): PreviewKey | null {
@@ -208,6 +230,8 @@ export function chainPreviewKey(chain: AutomationChain): PreviewKey | null {
       return "recheckMark";
     case "reviewOntology":
       return "reviewOntology";
+    case "checkMap":
+      return "checkMapReview";
   }
 }
 

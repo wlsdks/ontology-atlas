@@ -8,7 +8,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { isMapCanvasRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useTranslations } from "use-intl";
-import { DESTINATION_ADDRESS, RAIL_ORDER, RAIL_WORK_GROUP } from "@/shared/config/destinations";
+import { DESTINATION_ADDRESS, RAIL_ORDER, railGroupStarts } from "@/shared/config/destinations";
 import { DESTINATION_ICON } from "@/shared/config/destination-icon";
 import { AtlasIcon } from "@/shared/ui/atlas-icon/atlas-icon";
 import { cn } from "@/shared/lib/cn";
@@ -37,7 +37,7 @@ import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
 
 /** The destinations whose rail tile carries a one-line meaning (`navRail.hints`). */
 const RAIL_HINT_IDS: ReadonlySet<AppNavRailItemId> = new Set([
-  "map", "changes", "unknowns", "projects", "library", "agents", "architecture", "git",
+  "map", "projects", "unknowns", "library", "workStatus", "changes", "git", "agents", "architecture",
 ]);
 
 /** Long enough that a pointer crossing the rail raises no hint; moving along it then shows each at once. */
@@ -179,8 +179,8 @@ export function AppNavRail({
     const destination = byId[id];
     return destination && (!visibleDestinations || visibleDestinations.has(id)) ? [destination] : [];
   });
-  // The gap opens before the first tool, and only when a place to read comes before it.
-  const gapBeforeIndex = destinations.findIndex(({ id }) => RAIL_WORK_GROUP.has(id));
+  // A gap opens where the group changes, never before the first tile.
+  const groupStarts = railGroupStarts(destinations.map(({ id }) => id));
 
   return (
     <aside
@@ -339,7 +339,7 @@ export function AppNavRail({
                   {badgeCount && badgeSpoken ? <span className="sr-only">{`, ${badgeSpoken}`}</span> : null}
                 </Link>
             );
-            const opensGroup = index > 0 && index === gapBeforeIndex;
+            const opensGroup = groupStarts.has(index);
             return (
               <li key={id} data-rail-group-start={opensGroup ? "" : undefined} className={cn(opensGroup && "mt-3")}>
                 {hint ? (

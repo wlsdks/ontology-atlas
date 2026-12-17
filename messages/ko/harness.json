@@ -715,5 +715,74 @@
     "mcp-servers": "Atlas는 이 파일에서 서버 이름만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요.",
     "toml-mcp-headers": "Atlas는 이 파일에서 MCP 서버 이름이 적힌 줄만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요.",
     "package-scripts": "Atlas는 이 파일에서 scripts 항목만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요."
+  },
+  "sessionFiles": {
+    "open": "세션 파일",
+    "openHint": "이 프로젝트의 에이전트 대화와 임시 파일",
+    "title": "세션 파일",
+    "about": "이 프로젝트의 Claude Code와 Codex 대화, 이 Mac에 있는 Claude Code 임시 파일을 보여 줘요. 대화는 열 때만 읽어 여기에서만 보여 주고, 어디로도 보내지 않아요. Atlas가 바꾸는 것은 휴지통으로 옮기는 일뿐이에요.",
+    "tabs": {
+      "conversations": "대화 · {size}",
+      "temporary": "임시 파일 · {size}"
+    },
+    "counting": "임시 파일을 세고 있어요 · 지금까지 {count}개",
+    "countingNote": "파일이 많으면 몇 초 걸려요. 그동안 대화를 볼 수 있어요.",
+    "sort": {
+      "size": "큰 것부터",
+      "recent": "최근 것부터"
+    },
+    "row": {
+      "untitled": "{tool} 대화",
+      "meta": "{tool} · {branch} · {when} · {size}",
+      "inUse": "사용 중",
+      "inUseConversation": "최근 30분 안에 쓰였거나 세션이 아직 실행 중이에요. Atlas는 건드리지 않아요.",
+      "inUseTemporary": "지난 하루 안에, 또는 실행 중인 Claude Code나 Codex가 시작된 뒤에 바뀌었어요. 실행 중인 세션의 것일 수 있어서 Atlas는 건드리지 않아요.",
+      "unreadable": "읽을 수 없음",
+      "open": "열기",
+      "reveal": "Finder에서 보기"
+    },
+    "temporary": {
+      "scratchpad": "스크래치패드 {id}",
+      "taskOutput": "백그라운드 작업 출력 · {title}",
+      "other": "기타 임시 파일 · {size}. Atlas는 이 파일들을 옮기지 않아요."
+    },
+    "otherProjects": "다른 프로젝트의 대화 {count}개가 {size}를 차지해요. 여기에는 이 프로젝트의 대화만 보여요.",
+    "selectAll": "사용 중이 아닌 것 모두 선택",
+    "move": {
+      "action": "휴지통으로 옮기기 · {count}개, {size}",
+      "question": "항목 {count}개({size})를 휴지통으로 옮길까요? 옮긴 대화는 휴지통에서 되돌려 놓기 전까지 Claude Code와 Codex에서 이어 갈 수 없어요. 휴지통을 비우면 공간이 돌아와요.",
+      "confirm": "휴지통으로 옮기기",
+      "cancel": "그대로 두기",
+      "moving": "{count}개 중 {done}개 옮기는 중",
+      "done": "항목 {count}개({size})를 휴지통으로 옮겼어요. 휴지통을 비우면 공간이 생겨요.",
+      "leftChanged": "{count}개는 그대로 뒀어요. Atlas가 목록을 만든 뒤에 바뀌었거나 사용 중이 됐어요. 목록을 다시 읽었어요.",
+      "failed": "macOS가 {count}개를 휴지통으로 옮기지 않아서 원래 자리에 그대로 있어요. 지운 것은 없어요. 다시 해 보거나 Finder에서 보기로 직접 옮겨 주세요."
+    },
+    "reader": {
+      "back": "목록으로",
+      "you": "나",
+      "tools": "도구 {count}번 사용: {names}",
+      "summarized": "여기까지의 대화는 요약됐어요",
+      "hiddenSecret": "(숨김: 키나 비밀번호로 보여요)",
+      "cut": "(이 메시지의 나머지 {count}자는 보여 주지 않아요)",
+      "range": "메시지 {total}개 중 {from}~{to}",
+      "next": "다음 {count}개 보기",
+      "note": "이 Mac에 있는 파일에서 읽었어요. 도구 입력과 결과는 보여 주지 않아요.",
+      "subagents": "하위 에이전트 실행 {count}개는 여기에서 보여 주지 않아요.",
+      "reading": "대화를 읽고 있어요 · {total} 중 {done}",
+      "gone": "이 대화가 Atlas가 찾은 자리에 없어요. 옮겨졌거나 지워졌을 수 있어요. 목록으로 돌아가면 다시 읽어요.",
+      "unreadable": "macOS가 이 대화 파일을 열지 못하게 했어요. 파일은 그대로예요. Finder에서 권한을 확인한 뒤 다시 시도해 주세요."
+    },
+    "empty": {
+      "conversations": "이 Mac에는 아직 이 프로젝트의 Claude Code나 Codex 대화가 없어요.",
+      "temporary": "이 Mac에는 Claude Code 임시 파일이 없어요."
+    },
+    "listFailed": "Atlas가 세션 폴더를 읽지 못해서 보여 줄 목록이 없어요. 바뀐 것은 없어요. 다시 시도해 주세요.",
+    "tryAgain": "다시 시도",
+    "unsupported": "세션 파일은 macOS에서만 쓸 수 있어요. Windows와 Linux에서는 어떤 에이전트 세션이 실행 중인지 Atlas가 볼 수 없어서, 어떤 파일을 옮겨도 되는지 알 수 없어요. Claude Code 대화는 홈 폴더의 .claude 폴더에 그대로 있어요.",
+    "filter": {
+      "shownFor": "Improve에서 고른 세션 {count}개만 보여요",
+      "showAll": "모두 보기"
+    }
   }
 }
