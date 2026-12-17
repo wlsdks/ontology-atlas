@@ -21,6 +21,8 @@ use open_folder::{Cancellation, FolderMessage, OpenFolder, PathBatch};
 const RUNS: usize = 7;
 /// The app's read pool (`open_vault/pool.rs`).
 const READ_THREADS: usize = 3;
+/// Rows carry a file's time in whole milliseconds.
+const SAVE_APART: Duration = Duration::from_millis(2);
 
 const ADDED_NOTE: &str = "---\nkind: capability\ntitle: One more note\n---\n\nA note.\n";
 
@@ -193,6 +195,8 @@ fn measure(root: &Path) -> Result<(), Box<dyn Error>> {
         let mut times = Vec::new();
         let mut sent = Sent::default();
         for _ in 0..RUNS {
+            // A save a millisecond after the last has its time, as a person's would.
+            std::thread::sleep(SAVE_APART);
             match &text {
                 Some(text) => fs::write(root.join(path), text)?,
                 None => fs::remove_file(root.join(path))?,
@@ -202,6 +206,7 @@ fn measure(root: &Path) -> Result<(), Box<dyn Error>> {
             change(path, &mut sent);
             times.push(started.elapsed());
             // Back to the state before the step, untold.
+            std::thread::sleep(SAVE_APART);
             match (&text, name) {
                 (_, "added note") => fs::remove_file(root.join(path))?,
                 (None, _) => fs::write(root.join(path), ADDED_NOTE)?,
