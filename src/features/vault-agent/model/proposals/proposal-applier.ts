@@ -1,4 +1,4 @@
-import type { AgentProposal, ProposalChange, ProposedFileChange } from '../agent-turn';
+import type { AgentProposal, ProposalChange, ProposedFileChange } from '../turn-view';
 import {
   changesCompetencyQualification,
   SOURCE_BACKED_COMPETENCY_MESSAGE,

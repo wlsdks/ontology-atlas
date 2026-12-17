@@ -233,7 +233,6 @@ const isolatedUnitFiles = [
   'src/features/library/lib/sources/source-copy-job.test.ts',
   'src/features/library/lib/wiki/write-wiki-file.test.ts',
   'src/features/mcp-connectors/model/connector-secrets.test.ts',
-  'src/features/vault-agent/model/compile/recorded-compile-turns.test.ts',
   'src/features/vault-ontology/model/open-vault-revision.test.ts',
   'src/features/vault-vectors/model/use-vector-search.test.ts',
   'src/features/work-run/model/meaning-run-store.test.ts',

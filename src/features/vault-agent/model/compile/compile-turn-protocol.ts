@@ -112,9 +112,6 @@ detail: string | null, };
 /** Pages one turn may propose, and sources its prompt names. */
 export const COMPILE_SOURCES_PER_TURN = 3;
 
-/** Round trips one turn may make before it is asked to wrap up. */
-export const COMPILE_ROUND_CAP = 10;
-
 /** Formats the local model reads as text. */
 export const READABLE_SOURCE_FORMATS: readonly string[] = [
   'md',

@@ -6,13 +6,13 @@ use std::path::Path;
 
 use ts_rs::{Config, TS};
 
+use super::COMPILE_PAGES_PER_TURN;
 use super::protocol::{
     CompilePage, CompileSource, CompileSourceRefusal, CompileTurnArgs, CompileTurnEnd,
     CompileTurnRequest, PageSnapshot, ProposalProblem, ProposalSection, UnreadSource,
     WikiPageProposal,
 };
 use super::source_text::{PARSER_FORMATS, READABLE_FORMATS};
-use super::{COMPILE_PAGES_PER_TURN, COMPILE_ROUND_CAP};
 
 const BINDINGS: &str = "src/features/vault-agent/model/compile/compile-turn-protocol.ts";
 const WRITE_ENV: &str = "AGENT_TURN_WRITE_BINDINGS";
@@ -52,9 +52,6 @@ fn generated_bindings() -> String {
         declaration::<CompileTurnEnd>(&config),
         format!(
             "/** Pages one turn may propose, and sources its prompt names. */\nexport const COMPILE_SOURCES_PER_TURN = {COMPILE_PAGES_PER_TURN};\n"
-        ),
-        format!(
-            "/** Round trips one turn may make before it is asked to wrap up. */\nexport const COMPILE_ROUND_CAP = {COMPILE_ROUND_CAP};\n"
         ),
         format_list(
             "READABLE_SOURCE_FORMATS",

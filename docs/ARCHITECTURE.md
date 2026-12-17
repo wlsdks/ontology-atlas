@@ -177,7 +177,7 @@ Atlas has several instruction channels, each with a different runtime boundary:
 | Channel | Instruction owner | Delivery and scope |
 |---|---|---|
 | Vault conversation | `src/features/vault-agent/model/system-prompt.ts` (`buildSystemPrompt`) | `use-vault-agent.ts` passes the assembled text to the provider as `system`; `AgentPromptText` displays that same value. This agent reads the vault and proposes changes for review. |
-| Local wiki Compile | `src/features/vault-agent/model/compile/compile-system-prompt.ts` (`buildCompileSystemPrompt`) | `use-local-compile.ts` supplies the turn-specific system text for source reading and wiki proposals. This is a separate task from ontology construction. |
+| Local wiki Compile | `src-tauri/src/llm/agent_turn/compile/model_text.rs` (`system_prompt`) | The app's Compile turn supplies the turn-specific system text for source reading and wiki proposals. This is a separate task from ontology construction. |
 | ACP coding agent | `src/features/acp-session/model/runtime-wiring/vault-handoff-prompt.ts` (`vaultHandoffPrompt`) | `acp-client.ts` supplies `_meta.systemPrompt.append` on the Claude adapter path. This augments that agent's own instructions; it does not replace them or establish universal ACP support. |
 | External MCP client | `src-tauri/crates/mcp-server/surface/instructions.txt` | The program sends it in the MCP initialization response, as written. The receiving host controls their inclusion and placement in model context. |
 
@@ -837,7 +837,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   folder through both walkers and the derivation, so neither file kind can become a node
   by accident.
 - Local Compile has its own source read, existing-Wiki read and proposal catalogue in
-  `src/features/vault-agent/model/compile/compile-tool-catalog.ts`. Existing Markdown reaches
+  `src-tauri/src/llm/agent_turn/compile/tools.json`, run by the app. Existing Markdown reaches
   the model as untrusted context, with sequential coverage and a current snapshot
   receipt required for replacement. Raw-source reads alone supply citation provenance.
   `use-local-compile.ts` rechecks consented before text and timestamp before handing the

@@ -778,7 +778,7 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   brain because the runner's tool catalogue read and proposed ontology concepts only, and
   wrote its own reopening condition: *a local tool catalogue that reads a source and writes
   a page under one consent card reopens local Compile.* That catalogue is
-  `src/features/vault-agent/model/compile/compile-tool-catalog.ts`. Its three Compile-only tools
+  `src-tauri/src/llm/agent_turn/compile/tools.json`. Its three Compile-only tools
   share no name with the vault agent's MCP tools. `read_source_text` opens one
   file this folder's own walk found under `sources/` and this bundle can decode — Markdown,
   plain text, CSV, TSV, JSON and HTML with its tags stripped — and returns it with every

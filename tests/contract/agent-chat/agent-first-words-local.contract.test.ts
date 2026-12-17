@@ -29,9 +29,7 @@ const FORBIDDEN_IMPORTS = [
   'tauri-llm',
   'tauri-agent-turn',
   'tauri-secrets',
-  './agent-loop',
-  './providers',
-  './provider-adapter',
+  'run-compile-turn',
   '@tauri-apps/api',
 ];
 

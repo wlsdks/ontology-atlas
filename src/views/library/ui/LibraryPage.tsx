@@ -203,14 +203,10 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
     findOpen, setFindOpen, discovery, declinedCount, sourceImportFeedback, handleAddFiles,
     handleAddCandidates, handleForgetDeclined,
   } = sources;
-  const retrievalPages = useMemo(
-    () => new Map([...model.pageFacts].map(([slug, facts]) => [slug, facts.retrieval] as const)),
-    [model.pageFacts],
-  );
   const agent = useLibraryAgent(nativeVaultRootPath, model.sources, {
     createFile: (path: string) => t("wiki.compileCreateFile", { path }),
     modifyFile: (path: string) => t("wiki.compileModifyFile", { path }),
-  }, retrievalPages);
+  });
   const stageAgentName = agent.runtime?.label ?? null;
   const answerRefresh = useAnswerRefresh({
     handle, sources: model.sources, vaultRoot: nativeVaultRootPath,

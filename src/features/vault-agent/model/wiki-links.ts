@@ -1,61 +1,13 @@
-import type { AnswerGrounding, CitedParagraph } from './agent-turn';
-
 /**
- * Citation enforcement before rendering: only slugs read this turn count, and a `[[name]]` inside
- * code (a ``` fence or a backtick span) is code, not a citation. The text keeps the model's
- * Markdown, which the panel renders. `unread` (nothing read) is demoted; `uncited` (read, no
- * marker) gets the read list as source chips instead. `citation.rs` holds the same rule.
+ * Where an answer's `[[name]]` marks stand, so the panel can draw them as chips. Which of them count
+ * as citations is the runner's decision (`src-tauri/src/llm/agent_turn/citation.rs`).
  */
 
-export interface CitationResult {
-  paragraphs: CitedParagraph[];
-  grounding: AnswerGrounding;
-  droppedCitations: string[];
-}
-
 /** One `[[name]]` in a paragraph: its offsets and the untrimmed name between the brackets. */
-export interface WikiLink {
+interface WikiLink {
   start: number;
   end: number;
   name: string;
-}
-
-export function extractCitations(text: string, readSlugs: readonly string[]): CitationResult {
-  const allowed = new Set(readSlugs.map((slug) => slug.trim()).filter(Boolean));
-  const allowedTails = new Map<string, string>();
-  for (const slug of allowed) {
-    const index = slug.lastIndexOf('/');
-    if (index >= 0) allowedTails.set(slug.slice(index + 1), slug);
-  }
-
-  const dropped = new Set<string>();
-  const paragraphs: CitedParagraph[] = [];
-  let inFence = false;
-
-  for (const block of text.split(/\n{2,}/)) {
-    const scanned = wikiLinksOutsideCode(block, inFence);
-    inFence = scanned.inFence;
-    const trimmed = block.trim();
-    if (!trimmed) continue;
-    const citations: string[] = [];
-    for (const link of scanned.links) {
-      const raw = link.name.trim();
-      const resolved = allowed.has(raw) ? raw : allowedTails.get(raw);
-      if (resolved) {
-        if (!citations.includes(resolved)) citations.push(resolved);
-      } else {
-        dropped.add(raw);
-      }
-    }
-    paragraphs.push({ text: trimmed, citations });
-  }
-
-  const total = paragraphs.reduce((sum, paragraph) => sum + paragraph.citations.length, 0);
-  return {
-    paragraphs,
-    grounding: total > 0 ? 'grounded' : allowed.size > 0 ? 'uncited' : 'unread',
-    droppedCitations: [...dropped],
-  };
 }
 
 /**

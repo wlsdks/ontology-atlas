@@ -1,35 +1,26 @@
+import type {
+  CitedParagraph,
+  Grounding,
+  NoticeCode as RunnerNoticeCode,
+  ToolOutcome,
+  TurnErrorCode,
+} from '@/shared/lib/llm-connection/agent-turn-protocol';
+
 /**
- * The vault agent's data shapes. `ProposedFileChange.before/after` is shared by the diff card
- * and the applier, or what the person saw is not what gets written.
+ * What the screens draw of a turn the app runs. `ProposedFileChange.before/after` is shared by the
+ * diff card and the applier, or what the person saw is not what gets written.
  */
 
-/** What this answer rests on; `citation.ts` decides it and documents each variant. */
-export type AnswerGrounding =
-  /** At least one `[[slug]]` citation — the sentence points at its own evidence. */
-  | 'grounded'
-  /** Something was read this turn but no citation was written. The screen compensates with the read list. */
-  | 'uncited'
-  /** Nothing was read this turn. The answer was given with no evidence. */
-  | 'unread';
-
 export interface ToolCallRecord {
-  /** The id the vendor gave. Gemini gives none, so the runner synthesizes one. */
   id: string;
-  /** Only names identical to MCP's. A name outside the list executes zero times and returns an error. */
   name: string;
   args: unknown;
   /** The target shown in the screen's row (a node slug and the like). Empty string when absent. */
   target: string;
   /** The measured character count actually sent in this round trip. No estimates. */
   sentChars: number;
-  outcome: 'ok' | 'error' | 'blocked-write' | 'unknown-tool' | 'args-invalid';
+  outcome: ToolOutcome;
   summary: string;
-}
-
-  /** A paragraph with citations. `citations` keeps only slugs actually read this turn. */
-export interface CitedParagraph {
-  text: string;
-  citations: string[];
 }
 
 export interface ProposedFileChange {
@@ -46,7 +37,7 @@ export type ProposalToolName =
   | 'add_relation'
   | 'add_relations'
   | 'patch_concept'
-  /** A Compile turn's wiki page; not in `AGENT_TOOLS` (see `compile-tool-catalog.ts`), but it rides `ProposalChange`. */
+  /** A Compile turn's wiki page. */
   | 'propose_wiki_page';
 
 export interface ProposalChange {
@@ -125,21 +116,8 @@ export interface ScreenContextSnapshot {
   recentChanges?: readonly string[];
 }
 
-type NoticeCode =
-  | 'network-failed'
-  | 'timed-out'
-  | 'rate-limited'
-  | 'rejected'
-  | 'round-cap'
-  /** A turn that stopped without calling a tool; symmetric with `round-cap`. */
-  | 'no-tool-call'
-  | 'aborted'
-  | 'audit-blocked'
-  | 'cloud-model'
-  | 'cloud-model-unconfirmed'
-  | 'provider-refused'
-  | 'no-key'
-  | 'failed';
+/** `aborted` and `no-key` are the panel's own; the rest are the runner's. */
+type NoticeCode = RunnerNoticeCode | TurnErrorCode | 'aborted' | 'no-key';
 
 export type AgentEvent =
   | { kind: 'user'; text: string; screenContext: ScreenContextSnapshot }
@@ -152,7 +130,7 @@ export type AgentEvent =
   | {
       kind: 'assistant';
       paragraphs: CitedParagraph[];
-      grounding: AnswerGrounding;
+      grounding: Grounding;
       sources?: string[];
       /** The next single step from the response's last line; a chip is a prefill, not a send. */
       nextStep?: string | null;
@@ -178,14 +156,20 @@ export interface AgentTurn {
   construction?: true;
 }
 
-/** The round cap and the folder-character cap of a turn, as the app's runner holds them. */
-export { AGENT_ROUND_CAP, AGENT_TURN_VAULT_CHAR_CAP } from '@/shared/lib/llm-connection/agent-turn-protocol';
-
 /** Rounds a Build from code turn may take; the runner's `CONSTRUCTION_ROUND_CAP` in `rounds.rs`. */
 export const CONSTRUCTION_ROUND_CAP = 24;
 
-/**
- * Tool calls one round may make; the rest are answered without running. With the round cap this
- * bounds one turn's replies below what the app's bridge remembers for its audit (512).
- */
-export const AGENT_TOOL_CALLS_PER_ROUND = 16;
+let turnSeq = 0;
+
+/** The turn created on the frame [send] was pressed, before any network. */
+export function startTurn(input: { text: string; screenContext: ScreenContextSnapshot }): AgentTurn {
+  turnSeq += 1;
+  return {
+    id: `turn-${turnSeq}`,
+    events: [{ kind: 'user', text: input.text, screenContext: input.screenContext }],
+    roundsUsed: 0,
+    sentChars: 0,
+    auditCount: 0,
+    status: 'sending',
+  };
+}

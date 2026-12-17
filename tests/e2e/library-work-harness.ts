@@ -1,4 +1,5 @@
 import { answerSourceText } from "./answer-source-text";
+import { type CompileTurnName, installCompileTurnPlayer } from "../helpers/compile-turn-player";
 import { answerFlatLayouts } from "./fake-layout-command";
 import type { Page } from "@playwright/test";
 
@@ -290,7 +291,8 @@ export async function installLibraryWorkHarness(
     /** The modes `session/new` offers, and the one it reports as current. */
     modes?: ReadonlyArray<{ id: string; name: string }>;
     currentModeId?: string;
-    localResponses?: string[];
+    /** A local model is set up and no agent; Compile plays the app's recorded turn over its folder. */
+    localTurn?: CompileTurnName;
     /** Vendors whose key the keychain reports as stored; none unless a spec says so. */
     storedKeys?: ReadonlyArray<"anthropic" | "openai" | "gemini">;
     /**
@@ -321,7 +323,7 @@ export async function installLibraryWorkHarness(
   const modes = options.modes ?? [{ id: "default", name: "Default" }];
   const currentModeId = options.currentModeId ?? modes[0]?.id ?? "default";
   await page.addInitScript(
-    ({ initialFiles, initialScenario, vaultRoot, runtimes, modes, currentModeId, architecturePage, permissionFile, permissionText, permissionInput, permissionKind, writeMode, filePermission, askBeforeEveryWrite, mcpBinary, localResponses, storedKeys, pastSessions, listsConversations, slashCommands, startError, vectors }) => {
+    ({ initialFiles, initialScenario, vaultRoot, runtimes, modes, currentModeId, architecturePage, permissionFile, permissionText, permissionInput, permissionKind, writeMode, filePermission, askBeforeEveryWrite, mcpBinary, localTurn, storedKeys, pastSessions, listsConversations, slashCommands, startError, vectors }) => {
       const fixtureWindow = window as unknown as HarnessWindow;
       const record = (value: unknown): JsonRecord | null => typeof value === "object" && value !== null && !Array.isArray(value)
         ? value as JsonRecord
@@ -331,8 +333,7 @@ export async function installLibraryWorkHarness(
         : null;
       window.localStorage.setItem("library.wikiWriteMode", writeMode);
       window.localStorage.setItem("atlas.agents.askBeforeEveryWrite", askBeforeEveryWrite ? "on" : "off");
-      if (localResponses) window.localStorage.setItem("ontology-atlas:local-endpoint", JSON.stringify({ baseUrl: "http://127.0.0.1:11434/v1", model: "fixture-local" }));
-      let localRound = 0;
+      if (localTurn) window.localStorage.setItem("ontology-atlas:local-endpoint", JSON.stringify({ baseUrl: "http://127.0.0.1:11434/v1", model: "fixture-local" }));
       const files: Record<string, string> = { ...initialFiles };
       const mtimes: Record<string, number> = {};
       const directories = new Set([".", ".ontology-atlas", "sources", "wiki"]);
@@ -530,69 +531,12 @@ export async function installLibraryWorkHarness(
           phase = allowed ? "approved" : "rejected";
         }
       };
-      const jsonContent = (value: unknown): unknown => {
-        if (typeof value !== "string") return value;
-        try {
-          return JSON.parse(value);
-        } catch {
-          return null;
-        }
-      };
-      const modelMessages = (requestBody: unknown): JsonRecord[] => {
-        const request = record(jsonContent(requestBody));
-        if (!request || !Array.isArray(request.messages)) return [];
-        return request.messages
-          .map((message) => record(message))
-          .filter((message): message is JsonRecord => message !== null);
-      };
-      const modelVisibleWikiPayloads = (requestBody: unknown): JsonRecord[] =>
-        modelMessages(requestBody)
-          .filter((message) => message.role === "tool")
-          .map((message) => jsonContent(message.content))
-          .filter((payload): payload is JsonRecord => {
-            if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
-            const object = payload as JsonRecord;
-            return (typeof object.slug === "string" && object.slug.startsWith("wiki/"))
-              || (typeof object.path === "string" && object.path.startsWith("wiki/"));
-          });
-      const fillModelPlaceholders = (scripted: string, requestBody: unknown): string => {
-        let response = scripted;
-        const payloads = modelVisibleWikiPayloads(requestBody);
-        const completeRead = [...payloads].reverse().find(
-          (payload) => payload.complete === true
-            && typeof payload.receipt === "string"
-            && payload.receipt.length > 0,
-        );
-        if (response.includes("__ATLAS_READ_RECEIPT__")) {
-          if (!completeRead) throw new Error("The scripted response requested a receipt before a complete model-visible Wiki read.");
-          response = response.replaceAll("__ATLAS_READ_RECEIPT__", String(completeRead.receipt));
-        }
-        const continuedRead = [...payloads].reverse().find(
-          (payload) => payload.complete !== true
-            && typeof payload.nextCursor === "number"
-            && Number.isSafeInteger(payload.nextCursor)
-            && payload.nextCursor >= 0,
-        );
-        if (response.includes("__ATLAS_READ_CURSOR__")) {
-          if (!continuedRead) throw new Error("The scripted response requested a cursor before an incomplete model-visible Wiki read.");
-          response = response.replaceAll("__ATLAS_READ_CURSOR__", String(continuedRead.nextCursor));
-        }
-        return response;
-      };
       const invoke = (command: string, args: JsonRecord = {}): Promise<unknown> => {
         calls.push({ method: command, params: args });
         if (command === "plugin:event|listen") { const id = Number(args.handler); const event = String(args.event); if (!callbacks.has(id)) return Promise.reject(new Error("missing event callback")); const set = listeners.get(event) ?? new Set<number>(); set.add(id); listeners.set(event, set); return Promise.resolve(id); }
         if (command === "plugin:event|unlisten") { const event = String(args.event); listeners.get(event)?.delete(Number(args.eventId)); callbacks.delete(Number(args.eventId)); return Promise.resolve(); }
         if (command === "acp_prepare_adapter") return Promise.resolve("ready");
-        if (command === "acp_detect_runtimes") return Promise.resolve(localResponses ? [] : runtimes);
-        if (command === "llm_chat_prepare") return Promise.resolve("fixture-request");
-          if (command === "llm_chat_cancel") return Promise.resolve(false);
-          if (command === "llm_chat" && localResponses) {
-          const scripted = localResponses[localRound++];
-          if (!scripted) return Promise.reject(new Error("local fixture exhausted"));
-          const body = fillModelPlaceholders(scripted, args.body);
-          return Promise.resolve({ status: 200, body, host: "127.0.0.1:11434", durationMs: 1, loggedAt: new Date().toISOString() });
-        }
+        if (command === "acp_detect_runtimes") return Promise.resolve(localTurn ? [] : runtimes);
         if (command === "secret_status") {
           const stored = (storedKeys as readonly string[]).includes(String(args.provider));
           return Promise.resolve({ provider: args.provider, stored, last4: stored ? "abcd" : null });
@@ -707,8 +651,9 @@ export async function installLibraryWorkHarness(
         window.setTimeout(tick, 0);
       }, vectorStream: () => ({ ...vectorStreamProgress }), setVectorFound: (found: VectorFound) => { currentFound = found; }, snapshot: () => ({ files: { ...files }, writes: [...writes], calls: [...calls], events: [...events], scenario: initialScenario }) };
     },
-    { initialFiles: options.files ?? VAULT_FILES, initialScenario: scenario, vaultRoot: VAULT_ROOT, runtimes, modes, currentModeId, architecturePage: ARCHITECTURE_PAGE, permissionFile: options.permissionFile, permissionText: options.permissionText, permissionInput: options.permissionInput, permissionKind: options.permissionKind ?? 'wiki', writeMode: options.writeMode ?? 'ask', filePermission: options.filePermission ?? false, askBeforeEveryWrite: options.askBeforeEveryWrite ?? true, mcpBinary: LIBRARY_WORK_MCP_BINARY, localResponses: options.localResponses, storedKeys: [...(options.storedKeys ?? [])], pastSessions: options.pastSessions ?? [], listsConversations: options.listsConversations ?? false, slashCommands: options.slashCommands ?? [], startError: options.startError, vectors: { probe: options.vectors?.probe ?? { ...LIBRARY_VECTOR_PROBE, runner: null }, status: options.vectors?.status ?? LIBRARY_VECTOR_SCRIPT.notSetUp, found: options.vectors?.found ?? { ...LIBRARY_VECTOR_FOUND, state: "notReady", hits: [], staleDropped: 0, filesReady: 0, filesTotal: 0 }, refuse: [...(options.vectors?.refuse ?? [])], probeDelayMs: options.vectors?.probeDelayMs ?? 0, foundByQuestion: options.vectors?.foundByQuestion ?? {}, searchDelayMs: options.vectors?.searchDelayMs ?? 0, modelReady: options.vectors?.modelReady ?? ((options.vectors?.probe?.builtin.onDisk ?? false) || ((options.vectors?.status?.filesDone ?? 0) > 0 && options.vectors?.status?.failure !== "modelGone")) } },
+    { initialFiles: options.files ?? VAULT_FILES, initialScenario: scenario, vaultRoot: VAULT_ROOT, runtimes, modes, currentModeId, architecturePage: ARCHITECTURE_PAGE, permissionFile: options.permissionFile, permissionText: options.permissionText, permissionInput: options.permissionInput, permissionKind: options.permissionKind ?? 'wiki', writeMode: options.writeMode ?? 'ask', filePermission: options.filePermission ?? false, askBeforeEveryWrite: options.askBeforeEveryWrite ?? true, mcpBinary: LIBRARY_WORK_MCP_BINARY, localTurn: options.localTurn, storedKeys: [...(options.storedKeys ?? [])], pastSessions: options.pastSessions ?? [], listsConversations: options.listsConversations ?? false, slashCommands: options.slashCommands ?? [], startError: options.startError, vectors: { probe: options.vectors?.probe ?? { ...LIBRARY_VECTOR_PROBE, runner: null }, status: options.vectors?.status ?? LIBRARY_VECTOR_SCRIPT.notSetUp, found: options.vectors?.found ?? { ...LIBRARY_VECTOR_FOUND, state: "notReady", hits: [], staleDropped: 0, filesReady: 0, filesTotal: 0 }, refuse: [...(options.vectors?.refuse ?? [])], probeDelayMs: options.vectors?.probeDelayMs ?? 0, foundByQuestion: options.vectors?.foundByQuestion ?? {}, searchDelayMs: options.vectors?.searchDelayMs ?? 0, modelReady: options.vectors?.modelReady ?? ((options.vectors?.probe?.builtin.onDisk ?? false) || ((options.vectors?.status?.filesDone ?? 0) > 0 && options.vectors?.status?.failure !== "modelGone")) } },
   );
+  if (options.localTurn) await installCompileTurnPlayer(page, options.localTurn);
   await answerSourceText(page);
   await answerFlatLayouts(page);
   const call = (currentPage: Page, method: "emitRead" | "emitWait" | "emitWrite" | "finish") => currentPage.evaluate((name) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.[name](), method);

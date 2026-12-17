@@ -1,6 +1,8 @@
 #!/usr/bin/env node
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +14,7 @@ import { evaluateAccumulation, summarizeAccumulation } from '../lib/benchmark/wi
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
 if (args.includes('--help')) {
   console.log('Usage: pnpm evaluate:wiki [--model=NAME | --regrade=/tmp/saved.json] [--base-url=http://127.0.0.1:11434/v1] [--case=ID] [--out=/tmp/report.json]');
-  console.log('Default: deterministic oracle through the production executor. --model runs a loopback model on fictional fixtures. No real vault writes. Reports textual obligations, not semantic truth.');
+  console.log('Default: a scripted oracle answers the app\'s own Compile turn. --model runs a loopback model on fictional fixtures. Builds the app\'s Rust tests. No real vault writes. Reports textual obligations, not semantic truth.');
   process.exit(0);
 }
 for (const arg of args) if (!/^--(?:model|base-url|case|out|regrade)=.+/.test(arg)) throw new Error(`Unknown argument: ${arg}`);
@@ -52,103 +54,125 @@ const report = {
 await writeFile(out, JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const server = await createServer({ root: repo, configFile: false, server: { middlewareMode: true, hmr: false }, resolve: { alias: { '@': path.join(repo, 'src') } } });
-try {
-  const load = (name) => server.ssrLoadModule(`/src/features/vault-agent/model/${name}.ts`);
-  const [{ runTurn, startTurn }, { compileAdapter }, { createCompileExecutor }, { buildCompileSystemPrompt },
-    { COMPILE_TOOLS, COMPILE_ROUND_CAP, COMPILE_SOURCES_PER_TURN }, { buildCompileConsentCard }, { applyProposal }] = await Promise.all([
-    'agent-loop', 'compile/compile-adapter', 'compile/compile-executor', 'compile/compile-system-prompt', 'compile/compile-tool-catalog', 'compile/compile-consent-card', 'proposals/proposal-applier',
-  ].map(load));
-  const { parseFrontmatter } = await server.ssrLoadModule('/src/shared/lib/vault-document/parse-frontmatter.ts');
-  const { buildWikiRetrievalIndex, wikiRetrievalPage } = await server.ssrLoadModule('/src/entities/docs-vault/lib/library/wiki-retrieval.ts');
-  const { buildLibraryModel } = await server.ssrLoadModule('/src/entities/docs-vault/lib/library/vault-library.ts');
-  const { buildCompileBrief } = await server.ssrLoadModule('/src/features/library/lib/wiki/compile/compile-brief.ts');
-  const notices = { roundCap: 'round cap', noToolCall: () => 'no tool', aborted: 'aborted', networkFailed: 'network', timedOut: 'timeout', rateLimited: 'rate', rejected: 'rejected', auditBlocked: 'audit', providerRefused: 'refused', failed: 'failed' };
-  const readWikiCompletely = async (execute, slug) => {
-    let cursor;
-    for (;;) {
-      const args = cursor === undefined ? { slug } : { slug, cursor };
-      const result = await execute({ id: 'read-wiki', name: 'read_wiki_page', args, argsInvalid: false });
-      if (result.isError) throw new Error('read_wiki_page failed: ' + result.summary);
-      const payload = JSON.parse(result.content);
-      if (payload.complete === true) {
-        if (typeof payload.receipt !== 'string' || payload.receipt.length === 0) {
-          throw new Error('The complete Wiki read did not return a replacement receipt.');
-        }
-        return { payload, receipt: payload.receipt };
-      }
-      const nextCursor = payload.nextCursor;
-      if (
-        typeof nextCursor !== 'number'
-        || !Number.isSafeInteger(nextCursor)
-        || nextCursor < 0
-        || (cursor !== undefined && nextCursor <= cursor)
-      ) {
-        throw new Error('The incomplete Wiki read did not return a forward cursor.');
-      }
-      cursor = nextCursor;
+
+/** One Compile turn run by the app's own code (`src-tauri/src/llm/agent_turn/compile/`) over `folder`. */
+async function compileTurn(turn) {
+  const scratch = await mkdtemp(path.join(tmpdir(), 'atlas-compile-turn-'));
+  try {
+    const request = path.join(scratch, 'request.json');
+    const answer = path.join(scratch, 'report.json');
+    await writeFile(request, JSON.stringify(turn));
+    const name = 'llm::agent_turn::compile::evaluation_tests::one_turn_for_the_wiki_evaluation';
+    const child = spawn('cargo', ['test', '--quiet', '--manifest-path', path.join(repo, 'src-tauri/Cargo.toml'), '--lib', name, '--', '--ignored', '--exact'], {
+      env: { ...process.env, ATLAS_COMPILE_TURN_REQUEST: request, ATLAS_COMPILE_TURN_REPORT: answer }, stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let output = '';
+    child.stdout.on('data', (chunk) => { output += chunk; });
+    child.stderr.on('data', (chunk) => { output += chunk; });
+    const code = await new Promise((resolve, reject) => { child.once('error', reject); child.once('close', resolve); });
+    if (code !== 0) throw new Error(`The Compile turn did not run: ${output.slice(-2000)}`);
+    return JSON.parse(await readFile(answer, 'utf8'));
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+/** A loopback runner that answers each request with the next call of `script`, given the tool replies so far. */
+async function withScriptedRunner(script, drive) {
+  let round = 0;
+  const runner = createHttpServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    let reply = { details: { family: 'fixture' }, model_info: { 'general.architecture': 'fixture' } };
+    if (!request.url.endsWith('/api/show')) {
+      const replies = JSON.parse(body).messages.filter((message) => message.role === 'tool').map((message) => JSON.parse(message.content.replace(/^ERROR: /, '')));
+      const calls = script(round, replies);
+      round += 1;
+      reply = { choices: [{ message: { role: 'assistant', content: calls.length ? '' : 'Finished.',
+        ...(calls.length ? { tool_calls: calls.map(([name, args], at) => ({ id: `c${round}-${at}`, type: 'function', function: { name, arguments: JSON.stringify(args) } })) } : {}) } }] };
     }
+    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(reply));
+  });
+  await new Promise((resolve) => { runner.listen(0, '127.0.0.1', resolve); });
+  try {
+    return await drive(`http://127.0.0.1:${runner.address().port}/v1`);
+  } finally {
+    runner.close();
+  }
+}
+
+/** Reads every source, then the saved page to its end, then proposes the oracle's revision. */
+function oracleScript(fixture) {
+  return (round, replies) => {
+    if (round === 0) return Object.keys(fixture.sources).map((sourcePath) => ['read_source_text', { path: sourcePath }]);
+    const last = replies.at(-1);
+    if (last.proposed !== undefined || last.problems) return [];
+    if (last.receipt) return [['propose_wiki_page', { slug: fixture.existing.slug, title: fixture.existing.title, summary: fixture.existing.title, ...fixture.oracle, not_in_sources: [], receipt: last.receipt }]];
+    return [['read_wiki_page', { slug: fixture.existing.slug, ...(typeof last.nextCursor === 'number' ? { cursor: last.nextCursor } : {}) }]];
   };
+}
+
+const toolReplies = (ran) => (ran.sends.at(-1)?.request.messages ?? []).filter((message) => message.role === 'tool').map((message) => JSON.parse(message.content.replace(/^ERROR: /, '')));
+
+try {
+  const load = (name) => server.ssrLoadModule(`/src/${name}.ts`);
+  const { buildCompileConsentCard } = await load('features/vault-agent/model/compile/compile-consent-card');
+  const { applyProposal } = await load('features/vault-agent/model/proposals/proposal-applier');
+  const { parseFrontmatter } = await load('shared/lib/vault-document/parse-frontmatter');
+  const { buildLibraryModel } = await load('entities/docs-vault/lib/library/vault-library');
+  const { buildCompileBrief } = await load('features/library/lib/wiki/compile/compile-brief');
   for (const fixture of selected) {
     const began = Date.now();
     const pages = [...distractors, fixture.existing];
-    const texts = new Map(pages.map(({ slug, raw }) => [slug, raw]));
     const docs = pages.map(({ slug, title, raw }) => ({ slug, title, path: `${slug}.md`, frontmatter: parseFrontmatter(raw).frontmatter,
       tags: [], headings: [], excerpt: '', linksOut: [], updatedAt: '', wordCount: 0 }));
     const sourceEntries = Object.entries(fixture.sources).map(([sourcePath, text]) => ({ path: sourcePath, name: path.basename(sourcePath), format: 'md', bytes: Buffer.byteLength(text), mtime: 100 }));
-    const index = buildWikiRetrievalIndex(docs, new Map(pages.map(({ slug, raw }) => [slug, wikiRetrievalPage(raw)])));
-    const retrieval = index.search(fixture.target, fixture.sources[fixture.target]);
-    const negative = index.search(negativeRetrieval.path, negativeRetrieval.text);
-    const files = new Map(texts);
-    const trace = [];
-    const executor = createCompileExecutor({ model: report.model, pageCap: COMPILE_SOURCES_PER_TURN, now: () => new Date('2026-09-10T00:00:00Z'),
-      wikiSlugs: [...texts.keys()], findRelatedPages: index.search,
-      readExistingPage: async (slug) => files.has(slug) ? { text: files.get(slug), mtime: 100 } : null,
-      sourcePort: { sources: sourceEntries,
-        readSourceBytes: async (sourcePath) => fixture.sources[sourcePath] === undefined ? null : new TextEncoder().encode(fixture.sources[sourcePath]).buffer,
-        hashSource: async (_sourcePath, bytes) => sha(new Uint8Array(bytes)),
-      },
-    });
-    const execute = async (call) => { const result = await executor.execute(call); trace.push({ call, result }); return result; };
-    let turn = null;
+    const folder = await realpath(await mkdtemp(path.join(tmpdir(), 'atlas-wiki-fixture-')));
+    const fileOf = (relative) => path.join(folder, relative);
+    const write = async (relative, text) => { await mkdir(path.dirname(fileOf(relative)), { recursive: true }); await writeFile(fileOf(relative), text); };
+    for (const { slug, raw } of pages) await write(`${slug}.md`, raw);
+    for (const [sourcePath, text] of Object.entries(fixture.sources)) await write(sourcePath, text);
+    await write(negativeRetrieval.path, negativeRetrieval.text);
+    const turnOf = (address, rest) => ({ vaultPath: folder, baseUrl: address, model: report.model, targets: [fixture.target], reviewPages: [],
+      sources: sourceEntries.map(({ path: sourcePath, format }) => ({ path: sourcePath, format })), pages: pages.map(({ slug, title }) => ({ slug, title })), ...rest });
+    let ran = null;
     let error = null;
+    let retrieval = { candidates: [] };
+    let negative = { candidates: [] };
     try {
+      // The suggestions are the turn's own: a scripted runner reads the target and an unrelated source.
+      const measured = await withScriptedRunner((round) => (round === 0 ? [fixture.target, negativeRetrieval.path].map((sourcePath) => ['read_source_text', { path: sourcePath }]) : []),
+        (address) => compileTurn(turnOf(address, { brief: 'fixture', sources: [fixture.target, negativeRetrieval.path].map((sourcePath) => ({ path: sourcePath, format: 'md' })) })));
+      const [target, unrelated] = toolReplies(measured);
+      if (!target?.readable || !unrelated?.readable) throw new Error('The suggestions could not be measured.');
+      retrieval = target.relatedPages ?? retrieval;
+      negative = unrelated.relatedPages ?? negative;
       if (model) {
         const library = buildLibraryModel({ docs, sources: sourceEntries, hashes: new Map(Object.entries(fixture.sources).map(([sourcePath, text]) => [sourcePath, sha(text)])) });
         const brief = buildCompileBrief({ sources: library.sources.filter((source) => source.path === fixture.target),
           existingPages: library.wikiPages, locale: fixture.locale, writerId: `model:${model}`, vaultRoot: '/fixture', now: new Date('2026-09-10T00:00:00Z') });
-        const result = await runTurn({ adapter: compileAdapter, tools: COMPILE_TOOLS, roundCap: COMPILE_ROUND_CAP,
-          system: buildCompileSystemPrompt({ model, targets: [fixture.target] }), model, notices, execute,
-          send: async ({ body, scope }) => {
-            const beganRequest = Date.now();
-            const response = await fetch(baseUrl.href.replace(/\/$/, '') + '/chat/completions', {
-              method: 'POST', headers: { 'content-type': 'application/json' }, body, redirect: 'error', signal: AbortSignal.timeout(120000),
-            });
-            const responseBody = await response.text();
-            trace.push({ request: JSON.parse(body), response: responseBody, scope });
-            return { status: response.status, body: responseBody, host: baseUrl.host, durationMs: Date.now() - beganRequest, loggedAt: new Date().toISOString() };
-          },
-        }, startTurn({ text: brief, screenContext: { focusedSlug: null, focusedTitle: null, focusedKind: null, lenses: [], projectTitle: null, visibleNodeCount: 0 } }), { signal: AbortSignal.timeout(300000) });
-        turn = result.turn;
+        ran = await compileTurn(turnOf(baseUrl.href, { brief }));
       } else {
-        for (const sourcePath of Object.keys(fixture.sources)) await execute({ id: sourcePath, name: 'read_source_text', args: { path: sourcePath }, argsInvalid: false });
-        const wikiRead = await readWikiCompletely(execute, fixture.existing.slug);
-        await execute({ id: 'propose', name: 'propose_wiki_page', args: { slug: fixture.existing.slug, title: fixture.existing.title,
-          summary: fixture.existing.title, ...fixture.oracle, not_in_sources: [], receipt: wikiRead.receipt }, argsInvalid: false });
+        ran = await withScriptedRunner(oracleScript(fixture), (address) => compileTurn(turnOf(address, { brief: 'fixture' })));
       }
+      if (ran.error || ran.end?.kind !== 'done') error = ran.error ?? `${ran.end?.kind}: ${ran.end?.code ?? ''} ${ran.end?.detail ?? ''}`.trim();
     } catch (caught) { error = String(caught); }
-    const card = buildCompileConsentCard(executor.proposals(), { vaultIsGit: false, labels: { createFile: (p) => `create ${p}`, modifyFile: (p) => `edit ${p}` } });
-    const beforeApprovalUnchanged = files.get(fixture.existing.slug) === fixture.existing.raw;
+    const proposals = ran?.end?.proposals ?? [];
+    const card = buildCompileConsentCard(proposals, { vaultIsGit: false, labels: { createFile: (p) => `create ${p}`, modifyFile: (p) => `edit ${p}` } });
+    const beforeApprovalUnchanged = await readFile(fileOf(`${fixture.existing.slug}.md`), 'utf8') === fixture.existing.raw;
+    const mtimes = new Map(proposals.flatMap((proposal) => (proposal.existing ? [[proposal.slug, proposal.existing.mtime]] : [])));
     const writes = [];
-    const write = async (slug, content) => { writes.push(slug); files.set(slug, content); };
+    const save = async (slug, content) => { writes.push(slug); await write(`${slug}.md`, content); };
     const application = card.proposal ? await applyProposal(card.proposal, {
-      createDoc: write, saveDoc: write, currentMtime: (slug) => files.has(slug) ? 100 : null, refresh: async () => {}, snapshot: async () => null,
+      createDoc: save, saveDoc: save, currentMtime: (slug) => mtimes.get(slug) ?? null, refresh: async () => {}, snapshot: async () => null,
     }, { snapshotLabel: 'fixture evaluation' }) : null;
-    const page = files.get(fixture.existing.slug);
+    const page = await readFile(fileOf(`${fixture.existing.slug}.md`), 'utf8');
     const evaluated = evaluateAccumulation(fixture, { candidates: retrieval.candidates, page, applied: writes.includes(fixture.existing.slug) });
     report.cases.push({ ...evaluated, seconds: (Date.now() - began) / 1000, retrieval, negativeRetrieval: negative,
-      beforeApprovalUnchanged, application, writes, page, turn, error, proposals: executor.proposals(), trace });
+      beforeApprovalUnchanged, application, writes, page, turn: ran && { events: ran.events, audit: ran.audit }, error, proposals, trace: ran?.sends ?? [] });
     report.summary = summarizeAccumulation(report.cases);
     await writeFile(out, JSON.stringify(report, null, 2) + '\n');
+    await rm(folder, { recursive: true, force: true });
     console.log(JSON.stringify({ case: fixture.id, seconds: report.cases.at(-1).seconds, failed: evaluated.failed, proposals: card.writableCount, error }));
   }
   console.log(JSON.stringify({ out, mode: report.mode, summary: report.summary }));
