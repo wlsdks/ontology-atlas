@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { harnessListClass, harnessReadClass, isReadableHarnessPath } from './harness-read-scope';
+import { harnessListClass, harnessReadClass } from './harness-read-scope';
 
 describe('harnessReadClass', () => {
   it('reads the guide files and projects the configs by their class', () => {
@@ -40,11 +40,5 @@ describe('harnessListClass', () => {
     expect(harnessListClass('src/features/cart')).toBe('listable');
     expect(harnessListClass('.claude/rules')).toBe('listable');
     expect(harnessListClass('.vscode/settings.json')).toBe('not-allowed');
-  });
-
-  it('is readable only for the three allowed classes of path', () => {
-    expect(isReadableHarnessPath('CLAUDE.md')).toBe(true);
-    expect(isReadableHarnessPath('README.md')).toBe(false);
-    expect(isReadableHarnessPath('.env')).toBe(false);
   });
 });

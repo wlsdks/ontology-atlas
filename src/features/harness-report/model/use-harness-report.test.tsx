@@ -5,10 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   scan: vi.fn(),
-  port: vi.fn(),
 }));
 
-vi.mock('./bridge-port', () => ({ bridgePort: mocks.port }));
+vi.mock('@/shared/lib/project-source/tauri-agent-file-scan', () => ({ scanAgentFiles: mocks.scan }));
 
 vi.mock('@/shared/lib/project-source/project-source-store', () => ({
   createVaultFileProjectSourceStore: (handle: FileSystemDirectoryHandle) => ({
@@ -24,9 +23,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
   getTauriVaultRootPath: (handle: { root?: string } | null) => handle?.root ?? null,
 }));
 
-vi.mock('@/entities/agent-files', () => ({ scanHarness: mocks.scan }));
-
 import { codedFailure } from '@/shared/lib/failures/failure-code';
+import type { AgentFileScan } from '@/shared/lib/project-source/agent-file-scan-protocol';
 
 import { useHarnessReport } from './use-harness-report';
 
@@ -43,6 +41,19 @@ function handle(root: string): FileSystemDirectoryHandle {
 
 const binding = (rootPath: string) => ({ status: 'ok', bindings: [{ rootPath }] });
 
+/** A repository with no agent files, as the app's scan states one. */
+const EMPTY_SCAN: AgentFileScan = {
+  files: [],
+  hookGroups: [],
+  checkScripts: [],
+  declarations: [],
+  gitHooks: [],
+  workflows: [],
+  checkPrograms: null,
+  topLevelFolders: [],
+  skipped: [],
+};
+
 describe('useHarnessReport request identity', () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -54,7 +65,7 @@ describe('useHarnessReport request identity', () => {
 
   it('hides a ready result immediately when project or reload identity changes', async () => {
     mocks.list.mockResolvedValue(binding('/repo'));
-    mocks.scan.mockResolvedValue({ files: [] });
+    mocks.scan.mockResolvedValue(EMPTY_SCAN);
     const source = handle('/vault');
     const { result, rerender } = renderHook(
       ({ projects, reload }) => useHarnessReport(source, projects, reload),
@@ -76,7 +87,7 @@ describe('useHarnessReport request identity', () => {
         ? oldBinding.promise
         : Promise.resolve(binding('/new-repo')),
     );
-    mocks.scan.mockResolvedValue({ files: [] });
+    mocks.scan.mockResolvedValue(EMPTY_SCAN);
     const oldHandle = handle('/old');
     const newHandle = handle('/new');
     const { result, rerender } = renderHook(
@@ -104,12 +115,12 @@ describe('useHarnessReport request identity', () => {
     mocks.list.mockImplementation(async (_handle: FileSystemDirectoryHandle, slug: string) =>
       slug === 'two' ? binding('/repo') : { status: 'ok', bindings: [{ rootPath: '/repo' }, { rootPath: '/repo' }] },
     );
-    mocks.scan.mockResolvedValue({ files: [] });
+    mocks.scan.mockResolvedValue(EMPTY_SCAN);
     const vault = handle('/repo/docs');
     const { result } = renderHook(() => useHarnessReport(vault, ['one', 'two']));
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    expect(mocks.port).toHaveBeenCalledWith({ vaultRoot: '/repo/docs', projectSlug: 'two' });
-    expect(JSON.stringify(mocks.port.mock.calls)).not.toContain('"/repo"');
+    expect(mocks.scan).toHaveBeenCalledWith('/repo/docs', 'two', expect.any(Function));
+    expect(JSON.stringify(mocks.scan.mock.calls)).not.toContain('"/repo"');
   });
 
   it('resolves to no source when no project has exactly one binding on the root', async () => {

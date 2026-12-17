@@ -1,5 +1,5 @@
-import type { AgentProposal, ProposalChange } from '../agent-turn';
-import type { CompileSourceRefusal, WikiPageProposal } from './wiki-proposal';
+import type { AgentProposal, ProposalChange } from '../turn-view';
+import type { CompileSourceRefusal, WikiPageProposal } from './compile-turn-protocol';
 
 export interface CompileCardRow {
   path: string;

@@ -28,7 +28,7 @@ const evidence = (availability: MapEvidence["availability"], stale: string[] = [
   availability,
   states: new Map(),
   movedPaths: new Map(),
-  stalePaths: new Map(stale.map((id) => [id, { path: "src/a.ts", gone: false, changedAt: null, documentChangedAt: null }])),
+  stalePaths: new Map(stale.map((id) => [id, { path: "src/a.ts", gone: false, changedAt: null, documentChangedAt: null, commit: null }])),
 });
 
 const line = (docs: VaultDoc[], onSelectNode = vi.fn(), locale: "en" | "ko" = "en", vaultHandle: FileSystemDirectoryHandle | null = {} as FileSystemDirectoryHandle) => (

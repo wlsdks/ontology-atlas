@@ -2,7 +2,10 @@
 //! (`map-analysis-record`). The page names the folder only: the file read is the crate's one fixed
 //! `RECORD_PATH`, never a path the page sends.
 
-use ::map_analysis_record::{MapAnalysisRecordState, READ_MAX_BYTES, RECORD_FILE};
+use ::map_analysis_record::{
+    MapAnalysisRecordState, MapAnalysisShare, READ_MAX_BYTES, RECORD_FILE, WidestShare,
+    widest_share,
+};
 use confined_files::{SidecarError, VaultRoot, VaultSidecar};
 
 use crate::open_vault::pool::{Pool, run_on};
@@ -51,13 +54,19 @@ pub(crate) async fn read_map_analysis_record(
     Ok(run_on(Pool::Read, move || Ok(read_record(&vault, now_ms()))).await?)
 }
 
+/// The project line with the most abilities off the map and its share, of the counts the page read
+/// in the notes of the open folder's projects. O(projects).
+#[tauri::command]
+pub(crate) fn widest_mapped_share(lines: Vec<Option<MapAnalysisShare>>) -> Option<WidestShare> {
+    widest_share(&lines)
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::Path;
 
-    use super::{read_map_analysis_record, read_record};
+    use super::*;
     use crate::vault::grants::EnforcedScope;
-    use confined_files::VaultRoot;
     use serde_json::Value;
 
     /// 2026-09-21T14:13:20.000Z.
@@ -131,6 +140,7 @@ mod tests {
                 "sourceCommit": null,
                 "sourceDirty": null,
                 "abilities": { "total": 40, "offMap": 15 },
+                "share": { "mapped": 25, "total": 40, "percent": 63 },
                 "areas": null,
                 "concepts": { "added": 3, "changed": 1, "removed": 0 },
                 "sessions": 1

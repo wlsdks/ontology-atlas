@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
 
-import { scanHarness, type HarnessReport, type HarnessScanProgress } from '@/entities/agent-files';
+import { harnessReportOf, type HarnessReport, type HarnessScanProgress } from '@/entities/agent-files';
 import { failureCodeOf, failureDetailOf } from '@/shared/lib/failures/failure-code';
 import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
+import { scanAgentFiles } from '@/shared/lib/project-source/tauri-agent-file-scan';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
-import { bridgePort } from './bridge-port';
-
 /**
- * Reads only through the installed app's bridge: the browser's File System Access API cannot
- * see dot directories, where the harness lives. Reads the connected project source, not the
- * ontology folder.
+ * Scans only in the installed app: the browser's File System Access API cannot see dot
+ * directories, where the harness lives. The app scans the connected project source, not the
+ * ontology folder, and leaves an ontology folder inside the checkout out of its own folders.
  */
 
 export type HarnessReportState =
@@ -78,19 +77,11 @@ export function useHarnessReport(
           return;
         }
         commit({ status: 'loading', sourceRoot, progress: null });
-        /* An in-checkout ontology folder is not one of the repository's own top-level folders. */
         const vaultRoot = getTauriVaultRootPath(handle) ?? '';
-        const excludedFolders =
-          vaultRoot.startsWith(`${sourceRoot}/`)
-            ? [vaultRoot.slice(sourceRoot.length + 1)]
-            : [];
-        const report = await scanHarness(bridgePort({ vaultRoot, projectSlug: binding.projectSlug }), {
-          excludedFolders,
-          onProgress: (progress) => {
-            commit({ status: 'loading', sourceRoot, progress });
-          },
+        const scan = await scanAgentFiles(vaultRoot, binding.projectSlug, (progress) => {
+          commit({ status: 'loading', sourceRoot, progress });
         });
-        commit({ status: 'ready', sourceRoot, report });
+        commit({ status: 'ready', sourceRoot, report: harnessReportOf(scan) });
       } catch (error) {
         commit({
           status: 'failed',

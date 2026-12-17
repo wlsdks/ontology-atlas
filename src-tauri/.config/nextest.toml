@@ -1,10 +1,30 @@
-# cargo-nextest, which the Rust test jobs of `.github/workflows/windows-beta-check.yml` run: every
-# test in a process of its own, as many at once as the runner has cores, across all test binaries.
+# cargo-nextest runs the workspace's Rust tests, locally (`pnpm rust:test`, `pnpm test:desktop:bridge`)
+# and in the test jobs of `.github/workflows/windows-beta-check.yml` and `linux-check.yml`: every
+# test in a process of its own, as many at once as the computer has cores, across all test binaries.
 # `cargo test` runs one binary after another, so the app's library and each slow integration file
-# waited for the one before. Doc-tests are not nextest's; those jobs run `cargo test --doc` after.
+# waited for the one before. Doc-tests are not nextest's; the workspace has none that run today, and
+# the CI jobs run `cargo test --doc` after so one added later is covered.
+
+# The one version the repository declares: an older nextest refuses to run, and every CI install
+# step pins the same release (`scripts/ci/rust-test.test.mjs` holds them equal).
+nextest-version = { required = "0.9.154" }
+
+[profile.default]
+# A test that fails once and passes on its second try is printed as `FLAKY` and counted in the
+# summary (`2 passed (1 flaky)`), so a load-dependent failure (a parallel slice's build beside it)
+# no longer reruns the whole step and still shows. A second failure fails the run.
+retries = 1
+# Name a test still running after a minute; end it after ten, so a hung test fails by name where
+# no job timeout would end it.
+slow-timeout = { period = "60s", terminate-after = 10 }
+
 [profile.ci]
 # Every failure in one run, as `cargo test --no-fail-fast` gave.
 fail-fast = false
-# Name a test still running after a minute; the job's timeout ends one that hangs.
+# No retry: a green job is not read, so a flaky test fails it and is seen.
+retries = 0
+# Name a test still running after each minute, so the log names a hung one when the job's timeout
+# ends it. No terminate-after: the slowest test took 65 s on a loaded laptop, and a slower runner
+# must not turn it into a failure.
 slow-timeout = { period = "60s" }
 failure-output = "immediate-final"

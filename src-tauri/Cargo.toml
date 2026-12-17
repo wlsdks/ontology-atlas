@@ -1,6 +1,6 @@
 [package]
 name = "ontology-atlas"
-version = "2.16.0"
+version = "2.17.0"
 description = "Local-first codebase ontology workbench"
 authors = ["ontology-atlas contributors"]
 edition.workspace = true
@@ -23,6 +23,7 @@ members = [
   "crates/hardened-git",
   "crates/vault-document",
   "crates/ontology-graph",
+  "crates/open-folder",
   "crates/source-scan",
   "crates/repository-survey",
   "crates/source-reads",
@@ -40,10 +41,13 @@ members = [
   "crates/project-meaning",
   "crates/name-match",
   "crates/map-analysis-record",
+  "crates/agent-file-scan",
   "crates/mcp-server",
   "crates/map-layout",
+  "crates/map-model",
   "crates/site-data",
   "crates/worktree-conflicts",
+  "crates/folder-views",
 ]
 
 [workspace.package]
@@ -85,6 +89,8 @@ confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 # Writes the TypeScript copy of the open-folder messages from their Rust types
 # (`open_vault/bindings_tests.rs`); MIT. A test dependency only, so the app ships without it.
 ts-rs = "12.0.1"
+# The rows and messages of an open folder, with their TypeScript declarations.
+open-folder = { path = "crates/open-folder", features = ["typescript"] }
 # `float_roundtrip` reads every number of `map-layout`'s goldens back to the exact double the
 # TypeScript writer printed (`open_vault/layout_tests.rs`); test builds only, no new crate.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
@@ -180,6 +186,9 @@ map-layout = { path = "crates/map-layout" }
 worktree-conflicts = { path = "crates/worktree-conflicts" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
+# The moment a receipt is dated with, as every receipt writes it (`project_source/screen.rs`);
+# already linked through `project-source`, so no new crate.
+answer-format = { path = "crates/answer-format" }
 # The palette's name search over the open folder (`open_vault/search.rs`).
 name-match = { path = "crates/name-match" }
 # Where the analysis records are kept and what a record file is called, which `mcp-server` reads by too.
@@ -190,9 +199,20 @@ vault-validation = { path = "crates/vault-validation" }
 # The graph's reading of `merged_uids`, which the restore guard keeps (`src/git/document.rs`), so a
 # restore never drops a uid the graph resolves; a workspace crate whose dependencies are linked.
 ontology-graph = { path = "crates/ontology-graph" }
+# The rows of each open folder and the messages that carry them (`open_vault/session.rs`).
+open-folder = { path = "crates/open-folder" }
 # The map analysis record's place and reader (`src/vault/map_analysis_record.rs`), the one the MCP
 # server numbers analyses with.
 map-analysis-record = { path = "crates/map-analysis-record" }
+# The Harness tab's one pass over the connected repository (`src/agent_files/`), and the paths a
+# harness read may open.
+agent-file-scan = { path = "crates/agent-file-scan" }
+# The Compile turn's text rules (`src/llm/agent_turn/compile/`): the template check and the lengths,
+# spaces, order and dates the MCP server also answers with, and the copies of regex and the
+# normalizer those crates link (`answer-format` is linked above). No new crate.
+wiki-pages = { path = "crates/wiki-pages" }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; tokenizers and
 # safetensors are the copies candle already resolves (`fancy-regex` keeps them pure Rust); url is
 # already in the graph through tauri and parses the download's redirect targets.

@@ -6,12 +6,14 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../../messages/ko.json';
-import { scanHarness, type HarnessReport, type HarnessScanPort } from '@/entities/agent-files';
+import type { HarnessReport } from '@/entities/agent-files';
 import type { HarnessScopes, ScopePushTimes } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 
 import * as builder from '../../model/checks-path/build-checks-path';
 import { HarnessSectionView } from '../HarnessSectionView';
 import { useHarnessSetupModel, type HarnessSectionTab } from '../use-harness-setup-model';
+
+import { reportOf } from '../../../../../tests/helpers/agent-file-scan-program';
 
 const FIXTURES = join(__dirname, '../../../../../tests/fixtures/harness-checks-path');
 const PUSH_FIXTURES = join(__dirname, '../../../../../tests/fixtures/harness-push-times');
@@ -28,27 +30,6 @@ const REPOSITORY: Record<string, string> = {
   '.githooks/pre-commit': '#!/bin/sh\npnpm lint\n',
   ...WORKFLOWS,
 };
-
-function port(files: Record<string, string>): HarnessScanPort {
-  const paths = Object.keys(files);
-  return {
-    async listDir(dir) {
-      const prefix = dir ? `${dir}/` : '';
-      const names = new Map<string, 'file' | 'directory'>();
-      for (const path of paths) {
-        if (!path.startsWith(prefix)) continue;
-        const rest = path.slice(prefix.length);
-        const slash = rest.indexOf('/');
-        names.set(slash === -1 ? rest : rest.slice(0, slash), slash === -1 ? 'file' : 'directory');
-      }
-      return names.size > 0 ? [...names].map(([name, kind]) => ({ name, kind })) : null;
-    },
-    async readText(path) {
-      const text = files[path];
-      return text === undefined ? null : { text, lastModified: null };
-    },
-  };
-}
 
 function Section({
   tab,
@@ -88,7 +69,7 @@ let report: HarnessReport;
 
 beforeEach(async () => {
   vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
-  report = await scanHarness(port(REPOSITORY));
+  report = await reportOf(REPOSITORY);
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -120,7 +101,7 @@ describe('ChecksPathView', () => {
 
   it('opens the Edit stage\'s shared hook detail in the same dialog', async () => {
     const settings = { hooks: { PostToolUse: [{ matcher: 'Edit', hooks: [{ type: 'command', command: 'pnpm lint' }] }] } };
-    renderSection(await scanHarness(port({ ...REPOSITORY, '.claude/settings.json': JSON.stringify(settings) })));
+    renderSection(await reportOf({ ...REPOSITORY, '.claude/settings.json': JSON.stringify(settings) }));
     fireEvent.click(stageTab('편집'));
     fireEvent.click(options()[0]!);
     expect(screen.getByTestId('checks-detail-dialog')).toHaveAccessibleName();
@@ -172,7 +153,7 @@ describe('ChecksPathView', () => {
   });
 
   it('groups Pull request jobs by mark and draws no group without jobs', async () => {
-    renderSection(await scanHarness(port({ '.githooks/pre-push': 'pnpm exec tsc -b\n', '.github/workflows/a.yml': 'on: pull_request\njobs:\n  b:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo test\n' })));
+    renderSection(await reportOf({ '.githooks/pre-push': 'pnpm exec tsc -b\n', '.github/workflows/a.yml': 'on: pull_request\njobs:\n  b:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo test\n' }));
     fireEvent.click(stageTab('풀 리퀘스트'));
     const groups = [...screen.getByRole('tabpanel').querySelectorAll('[data-checks-group]')].map((group) => group.getAttribute('data-checks-group'));
     expect(groups).toEqual(['ciOnly']);
@@ -180,7 +161,7 @@ describe('ChecksPathView', () => {
 
   it('folds a group past twelve rows and Show all opens it in place', async () => {
     const jobs = Array.from({ length: 14 }, (_, index) => `  j${index}:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo test -p c${index}\n`).join('');
-    renderSection(await scanHarness(port({ '.githooks/pre-push': 'pnpm lint\n', '.github/workflows/a.yml': `on: pull_request\njobs:\n${jobs}` })));
+    renderSection(await reportOf({ '.githooks/pre-push': 'pnpm lint\n', '.github/workflows/a.yml': `on: pull_request\njobs:\n${jobs}` }));
     fireEvent.click(stageTab('풀 리퀘스트'));
     expect(options()).toHaveLength(12);
     fireEvent.click(screen.getByTestId('checks-group-toggle'));
@@ -228,7 +209,7 @@ describe('ChecksPathView', () => {
   });
 
   it('writes a command once when its row name already is the whole command', async () => {
-    const withScript = await scanHarness(port({ ...REPOSITORY, '.githooks/pre-push': `${REPOSITORY['.githooks/pre-push']}\npnpm lint\n` }));
+    const withScript = await reportOf({ ...REPOSITORY, '.githooks/pre-push': `${REPOSITORY['.githooks/pre-push']}\npnpm lint\n` });
     renderSection(withScript);
     const row = options().find((option) => option.textContent?.includes('pnpm lint'))!;
     expect(row, 'the hook\'s pnpm lint line is listed on Push').toBeDefined();
@@ -243,7 +224,7 @@ describe('ChecksPathView', () => {
   });
 
   it('draws the five stages empty with the empty copy when the repository has nothing', async () => {
-    renderSection(await scanHarness(port({ 'README.md': '# x\n' })));
+    renderSection(await reportOf({ 'README.md': '# x\n' }));
     expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(5);
     expect(screen.getByRole('tablist').querySelectorAll('[data-empty]')).toHaveLength(5);
     const dots = [...screen.getByRole('tablist').querySelectorAll('[data-checks-dot]')];
@@ -253,7 +234,7 @@ describe('ChecksPathView', () => {
   });
 
   it('says no CI folder exists on a CI stage of a repository without workflows', async () => {
-    renderSection(await scanHarness(port({ '.githooks/pre-push': 'pnpm lint\n' })));
+    renderSection(await reportOf({ '.githooks/pre-push': 'pnpm lint\n' }));
     fireEvent.click(stageTab('풀 리퀘스트'));
     expect(within(screen.getByRole('tabpanel')).getByText(koMessages.harness.checks.path.noCi)).toBeInTheDocument();
   });
@@ -403,14 +384,14 @@ describe('Push times', () => {
   });
 
   it('draws no group with no record and no pre-push, and keeps Push hollow', async () => {
-    renderSection(await scanHarness(port({ '.githooks/pre-commit': 'pnpm lint\n' })), 'checks', null, noRecord);
+    renderSection(await reportOf({ '.githooks/pre-commit': 'pnpm lint\n' }), 'checks', null, noRecord);
     fireEvent.click(stageTab('푸시'));
     expect(pushTimesGroup()).toBeNull();
     expect(stageTab('푸시')).toHaveAttribute('data-empty');
   });
 
   it('draws a record a hook Atlas does not read wrote, and Push is not hollow', async () => {
-    renderSection(await scanHarness(port({ '.githooks/pre-commit': 'pnpm lint\n' })), 'checks', null, recorded('one-push.tsv'));
+    renderSection(await reportOf({ '.githooks/pre-commit': 'pnpm lint\n' }), 'checks', null, recorded('one-push.tsv'));
     expect(stageTab('푸시')).toHaveAttribute('aria-selected', 'true');
     expect(stageTab('푸시')).not.toHaveAttribute('data-empty');
     expect(bodyRows()).toHaveLength(5);

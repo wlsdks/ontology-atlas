@@ -3,7 +3,6 @@ import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologySourceReadiness } from "./use-topology-source-readiness";
 
 import { copyText } from "@/shared/lib/clipboard/copy-text";
-import { formatProjectSourceHandoff } from "@/shared/lib/project-source/project-source-receipt";
 import { useToast } from "@/shared/ui";
 import { useCallback, useMemo } from "react";
 import { copyHandoffWithFeedback } from "../../lib/project-source/copy-handoff-with-feedback";
@@ -26,7 +25,7 @@ export function useTopologySourceActions({ toast, datasheetModel, topologyPrefer
     async (text: string) => {
       await copyHandoffWithFeedback({
         text: text === datasheetModel?.handoffText && projectSource.view
-          ? `${text}\n\n${formatProjectSourceHandoff(projectSource.view)}`
+          ? `${text}\n\n${projectSource.view.handoff}`
           : text,
         copy: copyText,
         show: toast.show,
@@ -89,7 +88,7 @@ export function useTopologySourceActions({ toast, datasheetModel, topologyPrefer
   const projectSourceLabels = useMemo(() => {
     const view = projectSource.view;
     if (!view) return null;
-    const sourceKind = view.receipt?.sourceKind;
+    const sourceKind = view.sourceKind;
     return {
       heading: t("nodeDatasheet.sourceHeading"),
       sourceKind: sourceKind ? t(`nodeDatasheet.sourceKind_${sourceKind}`) : undefined,

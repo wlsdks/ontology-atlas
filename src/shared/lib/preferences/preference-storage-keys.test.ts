@@ -53,7 +53,6 @@ import {
   useHexBoard,
   useHexRelief,
   useMapView,
-  useView3d,
   writeHexRelief,
   writeMapView,
 } from "./map-view-preferences";
@@ -147,16 +146,6 @@ const storedPreferences: StoredPreference[] = [
     read: readHook(useMapZoomSpeed),
     write: () => writeMapZoomSpeed(2),
     writtenRaw: "2",
-  },
-  {
-    name: "3D flag",
-    key: "atlas.appearance.view3d",
-    defaultValue: false,
-    savedRaw: "on",
-    savedValue: true,
-    read: readHook(useView3d),
-    write: () => writeMapView("3d"),
-    writtenRaw: "on",
   },
   {
     name: "hex board view",
@@ -371,11 +360,11 @@ describe("stored appearance, agent, workshop and library preferences", () => {
     expect(window.localStorage.getItem(preference.key)).toBe(preference.writtenRaw);
   });
 
-  it("the Neural view still reads from the coupling arrangement key", () => {
+  it("the Neural view still reads from the 3D flag and the coupling arrangement key", () => {
     window.localStorage.setItem("atlas.appearance.view3d", "on");
     window.localStorage.setItem("atlas.appearance.map-arrangement", "coupling");
     expect(renderHook(() => useMapView()).result.current).toBe("neural");
     window.localStorage.setItem("atlas.appearance.map-arrangement", "strata");
-    expect(renderHook(() => useMapView()).result.current).toBe("3d");
+    expect(renderHook(() => useMapView()).result.current).toBe("flat");
   });
 });

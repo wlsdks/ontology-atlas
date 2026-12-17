@@ -22,10 +22,15 @@ icu_properties = { version = "=2.4.0", default-features = false, features = ["co
 # One substring searcher per keystroke, run over every name and summary; Unlicense OR MIT, already
 # in the lockfile.
 memchr = "2"
+# The question desk reads a wiki page's body and `source_hash` with the vault's own parser.
+vault-document = { path = "../vault-document" }
 
 [dev-dependencies]
+# The recorded TypeScript answers are gzipped JSON; MIT OR Apache-2.0, already in the lock.
+flate2 = "1"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1.0.157"
+# `float_roundtrip` reads each recorded score back to the exact double TypeScript printed.
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 
 [lints]
 workspace = true

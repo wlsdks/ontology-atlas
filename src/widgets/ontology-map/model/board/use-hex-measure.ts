@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { hexFonts } from "../../render/hex-board";
 import { productFontFamily } from "../../render/labels";
 import { loadProductGlyphs, productGlyphsLoaded } from "../../render/product-glyphs";
-import type { HexMeasure, HexTextRole } from "./hex-board";
+import type { HexMeasure, HexTextRole } from "./face/hex-tile-text";
 
 let measureContext: CanvasRenderingContext2D | null = null;
 function measureText(text: string, role: HexTextRole): number {

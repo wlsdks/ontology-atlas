@@ -18,7 +18,6 @@ import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
 import {
   DEFAULT_MAP_NAVIGATION_SPEED,
 } from "@/shared/lib/preferences/map-navigation-speed-preferences";
-import { DEFAULT_MAP_ARRANGEMENT } from "@/shared/lib/preferences/map-view-preferences";
 import type {
   CanvasBackground,
   GlyphSet,
@@ -26,7 +25,6 @@ import type {
 import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
 import type { FootprintPreference } from "@/shared/lib/preferences/footprint-preferences";
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
-import type { MapArrangement } from "@/shared/lib/preferences/map-view-preferences";
 import { controlClass } from '@/shared/ui/control-class';
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { measureCanvasInsets } from "../interaction/free-area";
@@ -319,13 +317,6 @@ export interface OntologyMapProps {
    */
   canvasBackground?: CanvasBackground;
   view3d?: boolean;
-    /**
-     * Which structural question places nodes in 3D — `strata` stacks the containment
-     * tiers as lit planes (default); `coupling` lets relations determine all three
-     * Neural axes. The rationale and geometry live in `model/dome-view/`. Ignored
-     * in 2D.
-     */
-    mapArrangement?: MapArrangement;
   /**
    * Node id to evidence state; sets how much light each node emits. An absent id, or null, is
    * unknown and emits none.
@@ -333,7 +324,6 @@ export interface OntologyMapProps {
   domeEvidence?: ReadonlyMap<string, "current" | "stale" | "unknown"> | null;
   /** The words Neural paints: each domain's counts and the focus's facts. */
   neuralLabels?: NeuralLabels | null;
-  onHiddenDependenciesChange?: (count: number) => void;
   dialLabels?: DialLabels | null;
   evidenceStates?: ReadonlyMap<string, DialEvidence> | null;
   impactLens?: boolean;
@@ -386,7 +376,7 @@ export interface OntologyMapProps {
 }
 
 export function OntologyMap(props: OntologyMapProps) {
-  const { nodes, edges, focus, minimal, emphasizedNeighborSlug, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine", fitViewToken, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0, constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken, onSelectEdge, onSelect, onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange, onZoomTierChange, onContextMenuNode, onContextMenuPane, agentFocusNodeId, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, onHoverEdge, selectedEdge = null, previewEdge = null, expandedParents, onToggleCluster, onHoverCluster, clusterHint, realmRootId = null, onEnterRealm, realmEnterLabel, realmEnterTooltip, realmCaption = null, clusterBarLabels = null, canvasLabel, walkNoticeLabel, visitedTrail, trailLensActiveRef, trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal, overlayOpen = false, glyphSet = "geometric", canvasBackground = "dot", view3d = false, mapArrangement = DEFAULT_MAP_ARRANGEMENT, detailPanelVisible = false, footprint = null, expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs, onWalkDeadEnd = null } = props;
+  const { nodes, edges, focus, minimal, emphasizedNeighborSlug, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine", fitViewToken, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0, constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken, onSelectEdge, onSelect, onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange, onZoomTierChange, onContextMenuNode, onContextMenuPane, agentFocusNodeId, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, onHoverEdge, selectedEdge = null, previewEdge = null, expandedParents, onToggleCluster, onHoverCluster, clusterHint, realmRootId = null, onEnterRealm, realmEnterLabel, realmEnterTooltip, realmCaption = null, clusterBarLabels = null, canvasLabel, walkNoticeLabel, visitedTrail, trailLensActiveRef, trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal, overlayOpen = false, glyphSet = "geometric", canvasBackground = "dot", view3d = false, detailPanelVisible = false, footprint = null, expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs, onWalkDeadEnd = null } = props;
 
   const realmEnterButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -526,10 +516,8 @@ export function OntologyMap(props: OntologyMapProps) {
       glyphSet,
       canvasBackground,
       view3d,
-      mapArrangement,
       domeEvidence: props.domeEvidence ?? null,
       neuralLabels: props.neuralLabels ?? null,
-      onHiddenDependenciesChange: props.onHiddenDependenciesChange,
       dialLabels: props.dialLabels ?? null,
       evidenceStates: props.evidenceStates ?? null,
       impactLens: props.impactLens ?? false,

@@ -18,8 +18,8 @@ pub(super) const SIDECAR_DIR_C: &std::ffi::CStr = c".ontology-atlas";
 #[cfg(any(unix, test))]
 pub(super) const AUDIT_FILE_C: &std::ffi::CStr = c"llm-audit.jsonl";
 
-/// A busy `flock` may be our own child between `fork` and `exec` holding an inherited copy, so it
-/// is retried within a fixed budget, then fails closed.
+/// A busy `flock` is retried within a fixed budget, then fails closed. Our own child between
+/// `fork` and `exec` no longer holds it: a reservation unlocks before it closes (`LockedLog`).
 #[cfg(any(unix, windows, test))]
 pub(super) const AUDIT_LOCK_RETRY_PAUSE: Duration = Duration::from_micros(250);
 #[cfg(any(unix, windows, test))]
@@ -29,6 +29,35 @@ pub(super) const AUDIT_LOCK_RETRIES: u32 = 52;
 #[cfg(all(test, unix))]
 pub(super) static ABSORBED_INHERITED_BUSY: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
+
+/// The open log of one reservation. A child spawned while it is open shares its open file
+/// description until the child execs, and a `flock` belongs to that description, so closing our
+/// descriptor alone would leave the lock with the child. Unlocking first releases it from every
+/// copy, and the next reservation never waits on a child.
+#[derive(Debug)]
+pub(super) struct LockedLog(pub(super) fs::File);
+
+impl std::ops::Deref for LockedLog {
+    type Target = fs::File;
+
+    fn deref(&self) -> &fs::File {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for LockedLog {
+    fn deref_mut(&mut self) -> &mut fs::File {
+        &mut self.0
+    }
+}
+
+impl Drop for LockedLog {
+    fn drop(&mut self) {
+        // A failed unlock leaves what closing leaves: the lock goes with the last copy.
+        #[cfg(unix)]
+        let _ = rustix::fs::flock(&self.0, rustix::fs::FlockOperation::Unlock);
+    }
+}
 
 /// The identity both the registry and the `openat` walk key on.
 pub(super) fn canonical_vault_dir(vault_dir: &Path) -> Result<PathBuf, String> {

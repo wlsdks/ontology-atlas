@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { applyProposal, type VaultWritePort } from './proposal-applier';
-import type { AgentProposal } from '../agent-turn';
+import type { AgentProposal } from '../turn-view';
 
 function proposal(overrides: Partial<AgentProposal> = {}): AgentProposal {
   return {

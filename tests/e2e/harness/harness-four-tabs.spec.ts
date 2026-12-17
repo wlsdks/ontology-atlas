@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import type { HarnessImproveState } from "../../../src/shared/lib/harness-improve/tauri-harness-improve";
 import { installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
@@ -67,17 +67,11 @@ async function installImprove(page: Page, state: HarnessImproveState): Promise<v
 /** Answers the source repository as missing until `window.__scanFails` is set to false; installed after the runtime. */
 async function installFailingScan(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    type Internals = { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
-    const internals = (window as unknown as { __TAURI_INTERNALS__: Internals }).__TAURI_INTERNALS__;
-    const inner = internals.invoke.bind(internals);
-    (window as unknown as { __scanFails: boolean }).__scanFails = true;
-    internals.invoke = (command, args = {}) => {
-      if ((window as unknown as { __scanFails: boolean }).__scanFails) {
-        if (command === "harness_source_path_exists") return Promise.resolve(false);
-        if (command === "list_harness_source_directory") return Promise.reject("harness-path-missing");
-      }
-      return inner(command, args);
-    };
+    const scanned = window as unknown as { __scanFails: boolean };
+    scanned.__scanFails = true;
+    Object.defineProperty(window, "__harnessRefused", {
+      get: () => (scanned.__scanFails ? { "": "harness-path-missing" } : {}),
+    });
   });
 }
 
@@ -246,13 +240,15 @@ test.describe("harness four tabs", () => {
     await open(page, improveState(), "/ko/architecture/?view=guardrails");
     const detail = page.getByTestId("harness-detail-pane");
     await expect(detail.getByTestId("harness-config-preview")).toBeVisible({ timeout: 30_000 });
-    await expect(detail.locator("[data-harness-config-line]")).toHaveCount(8);
+    // The settings file arrives in one line and is shown broken at its brackets, unnumbered.
+    const rows = (figure: Locator) => figure.locator(":scope > div > .grid");
+    await expect(rows(detail.getByTestId("harness-config-preview"))).toHaveCount(8);
     await expect(detail.locator("[data-harness-config-hit]")).toContainText(".claude/hooks/block-npm-publish.sh");
     const showAll = detail.getByTestId("harness-show-all");
     await showAll.click();
     const dialog = page.getByTestId("harness-show-all-dialog");
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator("[data-harness-config-line]")).toHaveCount(29);
+    await expect(rows(dialog.locator("figure"))).toHaveCount(26);
     await shot(page, "guardrails-show-all-1512");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);

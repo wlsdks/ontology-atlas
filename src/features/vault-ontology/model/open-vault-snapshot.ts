@@ -23,6 +23,11 @@ function documentNamesOf(doc: VaultDoc): string[] {
   return [doc.title, ...Object.values(readDisplayLocales(doc.frontmatter) ?? {})];
 }
 
+/** What the documents palette ranks as a document's summary. */
+function documentSummaryOf(doc: VaultDoc): string {
+  return doc.description || doc.definitionPreview || '';
+}
+
 function nodeKindOf(kind: unknown): NodeKind {
   return typeof kind === 'string' && KNOWN_NODE_KINDS.has(kind) ? (kind as NodeKind) : 'other';
 }
@@ -58,6 +63,8 @@ export function graphSnapshotOf({ nodes, documents, projects }: SnapshotLists): 
     documentSlugs: documents.map((doc) => doc.slug),
     documentPaths: documents.map((doc) => doc.path),
     documentNames: documents.map(documentNamesOf),
+    documentSummaries: documents.map(documentSummaryOf),
+    documentTags: documents.map((doc) => doc.tags),
     projects: projects.map(projectCardOf),
   };
 }
@@ -80,6 +87,8 @@ function sameDocument(held: VaultDoc, next: VaultDoc): boolean {
     (held.slug === next.slug &&
       held.path === next.path &&
       nodeKindOf(held.frontmatter?.kind) === nodeKindOf(next.frontmatter?.kind) &&
+      documentSummaryOf(held) === documentSummaryOf(next) &&
+      sameRecord(held.tags, next.tags) &&
       sameRecord(documentNamesOf(held), documentNamesOf(next)))
   );
 }
@@ -135,6 +144,8 @@ export function changeBetween(
         slug: doc.slug,
         path: doc.path,
         names: documentNamesOf(doc),
+        summary: documentSummaryOf(doc),
+        tags: doc.tags,
       })),
       projects: withRows(projects, projectCardOf),
     },

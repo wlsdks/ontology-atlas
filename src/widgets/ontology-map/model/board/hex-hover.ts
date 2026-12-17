@@ -1,7 +1,7 @@
 import type { Rect } from "../../interaction/free-area";
 import type { HexCamera as Camera } from "../../morph/hex-marks";
 import type { HexTextBox } from "../../render/hex-board";
-import type { HexBoardLayout } from "./hex-board";
+import type { HexBoardLayout } from "./hex-board-shapes";
 import { SQRT3 } from "./hex-grid";
 
 /** Slack (unit space) around a hexagon's inscribed radius when a point is tested against it. */

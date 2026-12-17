@@ -5,6 +5,7 @@ import {
   beginMappingRun,
   MAPPING_REQUESTS_AT_MOST,
   MAPPING_SILENCE_LIMIT_MS,
+  mappedShare,
   mappingFraction,
   observeMappingWork,
   silentTooLong,
@@ -14,7 +15,9 @@ import {
   type MappingRun,
 } from './mapping-run';
 
-const one = (uncovered: number, total = 120): MappingFigures => ({ abilitiesUncovered: uncovered, abilitiesTotal: total });
+/** No rule here reads the share, so it never says one. */
+const UNREAD = { mapped: 0, total: 0, percent: 0 };
+const one = (uncovered: number, total = 120): MappingFigures => ({ abilitiesUncovered: uncovered, abilitiesTotal: total, share: UNREAD });
 
 const begin = (figures: MappingFigures | null = one(96), project: string | null = 'launch') => beginMappingRun({
   id: 1, folder: '/vaults/launch', folderName: 'launch', project, agent: 'Claude Agent', figures, startedAt: 0,
@@ -145,5 +148,15 @@ describe('the agent\'s reports during a request', () => {
     expect(observeMappingWork(stopping, waiting, 5_000).phase).toBe('stopping');
     expect(stopMappingRun(stopping, 'switched')).toMatchObject({ stopReason: 'switched', card: 'open' });
     expect(stopMappingRun(stopMappingRun(begin(), 'switched'), 'press').stopReason).toBe('switched');
+  });
+});
+
+describe('the share a run states', () => {
+  it('is the latest line\'s, the press\'s until one is read, and nothing without a line', () => {
+    const at = (percent: number): MappingFigures => ({ ...one(96), share: { mapped: 24, total: 120, percent } });
+    const pressed = begin(at(20));
+    expect(mappedShare(pressed)?.percent).toBe(20);
+    expect(mappedShare({ ...pressed, now: at(40) })?.percent).toBe(40);
+    expect(mappedShare(begin(null))).toBeNull();
   });
 });

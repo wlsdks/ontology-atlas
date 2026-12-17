@@ -81,7 +81,7 @@ export function SearchHint({
   const tControls = useTranslations('topology.controls');
   const isMac = useSyncExternalStore(subscribe, getIsMac, getIsMacServer);
   const currentView = useMapView();
-  const view3d = currentView === '3d' || currentView === 'neural';
+  const view3d = currentView === 'neural';
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const viewAnchorRef = useRef<HTMLDivElement | null>(null);
   const viewSegmentOwnRef = useRef<HTMLButtonElement | null>(null);

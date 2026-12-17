@@ -10,11 +10,16 @@ use super::protocol::{OpenVaultError, RequestKind};
 #[derive(Debug, Default)]
 pub(crate) struct RequestRegistry {
     latest_layout: AtomicU32,
+    latest_hex_layout: AtomicU32,
     latest_search: AtomicU32,
     latest_index_filter: AtomicU32,
     latest_documents_filter: AtomicU32,
     latest_similar_title: AtomicU32,
     latest_projects: AtomicU32,
+    latest_documents: AtomicU32,
+    latest_document_bodies: AtomicU32,
+    latest_desk_read: AtomicU32,
+    latest_desk: AtomicU32,
     /// Set when the window opens another folder or closes: every job of this open is outdated.
     closed: AtomicBool,
 }
@@ -47,11 +52,16 @@ impl RequestRegistry {
     fn latest(&self, kind: RequestKind) -> &AtomicU32 {
         match kind {
             RequestKind::Layout => &self.latest_layout,
+            RequestKind::HexLayout => &self.latest_hex_layout,
             RequestKind::Search => &self.latest_search,
             RequestKind::IndexFilter => &self.latest_index_filter,
             RequestKind::DocumentsFilter => &self.latest_documents_filter,
             RequestKind::SimilarTitle => &self.latest_similar_title,
             RequestKind::Projects => &self.latest_projects,
+            RequestKind::Documents => &self.latest_documents,
+            RequestKind::DocumentBodies => &self.latest_document_bodies,
+            RequestKind::DeskRead => &self.latest_desk_read,
+            RequestKind::Desk => &self.latest_desk,
         }
     }
 }

@@ -29,9 +29,7 @@ const FORBIDDEN_IMPORTS = [
   'tauri-llm',
   'tauri-agent-turn',
   'tauri-secrets',
-  './agent-loop',
-  './providers',
-  './provider-adapter',
+  'run-compile-turn',
   '@tauri-apps/api',
 ];
 
@@ -46,7 +44,7 @@ describe('first-words generator — zero model calls', () => {
   });
 
   it('there are no network or bridge symbols in the source', () => {
-    for (const symbol of ['fetch(', 'invoke(', 'llmChat', 'XMLHttpRequest']) {
+    for (const symbol of ['fetch(', 'invoke(', 'XMLHttpRequest']) {
       expect(FIRST_WORDS_SOURCE.includes(symbol)).toBe(false);
     }
   });

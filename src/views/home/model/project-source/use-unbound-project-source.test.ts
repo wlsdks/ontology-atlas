@@ -37,9 +37,6 @@ function stubStore(
       return result;
     },
     list: async () => result,
-    replaceAfterMeasurement: async () => {
-      throw new Error("not used");
-    },
   };
 }
 

@@ -1,0 +1,37 @@
+//! One open folder: the rows every screen reads, held in Rust and sent to the WebView once, then
+//! only what a saved file changes. The app, the `site-data` program and the tests hold a folder
+//! through this crate, so none of them has a copy of its rules.
+
+mod agent_graph;
+mod changed_paths;
+mod concept_name;
+mod dates;
+mod files;
+mod folder;
+mod graph;
+mod held_rows;
+mod keyed_lists;
+mod message;
+mod named_by;
+mod names;
+mod note;
+mod open;
+mod order;
+mod parts;
+mod projects;
+mod rows;
+mod splices;
+mod tree;
+
+pub use agent_graph::AgentGraphError;
+pub use changed_paths::PathBatch;
+pub use message::{
+    FolderEvent, FolderFailure, FolderMessage, KeyedSplice, RowChanges, RowsPart, SavedTime, Splice,
+};
+pub use open::{Cancellation, OpenFolder, Receiver};
+pub use rows::{
+    ConceptRow, DocumentRow, FolderCensus, MapPosition, NotMappedAreas, ProjectRow,
+    ProjectTimeline, RelationRow, RelationType, SourceFileRow, TreeRow, TreeRowType, WalkNotice,
+};
+#[cfg(feature = "typescript")]
+pub use rows::{FrontmatterDiagnostic, FrontmatterValue};

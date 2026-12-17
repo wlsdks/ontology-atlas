@@ -12,7 +12,7 @@ use super::protocol::{
     ApplyHeldArgs, ApplyHeldReply, CitedParagraph, GateAnswer, Grounding, NoticeCode, ProviderName,
     ShownKind, ToolArgs, ToolGate, ToolOutcome, ToolsCloseArgs, TurnErrorCode,
 };
-use super::rounds::{AGENT_ROUND_CAP, AGENT_TURN_VAULT_CHAR_CAP};
+use super::rounds::AGENT_ROUND_CAP;
 
 const BINDINGS: &str = "src/shared/lib/llm-connection/agent-turn-protocol.ts";
 const WRITE_ENV: &str = "AGENT_TURN_WRITE_BINDINGS";
@@ -51,9 +51,6 @@ fn generated_bindings() -> String {
         declaration::<AgentTurnEvent>(&config),
         format!(
             "/** Rounds an ordinary turn may take. */\nexport const AGENT_ROUND_CAP = {AGENT_ROUND_CAP};\n"
-        ),
-        format!(
-            "/** Folder characters (UTF-16 code units) one turn may send before it stops reading. */\nexport const AGENT_TURN_VAULT_CHAR_CAP = {AGENT_TURN_VAULT_CHAR_CAP};\n"
         ),
         format!(
             "/** How much of a next step fits on one chip, in UTF-16 code units. */\nexport const NEXT_STEP_MAX_CHARS = {NEXT_STEP_MAX_CHARS};\n"

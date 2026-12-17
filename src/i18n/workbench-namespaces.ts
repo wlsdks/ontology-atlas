@@ -60,7 +60,6 @@ const MAP_NAMESPACES = [
   'mapAnalysis',
   'mapDial',
   'mapRelief',
-  'mapTree',
   'meaningEditor',
   'metadata',
   'projectFreshness',

@@ -7,7 +7,7 @@ use answer_format::iso_time::to_iso_string;
 use answer_format::whitespace::trim;
 
 use crate::line::{ReadLine, parse_line};
-use crate::{MapAnalysis, MapAnalysisConcepts, MapAnalysisRecordState};
+use crate::{MapAnalysis, MapAnalysisConcepts, MapAnalysisRecordState, MappedShare};
 
 /// The analyses a record holds and how many of its non-empty lines did not parse.
 #[derive(Debug, Clone, PartialEq)]
@@ -68,6 +68,7 @@ impl SessionLines {
             agent: latest.agent,
             source_commit: latest.source_commit,
             source_dirty: latest.source_dirty,
+            share: latest.abilities.and_then(MappedShare::of),
             abilities: latest.abilities,
             areas: latest.areas,
             concepts,

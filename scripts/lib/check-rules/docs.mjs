@@ -23,6 +23,17 @@ export const rules = [
     matches: [/^docs\/.+\.(?:md|json)$/, /^samples\/storefront(?:\.[a-z]{2})?\/.+\.md$/],
   },
   {
+    order: 165,
+    command: 'pnpm sample:graph --check',
+    reason: 'the storefront sample, or the Rust that reads it for /sample, changed: its committed graph files must follow',
+    matches: [
+      /^samples\/storefront(?:\.[a-z]{2})?\/.+\.md$/,
+      /^src-tauri\/crates\/(?:map-model\/src\/sample|site-data\/src\/graph)\.rs$/,
+      /^scripts\/web\/sample-graph\//,
+      /^src\/views\/sample-map\/lib\/graph\/storefront\.[a-z]{2}\.json$/,
+    ],
+  },
+  {
     order: 170,
     command: 'pnpm test:docs-vault',
     reason: 'docs-vault build/check, or a file the worktree-materialization test copies changed',

@@ -65,14 +65,14 @@ export function DeskLeads({ set, expandedFor, onShowMore, reduced, citationState
             const claim = lead.kind === 'claim' ? lead.claim : null;
             const first = claim?.citations[0] ?? null;
             const judgment = claim && first ? jev.findingFor(claim, first) : null;
-            return <DeskLeadRow key={lead.key} lead={lead} terms={value.terms}
+            return <DeskLeadRow key={lead.key} lead={lead}
               reason={value.reasons ? t(`questionDesk.meaning.${REASON_KEY[lead.reason]}`) : null}
               citationState={(citation) => citationState(claim!, citation)}
               rise={!leaving && index >= FIRST_LEADS && !reduced}
               riseDelay={staggerDelaySeconds(index - FIRST_LEADS)}
               openRef={!leaving && index === FIRST_LEADS ? firstAppended : undefined}
               jev={canCheck && claim && first ? { busy: jev.preparing || jev.sending, onCheck: () => void jev.prepare(claim, first) } : null}
-              jevResult={judgment && claim && first ? <DeskJevResult judgment={judgment} sentence={deskSentenceWindow(claimSentence(claim.text), value.terms)}
+              jevResult={judgment && claim && first ? <DeskJevResult judgment={judgment} sentence={deskSentenceWindow(claimSentence(claim.text), lead.pieces)}
                 where={`${claim.pageTitle} · ${first.path.split('/').pop()} · ${passageLabelText(passageLabelFor(first.anchor, [], first.path), first.anchor, t)}`} /> : null}
               onOpenWiki={onOpenWiki} onOpenSource={onOpenSource} />;
           })}

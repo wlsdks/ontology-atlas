@@ -33,7 +33,7 @@ export function recordBuildFacts(): { facts: BuildFacts; recorded: RecordedFacts
       });
     },
     async sampleCensus(locale) {
-      return keep(factKey('sampleCensus', locale), readSampleCensus(locale));
+      return keep(factKey('sampleCensus', locale), await readSampleCensus(locale));
     },
     async changelog() {
       return keep(factKey('changelog'), readGatewayDocument('CHANGELOG'));

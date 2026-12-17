@@ -12,11 +12,11 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 /// What Ollama answers for a model installed on this computer.
-pub(super) const LOCAL_MODEL_SHOWN: &str =
+pub(in super::super) const LOCAL_MODEL_SHOWN: &str =
     r#"{"details":{"family":"qwen3"},"model_info":{"general.architecture":"qwen3"}}"#;
 
 #[derive(Debug, Clone)]
-pub(super) enum Reply {
+pub(in super::super) enum Reply {
     Answer {
         status: u16,
         body: String,
@@ -26,7 +26,7 @@ pub(super) enum Reply {
 }
 
 impl Reply {
-    pub(super) fn ok(body: &str) -> Reply {
+    pub(in super::super) fn ok(body: &str) -> Reply {
         Reply::Answer {
             status: 200,
             body: body.to_string(),
@@ -35,7 +35,7 @@ impl Reply {
 }
 
 #[derive(Debug, Clone)]
-pub(super) struct Received {
+pub(in super::super) struct Received {
     pub path: String,
     pub headers: Vec<(String, String)>,
     pub body: String,
@@ -44,11 +44,11 @@ pub(super) struct Received {
 }
 
 impl Received {
-    pub(super) fn is_model_check(&self) -> bool {
+    pub(in super::super) fn is_model_check(&self) -> bool {
         self.path.ends_with("/api/show")
     }
 
-    pub(super) fn header(&self, name: &str) -> Option<&str> {
+    pub(in super::super) fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
             .find(|(key, _)| key.eq_ignore_ascii_case(name))
@@ -65,7 +65,7 @@ struct State {
     hung_up: Vec<Instant>,
 }
 
-pub(super) struct FakeProvider {
+pub(in super::super) struct FakeProvider {
     pub address: SocketAddr,
     state: Arc<Mutex<State>>,
     closing: Arc<AtomicBool>,
@@ -168,7 +168,7 @@ fn serve(mut stream: TcpStream, state: Arc<Mutex<State>>) {
 }
 
 impl FakeProvider {
-    pub(super) fn start(replies: Vec<Reply>) -> FakeProvider {
+    pub(in super::super) fn start(replies: Vec<Reply>) -> FakeProvider {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let address = listener.local_addr().unwrap();
@@ -205,35 +205,35 @@ impl FakeProvider {
     }
 
     /// The local model's address of this provider.
-    pub(super) fn base_url(&self) -> String {
+    pub(in super::super) fn base_url(&self) -> String {
         format!("http://{}", self.address)
     }
 
     /// Whose audit file each arriving request reads.
-    pub(super) fn watch_audit(&self, vault: &Path) {
+    pub(in super::super) fn watch_audit(&self, vault: &Path) {
         lock(&self.state).audit = Some(crate::llm_audit::audit_log_path(vault));
     }
 
-    pub(super) fn add(&self, reply: Reply) {
+    pub(in super::super) fn add(&self, reply: Reply) {
         lock(&self.state).replies.push_back(reply);
     }
 
-    pub(super) fn received(&self) -> Vec<Received> {
+    pub(in super::super) fn received(&self) -> Vec<Received> {
         lock(&self.state).received.clone()
     }
 
-    pub(super) fn chats(&self) -> Vec<Received> {
+    pub(in super::super) fn chats(&self) -> Vec<Received> {
         self.received()
             .into_iter()
             .filter(|received| !received.is_model_check())
             .collect()
     }
 
-    pub(super) fn connections(&self) -> usize {
+    pub(in super::super) fn connections(&self) -> usize {
         lock(&self.state).connections
     }
 
-    pub(super) fn hung_up(&self) -> Vec<Instant> {
+    pub(in super::super) fn hung_up(&self) -> Vec<Instant> {
         lock(&self.state).hung_up.clone()
     }
 }

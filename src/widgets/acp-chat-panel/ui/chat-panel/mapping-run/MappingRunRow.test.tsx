@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../../../messages/en.json';
 import ko from '../../../../../../messages/ko.json';
+import { mappingFiguresOf } from '../../../../../../tests/helpers/mapped-share-program';
 import type { LimitInForce } from '@/entities/agent-usage';
 import { folderMappingRun, workRuns, type MappingFigures, type MappingRequestEnd, type MappingRun } from '@/features/work-run';
 
@@ -14,7 +15,7 @@ const FOLDER = '/Users/probe/launch';
 const KEY = `mapping:${FOLDER}`;
 const CATALOGUES = { en, ko } as const;
 
-const figures = (uncovered: number, total = 120): MappingFigures => ({ abilitiesUncovered: uncovered, abilitiesTotal: total });
+const figures = await mappingFiguresOf(120);
 const end = (uncovered: number | null, at: number, outcome: MappingRequestEnd['outcome'] = { kind: 'completed' }, draft = false): MappingRequestEnd =>
   ({ outcome, figures: uncovered === null ? null : figures(uncovered), draft, at, sessionId: `s-${at}` });
 

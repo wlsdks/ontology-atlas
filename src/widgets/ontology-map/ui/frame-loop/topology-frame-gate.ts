@@ -1,4 +1,3 @@
-import type { MapArrangement } from "@/shared/lib/preferences/map-view-preferences";
 import { MOTION } from "@/shared/motion";
 import {
   type RefObject
@@ -13,7 +12,6 @@ import { DOME_ASSEMBLE_TOTAL_MS } from "../../model/dome-view/frame";
 import { clampDomePitch } from "../../model/dome-view/camera/orbit";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
 import { stepGrowthReplay, type GrowthReplay } from "../../model/ambient/growth-replay";
-import type { StrataLodState } from "../../model/dome-view/strata/strata-lod";
 import {
   extendsGrace,
   isCameraUnsettled,
@@ -66,7 +64,6 @@ interface Dependencies {
   view3dRef: RefObject<boolean>;
   realmTransitionRef: RefObject<RealmTransitionState>;
   domeFocusPendingRef: RefObject<{ slug: string | null; } | null>;
-  bgPointerRef: RefObject<{ x: number; y: number; } | null>;
   growthReplayRef: RefObject<GrowthReplay | null>;
   growthReplayAppearRef: RefObject<Map<string, number>>;
   endGrowthReplay: () => void;
@@ -83,7 +80,6 @@ interface Dependencies {
   trailBrushPropRef: RefObject<RefObject<string | null> | null>;
   panelHoverPropRef: RefObject<RefObject<string | null> | null>;
     neuralRampRef: RefObject<number>;
-  mapArrangementRef: RefObject<MapArrangement>;
   drawnTrailLensRef: RefObject<boolean>;
   trailLensRampRef: RefObject<number>;
   visitedTrailRef: RefObject<readonly string[]>;
@@ -94,7 +90,6 @@ interface Dependencies {
   idleDebugEnabledRef: RefObject<boolean>;
   lastActiveCausesRef: RefObject<{ t: number; causes: string[]; } | null>;
   lightActiveRef: RefObject<boolean>;
-  domeLodRef: RefObject<StrataLodState>;
 }
 interface FrameResult {
   tokens: OntologyMapTokens;
@@ -144,7 +139,6 @@ export function createFrameGate({
   view3dRef,
   realmTransitionRef,
   domeFocusPendingRef,
-  bgPointerRef,
   growthReplayRef,
   growthReplayAppearRef,
   endGrowthReplay,
@@ -169,7 +163,6 @@ export function createFrameGate({
   idleDebugEnabledRef,
   lastActiveCausesRef,
   lightActiveRef,
-  domeLodRef,
 }: Dependencies) {
   const result = {} as FrameResult;
   return function runFrameGate(
@@ -324,8 +317,6 @@ export function createFrameGate({
                         domeRt.yawSnap !== null ||
                         domeRt.morph !== null ||
                         domeRt.entryArmed ||
-                        domeLodRef.current.settling ||
-                        (domeLodRef.current.pointerSlot >= 0 && bgPointerRef.current === null) ||
                         domeFocusPendingRef.current !== null ||
                         Math.abs(domeRt.lag.domain) + Math.abs(domeRt.lag.capability) + Math.abs(domeRt.lag.element) > 1e-4 ||
                         domeRt.pitch !== clampDomePitch(domeRt.pitch)));

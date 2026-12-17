@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import type { Recheck, RecheckRow } from './recheck';
+import { NAMED_GROUP_LIMIT, canMarkStillTrue, isTidyCause, triageRecheck, type RecheckCauseInfo } from './recheck-triage';
+
+const sha = (n: number) => n.toString(16).padStart(40, '0');
+const stale = (name: string, commit: string | null, extra: Partial<RecheckRow> = {}): RecheckRow =>
+  ({ reason: 'stale', nodeId: `capability:${name}`, docSlug: `capabilities/${name}`, name, path: `src/${name}.ts`, pathGone: false, commit, changedAt: '2026-12-16T00:00:00Z', ...extra });
+
+function recheckOf(rows: RecheckRow[]): Recheck {
+  const reasons = [...new Set(rows.map((row) => row.reason))];
+  return { groups: reasons.map((reason) => ({ reason, rows: rows.filter((row) => row.reason === reason) })), total: rows.length };
+}
+
+const cause = (subject: string, day = 14): RecheckCauseInfo => ({ subject, committedAt: `2026-12-${day}T00:00:00Z` });
+
+describe("Recheck's tiers", () => {
+  it('splits by the type of the change behind each concept, a person first, each concept once, adding up to the tab count', () => {
+    const causes = new Map([
+      [sha(1), cause('Merge #4600: style(rust): format the edition-2024 crates')],
+      [sha(2), cause('feat(vault): compute only what a save changed (#4643)', 16)],
+      [sha(3), cause('refactor(search): move ranking to Rust', 15)],
+      [sha(4), cause('Bump the bundler')],
+      [sha(5), cause('refactor!: drop the old index')],
+      [sha(6), cause('Revert "docs: tidy"')],
+    ]);
+    const rows = [
+      ...['a', 'b', 'c'].map((name) => stale(name, sha(1))),
+      stale('d', sha(2)),
+      stale('e', sha(3)),
+      stale('f', sha(4)),
+      stale('g', sha(5)),
+      stale('h', sha(6)),
+      stale('i', null),
+      stale('j', sha(9)),
+      stale('k', null, { pathGone: true }),
+      { ...stale('a', null), reason: 'raised' as const, note: 'Which domain?' },
+    ];
+    const triage = triageRecheck(recheckOf(rows), causes);
+    expect(triage.tidy.groups.map((group) => [group.title, group.type, group.rows.map((row) => row.name)])).toEqual([
+      ['format the edition-2024 crates', 'style', ['b', 'c']],
+      ['move ranking to Rust', 'refactor', ['e']],
+    ]);
+    expect(triage.first.groups.map((group) => [group.kind, group.rows.map((row) => row.name)])).toEqual([
+      ['reason', ['a']],
+      ['gone', ['k']],
+      ['change', ['d']],
+      ['change', ['f']],
+      ['change', ['g']],
+      ['change', ['h']],
+      ['other', ['i', 'j']],
+    ]);
+    const names = [...triage.first.groups, ...triage.tidy.groups].flatMap((group) => group.rows.map((row) => row.name));
+    expect(new Set(names).size).toBe(names.length);
+    expect(triage.total).toBe(names.length);
+    expect(triage.total).toBe(triage.first.count + triage.tidy.count);
+  });
+
+  it('names at most seven groups a tier and puts the rest under Other changes, largest and newest first', () => {
+    const causes = new Map(Array.from({ length: 10 }, (_, index) => [sha(index + 1), cause(`chore: step ${index + 1}`, 10 + index)] as const));
+    const rows = Array.from({ length: 10 }, (_, index) => Array.from({ length: index === 0 ? 3 : 1 }, (__, copy) => stale(`c${index}-${copy}`, sha(index + 1)))).flat();
+    const triage = triageRecheck(recheckOf(rows), causes);
+    const named = triage.tidy.groups.filter((group) => group.kind === 'change');
+    expect(named).toHaveLength(NAMED_GROUP_LIMIT);
+    expect(named.map((group) => group.title)).toEqual(['step 1', 'step 10', 'step 9', 'step 8', 'step 7', 'step 6', 'step 5']);
+    expect(triage.tidy.groups.at(-1)).toMatchObject({ kind: 'other', changes: 3 });
+    expect(triage.tidy.count).toBe(12);
+  });
+
+  it('leaves out concepts settled while the walk catches up, and the nightly check’s own groups', () => {
+    const causes = new Map([[sha(1), cause('style: format')]]);
+    const recheck = recheckOf([stale('a', sha(1)), stale('b', sha(1)), { ...stale('c', null), reason: 'names-gone' }]);
+    const triage = triageRecheck(recheck, causes, new Set(['capability:a']));
+    expect(triage.tidy.groups[0].rows.map((row) => row.name)).toEqual(['b']);
+    expect(triage.total).toBe(1);
+  });
+
+  it('reads a tidy-up only from a type that says so, never from a breaking mark or a revert', () => {
+    expect(isTidyCause(cause('style: format'), sha(1))).toBe(true);
+    expect(isTidyCause(cause('Merge #1: Refactor(map): split'), sha(1))).toBe(true);
+    expect(isTidyCause(cause('refactor!: drop'), sha(1))).toBe(false);
+    expect(isTidyCause(cause('fix: keep it'), sha(1))).toBe(false);
+    expect(isTidyCause(cause('tidy the map'), sha(1))).toBe(false);
+    expect(isTidyCause(undefined, sha(1))).toBe(false);
+  });
+
+  it('offers Still true only on moved code under a document of its own', () => {
+    expect(canMarkStillTrue(stale('a', sha(1)))).toBe(true);
+    expect(canMarkStillTrue(stale('a', sha(1), { pathGone: true }))).toBe(false);
+    expect(canMarkStillTrue(stale('a', sha(1), { docSlug: null }))).toBe(false);
+    expect(canMarkStillTrue({ ...stale('a', sha(1)), reason: 'raised' })).toBe(false);
+  });
+});

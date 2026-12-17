@@ -1,25 +1,40 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-test('wiki evaluation runs without a model, regrades saved revisions, and refuses contaminated or overwritten reports', async () => {
+import { accumulationCases, distractors, negativeRetrieval } from '../../tests/fixtures/wiki-accumulation-cases.mjs';
+
+/** A saved oracle report, from the pages the app's Compile turn builds (its Rust golden test holds them). */
+async function savedReport() {
+  const recorded = JSON.parse(await readFile(new URL('../../src-tauri/src/llm/agent_turn/goldens/typescript/wiki-accumulation.json', import.meta.url), 'utf8'));
+  return {
+    version: 1, mode: 'deterministic-oracle',
+    corpusSha256: createHash('sha256').update(JSON.stringify({ accumulationCases, distractors, negativeRetrieval })).digest('hex'),
+    cases: recorded.cases.filter((entry) => entry.page).map(({ name, page, proposals, retrieval }) => ({
+      id: name, retrieval, negativeRetrieval: { candidates: [] }, beforeApprovalUnchanged: true, error: null, writes: [page.slug], page: proposals[0].page,
+    })),
+  };
+}
+
+test('wiki evaluation regrades saved revisions and refuses contaminated or overwritten reports', async () => {
   const scratch = await mkdtemp(path.join(tmpdir(), 'atlas-wiki-eval-test-'));
   const run = (...args) => spawnSync(process.execPath, ['scripts/benchmark/evaluate-wiki-accumulation.mjs', ...args], { encoding: 'utf8', timeout: 30000 });
   try {
     const original = path.join(scratch, 'oracle.json');
-    const first = run(`--out=${original}`);
-    assert.equal(first.status, 0, first.stderr);
-    const bytes = await readFile(original, 'utf8');
-    const report = JSON.parse(bytes);
-    assert.equal(report.mode, 'deterministic-oracle');
+    const report = await savedReport();
     assert.equal(report.cases.length, 3);
-    assert.ok(report.cases.every((entry) => entry.failed.length === 0 && entry.beforeApprovalUnchanged));
-    assert.equal(run(`--out=${original}`).status, 1);
-    assert.equal(await readFile(original, 'utf8'), bytes);
-    assert.equal(run(`--regrade=${original}`, `--out=${scratch}/regraded.json`).status, 0);
+    await writeFile(original, JSON.stringify(report));
+    const regraded = run(`--regrade=${original}`, `--out=${scratch}/regraded.json`);
+    assert.equal(regraded.status, 0, regraded.stderr);
+    const bytes = await readFile(`${scratch}/regraded.json`, 'utf8');
+    assert.ok(JSON.parse(bytes).cases.every((entry) => entry.failed.length === 0));
+    assert.equal(run(`--regrade=${original}`, `--out=${scratch}/regraded.json`).status, 1);
+    assert.equal(run('--case=dated-release', `--out=${scratch}/regraded.json`).status, 1);
+    assert.equal(await readFile(`${scratch}/regraded.json`, 'utf8'), bytes);
 
     report.cases[0].page = '';
     await writeFile(`${scratch}/damaged.json`, JSON.stringify(report));

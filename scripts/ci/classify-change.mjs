@@ -293,7 +293,7 @@ function isBrowserInput(path) {
 /**
  * Commands that need a Tauri toolchain, which no Linux lane has (no GTK/WebKitGTK headers).
  * `windows-beta-check.yml` lints Rust on Windows and macOS, so leaving them out here is routing,
- * not a skipped gate. A changed crate's `cargo test` row (`isRustCrateTestCommand`) is routed the
+ * not a skipped gate. A changed crate's `pnpm rust:test` row (`isRustCrateTestCommand`) is routed the
  * same way: that workflow tests every changed crate and its dependents on the OS it ships on.
  */
 export const NATIVE_TOOLCHAIN_COMMANDS = Object.freeze([RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND]);

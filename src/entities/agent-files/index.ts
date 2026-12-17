@@ -14,14 +14,14 @@ export {
   type AgentFilesUiModel,
   type AgentTool,
 } from './model/agent-files';
-export { type ScopeDeclaration } from './model/scope-declarations';
 export {
+  harnessReportOf,
   isPairDrift,
-  scanHarness,
   type HarnessReport,
-  type HarnessScanPort,
   type HarnessScanProgress,
-} from './model/repo-scan';
-export { hookEventStep, hookScriptPath, type HookConfigFacts, type HookEventStep } from './model/hook-wiring';
+  type HookConfigFacts,
+  type ScopeDeclaration,
+} from './model/harness-report';
+export { hookEventStep, hookScriptPath, type HookEventStep } from './model/hook-wiring';
 export { harnessReadClass, type HarnessReadClass } from './model/harness-read-scope';
 export { guideCitation } from './model/guide-citations';
