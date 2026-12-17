@@ -175,7 +175,9 @@
     "legendLabel": "3Dマップの凡例",
     "focusFacts": "依存先{needs} · 依存元{users}",
     "focusImpact": "影響範囲{count}",
-    "dependenciesHidden": "依存{count}件を非表示"
+    "dependenciesHidden": "依存{count}件を非表示",
+    "evidenceNeedsFolder": "フォルダを開くと、Gitの履歴から古い概念に印を付けます",
+    "evidenceNoPaths": "コードのパスを書いた概念がないため、根拠は不明です"
   },
   "analysis": {
     "pathChipUnresolved": "パス：{source} → 目的地を選択",

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } fro
 import { disarmMapLayoutMorph, isMapLayoutMorphArmed, type MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { chooseLayoutSwitch, installMapLayoutMorphProbe, type MapLayoutMorphJob } from "@/widgets/ontology-map";
 
-type MapSurfaceView = "map" | "hex" | "tree";
+type MapSurfaceView = "map" | "hex";
 
-const surfaceOf = (view: MapLayoutView): MapSurfaceView => (view === "hex" ? view : view === "3d" ? "tree" : "map");
+const surfaceOf = (view: MapLayoutView): MapSurfaceView => (view === "hex" ? view : "map");
 
 /** Every canvas the frame shows, composed at its CSS size; null when it shows none. */
 function copyFrame(frame: HTMLElement | null): HTMLCanvasElement | null {

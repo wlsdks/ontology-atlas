@@ -7,8 +7,8 @@ import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
 import { SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
 
-/** Every view in segment order. Hex and the 3D tree are listed only while one of them is current. */
-const VIEW_ORDER: readonly MapLayoutView[] = ['flat', 'hex', '3d', 'neural'];
+/** Every view in segment order. Hex is listed only while it is current. */
+const VIEW_ORDER: readonly MapLayoutView[] = ['flat', 'hex', 'neural'];
 
 /** The views this row offers, as the map's View menu does; a link or an older stored choice still opens the others. */
 const OFFERED: ReadonlySet<MapLayoutView> = new Set(['flat', 'neural']);

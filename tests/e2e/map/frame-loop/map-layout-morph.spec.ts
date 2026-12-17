@@ -5,9 +5,9 @@ import { MOTION, STAGGER } from "../../../../src/shared/motion/tokens";
 import { FLAT_LAYOUTS, holdDesktopReads, installDesktopRailRuntime, refuseDesktopLayouts, releaseDesktopReads, writeDesktopFile } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
-import { waitForAnimationsDone, waitForMapSettled, waitForTreeStill } from "../../settle";
+import { waitForAnimationsDone, waitForMapSettled } from "../../settle";
 
-type View = "flat" | "hex" | "3d";
+type View = "flat" | "hex";
 
 interface Frame {
   t: number;
@@ -218,7 +218,6 @@ async function openAt(page: Page, view: View, reduced = false, synth: number | n
         const flag = (key: string, on: boolean) => window.localStorage.setItem(`atlas.appearance.${key}`, on ? "on" : "off");
         flag("hex-relief", tilted);
         flag("hex-board", initial === "hex");
-        flag("view3d", initial === "3d");
     }, { initial: view, tilted: relief });
     await installSampler(page);
     await openMapOnApp(page, `/ko/topology/?${synth === null ? "" : `synth=${synth}&`}guides=off&e2e=1`, { waitUntil: "domcontentloaded" });
@@ -227,10 +226,7 @@ async function openAt(page: Page, view: View, reduced = false, synth: number | n
 
 async function settled(page: Page, view: View): Promise<void> {
   if (view === "hex") await expect(page.getByTestId("hex-board-map")).toHaveAttribute("data-hex-ready", "true");
-  else if (view === "3d")
-        await waitForTreeStill(page);
-    else
-        await waitForMapSettled(page);
+  else await waitForMapSettled(page);
 }
 
 /** Picks `view` from the View menu, opening it unless `standOff` left it open. */
@@ -242,18 +238,18 @@ async function pick(page: Page, view: View): Promise<void> {
 }
 
 /**
- * The View menu lists Hex and the 3D tree only while one is current, and keeps that row while it
- * stays open, so a pick into one from Flat starts on it: an unasked switch (as another window
+ * The View menu lists Hex only while it is current, and keeps that row while it stays open, so a
+ * pick into it from Flat starts on it: an unasked switch (as another window
  * makes) puts `view` on screen, the menu opens on it, and ArrowUp steps back to Flat, leaving the
  * menu open with `view`'s row for `pick` or the arrow keys.
  */
-async function standOff(page: Page, view: "hex" | "3d"): Promise<void> {
-  await page.evaluate((target) => {
-    window.localStorage.setItem("atlas.appearance.hex-board", target === "hex" ? "on" : "off");
-    window.localStorage.setItem("atlas.appearance.view3d", target === "3d" ? "on" : "off");
+async function standOff(page: Page, view: "hex"): Promise<void> {
+  await page.evaluate(() => {
+    window.localStorage.setItem("atlas.appearance.hex-board", "on");
+    window.localStorage.setItem("atlas.appearance.view3d", "off");
     window.localStorage.removeItem("atlas.appearance.map-arrangement");
-    window.dispatchEvent(new StorageEvent("storage", { key: "atlas.appearance.view3d" }));
-  }, view);
+    window.dispatchEvent(new StorageEvent("storage", { key: "atlas.appearance.hex-board" }));
+  });
   await settled(page, view);
   await page.getByTestId("topology-view-3d").click();
   const menu = page.getByTestId("topology-view-3d-menu");
@@ -297,7 +293,7 @@ const layoutsAsked = (page: Page) =>
     page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.filter((call) => call.command === "open_vault_layout").length);
 /**
  * On screen at another view, with the menu ready for a pick into `to`, whose layout nobody has asked for:
- * the menu reaches Hex and the tree only past a look at them, so a file changes after it.
+ * the menu reaches Hex only past a look at it, so a file changes after it.
  */
 async function openBeforeFirstLayout(page: Page, to: View): Promise<void> {
     if (to === "flat") {
@@ -329,7 +325,6 @@ test.describe("map layout morph", () => {
         boolean?
     ]> = [
         ["flat", "hex"],
-        ["flat", "3d"],
         ["hex", "flat"],
         ["flat", "hex", true]
     ];
@@ -372,7 +367,7 @@ test.describe("map layout morph", () => {
             const floor = INK_FLOOR * Math.min(startInk, endInk);
             const dips = frames.slice(start).filter((f) => f.ink! < floor).map((f) => `${Math.round(f.t - run.travelStartMs)} ms: ${f.ink} (${f.phase})`);
             expect(dips, `ink fell under ${Math.round(floor)} (start ${startInk}, end ${endInk})`).toEqual([]);
-            const arrival = to === "hex" ? to : to === "3d" ? "tree" : "map";
+            const arrival = to === "hex" ? to : "map";
             const handoff = frames.findIndex((f, i) => i > start && f.views.includes(arrival) && f.camera !== null);
             expect(handoff, "the incoming view never drew").toBeGreaterThan(start);
             expect([...new Set(frames.slice(handoff).map((f) => f.camera))], "the incoming camera moved after the handoff").toHaveLength(1);
@@ -500,7 +495,7 @@ test.describe("map layout morph", () => {
     test("reduced motion crossfades every pick on the fast clock and moves nothing", async ({ page }) => {
         test.setTimeout(180000);
         await openAt(page, "flat", true);
-        for (const view of ["hex", "flat", "3d", "flat"] as const) {
+        for (const view of ["hex", "flat"] as const) {
             if (view !== "flat") await standOff(page, view);
             const before = await startRecording(page, false);
             await pick(page, view);
@@ -641,7 +636,7 @@ test.describe("map layout morph", () => {
         await expect(page.getByTestId("hex-board-map")).toHaveAttribute("data-hex-ready", "true");
         expect(errors).toEqual([]);
     });
-    for (const [to, arrival] of [["flat", "map"], ["hex", "hex"], ["3d", "tree"]] as const) {
+    for (const [to, arrival] of [["flat", "map"], ["hex", "hex"]] as const) {
         test(`a pick into ${to} holds the outgoing frame and places nothing until its layout answers`, async ({ page }) => {
             await openBeforeFirstLayout(page, to);
             await holdDesktopReads(page, [FLAT_LAYOUTS]);
@@ -699,7 +694,7 @@ test.describe("map layout morph", () => {
             expect(frames.filter((f) => f.ghosts > 0 || f.phase === "travel"), "concepts travelled without a layout").toEqual([]);
         });
     }
-    for (const [to, arrival] of [["hex", "hex"], ["3d", "tree"]] as const) {
+    for (const [to, arrival] of [["hex", "hex"]] as const) {
         test(`a switch into ${to} made in Settings or another window keeps the outgoing frame until its layout answers`, async ({ page }) => {
             await openAt(page, "flat", false, null);
             await holdDesktopReads(page, [FLAT_LAYOUTS]);
@@ -712,11 +707,10 @@ test.describe("map layout morph", () => {
                 };
                 window.requestAnimationFrame(tick);
             });
-            await page.evaluate((target) => {
-                window.localStorage.setItem("atlas.appearance.hex-board", target === "hex" ? "on" : "off");
-                window.localStorage.setItem("atlas.appearance.view3d", target === "3d" ? "on" : "off");
-                window.dispatchEvent(new StorageEvent("storage", { key: "atlas.appearance.view3d" }));
-            }, to);
+            await page.evaluate(() => {
+                window.localStorage.setItem("atlas.appearance.hex-board", "on");
+                window.dispatchEvent(new StorageEvent("storage", { key: "atlas.appearance.hex-board" }));
+            });
             await expect.poll(() => layoutsAsked(page), "the switch never asked for its layout").toBeGreaterThan(asked);
             await page.waitForFunction(
                 ({ view, count }) => (window as unknown as SamplerWindow).__morph.frames.filter((f) => f.views.includes(view)).length >= count,

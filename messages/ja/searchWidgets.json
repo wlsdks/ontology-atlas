@@ -219,7 +219,6 @@
     "view3dChoice": {
       "flat": "フラット",
       "hex": "ヘックス",
-      "3d": "3D",
       "coupling": "神経網"
     },
     "mapViewAriaLabel": "マップの表示",

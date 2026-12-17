@@ -11,12 +11,6 @@ function readView3d(): boolean {
   return readOnOff(VIEW_3D_KEY, DEFAULT_VIEW_3D);
 }
 
-export function useView3d(): boolean {
-  const getSnapshot = useCallback(() => readView3d(), []);
-  const getServerSnapshot = useCallback(() => DEFAULT_VIEW_3D, []);
-  return useSyncExternalStore(subscribeToPreferenceChange, getSnapshot, getServerSnapshot);
-}
-
 const RETIRED_MAP_VIEW_KEYS = ["atlas.appearance.structure", "atlas.appearance.galaxy", "atlas.appearance.territories"];
 
 const HEX_BOARD_KEY = "atlas.appearance.hex-board";
@@ -40,9 +34,12 @@ export function useFlatMapView(): boolean {
 /** The view with nothing stored: the ordinary flat map. */
 export const DEFAULT_MAP_VIEW: MapLayoutView = "flat";
 
-/** The picker's view from its stored flags; 3D and Neural win over the flat-plane views. */
+/**
+ * The picker's view from its stored flags; Neural wins over the flat-plane views. The 3D flag
+ * without Neural's arrangement is the retired 3D tree, which opens the flat map.
+ */
 export function readMapView(): MapLayoutView {
-  if (readView3d()) return readNeuralArrangement() ? "neural" : "3d";
+  if (readView3d() && readNeuralArrangement()) return "neural";
   return readHexBoard() ? "hex" : "flat";
 }
 
@@ -74,7 +71,8 @@ export const DEFAULT_MAP_ARRANGEMENT: MapArrangement = "strata";
 
 /**
  * With the 3D flag on, `coupling` here opens Neural, the value older builds stored for it; any
- * other value, Strata's included, opens the 3D tree. Picking any other view removes it.
+ * other value, Strata's included, was the retired 3D tree and opens the flat map. Picking any
+ * other view removes it.
  */
 const MAP_ARRANGEMENT_KEY = "atlas.appearance.map-arrangement";
 const NEURAL_ARRANGEMENT = "coupling";
@@ -94,7 +92,7 @@ export function writeMapView(view: MapLayoutView): void {
   const writes: Array<[string, string]> = [
     [HEX_BOARD_KEY, view === "hex" ? "on" : "off"],
     ...(neural ? [[MAP_ARRANGEMENT_KEY, NEURAL_ARRANGEMENT] as [string, string]] : []),
-    [VIEW_3D_KEY, view === "3d" || neural ? "on" : "off"],
+    [VIEW_3D_KEY, neural ? "on" : "off"],
   ];
   for (const [key, value] of writes) {
     let unchanged = false;
