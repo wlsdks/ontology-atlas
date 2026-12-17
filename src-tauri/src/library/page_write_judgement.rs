@@ -58,7 +58,6 @@ pub(crate) struct HeldPageView {
 
 /// Why a page write could not be judged. The command fails with the code alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum PageJudgementError {
     /// The folder is not a vault the person granted.

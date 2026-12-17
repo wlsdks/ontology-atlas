@@ -32,11 +32,6 @@ export type HeldPageView = {
  */
 page: string | null, sources: Array<string>, };
 
-/**
- * Why a page write could not be judged. The command fails with the code alone.
- */
-export type PageJudgementError = "vault-root-not-granted" | "page-unreadable" | "folder-unreadable";
-
 export type WikiPageProblemDetail = { key: string, values?: { [key in string]: string }, };
 
 /**

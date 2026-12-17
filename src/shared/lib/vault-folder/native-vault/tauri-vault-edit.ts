@@ -1,3 +1,5 @@
+import { toErrorMessage } from '@/shared/lib/failures/error-message';
+
 import type {
   EditErrorCode,
   EditReply,
@@ -20,9 +22,7 @@ export type {
   HeadingRename,
   NewFileReply,
   NewNodeRequest,
-  ReferrerOutcome,
   RelationRequest,
-  RelationSide,
 } from './vault-edit-protocol';
 
 /** What a frontmatter key is set to; `null` removes the key. */
@@ -56,7 +56,7 @@ const EDIT_ERROR_CODES: readonly EditErrorCode[] = [
 
 /** The code a refused save answered with, or `null` for any other failure (a conflict included). */
 export function editErrorCodeOf(error: unknown): EditErrorCode | null {
-  const text = typeof error === 'string' ? error : error instanceof Error ? error.message : '';
+  const text = toErrorMessage(error) ?? '';
   const code = text.slice(0, text.indexOf(': '));
   return EDIT_ERROR_CODES.find((known) => known === code) ?? null;
 }

@@ -1,9 +1,9 @@
 import { WIKI_DIR } from "@/shared/lib/library/wiki-page-schema";
 import { getTauriInvoke } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 
-import type { HeldPageView, PageWriteVerdict } from "./wiki-judgement-protocol";
+import type { HeldPageView, PageWriteRequest as PageWriteAsk, PageWriteVerdict } from "./wiki-judgement-protocol";
 
-export type { HeldPageView, PageWriteVerdict };
+export type { PageWriteVerdict };
 
 /** The three facts of a permission request the judgement reads; the card owns the rest. */
 export interface PageWriteRequest {
@@ -35,7 +35,7 @@ export async function judgePageWrite(
 ): Promise<PageWriteVerdict | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
-  const asked = { rootPath: vaultRoot, filePath: request.filePath, toolKind: request.toolKind, rawInput: request.rawInput, ...(held ? { held } : {}) };
+  const asked: PageWriteAsk = { rootPath: vaultRoot, filePath: request.filePath, toolKind: request.toolKind, rawInput: request.rawInput, ...(held ? { held } : {}) };
   try {
     return await invoke<PageWriteVerdict | null>("wiki_judge_page_write", { request: asked });
   } catch {

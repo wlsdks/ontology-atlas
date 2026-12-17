@@ -11,7 +11,7 @@ use serde::Deserialize;
 use ts_rs::{Config, TS};
 use wiki_pages::{PageWriteVerdict, Problem};
 
-use super::{HeldPageView, PageJudgementError, PageWriteRequest};
+use super::{HeldPageView, PageWriteRequest};
 
 const BINDINGS: &str = "src/features/library/lib/wiki/wiki-judgement-protocol.ts";
 const WRITE_ENV: &str = "WIKI_JUDGEMENT_WRITE_BINDINGS";
@@ -73,7 +73,6 @@ fn generated_bindings() -> String {
         ),
         declaration::<PageWriteRequest>(&config),
         declaration::<HeldPageView>(&config),
-        declaration::<PageJudgementError>(&config),
         declaration::<DetailShape>(&config),
         declaration::<ProblemShape>(&config),
         declaration::<VerdictShape>(&config),

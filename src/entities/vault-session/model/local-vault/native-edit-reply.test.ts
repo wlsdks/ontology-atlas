@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { failureCodeOf, failureDetailOf } from '@/shared/lib/failures/failure-code';
+
 import { editFailureOf, referrerReportOf } from './native-edit-reply';
 import { VaultConflictError } from './vault-identity-guards';
 
@@ -32,11 +34,15 @@ describe('editFailureOf', () => {
     expect(failure).toMatchObject({ slug: 'elements/a', expectedMtime: 4, currentMtime: 5 });
   });
 
-  it('names an identity refusal as the in-page writer did and drops the code', () => {
-    const failure = editFailureOf('identity-history: `merged_uids:` belongs to a merge.', 'elements/a') as Error;
-    expect(failure.name).toBe('VaultIdentityHistoryError');
-    expect(failure.message).toBe('`merged_uids:` belongs to a merge.');
-    expect((editFailureOf('already-exists: Document already exists: "b"', 'b') as Error).message).toBe(
+  it('names an identity refusal as the in-page writer did and keeps the code apart from its English', () => {
+    const failure = editFailureOf('identity-history: `merged_uids:` belongs to a merge.', 'elements/a');
+    expect(failure).toMatchObject({
+      name: 'VaultIdentityHistoryError',
+      code: 'identity-history',
+      detail: '`merged_uids:` belongs to a merge.',
+    });
+    expect(failureCodeOf(editFailureOf('already-exists: Document already exists: "b"', 'b'))).toBe('already-exists');
+    expect(failureDetailOf(editFailureOf('already-exists: Document already exists: "b"', 'b'))).toBe(
       'Document already exists: "b"',
     );
   });
