@@ -476,7 +476,7 @@ export async function installHarnessRuntime(
           case "discover_mcp_connectors":
             return Promise.resolve({ servers: [], problems: [] });
           case "discover_source_candidates":
-            return Promise.resolve({ candidates: [], truncated: false, unreadableRoots: [] });
+            return Promise.resolve({ candidates: [], truncated: false, unreadableRoots: [], walkedRoots: [] });
           case "mcp_bundled_server":
             return Promise.resolve({ path: `${vaultRoot}/mcp`, available: false, reason: "fixture" });
           case "git_probe":

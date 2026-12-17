@@ -1,16 +1,10 @@
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useTranslations } from "use-intl";
 import { useVaultIdentityScope, type LocalVaultActions } from "@/entities/vault-session";
-import {
-  withoutVaultOwnedMarkdown,
-  type LibrarySourceRow,
-  type SourceCandidate,
-  type VaultManifest,
-} from "@/entities/docs-vault";
+import type { LibrarySourceRow, VaultManifest } from "@/entities/docs-vault";
 import {
   addSources,
   useSourceImportFeedback,
-  discoverSources,
   forgetDeclinedCandidates,
   partitionByDeclined,
   readDeclinedCandidates,
@@ -19,14 +13,16 @@ import {
   reportAddSourcesFailure,
   reportCopiedSources,
   startSourceCopy,
-  withoutImportedNames,
   type CopyRequest,
-  type DiscoveryOutcome,
 } from "@/features/library";
-import { revealTauriSourcesFolder } from "@/shared/lib/vault-folder/native-vault/tauri-library-sources";
+import type { SourceCandidate, SourceDiscoveryReport } from "@/shared/lib/vault-folder/native-vault/source-discovery-protocol";
+import { discoverTauriSourceCandidates, revealTauriSourcesFolder } from "@/shared/lib/vault-folder/native-vault/tauri-library-sources";
 import { revealTauriVaultFile } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
 import { useToast } from "@/shared/ui";
 import { hostFileManager } from "./file-manager";
+
+/** A folder without a path on disk is not walked. */
+const NOTHING_FOUND: SourceDiscoveryReport = { candidates: [], truncated: false, unreadableRoots: [], walkedRoots: [] };
 
 /** Found files in the open folder lead; files only a bound code root holds stay a suggestion. */
 function splitByRoot(candidates: readonly SourceCandidate[], openRoot: string) {
@@ -61,13 +57,12 @@ export function useLibrarySources({
 }) {
   const vaultScope = useVaultIdentityScope();
   const [findOpen, setFindOpen] = useState(false);
-  const [discovery, setDiscovery] = useState<DiscoveryOutcome | null>(null);
+  const [discovery, setDiscovery] = useState<SourceDiscoveryReport | null>(null);
   const [declinedCount, setDeclinedCount] = useState(0);
   const importedSourceNames = useMemo(
     () => new Set((manifest?.sources ?? []).map((source) => source.name)),
     [manifest],
   );
-  const docs = manifest?.docs;
   const openRoot = nativeVaultRootPath ?? "";
   const fileManager = hostFileManager();
   const fileManagerName = t("start.fileManagerName", { fileManager });
@@ -97,21 +92,13 @@ export function useLibrarySources({
   }, [handle, busy, beginSourceImport, setBusy, nativeVaultRootPath, t, toast, localVault]);
 
   const runDiscovery = useCallback(async () => {
-    if (!handle) return;
-    const outcome = await discoverSources({
-      handle,
-      vaultRootPath: nativeVaultRootPath,
-      vaultLabel: handle.name,
-    });
-    const declined = readDeclinedCandidates(vaultScope);
-    const documents = withoutVaultOwnedMarkdown(outcome.candidates, { openRootPath: openRoot, docs: docs ?? [] });
-    const { fresh, declinedCount: hidden } = partitionByDeclined(
-      withoutImportedNames(documents, importedSourceNames),
-      declined,
-    );
+    // Each read of the folder asks again: what it found may have been brought in, or become a concept.
+    if (!handle || !manifest) return;
+    const report = (nativeVaultRootPath && await discoverTauriSourceCandidates(nativeVaultRootPath, handle.name)) || NOTHING_FOUND;
+    const { fresh, declinedCount: hidden } = partitionByDeclined(report.candidates, readDeclinedCandidates(vaultScope));
     setDeclinedCount(hidden);
-    setDiscovery({ ...outcome, candidates: fresh });
-  }, [docs, handle, importedSourceNames, nativeVaultRootPath, openRoot, vaultScope]);
+    setDiscovery({ ...report, candidates: fresh });
+  }, [handle, manifest, nativeVaultRootPath, vaultScope]);
 
   const found = useMemo(() => {
     const { inFolder, elsewhere } = splitByRoot(discovery?.candidates ?? [], openRoot);

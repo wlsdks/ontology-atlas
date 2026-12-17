@@ -8,9 +8,11 @@ import {
   discoveryAcceptsDirectory,
   discoveryAcceptsFile,
   discoverySkipReason,
+  discoveryExtension,
+  discoveryOffersNote,
   discoveryVaultOwns,
 } from "./source-discovery-rules";
-import { discoveryExtension, type DiscoverySkipReason } from "../../src/entities/docs-vault/lib/library/source-candidate";
+import type { DiscoverySkipReason } from "../../src/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
@@ -1094,14 +1096,12 @@ export async function installDesktopRailRuntime(
             return slow({ servers: [], problems: [] });
           case "discover_source_candidates": {
             // Only the open folder is walked, as with no project folder connected.
-            const roots = (args.roots as { rootPath: string; label: string; skipRelative?: string[] }[]) ?? [];
-            const candidates = roots.slice(0, 1).flatMap((walked) =>
-              input.sourceCandidates
-                .filter((file) => !(walked.skipRelative ?? []).some((skip) => file.relativePath.startsWith(`${skip}/`)))
-                .map((file) => ({ ...file, rootPath: walked.rootPath, rootLabel: walked.label, mtime: 1_700_000_000_000 })),
-            );
+            const imported = new Set(Object.keys(files).filter((path) => path.startsWith("sources/")).map((path) => path.split("/").at(-1)));
+            const candidates = input.sourceCandidates
+              .filter((file) => !imported.has(file.name))
+              .map((file) => ({ ...file, rootPath: String(args.vaultPath), rootLabel: String(args.label), mtime: 1_700_000_000_000 }));
             for (const candidate of candidates) rememberOffer(`${candidate.rootPath}/${candidate.relativePath}`, candidate.relativePath);
-            return slow({ candidates, truncated: false, unreadableRoots: [] });
+            return slow({ candidates, truncated: false, unreadableRoots: [], walkedRoots: [] });
           }
           case "mcp_bundled_server":
             return slow({ path: `${root}/ontology-atlas-mcp`, available: true, reason: null });
@@ -1331,7 +1331,7 @@ function documentsTheWalkProposes(files: Record<string, string>): ProposedDocume
     const name = parts[parts.length - 1]!;
     const size = byteLength(text);
     const walked = parts.slice(0, -1).every((_, at) => discoveryAcceptsDirectory(parts.slice(0, at + 1).join("/")));
-    if (!walked || discoveryVaultOwns(filePath) || !discoveryAcceptsFile(name) || size < DISCOVERY_MIN_FILE_BYTES) return [];
+    if (!walked || discoveryVaultOwns(filePath) || !discoveryOffersNote(filePath, text) || !discoveryAcceptsFile(name) || size < DISCOVERY_MIN_FILE_BYTES) return [];
     return [{ relativePath: filePath, name, extension: discoveryExtension(name), size }];
   });
 }

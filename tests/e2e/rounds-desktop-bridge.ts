@@ -223,7 +223,7 @@ export async function installDesktopBridge(
           case "mcp_bundled_server":
             return { path: "/Applications/Ontology Atlas.app/mcp", available: true, reason: null };
           case "discover_source_candidates":
-            return { candidates: [], truncated: false, unreadableRoots: [] };
+            return { candidates: [], truncated: false, unreadableRoots: [], walkedRoots: [] };
           case "discover_mcp_connectors":
             return { servers: [], problems: [] };
           case "start_vault_watch":

@@ -174,7 +174,7 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
       case "discover_mcp_connectors":
         return { servers: [], problems: [] };
       case "discover_source_candidates":
-        return { candidates: [], truncated: false, unreadableRoots: [] };
+        return { candidates: [], truncated: false, unreadableRoots: [], walkedRoots: [] };
       case "mcp_bundled_server":
         // Where the installed app keeps its MCP server, so a config the app writes is one it accepts.
         return { path: BUNDLED_MCP_SERVER, available: true, reason: null };

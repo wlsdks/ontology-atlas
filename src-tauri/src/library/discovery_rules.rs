@@ -8,7 +8,7 @@ const DISCOVERY_DOCUMENT_EXTENSIONS: &[&str] = &[
 ];
 
 /// Must equal TS `DISCOVERY_MARKDOWN_EXTENSIONS`. Markdown is offered only from the open
-/// folder, and the page drops any file the vault index knows as a node (`kind:`).
+/// folder, and never a note that already is a concept (`source_discovery.rs`).
 const DISCOVERY_MARKDOWN_EXTENSIONS: &[&str] = &["md", "markdown"];
 
 /// Must equal TS `DISCOVERY_GUIDE_STEMS`: a repository's guides for people and agents,
@@ -156,9 +156,9 @@ fn looks_like_a_hash(stem: &str) -> bool {
             .all(|(group, len)| group.len() == len && is_hex(group))
 }
 
-/// Why a walk passes a file over, in the words the skipped line uses; mirrors TS
-/// `DiscoverySkipReason`.
+/// Why a walk passes a file over, in the words the skipped line uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DiscoverySkipReason"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum SkipReason {
     SecretName,

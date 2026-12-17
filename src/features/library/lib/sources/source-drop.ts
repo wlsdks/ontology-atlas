@@ -1,4 +1,4 @@
-import type { DiscoverySkipReason } from "@/entities/docs-vault";
+import type { DiscoverySkipReason } from "@/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import type { SkippedUnlisted, SourceCopyPlan } from "./add-sources";
 import type { TauriDropOffer } from "@/shared/lib/vault-folder/native-vault/tauri-library-sources";
 

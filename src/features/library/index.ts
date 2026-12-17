@@ -13,11 +13,6 @@ export { SourceCopyLine } from './ui/SourceCopyLine';
 export { LargeCopyConfirm, SkippedFilesDialog } from './ui/SourceCopyDialogs';
 export { SourceCopyStrip } from './ui/SourceCopyStrip';
 export {
-  discoverSources,
-  withoutImportedNames,
-  type DiscoveryOutcome,
-} from "./lib/sources/discover-sources";
-export {
   forgetDeclinedCandidates,
   partitionByDeclined,
   readDeclinedCandidates,

@@ -484,7 +484,7 @@ export async function installLocalCompileHarness(
             return Promise.resolve({ provider: args.provider, stored: false, last4: null });
           }
           if (command === "discover_source_candidates") {
-            return Promise.resolve({ candidates: [], truncated: false, unreadableRoots: [] });
+            return Promise.resolve({ candidates: [], truncated: false, unreadableRoots: [], walkedRoots: [] });
           }
           if (command === "discover_mcp_connectors") {
             return Promise.resolve({ servers: [], problems: [] });
