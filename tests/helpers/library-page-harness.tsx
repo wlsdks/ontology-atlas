@@ -23,7 +23,7 @@ import { useRouterState } from '@tanstack/react-router';
 import { WorkRunSeat } from '@/features/work-run/ui/WorkRunSeat';
 import enMessages from '../../messages/en.json';
 import { renderScreenInRouter } from './app-router';
-import { createLibraryBridge, type LibraryBridge, type LibraryBridgeOptions } from './library-bridge';
+import { createLibraryBridge, LIBRARY_VAULT_ROOT, type LibraryBridge, type LibraryBridgeOptions } from './library-bridge';
 import { FixedLocalVault, type FixedVault } from './fixed-local-vault';
 
 type Runtime = {
@@ -34,6 +34,11 @@ type Runtime = {
 };
 
 let current: LibraryBridge | null = null;
+/** Each open is a folder of its own, so what the app keeps per folder for the tab's life starts empty. */
+let opened = 0;
+
+/** Where the app stores each folder's search-by-meaning choice. */
+export const VECTOR_CHOICE_KEY = 'ontology-atlas:vault-vectors:v1';
 const host = window as unknown as {
   isTauri?: boolean;
   __TAURI_INTERNALS__?: Runtime;
@@ -113,12 +118,14 @@ export interface LibraryOptions extends LibraryBridgeOptions {
   address?: string;
   /** Preferences the person left, written before the page draws. */
   storage?: Record<string, string>;
+  /** The search-by-meaning choice stored for this folder before the page draws. */
+  vectorChoice?: { source: Record<string, unknown>; paused: boolean };
   /** A first visit on this machine: the guides raise themselves. Seen, as for a returning person, by default. */
   firstVisit?: boolean;
 }
 
 /** Opens the Library on a folder holding `files`; storage starts empty, as a fresh profile does. */
-export async function openLibrary({ address = '/en/library/', storage = {}, firstVisit = false, ...options }: LibraryOptions = {}): Promise<LibraryPage> {
+export async function openLibrary({ address = '/en/library/', storage = {}, firstVisit = false, vectorChoice, ...options }: LibraryOptions = {}): Promise<LibraryPage> {
   cleanup();
   localStorage.clear();
   sessionStorage.clear();
@@ -126,8 +133,10 @@ export async function openLibrary({ address = '/en/library/', storage = {}, firs
   localStorage.setItem('atlas.agents.askBeforeEveryWrite', 'on');
   if (!firstVisit) applyFirstRunSeen();
   for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
-  const bridge = createLibraryBridge(options);
+  opened += 1;
+  const bridge = createLibraryBridge({ root: `${LIBRARY_VAULT_ROOT} ${opened}`, ...options });
   current = bridge;
+  if (vectorChoice) localStorage.setItem(VECTOR_CHOICE_KEY, JSON.stringify({ [bridge.root]: vectorChoice }));
   const initial = { ...ACTIONS, ...(await readFolder(bridge)) };
   const visit = async (to = address) => {
     window.history.replaceState(null, '', to);

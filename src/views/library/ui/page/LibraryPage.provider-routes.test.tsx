@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildCodexConfigToml } from '@/entities/vault-session/lib/agent-mcp-config';
 import { bundledServerLaunch } from '@/shared/config/mcp/mcp-server-launch';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
-import { LIBRARY_VAULT_ROOT, type LibraryBridge, type LibraryRuntimeId } from '@/tests/helpers/library-bridge';
+import type { LibraryBridge, LibraryRuntimeId } from '@/tests/helpers/library-bridge';
 
 const MCP_BINARY = '/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp';
 const CODEX_CONFIG = buildCodexConfigToml('.', bundledServerLaunch(MCP_BINARY));
@@ -36,11 +36,11 @@ async function open(runtimeId: LibraryRuntimeId) {
 }
 
 function expectProviderSession(bridge: LibraryBridge, runtimeId: LibraryRuntimeId) {
-  expect(bridge.named('acp_start')[0]?.args).toMatchObject({ runtimeId, cwd: LIBRARY_VAULT_ROOT });
+  expect(bridge.named('acp_start')[0]?.args).toMatchObject({ runtimeId, cwd: bridge.root });
   const params = bridge.lines('session/new')[0]?.params as Record<string, unknown>;
-  expect(params.cwd).toBe(LIBRARY_VAULT_ROOT);
+  expect(params.cwd).toBe(bridge.root);
   if (runtimeId === 'claude-acp') {
-    expect(params.mcpServers).toEqual([{ name: 'atlas-vault', command: MCP_BINARY, args: [], env: [{ name: 'OATLAS_VAULT', value: LIBRARY_VAULT_ROOT }] }]);
+    expect(params.mcpServers).toEqual([{ name: 'atlas-vault', command: MCP_BINARY, args: [], env: [{ name: 'OATLAS_VAULT', value: bridge.root }] }]);
   } else {
     // Codex reads the folder's `.codex/config.toml` itself; a second server would run the tools twice.
     expect(params.mcpServers).toEqual([]);

@@ -79,6 +79,8 @@ export const VECTOR_PROBE: VectorProbe = {
 export type LibraryScenario = 'successful-write' | 'failed-unknown-target';
 
 export interface LibraryBridgeOptions {
+  /** The folder's absolute path; module stores keyed by folder keep nothing across two roots. */
+  root?: string;
   /** Text files by vault-relative path; `LAUNCH_FILES` when absent. */
   files?: Record<string, string>;
   /** Files that hold bytes, not text, by vault-relative path (a DOCX, an XLSX). */
@@ -113,8 +115,16 @@ export interface LibraryCall {
   args: JsonRecord;
 }
 
+/*
+ * The runtime's callbacks and event listeners outlive one bridge: a module subscribes to an event once
+ * for the life of the tab, which in a test file is every test, so each bridge emits through this one table.
+ */
+const callbacks = new Map<number, Callback>();
+const listeners = new Map<string, Set<number>>();
+let callbackId = 1;
+
 export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
-  const root = LIBRARY_VAULT_ROOT;
+  const root = options.root ?? LIBRARY_VAULT_ROOT;
   const scenario = options.scenario ?? 'successful-write';
   const runtimeIds = options.runtimes === 'none' ? [] : options.runtimes ?? null;
   const runtimes = runtimeIds === null ? [RUNTIME] : runtimeIds.map((id) => LIBRARY_RUNTIMES[id]);
@@ -131,10 +141,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
   /** Every agent-protocol line the page sent, parsed, with `response` for an answer it gave. */
   const sent: Array<{ method: string; message: JsonRecord }> = [];
   const writes: Array<{ path: string; content: string }> = [];
-  const callbacks = new Map<number, Callback>();
-  const listeners = new Map<string, Set<number>>();
   const changeHandlers = new Set<() => void>();
-  let callbackId = 1;
 
   const emit = (event: string, payload: unknown) => {
     for (const id of listeners.get(event) ?? []) callbacks.get(id)?.({ event, payload });

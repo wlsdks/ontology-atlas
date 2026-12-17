@@ -252,18 +252,6 @@
       "seconds": 7.609,
       "tests": 2
     },
-    "library/answers/library-meaning-guide.spec.ts": {
-      "seconds": 20.645,
-      "tests": 4
-    },
-    "library/answers/library-meaning-search.spec.ts": {
-      "seconds": 56.042,
-      "tests": 10
-    },
-    "library/answers/library-meaning-setup.spec.ts": {
-      "seconds": 117.381,
-      "tests": 31
-    },
     "library/answers/library-question-desk.spec.ts": {
       "seconds": 26.049,
       "tests": 7
