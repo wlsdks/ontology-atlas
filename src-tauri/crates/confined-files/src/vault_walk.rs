@@ -5,14 +5,17 @@
 //! The WebView's walk (`walk-vault.ts`) keeps the same constants, which
 //! `vault-walk-rules.contract.test.ts` compares with these.
 
-use std::fs::{self, DirEntry, FileType};
+use std::fs::{self, DirEntry};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use serde::Serialize;
 
 use crate::literal_path::{plain_path, verbatim_path};
+use crate::memory_folder::{HeldKind, MemoryFolder, held_at};
 use crate::slug_rules::{VAULT_SOURCES_DIR, is_vault_source_path};
+use crate::stable_read::FileStamp;
 
 /// How many folders below the root a walk enters: a file at `a/b/.../l/note.md` with twelve
 /// folders above it is listed, one a folder deeper is not. Deeper usually means someone else's
@@ -103,6 +106,9 @@ pub fn vault_walk_lists(root: &Path, relative: &str) -> Option<WalkedKind> {
         return None;
     }
     let kind = walked_kind(&segments.join("/"), file)?;
+    if let Some((folder, _)) = held_at(root) {
+        return folder.and_then(|folder| held_walk_lists(&folder, folders, file, kind));
+    }
     let mut dir = root.to_path_buf();
     for folder in std::iter::once(None).chain(folders.iter().map(Some)) {
         if let Some(folder) = folder {
@@ -122,6 +128,52 @@ pub fn vault_walk_lists(root: &Path, relative: &str) -> Option<WalkedKind> {
     }
 }
 
+/// [`vault_walk_lists`]'s look at the places on the way to a held file, as the disk is asked.
+fn held_walk_lists(
+    held: &MemoryFolder,
+    folders: &[&str],
+    file: &str,
+    kind: WalkedKind,
+) -> Option<WalkedKind> {
+    let mut place = String::new();
+    for folder in std::iter::once(None).chain(folders.iter().map(Some)) {
+        if let Some(folder) = folder {
+            if !place.is_empty() {
+                place.push('/');
+            }
+            place.push_str(folder);
+        }
+        let tag = if place.is_empty() {
+            VAULT_CACHE_DIR_TAG.to_string()
+        } else {
+            format!("{place}/{VAULT_CACHE_DIR_TAG}")
+        };
+        match held.kind_at(&place) {
+            Some(HeldKind::File) => return None,
+            Some(HeldKind::Folder) if held.kind_at(&tag).is_some() => return None,
+            Some(HeldKind::Folder) => {}
+            None => return Some(kind),
+        }
+    }
+    let at = if place.is_empty() {
+        file.to_string()
+    } else {
+        format!("{place}/{file}")
+    };
+    match held.kind_at(&at) {
+        Some(HeldKind::Folder) => None,
+        _ => Some(kind),
+    }
+}
+
+/// Where a listed file came from: the disk's listing entry, or a held file's facts.
+pub enum WalkedEntry<'a> {
+    /// [`DirEntry::metadata`] costs one `lstat` relative to the open folder on Unix and nothing on
+    /// Windows, where the listing carries it.
+    Disk(&'a DirEntry),
+    Held(FileStamp),
+}
+
 /// One file a walk lists.
 pub struct WalkedFile<'a> {
     /// Below the root, `/` separated.
@@ -129,9 +181,30 @@ pub struct WalkedFile<'a> {
     pub kind: WalkedKind,
     /// The absolute path, spelled as the root was given (no `\\?\` added).
     pub path: &'a Path,
-    /// The listing's entry: [`DirEntry::metadata`] costs one `lstat` relative to the open folder
-    /// on Unix and nothing on Windows, where the listing carries it.
-    pub entry: &'a DirEntry,
+    pub entry: WalkedEntry<'a>,
+}
+
+impl WalkedFile<'_> {
+    /// The file's size and modification time in whole milliseconds (rounded toward zero, as a
+    /// time before 1970 is negative), or `None` when it went while the folder was listed.
+    pub fn size_and_modified_ms(&self) -> Option<(u64, i64)> {
+        match &self.entry {
+            WalkedEntry::Disk(entry) => {
+                let metadata = entry.metadata().ok()?;
+                let modified = metadata.modified().ok()?;
+                let ms = match modified.duration_since(std::time::UNIX_EPOCH) {
+                    Ok(since) => i64::try_from(since.as_millis()).ok()?,
+                    Err(before) => -i64::try_from(before.duration().as_millis()).ok()?,
+                };
+                Some((metadata.len(), ms))
+            }
+            WalkedEntry::Held(stamp) => Some((
+                stamp.size(),
+                // Held times are whole milliseconds, so either rounding gives them back.
+                i64::try_from(stamp.modified_whole_milliseconds()).ok()?,
+            )),
+        }
+    }
 }
 
 /// What a walk found besides its files.
@@ -188,7 +261,23 @@ impl WalkOutcome {
     }
 }
 
+/// A child of a folder, as the walk reads it from the disk or from a held folder.
+struct Child {
+    /// `None` for a name that is not UTF-8: no note could be named by it.
+    name: Option<String>,
+    is_dir: bool,
+    is_file: bool,
+    entry: ChildEntry,
+}
+
+enum ChildEntry {
+    Disk(DirEntry),
+    Held(Option<FileStamp>),
+}
+
 struct Walker<'v> {
+    /// The folder held in memory this walks, or `None` for the disk.
+    held: Option<Arc<MemoryFolder>>,
     on_folder: &'v mut dyn FnMut(&Path),
     on_file: &'v mut dyn FnMut(WalkedFile<'_>),
     outcome: WalkOutcome,
@@ -206,9 +295,25 @@ pub fn walk_vault(
     on_folder: &mut dyn FnMut(&Path),
     on_file: &mut dyn FnMut(WalkedFile<'_>),
 ) -> io::Result<WalkOutcome> {
-    let mut walker = Walker::new(on_folder, on_file);
-    walker.folder(&verbatim_path(root), "", 0)?;
+    let held = held_root(root)?;
+    let start = if held.is_some() {
+        root.to_path_buf()
+    } else {
+        verbatim_path(root).into_owned()
+    };
+    let mut walker = Walker::new(held, on_folder, on_file);
+    walker.folder(&start, "", 0)?;
     Ok(walker.outcome)
+}
+
+/// The held folder `root` names, `None` for a disk path, or an error for a held folder no longer
+/// held or a path inside one, which is no root.
+fn held_root(root: &Path) -> io::Result<Option<Arc<MemoryFolder>>> {
+    match held_at(root) {
+        None => Ok(None),
+        Some((Some(folder), relative)) if relative.is_empty() => Ok(Some(folder)),
+        Some(_) => Err(io::Error::from(io::ErrorKind::NotFound)),
+    }
 }
 
 /// [`walk_vault`] without the folders.
@@ -226,21 +331,25 @@ pub(crate) fn walk_vault_sources(
     on_file: &mut dyn FnMut(WalkedFile<'_>),
 ) -> io::Result<WalkOutcome> {
     let mut on_folder = |_: &Path| {};
-    let mut walker = Walker::new(&mut on_folder, on_file);
-    walker.folder(
-        &verbatim_path(&root.join(VAULT_SOURCES_DIR)),
-        VAULT_SOURCES_DIR,
-        1,
-    )?;
+    let held = held_root(root)?;
+    let start = if held.is_some() {
+        root.join(VAULT_SOURCES_DIR)
+    } else {
+        verbatim_path(&root.join(VAULT_SOURCES_DIR)).into_owned()
+    };
+    let mut walker = Walker::new(held, &mut on_folder, on_file);
+    walker.folder(&start, VAULT_SOURCES_DIR, 1)?;
     Ok(walker.outcome)
 }
 
 impl<'v> Walker<'v> {
     fn new(
+        held: Option<Arc<MemoryFolder>>,
         on_folder: &'v mut dyn FnMut(&Path),
         on_file: &'v mut dyn FnMut(WalkedFile<'_>),
     ) -> Self {
         Self {
+            held,
             on_folder,
             on_file,
             outcome: WalkOutcome::default(),
@@ -252,40 +361,70 @@ impl<'v> Walker<'v> {
     /// own reading of names (hidden names and links skipped), or might: `true` once the budget is
     /// spent. Each folder read is handed to `on_folder` first, so a listing kept while its folders
     /// are unchanged also keeps this answer. Iterative, so no depth of nesting costs the stack.
-    fn holds_a_note(&mut self, dir: &Path) -> bool {
-        let mut pending = vec![dir.to_path_buf()];
-        while let Some(dir) = pending.pop() {
+    fn holds_a_note(&mut self, dir: &Path, prefix: &str) -> bool {
+        let mut pending = vec![(dir.to_path_buf(), prefix.to_string())];
+        while let Some((dir, prefix)) = pending.pop() {
             (self.on_folder)(&plain_path(&dir));
-            let Ok(entries) = fs::read_dir(&dir) else {
+            let Ok(children) = self.children(&dir, &prefix) else {
                 continue;
             };
-            for entry in entries.flatten() {
+            for child in children {
                 if self.probe_budget == 0 {
                     return true;
                 }
                 self.probe_budget -= 1;
-                let (Ok(kind), Ok(name)) = (entry.file_type(), entry.file_name().into_string())
-                else {
+                let Some(name) = child.name else {
                     continue;
                 };
                 if vault_walk_skips_name(&name) {
                     continue;
                 }
-                if kind.is_file() && name.ends_with(".md") {
+                if child.is_file && name.ends_with(".md") {
                     return true;
                 }
-                if kind.is_dir() {
-                    pending.push(dir.join(&name));
+                if child.is_dir {
+                    pending.push((dir.join(&name), format!("{prefix}/{name}")));
                 }
             }
         }
         false
     }
 
+    /// Every entry of the folder at `dir` (`prefix` below the root), links and other kinds too.
+    fn children(&self, dir: &Path, prefix: &str) -> io::Result<Vec<Child>> {
+        if let Some(held) = &self.held {
+            let children = held
+                .children(prefix)
+                .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+            return Ok(children
+                .into_iter()
+                .map(|child| Child {
+                    name: Some(child.name),
+                    is_dir: child.kind == HeldKind::Folder,
+                    is_file: child.kind == HeldKind::File,
+                    entry: ChildEntry::Held(child.file.map(|file| file.stamp)),
+                })
+                .collect());
+        }
+        Ok(fs::read_dir(dir)?
+            .flatten()
+            .map(|entry| {
+                // `DirEntry::file_type` does not follow a link, so a link is neither.
+                let kind = entry.file_type().ok();
+                Child {
+                    name: entry.file_name().into_string().ok(),
+                    is_dir: kind.is_some_and(|kind| kind.is_dir()),
+                    is_file: kind.is_some_and(|kind| kind.is_file()),
+                    entry: ChildEntry::Disk(entry),
+                }
+            })
+            .collect())
+    }
+
     /// `dir` is `depth` folders below the root and `prefix` is its path there.
     fn folder(&mut self, dir: &Path, prefix: &str, depth: usize) -> io::Result<()> {
         (self.on_folder)(&plain_path(dir));
-        let entries = match fs::read_dir(dir) {
+        let entries = match self.children(dir, prefix) {
             Ok(entries) => entries,
             Err(error) if depth == 0 => return Err(error),
             // A folder that cannot be listed holds no file anyone can name.
@@ -294,21 +433,15 @@ impl<'v> Walker<'v> {
                 return Ok(());
             }
         };
-        let mut children: Vec<(String, DirEntry, FileType)> = Vec::new();
         // The tag prunes its folder whatever kind of entry it is, as `vault_walk_lists` judges.
-        let mut tagged = false;
-        for entry in entries.flatten() {
-            if entry.file_name() == VAULT_CACHE_DIR_TAG {
-                tagged = true;
-            }
-            let (Ok(kind), Ok(name)) = (entry.file_type(), entry.file_name().into_string()) else {
-                continue;
-            };
-            // `DirEntry::file_type` does not follow a link, so a link is neither.
-            if kind.is_dir() || kind.is_file() {
-                children.push((name, entry, kind));
-            }
-        }
+        let tagged = entries
+            .iter()
+            .any(|child| child.name.as_deref() == Some(VAULT_CACHE_DIR_TAG));
+        let mut children: Vec<(String, Child)> = entries
+            .into_iter()
+            .filter(|child| child.is_dir || child.is_file)
+            .filter_map(|child| Some((child.name.clone()?, child)))
+            .collect();
         if tagged {
             self.outcome.pruned.push(if prefix.is_empty() {
                 ".".into()
@@ -318,7 +451,7 @@ impl<'v> Walker<'v> {
             return Ok(());
         }
         children.sort_unstable_by(|left, right| left.0.cmp(&right.0));
-        for (name, entry, kind) in children {
+        for (name, child) in children {
             if self.outcome.listed >= VAULT_WALK_MAX_ENTRIES {
                 self.outcome.partial = Some(WalkPartial::Entries);
                 return Ok(());
@@ -331,10 +464,10 @@ impl<'v> Walker<'v> {
             } else {
                 format!("{prefix}/{name}")
             };
-            if kind.is_dir() {
+            if child.is_dir {
                 if vault_walk_skips_folder(&name) {
                     if VAULT_BUILD_OUTPUT_FOLDERS.contains(&name.as_str())
-                        && self.holds_a_note(&dir.join(&name))
+                        && self.holds_a_note(&dir.join(&name), &relative)
                     {
                         self.outcome.skipped_with_notes.push(relative.clone());
                     }
@@ -349,12 +482,17 @@ impl<'v> Walker<'v> {
                 }
             } else if let Some(kind) = walked_kind(&relative, &name) {
                 let path: PathBuf = plain_path(&dir.join(&name)).into_owned();
+                let entry = match &child.entry {
+                    ChildEntry::Disk(entry) => WalkedEntry::Disk(entry),
+                    ChildEntry::Held(Some(stamp)) => WalkedEntry::Held(*stamp),
+                    ChildEntry::Held(None) => continue,
+                };
                 self.outcome.listed += 1;
                 (self.on_file)(WalkedFile {
                     relative: &relative,
                     kind,
                     path: &path,
-                    entry: &entry,
+                    entry,
                 });
             }
         }
@@ -365,6 +503,69 @@ impl<'v> Walker<'v> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The same files held in memory and planted on disk walk alike, and each path is judged
+    /// alike, so one copy of the walk's rules serves both.
+    #[test]
+    fn a_folder_held_in_memory_walks_and_judges_as_the_same_folder_on_disk() {
+        let relatives = [
+            "a.md",
+            "notes/b.md",
+            "notes/diagram.PNG",
+            "notes/todo.txt",
+            "sources/deck.pdf",
+            "sources/brief.md",
+            "build/c.md",
+            "out/x.txt",
+            "node_modules/pkg/f.md",
+            ".git/g.md",
+            "notes/.draft.md",
+            "cache/CACHEDIR.TAG",
+            "cache/h.md",
+            "a/b/c/d/e/f/g/h/i/j/k/l/deep.md",
+            "a/b/c/d/e/f/g/h/i/j/k/l/m/deeper.md",
+        ];
+        let vault = tempfile::tempdir().expect("vault");
+        for relative in relatives {
+            plant(vault.path(), relative);
+        }
+        let held = crate::MemoryFolder::new(
+            relatives
+                .iter()
+                .map(|relative| crate::MemoryFileIn {
+                    relative: (*relative).into(),
+                    modified_ms: 1_750_000_000_000,
+                    bytes: Some(b"x".to_vec()),
+                })
+                .collect(),
+        )
+        .expect("held");
+        let (on_disk, disk_outcome) = listed(vault.path());
+        let (in_memory, held_outcome) = listed(held.path());
+        assert_eq!(in_memory, on_disk);
+        assert_eq!(held_outcome, disk_outcome);
+        for relative in relatives
+            .iter()
+            .copied()
+            .chain(["gone.md", "notes", "cache/new.md"])
+        {
+            assert_eq!(
+                vault_walk_lists(held.path(), relative),
+                vault_walk_lists(vault.path(), relative),
+                "{relative}"
+            );
+        }
+        let mut sizes = Vec::new();
+        walk_vault_files(held.path(), &mut |file| {
+            sizes.push(file.size_and_modified_ms())
+        })
+        .expect("walk");
+        assert!(
+            sizes
+                .iter()
+                .all(|size| *size == Some((1, 1_750_000_000_000)))
+        );
+    }
 
     fn listed(root: &Path) -> (Vec<String>, WalkOutcome) {
         let mut found = Vec::new();
@@ -474,7 +675,7 @@ mod tests {
         let mut found = Vec::new();
         let mut on_folder = |_: &Path| {};
         let mut on_file = |file: WalkedFile<'_>| found.push(file.relative.to_string());
-        let mut walker = Walker::new(&mut on_folder, &mut on_file);
+        let mut walker = Walker::new(None, &mut on_folder, &mut on_file);
         walker.outcome = std::mem::take(&mut walker_outcome);
         walker.folder(root, "", 0).expect("walk");
         let outcome = walker.outcome;

@@ -4,7 +4,6 @@
 use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::UNIX_EPOCH;
 
 use confined_files::{
     ConfinedPath, FileStamp, StableReadError, VAULT_NOTE_MAX_BYTES, VaultRoot, WalkedFile,
@@ -74,13 +73,8 @@ pub(crate) fn list(root: &VaultRoot) -> io::Result<Listing> {
 
 /// `None` when the file went while the folder was listed.
 fn source_row(found: &WalkedFile<'_>) -> Option<SourceFileRow> {
-    let metadata = found.entry.metadata().ok()?;
-    let modified = metadata.modified().ok()?;
-    let mtime = match modified.duration_since(UNIX_EPOCH) {
-        Ok(since) => i64::try_from(since.as_millis()).ok()?,
-        Err(before) => -i64::try_from(before.duration().as_millis()).ok()?,
-    };
-    Some(source(found.relative, metadata.len(), mtime))
+    let (bytes, mtime) = found.size_and_modified_ms()?;
+    Some(source(found.relative, bytes, mtime))
 }
 
 pub(crate) fn source(relative: &str, bytes: u64, mtime: i64) -> SourceFileRow {

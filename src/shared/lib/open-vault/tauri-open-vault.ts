@@ -50,9 +50,9 @@ export interface SentVaultFile {
 }
 
 /**
- * Opens `files` in this window as a folder, in place of the one it had: Rust holds them in a
- * private folder removed with the open and reads it as it reads one on disk. For the bundled
- * example, which has no folder; nothing it holds is ever written back.
+ * Opens `files` in this window as a folder, in place of the one it had: Rust holds them in memory
+ * until the open ends and reads them as it reads a folder on disk. For the bundled example, which
+ * has no folder; nothing of it is written to the computer.
  */
 export async function startOpenVaultOfFiles(
   files: readonly SentVaultFile[],

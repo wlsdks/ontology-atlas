@@ -422,9 +422,9 @@ fn a_write_under_a_folder_no_window_holds_returns_at_once() {
 }
 
 /// The bundled example is sent as bytes and held as a folder on disk is: its rows, `ready`, and the
-/// names its searches read; its private folder goes when the window lets it go.
+/// names its searches read; it is held in memory and let go with the window's open.
 #[test]
-fn a_folder_sent_as_bytes_opens_as_one_on_disk_and_is_removed_with_its_open() {
+fn a_folder_sent_as_bytes_is_held_in_memory_and_let_go_with_its_open() {
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
     use open_folder::{SentFile, SentFolder};
@@ -439,7 +439,11 @@ fn a_folder_sent_as_bytes_opens_as_one_on_disk_and_is_removed_with_its_open() {
         })
         .collect();
     let sent = SentFolder::new(&files).unwrap();
-    let private = sent.root().path().to_path_buf();
+    let held = sent.root().path().to_path_buf();
+    assert!(
+        held.starts_with(confined_files::MEMORY_ROOT),
+        "nothing is written to disk"
+    );
     let folders = HeldFolders::default();
     let (sender, inbox) = channel();
     let identity = folders.start_sent(
@@ -459,14 +463,14 @@ fn a_folder_sent_as_bytes_opens_as_one_on_disk_and_is_removed_with_its_open() {
             .any(|message| matches!(message.event, FolderEvent::Rows(_)))
     );
     assert!(graph_held(&folders, "main", identity).is_ok());
-    assert!(private.exists());
+    assert!(VaultRoot::open(&held).is_ok());
 
     folders.forget_window("main");
     let gone = (0..100).any(|_| {
         std::thread::sleep(Duration::from_millis(20));
-        !private.exists()
+        VaultRoot::open(&held).is_err()
     });
-    assert!(gone, "the private folder outlived its open");
+    assert!(gone, "the held folder outlived its open");
 
     let refused = SentFolder::new(&[SentFile {
         relative_path: "../outside.md".into(),

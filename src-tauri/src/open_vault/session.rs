@@ -89,7 +89,7 @@ struct Waiting {
 struct Session {
     open_id: u32,
     root: PathBuf,
-    /// The private folder of a folder sent as bytes, removed when the open ends.
+    /// The files of a folder sent as bytes, held in memory until the open ends.
     _sent: Option<SentFolder>,
     cancellation: Arc<Cancellation>,
     waiting: Mutex<Waiting>,
@@ -184,7 +184,7 @@ impl HeldFolders {
     }
 
     /// Holds a folder sent as bytes, as [`Self::start`] holds one on disk. No watcher follows it:
-    /// nobody else writes its private folder.
+    /// nobody else writes the files it holds in memory.
     pub(super) fn start_sent(
         &self,
         window: &str,
@@ -419,7 +419,7 @@ fn granted_root(root_path: &str) -> Result<VaultRoot, OpenVaultError> {
 }
 
 /// Opens a folder in this window: a granted folder on disk named by `root_path`, or one sent as
-/// `files` (the bundled example), read the same way from a private folder. Answers with the open's
+/// `files` (the bundled example), held in memory and read the same way. Answers with the open's
 /// identity at once and sends the folder over `messages`, which may carry the first of them before
 /// the answer arrives. The window's folder before it is let go. A folder on disk is watched before
 /// it is read, so a file saved during the read comes as the first batch after it. Exactly one of

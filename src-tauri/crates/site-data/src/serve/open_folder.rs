@@ -1,7 +1,7 @@
 //! The open folder of a faked app runtime, held by `open-folder` as the app holds it: the caller
 //! sends each file once and then the files of each batch, and gets back the messages the app's
-//! channel would carry. The files are written to a private folder the program removes when it lets
-//! the open go, so they are read through the same confined walk the app reads a folder by.
+//! channel would carry. The files are held in memory until the program lets the open go, and are
+//! read through the same confined walk the app reads a folder by.
 //!
 //! ```text
 //! {"command":"open_vault_start","files":[{"relativePath":"domains/a.md","mtimeMs":…,"bytes":"…"}]}
@@ -148,6 +148,5 @@ fn told(open_id: u32, held: &mut HeldSnapshots, run: impl FnOnce(&mut dyn Receiv
 fn code(error: open_folder::SentError) -> &'static str {
     match error {
         open_folder::SentError::Malformed => "file-malformed",
-        open_folder::SentError::WriteFailed => "write-failed",
     }
 }
