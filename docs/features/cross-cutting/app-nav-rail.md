@@ -11,15 +11,17 @@ routes: []
 ### `AppNavRail` (desktop, `lg:` and up — left side, on every page)
 - Destinations of a codebase folder's rail, in `RAIL_ORDER` (`src/shared/config/destinations.ts`)
   with the hrefs of `src/widgets/app-nav-rail/ui/AppNavRail.tsx`: Map (`/`, `/topology`, and its
-  Documents view `/docs`) · Changes (`/changes`) · Unknowns (`/unknowns`) · Overview (`/projects`
-  or `/project/*`) · Wiki (`/library`), then after a gap (`RAIL_WORK_GROUP`) Agents (`/agents`) ·
-  Harness (`/architecture`) · Git (`/git`). Each of these tiles shows a one-line meaning
-  (`navRail.hints.<id>`) to its right on hover and keyboard focus; leaving or Escape puts it
-  away. MCP is a tab of Agents; `/mcp` redirects
-  there and has no tile. Automations (`/automations`, `g u`) and Workshop (`/work-status`, `g w`)
-  have no tile on this rail: both open by address and by their `G` keys, Automations also from
-  Settings › Folder › Scheduled checks and from a run's doors, and on either page no tile is active.
-  So a running or unseen scheduled run puts no ring or count on a codebase folder's rail.
+  Documents view `/docs`) · Overview (`/projects` or `/project/*`) · Unknowns (`/unknowns`) ·
+  Wiki (`/library`); after a gap the loop of one piece of work, Workshop (`/work-status`) ·
+  Changes (`/changes`) · Git (`/git`); after another gap what is set up once, Agents (`/agents`) ·
+  Harness (`/architecture`). `RAIL_GROUP` names the groups and `railGroupStarts` places the gaps:
+  a tool group of one tile joins the next, so no tile stands alone between two gaps. Each of these
+  tiles shows a one-line meaning (`navRail.hints.<id>`) to its right on hover and keyboard focus;
+  leaving or Escape puts it away. MCP is a tab of Agents; `/mcp` redirects
+  there and has no tile. Automations (`/automations`, `g u`) has no tile on this rail while no run
+  is going or unread: it opens by address, its `G` key, Settings › Folder › Scheduled checks and a
+  run's doors, and on its page no tile is active. While a run is going or its result is unread its
+  tile draws last, so its coming and going moves no other tile.
   Library's tabs are the `LibraryTab` type in
   `src/app/library-workspace/index.tsx`, described in
   [`library/workspace.md`](../library/workspace.md). The concept documents moved to the map's
@@ -37,13 +39,13 @@ routes: []
   omits its button.
 
 The rail draws only the destinations the folder earns (`railDestinationsForVaultShape`):
-a wiki without a map shows Library, Automations, Agents and Git (the Library holds
+a wiki without a map shows Library, then after a gap Git, Agents and Automations (the Library holds
 `sources/` for any folder); an organization folder shows Today, Map (its own graph at
 `/organization-map`, under the code map's label and icon), Flow, Organization, Measures,
-Deliverables, Automations, Agents and Git, with no Library, since its files are added on
+Deliverables, then after a gap Git, Agents and Automations, with no Library, since its files are added on
 Organization; a map, an empty folder, or no folder shows the codebase rail above.
 The `G` keys and the shortcut sheet read `destinationsForVaultShape`, which keeps Automations
-and Workshop for a codebase folder; the phone tabs read it too and never held either.
+for a codebase folder; the phone tabs read it too and never held it or Workshop.
 In the installed app with no folder open, a page that opens without one (Library, Agents,
-Changes, Workshop) keeps a rail of Changes, Library and Agents
+Changes, Workshop) keeps a rail of Library, then Workshop and Changes, then Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`).

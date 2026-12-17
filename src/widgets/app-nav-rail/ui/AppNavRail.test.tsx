@@ -255,13 +255,18 @@ describe("rail order, groups and hints", () => {
     return screen.getAllByTestId(/^app-nav-rail-item-/).map((item) => item.dataset.testid?.replace("app-nav-rail-item-", ""));
   }
 
-  it("orders a codebase folder's rail Map, Changes, Unknowns, Overview, Wiki, then Agents, Harness, Git after a gap", () => {
+  function groupStartIds() {
+    return screen
+      .getAllByRole("listitem")
+      .filter((item) => item.hasAttribute("data-rail-group-start"))
+      .map((item) => item.querySelector('[data-testid^="app-nav-rail-item-"]')?.getAttribute("data-testid")?.replace("app-nav-rail-item-", ""));
+  }
+
+  it("orders a codebase folder's rail by what is read, then the work loop, then what is set up once", () => {
     mocks.pathname = "/topology";
     renderRail(<AppNavRail visibleDestinations={codebaseRail} />);
-    expect(drawnIds()).toEqual(["map", "changes", "unknowns", "projects", "library", "agents", "architecture", "git"]);
-    const groupStarts = screen.getAllByRole("listitem").filter((item) => item.hasAttribute("data-rail-group-start"));
-    expect(groupStarts).toHaveLength(1);
-    expect(groupStarts[0]).toContainElement(screen.getByTestId("app-nav-rail-item-agents"));
+    expect(drawnIds()).toEqual(["map", "projects", "unknowns", "library", "workStatus", "changes", "git", "agents", "architecture"]);
+    expect(groupStartIds()).toEqual(["workStatus", "agents"]);
     expect(screen.getByTestId("app-nav-rail-item-changes")).toHaveTextContent(koMessages.navRail.changes);
   });
 
@@ -269,12 +274,18 @@ describe("rail order, groups and hints", () => {
     expect([...RAIL_ORDER].sort()).toEqual([...DESTINATION_IDS].sort());
   });
 
+  it("joins a one-tile group to the next, so no tile stands alone between two gaps", () => {
+    renderRail(<AppNavRail visibleDestinations={railDestinationsForVaultShape({ map: false, wiki: true, organization: false })} />);
+    expect(drawnIds()).toEqual(["library", "git", "agents", "automations"]);
+    expect(groupStartIds()).toEqual(["git"]);
+  });
+
   it("opens no gap when the rail holds only tools", () => {
     renderRail(<AppNavRail visibleDestinations={new Set(["agents", "git"])} />);
     expect(screen.getAllByRole("listitem").some((item) => item.hasAttribute("data-rail-group-start"))).toBe(false);
   });
 
-  it.each(["map", "changes", "unknowns", "projects", "library", "agents", "architecture", "git"] as const)(
+  it.each(["map", "projects", "unknowns", "library", "workStatus", "changes", "git", "agents", "architecture"] as const)(
     "shows %s's one-line meaning on keyboard focus, and Escape puts it away",
     async (id) => {
       renderRail(<AppNavRail visibleDestinations={codebaseRail} />);
