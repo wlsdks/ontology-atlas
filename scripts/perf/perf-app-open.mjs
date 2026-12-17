@@ -364,6 +364,7 @@ async function measure(vault) {
       'app-webview-peak': { value: peakMb(first, wc), note: webContentDied },
       'app-webview-library-added': libraryMb !== null && webSteady !== null ? libraryMb - webSteady : null,
       'app-main-steady': mainSteady,
+      'app-steady-sum': webSteady !== null && mainSteady !== null ? webSteady + mainSteady : null,
       'app-main-peak': mainPid ? peakMb(first, [mainPid]) : null,
       'first-concepts-app-reopen': seconds(reopen, 'firstConcepts'),
       'loaded-app-reopen': seconds(reopen, 'loaded'),

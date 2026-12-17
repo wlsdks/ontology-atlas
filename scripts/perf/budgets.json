@@ -32,6 +32,13 @@
       "limits": { "*": { "2000": 150, "20000": 250, "50000": 200 } }
     },
     {
+      "id": "app-steady-sum",
+      "label": "App WebView and main process steady together",
+      "unit": "MB",
+      "command": "perf:app-open",
+      "limits": { "*": { "2000": 375, "20000": 540 } }
+    },
+    {
       "id": "app-main-peak",
       "label": "App main process peak, meaning search aside",
       "unit": "MB",
