@@ -671,13 +671,13 @@ describe('focused check suggestions', () => {
   it('runs the tests of each changed crate, which clippy only compiles', () => {
     const crateTests = (paths) => commandNames(suggestFocusedChecks(paths)).filter(isRustCrateTestCommand);
     assert.deepEqual(crateTests(['src-tauri/crates/ontology-graph/src/graph_recompiler.rs']), [
-      'cargo test --manifest-path src-tauri/Cargo.toml -p ontology-graph',
+      'pnpm rust:test -p ontology-graph',
     ]);
     assert.deepEqual(crateTests(['src-tauri/crates/vault-index/tests/index.rs', 'src-tauri/crates/answer-format/Cargo.toml']), [
-      'cargo test --manifest-path src-tauri/Cargo.toml -p answer-format -p vault-index',
+      'pnpm rust:test -p answer-format -p vault-index',
     ]);
     assert.deepEqual(crateTests(['src-tauri/src/git/briefing/tests.rs']), [
-      'pnpm mcp:build-binary && cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas',
+      'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas',
     ], 'the app builds the MCP sidecar first');
     for (const path of ['src-tauri/crates/vault-index/README.md', 'src-tauri/crates/vault-index/clippy.toml', 'src-tauri/tauri.conf.json', 'src/shared/lib/cn.ts']) {
       assert.deepEqual(crateTests([path]), [], path);
@@ -691,7 +691,7 @@ describe('focused check suggestions', () => {
       if (!(path in manifests)) throw new Error('missing');
       return manifests[path];
     };
-    assert.equal(rustCrateTestRow(['src-tauri/crates/folder/src/lib.rs'], { readManifest }).command, 'cargo test --manifest-path src-tauri/Cargo.toml -p declared-name');
+    assert.equal(rustCrateTestRow(['src-tauri/crates/folder/src/lib.rs'], { readManifest }).command, 'pnpm rust:test -p declared-name');
     assert.equal(rustCrateTestRow(['src-tauri/crates/removed/src/lib.rs'], { readManifest }), null, 'a removed crate has nothing to test');
   });
 
@@ -713,10 +713,10 @@ describe('focused check suggestions', () => {
   it('runs the tests of a crate whose Rust names a changed file, as a shared case table', () => {
     const crateTests = (paths) => commandNames(suggestFocusedChecks(paths)).filter(isRustCrateTestCommand);
     assert.deepEqual(crateTests(['tests/fixtures/project-graph-hash-cases.json']), [
-      'cargo test --manifest-path src-tauri/Cargo.toml -p project-source',
+      'pnpm rust:test -p project-source',
     ]);
     assert.deepEqual(crateTests(['tests/fixtures/frontmatter-cases.json']), [
-      'cargo test --manifest-path src-tauri/Cargo.toml -p vault-document',
+      'pnpm rust:test -p vault-document',
     ]);
     assert.deepEqual(
       crateTests(['src/features/map/ui/Map.tsx']),
@@ -1136,7 +1136,7 @@ describe('focused check suggestions', () => {
 
     assert.deepEqual(domainCommands(result), [
       // The title bar's Rust test reads `--app-title-bar-height` from tokens.css.
-      'pnpm mcp:build-binary && cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas',
+      'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas',
       'pnpm check:tokens',
       TOKEN_GATES_COMMAND,
       'pnpm exec playwright test tests/e2e/design-audits/overflow-sweep.spec.ts',
