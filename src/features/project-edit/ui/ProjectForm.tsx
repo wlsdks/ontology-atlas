@@ -265,11 +265,9 @@ export function ProjectForm({
 
   const slugFollowsName = mode === "create" && !slugManuallyEdited;
   const nameSlug = useEditorSlug(slugFollowsName ? values.name : "");
-  useEffect(() => {
-    if (!slugFollowsName || nameSlug.slug === null) return;
-    const nextSlug = nameSlug.slug;
-    setValues((previous) => (previous.slug === nextSlug ? previous : { ...previous, slug: nextSlug }));
-  }, [slugFollowsName, nameSlug.slug]);
+  // Adjusted while rendering, so the slug never draws a frame behind its answer.
+  const followedSlug = slugFollowsName ? nameSlug.slug : null;
+  if (followedSlug !== null && values.slug !== followedSlug) setValues({ ...values, slug: followedSlug });
 
   const checkValues = () => checkProjectSubmission({
     values,
