@@ -14,7 +14,7 @@ export interface ValidationDraft {
 /**
  * The issues a document has, errors first. A document without a kind is still validated. While a
  * kind change is being edited it is validated as it would be saved: at its new address, with
- * `slug:` following only when it mirrors the address (`rewriteMovedDocSelf`).
+ * `slug:` following only when it mirrors the address, as the rename writes it.
  */
 export function validationIssuesFor(
   doc: Pick<VaultDoc, "frontmatter" | "diagnostics" | "slug">,

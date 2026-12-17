@@ -188,7 +188,12 @@ export function DocsVaultEditor({
     MENTION_RELATIONS[0].id,
   );
 
-  const [mentionNotice, setMentionNotice] = useState<'added' | 'exists' | null>(null);
+  const [mentionNotice, setMentionNotice] = useState<'added' | 'exists' | 'failed' | null>(null);
+  // The text the editor holds now, so a reply for an older text is never applied over a newer one.
+  const contentNowRef = useRef(content);
+  useEffect(() => {
+    contentNowRef.current = content;
+  }, [content]);
   useEffect(() => {
     if (!mentionNotice) return;
     const timer = setTimeout(() => setMentionNotice(null), 2600);
@@ -234,8 +239,10 @@ export function DocsVaultEditor({
        * as `./same-folder.md`.
        */
       const { doc: targetDoc, trigger } = pendingMention;
-      const result = insertMentionRelation({
-        content,
+      const askedOn = content;
+      setPendingMention(null);
+      void insertMentionRelation({
+        content: askedOn,
         editingSlug: doc.slug,
         trigger,
         target: {
@@ -243,11 +250,15 @@ export function DocsVaultEditor({
           title: resolveLocaleDisplayName(targetDoc.frontmatter, locale, targetDoc.title),
         },
         relationId,
-      });
-      setContent(result.content);
-      setMentionNotice(result.relationAdded ? 'added' : 'exists');
-      setPendingMention(null);
-      focusRange(ta, result.caret, result.caret);
+      }).then(
+        (result) => {
+          if (contentNowRef.current !== askedOn) return;
+          setContent(result.content);
+          setMentionNotice(result.relationAdded ? 'added' : 'exists');
+          focusRange(ta, result.caret, result.caret);
+        },
+        () => setMentionNotice('failed'),
+      );
     },
     [content, doc.slug, locale, pendingMention],
   );
@@ -637,7 +648,9 @@ export function DocsVaultEditor({
             >
               {mentionNotice === 'added'
                 ? t('mentionRelationAdded')
-                : t('mentionRelationExists')}
+                : mentionNotice === 'failed'
+                  ? t('mentionRelationFailed')
+                  : t('mentionRelationExists')}
             </p>
           ) : null}
           {pendingMention ? (

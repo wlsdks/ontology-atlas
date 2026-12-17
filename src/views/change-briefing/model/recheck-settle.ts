@@ -67,7 +67,7 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
   for (const target of targets) {
     const path = documentPath(target.docSlug);
     const before = await bridge.read(path).catch(() => null);
-    const after = before === null ? null : markEvidenceChecked(before, head);
+    const after = before === null ? null : await markEvidenceChecked(before, head).catch(() => null);
     if (before === null || after === null) edited.push(target.key);
     else {
       documents.push({ path, before, after });

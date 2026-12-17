@@ -166,6 +166,7 @@
     "mentionEmpty": "Nothing by that name in this folder",
     "mentionRelationAdded": "Relation added: it shows on the map",
     "mentionRelationExists": "Relation already exists",
+    "mentionRelationFailed": "Could not add the relation. Nothing was changed.",
     "mentionHint": "You choose the relation next"
   },
   "palette": {

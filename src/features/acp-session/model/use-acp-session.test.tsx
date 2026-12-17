@@ -145,7 +145,7 @@ import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-p
 import { snapshotPermissionRequest } from './permissions/ask-permission';
 import { REMOVALS_PER_TURN_WITHOUT_CARD, STANDING_APPROVAL_ATLAS_WRITES } from './permissions/standing-approval';
 import { TURN_STOP_GRACE_MS, useAcpSession } from './use-acp-session';
-import { unavailableTaskBaseline } from './task-baseline';
+import { unavailableTaskBaseline } from './tauri-task-baseline';
 
 describe('queued permission identity', () => {
   it('snapshots and freezes each request raw guards and options independently', () => {

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { previewDocumentPatch } from '@/shared/lib/meaning-transition/document-patch';
-import { meaningTransitionV2TextDigest } from '@/shared/lib/meaning-transition/meaning-transition-v2';
+import { meaningTransitionTextDigest } from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 import { buildProposalBinding } from '@/entities/knowledge-graph';
 
 import type { TaskMeaningDecision } from './use-task-meaning-review';
@@ -24,6 +24,10 @@ vi.mock('@/entities/meaning-transition', async (original) => ({
 vi.mock('@/shared/lib/meaning-transition/tauri-meaning-transition-archive', () => ({
   canArchiveMeaningTransitions: () => native.enabled,
 }));
+vi.mock('@tauri-apps/api/core', async () => {
+  const { invokeMeaningTransitionThroughRust } = await import('@/tests/helpers/meaning-transition-through-rust');
+  return { invoke: invokeMeaningTransitionThroughRust, isTauri: () => true };
+});
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', () => ({
   inspectTauriProjectSource: native.inspect,
   inspectTauriProjectSourceContinuity: native.continuity,
@@ -68,7 +72,7 @@ async function decision(): Promise<TaskMeaningDecision> {
   const identity = { vaultId: '/vault', sessionGeneration: 3, userEventId: 'user-1', requestId: 7, toolCallId: 'tool-1' };
   const rawInput = { slug: 'capabilities/refund', expected_mtime: 10, frontmatter: patch };
   const sourceRevision = `source:sha256:${'e'.repeat(64)}`;
-  const beforeDigest = await meaningTransitionV2TextDigest(rawBefore);
+  const beforeDigest = await meaningTransitionTextDigest(rawBefore);
   const proposal = await buildProposalBinding({ identity, request: { outcome: 'Change refund policy', nonGoals: null },
     sourceRevision, meaningRevision: 'meaning:sha256:before',
     contentDigest: beforeDigest, rawInput });

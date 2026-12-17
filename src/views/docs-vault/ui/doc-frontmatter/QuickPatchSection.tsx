@@ -4,7 +4,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { containmentKeyForKind } from "@/shared/lib/vault-document/containment-keys";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
-import type { KindChangeReferrer } from "@/entities/docs-vault";
+import type { ReferrerListKept, ReferrerListMove } from "@/entities/vault-session";
 import { LOCALE_NAME_KEY } from "@/i18n/locales";
 import { Select, controlClass } from "@/shared/ui";
 import { Input } from "@/shared/ui/fields/input";
@@ -15,7 +15,11 @@ import type { FailureCopy } from "@/shared/lib/failures/use-failure-sentence";
 
 const KIND_CHANGE_ROWS_MAX = 4;
 
-export interface KindChangeReferrerRow extends KindChangeReferrer {
+/** A note that names the reclassified one, and what the save would do to its lists. */
+export interface KindChangeReferrerRow {
+  slug: string;
+  moved: ReferrerListMove[];
+  kept: ReferrerListKept[];
   name: string;
 }
 

@@ -7,14 +7,12 @@ import {
   readTauriMeaningTransitionRecord,
   type MeaningTransitionRootIdentity,
 } from '@/shared/lib/meaning-transition/tauri-meaning-transition-archive';
+import type { MeaningTransitionV2 } from '@/shared/lib/meaning-transition/meaning-transition-protocol';
 import {
-  assertMeaningTransitionV2Link,
-  meaningTransitionV2DecisionArtifact,
-  parseMeaningTransitionV2,
-  serializeMeaningTransitionV2,
-  verifyMeaningTransitionV2,
-  type MeaningTransitionV2,
-} from '@/shared/lib/meaning-transition/meaning-transition-v2';
+  meaningTransitionTextDigest,
+  parseMeaningTransition,
+  verifyMeaningTransition,
+} from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 
 export interface MeaningTransitionArtifactBytes { digest: `sha256:${string}`; content: string }
 
@@ -28,12 +26,6 @@ export function meaningTransitionArtifactRef(digest: string): string {
 
 function v2RecordFileName(record: Pick<MeaningTransitionV2, 'createdAt' | 'eventId'>): string {
   return `${record.createdAt.replaceAll(':', '-').replace('.', '-')}-${record.eventId}.md`;
-}
-
-async function sha256(content: string): Promise<string> {
-  const bytes = new TextEncoder().encode(content);
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return `sha256:${[...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 }
 
 function requiredV2Artifacts(record: MeaningTransitionV2): Map<string, string> {
@@ -69,10 +61,9 @@ async function verifyV2Chain(
     if (depth >= 100 || !next.previous || seen.has(next.previous.eventId)) throw new Error('Meaning transition v2 chain is cyclic, missing, or over its bound.');
     const markdown = await readTauriMeaningTransitionRecord(rootPath, identity, v2RecordFileName(next.previous));
     assertCurrent(isCurrent);
-    const previous = await parseMeaningTransitionV2(markdown);
+    // Rust reads the record and checks that `next` names it unchanged, digest included.
+    const previous = await parseMeaningTransition(markdown, next);
     assertCurrent(isCurrent);
-    if (previous.recordDigest !== next.previous.recordDigest) throw new Error('Meaning transition v2 previous record digest changed.');
-    assertMeaningTransitionV2Link(previous, next);
     seen.add(previous.eventId);
     next = previous;
   }
@@ -95,15 +86,16 @@ export async function appendMeaningTransitionV2(input: {
   assertCurrent(isCurrent);
   const capturedRoot = captureRoot(rootPathAtEntry, isCurrent);
   void capturedRoot.catch(() => undefined);
-  if (!await verifyMeaningTransitionV2(record)) throw new Error('Meaning transition v2 digest verification failed.');
+  const verified = await verifyMeaningTransition(record);
+  if (verified.status !== 'verified') throw new Error('Meaning transition v2 digest verification failed.');
   assertCurrent(isCurrent);
-  const markdown = serializeMeaningTransitionV2(record);
+  const { markdown, decisionArtifact } = verified;
   const required = requiredV2Artifacts(record);
   const supplied = new Map<string, MeaningTransitionArtifactBytes>(artifactsAtEntry.map((artifact) => [artifact.digest, artifact]));
   if (supplied.size !== artifactsAtEntry.length || supplied.size !== required.size
     || [...required.keys()].some((digest) => !supplied.has(digest))) throw new Error('Meaning transition v2 artifacts do not exactly match the record.');
   for (const artifact of supplied.values()) {
-    if (!DIGEST.test(artifact.digest) || await sha256(artifact.content) !== artifact.digest) throw new Error('Meaning transition v2 artifact digest verification failed.');
+    if (!DIGEST.test(artifact.digest) || await meaningTransitionTextDigest(artifact.content) !== artifact.digest) throw new Error('Meaning transition v2 artifact digest verification failed.');
     assertCurrent(isCurrent);
   }
   if (record.proposal.rows.length !== 1) throw new Error('Meaning transition v2 live archive currently requires one exact writer row.');
@@ -111,9 +103,9 @@ export async function appendMeaningTransitionV2(input: {
   const before = supplied.get(record.proposal.artifacts.retainedBefore.contentDigest);
   const preview = supplied.get(record.proposal.artifacts.preview.contentDigest);
   const decision = supplied.get(record.proposal.artifacts.decision.contentDigest);
-  if (!before || !preview || !decision || await sha256(before.content) !== row.rawGuardDigest
-    || await sha256(preview.content) !== row.expectedPersistedDigest
-    || decision.content !== meaningTransitionV2DecisionArtifact(record)) {
+  if (!before || !preview || !decision || await meaningTransitionTextDigest(before.content) !== row.rawGuardDigest
+    || await meaningTransitionTextDigest(preview.content) !== row.expectedPersistedDigest
+    || decision.content !== decisionArtifact) {
     throw new Error('Meaning transition v2 artifact roles do not match the sealed before, preview, and decision bytes.');
   }
   assertCurrent(isCurrent);
@@ -133,9 +125,10 @@ export async function appendMeaningTransitionV2(input: {
   }
   const reopened = await readTauriMeaningTransitionRecord(rootPath, identity, fileName);
   assertCurrent(isCurrent);
-  const parsed = await parseMeaningTransitionV2(reopened);
+  // Reading it back verifies every digest again.
+  await parseMeaningTransition(reopened);
   assertCurrent(isCurrent);
-  if (!await verifyMeaningTransitionV2(parsed) || reopened !== markdown) throw new Error('Archived meaning transition v2 record readback mismatched.');
+  if (reopened !== markdown) throw new Error('Archived meaning transition v2 record readback mismatched.');
   assertCurrent(isCurrent);
   return { status: 'archived', fileName: result.recordFileName, created: result.recordCreated };
 }

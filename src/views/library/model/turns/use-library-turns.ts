@@ -19,9 +19,6 @@ import {
   buildProposeNodeBrief,
   describeCompileTurn,
   describeLintTurn,
-  judgePageWrite,
-  wikiPagePathOf,
-  wikiNodeIndexOfDocs,
   planQuestionDeskReportFile,
   questionDeskReportFileCurrent,
   buildFixBrief,
@@ -47,7 +44,7 @@ import type { useToast } from "@/shared/ui";
 import { libraryCompileBlockedReason, libraryTransferSentence } from "../../lib/compile/compile-availability";
 import type { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import type { useAnswerRefresh } from "../../lib/questions/use-answer-refresh";
-import { libraryAutoDecision, NATIVE_FOLDER_READS } from "../../lib/turns/library-auto-decision";
+import { libraryAutoDecision } from "../../lib/turns/library-auto-decision";
 import { readLiveLibraryFolder } from "../../lib/turns/library-folder-mirror";
 import { writingDoor } from "../../lib/turns/writing-door";
 import { findingKey } from "../check-report/check-report-outline";
@@ -66,7 +63,7 @@ import {
 } from "./library-answer";
 import { checkReportCitations } from "./report-citations";
 import { turnToolEvents } from "./turn-tool-events";
-import { useEditedPageText } from "./use-edited-page-text";
+import { usePageWriteVerdict } from "./use-page-write-verdict";
 import type { useLibraryWorkActivity } from "./use-library-work-activity";
 import { checkOwner, wikiCheckOutcome } from "./wiki-check-outcome";
 import { wikiRevisionStamp } from "./wiki-revision-stamp";
@@ -151,25 +148,9 @@ export function useLibraryTurns({
   const [filingAnswer, setFilingAnswer] = useState<RetainedLibraryAnswer | null>(null);
   const [fileAnswerNote, setFileAnswerNote] = useState<string | null>(null);
   const consumedOpeningNonceRef = useRef<number | null>(null);
-  const conceptIndex = useMemo(() => wikiNodeIndexOfDocs(docs), [docs]);
-  const editedPageText = useEditedPageText(nativeVaultRootPath, docs);
-  const judgeWrite = useCallback(
-    (request: { filePath: string | null; rawInput: Record<string, unknown>; toolKind: string | null }) => {
-      if (!nativeVaultRootPath || request.toolKind === "read") return null;
-      const path = wikiPagePathOf(request.filePath, nativeVaultRootPath);
-      // A whole-file write needs no current text; an edit waits for its page's read.
-      const current = path && typeof request.rawInput.content !== "string" ? editedPageText(path) : null;
-      if (current === undefined) return null;
-      return judgePageWrite({
-        request,
-        vaultRoot: nativeVaultRootPath,
-        currentText: () => current,
-        knownSources: model.sources.map((row) => row.path),
-        nodes: conceptIndex,
-      });
-    },
-    [conceptIndex, editedPageText, model.sources, nativeVaultRootPath],
-  );
+  // A new document or source list judges the shown write again.
+  const judgedFolder = useMemo(() => ({ docs, sources: model.sources }), [docs, model.sources]);
+  const judgeWrite = usePageWriteVerdict(nativeVaultRootPath, judgedFolder);
   const pendingFixRef = useRef<LintFinding | null>(null);
   const handleFix = useCallback(
     (finding: LintFinding) => {
@@ -307,7 +288,7 @@ export function useLibraryTurns({
       if (activeReadOnlyTurnRef.current || !nativeVaultRootPath) return null;
       // A saved answer is always reviewed apart, so its rewrite keeps the card.
       if (captureAnswerRefresh()) return request.toolKind === 'edit' ? { ask: true as const } : null;
-      return libraryAutoDecision(request, nativeVaultRootPath, readLiveLibraryFolder(), NATIVE_FOLDER_READS);
+      return libraryAutoDecision(request, nativeVaultRootPath, readLiveLibraryFolder());
     },
     [captureAnswerRefresh, nativeVaultRootPath],
   );

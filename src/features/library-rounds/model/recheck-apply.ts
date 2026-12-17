@@ -1,6 +1,6 @@
-import { applyFrontmatterUpdates } from '@/entities/docs-vault';
 import type { RecheckConcept } from '@/entities/library-round';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { editText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 
 /**
  * What Atlas does with a recheck agent's reply. The agent holds no write tool; this decides what
@@ -81,14 +81,14 @@ function sameExceptMark(a: Record<string, unknown>, b: Record<string, unknown>):
 }
 
 /**
- * `text` with `evidence_checked: <commit>`, through the frontmatter line patcher. The body after the
+ * `text` with `evidence_checked: <commit>`, written by Rust's key edit. The body after the
  * closing fence is carried over as it was, and the result must differ from `text` by that one line
  * alone and parse to the same frontmatter; anything else is `null` and the document stays as it is.
  */
-export function markEvidenceChecked(text: string, commit: string): string | null {
+export async function markEvidenceChecked(text: string, commit: string): Promise<string | null> {
   const before = splitAtFence(text);
   if (!before) return null;
-  const patched = splitAtFence(applyFrontmatterUpdates(text, { [EVIDENCE_CHECKED_KEY]: commit }));
+  const patched = splitAtFence(await editText(text, { [EVIDENCE_CHECKED_KEY]: commit }));
   if (!patched) return null;
   const after = patched.head + before.rest;
   const was = parseFrontmatter(text);
@@ -111,7 +111,7 @@ export interface RecheckApplied {
  * Settles each concept the run sent from the agent's answers. "Still accurate" on a cut diff counts
  * only when `sourceReads` shows the agent read that file. `null` when the reply cannot be read.
  */
-export function applyRecheckReply({
+export async function applyRecheckReply({
   taken,
   reply,
   sourceReads,
@@ -122,7 +122,7 @@ export function applyRecheckReply({
   sourceReads: ReadonlySet<string>;
   /** `HEAD` when the run started: the commit the code was read at. */
   commit: string;
-}): RecheckApplied | null {
+}): Promise<RecheckApplied | null> {
   const answers = parseRecheckReply(reply);
   if (!answers) return null;
   const inRun = new Set(taken.map((concept) => concept.slug));
@@ -137,7 +137,11 @@ export function applyRecheckReply({
   // Two verdicts for one concept say nothing Atlas can act on.
   for (const slug of conflicting) bySlug.delete(slug);
   const marks: RecheckApplied['marks'] = [];
-  const concepts = taken.map((concept): RecheckConcept => {
+  const concepts: RecheckConcept[] = [];
+  for (const concept of taken) concepts.push(await settle(concept));
+  return { marks, concepts, ignored };
+
+  async function settle(concept: TakenConcept): Promise<RecheckConcept> {
     const base = { slug: concept.slug, path: concept.path, files: concept.files.map((file) => file.path), basis: concept.basis };
     const answer = bySlug.get(concept.slug);
     if (!answer) return { ...base, outcome: 'left', leftReason: 'no-answer' };
@@ -145,12 +149,11 @@ export function applyRecheckReply({
     if (answer.verdict === 'unsure') return withText({ ...base, outcome: 'left', leftReason: 'cannot-tell' }, answer);
     const unread = concept.files.find((file) => file.cut && !sourceReads.has(file.path));
     if (unread) return { ...base, outcome: 'left', leftReason: 'cut-unread', leftPath: unread.path };
-    const after = markEvidenceChecked(concept.text, commit);
+    const after = await markEvidenceChecked(concept.text, commit).catch(() => null);
     if (after === null) return { ...base, outcome: 'left' };
     marks.push({ path: concept.path, before: concept.text, after });
     return { ...base, outcome: 'accurate' };
-  });
-  return { marks, concepts, ignored };
+  }
 }
 
 function withText(concept: RecheckConcept, answer: RecheckAnswer): RecheckConcept {
