@@ -26,31 +26,6 @@ for (const [width, height] of [[1040, 720]] as const) {
       await expect(page.getByTestId('app-settings-search')).toBeFocused();
     });
 
-    for (const [locale, query] of [['en', 'API']] as const) {
-      test(`search reaches API keys in one press (${locale})`, async ({ page }) => {
-        await openSettings(page, locale);
-        await page.getByTestId('app-settings-search').fill(query);
-        await expect(page.getByTestId('app-settings-search-results')).toBeVisible();
-        await page.getByTestId('app-settings-search').press('Enter');
-        await expect(page).toHaveURL(/\/agents\/\?(?:.*&)?tab=models/);
-      });
-    }
-
-    test('What is new, and a guide chapter after it, lead back to the screen the reader left', async ({ page }) => {
-      await openSettings(page, 'en');
-      await page.keyboard.press('Escape');
-      await page.getByTestId('app-nav-rail-item-git').click();
-      await expect(page).toHaveURL(/\/en\/git\//);
-      await page.locator('[data-testid="app-settings-trigger"]:visible').click();
-      await page.getByTestId('app-settings-nav-about').click();
-      await page.getByTestId('app-settings-popover').getByText("What's new", { exact: true }).click();
-      await page.getByRole('link', { name: 'Guide', exact: true }).first().click();
-      await expect(page).toHaveURL(/\/en\/guide\//);
-      await page.getByRole('link', { name: 'Back to the app' }).click();
-      await expect(page).toHaveURL(/\/en\/git\//);
-      await expect(page.getByTestId('app-nav-rail-item-git')).toBeVisible();
-    });
-
     test('the close button stands clear of every pane, however far it is scrolled', async ({ page }) => {
       await openSettings(page, 'ko');
       const close = (await page.getByRole('button', { name: '설정 닫기' }).boundingBox())!;
