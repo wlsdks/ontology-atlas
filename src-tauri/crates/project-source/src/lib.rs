@@ -1,5 +1,7 @@
 //! The code folder a project node describes. See `README.md`.
 
+#[cfg(test)]
+mod bindings_tests;
 mod competency_evidence;
 mod composed_name;
 mod folder_state;

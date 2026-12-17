@@ -4,8 +4,8 @@
 //! and the next files to map. A reader who wants the rest asks for the next page; a full list in
 //! every answer was about 7,000 tokens a call.
 
+use answer_format::number::percent;
 use confined_files::SourceFiles;
-use map_analysis_record::{MapAnalysisShare, MappedShare};
 use repository_survey::{AbilityRow, Survey};
 use serde::Serialize;
 use source_reads::ReadsUnder;
@@ -227,11 +227,7 @@ impl Coverage {
 
 /// The share of surveyed abilities on the map in whole percent; `None` without abilities.
 fn mapped_percent(abilities: usize, uncovered: usize) -> Option<u8> {
-    MappedShare::of(MapAnalysisShare {
-        total: abilities as u64,
-        off_map: uncovered as u64,
-    })
-    .map(|share| share.percent)
+    percent((abilities - uncovered) as u64, abilities as u64)
 }
 
 fn map_next(coverage: &AreaCoverage<'_>) -> Vec<MapNext> {

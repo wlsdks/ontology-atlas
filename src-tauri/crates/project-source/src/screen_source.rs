@@ -35,7 +35,7 @@ const MEDIUM_SUPPORT: f64 = 0.5;
 
 /// One document of the project and how many concepts on the map open it.
 #[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ScopeDocument {
     pub slug: String,
@@ -44,7 +44,7 @@ pub struct ScopeDocument {
 
 /// The project as the map draws it. The page names it until the folder itself is held in Rust.
 #[derive(Debug, Clone, Default, Deserialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ProjectSourceScope {
     /// In folder order.
@@ -94,7 +94,7 @@ pub fn declared_source(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ProjectSourceReadStatus {
     Ok,
@@ -104,7 +104,7 @@ pub enum ProjectSourceReadStatus {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ProjectSourceStatus {
     NotMeasured,
@@ -115,7 +115,7 @@ pub enum ProjectSourceStatus {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ProjectSourceCurrentness {
     Current,
@@ -124,7 +124,7 @@ pub enum ProjectSourceCurrentness {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ProjectSourceGapId {
     SourceUnbound,
@@ -139,7 +139,7 @@ pub enum ProjectSourceGapId {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ProjectSourceActionId {
     ConnectSource,
@@ -172,28 +172,28 @@ fn word_of(value: &impl Serialize) -> String {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSourceGap {
     pub id: ProjectSourceGapId,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "bindings", ts(optional))]
+    #[cfg_attr(test, ts(optional))]
     pub node_slug: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSourceNextAction {
     pub id: ProjectSourceActionId,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "bindings", ts(optional))]
+    #[cfg_attr(test, ts(optional))]
     pub target: Option<String>,
 }
 
 /// What a screen draws of one project's connected code. The private folder is never in it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSourceView {
     pub contract_version: u8,
@@ -211,7 +211,7 @@ pub struct ProjectSourceView {
 
 /// A declared path the folder does not hold, and the one concept that declares it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSourceRepair {
     pub node_slug: String,
@@ -220,7 +220,7 @@ pub struct ProjectSourceRepair {
 
 /// The whole answer for one project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSourceReading {
     pub read_status: ProjectSourceReadStatus,
@@ -231,13 +231,13 @@ pub struct ProjectSourceReading {
     pub repair_unavailable: bool,
     /// The receipt the view was judged from, for callers in this process.
     #[serde(skip)]
-    #[cfg_attr(feature = "bindings", ts(skip))]
+    #[cfg_attr(test, ts(skip))]
     pub receipt: Option<SourceReceipt>,
 }
 
 /// One project's binding, as the screens read it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSourceBinding {
     pub project_slug: String,
@@ -247,12 +247,12 @@ pub struct ProjectSourceBinding {
     pub kind: SourceKind,
     pub bound_at: String,
     #[serde(skip)]
-    #[cfg_attr(feature = "bindings", ts(skip))]
+    #[cfg_attr(test, ts(skip))]
     receipt: Option<SourceReceipt>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSourceBindings {
     pub status: ProjectSourceReadStatus,
@@ -652,7 +652,7 @@ pub fn read_project_source(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ProposalConfidence {
     High,
@@ -662,7 +662,7 @@ pub enum ProposalConfidence {
 /// The repository around the vault, offered as the project's code. It never binds itself: a person
 /// presses.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ProposedProjectSource {
     pub root_path: String,
@@ -672,7 +672,7 @@ pub struct ProposedProjectSource {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ProposalSupport {
     pub total: usize,
     pub supported: usize,
@@ -730,7 +730,7 @@ pub fn propose_project_source(
 
 /// Why a press changed nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ProjectSourceFailure {
     SidecarMalformed,
@@ -741,7 +741,7 @@ pub enum ProjectSourceFailure {
 
 /// What a press of connect, measure or measure again did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum ProjectSourceMeasurement {
     Measured { reading: Box<ProjectSourceReading> },

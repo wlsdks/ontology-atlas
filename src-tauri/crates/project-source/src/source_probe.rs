@@ -14,7 +14,7 @@ use crate::source_digest::source_digest;
 use crate::vault_exclusion::excluded_vault_folder;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum SourceKind {
     Git,

@@ -4,6 +4,8 @@
 //! analysis from this reader; the app and the site-data program read it. It opens no file.
 
 mod analyses;
+#[cfg(test)]
+mod bindings_tests;
 mod line;
 pub mod shapes;
 mod share;
@@ -26,7 +28,7 @@ pub const READ_MAX_BYTES: u64 = 1024 * 1024;
 
 /// The record as the map reads it: no file, a file no line of which parses, or its analyses.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum MapAnalysisRecordState {
     Absent,
@@ -42,7 +44,7 @@ pub enum MapAnalysisRecordState {
 
 /// Where an analysis began: a person's press of Analyse, or an agent's own session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum MapAnalysisOrigin {
     Press,
@@ -51,7 +53,7 @@ pub enum MapAnalysisOrigin {
 
 /// A part of a whole, as a line records it: how many abilities, and how many of them are off the map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MapAnalysisShare {
     pub total: u64,
@@ -60,7 +62,7 @@ pub struct MapAnalysisShare {
 
 /// How many areas of the source there are, and how many of them no concept maps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MapAnalysisAreas {
     pub total: u64,
@@ -69,7 +71,7 @@ pub struct MapAnalysisAreas {
 
 /// The concepts an analysis added, changed and removed, summed over its sessions.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct MapAnalysisConcepts {
     pub added: u64,
     pub changed: u64,
@@ -78,7 +80,7 @@ pub struct MapAnalysisConcepts {
 
 /// One analysis of the record, in the field names the page reads.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MapAnalysis {
     pub id: String,

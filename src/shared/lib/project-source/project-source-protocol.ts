@@ -1,5 +1,5 @@
 // Generated from `src-tauri/crates/project-source/` by ts-rs; do not edit. Regenerate with
-// `PROJECT_SOURCE_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml project_source::screen`.
+// `PROJECT_SOURCE_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p project-source bindings`.
 
 /**
  * One document of the project and how many concepts on the map open it.

@@ -67,14 +67,7 @@ mod tests {
 
     use super::*;
     use crate::vault::grants::EnforcedScope;
-    use ::map_analysis_record::{
-        MapAnalysis, MapAnalysisAreas, MapAnalysisConcepts, MapAnalysisOrigin, MappedShare,
-    };
     use serde_json::Value;
-    use ts_rs::{Config, TS};
-
-    const BINDINGS: &str = "src/shared/lib/vault-folder/native-vault/map-analysis-protocol.ts";
-    const WRITE_ENV: &str = "MAP_ANALYSIS_WRITE_BINDINGS";
 
     /// 2026-09-21T14:13:20.000Z.
     const NOW_MS: i64 = 1_790_000_000_000;
@@ -197,45 +190,6 @@ mod tests {
         assert_eq!(
             state_of(&vault),
             serde_json::json!({ "kind": "unreadable" })
-        );
-    }
-
-    #[test]
-    fn the_committed_typescript_bindings_match_the_rust_types() {
-        fn declared<T: TS>(config: &Config) -> String {
-            let docs = T::docs().unwrap_or_default();
-            format!("{docs}export {}\n", T::decl(config))
-        }
-        let config = Config::new().with_large_int("number");
-        let generated: String = [
-            format!(
-                "// Generated from `src-tauri/crates/map-analysis-record/` by ts-rs; do not edit. Regenerate with\n// `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml vault::map_analysis_record`.\n"
-            ),
-            declared::<MapAnalysisShare>(&config),
-            declared::<MappedShare>(&config),
-            declared::<WidestShare>(&config),
-            declared::<MapAnalysisAreas>(&config),
-            declared::<MapAnalysisConcepts>(&config),
-            declared::<MapAnalysisOrigin>(&config),
-            declared::<MapAnalysis>(&config),
-            declared::<MapAnalysisRecordState>(&config),
-        ]
-        .join("\n")
-        .lines()
-        .map(|line| format!("{}\n", line.trim_end()))
-        .collect();
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join(BINDINGS);
-        if std::env::var_os(WRITE_ENV).is_some() {
-            std::fs::write(&path, &generated).unwrap();
-        }
-        let committed = std::fs::read_to_string(&path)
-            .unwrap_or_default()
-            .replace("\r\n", "\n");
-        assert!(
-            committed == generated,
-            "{BINDINGS} differs from the Rust types; run `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml vault::map_analysis_record`"
         );
     }
 }

@@ -1,78 +1,13 @@
-//! The commands behind the screens, over real folders, and the TypeScript of their answers.
+//! The commands behind the screens, over real folders.
 
 use std::fs;
 use std::path::Path;
 
 use serde_json::json;
 use tempfile::TempDir;
-use ts_rs::{Config, TS};
 
 use super::*;
 use crate::vault::grants::EnforcedScope;
-
-const BINDINGS: &str = "src/shared/lib/project-source/project-source-protocol.ts";
-const WRITE_ENV: &str = "PROJECT_SOURCE_WRITE_BINDINGS";
-
-fn declaration<T: TS>(config: &Config) -> String {
-    format!(
-        "{}export {}\n",
-        T::docs().unwrap_or_default(),
-        T::decl(config)
-    )
-}
-
-fn generated_bindings() -> String {
-    use project_source::*;
-    let config = Config::new();
-    [
-        format!(
-            "// Generated from `src-tauri/crates/project-source/` by ts-rs; do not edit. Regenerate with\n// `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml project_source::screen`.\n"
-        ),
-        declaration::<ScopeDocument>(&config),
-        declaration::<LooseElement>(&config),
-        declaration::<ProjectSourceScope>(&config),
-        declaration::<SourceKind>(&config),
-        declaration::<ProjectSourceReadStatus>(&config),
-        declaration::<ProjectSourceStatus>(&config),
-        declaration::<ProjectSourceCurrentness>(&config),
-        declaration::<ProjectSourceGapId>(&config),
-        declaration::<ProjectSourceActionId>(&config),
-        declaration::<ProjectSourceGap>(&config),
-        declaration::<ProjectSourceNextAction>(&config),
-        declaration::<ProjectSourceView>(&config),
-        declaration::<ProjectSourceRepair>(&config),
-        declaration::<ProjectSourceReading>(&config),
-        declaration::<ProjectSourceBinding>(&config),
-        declaration::<ProjectSourceBindings>(&config),
-        declaration::<ProposalConfidence>(&config),
-        declaration::<ProposalSupport>(&config),
-        declaration::<ProposedProjectSource>(&config),
-        declaration::<ProjectSourceFailure>(&config),
-        declaration::<ProjectSourceMeasurement>(&config),
-    ]
-    .join("\n")
-    .lines()
-    .map(|line| format!("{}\n", line.trim_end()))
-    .collect()
-}
-
-#[test]
-fn the_committed_typescript_bindings_match_the_rust_types() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join(BINDINGS);
-    let generated = generated_bindings();
-    if std::env::var_os(WRITE_ENV).is_some() {
-        fs::write(&path, &generated).unwrap();
-    }
-    let committed = fs::read_to_string(&path)
-        .unwrap_or_default()
-        .replace("\r\n", "\n");
-    assert!(
-        committed == generated,
-        "{BINDINGS} differs from the Rust types; run `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml project_source::screen`"
-    );
-}
 
 struct Folders {
     _temp: TempDir,

@@ -38,7 +38,7 @@ pub struct WitnessClaim {
 
 /// An element a concept lists that has no note: the map draws it under the title the list gives it.
 #[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LooseElement {
     pub id: String,

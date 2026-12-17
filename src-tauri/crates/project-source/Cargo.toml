@@ -27,15 +27,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = { version = "0.11.1", default-features = false }
 thiserror = "2"
-# The TypeScript of the screens' answers is written from these types by the app's tests; MIT, and
-# never in a build that ships.
-ts-rs = { version = "12.0.1", optional = true }
-
-[features]
-bindings = ["dep:ts-rs"]
 
 [dev-dependencies]
 tempfile = "3"
+# Writes the TypeScript of this crate's answers (`src/bindings_tests.rs`); MIT, never in a build
+# that ships.
+ts-rs = "12.0.1"
 
 [lints]
 workspace = true

@@ -1,5 +1,5 @@
 // Generated from `src-tauri/crates/map-analysis-record/` by ts-rs; do not edit. Regenerate with
-// `MAP_ANALYSIS_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml vault::map_analysis_record`.
+// `MAP_ANALYSIS_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p map-analysis-record bindings`.
 
 /**
  * A part of a whole, as a line records it: how many abilities, and how many of them are off the map.

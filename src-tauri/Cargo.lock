@@ -538,7 +538,6 @@ version = "0.1.0"
 dependencies = [
  "answer-format",
  "confined-files",
- "map-analysis-record",
  "regex",
  "repository-survey",
  "serde",
