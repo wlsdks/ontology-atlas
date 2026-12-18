@@ -2,8 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { parseAtlasToolCall, type AcpEvent, type AcpTurnStart, type PendingPermission, type TaskBaselineCaptureResult } from '@/features/acp-session';
 import { buildMeaningDiff, buildProposalBinding, type MeaningDiffItem } from '@/entities/knowledge-graph';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
-import { previewDocumentPatch } from '@/shared/lib/meaning-transition/document-patch';
+import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
+import { previewPatch, type FrontmatterUpdateValue } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 
 export interface TaskMeaningDecision {
   action: 'accept_meaning';
@@ -91,9 +91,9 @@ function turnOf(input: Input): AcpTurnStart | null {
   return { ...turn, runtimeId: input.runtimeId, startedAt: new Date().toISOString() };
 }
 
-function fieldsOf(raw: string): Record<string, { present: boolean; value?: unknown }> | null {
-  const parsed = parseFrontmatter(raw);
-  if (parsed.diagnostics?.length) return null;
+async function fieldsOf(raw: string): Promise<Record<string, { present: boolean; value?: unknown }> | null> {
+  const parsed = await readNoteText(raw);
+  if (parsed.diagnostics.length) return null;
   return { ...Object.fromEntries(Object.entries(parsed.frontmatter).map(([key, value]) => [key, { present: true, value }])), body: { present: true, value: parsed.body } };
 }
 
@@ -229,7 +229,7 @@ async function prepare(input: Input): Promise<Preparation> {
   if (!historical.sourceBasis) return { status: 'unavailable', reasons: ['source_basis_unavailable'] };
   const before = historical.documents.find((document) => document.slug === raw.slug);
   if (!before) return { status: 'unavailable', reasons: ['target_before_unavailable'] };
-  const beforeFields = fieldsOf(before.raw);
+  const beforeFields = await fieldsOf(before.raw);
   if (!beforeFields) return { status: 'unavailable', reasons: ['parse_failed'] };
   let current: TaskBaselineCaptureResult | null = null;
   try { current = input.captureTaskBaseline ? await input.captureTaskBaseline(turn) : null; } catch { /* A failed recheck cannot authorize acceptance. */ }
@@ -251,7 +251,7 @@ async function prepare(input: Input): Promise<Preparation> {
   if (currentTarget.mtime !== before.mtime || currentTarget.contentDigest !== before.contentDigest) return { status: 'unavailable', reasons: ['intervening_change'] };
   const guardStatus = guardStatusOf(raw, currentTarget);
   if (!guardStatus) return { status: 'unavailable', reasons: ['guard_mismatch'] };
-  if (!fieldsOf(currentTarget.raw)) return { status: 'unavailable', reasons: ['parse_failed'] };
+  if (!await fieldsOf(currentTarget.raw)) return { status: 'unavailable', reasons: ['parse_failed'] };
   const connection = currentConnection(input, turn);
   if (connection.status === 'mismatch') return { status: 'unavailable', reasons: ['connection_root_mismatch'], executionBlocked: true, actualReportedRoot: connection.actualRoot };
   if (connection.status !== 'verified') return { status: 'unavailable', reasons: ['connection_unverified'] };
@@ -269,16 +269,12 @@ async function prepare(input: Input): Promise<Preparation> {
   let canonicalPreview: string | null = null;
   let previewUnavailableReason: 'writer_unknown' | 'no_semantic_delta' = 'writer_unknown';
   try {
-    const preview = previewDocumentPatch({ rawBefore: currentTarget.raw,
-      frontmatterPatch: raw.frontmatter as Record<string, unknown> | undefined,
-      body: raw.body as string | undefined });
-    if (typeof beforeFields.uid?.value === 'string' && beforeFields.uid.value.trim()
-      && preview.status === 'available') {
-      const unchanged = previewDocumentPatch({ rawBefore: currentTarget.raw });
-      if (unchanged.status === 'available' && unchanged.markdown === preview.markdown) previewUnavailableReason = 'no_semantic_delta';
-      else canonicalPreview = preview.markdown;
-    }
-  } catch { /* Malformed or nondeterministic writer output cannot be accepted. */ }
+    if (Array.isArray(raw.frontmatter)) throw new Error('A patch names its keys.');
+    const preview = await previewPatch(currentTarget.raw,
+      (raw.frontmatter ?? {}) as Record<string, FrontmatterUpdateValue>, raw.body as string | undefined);
+    if (preview === currentTarget.raw) previewUnavailableReason = 'no_semantic_delta';
+    else canonicalPreview = preview;
+  } catch { /* What the writer would refuse cannot be accepted. */ }
   return { status: 'ready', reasons: [], proposal, diff, historical, current, guardStatus, canonicalPreview, previewUnavailableReason };
 }
 

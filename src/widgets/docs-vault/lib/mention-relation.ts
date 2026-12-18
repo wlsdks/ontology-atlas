@@ -1,5 +1,5 @@
 import { editText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { buildDocLinkMarkdown } from './relative-doc-path';
 
 /**
@@ -118,7 +118,7 @@ export async function insertMentionRelation({
     content.slice(trigger.start + 1 + trigger.query.length);
   const caretAfterLabel = trigger.start + inserted.length;
 
-  const { frontmatter } = parseFrontmatter(withLabel);
+  const { frontmatter } = await readNoteText(withLabel);
   const existingRaw = frontmatter[key];
   const existing = Array.isArray(existingRaw)
     ? existingRaw.filter((item): item is string => typeof item === 'string')

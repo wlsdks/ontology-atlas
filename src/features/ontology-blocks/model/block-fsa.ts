@@ -1,6 +1,8 @@
 import { BLOCK_MANIFEST_FILENAME } from './block-manifest';
 import type { BlockImportFile } from './merge-plan';
 
+type BlockFile = Pick<BlockImportFile, 'path' | 'raw'>;
+
 interface BlockFileLike {
   text(): Promise<string>;
 }
@@ -29,7 +31,7 @@ export interface BlockDirectoryHandleLike {
 }
 
 export interface BlockDirectoryReadResult {
-  files: BlockImportFile[];
+  files: BlockFile[];
   manifestRaw: string | null;
 }
 
@@ -37,7 +39,7 @@ export interface BlockDirectoryReadResult {
 export async function readBlockDirectory(
   directory: BlockDirectoryHandleLike,
 ): Promise<BlockDirectoryReadResult> {
-  const files: BlockImportFile[] = [];
+  const files: BlockFile[] = [];
   let manifestRaw: string | null = null;
 
   async function walk(current: BlockDirectoryHandleLike, prefix: string): Promise<void> {

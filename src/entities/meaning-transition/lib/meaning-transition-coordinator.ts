@@ -1,4 +1,4 @@
-import { previewDocumentPatch } from '@/shared/lib/meaning-transition/document-patch';
+import { previewPatch, type FrontmatterUpdateValue } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import type { MeaningTransitionV2, MeaningTransitionV2Input } from '@/shared/lib/meaning-transition/meaning-transition-protocol';
 import {
@@ -181,19 +181,14 @@ export function createMeaningTransitionCoordinator(dependencies: MeaningTransiti
     let sealed = decisionsByKey.get(key);
     let record: MeaningTransitionV2;
     if (!sealed) {
-      const currentCanonical = previewDocumentPatch({ rawBefore: captured.rawBefore });
-      const preview = previewDocumentPatch({
-        rawBefore: captured.rawBefore,
-        frontmatterPatch: captured.patch.frontmatter,
-        body: captured.patch.body,
-      });
-      if (currentCanonical.status !== 'available' || preview.status !== 'available') {
-        throw new Error('A settled existing UID is required before a meaning decision can be archived.');
-      }
-      if (preview.frontmatter.uid !== currentCanonical.frontmatter.uid) {
-        throw new Error('The canonical preview changed the existing concept UID.');
-      }
-      if (preview.markdown === currentCanonical.markdown) return { status: 'not_created', reason: 'no_semantic_delta' };
+      // Refused where the write would be: no settled UID, or a patch that changes one.
+      const preview = await previewPatch(
+        captured.rawBefore,
+        (captured.patch.frontmatter ?? {}) as Record<string, FrontmatterUpdateValue>,
+        captured.patch.body,
+      );
+      assertCurrent(isCurrent);
+      if (preview === captured.rawBefore) return { status: 'not_created', reason: 'no_semantic_delta' };
 
       const decisionId = newId();
       const eventId = newId();
@@ -202,10 +197,10 @@ export function createMeaningTransitionCoordinator(dependencies: MeaningTransiti
 
       const beforeDigest = await meaningTransitionTextDigest(captured.rawBefore);
       assertCurrent(isCurrent);
-      const previewDigest = await meaningTransitionTextDigest(preview.markdown);
+      const previewDigest = await meaningTransitionTextDigest(preview);
       assertCurrent(isCurrent);
       const retainedBefore = { digest: beforeDigest, content: captured.rawBefore };
-      const previewArtifact = { digest: previewDigest, content: preview.markdown };
+      const previewArtifact = { digest: previewDigest, content: preview };
       const artifactRefs: MeaningTransitionV2Input['proposal']['artifacts'] = {
         retainedBefore: { ref: meaningTransitionArtifactRef(beforeDigest), contentDigest: beforeDigest },
         preview: { ref: meaningTransitionArtifactRef(previewDigest), contentDigest: previewDigest },

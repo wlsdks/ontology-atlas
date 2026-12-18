@@ -1,5 +1,3 @@
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
-import { slugify } from '@/shared/lib/vault-document/slugify';
 import type { BlockManifest } from './block-manifest';
 
 /**
@@ -9,9 +7,12 @@ import type { BlockManifest } from './block-manifest';
 
 export type BlockConflictResolution = 'skip' | 'prefix';
 
+/** A file of the block as it was read, with its frontmatter and title line as Rust reads them. */
 export interface BlockImportFile {
   path: string;
   raw: string;
+  frontmatter: Record<string, unknown>;
+  firstHeading: string | null;
 }
 
 type BlockImportEntryStatus =
@@ -44,6 +45,8 @@ export interface BlockImportPlan {
 export interface BlockImportPlanOptions {
   resolution: BlockConflictResolution;
   blockName: string;
+  /** The block's name as an address (`editorSlug`); empty for a name with no letter or digit. */
+  blockSlug: string;
   sourceProject: string;
   uidFactory?: () => string;
   existingUidClaims?: ReadonlySet<string>;
@@ -81,13 +84,17 @@ function setFrontmatterSlug(raw: string, newSlug: string): string {
   return nextHead + rest;
 }
 
-function ensureFrontmatterUid(raw: string, slug: string, uidFactory: () => string): string {
-  const { frontmatter } = parseFrontmatter(raw);
+function ensureFrontmatterUid(
+  raw: string,
+  frontmatter: Record<string, unknown>,
+  slug: string,
+  uidFactory: () => string,
+): { raw: string; uid: unknown } {
   if (frontmatter.uid !== undefined && frontmatter.uid !== null && frontmatter.uid !== '') {
     if (typeof frontmatter.uid !== 'string' || !NODE_UID_PATTERN.test(frontmatter.uid.trim())) {
       throw new Error(`Block node "${slug}" requires a valid lowercase UUIDv4 \`uid\`.`);
     }
-    return raw;
+    return { raw, uid: frontmatter.uid };
   }
   const uid = uidFactory();
   if (!NODE_UID_PATTERN.test(uid)) {
@@ -96,7 +103,7 @@ function ensureFrontmatterUid(raw: string, slug: string, uidFactory: () => strin
   if (!raw.startsWith('---\n')) {
     throw new Error('Block import cannot assign a UID without valid frontmatter.');
   }
-  return raw.replace(/^---\n/, `---\nuid: ${uid}\n`);
+  return { raw: raw.replace(/^---\n/, `---\nuid: ${uid}\n`), uid };
 }
 
 function validatedIdentityClaims(
@@ -145,14 +152,6 @@ function rewriteSlugRefs(raw: string, oldSlug: string, newSlug: string): string 
   return raw.replace(wikiRe, `$1${newSlug}$3`).replace(mdRe, `$1${newSlug}$3`);
 }
 
-function extractFirstH1(body: string): string | null {
-  for (const line of body.split('\n')) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith('# ')) return trimmed.slice(2).trim();
-  }
-  return null;
-}
-
 function nextFreeSlug(base: string, taken: (slug: string) => boolean): string {
   for (let n = 2; n < 1000; n += 1) {
     const candidate = `${base}-${n}`;
@@ -168,14 +167,14 @@ export function planBlockImport(
 ): BlockImportPlan {
   const uidFactory = options.uidFactory ?? (() => globalThis.crypto.randomUUID());
   const manifestNodesBySlug = new Map(options.manifest?.nodes.map((node) => [node.slug, node]) ?? []);
-  const blockPrefix = slugify(options.blockName) || 'block';
+  const blockPrefix = options.blockSlug || 'block';
   const sorted = files.toSorted((a, b) => a.path.localeCompare(b.path));
   const claimed = new Set<string>();
   const taken = (slug: string) => existingSlugs.has(slug) || claimed.has(slug);
 
   interface Draft {
     entry: BlockImportEntry;
-    raw: string;
+    file: BlockImportFile;
   }
   const drafts: Draft[] = [];
   const renames = new Map<string, string>();
@@ -183,8 +182,7 @@ export function planBlockImport(
   const sourceUidOwners = new Map<string, string>();
 
   for (const f of sorted) {
-    const parsed = parseFrontmatter(f.raw);
-    const fm = parsed.frontmatter;
+    const fm = f.frontmatter;
     const kind = typeof fm.kind === 'string' && fm.kind.trim() ? fm.kind.trim() : null;
     const baseSlug =
       typeof fm.slug === 'string' && fm.slug.trim()
@@ -193,7 +191,7 @@ export function planBlockImport(
     const title =
       typeof fm.title === 'string' && fm.title.trim()
         ? fm.title.trim()
-        : extractFirstH1(parsed.body) ?? baseSlug;
+        : f.firstHeading ?? baseSlug;
 
     if (kind && options.manifest && !manifestNodesBySlug.has(baseSlug)) {
       throw new Error(`Block manifest is missing node "${baseSlug}" from the Markdown files.`);
@@ -224,7 +222,7 @@ export function planBlockImport(
     }
 
     const pushDraft = (finalSlug: string | null, status: BlockImportEntryStatus) =>
-      drafts.push({ entry: { originalSlug: baseSlug, finalSlug, kind, title, status }, raw: f.raw });
+      drafts.push({ entry: { originalSlug: baseSlug, finalSlug, kind, title, status }, file: f });
 
     if (!kind) {
       pushDraft(null, 'kindless');
@@ -262,10 +260,9 @@ export function planBlockImport(
   const plannedUidOwners = new Map<string, string>();
   for (const d of drafts) {
     if (d.entry.finalSlug === null) continue;
-    let content = d.raw;
-    content = ensureFrontmatterUid(content, d.entry.originalSlug, uidFactory);
-    const contentFrontmatter = parseFrontmatter(content).frontmatter;
-    const identity = validatedIdentityClaims(contentFrontmatter, d.entry.originalSlug);
+    const held = ensureFrontmatterUid(d.file.raw, d.file.frontmatter, d.entry.originalSlug, uidFactory);
+    let content = held.raw;
+    const identity = validatedIdentityClaims({ ...d.file.frontmatter, uid: held.uid }, d.entry.originalSlug);
     for (const claimedUid of identity.claims) {
       if (options.existingUidClaims?.has(claimedUid)) {
         throw new Error(

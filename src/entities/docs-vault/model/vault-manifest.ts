@@ -1,6 +1,6 @@
 // The manifest shape `scripts/docs-vault/build-docs-vault.mjs` emits.
 
-import type { NotMappedAreas } from '@/shared/lib/open-vault/open-vault-protocol';
+import type { FolderContents, NotMappedAreas } from '@/shared/lib/open-vault/open-vault-protocol';
 
 export interface VaultHeading {
   depth: number;
@@ -75,6 +75,8 @@ export interface VaultManifest {
   /** Source files passed over unread; present only when nonzero. */
   sourceFileCount?: number;
   docs: VaultDoc[];
+  /** What the folder holds, counted by Rust; the bundled manifests have none. */
+  contents?: FolderContents;
   /** `{ oldSlug: newSlug }` from `docs/.moved.json`, so old links still open; bundled manifest only. */
   aliases?: Record<string, string>;
   /** Raw sources, kept beside `docs` and never in it so nothing downstream treats one as a concept. */
