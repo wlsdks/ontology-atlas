@@ -5,7 +5,7 @@ import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointe
 import { ambientSleepFactor } from "../../model/ambient/ambient-sleep";
 import { createFocusRampClock } from "../../model/visibility/focus-state";
 import { easeAnchoredZoom, easeCameraKeyframe, type CameraTween, type ZoomEase } from "../../model/camera/camera-easing";
-import { domeFitFocusLeash, domeNodePlace, type DomeRuntime } from "../../model/dome-view/runtime";
+import { domeNodePlace, type DomeRuntime } from "../../model/dome-view/runtime";
 import type { GrowthReplay } from "../../model/ambient/growth-replay";
 import {
   depthParallaxFactorForDepth,
@@ -22,7 +22,8 @@ import {
 } from "../../model/visibility/tier-visibility";
 import { lastDialFrame } from "../../dial/frame/frame";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
-import type { FocusLeashPx } from "../camera/target/pan-leash";
+import type { PanelInsets } from "../../interaction/free-area";
+import { domeCloudPanBounds, domeFocusPanBounds, type FocusLeashPx } from "../camera/target/pan-leash";
 import { stepTopologyPhysics } from "./topology-physics-step";
 import type { RealmRuntimeData } from "../world/realm/topology-realm-runtime";
 import type { TopologyWorld } from "../world/topology-world";
@@ -66,6 +67,7 @@ export interface CameraFrameStageSources {
   pointerMachineRef: SourceRef<PointerMachineState>;
   domeRuntimeRef: SourceRef<DomeRuntime | null>;
   focusLeashPxRef: SourceRef<FocusLeashPx | null>;
+  panelInsetsRef: SourceRef<PanelInsets | null>;
   userDrivenCameraRef: SourceRef<boolean>;
   clusteredIdsRef: SourceRef<ReadonlySet<string>>;
   emphasisRef: SourceRef<Map<string, number>>;
@@ -119,6 +121,7 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     pointerMachineRef,
     domeRuntimeRef,
     focusLeashPxRef,
+    panelInsetsRef,
     userDrivenCameraRef,
     clusteredIdsRef,
     emphasisRef,
@@ -151,6 +154,10 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     zoomRatio: 1,
   };
   const focusRampDt = createFocusRampClock();
+  let drawnWidth = 0;
+  let drawnHeight = 0;
+  /** The canvas changed size, and no frame has held the 3D camera to it yet. */
+  let resizePending = false;
 
   return function runCameraFrameStage(
     now: number,
@@ -246,14 +253,21 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
       }
     }
 
-    // In 3D, leash the pan to the focused node's drawn place; aimed at a Neural fit, to the free area it fills.
-    const domeFocus = (() => {
-      if (focusedNodeId === null) return null;
-      const anchor = domeNodePlace(domeRuntimeRef.current, world.nodeById.get(focusedNodeId));
-      if (anchor === null) return null;
-      return domeFitFocusLeash(anchor, cameraTargetRef.current, cameraRef.current.scale.value) ?? { anchor, leashPx: null };
-    })();
-    const { camera, farT, zoomRatio, panBounds } = stepTopologyPhysics({
+    const dome = domeRuntimeRef.current;
+    const drawnDome = dome !== null && dome.rampClock > 0 ? dome : null;
+    const focusPlace = focusedNodeId === null ? null : domeNodePlace(drawnDome, world.nodeById.get(focusedNodeId));
+    resizePending ||= width !== drawnWidth || height !== drawnHeight;
+    drawnWidth = width;
+    drawnHeight = height;
+    const domeFocusBounds = focusPlace === null ? null : domeFocusPanBounds(focusPlace, width, height, {
+      left: panelInsetsRef.current?.left ?? 0,
+      right: panelInsetsRef.current?.right ?? 0,
+      top: tokens.domeFitInsetTop,
+      bottom: tokens.domeFitInsetBottom,
+    }, cameraRef.current.scale.value, tokens.cameraFocusPanMargin);
+    const isDragging = pointerMachineRef.current.phase === "dragging";
+    const holdsDome = drawnDome !== null && !isDragging && !freezeCamera;
+    const { camera, farT, zoomRatio, panBounds, target } = stepTopologyPhysics({
       world,
       camera: cameraRef.current,
       target: cameraTargetRef.current,
@@ -273,18 +287,14 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
       pairFocusActive: selectedEdgeRef.current !== null,
       hoveredNodeId,
       panelEmphasisNodeId,
-      isDragging: pointerMachineRef.current.phase === "dragging",
+      isDragging,
       // In 3D, anchor the pan leash to the drawn dome bounds and focused node, not the 2D `world.bounds`.
-      worldBoundsOverride:
-        domeRuntimeRef.current !== null && domeRuntimeRef.current.rampClock > 0
-          ? domeRuntimeRef.current.drawnBounds
-          : null,
-      focusAnchorOverride: domeFocus?.anchor ?? null,
-      scaleMinOverride:
-        domeRuntimeRef.current !== null && domeRuntimeRef.current.rampClock > 0
-          ? domeRuntimeRef.current.fitScale
-          : null,
-      focusLeashPx: domeFocus?.leashPx ?? focusLeashPxRef.current,
+      cloudBoundsOverride: drawnDome?.drawnBounds ? domeCloudPanBounds(drawnDome.drawnBounds, width, height, cameraRef.current.scale.value) : null,
+      focusBoundsOverride: domeFocusBounds,
+      scaleMinOverride: drawnDome?.fitScale ?? null,
+      restingTarget: drawnDome?.restingTarget,
+      resizedCanvas: resizePending && holdsDome ? { width, height, places: world.nodes.flatMap((node) => domeNodePlace(drawnDome, node) ?? []) } : null,
+      focusLeashPx: focusLeashPxRef.current,
       reducedMotion: reducedMotionRef.current,
       userDrivenCamera: userDrivenCameraRef.current,
       freezeCamera,
@@ -304,6 +314,11 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     });
     drawnFarTRef.current = farT;
     drawnPanBoundsRef.current = panBounds;
+    if (holdsDome) {
+      cameraTargetRef.current = target;
+      drawnDome.restingTarget = target;
+      resizePending = false;
+    }
     cameraRef.current = camera;
 
     // Click-focus signature — refresh the retained color focus. While a

@@ -20,10 +20,10 @@ import {
   domeReachesRect,
   domeWorldBounds,
 } from "../../model/dome-view/camera/projection";
-import type { DomeFitTarget } from "../../model/dome-view/runtime";
+import { domeTurnBounds } from "../../model/dome-view/camera/turn-fit";
 import type { DomeModel } from "../../model/dome-view/dome-shapes";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
-import { computeDomeFitCameraTarget, domeFitFreeHalfSize } from "./target/fit-targets";
+import { computeDomeFitCameraTarget } from "./target/fit-targets";
 
 interface Dependencies {
   canvasRef: RefObject<HTMLCanvasElement | null>;
@@ -155,7 +155,8 @@ export function useTopologyCameraPolicy({
   /**
    * The camera target that puts the cloud on the canvas: one function for entry, fit and deselect.
    * It hands `computeDomeFitCameraTarget` the measured panel obstruction (`measureCanvasInsets`) plus
-   * the cloud's own top and bottom bands, with no padding beyond `domeFitFill`.
+   * the cloud's own top and bottom bands, with no padding beyond `domeFitFill`, and the box a whole
+   * turn sweeps, since the camera stays here while the cloud turns.
    */
   const domeFitTarget = useCallback(
     (
@@ -165,9 +166,10 @@ export function useTopologyCameraPolicy({
       width: number,
       height: number,
       tokens: OntologyMapTokens,
-    ): DomeFitTarget | null => {
+    ): CameraTarget | null => {
       const bounds = domeWorldBounds(model, yaw, pitch);
-      if (bounds === null) return null;
+      const turnBounds = domeTurnBounds(model, pitch);
+      if (bounds === null || turnBounds === null) return null;
       const canvasElement = canvasRef.current;
       let left = tokens.safeInsetLeft;
       let right = tokens.safeInsetRight;
@@ -196,26 +198,17 @@ export function useTopologyCameraPolicy({
         left: Math.max(panels.left, edges.left?.reach ?? 0),
         right: Math.max(panels.right, edges.right?.reach ?? 0),
       };
-      let target = computeDomeFitCameraTarget(bounds, width, height, panels, DOME_NODE_FIT_ALLOWANCE_PX, tokens);
-      let used = panels;
+      let target = computeDomeFitCameraTarget(bounds, turnBounds, width, height, panels, DOME_NODE_FIT_ALLOWANCE_PX, tokens);
       if (chromed.left !== panels.left || chromed.right !== panels.right) {
-        const centred = computeDomeFitCameraTarget(bounds, width, height, chromed, DOME_NODE_FIT_ALLOWANCE_PX, tokens);
+        const centred = computeDomeFitCameraTarget(bounds, turnBounds, width, height, chromed, DOME_NODE_FIT_ALLOWANCE_PX, tokens);
         const costsNothing = centred.tscale >= target.tscale * (1 - 1e-6);
         const covered = [
           edges.left && { left: 0, right: edges.left.reach, top: edges.left.top, bottom: edges.left.bottom },
           edges.right && { left: width - edges.right.reach, right: width, top: edges.right.top, bottom: edges.right.bottom },
         ].some((rect) => rect && domeReachesRect(model, yaw, pitch, target, width, height, rect, DOME_NODE_FIT_ALLOWANCE_PX));
-        if (costsNothing || covered) {
-          target = centred;
-          used = chromed;
-        }
+        if (costsNothing || covered) target = centred;
       }
-      // Neural fits the pose it is asked for, and the camera stays there while the cloud turns.
-      const free = domeFitFreeHalfSize(width, height, used, DOME_NODE_FIT_ALLOWANCE_PX, tokens);
-      return {
-        ...target,
-        freeArea: { centreX: (used.left - used.right) / 2, centreY: (used.top - used.bottom) / 2, ...free },
-      };
+      return target;
     },
     [canvasRef],
   );

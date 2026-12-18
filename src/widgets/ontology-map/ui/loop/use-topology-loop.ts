@@ -658,6 +658,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       pointerMachineRef,
       domeRuntimeRef,
       focusLeashPxRef,
+      panelInsetsRef,
       userDrivenCameraRef,
       clusteredIdsRef,
       emphasisRef,

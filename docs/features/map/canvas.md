@@ -330,14 +330,32 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   the impact count when it reaches past the direct dependents, the legend adds the
   indirect key, and indirect dependents are named nearest first within a quarter of
   the name budget. Reduced motion lights the whole impact at once. A receded cell keeps a third of its rest opacity
-  (`--map-neural-veil`) and a receded title a little less (`--map-neural-title-veil`). While the detail panel is open and the camera sits at
-  the rest fit, the whole cloud glides into the area the panel leaves free, on the
-  camera transition a panel opening uses, and returns when it closes; zoomed or
-  panned, the view keeps its zoom and pose and only slides until the selected cell
-  clears the panel. A turn never moves the camera: the zoom and the place stay
-  exactly where they were while the cloud turns, after the hand lets go and at the
-  next drag. The fit frames the pose it was made at, so a turned cloud can reach a
-  little past the free area; Fit Map frames it again. A name that would run under a panel takes its cell's other side, and
+  (`--map-neural-veil`) and a receded title a little less (`--map-neural-title-veil`).
+  While the detail panel is open and the camera sits at the rest fit, the whole
+  cloud glides into the area the panel leaves free, on the camera transition a
+  panel opening uses, and returns to that fit when it closes; zoomed or panned,
+  the view keeps its zoom and pose, only slides until the selected cell clears
+  the opening panel, and stays where it is when the panel closes. A turn never
+  moves the camera: the zoom and the place stay exactly where they were while
+  the cloud turns, after the hand lets go and at the next drag. So the fit
+  leaves room for the whole turn at the tilt it was made for: the rest pose stays
+  in the free area, and however far round the cloud is turned every concept's
+  centre stays on the canvas. Tilting further can pass its edge: the storefront sample
+  by 9 px at the steepest tilt in a 1512 by 900 window. A pack of up to 100
+  domains that a turn would shrink by more than a tenth is packed shallower for
+  it, and two domains stand side by side with the project's group under them. A
+  pan ends 320 map units past the cloud, or sooner where less than 120 px of it
+  would stay on the canvas. With a concept selected and the map zoomed in past
+  the overview, it ends where that concept would leave the free area or stand
+  more than `--map-camera-focus-pan-margin` (180 map units) from the canvas
+  centre. That is judged when the hand lets go, so on a zoomed or panned map a
+  turn can carry the concept off the canvas and the map still stays; Fit Map
+  frames it again. A window that changes size, or the agent chat opening beside the
+  map, moves a zoomed or panned map only when no concept would be left on the
+  canvas, and then at once, by the least that brings one 120 px inside it. A cloud
+  still at its fit is fitted again for the pose that fit was made for, not the one
+  it was turned to since, so a turn before the resize changes nothing.
+  A name that would run under a panel takes its cell's other side, and
   is moved inside the free area only when neither side fits. Reduced motion moves
   it at once. A hovered, selected or path
   dependency is lit the same way with both ends named, and the pointer presses

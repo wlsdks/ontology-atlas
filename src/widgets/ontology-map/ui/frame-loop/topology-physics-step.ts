@@ -11,7 +11,7 @@ import { settleTierAssembly, tierAssemblyAppear } from "../../morph/tier-assembl
 import { selectEgoContainsComets, updateParticles, type ParticleEdge } from "../../render/edge-fireflies";
 import { computeZoomRatio, DEFAULT_TIER_REVEAL, isSpineOnlyZoom, type TierRevealConfig } from "../../model/visibility/tier-visibility";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
-import { computeUnfocusedPanBounds, focusPanBounds, type FocusLeashPx } from "../camera/target/pan-leash";
+import { computeUnfocusedPanBounds, focusPanBounds, leashReleasedTarget, panBoundsHolding, placeShowingAConcept, type FocusLeashPx, type ResizedCanvas } from "../camera/target/pan-leash";
 import { computeEffectiveCameraScaleMax, computeEffectiveCameraScaleMin, drawsFlatGraph } from "../camera/target/zoom-range";
 import type { TopologyWorld } from "../world/topology-world";
 
@@ -46,22 +46,31 @@ export interface PhysicsStepInput {
   /** True while the pointer is actively dragging — suppresses the elastic pan-bounds clamp (see `shared/lib/map-canvas/camera/camera.ts`). */
   isDragging: boolean;
   /**
-   * World bbox of the nodes actually drawn. The dome has its own projection, so anchoring the pan leash
-   * to 2D `world.bounds` drags the camera off. Null/omitted uses the 2D bounds.
+   * 3D dome view: the pan box round the cloud as drawn while nothing is focused (`domeCloudPanBounds`).
+   * The dome has its own projection, so the 2D `world.bounds` would drag the camera off. Null/omitted uses those.
    */
-  worldBoundsOverride?: { minX: number; minY: number; maxX: number; maxY: number } | null;
+  cloudBoundsOverride?: PanBounds | null;
   /**
-   * 3D dome view — where the focused node is **drawn** (world). The focus pan leash
-   * binds the camera to the node's 2D coordinates (`node.x/y`), but in the dome that
-   * node is drawn a frame offset away, so the leash ends up guarding empty space.
-   * null/omitted: the leash uses `node.x/y`.
+   * 3D dome view: the focus leash round the place the focused node is drawn at (`domeFocusPanBounds`),
+   * a frame offset from `node.x/y`. null/omitted: the leash hangs round `node.x/y`.
    */
-  focusAnchorOverride?: { x: number; y: number } | null;
+  focusBoundsOverride?: PanBounds | null;
   /**
    * The focus leash in screen pixels (`focusLeashPx`), converted with the live
    * scale each frame so a zoom-in tightens it. Null keeps the token alone.
    */
   focusLeashPx?: FocusLeashPx | null;
+  /**
+   * 3D only: the target the last frame held (`DomeRuntime.restingTarget`), null before the first. A turn
+   * moves the pan box with the cloud, so in 3D a target a hand set is leashed only when it changes.
+   * Omitted, the box pulls on every frame.
+   */
+  restingTarget?: CameraTarget | null;
+  /**
+   * 3D only: the canvas since it changed size, until a frame held the camera to it. A view a hand set moves
+   * only where it shows no concept, and at once, since a spring would draw an empty map on the way.
+   */
+  resizedCanvas?: ResizedCanvas | null;
   /**
    * Overrides the camera minimum zoom (`DomeRuntime.fitScale`): the dome fit can sit below the 2D
    * minimum, which would make the fit target unreachable.
@@ -140,6 +149,20 @@ export interface PhysicsStepResult {
   zoomRatio: number;
   /** The box this frame held the camera's centre in, world units; a drag may leave it and springs back. */
   panBounds: PanBounds;
+  /** In 3D, the target as this frame leashed it, the next frame's `restingTarget`. */
+  target: CameraTarget;
+}
+
+function targetShowingAConcept(target: CameraTarget, canvas: ResizedCanvas, scale: number): CameraTarget {
+  const at = { x: target.tx, y: target.ty };
+  const shown = placeShowingAConcept(at, canvas, scale);
+  return shown === at ? target : { ...target, tx: shown.x, ty: shown.y };
+}
+
+function cameraShowingAConcept(camera: CameraAxes, canvas: ResizedCanvas): CameraAxes {
+  const at = { x: camera.x.value, y: camera.y.value };
+  const shown = placeShowingAConcept(at, canvas, camera.scale.value);
+  return shown === at ? camera : { x: { value: shown.x, velocity: 0 }, y: { value: shown.y, velocity: 0 }, scale: camera.scale };
 }
 
 function clampTargetToPanBounds(target: CameraTarget, panBounds: PanBounds): { tx: number; ty: number } {
@@ -164,11 +187,13 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
     hoveredNodeId,
     panelEmphasisNodeId,
     isDragging,
-    worldBoundsOverride = null,
-    focusAnchorOverride = null,
+    cloudBoundsOverride = null,
+    focusBoundsOverride = null,
     altitudeScale = null,
     focusLeashPx = null,
     scaleMinOverride = null,
+    restingTarget,
+    resizedCanvas = null,
     reducedMotion,
     ambientFactor,
     userDrivenCamera = false,
@@ -199,14 +224,12 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
   // Unfocused clamp uses the visible tier's bounds: at spine-only zoom the full-graph bounds include
   // empty de-pileup space and would strand the camera. Uses the pre-step scale.
   const preStepZoomRatio = computeZoomRatio(camera.scale.value, overviewScale * tokens.overviewEntryRatio);
-  // 3D dome — the leash anchor follows where the node is «drawn» (see the two
-  // overrides' JSDoc above). The dome always draws every tier, so the override
-  // replaces the spine-only special case too.
-  const focusAnchor = focusNode ? (focusAnchorOverride ?? { x: focusNode.x, y: focusNode.y }) : null;
-  const panBounds = focusAnchor
-    ? focusPanBounds(focusAnchor, focusLeashPx, camera.scale.value, tokens.cameraFocusPanMargin)
-    : computeUnfocusedPanBounds(
-        worldBoundsOverride ?? (isSpineOnlyZoom(preStepZoomRatio, tierReveal) ? world.spineBounds : world.bounds),
+  // 3D dome — the leash follows where the node is «drawn» (see the two overrides' JSDoc above).
+  // The dome always draws every tier, so the override replaces the spine-only special case too.
+  const panBox = focusNode
+    ? focusBoundsOverride ?? focusPanBounds(focusNode, focusLeashPx, camera.scale.value, tokens.cameraFocusPanMargin)
+    : cloudBoundsOverride ?? computeUnfocusedPanBounds(
+        isSpineOnlyZoom(preStepZoomRatio, tierReveal) ? world.spineBounds : world.bounds,
         camera.scale.value,
         tokens,
       );
@@ -221,14 +244,21 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
     // 3D dome — if the dome's fit zoom sits below the 2D minimum, drop that far (`DomeRuntime.fitScale`).
     scaleMinOverride ?? Infinity,
   );
+  const restsIn3d = restingTarget !== undefined && !isDragging;
+  const handSet = restsIn3d && !freezeCamera && userDrivenCamera;
+  const justReleased = handSet && target !== restingTarget;
+  const tscale = Math.min(effectiveScaleMax, Math.max(effectiveScaleMin, target.tscale));
+  const resized = handSet ? resizedCanvas : null;
+  const leashedTarget = justReleased ? leashReleasedTarget(target, restingTarget, panBox) : target;
+  const releasedTarget = resized ? targetShowingAConcept(leashedTarget, resized, tscale) : leashedTarget;
+  const panBounds = restsIn3d ? panBoundsHolding(panBox, releasedTarget) : panBox;
   // The spring aims inside the same box the elastic clamp holds; aimed past it, the two would hold
   // the camera still-moving at a stalemate outside the box for as long as the target stood there.
-  const tscale = Math.min(effectiveScaleMax, Math.max(effectiveScaleMin, target.tscale));
-  const heldTarget = isDragging ? { ...target, tscale } : { ...target, ...clampTargetToPanBounds(target, panBounds), tscale };
+  const heldTarget = isDragging ? { ...target, tscale } : { ...releasedTarget, ...clampTargetToPanBounds(releasedTarget, panBounds), tscale };
   const nextCamera: CameraAxes = freezeCamera
     ? { x: { ...camera.x }, y: { ...camera.y }, scale: { ...camera.scale } }
     : stepCamera({
-        camera,
+        camera: resized && !justReleased ? cameraShowingAConcept(camera, resized) : camera,
         target: heldTarget,
         dt,
         damping,
@@ -323,7 +353,7 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
 
   advanceTopologyComets(world, world.edges, dt, reducedMotion, focusedNodeId, tokens, ambientFactor);
 
-  return { camera: nextCamera, farT, zoomRatio, panBounds };
+  return { camera: nextCamera, farT, zoomRatio, panBounds, target: releasedTarget };
 }
 
 export function advanceTopologyComets(
