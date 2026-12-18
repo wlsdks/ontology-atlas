@@ -1,6 +1,6 @@
 /**
  * A gesture as data: what the hand does and when, before anything is sent to a page.
- * Pure; `gesture-stage.ts` plays a trace frame by frame and `live-replay.ts` in real time.
+ * Pure; `gesture-stage.ts` plays a trace on a stopped clock and `live-stage.ts` on a running one.
  */
 
 export interface Point {
@@ -16,6 +16,8 @@ export interface GestureEvent {
   y: number;
   /** Wheel only: pixels scrolled, positive towards the reader. */
   wheelY?: number;
+  /** Is the Shift key down, as for tilting the Hex board? */
+  shift?: boolean;
 }
 
 export type GestureTrace = readonly GestureEvent[];
@@ -80,6 +82,9 @@ export const carryTrace = (...drag: Parameters<typeof dragTrace>): GestureTrace 
 
 /** The button comes up where the hand is. */
 export const letGoTrace = (at: Point): GestureTrace => [{ atMs: 0, kind: "release", ...at }];
+
+/** The same gesture with the Shift key down throughout. */
+export const withShift = (trace: GestureTrace): GestureTrace => trace.map((event) => ({ ...event, shift: true }));
 
 /** Wheel ticks over one point, one per entry of `ticks`. */
 export function wheelTrace(at: Point, ticks: readonly number[], reportEveryMs = TRACKPAD_120.reportEveryMs): GestureTrace {

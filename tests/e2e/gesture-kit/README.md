@@ -3,7 +3,8 @@
 Plays a hand's gesture on a map, reads where the map stands on every drawn
 frame, and checks rules that must hold on each of them. A spec that reads only
 the end of a drag cannot see a jump, a swing or a map that starts by itself;
-this kit can. It serves Flat, Hex and Neural, and drag, pan, zoom and coasting.
+this kit can. It serves Flat, Hex and Neural, and drag, pan, zoom, tilt and
+coasting.
 
 ## What each part proves
 
@@ -12,12 +13,13 @@ this kit can. It serves Flat, Hex and Neural, and drag, pan, zoom and coasting.
 | `gesture-trace.ts` | A gesture as data: timestamped events for our own hands (`TRACKPAD_120`, `MOUSE_60`, `FLICK`, `PRESS_HOLD_RELEASE`) and wheel ticks |
 | `gesture-input.ts` | Sends one event through CDP `Input.dispatchMouseEvent`, the browser's own input path |
 | `gesture-stage.ts` | Stops the page's clock and draws one frame at a time, so a run repeats exactly |
-| `map-pose.ts` | Where the map stands, in one shape for the Flat and Neural probe and for the Hex board |
+| `live-stage.ts` | The same recording on a running clock, for a spec that measures the drawing work, which a stopped clock reads as zero |
+| `map-pose.ts` | Where the map stands, in one shape for the Flat and Neural probe and for the Hex probe |
 | `frame-recorder.ts` | The pose of each frame beside the input the page itself received |
 | `hand-gains.ts` | What a pixel of the hand does to each axis, from the product's own constants |
 | `frame-invariants.ts` | The rules for every frame; each returns the broken frames by number |
 | `node-drag-invariants.ts` | The rules for every frame while the hand holds a concept |
-| `gesture-checks.ts` | All the rules of one Flat pan, and of one wheel zoom, in one call |
+| `gesture-checks.ts` | All the rules of one pan, Hex tilt, Neural turn or wheel zoom, in one call |
 | `run-relations.ts` | The rules between gestures: undoing, splitting, more or fewer steps |
 | `random-paths.ts` | Random drags (fast-check), a logged seed, and the smallest path that breaks |
 | `frame-timing.ts` | Real-time frame gaps, on a running clock |
@@ -62,7 +64,12 @@ expect([
 - Aim inside the edge a map springs back from; that spring is a move back, and
   `coastOnlySlows` says so.
 - Give `followsHand` the frames a map may spread one report over (Neural: 4)
-  and a tolerance only where the map publishes rounded figures (Hex: 1 px).
+  and a tolerance only where a map publishes rounded figures.
+- A tilted Hex board draws its ground shorter up and down. `hexPanProblems`
+  compares the drawn ground with the hand, and `fromHexCorner` finds the ground
+  under a point. Read a board of thousands with `readHexCameraPose`.
+- For a Shift-drag wrap the trace in `withShift`; a key held through
+  `page.keyboard` does not reach the kit's events.
 - A press shorter than 7 px is a click. Random paths always go farther.
 - `steadiestPlay` needs the running clock: use it on a page without
   `page.clock.install()`. It plays the gesture three times and returns the best
@@ -89,6 +96,11 @@ Measured 2026-12-18 in Playwright 1.62's headless Chromium; the first test of
   which the stage sets to the trace's.
 - **A wheel command is answered before the page handles it**, so the stage
   waits for the event itself.
+- **A wheel's pixels arrive divided by `deviceScaleFactor`**, from CDP and from
+  `page.mouse.wheel` alike. `gesture-input.ts` multiplies them back, so a trace
+  holds the pixels the page reads.
+- **A wheel event carries whole pixels**, so zoom about a whole-pixel point: a
+  fraction lost there reads as ground slipping from under the cursor.
 
 ## Licences
 
