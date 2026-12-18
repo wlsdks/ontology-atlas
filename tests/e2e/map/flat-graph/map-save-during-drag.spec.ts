@@ -2,7 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 
 import "../../atlas-map-probe";
 import { installDesktopRailRuntime, writeDesktopFile } from "../../desktop-rail-arrival-harness";
-import { waitForMapStill, waitFrames } from "../../settle";
+import { waitForMapStill } from "../../settle";
+import { joinRecordings, takeMapStage, type GestureRecording } from "../../gesture-kit/gesture-stage";
+import { carryTrace, dragTrace, FLICK, holdTrace, letGoTrace, MOUSE_60, TRACKPAD_120, type HandProfile, type Point } from "../../gesture-kit/gesture-trace";
+import { readAtlasMapPose } from "../../gesture-kit/map-pose";
+import { conceptDragProblems } from "../../gesture-kit/node-drag-invariants";
+import { restConcepts } from "../../gesture-kit/press-points";
+import { checkRandomPaths } from "../../gesture-kit/random-paths";
 import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
 
 test.use({ contextOptions: { reducedMotion: "no-preference" } });
@@ -10,8 +16,8 @@ test.use({ contextOptions: { reducedMotion: "no-preference" } });
 const DOMAINS = ["orders", "catalog", "payments", "shipping"];
 const CAPABILITIES_PER_DOMAIN = 4;
 const HELD = "capabilities/orders-1";
-/** How far the node may stray from where the hand took it, px: the rounding of one pointer step. */
-const POINTER_SLACK_PX = 1;
+/** A dropped node glides home for over two seconds before the next press, so this searches few paths by default. */
+const RANDOM_DRAGS = 4;
 const HELD_ID = "capability:orders-1";
 
 const note = (fields: string, title: string, body = `${title} keeps one boundary of the product honest.`) =>
@@ -27,27 +33,18 @@ function folder(): Record<string, string> {
   return files;
 }
 
-interface HeldFrame { kind: string; nodeId: string | null; away: number; camera: string; known: number }
-interface SaveWindow extends Window {
-  __worlds: { asked: number; drawn: number };
-  __pointer: { x: number; y: number };
-  __held: HeldFrame[] | null;
-}
+interface SaveWindow extends Window { __worlds: { asked: number; drawn: number } }
 
-/** Counts every map world asked for and drawn (`world-swap.ts`'s user-timing marks) and where the pointer is. */
+/** Counts every map world asked for and drawn, from `world-swap.ts`'s user-timing marks, which a stopped page clock swallows. */
 async function watchWorlds(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const w = window as unknown as SaveWindow;
-    w.__worlds = { asked: 0, drawn: 0 };
-    w.__pointer = { x: 0, y: 0 };
-    w.__held = null;
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) {
-        if (entry.name === "layoutRequested") w.__worlds.asked += 1;
-        if (entry.name === "layoutDrawn") w.__worlds.drawn += 1;
-      }
-    }).observe({ type: "mark", buffered: true });
-    addEventListener("pointermove", (event) => { w.__pointer = { x: event.clientX, y: event.clientY }; }, { capture: true });
+    const counts = ((window as unknown as SaveWindow).__worlds = { asked: 0, drawn: 0 });
+    const mark = performance.mark.bind(performance);
+    performance.mark = (name, options) => {
+      if (name === "layoutRequested") counts.asked += 1;
+      if (name === "layoutDrawn") counts.drawn += 1;
+      return mark(name, options);
+    };
   });
 }
 
@@ -58,7 +55,19 @@ const picture = (page: Page) => page.evaluate(() => ({
   camera: window.__atlasMap!.camera(), at: window.__atlasMap!.nodes().map((n) => [n.id, n.x, n.y]),
 }));
 
+/** Where a press takes the held concept now, in page pixels. */
+async function pressPointOf(page: Page): Promise<Point> {
+  const box = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
+  const { x, y, grabs } = await page.evaluate((id) => {
+    const node = window.__atlasMap!.nodes().find((n) => n.id === id)!;
+    return { x: node.x, y: node.y, grabs: window.__atlasMap!.nodeAt!(node.x, node.y) };
+  }, HELD_ID);
+  expect(grabs, "a press on the node's centre takes it").toBe(HELD_ID);
+  return { x: box.x + x, y: box.y + y };
+}
+
 async function openFolder(page: Page): Promise<void> {
+  await page.clock.install();
   await watchWorlds(page);
   await installDesktopRailRuntime(page, folder(), undefined, { replaceFixture: true });
   await page.goto("/en/?guides=off&e2e=1");
@@ -67,6 +76,7 @@ async function openFolder(page: Page): Promise<void> {
     const dial = window.__atlasMap?.dial?.();
     return dial?.owns === true && (dial as DialProbe).placement.state === "settled" && window.__atlasMap!.nodes().length === count;
   }, 1 + DOMAINS.length * (1 + CAPABILITIES_PER_DOMAIN), { timeout: 60_000 });
+  await page.waitForFunction((id) => window.__atlasMap!.nodes().find((n) => n.id === id)?.draggable, HELD_ID);
   await waitForMapStill(page);
 }
 
@@ -75,80 +85,72 @@ test.use({ viewport: { width: 1512, height: 900 } });
 test("saves leave a held node in the hand, name it at once, and land the newest map on release", async ({ page }) => {
   test.setTimeout(120_000);
   await openFolder(page);
-  const box = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
-  await page.waitForFunction((id) => window.__atlasMap!.nodes().find((n) => n.id === id)?.draggable, HELD_ID);
-  const start = await page.evaluate((id) => {
-    const { x, y } = window.__atlasMap!.nodes().find((n) => n.id === id)!;
-    return { x, y, grabs: window.__atlasMap!.nodeAt!(x, y) };
-  }, HELD_ID);
-  expect(start.grabs).toBe(HELD_ID);
+  const stage = await takeMapStage(page, readAtlasMapPose);
   const before = await worlds(page);
 
-  await page.mouse.move(box.x + start.x, box.y + start.y);
-  await page.mouse.down();
-  await page.mouse.move(box.x + start.x + 60, box.y + start.y + 40, { steps: 12 });
-  await waitFrames(page);
-  // Every frame from here to the release: who is held, the camera, and how far the node is from
-  // where the hand took it, by the pointer of this frame or the one before, which the drawn frame followed.
-  await page.evaluate((id) => {
-    const w = window as unknown as SaveWindow;
-    const taken = window.__atlasMap!.nodes().find((n) => n.id === id)!;
-    const grip = { x: taken.x - w.__pointer.x, y: taken.y - w.__pointer.y };
-    const frames: HeldFrame[] = (w.__held = []);
-    let pointer = w.__pointer;
-    const sample = () => {
-      if (w.__held === null) return;
-      const nodes = window.__atlasMap!.nodes();
-      const node = nodes.find((n) => n.id === id);
-      const held = window.__atlasMap!.interaction!();
-      frames.push({
-        kind: held.kind, nodeId: held.nodeId, known: nodes.length, camera: JSON.stringify(window.__atlasMap!.camera()),
-        away: node ? Math.min(...[pointer, w.__pointer].map((at) => Math.hypot(node.x - at.x - grip.x, node.y - at.y - grip.y))) : Infinity,
-      });
-      pointer = w.__pointer;
-      requestAnimationFrame(sample);
-    };
-    requestAnimationFrame(sample);
-  }, HELD_ID);
-  const nudge = async (step: number) => page.mouse.move(box.x + start.x + 60 + step * 12, box.y + start.y + 40 + step * 4, { steps: 6 });
+  // From the press to the release every frame is recorded: what the hand does, and the waits for a save to arrive.
+  let hand = await pressPointOf(page);
+  const holding: GestureRecording[] = [await stage.play(holdTrace(hand, [{ x: 60, y: 40 }], TRACKPAD_120))];
+  hand = { x: hand.x + 60, y: hand.y + 40 };
+  const carry = async (x: number, y: number, profile: HandProfile) => {
+    holding.push(await stage.play(carryTrace(hand, [{ x, y }], profile, 8)));
+    hand = { x: hand.x + x, y: hand.y + y };
+  };
+  const drawUntil = async (what: string, done: () => Promise<boolean>) => holding.push(await stage.drawUntil(what, done));
 
   await writeDesktopFile(page, "capabilities/catalog-2.md", capabilityNote("catalog 2", "catalog", "Another sentence nobody draws."));
-  await nudge(1);
+  await carry(24, 8, TRACKPAD_120);
   await writeDesktopFile(page, `${HELD}.md`, capabilityNote("Refund an order", "orders"));
-  await expect.poll(() => labelOf(page, HELD_ID), "the held node takes its new name").toBe("Refund an order");
+  await carry(-30, 12, MOUSE_60);
+  await drawUntil("the held node takes its new name", async () => (await labelOf(page, HELD_ID)) === "Refund an order");
   expect(await worlds(page), "a body edit and a new name build no map").toEqual(before);
-  await nudge(2);
 
   // A title block is part of the layout, and so is a new concept: each asks for a new map, which waits.
   await writeDesktopFile(page, "domains/payments.md", note("kind: domain", "Money"));
-  await expect.poll(() => drawnTexts(page), "the title block takes its new name").toContain("Money");
-  await nudge(3);
+  await carry(18, -24, FLICK);
+  await drawUntil("the title block takes its new name", async () => (await drawnTexts(page)).includes("Money"));
   await writeDesktopFile(page, "capabilities/first-draft.md", capabilityNote("First draft", "catalog"));
-  await expect.poll(async () => (await worlds(page)).asked).toBe(before.asked + 2);
-  await nudge(4);
+  await carry(26, 10, TRACKPAD_120);
+  await drawUntil("the new concept asks for a map", async () => (await worlds(page)).asked >= before.asked + 2);
   await writeDesktopFile(page, "capabilities/later-draft.md", capabilityNote("Later draft", "catalog"));
-  await expect.poll(async () => (await worlds(page)).asked).toBe(before.asked + 3);
-  await nudge(5);
-  expect((await worlds(page)).drawn, "no map is swapped in while the node is held").toBe(before.drawn);
+  await carry(12, 14, MOUSE_60);
+  await drawUntil("the later concept asks for a map", async () => (await worlds(page)).asked >= before.asked + 3);
+  await carry(-14, -6, TRACKPAD_120);
+  expect(await worlds(page), "three maps are asked for and none is swapped in while the node is held").toEqual({ asked: before.asked + 3, drawn: before.drawn });
+  expect(conceptDragProblems(joinRecordings(holding), HELD_ID)).toEqual([]);
 
-  const held = await page.evaluate(() => {
-    const w = window as unknown as SaveWindow;
-    const frames = w.__held!;
-    w.__held = null;
-    return frames;
-  });
-  expect(held.length).toBeGreaterThan(20);
-  expect([...new Set(held.map((frame) => `${frame.kind} ${frame.nodeId}`))], "the node never leaves the hand").toEqual([`node ${HELD_ID}`]);
-  expect(new Set(held.map((frame) => frame.camera)).size, "the camera rests").toBe(1);
-  expect(new Set(held.map((frame) => frame.known)).size, "no new concept is drawn").toBe(1);
-  expect(Math.max(...held.map((frame) => frame.away)), "the node stays under the pointer").toBeLessThan(POINTER_SLACK_PX);
-
-  await page.mouse.up();
-  await expect.poll(async () => (await worlds(page)).drawn).toBe(before.drawn + 1);
+  await stage.play(letGoTrace(hand));
+  await stage.drawUntil("the newest map lands", async () => (await worlds(page)).drawn > before.drawn);
+  await page.clock.resume();
   await waitForMapStill(page);
   const labels = await page.evaluate(() => window.__atlasMap!.nodes().map((n) => n.label));
   expect(labels).toEqual(expect.arrayContaining(["Refund an order", "Money", "First draft", "Later draft"]));
   expect((await worlds(page)).drawn, "only the newest map landed").toBe(before.drawn + 1);
+});
+
+test("a name saved in the middle of any drag leaves the node in the hand", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openFolder(page);
+  const stage = await takeMapStage(page, readAtlasMapPose);
+  let saves = 0;
+  await checkRandomPaths({
+    name: "Flat node drag with a save",
+    seed: 20261218,
+    reachPx: 160,
+    runs: RANDOM_DRAGS,
+    problemsOf: async (offsets) => {
+      await restConcepts(stage);
+      const name = `Refund ${(saves += 1)}`;
+      const whole = dragTrace(await pressPointOf(page), offsets, TRACKPAD_120, 8);
+      const half = Math.ceil(whole.length / 2);
+      const restFrom = whole[half]!.atMs;
+      const first = await stage.play(whole.slice(0, half));
+      await writeDesktopFile(page, `${HELD}.md`, capabilityNote(name, "orders"));
+      const second = await stage.play(whole.slice(half).map((event) => ({ ...event, atMs: event.atMs - restFrom })));
+      await stage.drawUntil(`the name ${name}`, async () => (await labelOf(page, HELD_ID)) === name);
+      return conceptDragProblems(joinRecordings([first, second]), HELD_ID);
+    },
+  });
 });
 
 test("a save that changes nothing drawn, and a new capability name, move nothing and build no map", async ({ page }) => {
