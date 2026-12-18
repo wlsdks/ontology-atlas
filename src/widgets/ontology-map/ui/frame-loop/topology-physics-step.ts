@@ -138,6 +138,8 @@ export interface PhysicsStepResult {
    * still show only the project/domain/hub spine.
    */
   zoomRatio: number;
+  /** The box this frame held the camera's centre in, world units; a drag may leave it and springs back. */
+  panBounds: PanBounds;
 }
 
 function clampTargetToPanBounds(target: CameraTarget, panBounds: PanBounds): { tx: number; ty: number } {
@@ -321,7 +323,7 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
 
   advanceTopologyComets(world, world.edges, dt, reducedMotion, focusedNodeId, tokens, ambientFactor);
 
-  return { camera: nextCamera, farT, zoomRatio };
+  return { camera: nextCamera, farT, zoomRatio, panBounds };
 }
 
 export function advanceTopologyComets(
