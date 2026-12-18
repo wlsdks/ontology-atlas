@@ -543,6 +543,21 @@ describe("useTopologyWorldLifecycle when the open folder is saved", () => {
     hook.unmount();
   });
 
+  it("builds the newest marks when the world it went on with cannot take them", () => {
+    const first = graphOf([concept("a")]);
+    const grown = graphOf([concept("a"), concept("b")]);
+    (grown.world.nodes as unknown[]).pop();
+    const dated = graphOf([concept("a", "a", { recentlyUpdated: true }), concept("b")]);
+    const { hook, worldRef, ...map } = openFolder(first.nodes);
+    hook.rerender({ nodes: grown.nodes });
+    hook.rerender({ nodes: dated.nodes });
+    turn();
+    turn();
+    expect(worldRef.current).toBe(dated.world);
+    expect(map.builds()).toBe(3);
+    hook.unmount();
+  });
+
   it("starts the build again when the folder moved past the lists it went on from", async () => {
     const first = graphOf([concept("a")]);
     const grown = graphOf([concept("a"), concept("b")]);

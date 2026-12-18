@@ -531,9 +531,11 @@ export function useTopologyWorldLifecycle({
     const swapIn = (world: TopologyWorld, fromHand: boolean) => {
       markWorldBuilding(worldRef, false);
       build.running = false;
-      const drawnLists = build.newest;
-      const marks = drawnLists === build.built ? null : planWorldPatch(world, build.built, drawnLists);
-      if (marks) applyWorldPatch(world, drawnLists, marks);
+      const marks = build.newest === build.built ? null : planWorldPatch(world, build.built, build.newest);
+      if (marks) applyWorldPatch(world, build.newest, marks);
+      // A world that cannot take the newest marks is drawn as what it was built from, and built again.
+      const drawnLists = marks ? build.newest : build.built;
+      if (drawnLists !== build.newest) setMovedPast((count) => count + 1);
       const glidingFromArrival = arrivalGlideRef.current && homingActiveRef.current;
       const leftByHand = fromHand || homingActiveRef.current;
       const firstPlacement = world.dial != null && placementStateRef.current === "reading" && placed.state !== "reading";
