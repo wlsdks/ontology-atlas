@@ -75,6 +75,17 @@ export function planWorldPatch(world: TopologyWorld, drawn: MapGraph, next: MapG
   return { nodes, edges, renamed };
 }
 
+/**
+ * Whether `next` differs from `built` in flags and counts alone, so the world being built from
+ * `built` is the world of `next` once it is patched. A new name is left to `planWorldPatch`, which
+ * needs the world to judge it. O(items) pointer reads.
+ */
+export function differsInMarksOnly(built: MapGraph, next: MapGraph): boolean {
+  const nodes = changedPlaces(built.nodes, next.nodes, NODE_FIELDS_PATCHED);
+  return nodes !== null && nodes.every((at) => built.nodes[at]!.label === next.nodes[at]!.label)
+    && changedPlaces(built.edges, next.edges, EDGE_FIELDS_PATCHED) !== null;
+}
+
 /** Drops what the Flat frame remembers by name: which names it admitted on which side, and their widths. */
 export function forgetDrawnNames(world: TopologyWorld): void {
   for (const model of keptBranchModels(world)) forgetMeasuredNames(model);

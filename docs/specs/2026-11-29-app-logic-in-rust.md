@@ -873,4 +873,7 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   (`flat-graph/running-layout.ts`). A resize, a view change or Arrange again still outdates it. A
   request whose revision the folder has passed is refused as `stale-revision` and asked again once
   the page draws the same concepts at the newer one. A layout is kept by what its model says, not
-  by its revision, so a save that changes no relation and no title block asks for no layout.
+  by its revision, so a save that changes no relation and no title block asks for no layout. One
+  save reaches the map as several lists (the concept, then the changed marks and the counts Rust
+  answers); the build the first one started goes on and its world takes the newest marks as it
+  lands, so one revision costs one build.
