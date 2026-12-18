@@ -3,13 +3,12 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
-import { judgeEvidence, movedEvidencePairs, unchangedEvidencePairs } from '../../../src/shared/lib/git/evidence-verdict.mjs';
 import { FAKE_ORGANIZATION_ROOT, FAKE_SOURCE_ROOT, FAKE_STORE_ROOT, FAKE_VAULT_ROOT, REPO, VAULT_DIR, sha256, shownRepository } from './capture-context.mjs';
 import { listDirectory, readText, realPath } from './fake-filesystem.mjs';
 import { organizationAnswers, organizationFolder } from './organization-folder.mjs';
 import { makeBridge } from './native-bridge.mjs';
 import wireCases from '../../../tests/fixtures/map-wire-cases.json' with { type: 'json' };
-import { changeEntry, evidenceTextPairs, gitHistory, lastChange, relativeTime } from './repo-history.mjs';
+import { changeEntry, gitHistory, relativeTime } from './repo-history.mjs';
 import { PAGES, wikiPage } from './sample-library.mjs';
 import { STORE_CODE_FIRST } from './store-code.mjs';
 import { STORE_COMMIT_FILES, STORE_CONCEPTS, STORE_FIRST_COMMIT_AT, STORE_MARKED, STORE_SECOND_COMMIT_AT, commitLines, makeStoreRepository } from './store-repository.mjs';
@@ -90,6 +89,19 @@ describe('the map model and layouts', () => {
   });
 });
 
+describe('a question about the folder held', () => {
+  it('is answered by the app\'s Rust code from the folder the bridge opened, and refused by its code', async () => {
+    const unstubbed = new Set();
+    const bridge = makeBridge(new Map(), unstubbed);
+    const { openId, messages } = await bridge('open_vault_start', { rootPath: FAKE_VAULT_ROOT });
+    const { revision } = messages.at(-1);
+    const { status, checks } = await bridge('open_vault_health', { at: { openId, revision } });
+    assert.ok(['healthy', 'needs_attention'].includes(status) && checks.length > 0);
+    await assert.rejects(bridge('open_vault_health', { at: { openId, revision: revision + 1 } }), (code) => code === 'stale-revision');
+    assert.deepEqual([...unstubbed], []);
+  });
+});
+
 describe('compiled sample pages', () => {
   it('records each cited source hash, and zeros for the page the shelf shows as drifted', () => {
     const fresh = wikiPage(PAGES.find((page) => !page.stale), 'en');
@@ -136,21 +148,12 @@ for (const locale of ['en', 'ko']) {
     let store;
     let shown;
 
-    /** The slugs the app would mark: its own rule over the answers the bridge gives it. */
-    const marked = () => {
-      const concepts = CODED.map(([slug, code]) => ({ slug, docPath: `docs/ontology/${slug}.md`, evidencePaths: [code] }));
-      const rows = lastChange([...concepts.map(({ docPath }) => docPath), ...CODED.map(([, code]) => code)], [], { repository: shown });
-      const changes = new Map(rows.map((row) => [row.path, row]));
-      const unchangedPairs = unchangedEvidencePairs(evidenceTextPairs(movedEvidencePairs(concepts, changes), shown));
-      return concepts
-        .filter(({ docPath, evidencePaths }) => {
-          const document = changes.get(docPath);
-          const entries = evidencePaths.map((file) => ({ path: file, change: changes.get(file) }));
-          const { verdict } = judgeEvidence({ docChangedAt: document.lastChangedAt, docCommit: document.lastCommit, unchangedPairs, entries });
-          assert.ok(verdict === 'current' || verdict === 'stale', `${docPath} is ${verdict}`);
-          return verdict === 'stale';
-        })
-        .map(({ slug }) => slug);
+    /** The slugs the app marks: its own Rust code over the history the bridge reads. */
+    const marked = async () => {
+      const bridge = makeBridge(new Map(), new Set(), { repository: shown });
+      const { openId } = await bridge('open_vault_start', { rootPath: shown.vaultRoot });
+      const reply = await bridge('open_vault_evidence_states', { at: { openId, revision: 1 }, look: 0, question: { ask: 'stale-notes' } });
+      return reply.notes.map(({ slug }) => slug);
     };
 
     before(() => {
@@ -166,10 +169,10 @@ for (const locale of ['en', 'ko']) {
       assert.match(out, /12 files/);
     });
 
-    it('marks nothing at the first commit and exactly the three concepts after the second', () => {
-      assert.deepEqual(marked(), []);
+    it('marks nothing at the first commit and exactly the three concepts after the second', async () => {
+      assert.deepEqual(await marked(), []);
       store.commitPartialRefund();
-      assert.deepEqual(marked().sort(), [...STORE_MARKED].sort());
+      assert.deepEqual((await marked()).sort(), [...STORE_MARKED].sort());
     });
 
     it('changes the listed 14 files in the second commit, no document among them', () => {

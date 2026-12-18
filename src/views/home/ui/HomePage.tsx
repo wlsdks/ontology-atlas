@@ -225,7 +225,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     selectedSlug, projectsQuery, toast, topologyRouteControls, topologyPreferences
   });
   const {
-    vault, selectedOntologyNode, ontologyInsight, heldGraph, recentChanges, docFreshnessIndex, docFileDateIndex, docDatesReading,
+    vault, selectedOntologyNode, ontologyInsight, heldGraph, recentChanges, recentNotes, docFreshnessIndex, docFileDateIndex, docDatesReading,
     updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity
   } = topologyVaultReadModel;
   const vaultStatus = vault.status;
@@ -347,6 +347,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     handoffSource,
     authoredSignificance,
     docFreshnessIndex,
+    recentNotes,
     docFileDateIndex,
     docDatesReading,
     editBaselineScopeKey: deeplinkSourceReady ? vaultIdentity : null,

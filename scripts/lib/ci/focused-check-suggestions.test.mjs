@@ -38,6 +38,7 @@ const isScriptLint = (command) => command.startsWith('pnpm exec eslint --max-war
 const SECURITY_COMMAND = SECURITY_RULES[0].command;
 const TEST_HYGIENE_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/test-title-language.contract.test.ts';
 const LOAD_SAFETY_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts';
+const SHARED_CONTEXT_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/vitest-shared-context.contract.test.ts';
 const IME_ENTER_GUARD_COMMAND = 'pnpm exec vitest run tests/contract/controls/ime-enter-guard.contract.test.ts';
 const TOKEN_GATES_COMMAND =
   'pnpm exec vitest run tests/contract/design-tokens/undeclared-token-ref.contract.test.ts tests/contract/design-tokens/design-doc-token-integrity.contract.test.ts tests/contract/design-tokens/quaternary-ink-surface.contract.test.ts';
@@ -56,6 +57,7 @@ function domainCommands(result) {
       command !== SECURITY_COMMAND &&
       command !== TEST_HYGIENE_COMMAND &&
       command !== LOAD_SAFETY_COMMAND &&
+      command !== SHARED_CONTEXT_COMMAND &&
       command !== IME_ENTER_GUARD_COMMAND &&
       !isScriptLint(command),
   );
@@ -239,6 +241,7 @@ describe('focused check suggestions', () => {
     const vitestSources = tests.slice(0, 2).concat('tests/contract/ci-gates/test-title-language.contract.test.ts');
     assert.equal(commandNames(suggestFocusedChecks(vitestSources)).filter((command) => command === LOAD_SAFETY_COMMAND).length, 1);
     for (const path of vitestSources) assert.ok(commandNames(suggestFocusedChecks([path])).includes(LOAD_SAFETY_COMMAND), path);
+    for (const path of [...vitestSources, 'vitest.config.ts']) assert.ok(commandNames(suggestFocusedChecks([path])).includes(SHARED_CONTEXT_COMMAND), path);
     for (const path of ['tests/e2e/app-shell/rail-destinations.spec.ts', 'scripts/desktop/desktop-smoke.test.mjs', 'src/shared/lib/cn.ts']) {
       assert.ok(!commandNames(suggestFocusedChecks([path])).includes(LOAD_SAFETY_COMMAND), path);
     }

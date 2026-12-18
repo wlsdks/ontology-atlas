@@ -7,7 +7,6 @@ import {
   resolveNodeAgentTarget,
   type KnowledgeGraphEdge,
   type KnowledgeGraphNode,
-  isWithinRecentWindow,
 } from "@/entities/knowledge-graph";
 import { docsVaultAddress } from "@/entities/docs-vault";
 import type { AgentActivityStatus } from "@/entities/vault-session";
@@ -47,6 +46,8 @@ export interface UseNodeDatasheetModelArgs {
   handoffSource: "loaded-vault" | "read-only-sample";
   authoredSignificance: string | null;
   docFreshnessIndex: ReadonlyMap<string, string>;
+  /** The slugs of the notes changed within the last week, which Rust answers. */
+  recentNotes: readonly string[];
   /**
    * File dates for the conflict badge alone: a commit moves `docFreshnessIndex` without writing the
    * file. Defaults to `docFreshnessIndex`.
@@ -128,6 +129,7 @@ export function useNodeDatasheetModel({
   handoffSource,
   authoredSignificance,
   docFreshnessIndex,
+  recentNotes,
   docFileDateIndex = docFreshnessIndex,
   docDatesReading = false,
   editBaselineScopeKey,
@@ -277,7 +279,7 @@ export function useNodeDatasheetModel({
       owner: readOwner(nodeFocus.kind, nodeFocusData?.significance ?? null, groups),
       definition: selectedOntologyNode.summary?.trim() || null,
       definitionUnread: selectedOntologyNode.summaryUnread === true,
-      powered: freshnessIso ? isWithinRecentWindow(freshnessIso, updatedAgoNowMs) : false,
+      powered: nodeFocus.sourceSlug ? recentNotes.includes(nodeFocus.sourceSlug) : false,
       updatedAtLabel: ago ? formatUpdatedLabel(ago.key, ago.count) : docDatesReading ? "" : null,
       metric,
       groups,
@@ -314,6 +316,7 @@ export function useNodeDatasheetModel({
     handoffSource,
     nodeFocusData,
     docFreshnessIndex,
+    recentNotes,
     currentFreshnessIso,
     docDatesReading,
     updatedAgoNowMs,

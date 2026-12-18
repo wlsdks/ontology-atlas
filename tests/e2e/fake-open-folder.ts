@@ -1,8 +1,7 @@
 import type { Page } from "@playwright/test";
 
-import { serveOpenFolder, type FolderAnswer } from "../../scripts/design/look/open-folder-program.mjs";
+import { HELD_FOLDER_QUESTIONS, serveOpenFolder, type FolderAnswer } from "../../scripts/design/look/open-folder-program.mjs";
 import { TEXT_COMMANDS } from "../../scripts/design/look/source-text-program.mjs";
-import { HELD_FOLDER_QUESTIONS } from "../helpers/held-folder-questions";
 import type { FolderMessage } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
 /**

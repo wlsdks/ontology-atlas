@@ -21,12 +21,8 @@ interface MovedModule {
   reason?: string;
 }
 
-/** The modules whose slice has not landed: slice 6's layouts, and slice 4's reading of Git evidence. */
+/** The modules whose slice has not landed: slice 6's layouts. */
 const OPEN = [
-  'src/entities/knowledge-graph/lib/ontology-tree/changes/recent-changes.ts',
-  'src/features/vault-ontology/model/use-map-evidence-states.ts',
-  'src/features/vault-ontology/model/use-vault-doc-freshness.ts',
-  'src/shared/lib/git/evidence-states.ts',
   'src/widgets/ontology-map/dial/branches/layout.ts',
   'src/widgets/ontology-map/dial/layout.ts',
   'src/widgets/ontology-map/model/dome-view/coupling/cloud-spatial-index.ts',

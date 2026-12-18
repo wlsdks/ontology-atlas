@@ -24,12 +24,3 @@ export {
   useChangeBaseline,
   shouldAutoMarkBaseline,
 } from "./changes/change-baseline-store";
-export type { AdaptiveRecentChangesResult } from "./changes/recent-changes";
-export {
-  RECENT_CHANGES_DEFAULT_WINDOW_DAYS,
-  computeAdaptiveRecentChanges,
-  computeRecentChanges,
-  isGraphDrawnKind,
-  isWithinRecentWindow,
-  selectRecentVaultDocs,
-} from "./changes/recent-changes";

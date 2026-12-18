@@ -10,3 +10,8 @@ export function isCanonicalConcept(node: Pick<KnowledgeGraphNode, 'kind'>): bool
 export function isMapConcept(node: Pick<KnowledgeGraphNode, 'kind'>): boolean {
   return (MAP_CONCEPT_KINDS as readonly string[]).includes(node.kind);
 }
+
+/** What a list of concepts has a row for; a narrative note and the folder's readme are about concepts. */
+export function isGraphDrawnKind(kind: string): boolean {
+  return kind !== 'document' && kind !== 'vault-readme';
+}

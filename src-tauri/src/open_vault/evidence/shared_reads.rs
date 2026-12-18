@@ -1,0 +1,165 @@
+//! One read for every screen of a window that asks at once, or again before anything could have
+//! changed.
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use tokio::sync::OnceCell;
+
+/// Windows whose read is held, the last few asked.
+const MAX_WINDOWS: usize = 4;
+
+/// What a read was made of: the folder's open and revision, and the page's count of its looks at
+/// Git.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Look {
+    pub(super) open_id: u32,
+    pub(super) revision: u32,
+    pub(super) look: u32,
+}
+
+type Shared<T> = Arc<OnceCell<Arc<T>>>;
+
+/// The newest read of each window, waited for by everyone who asks while it runs.
+pub(super) struct SharedReads<T> {
+    windows: Mutex<VecDeque<(String, Look, Shared<T>)>>,
+}
+
+impl<T> Default for SharedReads<T> {
+    fn default() -> Self {
+        Self {
+            windows: Mutex::default(),
+        }
+    }
+}
+
+/// Why a read left nothing to share.
+enum NotRead {
+    Failed(String),
+    Moving,
+}
+
+impl<T> SharedReads<T> {
+    /// What `reading` gives, run once for `look`. `None` from it, and a failure, are not kept: the
+    /// next to ask reads.
+    pub(super) async fn read(
+        &self,
+        window: &str,
+        look: Look,
+        reading: impl Future<Output = Result<Option<T>, String>>,
+    ) -> Result<Option<Arc<T>>, String> {
+        let shared = self.shared(window, look);
+        let read = shared.get_or_try_init(|| async {
+            match reading.await {
+                Ok(Some(read)) => Ok(Arc::new(read)),
+                Ok(None) => Err(NotRead::Moving),
+                Err(cause) => Err(NotRead::Failed(cause)),
+            }
+        });
+        match read.await {
+            Ok(read) => Ok(Some(Arc::clone(read))),
+            Err(NotRead::Moving) => Ok(None),
+            Err(NotRead::Failed(cause)) => Err(cause),
+        }
+    }
+
+    /// The window's read for `look`, in place of the one it had for another.
+    fn shared(&self, window: &str, look: Look) -> Shared<T> {
+        let mut windows = self.windows.lock().unwrap_or_else(PoisonError::into_inner);
+        let held = windows
+            .iter()
+            .position(|(held, ..)| held == window)
+            .and_then(|at| windows.remove(at))
+            .filter(|(_, held, _)| *held == look);
+        let (_, _, shared) = held.unwrap_or_else(|| (window.to_string(), look, Shared::default()));
+        windows.push_back((window.to_string(), look, Arc::clone(&shared)));
+        if windows.len() > MAX_WINDOWS {
+            windows.pop_front();
+        }
+        shared
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    const FIRST: Look = Look {
+        open_id: 1,
+        revision: 1,
+        look: 0,
+    };
+
+    fn ask(reads: &SharedReads<u32>, window: &str, look: Look, ran: &Cell<u32>) -> Option<u32> {
+        let reading = async {
+            ran.set(ran.get() + 1);
+            Ok(Some(ran.get()))
+        };
+        let read = tauri::async_runtime::block_on(reads.read(window, look, reading));
+        read.unwrap().map(|read| *read)
+    }
+
+    #[test]
+    fn a_window_reads_once_for_each_revision_and_look() {
+        let (reads, ran) = (SharedReads::default(), Cell::new(0));
+        assert_eq!(ask(&reads, "main", FIRST, &ran), Some(1));
+        assert_eq!(ask(&reads, "main", FIRST, &ran), Some(1));
+        assert_eq!(ask(&reads, "other", FIRST, &ran), Some(2));
+        let looked_again = Look { look: 1, ..FIRST };
+        assert_eq!(ask(&reads, "main", looked_again, &ran), Some(3));
+        let saved = Look {
+            revision: 2,
+            ..looked_again
+        };
+        assert_eq!(ask(&reads, "main", saved, &ran), Some(4));
+        assert_eq!(ask(&reads, "main", saved, &ran), Some(4));
+    }
+
+    #[test]
+    fn asks_that_meet_wait_for_one_read() {
+        let reads = SharedReads::default();
+        let (started, has_started) = std::sync::mpsc::channel();
+        let (release, held) = tokio::sync::oneshot::channel::<()>();
+        std::thread::scope(|threads| {
+            let first = threads.spawn(|| {
+                tauri::async_runtime::block_on(reads.read("main", FIRST, async {
+                    started.send(()).unwrap();
+                    let _ = held.await;
+                    Ok(Some(7))
+                }))
+            });
+            has_started.recv().unwrap();
+            let second = threads.spawn(|| {
+                tauri::async_runtime::block_on(reads.read("main", FIRST, async { Ok(Some(8)) }))
+            });
+            release.send(()).unwrap();
+            for asked in [first, second] {
+                assert_eq!(*asked.join().unwrap().unwrap().unwrap(), 7);
+            }
+        });
+    }
+
+    #[test]
+    fn a_failure_and_a_history_that_moves_are_read_again() {
+        let (reads, ran) = (SharedReads::default(), Cell::new(0));
+        let failed = tauri::async_runtime::block_on(
+            reads.read("main", FIRST, async { Err("stale-revision".to_string()) }),
+        );
+        assert_eq!(failed, Err("stale-revision".to_string()));
+        let moving = tauri::async_runtime::block_on(reads.read("main", FIRST, async { Ok(None) }));
+        assert_eq!(moving, Ok(None));
+        assert_eq!(ask(&reads, "main", FIRST, &ran), Some(1));
+    }
+
+    #[test]
+    fn the_windows_held_are_the_last_few_asked() {
+        let (reads, ran) = (SharedReads::default(), Cell::new(0));
+        for window in ["a", "b", "c", "d", "a", "e"] {
+            ask(&reads, window, FIRST, &ran);
+        }
+        assert_eq!(ran.get(), 5);
+        assert_eq!(ask(&reads, "a", FIRST, &ran), Some(1));
+        assert_eq!(ask(&reads, "b", FIRST, &ran), Some(6));
+    }
+}

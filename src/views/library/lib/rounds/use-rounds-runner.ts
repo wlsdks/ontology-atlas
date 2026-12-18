@@ -27,7 +27,7 @@ import {
   servicePlaces,
   vaultPlace,
 } from "@/entities/library-round";
-import { useAgentServer, useLocalVault } from "@/entities/vault-session";
+import { heldFolderOf, useAgentServer, useLocalVault } from "@/entities/vault-session";
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import {
   type AcpTurnCompletion,
@@ -701,7 +701,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         recheck = await runRecheckPass({
           ports: {
             gitState: () => gitRecheckState(rootPath),
-            staleCandidates: () => readStaleCandidates(rootPath, docs),
+            staleCandidates: () => readStaleCandidates(() => heldFolderOf(manifestRef.current)?.identity ?? null),
             uncommitted: async (vaultPaths, repoPaths) => {
               const answer = await gitUncommittedPaths(rootPath, vaultPaths, repoPaths);
               // A path Git was not asked about counts as changed, so its concept is skipped.

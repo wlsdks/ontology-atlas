@@ -334,6 +334,25 @@ The layout comes first because it is the longest wait and its proof (goldens) is
 20. **`?synth=N` is the tests' alone.** The address no longer draws a made-up map in the app: the
     faked runtime of the browser specs opens a made folder of that size, so the specs drive the
     same path a real folder takes. The "Performance test" line and its sentence are gone.
+21. **The agents' check tells a comment from code as the map did.** `validate_vault` had lost part
+    of the written rule (`2026-11-27-evidence-ignores-comment-edits.md`). Removing
+    `// @ts-nocheck`, or pointing a Go, Python or Java import at another module, now makes a concept
+    stale; an edit to a comment in YAML, CSS, shell or C no longer does.
+22. **A Rust file that was only wrapped again is unchanged on the map.** When rustfmt splits one
+    call over three lines, the concept that cites the file stays current, where the script's
+    line comparison called it stale.
+23. **More of what a note cites is found.** A code path written in `elements:`
+    (`elements: [src/pay/card.ts]`) counts as cited code, spaces around a `path:` are ignored, and
+    an element named by the `slug:` in its note is found.
+24. **Git's answers stay until the next one.** After a save the map keeps its stale marks, where
+    it went back to reading when the concepts changed. "Days ago", the recent lens, the Library's
+    recently changed strip and an open concept's change label count from each answer, where
+    TypeScript counted from when the screen opened; the strip appears a few milliseconds after the
+    list.
+25. **An uncommitted note is known by its whole path.** A change to `other/docs/a.md` no longer
+    marks the folder's own `a.md`, which TypeScript matched by the end of the name.
+26. **The Changes page shows its groups and summary once Rust has placed the files.** TypeScript
+    worked the concepts out in the same frame as the commits.
 30. **The Library's rows arrive when the first read ends.** While a folder is read for the first
     time, the wiki column's rows and the Sources table's folders come once, where they filled in
     file by file; the line that counts the pages still moves, and an original not measured yet
@@ -900,6 +919,10 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   request whose revision the folder has passed is refused as `stale-revision` and asked again once
   the page draws the same concepts at the newer one. A layout is kept by what its model says, not
   by its revision, so a save that changes no relation and no title block asks for no layout.
+- 2026-12-18: evidence states, note dates, the recent lens and the capabilities a changed file
+  belongs to come from `open_vault_evidence_states` and `open_vault_doc_dates` (declared changes 21
+  to 26). Screens and windows share one read of Git per revision, made after the folder is let go,
+  so a save never waits for it. The three commands that dated paths for the page are gone.
 - 2026-12-18: the Library's sources, pages, progress, wiki column, Sources table and round check
   come from `open_vault_library` (declared changes 30 to 35), as the rows that changed since the
   answer the page holds. Four modules the ledger listed as moving stay, holding words and drawing
@@ -916,5 +939,4 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   generated folder of 3,000 notes, and on 1,705 altered copies of their notes.
   `frontmatter-codec.mjs` is in `scripts/lib/`: the site generator runs on install, before any Rust
   is built, so it keeps that reader instead of asking `site-data` (N5 is closed this way). Slice
-  6's eleven modules and slice E's four are the only open rows, and the ledger's contract names
-  them.
+  6's eleven modules are the only open rows, and the ledger's contract names them.

@@ -33,7 +33,7 @@ impl ConceptKind {
     }
 
     /// Whether the index lists it: notes about concepts are not rows of their own.
-    pub(crate) fn is_in_index(self) -> bool {
+    pub fn is_in_index(self) -> bool {
         !matches!(self, Self::Document | Self::VaultReadme)
     }
 }

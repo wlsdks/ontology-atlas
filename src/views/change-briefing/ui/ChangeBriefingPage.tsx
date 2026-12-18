@@ -534,7 +534,7 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
       {!byRelease && !digestStatus && digest && range && <ChangeDigest digest={digest} range={range} unit={timelineUnit(period, range)} selection={digestSelection} onSelection={setDigestSelection} partialCount={digestPartialCount(data)}
         conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} mapless={Boolean(sourceChoice) || docs.length === 0} formatTime={formatTime}
         pullUrl={number => githubRepository ? `https://github.com/${githubRepository}/pull/${number}` : null} onOpen={openChange} />}
-      {view === 'digest' && !byRelease && !digestStatus && !digest && data?.status === 'partial' && <p role="status" className="text-body text-[color:var(--color-status-warning)]">{t('partial')}</p>}
+      {view === 'digest' && !byRelease && !digestStatus && data?.status === 'partial' && data.commits.length === 0 && <p role="status" className="text-body text-[color:var(--color-status-warning)]">{t('partial')}</p>}
     </div>
     {originalsStarted && <div hidden={view !== 'originals'} className="mx-auto w-full max-w-screen-xl space-y-4 pt-5 px-8">
       <header className="space-y-4 border-b border-[color:var(--color-border-soft)] pb-5">

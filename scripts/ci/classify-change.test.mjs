@@ -112,6 +112,7 @@ test('app tests run affected Vitest and the test-source ratchets without waking 
   assert.deepEqual(plan.lanes.unit.contractFiles, [...new Set([
     'tests/contract/ci-gates/test-title-language.contract.test.ts',
     'tests/contract/ci-gates/unit-test-load-safety.contract.test.ts',
+    'tests/contract/ci-gates/vitest-shared-context.contract.test.ts',
     ...coreContractFiles(),
     ...ratchetContractFiles(),
   ])].sort());
@@ -804,7 +805,7 @@ test('exhaustive architecture coverage is owned once across the three lanes', ()
 test('the perf lane starts only for code a measurement could import, and on every full plan', () => {
   const mode = (options) => buildImpactPlan(options).lanes.perf.mode;
   assert.equal(mode({ files: ['src/shared/lib/open-vault/validation-protocol.ts'] }), 'affected');
-  assert.equal(mode({ files: ['src/shared/lib/git/comparable-code.perf.test.ts'] }), 'affected');
+  assert.equal(mode({ files: ['src/widgets/ontology-map/model/dome-view/dome-view.perf.test.ts'] }), 'affected');
   // The import graph decides, wherever the imported code lives.
   assert.equal(mode({ files: ['tests/helpers/work-clock.ts'] }), 'affected');
   // No measurement imports the MCP launcher: the server answers over stdio, and a contract starts it.

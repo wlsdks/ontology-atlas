@@ -7,8 +7,7 @@
  */
 import { SEARCH_LIMIT_MAX, type FolderMessage } from '@/shared/lib/open-vault/open-vault-protocol';
 
-import { askMapLayout, changeOpenFolder, resyncOpenFolder, startOpenFolder } from '../../scripts/design/look/open-folder-program.mjs';
-import { HELD_FOLDER_QUESTIONS } from './held-folder-questions';
+import { askHeldFolder, changeOpenFolder, HELD_FOLDER_QUESTIONS, resyncOpenFolder, startOpenFolder } from '../../scripts/design/look/open-folder-program.mjs';
 import { answerNameSearch } from '../../scripts/design/look/search-program.mjs';
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
 
@@ -126,10 +125,8 @@ export function createOpenVaultBridge(folderFiles: () => Iterable<[string, Carri
   /** A question about the folder held, asked in turn behind every change told before it. */
   const askHeld = (command: string, args: unknown) =>
     inTurn(async () => {
-      if (command === 'open_vault_layout') return (await askMapLayout(args as Uint8Array)).buffer;
-      const answered = await askServeProgram({ ...(args as object), command });
-      if ('error' in answered) throw answered.error;
-      return answered.ok;
+      const answer = await askHeldFolder(command, args as Uint8Array | Record<string, unknown>);
+      return answer instanceof Uint8Array ? answer.buffer : answer;
     });
 
   const search = async (command: string, args: unknown) => {

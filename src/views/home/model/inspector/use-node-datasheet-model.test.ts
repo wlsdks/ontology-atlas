@@ -53,6 +53,7 @@ function renderModel(
   selected: KnowledgeGraphNode,
   nodes: KnowledgeGraphNode[],
   edges: KnowledgeGraphEdge[] = [],
+  recentNotes: readonly string[] = [],
 ) {
   return renderHook(() =>
     useNodeDatasheetModel({
@@ -62,6 +63,7 @@ function renderModel(
       handoffSource: "read-only-sample",
       authoredSignificance: null,
       docFreshnessIndex: new Map(),
+      recentNotes,
       editBaselineScopeKey: "sample:test",
       updatedAgoNowMs: Date.parse("2026-07-26T00:00:00.000Z"),
       formatUpdatedLabel: (key) => key,
@@ -72,6 +74,15 @@ function renderModel(
     }),
   ).result.current;
 }
+
+describe("useNodeDatasheetModel recent change", () => {
+  it("says a concept changed lately only when Rust names its own note", () => {
+    const selected = node("capability:pay", ["capabilities/pay"]);
+    const powered = (recentNotes: string[]) => renderModel(selected, [selected], [], recentNotes).datasheetModel?.powered;
+    expect(powered(["capabilities/ship", "capabilities/pay"])).toBe(true);
+    expect(powered(["capabilities/ship"])).toBe(false);
+  });
+});
 
 describe("useNodeDatasheetModel document link honesty", () => {
   it("a node with its own document links directly to its canonical Library document", () => {
@@ -161,6 +172,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         handoffSource: "read-only-sample",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
+        recentNotes: [],
         editBaselineScopeKey,
         updatedAgoNowMs: now,
         formatUpdatedLabel: (key) => key,
@@ -221,6 +233,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         handoffSource: "loaded-vault",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
+        recentNotes: [],
         editBaselineScopeKey: "local:storefront",
         updatedAgoNowMs: sessionStartedAt,
         formatUpdatedLabel: (key) => key,
@@ -258,6 +271,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         handoffSource: "loaded-vault",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
+        recentNotes: [],
         editBaselineScopeKey: "local:storefront",
         updatedAgoNowMs: Date.parse("2026-08-24T00:00:00.000Z"),
         formatUpdatedLabel: (key) => key,
@@ -298,6 +312,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         handoffSource: "loaded-vault",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
+        recentNotes: [],
         editBaselineScopeKey: "local:storefront",
         updatedAgoNowMs: Date.parse("2026-08-24T00:00:00.000Z"),
         formatUpdatedLabel: (key) => key,
@@ -350,6 +365,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         handoffSource,
         authoredSignificance: null,
         docFreshnessIndex: freshness,
+        recentNotes: [],
         editBaselineScopeKey,
         updatedAgoNowMs: now,
         formatUpdatedLabel: (key) => key,
@@ -416,6 +432,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         handoffSource: "loaded-vault",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
+        recentNotes: [],
         editBaselineScopeKey: "local:storefront",
         updatedAgoNowMs: Date.parse("2026-08-24T00:00:00.000Z"),
         formatUpdatedLabel: (key) => key,

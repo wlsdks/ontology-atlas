@@ -198,7 +198,7 @@ export const NAME_SEARCHES: readonly string[] = NAME_SEARCH_COMMANDS.map((comman
 /** The codes `open_vault_layout` refuses a request with (`OpenVaultError`). */
 export type LayoutRefusalCode = "cancelled" | "layout-malformed" | "layout-failed";
 
-/** When one path last changed, as the native `git_paths_last_change` walk answers it. */
+/** When one path last changed, as Git would say. */
 type ReadSourceText = (request: SourceTextRequest | { command: string; [field: string]: unknown }) => Promise<SourceTextAnswer>;
 
 export interface StubPathChange {
@@ -216,8 +216,9 @@ export interface DesktopRuntimeOptions {
   /** Serve only `extraFiles`, without the shared fixture vault underneath them. */
   replaceFixture?: boolean;
   /**
-   * Answers for `git_paths_last_change`, keyed by the path exactly as the app passes it. Without
-   * this the command stays unstubbed and rejects, as it always has.
+   * When each note (by its path under the folder) and each cited path last changed, as Git would say;
+   * a path left out was never committed and is not on the disk. Without this the folder is in no
+   * repository, and each note is dated by its file.
    */
   gitPathChanges?: Record<string, StubPathChange>;
   /** A longer history than the two default steps, for layouts that only break with a real list. */
@@ -692,6 +693,9 @@ export async function installDesktopRailRuntime(
         }
         return all;
       };
+      /** The status names a note from the repository's top; under the folder it is one of these. */
+      const uncommittedNotes = (): string[] =>
+        (status.changes as { path: string }[]).flatMap(({ path }) => path.split("/").map((_, at, parts) => parts.slice(at).join("/")));
       /** Rust's watcher hands a batch to the folder it holds before it tells the page. */
       const tellHeldFolder = async (folderRoot: string, changes: FolderChange[], rescan: boolean, own = false): Promise<void> => {
         const folder = servedAt(folderRoot);
@@ -942,7 +946,11 @@ export async function installDesktopRailRuntime(
           return Promise.reject(new Error("vault-root-not-granted"));
         }
         // A question about the folder held, answered by the app's own Rust code.
-        if (openFolder.answers(command) && !ArrayBuffer.isView(args) && "at" in args) return openFolder.invoke(command, args, () => Promise.resolve({})).then(slow);
+        if (openFolder.answers(command) && !ArrayBuffer.isView(args) && "at" in args) {
+          const changes = input.gitPathChanges;
+          const history = args.history ?? (changes && { documents: changes, cited: changes, uncommitted: uncommittedNotes() });
+          return openFolder.invoke(command, { ...args, history }, () => Promise.resolve({})).then(slow);
+        }
         if (openFolder.answersUnopened(command)) {
           return openFolder
             .invoke(command, args, async (rootPath) => {
@@ -996,13 +1004,6 @@ export async function installDesktopRailRuntime(
           // A browser has no Git to ask, as a folder outside a repository answers.
           case "summary_freshness":
             return slow({ checked: false, verdicts: [], unavailable: [] });
-          case "git_dates_since": return input.gitPathChanges ? slow({ history: "fixture", reset: false, rows: ([["vaultPaths", true], ["repoPaths", false]] as const).flatMap(([paths, document]) => ((args[paths] as string[]) ?? []).map((path) => ({ path, ...(input.gitPathChanges?.[path] ?? { exists: false, isDir: false, lastChangedAt: null }), document, stamp: document ? null : "fixture" }))) }) : null;
-          case "git_paths_last_change": {
-            if (!input.gitPathChanges) return null;
-            const changes = input.gitPathChanges;
-            const asked = [...((args.repoPaths as string[]) ?? []), ...((args.vaultPaths as string[]) ?? [])];
-            return slow(asked.map((path) => ({ path, ...(changes[path] ?? { exists: false, isDir: false, lastChangedAt: null }) })));
-          }
           case "pick_vault_directory": {
             // The last answer stays until a test sets another, so a second press opens the same folder.
             const picked = vaultPicks.length > 1 ? (vaultPicks.shift() as string | null) : (vaultPicks[0] ?? null);

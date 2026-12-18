@@ -14,7 +14,7 @@ import { chromium } from '@playwright/test';
 
 import { loadDesktopHarness, openFolderInApp, waitForAppScreen } from '../lib/desktop-app/open-folder-in-app.mjs';
 import { APP_FOLDER } from '../lib/web/built-folders.mjs';
-import { EDIT_KINDS, editOf, editTable, installEditProbe, parseEditArgs, summarizeSamples } from './lib/edit-walk.mjs';
+import { EDIT_KINDS, datedPathsOf, editOf, editTable, installEditProbe, parseEditArgs, summarizeSamples } from './lib/edit-walk.mjs';
 import { scaleVaultFiles } from './lib/vaults.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -62,7 +62,7 @@ async function measure(browser, build, base, fileCount) {
   const quiet = () =>
     page.waitForFunction((quietMs) => window.__editProbe?.isQuiet(quietMs), QUIET_MS, { timeout: SETTLE_LIMIT_MS, polling: 100 });
   await openFolderInApp(page, files, { baseUrl: base });
-  await page.addInitScript(installEditProbe, { dayMs: DAY_MS, startedAt: Date.now() });
+  await page.addInitScript(installEditProbe, { dayMs: DAY_MS, startedAt: Date.now(), paths: datedPathsOf(files) });
   await page.goto(`${base}/en/topology/?guides=off`, { waitUntil: 'load' });
   await waitForAppScreen(page);
   await page.locator('canvas').first().waitFor({ state: 'attached' });

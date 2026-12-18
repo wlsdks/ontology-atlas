@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { parseFrontmatter } from "../../scripts/lib/frontmatter-codec.mjs";
-import { judgeEvidence } from "../../src/shared/lib/git/evidence-verdict.mjs";
+import { codeMovedAfter } from "./code-moved-after";
 import type { StubPathChange } from "./desktop-rail-arrival-harness";
 
 /**
@@ -79,14 +79,11 @@ export function dogfoodEvidenceVault(): DogfoodVault {
       const p = pathBySlug.get(e);
       if (p) paths.add(p);
     }
-    const verdict = judgeEvidence({
-      docChangedAt: changes[docKey]!.lastChangedAt,
-      entries: [...paths].map((p) => ({ path: p, change: repoChange(p) })),
-    }).verdict;
+    const isStale = codeMovedAfter(changes[docKey]!.lastChangedAt, [...paths].map(repoChange));
     if (doc.kind === "domain") domains += 1;
     if (doc.kind === "capability") {
       capabilities += 1;
-      if (verdict === "stale" || verdict === "missing") expectedStale += 1;
+      if (isStale) expectedStale += 1;
     }
   }
   return { files, changes, expectedStale, capabilities, domains };
