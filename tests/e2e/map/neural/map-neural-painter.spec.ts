@@ -209,7 +209,8 @@ async function openDogfoodNeural(page: Page): Promise<ReturnType<typeof dogfoodV
   await page.getByTestId("first-run-open").click();
   await page.getByTestId("topology-view-3d").click();
   await page.getByTestId("topology-view-3d-choice-neural").click();
-  await expect.poll(() => probe(page, (p) => p.nodes().some((n) => n.id === "capability:mcp-tool-server")), { timeout: 60_000 }).toBe(true);
+  // The map remounts as the folder opens, so the probe may be missing for a moment.
+  await expect.poll(() => probe(page, (p) => p?.nodes().some((n) => n.id === "capability:mcp-tool-server")), { timeout: 60_000 }).toBe(true);
   await waitForDomeEntered(page, 60_000);
   await expect(page.getByTestId("topology-neural-legend")).toHaveAttribute("data-evidence-availability", "measured", { timeout: 30_000 });
   await expect.poll(() => painter(page)).toBe("webgl");

@@ -35,9 +35,6 @@ const NO_COAST_FRAMES = 1;
 /** A wheel notch eases in over ln(1000) time constants of 40 ms, 277 ms. */
 const ZOOM_EASE_FRAMES = 18;
 
-/** The board publishes its offset in whole pixels, so one frame's figure can be off by one. */
-const HEX_ROUNDING = { x: 1, y: 1 } as const;
-
 async function seedSpeeds(page: Page, speeds: { drag?: string; zoom?: string }) {
   await page.addInitScript((stored: { drag?: string; zoom?: string }) => {
     if (stored.drag) window.localStorage.setItem("atlas.appearance.map-drag-speed", stored.drag);
@@ -203,10 +200,10 @@ test("at 0.5x drag speed a 200 px drag moves the hex board 100 px, one for two o
     expect(
       [
         ...everyValueFinite(pan),
-        ...followsHand(pan, panGains(0.5), { tolerance: HEX_ROUNDING }),
+        ...followsHand(pan, panGains(0.5)),
         ...stillWithoutInput(pan),
         ...holdsStill(pan, ["y", "scale"]),
-        ...noJumpAtRelease(pan, panGains(0.5), HEX_ROUNDING),
+        ...noJumpAtRelease(pan, panGains(0.5)),
         ...settlesWithin(pan, NO_COAST_FRAMES),
       ],
       name,
