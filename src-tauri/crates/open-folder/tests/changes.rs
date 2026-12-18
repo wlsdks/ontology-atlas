@@ -585,8 +585,8 @@ fn the_names_a_search_reads_are_told_for_every_revision_and_are_a_fresh_reads() 
     }
 }
 
-/// A folder of several parts, let go while its page takes the first: nothing follows, neither a
-/// part nor the names nor `ready`.
+/// A folder let go while its page takes one of several parts: nothing follows, neither a part nor
+/// the names nor `ready`. A slow read may send a batch of one part before it, which is let pass.
 #[test]
 fn an_open_let_go_at_a_part_sends_no_other() {
     let files: Vec<(String, String)> = (0..2_000)
@@ -604,17 +604,17 @@ fn an_open_let_go_at_a_part_sends_no_other() {
     let vault = TestVault::with(&files);
     let mut folder = OpenFolder::new(VaultRoot::open(&vault.root).unwrap(), 1);
     let cancellation = Cancellation::default();
+    let comes_in_parts = |message: &FolderMessage| matches!(&message.event, FolderEvent::Rows(part) if part.parts > 1);
     let mut sent = Vec::new();
     folder.open(&cancellation, &mut |message: FolderMessage| {
-        if let FolderEvent::Rows(part) = &message.event {
-            assert!(part.parts > 1, "the folder comes in parts");
+        if comes_in_parts(&message) {
             cancellation.cancel();
         }
         sent.push(message);
     });
     let after = sent
         .iter()
-        .skip_while(|message| !matches!(message.event, FolderEvent::Rows(_)))
+        .skip_while(|message| !comes_in_parts(message))
         .count();
     assert_eq!(after, 1, "only the part being taken was sent");
     assert!(folder.notes().is_empty(), "a folder let go is not held");
