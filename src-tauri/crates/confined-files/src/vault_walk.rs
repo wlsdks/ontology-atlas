@@ -374,7 +374,8 @@ impl<'v> Walker<'v> {
         let mut pending = vec![(dir.to_path_buf(), prefix.to_string())];
         while let Some((dir, prefix)) = pending.pop() {
             (self.on_folder)(&plain_path(&dir));
-            let Ok(children) = self.children(&dir, &prefix) else {
+            // One past the budget, so a folder that ends the budget is told from one that has more.
+            let Ok(children) = self.children(&dir, &prefix, self.probe_budget + 1) else {
                 continue;
             };
             for child in children {
@@ -399,14 +400,16 @@ impl<'v> Walker<'v> {
         false
     }
 
-    /// Every entry of the folder at `dir` (`prefix` below the root), links and other kinds too.
-    fn children(&self, dir: &Path, prefix: &str) -> io::Result<Vec<Child>> {
+    /// The entries of the folder at `dir` (`prefix` below the root), links and other kinds too; no
+    /// more than `most` are read, whichever the disk lists first.
+    fn children(&self, dir: &Path, prefix: &str, most: usize) -> io::Result<Vec<Child>> {
         if let Some(held) = &self.held {
             let children = held
                 .children(prefix)
                 .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
             return Ok(children
                 .into_iter()
+                .take(most)
                 .map(|child| Child {
                     name: Some(child.name),
                     is_dir: child.kind == HeldKind::Folder,
@@ -417,6 +420,7 @@ impl<'v> Walker<'v> {
         }
         Ok(fs::read_dir(dir)?
             .flatten()
+            .take(most)
             .map(|entry| {
                 // `DirEntry::file_type` does not follow a link, so a link is neither.
                 let kind = entry.file_type().ok();
@@ -433,7 +437,7 @@ impl<'v> Walker<'v> {
     /// `dir` is `depth` folders below the root and `prefix` is its path there.
     fn folder(&mut self, dir: &Path, prefix: &str, depth: usize) -> io::Result<()> {
         (self.on_folder)(&plain_path(dir));
-        let entries = match self.children(dir, prefix) {
+        let entries = match self.children(dir, prefix, usize::MAX) {
             Ok(entries) => entries,
             Err(error) if depth == 0 => return Err(error),
             // A folder that cannot be listed holds no file anyone can name.
@@ -574,6 +578,40 @@ mod tests {
                 .iter()
                 .all(|size| *size == Some((1, 1_750_000_000_000)))
         );
+    }
+
+    /// A flat build folder of many files costs the probe its budget, not a read of every entry.
+    #[test]
+    fn a_probed_folder_is_read_no_further_than_the_budget() {
+        let vault = tempfile::tempdir().expect("vault");
+        for at in 0..40 {
+            plant(vault.path(), &format!("build/{at}.js"));
+        }
+        let held = crate::MemoryFolder::new(
+            (0..40)
+                .map(|at| crate::MemoryFileIn {
+                    relative: format!("build/{at}.js"),
+                    modified_ms: 1_750_000_000_000,
+                    bytes: Some(b"x".to_vec()),
+                })
+                .collect(),
+        )
+        .expect("held");
+        for root in [vault.path(), held.path()] {
+            let (mut on_folder, mut on_file) = (|_: &Path| {}, |_: WalkedFile<'_>| {});
+            let held = held_root(root).expect("a root");
+            let mut walker = Walker::new(held, &mut on_folder, &mut on_file);
+            let build = root.join("build");
+            let read = |walker: &Walker<'_>, most| {
+                walker.children(&build, "build", most).expect("read").len()
+            };
+            assert_eq!(read(&walker, 11), 11);
+            assert_eq!(read(&walker, usize::MAX), 40);
+            walker.probe_budget = 10;
+            assert!(walker.holds_a_note(&build, "build"), "it might");
+            walker.probe_budget = 40;
+            assert!(!walker.holds_a_note(&build, "build"), "read whole: none");
+        }
     }
 
     fn listed(root: &Path) -> (Vec<String>, WalkOutcome) {
