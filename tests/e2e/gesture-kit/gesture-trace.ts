@@ -72,6 +72,15 @@ export function dragTrace(from: Point, offsets: readonly Point[], profile: HandP
   return [...trace, { atMs: last.atMs + Math.max(profile.holdBeforeReleaseMs, 1), kind: "release", x: last.x, y: last.y }];
 }
 
+/** The first half of a drag: press and go through `offsets`, the button still down at the end. */
+export const holdTrace = (...drag: Parameters<typeof dragTrace>): GestureTrace => dragTrace(...drag).slice(0, -1);
+
+/** A hand already holding goes on through `offsets`, measured from where it is now. */
+export const carryTrace = (...drag: Parameters<typeof dragTrace>): GestureTrace => dragTrace(...drag).slice(2, -1);
+
+/** The button comes up where the hand is. */
+export const letGoTrace = (at: Point): GestureTrace => [{ atMs: 0, kind: "release", ...at }];
+
 /** Wheel ticks over one point, one per entry of `ticks`. */
 export function wheelTrace(at: Point, ticks: readonly number[], reportEveryMs = TRACKPAD_120.reportEveryMs): GestureTrace {
   return [

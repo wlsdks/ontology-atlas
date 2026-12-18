@@ -1,8 +1,12 @@
-import type { GestureStage } from "./gesture-stage";
+import { FRAME_MS, type GestureStage } from "./gesture-stage";
 import type { Point } from "./gesture-trace";
 
 /** Clear of a disc and its selection ring, so a press near a concept never grabs it. */
 const CLEAR_OF_CONCEPTS_PX = 12;
+
+/** Concepts are looked at every ten frames, for at most sixteen seconds of the page's clock. */
+const REST_LOOK_FRAMES = 10;
+const REST_LOOKS = 100;
 
 /** Neural names its two zones by cursor: `grab` over the dome turns it, `move` outside it pans. */
 export type GripZone = "grab" | "move";
@@ -32,6 +36,19 @@ async function clearGround(stage: GestureStage, canvasSelector: string): Promise
     },
     { selector: canvasSelector, clearPx: CLEAR_OF_CONCEPTS_PX },
   );
+}
+
+/** Draws until no concept moves: a concept let go glides on while the camera rests, and a press would miss it. */
+export async function restConcepts({ page }: GestureStage): Promise<void> {
+  const places = () => page.evaluate(() => JSON.stringify(window.__atlasMap!.nodes().map((node) => [node.id, Math.round(node.x * 10), Math.round(node.y * 10)])));
+  let before = await places();
+  for (let look = 0; look < REST_LOOKS; look += 1) {
+    await page.clock.runFor(FRAME_MS * REST_LOOK_FRAMES);
+    const now = await places();
+    if (now === before) return;
+    before = now;
+  }
+  throw new Error("The concepts never came to rest.");
 }
 
 /** A point of bare map, nearest the middle of the drawing. */
