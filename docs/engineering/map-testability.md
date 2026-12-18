@@ -98,7 +98,7 @@ The box the last frame held the camera's centre in, in `camera()` units, on the 
 Neural. A drag may leave it; the map springs back to it when the hand lets go. In
 Neural a turn moves the box with the cloud, and at rest the box always holds the
 place the camera stands, so letting go of a turn moves nothing. A canvas that changed
-size is the exception: its first frame puts the camera inside the cloud's box.
+size moves the camera only when no concept would be left on it.
 
 ### `dome().grip` — Where a press turns Neural
 

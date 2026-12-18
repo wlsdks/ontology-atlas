@@ -25,6 +25,18 @@ const CANVAS = '[data-testid="ontology-map-canvas"]';
 
 const NEURAL_TURN = { yaw: turnGains().yaw } as const;
 
+/** A cloud so small that the corner of its box can stand on the canvas with no concept in it. */
+const THREE_DOMAINS_OF_SIX: Record<string, string> = Object.fromEntries([
+  ["shop.md", "---\nslug: shop\nkind: project\ntitle: Shop\ndomains: [domains/d0, domains/d1, domains/d2]\n---\n"],
+  ...[0, 1, 2].flatMap((d) => [
+    [`domains/d${d}.md`, `---\nslug: domains/d${d}\nkind: domain\ntitle: Area ${d}\ncapabilities: [${[0, 1, 2, 3, 4, 5].map((c) => `capabilities/d${d}c${c}`).join(", ")}]\n---\n`],
+    ...[0, 1, 2, 3, 4, 5].map((c) => {
+      const needs = c > 0 ? `capabilities/d${d}c${Math.floor(c / 2)}` : d > 0 ? `capabilities/d${d - 1}c0` : "";
+      return [`capabilities/d${d}c${c}.md`, `---\nslug: capabilities/d${d}c${c}\nkind: capability\ntitle: Area ${d} step ${c}\ndomain: domains/d${d}\ndependencies: [${needs}]\n---\n`];
+    }),
+  ]),
+]);
+
 async function openNeural(page: Page, files = storefrontSampleFiles()): Promise<void> {
   await page.setViewportSize({ width: 1512, height: 900 });
   await installDesktopRailRuntime(page, files, undefined, { replaceFixture: true });
@@ -101,6 +113,22 @@ async function fewestInView(page: Page, recording: GestureRecording): Promise<nu
   return Math.min(...recording.frames.map(({ pose }, index) => Object.keys(pose.nodes).length - off[index]!.length));
 }
 
+/** Neural two presses of `+` in from the fit with nothing selected, INDEX folded so the whole canvas is free. */
+async function zoomedStage(page: Page, vault: Record<string, string>): Promise<GestureStage> {
+  await page.clock.install();
+  await openNeural(page, vault);
+  const stage = await takeMapStage(page, readAtlasMapPose);
+  await page.getByTestId("topology-index-fold").click();
+  await page.locator(CANVAS).focus();
+  for (let step = 0; step < 2; step += 1) await stage.record(() => page.keyboard.press("+"));
+  return stage;
+}
+
+async function turnBy120(stage: GestureStage): Promise<void> {
+  const turn = await stage.play(dragTrace(await findZone(stage, CANVAS, "grab"), [{ x: 120, y: 0 }], PRESS_HOLD_RELEASE));
+  expect(Math.abs(changeOver(turn, "yaw")), "the cloud turned").toBeGreaterThan(0.5);
+}
+
 /** Escape with the concept still selected, until the panel has left the page and the map rests. */
 async function closePanel(stage: GestureStage): Promise<GestureRecording> {
   const panel = stage.page.getByTestId("map-detail-panel");
@@ -120,6 +148,14 @@ async function resizeWindow(stage: GestureStage, size: { width: number; height: 
   const resized = await stage.drawUntil("the canvas takes the window's new size", () =>
     stage.page.locator(CANVAS).evaluate((canvas: HTMLCanvasElement) => canvas.width === Math.round(canvas.clientWidth * devicePixelRatio) && canvas.height === Math.round(canvas.clientHeight * devicePixelRatio)));
   return joinRecordings([resized, await stage.record(async () => {})]);
+}
+
+/** The frames drawn at the window's new size: it moves every concept on the screen, under a still camera too. */
+function drawnAtTheNewSize(recording: GestureRecording): GestureRecording {
+  const before = recording.frames[0]!.pose.nodes;
+  const first = recording.frames.findIndex(({ pose }) => Object.entries(pose.nodes).some(([id, [x, y]]) => Math.hypot(x - before[id]![0], y - before[id]![1]) > 1));
+  expect(first, "a frame was drawn at the new size").toBeGreaterThan(0);
+  return { ...recording, frames: recording.frames.slice(first) };
 }
 
 test("Neural: dragging outside the dome pans the map with the hand on every frame and never turns it", async ({ page }) => {
@@ -216,7 +252,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       // Folded, INDEX leaves the whole canvas free, and the concept may go as far left as the map lets it.
       await page.getByTestId("topology-index-fold").click();
       await panLeftToTheLimit(stage);
-      expect(await fewestInView(page, await resizeWindow(stage, { width: 1040, height: 720 }))).toBeGreaterThan(0);
+      expect(await fewestInView(page, drawnAtTheNewSize(await resizeWindow(stage, { width: 1040, height: 720 })))).toBeGreaterThan(0);
     });
   });
 }
@@ -234,7 +270,25 @@ test("Neural: zoomed in and panned to its limit with nothing selected, the map s
     await panLeftToTheLimit(stage);
   }
   expect(await fewestInView(page, await stage.record(async () => {})), "at the limit").toBeGreaterThan(0);
-  expect(await fewestInView(page, await resizeWindow(stage, { width: 1040, height: 720 })), "in the smaller window").toBeGreaterThan(0);
+  expect(await fewestInView(page, drawnAtTheNewSize(await resizeWindow(stage, { width: 1040, height: 720 }))), "in the smaller window").toBeGreaterThan(0);
+});
+
+test("Neural: panned to its limit and turned, a narrower window leaves the map where it stands", async ({ page }) => {
+  test.setTimeout(120_000);
+  const stage = await zoomedStage(page, syntheticVault(30, 6));
+  await panLeftToTheLimit(stage);
+  for (let turn = 0; turn < 2; turn += 1) await turnBy120(stage);
+  expect(await fewestInView(page, await stage.record(async () => {})), "before").toBeGreaterThan(0);
+  expect(holdsStill(await resizeWindow(stage, { width: 1500, height: 900 }), MAP_AXES)).toEqual([]);
+});
+
+test("Neural: turned and panned to its limit, the map shows concepts on every frame after the window shrinks", async ({ page }) => {
+  test.setTimeout(120_000);
+  const stage = await zoomedStage(page, THREE_DOMAINS_OF_SIX);
+  for (let turn = 0; turn < 3; turn += 1) await turnBy120(stage);
+  await panLeftToTheLimit(stage);
+  expect(await fewestInView(page, await stage.record(async () => {})), "at the limit").toBeGreaterThan(0);
+  expect(await fewestInView(page, drawnAtTheNewSize(await resizeWindow(stage, { width: 1040, height: 720 }))), "in the smaller window").toBeGreaterThan(0);
 });
 
 test("Neural: a drag keeps what it grabbed when the pointer crosses the dome's edge", async ({ page }) => {

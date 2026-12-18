@@ -11,7 +11,7 @@ import { settleTierAssembly, tierAssemblyAppear } from "../../morph/tier-assembl
 import { selectEgoContainsComets, updateParticles, type ParticleEdge } from "../../render/edge-fireflies";
 import { computeZoomRatio, DEFAULT_TIER_REVEAL, isSpineOnlyZoom, type TierRevealConfig } from "../../model/visibility/tier-visibility";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
-import { computeUnfocusedPanBounds, focusPanBounds, leashReleasedTarget, panBoundsHolding, type FocusLeashPx } from "../camera/target/pan-leash";
+import { computeUnfocusedPanBounds, focusPanBounds, leashReleasedTarget, panBoundsHolding, placeShowingAConcept, type FocusLeashPx, type ResizedCanvas } from "../camera/target/pan-leash";
 import { computeEffectiveCameraScaleMax, computeEffectiveCameraScaleMin, drawsFlatGraph } from "../camera/target/zoom-range";
 import type { TopologyWorld } from "../world/topology-world";
 
@@ -61,13 +61,16 @@ export interface PhysicsStepInput {
    */
   focusLeashPx?: FocusLeashPx | null;
   /**
-   * 3D only: the target the last frame held (`DomeRuntime.restingTarget`), null before the first and when
-   * the canvas changed size. A turn moves the pan box with the cloud, so in 3D a target a hand set is
-   * leashed only when it changes or this is null. Omitted, the box pulls on every frame.
+   * 3D only: the target the last frame held (`DomeRuntime.restingTarget`), null before the first. A turn
+   * moves the pan box with the cloud, so in 3D a target a hand set is leashed only when it changes.
+   * Omitted, the box pulls on every frame.
    */
   restingTarget?: CameraTarget | null;
-  /** 3D only: the first frame at a new canvas size. The camera is put inside its box at once, since a spring would draw an empty map on the way. */
-  canvasResized?: boolean;
+  /**
+   * 3D only: the canvas since it changed size, until a frame held the camera to it. A view a hand set moves
+   * only where it shows no concept, and at once, since a spring would draw an empty map on the way.
+   */
+  resizedCanvas?: ResizedCanvas | null;
   /**
    * Overrides the camera minimum zoom (`DomeRuntime.fitScale`): the dome fit can sit below the 2D
    * minimum, which would make the fit target unreachable.
@@ -150,6 +153,18 @@ export interface PhysicsStepResult {
   target: CameraTarget;
 }
 
+function targetShowingAConcept(target: CameraTarget, canvas: ResizedCanvas, scale: number): CameraTarget {
+  const at = { x: target.tx, y: target.ty };
+  const shown = placeShowingAConcept(at, canvas, scale);
+  return shown === at ? target : { ...target, tx: shown.x, ty: shown.y };
+}
+
+function cameraShowingAConcept(camera: CameraAxes, canvas: ResizedCanvas): CameraAxes {
+  const at = { x: camera.x.value, y: camera.y.value };
+  const shown = placeShowingAConcept(at, canvas, camera.scale.value);
+  return shown === at ? camera : { x: { value: shown.x, velocity: 0 }, y: { value: shown.y, velocity: 0 }, scale: camera.scale };
+}
+
 function clampTargetToPanBounds(target: CameraTarget, panBounds: PanBounds): { tx: number; ty: number } {
   const held = clampPointToPanBounds(target.tx, target.ty, panBounds);
   return { tx: held.x, ty: held.y };
@@ -178,7 +193,7 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
     focusLeashPx = null,
     scaleMinOverride = null,
     restingTarget,
-    canvasResized = false,
+    resizedCanvas = null,
     reducedMotion,
     ambientFactor,
     userDrivenCamera = false,
@@ -230,17 +245,20 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
     scaleMinOverride ?? Infinity,
   );
   const restsIn3d = restingTarget !== undefined && !isDragging;
-  const justReleased = restsIn3d && !freezeCamera && userDrivenCamera && target !== restingTarget;
-  const releasedTarget = justReleased ? leashReleasedTarget(target, restingTarget, panBox) : target;
+  const handSet = restsIn3d && !freezeCamera && userDrivenCamera;
+  const justReleased = handSet && target !== restingTarget;
+  const tscale = Math.min(effectiveScaleMax, Math.max(effectiveScaleMin, target.tscale));
+  const resized = handSet ? resizedCanvas : null;
+  const leashedTarget = justReleased ? leashReleasedTarget(target, restingTarget, panBox) : target;
+  const releasedTarget = resized ? targetShowingAConcept(leashedTarget, resized, tscale) : leashedTarget;
   const panBounds = restsIn3d ? panBoundsHolding(panBox, releasedTarget) : panBox;
   // The spring aims inside the same box the elastic clamp holds; aimed past it, the two would hold
   // the camera still-moving at a stalemate outside the box for as long as the target stood there.
-  const tscale = Math.min(effectiveScaleMax, Math.max(effectiveScaleMin, target.tscale));
   const heldTarget = isDragging ? { ...target, tscale } : { ...releasedTarget, ...clampTargetToPanBounds(releasedTarget, panBounds), tscale };
   const nextCamera: CameraAxes = freezeCamera
     ? { x: { ...camera.x }, y: { ...camera.y }, scale: { ...camera.scale } }
     : stepCamera({
-        camera,
+        camera: resized && !justReleased ? cameraShowingAConcept(camera, resized) : camera,
         target: heldTarget,
         dt,
         damping,
@@ -250,11 +268,6 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
         panBounds,
         isDragging,
       });
-  if (justReleased && canvasResized) {
-    const inBox = clampPointToPanBounds(nextCamera.x.value, nextCamera.y.value, panBox);
-    if (inBox.x !== nextCamera.x.value) nextCamera.x = { value: inBox.x, velocity: 0 };
-    if (inBox.y !== nextCamera.y.value) nextCamera.y = { value: inBox.y, velocity: 0 };
-  }
   if (reducedMotion && !userDrivenCamera) {
     nextCamera.x.value = target.tx;
     nextCamera.y.value = target.ty;

@@ -123,7 +123,7 @@ describe("stepTopologyPhysics — the focus leash is sized to the screen", () =>
   });
 });
 
-describe("stepTopologyPhysics — in 3D a target is leashed when the hand lets go or the canvas changes size", () => {
+describe("stepTopologyPhysics — in 3D a target is leashed when the hand lets go of it", () => {
   /** The cloud turned, so the focused node is drawn far from a camera that kept its place. */
   const carriedOff = { focusBoundsOverride: { minX: 700, maxX: 1100, minY: -200, maxY: 200 } };
   const rest = (step: PhysicsStepInput): number => {
@@ -158,30 +158,50 @@ describe("stepTopologyPhysics — in 3D a target is leashed when the hand lets g
   it("a pan past the leash springs back to it once let go", () => {
     expect(rest(input(400, { focusLeashPx: { x: 200, y: 200 }, restingTarget: { tx: 0, ty: 0, tscale: 1 }, userDrivenCamera: true }))).toBeCloseTo(200, 1);
   });
+});
 
-  it("a canvas that changed size leashes again a target a hand set, and leaves a fit's alone", () => {
-    const target = { tx: 0, ty: 0, tscale: 1 };
-    const resized = { ...carriedOff, target, restingTarget: null };
-    expect(rest(input(0, { ...resized, userDrivenCamera: true }))).toBeCloseTo(700, 1);
-    expect(rest(input(0, { ...resized, userDrivenCamera: false }))).toBe(0);
+describe("stepTopologyPhysics — in 3D a canvas that changed size keeps a concept in view", () => {
+  const target = { tx: 0, ty: 0, tscale: 1 };
+  /** The camera stands at 0,0 on a 1000 by 800 canvas, so a concept 900 right and 700 down needs a move of 520 and 420. */
+  const blank = { width: 1000, height: 800, places: [{ x: 900, y: 700 }] };
+  const handSet = input(0, { target, restingTarget: target, userDrivenCamera: true });
+
+  it("with none on the canvas, the first frame already draws one the edge pad inside it on both axes, at rest there", () => {
+    const { camera, target: held } = stepTopologyPhysics({ ...handSet, resizedCanvas: blank });
+    expect(camera.x).toEqual({ value: 520, velocity: 0 });
+    expect(camera.y).toEqual({ value: 420, velocity: 0 });
+    expect(held).toEqual({ tx: 520, ty: 420, tscale: 1 });
   });
 
-  it("the first frame at a new canvas size already draws the camera inside its box, at rest there", () => {
-    const { camera } = stepTopologyPhysics(input(0, { ...carriedOff, restingTarget: null, canvasResized: true, userDrivenCamera: true }));
-    expect(camera.x).toEqual({ value: 700, velocity: 0 });
+  it("with one on the canvas, nothing moves, however far the cloud and the focused concept stand", () => {
+    const places = [...blank.places, { x: -499, y: 399 }];
+    const { camera, target: held } = stepTopologyPhysics({ ...handSet, focusBoundsOverride: { minX: 700, maxX: 1100, minY: -200, maxY: 200 }, resizedCanvas: { ...blank, places } });
+    expect(camera).toEqual(handSet.camera);
+    expect(held).toBe(target);
   });
 
-  it("a new canvas size leaves a camera gliding inside its box to its own pace", () => {
-    const gliding = input(0, { focusLeashPx: { x: 200, y: 200 }, target: { tx: 150, ty: 0, tscale: 1 }, restingTarget: null, userDrivenCamera: true });
-    const { camera } = stepTopologyPhysics({ ...gliding, canvasResized: true });
-    expect(camera).toEqual(stepTopologyPhysics(gliding).camera);
+  it.each([
+    ["a fit, which the viewport fits again", { userDrivenCamera: false }],
+    ["a camera a tween draws", { freezeCamera: true }],
+    ["a map in the hand", { isDragging: true }],
+  ])("leaves %s where it stands", (_, held) => {
+    const step = stepTopologyPhysics({ ...handSet, ...held, resizedCanvas: blank });
+    expect(step.camera).toEqual(handSet.camera);
+    expect(step.target).toMatchObject(target);
+  });
+
+  it("leaves a camera gliding to a place that shows a concept to its own pace", () => {
+    const gliding = { ...handSet, target: { tx: 150, ty: 0, tscale: 1 } };
+    const { camera } = stepTopologyPhysics({ ...gliding, restingTarget: gliding.target, resizedCanvas: { ...blank, places: [{ x: 0, y: 0 }] } });
+    expect(camera).toEqual(stepTopologyPhysics({ ...gliding, restingTarget: gliding.target }).camera);
     expect(camera.x.value).toBeLessThan(75);
   });
 
-  it("a pan let go past the leash springs back, also when the canvas changed size under the hand", () => {
-    const released = input(400, { focusLeashPx: { x: 200, y: 200 }, userDrivenCamera: true });
-    const ordinary = stepTopologyPhysics({ ...released, restingTarget: { tx: 0, ty: 0, tscale: 1 } }).camera.x.value;
-    expect(ordinary).toBeGreaterThan(300);
-    expect(stepTopologyPhysics({ ...released, restingTarget: null }).camera.x.value).toBe(ordinary);
+  it("a pan let go after the canvas changed size under the hand springs, and never jumps, to a place that shows a concept", () => {
+    const released = input(0, { target: { tx: -300, ty: 0, tscale: 1 }, restingTarget: target, userDrivenCamera: true, resizedCanvas: { ...blank, places: [{ x: 600, y: 0 }] } });
+    const { camera, target: held } = stepTopologyPhysics(released);
+    expect(held.tx).toBe(220);
+    expect(camera.x.value).toBeGreaterThan(0);
+    expect(camera.x.value).toBeLessThan(110);
   });
 });

@@ -103,14 +103,45 @@ export function domeFocusPanBounds(
  */
 export function domeCloudPanBounds(cloud: PanBounds, viewportWidth: number, viewportHeight: number, scale: number): PanBounds {
   const slack = computePanBounds(cloud);
-  const reachX = Math.max(0, viewportWidth / 2 - FOCUS_LEASH_EDGE_PAD_PX) / scale;
-  const reachY = Math.max(0, viewportHeight / 2 - FOCUS_LEASH_EDGE_PAD_PX) / scale;
+  const reach = edgePadReach(viewportWidth, viewportHeight, scale);
   return {
-    minX: Math.max(slack.minX, cloud.minX - reachX),
-    minY: Math.max(slack.minY, cloud.minY - reachY),
-    maxX: Math.min(slack.maxX, cloud.maxX + reachX),
-    maxY: Math.min(slack.maxY, cloud.maxY + reachY),
+    minX: Math.max(slack.minX, cloud.minX - reach.x),
+    minY: Math.max(slack.minY, cloud.minY - reach.y),
+    maxX: Math.min(slack.maxX, cloud.maxX + reach.x),
+    maxY: Math.min(slack.maxY, cloud.maxY + reach.y),
   };
+}
+
+/** How far in world units the camera may stand from a point and still draw it the edge pad inside the canvas. */
+function edgePadReach(viewportWidth: number, viewportHeight: number, scale: number): { x: number; y: number } {
+  return {
+    x: Math.max(0, viewportWidth / 2 - FOCUS_LEASH_EDGE_PAD_PX) / scale,
+    y: Math.max(0, viewportHeight / 2 - FOCUS_LEASH_EDGE_PAD_PX) / scale,
+  };
+}
+
+/** The canvas at its new size, and where the concepts are drawn in world units. */
+export interface ResizedCanvas {
+  width: number;
+  height: number;
+  places: readonly { x: number; y: number }[];
+}
+
+/**
+ * Where a camera at `at` stands once the canvas changed size: the same place while any concept is on the
+ * canvas, otherwise the least move that draws one the edge pad inside it. O(places).
+ */
+export function placeShowingAConcept<Place extends { x: number; y: number }>(at: Place, canvas: ResizedCanvas, scale: number): Place | { x: number; y: number } {
+  const reach = edgePadReach(canvas.width, canvas.height, scale);
+  let nearest: Place | { x: number; y: number } = at;
+  let least = Infinity;
+  for (const { x, y } of canvas.places) {
+    if (Math.abs(x - at.x) * scale <= canvas.width / 2 && Math.abs(y - at.y) * scale <= canvas.height / 2) return at;
+    const shown = clampPointToPanBounds(at.x, at.y, { minX: x - reach.x, maxX: x + reach.x, minY: y - reach.y, maxY: y + reach.y });
+    const move = Math.hypot(shown.x - at.x, shown.y - at.y);
+    if (move < least) [least, nearest] = [move, shown];
+  }
+  return nearest;
 }
 
 /** `bounds` grown just enough to hold the camera at `target`. */

@@ -9,7 +9,7 @@ import {
   focusLeashWorld,
   focusPanBounds,
   focusTargetLeashPx,
-  leashReleasedTarget,
+  leashReleasedTarget, placeShowingAConcept,
 } from "./pan-leash";
 
 describe("focusPanBounds", () => {
@@ -73,6 +73,26 @@ describe("domeCloudPanBounds", () => {
     expect((cloud.minX - minX) * scale + width / 2, "right").toBeCloseTo(width - FOCUS_LEASH_EDGE_PAD_PX, 6);
     expect((cloud.maxY - maxY) * scale + height / 2, "top").toBeCloseTo(FOCUS_LEASH_EDGE_PAD_PX, 6);
     expect((cloud.minY - minY) * scale + height / 2, "bottom").toBeCloseTo(height - FOCUS_LEASH_EDGE_PAD_PX, 6);
+  });
+});
+
+describe("placeShowingAConcept", () => {
+  const canvas = (...places: { x: number; y: number }[]) => ({ width: 1000, height: 800, places });
+
+  it("brings in the concept that needs the least move", () => {
+    expect(placeShowingAConcept({ x: 0, y: 0 }, canvas({ x: -2000, y: 0 }, { x: 0, y: -450 }, { x: 600, y: 600 }), 1)).toEqual({ x: 0, y: -170 });
+  });
+
+  it("reads the canvas through the zoom", () => {
+    const at = { x: 0, y: 0 };
+    const place = { x: 400, y: 0 };
+    expect(placeShowingAConcept(at, canvas(place), 1)).toBe(at);
+    expect(placeShowingAConcept(at, canvas(place), 2)).toEqual({ x: 400 - (500 - FOCUS_LEASH_EDGE_PAD_PX) / 2, y: 0 });
+  });
+
+  it("stays where it is when nothing is drawn", () => {
+    const at = { x: 7, y: 8 };
+    expect(placeShowingAConcept(at, canvas(), 1)).toBe(at);
   });
 });
 
