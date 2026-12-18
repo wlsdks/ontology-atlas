@@ -12,6 +12,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 /** `map_layout::wire::LAYOUT_REQUEST_BYTES_MAX`: a longer body is refused before any process starts. */
 const LAYOUT_REQUEST_BYTES_MAX = 8 * 1024 * 1024;
 
+/** The bytes of the length the program reads before a request (`site-data`'s `layout.rs`). */
+const LENGTH_BYTES = 4;
+
 /** The program's sentence for a request with no finite picture (`WireError::Failed`). */
 const NO_FINITE_PICTURE = "no finite picture";
 
@@ -49,6 +52,17 @@ function layoutProgramPath(root) {
 function refusedAboveTheCap(request) {
   if (request.byteLength <= LAYOUT_REQUEST_BYTES_MAX) return null;
   return new LayoutRefusal("layout-malformed", `the request is larger than ${LAYOUT_REQUEST_BYTES_MAX} bytes`);
+}
+
+/**
+ * What the program reads: the request's length, then the request, so it never waits for the end of
+ * its input.
+ */
+function withItsLength(request) {
+  const sent = Buffer.alloc(LENGTH_BYTES + request.byteLength);
+  sent.writeUInt32LE(request.byteLength);
+  sent.set(request, LENGTH_BYTES);
+  return sent;
 }
 
 /**
@@ -92,13 +106,19 @@ export async function askLayoutProgram(request, root = ROOT) {
         reject(error);
       }
     });
-    child.stdin.end(request);
+    child.stdin.end(withItsLength(request));
   });
 }
 
 /**
  * `askLayoutProgram` for a caller that cannot wait: the same reply or the same refusal, this thread
  * blocked until the program ends.
+ *
+ * The program must not wait for the end of its input. `spawnSync` ends it with `shutdown` on a Unix
+ * socket it then keeps open until the program exits, and macOS (seen on 26.6) can leave a `read`
+ * asleep through a `shutdown`: the kernel holds the end, the read is never woken, and both sides
+ * wait forever. Bytes and a closed socket woke it in every one of 1.8 million rounds each, so
+ * `askLayoutProgram`, whose socket Node closes, never hung.
  * @param {Uint8Array} request
  * @param {string} [root]
  * @returns {Uint8Array}
@@ -107,7 +127,7 @@ export function askLayoutProgramSync(request, root = ROOT) {
   const refused = refusedAboveTheCap(request);
   if (refused) throw refused;
   const run = spawnSync(layoutProgramPath(root), ["layout"], {
-    input: request,
+    input: withItsLength(request),
     maxBuffer: Number.MAX_SAFE_INTEGER,
   });
   if (run.error) throw new Error(`site-data layout could not run: ${run.error.message}`);

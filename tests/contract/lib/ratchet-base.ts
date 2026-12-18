@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -62,15 +62,18 @@ export function materializeBase(sha: string, paths: readonly string[], cwd = pro
   mkdirSync(CACHE_ROOT, { recursive: true });
   pruneCache(dir);
   const present = presentAt(sha, paths, cwd);
-  const staging = `${dir}.${process.pid}.${Date.now()}`;
+  const staging = `${dir}.${randomUUID()}`; // workers are threads of one process, so a pid is not a private name
   mkdirSync(staging, { recursive: true });
   if (present.length > 0) {
-    const tar = execFileSync("git", ["archive", "--format=tar", sha, "--", ...present], {
-      cwd,
-      maxBuffer: 1 << 30,
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-    execFileSync("tar", ["-x", "-f", "-", "-C", staging], { input: tar });
+    // A file, not `tar`'s stdin: a child of `spawnSync` can wait for the end of its stdin forever
+    // (`askLayoutProgramSync` in `scripts/design/look/layout-program.mjs` says why).
+    const archive = `${staging}.tar`;
+    try {
+      execFileSync("git", ["archive", "--format=tar", `--output=${archive}`, sha, "--", ...present], { cwd, stdio: "ignore" });
+      execFileSync("tar", ["-x", "-f", archive, "-C", staging], { stdio: ["ignore", "ignore", "pipe"] });
+    } finally {
+      rmSync(archive, { force: true });
+    }
   }
   writeFileSync(join(staging, ".complete"), sha);
   try {
