@@ -384,9 +384,9 @@ derived index holds only what can be recomputed from vault files: no user state,
 edits, approvals or drafts. It lives in the OS cache directory, never in the
 vault or Git, is private to the user account, and never leaves the computer;
 with it off the app still opens and edits every vault. The crate never
-interprets frontmatter; graph queries stay in memory. Parsing, the graph and
-validation run in TypeScript in the app and in Rust in the MCP server until
-the move above gives the app the same Rust crates.
+interprets frontmatter; graph queries stay in memory. The app validates the
+folder Rust holds with the crates the MCP server runs (`folder-answers`,
+"Validation").
 
 The crate decides what it reads: only `.md` files under the canonical vault
 root, reached through real folders, never through a symlink or a component
