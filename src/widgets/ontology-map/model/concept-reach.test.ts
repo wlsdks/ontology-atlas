@@ -1,12 +1,13 @@
 import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { mapModelOf } from "../../../../tests/helpers/map-model";
 import { describe, expect, it } from "vitest";
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
+import type { VaultOntologyDerivation } from "@/entities/docs-vault";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { cachedGraphAttention, resolveGraphAttention } from "../flat-graph/attention";
 import { readConceptReach } from "./concept-reach";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT_ONTOLOGY = await storefrontOntology();
 
 const node = (id: string, label = id.split(":")[1]!): MapConcept => ({ id, label, kind: id.split(":")[0] as MapConcept["kind"] });
 const contains = (source: string, target: string): MapRelation => ({ source, target, relationType: "contains" });
@@ -61,7 +62,7 @@ function vaultGraph(derived: VaultOntologyDerivation) {
 }
 
 /** The repository's own vault, frozen so these verdicts move with the map's code only, and the bundled storefront sample. */
-const VAULTS = [["docs", frozenVaultDerivation()], ["storefront", deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest)]] as const;
+const VAULTS = [["docs", frozenVaultDerivation()], ["storefront", STOREFRONT_ONTOLOGY]] as const;
 
 describe("readConceptReach", () => {
   it.each(["capability:checkout", "capability:charge", "capability:refund", "domain:orders", "domain:payments", "domain:catalog"])(

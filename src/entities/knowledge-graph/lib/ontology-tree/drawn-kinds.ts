@@ -1,4 +1,4 @@
-import { MAP_CONCEPT_KINDS } from "@/shared/lib/vault-folder/vault-shape";
+import { MAP_CONCEPT_KINDS } from "@/shared/lib/open-vault/validation-protocol";
 
 import type { KnowledgeGraphNode } from "../../model";
 
@@ -8,5 +8,5 @@ export function isCanonicalConcept(node: Pick<KnowledgeGraphNode, 'kind'>): bool
 
 /** What the map draws; a document is evidence, not a concept on the map. */
 export function isMapConcept(node: Pick<KnowledgeGraphNode, 'kind'>): boolean {
-  return MAP_CONCEPT_KINDS.has(node.kind);
+  return (MAP_CONCEPT_KINDS as readonly string[]).includes(node.kind);
 }

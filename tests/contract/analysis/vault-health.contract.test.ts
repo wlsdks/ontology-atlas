@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { VAULT_HEALTH_CASES } from '../../fixtures/vault-health-cases.mjs';
-import { buildMarkdown } from '@/shared/lib/vault-document/frontmatter-codec.mjs';
+import { buildMarkdown } from '../../../scripts/lib/frontmatter-codec.mjs';
 import { healthThroughRust } from '../../helpers/graph-answers-through-rust';
 import { heldFolderThroughRust } from '../../helpers/held-folder-through-rust';
 import { callServerTool } from '../server-session/call-server-tool';

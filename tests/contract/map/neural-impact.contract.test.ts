@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { derivationToInsight } from "@/features/vault-ontology/model/use-ontology-insight";
 import { impactOfDependents } from "@/widgets/ontology-map";
-import { buildMarkdown } from "@/shared/lib/vault-document/frontmatter-codec.mjs";
+import { buildMarkdown } from "../../../scripts/lib/frontmatter-codec.mjs";
 import { NEURAL_IMPACT_CASES } from "../../fixtures/neural-impact-cases.mjs";
 import { reachThroughRust } from "../../helpers/graph-answers-through-rust";
 import { heldFolderThroughRust } from "../../helpers/held-folder-through-rust";

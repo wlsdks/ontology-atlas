@@ -5,9 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
+import type { VaultOntologyDerivation } from "@/entities/docs-vault";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import type { DialLabels, DialModel, DialWorld } from "../../../dial/dial-shapes";
@@ -33,6 +31,9 @@ vi.mock("../../../render/labels", async (actual) => ({ ...(await actual<object>(
 import { selectionFrameTarget, type FramedMark } from "../../../model/camera/flat-selection-camera";
 import { domainSelectionZoom } from "./graph-selection-zoom";
 import { selectionSlideTarget } from "./selection-margin";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const storefrontVault = await storefrontOntology();
 
 function measureText(text: string, font: string): number {
   return text.length * (Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1]) || 12) * 0.6;
@@ -53,7 +54,7 @@ const paint = tokens.paint;
 
 /** The repository's own vault, frozen so these verdicts move with the camera's code only, and the bundled storefront sample. */
 const docsVault = frozenVaultDerivation();
-const storefrontVault = deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest);
+
 
 function vaultModel(d: VaultOntologyDerivation): { model: DialModel; titles: Map<string, string> } {
   const kinds = new Set(["project", "domain", "capability", "element"]);

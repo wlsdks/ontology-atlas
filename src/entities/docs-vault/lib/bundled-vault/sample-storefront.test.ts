@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveOntologyFromVault } from '../derive-ontology-from-vault';
+import { storefrontOntology } from '@/tests/helpers/ontology-through-rust';
 import sampleStorefrontManifestRaw from '../../data/sample-storefront.manifest.json';
 import type { VaultDoc } from '../../model/vault-manifest';
 import { bundledVaultManifest } from './bundled-manifest';
@@ -8,6 +8,8 @@ import { bundledVaultManifest } from './bundled-manifest';
 // Expectations derive from the manifest, never pinned counts (precedent: `tests/e2e/map/map-smoke.spec.ts`).
 
 const sampleStorefrontManifest = bundledVaultManifest(sampleStorefrontManifestRaw);
+
+const derivation = await storefrontOntology();
 
 const KIND_FOLDER: Record<string, string> = {
   domain: 'domains/',
@@ -33,7 +35,6 @@ const isArchitectureProfile = (doc: VaultDoc): boolean =>
   doc.frontmatter?.architecture_schema === 'architecture-profile/v1';
 
 describe('sample storefront vault — connected business graph', () => {
-  const derivation = deriveOntologyFromVault(sampleStorefrontManifest);
   const docs = sampleStorefrontManifest.docs.filter((doc) => !isArchitectureProfile(doc));
 
   it('derives every vault document as a kind node', () => {

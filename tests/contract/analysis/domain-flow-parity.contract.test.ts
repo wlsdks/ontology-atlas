@@ -3,15 +3,15 @@ import { mapModelOf } from "../../helpers/map-model";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { deriveOntologyFromVault, resolveStaticVaultSource } from "@/entities/docs-vault";
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
+import { repositoryFolder } from "@/tests/helpers/ontology-through-rust";
 import { derivationToInsight } from "@/features/vault-ontology/model/use-ontology-insight";
 import { buildOntologyMapGraph } from "@/views/home/lib/map-canvas/map-adapter";
 import { resolveDialAttention } from "@/widgets/ontology-map/dial/dial-model";
 import type { DialModel } from "@/widgets/ontology-map/dial/dial-shapes";
 import { domainPartners } from "@/widgets/ontology-map/dial/domain-partners";
 import { readDependencyCensus } from "@/widgets/ontology-map/model/dependency-census";
-import { parseFrontmatter } from "@/shared/lib/vault-document/frontmatter-codec.mjs";
+import { parseFrontmatter } from "../../../scripts/lib/frontmatter-codec.mjs";
 import { DOMAIN_FLOW_CASES } from "../../fixtures/domain-flow-cases.mjs";
 import { callServerTools, type ServerToolCall } from "../server-session/call-server-tool";
 
@@ -124,17 +124,13 @@ describe("domain flow case table (map roll-up)", () => {
   }
 });
 
-const VAULTS = [
-  { source: "dogfood" as const, root: "docs/ontology" },
-  { source: "storefront" as const, root: "samples/storefront" },
-];
+const VAULTS = await Promise.all(
+  ["docs/ontology", "samples/storefront"].map(async (root) => ({ root, ontology: (await repositoryFolder(root)).ontology })),
+);
 
-describe.each(VAULTS)("$source vault: dial roll-ups equal the server's domain_matrix and blast_radius", ({ source, root }) => {
+describe.each(VAULTS)("$root vault: dial roll-ups equal the server's domain_matrix and blast_radius", ({ root, ontology }) => {
   const vaultRoot = join(process.cwd(), root);
-  const vault = resolveStaticVaultSource(source);
-  const insight = derivationToInsight(deriveOntologyFromVault(vault.manifest), "en", {
-    agentSlugPrefix: vault.agentSlugPrefix,
-  });
+  const insight = derivationToInsight(ontology, "en");
   const refById = new Map<string, string | null>(insight.nodes.map((n) => [n.id, resolveNodeAgentTarget(n).ref] as const));
   const idByRef = new Map<string, string>();
   for (const [id, ref] of refById) if (ref !== null) idByRef.set(ref, id);

@@ -31,6 +31,8 @@ export interface HarnessReport {
   analysis: AgentFilesAnalysis;
   hookGroups: readonly HookConfigFacts[];
   contents: ReadonlyMap<string, string>;
+  /** Skill entry file to what its frontmatter says of the skill. */
+  skillDescriptions: ReadonlyMap<string, string>;
   checkScripts: readonly string[];
   declarations: readonly ScopeDeclaration[];
   gitHookFiles: readonly string[];
@@ -56,6 +58,7 @@ export function harnessReportOf(scan: AgentFileScan): HarnessReport {
     analysis: analyzeAgentFiles({ files, existingPaths: files.map((file) => file.path) }),
     hookGroups: scan.hookGroups,
     contents: new Map(scan.files.map((file) => [file.path, file.text])),
+    skillDescriptions: new Map(scan.files.flatMap((file) => (file.description ? [[file.path, file.description] as const] : []))),
     checkScripts: scan.checkScripts.map((check) => check.name),
     declarations: scan.declarations,
     gitHookFiles: [...gitHookTexts.keys()].sort(),

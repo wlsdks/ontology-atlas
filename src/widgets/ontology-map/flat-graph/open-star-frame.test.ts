@@ -6,9 +6,6 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { VaultManifest } from "@/entities/docs-vault";
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 
 import frozenVault from "../../../../tests/fixtures/map-vault/dogfood-graph.json";
 import witnessedVault from "../../../../tests/fixtures/map-vault/dogfood-graph-witnessed.json";
@@ -27,6 +24,9 @@ import { stepScale, zoomStep } from "./names/zoom-step";
 import { domainStarIds } from "./open-star";
 import { flatGraphScene } from "./scene";
 import { resolveFlatGraphTokens } from "./tokens";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT_ONTOLOGY = await storefrontOntology();
 
 const KINDS = new Set(["project", "domain", "capability", "element"]);
 const W = 1410;
@@ -1375,7 +1375,7 @@ describe("a selection's ends and name", () => {
   const SLIM_PANELS = [{ minX: 0, minY: 24, maxX: 292, maxY: H }, { minX: 608, minY: 24, maxX: W, maxY: H }];
 
   it("ends both lines of a pair that depends both ways at an edge with room for one of their tags", () => {
-    const built = vaultModel(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as typeof frozenVault);
+    const built = vaultModel(STOREFRONT_ONTOLOGY as unknown as typeof frozenVault);
     const world = { model: built, scene: placedScene(built) };
     let shared = 0;
     for (const [id, zoom, x, y] of [["domain:catalog", 2.2, 450, 660], ["domain:order", 1.5, 360, 690], ["domain:order", 2.2, 360, 690]] as const) {
@@ -1465,7 +1465,7 @@ describe("a selection's ends and name", () => {
   });
 
   it.each([
-    ["the storefront", () => vaultModel(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as typeof frozenVault)],
+    ["the storefront", () => vaultModel(STOREFRONT_ONTOLOGY as unknown as typeof frozenVault)],
     ["the frozen vault", () => model],
   ])("names each end once at rest, by its own name or its tag in full, with a tag wherever its edge has a clear place and none on a name or an end: %s", (_, read) => {
     const built = read();

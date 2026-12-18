@@ -2,12 +2,13 @@ import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layou
 import { mapModelOf } from "../../../../tests/helpers/map-model";
 import { describe, expect, it } from "vitest";
 
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
+import type { VaultOntologyDerivation } from "@/entities/docs-vault";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
 import { ladderStep, ringPlan } from "./rings";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT_ONTOLOGY = await storefrontOntology();
 
 const KINDS = new Set(["project", "domain", "capability", "element"]);
 
@@ -70,7 +71,7 @@ describe("dependents and rings", () => {
   });
 
   it("storefront: three rings by dependents", () => {
-    expect(stepsByName(vaultModel(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest)))).toEqual({
+    expect(stepsByName(vaultModel(STOREFRONT_ONTOLOGY))).toEqual({
       inventory: 2,
       order: 2,
       catalog: 1,
