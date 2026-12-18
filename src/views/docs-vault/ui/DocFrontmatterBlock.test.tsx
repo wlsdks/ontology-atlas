@@ -770,6 +770,22 @@ describe("DocFrontmatterBlock unreadable parser lines", () => {
     }
   });
 
+  it("says one sentence once and how many findings it stands for", () => {
+    found({
+      issues: [
+        { code: "boundary-missing", severity: "warning" },
+        { code: "boundary-missing", severity: "warning" },
+        { code: "uncertainty-missing", severity: "warning" },
+      ],
+    });
+    renderBlock("en");
+    const rows = screen.getAllByTestId("doc-frontmatter-issue");
+    expect(rows.map((row) => [row.dataset.issueCode, /×\d+/.exec(row.textContent ?? "")?.[0]])).toEqual([
+      ["boundary-missing", "×2"],
+      ["uncertainty-missing", undefined],
+    ]);
+  });
+
   it("renders no issue rows for a document with nothing wrong", () => {
     found({});
     renderBlock("ko");
