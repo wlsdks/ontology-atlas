@@ -12,7 +12,12 @@ export interface FakeSynthFolderWindow {
   __synthFolder: Promise<SynthFolder> | null;
 }
 
+const served = new WeakSet<Page>();
+
+/** Does nothing for a page it already serves: a spec may install the runtime again over a suite's own. */
 export async function serveFakeSynthFolder(page: Page): Promise<void> {
+  if (served.has(page)) return;
+  served.add(page);
   await page.exposeFunction("__askSynthFolder", synthFolderOfAddress);
   await page.addInitScript(() => {
     const host = window as unknown as FakeSynthFolderWindow & { __askSynthFolder(search: string): Promise<SynthFolder> };
