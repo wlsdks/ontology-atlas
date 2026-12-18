@@ -347,12 +347,16 @@ mod tests {
             super::NOTE_TOO_LARGE,
             "a note over the limit"
         );
-        let mut leaving = vec!["../outside.md", "notes/../../outside.md", "/etc/hosts"];
+        // Windows makes a link only for an administrator, so it has no such path to refuse here.
+        let leaving = [
+            "../outside.md",
+            "notes/../../outside.md",
+            "/etc/hosts",
+            #[cfg(unix)]
+            "notes/x.md",
+        ];
         #[cfg(unix)]
-        {
-            std::os::unix::fs::symlink("../../outside.md", vault.join("notes/x.md")).unwrap();
-            leaving.push("notes/x.md");
-        }
+        std::os::unix::fs::symlink("../../outside.md", vault.join("notes/x.md")).unwrap();
         for path in leaving {
             let refused = read(path).expect_err(path);
             assert!(!refused.contains("planted secret"), "{path}: {refused}");

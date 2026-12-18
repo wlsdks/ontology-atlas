@@ -12,7 +12,7 @@ use serde::Serialize;
 
 use crate::body_findings::body_findings;
 use crate::document::{Document, RawShape};
-use crate::frontmatter::{DiagnosticCode, Frontmatter, Scalar, Value};
+use crate::frontmatter::{Diagnostic, DiagnosticCode, Frontmatter, Scalar, Value};
 use crate::meaning_wording::slug_outside_kind_folder;
 use crate::schema::{
     KNOWN_KINDS, MergedUids, folder_for_kind, inspect_merged_uids, missing_expected_fields,
@@ -84,14 +84,7 @@ pub fn validate_document(document: &Document, slug: Option<&str>) -> Vec<Issue> 
 
 fn validate_framed(document: &Document, slug: Option<&str>) -> Vec<Issue> {
     let frontmatter = document.frontmatter();
-    let mut issues = Vec::new();
-    for diagnostic in document.diagnostics() {
-        let code = match diagnostic.code {
-            DiagnosticCode::MalformedFrontmatterLine => "malformed-frontmatter-line",
-            DiagnosticCode::MalformedQuotedScalar => "malformed-quoted-scalar",
-        };
-        issues.push(Issue::error(code, diagnostic.message.clone()));
-    }
+    let mut issues = diagnostic_issues(document.diagnostics());
     if frontmatter.is_empty() {
         issues.push(Issue::warning(
             "parse-zero-keys",
@@ -99,17 +92,60 @@ fn validate_framed(document: &Document, slug: Option<&str>) -> Vec<Issue> {
         ));
         return issues;
     }
-    push_kind_issues(frontmatter, &mut issues);
+    push_key_issues(frontmatter, &mut issues);
+    push_meaning_issues(document, document_slug(frontmatter, slug), &mut issues);
+    issues
+}
+
+/// What [`validate_document`] says of a note's frontmatter alone, in its order, for a reader that
+/// holds the parsed keys and not the text: nothing about the body, an unclosed block or one with no
+/// key. `slug` is as it takes it.
+pub fn validate_frontmatter(
+    frontmatter: &Frontmatter,
+    diagnostics: &[Diagnostic],
+    slug: Option<&str>,
+) -> Vec<Issue> {
+    let mut issues = diagnostic_issues(diagnostics);
+    if frontmatter.is_empty() {
+        return issues;
+    }
+    push_key_issues(frontmatter, &mut issues);
+    if let Some(kind) = known_kind(frontmatter) {
+        push_slug_outside_kind_folder(kind, document_slug(frontmatter, slug), &mut issues);
+    }
+    issues
+}
+
+fn diagnostic_issues(diagnostics: &[Diagnostic]) -> Vec<Issue> {
+    diagnostics
+        .iter()
+        .map(|diagnostic| {
+            let code = match diagnostic.code {
+                DiagnosticCode::MalformedFrontmatterLine => "malformed-frontmatter-line",
+                DiagnosticCode::MalformedQuotedScalar => "malformed-quoted-scalar",
+            };
+            Issue::error(code, diagnostic.message.clone())
+        })
+        .collect()
+}
+
+fn push_key_issues(frontmatter: &Frontmatter, issues: &mut Vec<Issue>) {
+    push_kind_issues(frontmatter, issues);
     if frontmatter
         .text("kind")
         .is_some_and(|kind| !trim(kind).is_empty())
     {
-        push_uid_issues(frontmatter, &mut issues);
+        push_uid_issues(frontmatter, issues);
     }
-    push_non_canonical_array_issues(frontmatter, &mut issues);
-    push_swallowed_note_issues(frontmatter, &mut issues);
-    push_meaning_issues(document, document_slug(frontmatter, slug), &mut issues);
-    issues
+    push_non_canonical_array_issues(frontmatter, issues);
+    push_swallowed_note_issues(frontmatter, issues);
+}
+
+fn known_kind(frontmatter: &Frontmatter) -> Option<&str> {
+    frontmatter
+        .text("kind")
+        .map(trim)
+        .filter(|kind| KNOWN_KINDS.contains(kind))
 }
 
 /// The slug a document is addressed by: where the file sits when known, else the `slug:` it
@@ -285,11 +321,7 @@ fn push_swallowed_note_issues(frontmatter: &Frontmatter, issues: &mut Vec<Issue>
 /// thin.
 fn push_meaning_issues(document: &Document, slug: &str, issues: &mut Vec<Issue>) {
     let frontmatter = document.frontmatter();
-    let Some(kind) = frontmatter
-        .text("kind")
-        .map(trim)
-        .filter(|kind| KNOWN_KINDS.contains(kind))
-    else {
+    let Some(kind) = known_kind(frontmatter) else {
         return;
     };
     let title = frontmatter.text("title").unwrap_or_default();
