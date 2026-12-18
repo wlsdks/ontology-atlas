@@ -21,12 +21,14 @@ export async function checkRandomPaths(options: {
   seed: number;
   /** Farthest offset from the press point on either axis, CSS pixels. */
   reachPx: number;
+  /** Paths to try, for a gesture whose map takes long to rest between two. */
+  runs?: number;
   problemsOf: (offsets: readonly Point[]) => Promise<string[]>;
 }): Promise<void> {
   const { name, reachPx, problemsOf } = options;
   const asked = process.env.GESTURE_SEED;
   const seed = asked === "random" ? Date.now() % 2 ** 31 : Number(asked ?? options.seed);
-  const numRuns = Number(process.env.GESTURE_RUNS ?? RUNS);
+  const numRuns = Number(process.env.GESTURE_RUNS ?? options.runs ?? RUNS);
   const offset = fc.integer({ min: -reachPx, max: reachPx });
   const paths = fc
     .array(fc.record({ x: offset, y: offset }), { minLength: 1, maxLength: 4 })

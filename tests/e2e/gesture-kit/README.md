@@ -16,6 +16,8 @@ this kit can. It serves Flat, Hex and Neural, and drag, pan, zoom and coasting.
 | `frame-recorder.ts` | The pose of each frame beside the input the page itself received |
 | `hand-gains.ts` | What a pixel of the hand does to each axis, from the product's own constants |
 | `frame-invariants.ts` | The rules for every frame; each returns the broken frames by number |
+| `node-drag-invariants.ts` | The rules for every frame while the hand holds a concept |
+| `gesture-checks.ts` | All the rules of one Flat pan, and of one wheel zoom, in one call |
 | `run-relations.ts` | The rules between gestures: undoing, splitting, more or fewer steps |
 | `random-paths.ts` | Random drags (fast-check), a logged seed, and the smallest path that breaks |
 | `frame-timing.ts` | Real-time frame gaps, on a running clock |
@@ -44,6 +46,14 @@ expect([
 
 - `stage.play` records a trace, `stage.record` whatever else moves the map (a
   key, a pinch). Both go on until the map rests.
+- `stage.play` takes a second argument, called after each drawn frame: read there
+  what the pose does not hold, such as the names drawn.
+- To do something while the button is down, play `holdTrace`, then `carryTrace`
+  for each further leg and `letGoTrace` at the end. `stage.drawUntil` draws
+  frames until an answer from outside the page's clock, such as a saved file,
+  arrives. `joinRecordings` makes one recording of the parts.
+- A concept let go glides on after the camera rests: call `restConcepts` before
+  the next press on one.
 - The stage owns the clock. The waits in `settle.ts` count real frames, in
   which a stopped map never moves, so they return at once and prove nothing.
   `page.clock.resume()` gives the clock back.

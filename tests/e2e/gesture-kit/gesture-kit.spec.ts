@@ -12,11 +12,14 @@ import {
   stepsWithinInput,
   stillWithoutInput,
 } from "./frame-invariants";
+import { zoomsOneWayAbout } from "./gesture-checks";
 import { openGestureInput } from "./gesture-input";
 import type { GestureFrame } from "./frame-recorder";
-import type { GestureRecording } from "./gesture-stage";
+import { joinRecordings, type GestureRecording } from "./gesture-stage";
+import { carryTrace, dragTrace, holdTrace, letGoTrace, TRACKPAD_120 } from "./gesture-trace";
 import { panGains } from "./hand-gains";
 import type { MapPose } from "./map-pose";
+import { conceptStaysInHand, sameConceptsDrawn } from "./node-drag-invariants";
 import { checkRandomPaths } from "./random-paths";
 import { partsReachTheWhole, returnsToStart, stepCountsAgree } from "./run-relations";
 
@@ -118,6 +121,73 @@ for (const { rule, check, fault, plant } of RULES) {
     expect(check(faultlessPan(plant)).length).toBeGreaterThan(0);
   });
 }
+
+const HELD_CONCEPT = "capability:a";
+
+/** A concept taken 8 px late, the press's slack, and then carried 8 px a frame over a still map. */
+function faultlessCarry(change: (frames: GestureFrame[]) => void = () => {}): GestureRecording {
+  let x = 500;
+  const pan = faultlessPan();
+  const frames = pan.frames.map((frame, index): GestureFrame => {
+    const inHand = frame.input.held && index > LEAD + 1;
+    if (inHand) x += frame.input.x;
+    return { ...frame, pose: { ...frame.pose, x: 0, holds: inHand ? "node" : "idle", heldNode: inHand ? HELD_CONCEPT : null, nodes: { [HELD_CONCEPT]: [x, 300] } } };
+  });
+  // Seven pixels, not eight, so the press's slack is spent and not passed.
+  frames[LEAD + 1]!.input = { ...frames[LEAD + 1]!.input, x: 7, travelX: 7 };
+  change(frames);
+  return { ...pan, frames };
+}
+
+const CARRY_FAULTS: { fault: string; plant: (frames: GestureFrame[]) => void }[] = [
+  { fault: "a concept a pixel behind the hand", plant: (frames) => setPose(frames[MID_DRAG]!, { nodes: { [HELD_CONCEPT]: [499, 300] } }) },
+  { fault: "a concept that slips out of the hand", plant: (frames) => setPose(frames[MID_DRAG]!, { holds: "pan", heldNode: null }) },
+  { fault: "another concept in the hand", plant: (frames) => setPose(frames[MID_DRAG]!, { heldNode: "capability:b" }) },
+  { fault: "a concept that is not drawn", plant: (frames) => setPose(frames[MID_DRAG]!, { nodes: {} }) },
+  { fault: "a concept taken late", plant: (frames) => frames.slice(0, MID_DRAG).forEach((frame) => setPose(frame, { holds: "idle", heldNode: null })) },
+];
+
+for (const { fault, plant } of CARRY_FAULTS) {
+  test(`conceptStaysInHand passes a faultless carry and names ${fault}`, () => {
+    expect(conceptStaysInHand(faultlessCarry(), HELD_CONCEPT)).toEqual([]);
+    expect(conceptStaysInHand(faultlessCarry(plant), HELD_CONCEPT).length).toBeGreaterThan(0);
+  });
+}
+
+test("sameConceptsDrawn names a concept that appears during a gesture", () => {
+  expect(sameConceptsDrawn(faultlessCarry())).toEqual([]);
+  const joined = faultlessCarry((frames) => setPose(frames[MID_DRAG]!, { nodes: { ...frames[MID_DRAG]!.pose.nodes, "capability:new": [0, 0] } }));
+  expect(sameConceptsDrawn(joined)).toEqual([expect.stringContaining("+capability:new")]);
+});
+
+test("zoomsOneWayAbout names a zoom that turns back and one that leaves its anchor", () => {
+  const anchor = { x: 120, y: 0 };
+  const zoom = (change: (frames: GestureFrame[]) => void = () => {}) => {
+    const run = faultlessPan((frames) => {
+      frames.forEach((frame, index) => {
+        const scale = 1.05 ** index;
+        setPose(frame, { scale, x: anchor.x - anchor.x / scale });
+      });
+      change(frames);
+    });
+    return zoomsOneWayAbout(run, anchor);
+  };
+  expect(zoom()).toEqual([]);
+  expect(zoom((frames) => setPose(frames[MID_DRAG]!, frames[MID_DRAG - 2]!.pose))).toEqual([expect.stringContaining("turned back")]);
+  expect(zoom((frames) => setPose(frames[MID_DRAG]!, { y: 3 }))).toEqual([expect.stringContaining("slipped")]);
+});
+
+test("a drag held, carried on and let go walks the same points as one drag", () => {
+  const from = { x: 10, y: 20 };
+  const points = (trace: ReturnType<typeof dragTrace>) => trace.map(({ kind, x, y }) => ({ kind, x, y }));
+  const whole = dragTrace(from, [{ x: 40, y: 0 }, { x: 40, y: 30 }], TRACKPAD_120, 4);
+  const parts = [holdTrace(from, [{ x: 40, y: 0 }], TRACKPAD_120, 4), carryTrace({ x: 50, y: 20 }, [{ x: 0, y: 30 }], TRACKPAD_120, 4), letGoTrace({ x: 50, y: 50 })];
+  expect(parts.flatMap(points)).toEqual(points(whole));
+  const pan = faultlessPan();
+  const joined = joinRecordings([pan, pan]);
+  expect(joined.frames).toHaveLength(pan.frames.length * 2);
+  expect(joined.handsOffIndex, "the hands come off in the last part").toBe(pan.frames.length + pan.handsOffIndex);
+});
 
 test("settlesWithin names a map that rests late and one that never does", () => {
   expect(settlesWithin(faultlessPan(), COAST)).toEqual([]);
