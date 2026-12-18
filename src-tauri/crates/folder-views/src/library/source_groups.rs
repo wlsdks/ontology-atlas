@@ -63,6 +63,20 @@ impl SourceGroupKey {
             Self::Folder(name) | Self::Type(name) => name,
         }
     }
+
+    /// The group a source counts in by folder.
+    pub fn folder_of(path: &str) -> Self {
+        first_folder(path).map_or(Self::Root, |name| Self::Folder(composed(name).into()))
+    }
+
+    /// `root`, `folder:<name>` or `type:<extension>`.
+    pub fn text(&self) -> String {
+        match self {
+            Self::Root => "root".to_string(),
+            Self::Folder(name) => format!("folder:{name}"),
+            Self::Type(name) => format!("type:{name}"),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
