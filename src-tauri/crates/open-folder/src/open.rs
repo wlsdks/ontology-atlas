@@ -135,6 +135,7 @@ impl OpenFolder {
             store.as_deref(),
             &|| cancellation.is_cancelled(),
             &mut |reading| match reading {
+                _ if cancellation.is_cancelled() => {}
                 Reading::Progress { read, total } => {
                     let is_due = told.is_none_or(|told| {
                         read >= told + PROGRESS_NOTES || (read == total && read > told)
@@ -238,10 +239,10 @@ impl OpenFolder {
         let Some(folder) = &mut self.held else {
             return;
         };
-        let before: Vec<(&String, Option<i64>)> = batch
+        let before: Vec<(&String, Option<Arc<DocumentRow>>)> = batch
             .own_writes
             .iter()
-            .map(|path| (path, folder.held_version(path).map(|(_, mtime)| mtime)))
+            .map(|path| (path, folder.held_note(path).cloned()))
             .collect();
         match folder.apply(batch, &|| cancellation.is_cancelled()) {
             Ok(None) => {}
@@ -251,8 +252,9 @@ impl OpenFolder {
                 let own_writes: Vec<Arc<str>> = before
                     .into_iter()
                     .filter_map(|(path, before)| {
-                        let (slug, mtime) = folder.held_version(path)?;
-                        (before != Some(mtime)).then_some(slug)
+                        let note = folder.held_note(path)?;
+                        let is_as_held = before.is_some_and(|before| Arc::ptr_eq(&before, note));
+                        (!is_as_held).then(|| note.slug.clone())
                     })
                     .collect();
                 self.revision = self.revision.wrapping_add(1);
