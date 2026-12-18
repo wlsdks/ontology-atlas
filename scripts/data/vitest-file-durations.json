@@ -1647,7 +1647,6 @@
     "unit-node:src/widgets/ontology-map/model/domain-usage.test.ts": 0.129,
     "unit-node:src/widgets/ontology-map/model/dome-view/camera/nudge-slide.test.ts": 0.038,
     "unit-node:src/widgets/ontology-map/model/dome-view/camera/orbit-release.test.ts": 0.053,
-    "unit-node:src/widgets/ontology-map/model/dome-view/camera/turn-follow.test.ts": 0.921,
     "unit-node:src/widgets/ontology-map/model/dome-view/coupling/cluster-volume.test.ts": 0.414,
     "unit-node:src/widgets/ontology-map/model/dome-view/coupling/coupling-cloud.test.ts": 0.634,
     "unit-node:src/widgets/ontology-map/model/dome-view/coupling/coupling-groups.test.ts": 0.043,

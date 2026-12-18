@@ -1,4 +1,5 @@
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import { turnFitCentre, turnFitScale, type TurnFitRoom, type ViewBox } from "../../../model/dome-view/camera/turn-fit";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { centerForInsets, readSafeInsets, type OverviewFitOptions, type SafeInsetTokens } from "./safe-insets";
 
@@ -141,13 +142,15 @@ export function domeFitFreeHalfSize(
 }
 
 /**
- * The cloud's own fit: fill the free canvas, not the safe rect, since the overview fit's static insets
- * describe the 2D map. Free canvas = canvas minus measured panels (`interaction/free-area.ts`) minus
- * the `insets` bands; `nodeRadiusPx` is subtracted (`DOME_NODE_PX`). No padding beyond `fill`.
+ * The cloud's own fit: the rest pose fills the free canvas as far as a whole turn still keeps every concept on
+ * the canvas, so a turn never needs the camera to move. Free canvas = canvas minus the measured panels
+ * (`interaction/free-area.ts`) and the `insets` bands, not the 2D map's safe rect, less `nodeRadiusPx` all round.
  */
 export function computeDomeFitCameraTarget(
   /** The projected bounds of the node **centres** (world units). */
-  bounds: { minX: number; minY: number; maxX: number; maxY: number },
+  bounds: ViewBox,
+  /** The box those centres stay in over a whole turn (`domeTurnBounds`). */
+  turnBounds: ViewBox,
   viewportWidth: number,
   viewportHeight: number,
   /** Live panel obstruction plus the cloud's own top/bottom bands, in screen px. */
@@ -156,16 +159,13 @@ export function computeDomeFitCameraTarget(
   nodeRadiusPx: number,
   tokens: Pick<OntologyMapTokens, "cameraScaleMax" | "cameraScaleMin"> & { domeFitFill: number },
 ): CameraTarget {
-  const free = domeFitFreeHalfSize(viewportWidth, viewportHeight, insets, nodeRadiusPx, tokens);
-  const availW = free.halfW * 2;
-  const availH = free.halfH * 2;
-  const spanX = Math.max(1e-6, bounds.maxX - bounds.minX);
-  const spanY = Math.max(1e-6, bounds.maxY - bounds.minY);
-  const tscale = Math.min(
-    tokens.cameraScaleMax,
-    Math.min(availW / spanX, availH / spanY),
-  );
-  const centerX = (bounds.minX + bounds.maxX) / 2;
-  const centerY = (bounds.minY + bounds.maxY) / 2;
-  return { ...centerForInsets(centerX, centerY, insets, tscale), tscale };
+  const room: TurnFitRoom = {
+    ...domeFitFreeHalfSize(viewportWidth, viewportHeight, insets, nodeRadiusPx, tokens),
+    centreX: (insets.left - insets.right) / 2,
+    centreY: (insets.top - insets.bottom) / 2,
+    canvasHalfW: Math.max(1, viewportWidth / 2 - nodeRadiusPx),
+    canvasHalfH: Math.max(1, viewportHeight / 2 - nodeRadiusPx),
+  };
+  const tscale = Math.min(tokens.cameraScaleMax, turnFitScale(bounds, turnBounds, room));
+  return { ...turnFitCentre(bounds, turnBounds, room, tscale), tscale };
 }

@@ -4,6 +4,10 @@ import "../../atlas-map-probe";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { waitForAnimationsDone, waitForMapStill } from "../../settle";
 import { elementsByContainer } from "./domain-star";
+import { flatPanProblems } from "../../gesture-kit/gesture-checks";
+import { takeMapStage } from "../../gesture-kit/gesture-stage";
+import { dragTrace, TRACKPAD_120 } from "../../gesture-kit/gesture-trace";
+import { readAtlasMapPose } from "../../gesture-kit/map-pose";
 import type { Box, DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
 
 /**
@@ -315,6 +319,7 @@ async function drawnUnderChrome(page: Page): Promise<string[]> {
 
 test("no map name is drawn under the key, the explorer, the detail panel, the gap beside the rail or the tool row", async ({ page }) => {
   test.setTimeout(180_000);
+  await page.clock.install();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1512, height: 949 });
   await openVault(page);
@@ -325,6 +330,7 @@ test("no map name is drawn under the key, the explorer, the detail panel, the ga
   expect(key, "the key shows below the map").not.toBeNull();
   expect(explorer, "the explorer is open").not.toBeNull();
   expect(tools, "the command bar shows").not.toBeNull();
+  const stage = await takeMapStage(page, readAtlasMapPose);
   const centre = (b: Box) => ({ x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 });
   // Pans the domain name nearest `at` onto it by the shortest move, and checks it landed there.
   const panNameOnto = async (at: { x: number; y: number }, what: string, cover: Box) => {
@@ -342,22 +348,22 @@ test("no map name is drawn under the key, the explorer, the detail panel, the ga
     }, { points: candidates, origin: { x: box.x, y: box.y } });
     expect(start, "an empty point to press").toBeDefined();
     const from = { x: box.x + start!.x, y: box.y + start!.y };
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move(from.x + name.dx, from.y + name.dy, { steps: 20 });
-    expect(await page.evaluate(() => window.__atlasMap!.interaction?.().kind), "the press pans the map").toBe("pan");
-    await page.mouse.up();
-    await waitForMapStill(page);
+    const covered = new Set<string>();
+    const pan = await stage.play(dragTrace(from, [{ x: name.dx, y: name.dy }], TRACKPAD_120, 40), async () => {
+      for (const under of await drawnUnderChrome(page)) covered.add(under);
+    });
+    expect(flatPanProblems(pan), `the pan onto ${what}`).toEqual([]);
     const panned = disc(await page.evaluate(() => window.__atlasMap!.dial!() as DialProbe));
     const width = name.t.box.maxX - name.t.box.minX;
     const height = name.t.box.maxY - name.t.box.minY;
     const lands = { minX: panned.x + offset.x, maxX: panned.x + offset.x + width, minY: panned.y + offset.y, maxY: panned.y + offset.y + height };
     expect(overlaps(lands, cover), `${name.t.text}'s name lands on ${what}`).toBe(true);
-    expect(await drawnUnderChrome(page), `names drawn under the chrome with a name on ${what}`).toEqual([]);
+    expect([...covered], `names drawn under the chrome on any frame of the pan onto ${what}`).toEqual([]);
   };
   await panNameOnto(centre(key!), "the key's words", key!);
   await panNameOnto({ x: explorer!.maxX, y: box.height / 2 }, "the explorer's edge", explorer!);
   await panNameOnto(centre(tools!), "the tool row", tools!);
+  await page.clock.resume();
 
   await selectOnMap(page, await hubNearPanel(page));
   expect(await drawnUnderChrome(page), "names drawn under the chrome with a selection").toEqual([]);

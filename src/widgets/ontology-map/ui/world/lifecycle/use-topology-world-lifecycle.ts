@@ -230,6 +230,8 @@ export function useTopologyWorldLifecycle({
     const world = worldRef.current;
     const { width, height } = viewportRef.current;
     if (!world || width <= 0 || height <= 0) return;
+    // The frame stage keeps a concept of an active dome in view; the Flat places and overview here are not what it draws.
+    if (domeRuntimeRef.current?.active) return;
     if (hasAnyNodeOnScreen(cameraRef.current, width, height, world.nodes)) return;
     const fitBounds = overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current);
     const target = computeOverviewCameraTarget(
@@ -239,7 +241,7 @@ export function useTopologyWorldLifecycle({
       overviewFitTokens(cameraTokens(tokens)), world.nodes.length, dialOverviewFit(world));
     cameraTargetRef.current = { tx: target.tx, ty: target.ty, tscale: target.tscale };
     userDrivenCameraRef.current = false;
-  }, [cameraRef, cameraTargetRef, cameraTokens, clusteredIdsRef, expandedParentsRef, overviewFitRef, userDrivenCameraRef, viewportRef, worldRef]);
+  }, [cameraRef, cameraTargetRef, cameraTokens, clusteredIdsRef, domeRuntimeRef, expandedParentsRef, overviewFitRef, userDrivenCameraRef, viewportRef, worldRef]);
 
   const trySnapInitialCamera = useCallback((tokens: OntologyMapTokens) => {
     if (hasInitializedRef.current) return;
