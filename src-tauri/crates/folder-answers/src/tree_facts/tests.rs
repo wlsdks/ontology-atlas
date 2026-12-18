@@ -7,6 +7,7 @@ use super::{
     DocumentsGroup, DocumentsSort, ReaderLanguage, RealmFacts, TreeFactsQuestion, TreeFactsReply,
     documents_tree, tree_facts,
 };
+use crate::FolderRows;
 
 /// The folder held, and every message its first read sent.
 pub(crate) fn held(files: &[(&str, &str)]) -> (OpenFolder, Vec<FolderMessage>) {
@@ -61,7 +62,7 @@ fn titles(folder: &OpenFolder, positions: &[u32]) -> Vec<String> {
 fn the_index_lists_concepts_under_their_container_in_the_reader_s_alphabet() {
     let (folder, _) = held(&SHOP);
     let TreeFactsReply::ConceptIndex { index } = tree_facts(
-        &folder,
+        &FolderRows::of(&folder),
         TreeFactsQuestion::ConceptIndex {
             language: ReaderLanguage::En,
         },
@@ -88,7 +89,7 @@ fn a_realm_names_what_leaves_it_and_where_a_click_goes() {
             concept: concept.to_string(),
             crossings,
         };
-        match tree_facts(&folder, question) {
+        match tree_facts(&FolderRows::of(&folder), question) {
             TreeFactsReply::Realm { realm } => realm,
             _ => panic!("another list was answered"),
         }
@@ -127,7 +128,7 @@ fn a_project_s_capabilities_and_elements_come_most_connected_first() {
             language: ReaderLanguage::En,
             slug: slug.to_string(),
         };
-        match tree_facts(&folder, question) {
+        match tree_facts(&FolderRows::of(&folder), question) {
             TreeFactsReply::Project { project } => project,
             _ => panic!("another list was answered"),
         }
@@ -196,7 +197,7 @@ fn an_element_counts_once_with_its_nearest_capability_so_the_cells_add_up_to_the
         language: ReaderLanguage::En,
         slug: "shop".to_string(),
     };
-    let TreeFactsReply::Project { project } = tree_facts(&folder, question) else {
+    let TreeFactsReply::Project { project } = tree_facts(&FolderRows::of(&folder), question) else {
         panic!("another list was answered");
     };
     let [pay, idle] = &project.composition[..] else {
@@ -242,7 +243,7 @@ fn order(
     group: DocumentsGroup,
     sort: DocumentsSort,
 ) -> HashMap<Box<str>, Vec<u32>> {
-    let folders = documents_tree::documents_order(folder, language, group, sort);
+    let folders = documents_tree::documents_order(&FolderRows::of(folder), language, group, sort);
     folders
         .into_iter()
         .map(|folder| (folder.path, folder.order))
@@ -264,7 +265,7 @@ fn an_order_counts_in_the_rows_the_folder_sent() {
             }
         }
     }
-    assert_eq!(documents_tree::own_order(&folder), rows);
+    assert_eq!(documents_tree::own_order(&FolderRows::of(&folder)), rows);
     assert_eq!(rows[""], ["\u{ac00}", "a", "b", "guide"]);
 }
 

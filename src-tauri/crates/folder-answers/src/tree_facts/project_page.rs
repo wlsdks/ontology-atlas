@@ -5,12 +5,12 @@ use folder_views::{
     ConceptGraph, ConceptKind, NameOrder, capabilities_under, degrees, domain_census,
     project_metrics,
 };
-use open_folder::OpenFolder;
 use serde::Serialize;
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 
 use super::reading::{ReaderLanguage, concept_graph};
+use crate::FolderRows;
 
 /// What one project's page counts and lists. Concepts are named by their position in the folder's
 /// list of them.
@@ -60,7 +60,7 @@ const ELEMENT_DEPTH_MAX: usize = 64;
 
 /// O(concepts + relations), and what the project's domains list.
 pub(super) fn project_page(
-    folder: &OpenFolder,
+    folder: &FolderRows,
     language: ReaderLanguage,
     project: &str,
 ) -> ProjectFacts {
@@ -77,7 +77,7 @@ pub(super) fn project_page(
 }
 
 fn composition(
-    folder: &OpenFolder,
+    folder: &FolderRows,
     language: ReaderLanguage,
     graph: &ConceptGraph,
     project: &str,

@@ -96,6 +96,7 @@ fn document(note: &DocumentRow) -> Document<'_, Arc<str>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::FolderRows;
     use crate::tree_facts::tests::held;
     use crate::tree_facts::{TreeFactsQuestion, TreeFactsReply, tree_facts};
 
@@ -106,7 +107,8 @@ mod tests {
             title: Some("Online Store".to_string()),
             limit,
         };
-        let TreeFactsReply::RelatedNotes { notes } = tree_facts(&folder, question) else {
+        let TreeFactsReply::RelatedNotes { notes } = tree_facts(&FolderRows::of(&folder), question)
+        else {
             panic!("another list was answered");
         };
         notes

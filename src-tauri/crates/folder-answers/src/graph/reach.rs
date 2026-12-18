@@ -9,12 +9,13 @@ use answer_format::utf16;
 use folder_views::{
     Concept, ConceptGraph, ConceptKind, NameOrder, Relation, RelationKind, nearest_domains,
 };
-use open_folder::{ConceptRow, OpenFolder, RelationRow, RelationType};
+use open_folder::{ConceptRow, RelationRow, RelationType};
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 
 use super::places::{Step, Way, places_of, steps};
+use crate::FolderRows;
 
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(TS))]
@@ -92,7 +93,7 @@ pub struct ShortPath {
 const OUTWARD_DEPTH: usize = 3;
 
 /// O(concepts and relations) to lay the graph out, then what the walk meets.
-pub fn reach(folder: &OpenFolder, question: &ReachQuestion) -> ReachAnswer {
+pub fn reach(folder: &FolderRows, question: &ReachQuestion) -> ReachAnswer {
     let (concepts, relations) = (folder.concepts(), folder.relations());
     match question {
         ReachQuestion::Around { concept } => ReachAnswer::Around {

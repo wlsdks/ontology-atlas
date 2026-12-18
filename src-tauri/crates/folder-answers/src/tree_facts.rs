@@ -9,7 +9,7 @@ mod related_notes;
 #[cfg(test)]
 pub(crate) mod tests;
 
-use open_folder::OpenFolder;
+use crate::FolderRows;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
@@ -88,7 +88,7 @@ pub enum TreeFactsReply {
 }
 
 /// Answers from the rows held, without reading a file.
-pub fn tree_facts(folder: &OpenFolder, question: TreeFactsQuestion) -> TreeFactsReply {
+pub fn tree_facts(folder: &FolderRows, question: TreeFactsQuestion) -> TreeFactsReply {
     match question {
         TreeFactsQuestion::ConceptIndex { language } => TreeFactsReply::ConceptIndex {
             index: concept_index::concept_index(folder, language),

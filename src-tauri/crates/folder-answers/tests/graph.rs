@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use confined_files::{MemoryFileIn, MemoryFolder};
+use folder_answers::FolderRows;
 use folder_answers::graph::{
     ChangeBaseline, ChangesAnswer, ChangesQuestion, FirstChangeBaseline, GraphChanges,
     OutwardReach, ReachAnswer, ReachQuestion, ShortPath, changes, health, reach,
@@ -32,7 +33,7 @@ fn dependents(folder: &OpenFolder, concept: &str) -> Option<Vec<Vec<String>>> {
     let question = ReachQuestion::Around {
         concept: concept.to_string(),
     };
-    match reach(folder, &question) {
+    match reach(&FolderRows::of(folder), &question) {
         ReachAnswer::Around { dependents } => dependents.map(|layers| {
             layers
                 .iter()
@@ -48,7 +49,7 @@ fn outward(folder: &OpenFolder, concept: &str, locale: &str) -> OutwardReach {
         concept: concept.to_string(),
         locale: locale.to_string(),
     };
-    match reach(folder, &question) {
+    match reach(&FolderRows::of(folder), &question) {
         ReachAnswer::Outward { reach } => reach.expect("a concept"),
         other => panic!("another answer: {other:?}"),
     }
@@ -59,7 +60,7 @@ fn path(folder: &OpenFolder, from: &str, to: &str) -> Option<ShortPath> {
         from: from.to_string(),
         to: to.to_string(),
     };
-    match reach(folder, &question) {
+    match reach(&FolderRows::of(folder), &question) {
         ReachAnswer::Path { path } => path,
         other => panic!("another answer: {other:?}"),
     }
@@ -300,7 +301,10 @@ fn stored_by_the_page() -> ChangeBaseline {
 }
 
 fn compared(folder: &OpenFolder, baseline: ChangeBaseline) -> GraphChanges {
-    match changes(folder, ChangesQuestion::Compare { baseline }) {
+    match changes(
+        &FolderRows::of(folder),
+        ChangesQuestion::Compare { baseline },
+    ) {
         ChangesAnswer::Compare { changes } => changes,
         other => panic!("another answer: {other:?}"),
     }
@@ -309,7 +313,10 @@ fn compared(folder: &OpenFolder, baseline: ChangeBaseline) -> GraphChanges {
 #[test]
 fn a_baseline_is_byte_for_byte_the_one_the_page_stored_before() {
     let folder = held(&SHOP);
-    let marked = changes(&folder, ChangesQuestion::Mark { taken_at: 1234.0 });
+    let marked = changes(
+        &FolderRows::of(&folder),
+        ChangesQuestion::Mark { taken_at: 1234.0 },
+    );
     assert_eq!(
         marked,
         ChangesAnswer::Mark {
@@ -372,8 +379,10 @@ fn the_first_form_is_renewed_with_its_signatures_hashed() {
         node_kinds: vec![pair("a", "capability")],
         edge_keys: vec!["a\u{1}z\u{1}depends_on".to_string(), "broken".to_string()],
     };
-    let ChangesAnswer::Renew { baseline } = changes(&held(&[]), ChangesQuestion::Renew { first })
-    else {
+    let ChangesAnswer::Renew { baseline } = changes(
+        &FolderRows::of(&held(&[])),
+        ChangesQuestion::Renew { first },
+    ) else {
         panic!("another answer");
     };
     assert_eq!(

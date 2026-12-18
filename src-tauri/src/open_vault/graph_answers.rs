@@ -1,6 +1,8 @@
 //! The graph of the folder a window holds: what a change reaches, its health, and what changed
-//! since the baseline the page stores. `folder-answers` decides; nothing is kept here.
+//! since the baseline the page stores. `folder-answers` decides; nothing is kept here. Each takes
+//! the folder's rows in its turn and works after it: a save and a layout wait behind the taking alone.
 
+use folder_answers::FolderRows;
 use folder_answers::graph::{
     self, ChangesAnswer, ChangesQuestion, FolderHealthAnswer, ReachAnswer, ReachQuestion,
 };
@@ -16,11 +18,8 @@ pub(crate) async fn open_vault_reach(
     at: OpenVaultIdentity,
     question: ReachQuestion,
 ) -> Result<ReachAnswer, OpenVaultError> {
-    folders
-        .ask(webview.label(), at, move |folder| {
-            Ok(graph::reach(folder, &question))
-        })
-        .await
+    let rows = taken(&folders, webview.label(), at).await?;
+    run_on(Pool::Read, move || Ok(graph::reach(&rows, &question))).await
 }
 
 #[tauri::command]
@@ -32,7 +31,6 @@ pub(crate) async fn open_vault_health(
     let notes = folders
         .ask(webview.label(), at, |folder| Ok(folder.notes().to_vec()))
         .await?;
-    // Beside the folder's queue: a save waits behind no health.
     run_on(Pool::Read, move || Ok(graph::health(&notes))).await
 }
 
@@ -43,10 +41,17 @@ pub(crate) async fn open_vault_changes(
     at: OpenVaultIdentity,
     question: ChangesQuestion,
 ) -> Result<ChangesAnswer, OpenVaultError> {
+    let rows = taken(&folders, webview.label(), at).await?;
+    run_on(Pool::Read, move || Ok(graph::changes(&rows, question))).await
+}
+
+async fn taken(
+    folders: &HeldFolders,
+    window: &str,
+    at: OpenVaultIdentity,
+) -> Result<FolderRows, OpenVaultError> {
     folders
-        .ask(webview.label(), at, move |folder| {
-            Ok(graph::changes(folder, question))
-        })
+        .ask(window, at, |folder| Ok(FolderRows::of(folder)))
         .await
 }
 
