@@ -732,6 +732,26 @@ fn a_revision_names_as_own_only_the_saves_it_brings() {
     assert!(own_writes(&second[0].event).is_empty(), "{second:?}");
 }
 
+/// A save in the clock tick of the version before it, which Windows' clock makes common: the time
+/// is the same and the note is still named as the app's own.
+#[test]
+fn a_save_at_the_time_of_the_version_held_is_still_named_as_own() {
+    let dir = folder(1);
+    let note = dir.path().join("domains/d0.md");
+    let held_time = fs::metadata(&note).unwrap().modified().unwrap();
+    let folders = HeldFolders::default();
+    let inbox = start(&folders, "main", dir.path(), 1);
+    until(&inbox, is_ready);
+    let root = dir.path().canonicalize().unwrap();
+
+    retitle(dir.path(), 0, "Saved in the same tick");
+    let file = fs::File::options().write(true).open(&note).unwrap();
+    file.set_modified(held_time).unwrap();
+    drop(file);
+    tauri::async_runtime::block_on(folders.note_written(&root, &["domains/d0.md".into()]));
+    assert_eq!(own_writes(&inbox.try_recv().unwrap().event), ["domains/d0"]);
+}
+
 /// No watcher told these: one edit made right after the open, and one in the same minute as a
 /// save of the app's own. Each check sends the one change; a check of a folder as held is silent.
 #[test]
