@@ -45,7 +45,7 @@ export function component(number, extra = {}) {
  */
 const MAIN = 'main'.padEnd(40, '0');
 
-export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], jobs = () => 0, runJobs = () => null, mainHead = () => MAIN, mainConflicts = new Set(), releaseRuns = () => [], bump = () => null, sharedTests = () => ({ state: 'empty', count: 0, command: null, detail: 'no test reaches both sides' }) } = {}) {
+export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], ownRuns = () => [], jobs = () => 0, runJobs = () => null, mainHead = () => MAIN, mainConflicts = new Set(), releaseRuns = () => [], bump = () => null, sharedTests = () => ({ state: 'empty', count: 0, command: null, detail: 'no test reaches both sides' }) } = {}) {
   const calls = [];
   const events = [];
   let clock = Date.parse('2026-09-26T10:00:00Z');
@@ -174,7 +174,7 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
     listWorkflowRuns: (sha) => {
       calls.push(['listWorkflowRuns', sha]);
       const train = trains.get(Number(String(sha).slice('train-head-'.length)));
-      return train ? runs(train.components) : [];
+      return train ? runs(train.components) : ownRuns(sha);
     },
     listReleaseRuns: () => releaseRuns(clock),
     countRunJobs: (runId) => jobs(runId),

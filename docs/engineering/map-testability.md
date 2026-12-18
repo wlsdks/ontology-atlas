@@ -88,6 +88,27 @@ Confirms whether resolution capping **actually engaged** during interaction. The
 
 For verifying deep link landing, camera dive, and FitView. There was an actual defect where "the target was calculated correctly but the camera didn't move," and without this window, we failed to prove it.
 
+### `panLimits()` — How far the map can be panned
+
+```js
+{ minX, minY, maxX, maxY }
+```
+
+The box the last frame held the camera's centre in, in `camera()` units, on the Flat map and in
+Neural. A drag may leave it; the map springs back to it when the hand lets go. In
+Neural a turn moves the box with the cloud, and at rest the box always holds the
+place the camera stands, so letting go of a turn moves nothing. A canvas that changed
+size moves the camera only when no concept would be left on it.
+
+### `dome().grip` — Where a press turns Neural
+
+```js
+{ x, y, halfWidth, halfHeight } // or null with no dome to grip
+```
+
+The ellipse in canvas CSS pixels, from the same function the press asks (`domeGripEllipse`). A press
+inside it turns the cloud, one outside it pans the map.
+
 ### `selection()` — What is selected
 
 ```js
@@ -101,6 +122,19 @@ For verifying deep link landing, camera dive, and FitView. There was an actual d
 ```
 
 There have been cases where a chip was engraved with `+24` but only one was actually drawn (the tier gate didn't support chip deployment). **You must display the claim and reality side-by-side** so that discrepancies can be caught externally.
+
+## The Hex board: `window.__atlasHexBoard`
+
+The Hex board draws on its own canvas and replaces `__atlasMap` while it is shown. Its probe, under
+the same `e2e=1` gate, has one getter, `frame()`:
+
+```js
+{ offset: [x, y], cellPx, pitch, held: "pan" | "tilt" | "idle", tiles: { [id]: [x, y] } } // or null before the first paint
+```
+
+`offset`, `cellPx`, `pitch` and `tiles` are the last painted frame's, in fractions of a canvas CSS
+pixel, so a test can follow a slow pan; the canvas's `data-frame` and each tile's `data-mark` round
+to whole pixels. `held` is what the hand holds now. A tile's point is the centre of its raised face.
 
 ## How to use
 

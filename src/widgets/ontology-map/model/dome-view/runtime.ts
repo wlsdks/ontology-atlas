@@ -1,17 +1,7 @@
 import { clampDomePitch, DOME_PITCH_DEFAULT, DOME_YAW_DEFAULT, type DomeDragSpring } from './camera/orbit';
 import type { DomeCoord, DomeModel, DomeViewKind } from './dome-shapes';
-import type { DomeTurnReach } from './camera/turn-follow';
 
 type CameraPose = { tx: number; ty: number; tscale: number };
-
-/**
- * A dome fit. Neural's carries the reach table its turn-following zoom reads (`followTurnWithZoom`)
- * and the free area it fills: its centre's offset from the viewport's and its half-size (px).
- */
-export type DomeFitTarget = CameraPose & {
-  turn?: DomeTurnReach;
-  freeArea?: { centreX: number; centreY: number; halfW: number; halfH: number };
-};
 
 /** Where 3D or Neural draws a concept this frame, in world units; null while the map is flat or the concept is not drawn. */
 export function domeNodePlace(
@@ -21,24 +11,6 @@ export function domeNodePlace(
   if (dome === null || dome.rampClock <= 0 || node === undefined) return null;
   const off = dome.frame.get(node.id);
   return off ? { x: node.x + off.dx, y: node.y + off.dy } : null;
-}
-
-/**
- * The leash a focused camera is held in while it aims at a Neural fit: the free area that fit fills,
- * round the camera that puts the anchor at that area's centre, so the fit is always reachable. null
- * leaves the focus leash as it is. O(1).
- */
-export function domeFitFocusLeash(
-  anchor: { x: number; y: number },
-  target: DomeFitTarget,
-  scale: number,
-): { anchor: { x: number; y: number }; leashPx: { x: number; y: number } } | null {
-  const free = target.freeArea;
-  if (free === undefined || !(scale > 0)) return null;
-  return {
-    anchor: { x: anchor.x - free.centreX / scale, y: anchor.y - free.centreY / scale },
-    leashPx: { x: free.halfW, y: free.halfH },
-  };
 }
 
 export interface DomeTierRampAnchor {
@@ -80,11 +52,14 @@ export function beginDomeMorph(runtime: DomeRuntime, next: DomeModel, nowMs: num
       : null;
 }
 
-/** Records `target` as the whole-cloud fit at the current pose, and as the fit a turn's zoom follows. */
-export function restDomeAtFit(runtime: DomeRuntime, target: DomeFitTarget): void {
+/**
+ * Records `target` as the whole-cloud fit at this pose; turning the cloud afterwards leaves the camera
+ * on it. It is a view of its own, so no earlier nudge is left to undo.
+ */
+export function restDomeAtFit(runtime: DomeRuntime, target: CameraPose, yaw: number, pitch: number): void {
   runtime.fitScale = target.tscale;
-  runtime.restFit = { target: { ...target }, yaw: runtime.yaw, pitch: runtime.pitch };
-  runtime.turnFollow = { target: runtime.restFit.target, yaw: runtime.yaw, followed: null };
+  runtime.restFit = { ...target, yaw, pitch };
+  runtime.nudgeReturn = null;
 }
 
 /**
@@ -105,7 +80,7 @@ export function settleDomeRuntimeOffscreen(runtime: DomeRuntime): void {
   runtime.flyRequest = null;
   runtime.nudgeReturn = null;
   runtime.restFit = null;
-  runtime.turnFollow = null;
+  runtime.restingTarget = null;
   runtime.flight = null;
   runtime.lag.project = 0;
   runtime.lag.domain = 0;
@@ -169,15 +144,16 @@ export interface DomeRuntime {
   /**
    * A pending fly-to: a slug flies to that node, null flies back; consumed by the next dome
    * frame. `nudge` is the one camera move a click may make: slide sideways just enough that
-   * the inspector it opened does not cover the selected node.
+   * the inspector it opened does not cover the selected node. `resized` marks the same check after the
+   * canvas changed size. `panelClosed` gives the whole-cloud fit its width back and moves no other view.
    */
-  flyRequest: { slug: string | null; nudge?: true; unnudge?: true } | null;
+  flyRequest: { slug: string | null; nudge?: true; resized?: true; unnudge?: true; panelClosed?: true } | null;
   /**
    * A deselect slides back to `before` only while the target still equals `landed`, so a
    * view the reader moved since is never taken; without the return a nudge could leave the
-   * next concept under the INDEX panel.
+   * next concept under the INDEX panel. `pose` is the one `landed` was fitted for, when it is a fit.
    */
-  nudgeReturn: { before: { tx: number; ty: number; tscale: number }; landed: { tx: number; ty: number; tscale: number } } | null;
+  nudgeReturn: { before: CameraPose; landed: CameraPose; pose?: { yaw: number; pitch: number } } | null;
   /** null when no fly-to has moved the view. */
   flight: DomeFlight | null;
   /** The lit stage rises with its tier. */
@@ -200,16 +176,15 @@ export interface DomeRuntime {
   fitScale: number | null;
   /**
    * The whole-cloud fit a fit control or the entry last chose, and the pose it was made for. Neural's
-   * zoom growth measures from its scale, and a click refits the cloud only while the camera still sits
-   * on it. A panel's refit never changes it. null = no fit yet.
+   * zoom growth measures from its scale, and a panel refits the cloud only while the camera still sits
+   * on it. An open panel's refit never changes it. null = no fit yet.
    */
-  restFit: { target: DomeFitTarget; yaw: number; pitch: number } | null;
+  restFit: (CameraPose & { yaw: number; pitch: number }) | null;
   /**
-   * The fit a turn's zoom follows: the last one the camera was sent to, the rest fit or a selection's
-   * refit, and `followed`, the camera a turn last set from it. A camera anywhere else means the person
-   * zoomed or panned (`followed` undefined) until the next fit. null = none.
+   * The camera target the last frame held, once the hand let go of it. It was leashed then, against
+   * where the cloud stood, so a turn that carries the focused concept off never moves the camera.
    */
-  turnFollow: { target: DomeFitTarget; yaw: number; followed?: CameraPose | null } | null;
+  restingTarget: CameraPose | null;
   /** Invalidates the edge candidate cache, since entries update in place. */
   frameEpoch: number;
   yaw: number;
@@ -278,7 +253,7 @@ export function createDomeRuntime(model: DomeModel): DomeRuntime {
     drawnBounds: null,
     fitScale: null,
     restFit: null,
-    turnFollow: null,
+    restingTarget: null,
     frameEpoch: 0,
     yaw: DOME_YAW_DEFAULT,
     pitch: DOME_PITCH_DEFAULT,
