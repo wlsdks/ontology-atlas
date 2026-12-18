@@ -41,17 +41,6 @@ pub struct ListCounts {
     pub ontology: u32,
 }
 
-/// The first document of each list that may open unasked; an architecture profile never does.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
-pub struct FirstDocuments {
-    pub concepts: Option<String>,
-    pub all: Option<String>,
-    pub guides: Option<String>,
-    pub ontology: Option<String>,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -61,7 +50,8 @@ pub struct DocumentLists {
     /// The ontology list; the guides are every other document.
     pub ontology: PositionSet,
     pub counts: ListCounts,
-    pub first: FirstDocuments,
+    /// The documents that never open unasked: the architecture profiles.
+    pub profiles: Vec<String>,
     /// The list to open on: the preferred one, or every document when it has none to read.
     pub opens_on: DocumentCollection,
     /// The document the address asked about names, or that address when it names none.
@@ -88,18 +78,10 @@ pub(super) fn document_lists(
 ) -> DocumentLists {
     let folder = FolderDocuments::new(notes.iter().map(|row| listed(row)));
     let places = || (0_u32..).zip(notes).map(|(place, _)| place);
-    let first_of = |list: DocumentCollection| {
-        let place = folder.first_readable(list.half())?;
-        notes.get(place as usize).map(|row| row.slug.to_string())
+    let opens_unasked = |row: &DocumentRow| {
+        let alone = FolderDocuments::new(std::iter::once(listed(row)));
+        alone.first_readable(None).is_some()
     };
-    let concepts: Vec<&DocumentRow> = (0_u32..)
-        .zip(notes)
-        .filter(|(place, _)| folder.is_authorable(*place))
-        .map(|(_, row)| row.as_ref())
-        .collect();
-    let first_concept = FolderDocuments::new(concepts.iter().map(|row| listed(row)))
-        .first_readable(None)
-        .and_then(|place| concepts.get(place as usize));
     let counts = folder.collection_counts();
     let opens_on = match preferred.half() {
         Some(half) if folder.initial_collection(half).is_none() => DocumentCollection::All,
@@ -115,12 +97,11 @@ pub(super) fn document_lists(
             guides: counts.guides,
             ontology: counts.ontology,
         },
-        first: FirstDocuments {
-            concepts: first_concept.map(|row| row.slug.to_string()),
-            all: first_of(DocumentCollection::All),
-            guides: first_of(DocumentCollection::Guides),
-            ontology: first_of(DocumentCollection::Ontology),
-        },
+        profiles: notes
+            .iter()
+            .filter(|row| !opens_unasked(row))
+            .map(|row| row.slug.to_string())
+            .collect(),
         opens_on,
         address: address.map(|address| {
             let slugs: HashSet<&str> = notes.iter().map(|row| &*row.slug).collect();

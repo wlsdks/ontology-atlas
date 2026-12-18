@@ -64,7 +64,11 @@ concepts: PositionSet,
 /**
  * The ontology list; the guides are every other document.
  */
-ontology: PositionSet, counts: ListCounts, first: FirstDocuments,
+ontology: PositionSet, counts: ListCounts,
+/**
+ * The documents that never open unasked: the architecture profiles.
+ */
+profiles: Array<string>,
 /**
  * The list to open on: the preferred one, or every document when it has none to read.
  */
@@ -75,11 +79,6 @@ opensOn: DocumentCollection,
 address: string | null, };
 
 export type ListCounts = { all: number, guides: number, ontology: number, };
-
-/**
- * The first document of each list that may open unasked; an architecture profile never does.
- */
-export type FirstDocuments = { concepts: string | null, all: string | null, guides: string | null, ontology: string | null, };
 
 /**
  * The places kept, as hexadecimal digits: each digit holds four places, the first in its lowest
@@ -132,9 +131,6 @@ ranges: Array<CodeRange>, };
  * Lines of the entry file, both ends included.
  */
 export type CodeRange = { startLine: number, endLine: number, };
-
-/** Why a question has no answer. */
-export type ValidationRefusal = 'note-unknown' | 'note-unread';
 
 /** The folder a document of each kind lives in; any other kind lives at the folder's root. */
 export const KIND_FOLDERS: Readonly<Record<string, string>> = {

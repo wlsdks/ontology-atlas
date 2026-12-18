@@ -20,9 +20,7 @@ use open_folder::{DocumentRow, NotMappedAreas, OpenFolder, document_row};
 use serde::{Deserialize, Serialize};
 
 pub use code_entry::{CodeEntry, CodeEntryAsked, CodeRange, ask_code_entry};
-pub use document_lists::{
-    DocumentCollection, DocumentLists, FirstDocuments, ListCounts, MeaningGaps,
-};
+pub use document_lists::{DocumentCollection, DocumentLists, ListCounts, MeaningGaps};
 pub use document_problems::{
     DocumentDraft, DocumentIssue, DocumentProblems, IssueSeverity, MisfiledReference,
 };

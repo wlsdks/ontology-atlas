@@ -6,9 +6,9 @@ use std::path::Path;
 
 use folder_answers::validation::{
     CodeEntry, CodeRange, DocumentCollection, DocumentDraft, DocumentIssue, DocumentLists,
-    DocumentProblems, FirstDocuments, IssueSeverity, ListCounts, MeaningGaps, MisfiledReference,
-    NOTE_UNKNOWN, NOTE_UNREAD, NotMappedNote, PositionSet, ProblemCounts, ReviewQueueReason,
-    ReviewQueueRow, ReviewStanding, ValidationAnswer, ValidationQuestion,
+    DocumentProblems, IssueSeverity, ListCounts, MeaningGaps, MisfiledReference, NotMappedNote,
+    PositionSet, ProblemCounts, ReviewQueueReason, ReviewQueueRow, ReviewStanding,
+    ValidationAnswer, ValidationQuestion,
 };
 use ts_rs::{Config, TS};
 use vault_document::schema::folder_for_kind;
@@ -59,7 +59,6 @@ fn generated_bindings() -> String {
         declaration::<DocumentCollection>(&config),
         declaration::<DocumentLists>(&config),
         declaration::<ListCounts>(&config),
-        declaration::<FirstDocuments>(&config),
         declaration::<PositionSet>(&config),
         declaration::<MeaningGaps>(&config),
         declaration::<ReviewQueueRow>(&config),
@@ -68,9 +67,6 @@ fn generated_bindings() -> String {
         declaration::<NotMappedNote>(&config),
         declaration::<CodeEntry>(&config),
         declaration::<CodeRange>(&config),
-        format!(
-            "/** Why a question has no answer. */\nexport type ValidationRefusal = '{NOTE_UNKNOWN}' | '{NOTE_UNREAD}';\n"
-        ),
         kind_folders(),
     ]
     .join("\n")

@@ -323,8 +323,7 @@ fn lists_and_gaps_name_documents_by_their_place() {
     assert_eq!(found.concepts, PositionSet::of([true, true, false, false]));
     assert_eq!(found.ontology, PositionSet::of([false, true, false, true]));
     assert_eq!(found.opens_on, DocumentCollection::Guides);
-    assert_eq!(found.first.concepts.as_deref(), Some("capabilities/pay"));
-    assert_eq!(found.first.guides.as_deref(), Some("guide"));
+    assert_eq!(found.profiles, ["architecture"]);
     assert_eq!(found.address.as_deref(), Some("guide"));
     let elsewhere = lists(DocumentCollection::Ontology, Some("gone"));
     assert_eq!(elsewhere.address.as_deref(), Some("gone"));
