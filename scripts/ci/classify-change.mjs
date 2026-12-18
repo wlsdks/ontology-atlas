@@ -17,7 +17,7 @@ import { verifyReviewedMainPush } from './reviewed-main-push.mjs';
 import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
-import { LAYOUT_CRATES, LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP } from '../lib/check-rules/map-layout.mjs';
+import { LAYOUT_CRATES, LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP, SOURCE_TEXT_CLIENT } from '../lib/check-rules/map-layout.mjs';
 
 import {
   CI_PLANNER_SURFACE_PATTERNS,
@@ -461,7 +461,7 @@ function unitPlan({ paths, existingPaths, deletedPaths, suggestions, full }) {
   // A superset of what the lane runs: every unit file a changed file reaches, generated or not.
   const layout = layoutProgramUse({
     paths,
-    reached: reach.testsReaching(existingPaths).unit,
+    reached: [...reach.testsReaching(existingPaths).unit, ...contractFiles],
     layoutTests: testsReachingLayoutProgram(reach),
   });
   const extraCommands = unique(
@@ -507,12 +507,13 @@ export function layoutProgramUse({ paths, reached, layoutTests }) {
 }
 
 /**
- * The Vitest unit files that lay the Flat map out through the program, directly or through a
- * helper. A contract reaches the client only by reading the faked runtime or `ui:look`, which the
- * unit lane never starts, so none is counted.
+ * The Vitest files that can start the program, directly or through a helper: contracts too, some of
+ * which run for every change. One that only reads the faked runtime is counted with them, since the
+ * import graph cannot tell; it costs a restore of the built program.
  */
 function testsReachingLayoutProgram(reach) {
-  return new Set(reach.testsReaching([LAYOUT_PROGRAM_CLIENT]).unit);
+  const { unit, contract } = reach.testsReaching([LAYOUT_PROGRAM_CLIENT, SOURCE_TEXT_CLIENT]);
+  return new Set([...unit, ...contract]);
 }
 
 /**
