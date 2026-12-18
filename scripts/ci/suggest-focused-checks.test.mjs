@@ -725,7 +725,7 @@ describe('focused checks --run prepares the site-data program for the checks tha
     const plain = 'pnpm docs:links';
     const run = play([`pnpm exec vitest run ${LAYOUT_TEST}`, SPEC_A, plain], { failing: [BUILD], keepGoing: true });
     assert.equal(run.code, 1);
-    assert.deepEqual(run.ran, [BUILD, plain]);
+    assert.deepEqual(run.ran, [plain, BUILD]);
   });
 
   it('selects Vitest runs the way Vitest does: substring filters, no filter, related paths and chains', () => {
