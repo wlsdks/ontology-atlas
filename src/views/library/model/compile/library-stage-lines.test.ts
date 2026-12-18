@@ -1,20 +1,22 @@
 import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
 
+import type { LibrarySourceRow } from "@/entities/docs-vault";
 import type { LibraryUiModel } from "@/features/library";
+import { libraryModel, sourceRow } from "@/tests/helpers/library-model-literal";
 
 import en from "../../../../../messages/en.json";
 import { libraryStageLines } from "./library-stage-lines";
 
 const t = createTranslator({ locale: "en", messages: en, namespace: "library" }) as unknown as Parameters<typeof libraryStageLines>[0]["t"];
 
-const folder = (states: readonly string[], pages = 0, needsCompileCount = 0, partialCount = 0) =>
-  ({
-    sources: states.map((state, index) => ({ state, path: `sources/${index}.md`, format: "md", name: `${index}.md` })),
-    wikiPages: Array.from({ length: pages }, (_, index) => ({ slug: `wiki/p${index}`, title: `P${index}` })),
+const folder = (states: ReadonlyArray<LibrarySourceRow["state"]>, pages = 0, needsCompileCount = 0, partialCount = 0) =>
+  libraryModel({
+    sources: states.map((state, index) => sourceRow(`sources/${index}.md`, state)),
+    wikiPages: Array.from({ length: pages }, (_, index) => ({ slug: `wiki/p${index}`, title: `P${index}`, sourcePaths: [], createdBy: null, compiledAt: null })),
     needsCompileCount,
     partialCount,
-  }) as unknown as LibraryUiModel;
+  });
 
 const lines = (model: LibraryUiModel, over: Partial<Parameters<typeof libraryStageLines>[0]> = {}) =>
   libraryStageLines({

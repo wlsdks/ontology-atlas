@@ -1,41 +1,22 @@
 import { describe, expect, it } from "vitest";
-import {
-  deriveOntologyFromVault,
-  resolveStaticVaultSource,
-  type VaultDoc,
-  type VaultManifest,
-} from "@/entities/docs-vault";
 import { resolveNodeDocument } from "@/entities/knowledge-graph";
+import { folderOfDocs, repositoryOntology } from "@/tests/helpers/ontology-through-rust";
 
 /**
  * Derived nodes (named only in another document's relation keys) are never called document nodes.
- * Conditional, since zero derived nodes is correct; the derived path runs on a synthetic ghost
- * document. No count is pinned: nodes with their own document must equal `sourceConceptCount`.
+ * Conditional, since zero derived nodes is correct; the derived path runs on a synthetic folder. No count is pinned: nodes with their own document must equal `sourceConceptCount`.
  */
 
-/** Adds a ghost document with one unresolved reference to the dogfood manifest. */
-function withGhostDoc(manifest: VaultManifest): VaultManifest {
-  const ghost: VaultDoc = {
-    slug: "ontology/capabilities/ghost-parent",
-    path: "docs/ontology/capabilities/ghost-parent.md",
-    title: "Ghost parent",
-    tags: [],
-    frontmatter: {
-      kind: "capability",
-      title: "Ghost parent",
-      elements: ["elements/ghost-node"],
-    },
-    updatedAt: "2026-08-01T00:00:00.000Z",
-    linksOut: [],
-  };
-  return { ...manifest, docs: [...manifest.docs, ghost] };
-}
+const REPOSITORY_ONTOLOGY = await repositoryOntology();
+
+/** A folder with one concept only another note names. */
+const GHOST_ONTOLOGY = (await folderOfDocs([
+  { slug: "capabilities/ghost-parent", frontmatter: { kind: "capability", title: "Ghost parent", elements: ["elements/ghost-node"] } },
+])).ontology;
 
 describe("derived nodes versus document nodes (bundled sample)", () => {
   it("its own document node is 1:1 with a frontmatter document, and derived nodes (if any) are not counted as document nodes", () => {
-    const derivation = deriveOntologyFromVault(
-      resolveStaticVaultSource("dogfood").manifest,
-    );
+    const derivation = REPOSITORY_ONTOLOGY;
     const own = derivation.nodes.filter((n) => n.hasOwnDocument);
     const derived = derivation.nodes.filter((n) => !n.hasOwnDocument);
 
@@ -46,9 +27,7 @@ describe("derived nodes versus document nodes (bundled sample)", () => {
   });
 
   it("a name-only reference appears as a derived node yet is not called a document node (synthetic sample)", () => {
-    const derivation = deriveOntologyFromVault(
-      withGhostDoc(resolveStaticVaultSource("dogfood").manifest),
-    );
+    const derivation = GHOST_ONTOLOGY;
     const ghost = derivation.nodes.find((n) => n.id === "element:ghost-node");
     expect(ghost).toBeTruthy();
     expect(ghost!.hasOwnDocument).toBe(false);
@@ -62,9 +41,7 @@ describe("derived nodes versus document nodes (bundled sample)", () => {
   it("the sourceSlug of a derived node is someone else's document, so it is not promoted to its own document", () => {
     // Runs against the synthetic sample — a clean dogfood vault has 0 derived nodes, so
     // this loop would idle, and an idling gate guards nothing.
-    const derivation = deriveOntologyFromVault(
-      withGhostDoc(resolveStaticVaultSource("dogfood").manifest),
-    );
+    const derivation = GHOST_ONTOLOGY;
     const ownSlugs = new Set(
       derivation.nodes.filter((n) => n.hasOwnDocument).map((n) => n.sourceSlug),
     );

@@ -1,5 +1,5 @@
 import { starterScaffold } from '@/entities/vault-session';
-import type { MapSummaryKind } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import type { MapSummaryKind } from '@/shared/lib/vault-folder/map-summary';
 import type { OrganizationType } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { ORGANIZATION_TEMPLATE_PATH } from '@/shared/lib/vault-folder/organization-template';
 

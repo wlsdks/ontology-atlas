@@ -12,7 +12,7 @@ export interface ConceptDomains {
   domainOf: ReadonlyMap<string, DomainEntry>;
 }
 
-/** The parts of the folder's derived ontology this reads (`deriveOntologyFromVault`). */
+/** The parts of the folder's concepts and relations this reads. */
 export interface OntologyGraph {
   nodes: ReadonlyArray<{ id: string; kind: string; title: string; display?: string; sourceSlug: string; hasOwnDocument: boolean }>;
   edges: ReadonlyArray<{ from: string; to: string; type: string }>;

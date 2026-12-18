@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
-import { folderForKind } from "@/shared/lib/vault-document/meaning-findings";
-import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { KIND_FOLDERS } from "@/shared/lib/open-vault/validation-protocol";
+import { parseFrontmatter } from "../../../scripts/lib/frontmatter-codec.mjs";
 
 /**
  * Dogfood vault only: slugs are flat identifiers (the write tools block new arrivals; hand edits
@@ -30,7 +30,7 @@ const docs = readDocs(VAULT_ROOT);
 
 /** A slug under a kind folder is a name, not a location: nothing nests below the folder. */
 function nestsUnderKindFolder(kind: string, slug: string): boolean {
-  const folder = folderForKind(kind);
+  const folder = Object.hasOwn(KIND_FOLDERS, kind) ? `${KIND_FOLDERS[kind as keyof typeof KIND_FOLDERS]}/` : "";
   if (!folder || !slug.startsWith(folder)) return false;
   return /[\\/]/.test(slug.slice(folder.length));
 }

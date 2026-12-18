@@ -1,6 +1,6 @@
 import type { RoundUndoReason, RoundUndone } from '@/entities/library-round';
 
-import { declaresKind, roundDraftProblem } from './round-draft-problem';
+import { roundDraftProblem } from './tauri-round-texts';
 
 export interface PassPages {
   current(path: string): string | null;
@@ -16,6 +16,7 @@ export interface PassPages {
 export interface PassScan {
   pages: Iterable<{ path: string; text: string | null }>;
   complete?: boolean;
+  /** The pages any reader may take a `kind:` from, which a pass never writes. */
   nodes?: Iterable<string>;
   dirs?: Iterable<string>;
   links?: Iterable<string>;
@@ -58,7 +59,6 @@ export function createPassPages(scan: PassScan | Iterable<{ path: string; text: 
   for (const page of input.pages) {
     const id = pageIdentity(page.path);
     scanned.push(page.path);
-    if (page.text !== null && declaresKind(page.text)) nodes.add(id);
     if (known.has(id) || page.text === null) blocked.add(id);
     if (!known.has(id)) known.set(id, { path: page.path, start: page.text, text: page.text, landed: null, sequence: 0 });
   }
@@ -142,13 +142,18 @@ export async function settlePassPages({ pages, read, keep, restore, remove }: Se
       continue;
     }
     if (now === null || now === start) continue;
+    let problem: Awaited<ReturnType<typeof roundDraftProblem>>;
+    try {
+      problem = await roundDraftProblem(now, start);
+    } catch {
+      undone.push({ path, reason: 'unreadable', action: 'failed' });
+      continue;
+    }
     if (now !== own) {
-      const changed = roundDraftProblem(now, start);
-      if (changed) undone.push({ path, ...changed, action: 'left' });
+      if (problem) undone.push({ path, ...problem, action: 'left' });
       else leftAsIs.push(path);
       continue;
     }
-    const problem = roundDraftProblem(now, start);
     if (!problem) continue;
     const item: RoundUndone = { path, ...problem, action: 'failed' };
     undone.push(item);

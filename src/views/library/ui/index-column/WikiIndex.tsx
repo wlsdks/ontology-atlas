@@ -1,36 +1,28 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useLocale, useTranslations } from "use-intl";
 
 import type { LibraryWikiPage } from "@/entities/docs-vault";
-import type { LibraryUiModel, LintFinding } from "@/features/library";
+import { useLibraryAnswer, type LibraryUiModel, type LintFinding } from "@/features/library";
+import type { LibraryQuestion, WikiRow, WikiRowGroup } from "@/shared/lib/open-vault/library-protocol";
 import { useSurfaceSwap } from "@/shared/lib/render-timing/use-presence";
 import { useVisibleClock } from "@/shared/lib/render-timing/use-visible-clock";
-import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 import { useStaggerOnce } from "@/shared/motion/stagger";
 import { Button } from "@/shared/ui";
 
-import {
-  WikiIndexBuilder,
-  wikiIndexItems,
-  type WikiIndexGroupKey,
-  type WikiIndexGroupView,
-  type WikiIndexItem,
-} from "../../lib/wiki/wiki-index";
+import { wikiIndexItems, type WikiIndexItem } from "../../lib/wiki/wiki-index";
 import { arrivalStep, groupLabel, itemKey, wikiRowText } from "../../model/index-column/wiki-index-rows";
 import { IndexFrame, INDEX_VIEW, MATCHES_VIEW, frameSelector, type ViewKey } from "./IndexFrame";
 import { IndexGroupChip, IndexGroupHeading, IndexGroupMore } from "./IndexGroup";
 import { IndexRow } from "./IndexRow";
 import type { StopProps } from "./WindowedItems";
 
-/** Work per slice before the browser gets a turn, so typing and scrolling never wait on the index. */
-const SLICE_BUDGET_MS = 8;
 const CLOCK_TICK_MS = 60_000;
 
 export interface WikiIndexProps {
-  model: Pick<LibraryUiModel, "wikiPages" | "verdicts" | "pairing" | "sources" | "structural">;
+  model: Pick<LibraryUiModel, "wikiPages" | "pagesBySlug" | "asked" | "verdicts" | "sources" | "structural">;
   /** The latest Check wiki's findings; keep the array stable between Checks. */
   findings: readonly LintFinding[];
-  /** The open folder's identity: the index is rebuilt and the arrival plays once per folder. */
+  /** The open folder's identity: the arrival plays once per folder. */
   vaultScope: string;
   selectedSlug: string | null;
   onOpenPage: (slug: string) => void;
@@ -44,15 +36,16 @@ export interface WikiIndexProps {
 }
 
 const NO_ITEMS: readonly WikiIndexItem[] = Object.freeze([]);
+const NO_GROUPS: readonly WikiRowGroup[] = Object.freeze([]);
 
 /** A group shown alone lists its rows under the chip, which names it, so it has no heading row. */
-function groupItems(group: WikiIndexGroupView | null): readonly WikiIndexItem[] {
+function groupItems(group: WikiRowGroup | null): readonly WikiIndexItem[] {
   return group ? wikiIndexItems([group]).filter((item) => item.type !== "heading") : NO_ITEMS;
 }
 
 interface AloneView {
   scope: string;
-  key: WikiIndexGroupKey;
+  key: string;
   /** Where the group's heading was drawn, so the chip rises from it; null when it was off screen. */
   headingTop: number | null;
 }
@@ -70,55 +63,49 @@ export function WikiIndex({
 }: WikiIndexProps) {
   const t = useTranslations("library");
   const locale = useLocale();
-  // One index per folder and locale: a new folder never inherits the last one's pages or open group.
-  const { builder } = useMemo(() => ({ builder: new WikiIndexBuilder(locale), scope: vaultScope }), [locale, vaultScope]);
-  const [built, setBuilt] = useState<{ builder: WikiIndexBuilder; version: number } | null>(null);
-  const version = built?.builder === builder ? built.version : -1;
-  const writeUpsBySource = model.pairing.writeUpsBySource;
-
-  useEffect(() => {
-    builder.retarget(model.wikiPages, { verdicts: model.verdicts, writeUpsBySource, findings, nowMs: Date.now() });
-    let cancelled = false;
-    void (async () => {
-      for (;;) {
-        const sliceStart = performance.now();
-        const sweep = builder.advance(() => performance.now() - sliceStart >= SLICE_BUDGET_MS);
-        setBuilt((held) => (held?.builder === builder && held.version === builder.version ? held : { builder, version: builder.version }));
-        if (sweep.done) return;
-        await yieldToFrame();
-        if (cancelled) return;
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [builder, findings, model.verdicts, model.wikiPages, writeUpsBySource]);
+  const [alone, setAlone] = useState<AloneView | null>(null);
+  const aloneKey = alone?.scope === vaultScope ? alone.key : null;
+  // The group a swap is fading out stays asked for until another one opens, so it leaves with its rows.
+  const [whole, setWhole] = useState<string | null>(null);
+  if (aloneKey !== null && whole !== aloneKey) setWhole(aloneKey);
+  const question = useMemo<Extract<LibraryQuestion, { asks: "wiki-column" }>>(
+    () => ({
+      asks: "wiki-column",
+      findings: findings.map(({ code, pages }) => ({ code, pages: [...pages] })),
+      whole: aloneKey ?? whole,
+      named: matches?.map((page) => page.slug) ?? [],
+    }),
+    [aloneKey, findings, matches, whole],
+  );
+  const column = useLibraryAnswer(model.asked, question).held?.reply ?? null;
 
   const nowMs = useVisibleClock(CLOCK_TICK_MS);
 
   // The first draw waits for the first check results, so "Needs a look" does not push the column down.
   const judged = model.verdicts.size > 0 || model.structural.unmeasured.length === 0;
-  const [alone, setAlone] = useState<AloneView | null>(null);
-  const aloneKey = alone?.scope === vaultScope ? alone.key : null;
-  const aloneGroup = useMemo(() => (aloneKey && version >= 0 ? builder.group(aloneKey) : null), [aloneKey, builder, version]);
-  if (alone && version >= 0 && !aloneGroup) setAlone(null);
-  const groups = useMemo(() => (version >= 0 && judged ? builder.groups() : []), [builder, judged, version]);
+  const groups = judged && column ? column.groups : NO_GROUPS;
+  const groupOf = (key: string | null): WikiRowGroup | null => (key !== null && column?.whole?.key === key ? column.whole : null);
+  // Until its rows land, a group opens with the ones already drawn.
+  const aloneGroup = groupOf(aloneKey) ?? (aloneKey === null ? null : groups.find((group) => group.key === aloneKey) ?? null);
+  if (alone && column && !aloneGroup) setAlone(null);
   const indexItems = useMemo(() => wikiIndexItems(groups), [groups]);
 
   const matchItems = useMemo(() => {
-    if (!matches || version < 0) return NO_ITEMS;
+    if (!matches || !column) return NO_ITEMS;
+    const rows = new Map<string, WikiRow>();
+    for (const row of [...column.groups.flatMap((group) => group.rows), ...column.named]) rows.set(row.slug, row);
     const items: WikiIndexItem[] = [];
-    for (const page of matches) {
-      const entry = builder.entry(page.slug);
-      if (entry) items.push({ type: "row", group: entry.home, entry });
+    for (const { slug } of matches) {
+      const row = rows.get(slug);
+      if (row) items.push({ type: "row", group: row.home, row });
     }
     return items;
-  }, [builder, matches, version]);
+  }, [column, matches]);
 
   const viewKey: ViewKey = matches ? MATCHES_VIEW : aloneGroup ? aloneGroup.key : INDEX_VIEW;
   const { leaving } = useSurfaceSwap<ViewKey>(viewKey);
   const leavingAlone = leaving && leaving !== INDEX_VIEW && leaving !== MATCHES_VIEW ? leaving : null;
-  const leavingGroup = useMemo(() => (leavingAlone && version >= 0 ? builder.group(leavingAlone) : null), [builder, leavingAlone, version]);
+  const leavingGroup = groupOf(leavingAlone);
   const aloneItems = useMemo(() => groupItems(aloneGroup), [aloneGroup]);
   const leavingItems = useMemo(() => groupItems(leavingGroup), [leavingGroup]);
   const itemsOf = (view: ViewKey): readonly WikiIndexItem[] =>
@@ -131,7 +118,7 @@ export function WikiIndex({
   /** The scroll and focus a swap lands on: the pressed line leaves, so focus would fall to the page. */
   const pendingSwapRef = useRef<{ scrollTop: number; focus: string | null } | null>(null);
   const currentScroller = () => rootRef.current?.querySelector<HTMLElement>(`${frameSelector(viewKey)} [data-index-scroller]`) ?? null;
-  const showAlone = (key: WikiIndexGroupKey) => {
+  const showAlone = (key: string) => {
     indexScrollRef.current = currentScroller()?.scrollTop ?? 0;
     const heading = rootRef.current?.querySelector(`${frameSelector(INDEX_VIEW)} [data-index-heading-of="${CSS.escape(key)}"]`);
     pendingSwapRef.current = { scrollTop: 0, focus: "[data-index-chip]" };
@@ -218,20 +205,20 @@ export function WikiIndex({
         </div>
       );
     }
-    const { entry } = item;
-    const { needsLook, detail, date, label } = wikiRowText({ entry, group: item.group, nowMs, locale, t });
+    const { row } = item;
+    const { needsLook, detail, date, label } = wikiRowText({ row, page: model.pagesBySlug.get(row.slug), group: item.group, nowMs, locale, t });
     return (
-      <div key={key} data-glide-key={key} data-index-slug={entry.page.slug} data-index-group={item.group}>
+      <div key={key} data-glide-key={key} data-index-slug={row.slug} data-index-group={item.group}>
         <div className={enter.className} style={enter.style}>
           <IndexRow
-            title={entry.title}
+            title={row.title}
             detail={detail}
             date={date}
             attention={needsLook}
-            selected={entry.page.slug === selectedSlug}
+            selected={row.slug === selectedSlug}
             label={label}
-            onPress={() => onOpenPage(entry.page.slug)}
-            testId={current && item.group === entry.home ? `library-wiki-${entry.page.slug}` : undefined}
+            onPress={() => onOpenPage(row.slug)}
+            testId={current && item.group === row.home ? `library-wiki-${row.slug}` : undefined}
             {...stop!}
           />
         </div>

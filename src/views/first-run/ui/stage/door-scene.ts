@@ -1,4 +1,4 @@
-import type { MapSummaryKind, MapSummaryPicture } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import type { MapSummaryKind, MapSummaryPicture } from '@/shared/lib/vault-folder/map-summary';
 import type { OrganizationType } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { islandScene, ISLAND_NAME_HEIGHT_PX, type IslandBox } from './island-layout';

@@ -71,6 +71,8 @@ describe('Changes page files', () => {
     await screen.findByText('Reading the diff for this file…');
     fireEvent.click(screen.getByRole('button', { name: 'Back to list' }));
     fireEvent.click(screen.getByTestId('briefing-group-unmapped'));
+    // Only a comparison already asked for can be released late.
+    await waitFor(() => expect(page.bridge.calls('git_change_briefing_patch')).toHaveLength(1));
     page.bridge.probe.release();
     await waitFor(() => expect(page.bridge.probe.hold).toBe(false));
     expect(screen.queryByTestId('briefing-patch')).toBeNull();

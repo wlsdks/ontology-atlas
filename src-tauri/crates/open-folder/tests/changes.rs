@@ -41,6 +41,11 @@ fn shop() -> TestVault {
 }
 
 fn assert_as_a_fresh_read(opened: &Opened, vault: &TestVault, step: &str) {
+    assert_eq!(
+        opened.webview.contents,
+        vault.open(1).webview.contents,
+        "{step}"
+    );
     if let Some(difference) = first_difference(&vault.cold(), &opened.webview.lists(), step) {
         panic!("{difference}");
     }
@@ -630,4 +635,37 @@ fn an_open_let_go_at_a_part_sends_no_other() {
         }
     });
     assert_eq!(parts, 1, "a folder sent again stops too");
+}
+
+/// A screen asks about a folder a person wrote by hand, whose notes have no `uid`: the graph held
+/// answers for it, where the agents' graph refuses it.
+#[test]
+fn a_folder_without_uids_still_has_the_graph_a_screen_asks() {
+    let vault = TestVault::with(&[
+        (
+            "domains/orders.md",
+            "---\nkind: domain\ntitle: Orders\n---\n",
+        ),
+        (
+            "capabilities/pay.md",
+            "---\nkind: capability\ntitle: Pay\ndomain: orders\ndepends_on: [ledger]\n---\n",
+        ),
+    ]);
+    let mut opened = vault.open(7);
+    let folder = &mut opened.folder;
+
+    let is_held = |from: &str, to: &str| {
+        folder
+            .relations()
+            .iter()
+            .any(|relation| relation.from.ends_with(from) && relation.to.ends_with(to))
+    };
+    assert!(is_held("orders", "pay"), "{:?}", folder.relations());
+    assert!(is_held("pay", "ledger"), "{:?}", folder.relations());
+    assert_eq!(
+        folder.concepts().len(),
+        3,
+        "the name no note defines is a node"
+    );
+    assert!(folder.agent_graph().is_err());
 }

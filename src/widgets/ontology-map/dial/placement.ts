@@ -36,9 +36,13 @@ function stepCount(step: number): number {
   return step === 0 ? 0 : 2 ** step;
 }
 
+/** The project alone: what stands while the folder has told no capability yet. */
 function emptyDialModel(model: DialModel): DialModel {
   return {
     ...model,
+    only: model.projectId === null ? [] : [model.projectId],
+    order: [],
+    ownLinks: new Map(),
     domains: [],
     domainById: new Map(),
     capabilityById: new Map(),

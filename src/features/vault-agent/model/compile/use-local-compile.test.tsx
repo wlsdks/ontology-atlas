@@ -78,7 +78,7 @@ function setPage(text: string, mtime = 4242) {
 }
 
 const source = (path: string, extra: Record<string, unknown> = {}) => ({
-  path, name: path.split('/').at(-1)!, format: path.split('.').at(-1)!, bytes: 1, mtime: 1, state: 'not-compiled' as const, citedBy: [], ...extra,
+  path, name: path.split('/').at(-1)!, format: path.split('.').at(-1)!, bytes: 1, mtime: 1, state: 'not-compiled' as const, needsCompile: true, citedBy: [], ...extra,
 });
 const doc = (slug: string, title: string) => ({ slug, mtime: 1, title, frontmatter: {}, excerpt: '', description: '', tags: [] });
 

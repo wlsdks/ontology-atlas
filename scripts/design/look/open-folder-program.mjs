@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
+import { askLayoutProgram } from "./layout-program.mjs";
 import { askServeProgram } from "./source-text-program.mjs";
 
 /**
@@ -18,8 +19,27 @@ import { askServeProgram } from "./source-text-program.mjs";
  * @typedef {{ ok: FolderTold } | { error: string }} FolderAnswer
  */
 
+/**
+ * The questions about the folder a window holds, asked as `{ at: { openId, revision }, … }`
+ * (`src-tauri/src/open_vault/`). Every faked runtime forwards all of them to the program, so a new
+ * one needs a name here and no other change to a fake. A page sends `open_vault_layout` as raw
+ * bytes, which a fake in the browser asks through `fake-layout-command.ts`.
+ */
+export const HELD_FOLDER_QUESTIONS = [
+  "open_vault_reach",
+  "open_vault_health",
+  "open_vault_changes",
+  "open_vault_validation",
+  "open_vault_line_cite",
+  "open_vault_library",
+  "open_vault_evidence_states",
+  "open_vault_doc_dates",
+  "open_vault_tree_facts",
+  "open_vault_layout",
+];
+
 /** Refusals the app never gives: the fake itself is wrong, so the test must fail with them. */
-const isFakeFault = (error) => error.startsWith("request-malformed") || error === "file-malformed" || error === "write-failed";
+const isFakeFault = (error) => error.startsWith("request-malformed") || error === "serve-panicked" || error === "file-malformed" || error === "write-failed";
 
 const sent = ({ relativePath, mtimeMs, content }) => ({
   relativePath,
@@ -97,15 +117,76 @@ export function readFolderFiles(root) {
   return files;
 }
 
+/**
+ * A folder of this repository as `readFolderFiles` reads it.
+ * @param {string} relative
+ */
+export function readRepositoryFolderFiles(relative) {
+  return readFolderFiles(path.join(import.meta.dirname, "../../..", relative));
+}
+
+/**
+ * What the recent-folder list keeps of a folder made of `files`, as `read_listed_folder` answers.
+ * @param {FolderFile[]} files
+ * @returns {Promise<{ contents: { docCount: number, conceptCount: number, folderKind: "code" | "fde" | null }, mapSummary: import("../../../src/shared/lib/open-vault/tree-facts-protocol").VaultMapSummary }>}
+ */
+export async function readListedFolder(files) {
+  const answered = await asked({ command: "read_listed_folder", files: files.map(sent) }, askServeProgram);
+  if ("error" in answered) throw new Error(String(answered.error));
+  return answered.ok;
+}
+
+/** Where a map request says its graph is (`src-tauri/crates/map-model/src/wire/mod.rs`): 0 for the folder held. */
+const GRAPH_SOURCE_AT = 5;
+const HELD_GRAPH = 0;
+
+/**
+ * The reply bytes the app's `open_vault_layout` gives for `body`: about the folder `startOpenFolder`
+ * opened when the body names one, else about the graph it carries. Throws the command's code for a
+ * request it refuses.
+ * @param {Uint8Array} body
+ * @returns {Promise<Uint8Array>}
+ */
+async function askMapLayout(body) {
+  if (body[GRAPH_SOURCE_AT] !== HELD_GRAPH || body.byteLength < GRAPH_SOURCE_AT + 9) {
+    return askLayoutProgram(body).catch((error) => {
+      throw error.code ?? error;
+    });
+  }
+  const read = new DataView(body.buffer, body.byteOffset, body.byteLength);
+  const at = { openId: read.getUint32(GRAPH_SOURCE_AT + 1, true), revision: read.getUint32(GRAPH_SOURCE_AT + 5, true) };
+  const answered = await askServeProgram({ command: "open_vault_layout", at, body: Buffer.from(body).toString("base64") });
+  if ("error" in answered) throw answered.error;
+  return new Uint8Array(Buffer.from(answered.ok, "base64"));
+}
+
+/**
+ * The app's reply to one of `HELD_FOLDER_QUESTIONS`, for a runtime faked in Node: the map's reply
+ * bytes for `open_vault_layout`, whose `args` are the request's bytes. Throws the code the command
+ * fails with.
+ * @param {string} command
+ * @param {Uint8Array | Record<string, unknown>} args
+ * @returns {Promise<unknown>}
+ */
+export async function askHeldFolder(command, args) {
+  if (args instanceof Uint8Array) return askMapLayout(args);
+  const answered = await asked({ ...args, command }, askServeProgram);
+  if ("error" in answered) throw answered.error;
+  return answered.ok;
+}
+
 const served = new WeakSet();
 
 /**
  * Gives every document of `page` `window.__askOpenFolder(question)`, which a faked runtime answers
- * the open folder's commands with (`tests/e2e/fake-open-folder.ts`). A second call does nothing.
+ * the open folder's commands with (`tests/e2e/fake-open-folder.ts`). Both travel as
+ * one JSON text, as the app's bridge sends them: Playwright checks every entry of an object it
+ * carries, and the changes question's baseline of 20,000 concepts held all other answers for 180 ms.
+ * A second call does nothing.
  * @param {Pick<import("@playwright/test").Page, "exposeFunction">} page
  */
 export async function serveOpenFolder(page) {
   if (served.has(page)) return;
   served.add(page);
-  await page.exposeFunction("__askOpenFolder", (question) => asked(question, askServeProgram));
+  await page.exposeFunction("__askOpenFolder", async (question) => JSON.stringify(await asked(JSON.parse(question), askServeProgram)));
 }

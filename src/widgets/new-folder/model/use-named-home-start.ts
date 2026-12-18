@@ -6,7 +6,7 @@ import { codedFailure, failureCodeOf } from '@/shared/lib/failures/failure-code'
 import { ensureTauriChildDirectory, listTauriDirectoryNames } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { ensureDefaultVaultParentDir } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
-import type { VaultShape } from '@/shared/lib/vault-folder/vault-shape';
+import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 
 import { HOME_PARENT_LABEL, uniqueFolderName } from './folder-name';
 
@@ -28,7 +28,7 @@ export function useNamedHomeStart(
   const [actionError, setActionError] = useState<string | null>(null);
   const { created, starterFailed } = report;
 
-  const start = useCallback(async (shape: VaultShape, name: string) => {
+  const start = useCallback(async (shape: StarterShape, name: string) => {
     setActionError(null);
     setBusy(true);
     try {

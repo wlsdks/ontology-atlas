@@ -354,7 +354,10 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   map, moves a zoomed or panned map only when no concept would be left on the
   canvas, and then at once, by the least that brings one 120 px inside it. A cloud
   still at its fit is fitted again for the pose that fit was made for, not the one
-  it was turned to since, so a turn before the resize changes nothing.
+  it was turned to since, so a turn before the resize changes nothing. Only where
+  that would leave the selected concept under a side panel is the cloud fitted as it
+  stands, and later resizes keep that pose, so dragging the window's edge to and fro
+  reframes the map once.
   A name that would run under a panel takes its cell's other side, and
   is moved inside the free area only when neither side fits. Reduced motion moves
   it at once. A hovered, selected or path

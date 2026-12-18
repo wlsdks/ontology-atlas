@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildMarkdown } from '../../src/shared/lib/vault-document/frontmatter-codec.mjs';
+import { buildMarkdown } from '../lib/frontmatter-codec.mjs';
 import { CASES } from './benchmark-lifecycle.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');

@@ -23,19 +23,18 @@ import {
 } from "@/shared/ui/ontology-node/node-explanation-edit";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { morphName, morphTargetProps } from "@/shared/motion/shared-element";
-import { formatFullDetailHandoffChain } from "../lib/full-detail-handoff";
+import { formatFullDetailHandoffChain, type FullDetailReachDepth } from "../lib/full-detail-handoff";
 import type { FullDetailGroups } from "../lib/full-detail-groups";
-import type { FullDetailReachDepth, FullDetailReachModel } from "../lib/full-detail-reach";
 import { FullDetailGroupsPanel } from "./FullDetailGroupsPanel";
-import { FullDetailReachPanel } from "./FullDetailReachPanel";
+import { FullDetailReachPanel, type FullDetailReach } from "./FullDetailReachPanel";
 import { textOfAddress } from '@/shared/lib/navigation/app-address';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 /**
  * The full-detail sheet, core first: a fixed header (kind, title, slug, freshness), then a
  * scrolling column of body, relations, reach, agent prompt, code locations and project source.
- * The host owns the frame; groups and reach come from `buildFullDetailGroups` and
- * `buildFullDetailReachModel` so numbers cannot drift from the map.
+ * The host owns the frame; groups come from `buildFullDetailGroups` and reach from Rust's
+ * `open_vault_reach`, so numbers cannot drift from the map.
  */
 
 export interface FullDetailNode {
@@ -81,7 +80,7 @@ export interface FullDetailProjectSourceLabels {
 export interface FullDetailProps {
   node: FullDetailNode;
   groups: FullDetailGroups;
-  reach: FullDetailReachModel;
+  reach: FullDetailReach;
   titleId?: string;
   /** The node's own markdown body, never dropped (design gate). `null` renders the empty-body message. */
   bodyMarkdown: string | null;

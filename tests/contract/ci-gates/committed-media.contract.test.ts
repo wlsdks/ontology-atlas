@@ -52,10 +52,8 @@ describe("committed media", () => {
       `docs/review/after.${ext}`,
       `assets/brand/moru-draft.${ext}`,
     ]);
-    const ignored = execFileSync("git", ["check-ignore", "--no-index", "--stdin"], {
-      encoding: "utf8",
-      input: captures.join("\n"),
-    }).split("\n").filter(Boolean);
+    const ignored = execFileSync("git", ["check-ignore", "--no-index", "--", ...captures], { encoding: "utf8" })
+      .split("\n").filter(Boolean);
     expect(captures.filter((path) => !ignored.includes(path))).toEqual([]);
   });
 });

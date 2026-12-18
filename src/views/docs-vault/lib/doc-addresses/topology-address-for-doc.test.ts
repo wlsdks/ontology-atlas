@@ -20,14 +20,16 @@ describe("topologyAddressForDoc", () => {
     expect(
       topologyAddressForDoc(
         makeDoc({ slug: "docs/x", frontmatter: { kind: "document" } }),
+        [],
       ),
     ).toBeNull();
     expect(
       topologyAddressForDoc(
         makeDoc({ slug: "README", frontmatter: { kind: "vault-readme" } }),
+        [],
       ),
     ).toBeNull();
-    expect(topologyAddressForDoc(makeDoc({ slug: "y" }))).toBeNull();
+    expect(topologyAddressForDoc(makeDoc({ slug: "y" }), [])).toBeNull();
   });
 
   it("links domain, capability and element to focus mode", () => {
@@ -35,6 +37,7 @@ describe("topologyAddressForDoc", () => {
     expect(
       topologyAddressForDoc(
         makeDoc({ slug: "domains/views", frontmatter: { kind: "domain" } }),
+        [],
       ),
     ).toEqual({ to: "/$locale/topology/", search: { mode: "focus", p: "domains/views" } });
     expect(
@@ -43,45 +46,23 @@ describe("topologyAddressForDoc", () => {
           slug: "capabilities/mcp-server",
           frontmatter: { kind: "capability" },
         }),
+        [],
       ),
     ).toEqual({ to: "/$locale/topology/", search: { mode: "focus", p: "capabilities/mcp-server" } });
     expect(
       topologyAddressForDoc(
         makeDoc({ slug: "elements/foo", frontmatter: { kind: "element" } }),
+        [],
       ),
     ).toEqual({ to: "/$locale/topology/", search: { mode: "focus", p: "elements/foo" } });
   });
 
-  it("strips the projects/ prefix into ?p=", () => {
-    expect(
-      topologyAddressForDoc(
-        makeDoc({
-          slug: "projects/my-app",
-          frontmatter: { kind: "project" },
-        }),
-      ),
-    ).toEqual({ to: "/$locale/topology/", search: { p: "my-app" } });
-  });
-
-  it("prefers fm.slug", () => {
-    expect(
-      topologyAddressForDoc(
-        makeDoc({
-          slug: "projects/my-app",
-          frontmatter: { kind: "project", slug: "custom-slug" },
-        }),
-      ),
-    ).toEqual({ to: "/$locale/topology/", search: { p: "custom-slug" } });
-  });
-
-  it("uses the last segment for a vault-root doc", () => {
-    expect(
-      topologyAddressForDoc(
-        makeDoc({
-          slug: "ontology/project",
-          frontmatter: { kind: "project" },
-        }),
-      ),
-    ).toEqual({ to: "/$locale/topology/", search: { p: "project" } });
+  it("opens a project under the slug the folder gives its note, and nowhere when the folder names none", () => {
+    const note = makeDoc({ slug: "projects/my-app", frontmatter: { kind: "project" } });
+    expect(topologyAddressForDoc(note, [{ slug: "other", noteSlug: "project" }, { slug: "my-app", noteSlug: "projects/my-app" }])).toEqual({
+      to: "/$locale/topology/",
+      search: { p: "my-app" },
+    });
+    expect(topologyAddressForDoc(note, [])).toBeNull();
   });
 });

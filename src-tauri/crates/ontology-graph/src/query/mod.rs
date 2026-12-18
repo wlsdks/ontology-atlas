@@ -9,6 +9,7 @@
 mod containment_steps;
 mod domain_lookup;
 mod edge_rows;
+pub(crate) mod graph_shape;
 mod name_counts;
 mod node_mask;
 mod node_resolution;
@@ -38,10 +39,11 @@ pub use query_error::QueryError;
 pub use relation_set::RELATION_TYPE_VALUES;
 pub use request::{Direction, QueryRequest, SEARCH_BUDGET_MAX};
 pub use selection::{
-    AgentBriefAnswer, LineSpan, NodeSort, OutsideFacts, ProjectHoldings, ProjectMeaningAttachment,
-    ProjectMeaningFacts, SelectionArguments, SelectionOperation, SelectionRequest, SourceNow,
-    StaleSummary, UncertaintyRead, VaultValidationFacts, WitnessesNow, is_match_nodes, match_nodes,
-    parse_ignore_patterns, project_holdings,
+    AgentBriefAnswer, FolderHealth, HealthVerdict, LineSpan, MissingDomainLink, NodeSort,
+    OutsideFacts, ProjectHoldings, ProjectMeaningAttachment, ProjectMeaningFacts,
+    SelectionArguments, SelectionOperation, SelectionRequest, SourceNow, StaleSummary,
+    UncertaintyRead, VaultValidationFacts, WitnessesNow, folder_health, is_match_nodes,
+    match_nodes, parse_ignore_patterns, project_holdings,
 };
 pub use walks::WalkOperation;
 

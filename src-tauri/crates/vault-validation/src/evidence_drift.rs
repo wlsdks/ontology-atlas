@@ -16,6 +16,7 @@ use source_scan::{
     WantedPath, comparable_code, read_evidence_pairs,
 };
 use vault_document::LoadedDocument;
+use vault_document::frontmatter::Frontmatter;
 
 use crate::evidence_verdict::{
     CitedEntry, EvidencePair, Judgement, PathChange, Verdict, judge_evidence,
@@ -41,28 +42,24 @@ pub(crate) fn named(value: Option<&str>) -> Option<&str> {
         .filter(|text| !text.is_empty())
 }
 
-/// Each concept's own `path:` plus the `path:` of every element it lists (or the element entry
-/// itself when it names a path).
-pub fn evidence_concepts(documents: &[LoadedDocument]) -> Vec<EvidenceConcept> {
-    let slug_of = |document: &LoadedDocument| -> String {
-        named(document.frontmatter().text("slug"))
-            .map_or_else(|| document.slug().to_string(), ToString::to_string)
-    };
-    let mut path_by_slug: HashMap<String, String> = HashMap::new();
-    for document in documents {
-        if let Some(path) = named(document.frontmatter().text("path")) {
-            path_by_slug.insert(slug_of(document), path.to_string());
-        }
+/// The code each document names in its own `path:`, under the names other documents list it by.
+pub struct CitedPaths<'a> {
+    path_by_name: HashMap<&'a str, &'a str>,
+}
+
+impl<'a> CitedPaths<'a> {
+    /// `documents` as (name, frontmatter); of two with one name the last is kept. O(documents).
+    pub fn of(documents: impl IntoIterator<Item = (&'a str, &'a Frontmatter)>) -> Self {
+        let path_by_name = documents
+            .into_iter()
+            .filter_map(|(name, frontmatter)| Some((name, named(frontmatter.text("path"))?)))
+            .collect();
+        Self { path_by_name }
     }
-    let mut concepts = Vec::new();
-    for document in documents {
-        let Some(kind) = named(document.frontmatter().text("kind")) else {
-            continue;
-        };
-        if !CONCEPT_KINDS.contains(&kind) {
-            continue;
-        }
-        let slug = slug_of(document);
+
+    /// The code the document called `name` stands on: its own `path:`, then the `path:` of every
+    /// element it lists (or the element entry itself when it names a path), each once.
+    pub fn cited_by(&self, name: &str, frontmatter: &Frontmatter) -> Vec<String> {
         let mut paths: Vec<String> = Vec::new();
         let mut cited: HashSet<String> = HashSet::new();
         let mut add = |path: &str| {
@@ -70,14 +67,14 @@ pub fn evidence_concepts(documents: &[LoadedDocument]) -> Vec<EvidenceConcept> {
                 paths.push(path.to_string());
             }
         };
-        if let Some(own) = path_by_slug.get(&slug) {
+        if let Some(own) = self.path_by_name.get(name) {
             add(own);
         }
-        for element in document.frontmatter().list("elements").unwrap_or_default() {
+        for element in frontmatter.list("elements").unwrap_or_default() {
             let Some(reference) = named(Some(element)) else {
                 continue;
             };
-            if let Some(element_path) = path_by_slug.get(reference) {
+            if let Some(element_path) = self.path_by_name.get(reference) {
                 add(element_path);
             } else if !ONTOLOGY_SLUG_PREFIXES
                 .iter()
@@ -87,14 +84,32 @@ pub fn evidence_concepts(documents: &[LoadedDocument]) -> Vec<EvidenceConcept> {
                 add(reference);
             }
         }
-        concepts.push(EvidenceConcept {
-            doc_path: format!("{}.md", document.slug()),
-            slug,
-            kind: kind.to_string(),
-            evidence_paths: paths,
-        });
+        paths
     }
-    concepts
+}
+
+/// Every concept with the code it cites ([`CitedPaths`]).
+pub fn evidence_concepts(documents: &[LoadedDocument]) -> Vec<EvidenceConcept> {
+    let slug_of = |document: &'_ LoadedDocument| -> String {
+        named(document.frontmatter().text("slug"))
+            .map_or_else(|| document.slug().to_string(), ToString::to_string)
+    };
+    let slugs: Vec<String> = documents.iter().map(slug_of).collect();
+    let named_documents = || slugs.iter().map(String::as_str).zip(documents);
+    let paths =
+        CitedPaths::of(named_documents().map(|(slug, document)| (slug, document.frontmatter())));
+    named_documents()
+        .filter_map(|(slug, document)| {
+            let kind = named(document.frontmatter().text("kind"))
+                .filter(|kind| CONCEPT_KINDS.contains(kind))?;
+            Some(EvidenceConcept {
+                doc_path: format!("{}.md", document.slug()),
+                slug: slug.to_string(),
+                kind: kind.to_string(),
+                evidence_paths: paths.cited_by(slug, document.frontmatter()),
+            })
+        })
+        .collect()
 }
 
 /// Where the history is read from.
@@ -271,13 +286,13 @@ fn walk_changes(
 /// What the history said of each concept document and of each cited path. One name can be both,
 /// with two dates.
 #[derive(Clone, Copy)]
-pub(crate) struct Changes<'a> {
+pub struct Changes<'a> {
     pub documents: &'a HashMap<String, PathChange>,
     pub cited: &'a HashMap<String, PathChange>,
 }
 
 /// One concept judged by [`judge_evidence`] from what the history said.
-pub(crate) fn judge_concept(
+pub fn judge_concept(
     concept: &EvidenceConcept,
     changes: Changes<'_>,
     unchanged: Option<&HashSet<EvidencePair>>,
@@ -301,7 +316,7 @@ pub(crate) fn judge_concept(
 
 /// The moved files with the commit that dates their document, hidden and credential names left
 /// out, each pair once, by path and then by commit.
-fn moved_pairs(concepts: &[EvidenceConcept], changes: Changes<'_>) -> Vec<EvidencePair> {
+pub fn moved_pairs(concepts: &[EvidenceConcept], changes: Changes<'_>) -> Vec<EvidencePair> {
     let mut pairs: HashSet<EvidencePair> = HashSet::new();
     for concept in concepts {
         let Some(document) = changes.documents.get(&concept.doc_path) else {
@@ -322,6 +337,11 @@ fn moved_pairs(concepts: &[EvidenceConcept], changes: Changes<'_>) -> Vec<Eviden
         compare_text(&left.1, &right.1).then_with(|| compare_text(&left.0, &right.0))
     });
     pairs
+}
+
+/// Whether two versions of the file at `path` differ only in comments, imports or layout.
+pub fn is_same_code(path: &str, before: &str, after: &str) -> bool {
+    comparable_code(before, path) == comparable_code(after, path)
 }
 
 /// The moved files whose only change since their concept's document is in comments, imports or
@@ -370,7 +390,7 @@ pub(crate) fn cosmetic_pairs(
             let (Some(before), Some(after)) = (reading.before, reading.after) else {
                 continue;
             };
-            let same = comparable_code(&before, path) == comparable_code(&after, path);
+            let same = is_same_code(path, &before, &after);
             if let Some(stamp) = stamp {
                 history.kept.keep_cosmetic_verdict(
                     history.repo_root.as_path(),

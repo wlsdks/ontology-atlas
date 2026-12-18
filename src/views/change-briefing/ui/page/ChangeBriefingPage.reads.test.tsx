@@ -77,7 +77,7 @@ describe('Changes page reads', () => {
     await openOriginals();
     expect(screen.getByRole('combobox', { name: 'Period' })).toHaveTextContent('Month');
     expect(range()).toHaveTextContent('February 2024');
-    expect(screen.getByTestId('briefing-group-capabilities/checkout')).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByTestId('briefing-group-capabilities/checkout')).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(screen.getByTestId('briefing-patch')).toHaveTextContent('+limit = 20'));
     page.setMode('changed-head');
     refresh();

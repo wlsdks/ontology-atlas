@@ -1,31 +1,23 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import type { VaultManifest } from "@/entities/docs-vault";
-import { isContainmentRelation } from "@/entities/knowledge-graph";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
-import {
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesDomainPairs,
-  type TreeInputEdge,
-  type TreeInputNode,
-} from "@/widgets/ontology-map/model/containment-tree";
-import { buildDialModel, resolveDialAttention } from "@/widgets/ontology-map/dial/dial-model";
+import { resolveDialAttention } from "@/widgets/ontology-map/dial/dial-model";
 import { createMeasureText, dialOverviewPad } from "@/widgets/ontology-map/dial/fit";
 import { countCrossings, namesCrossed, sampleStrips } from "@/widgets/ontology-map/dial/frame/frame";
 import { buildDialMarks, emptyDialFrameMarks } from "@/widgets/ontology-map/dial/frame/marks";
 import { resolveDialDisclosure } from "@/widgets/ontology-map/dial/frame/disclosure";
 import { resolveDialInks } from "@/widgets/ontology-map/dial/ink";
 import { layoutDial } from "@/widgets/ontology-map/dial/layout";
-import { circularDomainOrder } from "@/widgets/ontology-map/dial/order";
 import { applyBranchMemberAction } from "./member-disclosure";
 import { resolveDialTokens } from "@/widgets/ontology-map/dial/tokens";
 import type { Box, DialLabels, DialModel, Point } from "@/widgets/ontology-map/dial/dial-shapes";
 import type { OntologyMapTokens } from "@/widgets/ontology-map/tokens/read-map-tokens";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT_ONTOLOGY = await storefrontOntology();
 
 
 
@@ -54,20 +46,15 @@ const INDEX_PX = 320;
 type Graph = { nodes: readonly { id: string; kind: string; title?: string }[]; edges: readonly { from: string; to: string; type: string }[] };
 
 function load({ nodes, edges }: Graph): { model: DialModel; labelOf: Map<string, string> } {
-  const treeNodes: TreeInputNode[] = nodes
+  const treeNodes: MapConcept[] = nodes
     .filter((n) => KINDS.has(n.kind))
-    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] }));
-  const treeEdges: TreeInputEdge[] = edges.map((e) => ({
+    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as MapConcept["kind"] }));
+  const treeEdges: MapRelation[] = edges.map((e) => ({
     source: e.from,
     target: e.to,
-    kind: isContainmentRelation(e.type) ? "contains" : "depends",
     relationType: e.type,
   }));
-  const tree = readContainmentTree(treeNodes, treeEdges);
-  const dependencies = rollDomainDependencies(tree, treeEdges);
-  const flows = rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, treeEdges));
-  const elementIds = treeNodes.filter((n) => n.kind === "element").map((n) => n.id);
-  return { model: buildDialModel({ tree, dependencies, flows, elementIds }), labelOf: new Map(treeNodes.map((n) => [n.id, n.label])) };
+  return { model: mapModelOf(treeNodes, treeEdges), labelOf: new Map(treeNodes.map((n) => [n.id, n.label])) };
 }
 
 const measure = createMeasureText();
@@ -77,7 +64,7 @@ interface FrameOptions { width: number; indexOpen: boolean; zoom?: number; focus
 }
 
 function frame({ model, labelOf }: ReturnType<typeof load>, options: FrameOptions) {
-  const scene = layoutDial(model, circularDomainOrder(model, null).order, TOKENS, null);
+  const scene = layoutDial(model, model.order, TOKENS, null);
   const free: Box = options.pose?.free ?? { minX: 8 + (options.indexOpen ? INDEX_PX : 0), minY: 70, maxX: options.width - 64, maxY: VIEW_H - 36 };
   const height = options.pose?.height ?? VIEW_H;
   if (options.pose?.more) applyBranchMemberAction(scene, { type: "branch-members", domainId: options.focusDomain!, direction: "more" }, 0);
@@ -129,7 +116,7 @@ function denseGraph(domains: number): Graph {
 
 const cases = [
   { name: "dogfood", graph: () => frozenVaultDerivation() as unknown as Graph, domains: 4, crossings: 2, names: 0 },
-  { name: "storefront", graph: () => deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as Graph, domains: 9, crossings: 10, names: 3 },
+  { name: "storefront", graph: () => STOREFRONT_ONTOLOGY as unknown as Graph, domains: 9, crossings: 10, names: 3 },
   { name: "dense 15", graph: () => denseGraph(15), domains: 15, crossings: 40, names: 2 },
   { name: "dense 33", graph: () => denseGraph(33), domains: 33, crossings: 15, names: 3 },
 ];
@@ -166,7 +153,7 @@ describe("production branch flow congestion", () => {
   });
 
   for (const recorded of RECOVERY_POSES) it(`${recorded.vault} ${recorded.width} ${recorded.domain}: recovers omitted selected pairs with actual painted stubs`, () => {
-    const derivation = recorded.vault === "storefront" ? deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) : frozenVaultDerivation();
+    const derivation = recorded.vault === "storefront" ? STOREFRONT_ONTOLOGY : frozenVaultDerivation();
     const vault = load(derivation as unknown as Graph);
     const painted = frame(vault, { width: recorded.width, indexOpen: false, focusDomain: recorded.domain, pose: recorded.pose });
     for (const key of recorded.missing) {
@@ -181,7 +168,7 @@ describe("production branch flow congestion", () => {
     expanded: { x: -82.91981316980947, y: -667.5189903964313, scale: 0.2178308749198914, more: true },
     collapsed: { x: -209.03695838123065, y: -631.5185208319245, scale: 0.42760168910026564, more: false },
   })) it(`keeps every painted caption clear of relation lines in the actual Orders 1040 ${state} pose`, () => {
-    const vault = load(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as Graph);
+    const vault = load(STOREFRONT_ONTOLOGY as unknown as Graph);
     const painted = frame(vault, { width: 976, indexOpen: false, focusDomain: "domain:order", pose: { ...pose, height: 720, free: { minX: 0, minY: 112, maxX: 600, maxY: 648 } } });
     const crossed = namesCrossed(painted.lines, painted.texts);
     console.info(`[orders-1040-${state}] ${JSON.stringify(crossed)}`);

@@ -1,7 +1,7 @@
 import { loadWorkbenchMessages } from '@/i18n/workbench-catalog';
 import { messageNamespacesOf, pickMessagePaths } from '@/i18n/gateway-messages';
 import { firstCommitDateAsync, lastCommitDateAsync } from './source-dates';
-import { readGatewayDocument } from '@/views/build-time-readers';
+import { readGatewayDocument } from './read-vault-doc';
 
 import {
   factKey,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DocumentRef } from './document-detail';
+import type { DocumentRef, VaultDocDetail } from './document-detail';
 import { createDocumentStore, DETAIL_READ_BATCH } from './document-store';
 
 function countingReader() {
@@ -7,9 +7,9 @@ function countingReader() {
   return {
     calls,
     filesRead: () => calls.reduce((sum, call) => sum + call.length, 0),
-    readTexts: async (docs: readonly DocumentRef[]) => {
+    read: async (docs: readonly DocumentRef[]) => {
       calls.push(docs.map((doc) => doc.path));
-      return docs.map((doc) => `# ${doc.slug}\n\nBody of ${doc.slug} at ${doc.mtime}.`);
+      return docs.map((doc): VaultDocDetail => ({ headings: [], excerpt: `${doc.slug} at ${doc.mtime}`, wordCount: 3 }));
     },
   };
 }
@@ -17,61 +17,47 @@ function countingReader() {
 const ref = (slug: string, mtime = 1): DocumentRef => ({ slug, path: `${slug}.md`, mtime });
 
 describe('createDocumentStore', () => {
-  it('reads nothing for a second detail at the same stamp, and one file at a changed stamp', async () => {
-    const reader = countingReader();
-    const store = createDocumentStore(reader);
-    const first = await store.detail(ref('a'));
-    expect(first?.headings[0]?.text).toBe('a');
-    await store.detail(ref('a'));
-    expect(reader.filesRead()).toBe(1);
-    const edited = await store.detail(ref('a', 2));
-    expect(reader.filesRead()).toBe(2);
-    expect(edited?.excerpt).toContain('at 2');
+  it('asks nothing for a second detail at the same stamp, and one note at a changed stamp', async () => {
+    const { read, filesRead } = countingReader();
+    const store = createDocumentStore();
+    const [first] = await store.details([ref('a')], read);
+    expect(first?.excerpt).toBe('a at 1');
+    await store.details([ref('a')], read);
+    expect(filesRead()).toBe(1);
+    const [edited] = await store.details([ref('a', 2)], read);
+    expect(filesRead()).toBe(2);
+    expect(edited?.excerpt).toBe('a at 2');
   });
 
-  it('answers 200 documents in at most 4 read calls of at most 64 files', async () => {
-    const reader = countingReader();
-    const store = createDocumentStore(reader);
+  it('answers 200 documents in at most 4 questions of at most 64 notes', async () => {
+    const { read, calls } = countingReader();
     const docs = Array.from({ length: 200 }, (_, index) => ref(`doc-${index}`));
-    const answers = await store.details(docs);
-    expect(reader.calls.length).toBeLessThanOrEqual(4);
-    expect(Math.max(...reader.calls.map((call) => call.length))).toBeLessThanOrEqual(DETAIL_READ_BATCH);
-    expect(answers.map((detail) => detail?.headings[0]?.text)).toEqual(docs.map((doc) => doc.slug));
+    const answers = await createDocumentStore().details(docs, read);
+    expect(calls.length).toBeLessThanOrEqual(4);
+    expect(Math.max(...calls.map((call) => call.length))).toBeLessThanOrEqual(DETAIL_READ_BATCH);
+    expect(answers.map((detail) => detail?.excerpt)).toEqual(docs.map((doc) => `${doc.slug} at 1`));
   });
 
-  it('joins a read already in flight instead of reading the file again', async () => {
-    const reader = countingReader();
-    const store = createDocumentStore(reader);
-    await Promise.all([store.detail(ref('a')), store.details([ref('a'), ref('a'), ref('b')])]);
-    expect(reader.filesRead()).toBe(2);
+  it('joins a question already in flight instead of asking for the note again', async () => {
+    const { read, filesRead } = countingReader();
+    const store = createDocumentStore();
+    await Promise.all([store.details([ref('a')], read), store.details([ref('a'), ref('a'), ref('b')], read)]);
+    expect(filesRead()).toBe(2);
   });
 
   it('keeps only the most recent details up to its capacity', async () => {
-    const reader = countingReader();
-    const store = createDocumentStore(reader, 2);
-    await store.details([ref('a'), ref('b'), ref('c')]);
+    const { read } = countingReader();
+    const store = createDocumentStore(2);
+    await store.details([ref('a'), ref('b'), ref('c')], read);
     expect(store.peek(ref('a'))).toBeUndefined();
     expect(store.peek(ref('c'))).toBeDefined();
   });
 
-  it('answers null for a file the source cannot read, and caches nothing for it', async () => {
-    const calls: number[] = [];
-    const store = createDocumentStore({
-      readTexts: async (docs) => {
-        calls.push(docs.length);
-        return docs.map(() => null);
-      },
-    });
-    expect(await store.detail(ref('gone'))).toBeNull();
+  it('answers null for a note that cannot be read or a question refused, and keeps nothing for it', async () => {
+    const store = createDocumentStore();
+    expect(await store.details([ref('gone')], async (docs) => docs.map(() => null))).toEqual([null]);
     expect(store.peek(ref('gone'))).toBeUndefined();
-  });
-
-  it('derives from text a surface is already reading, and reads no file for it', async () => {
-    const reader = countingReader();
-    const store = createDocumentStore(reader);
-    store.adoptText(ref('open'), Promise.resolve('# Open\n\nHeld text.'));
-    const detail = await store.detail(ref('open'));
-    expect(reader.filesRead()).toBe(0);
-    expect(detail?.headings.map((heading) => heading.text)).toEqual(['Open']);
+    expect(await store.details([ref('gone')], async () => { throw new Error('stale-open'); })).toEqual([null]);
+    expect(await store.details([ref('gone')], countingReader().read)).toEqual([expect.objectContaining({ excerpt: 'gone at 1' })]);
   });
 });

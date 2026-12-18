@@ -33,7 +33,10 @@ vi.mock('@/entities/library-round', async (importOriginal) => ({
   createVaultFileRoundStore: () => h.store,
   createVaultRoundLedger: () => h.ledger,
 }));
-vi.mock('@/entities/docs-vault', () => ({ buildLibraryModel: vi.fn(() => ({ sources: [], wikiPages: [], notCompiledCount: 0 })), isWikiPage: () => false }));
+vi.mock('@/entities/docs-vault', () => ({ isWikiPage: () => false }));
+vi.mock('./ask-round-library', () => ({
+  askRoundLibrary: vi.fn(async () => ({ check: { checked: 0, stalePages: [], staleSources: [], offTemplate: [], notCompiled: 0 }, sources: [], pages: [] })),
+}));
 vi.mock('@/features/acp-session', async () => ({
   VAULT_MCP_SERVER_NAME: 'atlas-vault',
   atlasToolMode: (await import('@/features/acp-session/model/permissions/atlas-tool-policy')).atlasToolMode,
@@ -74,7 +77,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint', () => ({
   nativeVaultFileHashes: async () => new Map(),
 }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async () => ({
+  getTauriInvoke: ((ask) => () => ask)((await import('@/tests/helpers/text-commands')).askTextCommand),
   getTauriVaultRootPath: () => '/vault',
 }));
 
@@ -147,6 +151,13 @@ const flush = () => act(() => vi.advanceTimersByTimeAsync(0));
 async function untilTurnDecided() {
   while (h.turnsDecided < 1) await new Promise((resolve) => setImmediate(resolve));
 }
+/** What the pass left is judged in Rust too, after the turn; its line is written last. */
+async function untilPassRecorded() {
+  while (lines().length < 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+    await vi.advanceTimersByTimeAsync(0);
+  }
+}
 const lines = () => parseRoundLedger((h.ledger as RoundLedger & { text(): string | null }).text());
 const PAGE = '/vault/wiki/plan.md';
 const onDisk = WIKI_PAGE_TEMPLATE.replace(/sources\/<file>/g, 'sources/plan.pdf');
@@ -172,6 +183,7 @@ async function pass(requests: Request[], { apply = tool, person, files = { 'wiki
   await flush();
   await act(untilTurnDecided);
   await act(() => vi.advanceTimersByTimeAsync(6_000));
+  await act(untilPassRecorded);
   return decisions;
 }
 

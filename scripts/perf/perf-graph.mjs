@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { buildMarkdown } from "../../src/shared/lib/vault-document/frontmatter-codec.mjs";
+import { buildMarkdown } from "../lib/frontmatter-codec.mjs";
 import { openTimedToolSession } from "./lib/timed-tool-session.mjs";
 
 const SERVER_ENTRY = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "mcp", "src", "index.js");

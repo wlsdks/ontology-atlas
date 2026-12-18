@@ -1,5 +1,5 @@
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
-import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
+import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 
 /** What the open folder is to an organization screen. */
 export type OrganizationFolderOpen = 'opening' | 'none' | 'organization' | 'codebase';
@@ -14,5 +14,5 @@ export function useOrganizationFolderOpen(): OrganizationFolderOpen {
   if (mode === 'no-folder') return 'none';
   if (mode === 'local' && (vault.status === 'opening' || vault.status === 'loading')) return 'opening';
   if (!vault.manifest) return mode === 'local' ? 'opening' : 'none';
-  return isOrganizationFolder(vault.manifest.docs) ? 'organization' : 'codebase';
+  return isOrganizationFolder(vault.manifest) ? 'organization' : 'codebase';
 }

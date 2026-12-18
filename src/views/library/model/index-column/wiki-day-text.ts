@@ -4,7 +4,7 @@ import { wikiIndexDay } from "../../lib/wiki/wiki-index";
 
 /** A moment as the wiki list says it: Just now, Today, Yesterday, N days ago, or a short date. */
 export function wikiDayText(
-  writtenAtMs: number,
+  writtenAtMs: number | null,
   nowMs: number,
   locale: string,
   t: ReturnType<typeof useTranslations<"library">>,

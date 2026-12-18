@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 import enMessages from '../../../../../messages/en.json';
 
 const SOURCE = 'sources/storage.md';
@@ -109,7 +109,7 @@ describe('Library retained answer refresh', () => {
     const nextPath = pathsUnder(page.bridge, 'wiki/answers').find((path) => path !== ANSWER)!;
     expect(page.bridge.text(ANSWER)).toBe(OLD_PAGE);
     expect(page.bridge.text(SOURCE)).toBe(REVISED);
-    const next = parseFrontmatter(page.bridge.text(nextPath)!);
+    const next = await noteTextThroughRust(page.bridge.text(nextPath)!);
     expect(next.frontmatter.answer_previous).toBe('wiki/answers/original');
     expect(next.frontmatter.source_hash).toEqual({ [SOURCE]: 'unmeasured', [AUDIT]: 'unmeasured' });
     expect(next.body).toContain('## Open questions\n- The audit worksheet is not yet reviewed.');
@@ -164,7 +164,9 @@ describe('Library retained answer refresh', () => {
     await openLibrary({ files: documents });
     press(await screen.findByTestId('library-questions-open'));
     const pane = await screen.findByTestId('library-reading-pane');
-    press(await waitFor(() => pane.querySelector<HTMLElement>(`[data-source-path="${SOURCE}"][data-source-anchor="l1"]`)!));
+    const citation = () => pane.querySelector<HTMLElement>(`[data-source-path="${SOURCE}"][data-source-anchor="l1"]`);
+    await waitFor(() => expect(citation()).not.toBeNull());
+    press(citation()!);
     press(within(await screen.findByTestId('wiki-citation-popover')).getByTestId('wiki-citation-open-source'));
     expect(await screen.findByTestId('library-source-citation')).toHaveTextContent('l1');
     expect(document.body).toHaveTextContent(SOURCE);

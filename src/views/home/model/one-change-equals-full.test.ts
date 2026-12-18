@@ -1,13 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { vaultValidationSummary } from '@/entities/docs-vault';
 import type { FolderMirror } from '@/entities/vault-session/model/held-folder/folder-mirror';
-import { computeAdaptiveRecentChanges, computeOntologyChangeset, computeVaultHealth } from '@/entities/knowledge-graph';
-import { snapshotOntology, type OntologySnapshot } from '@/entities/knowledge-graph/lib/ontology-tree/changes/ontology-changeset';
 import { derivationToInsight } from '@/features/vault-ontology/model/use-ontology-insight';
-import { manifestToConceptFacts } from '@/features/vault-ontology/model/use-vault-concept-facts';
 import { manifestToFreshnessIndex } from '@/features/vault-ontology/model/use-vault-doc-freshness';
-import { vaultValidationCounts } from '@/widgets/app-settings-menu/model/vault-validation-counts';
+import type { ChangeBaseline } from '@/shared/lib/open-vault/graph-protocol';
+import { changesThroughRust } from '../../../../tests/helpers/graph-answers-through-rust';
 import { followVaultEdits, VAULT_EDIT_OPERATIONS, type VaultEditStep } from '../../../../tests/helpers/vault-edit-sequence';
 import { buildOntologyMapGraph } from '../lib/map-canvas/map-adapter';
 import { deriveDustySlugs } from '../lib/map-canvas/topology-dusty';
@@ -22,32 +19,27 @@ const CROWDED = [
 ];
 const LOCALE = 'en';
 
-/** The changed set is measured against the folder as it was first opened. */
-type Baseline = OntologySnapshot | null;
+/** The concepts Rust says changed since the folder was first opened. */
+async function changedSinceOpened(step: VaultEditStep, baseline: ChangeBaseline): Promise<ReadonlySet<string>> {
+  return new Set((await changesThroughRust(step.identity, { ask: 'compare', baseline })).changes.touched);
+}
 
 /** Every result the screens read of one folder Rust sent, in the order the app makes them. */
-function derivedFrom({ manifest, ontology: graph, projects }: FolderMirror, baseline: Baseline, nowMs: number) {
+function derivedFrom({ manifest, ontology: graph, projects }: FolderMirror, changedSlugs: ReadonlySet<string>, nowMs: number) {
   const { generatedAt: _generatedAt, ...folder } = manifest;
   void _generatedAt;
   const screenGraph = derivationToInsight(graph, LOCALE);
   const fileDates = manifestToFreshnessIndex(manifest);
-  const changes = computeOntologyChangeset(baseline, screenGraph.nodes, screenGraph.edges);
   const dusty = deriveDustySlugs(screenGraph.nodes, fileDates, nowMs);
   return {
     folder,
     graph,
     screenGraph,
     projects,
-    validation: vaultValidationSummary(manifest),
-    validationCounts: vaultValidationCounts(manifest),
-    health: computeVaultHealth(manifest.docs),
-    conceptFacts: manifestToConceptFacts(manifest),
     fileDates,
-    changes,
     dusty,
-    recent: computeAdaptiveRecentChanges(screenGraph.nodes, fileDates, nowMs),
     map: buildOntologyMapGraph(screenGraph.nodes, screenGraph.edges, {
-      changedSlugs: changes.touchedNodeIds,
+      changedSlugs,
       dustySlugs: dusty,
     }),
   };
@@ -64,25 +56,24 @@ function expectEqualResults(followed: Derived, full: Derived): void {
   }
 }
 
-async function openedAs(step: VaultEditStep): Promise<OntologySnapshot> {
-  const opened = derivationToInsight((await step.fullMirror()).ontology, LOCALE);
-  return snapshotOntology(opened.nodes, opened.edges, step.nowMs);
-}
+const openedAs = async (step: VaultEditStep) => (await changesThroughRust(step.identity, { ask: 'mark', takenAt: step.nowMs })).baseline;
 
 describe('one change equals a full recompute', () => {
   it.each(SEEDS)('after every step of random edit sequence %i', async (seed) => {
-    let baseline: Baseline = null;
+    let baseline: ChangeBaseline | null = null;
     const drawn = new Set<string>();
     const seen = { applied: 0, dusty: 0, changed: 0, conflicts: 0 };
     await followVaultEdits({ seed, files: FILES, steps: STEPS }, async (step) => {
       baseline ??= await openedAs(step);
-      const followed = derivedFrom(step.mirror, baseline, step.nowMs);
-      expectEqualResults(followed, derivedFrom(await step.fullMirror(), baseline, step.nowMs));
+      const changed = await changedSinceOpened(step, baseline);
+      const followed = derivedFrom(step.mirror, changed, step.nowMs);
+      expectEqualResults(followed, derivedFrom(await step.fullMirror(), changed, step.nowMs));
       for (const operation of step.operations) drawn.add(operation);
       if (step.outcome === 'applied') seen.applied += 1;
       seen.dusty += followed.dusty.size;
-      seen.changed += followed.changes.touchedNodeIds.size;
-      if (followed.validation.issuesBySlug.some((row) => row.issues.some((issue) => issue.code === 'duplicate-uid'))) seen.conflicts += 1;
+      seen.changed += changed.size;
+      const uids = step.mirror.manifest.docs.flatMap((doc) => (typeof doc.frontmatter?.uid === 'string' ? [doc.frontmatter.uid] : []));
+      if (new Set(uids).size < uids.length) seen.conflicts += 1;
     });
     // The sequence reached what it claims to cover: every operation, in place, with non-empty sets.
     expect([...drawn].sort()).toEqual([...VAULT_EDIT_OPERATIONS].sort());
@@ -91,11 +82,12 @@ describe('one change equals a full recompute', () => {
   });
 
   it.each(CROWDED)('where a fallback id is taken: $files files, sequence $seed', async ({ seed, files, steps }) => {
-    let baseline: Baseline = null;
+    let baseline: ChangeBaseline | null = null;
     await followVaultEdits({ seed, files, steps }, async (step) => {
       baseline ??= await openedAs(step);
+      const changed = await changedSinceOpened(step, baseline);
       const full = await step.fullMirror();
-      expectEqualResults(derivedFrom(step.mirror, baseline, step.nowMs), derivedFrom(full, baseline, step.nowMs));
+      expectEqualResults(derivedFrom(step.mirror, changed, step.nowMs), derivedFrom(full, changed, step.nowMs));
     });
   });
 });

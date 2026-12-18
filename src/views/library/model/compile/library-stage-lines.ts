@@ -1,6 +1,6 @@
 import type { useTranslations } from "use-intl";
 
-import { countSourceFormats, newestWikiPage } from "@/entities/docs-vault";
+import { countSourceFormats } from "@/entities/docs-vault";
 import type { LibraryUiModel } from "@/features/library";
 import type { LibraryLocalModel } from "../../lib/agent/use-library-agent";
 import {
@@ -31,11 +31,9 @@ export function libraryStageLines({
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
   const formats = countSourceFormats(model.sources);
-  const newest = newestWikiPage(
-    answerSlugs && answerSlugs.size > 0
-      ? model.wikiPages.filter((page) => !answerSlugs.has(page.slug))
-      : model.wikiPages,
-  );
+  // Beside the saved answers the newest page is one the wiki was written into, never an answer.
+  const newestSlug = answerSlugs && answerSlugs.size > 0 ? model.newestWrittenUp : model.newestPage;
+  const newest = newestSlug === null ? null : model.pagesBySlug.get(newestSlug) ?? null;
 
   /** What leaves the computer, said once and where the press is; `null` on the agent route. */
   const transfer = libraryTransferSentence({ route, localModel }, t);

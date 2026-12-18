@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { isWikiPage, sourceNeedsCompile, type LibrarySourceRow } from "@/entities/docs-vault";
-import { isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
+import { isListedWikiPage, type LibrarySourceRow } from "@/entities/docs-vault";
 import { useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import type { TurnErrorCode } from "@/shared/lib/llm-connection/agent-turn-protocol";
 import { llmChatErrorMessage } from "@/shared/lib/llm-connection/tauri-llm";
@@ -65,7 +64,7 @@ export function selectLocalCompileTargets(
   sources: readonly LibrarySourceRow[],
 ): LibrarySourceRow[] {
   // Part-read sources are work this route can do, not a format problem.
-  return sources.filter((row) => sourceNeedsCompile(row) && opensLocally(row));
+  return sources.filter((row) => row.needsCompile && opensLocally(row));
 }
 
 export function useLocalCompile({
@@ -90,7 +89,7 @@ export function useLocalCompile({
     () =>
       // Leave the existing three-page/ten-round budget for related reads and revisions.
       selectLocalCompileTargets(sources).map((row) => row.path).slice(0,
-        vault.manifest?.docs.some((doc) => isWikiPage(doc) && !isWikiFurnitureSlug(doc.slug)) ? 1 : COMPILE_SOURCES_PER_TURN),
+        vault.manifest?.docs.some(isListedWikiPage) ? 1 : COMPILE_SOURCES_PER_TURN),
     [sources, vault.manifest],
   );
 
@@ -147,7 +146,7 @@ export function useLocalCompile({
             reviewPages: [...new Set(sources.filter((row) => turnTargets.includes(row.path)).flatMap((row) => row.reviewPages ?? []))],
             sources: sources.map(({ path, format }) => ({ path, format })),
             pages: (vault.manifest?.docs ?? [])
-              .filter((doc) => isWikiPage(doc) && !isWikiFurnitureSlug(doc.slug))
+              .filter(isListedWikiPage)
               .map(({ slug, title }) => ({ slug, title })),
           },
           signal: controller.signal,

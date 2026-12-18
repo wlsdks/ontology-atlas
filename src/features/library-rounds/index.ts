@@ -3,13 +3,14 @@ export type { ScopeRequest } from './model/round-scope';
 export { buildServiceRoundBrief } from './model/service-round-brief';
 export { buildOntologyRoundBrief } from './model/ontology-round-brief';
 export type { MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, SchedulesRunnerValue } from './model/rounds-runner-value';
-export { citedSourcePaths, runConsistencyPass } from './model/consistency-pass';
+export { citedSourcePaths } from './model/cited-source-paths';
 export { passLedgerFacts } from './model/pass-ledger-facts';
 export { createLandings, createPassPages, pageIdentity, settlePassPages, undoneReasonKey } from './model/pass-pages';
 export { readOrMissing, scanPassFolders } from './model/pass-folder-scan';
 export type { PassPages } from './model/pass-pages';
 export { TICK_MS, afterPass, isLongOverdue, planTick, triggerFor } from './model/round-schedule';
-export { applyRecheckReply, markEvidenceChecked } from './model/recheck-apply';
+export { applyRecheckReply } from './model/recheck-apply';
+export { readRoundTexts } from './model/tauri-round-texts';
 export type { TakenConcept } from './model/recheck-apply';
 export { buildRecheckBrief, recheckBriefHeader, recheckBriefSection } from './model/recheck-brief';
 export {

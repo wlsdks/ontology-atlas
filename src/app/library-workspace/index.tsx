@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { LibraryPage } from '@/views/library';
 import { useLocalVaultState } from '@/entities/vault-session';
-import { selectWikiPages } from '@/entities/docs-vault';
+import { countWikiPages } from '@/entities/docs-vault';
 import { useNavigate } from '@tanstack/react-router';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import {
@@ -22,7 +22,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const format = useFormatter();
   const navigate = useNavigate({ from: '/$locale' });
   const vault = useLocalVaultState('handle', 'manifest', 'partialTotal', 'status');
-  const wikiCount = useMemo(() => selectWikiPages(vault.manifest?.docs ?? []).length, [vault.manifest?.docs]);
+  const wikiCount = useMemo(() => countWikiPages(vault.manifest?.docs ?? []), [vault.manifest?.docs]);
   const preferredSegment = useLibraryIndexSegment();
   const requested = search.tab;
   // `?tab=rounds`, `?tab=ontology` and `?tab=collections` are answered by the route before this renders.

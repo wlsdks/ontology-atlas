@@ -1,21 +1,23 @@
 import { expect, test, type Page } from '@playwright/test';
 import { holdDesktopReads, installDesktopRailRuntime, seedKnownDesktopFolders, storefrontFiles } from '../desktop-rail-arrival-harness';
-import { summarizeVaultMap, type MapSummaryDoc } from '../../../src/shared/lib/vault-folder/map-summary/map-summary';
+import { readListedFolder } from '../../../scripts/design/look/open-folder-program.mjs';
+import { buildMarkdown } from '../../../scripts/lib/frontmatter-codec.mjs';
 
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
 /** A project with `domains` domains, each holding two capabilities of one element. */
-function vault(domains: number): MapSummaryDoc[] {
-  const docs: MapSummaryDoc[] = [{ slug: 'project', frontmatter: { kind: 'project', domains: Array.from({ length: domains }, (_, d) => `domains/d${d}`) } }];
+function vault(domains: number) {
+  const note = (slug: string, frontmatter: Record<string, unknown>) => ({ relativePath: `${slug}.md`, mtimeMs: 1, content: buildMarkdown({ frontmatter, body: '' }) });
+  const notes = [note('project', { kind: 'project', domains: Array.from({ length: domains }, (_, d) => `domains/d${d}`) })];
   for (let d = 0; d < domains; d++) {
     const capabilities = [`capabilities/d${d}-a`, `capabilities/d${d}-b`];
-    docs.push({ slug: `domains/d${d}`, title: `Domain ${d}`, frontmatter: { kind: 'domain', capabilities } });
+    notes.push(note(`domains/d${d}`, { title: `Domain ${d}`, kind: 'domain', capabilities }));
     for (const capability of capabilities) {
-      docs.push({ slug: capability, frontmatter: { kind: 'capability', elements: [`elements/${capability.slice(13)}`] } });
-      docs.push({ slug: `elements/${capability.slice(13)}`, frontmatter: { kind: 'element' } });
+      notes.push(note(capability, { kind: 'capability', elements: [`elements/${capability.slice(13)}`] }));
+      notes.push(note(`elements/${capability.slice(13)}`, { kind: 'element' }));
     }
   }
-  return docs;
+  return notes;
 }
 
 const PATHS = ['/Users/probe/shop', '/Users/probe/claims', '/Users/probe/notes'];
@@ -25,8 +27,8 @@ async function seedThree(page: Page) {
   const shop = vault(4);
   const claims = vault(2);
   await seedKnownDesktopFolders(page, [
-    { path: PATHS[0], hoursAgo: 1, kind: 'code', counts: { documents: shop.length + 3, concepts: shop.length }, mapSummary: summarizeVaultMap(shop) },
-    { path: PATHS[1], hoursAgo: 5, kind: 'fde', counts: { documents: claims.length, concepts: claims.length }, mapSummary: summarizeVaultMap(claims) },
+    { path: PATHS[0], hoursAgo: 1, kind: 'code', counts: { documents: shop.length + 3, concepts: shop.length }, mapSummary: (await readListedFolder(shop)).mapSummary },
+    { path: PATHS[1], hoursAgo: 5, kind: 'fde', counts: { documents: claims.length, concepts: claims.length }, mapSummary: (await readListedFolder(claims)).mapSummary },
     // An older record, counted before the door kept a map picture.
     { path: PATHS[2], hoursAgo: 30, counts: { documents: 40, concepts: 12 } },
   ]);

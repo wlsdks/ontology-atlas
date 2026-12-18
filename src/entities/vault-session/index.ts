@@ -20,6 +20,7 @@ export {
 export { useDataSourceMode } from './model/vault-source/use-data-source-mode';
 export { useVaultLoadProgress } from './model/vault-opening/vault-load-progress';
 export { useArrivingManifest } from './model/vault-opening/vault-arrival';
+export { useAskOpenFolder } from './model/held-folder/use-ask-open-folder';
 export { useGrantedVaultFiles, type GrantedVaultFiles } from './model/vault-provider/use-granted-vault-files';
 export { useOrganizationFolder } from './model/vault-provider/use-organization-folder';
 export { useOpenFolderManifest } from './model/vault-provider/use-open-folder-manifest';
@@ -36,4 +37,5 @@ export {
 } from './lib/agent-mcp-config';
 export { useVaultCreateFlow, type CreationReport } from './model/vault-opening/use-vault-create-flow';
 export { heldFolderOf } from './model/held-folder/held-open';
-export { ontologyOfManifest, projectsOfManifest } from './model/held-folder/read-held';
+export { ontologyOfManifest, projectNoteOfManifest, projectsOfManifest } from './model/held-folder/read-held';
+export { spliced } from './model/held-folder/held-lists';

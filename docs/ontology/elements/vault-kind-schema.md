@@ -24,4 +24,4 @@ Declares, once, what frontmatter each node kind must carry, which folder its slu
 
 ## Uncertainty
 - Since the server moved to Rust this role is spread: kinds, folders, expected fields and identity shape in `src-tauri/crates/vault-document/src/schema.rs`; minting in `src-tauri/crates/vault-edit/src/identity.rs`; the lists a new node starts with in `src-tauri/crates/vault-edit/src/new_node.rs`; the default body in `src-tauri/crates/vault-document/src/starter_body.rs`. Read on 2026-11-29 at headers and the two functions named above.
-- The app copy in `src/shared/lib/vault-document/containment-keys.ts` is held by `tests/contract/vault-format/vault-schema.contract.test.ts` to `tests/fixtures/containment-golden.json`, the JavaScript schema's recorded answers; whether the Rust functions are held to the same golden was not traced.
+- The app reads the same lists from a table Rust writes out (`src/shared/lib/open-vault/validation-protocol.ts`), held by `tests/contract/vault-format/vault-schema.contract.test.ts` to `tests/fixtures/containment-golden.json`, the JavaScript schema's recorded answers.

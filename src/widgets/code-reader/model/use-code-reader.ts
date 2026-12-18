@@ -6,9 +6,9 @@ import {
   readCodeFileStamp,
   readCodeWindow,
 } from "@/shared/lib/project-source/tauri-code-reader";
+import type { CodeEntry } from "@/shared/lib/open-vault/validation-protocol";
 import {
   type CodeReaderRefusalState,
-  type CodeReaderTarget,
   refusalState,
   WINDOW_STEP_LINES,
   type WindowRequest,
@@ -85,7 +85,7 @@ function holdsLines(text: CodeReaderText | null, first: number, last: number): b
  */
 export function useCodeReader(input: {
   vaultPath: string | null;
-  target: CodeReaderTarget | null;
+  target: CodeEntry | null;
   open: boolean;
 }): CodeReader {
   const { vaultPath, target, open } = input;

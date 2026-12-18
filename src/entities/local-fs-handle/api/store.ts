@@ -3,7 +3,7 @@
 import { idbDel, idbGet, idbSet } from '@/shared/lib/vault-folder/idb-kv';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import type { VaultMapSummary } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import type { RecordedFolderContents } from '@/shared/lib/vault-folder/folder-contents';
 import type { LocalFsHandleRecord } from '../model/local-fs-handle-record';
 
 export const CURRENT_LOCAL_FS_HANDLE_ID = 'current';
@@ -157,7 +157,7 @@ export async function touchLocalFsHandle(
 
 /** Writes folder contents to both the record and its recent entry, which different screens read; no-op without a record. */
 export async function recordLocalFsHandleContents(
-  contents: { docCount: number; conceptCount: number; folderKind: 'code' | 'fde' | null; mapSummary: VaultMapSummary },
+  contents: RecordedFolderContents,
   id: string = CURRENT_LOCAL_FS_HANDLE_ID,
 ): Promise<void> {
   return queueHandleWrite(async () => {
@@ -183,7 +183,7 @@ export async function recordLocalFsHandleContents(
  */
 export async function recordListedLocalFsHandleContents(
   record: LocalFsHandleRecord,
-  contents: { docCount: number; conceptCount: number; folderKind: 'code' | 'fde' | null; mapSummary: VaultMapSummary },
+  contents: RecordedFolderContents,
 ): Promise<void> {
   // Web records all share the id `current`, so only a path names one listed folder.
   const identity = toStoredRecord(record).desktopRootPath;

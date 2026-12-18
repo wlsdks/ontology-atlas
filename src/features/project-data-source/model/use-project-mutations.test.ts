@@ -2,6 +2,8 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectInput } from "@/entities/project";
 import type { VaultManifest } from "@/entities/docs-vault";
+import { buildMarkdown } from "../../../../scripts/lib/frontmatter-codec.mjs";
+import { heldVaultThroughRust } from "@/tests/helpers/held-vault-through-rust";
 import { useProjectMutations } from "./use-project-mutations";
 
 const mocks = vi.hoisted(() => ({
@@ -28,37 +30,16 @@ vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", asyn
   useLocalVaultState: () => mocks.vault,
   useLocalVaultActions: () => mocks.vault,
 }));
+vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", async (importOriginal) =>
+  (await import("@/tests/helpers/text-commands")).textCommandRuntime(importOriginal));
 
+/** When `heldVaultThroughRust` saves its first file. */
+const SEEN = 1_750_000_001_000;
 
-function makeManifest(
-  docSlug: string,
-  projectSlug: string,
-  mtime = 123,
-): VaultManifest {
-  return {
-    version: "1",
-    generatedAt: "2026-07-25T00:00:00.000Z",
-    docs: [
-      {
-        slug: docSlug,
-        path: `${docSlug}.md`,
-        title: "My project",
-        description: "",
-        tags: [],
-        frontmatter: {
-          kind: "project",
-          slug: projectSlug,
-          title: "My project",
-        },
-        updatedAt: "2026-07-25",
-        linksOut: [],
-        mtime,
-      },
-    ],
-    backlinkSources: {},
-    tags: {},
-    tree: { name: "vault", path: "", type: "dir", children: [] },
-  };
+/** A folder whose one note is a project, held as Rust answers it, saved at `SEEN`. */
+async function makeManifest(docSlug: string, projectSlug: string, frontmatter: Record<string, string> = {}, body = ""): Promise<VaultManifest> {
+  const text = buildMarkdown({ frontmatter: { kind: "project", slug: projectSlug, title: "My project", ...frontmatter }, body });
+  return (await heldVaultThroughRust({ [`${docSlug}.md`]: text })).vault().manifest!;
 }
 
 function makeInput(slug = "project"): ProjectInput {
@@ -78,10 +59,10 @@ function makeInput(slug = "project"): ProjectInput {
 }
 
 describe("useProjectMutations path-agnostic project source", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     mocks.mode = "local";
     mocks.vault.example = false;
-    mocks.vault.manifest = makeManifest("project", "project");
+    mocks.vault.manifest = await makeManifest("project", "project");
     mocks.vault.fileHandles = new Map([["project", {}]]);
     mocks.vault.createDoc.mockReset();
     mocks.vault.createNodeDoc.mockReset();
@@ -102,7 +83,7 @@ describe("useProjectMutations path-agnostic project source", () => {
         slug: "project",
         title: "Updated project",
       }),
-      { expectedMtime: 123 },
+      { expectedMtime: SEEN },
     );
     expect(
       mocks.vault.updateFrontmatter.mock.calls[0]?.[1],
@@ -122,18 +103,12 @@ describe("useProjectMutations path-agnostic project source", () => {
     expect(mocks.vault.updateFrontmatter).toHaveBeenCalledWith(
       "project",
       { title: "Renamed project" },
-      { expectedMtime: 123 },
+      { expectedMtime: SEEN },
     );
   });
 
   it("renames starter default display_ko and display_en along with the name", async () => {
-    const manifest = makeManifest("project", "project");
-    manifest.docs[0].frontmatter = {
-      ...manifest.docs[0].frontmatter,
-      display_ko: "내 프로젝트",
-      display_en: "My project",
-    };
-    mocks.vault.manifest = manifest;
+    mocks.vault.manifest = await makeManifest("project", "project", { display_ko: "내 프로젝트", display_en: "My project" });
     const { result } = renderHook(() => useProjectMutations());
 
     await act(() =>
@@ -143,18 +118,12 @@ describe("useProjectMutations path-agnostic project source", () => {
     expect(mocks.vault.updateFrontmatter).toHaveBeenCalledWith(
       "project",
       { title: "아크메 콘솔", display_ko: "아크메 콘솔", display_en: "아크메 콘솔" },
-      { expectedMtime: 123 },
+      { expectedMtime: SEEN },
     );
   });
 
   it("a display-name patch writes only that locale's display key", async () => {
-    const manifest = makeManifest("project", "project");
-    manifest.docs[0].frontmatter = {
-      ...manifest.docs[0].frontmatter,
-      display_ko: "커스텀 이름",
-      display_en: "Custom name",
-    };
-    mocks.vault.manifest = manifest;
+    mocks.vault.manifest = await makeManifest("project", "project", { display_ko: "커스텀 이름", display_en: "Custom name" });
     const { result } = renderHook(() => useProjectMutations());
 
     await act(() =>
@@ -164,18 +133,12 @@ describe("useProjectMutations path-agnostic project source", () => {
     expect(mocks.vault.updateFrontmatter).toHaveBeenCalledWith(
       "project",
       { display_ko: "새 이름" },
-      { expectedMtime: 123 },
+      { expectedMtime: SEEN },
     );
   });
 
   it("keeps user-set display names on rename", async () => {
-    const manifest = makeManifest("project", "project");
-    manifest.docs[0].frontmatter = {
-      ...manifest.docs[0].frontmatter,
-      display_ko: "커스텀 이름",
-      display_en: "Custom name",
-    };
-    mocks.vault.manifest = manifest;
+    mocks.vault.manifest = await makeManifest("project", "project", { display_ko: "커스텀 이름", display_en: "Custom name" });
     const { result } = renderHook(() => useProjectMutations());
 
     await act(() => result.current.patchProject("project", { name: "Renamed" }));
@@ -183,7 +146,7 @@ describe("useProjectMutations path-agnostic project source", () => {
     expect(mocks.vault.updateFrontmatter).toHaveBeenCalledWith(
       "project",
       { title: "Renamed" },
-      { expectedMtime: 123 },
+      { expectedMtime: SEEN },
     );
   });
 
@@ -210,12 +173,12 @@ describe("useProjectMutations path-agnostic project source", () => {
   });
 
   it("does not write the body's opening as a description when a form left it alone", async () => {
-    const doc = mocks.vault.manifest!.docs[0];
-    doc.definitionPreview = "A store that sells one thing.";
+    const opening = "A store that sells one thing.";
+    mocks.vault.manifest = await makeManifest("project", "project", {}, `# My project\n\n${opening}\n`);
     const { result } = renderHook(() => useProjectMutations());
 
-    await act(() => result.current.patchProject("project", { description: doc.definitionPreview, tags: ["shop"] }));
-    await act(() => result.current.updateProject({ ...makeInput(), description: doc.definitionPreview! }));
+    await act(() => result.current.patchProject("project", { description: opening, tags: ["shop"] }));
+    await act(() => result.current.updateProject({ ...makeInput(), description: opening }));
     for (const [, updates] of mocks.vault.updateFrontmatter.mock.calls) expect(updates).not.toHaveProperty("description");
     expect(mocks.vault.updateFrontmatter).toHaveBeenCalledTimes(2);
 
@@ -230,9 +193,9 @@ describe("useProjectMutations path-agnostic project source", () => {
 
     await act(() => result.current.describeProject("project", "New words."));
 
-    expect(mocks.vault.saveDoc).not.toHaveBeenCalled();
-    expect(mocks.vault.updateFrontmatter.mock.calls).toEqual([
-      ["project", { description: "New words." }, { expectedMtime: 123 }],
+    expect(mocks.vault.updateFrontmatter).not.toHaveBeenCalled();
+    expect(mocks.vault.saveDoc.mock.calls).toEqual([
+      ["project", raw.replace("Old words.", "New words."), { expectedMtime: SEEN, expectedText: raw }],
     ]);
   });
 

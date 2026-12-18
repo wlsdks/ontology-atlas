@@ -1,11 +1,15 @@
 use super::*;
 use crate::git::test_support::Scratch;
 
-fn request(path: &str, commit: &str) -> EvidenceTextRequest {
-    EvidenceTextRequest {
-        path: path.to_string(),
-        commit: commit.to_string(),
-    }
+fn request<'a>(path: &'a str, commit: &'a str) -> EvidenceRequest<'a> {
+    EvidenceRequest { path, commit }
+}
+
+/// Each reading beside the path it was asked for.
+fn read<'a>(repo_root: &Path, asked: &[EvidenceRequest<'a>]) -> Vec<(&'a str, EvidenceReading)> {
+    let readings = read_text_pairs(repo_root, asked);
+    assert_eq!(readings.len(), asked.len());
+    asked.iter().map(|pair| pair.path).zip(readings).collect()
 }
 
 #[test]
@@ -42,9 +46,9 @@ fn refuses_paths_that_leave_the_repository_and_malformed_commits() {
         request("pay.ts", "not-a-hash"),
         request("pay.ts\nHEAD:pay.ts", &commit),
     ];
-    for pair in read_text_pairs(&scratch.work, &asked) {
-        assert_eq!(pair.after, None, "{} must not be read", pair.path);
-        assert_eq!(pair.before, None, "{} must not be read", pair.path);
+    for (path, pair) in read(&scratch.work, &asked) {
+        assert_eq!(pair.after, None, "{path} must not be read");
+        assert_eq!(pair.before, None, "{path} must not be read");
     }
     // The same file, asked plainly, is read: the refusals above are about the request.
     let plain = read_text_pairs(&scratch.work, &[request("pay.ts", &commit)]);
@@ -62,7 +66,7 @@ fn a_binary_oversized_or_missing_file_answers_none() {
     scratch.git(&["commit", "-qm", "binary and big"]);
     let commit = scratch.git(&["rev-parse", "HEAD"]);
 
-    let pairs = read_text_pairs(
+    let pairs = read(
         &scratch.work,
         &[
             request("logo.bin", &commit),
@@ -70,9 +74,9 @@ fn a_binary_oversized_or_missing_file_answers_none() {
             request("never-committed.ts", &commit),
         ],
     );
-    for pair in &pairs {
-        assert_eq!(pair.before, None, "{}", pair.path);
-        assert_eq!(pair.after, None, "{}", pair.path);
+    for (path, pair) in &pairs {
+        assert_eq!(pair.before, None, "{path}");
+        assert_eq!(pair.after, None, "{path}");
     }
 }
 
@@ -116,26 +120,32 @@ fn a_secret_file_is_never_read_as_asked_or_through_a_link() {
         request("creds.ts", &commit),
         request("git.ts", &commit),
     ];
-    let pairs = read_text_pairs(&scratch.work, &asked);
-    for pair in &pairs {
-        if cfg!(unix) || !linked.contains(&pair.path.as_str()) {
-            assert_eq!(pair.after, None, "{} must not be read", pair.path);
+    let pairs = read(&scratch.work, &asked);
+    let reading_of = |name: &str| &pairs.iter().find(|(path, _)| *path == name).unwrap().1;
+    for (path, pair) in &pairs {
+        if cfg!(unix) || !linked.contains(path) {
+            assert_eq!(pair.after, None, "{path} must not be read");
         }
         for side in [&pair.before, &pair.after].into_iter().flatten() {
-            assert!(!side.contains("planted"), "{} leaked", pair.path);
+            assert!(!side.contains("planted"), "{path} leaked");
         }
     }
     // The committed `notes.ts` is plain code: only its working side, a link to a secret, is refused.
-    let notes = pairs.iter().find(|pair| pair.path == "notes.ts").unwrap();
-    assert_eq!(notes.before.as_deref(), Some("const a = 1;\n"));
+    assert_eq!(
+        reading_of("notes.ts").before.as_deref(),
+        Some("const a = 1;\n")
+    );
     for name in [
         ".env.local",
         "config/credentials.json",
         "deploy.pem",
         ".git/config",
     ] {
-        let pair = pairs.iter().find(|pair| pair.path == name).unwrap();
-        assert_eq!(pair.before, None, "{name} must not be read at its commit");
+        assert_eq!(
+            reading_of(name).before,
+            None,
+            "{name} must not be read at its commit"
+        );
     }
 }
 

@@ -1,22 +1,12 @@
-import { useMemo } from 'react';
-import { useLocalVaultState } from '@/entities/vault-session';
-import type { VaultManifest } from '@/entities/docs-vault';
-import { computeVaultHealth, type VaultHealthResult } from '@/entities/knowledge-graph';
+import { healthOfOpenVault } from '@/shared/lib/open-vault/tauri-open-vault-graph';
+import type { FolderHealthAnswer } from '@/shared/lib/open-vault/graph-protocol';
+import { useFolderAnswer } from './use-folder-answer';
 
-function useHealthManifest(): VaultManifest | null {
-  const vault = useLocalVaultState('isReloadingSameVault', 'manifest', 'status');
-  // A same-folder refresh keeps its manifest, or ACP would recommend bootstrap after a write;
-  // the flag is false while switching folders, so another vault's health never leaks.
-  const localManifestUsable = vault.status === 'loaded' || vault.isReloadingSameVault;
-
-  return useMemo(
-    () => (localManifestUsable && vault.manifest ? vault.manifest : null),
-    [localManifestUsable, vault.manifest],
-  );
-}
-
-/** Twin of MCP `query_ontology` health, computed from the open folder's manifest. */
-export function useVaultHealth(): VaultHealthResult {
-  const manifest = useHealthManifest();
-  return useMemo(() => computeVaultHealth(manifest?.docs ?? []), [manifest]);
+/**
+ * The open folder's health, the six checks of MCP `query_ontology` health. `null` until Rust
+ * answers; a save keeps the last answer until the next one, so a refresh never reads as an empty
+ * folder. Nothing is asked while `isShown` is false.
+ */
+export function useVaultHealth(isShown = true): FolderHealthAnswer | null {
+  return useFolderAnswer('health', healthOfOpenVault, isShown);
 }

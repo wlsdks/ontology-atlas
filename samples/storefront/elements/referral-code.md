@@ -12,3 +12,15 @@ domain: domains/marketing
 # Referral Code
 
 The token that ties a new customer back to the existing one who brought them. Codes never collide and a link, once made, is never rewired, because the reward follows the link.
+
+## Includes
+
+- The code, the member who owns it, and every newcomer linked through it.
+
+## Excludes
+
+- The reward, which arrives as a coupon in each wallet.
+
+## Uncertainty
+
+A code posted in public brings strangers rather than friends, and whether that should count is undecided.

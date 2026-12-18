@@ -1,3 +1,4 @@
+import { libraryModelOf, wikiPageText } from "@/tests/helpers/library-through-rust";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider, useTranslations } from "use-intl";
@@ -5,7 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import enMessages from "../../../../../messages/en.json";
 import { writeLibraryIndexQuery } from "@/shared/lib/preferences/library-preferences";
+import type { LibrarySourceRow, LibraryWikiPage } from "@/entities/docs-vault";
 import type { LibraryUiModel } from "@/features/library";
+import { libraryModel, sourceRow } from "@/tests/helpers/library-model-literal";
 import type { SourceUnit } from "@/shared/lib/library/source-text-client";
 import { LibrarySection } from "./LibrarySection";
 
@@ -30,42 +33,22 @@ const FEES: Found = { matches: 1, unit: { anchor: "r2", kind: "row", text: "card
 
 type Files = ReadonlyMap<string, Found | "never read">;
 
-const SOURCES = [
-  { path: "sources/fee-schedule.csv", name: "fee-schedule.csv", format: "csv", bytes: 63, mtime: 1, state: "not-compiled", citedBy: [] },
-  { path: "sources/settlement-policy.txt", name: "settlement-policy.txt", format: "txt", bytes: 200, mtime: 1, state: "not-compiled", citedBy: [] },
-];
-
-function modelWith(sources: typeof SOURCES, wikiPages: unknown[] = [], verdicts: Map<string, unknown> = new Map()): LibraryUiModel {
-  return {
-    sources,
-    wikiPages,
-    needsCompileCount: 0,
-    notCompiledCount: 0,
-    staleCount: 0,
-    pathsNeedingHash: [],
-    verdicts,
-    offTemplateCount: 0,
-    hashes: new Map(),
-    pageFacts: new Map(),
-    log: { lastCompile: null, lastLint: null },
-    pairing: { originalsByWiki: new Map(), writeUpsBySource: new Map() },
-    structural: { unmeasured: [], findingCount: 0 },
-  } as unknown as LibraryUiModel;
-}
+const SOURCES = [sourceRow("sources/fee-schedule.csv"), sourceRow("sources/settlement-policy.txt")];
 
 function Harness({
   onOpenSource = () => {},
   sources = SOURCES,
   wikiPages = [],
-  verdicts = new Map<string, unknown>(),
+  model = libraryModel({ sources, wikiPages }),
   selectedSourcePath = null,
   selectedSourceAnchor = null,
   segment = "sources" as const,
 }: {
   onOpenSource?: (row: { path: string }, anchor?: string) => void;
-  sources?: typeof SOURCES;
-  wikiPages?: unknown[];
-  verdicts?: Map<string, unknown>;
+  sources?: readonly LibrarySourceRow[];
+  wikiPages?: readonly LibraryWikiPage[];
+  /** A folder's own answer, for a case about rows the wiki half draws. */
+  model?: LibraryUiModel;
   selectedSourcePath?: string | null;
   selectedSourceAnchor?: string | null;
   segment?: "sources" | "wiki";
@@ -73,7 +56,7 @@ function Harness({
   const t = useTranslations("library");
   return (
     <LibrarySection
-      model={modelWith(sources, wikiPages, verdicts)}
+      model={model}
       selectedSlug={null}
       selectedSourcePath={selectedSourcePath}
       selectedSourceAnchor={selectedSourceAnchor}
@@ -131,21 +114,22 @@ beforeEach(() => {
 });
 
 describe("the wiki list searches inside pages through the app's index", () => {
-  const pages = [
-    { slug: "wiki/alpha", title: "Alpha", createdBy: null, compiledAt: null, sourcePaths: [], summary: "", tags: ["ledger"] },
-    { slug: "wiki/beta", title: "Beta", createdBy: null, compiledAt: null, sourcePaths: [], summary: "A page about quillwort habitats", tags: [] },
-  ];
+  const files = {
+    "wiki/alpha.md": wikiPageText({ title: "Alpha", summary: "Nothing to find.", extra: "tags: [ledger]\n" }),
+    "wiki/beta.md": wikiPageText({ title: "Beta", extra: "description: A page about quillwort habitats\n" }),
+  };
+  const modelOfPages = async () => (await libraryModelOf(files)).model;
 
   it("lists a page whose body matched in the index, however its title reads", async () => {
     index.hits = [{ path: "wiki/beta.md", rank: -1 }];
-    renderWith({ files: new Map(), wikiPages: pages, segment: "wiki" });
+    renderWith({ files: new Map(), model: await modelOfPages(), segment: "wiki" });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "quillwort" } });
     await waitFor(() => expect(screen.getByTestId("library-wiki-wiki/beta")).toBeInTheDocument());
     expect(screen.queryByTestId("library-wiki-wiki/alpha")).toBeNull();
   });
 
   it("finds a Markdown source by its text through the index, never by reading it", async () => {
-    const sources = [{ path: "sources/notes.md", name: "notes.md", format: "md", bytes: 10, mtime: 1, state: "not-compiled", citedBy: [] }];
+    const sources = [sourceRow("sources/notes.md")];
     index.hits = [{ path: "sources/notes.md", rank: -1 }];
     renderWith({ files: new Map([["sources/notes.md", SETTLEMENT]]), sources, segment: "sources" });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "quillwort" } });
@@ -154,14 +138,14 @@ describe("the wiki list searches inside pages through the app's index", () => {
   });
 
   it("matches titles, summaries and tags when there is no index, as on the web", async () => {
-    renderWith({ files: new Map(), wikiPages: pages, segment: "wiki" });
+    renderWith({ files: new Map(), model: await modelOfPages(), segment: "wiki" });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "ledger" } });
     await waitFor(() => expect(screen.getByTestId("library-wiki-wiki/alpha")).toBeInTheDocument());
     expect(screen.queryByTestId("library-wiki-wiki/beta")).toBeNull();
   });
 
   it("finds a page by its summary when there is no index", async () => {
-    renderWith({ files: new Map(), wikiPages: pages, segment: "wiki" });
+    renderWith({ files: new Map(), model: await modelOfPages(), segment: "wiki" });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "quillwort" } });
     await waitFor(() => expect(screen.getByTestId("library-wiki-wiki/beta")).toBeInTheDocument());
     expect(screen.queryByTestId("library-wiki-wiki/alpha")).toBeNull();
@@ -322,7 +306,7 @@ describe("the index search reads the sources", () => {
      */
     /* `sourcePaths` because the wiki half draws its shelf before a query is typed, and
        the shelf reads each page's freshness from them. */
-    const pages = [{ slug: "alpha", title: "Alpha", createdBy: "agent:claude", sourcePaths: [] }];
+    const pages = [{ slug: "alpha", title: "Alpha", createdBy: "agent:claude", compiledAt: null, sourcePaths: [] }];
     const reading = renderWith({ files: pending(), wikiPages: pages, segment: "wiki" });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "T+2" } });
     await waitFor(() => {

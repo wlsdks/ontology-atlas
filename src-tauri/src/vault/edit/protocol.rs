@@ -237,10 +237,6 @@ pub(crate) struct NewFileReply {
 #[cfg_attr(test, ts(rename_all = "kebab-case"))]
 pub(crate) enum EditErrorCode {
     /// `uid:` would change, or is not a lowercase UUIDv4.
-    #[expect(
-        dead_code,
-        reason = "named for the screens; `vault_edit::editor_identity_error` writes the answer"
-    )]
     IdentityUid,
     /// `merged_uids:` would change; it belongs to a merge.
     #[expect(

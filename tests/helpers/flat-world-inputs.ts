@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 
 import type { FlatLayoutSource } from "../../src/shared/lib/open-vault/flat-layout-client";
-import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "../../src/shared/lib/open-vault/flat-layout-wire";
+import { decodeFlatLayoutReply, writeFlatSettings } from "../../src/shared/lib/open-vault/flat-layout-wire";
+import { FLAT_VIEW, numberRequest, writeMapRequest } from "../../src/shared/lib/open-vault/view-layout/map-wire";
 
 import { askLayoutProgram } from "../../scripts/design/look/layout-program.mjs";
 import type { DialLabels, DialMemory, DialWorldInput } from "../../src/widgets/ontology-map/dial/dial-shapes";
@@ -29,12 +30,14 @@ export const flatMapTokens = {
 
 /** The dial input of the app's Flat map, its tokens read from the shipped styles. */
 export const flatDialInput = (memory: DialMemory | null): DialWorldInput => ({
-  graph, graphAreaPx: { width: 1600, height: 900 }, labels, tokens: dialTokens, rememberOrder: true, memory,
+  graph, graphAreaPx: { width: 1600, height: 900 }, labels, tokens: dialTokens, memory,
   measureText: (text, font) => text.length * (Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1]) || 12) * 0.6,
 });
 
-/** The app's Rust layout, through `site-data layout`, as the faked runtime answers the map. */
-export const layoutProgramSource: FlatLayoutSource = async (request) => {
-  const { bytes, ids } = encodeFlatLayoutRequest(request);
-  return decodeFlatLayoutReply(await askLayoutProgram(bytes), ids);
+/** The app's Rust layout, through `site-data layout`, as the faked runtime answers the map while its folder is read. */
+export const layoutProgramSource: FlatLayoutSource = async ({ about: { graph, places }, only, ...settings }) => {
+  const part = writeFlatSettings(places, settings);
+  const request = writeMapRequest(FLAT_VIEW, graph, null, only && only.flatMap((id) => places.get(id) ?? []), part);
+  numberRequest(request, 1);
+  return decodeFlatLayoutReply(await askLayoutProgram(request), [...graph.nodes.map((node) => node.id), ...part.beside]);
 };

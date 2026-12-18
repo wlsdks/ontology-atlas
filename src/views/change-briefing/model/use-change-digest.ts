@@ -1,12 +1,19 @@
 import { useMemo } from 'react';
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
-import { groupBriefing } from './briefing-model';
+import { useCitingCapabilities } from '@/features/vault-ontology';
+import { changedPaths, groupBriefing } from './briefing-model';
 import { buildChangeDigest } from './change-digest';
+
+const NO_PATHS: readonly string[] = [];
 
 export function useChangeDigest(data: ChangeBriefing | null, docs: readonly VaultDoc[], locale: string, project: string, show: { digest: boolean; files: boolean }) {
   const needsGroups = show.digest || show.files;
-  const capabilityGroups = useMemo(() => data && needsGroups ? groupBriefing(data.commits, docs, locale, project) : null, [data, needsGroups, docs, locale, project]);
+  const paths = useMemo(() => data && needsGroups ? changedPaths(data.commits) : NO_PATHS, [data, needsGroups]);
+  // A repository picked beside the vault has no map here, so nothing is asked of the open folder.
+  const citing = useCitingCapabilities(docs.length ? paths : NO_PATHS, project || null);
+  // Nothing is grouped until Rust has said what each path belongs to: every path would flash unmapped.
+  const capabilityGroups = useMemo(() => data && needsGroups && citing ? groupBriefing(data.commits, docs, locale, citing) : null, [data, needsGroups, docs, locale, citing]);
   const concepts = useMemo(() => {
     const byPath = new Map<string, string[]>();
     const titles = new Map<string, string>();
@@ -19,7 +26,7 @@ export function useChangeDigest(data: ChangeBriefing | null, docs: readonly Vaul
   }, [capabilityGroups]);
   const conceptDomains = useMemo(() => domainTitles(concepts.titles, docs, locale), [concepts.titles, docs, locale]);
   const readable = data && (data.status === 'measured' || data.status === 'partial');
-  const digest = useMemo(() => show.digest && readable && data.commits.length ? buildChangeDigest(data.commits, concepts.byPath) : null, [show.digest, readable, data, concepts]);
+  const digest = useMemo(() => show.digest && readable && data.commits.length && capabilityGroups ? buildChangeDigest(data.commits, concepts.byPath) : null, [show.digest, readable, data, capabilityGroups, concepts]);
   return { capabilityGroups, conceptTitles: concepts.titles, conceptDomains, digest };
 }
 

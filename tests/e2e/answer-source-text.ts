@@ -5,9 +5,7 @@ import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-sourc
 /**
  * Answers the source-text commands, the source search and the share on the map of a faked runtime that has none of its own, from the bytes its
  * own `read_vault_binary_file` gives, so the fake keeps one copy of its files and its one record of
- * what was read. It also answers the editor's two commands that touch no file, a key edit of a
- * text the screen holds and the slug of a title, with the app's own Rust (`serve/vault_edit.rs`).
- * Call it after the script that installs the runtime.
+ * what was read. Call it after the script that installs the runtime.
  */
 export async function answerSourceText(page: Page): Promise<void> {
   await serveFakeSourceSearch(page);
@@ -29,14 +27,8 @@ export async function answerSourceText(page: Page): Promise<void> {
       if (command === "search_source_units") {
         return host.__fakeSourceSearch.search(args, (path) => fileAt(String(args.rootPath), path));
       }
-      if (command === "widest_mapped_share" || command === "vault_edit_text" || command === "vault_edit_slug") {
-        const line =
-          command === "widest_mapped_share"
-            ? { command, lines: args.lines }
-            : command === "vault_edit_text"
-              ? { command, text: args.text, updates: args.updates }
-              : { command, title: args.title, kind: args.kind ?? null };
-        const answered = await host.__readSourceText(line);
+      if (command === "widest_mapped_share") {
+        const answered = await host.__readSourceText({ command, lines: args.lines });
         if ("ok" in answered) return answered.ok;
         throw answered.error;
       }

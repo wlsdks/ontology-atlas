@@ -17,7 +17,7 @@ use map_layout::{layout_flat_graph, FlatLayout, Point, Title};
 
 mod golden_input;
 
-use golden_input::{read_case, Case, CASES};
+use golden_input::{asked_of, read_case, Case, GoldenAsked, CASES};
 
 /// The commit whose unchanged `flat-graph/{layout,separate,seed}.ts` wrote every golden.
 const WRITTEN_AT: &str = "442c642e720c803d0dec56f99e7b04b4de8d83ae";
@@ -709,19 +709,13 @@ fn the_same_input_gives_the_same_bytes_every_run_and_on_one_or_six_threads() {
     }
 }
 
-/// The storefront sample at four window sizes of the retired website map: the request bytes its
-/// writer sent and the reply the retired TypeScript layout gave in Node
+/// The storefront sample at four window sizes of the retired website map: what its writer asked
+/// and the reply the retired TypeScript layout gave in Node
 /// (`tests/fixtures/flat-layout-sample-frames/`), kept as this test's fixed reference.
 macro_rules! sample_frame {
     ($name:literal) => {
         (
             $name,
-            include_bytes!(concat!(
-                "../../../../tests/fixtures/flat-layout-sample-frames/",
-                $name,
-                ".request.bin"
-            ))
-            .as_slice(),
             include_str!(concat!(
                 "../../../../tests/fixtures/flat-layout-sample-frames/",
                 $name,
@@ -733,6 +727,7 @@ macro_rules! sample_frame {
 
 #[derive(serde::Deserialize)]
 struct SampleFrame {
+    asked: GoldenAsked,
     typescript: SampleReply,
 }
 
@@ -751,20 +746,19 @@ struct SampleFitted {
     member_world_per_px: f64,
 }
 
-/// One sample frame through the wire's decoder and the layout, against the TypeScript reply at
+/// One sample frame laid out, against the TypeScript reply at
 /// the tight bound, in median nearest-neighbour distances of the TypeScript picture.
-fn check_sample_frame((name, request_bytes, reply): (&str, &[u8], &str)) {
-    let (request, _) = map_layout::wire::decode_request(request_bytes).unwrap();
+fn check_sample_frame((name, frame): (&str, &str)) {
+    let SampleFrame { asked, typescript } = serde_json::from_str(frame).unwrap();
+    let asked = asked_of(asked);
     let layout = layout_flat_graph(
-        &request.model,
-        &request.order,
-        &request.tokens,
-        request.pins.as_ref(),
-        request.frame.as_ref(),
+        &asked.model,
+        &asked.order,
+        &asked.tokens,
+        asked.pins.as_ref(),
+        asked.frame.as_ref(),
         POOL_THREADS,
     );
-    let typescript: SampleFrame = serde_json::from_str(reply).unwrap();
-    let typescript = typescript.typescript;
     let ids: Vec<&str> = layout.positions.iter().map(|(id, _)| id.as_str()).collect();
     let expected: Vec<&str> = typescript
         .positions

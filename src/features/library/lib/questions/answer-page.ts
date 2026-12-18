@@ -4,14 +4,14 @@ import {
   WIKI_DIR,
   WIKI_SECTION_ORDER,
   WIKI_SOURCES_DIR,
-  validateWikiPage,
 } from "@/shared/lib/library/wiki-page-schema";
 import { localIsoDay } from "@/shared/lib/locale-text/format-date";
+import { judgePageWrite } from "../wiki/tauri-wiki-judgement";
 
 /**
  * Files an answer back into the wiki as a page the app builds. Canonical headings keep their
  * sections; otherwise cited lines become facts. Source hashes stay unmeasured without a read
- * receipt, and a page the shared validator rejects is not written.
+ * receipt, and a page the contract rejects (`judgeAnswerPage`) is not written.
  */
 export interface AnswerPageInput {
   question: string;
@@ -34,6 +34,7 @@ export interface AnswerPageResult {
   slug: string;
   path: string;
   text: string;
+  /** Why it may not be filed. `buildAnswerPage` names only an answer that cites nothing; `judgeAnswerPage` adds the rest. */
   problems: ReadonlyArray<{ code: string; message: string; line?: number }>;
 }
 
@@ -249,7 +250,6 @@ export function buildAnswerPage(input: AnswerPageInput): AnswerPageResult {
     .join("\n")
     // An empty Facts or Not in sources list would leave two blank lines in a row.
     .replace(/\n{3,}/g, "\n\n");
-  const verdict = validateWikiPage(text, { knownSources: input.knownSources });
   // An answer that cites nothing is not filed: a page whose every line sits under "Not in
   // sources" would carry the question's title into the wiki with no evidence behind it.
   const problems =
@@ -259,8 +259,36 @@ export function buildAnswerPage(input: AnswerPageInput): AnswerPageResult {
             code: "no-cited-fact",
             message: "The answer cites no place in any source, so there is no fact to file.",
           },
-          ...verdict.problems,
         ]
-      : verdict.problems;
+      : [];
   return { slug, path: `${slug}.md`, text, problems };
+}
+
+/** A page nothing could judge is refused: nothing unjudged is filed into the wiki. */
+const NOT_JUDGED = { code: "page-not-judged", message: "The app could not check this page against the wiki's rules." };
+
+/**
+ * What the wiki's rules say of a built page's text, judged in Rust as any page write is, against the
+ * sources the caller holds. The folder is not written.
+ */
+export async function answerPageProblems(
+  vaultRoot: string | null,
+  page: Pick<AnswerPageResult, "path" | "text">,
+  knownSources: readonly string[],
+): Promise<AnswerPageResult["problems"]> {
+  const verdict = vaultRoot === null ? null : await judgePageWrite(
+    vaultRoot,
+    { filePath: `${vaultRoot.replace(/\/+$/, "")}/${page.path}`, toolKind: "edit", rawInput: { content: page.text } },
+    { page: null, sources: [...knownSources] },
+  );
+  return verdict ? verdict.problems : [NOT_JUDGED];
+}
+
+/** `page` with the problems the wiki's rules find in it after its own. */
+export async function judgeAnswerPage(
+  vaultRoot: string | null,
+  page: AnswerPageResult,
+  knownSources: readonly string[],
+): Promise<AnswerPageResult> {
+  return { ...page, problems: [...page.problems, ...await answerPageProblems(vaultRoot, page, knownSources)] };
 }

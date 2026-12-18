@@ -1,9 +1,9 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
-import type { OntologyChangeset } from "@/entities/knowledge-graph/lib/ontology-tree";
+import type { GraphChanges } from "@/shared/lib/open-vault/graph-protocol";
 import { AtlasGitPanel } from "./AtlasGitPanel";
 
 // No router mounts here; the link is an anchor whose href names the address it opens.
@@ -1386,15 +1386,14 @@ describe("AtlasGitPanel two-column selection", () => {
 describe("AtlasGitPanel changes without git", () => {
   // This session's changes come from the per-vault baseline, independent of git, on desktop too.
   const CHANGESET = {
-    addedNodes: ["a"],
-    removedNodes: [],
-    changedNodes: ["b", "c"],
-    addedEdges: ["e1"],
-    removedEdges: [],
     total: 4,
-    touchedNodeIds: new Set(["a", "b", "c"]),
-    removedNodeKinds: new Map(),
-  } satisfies OntologyChangeset;
+    addedConcepts: 1,
+    changedConcepts: 2,
+    removedConcepts: 0,
+    addedRelations: 1,
+    removedRelations: 0,
+    touched: ["a", "b", "c"],
+  } satisfies GraphChanges;
 
   it("shows recent changes in a folder without git", async () => {
     installDesktopGit({
@@ -1413,6 +1412,16 @@ describe("AtlasGitPanel changes without git", () => {
     const summary = await screen.findByTestId("atlas-git-session-changes");
     expect(summary).toHaveTextContent("개념 추가 1");
     expect(summary).toHaveTextContent("개념 수정 2");
+  });
+
+  it("says nothing changed only once that is known", async () => {
+    installDesktopGit({ status: { initialized: false, repoRoot: null, branch: null, upstream: null, changedCount: 0, stagedOutsideVault: [], ahead: null, behind: null } });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" sessionChangeset={null} />);
+    const unknown = await screen.findByTestId("atlas-git-session-changes");
+    expect(unknown).not.toHaveTextContent(koMessages.atlasGit.sessionNoChanges);
+    cleanup();
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" sessionChangeset={{ ...CHANGESET, total: 0, addedConcepts: 0, changedConcepts: 0, addedRelations: 0, touched: [] }} />);
+    expect(await screen.findByTestId("atlas-git-session-changes")).toHaveTextContent(koMessages.atlasGit.sessionNoChanges);
   });
 
   it("names git on the setup screen", async () => {

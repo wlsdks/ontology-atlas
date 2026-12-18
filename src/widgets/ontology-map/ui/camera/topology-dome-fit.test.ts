@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
+import type { VaultOntologyDerivation } from "@/entities/docs-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { DOME_PITCH_DEFAULT, DOME_YAW_DEFAULT } from "../../model/dome-view/camera/orbit";
@@ -12,6 +10,9 @@ import { buildDomeModel } from "../../model/dome-view/dome-model.fixture";
 import type { DomeInputNode, DomeModel } from "../../model/dome-view/dome-shapes";
 import { worldToScreen } from "./topology-camera-math";
 import { computeDomeFitCameraTarget } from "./target/fit-targets";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT_ONTOLOGY = await storefrontOntology();
 
 describe("computeDomeFitCameraTarget", () => {
   it("keeps a large dome inside the free canvas below the flat map's minimum zoom", () => {
@@ -100,7 +101,7 @@ function conceptReach({ nodes, model }: Cloud): number {
  * and the fit that filled the free width and let a turn run off the canvas. Recorded, so a smaller pack shows.
  */
 const SHAPES: { shape: string; build: () => Cloud; fillsTheWidthPx: readonly [number, number, number, number] }[] = [
-  { shape: "the storefront sample", build: () => vaultOf(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest)), fillsTheWidthPx: [74.8, 74.8, 52.2, 52.2] },
+  { shape: "the storefront sample", build: () => vaultOf(STOREFRONT_ONTOLOGY), fillsTheWidthPx: [74.8, 74.8, 52.2, 52.2] },
   { shape: "this repository's vault", build: () => vaultOf(frozenVaultDerivation()), fillsTheWidthPx: [116.5, 116.5, 81.3, 81.3] },
   { shape: "one domain, a chain of 12", build: () => domainsOf(1, 12), fillsTheWidthPx: [188.9, 188.9, 131.8, 131.8] },
   { shape: "2 domains of 6", build: () => domainsOf(2, 6), fillsTheWidthPx: [233.9, 180.7, 156.4, 103.1] },

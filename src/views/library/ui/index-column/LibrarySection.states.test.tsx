@@ -3,7 +3,9 @@ import { IntlProvider, useTranslations } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import enMessages from "../../../../../messages/en.json";
+import type { LibrarySourceRow } from "@/entities/docs-vault";
 import type { LibraryUiModel } from "@/features/library";
+import { libraryModel, sourceRow } from "@/tests/helpers/library-model-literal";
 import { LibrarySection, type SourceGroupFilter } from "./LibrarySection";
 
 /**
@@ -11,26 +13,10 @@ import { LibrarySection, type SourceGroupFilter } from "./LibrarySection";
  * column draws no state line of its own.
  */
 
-const BASE = {
-  sources: [],
-  wikiPages: [],
-  needsCompileCount: 0,
-  notCompiledCount: 0,
-  staleCount: 0,
-  partialCount: 0,
-  pathsNeedingHash: [],
-  verdicts: new Map(),
-  offTemplateCount: 0,
-  hashes: new Map(),
-  pageFacts: new Map(),
-  log: { lastCompile: null, lastLint: null },
-  pairing: { originalsByWiki: new Map(), writeUpsBySource: new Map() },
-  structural: { unmeasured: [], findingCount: 0 },
-} as unknown as LibraryUiModel;
+const BASE = libraryModel();
 
-function source(index: number, state: string) {
-  return { path: `sources/doc-${index}.md`, name: `doc-${index}.md`, format: "md", bytes: 20, mtime: 1, state, citedBy: state === "not-compiled" ? [] : ["wiki/page"] };
-}
+const source = (index: number, state: LibrarySourceRow["state"]) =>
+  sourceRow(`sources/doc-${index}.md`, state, { citedBy: state === "not-compiled" ? [] : ["wiki/page"] });
 
 function Harness({ model, segment, stateFilter = null, groupFilter = null }: { model: LibraryUiModel; segment: "sources" | "wiki"; stateFilter?: string | null; groupFilter?: SourceGroupFilter | null }) {
   const t = useTranslations("library");
@@ -72,7 +58,7 @@ afterEach(cleanup);
 describe("the source list marks what waits", () => {
   it("gives every waiting row one dot named by its state, and a row with a page none", () => {
     const sources = [...Array.from({ length: 13 }, (_, i) => source(i, "stale")), source(13, "not-compiled"), source(14, "compiled")];
-    mount({ ...BASE, sources } as unknown as LibraryUiModel, "sources");
+    mount(libraryModel({ sources }), "sources");
 
     // The column has no state line: the band's presses say each state once.
     expect(screen.queryByTestId("library-source-states")).toBeNull();
@@ -87,18 +73,18 @@ describe("the source list marks what waits", () => {
 
   it("lists only the rows of the state the band's press names", () => {
     const sources = [source(0, "compiled"), source(1, "unreadable"), source(2, "checking"), source(3, "unreadable")];
-    mount({ ...BASE, sources } as unknown as LibraryUiModel, "sources", "unreadable");
+    mount(libraryModel({ sources }), "sources", "unreadable");
     expect(list()).toHaveAttribute("data-state-filter", "unreadable");
     expect(list().querySelectorAll("li > button[data-row-index]")).toHaveLength(2);
     cleanup();
-    mount({ ...BASE, sources } as unknown as LibraryUiModel, "sources");
+    mount(libraryModel({ sources }), "sources");
     expect(list().querySelectorAll("li > button[data-row-index]")).toHaveLength(4);
   });
 
   it("narrows to the folder picked on the home with a chip whose press clears it", () => {
     const sources = [source(0, "compiled"), source(1, "not-compiled"), source(2, "stale")];
     const onClear = vi.fn();
-    mount({ ...BASE, sources } as unknown as LibraryUiModel, "sources", null, {
+    mount(libraryModel({ sources }), "sources", null, {
       label: "Folder: decks",
       includes: (row) => row.path !== "sources/doc-0.md",
       onClear,
@@ -113,7 +99,7 @@ describe("the source list marks what waits", () => {
   it("says so when a state press and a picked folder leave no row, and offers to clear the pick", () => {
     const sources = [source(0, "compiled"), source(1, "stale")];
     const onClear = vi.fn();
-    mount({ ...BASE, sources } as unknown as LibraryUiModel, "sources", "stale", {
+    mount(libraryModel({ sources }), "sources", "stale", {
       label: "Folder: decks",
       includes: (row) => row.path === "sources/doc-0.md",
       onClear,

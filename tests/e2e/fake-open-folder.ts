@@ -1,16 +1,20 @@
 import type { Page } from "@playwright/test";
 
-import { serveOpenFolder, type FolderAnswer } from "../../scripts/design/look/open-folder-program.mjs";
+import { HELD_FOLDER_QUESTIONS, serveOpenFolder, type FolderAnswer } from "../../scripts/design/look/open-folder-program.mjs";
+import { TEXT_COMMANDS } from "../../scripts/design/look/source-text-program.mjs";
 import type { FolderMessage } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
 /**
- * `open_vault_start`, `open_vault_resync` and `open_vault_check` for a faked app runtime, and the
- * watcher's batches, answered by the app's own Rust code through `site-data serve`
+ * `open_vault_start`, `open_vault_resync`, `open_vault_check` and every question about the folder
+ * held, for a faked app runtime, and the watcher's batches, answered by the app's own Rust code through `site-data serve`
  * (`scripts/design/look/open-folder-program.mjs`). What the app keeps per window is kept here per
  * document, as `src-tauri/src/open_vault/session.rs` keeps it: the open the window holds, whose
  * channel hears its messages. A reload forgets it. Nothing here makes a row.
  */
-export const OPEN_FOLDER_COMMANDS = ["open_vault_start", "open_vault_resync", "open_vault_check"] as const;
+export const OPEN_FOLDER_COMMANDS = ["open_vault_start", "open_vault_resync", "open_vault_check", ...HELD_FOLDER_QUESTIONS];
+
+/** Commands that need no open: those about a text the screen holds, and two that read the folder they name. */
+const UNOPENED_COMMANDS = [...TEXT_COMMANDS, "read_listed_folder", "vault_edit_check_text"];
 
 /** A file of the faked folder: its time and its text or bytes, or `null` once it is deleted. */
 export interface FakeFolderFile {
@@ -20,6 +24,8 @@ export interface FakeFolderFile {
 
 export interface FakeOpenFolder {
   answers(command: string): boolean;
+  /** Whether a command needs no open folder: a text the screen holds, or a folder it names by path. */
+  answersUnopened(command: string): boolean;
   /**
    * `filesOf` gives every file of the folder the page asks to open, by path under it; files the page
    * sends whole (`files`, the bundled example) are opened as sent. `unread`, when
@@ -46,19 +52,20 @@ export interface FakeOpenFolderWindow {
 /** Gives every document of `page` `window.__fakeOpenFolder`, for a fake that routes the commands. */
 export async function serveFakeOpenFolder(page: Page): Promise<void> {
   await serveOpenFolder(page);
-  await page.addInitScript(installFakeOpenFolder, { commands: [...OPEN_FOLDER_COMMANDS] });
+  await page.addInitScript(installFakeOpenFolder, { commands: OPEN_FOLDER_COMMANDS, questions: HELD_FOLDER_QUESTIONS, unopened: UNOPENED_COMMANDS });
 }
 
 /** Runs in the page, so it uses nothing from this module. A command fails with a string, as the bridge delivers it. */
-function installFakeOpenFolder({ commands }: { commands: string[] }): void {
+function installFakeOpenFolder({ commands, questions, unopened }: { commands: string[]; questions: string[]; unopened: string[] }): void {
   interface SentFile {
     relativePath: string;
     mtimeMs: number;
     bytes: string | null;
   }
   const host = window as unknown as FakeOpenFolderWindow & {
-    __askOpenFolder(question: Record<string, unknown>): Promise<FolderAnswer>;
+    __askOpenFolder(question: string): Promise<string>;
     /** `fake-name-search-commands.ts`, when the fake routes the name commands too. */
+    __fakeLayoutCommand?: { layOut(args: unknown): Promise<ArrayBuffer> };
     __fakeNameSearch?: { held(openId: number, revision: number, snapshot: number): void };
   };
   /**
@@ -74,7 +81,7 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
     files: Record<string, FakeFolderFile>;
     filesOfFolder: (() => Promise<Record<string, FakeFolderFile>>) | null;
   } | null = null;
-  /** Every call of one open runs in turn, as the app's read pool runs them. */
+  /** The calls that move an open run in turn, each told before the next. */
   let queue: Promise<unknown> = Promise.resolve();
 
   const base64Of = (content: string | number[]) => {
@@ -89,6 +96,7 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
       mtimeMs: file.mtimeMs,
       bytes: file.content === null ? null : base64Of(file.content),
     }));
+  const ask = async (question: Record<string, unknown>) => JSON.parse(await host.__askOpenFolder(JSON.stringify(question))) as FolderAnswer;
   const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
     const next = queue.then(run, run);
     queue = next.catch(() => undefined);
@@ -129,7 +137,7 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
     await tell(heard, first.map((message) => (message.type === "progress" ? progress(message, message.read ?? 0) : message)));
     await rest;
     if (open !== heard) return;
-    const after = await ok(await host.__askOpenFolder({ command: "open_vault_changed", openId: heard.openId, files: sent(restFiles) }));
+    const after = await ok(await ask({ command: "open_vault_changed", openId: heard.openId, files: sent(restFiles) }));
     heard.shift = Math.max(...after.messages.map((message) => message.revision)) - 1;
     const anyFirst = { ...first[0]!, revision: 1 + heard.shift };
     const rows = after.messages.map((message) => (message.type === "changed" ? ({ ...message, type: "rows" } as Message) : message));
@@ -140,7 +148,7 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
     a !== undefined && a.mtimeMs === b.mtimeMs && JSON.stringify(a.content) === JSON.stringify(b.content);
   const change = async (heard: NonNullable<typeof open>, files: Record<string, FakeFolderFile>, own: boolean) => {
     const answered = await ok(
-      await host.__askOpenFolder({ command: "open_vault_changed", openId: heard.openId, files: sent(files), own }),
+      await ask({ command: "open_vault_changed", openId: heard.openId, files: sent(files), own }),
     );
     for (const [path, file] of Object.entries(files)) {
       if (file.content === null) delete heard.files[path];
@@ -150,13 +158,26 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
   };
 
   host.__fakeOpenFolder = {
-    answers: (command) => commands.includes(command),
+    answers: (command) => commands.includes(command) || unopened.includes(command),
+    answersUnopened: (command) => unopened.includes(command),
     async invoke(command, args, filesOf, unread) {
+      if (unopened.includes(command)) {
+        const asked = args as { rootPath?: string };
+        const line: Record<string, unknown> = { ...asked, command };
+        if (command === "read_listed_folder") line.files = sent(await filesOf(asked.rootPath!));
+        if (command === "vault_edit_check_text") {
+          const notes = Object.entries(await filesOf(asked.rootPath!)).filter(([path]) => path.endsWith(".md"));
+          line.files = Object.fromEntries(
+            notes.map(([path, { content }]) => [path, Array.isArray(content) ? new TextDecoder().decode(Uint8Array.from(content)) : content]),
+          );
+        }
+        return ok(await ask(line));
+      }
       if (command === "open_vault_start" && (args as { files?: SentFile[] }).files) {
         // Files sent whole, with no folder (the bundled example): read as Rust reads them.
         const { files, messages } = args as { files: SentFile[]; messages: NonNullable<typeof open>["channel"] };
         return inTurn(async () => {
-          const opened = await ok(await host.__askOpenFolder({ command, files }));
+          const opened = await ok(await ask({ command, files }));
           open = { openId: opened.openId, channel: messages, shift: 0, revision: 1, files: {}, filesOfFolder: null };
           await tell(open, opened.messages, opened.snapshot);
           return { openId: opened.openId, revision: 1 };
@@ -171,7 +192,7 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
         const pick = (isUnread: boolean) =>
           Object.fromEntries(Object.entries(folder).filter(([path]) => unreadPaths.has(path) === isUnread));
         return inTurn(async () => {
-          const opened = await ok(await host.__askOpenFolder({ command, files: sent(rest ? pick(false) : folder) }));
+          const opened = await ok(await ask({ command, files: sent(rest ? pick(false) : folder) }));
           open = {
             openId: opened.openId,
             channel: messages,
@@ -184,6 +205,15 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
           else await tell(open, opened.messages, opened.snapshot);
           return { openId: opened.openId, revision: 1 };
         });
+      }
+      // The page sends a layout as raw bytes: the layout command reads them and asks back here with `at`.
+      if (command === "open_vault_layout" && ArrayBuffer.isView(args)) return host.__fakeLayoutCommand!.layOut(args);
+      if (questions.includes(command)) {
+        // Not in this page's turn: the program takes questions and changes in the order they are asked
+        // and answers each when it is ready, as the app does, whatever the page is drawing meanwhile.
+        const { at } = args as { at: { openId: number; revision: number } };
+        if (open?.openId !== at.openId) return Promise.reject("stale-open");
+        return ok(await ask({ ...(args as object), command, at: { ...at, revision: at.revision + open.shift } }));
       }
       const { openId } = args as { openId: number };
       if (open?.openId !== openId) return Promise.reject("stale-open");
@@ -202,7 +232,7 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
         });
       }
       return inTurn(async () => {
-        const answered = await ok(await host.__askOpenFolder({ command, openId }));
+        const answered = await ok(await ask({ command, openId }));
         await tell(heard, answered.messages, answered.snapshot);
       });
     },
@@ -232,7 +262,6 @@ function wrapOpenAroundReads(): void {
   type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
   type Internals = { invoke: Invoke; __openFromReads?: true };
   const host = window as unknown as FakeOpenFolderWindow & { __TAURI_INTERNALS__?: Internals };
-  const commands: readonly string[] = ["open_vault_start", "open_vault_resync", "open_vault_check"];
 
   const wrap = (internals: Internals | undefined) => {
     if (!internals || internals.__openFromReads) return;
@@ -271,7 +300,7 @@ function wrapOpenAroundReads(): void {
     };
     const fakeInvoke = internals.invoke;
     internals.invoke = (command, args = {}) =>
-      commands.includes(command) ? host.__fakeOpenFolder.invoke(command, args, filesOf) : fakeInvoke.call(internals, command, args);
+      host.__fakeOpenFolder.answers(command) ? host.__fakeOpenFolder.invoke(command, args, filesOf) : fakeInvoke.call(internals, command, args);
   };
 
   let current = host.__TAURI_INTERNALS__;

@@ -1,16 +1,8 @@
 import { useSyncExternalStore } from "react";
-import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "../../../model";
+import type { ChangeBaseline, FirstChangeBaseline } from "@/shared/lib/open-vault/graph-protocol";
 import type { DataSourceMode } from "@/shared/lib/vault-folder/data-source-mode";
-import {
-  forgetGraphSignatures,
-  snapshotOntology,
-  type OntologySnapshot,
-} from "./ontology-changeset";
-import {
-  deserializeSnapshot,
-  serializeSnapshot,
-  snapshotMatchesGraph,
-} from "./change-baseline-persist";
+import type { KnowledgeGraphNode } from "../../../model";
+import { baselineMatchesGraph, readBaseline, readFirstForm } from "./change-baseline-persist";
 
 const PERSIST_KEY_PREFIX = "demo:change-baseline:v2:";
 const FIRST_FORM_KEY_PREFIX = "demo:change-baseline:v1:";
@@ -42,14 +34,20 @@ function warnUnsaved(payload: string, error: unknown): void {
   );
 }
 
-function convertFirstForm(store: Storage): void {
+/**
+ * Renews every baseline stored in the first form, through `renew` since Rust makes a signature. One
+ * that is not renewed keeps its place and is tried at the next start.
+ */
+export async function renewFirstForms(renew: (first: FirstChangeBaseline) => Promise<ChangeBaseline>): Promise<void> {
+  const store = storage();
+  if (!store) return;
   store.removeItem(UNSCOPED_FIRST_FORM_KEY);
   for (const key of keysStartingWith(store, FIRST_FORM_KEY_PREFIX)) {
-    const snap = deserializeSnapshot(store.getItem(key));
-    store.removeItem(key);
     const target = `${PERSIST_KEY_PREFIX}${key.slice(FIRST_FORM_KEY_PREFIX.length)}`;
-    if (!snap || store.getItem(target) !== null) continue;
-    const payload = serializeSnapshot(snap);
+    const first = store.getItem(target) === null ? readFirstForm(store.getItem(key)) : null;
+    const payload = first && JSON.stringify(await renew(first));
+    store.removeItem(key);
+    if (payload === null || store.getItem(target) !== null) continue;
     try {
       store.setItem(target, payload);
     } catch (error) {
@@ -58,15 +56,11 @@ function convertFirstForm(store: Storage): void {
   }
 }
 
-function persistBaseline(snap: OntologySnapshot | null): void {
+function persistBaseline(kept: ChangeBaseline): void {
   const store = storage();
   if (!store || baselineScope === null) return;
   const key = `${PERSIST_KEY_PREFIX}${baselineScope}`;
-  if (!snap) {
-    store.removeItem(key);
-    return;
-  }
-  const payload = serializeSnapshot(snap);
+  const payload = JSON.stringify(kept);
   try {
     store.setItem(key, payload);
     return;
@@ -87,7 +81,7 @@ function persistBaseline(snap: OntologySnapshot | null): void {
  * Module singleton read through `useSyncExternalStore`, so it survives client navigation and,
  * via localStorage, reloads. SSR-safe: starts null with no browser access at load.
  */
-let baseline: OntologySnapshot | null = null;
+let baseline: ChangeBaseline | null = null;
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -96,43 +90,34 @@ function emit(): void {
 
 export function setChangeBaselineScope(scope: string): void {
   if (baselineScope === scope) return;
-  const first = baselineScope === null;
   baselineScope = scope;
-  forgetGraphSignatures();
-  if (first) {
-    const store = storage();
-    if (store) convertFirstForm(store);
-  }
   if (baseline !== null) {
     baseline = null;
     emit();
   }
 }
 
-export function markChangeBaseline(
-  nodes: readonly KnowledgeGraphNode[],
-  edges: readonly KnowledgeGraphEdge[],
-  takenAt: number,
-): void {
-  baseline = snapshotOntology(nodes, edges, takenAt);
-  persistBaseline(baseline);
+/** Keeps `marked` as this folder's baseline, over any it had. */
+export function keepChangeBaseline(marked: ChangeBaseline): void {
+  baseline = marked;
+  persistBaseline(marked);
   emit();
 }
 
 /** Restores only a baseline that overlaps the graph and never overwrites one; true skips auto-mark. */
 export function restorePersistedBaseline(
-  nodes: readonly KnowledgeGraphNode[],
+  nodes: readonly Pick<KnowledgeGraphNode, "id">[],
 ): boolean {
   const store = storage();
   if (!store || baseline !== null || baselineScope === null) return false;
-  const snap = deserializeSnapshot(store.getItem(`${PERSIST_KEY_PREFIX}${baselineScope}`));
-  if (!snap || !snapshotMatchesGraph(snap, nodes)) return false;
-  baseline = snap;
+  const stored = readBaseline(store.getItem(`${PERSIST_KEY_PREFIX}${baselineScope}`));
+  if (!stored || !baselineMatchesGraph(stored, nodes)) return false;
+  baseline = stored;
   emit();
   return true;
 }
 
-export function getChangeBaseline(): OntologySnapshot | null {
+export function getChangeBaseline(): ChangeBaseline | null {
   return baseline;
 }
 
@@ -143,7 +128,7 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-export function useChangeBaseline(): OntologySnapshot | null {
+export function useChangeBaseline(): ChangeBaseline | null {
   return useSyncExternalStore(subscribe, getChangeBaseline, () => null);
 }
 

@@ -100,20 +100,6 @@ async function installDesktopBridge(page: Page) {
             return null;
           case "ensure_vault_directory":
             return null;
-          case "vault_fingerprint":
-            // Same rule the two walks share: Markdown, images, and everything under
-            // `sources/`, by path, mtime and size — never content.
-            return {
-              entries: Object.entries(files)
-                .filter(([path]) => path.endsWith(".md") || path.startsWith("sources/"))
-                .map(([path, body]) => ({
-                  relativePath: path,
-                  lastModified: MTIME,
-                  size: encoder.encode(body).length,
-                })),
-              truncated: false,
-              prunedDirs: [],
-            };
           case "hash_vault_files":
             return (args.relativePaths as string[]).map((relativePath) => ({
               relativePath,

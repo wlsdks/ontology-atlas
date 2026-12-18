@@ -1,13 +1,13 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from "react";
 import { useLocale } from "use-intl";
 import {
-  findRelatedDocs,
   pinnedDocsStorageKey,
   recentDocsStorageKey,
   vaultScopeKey,
   type VaultTreeNode,
 } from "@/entities/docs-vault";
 import { useLocalVaultState, useOpenFolderManifest } from "@/entities/vault-session";
+import { useRelatedDocs, type RelatedDoc } from "@/features/vault-ontology";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
 import {
@@ -40,7 +40,7 @@ export interface DocsQuickDrawerModel {
   searchRef: RefObject<HTMLInputElement | null>;
   totalDocs: number;
   topTags: { tag: string; count: number }[];
-  relatedDocs: ReturnType<typeof findRelatedDocs>;
+  relatedDocs: readonly RelatedDoc[];
   pinnedDocs: FlatDoc[];
   pinnedSet: ReadonlySet<string>;
   recentViewed: FlatDoc[];
@@ -137,18 +137,8 @@ export function useDocsQuickDrawer({
   const pinnedSet = useMemo(() => new Set(pinnedSlugs), [pinnedSlugs]);
   const recentViewed = useMemo(() => docsForSlugs(recentSlugs, docBySlug), [recentSlugs, docBySlug]);
 
-  const relatedDocs = useMemo(() => {
-    if (!contextProject) return [];
-    return findRelatedDocs(
-      activeManifest.docs,
-      {
-        projectSlug: contextProject.slug,
-        projectName: contextProject.name,
-        aliases: contextProject.aliases,
-      },
-      RELATED_DOCS_LIMIT,
-    );
-  }, [contextProject, activeManifest]);
+  // Asked while the drawer is closed too, so it opens with the section already in place.
+  const relatedDocs = useRelatedDocs(contextProject ?? null, RELATED_DOCS_LIMIT);
 
   const trimmedQuery = query.trim().toLowerCase();
   const activeTagSlugs = useMemo(

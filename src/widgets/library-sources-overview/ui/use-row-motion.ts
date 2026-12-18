@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 
+import type { TableRow } from "@/shared/lib/open-vault/library-protocol";
 import { MOTION } from "@/shared/motion/tokens";
-
-import type { SourceTableRow } from "../model/table-rows";
 
 const GLIDE_MS = MOTION.settle.duration * 1000;
 const GLIDE_EASING = `cubic-bezier(${MOTION.settle.ease.join(", ")})`;
@@ -11,7 +10,7 @@ const GLIDE_ID = "sources-row-glide";
 const SETTLE_MARGIN_MS = 60;
 
 export interface LeavingRow {
-  row: SourceTableRow;
+  row: TableRow;
   /** Its place in the order drawn before it left. */
   index: number;
 }
@@ -21,14 +20,14 @@ export interface RowMotion {
   /** Each key's place in the rows drawn just before the change. */
   fromIndex: ReadonlyMap<string, number>;
   /** The rows drawn just before the change, for the window they filled. */
-  fromRows: readonly SourceTableRow[];
+  fromRows: readonly TableRow[];
   /** Each key's rank in the DOM order when the motion began; the DOM keeps it until the rows settle. */
   domRank: ReadonlyMap<string, number>;
   leaving: readonly LeavingRow[];
 }
 
 interface Drawn {
-  rows: readonly SourceTableRow[];
+  rows: readonly TableRow[];
   motion: RowMotion | null;
   id: number;
 }
@@ -39,7 +38,7 @@ interface Drawn {
  * whole `--motion-settle`, and a row that left fades where it was. O(G) once per change of `rows`.
  * Web Animations, not a transition: a reversed transition is shortened to the distance it covered.
  */
-export function useRowMotion(rows: readonly SourceTableRow[], reduced: boolean, bodyRef: RefObject<HTMLElement | null>, rowPx: number): RowMotion | null {
+export function useRowMotion(rows: readonly TableRow[], reduced: boolean, bodyRef: RefObject<HTMLElement | null>, rowPx: number): RowMotion | null {
   const [drawn, setDrawn] = useState<Drawn>({ rows, motion: null, id: 0 });
   let current = drawn;
   if (drawn.rows !== rows) {
@@ -81,7 +80,7 @@ function glideRows(body: HTMLElement, fromIndex: ReadonlyMap<string, number>, ro
 }
 
 /** A new motion, or undefined when no row moved, left or arrived. */
-function motionBetween(previous: readonly SourceTableRow[], next: readonly SourceTableRow[], ongoing: RowMotion | null): RowMotion | undefined {
+function motionBetween(previous: readonly TableRow[], next: readonly TableRow[], ongoing: RowMotion | null): RowMotion | undefined {
   const fromIndex = new Map<string, number>();
   for (let i = 0; i < previous.length; i += 1) fromIndex.set(previous[i]!.key, i);
   let moved = false;
@@ -110,7 +109,7 @@ function motionBetween(previous: readonly SourceTableRow[], next: readonly Sourc
 const UNRANKED_BASE = 1e9;
 
 /** The DOM order as it stands: the ongoing motion's ranks, then the keys it had not ranked, by place. */
-function domRankAfter(ongoing: RowMotion | null, previous: readonly SourceTableRow[], fromIndex: ReadonlyMap<string, number>): ReadonlyMap<string, number> {
+function domRankAfter(ongoing: RowMotion | null, previous: readonly TableRow[], fromIndex: ReadonlyMap<string, number>): ReadonlyMap<string, number> {
   if (!ongoing) return fromIndex;
   const ranks = new Map(ongoing.domRank);
   for (let i = 0; i < previous.length; i += 1) {

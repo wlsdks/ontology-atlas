@@ -38,7 +38,7 @@ pub(crate) struct VaultPathChange {
     /// Relative to the canonical vault root, `/`-separated on every platform, valid UTF-8.
     pub(crate) path: String,
     pub(crate) kind: VaultPathKind,
-    /// Files only: milliseconds since the Unix epoch, bytes and `file_id`, as `vault_fingerprint` reports.
+    /// Files only: milliseconds since the Unix epoch, bytes and `file_id`, as a stamped folder listing reports.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) last_modified: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -505,7 +505,7 @@ mod tests {
             file.unwrap().set_modified(packed).unwrap();
         }
         let root_path = root.to_string_lossy().into_owned();
-        // As the event, the walk and a folder listing each answer `a.md` and `b.md`.
+        // As the event and a folder listing each answer `a.md` and `b.md`.
         let stamps = || {
             let without_name = |mut entry: serde_json::Value| {
                 for key in ["path", "relativePath", "name", "kind"] {
@@ -514,11 +514,6 @@ mod tests {
                 entry
             };
             let event = serde_json::to_value(batch(&root, &["a.md", "b.md"])).unwrap();
-            let walk = super::super::walk::vault_fingerprint(root_path.clone()).unwrap();
-            let mut walk = serde_json::to_value(walk).unwrap()["entries"].take();
-            walk.as_array_mut()
-                .unwrap()
-                .sort_by_key(|entry| entry["relativePath"].to_string());
             let listing = super::super::walk::list_vault_directory(
                 root_path.clone(),
                 String::new(),
@@ -526,13 +521,13 @@ mod tests {
                 Some(true),
             );
             let listing = serde_json::to_value(listing.unwrap()).unwrap();
-            [event["changes"].clone(), walk, listing].map(|entries| {
+            [event["changes"].clone(), listing].map(|entries| {
                 let entries = entries.as_array().unwrap().clone();
                 entries.into_iter().map(without_name).collect::<Vec<_>>()
             })
         };
-        let [event, walk, listing] = stamps();
-        assert_eq!((&event, &event), (&walk, &listing), "one file, one stamp");
+        let [event, listing] = stamps();
+        assert_eq!(event, listing, "one file, one stamp");
         assert_ne!(event[0], event[1]);
 
         fs::rename(root.join("a.md"), root.join("held.md")).unwrap();
@@ -540,10 +535,7 @@ mod tests {
         fs::rename(root.join("held.md"), root.join("b.md")).unwrap();
 
         let swapped = [event[1].clone(), event[0].clone()];
-        assert_eq!(
-            stamps(),
-            [swapped.to_vec(), swapped.to_vec(), swapped.to_vec()]
-        );
+        assert_eq!(stamps(), [swapped.to_vec(), swapped.to_vec()]);
     }
 
     #[test]

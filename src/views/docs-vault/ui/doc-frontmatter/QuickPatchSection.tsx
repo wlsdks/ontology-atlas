@@ -1,7 +1,7 @@
 import { Pencil } from "lucide-react";
 import { useTranslations } from "use-intl";
 import type { Dispatch, SetStateAction } from "react";
-import { containmentKeyForKind } from "@/shared/lib/vault-document/containment-keys";
+import { CONTAINMENT_LISTS } from "@/shared/lib/open-vault/validation-protocol";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
 import type { ReferrerListKept, ReferrerListMove } from "@/entities/vault-session";
@@ -92,7 +92,7 @@ export function QuickPatchSection({
     const kept = row.kept[0];
     if (!kept) return "";
     if (kept.key === "domain") return t("referrerLists.keptDomainPreview", { name: row.name });
-    const newList = containmentKeyForKind(draftKind);
+    const newList = CONTAINMENT_LISTS.find(({ kind }) => kind === draftKind)?.list;
     return newList
       ? t("referrerLists.keptPreview", { name: row.name, list: listName(kept.key), to: listName(newList) })
       : t("referrerLists.keptNoListPreview", { name: row.name, list: listName(kept.key) });

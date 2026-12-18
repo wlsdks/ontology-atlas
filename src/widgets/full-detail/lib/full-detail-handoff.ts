@@ -3,7 +3,8 @@
  * copies. Every call is written with the arguments its tool takes, so an agent can run the text as
  * it stands; `reachability` walks the direction the reach panel counts.
  */
-import type { FullDetailReachDepth } from "./full-detail-reach";
+/** How many steps out the reach panel counts. */
+export type FullDetailReachDepth = 1 | 2 | 3;
 
 export function formatFullDetailHandoffChain(
   slug: string,

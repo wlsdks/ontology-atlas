@@ -3,16 +3,17 @@ import { IntlProvider } from "use-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../../../../messages/en.json";
 import ko from "../../../../../messages/ko.json";
-import type { VaultDoc } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { MapEvidence } from "@/features/vault-ontology";
+import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 
 const state = vi.hoisted(() => ({
   evidence: null as MapEvidence | null,
+  review: { rows: [] as ReviewQueueRow[], reading: false },
   navigate: vi.fn(),
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => state.navigate }));
-vi.mock("@/features/vault-ontology", () => ({ useMapEvidenceStates: () => state.evidence }));
+vi.mock("@/features/vault-ontology", () => ({ useMapEvidenceStates: () => state.evidence, useReviewRows: () => state.review }));
 vi.mock("../../model/project-source/use-unbound-project-source", () => ({
   useProjectSourceReadiness: () => ({ state: "unbound", unbound: { nodeId: "project:storefront", count: 1 } }),
 }));
@@ -23,7 +24,7 @@ const nodes = [
   { id: "capability:closure", kind: "capability", title: "Account closure", projectIds: [], evidenceIds: ["capabilities/account-closure"] },
   { id: "capability:checkout", kind: "capability", title: "Checkout", projectIds: [], evidenceIds: ["capabilities/checkout"] },
 ] as unknown as KnowledgeGraphNode[];
-const raised = [{ slug: "capabilities/account-closure", title: "Account closure", frontmatter: { review_state: "human_decides" } }] as unknown as VaultDoc[];
+const raised: ReviewQueueRow[] = [{ slug: "capabilities/account-closure", title: "Account closure", reason: "raised" }];
 const evidence = (availability: MapEvidence["availability"], stale: string[] = []): MapEvidence => ({
   availability,
   states: new Map(),
@@ -31,11 +32,14 @@ const evidence = (availability: MapEvidence["availability"], stale: string[] = [
   stalePaths: new Map(stale.map((id) => [id, { path: "src/a.ts", gone: false, changedAt: null, documentChangedAt: null, commit: null }])),
 });
 
-const line = (docs: VaultDoc[], onSelectNode = vi.fn(), locale: "en" | "ko" = "en", vaultHandle: FileSystemDirectoryHandle | null = {} as FileSystemDirectoryHandle) => (
-  <IntlProvider locale={locale} messages={locale === "ko" ? ko : en}>
-    <MapRecheckLine docs={docs} fileHandles={new Map()} nodes={nodes} vaultHandle={vaultHandle} onSelectNode={onSelectNode} />
-  </IntlProvider>
-);
+const line = (rows: ReviewQueueRow[], onSelectNode = vi.fn(), locale: "en" | "ko" = "en", vaultHandle: FileSystemDirectoryHandle | null = {} as FileSystemDirectoryHandle) => {
+  state.review = { rows, reading: false };
+  return (
+    <IntlProvider locale={locale} messages={locale === "ko" ? ko : en}>
+      <MapRecheckLine nodes={nodes} vaultHandle={vaultHandle} onSelectNode={onSelectNode} />
+    </IntlProvider>
+  );
+};
 
 describe("MapRecheckLine", () => {
   beforeEach(() => {

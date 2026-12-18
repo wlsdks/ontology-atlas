@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VaultDoc } from '@/entities/docs-vault';
-import { briefingRange, groupBriefing, groupSourceAreas, localDate, movePeriod, periodLabel } from './briefing-model';
+import { briefingRange, changedPaths, groupBriefing, groupSourceAreas, localDate, movePeriod, periodLabel } from './briefing-model';
 
 describe('calendar source briefing', () => {
   it('uses Monday weeks, leap months and year boundaries', () => {
@@ -49,38 +49,36 @@ describe('calendar source briefing', () => {
   });
 });
 
-function doc(slug: string, kind: string, path?: string, elements?: string[]): VaultDoc {
-  return { slug, title: slug, frontmatter: { kind, path, elements, display_ko: '검색' } } as unknown as VaultDoc;
+function doc(slug: string): VaultDoc {
+  return { slug, title: slug, frontmatter: { kind: 'capability', display_ko: '검색' } } as unknown as VaultDoc;
 }
 describe('capability evidence grouping', () => {
-  const docs = [doc('capabilities/search', 'capability', 'src/search.ts', ['elements/query']), doc('capabilities/browse', 'capability', 'src/shared'), doc('elements/query', 'element', 'src/shared/query.ts')];
+  const docs = [doc('capabilities/search'), doc('capabilities/browse')];
+  // As Rust answers `cited-by`: the slugs per changed path, none for a path no capability cites.
+  const capabilitiesOf = new Map([
+    ['src/search.ts', ['capabilities/search']],
+    ['src/shared/query.ts', ['capabilities/search', 'capabilities/browse']],
+  ]);
   it('preserves multiple memberships, deleted paths, Hangul and unmapped files without additive totals', () => {
     const commits = [{ hash: 'one', subject: 'claim: everything is safe', paths: ['src/search.ts', 'src/shared/query.ts', 'src/sharedly/no.ts', '한글/삭제.ts'] }, { hash: 'two', subject: 'revert', paths: ['src/shared/query.ts'] }];
-    const result = groupBriefing(commits, docs, 'ko');
+    const result = groupBriefing(commits, docs, 'ko', capabilitiesOf);
     expect(result).toMatchObject({ files: 4, mapped: 2, unmapped: 2 });
     expect(result.groups.find(group => group.id === 'capabilities/search')).toMatchObject({ title: '검색', paths: ['src/search.ts', 'src/shared/query.ts'] });
     expect(result.groups.find(group => group.id === 'capabilities/browse')?.commits).toHaveLength(2);
     expect(result.groups.find(group => group.id === 'unmapped')?.paths).toEqual(['src/sharedly/no.ts', '한글/삭제.ts']);
     expect(result.groups[0].commits[0].subject).toBe(commits[0].subject);
   });
-  it('keeps all evidence when no anchors exist, including duplicate paths', () => {
-    expect(groupBriefing([], docs, 'en').files).toBe(0);
-    const result = groupBriefing([{ hash: 'x', subject: '', paths: ['gone.ts', 'gone.ts'] }], [], 'en');
+  it('asks once about a path several commits changed, in the order first changed', () => {
+    expect(changedPaths([{ hash: 'a', subject: '', paths: ['b.ts', 'a.ts'] }, { hash: 'b', subject: '', paths: ['a.ts', 'c.ts'] }])).toEqual(['b.ts', 'a.ts', 'c.ts']);
+  });
+  it('keeps all evidence when no capability cites a path, including duplicate paths', () => {
+    expect(groupBriefing([], docs, 'en', capabilitiesOf).files).toBe(0);
+    const result = groupBriefing([{ hash: 'x', subject: '', paths: ['gone.ts', 'gone.ts'] }], [], 'en', new Map());
     expect(result.groups).toMatchObject([{ id: 'unmapped', paths: ['gone.ts'] }]);
   });
   it('keeps a commit with no changed paths inspectable', () => {
-    const result = groupBriefing([{ hash: 'empty', subject: 'empty integration commit', paths: [] }], docs, 'en');
+    const result = groupBriefing([{ hash: 'empty', subject: 'empty integration commit', paths: [] }], docs, 'en', new Map());
     expect(result.groups).toMatchObject([{ id: 'unmapped', commits: [{ hash: 'empty' }] }]);
-  });
-  it('maps only capabilities contained by the selected project', () => {
-    const scopeDocs = [doc('one', 'project'), doc('two', 'project'), doc('capabilities/one', 'capability', 'shared.ts'), doc('capabilities/two', 'capability', 'shared.ts')];
-    scopeDocs[0].frontmatter.domains = ['domains/one']; scopeDocs[1].frontmatter.domains = ['domains/two'];
-    scopeDocs[2].frontmatter.domain = 'domains/one'; scopeDocs[3].frontmatter.domain = 'domains/two';
-    const result = groupBriefing([{ hash: 'x', subject: 'change', paths: ['shared.ts'] }], scopeDocs, 'en', 'one');
-    expect(result.groups.map(group => group.id)).toEqual(['capabilities/one']);
-    scopeDocs[0].frontmatter.domains = []; scopeDocs[0].frontmatter.contains = ['domains/one'];
-    scopeDocs.push(doc('domains/one', 'domain'));
-    expect(groupBriefing([{ hash: 'x', subject: 'change', paths: ['shared.ts'] }], scopeDocs, 'en', 'one').groups.map(group => group.id)).toEqual(['capabilities/one']);
   });
   it('partitions unmapped paths into literal source areas without losing evidence', () => {
     const paths = ['README.md', '한글.md', 'src/widgets/map/draw.ts', 'src/widgets/map/input.ts', 'src/short.ts', 'mcp/src/tools/read.mjs', '한글/경로.ts'];
@@ -93,7 +91,7 @@ describe('capability evidence grouping', () => {
   });
   it('groups a two-thousand-commit read without counting a shared file repeatedly', () => {
     const commits = Array.from({ length: 2000 }, (_, index) => ({ hash: String(index), subject: 'change', paths: ['src/search.ts', `unmapped/${index}.ts`] }));
-    const result = groupBriefing(commits, docs, 'en');
+    const result = groupBriefing(commits, docs, 'en', capabilitiesOf);
     expect(result).toMatchObject({ files: 2001, mapped: 1, unmapped: 2000 });
     expect(result.groups.find(group => group.id === 'capabilities/search')?.commits).toHaveLength(2000);
   });

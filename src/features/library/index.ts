@@ -44,7 +44,7 @@ export { buildQuestionDeskReportBrief, planQuestionDeskReportFile, questionDeskR
 export { changedPageSources, countDeskReadablePages, countDeskWikiPages, deskBriefEvidence, deskPageBits, deskLeadTermRuns, deskSearchPrefixes, deskSentenceWindow, jevClaimEligibility, jevPayloadEligibility, newestDeskQuestions, questionDeskListingVersion, questionDeskReportFileCurrent, recentDeskPages, type DeskRecentPage } from './lib/questions/question-desk';
 export type { DeskCitation, DeskClaim, DeskLead } from './lib/questions/question-desk';
 export type { AskQuestionId } from "./lib/questions/ask-brief";
-export { buildAnswerPage } from "./lib/questions/answer-page";
+export { buildAnswerPage, judgeAnswerPage, type AnswerPageResult } from "./lib/questions/answer-page";
 export { answerHistoryUnreadable, answerObservation, answerRefreshBrief, automaticWikiWriteAllowed, buildAnswerRevision, isRetainedAnswerPath, retainedAnswerHeads } from './lib/questions/answer-revision';
 export type { AnswerObservation, RetainedAnswerHead } from './lib/questions/answer-revision';
 export { answerRevisionStore, prepareAnswerRefresh, saveAnswerRevision } from './lib/questions/answer-revision-store';
@@ -73,11 +73,12 @@ export type {
   LibraryWorkTarget,
 } from "./model/library-work-activity";
 export { useLibraryModel } from "./model/use-library-model";
-export type { LibraryUiModel } from "./model/use-library-model";
-export type { LibraryPageFacts } from "./model/library-page-facts";
+export type { LibraryPageFacts, LibraryUiModel } from "./model/use-library-model";
+export { useLibraryAnswer } from "./model/use-library-answer";
+export { librarySourceRow } from "./model/library-feed";
 export { sectionSlices } from "./lib/wiki/section-slices";
 export {
   isWikiFolderCode,
   libraryDanglingLinkCount,
   libraryOffTemplateCount,
-} from "./model/merge-wiki-verdict";
+} from "./model/wiki-verdict";

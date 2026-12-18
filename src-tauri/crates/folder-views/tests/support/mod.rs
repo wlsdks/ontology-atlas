@@ -1,5 +1,5 @@
 //! The recorded folders as the crate is handed them. The files under `recorded/` hold each input
-//! beside what the app's TypeScript answers for it (`scripts/folder-views/write-recorded-lists.mjs`).
+//! beside what the app's TypeScript answered for it before the list moved to this crate.
 #![allow(dead_code, reason = "each test program uses its own part")]
 #![expect(
     clippy::disallowed_methods,

@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import type { VaultManifest } from '@/entities/docs-vault';
 import { EMPTY_HELD_LISTS } from '@/entities/vault-session/model/held-folder/held-lists';
 import type { HeldFolderState, HeldOpenListener, HeldSource } from '@/entities/vault-session/model/held-folder/held-open';
-import type { FolderFailure } from '@/shared/lib/open-vault/open-vault-protocol';
+import type { FolderFailure, OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 
 /** What a faked open reads of a folder: the manifest and the files it names. */
 export interface FakeFolderRead {
@@ -142,6 +142,16 @@ export class FakeHeldOpen {
       sourceHandles: read.sourceHandles ?? new Map(),
     };
   }
+}
+
+/** The folder questions with the map summary of what a faked open reads, packed by Rust, for `vi.mock`. */
+export async function fakedMapSummaryModule(importOriginal: () => Promise<unknown>) {
+  const { mapSummaryOf } = await import('./ontology-through-rust');
+  return {
+    ...(await importOriginal() as object),
+    mapSummaryOfOpenVault: ({ openId }: OpenVaultIdentity) =>
+      mapSummaryOf(heldOpens.opens.find((open) => open.openId === openId)?.held()?.manifest.docs ?? []),
+  };
 }
 
 /** The held-folder module with `HeldOpen` faked, for `vi.mock`. */

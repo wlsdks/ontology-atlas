@@ -20,3 +20,18 @@ The flow follows a member's life with the store: sign-up first, login to prove i
 Most rules here come down to "may we remember this?". It is a promise, not a technique, so what the store keeps and for how long must be decided before anything else. The boundary follows: order history belongs to the orders area and points to the loyalty area, while this area holds only facts about the person.
 
 Account closure is where that boundary is tested. The customer wants everything erased; the law says order records must stay. So the person and their orders are cut apart and only the orders remain: to say "deleted" the store must really delete, and what must be kept must not be attached to a person.
+
+## Includes
+
+- Opening, proving and closing a member's account.
+- Facts a member leaves for next time: addresses, wished-for items, consents.
+- The membership tier a member sees and the perks attached to it.
+
+## Excludes
+
+- What was bought, which stays with Orders even after the member leaves.
+- Choosing whom to write to: Marketing & Promotions does that within the consents kept here.
+
+## Uncertainty
+
+How long the store may remember a member who never comes back has not been decided.

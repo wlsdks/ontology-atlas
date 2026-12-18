@@ -37,13 +37,6 @@ enum Job {
     /// Every file is compared with the version held, and the asker told the revision after it.
     Check(oneshot::Sender<u32>),
     Resync,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "round 2b's answers (graph, validation, library) ask through it"
-        )
-    )]
     Ask(Question),
 }
 
@@ -304,13 +297,6 @@ impl HeldFolders {
     /// another open or lets this one go before the turn comes, and as `stale-revision` when a batch
     /// moved the folder past `stamp.revision` first; a panic inside `question` is `read-failed`,
     /// and the folder stays held as it was.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "round 2b's answers (graph, validation, library) ask through it"
-        )
-    )]
     pub(crate) async fn ask<T: Send + 'static>(
         &self,
         window: &str,

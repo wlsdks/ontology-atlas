@@ -13,7 +13,7 @@ const sample = (over) => ({
 
 describe('parseEditArgs', () => {
   it('measures every edit at 2,000 files when nothing is named', () => {
-    assert.deepEqual(parseEditArgs(['--']), { files: [2000], edits: EDIT_KINDS, runs: 9, shape: 'all', before: null, out: null, all: false });
+    assert.deepEqual(parseEditArgs(['--']), { files: [2000], edits: EDIT_KINDS, runs: 9, shape: 'all', before: null, out: null, trace: false, all: false });
   });
 
   it('keeps every size and edit that is named, in order', () => {
@@ -72,7 +72,7 @@ describe('figuresOf', () => {
   });
 
   it('adds up every Git command and no other', () => {
-    const figures = figuresOf(sample({ calls: { git_diff: 2, git_status: 1, read_vault_text_files: 1 } }));
+    const figures = figuresOf(sample({ calls: { git_diff: 2, git_status: 1, read_vault_text_file: 1 } }));
     assert.equal(figures['git_* calls'], 3);
     assert.equal(figures['all native calls'], 4);
   });

@@ -9,9 +9,10 @@ import type { DialDomain, DialMemory, DialModel } from "./dial-shapes";
 function model(dependents: Record<string, number>): DialModel {
   const domains: DialDomain[] = Object.keys(dependents).map((id) => ({ id, label: id, capabilityIds: [], directElementIds: [], elementCount: 0 }));
   return {
+    about: { graph: { nodes: [], edges: [] }, places: new Map(), picture: {} }, only: null, order: domains.map((d) => d.id), ownLinks: new Map(),
     projectId: "project", projectLabel: "P", domains, domainById: new Map(domains.map((d) => [d.id, d])),
     capabilityById: new Map(), domainOf: new Map(), capabilityOf: new Map(), flows: [], flowByKey: new Map(),
-    capabilityDependencies: [], capabilityRelates: [], orphanIds: [], dependents: new Map(Object.entries(dependents)),
+    capabilityDependencies: [], capabilityRelates: [], conceptRelations: [], orphanIds: [], dependents: new Map(Object.entries(dependents)),
   };
 }
 

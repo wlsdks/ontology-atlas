@@ -4,8 +4,7 @@
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { importTypeScriptModule } from '../../lib/import-typescript-module.mjs';
-import { parseFrontmatter } from '../../../src/shared/lib/vault-document/frontmatter-codec.mjs';
+import { parseFrontmatter } from '../../lib/frontmatter-codec.mjs';
 import { readPoPilotSource } from '../../lib/records/po-pilot-records.mjs';
 import { readLedgerSource } from '../../lib/records/record-ledgers.mjs';
 import { groupBacklinksBySource, addFrontmatterRelationBacklinks } from './backlinks.mjs';
@@ -116,43 +115,6 @@ export function deterministicGeneratedAt(docs) {
 }
 
 /**
- * The app's meaning judgements, loaded if this checkout has them: they are imported rather than
- * retyped, so the static manifest and the app's builder share one rule. The import is dynamic and
- * optional because a checkout can carry the build without the app's rules (the fixtures copy the
- * build and the frontmatter codec it imports, nothing else of `src/`), where a static import is a
- * module-resolution crash.
- */
-const meaningRules = await (async () => {
-  try {
-    return await importTypeScriptModule(
-      new URL('../../../src/shared/lib/vault-document/meaning-findings.ts', import.meta.url),
-    );
-  } catch {
-    return null;
-  }
-})();
-
-if (!meaningRules) {
-  console.warn(
-    '[docs-vault] src/shared/lib/vault-document/meaning-findings.ts is not in this checkout: meaning findings are recorded as null (not computed), not as an empty list.',
-  );
-}
-
-/**
- * The meaning findings for one document, as portable codes: `undefined` (no `kind:`, never a node),
- * `null` (a node, rule unavailable, nothing measured), or an array (the rule ran; empty means nothing found).
- * `folder-only-evidence` is absent: it asks the filesystem whether a cited path is a directory,
- * which this module cannot.
- */
-function meaningFindingCodes({ kind, slug, title, body }) {
-  if (typeof kind !== 'string' || !kind.trim()) return undefined;
-  if (!meaningRules) return null;
-  return meaningRules
-    .meaningFindings({ kind, slug: slug ?? '', title: title ?? '', body: body ?? '' })
-    .map((finding) => finding.code);
-}
-
-/**
  * Shared core that scans one vault directory (docs/ or samples/storefront/) and assembles manifest /
  * content / publicFiles. With `publicOutDir` given and `check` false, raw md is copied beneath it
  * (storefront passes `null`). Exported because the determinism contract test passes a temporary git
@@ -167,8 +129,6 @@ export async function scanVaultDir(
     check = false,
     treeName = 'docs',
     sourceReaders = [readLedgerSource, readPoPilotSource],
-    /** The part of a manifest slug outside the vault the agent is handed: an ontology node reads `ontology/capabilities/…` here and `capabilities/…` there, and `slug-outside-kind-folder` needs the latter (the subtraction `StaticVaultSource.agentSlugPrefix` makes). */
-    vaultSlugPrefix = '',
     /** `{ newRepoPath: oldRepoPath }` from `docs/.moved.json`, so a revision count survives a move. */
     movedFrom = {},
   } = {},
@@ -225,17 +185,6 @@ export async function scanVaultDir(
     const updatedAt = await latestInputDay(inputPaths, rootDir, gitDays);
     // A composed ledger has many inputs and no single history; it carries no revision.
     const revision = composed ? null : documentRevision(relPath, gitDays, movedFrom);
-    // Asked where the body is already in hand, exactly as `buildMdEntry` does it.
-    const vaultSlug =
-      vaultSlugPrefix && slug.startsWith(vaultSlugPrefix)
-        ? slug.slice(vaultSlugPrefix.length)
-        : slug;
-    const meaningCodes = meaningFindingCodes({
-      kind: frontmatter.kind,
-      slug: vaultSlug,
-      title,
-      body,
-    });
     const definitionPreview = buildDefinitionPreview(body, frontmatter);
     const nextDoc = {
       slug,
@@ -248,12 +197,6 @@ export async function scanVaultDir(
       headings,
       excerpt: buildExcerpt(body),
       definitionPreview,
-      ...(meaningCodes && !definitionPreview && meaningRules.hasDefinitionProse(body)
-        ? { definitionUnread: true }
-        : {}),
-      // `null` is recorded, not dropped: "nobody asked" and "asked and clean" must not
-      // read the same downstream.
-      ...(meaningCodes === undefined ? {} : { meaningFindings: meaningCodes }),
       wordCount: body.split(/\s+/).filter(Boolean).length,
       // Commit date wins; the mtime date is used only for documents that are dirty in
       // the working tree or still untracked. Both are dates, so the value is stable as

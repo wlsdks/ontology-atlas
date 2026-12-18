@@ -5,7 +5,7 @@ import { nativeStubScripts, recordedUnknowns } from "./native-stubs.mjs";
 
 const concept = (frontmatter, body = "") => `---\nkind: capability\n${frontmatter}---\n${body}`;
 
-test("recordedUnknowns reads a reservation, then each open item of the first uncertainty section", () => {
+test("recordedUnknowns reads a reservation, then each open item of the first uncertainty section", async () => {
   const files = {
     "capabilities/refund.md": concept(
       'review_state: human_decides\nreview_note: "Who approves a late refund?"\n',
@@ -16,7 +16,7 @@ test("recordedUnknowns reads a reservation, then each open item of the first unc
     "README.md": "# No kind, not a concept\n\n## Uncertainty\n\n- Ignored.\n",
   };
 
-  assert.deepEqual(recordedUnknowns(files), {
+  assert.deepEqual(await recordedUnknowns(files), {
     rows: [
       { slug: "capabilities/refund", line: null, statement: "Who approves a late refund?", state: "raised", paths: [] },
       { slug: "capabilities/refund", line: 10, statement: "Does a partial refund give back the points?", state: "question", paths: [] },

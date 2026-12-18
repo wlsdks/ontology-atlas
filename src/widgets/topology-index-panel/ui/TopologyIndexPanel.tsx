@@ -19,6 +19,7 @@ import {
   filterTreeByNodeIds,
   type DomainCensusRow,
   type OntologyTreeBuildResult,
+  type OntologyTreeNode,
 } from "@/entities/knowledge-graph";
 import { FirstRunStarterModule } from "@/features/first-run-starter";
 import { closedAncestorHolding } from "../lib/selection-path";
@@ -37,6 +38,8 @@ import { type IndexAddLabels, TopologyIndexTreeRow } from "./TopologyIndexTreeRo
 import { fieldClass } from '@/shared/ui/control-class';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
+
+const NO_ROOTS: OntologyTreeNode[] = [];
 
 export type IndexLens = "all" | "recent";
 
@@ -99,7 +102,8 @@ interface TopologyIndexPanelLabels {
 }
 
 export interface TopologyIndexPanelProps {
-  treeResult: OntologyTreeBuildResult;
+  /** `null` until the concepts have been listed: the panel stands with its rows still to come. */
+  treeResult: OntologyTreeBuildResult | null;
   totalConcepts: number;
   totalRelations: number;
   domainCount: number;
@@ -132,8 +136,8 @@ export interface TopologyIndexPanelProps {
   agentAvailable?: boolean;
   onDismissOpenedInside?: () => void;
   /**
-   * Domain size from the graph BFS census (`computeDomainCensusRows`), the same numbers as
-   * /projects and insights; omitted, the tree walk is used.
+   * What each domain and project holds, as Rust counts it for every surface; a row without one
+   * shows how many rows it holds.
    */
   domainCensus?: ReadonlyMap<string, DomainCensusRow> | null;
   /**
@@ -218,17 +222,15 @@ export function TopologyIndexPanel({
   const [localQuery, setLocalQuery] = useState("");
   const query = searchQuery ?? localQuery;
   const setQuery = onSearchQueryChange ?? setLocalQuery;
-  const rootIds = useMemo(
-    () => treeResult.roots.map((root) => root.node.id),
-    [treeResult.roots],
-  );
+  const roots = treeResult?.roots ?? NO_ROOTS;
+  const rootIds = useMemo(() => roots.map((root) => root.node.id), [roots]);
   const rootIdsKey = rootIds.join("\u0000");
   const [treeOpenState, setTreeOpenState] = useState(() => ({
     rootIdsKey,
     knownRootIds: new Set(rootIds),
     openIds: new Set(rootIds),
   }));
-  if (treeOpenState.rootIdsKey !== rootIdsKey) {
+  if (treeResult && treeOpenState.rootIdsKey !== rootIdsKey) {
     const nextOpenIds = new Set(treeOpenState.openIds);
     for (const id of rootIds) {
       if (!treeOpenState.knownRootIds.has(id)) nextOpenIds.add(id);
@@ -256,13 +258,13 @@ export function TopologyIndexPanel({
   const isSearchApplied = matches !== null;
   const lensActive = !isSearchApplied && lens === "recent" && recentChanges !== null;
   const visibleRoots = useMemo(() => {
-    if (matches) return filterTreeByMatches(treeResult.roots, matches.ids);
-    if (lensActive && recentChanges) return filterTreeByNodeIds(treeResult.roots, recentChanges.ids);
-    return treeResult.roots;
-  }, [treeResult.roots, matches, lensActive, recentChanges]);
+    if (matches) return filterTreeByMatches(roots, matches.ids);
+    if (lensActive && recentChanges) return filterTreeByNodeIds(roots, recentChanges.ids);
+    return roots;
+  }, [roots, matches, lensActive, recentChanges]);
   const matchCount = useMemo(
-    () => (matches ? countMatchedTreeNodes(treeResult.roots, matches.ids) : 0),
-    [treeResult.roots, matches],
+    () => (matches ? countMatchedTreeNodes(roots, matches.ids) : 0),
+    [roots, matches],
   );
 
   // Search and the lens show every narrowed row open; a toggle there would silently change the
@@ -347,7 +349,7 @@ export function TopologyIndexPanel({
   const tidyHeadingId = useId();
   const tabsId = useId();
   const activeTab = lensActive ? "recent" : "all";
-  const projectRoots = treeResult.roots.filter((root) => root.node.kind === "project").length;
+  const projectRoots = roots.filter((root) => root.node.kind === "project").length;
   const projectCount = projectRoots === 1 ? totalConcepts : null;
   return (
     <aside
@@ -380,6 +382,7 @@ export function TopologyIndexPanel({
            * since `unboundProjectNodeId` is null for both.
            */
           vaultLoaded &&
+          treeResult !== null &&
           (unboundProjectNodeId !== null || noProjectsYet) &&
           totalConcepts <= UNBUILT_MAP_CONCEPT_CEILING
         }
@@ -441,10 +444,12 @@ export function TopologyIndexPanel({
           </span>
         </p>
       ) : null}
-      <p data-testid="topology-index-census" className="sr-only">
-        {totalConcepts} {labels.censusConcepts} · {totalRelations} {labels.censusRelations} ·{" "}
-        {domainCount} {labels.censusDomains}
-      </p>
+      {treeResult ? (
+        <p data-testid="topology-index-census" className="sr-only">
+          {totalConcepts} {labels.censusConcepts} · {totalRelations} {labels.censusRelations} ·{" "}
+          {domainCount} {labels.censusDomains}
+        </p>
+      ) : null}
 
       <div className="relative mb-3 shrink-0">
         <Search
@@ -547,7 +552,7 @@ export function TopologyIndexPanel({
         aria-label={labels.label}
         data-testid="topology-index-tree"
         data-answered-query={matches?.query}
-        aria-busy={search.behind}
+        aria-busy={search.behind || treeResult === null}
         onKeyDown={handleTreeKeyDown}
         onFocusCapture={handleTreeFocus}
         onBlurCapture={(event) => {
@@ -562,7 +567,7 @@ export function TopologyIndexPanel({
           WebkitMaskImage: "linear-gradient(to bottom, black calc(100% - 12px), transparent)",
         }}
       >
-        {visibleRoots.length === 0 ? (
+        {treeResult === null ? null : visibleRoots.length === 0 ? (
           <p className="py-2 text-label text-[color:var(--map-panel-text-quaternary)]">
             {lensActive ? labels.recentEmptyHint : labels.emptyHint}
           </p>

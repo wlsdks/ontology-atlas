@@ -17,7 +17,7 @@ const FIXTURE_ENV = Object.fromEntries(
 ) as NodeJS.ProcessEnv;
 const HOOK = join(ROOT, ".githooks", "pre-commit");
 // The one `src/` file the docs-vault generator imports.
-const CODEC = join("src", "shared", "lib", "vault-document", "frontmatter-codec.mjs");
+const CODEC = join("scripts", "lib", "frontmatter-codec.mjs");
 const REFRESH_HOOKS = ["post-checkout", "post-merge"] as const;
 
 describe("pre-commit hook wiring", () => {

@@ -1,6 +1,6 @@
 import { useContext, useSyncExternalStore } from 'react';
 
-import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
+import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 
 import { LocalVaultStateContext } from './local-vault-context';
 
@@ -13,6 +13,6 @@ const NO_FOLDER = () => false;
  */
 export function useOrganizationFolder(): boolean {
   const store = useContext(LocalVaultStateContext);
-  const read = store ? () => isOrganizationFolder(store.read().manifest?.docs ?? []) : NO_FOLDER;
+  const read = store ? () => isOrganizationFolder(store.read().manifest) : NO_FOLDER;
   return useSyncExternalStore(store?.subscribe ?? NO_STORE, read, read);
 }

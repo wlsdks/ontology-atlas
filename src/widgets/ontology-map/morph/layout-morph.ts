@@ -1,7 +1,7 @@
 import type { MapLayoutMark, MapLayoutMarkShape, MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { easeMotion } from "@/shared/motion/ease";
 import { MOTION } from "@/shared/motion/tokens";
-import { readContainmentTree, type TreeInputEdge, type TreeInputNode } from "../model/containment-tree";
+import type { DialModel } from "../dial/dial-shapes";
 import { createGlideFrame, planGlide, sampleGlide, type Glide, type GlideFrame, type GlideOptions } from "./glide";
 
 export type LayoutSwitch = "none" | "cut" | "native" | "ghost" | "fade";
@@ -41,15 +41,13 @@ export function chooseLayoutSwitch({
   return "ghost";
 }
 
-export function containmentParents(
-  nodes: readonly TreeInputNode[],
-  edges: readonly TreeInputEdge[]): ReadonlyMap<string, string> {
-  const tree = readContainmentTree(nodes, edges);
-  const project = tree.project?.id ?? null;
+/** The concept each concept sits in: a domain in the project, an element in its capability or its domain. */
+export function containmentParents({ projectId, domainOf, capabilityOf }: DialModel): ReadonlyMap<string, string> {
   const parents = new Map<string, string>();
-  for (const domain of tree.domains) if (project !== null) parents.set(domain.id, project);
-  for (const [capability, domain] of tree.capabilityDomain) if (domain !== null) parents.set(capability, domain);
-  for (const [element, owner] of tree.elementParent) parents.set(element, owner);
+  for (const [id, domain] of domainOf) {
+    const parent = id === domain ? projectId : capabilityOf.get(id) ?? domain;
+    if (parent !== null) parents.set(id, parent);
+  }
   return parents;
 }
 

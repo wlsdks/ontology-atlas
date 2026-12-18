@@ -13,3 +13,17 @@ elements: [elements/bank-transfer, elements/card-payment, elements/payment-gatew
 # Payment Authorization
 
 Asks the payment provider to guarantee the amount before the store promises anything to the shopper. An authorisation is money held, not money received, and that one distinction produces half of this area's problems.
+
+## Includes
+
+- Sending the amount to the provider and recording its yes or no.
+- Settling the held amount when the goods go out.
+
+## Excludes
+
+- Letting go of a hold that is no longer needed, which is Payment Void.
+- Turning the approval into an order, done by Order Placement.
+
+## Uncertainty
+
+How long a hold lasts differs from card to card, and the store's list of those limits is incomplete.

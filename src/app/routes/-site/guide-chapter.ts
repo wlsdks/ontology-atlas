@@ -1,7 +1,6 @@
 import { createFormatter } from 'use-intl';
 
 import type { AppLocale } from '@/i18n/locales';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 import {
   GUIDE_ENTRY_PAGE,
   guideCanonicalPath,
@@ -15,7 +14,7 @@ import { buildPageMetadata } from '@/shared/lib/public-pages/page-metadata';
 import type { BuildFacts } from './build-facts';
 import { messageReader, resolveMetadata, type MessageTree } from './screen-metadata';
 
-const englishChapters = import.meta.glob<string>('/docs/guide/*.md', { query: '?raw', import: 'default' });
+const englishChapters = import.meta.glob<string>('/docs/guide/*.md', { query: '?body', import: 'default' });
 const translatedChapters = import.meta.glob<string>('/docs-i18n/guide/*/*.md', { query: '?raw', import: 'default' });
 
 /**
@@ -30,7 +29,7 @@ async function readChapterDocument(segment: string, locale: AppLocale): Promise<
     return { raw: await translated(), bundledOmittedSections: 0, language: locale, sourcePath: guideSourcePath(page, locale) };
   }
   const english = englishChapters[`/${guideSourcePath(page, 'en')}`];
-  const raw = english ? parseFrontmatter(await english()).body.replace(/^(\r?\n)+/, '') : null;
+  const raw = english ? await english() : null;
   return { raw, bundledOmittedSections: 0, language: 'en', sourcePath: guideSourcePath(page, 'en') };
 }
 

@@ -15,3 +15,17 @@ elements: [elements/review-record]
 # Product Reviews
 
 Lets only people who actually received the item say what it was like, which is the evidence future shoppers trust most. Rewarding reviews with points invites one-line reviews written for the points, and deleting bad reviews poisons trust in all the rest.
+
+## Includes
+
+- Taking a rating and a few words from a buyer whose order shows the item arrived.
+- Keeping low ratings as visible as high ones.
+
+## Excludes
+
+- Complaints that need an answer about one order, which go to Customer Inquiry.
+- The points themselves if a review is rewarded; Loyalty Points would credit them.
+
+## Uncertainty
+
+Nobody has decided whether a review stays up after its writer returned the item.

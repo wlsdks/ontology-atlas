@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { displayFolderPath, recentVaultRowKey } from '@/features/vault-switch';
 import { computeEditAge } from '@/shared/lib/edit-provenance/edit-age';
-import { MAP_SUMMARY_KINDS, readVaultMapSummary, type MapSummaryKind } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import { MAP_SUMMARY_KINDS, readVaultMapSummary, type MapSummaryKind } from '@/shared/lib/vault-folder/map-summary';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { ORGANIZATION_GLYPH_TYPES, OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 import { folderPreviewRows, type NewFolderHolds } from '@/widgets/new-folder';

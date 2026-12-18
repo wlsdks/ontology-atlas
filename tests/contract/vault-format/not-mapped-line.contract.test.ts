@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { notMappedAreas } from '../../../src/shared/lib/vault-document/not-mapped-areas';
+import { heldJudgement } from '@/tests/helpers/held-judgement';
+
 import { NOT_MAPPED_LINE_CASES, notMappedCaseBody } from '../../fixtures/not-mapped-line-cases.mjs';
 
 /**
@@ -10,8 +11,8 @@ import { NOT_MAPPED_LINE_CASES, notMappedCaseBody } from '../../fixtures/not-map
  * server never measured. The table states what the line reads as.
  */
 describe('the Not mapped yet summary line reads as the table states in the app', () => {
-  it.each(NOT_MAPPED_LINE_CASES.map((testCase) => [testCase.name, testCase] as const))('%s', (_name, testCase) => {
-    const body = notMappedCaseBody(testCase);
-    expect(notMappedAreas(body)).toEqual(testCase.expected);
+  it.each(NOT_MAPPED_LINE_CASES.map((testCase) => [testCase.name, testCase] as const))('%s', async (_name, testCase) => {
+    const folder = await heldJudgement({ shop: `---\nkind: project\ntitle: Shop\n---\n${notMappedCaseBody(testCase)}` });
+    expect(folder.row('shop').notMappedAreas ?? null).toEqual(testCase.expected);
   });
 });

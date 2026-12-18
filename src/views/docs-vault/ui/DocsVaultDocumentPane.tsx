@@ -9,7 +9,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
 import { TextCursorInput, Trash2 } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
+import { projectsOfManifest, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { IconButton, controlClass, useToast } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { DocReadingPane, useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
@@ -65,7 +65,7 @@ export function DocsVaultDocumentPane({
 }: {
   selectedDoc: VaultManifest['docs'][number];
   columnTitle: string | null;
-  onBodyPainted: (doc: string, body: string | null) => void;
+  onBodyPainted: (doc: string, body: { titled: boolean } | null) => void;
   editing: boolean;
   setEditing: Dispatch<SetStateAction<boolean>>;
   canEditCurrent: boolean;
@@ -103,11 +103,12 @@ export function DocsVaultDocumentPane({
   const tExample = useTranslations('firstRun.example');
   const localVault = useLocalVaultState('agentActivityStatus', 'example', 'selfEditTimestamps');
   const { open: openFolder, saveDoc } = useLocalVaultActions();
+  const projects = projectsOfManifest(manifest);
   const backlinkSources = manifest.backlinkSources?.[selectedDoc.slug] ?? [];
   // The header's Map action already opens a concept on the map; the strip offers it only where the
   // header has none, so one document never shows two links to the same place.
   const mapDeeplinkForSelectedDoc =
-    topologyAddressForDoc(selectedDoc) ? null : ontologyAddressForDoc(selectedDoc);
+    topologyAddressForDoc(selectedDoc, projects) ? null : ontologyAddressForDoc(selectedDoc);
   const filePath = (
     <p data-testid="docs-editor-path" className="min-w-0 flex-auto truncate font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">
       <span>{splitVaultSlugPath(selectedDoc.slug).dir}</span>
@@ -254,15 +255,12 @@ export function DocsVaultDocumentPane({
                     kindChangeReferrers={kindChangeReferrers}
                     onNavigate={handleSelect}
                     resolveRef={(token) => refSlugResolver.get(token) ?? null}
-                    kindOf={(slug) => {
-                      const kind = docsBySlug.get(slug)?.frontmatter?.kind;
-                      return typeof kind === "string" ? kind.trim() : null;
-                    }}
                     agentActivityStatus={localVault.agentActivityStatus}
                     selfEditTimestamps={localVault.selfEditTimestamps}
                   />
                 <DocMetaBar
                   doc={selectedDoc}
+                  projects={projects}
                   {...(selectedReviewRow ? { reviewRow: selectedReviewRow } : {})}
                   {...(canEditCurrent && getDocContent
                     ? {

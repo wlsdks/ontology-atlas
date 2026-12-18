@@ -4,14 +4,20 @@ import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import enMessages from '../../../../../messages/en.json';
+import type { NoteText } from '@/shared/lib/open-vault/open-vault-protocol';
+import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 import { AnswerRevisionComparison } from './AnswerRevisionComparison';
+
+const BEFORE = 'The previous answer.';
 
 function Comparison({
   after,
+  notes,
   knownOriginalPaths,
   onOpenSource,
 }: {
   after: string;
+  notes: { before: NoteText; after: NoteText };
   knownOriginalPaths?: ReadonlySet<string>;
   onOpenSource: (path: string, anchor?: string) => void;
 }) {
@@ -20,8 +26,9 @@ function Comparison({
     <AnswerRevisionComparison
       open
       question="Where is the source?"
-      before="The previous answer."
+      before={BEFORE}
       after={after}
+      notes={notes}
       problems={[]}
       error={null}
       saving={false}
@@ -34,13 +41,14 @@ function Comparison({
   );
 }
 
-function renderComparison(props: Omit<ComponentProps<typeof Comparison>, 'onOpenSource'> & {
+async function renderComparison(props: Omit<ComponentProps<typeof Comparison>, 'onOpenSource' | 'notes'> & {
   onOpenSource?: (path: string, anchor?: string) => void;
 }) {
   const onOpenSource = props.onOpenSource ?? vi.fn();
+  const notes = { before: await noteTextThroughRust(BEFORE), after: await noteTextThroughRust(props.after) };
   render(
     <IntlProvider locale="en" messages={enMessages}>
-      <Comparison {...props} onOpenSource={onOpenSource} />
+      <Comparison {...props} notes={notes} onOpenSource={onOpenSource} />
     </IntlProvider>,
   );
   return { onOpenSource };
@@ -48,7 +56,7 @@ function renderComparison(props: Omit<ComponentProps<typeof Comparison>, 'onOpen
 
 describe('AnswerRevisionComparison source citations', () => {
   it('opens a known citation with its exact path and anchor', async () => {
-    const { onOpenSource } = renderComparison({
+    const { onOpenSource } = await renderComparison({
       after: 'A measured fact [[src:sources/%EC%84%A4%EA%B3%84.md#l2|원문]]',
       knownOriginalPaths: new Set(['sources/설계.md']),
     });
@@ -65,7 +73,7 @@ describe('AnswerRevisionComparison source citations', () => {
   });
 
   it('keeps citation filenames with spaces and parentheses operable in raw and encoded forms', async () => {
-    const { onOpenSource } = renderComparison({
+    const { onOpenSource } = await renderComparison({
       after: [
         'Raw [[src:sources/Team notes (v2).md#l2]]',
         'Encoded [[src:sources/Team%20notes%20(v2).md#l2]]',
@@ -87,7 +95,7 @@ describe('AnswerRevisionComparison source citations', () => {
   });
 
   it('says only the place for the one original the column head already names', async () => {
-    renderComparison({
+    await renderComparison({
       after: ['---', 'sources:', '  - sources/plan.md', '---', 'The freeze is on 2026-10-06 [[src:sources/plan.md#l7]]'].join('\n'),
       knownOriginalPaths: new Set(['sources/plan.md']),
     });
@@ -97,7 +105,7 @@ describe('AnswerRevisionComparison source citations', () => {
   });
 
   it('marks a citation missing when the allow-list excludes its path', async () => {
-    const { onOpenSource } = renderComparison({
+    const { onOpenSource } = await renderComparison({
       after: 'A fact [[src:sources/missing.md#l1]]',
       knownOriginalPaths: new Set(['sources/storage.md']),
     });
@@ -113,7 +121,7 @@ describe('AnswerRevisionComparison source citations', () => {
   });
 
   it('keeps the citation visibly unavailable without a source allow-list', async () => {
-    renderComparison({
+    await renderComparison({
       after: 'A fact [[src:sources/storage.md#l1]]',
     });
 

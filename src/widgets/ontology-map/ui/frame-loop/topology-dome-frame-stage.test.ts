@@ -90,7 +90,7 @@ function stageSources(reducedMotion = false) {
     viewportRef: { current: { width: 1400, height: 860, dpr: 1 } },
     beginCameraTween: vi.fn(),
     cameraTokens: (value: OntologyMapTokens) => value,
-    domeFitTarget: () => ({ tx: 0, ty: 0, tscale: 1 }),
+    domeFitTarget: (() => ({ tx: 0, ty: 0, tscale: 1 })) as DomeFrameStageSources["domeFitTarget"],
   } satisfies DomeFrameStageSources;
 }
 
@@ -267,9 +267,9 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     frame = 0;
     const world = neuralWorld();
     const sources = stageSources();
-    const fit = vi.fn(() => ({ ...REST }));
+    const fit = vi.fn<DomeFrameStageSources["domeFitTarget"]>(() => ({ ...REST }));
     sources.domeFitTarget = fit;
-    sources.cameraTokens = (value: OntologyMapTokens) => ({ ...value, safeInsetLeft: 0, safeInsetRight: panelRightPx });
+    sources.cameraTokens = (value: OntologyMapTokens) => ({ ...value, safeInsetLeft: 0, safeInsetRight: panelRightPx, obstacleInsetLeft: 0, obstacleInsetRight: panelRightPx });
     const run = createDomeFrameStage(sources);
     run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
     while (sources.domeModelBuildRef.current !== null) run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
@@ -364,6 +364,43 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     dome.flyRequest = { slug: null, panelClosed: true };
     step();
     expect(fit.mock.lastCall!.slice(1, 3)).toEqual([rest.yaw, rest.pitch]);
+  });
+
+  it.each([
+    ["right", 1],
+    ["left", -1],
+  ])("a resize that would hide the selected cell past the %s edge fits the cloud as it stands, and stays with that pose both ways", (_, side) => {
+    const { sources, dome, step, fit } = settledNeural(320);
+    dome.flyRequest = { slug: "c3", nudge: true };
+    step();
+    const clicked = dome.yaw;
+    dome.yaw += 1.2;
+    const turned = dome.yaw;
+    const cell = projectDomeCoord(dome.model, dome.model.coords.get("c3")!, dome.yaw, dome.pitch);
+    const free = side === 1 ? 1400 - 320 - 700 : -700;
+    /** The fit for the clicked pose puts the cell this far inside the free area; any other pose centres it. */
+    const resizeTo = (clearPx: number, tscale: number) => {
+      fit.mockImplementation((_, yaw) => ({ tx: yaw === clicked ? cell.wx - (free - side * clearPx) / tscale : cell.wx, ty: 0, tscale }));
+      dome.flyRequest = { slug: "c3", nudge: true, resized: true };
+      step();
+      return fit.mock.lastCall![1];
+    };
+    expect(resizeTo(13, 0.8), "just clear of the edge").toBe(clicked);
+    expect(resizeTo(11, 0.7), "its disc over the edge").toBe(turned);
+    expect(sources.cameraTargetRef.current).toEqual({ tx: cell.wx, ty: 0, tscale: 0.7 });
+    dome.yaw += 0.05;
+    expect(resizeTo(40, 0.75), "wider again").toBe(turned);
+    expect(resizeTo(11, 0.7), "narrower again").toBe(turned);
+  });
+
+  it("closing the panel leaves a flown-to view alone, even one that stands on the fit", () => {
+    const { sources, dome, step, fit } = settledNeural();
+    dome.flight = { slug: "c3", returnYaw: dome.yaw, returnPitch: dome.pitch, returnCamera: { tx: 900, ty: 0, tscale: 2 } };
+    const calls = fit.mock.calls.length;
+    dome.flyRequest = { slug: null, panelClosed: true };
+    step();
+    expect(sources.cameraTargetRef.current).toEqual(REST);
+    expect(fit.mock.calls.length).toBe(calls);
   });
 
   it("away from the rest fit, the whole cloud is framed at the pose it stands in", () => {

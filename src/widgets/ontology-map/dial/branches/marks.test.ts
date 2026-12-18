@@ -1,8 +1,9 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesDomainPairs, type TreeInputEdge, type TreeInputNode } from "../../model/containment-tree";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
-import { buildDialModel, dialEvidenceView, resolveDialAttention } from "../dial-model";
+import { dialEvidenceView, resolveDialAttention } from "../dial-model";
 import { resolveDialDisclosure } from "../frame/disclosure";
 import { buildDialMarks, emptyDialFrameMarks, type DialMarksInput } from "../frame/marks";
 import { mixOver, resolveDialInks } from "../ink";
@@ -19,9 +20,9 @@ const tokens = resolveDialTokens((v) => v === "--map-panel-text-primary" ? "#f4f
 const map = { canvasBgNear: "#101014", edgeDepends: "#8a8fa8", indigoBright: "#8b8cff", edgeSelected: "#7882ff", labelDomain: "#d0d2dc", labelElement: "#9a9caa", labelCapability: "#b8bac8", labelProject: "#e8e8f0", edgeContainsL2: "#3a3c48", nodeFillCapability: "#20222c", nodeStrokeCapability: "#7a7e96", nodeFillElement: "#1a1c24", nodeStrokeElement: "#6a6e80", statusWarning: "#e0a040", nodeStrokeDim: "#44465a", nodeFillDim: "#18181c", nodeFillDomain: "#262836", egoRestAlpha: 0.32, radiusProject: 22, radiusCapability: 11 } as unknown as OntologyMapTokens;
 
 function frame(focus: string | null, scale = 2, longName = false, domains = 3, capabilities = 3, fitWidth?: number, elements = 0) {
-  const nodes: TreeInputNode[] = [{ id: "p", label: "Project", kind: "project" }];
-  const edges: TreeInputEdge[] = [];
-  const contains = (source: string, target: string) => edges.push({ source, target, kind: "contains", relationType: "contains" });
+  const nodes: MapConcept[] = [{ id: "p", label: "Project", kind: "project" }];
+  const edges: MapRelation[] = [];
+  const contains = (source: string, target: string) => edges.push({ source, target, relationType: "contains" });
   for (let d = 0; d < domains; d++) {
     nodes.push({ id: `d${d}`, label: `Domain ${d}`, kind: "domain" });
     contains("p", `d${d}`);
@@ -32,12 +33,10 @@ function frame(focus: string | null, scale = 2, longName = false, domains = 3, c
         nodes.push({ id: `d${d}c${c}e${e}`, label: `Element ${e}`, kind: "element" });
         contains(`d${d}c${c}`, `d${d}c${c}e${e}`);
       }
-      if (d) edges.push({ source: `d${d}c${c}`, target: `d0c${c}`, kind: "depends", relationType: "depends_on" });
+      if (d) edges.push({ source: `d${d}c${c}`, target: `d0c${c}`, relationType: "depends_on" });
     }
   }
-  const tree = readContainmentTree(nodes, edges);
-  const dependencies = rollDomainDependencies(tree, edges);
-  const model = buildDialModel({ tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, edges)), elementIds: nodes.filter((n) => n.kind === "element").map((n) => n.id) });
+  const model = mapModelOf(nodes, edges);
   const scene = layoutDial(model, model.domains.map((d) => d.id), tokens, null);
   const width = fitWidth ?? 3600;
   const height = fitWidth === 1040 ? 720 : fitWidth === 1920 ? 1080 : 1800;
@@ -64,11 +63,11 @@ function frame(focus: string | null, scale = 2, longName = false, domains = 3, c
 
 describe("implementation branches", () => {
   for (const count of [1, 3]) it(`renders ${count} domain-owned elements at their real row positions without a synthetic square`, () => {
-    const nodes: TreeInputNode[] = [{ id: "p", label: "Project", kind: "project" }, { id: "d", label: "Domain", kind: "domain" }, { id: "c", label: "Capability", kind: "capability" },
+    const nodes: MapConcept[] = [{ id: "p", label: "Project", kind: "project" }, { id: "d", label: "Domain", kind: "domain" }, { id: "c", label: "Capability", kind: "capability" },
       ...Array.from({ length: count }, (_, i) => ({ id: `native${i}`, label: `Native reader ${i}`, kind: "element" as const }))];
-    const edges: TreeInputEdge[] = [["p", "d"], ["d", "c"], ...Array.from({ length: count }, (_, i) => ["d", `native${i}`])]
-      .map(([source, target]) => ({ source: source!, target: target!, kind: "contains", relationType: "contains" }));
-    const model = buildDialModel({ tree: readContainmentTree(nodes, edges), dependencies: [], flows: [], elementIds: nodes.filter((n) => n.kind === "element").map((n) => n.id) });
+    const edges: MapRelation[] = [["p", "d"], ["d", "c"], ...Array.from({ length: count }, (_, i) => ["d", `native${i}`])]
+      .map(([source, target]) => ({ source: source!, target: target!, relationType: "contains" }));
+    const model = mapModelOf(nodes, edges);
     const scene = layoutDial(model, ["d"], tokens, null);
     const direct = scene.clusters[0]!.items.find((item) => item.direct)!;
     const { input } = frame("d", 2);
@@ -381,14 +380,14 @@ describe("dense branch disclosure", () => {
 
   it("reveals an appended capability after a remembered direct-element item without changing item order", () => {
     const modelOf = (count: number) => {
-      const nodes: TreeInputNode[] = [
+      const nodes: MapConcept[] = [
         { id: "p", label: "Project", kind: "project" }, { id: "d", label: "Domain", kind: "domain" },
         { id: "e", label: "Direct element", kind: "element" },
         ...Array.from({ length: count }, (_, i) => ({ id: `c${i}`, label: `Capability ${i}`, kind: "capability" as const })),
       ];
-      const edges: TreeInputEdge[] = [["p", "d"], ["d", "e"], ...Array.from({ length: count }, (_, i) => ["d", `c${i}`])]
-        .map(([source, target]) => ({ source: source!, target: target!, kind: "contains", relationType: "contains" }));
-      return buildDialModel({ tree: readContainmentTree(nodes, edges), dependencies: [], flows: [], elementIds: ["e"] });
+      const edges: MapRelation[] = [["p", "d"], ["d", "e"], ...Array.from({ length: count }, (_, i) => ["d", `c${i}`])]
+        .map(([source, target]) => ({ source: source!, target: target!, relationType: "contains" }));
+      return mapModelOf(nodes, edges);
     };
     const before = layoutDial(modelOf(6), ["d"], tokens, null);
     const model = modelOf(7);
@@ -548,14 +547,14 @@ describe("dense branch disclosure", () => {
 
   for (const focus of ["contained", "direct", "free"]) {
     it(`${focus}: preserves a selected element's actual kind, mark, name and pick below disclosure`, () => {
-      const nodes: TreeInputNode[] = [
+      const nodes: MapConcept[] = [
         { id: "p", label: "Project", kind: "project" }, { id: "d", label: "Domain", kind: "domain" },
         { id: "c", label: "Capability", kind: "capability" },
         ...["contained", "direct", "free"].map((id) => ({ id, label: id, kind: "element" as const })),
       ];
-      const edges: TreeInputEdge[] = [["p", "d"], ["d", "c"], ["c", "contained"], ["d", "direct"]]
-        .map(([source, target]) => ({ source: source!, target: target!, kind: "contains", relationType: "contains" }));
-      const model = buildDialModel({ tree: readContainmentTree(nodes, edges), dependencies: [], flows: [], elementIds: ["contained", "direct", "free"] });
+      const edges: MapRelation[] = [["p", "d"], ["d", "c"], ["c", "contained"], ["d", "direct"]]
+        .map(([source, target]) => ({ source: source!, target: target!, relationType: "contains" }));
+      const model = mapModelOf(nodes, edges);
       const scene = layoutDial(model, ["d"], tokens, null);
       const { input } = frame(null, 0.08);
       const toScreen = (x: number, y: number) => ({ x: 1800 + x * input.scale, y: 900 + y * input.scale });

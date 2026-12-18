@@ -4,13 +4,15 @@ import path from 'node:path';
 
 /**
  * Single-source guard: the bundled vault's JSON reaches screens only through the callers named
- * below. `resolveStaticVaultSource` statically imports all five JSON files, so only the build-time
- * and `/download` callers may use it (the guide pages).
+ * below. `resolveStaticVaultSource` statically imports all five JSON files, so only the website's
+ * build may use it (the guide pages).
  * Walks with node:fs and asserts the file count, since a missing external tool returns 0 hits
  * quietly.
  */
 
 const SRC_DIR = path.join(process.cwd(), 'src');
+/** The website's build, whose reader is the one caller that may name the resolver. */
+const SITE_BUILD_DIR = path.join(process.cwd(), 'scripts', 'web');
 
 /** The one permitted area — the entity where the resolver lives. Only here is the raw JSON touched. */
 const ALLOWED_PREFIX = path.join('src', 'entities', 'docs-vault');
@@ -26,10 +28,10 @@ const FORBIDDEN_BINDINGS = [
 /**
  * The only files outside the entity that may take bundled JSON statically. Anything else would put
  * the bundled vault back into every route's first load (docs/DECISIONS.md, 2026-07-28, 2026-08-30).
- * `resolveStaticVaultSource` carries all five files and runs only at build time.
+ * `resolveStaticVaultSource` carries all five files and runs only while the website is built.
  */
 const STATIC_IMPORTERS: Record<string, Set<string>> = {
-  resolveStaticVaultSource: new Set([path.join('src', 'views', 'gateway-doc', 'lib', 'read-vault-doc.ts')]),
+  resolveStaticVaultSource: new Set([path.join('scripts', 'web', 'site', 'read-vault-doc.ts')]),
 };
 
 /** Captures an `import ... from '...'` whole, even spanning several lines. */
@@ -100,7 +102,7 @@ describe('static vault single entry point contract', () => {
 
   it('only the named files take the bundled vault as a static import', () => {
     const used = new Map<string, string[]>();
-    for (const file of collectSourceFiles(SRC_DIR)) {
+    for (const file of [...collectSourceFiles(SRC_DIR), ...collectSourceFiles(SITE_BUILD_DIR)]) {
       const rel = path.relative(process.cwd(), file);
       if (rel.startsWith(ALLOWED_PREFIX)) continue;
       const text = readFileSync(file, 'utf8');

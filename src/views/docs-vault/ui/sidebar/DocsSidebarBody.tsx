@@ -21,23 +21,19 @@ import {
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useLocale, useTranslations } from "use-intl";
 import type { VaultDoc, VaultManifest } from "@/entities/docs-vault";
-import { selectRecentVaultDocs } from "@/entities/knowledge-graph";
-import type { ReviewQueueRow } from "@/entities/docs-vault";
+import type { DocumentCollection, ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 import { ReviewQueueSection } from "./ReviewQueueSection";
 import { AGENT_TOOL_LABELS, type AgentFilesUiModel } from "@/entities/agent-files";
-import type { DocsVaultCollection } from "../../lib/docs-vault-collection";
 import { useAdvancedMenu } from "../../lib/use-advanced-menu";
 import {
   DocsVaultTree,
   DEFAULT_DOCS_TREE_GROUP,
   DEFAULT_DOCS_TREE_SORT,
-  DOCS_TREE_GROUPS,
-  DOCS_TREE_SORTS,
   type DocsTreeGroup,
   type DocsTreeSearch,
   type DocsTreeSort,
 } from "@/widgets/docs-vault";
-import { useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-ontology";
+import { useOntologyInsight, useOpenVaultRevisionState, useRecentNotes } from "@/features/vault-ontology";
 import { useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import { askOnSnapshot } from "@/shared/lib/open-vault/ask-on-snapshot";
@@ -45,6 +41,7 @@ import { replyIsCurrent } from "@/shared/lib/open-vault/reply-is-current";
 import { nextRequestNumber } from "@/shared/lib/open-vault/request-number";
 import { filterOpenVaultNames, isKeptAt } from "@/shared/lib/open-vault/tauri-open-vault";
 import { useHeldAnswer, type HeldAnswerState } from "@/shared/lib/open-vault/use-held-answer";
+import { DOCS_TREE_GROUPS, DOCS_TREE_SORTS } from "@/shared/lib/navigation/screen-searches";
 import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-display-name";
 import { Chip, IconButton, RowButton, Surface, Tooltip, controlClass } from "@/shared/ui";
 import { fieldClass } from '@/shared/ui/control-class';
@@ -100,13 +97,13 @@ export interface DocsSidebarBodyProps {
   docsBySlug: Map<string, VaultDoc>;
   activeTag: string | null;
   manifest: VaultManifest;
-  collection: DocsVaultCollection;
-  collectionCounts: Record<DocsVaultCollection, number>;
+  collection: DocumentCollection;
+  collectionCounts: Record<DocumentCollection, number>;
   showCollectionChooser?: boolean;
   showCreateDocument?: boolean;
   visibleDocSlugs: Set<string>;
   onSelect: (slug: string) => void;
-  onCollectionChange: (collection: DocsVaultCollection) => void;
+  onCollectionChange: (collection: DocumentCollection) => void;
   onTogglePin: (slug: string) => void;
   onTagSelect: (tag: string | null) => void;
   sort: DocsTreeSort;
@@ -259,12 +256,11 @@ export function DocsSidebarBody({
   const orderIsDefault =
     sort === DEFAULT_DOCS_TREE_SORT && group === DEFAULT_DOCS_TREE_GROUP;
   const orderSummary = `${t("orderMenuLabel")} · ${t(`orderSort.${sort}`)} · ${t(`orderGroup.${group}`)}`;
-  // Same 7-day mtime window as the map's `useRecentChanges` (`recent-changes.ts`); the snapshot
-  // time is taken once at mount to keep render pure.
-  const [recentNowMs] = useState(() => Date.now());
+  // By file, not by commit: the strip is what was written here lately, also in a folder without Git.
+  const recentNotes = useRecentNotes("file");
   const recentlyChangedDocs = useMemo(
-    () => selectRecentVaultDocs(manifest.docs, recentNowMs),
-    [manifest.docs, recentNowMs],
+    () => recentNotes.flatMap((slug) => docsBySlug.get(slug) ?? []),
+    [recentNotes, docsBySlug],
   );
   const [recentlyChangedOpen, setRecentlyChangedOpen] = useState(false);
   const isSearching = treeQuery.trim() !== "";
@@ -317,7 +313,7 @@ export function DocsSidebarBody({
   ) : (
     countText
   );
-  const collectionOptions: DocsVaultCollection[] = ["all", "guides", "ontology"];
+  const collectionOptions: DocumentCollection[] = ["all", "guides", "ontology"];
 
   // Exclusive single selection, so `radiogroup` rather than `tablist` (see below). The container
   // stays local: its well, spacing, `Chip` items and tooltip fit neither primitive container.
@@ -326,7 +322,7 @@ export function DocsSidebarBody({
     values: collectionOptions,
     onChange: onCollectionChange,
   });
-  const collectionIcons: Record<DocsVaultCollection, ReactNode> = {
+  const collectionIcons: Record<DocumentCollection, ReactNode> = {
     all: <Files size={ICON_SIZE.md} className="flex-none" aria-hidden />,
     guides: <BookOpen size={ICON_SIZE.md} className="flex-none" aria-hidden />,
     ontology: <Waypoints size={ICON_SIZE.md} className="flex-none" aria-hidden />,

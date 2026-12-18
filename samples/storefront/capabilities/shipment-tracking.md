@@ -14,3 +14,17 @@ elements: [elements/delivery-status-log]
 # Shipment Tracking
 
 Shows where the parcel is now, translating each carrier's own status codes into the store's single vocabulary. It cannot invent position: when the carrier goes quiet this page shows how old the last update is, instead of hiding two days of silence behind the words 'in transit'.
+
+## Includes
+
+- Turning carrier codes into shipped, on the way and delivered.
+- Showing the time of the last scan beside the current state.
+
+## Excludes
+
+- Fetching the codes from each carrier, done by Carrier Integration.
+- Sending news to the shopper, which Order Status Notification decides.
+
+## Uncertainty
+
+After how many silent days a parcel should be treated as lost is not settled.

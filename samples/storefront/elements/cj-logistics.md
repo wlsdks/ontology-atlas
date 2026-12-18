@@ -12,3 +12,15 @@ domain: domains/fulfillment
 # CJ Logistics Integration
 
 The delivery-company integration for CJ Logistics: its own booking call, its own status codes. What it returns is translated before a shopper ever sees it.
+
+## Includes
+
+- Sending a booking in this company's format and reading back its waybill number.
+
+## Excludes
+
+- Choosing between the three carriers, which Carrier Integration does.
+
+## Uncertainty
+
+How the booking call copes with holiday volumes has not been tried.

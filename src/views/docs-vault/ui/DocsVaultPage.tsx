@@ -1,18 +1,16 @@
-import { Suspense, useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
-import { useAdoptDocumentText, useDocumentDetail } from '@/features/document-detail';
+import { useDocumentDetail } from '@/features/document-detail';
 import { OntologyStarterCta } from '@/features/docs-vault-local';
 import { recentVaultRowKey } from '@/features/vault-switch';
 import { ontologyAddressForDoc } from '../lib/doc-addresses/ontology-address-for-doc';
 import { useDocumentTitle } from '@/shared/lib/public-pages/use-document-title';
-import { firstHeading } from '@/shared/lib/vault-document/parse-frontmatter';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useClaimShellKey } from '@/shared/lib/keyboard/shell-key-claims';
-import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
@@ -36,7 +34,7 @@ import { useDocsVaultAddress } from '../model/use-docs-vault-url';
 import { useDocsVaultCommands } from '../model/use-docs-vault-commands';
 import { useDocsVaultFolder } from '../model/use-docs-vault-folder';
 import { useVaultManifest } from '../model/use-vault-manifest';
-import type { DocsVaultDocCollection } from '../lib/docs-vault-collection';
+import type { DocumentCollection } from '@/shared/lib/open-vault/validation-protocol';
 import {
   readStoredListCollapsed,
   storeListCollapsed,
@@ -63,7 +61,7 @@ function DocsVaultContent({
   documentScope,
   search,
 }: {
-  initialCollection: DocsVaultDocCollection;
+  initialCollection: DocumentCollection;
   documentScope: 'all' | 'ontology';
   search: LibrarySearch;
 }) {
@@ -87,6 +85,7 @@ function DocsVaultContent({
   const vault = useVaultManifest({
     querySlug: address.querySlug,
     documentScope,
+    initialCollection,
   });
   const { selectedSlug } = vault;
   const { paletteQuery, setPaletteQuery, paletteOpen } = usePaletteState();
@@ -98,7 +97,7 @@ function DocsVaultContent({
   const [treeToolsHost, setTreeToolsHost] = useState<HTMLDivElement | null>(null);
   const docListPresence = usePanelPresence(!docListCollapsed);
   const docListLeaving = docListToggled && docListCollapsed && docListPresence.mounted;
-  const src = useDocsVaultFolder({ address });
+  const src = useDocsVaultFolder({ address, vault });
   const listCollapsedStored = src.stored;
   const toggleDocListCollapsed = useCallback(() => {
     setDocListToggled(true);
@@ -111,7 +110,7 @@ function DocsVaultContent({
   const {
     handleTogglePin,
     showDesktopWelcome,
-    vaultScopeSettled,
+    folderSettled,
     handleOpenDogfoodVault,
     showDogfoodHint,
     isLocalSourceLoaded,
@@ -143,19 +142,6 @@ function DocsVaultContent({
   const access = useDocAccess({ isLocalSourceLoaded, selectedSlug });
   const { getDocContent, resolveImage, canEditCurrent, editResolver, editing, setEditing } = access;
   const selectedDetail = useDocumentDetail(selectedDoc);
-  const latestAdopt = useLatestRef(useAdoptDocumentText());
-  const latestDocsBySlug = useLatestRef(docsBySlug);
-  const readOpenDocText = useMemo(
-    () =>
-      getDocContent &&
-      ((slug: string) => {
-        const text = getDocContent(slug);
-        const doc = latestDocsBySlug.current.get(slug);
-        if (doc) latestAdopt.current(doc, text);
-        return text;
-      }),
-    [getDocContent, latestAdopt, latestDocsBySlug],
-  );
   const tabs = useDocTabs({ address, vault, src });
   const { openDocTabs } = tabs;
   const { missingQuerySlug, vaultScope, appTouchedSlugsRef } = useQuerySlugVerdict({
@@ -204,7 +190,6 @@ function DocsVaultContent({
   );
   const { reviewQueue, selectedReviewRow, reviewBusy, handleReviewWrite } = useDocReview({
     scopedDocs,
-    getDocContent,
     selectedSlug,
     selectedDoc,
   });
@@ -298,8 +283,8 @@ function DocsVaultContent({
 
   const [paintedBody, setPaintedBody] = useState<{ doc: string; titled: boolean } | null>(null);
   const paintedDoc = selectedDoc?.slug ?? null;
-  const reportPaintedBody = useCallback((doc: string, body: string | null) => {
-    const titled = body !== null && firstHeading(body) !== null;
+  const reportPaintedBody = useCallback((doc: string, body: { titled: boolean } | null) => {
+    const titled = body?.titled ?? false;
     setPaintedBody((previous) => (previous?.doc === doc && previous.titled === titled ? previous : { doc, titled }));
   }, []);
   const titledBeforeBodyPaints = selectedDetail?.headings.some((heading) => heading.depth === 1);
@@ -308,8 +293,8 @@ function DocsVaultContent({
   const headerTreeTools =
     documentScope === 'ontology' && !legacyDocumentMode && !docListCollapsed && !showDesktopWelcome;
 
-  // One neutral frame until the remembered folder settles, so the empty state never paints as its data.
-  if (!vaultScopeSettled) return <RouteLoadingFallback />;
+  // One neutral frame until the remembered folder and its lists settle, so the empty state never paints as its data.
+  if (!folderSettled) return <RouteLoadingFallback />;
 
   return (
     <div className="flex h-full w-full">
@@ -511,7 +496,7 @@ function DocsVaultContent({
               refSlugResolver={refSlugResolver}
               docsBySlug={docsBySlug}
               selectedReviewRow={selectedReviewRow}
-              getDocContent={readOpenDocText}
+              getDocContent={getDocContent}
               reviewBusy={reviewBusy}
               handleReviewWrite={handleReviewWrite}
               vaultSlugs={vaultSlugs}
@@ -614,7 +599,7 @@ export function DocsVaultPage({
   documentScope = 'all',
   search,
 }: {
-  initialCollection?: DocsVaultDocCollection;
+  initialCollection?: DocumentCollection;
   documentScope?: 'all' | 'ontology';
   search: LibrarySearch;
 }) {

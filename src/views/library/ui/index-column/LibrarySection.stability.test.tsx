@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import enMessages from "../../../../../messages/en.json";
 import { writeLibraryIndexQuery } from "@/shared/lib/preferences/library-preferences";
-import type { LibraryUiModel } from "@/features/library";
+import { libraryModel, sourceRow } from "@/tests/helpers/library-model-literal";
 import { LibrarySection } from "./LibrarySection";
 
 /**
@@ -22,23 +22,7 @@ vi.mock("@/shared/lib/list-rows/use-roving-rows", () => ({
   useRovingRows: () => ({ focusIndex: 0, onKeyDown: () => {}, onRowFocus, tabIndexOf: () => -1 }),
 }));
 
-const MODEL = {
-  sources: [
-    { path: "sources/a.md", name: "a.md", format: "md", bytes: 10, mtime: 0, state: "compiled" as const, citedBy: [], reviewPages: [] },
-    { path: "sources/b.md", name: "b.md", format: "md", bytes: 10, mtime: 0, state: "compiled" as const, citedBy: [], reviewPages: [] },
-  ],
-  wikiPages: [],
-  needsCompileCount: 0,
-  notCompiledCount: 0,
-  staleCount: 0,
-  pathsNeedingHash: [],
-  verdicts: new Map(),
-  offTemplateCount: 0,
-  hashes: new Map(),
-  pageFacts: new Map(),
-  log: { lastCompile: null, lastLint: null },
-  pairing: { originalsByWiki: new Map(), writeUpsBySource: new Map() },
-} as unknown as LibraryUiModel;
+const MODEL = libraryModel({ sources: [sourceRow("sources/a.md", "compiled"), sourceRow("sources/b.md", "compiled")] });
 
 function Harness({ busy }: { busy: boolean }) {
   const t = useTranslations("library");

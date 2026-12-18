@@ -21,6 +21,9 @@
 //! | Is a file reserved for a person? | `reservation.rs` |
 //! | How does the app's editor save, and where does it differ from an agent's write? | `editor.rs` |
 //! | What slug does the app's editor give a title? | `editor_slug.rs` |
+//! | Where does a description edited in the concept panel go? | `editor_description.rs` |
+//! | How is a concept marked as checked against its code? | `evidence_mark.rs` |
+//! | What would an agent's patch of one note leave? | `patch_preview.rs` |
 //! | A file read for editing | `source_document.rs` |
 //! | How is the work of a change counted? | `work.rs` |
 
@@ -28,13 +31,16 @@ mod backlink_rewrite;
 mod comments;
 mod document_edit;
 mod editor;
+mod editor_description;
 mod editor_relation;
 mod editor_slug;
+mod evidence_mark;
 mod held_value;
 mod identity;
 mod key_patch;
 mod new_node;
 mod node_fields;
+mod patch_preview;
 mod relation_keys;
 mod reservation;
 mod serialized_frontmatter;
@@ -46,7 +52,7 @@ mod work;
 
 pub use backlink_rewrite::{
     KeptEntry, MovedEntry, Redirect, RedirectPlan, RedirectRefusal, ReferrerUpdate, RemovedNote,
-    Rewrite, containment_key_for, expected_modified, plan_redirect,
+    Rewrite, expected_modified, plan_redirect,
 };
 pub use comments::TakenText;
 pub use document_edit::{EditRefusal, KeyChange, edit_frontmatter, new_file, replace_body};
@@ -57,8 +63,10 @@ pub use editor::{
     editor_new_node, editor_new_slug, editor_plan_redirect, editor_rename_heading,
     editor_replace_body,
 };
+pub use editor_description::editor_describe;
 pub use editor_relation::{EditorRelation, editor_relation_change, editor_relation_removal};
 pub use editor_slug::{editor_domain_ref, editor_kind_folder, editor_slug};
+pub use evidence_mark::{EVIDENCE_CHECKED_KEY, mark_evidence_checked};
 pub use held_value::{HeldNote, NoteLines};
 pub use identity::{
     IdentityRefusal, MergeHistory, NodeUids, check_identity_patch, check_node_identity,
@@ -66,7 +74,10 @@ pub use identity::{
 };
 pub use key_patch::{PatchedFrontmatter, patch_frontmatter};
 pub use new_node::{CREATABLE_KINDS, NewNode, array_defaults, new_node_fields};
-pub use node_fields::{FieldPatch, NodeFields, normalized_references, patched, stored_setting};
+pub use node_fields::{
+    FieldPatch, NodeFields, key_changes, normalized_references, patched, stored_setting,
+};
+pub use patch_preview::{PreviewRefusal, preview_patch};
 pub use relation_keys::{
     NameResolver, RelationEdit, WRITE_RELATION_TYPES, edit_relation, exists, notes_about,
     relation_key, typed_containment,

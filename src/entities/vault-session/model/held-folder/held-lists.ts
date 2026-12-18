@@ -2,6 +2,7 @@ import type {
   ConceptRow,
   DocumentRow,
   FolderCensus,
+  FolderContents,
   FolderProjectRow,
   KeyedSplice,
   RelationRow,
@@ -33,6 +34,8 @@ export interface HeldLists {
   backlinks: KeyedLists;
   tags: KeyedLists;
   census: FolderCensus;
+  /** What the folder holds, counted; `null` until Rust has said. */
+  contents: FolderContents | null;
   walk: WalkNotice;
 }
 
@@ -54,6 +57,7 @@ export const EMPTY_HELD_LISTS: HeldLists = {
   backlinks: NO_LISTS,
   tags: NO_LISTS,
   census: { sourceConceptCount: 0, sourceKindCounts: {} },
+  contents: null,
   walk: { walkTruncated: false, prunedDirs: [], skippedNoteDirs: [], unreadNotes: [] },
 };
 
@@ -149,6 +153,7 @@ export function appliedPart(lists: HeldLists, part: RowsPart): HeldLists {
     backlinks: keyedListsSpliced(lists.backlinks, part.backlinks),
     tags: keyedListsSpliced(lists.tags, part.tags),
     census: part.census ?? lists.census,
+    contents: part.contents ?? lists.contents,
     walk: part.walk ?? lists.walk,
   };
 }
@@ -170,6 +175,7 @@ export function appliedParts(lists: HeldLists, parts: readonly RowsPart[]): Held
   }
   for (const part of parts) {
     if (part.census) joined.census = part.census;
+    if (part.contents) joined.contents = part.contents;
     if (part.walk) joined.walk = part.walk;
   }
   return appliedPart(lists, joined);

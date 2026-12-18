@@ -1,18 +1,23 @@
 
 export { useArrivingOntologyInsight, useOntologyInsight } from './model/use-ontology-insight';
 export { useVaultHealth } from './model/use-vault-health';
-export { useVaultValidationSummary } from './model/use-vault-validation';
+export { useChangesSinceBaseline } from './model/use-changes-since-baseline';
+export { useVaultProblemCounts } from './model/use-vault-validation';
+export { useDocumentProblems } from './model/use-document-problems';
 export { useVaultDocDates, useVaultDocFileDates } from './model/use-vault-doc-freshness';
-export {
-  useVaultConceptFacts,
-} from './model/use-vault-concept-facts';
+export { useVaultConceptGaps } from './model/use-vault-concept-gaps';
+export { useReviewRows, useReviewStanding, type ReviewRows } from './model/use-review-rows';
 export { useAdaptiveRecentChanges } from './model/use-recent-changes';
+export { useRecentNotes } from './model/use-recent-notes';
 export {
   useMapEvidenceStates,
   type MapEvidence,
   type MapEvidenceAvailability,
   type StaleEvidencePath,
 } from './model/use-map-evidence-states';
+export { useFolderAnswer, useFolderAnswerState } from './model/use-folder-answer';
+export { useCitingCapabilities } from './model/use-citing-capabilities';
+export { useRelatedDocs, type RelatedDoc } from './model/use-related-docs';
 export { useRecheckedConcepts } from './model/use-rechecked-concepts';
 export { OntologyLiveBaselineInit } from './ui/OntologyLiveBaselineInit';
 export {
