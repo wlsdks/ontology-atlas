@@ -103,11 +103,12 @@ export function SourcesOverview({
   const [sort, setSort] = useState<TableSort>(DEFAULT_SOURCE_SORT);
   const running = batch.running.size > 0;
   const runningKey = [...batch.running].sort().join("\n");
+  const hasReadAll = readingCount === null;
   const question = useMemo<Extract<LibraryQuestion, { asks: "sources-table" }>>(
     () => ({
       asks: "sources-table",
       grouping: chosen,
-      hasReadAll: readingCount === null,
+      hasReadAll,
       writing: runningKey === "" ? [] : runningKey.split("\n"),
       sort,
       pick: pick && { grouping: pick.grouping, keys: pick.keys },
@@ -115,7 +116,7 @@ export function SourcesOverview({
     }),
     // A page dated today is the newest only on its day, so the day asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chosen, pick, readingCount === null, runningKey, sort, today],
+    [chosen, pick, hasReadAll, runningKey, sort, today],
   );
   const { held, isCurrent } = useLibraryAnswer(asked, question);
   const table = held?.reply ?? null;

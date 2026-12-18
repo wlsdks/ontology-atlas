@@ -125,8 +125,10 @@ describe("the wiki index column", () => {
     const unread = { ...full, verdicts: new Map(), structural: { ...full.structural, unmeasured: full.wikiPages.map((page) => page.slug) } };
     const { update } = renderIndex({ model: unread, readingCount: 0 });
     await screen.findByText("Reading wiki pages · 0 so far");
-    // The column's own answer has landed, and still no row is drawn.
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    const askedColumn = () => folder.calls.some(({ args }) => (args.question as { asks?: string } | undefined)?.asks === "wiki-column");
+    await waitFor(() => expect(askedColumn()).toBe(true));
+    // The program answers in turn, so a later answer means the column's own has landed.
+    await act(async () => { await folder.ask({ asks: "rows", base: null, measured: [] }); });
     expect(document.querySelectorAll("[data-index-row]")).toHaveLength(0);
     update({ model: full });
     const headings = await screen.findAllByRole("heading");
