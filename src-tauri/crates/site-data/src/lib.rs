@@ -2,7 +2,8 @@
 //! The installed app never runs it.
 //!
 //! ```text
-//! site-data layout            one layout request on stdin, its reply on stdout
+//! site-data layout            one layout request on stdin, after its length as four little-endian
+//!                             bytes, its reply on stdout; nothing past the request is waited for
 //! site-data layout --seeded   the same request answered with the seeded placement
 //! site-data serve             one JSON question per line on stdin, about a source's text or the open
 //!                             folder's names, one JSON answer per line on stdout, until stdin closes

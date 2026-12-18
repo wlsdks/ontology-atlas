@@ -132,13 +132,15 @@ describe('Library conversation answers', () => {
     await waitFor(() => expect(button).toBeDisabled());
     expect(button).toHaveAttribute('aria-busy', 'true');
     expect(button).toHaveTextContent('Writing');
-    expect(attempts).toBe(1);
+    // The app judges the page before it writes it.
+    await waitFor(() => expect(attempts).toBe(1));
     await ask(flow.page.bridge, 'Question B');
     await flow.answer('Answer B');
     release();
     await waitFor(() => expect(flow.answers()).toHaveLength(1));
     await waitFor(() => expect(screen.getByTestId('library-file-answer')).toBeEnabled());
     await flow.file(2);
+    expect(attempts, 'one write for each answer').toBe(2);
     const texts = flow.answers().map((path) => flow.page.bridge.text(path)!);
     expect(texts.some((text) => text.includes('title: "Question B"') && text.includes('Answer B'))).toBe(true);
     expect(texts.some((text) => text.includes('title: "Question A"') && text.includes('Answer A'))).toBe(true);

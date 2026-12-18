@@ -253,6 +253,7 @@ const isolatedUnitFiles = [
   'src/views/home/lib/inspector/format-updated-ago.test.ts',
   'src/views/library/lib/rounds/headless-turn.test.ts',
   'src/views/library/lib/rounds/map-check-pass.test.ts',
+  'src/views/library/lib/rounds/recheck-candidates.test.ts',
   'src/views/library/lib/rounds/recheck-pass.test.ts',
   'src/views/library/lib/sources/source-read-path.test.ts',
   'src/views/library/model/turns/report-citations.test.ts',
