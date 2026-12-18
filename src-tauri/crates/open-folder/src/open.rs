@@ -15,7 +15,7 @@ use crate::held_rows::HeldRows;
 use crate::message::{FolderEvent, FolderFailure, FolderMessage, RowChanges};
 use crate::names::Names;
 use crate::parts::{parts_of, row_count};
-use crate::rows::DocumentRow;
+use crate::rows::{ConceptRow, DocumentRow, ProjectRow, RelationRow, SourceFileRow};
 use crate::rows_cache::RowStore;
 use crate::splices::position;
 
@@ -113,7 +113,44 @@ impl OpenFolder {
             .map_or(&[], |folder| folder.rows.notes.as_slice())
     }
 
-    /// The graph an agent is answered from, of exactly the revision held.
+    /// The page's graph: a node for every note that is a concept and for every name a note uses that
+    /// no note defines, whether or not the notes have a `uid`.
+    pub fn concepts(&self) -> &[Arc<ConceptRow>] {
+        self.held
+            .as_ref()
+            .map_or(&[], |folder| folder.rows.graph.concepts.as_slice())
+    }
+
+    /// The relations between [`Self::concepts`], in the direction the page draws them.
+    pub fn relations(&self) -> &[Arc<RelationRow>] {
+        self.held
+            .as_ref()
+            .map_or(&[], |folder| folder.rows.graph.relations.as_slice())
+    }
+
+    /// The projects of the revision held.
+    pub fn projects(&self) -> &[Arc<ProjectRow>] {
+        self.held
+            .as_ref()
+            .map_or(&[], |folder| folder.rows.projects.as_slice())
+    }
+
+    /// The files that are neither notes nor images.
+    pub fn sources(&self) -> &[Arc<SourceFileRow>] {
+        self.held
+            .as_ref()
+            .map_or(&[], |folder| folder.rows.sources.as_slice())
+    }
+
+    /// The images, by path.
+    pub fn images(&self) -> &[Arc<str>] {
+        self.held
+            .as_ref()
+            .map_or(&[], |folder| folder.rows.images.as_slice())
+    }
+
+    /// The graph an agent is answered from, of exactly the revision held. It refuses a folder whose
+    /// notes lack a `uid` and looks at every file again, so a screen asks [`Self::relations`].
     pub fn agent_graph(&mut self) -> Result<&CompiledGraph, AgentGraphError> {
         let folder = self.held.as_ref().ok_or(AgentGraphError::NotHeld)?;
         self.agent_graph.of(&self.root, &folder.rows.notes)
