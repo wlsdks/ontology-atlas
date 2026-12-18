@@ -246,7 +246,6 @@ const isolatedUnitFiles = [
   'src/shared/lib/open-vault/tauri-open-vault.test.ts',
   'src/shared/lib/open-vault/view-layout/view-layout-client.test.ts',
   'src/shared/lib/project-source/tauri-agent-file-scan.test.ts',
-  'src/shared/lib/scheduling/run-sliced.test.ts',
   'src/shared/lib/vault-folder/idb-kv.test.ts',
   'src/shared/lib/vault-folder/vault-text-reader.test.ts',
   'src/views/change-briefing/model/briefing-model.test.ts',
