@@ -15,7 +15,7 @@ import { circularDomainOrder, rememberDialOrder, rememberedDialOrder } from "../
 import type { DialModel, DialWorld, DialWorldInput } from "../../../dial/dial-shapes";
 import { domainTitleBlocks, hubBlockReachPx } from "../../../flat-graph/names/titles";
 import { fromFlatLayoutReply, toFlatLayoutRequest } from "../../../flat-graph/flat-layout-request";
-import { flatGraphPins, flatGraphScene } from "../../../flat-graph/scene";
+import { flatGraphPins, flatGraphScene, settleFlatGraph } from "../../../flat-graph/scene";
 import { awaitStep, type LayoutSteps } from "../lifecycle/run-steps-sliced";
 import { labelFontFamily } from "../../../render/labels";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
@@ -53,7 +53,9 @@ export function* buildDialWorld(
   const model = placeDial ? placeDial(built) : built;
   const remember = input.rememberOrder && model.domains.length > 0;
   if (input.graph && flatLayoutSource) {
-    yield;
+    const overtaken = input.runningLayout?.ended();
+    if (overtaken) yield* awaitStep(overtaken);
+    else yield;
     const paint = input.graph.paint;
     const face = labelFontFamily();
     const title = { model, tokens: paint, labels: input.labels, measureText: input.measureText, fontFamily: face };
@@ -64,7 +66,11 @@ export function* buildDialWorld(
     const frame = { areaPx: input.graphAreaPx ?? null, titles, compactTitles, capDiscPx: paint.capDiscMaxPx, hubPx: hubBlockReachPx({ model, tokens: paint }) };
     const { order } = circularDomainOrder(model, null);
     const request = toFlatLayoutRequest(model, order, input.graph.layout, flatGraphPins(model, face), frame, UNNUMBERED);
-    const reply = yield* awaitStep(flatLayoutSource(request));
+    const answer = flatLayoutSource(request);
+    input.runningLayout?.asked(answer, (reply) => {
+      if (reply.outcome === "settled") settleFlatGraph(model, fromFlatLayoutReply(reply, request), "settled", face);
+    });
+    const reply = yield* awaitStep(answer);
     const scene = flatGraphScene(order, input.graph.layout, fromFlatLayoutReply(reply, request));
     if (remember) rememberDialOrder(scene.order);
     const pad = paint.domainNamePx;

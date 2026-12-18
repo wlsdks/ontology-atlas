@@ -43,6 +43,7 @@ import type { FlatRingMemoryStore } from "../../loop/topology-loop-contract";
 import { createMeasureText } from "../../../dial/fit";
 import { readDialTokens } from "../../../dial/tokens";
 import { claimDialOrderFolder } from "../../../dial/order";
+import { createRunningLayouts } from "../../../flat-graph/running-layout";
 import { claimFlatGraphFolder, settleFlatGraph } from "../../../flat-graph/scene";
 import { readFlatGraphTokens } from "../../../flat-graph/tokens";
 import { labelFontFamily } from "../../../render/labels";
@@ -223,6 +224,7 @@ export function useTopologyWorldLifecycle({
   }, [simRef, worldRef]);
   const provisionalMemoryRef = useRef<DialMemory | null>(null);
   const drawnRef = useRef<DrawnWorld | null>(null);
+  const [runningLayouts] = useState(createRunningLayouts);
   /** Names were written into the drawn world and no face has finished loading since. */
   const namesAwaitFaceRef = useRef(false);
 
@@ -481,6 +483,7 @@ export function useTopologyWorldLifecycle({
       placementStateRef.current = placed.state;
       if (world.dial) applyPlacement(world.dial);
       drawnRef.current = { world, nodes, edges, structure: expand.structure, labels: dialLabels, arrangeAttempt, held: placed.held, outcome, unfitted: false };
+      runningLayouts.drawn();
       const previousWorld = worldRef.current;
       // The open folder's world is rebuilt as its files change, an agent's writes among them; a camera
       // still on the old overview follows to the new one, or a grown map spills past the free map.
@@ -596,7 +599,8 @@ export function useTopologyWorldLifecycle({
       };
       releaseWatch = requestAnimationFrame(look);
     };
-    // The previous world stays drawn until this build swaps in; a newer input cancels it first.
+    // The previous world stays drawn until this build swaps in; a newer input cancels it first, but
+    // not the layout a save overtook, which the next build waits for (`flat-graph/running-layout.ts`).
     markWorldBuilding(worldRef, true);
     // A layout that gave no picture keeps the last drawn map; only a fault of the build itself reaches the error boundary.
     const fail = (error: unknown) => {
@@ -612,7 +616,12 @@ export function useTopologyWorldLifecycle({
         throw error;
       });
     };
-    const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialWorldInput(dialLabels, provisionalMemoryRef.current ?? stored, graphArea), placeDial, recordingSource);
+    const dialInput = dialWorldInput(dialLabels, provisionalMemoryRef.current ?? stored, graphArea);
+    // A part of a folder still being read never pins the next one, so its layout gives way at once.
+    if (dialInput && !arriving) {
+      dialInput.runningLayout = runningLayouts.of({ folder: dataSourceKey, area: dialInput.graphAreaPx ?? null, labels: dialLabels, structure: expand.structure, attempt: arrangeAttempt });
+    }
+    const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialInput, placeDial, recordingSource);
     const cancel = runStepsSliced(steps, land, fail);
     return () => {
       markWorldBuilding(worldRef, false);

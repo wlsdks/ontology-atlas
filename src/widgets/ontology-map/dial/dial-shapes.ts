@@ -129,6 +129,8 @@ export interface DialWorld {
     labels?: DialLabels | null;
 }
 export interface DialWorldInput { graph?: import("../flat-graph/flat-graph-shapes").FlatGraphTokens | null; graphAreaPx?: { width: number; height: number } | null; labels: DialLabels | null; tokens: DialTokens; measureText: (text: string, font: string) => number; rememberOrder: boolean; memory: DialMemory | null;
+  /** The layout this map already waits for; absent for a world no save can overtake. */
+  runningLayout?: import("../flat-graph/running-layout").RunningLayout | null;
 }
 
 export interface StripMark { flowKey: string; role: "chord" | "stub" | "relates"; ink: number; ax: number; ay: number; cx: number; cy: number; bx: number; by: number; w0: number; w1: number; gapT0: number; gapT1: number; dashed: boolean; headStart: boolean; headEnd: boolean; headSize: number;
