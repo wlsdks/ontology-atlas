@@ -57,7 +57,7 @@ function installFakeOpenFolder({ commands, questions }: { commands: string[]; qu
     bytes: string | null;
   }
   const host = window as unknown as FakeOpenFolderWindow & {
-    __askOpenFolder(question: Record<string, unknown>): Promise<FolderAnswer>;
+    __askOpenFolder(question: string): Promise<string>;
     /** `fake-name-search-commands.ts`, when the fake routes the name commands too. */
     __fakeLayoutCommand?: { layOut(args: unknown): Promise<ArrayBuffer> };
     __fakeNameSearch?: { held(openId: number, revision: number, snapshot: number): void };
@@ -75,7 +75,7 @@ function installFakeOpenFolder({ commands, questions }: { commands: string[]; qu
     files: Record<string, FakeFolderFile>;
     filesOfFolder: (() => Promise<Record<string, FakeFolderFile>>) | null;
   } | null = null;
-  /** Every call of one open runs in turn, as the app's read pool runs them. */
+  /** The calls that move an open run in turn, each told before the next. */
   let queue: Promise<unknown> = Promise.resolve();
 
   const base64Of = (content: string | number[]) => {
@@ -90,6 +90,7 @@ function installFakeOpenFolder({ commands, questions }: { commands: string[]; qu
       mtimeMs: file.mtimeMs,
       bytes: file.content === null ? null : base64Of(file.content),
     }));
+  const ask = async (question: Record<string, unknown>) => JSON.parse(await host.__askOpenFolder(JSON.stringify(question))) as FolderAnswer;
   const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
     const next = queue.then(run, run);
     queue = next.catch(() => undefined);
@@ -130,7 +131,7 @@ function installFakeOpenFolder({ commands, questions }: { commands: string[]; qu
     await tell(heard, first.map((message) => (message.type === "progress" ? progress(message, message.read ?? 0) : message)));
     await rest;
     if (open !== heard) return;
-    const after = await ok(await host.__askOpenFolder({ command: "open_vault_changed", openId: heard.openId, files: sent(restFiles) }));
+    const after = await ok(await ask({ command: "open_vault_changed", openId: heard.openId, files: sent(restFiles) }));
     heard.shift = Math.max(...after.messages.map((message) => message.revision)) - 1;
     const anyFirst = { ...first[0]!, revision: 1 + heard.shift };
     const rows = after.messages.map((message) => (message.type === "changed" ? ({ ...message, type: "rows" } as Message) : message));
@@ -141,7 +142,7 @@ function installFakeOpenFolder({ commands, questions }: { commands: string[]; qu
     a !== undefined && a.mtimeMs === b.mtimeMs && JSON.stringify(a.content) === JSON.stringify(b.content);
   const change = async (heard: NonNullable<typeof open>, files: Record<string, FakeFolderFile>, own: boolean) => {
     const answered = await ok(
-      await host.__askOpenFolder({ command: "open_vault_changed", openId: heard.openId, files: sent(files), own }),
+      await ask({ command: "open_vault_changed", openId: heard.openId, files: sent(files), own }),
     );
     for (const [path, file] of Object.entries(files)) {
       if (file.content === null) delete heard.files[path];
@@ -157,7 +158,7 @@ function installFakeOpenFolder({ commands, questions }: { commands: string[]; qu
         // Files sent whole, with no folder (the bundled example): read as Rust reads them.
         const { files, messages } = args as { files: SentFile[]; messages: NonNullable<typeof open>["channel"] };
         return inTurn(async () => {
-          const opened = await ok(await host.__askOpenFolder({ command, files }));
+          const opened = await ok(await ask({ command, files }));
           open = { openId: opened.openId, channel: messages, shift: 0, revision: 1, files: {}, filesOfFolder: null };
           await tell(open, opened.messages, opened.snapshot);
           return { openId: opened.openId, revision: 1 };
@@ -172,7 +173,7 @@ function installFakeOpenFolder({ commands, questions }: { commands: string[]; qu
         const pick = (isUnread: boolean) =>
           Object.fromEntries(Object.entries(folder).filter(([path]) => unreadPaths.has(path) === isUnread));
         return inTurn(async () => {
-          const opened = await ok(await host.__askOpenFolder({ command, files: sent(rest ? pick(false) : folder) }));
+          const opened = await ok(await ask({ command, files: sent(rest ? pick(false) : folder) }));
           open = {
             openId: opened.openId,
             channel: messages,
@@ -189,11 +190,11 @@ function installFakeOpenFolder({ commands, questions }: { commands: string[]; qu
       // The page sends a layout as raw bytes: the layout command reads them and asks back here with `at`.
       if (command === "open_vault_layout" && ArrayBuffer.isView(args)) return host.__fakeLayoutCommand!.layOut(args);
       if (questions.includes(command)) {
+        // Not in this page's turn: the program takes questions and changes in the order they are asked
+        // and answers each when it is ready, as the app does, whatever the page is drawing meanwhile.
         const { at } = args as { at: { openId: number; revision: number } };
-        return inTurn(async () => {
-          if (open?.openId !== at.openId) throw "stale-open";
-          return ok(await host.__askOpenFolder({ ...(args as object), command, at: { ...at, revision: at.revision + open.shift } }));
-        });
+        if (open?.openId !== at.openId) return Promise.reject("stale-open");
+        return ok(await ask({ ...(args as object), command, at: { ...at, revision: at.revision + open.shift } }));
       }
       const { openId } = args as { openId: number };
       if (open?.openId !== openId) return Promise.reject("stale-open");
@@ -212,7 +213,7 @@ function installFakeOpenFolder({ commands, questions }: { commands: string[]; qu
         });
       }
       return inTurn(async () => {
-        const answered = await ok(await host.__askOpenFolder({ command, openId }));
+        const answered = await ok(await ask({ command, openId }));
         await tell(heard, answered.messages, answered.snapshot);
       });
     },

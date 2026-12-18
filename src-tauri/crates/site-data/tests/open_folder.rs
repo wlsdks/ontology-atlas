@@ -34,7 +34,14 @@ const NOTES: [(&str, &str); 3] = [
 ];
 
 fn serve(questions: &[Value]) -> Vec<Value> {
-    let input: String = questions.iter().map(|line| format!("{line}\n")).collect();
+    let lines = serve_lines(questions.iter().map(|line| format!("{line}\n")).collect());
+    let answers = lines.lines();
+    answers
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+fn serve_lines(input: String) -> String {
     let (mut output, mut errors) = (Vec::new(), Vec::new());
     let exit = site_data::run(
         &["serve".to_string()],
@@ -43,11 +50,7 @@ fn serve(questions: &[Value]) -> Vec<Value> {
         &mut errors,
     );
     assert_eq!(exit.code(), 0, "{}", String::from_utf8_lossy(&errors));
-    String::from_utf8(output)
-        .unwrap()
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect()
+    String::from_utf8(output).unwrap()
 }
 
 fn file(path: &str, text: Option<&str>) -> Value {
@@ -241,4 +244,77 @@ fn the_map_is_answered_from_the_folder_held() {
     assert_eq!(reply[10..15], [0, 1, 0, 0, 0]);
     assert_eq!(answers[2], json!({ "error": "layout-malformed" }));
     assert_eq!(answers[3], json!({ "error": "stale-revision" }));
+}
+
+#[test]
+fn a_numbered_line_takes_its_turn_and_is_answered_under_its_number() {
+    let at = |revision: u32| json!({ "openId": 1, "revision": revision });
+    let counts = |revision| json!({ "command": "open_vault_validation", "at": at(revision), "ask": { "type": "counts" } });
+    let index = json!({ "command": "open_vault_tree_facts", "at": at(1), "question": { "list": "concept-index", "language": "en" } });
+    let added = file(
+        "capabilities/refund.md",
+        Some("---\nkind: capability\ntitle: Refund\ndomain: orders\n---\n"),
+    );
+    let save = json!({ "command": "open_vault_changed", "openId": 1, "files": [added] });
+    let questions = [
+        start(),
+        index.clone(),
+        counts(1),
+        save,
+        counts(1),
+        counts(2),
+    ];
+    let input = questions
+        .iter()
+        .zip(1..)
+        .map(|(line, number)| format!("{number} {line}\n"));
+    let output = serve_lines(input.collect());
+    let mut answers: Vec<(u32, Value)> = output
+        .lines()
+        .map(|line| {
+            let (number, answer) = line.split_once(' ').unwrap();
+            (
+                number.parse().unwrap(),
+                serde_json::from_str(answer).unwrap(),
+            )
+        })
+        .collect();
+    answers.sort_by_key(|&(number, _)| number);
+    let numbers: Vec<u32> = answers.iter().map(|&(number, _)| number).collect();
+    assert_eq!(numbers, [1, 2, 3, 4, 5, 6]);
+    // Asked before the save, so of the folder before it, whenever it is worked out.
+    assert_eq!(answers[1].1, serve(&[start(), index])[1]);
+    assert_eq!(answers[2].1["ok"]["type"], "counts");
+    assert_eq!(answers[4].1, json!({ "error": "stale-revision" }));
+    assert_eq!(answers[5].1["ok"]["type"], "counts");
+}
+
+#[test]
+fn an_open_keeps_the_history_it_was_given_for_every_later_question() {
+    let committed = |at: &str| json!({ "exists": true, "lastChangedAt": at, "lastCommit": "a1" });
+    let dates = |more: Value| {
+        let mut line = json!({ "command": "open_vault_doc_dates", "at": { "openId": 1, "revision": 1 }, "question": { "ask": "dates" } });
+        line.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        line
+    };
+    let history = json!({ "others": committed("2026-11-01T09:00:00.000Z") });
+    let answers = serve(&[
+        start(),
+        dates(json!({})),
+        json!({ "command": "open_vault_history", "openId": 1, "history": history }),
+        dates(json!({})),
+        dates(json!({ "uncommitted": ["domains/orders.md"] })),
+        dates(json!({ "history": history })),
+    ]);
+    let dated = |answer: &Value| -> usize {
+        let commits = answer["ok"]["commits"].as_array().unwrap().iter();
+        commits
+            .map(|commit| commit["notes"].as_array().unwrap().len())
+            .sum()
+    };
+    assert_eq!(answers[2]["ok"], Value::Null);
+    let counted: Vec<usize> = [1, 3, 4, 5].map(|at: usize| dated(&answers[at])).to_vec();
+    assert_eq!(counted, [0, 2, 1, 2]);
 }

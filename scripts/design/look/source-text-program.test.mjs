@@ -18,16 +18,25 @@ import { startSourceTextProgram } from "./source-text-program.mjs";
 const MODULE = path.join(path.dirname(fileURLToPath(import.meta.url)), "source-text-program.mjs");
 const onWindows = process.platform === "win32" && "the stand-in is a script with a #! line";
 
-/** Answers each line with the request it read, its bytes decoded; `end` makes it exit 3 unanswered. */
+/**
+ * Answers each line, under its number, with the request it read, its bytes decoded; one that asks to
+ * `wait` is answered after the next one. `end` makes it exit 3 unanswered.
+ */
 const ECHO = `#!${process.execPath}
 let held = "";
+let waiting = "";
 process.stdin.setEncoding("utf8").on("data", (chunk) => {
   held += chunk;
   for (let at = held.indexOf("\\n"); at !== -1; at = held.indexOf("\\n")) {
-    const { bytes, ...request } = JSON.parse(held.slice(0, at));
+    const line = held.slice(0, at);
+    const numbered = line.indexOf(" ");
+    const { bytes, wait, ...request } = JSON.parse(line.slice(numbered + 1));
     held = held.slice(at + 1);
     if (request.command === "end") process.exit(3);
-    process.stdout.write(JSON.stringify({ ok: { ...request, text: Buffer.from(bytes, "base64").toString("utf8") } }) + "\\n");
+    const answer = line.slice(0, numbered) + " " + JSON.stringify({ ok: { ...request, text: Buffer.from(bytes, "base64").toString("utf8") } }) + "\\n";
+    if (wait) { waiting = answer; continue; }
+    process.stdout.write(answer + waiting);
+    waiting = "";
   }
 });
 `;
@@ -58,7 +67,7 @@ test("a missing or stale program is refused with the command that builds it", ()
   assert.throws(() => startSourceTextProgram(root), (error) => /is older than/.test(error.message) && named(error));
 });
 
-test("every question gets its own answer, in order, whatever its text holds", { skip: onWindows }, async () => {
+test("every question gets its own answer, whatever its text holds", { skip: onWindows }, async () => {
   plant(path.relative(root, siteDataProgramPath(root)), ECHO);
   const program = startSourceTextProgram(root);
   const large = "Large line.\n".repeat(100_000);
@@ -67,6 +76,19 @@ test("every question gets its own answer, in order, whatever its text holds", { 
   assert.deepEqual(answers.map(({ ok }) => ok.text), texts);
   const { ok } = await program.ask(request([0xea, 0xb0, 0x80], { anchor: "l1" }));
   assert.deepEqual(ok, { command: "read_source_units", relativePath: "sources/a.md", mtimeMs: 7, anchor: "l1", text: "가" });
+  await program.close();
+});
+
+test("a question answered late holds no later one back", { skip: onWindows }, async () => {
+  plant(path.relative(root, siteDataProgramPath(root)), ECHO);
+  const program = startSourceTextProgram(root);
+  const answered = [];
+  const ask = async (text, more) => {
+    const { ok } = await program.ask(request(text, more));
+    answered.push(ok.text);
+  };
+  await Promise.all([ask("first", { wait: true }), ask("second")]);
+  assert.deepEqual(answered, ["second", "first"]);
   await program.close();
 });
 

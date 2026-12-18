@@ -13,7 +13,7 @@ const sample = (over) => ({
 
 describe('parseEditArgs', () => {
   it('measures every edit at 2,000 files when nothing is named', () => {
-    assert.deepEqual(parseEditArgs(['--']), { files: [2000], edits: EDIT_KINDS, runs: 9, shape: 'all', before: null, out: null, all: false });
+    assert.deepEqual(parseEditArgs(['--']), { files: [2000], edits: EDIT_KINDS, runs: 9, shape: 'all', before: null, out: null, trace: false, all: false });
   });
 
   it('keeps every size and edit that is named, in order', () => {

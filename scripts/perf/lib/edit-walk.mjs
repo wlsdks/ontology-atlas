@@ -4,10 +4,10 @@
 export const EDIT_KINDS = ['body', 'title', 'link', 'add', 'delete'];
 const SHAPES = ['all', 'key', 'linked'];
 const USAGE =
-  'usage: pnpm perf:edit -- [--files=2000 ...] [--edit=body|title|link|add|delete ...] [--runs=9] [--shape=all] [--before=<built app folder>] [--out=<json>] [--all]';
+  'usage: pnpm perf:edit -- [--files=2000 ...] [--edit=body|title|link|add|delete ...] [--runs=9] [--shape=all] [--before=<built app folder>] [--out=<json>] [--trace] [--all]';
 
 export function parseEditArgs(argv) {
-  const options = { files: [], edits: [], runs: 9, shape: 'all', before: null, out: null, all: false };
+  const options = { files: [], edits: [], runs: 9, shape: 'all', before: null, out: null, trace: false, all: false };
   for (const arg of argv) {
     if (arg === '--') continue;
     const [key, value] = arg.replace(/^--/, '').split('=');
@@ -17,6 +17,7 @@ export function parseEditArgs(argv) {
     else if (key === 'shape' && SHAPES.includes(value)) options.shape = value;
     else if (key === 'before' && value) options.before = value;
     else if (key === 'out' && value) options.out = value;
+    else if (arg === '--trace') options.trace = true;
     else if (arg === '--all') options.all = true;
     else throw new Error(`unknown argument: ${arg}\n${USAGE}`);
   }
@@ -85,7 +86,7 @@ export function datedPathsOf(files) {
  * carries, every map build and swap, every long task and the gaps between frames.
  * `window.__editProbe.save(root, path, text)` starts a fresh count and changes one file.
  */
-export function installEditProbe({ dayMs, startedAt, paths }) {
+export function installEditProbe({ dayMs, startedAt, paths, frameMs }) {
   const internals = window.__TAURI_INTERNALS__;
   if (!internals) return;
   const fake = internals.invoke.bind(internals);
@@ -96,7 +97,7 @@ export function installEditProbe({ dayMs, startedAt, paths }) {
   function emptyCounts(now) {
     return {
       savedAt: now, lastEventAt: now, calls: {}, rejected: {}, bytes: {}, gitPaths: 0,
-      built: 0, drawn: 0, longTaskMs: 0, longestTaskMs: 0, longestGapMs: 0,
+      built: 0, drawn: 0, drawnMs: 0, frames: 0, stillMs: 0, behindMs: 0, longTaskMs: 0, longestTaskMs: 0, longestGapMs: 0, trace: [],
     };
   }
   const touch = () => { counts.lastEventAt = performance.now(); };
@@ -121,7 +122,15 @@ export function installEditProbe({ dayMs, startedAt, paths }) {
   ];
   const changesOf = (list, isCode) => Object.fromEntries(list.map((path) => [path, dated(path, isCode)]));
   const changes = { documents: changesOf(paths.documents, false), cited: changesOf(paths.cited, true) };
-  /** A build that asks Rust about the folder it holds has this history handed to the program that answers. */
+  /**
+   * A build that asks Rust about the folder it holds is answered from this history. The program that
+   * answers is given it once, as Rust reads Git itself: sent with each question it would cost the page
+   * more than the question.
+   */
+  const tellHistory = async (opened) => {
+    await window.__askOpenFolder(JSON.stringify({ command: 'open_vault_history', openId: opened.openId, history: changes }));
+    return opened;
+  };
   const isAboutHistory = (command) => command === 'open_vault_evidence_states' || command === 'open_vault_doc_dates';
   // What a build before that asked of Git itself; kept for `--before`.
   const answers = {
@@ -152,15 +161,19 @@ export function installEditProbe({ dayMs, startedAt, paths }) {
     if (command === 'git_paths_last_change' || command === 'git_dates_since') {
       into.gitPaths += (args.repoPaths?.length ?? 0) + (args.vaultPaths?.length ?? 0);
     }
+    const asked = { what: args.question?.ask ?? args.question?.list ?? args.question?.type ?? args.ask?.type, command: called, from: performance.now() - into.savedAt };
+    into.trace.push(asked);
     touch();
     pending += 1;
+    const asksFake = () => fake(command, isAboutHistory(command) ? { ...args, uncommitted: [...edited] } : args, options);
     const answered = command in answers
       ? new Promise((resolve) => setTimeout(() => resolve(answers[command](args)), 0))
-      : fake(command, isAboutHistory(command) ? { ...args, history: { ...changes, uncommitted: [...edited] } } : args, options);
+      : command === 'open_vault_start' ? asksFake().then(tellHistory) : asksFake();
     return answered.catch((error) => {
       into.rejected[command] = (into.rejected[command] ?? 0) + 1;
       throw error;
     }).finally(() => {
+      asked.to = performance.now() - into.savedAt;
       pending -= 1;
       touch();
     });
@@ -169,8 +182,10 @@ export function installEditProbe({ dayMs, startedAt, paths }) {
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries()) {
       if (entry.name === 'layoutRequested') counts.built += 1;
-      else if (entry.name === 'layoutDrawn') counts.drawn += 1;
-      else continue;
+      else if (entry.name === 'layoutDrawn') {
+        counts.drawn += 1;
+        counts.drawnMs = entry.startTime - counts.savedAt;
+      } else continue;
       touch();
     }
   }).observe({ type: 'mark', buffered: true });
@@ -183,9 +198,26 @@ export function installEditProbe({ dayMs, startedAt, paths }) {
       counts.lastEventAt = Math.max(counts.lastEventAt, entry.startTime + entry.duration);
     }
   }).observe({ type: 'longtask', buffered: false });
+  // The map clears its canvas once for each frame it draws and not at all once it is still.
+  let painted = false;
+  const clearRect = CanvasRenderingContext2D.prototype.clearRect;
+  CanvasRenderingContext2D.prototype.clearRect = function noted(...box) {
+    painted = true;
+    return clearRect.apply(this, box);
+  };
   let lastFrameAt = performance.now();
   const frame = (now) => {
-    if (now >= counts.savedAt) counts.longestGapMs = Math.max(counts.longestGapMs, now - lastFrameAt);
+    if (now >= counts.savedAt) {
+      const gap = now - Math.max(lastFrameAt, counts.savedAt);
+      counts.longestGapMs = Math.max(counts.longestGapMs, now - lastFrameAt);
+      if (gap > 1.5 * frameMs) counts.behindMs += gap - frameMs;
+      if (painted) {
+        counts.frames += 1;
+        counts.stillMs = now - counts.savedAt;
+        touch();
+      }
+    }
+    painted = false;
     lastFrameAt = now;
     requestAnimationFrame(frame);
   };
@@ -224,6 +256,10 @@ export function figuresOf(sample) {
       (sample.calls.git_paths_last_change ?? 0) + Math.ceil((sample.calls.git_dates_since ? sample.gitPaths : 0) / GIT_WALK_PATHS),
     'all native calls': total(sample.calls),
     'all bytes sent': total(sample.bytes),
+    'save to drawn map, ms': sample.drawnMs,
+    'save to still map, ms': sample.stillMs,
+    'frames the map drew': sample.frames,
+    'late for the next frame, ms': sample.behindMs,
     'main thread blocked, ms': sample.longTaskMs,
     'longest task, ms': sample.longestTaskMs,
     'longest frame gap, ms': sample.longestGapMs,
@@ -267,4 +303,14 @@ export function editTable(results) {
     }
   }
   return lines.join('\n');
+}
+
+/** What one save asked of the native side, in the order it was asked, each with its start and its time. */
+export function traceLines({ trace, drawnMs, settledMs }) {
+  const ms = (value) => (value === undefined ? '?' : Math.round(value)).toString().padStart(6);
+  return [
+    '  from    took  asked',
+    ...trace.map(({ command, what, from, to }) => `${ms(from)}  ${ms(to - from)}  ${command}${what ? ` (${what})` : ''}`),
+    `map drawn at ${Math.round(drawnMs)} ms, quiet at ${Math.round(settledMs)} ms`,
+  ].join('\n');
 }
