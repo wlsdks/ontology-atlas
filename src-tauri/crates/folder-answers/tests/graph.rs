@@ -330,7 +330,7 @@ fn every_kind_of_change_is_counted_once_and_what_it_touched_is_named() {
         ),
         ("capabilities/new", "---\nkind: capability\n---\n"),
     ]);
-    // `a-b` lost its note and stays as the name `결제` still uses: the same id with another title.
+    // `a-b` lost its note and stays as a name another concept still uses: the same id with another title.
     let changes = compared(&folder, stored_by_the_page());
     assert_eq!(
         changes,
