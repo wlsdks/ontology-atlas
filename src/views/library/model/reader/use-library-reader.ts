@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { type LocalVaultState } from "@/entities/vault-session";
-import { useAdoptDocumentText, useDocumentDetail } from "@/features/document-detail";
-import { useLatestRef } from "@/shared/lib/use-latest-ref";
+import { useDocumentDetail } from "@/features/document-detail";
 import type { LibraryOriginalLink, VaultDoc, VaultManifest } from "@/entities/docs-vault";
 import { isRetainedAnswerPath, type LibraryUiModel } from "@/features/library";
 import { useBackToTop, useDocReadingScrollSpy } from "@/widgets/doc-reading-pane";
@@ -151,20 +150,15 @@ export function useLibraryReader({
     describes: selectedPage?.describes ?? EMPTY_ORIGINALS,
     hashes: model.hashes,
   });
-  const latestAdopt = useLatestRef(useAdoptDocumentText());
-  const latestWikiDoc = useLatestRef(selectedWikiDoc);
-  // The open page's outline derives from the body read, so the two arrive in the same frame.
   const getDocContent = useMemo<((slug: string) => Promise<string>) | undefined>(() => {
     if (localVault.fileHandles.size === 0) return undefined;
     const handles = localVault.fileHandles;
     return (slug: string) => {
       const file = handles.get(slug);
       if (!file) return Promise.reject(new Error(`Local vault: no file handle for "${slug}"`));
-      const text = file.getFile().then((read) => read.text());
-      if (latestWikiDoc.current?.slug === slug) latestAdopt.current(latestWikiDoc.current, text);
-      return text;
+      return file.getFile().then((read) => read.text());
     };
-  }, [latestAdopt, latestWikiDoc, localVault.fileHandles]);
+  }, [localVault.fileHandles]);
   const resolveImage = useMemo<((path: string) => Promise<string | null>) | undefined>(() => {
     const handles = localVault.imageHandles;
     return async (path: string) => {

@@ -383,10 +383,6 @@ export async function installLibraryWorkHarness(
         if (value === vaultRoot) return "";
         return value.startsWith(`${vaultRoot}/`) ? value.slice(vaultRoot.length + 1) : value;
       };
-      const fingerprint = () => ({
-        entries: Object.entries(files).filter(([path]) => path.endsWith(".md") || path.startsWith("sources/")).map(([relativePath, text]) => ({ relativePath, lastModified: mtimes[relativePath] ?? nextMtime, size: new TextEncoder().encode(text).length })),
-        truncated: false, prunedDirs: [],
-      });
       const store = (path: string, content: string) => {
         nextMtime += 1;
         files[path] = content;
@@ -612,7 +608,6 @@ export async function installLibraryWorkHarness(
         if (command === "discover_source_candidates") return Promise.resolve({ candidates: [], truncated: false, unreadableRoots: [], walkedRoots: [] });
         if (command === "pick_vault_directory") return Promise.resolve(vaultRoot);
         if (command === "vault_path_exists") { const path = relative(args.relativePath); return Promise.resolve(args.kind === "directory" ? path === "" || [...directories].some((directory) => directory === path) || Object.keys(files).some((file) => file.startsWith(`${path}/`)) : path in files); }
-        if (command === "vault_fingerprint") return Promise.resolve(fingerprint());
         if (command === "wiki_judge_page_write") {
           // Judged by the app's own Rust over the harness's files (`site-data serve`).
           const isSource = (path: string) => path.startsWith("sources/");

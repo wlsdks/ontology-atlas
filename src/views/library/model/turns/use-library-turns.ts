@@ -38,7 +38,7 @@ import { workRuns } from "@/features/work-run";
 import { useIsScreenOnShow } from "@/shared/lib/navigation/use-is-screen-on-show";
 import { useWikiWriteMode } from "@/shared/lib/preferences/library-preferences";
 import { nativeVaultFileHashes } from "@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint";
-import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { readNoteText } from "@/shared/lib/vault-folder/native-vault/tauri-note-texts";
 import { useSourceFailureReason } from "@/shared/lib/library/use-source-failure-reason";
 import type { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import type { useToast } from "@/shared/ui";
@@ -195,7 +195,7 @@ export function useLibraryTurns({
         toast.show(refusal, "error");
         return;
       }
-      const cited = parseFrontmatter(page.text).frontmatter.sources;
+      const cited = (await readNoteText(page.text)).frontmatter.sources;
       const observedInput = {
         ...input,
         observations: nativeVaultRootPath && Array.isArray(cited)

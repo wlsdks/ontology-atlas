@@ -77,7 +77,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint', () => ({
   nativeVaultFileHashes: async () => new Map(),
 }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async () => ({
+  getTauriInvoke: ((ask) => () => ask)((await import('@/tests/helpers/text-commands')).askTextCommand),
   getTauriVaultRootPath: () => '/vault',
 }));
 

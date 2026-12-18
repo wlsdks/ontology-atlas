@@ -1,16 +1,11 @@
-import { WIKI_DIR } from '../vault-document/parse-frontmatter';
-
 /**
  * The words of the wiki page contract (`docs/ONTOLOGY-ATLAS-SPEC.md` §11) a screen draws or a brief
  * hands a writer: names, sections, citation syntax and the template. Rust judges a page
  * (`src-tauri/crates/wiki-pages`); `wiki-page-schema.contract.test.ts` holds these to it.
  */
 
-/**
- * Vault folder holding wiki pages. Defined beside the link resolver in `parse-frontmatter.ts` and
- * re-exported so the folder contract and the renderer fold a bare `[[slug]]` into the same name.
- */
-export { WIKI_DIR };
+/** Vault folder holding wiki pages, where a bare `[[slug]]` names its neighbour. */
+export const WIKI_DIR = 'wiki';
 
 /** A file under `wiki/` named with a leading `_` (`_template.md`, `_log.md`) is furniture, not a page. */
 export function isWikiFurnitureSlug(slug: string): boolean {

@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../messages/en.json';
 import ko from '../../../../../messages/ko.json';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { buildMarkdown } from '../../../../../scripts/lib/frontmatter-codec.mjs';
 import type { VaultDoc, LibrarySourceRow } from '@/entities/docs-vault';
 
 const mocks = vi.hoisted(() => ({
@@ -99,7 +99,7 @@ function fixture(hash = currentHash, listedMtime = 10) {
   const raw = `---\ntitle: Refund overview\nsource_hash:\n  ${path}: ${hash}\n---\n## Facts\n- Refund approval immediately restores stock. [[src:${path}#l2]]`;
   const doc: VaultDoc = {
     slug: 'wiki/refund', path: 'wiki/refund.md', title: 'Refund overview',
-    frontmatter: parseFrontmatter(raw).frontmatter, tags: [], 
+    frontmatter: { title: 'Refund overview', source_hash: { [path]: hash } }, tags: [],
     updatedAt: '', linksOut: [],
   };
   const source: LibrarySourceRow = {
@@ -174,9 +174,9 @@ beforeEach(() => {
   mocks.judge.mockResolvedValue({ choice: 'contradicted', confidence: 0.9, responseModel: 'jev-latest', loggedAt: '' });
 });
 
-function page(slug: string, raw: string, updatedAt = '2026-11-01T00:00:00Z'): { doc: VaultDoc; raw: string } {
-  return { raw, doc: {
-    slug, path: `${slug}.md`, title: parseFrontmatter(raw).frontmatter.title as string, frontmatter: parseFrontmatter(raw).frontmatter,
+function page(slug: string, frontmatter: VaultDoc['frontmatter'] & { title: string }, body: string, updatedAt = '2026-11-01T00:00:00Z'): { doc: VaultDoc; raw: string } {
+  return { raw: buildMarkdown({ frontmatter, body }), doc: {
+    slug, path: `${slug}.md`, title: frontmatter.title, frontmatter,
     tags: [], updatedAt, linksOut: [],
   } };
 }
@@ -943,7 +943,7 @@ describe('Library question desk transfer boundary', () => {
 
   it('lists a saved question and recent pages at entry instead of the originals, and opens them', () => {
     const onOpenWiki = vi.fn();
-    const saved = page('wiki/answers/kept', `---\ntitle: When does stock return?\ncompiled_at: 2026-11-05T00:00:00Z\nsources: [${path}]\n---\n`);
+    const saved = page('wiki/answers/kept', { title: 'When does stock return?', compiled_at: '2026-11-05T00:00:00Z', sources: [path] }, '');
     render(<Desk onOpenWiki={onOpenWiki} extraPages={[saved]} />);
     expect(screen.queryByTestId('question-desk-originals')).not.toBeInTheDocument();
     const questions = screen.getByTestId('question-desk-saved');
@@ -960,7 +960,7 @@ describe('Library question desk transfer boundary', () => {
   it('shows the best three leads, and Show more appends the rest and focuses the first of them', async () => {
     const facts = Array.from({ length: 8 }, (_, index) => `- Refund approval rule ${index + 1} restores stock. [[src:${path}#l2]]`).join('\n');
     sourceLines = ['# Refund handling', ...Array.from({ length: 5 }, (_, index) => `Refund approval note ${index + 1}.`)];
-    const rules = page('wiki/rules', `---\ntitle: Refund rules\nsource_hash:\n  ${path}: ${currentHash}\n---\n## Facts\n${facts}`);
+    const rules = page('wiki/rules', { title: 'Refund rules', source_hash: { [path]: currentHash } }, `## Facts\n${facts}`);
     render(<Desk includeWiki={false} extraPages={[rules]} />);
     await search();
     expect(screen.getAllByTestId('question-desk-lead')).toHaveLength(3);

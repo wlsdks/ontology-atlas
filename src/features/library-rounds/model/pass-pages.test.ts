@@ -9,6 +9,9 @@ import {
   settlePassPages,
 } from './pass-pages';
 
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
+  (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
+
 const DRAFT = WIKI_PAGE_TEMPLATE.replace(/sources\/<file>/g, 'sources/plan.pdf');
 const withLine = (line: string) => DRAFT.replace('status: draft\n', `status: draft\n${line}\n`);
 const NODE = '---\nkind: capability\ntitle: Checkout\n---\nA cart becomes an order.\n';
@@ -53,7 +56,7 @@ describe('the pages of one pass', () => {
 
   it('counts a path as new only when the scan saw every file, and never writes over an ontology node', () => {
     expect(createPassPages([{ path: 'wiki/plan.md', text: DRAFT }]).conflict('wiki/unseen.md')).toBe(true);
-    const pages = createPassPages({ complete: true, pages: [{ path: 'wiki/checkout.md', text: NODE }], nodes: ['sources/Pricing.md'] });
+    const pages = createPassPages({ complete: true, pages: [{ path: 'wiki/checkout.md', text: NODE }], nodes: ['wiki/checkout.md', 'sources/Pricing.md'] });
     expect(pages.conflict('wiki/unseen.md')).toBe(false);
     expect(pages.conflict('wiki/checkout.md')).toBe(true);
     expect(pages.node('wiki/Checkout.md')).toBe(true);

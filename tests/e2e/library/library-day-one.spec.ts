@@ -83,18 +83,6 @@ async function installDesktopBridge(page: Page) {
             return null;
           case "ensure_vault_directory":
             return null;
-          case "vault_fingerprint":
-            return {
-              entries: paths
-                .filter((path) => path.endsWith(".md") || path.startsWith("sources/"))
-                .map((path) => ({
-                  relativePath: path,
-                  lastModified: MTIME,
-                  size: bytesFor(path)?.length ?? 0,
-                })),
-              truncated: false,
-              prunedDirs: [],
-            };
           case "hash_vault_files":
             return (args.relativePaths as string[]).map((relativePath) => ({
               relativePath,

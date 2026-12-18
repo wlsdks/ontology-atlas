@@ -132,7 +132,7 @@ describe('Library conversation answers', () => {
     await waitFor(() => expect(button).toBeDisabled());
     expect(button).toHaveAttribute('aria-busy', 'true');
     expect(button).toHaveTextContent('Writing');
-    expect(attempts).toBe(1);
+    await waitFor(() => expect(attempts).toBe(1));
     await ask(flow.page.bridge, 'Question B');
     await flow.answer('Answer B');
     release();

@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 
 const SOURCE = 'sources/room-capacity.md';
 const ORIGINAL = 'The room allows 24 participants.\n';
@@ -32,7 +32,7 @@ describe('Library answer provenance', () => {
     press(screen.getByTestId('library-sources-back'));
     press(await screen.findByTestId('library-wiki-wiki/room'));
     const pane = await screen.findByTestId('library-reading-pane');
-    const paragraph = await waitFor(() => [...pane.querySelectorAll('p')].find((node) => node.textContent === ORIGINAL.trim())!);
+    const paragraph = await within(pane).findByText(ORIGINAL.trim(), { selector: 'p' });
     selectText(paragraph);
     await screen.findByTestId('library-selection-ask');
     press(screen.getByTestId('library-ask-evidence'));
@@ -48,7 +48,7 @@ describe('Library answer provenance', () => {
     const [answerPath] = pathsUnder(page.bridge, 'wiki/answers');
     const filed = page.bridge.text(answerPath)!;
     expect(filed).toContain(`${ORIGINAL.trim()} [[src:${SOURCE}#l1]]`);
-    const retained = parseFrontmatter(filed).frontmatter;
+    const retained = (await noteTextThroughRust(filed)).frontmatter;
     expect(retained.source_hash).toEqual({ [SOURCE]: 'unmeasured' });
     expect(retained.answer_source_observations).toEqual({ [SOURCE]: hash(REVISED) });
     expect(page.bridge.text('wiki/room.md')).toBe(ORIGINAL_PAGE);

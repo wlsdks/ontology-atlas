@@ -14,6 +14,9 @@ import type { AnswerObservation } from '@/features/library';
 
 import { RetainedAnswerContext } from './RetainedAnswerContext';
 
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
+  (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
+
 /**
  * **B2, and the two halves of it** (installed-app inspection before v1.2.2).
  *
@@ -205,7 +208,7 @@ describe('the answer page speaks the reader\'s language when a refresh fails', (
   it('a colliding revision path says nothing was overwritten, in Korean', async () => {
     const store = fakeStore(pageText(''), new Map([[SOURCE, HASH]]));
     const snapshot = await prepareAnswerRefresh(store, SLUG, [SOURCE]);
-    const page = buildAnswerRevision({
+    const page = await buildAnswerRevision({
       ...snapshot, response: BODY, writer: 'agent:test', now: new Date(), knownSources: [SOURCE],
     });
     store.create = vi.fn(async () => false);

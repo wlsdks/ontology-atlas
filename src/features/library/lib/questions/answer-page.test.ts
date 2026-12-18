@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { libraryRowsOf, sha256Of } from "@/tests/helpers/library-through-rust";
 import { pageProblemsThroughRust } from "@/tests/helpers/page-write-judge-through-rust";
-import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { noteTextThroughRust } from "@/tests/helpers/text-commands";
 
 import { answerSlug, buildAnswerPage, type AnswerPageInput } from "./answer-page";
 
@@ -29,7 +29,7 @@ describe("filed answers do not mint source-read provenance", () => {
     });
     expect(page.problems).toEqual([]);
     expect(page.text).toContain(answer);
-    expect(parseFrontmatter(page.text).frontmatter.source_hash).toEqual({ [path]: "unmeasured" });
+    expect((await noteTextThroughRust(page.text)).frontmatter.source_hash).toEqual({ [path]: "unmeasured" });
     const library = await libraryRowsOf({ [path]: bytes, [page.path]: page.text });
     expect(library.sources[0]).toMatchObject({ state: "stale", writeUps: [{ slug: page.slug, freshness: "behind" }] });
     expect(library.needsCompile).toBe(1);
@@ -67,7 +67,7 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(page.problems).toEqual([]);
     expect(page.text).toContain('[[src:sources/plan.md#l7]]');
     expect(page.text).toContain('[[src:sources/venue.txt#l5]]–[[src:sources/venue.txt#l6]]');
-    expect(parseFrontmatter(page.text).frontmatter.source_hash).toEqual({
+    expect((await noteTextThroughRust(page.text)).frontmatter.source_hash).toEqual({
       'sources/plan.md': 'unmeasured', 'sources/venue.txt': 'unmeasured',
     });
   });
@@ -127,7 +127,7 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
       knownSources: ["sources/room.md", "sources/plan.md"],
     });
     expect(page.problems).toEqual([]);
-    const body = parseFrontmatter(page.text).body;
+    const body = (await noteTextThroughRust(page.text)).body;
     const section = (title: string) => {
       const start = body.indexOf(`## ${title}`);
       const next = body.indexOf("\n## ", start + 1);
@@ -320,13 +320,13 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(answerSlug("이 숫자 맞아?", NOW)).toBe("wiki/answers/2025-06-07-이-숫자-맞아");
   });
 
-  it('gives repeated questions fresh bounded destinations while keeping their full human title', () => {
+  it('gives repeated questions fresh bounded destinations while keeping their full human title', async () => {
     const question = '𐐀'.repeat(120);
     const input = { question, answer: 'A fact [[src:sources/plan.md#l1]].', askedOn: null, writer: 'agent:test', now: NOW, knownSources: ['sources/plan.md'] };
     const first = buildAnswerPage(input);
     const second = buildAnswerPage(input);
     expect(second.path).not.toBe(first.path);
     expect(new TextEncoder().encode(first.path.split('/').at(-1)!).length).toBeLessThan(200);
-    expect(parseFrontmatter(first.text).frontmatter.title).toBe(question);
+    expect((await noteTextThroughRust(first.text)).frontmatter.title).toBe(question);
   });
 });

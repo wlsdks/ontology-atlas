@@ -1,19 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// Stands in for Rust's key edit; the line endings, BOM and tight bodies it keeps are pinned by
-// `a_held_text_gets_one_key_line_and_keeps_its_endings_and_body` in `src-tauri/src/vault/edit/tests.rs`.
-const writer = vi.hoisted(() => ({ extra: '' }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', () => ({
-  editText: async (text: string, updates: Record<string, string>) => {
-    const [[key, value]] = Object.entries(updates) as [[string, string]];
-    const line = `${key}: ${value}`;
-    const existing = new RegExp(`^${key}:.*$`, 'm');
-    const next = existing.test(text) ? text.replace(existing, line) : text.replace(/\n---\n/, `\n${line}\n---\n`);
-    return next.replace('kind: capability', `kind: capability${writer.extra}`);
-  },
-}));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
+  (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
 
-import { applyRecheckReply, markEvidenceChecked, parseRecheckReply, type TakenConcept } from './recheck-apply';
+import { applyRecheckReply, parseRecheckReply, type TakenConcept } from './recheck-apply';
 
 const HEAD = 'a'.repeat(40);
 const DOC = [
@@ -37,35 +27,6 @@ const reply = (answers: unknown) => `Checked.\n\n\`\`\`json\n${JSON.stringify({ 
 function concept(slug: string, overrides: Partial<TakenConcept> = {}): TakenConcept {
   return { slug, path: `${slug}.md`, text: DOC, files: [{ path: 'src/pay.ts', cut: false }], basis: `c1 src/pay.ts@c2`, ...overrides };
 }
-
-const bodyOf = (text: string) => text.slice(text.indexOf('\n---\n', 4) + 5);
-
-describe('marking a document still accurate', () => {
-  it('adds one evidence_checked line and leaves every body byte where it was', async () => {
-    const marked = (await markEvidenceChecked(DOC, HEAD))!;
-    expect(marked).not.toBeNull();
-    expect(bodyOf(marked)).toBe(bodyOf(DOC));
-    const added = marked.split('\n').filter((line) => !DOC.split('\n').includes(line));
-    expect(added).toEqual([`evidence_checked: ${HEAD}`]);
-  });
-
-  it('moves an older mark to the new commit and changes nothing else', async () => {
-    const older = (await markEvidenceChecked(DOC, 'b'.repeat(40)))!;
-    expect(await markEvidenceChecked(older, HEAD)).toBe(await markEvidenceChecked(DOC, HEAD));
-  });
-
-
-
-  it('refuses a document the writer would change by more than the one line', async () => {
-    writer.extra = ' ';
-    try {
-      expect(await markEvidenceChecked(DOC, HEAD)).toBeNull();
-    } finally {
-      writer.extra = '';
-    }
-    expect(await markEvidenceChecked('No frontmatter here.\n', HEAD)).toBeNull();
-  });
-});
 
 describe('reading the reply', () => {
   it('takes the last fenced JSON block and drops an answer with no slug or an unknown verdict', () => {
@@ -101,6 +62,8 @@ describe('settling a run from the reply', () => {
     }))!;
     expect(applied.marks.map((mark) => mark.path)).toEqual(['capabilities/pay.md']);
     expect(applied.marks[0]!.before).toBe(DOC);
+    // One added line; every other byte of the document stays.
+    expect(applied.marks[0]!.after).toBe(DOC.replace('\n---\n\nPays', `\nevidence_checked: ${HEAD}\n---\n\nPays`));
     expect(applied.ignored).toBe(1);
     expect(applied.concepts.map(({ slug, outcome, leftReason, reason }) => ({ slug, outcome, leftReason, reason }))).toEqual([
       { slug: 'capabilities/pay', outcome: 'accurate', leftReason: undefined, reason: undefined },
