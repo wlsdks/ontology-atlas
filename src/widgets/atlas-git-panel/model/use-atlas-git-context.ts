@@ -1,8 +1,7 @@
 import { useMemo } from "react";
 
 import { useLocalVaultState } from "@/entities/vault-session";
-import { useOntologyInsight } from "@/features/vault-ontology";
-import { computeOntologyChangeset, useChangeBaseline } from "@/entities/knowledge-graph";
+import { useChangesSinceBaseline, useOntologyInsight } from "@/features/vault-ontology";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 
 /**
@@ -13,12 +12,7 @@ import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/ta
 export function useAtlasGitContext() {
   const localVault = useLocalVaultState("handle");
   const { insight } = useOntologyInsight();
-  const changeBaseline = useChangeBaseline();
-
-  const changeset = useMemo(
-    () => computeOntologyChangeset(changeBaseline, insight?.nodes ?? [], insight?.edges ?? []),
-    [changeBaseline, insight],
-  );
+  const changeset = useChangesSinceBaseline();
 
   // Null without an app runtime; the destination then shows only the session changeset.
   const vaultPath = localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null;

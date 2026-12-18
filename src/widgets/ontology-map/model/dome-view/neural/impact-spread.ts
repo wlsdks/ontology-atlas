@@ -1,5 +1,3 @@
-import { neuralGraphOf, type NeuralGraph } from './neural-cells';
-
 /** What a change to the focus reaches: every concept that depends on it, directly or through others. */
 export interface NeuralImpact {
   focusId: string;
@@ -11,42 +9,11 @@ export interface NeuralImpact {
   hops: number;
 }
 
-/** Breadth-first over `graph.dependentsOf`, so a distance is the fewest hops and a cycle ends: O(V + E). */
-export function neuralImpact(graph: Pick<NeuralGraph, 'dependentsOf'>, focusId: string): NeuralImpact {
+/** The impact Rust answered as one list of concepts per hop (`dependentsInOpenVault`). O(impact). */
+export function impactOfDependents(focusId: string, dependents: readonly (readonly string[])[]): NeuralImpact {
   const distance = new Map<string, number>();
-  const countAt: number[] = [];
-  const queue = [focusId];
-  const seen = new Set(queue);
-  for (let head = 0; head < queue.length; head += 1) {
-    const id = queue[head];
-    const next = id === focusId ? 1 : distance.get(id)! + 1;
-    for (const dependent of graph.dependentsOf.get(id) ?? []) {
-      if (seen.has(dependent)) continue;
-      seen.add(dependent);
-      distance.set(dependent, next);
-      countAt[next - 1] = (countAt[next - 1] ?? 0) + 1;
-      queue.push(dependent);
-    }
-  }
-  return { focusId, distance, countAt, hops: countAt.length };
-}
-
-interface MapEdgeInput {
-  source: string;
-  target: string;
-  kind: 'contains' | 'depends';
-  relationType: string;
-}
-const mapGraphs = new WeakMap<readonly MapEdgeInput[], NeuralGraph>();
-
-/** The impact over the map's own edge list, for chrome outside the canvas; its graph is built once per list. */
-export function neuralImpactOfMapEdges(edges: readonly MapEdgeInput[], focusId: string): NeuralImpact {
-  let graph = mapGraphs.get(edges);
-  if (!graph) {
-    graph = neuralGraphOf([], edges.map((edge) => ({ sourceId: edge.source, targetId: edge.target, kind: edge.kind, relationType: edge.relationType })));
-    mapGraphs.set(edges, graph);
-  }
-  return neuralImpact(graph, focusId);
+  dependents.forEach((hop, at) => hop.forEach((id) => distance.set(id, at + 1)));
+  return { focusId, distance, countAt: dependents.map((hop) => hop.length), hops: dependents.length };
 }
 
 /** Each node index's distance in the impact: 0 the focus, −1 outside it. O(nodes + impact). */

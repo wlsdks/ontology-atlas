@@ -1,6 +1,7 @@
 
 export { useArrivingOntologyInsight, useOntologyInsight } from './model/use-ontology-insight';
 export { useVaultHealth } from './model/use-vault-health';
+export { useChangesSinceBaseline } from './model/use-changes-since-baseline';
 export { useVaultProblemCounts } from './model/use-vault-validation';
 export { useDocumentProblems } from './model/use-document-problems';
 export { useVaultDocDates, useVaultDocFileDates } from './model/use-vault-doc-freshness';
