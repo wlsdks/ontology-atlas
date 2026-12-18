@@ -33,7 +33,6 @@ export const HELD_FOLDER_QUESTIONS = [
   "open_vault_evidence_states",
   "open_vault_doc_dates",
   "open_vault_tree_facts",
-  "open_vault_document",
 ];
 
 /** Refusals the app never gives: the fake itself is wrong, so the test must fail with them. */
