@@ -1,10 +1,11 @@
 import { resolveStaticVaultSource } from '@/entities/docs-vault';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import type { GatewayDocument } from '@/views/gateway-doc';
+
+import { markdownBody } from '../../lib/frontmatter-codec.mjs';
 
 /**
- * Reads the vault documents the gateway's reading pages render. Called by the route's server
- * component, which hands the text to `GatewayDocPage` as props: the bundled vault JSON is a static
- * import here, so a client module must never import this file or every guide page ships it.
+ * Reads the vault documents the gateway's reading pages render, while the website is built. The
+ * bundled vault JSON is a static import here, so no page imports this file or every page ships it.
  */
 
 /**
@@ -15,15 +16,10 @@ import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter'
 export function readVaultDoc(slug: string): string | null {
   const { content, contentPreviews } = resolveStaticVaultSource('dogfood');
   const doc = content[slug];
-  if (typeof doc === 'string') return withoutFrontmatter(doc);
+  if (typeof doc === 'string') return markdownBody(doc);
   // A document not fully bundled (CHANGELOG) is read from its truncated preview; the folded count comes from `readVaultDocOmittedSections`.
   const preview = contentPreviews?.[slug];
   return typeof preview?.body === 'string' ? preview.body : null;
-}
-
-/** Frontmatter is metadata for the Library and `pnpm docs:meta`; the public site renders the body only. */
-function withoutFrontmatter(raw: string): string {
-  return raw.startsWith('---') ? parseFrontmatter(raw).body.replace(/^(\r?\n)+/, '') : raw;
 }
 
 /**
@@ -33,12 +29,6 @@ function withoutFrontmatter(raw: string): string {
 export function readVaultDocOmittedSections(slug: string): number {
   const { contentPreviews } = resolveStaticVaultSource('dogfood');
   return contentPreviews?.[slug]?.omittedSections ?? 0;
-}
-
-export interface GatewayDocument {
-  raw: string | null;
-  bundledOmittedSections: number;
-  language: string;
 }
 
 export function readGatewayDocument(slug: string): GatewayDocument {

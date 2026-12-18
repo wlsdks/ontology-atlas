@@ -1,8 +1,7 @@
-// Frontmatter reader and writer — kept capability-synced with
-// src/shared/lib/vault-document/parse-frontmatter.ts (the fixture matrix
-// tests/fixtures/frontmatter-cases.json pins both). Node ESM, pure JS, no
-// imports and no gray-matter dependency: the plain `node` scripts under
-// scripts/ read every vault and docs file with this module, so it stays `.mjs`.
+// The frontmatter reader and writer of the plain `node` scripts, which run
+// before any Rust is built. The product reads with `vault-document`; the fixture
+// matrix tests/fixtures/frontmatter-cases.json holds the two to one reading.
+// Nothing under src/ imports this file. Pure JS, no imports.
 //
 // Supported shapes:
 //   key: value                          (scalar — string/number/boolean)
@@ -112,8 +111,8 @@ function fenceLineEnd(raw, at) {
 }
 
 /**
- * The fences of `raw` (BOM and CRLF already gone), the rule of `frontmatterFences` in
- * `parse-frontmatter.ts`: `start` is the frontmatter's first line, `end` the line break before its
+ * The fences of `raw` (BOM and CRLF already gone), the rule of
+ * `src-tauri/crates/vault-document/src/frontmatter/`: `start` is the frontmatter's first line, `end` the line break before its
  * closing fence, `bodyStart` the first character after that fence; `null` when no pair opens the text.
  * @returns {{ start: number, end: number, bodyStart: number } | null}
  */
@@ -134,7 +133,7 @@ function frontmatterBlockLines(raw, fences) {
   return lines;
 }
 
-/** The first line from `start` a line indented `indent` deep does not own (`parse-frontmatter.ts`). */
+/** The first line from `start` a line indented `indent` deep does not own. */
 function blockEnd(lines, start, indent, itemsAtIndent) {
   for (let j = start; j < lines.length; j += 1) {
     if (!isStructural(lines[j])) continue;
@@ -215,6 +214,10 @@ function peekIndentedKind(lines, start, indent) {
   return null;
 }
 
+/**
+ * @param {string} input
+ * @returns {{ frontmatter: Record<string, unknown>; body: string; diagnostics?: Array<{ code: string; line: number; message: string }> }}
+ */
 export function parseFrontmatter(input) {
   // Normalized on the read path only. CRLF: splitting on `\n` leaves a `\r` the
   // block-list regex cannot match (`.` does not consume `\r`), so lists parse
@@ -621,4 +624,9 @@ function serializeMultiline(key, text) {
   const indent = firstContent !== undefined && /^\s/.test(firstContent) ? '2' : '';
   // `-` (strip) pairs with the parser's default clip, so a round trip never grows the value.
   return `${key}: |${indent}-\n${body}`;
+}
+
+/** The Markdown after the frontmatter, from its first line with text. */
+export function markdownBody(raw) {
+  return raw.startsWith('---') ? parseFrontmatter(raw).body.replace(/^(\r?\n)+/, '') : raw;
 }

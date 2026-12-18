@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { buildMarkdown, parseFrontmatter } from '@/shared/lib/vault-document/frontmatter-codec.mjs';
+import { buildMarkdown, parseFrontmatter } from '../../../scripts/lib/frontmatter-codec.mjs';
 import { heldJudgement } from '@/tests/helpers/held-judgement';
 
 import GOLDEN from '../../fixtures/review-digest-golden.json';

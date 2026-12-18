@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { KIND_FOLDERS } from "@/shared/lib/open-vault/validation-protocol";
-import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { parseFrontmatter } from "../../../scripts/lib/frontmatter-codec.mjs";
 
 /**
  * Dogfood vault only: slugs are flat identifiers (the write tools block new arrivals; hand edits

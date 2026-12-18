@@ -4,7 +4,7 @@
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { parseFrontmatter } from '../../../src/shared/lib/vault-document/frontmatter-codec.mjs';
+import { parseFrontmatter } from '../../lib/frontmatter-codec.mjs';
 import { readPoPilotSource } from '../../lib/records/po-pilot-records.mjs';
 import { readLedgerSource } from '../../lib/records/record-ledgers.mjs';
 import { groupBacklinksBySource, addFrontmatterRelationBacklinks } from './backlinks.mjs';

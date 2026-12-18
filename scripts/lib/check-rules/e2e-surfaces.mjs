@@ -130,7 +130,8 @@ export const rules = [
     matches: [
       /^src\/views\/organization\//,
       /^src\/features\/acp-session\/model\/permissions\/(?:organization-write-judge|standing-approval)\.ts$/,
-      /^src\/shared\/lib\/vault-folder\/(?:vault-shape|native-vault\/tauri-organization)\.ts$/,
+      /^src\/shared\/lib\/vault-folder\/native-vault\/tauri-organization\.ts$/,
+      /^src-tauri\/crates\/open-folder\/src\/contents\.rs$/,
       /^src-tauri\/(?:src\/organization|crates\/organization-documents\/src)\//,
     ],
   },

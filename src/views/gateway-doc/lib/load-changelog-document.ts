@@ -1,6 +1,10 @@
 import { loadGatewayChangelog } from '@/entities/docs-vault';
 
-import type { GatewayDocument } from './read-vault-doc';
+export interface GatewayDocument {
+  raw: string | null;
+  bundledOmittedSections: number;
+  language: string;
+}
 
 /**
  * The changelog as the Docs Vault composed it, fetched when a screen asks. The website's prerender answers the same

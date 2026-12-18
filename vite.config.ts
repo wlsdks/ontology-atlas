@@ -9,6 +9,7 @@ import packageJson from './package.json' with { type: 'json' };
 import { APP_FOLDER as DEFAULT_APP_FOLDER, SITE_FOLDER as DEFAULT_SITE_FOLDER } from './scripts/lib/web/built-folders.mjs';
 import { atlasAppFolder } from './scripts/vite/atlas-app-folder.ts';
 import { atlasIndexHtml } from './scripts/vite/atlas-index-html.ts';
+import { atlasMarkdownBody } from './scripts/vite/atlas-markdown-body.ts';
 
 const root = import.meta.dirname;
 
@@ -41,12 +42,13 @@ export default defineConfig(({ command, mode }) => ({
   // Vitest reads this file in mode `test`: it needs the transform, and neither the route generators, the stylesheet nor an output folder.
   plugins:
     mode === 'test'
-      ? [react()]
+      ? [react(), atlasMarkdownBody()]
       : [
           tanstackRouter({ ...ROUTES, generatedRouteTree: './src/app/route-tree.gen.ts', autoCodeSplitting: true }),
           tanstackRouterGenerator({ ...ROUTES, generatedRouteTree: './src/app/app-route-tree.gen.ts', routeFileIgnorePattern: WEBSITE_ONLY_ROUTES }),
           react(),
           tailwindcss(),
+          atlasMarkdownBody(),
           atlasIndexHtml(root),
           ...(mode === 'site' ? [] : [atlasAppFolder()]),
         ],

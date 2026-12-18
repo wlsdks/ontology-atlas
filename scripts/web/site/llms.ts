@@ -1,7 +1,8 @@
 import nav from '../../../messages/en/gatewayNav.json';
 import { SITE_URL } from '@/shared/config';
 import { GUIDE_PAGES, guideCanonicalPath } from '@/views/gateway-doc';
-import { readVaultDoc } from '@/views/build-time-readers';
+
+import { readVaultDoc } from './read-vault-doc';
 
 const REPO = 'https://github.com/wlsdks/ontology-atlas';
 

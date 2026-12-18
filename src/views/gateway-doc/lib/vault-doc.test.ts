@@ -7,7 +7,7 @@ import {
   normalizeHeadingKey,
   trimToRecentSections,
 } from './vault-doc';
-import { readVaultDoc, readVaultDocOmittedSections } from './read-vault-doc';
+import { readVaultDoc, readVaultDocOmittedSections } from '../../../../scripts/web/site/read-vault-doc';
 
 /** A hand-written copy would split the page a visitor sees from the document the repository reviews. */
 describe('gateway reading comes from vault documents', () => {

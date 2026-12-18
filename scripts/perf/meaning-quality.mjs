@@ -174,7 +174,7 @@ export async function importDesk() {
   register(`data:text/javascript,${encodeURIComponent(hooks)}`);
   const desk = await import(pathToFileURL(join(ROOT, 'src/features/library/lib/questions/question-desk.ts')).href);
   const stream = await import(pathToFileURL(join(ROOT, 'src/entities/vault-session/model/held-folder/folder-stream.ts')).href);
-  const frontmatter = await import(pathToFileURL(join(ROOT, 'src/shared/lib/vault-document/parse-frontmatter.ts')).href);
+  const frontmatter = await import(pathToFileURL(join(ROOT, 'scripts/lib/frontmatter-codec.mjs')).href);
   return { ...desk, ...stream, ...frontmatter };
 }
 
