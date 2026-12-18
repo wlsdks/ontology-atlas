@@ -151,6 +151,13 @@ const flush = () => act(() => vi.advanceTimersByTimeAsync(0));
 async function untilTurnDecided() {
   while (h.turnsDecided < 1) await new Promise((resolve) => setImmediate(resolve));
 }
+/** What the pass left is judged in Rust too, after the turn; its line is written last. */
+async function untilPassRecorded() {
+  while (lines().length < 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+    await vi.advanceTimersByTimeAsync(0);
+  }
+}
 const lines = () => parseRoundLedger((h.ledger as RoundLedger & { text(): string | null }).text());
 const PAGE = '/vault/wiki/plan.md';
 const onDisk = WIKI_PAGE_TEMPLATE.replace(/sources\/<file>/g, 'sources/plan.pdf');
@@ -176,6 +183,7 @@ async function pass(requests: Request[], { apply = tool, person, files = { 'wiki
   await flush();
   await act(untilTurnDecided);
   await act(() => vi.advanceTimersByTimeAsync(6_000));
+  await act(untilPassRecorded);
   return decisions;
 }
 
