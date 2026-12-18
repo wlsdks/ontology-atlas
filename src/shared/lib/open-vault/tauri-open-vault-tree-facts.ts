@@ -1,0 +1,63 @@
+import { invoke, isTauri } from '@tauri-apps/api/core';
+
+import { codedFailure } from '@/shared/lib/failures/failure-code';
+
+import type { OpenVaultIdentity } from './open-vault-protocol';
+import type {
+  ConceptIndex,
+  FolderOrder,
+  ProjectFacts,
+  ReaderLanguage,
+  RealmFacts,
+  RelatedNote,
+  TreeFactsQuestion,
+  TreeFactsReply,
+} from './tree-facts-protocol';
+
+/** The only caller of `open_vault_tree_facts` (`src-tauri/src/open_vault/tree_facts.rs`). */
+function askTreeFacts<List extends TreeFactsQuestion['list']>(
+  at: OpenVaultIdentity,
+  question: Extract<TreeFactsQuestion, { list: List }>,
+): Promise<Extract<TreeFactsReply, { list: List }>> {
+  if (!isTauri()) return Promise.reject(codedFailure('no-runtime'));
+  return invoke('open_vault_tree_facts', { at, question });
+}
+
+/**
+ * The notes about one project in the folder held at `at`, the surest first. Rejects with an
+ * `OpenVaultError` code, or `no-runtime` outside the app.
+ */
+export async function relatedNotesOfOpenVault(
+  at: OpenVaultIdentity,
+  project: Omit<Extract<TreeFactsQuestion, { list: 'related-notes' }>, 'list'>,
+): Promise<RelatedNote[]> {
+  return (await askTreeFacts(at, { list: 'related-notes', ...project })).notes;
+}
+
+/** What a question of `list` asks beside its list and language. */
+type Asked<List extends TreeFactsQuestion['list']> = Omit<Extract<TreeFactsQuestion, { list: List }>, 'list' | 'language'>;
+
+/** The languages Rust has an alphabet for are the app's own; any other reads as English. */
+function readerLanguage(locale: string): ReaderLanguage {
+  return locale === 'ko' || locale === 'ja' || locale === 'zh' ? locale : 'en';
+}
+
+/** The map's index of the folder held at `at`, and the counts beside it. */
+export async function conceptIndexOfOpenVault(at: OpenVaultIdentity, locale: string): Promise<ConceptIndex> {
+  return (await askTreeFacts(at, { list: 'concept-index', language: readerLanguage(locale) })).index;
+}
+
+/** One domain or project opened on its own; `null` when the index lists no such concept. */
+export async function realmOfOpenVault(at: OpenVaultIdentity, locale: string, realm: Asked<'realm'>): Promise<RealmFacts | null> {
+  return (await askTreeFacts(at, { list: 'realm', language: readerLanguage(locale), ...realm })).realm;
+}
+
+/** What one project holds, as its page counts and lists it. */
+export async function projectOfOpenVault(at: OpenVaultIdentity, locale: string, project: Asked<'project'>): Promise<ProjectFacts> {
+  return (await askTreeFacts(at, { list: 'project', language: readerLanguage(locale), ...project })).project;
+}
+
+/** The folders of the documents tree whose rows the asked order moves. */
+export async function documentsOrderOfOpenVault(at: OpenVaultIdentity, locale: string, order: Asked<'documents'>): Promise<FolderOrder[]> {
+  return (await askTreeFacts(at, { list: 'documents', language: readerLanguage(locale), ...order })).folders;
+}

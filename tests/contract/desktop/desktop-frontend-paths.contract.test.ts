@@ -87,15 +87,8 @@ describe("what the app folder leaves out has no way in from the app", () => {
     for (const address of [projectDetailAddress("a b/c"), projectEditAddress("a b/c", { returnTo: "/topology" })]) {
       expect(screenPathOf(address)).toBe("/project/fallback/");
     }
-    // Only a text search spells the path form.
     const pathForm = /\/project\/\$\{/;
-    const allowed = new Set([
-      // Scores documents whose text mentions the address; it renders no link.
-      "src/entities/docs-vault/lib/doc-navigation/related-docs.ts",
-    ]);
-    const offenders = appSource.filter(
-      (file) => !allowed.has(file) && pathForm.test(readFileSync(join(ROOT, file), "utf8")),
-    );
+    const offenders = appSource.filter((file) => pathForm.test(readFileSync(join(ROOT, file), "utf8")));
     expect(offenders).toEqual([]);
   });
 

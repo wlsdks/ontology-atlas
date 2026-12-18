@@ -297,7 +297,8 @@ export function createPointerMoveHandler(
                 count: chip.count,
                 // The parent's total descendant count (the same source as the
                 // node badge, `WorldNode.count` = descendantCount), looked up in the live world.
-                descendantTotal: world.nodeById.get(realParent)?.count ?? chip.count,
+                // A domain's is 0 until Rust has counted it.
+                descendantTotal: world.nodeById.get(realParent)?.count || chip.count,
                 expanded: chip.expanded,
                 position: { x: e.clientX, y: e.clientY },
               });

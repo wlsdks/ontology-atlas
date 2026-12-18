@@ -13,14 +13,13 @@ import path from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
 import {
-  LANGUAGES, NOW, ROOT, documentAnswers, documentInput, graphAnswers, graphInput, heldFolder, inLanguage, orderedGraphAnswers,
-  sourceAnswers, sourceInput, treeInput, treeOrders, wikiIndex, wikiInput, wikiReasons, withTypeScript,
+  LANGUAGES, NOW, ROOT, documentAnswers, documentInput, graphAnswers, graphInput, heldFolder, inLanguage,
+  sourceAnswers, sourceInput, treeInput, wikiIndex, wikiInput, wikiReasons, withTypeScript,
 } from './ask-typescript.mjs';
 import { drawnGraphs, generatedNotes, generatedSources, generatedWikiFacts } from './generated-folder.mjs';
 
 const RECORDED = path.join(ROOT, 'src-tauri/crates/folder-views/tests/recorded');
 const FIRST_MODIFIED = Date.parse('2026-11-01T00:00:00Z');
-const REALMS = 60;
 /** A note and a folder of one name are one row of the tree, and it carries the note's time. */
 const NOTE_BESIDE_ITS_FOLDER = [['topic.md', '# Topic\n', 1], ['topic/inside.md', '# Inside\n', FIRST_MODIFIED], ['topic/deeper/older.md', '# Older\n', 2], ['topic/another.md', '# Another\n', FIRST_MODIFIED + 9]];
 
@@ -58,10 +57,8 @@ async function folderLists(modules, files, { wikiFacts = { codes: new Map(), lin
       wikiFindings: wikiFacts.findings.map(({ code, pages }) => [code, pages]),
       sources: sourceInput(modules, sources),
     },
-    graph: graphAnswers(modules, held.insights.en, REALMS),
-    ordered: asked((language) => orderedGraphAnswers(modules, held.insights[language])),
+    graph: graphAnswers(modules, held.insights.en),
     documents: documentAnswers(modules, held),
-    trees: asked((language) => treeOrders(modules, held.manifest, language)),
     wiki: { reasons: wikiReasons(modules, wiki), groups: asked((language) => wikiIndex(modules, wiki, language)) },
     sources: sourceAnswers(modules, sources),
   };
@@ -71,7 +68,6 @@ function smallGraphs(modules) {
   return drawnGraphs(41, 400).map((insight) => ({
     input: { concepts: insight.nodes.map((node) => [node.id, node.kind, node.projectIds, ...LANGUAGES.map(() => node.title)]), relations: insight.edges.map(({ from, to, type }) => [from, to, type]) },
     graph: graphAnswers(modules, insight),
-    ordered: Object.fromEntries(LANGUAGES.map((language) => [language, inLanguage(language, () => orderedGraphAnswers(modules, insight))])),
   }));
 }
 
@@ -110,15 +106,37 @@ async function recordedLists(modules) {
   return { ...folders, 'small-graphs': smallGraphs(modules), titles: titleOrders(folders) };
 }
 
+/**
+ * The answers of every list whose TypeScript is gone, kept as recorded while their input is the same.
+ * A changed input would have no such answer, so the file is kept as it is.
+ */
+function withRetiredAnswers(recorded, before) {
+  if (before === undefined || recorded.input === undefined) return recorded;
+  if (JSON.stringify(before.input) !== JSON.stringify(recorded.input)) return null;
+  const kept = { ...before, ...recorded, graph: { ...before.graph, ...recorded.graph } };
+  return recorded.documents ? { ...kept, documents: { ...before.documents, ...recorded.documents } } : kept;
+}
+
+/** The drawn graphs are a list of inputs, each with its answers. */
+function withEveryRetiredAnswer(made, before) {
+  if (!Array.isArray(made)) return withRetiredAnswers(made, before);
+  const graphs = made.map((graph, at) => withRetiredAnswers(graph, before?.[at]));
+  return graphs.includes(null) ? null : graphs;
+}
+
 await withTypeScript(async (modules) => {
   const check = process.argv.includes('--check');
   if (!check) mkdirSync(RECORDED, { recursive: true });
   const stale = [];
-  for (const [name, recorded] of Object.entries(await recordedLists(modules))) {
+  for (const [name, made] of Object.entries(await recordedLists(modules))) {
     const file = path.join(RECORDED, `${name}.json.gz`);
+    const before = existsSync(file) ? gunzipSync(readFileSync(file)).toString('utf8') : null;
+    const recorded = withEveryRetiredAnswer(made, before === null ? undefined : JSON.parse(before));
     const text = JSON.stringify(recorded);
     if (check) {
-      if (!existsSync(file) || gunzipSync(readFileSync(file)).toString('utf8') !== text) stale.push(name);
+      if (before !== text) stale.push(name);
+    } else if (recorded === null) {
+      process.stdout.write(`${name}: kept; its input changed and some of its lists have no TypeScript to answer them\n`);
     } else {
       const bytes = gzipSync(text, { level: 9 });
       writeFileSync(file, bytes);

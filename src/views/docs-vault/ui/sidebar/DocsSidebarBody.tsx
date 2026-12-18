@@ -31,8 +31,6 @@ import {
   DocsVaultTree,
   DEFAULT_DOCS_TREE_GROUP,
   DEFAULT_DOCS_TREE_SORT,
-  DOCS_TREE_GROUPS,
-  DOCS_TREE_SORTS,
   type DocsTreeGroup,
   type DocsTreeSearch,
   type DocsTreeSort,
@@ -45,6 +43,7 @@ import { replyIsCurrent } from "@/shared/lib/open-vault/reply-is-current";
 import { nextRequestNumber } from "@/shared/lib/open-vault/request-number";
 import { filterOpenVaultNames, isKeptAt } from "@/shared/lib/open-vault/tauri-open-vault";
 import { useHeldAnswer, type HeldAnswerState } from "@/shared/lib/open-vault/use-held-answer";
+import { DOCS_TREE_GROUPS, DOCS_TREE_SORTS } from "@/shared/lib/navigation/screen-searches";
 import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-display-name";
 import { Chip, IconButton, RowButton, Surface, Tooltip, controlClass } from "@/shared/ui";
 import { fieldClass } from '@/shared/ui/control-class';

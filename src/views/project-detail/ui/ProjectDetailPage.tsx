@@ -41,19 +41,21 @@ import {
 } from "@/features/project-data-source";
 import { docsVaultAddress, countWikiPages, findProjectDocInList } from "@/entities/docs-vault";
 import { VaultConflictError, useLocalVaultState } from "@/entities/vault-session";
-import { buildProjectOntologyMetrics, resolveNodeAgentTarget } from "@/entities/knowledge-graph";
+import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
+import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
+import { projectOfOpenVault } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useChatWidth } from "@/widgets/acp-chat-panel";
 import { useProjectAgent } from "../lib/use-project-agent";
 import { ProjectAgentDock } from "./ProjectAgentDock";
-import { useOntologyInsight, type StaleEvidencePath } from "@/features/vault-ontology";
+import { useFolderAnswer, useOntologyInsight, type StaleEvidencePath } from "@/features/vault-ontology";
 import { useDocumentTitle } from "@/shared/lib/public-pages/use-document-title";
 import { useViewportBelow } from "@/shared/lib/use-viewport-below";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { resolveSubscribeUpdate } from "../model/resolve-subscribe-update";
 import { resolveProjectDescription } from "../model/project-description";
 import { stripDuplicateHeading } from "@/shared/lib/vault-document/strip-duplicate-heading";
-import { buildProjectDomainComposition } from "../model/domain-composition";
+import { projectHoldings, type DomainCompositionRow } from "../model/domain-composition";
 import { buildDomainRelations } from "../model/domain-relations";
 import { buildConnectedProjects, findRelatesGraphProjectSlugs } from "../model/connected-projects";
 import { buildAgentHandoffSnippet } from "../model/agent-handoff-snippet";
@@ -73,6 +75,7 @@ import { PageHeaderBar } from "@/shared/ui/layout/page-header-bar";
 import { textOfAddress } from "@/shared/lib/navigation/app-address";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 
+const NO_DOMAINS: readonly DomainCompositionRow[] = [];
 const NO_IDS: ReadonlySet<string> = new Set();
 const NO_STALE_PATHS: ReadonlyMap<string, StaleEvidencePath> = new Map();
 /** Connected projects the menu names; the map holds the rest. */
@@ -291,7 +294,6 @@ export function ProjectDetailPage({
   }, [projectMissing, projectsDoorAddress, navigate]);
 
   const { insight } = useOntologyInsight();
-  const insightPending = insight === null;
   const insightNodes = insight?.nodes ?? [];
   const insightEdges = insight?.edges ?? [];
   const localVault = useLocalVaultState("handle");
@@ -306,12 +308,14 @@ export function ProjectDetailPage({
 
   const vaultDocs = useVaultDocs();
   const vaultManifest = useVaultManifest();
-  // A new array identity would lay the whole map out again on every render.
   const projectSlug = project?.slug ?? null;
-  const domainComposition = useMemo(
-    () => (projectSlug === null ? null : buildProjectDomainComposition(insightNodeList ?? [], insight?.edges ?? [], projectSlug)),
-    [insightNodeList, insight?.edges, projectSlug],
+  const askHoldings = useCallback(
+    async (at: OpenVaultIdentity) =>
+      projectHoldings(insightNodeList ?? [], await projectOfOpenVault(at, locale, { slug: projectSlug! })),
+    [insightNodeList, locale, projectSlug],
   );
+  // One object per answer: a new array identity would lay the whole map out again on every render.
+  const holdings = useFolderAnswer(projectSlug === null ? null : `project ${locale} ${projectSlug}`, askHoldings);
 
   if (!slug) {
     return (
@@ -335,10 +339,9 @@ export function ProjectDetailPage({
   // After the guards, so the Git walk and the review reads run only for a found project.
   function renderProject(project: Project, { evidence, recentChanges, review, conceptFacts }: ProjectNowFacts) {
     const projectDoc = findProjectDocInList(vaultDocs, project.slug);
-    const metrics = buildProjectOntologyMetrics(insightNodes, insightEdges, project.slug);
-    const composition = domainComposition ?? buildProjectDomainComposition(insightNodes, insightEdges, project.slug);
+    const composition = holdings?.composition ?? NO_DOMAINS;
     const domainsOverlap =
-      composition.domains.reduce((sum, row) => sum + row.total, 0) > metrics.capabilities + metrics.elements;
+      holdings !== null && composition.reduce((sum, row) => sum + row.total, 0) > holdings.capabilities + holdings.elements;
     // Sources and wiki pages are the folder's; nothing ties a file to one project.
     const hasLibrary = (vaultManifest?.sources?.length ?? 0) + countWikiPages(vaultDocs) > 0;
     const projectCapabilities = insightNodes.filter((node) => node.kind === "capability" && isProjectConcept(node, project.slug));
@@ -351,7 +354,7 @@ export function ProjectDetailPage({
       ? new Set(projectCapabilities.filter((node) => evidence.states.get(node.id) === "stale").map((node) => node.id))
       : NO_IDS;
     const domainNameById = new Map<string, string>();
-    for (const domain of composition.domains) {
+    for (const domain of composition) {
       domainNameById.set(domain.id, domain.title);
       for (const capability of domain.capabilities) if (!domainNameById.has(capability.id)) domainNameById.set(capability.id, domain.title);
     }
@@ -423,7 +426,7 @@ export function ProjectDetailPage({
         address: projectDetailAddress(connected.slug),
       })),
     ];
-    const noDomains = !insightPending && composition.domains.length === 0;
+    const noDomains = holdings !== null && composition.length === 0;
 
     return (
       <ProjectDetailShell
@@ -481,13 +484,13 @@ export function ProjectDetailPage({
         />
 
         <CompositionLegend
-          counts={insightPending ? null : metrics}
+          counts={holdings}
           overlapNote={domainsOverlap ? t("domainOverlapNote") : null}
           stale={evidenceMeasured ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
           showMarks={!noDomains}
         />
 
-        {insightPending ? (
+        {holdings === null ? (
           <div data-testid="project-detail-composition-pending" aria-busy="true" className="mt-4 min-h-[340px]" />
         ) : noDomains ? (
           <div className="mt-4">
@@ -517,8 +520,8 @@ export function ProjectDetailPage({
           </div>
         ) : (
           <ProjectOverviewBody
-            domains={composition.domains}
-            relations={buildDomainRelations(insightNodes, insightEdges, composition.domains)}
+            domains={composition}
+            relations={buildDomainRelations(insightNodes, insightEdges, composition)}
             marks={{ staleIds, changedIds: changed.changedIds }}
             toCheck={toCheck}
             availability={evidenceAvailability}

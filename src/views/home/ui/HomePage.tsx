@@ -54,6 +54,7 @@ import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
 import { useHomeWorkbenchController } from "../model/use-home-workbench-controller";
 import { useNodeDatasheetModel } from "../model/inspector/use-node-datasheet-model";
+import { useConceptIndex } from "../model/index-panel/use-concept-index";
 import { useTopologyGraphProjection } from "../model/map-canvas/use-topology-graph-projection";
 import { isDeeplinkRouteState, type HomeSearch } from "../model/route-state/url-state";
 
@@ -275,10 +276,12 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       ),
     ).join(" · ") || null,
   );
+  const conceptIndex = useConceptIndex(ontologyInsight);
   const topologyGraphProjection = useTopologyGraphProjection({
     projects: renderProjects,
     localGraphRoot,
     insight: ontologyInsight,
+    census: conceptIndex?.census ?? null,
     spotlightOn,
     recentNodeIds: recentChanges.recentNodeIds,
     changedSlugs,
@@ -465,7 +468,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const topologySceneControls = useTopologySceneControls({
     pathSourceSlug, pathTargetSlug, analysisMode, expandAllActive, setRouteState, setExpandAllActive,
-    setFitViewToken, toast, mapEntryTicket, localGraphRoot, topologyGraphStats,
+    setFitViewToken, toast, mapEntryTicket, localGraphRoot, conceptIndex, topologyGraphStats,
     projectsQuery, activeCategory, topologyVisibleCount, setTopologyGraphStats, topologyExplorationLenses,
     topologyVaultReadModel, topologyGraphProjection, topologyRouteControls, topologyPreferences,
     topologyAuthoring, topologyCanvasFocus
@@ -561,6 +564,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             createNodePending={Boolean(createNodePending)} openDocsDrawer={() => setDocsDrawerOpen(true)}
           />
           {!topologyGraphProjection.isSynthetic && <TopologyIndexSlot
+            conceptIndex={conceptIndex}
             indexSlotFrames={indexSlotFrames}
             setRouteState={setRouteState}
             recentWindow={recentWindow}

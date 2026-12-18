@@ -1,25 +1,5 @@
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "../../model";
 
-/** Outgoing plus incoming, self-loops once; orphan edges ignored; every node present, degree 0 included. */
-export function computeDegreeCentrality(
-  nodes: readonly KnowledgeGraphNode[],
-  edges: readonly KnowledgeGraphEdge[],
-): Map<string, number> {
-  const degrees = new Map<string, number>();
-  for (const n of nodes) degrees.set(n.id, 0);
-  for (const edge of edges) {
-    const fromExists = degrees.has(edge.from);
-    const toExists = degrees.has(edge.to);
-    if (edge.from === edge.to) {
-      if (fromExists) degrees.set(edge.from, (degrees.get(edge.from) ?? 0) + 1);
-      continue;
-    }
-    if (fromExists) degrees.set(edge.from, (degrees.get(edge.from) ?? 0) + 1);
-    if (toExists) degrees.set(edge.to, (degrees.get(edge.to) ?? 0) + 1);
-  }
-  return degrees;
-}
-
 /** `childId → parentId` over containment edges, first parent winning. */
 export function buildContainmentParents(
   edges: readonly KnowledgeGraphEdge[],

@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { useLocale } from "use-intl";
-import { docsVaultAddress, findRelatedDocs } from "@/entities/docs-vault";
-import { useOpenFolderManifest } from "@/entities/vault-session";
+import { docsVaultAddress } from "@/entities/docs-vault";
 import { useDocumentDetails } from "@/features/document-detail";
 import { useTaxonomy } from "@/features/taxonomy";
+import { useRelatedDocs, type RelatedDoc } from "@/features/vault-ontology";
 import {
   formatProjectIntegrityIssue,
   getProjectIntegrityIssues,
@@ -44,7 +44,7 @@ export interface ProjectDrawerModel {
   referencedByRelations: ProjectRelation[];
   relationshipSummary: RelationshipSummaryMessage | null;
   nextProjects: Project[];
-  relatedDocs: ReturnType<typeof findRelatedDocs>;
+  relatedDocs: readonly RelatedDoc[];
   relatedDocDetails: ReturnType<typeof useDocumentDetails>;
   primaryRelatedDocSlug: string | null;
   detailAddress: AppAddress | null;
@@ -122,16 +122,7 @@ export function useProjectDrawerModel({
   const dependencyRelations = project ? buildDependencyRelations(project, bySlug) : [];
   const referencedByRelations = project ? buildReferencedByRelations(project, referencedBy) : [];
 
-  // The documents of the open folder, the same ones the rest of the screen reads.
-  const folderDocs = useOpenFolderManifest().docs;
-  const relatedDocs = useMemo(() => {
-    if (!project) return [];
-    return findRelatedDocs(
-      folderDocs,
-      { projectSlug: project.slug, projectName: project.name },
-      RELATED_DOCS_LIMIT,
-    );
-  }, [project, folderDocs]);
+  const relatedDocs = useRelatedDocs(project, RELATED_DOCS_LIMIT);
   const relatedDocRefs = useMemo(
     () => (relatedDocs.length > 0 ? relatedDocs.map((match) => match.doc) : null),
     [relatedDocs],
