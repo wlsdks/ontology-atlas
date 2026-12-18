@@ -36,7 +36,7 @@ function localDayIndex(ms: number): number {
 
 /** The row's date, by local calendar days; null when the page has none to show. */
 export function wikiIndexDay(writtenAtMs: number | null, nowMs: number): WikiIndexDay | null {
-  if (writtenAtMs === null || Number.isNaN(writtenAtMs)) return null;
+  if (writtenAtMs === null) return null;
   if (nowMs - writtenAtMs < NOW_WINDOW_MS) return { kind: "now" };
   const days = localDayIndex(nowMs) - localDayIndex(writtenAtMs);
   if (days <= 0) return { kind: "today" };

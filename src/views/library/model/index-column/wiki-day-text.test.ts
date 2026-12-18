@@ -23,6 +23,6 @@ describe("wikiDayText", () => {
   });
 
   it("says nothing for a page with no date", () => {
-    expect(wikiDayText(Number.NaN, now, "en", t)).toBeNull();
+    expect(wikiDayText(null, now, "en", t)).toBeNull();
   });
 });

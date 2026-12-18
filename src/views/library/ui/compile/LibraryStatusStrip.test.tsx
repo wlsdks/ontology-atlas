@@ -239,7 +239,7 @@ describe("LibraryStatusStrip — a file that cannot be read", () => {
   it("says how many cannot be read instead of calling every source written up", () => {
     render(
       <IntlProvider locale="ko" messages={ko}>
-        <Harness value={libraryModel({ sources: [sourceRow("sources/done.md", "compiled"), sourceRow("sources/locked.md", "unreadable")] })} />
+        <Harness value={libraryModel({ wikiPages: model({ "wiki/a": [] }).wikiPages, sources: [sourceRow("sources/done.md", "compiled"), sourceRow("sources/locked.md", "unreadable")] })} />
       </IntlProvider>,
     );
     const text = screen.getByTestId("library-status-strip").textContent ?? "";
@@ -252,7 +252,7 @@ describe("LibraryStatusStrip — an empty source beside written ones", () => {
   it("says nothing is left to write instead of calling every source written up", () => {
     render(
       <IntlProvider locale="ko" messages={ko}>
-        <Harness value={libraryModel({ sources: [sourceRow("sources/done.md", "compiled"), sourceRow("sources/empty.md", "not-compiled", { bytes: 0, isBlank: true, needsCompile: undefined })] })} />
+        <Harness value={libraryModel({ wikiPages: model({ "wiki/a": [] }).wikiPages, sources: [sourceRow("sources/done.md", "compiled"), sourceRow("sources/empty.md", "not-compiled", { bytes: 0, isBlank: true, needsCompile: undefined })] })} />
       </IntlProvider>,
     );
     expect(screen.getByTestId("library-status-strip").textContent).toBe(ko.library.progress.allDone);
