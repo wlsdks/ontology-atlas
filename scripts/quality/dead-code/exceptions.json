@@ -98,10 +98,10 @@
       "witness": "createMemoryRoundStore"
     },
     {
-      "key": "frontend:runtime:exports:src/features/vault-ontology/model/use-map-evidence-states.ts:resetSharedEvidenceWalk",
-      "reason": "Tests forget the shared evidence answers, walks in flight and pair verdicts between cases, state only this module holds; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "src/features/vault-ontology/model/use-map-evidence-states.test.ts",
-      "witness": "resetSharedEvidenceWalk"
+      "key": "frontend:runtime:exports:src/features/vault-ontology/model/git-answers.ts:resetGitAnswers",
+      "reason": "Tests forget the answers about Git that screens share between cases, state only this module holds; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "src/features/vault-ontology/model/use-map-evidence-states.test.tsx",
+      "witness": "resetGitAnswers"
     },
     {
       "key": "frontend:runtime:exports:src/shared/lib/navigation/route-view-transition.ts:hasPendingRouteViewTransition",

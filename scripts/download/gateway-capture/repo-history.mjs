@@ -104,7 +104,7 @@ export function lastChange(repoPaths, vaultPaths, { sourcesAsOf = null, reposito
 
 /**
  * Each cited file as its document's commit held it and as it is now, so the app can tell a change in
- * comments, imports or layout from one in the code, as `git_evidence_text_pairs` answers.
+ * comments, imports or layout from one in the code, as the app's own read of both does.
  */
 export function evidenceTextPairs(pairs, repository = ATLAS_REPOSITORY) {
   const read = (text) => {

@@ -55,9 +55,6 @@ export { computeVaultHealth } from "./lib/vault-health";
 export type { VaultHealthResult } from "./lib/vault-health";
 export {
   isContainmentRelation,
-  computeAdaptiveRecentChanges,
-  computeRecentChanges,
-  RECENT_CHANGES_DEFAULT_WINDOW_DAYS,
   getChangeBaseline,
   markChangeBaseline,
   restorePersistedBaseline,
@@ -80,16 +77,14 @@ export {
   filterTreeByNodeIds,
   filterTreeByMatches,
   countMatchedTreeNodes,
-  isGraphDrawnKind,
 } from "./lib/ontology-tree";
 export type {
   OntologyTreeNode,
-  AdaptiveRecentChangesResult,
   OntologyChangeset,
   DomainCensusRow,
   OntologyTreeBuildResult,
 } from "./lib/ontology-tree";
-export { isCanonicalConcept, isMapConcept } from "./lib/ontology-tree/drawn-kinds";
+export { isCanonicalConcept, isGraphDrawnKind, isMapConcept } from "./lib/ontology-tree/drawn-kinds";
 export { buildConnections, groupConnectionsByRole } from "./lib/ontology-tree/connections";
 export type { ConnectionSourceEdge, ConnectionSourceNode, DatasheetConnection } from "./lib/ontology-tree/connections";
 export { isDirectionalRelation } from "./lib/ontology-tree/relations";

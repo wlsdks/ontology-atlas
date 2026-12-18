@@ -1,57 +1,43 @@
-import type { VaultDoc } from "@/entities/docs-vault";
 import { recheckBasis, type RecheckCandidate } from "@/features/library-rounds";
-import { buildEvidenceConcepts, resolveEvidenceStates } from "@/shared/lib/git/evidence-states";
-import { EVIDENCE_TEXT_CHUNK, movedEvidencePairs, unchangedEvidencePairs } from "@/shared/lib/git/evidence-verdict.mjs";
-import { gitEvidenceTextPairs, gitPathsLastChange, type GitPathLastChange } from "@/shared/lib/git/tauri-git";
+import { failureCodeOf } from "@/shared/lib/failures/failure-code";
+import type { StaleNote } from "@/shared/lib/open-vault/evidence-protocol";
+import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
+import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
+import { staleNotesOfOpenVault } from "@/shared/lib/open-vault/tauri-open-vault-evidence";
+import { isOutdatedCode } from "@/shared/lib/open-vault/use-held-answer";
 
-/** The kinds `validate_vault` counts: a recheck takes stale concepts of all three. */
-const RECHECK_KINDS = new Set(["domain", "capability", "element"]);
-/** The native walk answers this many paths per call (MAX_EVIDENCE_PATHS: src-tauri/src/git/evidence.rs). */
-const WALK_PATH_LIMIT = 512;
+/** A save moves the folder while the question is out; the page hears the next revision soon after. */
+const MAX_ATTEMPTS = 5;
+const NEXT_REVISION_MS = 200;
 
 /**
- * The concepts whose cited code changed after their document, by the rule `validate_vault` and the
- * map use (`resolveEvidenceStates` with the comment-only re-read), each with the commit that dates
- * its document. `null` when Git could not be read.
+ * The notes whose cited code changed after them, by the rule `validate_vault` and the map use, each
+ * with the commit that dates it. `openFolder` names the folder as the page holds it now. `null` when
+ * Git could not be read.
  */
-export async function readStaleCandidates(rootPath: string, docs: readonly VaultDoc[]): Promise<RecheckCandidate[] | null> {
-  const nodes = docs
-    .filter((doc) => RECHECK_KINDS.has(String(doc.frontmatter.kind ?? "")))
-    .map((doc) => ({ id: doc.slug, docSlug: doc.slug }));
-  const concepts = buildEvidenceConcepts(docs, nodes);
-  const vaultPaths = concepts.flatMap((concept) => (concept.docPath ? [concept.docPath] : []));
-  const repoPaths = [...new Set(concepts.flatMap((concept) => concept.evidencePaths))];
-  const rows: GitPathLastChange[] = [];
-  for (let vaultFrom = 0, repoFrom = 0; vaultFrom < vaultPaths.length || repoFrom < repoPaths.length; ) {
-    const vault = vaultPaths.slice(vaultFrom, vaultFrom + WALK_PATH_LIMIT);
-    const repo = repoPaths.slice(repoFrom, repoFrom + WALK_PATH_LIMIT - vault.length);
-    vaultFrom += vault.length;
-    repoFrom += repo.length;
-    const answer = await gitPathsLastChange(rootPath, repo, vault);
-    if (!answer) return null;
-    rows.push(...answer);
+export async function readStaleCandidates(openFolder: () => OpenVaultIdentity | null): Promise<RecheckCandidate[] | null> {
+  // A pass acts on the answer, so it is of Git as it is now, not as a screen last saw it.
+  const look = lookAtGitAgain();
+  for (let attempt = 1; ; attempt += 1) {
+    const at = openFolder();
+    try {
+      if (!at) return null;
+      const reply = await staleNotesOfOpenVault(at, look);
+      return reply.answer === "stale-notes" ? reply.notes.map(candidateOf) : null;
+    } catch (error) {
+      if (attempt === MAX_ATTEMPTS || !isOutdatedCode(failureCodeOf(error) ?? "")) return null;
+      await new Promise((resolve) => setTimeout(resolve, NEXT_REVISION_MS));
+    }
   }
-  const changes = new Map(rows.map((row) => [row.path, row]));
-  const pairs = movedEvidencePairs(concepts, changes);
-  const unchanged = new Set<string>();
-  for (let start = 0; start < pairs.length; start += EVIDENCE_TEXT_CHUNK) {
-    const readings = await gitEvidenceTextPairs(rootPath, pairs.slice(start, start + EVIDENCE_TEXT_CHUNK)).catch(() => null);
-    for (const key of unchangedEvidencePairs(readings ?? [])) unchanged.add(key);
-  }
-  const states = resolveEvidenceStates(concepts, changes, changes, unchanged);
-  return states.rows.flatMap((row): RecheckCandidate[] => {
-    if (row.verdict !== "stale" || !row.slug) return [];
-    const path = `${row.slug}.md`;
-    const doc = changes.get(path);
-    if (!doc?.lastCommit || !doc.lastChangedAt) return [];
-    const moved = row.moved.map((file) => file.path);
-    return [{
-      slug: row.slug,
-      path,
-      docCommit: doc.lastCommit,
-      docChangedAt: doc.lastChangedAt,
-      moved,
-      basis: recheckBasis(doc.lastCommit, moved.map((file) => ({ path: file, commit: changes.get(file)?.lastCommit ?? null }))),
-    }];
-  });
+}
+
+function candidateOf(note: StaleNote): RecheckCandidate {
+  return {
+    slug: note.slug,
+    path: note.path,
+    docCommit: note.commit,
+    docChangedAt: note.changedAt,
+    moved: note.moved.map((file) => file.path),
+    basis: recheckBasis(note.commit, note.moved),
+  };
 }

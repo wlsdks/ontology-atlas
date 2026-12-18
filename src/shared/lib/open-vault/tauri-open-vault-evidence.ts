@@ -1,0 +1,59 @@
+import { invoke, isTauri } from '@tauri-apps/api/core';
+
+import { codedFailure } from '@/shared/lib/failures/failure-code';
+
+import type { DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply } from './evidence-protocol';
+import type { OpenVaultIdentity } from './open-vault-protocol';
+
+/** An answer, or why Git gave none: `history-moving` as in a rebase, `unreadable` outside a repository. */
+type EvidenceAnswer<Answer extends EvidenceReply['answer']> = Extract<EvidenceReply, { answer: Answer | 'unreadable' | 'history-moving' }>;
+
+/**
+ * The only callers of `open_vault_evidence_states` and `open_vault_doc_dates`
+ * (`src-tauri/src/open_vault/evidence.rs`). Each rejects with an `OpenVaultError` code, or
+ * `no-runtime` outside the app. `look` is `git-look.ts`'s number.
+ */
+function askEvidence<Reply extends EvidenceReply>(at: OpenVaultIdentity, look: number, question: EvidenceQuestion): Promise<Reply> {
+  if (!isTauri()) return Promise.reject(codedFailure('no-runtime'));
+  return invoke('open_vault_evidence_states', { at, look, question });
+}
+
+function askDocDates<Reply extends DocDatesReply>(at: OpenVaultIdentity, look: number, question: DocDatesQuestion): Promise<Reply> {
+  if (!isTauri()) return Promise.reject(codedFailure('no-runtime'));
+  return invoke('open_vault_doc_dates', { at, look, question });
+}
+
+/** How each concept of the folder held at `at` stands on the code it cites. */
+export function evidenceStatesOfOpenVault(at: OpenVaultIdentity, look: number): Promise<EvidenceAnswer<'measured' | 'no-paths'>> {
+  return askEvidence(at, look, { ask: 'states' });
+}
+
+/** The notes a recheck may take: their cited code moved after them. */
+export function staleNotesOfOpenVault(at: OpenVaultIdentity, look: number): Promise<EvidenceAnswer<'stale-notes'>> {
+  return askEvidence(at, look, { ask: 'stale-notes' });
+}
+
+/** For each path, the positions of the capability notes that cite it or a folder it lies in. Asks no Git. */
+export async function capabilitiesCitingInOpenVault(
+  at: OpenVaultIdentity,
+  paths: readonly string[],
+  project: string | null,
+): Promise<readonly (readonly number[])[]> {
+  const reply = await askEvidence<Extract<EvidenceReply, { answer: 'cited-by' }>>(at, 0, { ask: 'cited-by', paths: [...paths], project });
+  return reply.capabilities;
+}
+
+/** The notes each commit changed last; a note in no list is dated by its file. */
+export function docDatesOfOpenVault(at: OpenVaultIdentity, look: number): Promise<Extract<DocDatesReply, { answer: 'dates' | 'history-moving' }>> {
+  return askDocDates(at, look, { ask: 'dates' });
+}
+
+/** The concepts changed in the last `days`, or in the window Rust picks for `null`, the newest first. */
+export function recentConceptsOfOpenVault(
+  at: OpenVaultIdentity,
+  look: number,
+  nowMs: number,
+  days: number | null,
+): Promise<Extract<DocDatesReply, { answer: 'recent' | 'history-moving' }>> {
+  return askDocDates(at, look, { ask: 'recent', nowMs, days });
+}

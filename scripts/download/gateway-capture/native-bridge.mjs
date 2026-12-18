@@ -3,8 +3,9 @@
 // organization folder, from the organization-documents crate's committed answers.
 import { existsSync, statSync } from "node:fs";
 
+import { citedPaths } from "../../design/look/cited-paths.mjs";
 import { askLayoutProgram } from "../../design/look/layout-program.mjs";
-import { resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
+import { HELD_FOLDER_QUESTIONS, resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
 import { askAgentFileScan } from "../../design/look/agent-file-scan-program.mjs";
 import { answerProjectSource } from "../../design/look/project-source-program.mjs";
 import { askServeProgram } from "../../design/look/source-text-program.mjs";
@@ -49,8 +50,34 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
     if ("error" in answer) throw new Error(answer.error);
     return { openId: answer.ok.openId, messages: answer.ok.messages };
   };
+  const askHeld = async (command, input) => {
+    const answered = await askServeProgram({ ...input, command });
+    if ("error" in answered) throw new Error(answered.error);
+    return answered.ok;
+  };
+  let history = null;
+  /** What Git would say of the folder's notes and the code they cite, read once from the repository shown. */
+  const historyFor = async (at) => {
+    if (history) return history;
+    const notes = folderFiles(folder).filter(({ relativePath }) => relativePath.endsWith(".md"));
+    const changes = (repoPaths, vaultPaths) =>
+      Object.fromEntries(lastChange(repoPaths, vaultPaths, { sourcesAsOf, repository }).map((row) => [row.path, row]));
+    const dates = {
+      documents: changes([], notes.map(({ relativePath }) => relativePath)),
+      cited: changes(citedPaths(notes.map(({ content }) => content)), []),
+    };
+    // The moved files, named before their texts are read; the texts tell which moved in comments alone.
+    const { notes: stale } = await askHeld("open_vault_evidence_states", { at, question: { ask: "stale-notes" }, history: dates });
+    const moved = stale.flatMap((note) => note.moved.map((file) => ({ path: file.path, commit: note.commit })));
+    history = { ...dates, texts: evidenceTextPairs(moved, repository) };
+    return history;
+  };
   return async (command, input = {}) => {
     if (Object.hasOwn(answers, command)) return answers[command](input);
+    if (command === "open_vault_evidence_states" || command === "open_vault_doc_dates") {
+      return askHeld(command, { ...input, history: await historyFor(input.at) });
+    }
+    if (HELD_FOLDER_QUESTIONS.includes(command)) return askHeld(command, input);
     switch (command) {
       case "pick_vault_directory":
         return folder;
@@ -149,16 +176,6 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return commitDiff(input.hash, repository);
       case "git_document_diff":
         return { path: input.relativePath, diff: "", untracked: false, tooLarge: false };
-      case "git_dates_since": {
-        const dated = (repoPaths, vaultPaths) => lastChange(repoPaths, vaultPaths, { sourcesAsOf, repository });
-        const documents = dated([], input.vaultPaths).map((row) => ({ ...row, document: true, stamp: null }));
-        const code = dated(input.repoPaths, []).map((row) => ({ ...row, document: false, stamp: "capture" }));
-        return { history: "capture", reset: false, rows: [...documents, ...code] };
-      }
-      case "git_paths_last_change":
-        return lastChange(input.repoPaths, input.vaultPaths, { sourcesAsOf, repository });
-      case "git_evidence_text_pairs":
-        return evidenceTextPairs(input.pairs, repository);
       case "scan_agent_files": {
         const answer = await askAgentFileScan({ ...files.harnessTree(repository), excludedFolder: VAULT_PATH });
         if ("error" in answer) throw answer.error;

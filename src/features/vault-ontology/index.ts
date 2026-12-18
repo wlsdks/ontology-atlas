@@ -14,6 +14,7 @@ export {
   type StaleEvidencePath,
 } from './model/use-map-evidence-states';
 export { useFolderAnswer, useFolderAnswerState } from './model/use-folder-answer';
+export { useCitingCapabilities } from './model/use-citing-capabilities';
 export { useRelatedDocs, type RelatedDoc } from './model/use-related-docs';
 export { useRecheckedConcepts } from './model/use-rechecked-concepts';
 export { OntologyLiveBaselineInit } from './ui/OntologyLiveBaselineInit';

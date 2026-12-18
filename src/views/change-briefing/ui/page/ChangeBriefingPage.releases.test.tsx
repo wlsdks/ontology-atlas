@@ -30,7 +30,7 @@ describe('Changes page by release', () => {
     press(row('v1.1.0'));
     expect(row('v1.1.0')).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => expect(screen.getByTestId('release-heading')).toHaveTextContent('v1.1.0'));
-    const concept = await within(screen.getByTestId('release-concepts')).findByRole('link', { name: 'Checkout: 3 changes' });
+    const concept = await within(await screen.findByTestId('release-concepts')).findByRole('link', { name: 'Checkout: 3 changes' });
     expect(concept.getAttribute('href')).toMatch(/\/topology\/\?p=/);
   });
 

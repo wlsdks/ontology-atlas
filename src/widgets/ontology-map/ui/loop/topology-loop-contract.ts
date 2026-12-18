@@ -202,8 +202,8 @@ export interface UseTopologyLoopArgs {
    */
   view3d?: boolean;
   /**
-   * Node id to evidence state from `shared/lib/git/evidence-states.ts`. Absent id is unknown; null means
-   * nothing was measured. It decides how much each node emits.
+   * Node id to evidence state, as Rust judged it (`useMapEvidenceStates`). Absent id is unknown; null
+   * means nothing was measured. It decides how much each node emits.
    */
   domeEvidence?: ReadonlyMap<string, "current" | "stale" | "unknown"> | null;
   /** The words Neural paints on its canvas. */
