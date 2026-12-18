@@ -95,27 +95,20 @@ fn document(note: &DocumentRow) -> Document<'_, Arc<str>> {
 
 #[cfg(test)]
 mod tests {
-    use confined_files::{MemoryFileIn, MemoryFolder};
-    use open_folder::{Cancellation, FolderMessage, OpenFolder};
-
     use super::*;
+    use crate::tree_facts::tests::held;
     use crate::tree_facts::{TreeFactsQuestion, TreeFactsReply, tree_facts};
 
     fn asked(files: &[(&str, &str)], limit: u32) -> Vec<(String, Vec<RelatedNoteReason>)> {
-        let files = files.iter().map(|(path, text)| MemoryFileIn {
-            relative: (*path).to_string(),
-            modified_ms: 1,
-            bytes: Some(text.as_bytes().to_vec()),
-        });
-        let files = MemoryFolder::new(files.collect()).unwrap();
-        let mut folder = OpenFolder::new(files.root(), 1);
-        folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
+        let (folder, _) = held(files);
         let question = TreeFactsQuestion::RelatedNotes {
             names: vec!["store".to_string(), "shop".to_string()],
             title: Some("Online Store".to_string()),
             limit,
         };
-        let TreeFactsReply::RelatedNotes { notes } = tree_facts(&folder, question);
+        let TreeFactsReply::RelatedNotes { notes } = tree_facts(&folder, question) else {
+            panic!("another list was answered");
+        };
         notes
             .into_iter()
             .map(|note| (note.slug.into(), note.reasons))

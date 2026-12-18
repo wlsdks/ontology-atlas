@@ -1,13 +1,25 @@
 //! The tree, census and folder shape of the held folder: one question per list a screen draws,
 //! so an answer is as large as that list and never a copy of the folder.
 
+mod concept_index;
+mod documents_tree;
+mod project_page;
+mod reading;
 mod related_notes;
+#[cfg(test)]
+mod tests;
 
 use open_folder::OpenFolder;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 
+pub use concept_index::{
+    ConceptHolding, ConceptIndex, MapCounts, REALM_CROSSINGS_MAX, RealmCrossing, RealmFacts,
+};
+pub use documents_tree::{DocumentsGroup, DocumentsSort, FolderOrder};
+pub use project_page::{CapabilityFacts, DomainFacts, ProjectFacts};
+pub use reading::ReaderLanguage;
 pub use related_notes::{RELATED_NOTES_MAX, RelatedNote, RelatedNoteReason};
 
 /// The list a screen asks of the open folder.
@@ -20,6 +32,27 @@ pub use related_notes::{RELATED_NOTES_MAX, RelatedNote, RelatedNoteReason};
     deny_unknown_fields
 )]
 pub enum TreeFactsQuestion {
+    /// The map's index and the counts beside it.
+    ConceptIndex { language: ReaderLanguage },
+    /// One domain or project opened on its own.
+    Realm {
+        language: ReaderLanguage,
+        /// The concept's id.
+        concept: String,
+        /// At most `REALM_CROSSINGS_MAX` are answered.
+        crossings: u32,
+    },
+    /// What one project holds.
+    Project {
+        language: ReaderLanguage,
+        slug: String,
+    },
+    /// The documents tree in the order its sidebar asks for.
+    Documents {
+        language: ReaderLanguage,
+        group: DocumentsGroup,
+        sort: DocumentsSort,
+    },
     /// The notes about one project, the surest first.
     RelatedNotes {
         /// The project's slug, then every other name links use for it.
@@ -35,12 +68,48 @@ pub enum TreeFactsQuestion {
 #[cfg_attr(feature = "typescript", derive(TS))]
 #[serde(tag = "list", rename_all = "kebab-case")]
 pub enum TreeFactsReply {
-    RelatedNotes { notes: Vec<RelatedNote> },
+    ConceptIndex {
+        index: ConceptIndex,
+    },
+    /// `null` when the index lists no such concept.
+    Realm {
+        realm: Option<RealmFacts>,
+    },
+    Project {
+        project: ProjectFacts,
+    },
+    /// Only the folders whose rows the order moves.
+    Documents {
+        folders: Vec<FolderOrder>,
+    },
+    RelatedNotes {
+        notes: Vec<RelatedNote>,
+    },
 }
 
-/// Answers from the notes held, without reading a file.
+/// Answers from the rows held, without reading a file.
 pub fn tree_facts(folder: &OpenFolder, question: TreeFactsQuestion) -> TreeFactsReply {
     match question {
+        TreeFactsQuestion::ConceptIndex { language } => TreeFactsReply::ConceptIndex {
+            index: concept_index::concept_index(folder, language),
+        },
+        TreeFactsQuestion::Realm {
+            language,
+            concept,
+            crossings,
+        } => TreeFactsReply::Realm {
+            realm: concept_index::realm(folder, language, &concept, crossings),
+        },
+        TreeFactsQuestion::Project { language, slug } => TreeFactsReply::Project {
+            project: project_page::project_page(folder, language, &slug),
+        },
+        TreeFactsQuestion::Documents {
+            language,
+            group,
+            sort,
+        } => TreeFactsReply::Documents {
+            folders: documents_tree::documents_order(folder, language, group, sort),
+        },
         TreeFactsQuestion::RelatedNotes {
             names,
             title,

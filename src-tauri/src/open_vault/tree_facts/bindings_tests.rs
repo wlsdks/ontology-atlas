@@ -5,7 +5,9 @@
 use std::path::Path;
 
 use folder_answers::tree_facts::{
-    RelatedNote, RelatedNoteReason, TreeFactsQuestion, TreeFactsReply,
+    CapabilityFacts, ConceptHolding, ConceptIndex, DocumentsGroup, DocumentsSort, DomainFacts,
+    FolderOrder, MapCounts, ProjectFacts, ReaderLanguage, RealmCrossing, RealmFacts, RelatedNote,
+    RelatedNoteReason, TreeFactsQuestion, TreeFactsReply,
 };
 use ts_rs::{Config, TS};
 
@@ -28,6 +30,18 @@ fn generated_bindings() -> String {
         ),
         declaration::<TreeFactsQuestion>(&config),
         declaration::<TreeFactsReply>(&config),
+        declaration::<ReaderLanguage>(&config),
+        declaration::<ConceptIndex>(&config),
+        declaration::<MapCounts>(&config),
+        declaration::<ConceptHolding>(&config),
+        declaration::<RealmFacts>(&config),
+        declaration::<RealmCrossing>(&config),
+        declaration::<ProjectFacts>(&config),
+        declaration::<DomainFacts>(&config),
+        declaration::<CapabilityFacts>(&config),
+        declaration::<DocumentsGroup>(&config),
+        declaration::<DocumentsSort>(&config),
+        declaration::<FolderOrder>(&config),
         declaration::<RelatedNote>(&config),
         declaration::<RelatedNoteReason>(&config),
     ]
