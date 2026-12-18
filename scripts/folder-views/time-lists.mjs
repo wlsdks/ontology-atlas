@@ -19,7 +19,6 @@ if (!Number.isInteger(count) || count < 1 || !file) {
   process.exit(2);
 }
 const LANGUAGE = 'ko';
-const ASKED = { projectSlug: 'store', projectName: 'Order', aliases: ['second'] };
 
 function timed(name, run) {
   const times = [];
@@ -55,7 +54,7 @@ await withTypeScript(async (modules) => {
 
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const domain = nodes.find((node) => node.kind === 'domain');
-  const { tree: index, census, mapCensus, structure, metrics, realm, related, treeOrder, collection, shape } = modules;
+  const { tree: index, census, mapCensus, structure, metrics, realm, treeOrder, collection, shape } = modules;
   inLanguage(LANGUAGE, () => {
     timed('index tree', () => index.flattenTree(index.buildOntologyTree(nodes, edges).roots));
     timed('domain census', () => census.computeDomainCensusRows(nodes, edges));
@@ -72,7 +71,6 @@ await withTypeScript(async (modules) => {
       realm.computeRealmCensus(subtree);
       realm.computeRealmBoundary({ edges, memberIds: realm.collectRealmMemberIds(subtree), nodeById });
     });
-    timed('related notes', () => related.findRelatedDocs(docs, ASKED, 50));
     timed('folder contents and collections', () => {
       shape.countVaultContents(docs);
       shape.describeVaultShape(docs);

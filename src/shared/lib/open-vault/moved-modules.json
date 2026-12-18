@@ -21,7 +21,7 @@
     {"path":"src/widgets/global-search/lib/match-reason.ts","slice":2,"verdict":"stays","deleted":false,"reason":"Chooses what a result row writes beside the name: copy and classes."},
     {"path":"src/widgets/global-search/lib/match.ts","slice":2,"verdict":"move","deleted":true},
     {"path":"src/entities/docs-vault/lib/derive-ontology-from-vault.ts","slice":3,"verdict":"duplicate","deleted":false},
-    {"path":"src/entities/docs-vault/lib/doc-navigation/related-docs.ts","slice":3,"verdict":"move","deleted":false},
+    {"path":"src/entities/docs-vault/lib/doc-navigation/related-docs.ts","slice":3,"verdict":"move","deleted":true},
     {"path":"src/entities/docs-vault/lib/local-manifest/apply-vault-changes.ts","slice":3,"verdict":"move","deleted":true},
     {"path":"src/entities/docs-vault/lib/local-manifest/build-local-manifest.ts","slice":3,"verdict":"move","deleted":true},
     {"path":"src/entities/docs-vault/lib/local-manifest/collated-order.ts","slice":3,"verdict":"move","deleted":true},

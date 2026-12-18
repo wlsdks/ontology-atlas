@@ -3,7 +3,6 @@
  * form the Rust tests read: concepts, relations and documents by position, text only as input.
  * Vite loads the modules as the app does; the folder itself is read by the app's Rust open.
  */
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,7 +26,6 @@ const FILES = {
   structure: '/src/entities/knowledge-graph/lib/ontology-tree/graph-structure.ts',
   metrics: '/src/entities/knowledge-graph/lib/project-ontology-metrics.ts',
   realm: '/src/views/home/lib/index-panel/realm-ledger.ts',
-  related: '/src/entities/docs-vault/lib/doc-navigation/related-docs.ts',
   display: '/src/shared/lib/locale-text/locale-display-name.ts',
   treeOrder: '/src/widgets/docs-vault/lib/tree-order.ts',
   collection: '/src/views/docs-vault/lib/docs-vault-collection.ts',
@@ -208,23 +206,10 @@ export function treeOrders(modules, { docs, tree }, language) {
   });
 }
 
-const KOREAN_NAME = JSON.parse(readFileSync(new URL('names.json', import.meta.url), 'utf8')).askedInKorean;
-const RELATED_ASKED = [
-  { projectSlug: 'store', projectName: 'Order', aliases: ['second'] },
-  { projectSlug: KOREAN_NAME, projectName: KOREAN_NAME },
-];
-
-function relatedDocuments(modules, docs, asked, limit) {
-  const at = positions(docs, (doc) => doc.slug);
-  return modules.related.findRelatedDocs(docs, asked, limit).map((match) => [at.get(match.doc.slug), match.score, match.reasons]);
-}
-
-export function documentAnswers(modules, { manifest, insights }) {
+export function documentAnswers(modules, { manifest }) {
   const { docs } = manifest;
   const c = modules.collection;
   const at = positions(docs, (doc) => doc.slug);
-  const projects = insights.en.nodes.filter((node) => node.kind === 'project').slice(0, 5);
-  const asked = [...projects.map((node) => ({ projectSlug: node.id.slice('project:'.length), projectName: node.title })), ...RELATED_ASKED];
   const contents = modules.shape.countVaultContents(docs);
   const shape = modules.shape.describeVaultShape(docs);
   return {
@@ -233,7 +218,6 @@ export function documentAnswers(modules, { manifest, insights }) {
     initial: ['guides', 'ontology'].map((preferred) => c.resolveInitialDocsCollection(docs, preferred)),
     tags: ['all', 'guides', 'ontology'].map((name) => Object.entries(c.buildTagIndexForDocs(c.filterDocsByCollection(docs, name))).map(([tag, slugs]) => [tag, slugs.map((slug) => at.get(slug))])),
     contents: [contents.docCount, contents.conceptCount, contents.folderKind, shape.map, shape.wiki, shape.organization, shape.organizationDocuments],
-    related: asked.map((ask) => [ask, relatedDocuments(modules, docs, ask, 50)]),
   };
 }
 

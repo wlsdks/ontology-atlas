@@ -4,9 +4,16 @@ import { IntlProvider } from "use-intl";
 import koMessages from "../../../../messages/ko.json";
 import { TaxonomyProvider } from "@/features/taxonomy";
 import type { Project } from "@/entities/project";
-import type { VaultDoc } from "@/entities/docs-vault";
 import { FixedLocalVault, type FixedVault } from "@/tests/helpers/fixed-local-vault";
+import { heldVaultThroughRust } from "@/tests/helpers/held-vault-through-rust";
 import { ProjectDrawer } from "./ProjectDrawer";
+
+const api = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tauri-apps/api/core")>()),
+  isTauri: () => true,
+  invoke: api.invoke,
+}));
 
 // jsdom has no Element.scrollTo; the mode-switch and details paths call it, so it is a no-op stub.
 if (!Element.prototype.scrollTo) {
@@ -56,27 +63,11 @@ function makeProject(overrides: Partial<Project> = {}): Project {
   };
 }
 
-/** An open folder holding one document that names the project, readable through its file handle. */
-function folderNaming(name: string): FixedVault {
-  const doc = {
-    slug: "notes/launch",
-    path: "notes/launch.md",
-    title: `${name} launch`,
-    tags: [],
-    frontmatter: {},
-    headings: [],
-    linksOut: [],
-    mtime: 1,
-    updatedAt: "2026-01-01T00:00:00.000Z",
-  } as unknown as VaultDoc;
-  const file = { getFile: async () => new File([`# ${name} launch\n\nThe plan for ${name}.`], "launch.md") } as unknown as FileSystemFileHandle;
-  return {
-    status: "loaded",
-    isReloadingSameVault: false,
-    handle: {} as FileSystemDirectoryHandle,
-    fileHandles: new Map([["notes/launch", file]]),
-    manifest: { docs: [doc] },
-  } as unknown as FixedVault;
+/** An open folder Rust holds, with one document that names the project. */
+async function folderNaming(name: string): Promise<FixedVault> {
+  const folder = await heldVaultThroughRust({ "notes/launch.md": `# ${name} launch\n\nThe plan for ${name}.\n` });
+  api.invoke.mockImplementation((command: string, args: unknown) => folder.invoke(command, args));
+  return folder.vault();
 }
 
 function renderDrawer(
@@ -110,7 +101,7 @@ describe("ProjectDrawer related documents", () => {
   it("shows the section only once every row has its excerpt, never empty first", async () => {
     const dependency = makeProject({ slug: "payments", name: "Payments" });
     const project = makeProject({ slug: "storefront", name: "Online Store", dependencies: ["payments"] });
-    renderDrawer({ project, allProjects: [project, dependency] }, folderNaming("Online Store"));
+    renderDrawer({ project, allProjects: [project, dependency] }, await folderNaming("Online Store"));
     expect(screen.queryByTestId("project-drawer-related-docs")).toBeNull();
     const section = await screen.findByTestId("project-drawer-related-docs");
     const rows = within(section).getAllByRole("listitem");

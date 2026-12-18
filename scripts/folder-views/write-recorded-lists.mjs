@@ -110,15 +110,29 @@ async function recordedLists(modules) {
   return { ...folders, 'small-graphs': smallGraphs(modules), titles: titleOrders(folders) };
 }
 
+/**
+ * The answers of a list whose TypeScript is gone, kept as recorded while their input is the same.
+ * A changed input would have no such answer, so the file is kept as it is.
+ */
+function withRetiredAnswers(recorded, before) {
+  if (before?.documents === undefined) return recorded;
+  if (JSON.stringify(before.input) !== JSON.stringify(recorded.input)) return null;
+  return { ...recorded, documents: { ...recorded.documents, related: before.documents.related } };
+}
+
 await withTypeScript(async (modules) => {
   const check = process.argv.includes('--check');
   if (!check) mkdirSync(RECORDED, { recursive: true });
   const stale = [];
-  for (const [name, recorded] of Object.entries(await recordedLists(modules))) {
+  for (const [name, made] of Object.entries(await recordedLists(modules))) {
     const file = path.join(RECORDED, `${name}.json.gz`);
+    const before = existsSync(file) ? gunzipSync(readFileSync(file)).toString('utf8') : null;
+    const recorded = withRetiredAnswers(made, before === null ? null : JSON.parse(before));
     const text = JSON.stringify(recorded);
     if (check) {
-      if (!existsSync(file) || gunzipSync(readFileSync(file)).toString('utf8') !== text) stale.push(name);
+      if (before !== text) stale.push(name);
+    } else if (recorded === null) {
+      process.stdout.write(`${name}: kept; its input changed and the TypeScript of its related notes is gone\n`);
     } else {
       const bytes = gzipSync(text, { level: 9 });
       writeFileSync(file, bytes);

@@ -1,18 +1,22 @@
-//! The faked runtime's answer to `open_vault/tree_facts.rs`, from the folder it holds. Registered
-//! ahead of the build; every line is answered `not-built` until it is.
+//! The faked runtime's answer to `open_vault/tree_facts.rs`, from the folder it holds.
 
+use folder_answers::tree_facts::{self, TreeFactsQuestion, TreeFactsReply};
 use open_folder::OpenFolder;
 use serde::Deserialize;
 
-const NOT_BUILT: &str = "not-built";
-
-/// What a `open_vault_tree_facts` line carries beside `at`.
+/// What an `open_vault_tree_facts` line carries beside `at`.
 #[derive(Debug, Deserialize)]
-pub(super) struct TreeFactsAsked {}
+pub(super) struct TreeFactsAsked {
+    question: TreeFactsQuestion,
+}
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "every question of the held folder answers the same way"
+)]
 pub(super) fn tree_facts(
-    _folder: &mut OpenFolder,
-    _asked: TreeFactsAsked,
-) -> Result<(), &'static str> {
-    Err(NOT_BUILT)
+    folder: &mut OpenFolder,
+    asked: TreeFactsAsked,
+) -> Result<TreeFactsReply, &'static str> {
+    Ok(tree_facts::tree_facts(folder, asked.question))
 }
