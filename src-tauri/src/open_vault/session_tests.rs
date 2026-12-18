@@ -34,13 +34,15 @@ fn start(folders: &HeldFolders, window: &str, dir: &Path, open_id: u32) -> Inbox
     let receiver = move |message: FolderMessage| {
         let _ = sender.send(message);
     };
-    let identity = folders.start(
-        window,
-        root_of(dir),
-        open_id,
-        Arc::new(Cancellation::default()),
-        Box::new(receiver),
-    );
+    let identity = folders
+        .start(
+            window,
+            root_of(dir),
+            open_id,
+            Arc::new(Cancellation::default()),
+            Box::new(receiver),
+        )
+        .unwrap();
     assert_eq!((identity.open_id, identity.revision), (open_id, 1));
     inbox
 }
@@ -164,13 +166,15 @@ fn a_batch_told_while_the_open_still_runs_comes_after_ready_under_the_next_revis
             let _ = gate.recv_timeout(WAIT);
         }
     };
-    folders.start(
-        "main",
-        root_of(dir.path()),
-        3,
-        Arc::new(Cancellation::default()),
-        Box::new(receiver),
-    );
+    folders
+        .start(
+            "main",
+            root_of(dir.path()),
+            3,
+            Arc::new(Cancellation::default()),
+            Box::new(receiver),
+        )
+        .unwrap();
     let opened = until(&inbox, is_ready);
     fs::write(
         dir.path().join("domains/d0.md"),
@@ -358,13 +362,15 @@ fn a_question_of_an_open_let_go_before_its_turn_is_stale_open() {
             let _ = gate.recv_timeout(WAIT);
         }
     };
-    folders.start(
-        "main",
-        root_of(dir.path()),
-        2,
-        Arc::new(Cancellation::default()),
-        Box::new(receiver),
-    );
+    folders
+        .start(
+            "main",
+            root_of(dir.path()),
+            2,
+            Arc::new(Cancellation::default()),
+            Box::new(receiver),
+        )
+        .unwrap();
     until(&inbox, is_ready);
     let asking = Arc::clone(&folders);
     let asked = std::thread::spawn(move || graph_held(&asking, "main", identity(2, 1)));
@@ -446,15 +452,17 @@ fn a_folder_sent_as_bytes_is_held_in_memory_and_let_go_with_its_open() {
     );
     let folders = HeldFolders::default();
     let (sender, inbox) = channel();
-    let identity = folders.start_sent(
-        "main",
-        sent,
-        8,
-        Arc::new(Cancellation::default()),
-        Box::new(move |message: FolderMessage| {
-            let _ = sender.send(message);
-        }),
-    );
+    let identity = folders
+        .start_sent(
+            "main",
+            sent,
+            8,
+            Arc::new(Cancellation::default()),
+            Box::new(move |message: FolderMessage| {
+                let _ = sender.send(message);
+            }),
+        )
+        .unwrap();
     assert_eq!((identity.open_id, identity.revision), (8, 1));
     let opened = until(&inbox, is_ready);
     assert!(
@@ -484,15 +492,17 @@ fn a_folder_sent_as_bytes_is_held_in_memory_and_let_go_with_its_open() {
 fn notes_kept(dir: &Path, open_id: u32) -> Vec<open_folder::DocumentRow> {
     let folders = HeldFolders::default();
     let (sender, inbox) = channel();
-    folders.start_keeping_rows(
-        "main",
-        root_of(dir),
-        open_id,
-        Arc::new(Cancellation::default()),
-        Box::new(move |message: FolderMessage| {
-            let _ = sender.send(message);
-        }),
-    );
+    folders
+        .start_keeping_rows(
+            "main",
+            root_of(dir),
+            open_id,
+            Arc::new(Cancellation::default()),
+            Box::new(move |message: FolderMessage| {
+                let _ = sender.send(message);
+            }),
+        )
+        .unwrap();
     until(&inbox, is_ready);
     tauri::async_runtime::block_on(folders.ask("main", identity(open_id, 1), |folder| {
         Ok(folder.notes().iter().map(|row| (**row).clone()).collect())
@@ -550,17 +560,19 @@ fn an_index_deleted_during_an_open_stays_deleted() {
 
     let folders = HeldFolders::default();
     let root = dir.to_path_buf();
-    folders.start_keeping_rows(
-        "main",
-        root_of(&dir),
-        2,
-        Arc::new(Cancellation::default()),
-        Box::new(move |message: FolderMessage| {
-            if is_ready(&message.event) {
-                vault_index::delete(Some(&root)).unwrap();
-            }
-        }),
-    );
+    folders
+        .start_keeping_rows(
+            "main",
+            root_of(&dir),
+            2,
+            Arc::new(Cancellation::default()),
+            Box::new(move |message: FolderMessage| {
+                if is_ready(&message.event) {
+                    vault_index::delete(Some(&root)).unwrap();
+                }
+            }),
+        )
+        .unwrap();
     // Asked behind the open, it is answered once the open kept what it keeps.
     graph_held(&folders, "main", identity(2, 1)).unwrap();
     assert_eq!(vault_index::rows::rows_bytes(&dir).unwrap(), 0);
@@ -610,4 +622,47 @@ fn a_message_of_an_open_let_go_is_not_sent_even_after_a_wait_for_its_page() {
         },
     );
     assert_eq!(sent.load(std::sync::atomic::Ordering::SeqCst), 2);
+}
+
+/// The window asked for a slow folder, then for another that opened first: the slow one, done
+/// later, is refused, and the window keeps the folder it asked for last.
+#[test]
+fn an_older_open_that_took_longer_never_replaces_a_newer_one() {
+    use super::OpenVaults;
+
+    let dir = folder(2);
+    let (opens, folders) = (
+        Arc::new(OpenVaults::default()),
+        Arc::new(HeldFolders::default()),
+    );
+    let (reading, is_reading) = channel();
+    let (slow_done, slow) = channel::<()>();
+    let older = {
+        let (opens, folders) = (Arc::clone(&opens), Arc::clone(&folders));
+        std::thread::spawn(move || {
+            tauri::async_runtime::block_on(folders.in_turn(&opens, "main", async move {
+                reading.send(()).unwrap();
+                let _ = slow.recv_timeout(WAIT);
+                Ok(())
+            }))
+        })
+    };
+    is_reading.recv_timeout(WAIT).unwrap();
+    let (newer, ()) =
+        tauri::async_runtime::block_on(folders.in_turn(&opens, "main", async { Ok(()) })).unwrap();
+    slow_done.send(()).unwrap();
+    let older = older.join().unwrap();
+    assert_eq!(older.map(|_| ()), Err(OpenVaultError::StaleOpen));
+
+    let inbox = start(&folders, "main", dir.path(), newer);
+    until(&inbox, is_ready);
+    let late = folders.start(
+        "main",
+        root_of(dir.path()),
+        newer - 1,
+        Arc::new(Cancellation::default()),
+        Box::new(|_: FolderMessage| {}),
+    );
+    assert_eq!(late, Err(OpenVaultError::StaleOpen));
+    assert!(graph_held(&folders, "main", identity(newer, 1)).is_ok());
 }

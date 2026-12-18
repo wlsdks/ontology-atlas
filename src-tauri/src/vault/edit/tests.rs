@@ -111,15 +111,17 @@ fn a_save_sends_the_note_s_new_row_to_the_open_folder_before_it_answers() {
     let folder = Folder::with(&[("elements/a.md", &node("a", "element"))]);
     let folders = HeldFolders::default();
     let (sender, inbox) = channel::<FolderMessage>();
-    folders.start(
-        "main",
-        VaultRoot::open(&folder.root).expect("a vault"),
-        1,
-        Arc::new(Cancellation::default()),
-        Box::new(move |message: FolderMessage| {
-            let _ = sender.send(message);
-        }),
-    );
+    folders
+        .start(
+            "main",
+            VaultRoot::open(&folder.root).expect("a vault"),
+            1,
+            Arc::new(Cancellation::default()),
+            Box::new(move |message: FolderMessage| {
+                let _ = sender.send(message);
+            }),
+        )
+        .expect("held");
     while !matches!(
         inbox
             .recv_timeout(Duration::from_secs(20))

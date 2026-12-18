@@ -66,13 +66,13 @@ impl PartsInFlight {
 pub(crate) struct PagesTaking(Mutex<HashMap<String, (u32, Arc<PartsInFlight>)>>);
 
 impl PagesTaking {
-    /// A new count for `open_id` in `window`, in place of the open it had.
+    /// A new count for `open_id` in `window`, in place of an older open's.
     pub(super) fn start(&self, window: &str, open_id: u32) -> Arc<PartsInFlight> {
         let flight = Arc::new(PartsInFlight::default());
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(window.to_string(), (open_id, Arc::clone(&flight)));
+        let mut pages = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if pages.get(window).is_none_or(|(held, _)| *held <= open_id) {
+            pages.insert(window.to_string(), (open_id, Arc::clone(&flight)));
+        }
         flight
     }
 

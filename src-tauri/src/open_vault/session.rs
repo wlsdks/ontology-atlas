@@ -151,10 +151,45 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[derive(Default)]
 pub(crate) struct HeldFolders {
     by_window: Mutex<HashMap<String, Arc<Session>>>,
+    /// The newest open each window asked for, held or still on its way.
+    newest: Mutex<HashMap<String, u32>>,
 }
 
 impl HeldFolders {
-    /// Holds `root` for `window` in place of the folder it had, and starts to read it.
+    /// `window` asked for `open_id`: every older open of it is refused from now on.
+    fn ask_for(&self, window: &str, open_id: u32) {
+        let mut newest = locked(&self.newest);
+        let held = newest.entry(window.to_string()).or_insert(open_id);
+        *held = open_id.max(*held);
+    }
+
+    fn is_newest(&self, window: &str, open_id: u32) -> bool {
+        locked(&self.newest)
+            .get(window)
+            .is_none_or(|newest| *newest <= open_id)
+    }
+
+    /// Numbers an open of `window` before `opening` is first waited on, so opens keep the order
+    /// they were asked in however long each takes, and answers with the number and what `opening`
+    /// found. Refused as `stale-open` when the window asked for another folder meanwhile.
+    pub(super) async fn in_turn<T>(
+        &self,
+        opens: &OpenVaults,
+        window: &str,
+        opening: impl Future<Output = Result<T, OpenVaultError>>,
+    ) -> Result<(u32, T), OpenVaultError> {
+        let open_id = opens.next_open_id();
+        self.ask_for(window, open_id);
+        let opened = opening.await?;
+        if self.is_newest(window, open_id) {
+            Ok((open_id, opened))
+        } else {
+            Err(OpenVaultError::StaleOpen)
+        }
+    }
+
+    /// Holds `root` for `window` in place of the folder it had, and starts to read it. Refused as
+    /// `stale-open` when the window asked for a newer open.
     pub(crate) fn start(
         &self,
         window: &str,
@@ -162,7 +197,7 @@ impl HeldFolders {
         open_id: u32,
         cancellation: Arc<Cancellation>,
         receiver: Box<dyn Receiver>,
-    ) -> OpenVaultIdentity {
+    ) -> Result<OpenVaultIdentity, OpenVaultError> {
         let folder = OpenFolder::new(root, open_id);
         self.hold(window, folder, None, cancellation, receiver)
     }
@@ -176,7 +211,7 @@ impl HeldFolders {
         open_id: u32,
         cancellation: Arc<Cancellation>,
         receiver: Box<dyn Receiver>,
-    ) -> OpenVaultIdentity {
+    ) -> Result<OpenVaultIdentity, OpenVaultError> {
         let store = Arc::new(IndexRows {
             root: root.path().to_path_buf(),
         });
@@ -193,7 +228,7 @@ impl HeldFolders {
         open_id: u32,
         cancellation: Arc<Cancellation>,
         receiver: Box<dyn Receiver>,
-    ) -> OpenVaultIdentity {
+    ) -> Result<OpenVaultIdentity, OpenVaultError> {
         let folder = OpenFolder::new(sent.root().clone(), open_id);
         self.hold(window, folder, Some(sent), cancellation, receiver)
     }
@@ -205,7 +240,7 @@ impl HeldFolders {
         sent: Option<SentFolder>,
         cancellation: Arc<Cancellation>,
         receiver: Box<dyn Receiver>,
-    ) -> OpenVaultIdentity {
+    ) -> Result<OpenVaultIdentity, OpenVaultError> {
         let open_id = folder.open_id();
         let session = Arc::new(Session {
             open_id,
@@ -217,15 +252,23 @@ impl HeldFolders {
                 idle: Some(Told { folder, receiver }),
             }),
         });
-        let replaced = locked(&self.by_window).insert(window.to_string(), Arc::clone(&session));
+        self.ask_for(window, open_id);
+        let replaced = {
+            let mut by_window = locked(&self.by_window);
+            // Looked at under the lock that holds the folder, so no newer open slips between.
+            if !self.is_newest(window, open_id) {
+                return Err(OpenVaultError::StaleOpen);
+            }
+            by_window.insert(window.to_string(), Arc::clone(&session))
+        };
         if let Some(replaced) = replaced {
             replaced.cancellation.cancel();
         }
         session.ask(Job::Open);
-        OpenVaultIdentity {
+        Ok(OpenVaultIdentity {
             open_id,
             revision: 1,
-        }
+        })
     }
 
     pub(super) fn resync(&self, window: &str, open_id: u32) -> Result<(), OpenVaultError> {
@@ -331,6 +374,7 @@ impl HeldFolders {
         if let Some(session) = locked(&self.by_window).remove(window) {
             session.cancellation.cancel();
         }
+        locked(&self.newest).remove(window);
     }
 }
 
@@ -439,7 +483,8 @@ fn granted_root(root_path: &str) -> Result<VaultRoot, OpenVaultError> {
 /// Opens a folder in this window: a granted folder on disk named by `root_path`, or one sent as
 /// `files` (the bundled example), held in memory and read the same way. Answers with the open's
 /// identity at once and sends the folder over `messages`, which may carry the first of them before
-/// the answer arrives. The window's folder before it is let go. A folder on disk is watched before
+/// the answer arrives. The window's folder before it is let go; opens count in the order they were
+/// asked for, so one that took longer than a later one is refused as `stale-open`. A folder on disk is watched before
 /// it is read, so a file saved during the read comes as the first batch after it. Exactly one of
 /// `root_path` and `files` is given; otherwise, or for a sent path that leaves the folder, the open
 /// is refused as `read-failed`. With `keep_rows` (the page's switch for the derived index) a folder
@@ -460,24 +505,28 @@ pub(crate) async fn open_vault_start(
     keep_rows: Option<bool>,
     messages: Channel<FolderMessage>,
 ) -> Result<OpenVaultIdentity, String> {
-    let opened = match (root_path, files) {
-        (Some(root_path), None) => {
-            let root = run_on(Pool::Read, move || granted_root(&root_path)).await?;
-            if watch_folder(webview.app_handle(), &watcher, root.path()).is_err() {
-                // The folder still opens; it follows no saved file until the watcher starts.
-                log::warn!("the open folder is not watched");
+    let opening = async {
+        match (root_path, files) {
+            (Some(root_path), None) => {
+                let root = run_on(Pool::Read, move || granted_root(&root_path)).await?;
+                Ok(Opened::Disk(root))
             }
-            Opened::Disk(root)
+            (None, Some(files)) => {
+                let sent = run_on(Pool::Read, move || {
+                    SentFolder::new(&files).map_err(|_| OpenVaultError::ReadFailed)
+                });
+                Ok(Opened::Sent(sent.await?))
+            }
+            _ => Err(OpenVaultError::ReadFailed),
         }
-        (None, Some(files)) => Opened::Sent(
-            run_on(Pool::Read, move || {
-                SentFolder::new(&files).map_err(|_| OpenVaultError::ReadFailed)
-            })
-            .await?,
-        ),
-        _ => return Err(OpenVaultError::ReadFailed.into()),
     };
-    let open_id = opens.next_open_id();
+    let (open_id, opened) = folders.in_turn(&opens, webview.label(), opening).await?;
+    if let Opened::Disk(root) = &opened
+        && watch_folder(webview.app_handle(), &watcher, root.path()).is_err()
+    {
+        // The folder still opens; it follows no saved file until the watcher starts.
+        log::warn!("the open folder is not watched");
+    }
     let cancellation = Arc::new(Cancellation::default());
     let page = Box::new(Page {
         app: webview.app_handle().clone(),
@@ -488,13 +537,14 @@ pub(crate) async fn open_vault_start(
         flight: pages.start(webview.label(), open_id),
     });
     let window = webview.label();
-    Ok(match opened {
+    let held = match opened {
         Opened::Disk(root) if keep_rows == Some(true) => {
             folders.start_keeping_rows(window, root, open_id, cancellation, page)
         }
         Opened::Disk(root) => folders.start(window, root, open_id, cancellation, page),
         Opened::Sent(sent) => folders.start_sent(window, sent, open_id, cancellation, page),
-    })
+    };
+    Ok(held?)
 }
 
 enum Opened {
