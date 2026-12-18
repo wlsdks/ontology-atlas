@@ -348,6 +348,18 @@ The layout comes first because it is the longest wait and its proof (goldens) is
     change is not hashed again.
 35. **A round checks the pages as the open folder holds them**, kept current by the watcher, where
     it read each page from disk once more. Originals are still hashed afresh.
+40. **A folder's picture on the first screen hangs its concepts as the map does.** An element that a
+    capability lists is joined to that capability, where the picture joined it to its domain. A
+    folder keeps its old picture until it is opened again.
+41. **An agent's proposed change is previewed as it will be written.** Lines the change does not
+    touch keep the person's own quotes, comments and spacing; the preview used to write every line
+    again, so `display_ko: "1:1 문의"` could read as a change nobody proposed.
+42. **The first screen's example shows a whole unknown.** A sentence that runs onto a second line
+    is shown to its end, where it stopped at the end of the first.
+43. **A document's short text keeps the line under an empty heading.** A bare `##` hid the line
+    after it as well.
+44. **An imported block is named by its real heading.** A `# ` line inside a code block is no
+    longer taken for the name, and a note with Windows line ends gets its name too.
 
 Any other difference slice 3 or 4 finds is added here, by name, before its TypeScript copy goes.
 
@@ -894,3 +906,15 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   only: `wiki-page-schema.ts`, `wiki-page-facts.ts`, `wiki-index.ts` and `table-rows.ts`. The
   recorder of the TypeScript lists is retired with the last of them; its recorded files still hold
   `folder-views`.
+- 2026-12-18: the page reads no note (declared changes 40 to 44). `parse-frontmatter.ts`,
+  `derive-ontology-from-vault.ts`, the project derivation, `vault-shape.ts` and the framed text
+  reader are deleted. The folder's shape travels with its counts (`RowsPart.contents`), so no
+  screen draws a shape that an answer would correct; a listed folder that is not open is read by
+  `read_listed_folder`, and a text in no file by `read_note_texts`. The containment lists and the
+  map's kinds are tables Rust generates, because a form needs them within a key press.
+  The old readers and Rust were compared on `docs/`, both storefront samples, `templates/` and a
+  generated folder of 3,000 notes, and on 1,705 altered copies of their notes.
+  `frontmatter-codec.mjs` is in `scripts/lib/`: the site generator runs on install, before any Rust
+  is built, so it keeps that reader instead of asking `site-data` (N5 is closed this way). Slice
+  6's eleven modules and slice E's four are the only open rows, and the ledger's contract names
+  them.
