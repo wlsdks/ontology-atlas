@@ -66,6 +66,10 @@ pub(crate) async fn open_vault_doc_dates(
     look: u32,
     question: DocDatesQuestion,
 ) -> Result<DocDatesReply, String> {
+    if !question.asks_git() {
+        let (_, rows) = taken(&folders, webview.label(), at).await?;
+        return run_blocking(move || Ok(doc_dates(&rows, None, &question))).await;
+    }
     let Some(read) = read_git(&webview, &folders, at, look).await? else {
         return Ok(DocDatesReply::HistoryMoving);
     };

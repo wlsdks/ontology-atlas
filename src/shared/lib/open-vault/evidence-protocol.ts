@@ -59,9 +59,15 @@ nowMs: number,
 /**
  * `null` picks the widest of 7, 3 and 1 days that at most half the concepts pass.
  */
-days: number | null, };
+days: number | null, } | { "ask": "recent-notes",
+/**
+ * The reader's clock, in milliseconds since 1970.
+ */
+nowMs: number, datedBy: DatedBy, };
 
-export type DocDatesReply = { "answer": "dates", commits: Array<DatedNotes>, } | { "answer": "recent", windowDays: number, concepts: Array<RecentConcept>, } | { "answer": "history-moving" };
+export type DatedBy = "commit" | "file";
+
+export type DocDatesReply = { "answer": "dates", commits: Array<DatedNotes>, } | { "answer": "recent", windowDays: number, concepts: Array<RecentConcept>, } | { "answer": "recent-notes", notes: Array<number>, } | { "answer": "history-moving" };
 
 /**
  * The notes one commit changed last, by position.

@@ -83,7 +83,7 @@
     {"path":"src/entities/knowledge-graph/lib/ontology-relation-edit.ts","slice":4,"verdict":"duplicate","deleted":true},
     {"path":"src/entities/knowledge-graph/lib/ontology-tree/changes/change-baseline-persist.ts","slice":4,"verdict":"stays","deleted":false,"reason":"The localStorage format of the change baseline, which the spec keeps in the WebView; the comparison itself moves."},
     {"path":"src/entities/knowledge-graph/lib/ontology-tree/changes/ontology-changeset.ts","slice":4,"verdict":"move","deleted":true},
-    {"path":"src/entities/knowledge-graph/lib/ontology-tree/changes/recent-changes.ts","slice":4,"verdict":"move","deleted":false},
+    {"path":"src/entities/knowledge-graph/lib/ontology-tree/changes/recent-changes.ts","slice":4,"verdict":"move","deleted":true},
     {"path":"src/entities/knowledge-graph/lib/ontology-tree/reachability.ts","slice":4,"verdict":"duplicate","deleted":true},
     {"path":"src/entities/knowledge-graph/lib/vault-health.ts","slice":4,"verdict":"duplicate","deleted":true},
     {"path":"src/features/acp-session/model/task-baseline.ts","slice":4,"verdict":"move","deleted":true},

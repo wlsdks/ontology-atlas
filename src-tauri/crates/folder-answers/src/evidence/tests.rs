@@ -3,8 +3,8 @@ use std::collections::{HashMap, HashSet};
 use vault_validation::PathChange;
 
 use super::{
-    CitingNotes, DocDatesQuestion, DocDatesReply, EvidenceReply, EvidenceRows, GitFacts, cited_by,
-    doc_dates,
+    CitingNotes, DatedBy, DocDatesQuestion, DocDatesReply, EvidenceReply, EvidenceRows, GitFacts,
+    cited_by, doc_dates,
 };
 use crate::tree_facts::tests::held;
 
@@ -355,6 +355,44 @@ fn a_date_up_to_a_day_ahead_of_the_reader_s_clock_is_today_and_a_later_one_is_no
         _ => panic!("recent concepts"),
     };
     assert_eq!((count(at(1)), count(at(2))), (1, 0));
+}
+
+fn recent_notes(rows: &EvidenceRows, git: Option<&GitFacts>, question: (i64, DatedBy)) -> String {
+    let (now_ms, dated_by) = question;
+    let question = DocDatesQuestion::RecentNotes { now_ms, dated_by };
+    let DocDatesReply::RecentNotes { notes } = doc_dates(rows, git, &question) else {
+        panic!("recent notes");
+    };
+    let names: Vec<&str> = notes
+        .iter()
+        .map(|note| &*rows.notes[*note as usize].slug)
+        .collect();
+    names.join(" ")
+}
+
+#[test]
+fn the_recent_notes_are_those_changed_within_a_week_the_newest_first() {
+    let (rows, mut facts) = aged(&[7, 0, 8, 2]);
+    facts
+        .documents
+        .insert("readme.md".to_string(), dated(Some(&days_ago(5))));
+    assert_eq!(
+        recent_notes(&rows, Some(&facts), (NOW, DatedBy::Commit)),
+        "elements/e1 note elements/e3 readme elements/e0"
+    );
+}
+
+#[test]
+fn by_file_a_recent_note_is_one_written_within_a_week_whatever_its_commit_says() {
+    let (rows, facts) = aged(&[0, 0]);
+    // The files are written a millisecond apart, from 1.
+    let by_file = |now_ms| recent_notes(&rows, Some(&facts), (now_ms, DatedBy::File));
+    assert_eq!(
+        by_file(7 * DAY_MS + 1),
+        "readme note elements/e1 elements/e0"
+    );
+    assert_eq!(by_file(7 * DAY_MS + 3), "readme note");
+    assert_eq!(by_file(3 - DAY_MS), "note elements/e1 elements/e0");
 }
 
 #[test]

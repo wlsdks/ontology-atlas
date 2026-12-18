@@ -1,7 +1,9 @@
 use std::collections::HashMap;
+use std::ops::RangeInclusive;
 
 use answer_format::iso_time::parse_iso;
 use folder_views::ConceptKind;
+use open_folder::DocumentRow;
 
 use super::{
     DatedNotes, DocDatesQuestion, DocDatesReply, EvidenceRows, GitFacts, RecentConcept, kind_of,
@@ -14,18 +16,19 @@ const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 const WINDOW_DAYS: [u32; 3] = [7, 3, 1];
 
 /// Answers `question` from what Git said; `None` when Git could not be read, so every note is dated
-/// by its file. O(notes), and a sort of the recent concepts.
+/// by its file. O(notes), and a sort of the recent ones.
 pub fn doc_dates(
     rows: &EvidenceRows,
     git: Option<&GitFacts>,
     question: &DocDatesQuestion,
 ) -> DocDatesReply {
-    let committed = committed_at(rows, git);
+    let committed = committed_at(rows, git.filter(|_| question.asks_git()));
     match *question {
         DocDatesQuestion::Dates => DocDatesReply::Dates {
             commits: by_commit(&committed),
         },
         DocDatesQuestion::Recent { now_ms, days } => recent(rows, &committed, now_ms, days),
+        DocDatesQuestion::RecentNotes { now_ms, .. } => recent_notes(rows, &committed, now_ms),
     }
 }
 
@@ -69,6 +72,38 @@ fn by_commit(committed: &[Option<&str>]) -> Vec<DatedNotes> {
     commits
 }
 
+/// When a note last changed, in milliseconds since 1970.
+fn changed_at(note: &DocumentRow, committed_at: Option<&str>) -> Option<i64> {
+    match committed_at {
+        Some(committed_at) => parse_iso(committed_at),
+        None => Some(note.mtime),
+    }
+}
+
+/// A date up to a day ahead still counts: `now_ms` may be older than the note.
+fn window(days: u32) -> RangeInclusive<i64> {
+    -DAY_MS..=i64::from(days).saturating_mul(DAY_MS)
+}
+
+fn recent_notes(rows: &EvidenceRows, committed: &[Option<&str>], now_ms: i64) -> DocDatesReply {
+    let [week, ..] = WINDOW_DAYS;
+    let week = window(week);
+    let mut recent: Vec<(i64, u32)> = rows
+        .notes
+        .iter()
+        .zip(committed)
+        .enumerate()
+        .filter_map(|(at, (note, committed_at))| {
+            let age = now_ms.saturating_sub(changed_at(note, *committed_at)?);
+            week.contains(&age).then(|| (age, position(at)))
+        })
+        .collect();
+    recent.sort_unstable();
+    DocDatesReply::RecentNotes {
+        notes: recent.into_iter().map(|(_, note)| note).collect(),
+    }
+}
+
 /// A concept is dated by the note it comes from. Only the kinds a list of concepts has a row for
 /// are counted, so a count never says more than the rows drawn.
 fn recent(
@@ -77,17 +112,11 @@ fn recent(
     now_ms: i64,
     days: Option<u32>,
 ) -> DocDatesReply {
-    let changed_at: HashMap<&str, i64> = rows
+    let changed: HashMap<&str, i64> = rows
         .notes
         .iter()
         .zip(committed)
-        .filter_map(|(note, committed_at)| {
-            let changed_at = match committed_at {
-                Some(committed_at) => parse_iso(committed_at)?,
-                None => note.mtime,
-            };
-            Some((&*note.slug, changed_at))
-        })
+        .filter_map(|(note, committed_at)| Some((&*note.slug, changed_at(note, *committed_at)?)))
         .collect();
     let listed: Vec<(u32, Option<i64>)> = rows
         .concepts
@@ -95,14 +124,14 @@ fn recent(
         .enumerate()
         .filter(|(_, concept)| ConceptKind::of(&concept.kind).is_in_index())
         .map(|(at, concept)| {
-            let age = changed_at
+            let age = changed
                 .get(&*concept.source)
                 .map(|changed_at| now_ms.saturating_sub(*changed_at));
             (position(at), age)
         })
         .collect();
     let within = |days: u32| -> Vec<(u32, i64)> {
-        let window = -DAY_MS..=i64::from(days).saturating_mul(DAY_MS);
+        let window = window(days);
         listed
             .iter()
             .filter_map(|&(at, age)| Some((at, age.filter(|age| window.contains(age))?)))

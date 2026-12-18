@@ -316,6 +316,25 @@ The layout comes first because it is the longest wait and its proof (goldens) is
     `?synth=` graph, which no folder holds, draws no spread.
 15. **A very tangled folder may count its dependency loops differently** once the 500,000-state
     budget is spent; the count is still marked as partial.
+19. **The agents' check tells a comment from code as the map did.** `validate_vault` had lost part
+    of the written rule (`2026-11-27-evidence-ignores-comment-edits.md`). Removing
+    `// @ts-nocheck`, or pointing a Go, Python or Java import at another module, now makes a concept
+    stale; an edit to a comment in YAML, CSS, shell or C no longer does.
+20. **A Rust file that was only wrapped again is unchanged on the map.** When rustfmt splits one
+    call over three lines, the concept that cites the file stays current, where the script's
+    line comparison called it stale.
+21. **More of what a note cites is found.** A code path written in `elements:`
+    (`elements: [src/pay/card.ts]`) counts as cited code, spaces around a `path:` are ignored, and
+    an element named by the `slug:` in its note is found.
+22. **Git's answers stay until the next one.** After a save the map keeps its stale marks, where
+    it went back to reading when the concepts changed. "Days ago", the recent lens, the Library's
+    recently changed strip and an open concept's change label count from each answer, where
+    TypeScript counted from when the screen opened; the strip appears a few milliseconds after the
+    list.
+23. **An uncommitted note is known by its whole path.** A change to `other/docs/a.md` no longer
+    marks the folder's own `a.md`, which TypeScript matched by the end of the name.
+24. **The Changes page shows its groups and summary once Rust has placed the files.** TypeScript
+    worked the concepts out in the same frame as the commits.
 
 Any other difference slice 3 or 4 finds is added here, by name, before its TypeScript copy goes.
 
@@ -839,3 +858,7 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   Health has one implementation, in `ontology-graph`, but the app and the server still ask it
   differently: the server resolves longer name endings and NFC, skips elements a project already
   contains, warns of loops past eight, and counts malformed lines in every document.
+- 2026-12-18: evidence states, note dates, the recent lens and the capabilities a changed file
+  belongs to come from `open_vault_evidence_states` and `open_vault_doc_dates` (declared changes 19
+  to 24). Screens and windows share one read of Git per revision, made after the folder is let go,
+  so a save never waits for it. The three commands that dated paths for the page are gone.

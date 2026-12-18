@@ -8,6 +8,7 @@ export { useVaultDocDates, useVaultDocFileDates } from './model/use-vault-doc-fr
 export { useVaultConceptGaps } from './model/use-vault-concept-gaps';
 export { useReviewRows, useReviewStanding, type ReviewRows } from './model/use-review-rows';
 export { useAdaptiveRecentChanges } from './model/use-recent-changes';
+export { useRecentNotes } from './model/use-recent-notes';
 export {
   useMapEvidenceStates,
   type MapEvidence,

@@ -138,6 +138,36 @@ pub enum DocDatesQuestion {
         /// `null` picks the widest of 7, 3 and 1 days that at most half the concepts pass.
         days: Option<u32>,
     },
+    /// The notes changed within the last week, concepts or not.
+    RecentNotes {
+        /// The reader's clock, in milliseconds since 1970.
+        #[cfg_attr(feature = "typescript", ts(type = "number"))]
+        now_ms: i64,
+        dated_by: DatedBy,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum DatedBy {
+    /// Its last commit, or its file when no commit dates it.
+    Commit,
+    /// When its file was written; this asks no Git.
+    File,
+}
+
+impl DocDatesQuestion {
+    /// Whether the answer depends on what Git says.
+    pub fn asks_git(&self) -> bool {
+        !matches!(
+            self,
+            Self::RecentNotes {
+                dated_by: DatedBy::File,
+                ..
+            }
+        )
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -156,6 +186,8 @@ pub enum DocDatesReply {
         window_days: u32,
         concepts: Vec<RecentConcept>,
     },
+    /// By position, the newest first.
+    RecentNotes { notes: Vec<u32> },
     /// History moved under every read, as in a rebase: what a screen shows stands.
     HistoryMoving,
 }

@@ -24,7 +24,3 @@ export {
   useChangeBaseline,
   shouldAutoMarkBaseline,
 } from "./changes/change-baseline-store";
-export {
-  isWithinRecentWindow,
-  selectRecentVaultDocs,
-} from "./changes/recent-changes";

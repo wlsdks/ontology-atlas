@@ -21,7 +21,6 @@ import {
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useLocale, useTranslations } from "use-intl";
 import type { VaultDoc, VaultManifest } from "@/entities/docs-vault";
-import { selectRecentVaultDocs } from "@/entities/knowledge-graph";
 import type { DocumentCollection, ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 import { ReviewQueueSection } from "./ReviewQueueSection";
 import { AGENT_TOOL_LABELS, type AgentFilesUiModel } from "@/entities/agent-files";
@@ -34,7 +33,7 @@ import {
   type DocsTreeSearch,
   type DocsTreeSort,
 } from "@/widgets/docs-vault";
-import { useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-ontology";
+import { useOntologyInsight, useOpenVaultRevisionState, useRecentNotes } from "@/features/vault-ontology";
 import { useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import { askOnSnapshot } from "@/shared/lib/open-vault/ask-on-snapshot";
@@ -257,12 +256,11 @@ export function DocsSidebarBody({
   const orderIsDefault =
     sort === DEFAULT_DOCS_TREE_SORT && group === DEFAULT_DOCS_TREE_GROUP;
   const orderSummary = `${t("orderMenuLabel")} · ${t(`orderSort.${sort}`)} · ${t(`orderGroup.${group}`)}`;
-  // Same 7-day mtime window as the map's `useRecentChanges` (`recent-changes.ts`); the snapshot
-  // time is taken once at mount to keep render pure.
-  const [recentNowMs] = useState(() => Date.now());
+  // By file, not by commit: the strip is what was written here lately, also in a folder without Git.
+  const recentNotes = useRecentNotes("file");
   const recentlyChangedDocs = useMemo(
-    () => selectRecentVaultDocs(manifest.docs, recentNowMs),
-    [manifest.docs, recentNowMs],
+    () => recentNotes.flatMap((slug) => docsBySlug.get(slug) ?? []),
+    [recentNotes, docsBySlug],
   );
   const [recentlyChangedOpen, setRecentlyChangedOpen] = useState(false);
   const isSearching = treeQuery.trim() !== "";
