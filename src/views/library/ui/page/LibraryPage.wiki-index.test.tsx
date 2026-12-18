@@ -50,7 +50,7 @@ describe("the Wiki column is the wiki's index", () => {
 
   it('says once that an open page left wiki/, and clears the selection', async () => {
     const page = await openWiki(sixtyPages());
-    press(screen.getByTestId('library-wiki-wiki/answers/answer-0'));
+    press(await screen.findByTestId('library-wiki-wiki/answers/answer-0'));
     await waitFor(() => expect(screen.getByTestId('library-page')).toHaveAttribute('data-library-state', 'wiki'));
     page.bridge.files.delete('wiki/answers/answer-0.md');
     page.bridge.writeFiles({});
