@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 
-import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import type { CameraAxes, CameraTarget, PanBounds } from "@/shared/lib/map-canvas/camera/camera";
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { ambientSleepFactor } from "../../model/ambient/ambient-sleep";
 import { createFocusRampClock } from "../../model/visibility/focus-state";
@@ -77,6 +77,7 @@ export interface CameraFrameStageSources {
   appearRef: SourceRef<Map<string, number>>;
   tierRevealRef: SourceRef<TierRevealConfig>;
   drawnFarTRef: SourceRef<number>;
+  drawnPanBoundsRef: SourceRef<PanBounds | null>;
   colorFocusRef: SourceRef<{
     focusedNodeId: string | null;
     selectedEdge: SelectedEdge | null;
@@ -129,6 +130,7 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     appearRef,
     tierRevealRef,
     drawnFarTRef,
+    drawnPanBoundsRef,
     colorFocusRef,
     realmDataRef,
     realmTransitionRef,
@@ -251,7 +253,7 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
       if (anchor === null) return null;
       return domeFitFocusLeash(anchor, cameraTargetRef.current, cameraRef.current.scale.value) ?? { anchor, leashPx: null };
     })();
-    const { camera, farT, zoomRatio } = stepTopologyPhysics({
+    const { camera, farT, zoomRatio, panBounds } = stepTopologyPhysics({
       world,
       camera: cameraRef.current,
       target: cameraTargetRef.current,
@@ -301,6 +303,7 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
       tierReveal: tierRevealRef.current,
     });
     drawnFarTRef.current = farT;
+    drawnPanBoundsRef.current = panBounds;
     cameraRef.current = camera;
 
     // Click-focus signature — refresh the retained color focus. While a

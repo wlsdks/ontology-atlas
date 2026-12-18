@@ -14,7 +14,8 @@ import {
   stepsWithinInput,
   stillWithoutInput,
 } from "../../gesture-kit/frame-invariants";
-import { takeMapStage, type GestureRecording, type GestureStage } from "../../gesture-kit/gesture-stage";
+import { openGestureInput } from "../../gesture-kit/gesture-input";
+import { FRAME_MS, takeMapStage, type GestureRecording, type GestureStage } from "../../gesture-kit/gesture-stage";
 import { dragTrace, FLICK, MOUSE_60, PRESS_HOLD_RELEASE, TRACKPAD_120, wheelTrace, type HandProfile } from "../../gesture-kit/gesture-trace";
 import { panGains, wheelGains } from "../../gesture-kit/hand-gains";
 import { readAtlasMapPose, readHexBoardPose, type MapPose } from "../../gesture-kit/map-pose";
@@ -158,6 +159,54 @@ test("a flat pan splits, repeats in any number of steps and survives random path
       return panProblems(out, 1, NO_COAST_FRAMES);
     },
   });
+});
+
+test("a flat pan past the edge springs back to the limits the probe gives", async ({ page }) => {
+  await openFlatMap(page);
+  const stage = await takeMapStage(page, readAtlasMapPose);
+  const limits = await page.evaluate(() => window.__atlasMap!.panLimits!()!);
+  const start = await page.evaluate(() => window.__atlasMap!.camera()!);
+  const pastEdgePx = (start.x - limits.minX) * start.scale + DRAG_PX / 2;
+  const pulls = Math.ceil(pastEdgePx / 400);
+  let last: GestureRecording | null = null;
+  for (let pull = 0; pull < pulls; pull += 1) {
+    last = await stage.play(dragTrace(await findGround(stage, CANVAS), [{ x: pastEdgePx / pulls, y: 0 }], PRESS_HOLD_RELEASE));
+  }
+  const farthest = Math.min(...last!.frames.map(({ pose }) => pose.x));
+  expect(farthest, "the hand pulled the map past its edge").toBeLessThan(limits.minX);
+  const rest = last!.frames.at(-1)!.pose;
+  expect(Math.abs(rest.x - limits.minX) * rest.scale, "and the map came back to it, within a pixel").toBeLessThan(1);
+});
+
+test("the hex probe gives each frame's offset and tiles in fractions of a pixel, and what the hand holds", async ({ page }) => {
+  await seedSpeeds(page, { drag: "0.5" });
+  await openFlatMap(page);
+  await openHexBoard(page);
+  const from = await emptyBoardPoint(page);
+  const input = await openGestureInput(page);
+  const drawnFrame = async () => {
+    await page.clock.runFor(FRAME_MS);
+    return page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="hex-board-map"] canvas')!;
+      return { ...window.__atlasHexBoard!.frame()!, published: (JSON.parse(canvas.dataset.frame!) as { offset: [number, number] }).offset };
+    });
+  };
+  await input.send({ atMs: 0, kind: "move", ...from });
+  const before = await drawnFrame();
+  expect(before.held).toBe("idle");
+  await input.send({ atMs: 8, kind: "press", ...from });
+  await input.send({ atMs: 16, kind: "move", x: from.x + 20.5, y: from.y });
+  const during = await drawnFrame();
+  expect(during.held).toBe("pan");
+  expect(during.offset[0] - before.offset[0], "half of 20.5 px").toBeCloseTo(10.25, 5);
+  expect(during.offset.map(Math.round), "the whole pixels the board publishes are this offset rounded").toEqual(during.published);
+  expect(Object.keys(during.tiles).length).toBeGreaterThan(0);
+  for (const [id, [x, y]] of Object.entries(during.tiles)) {
+    expect(x - before.tiles[id]![0], id).toBeCloseTo(10.25, 5);
+    expect(y - before.tiles[id]![1], id).toBeCloseTo(0, 5);
+  }
+  await input.send({ atMs: 24, kind: "release", x: from.x + 20.5, y: from.y });
+  expect((await drawnFrame()).held).toBe("idle");
 });
 
 test("at 0.5x drag speed a 200 px drag moves the hex board 100 px, one for two on every frame", async ({ page }) => {

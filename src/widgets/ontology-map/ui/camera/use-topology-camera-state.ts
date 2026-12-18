@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import type { CameraAxes, CameraTarget, PanBounds } from "@/shared/lib/map-canvas/camera/camera";
 import { type CameraTween, type ZoomEase } from "../../model/camera/camera-easing";
 import type { SelectionCamera } from "../../model/camera/flat-selection-camera";
 import type { PanelInsets } from "../../interaction/free-area";
@@ -71,6 +71,9 @@ export function useTopologyCameraState({
   /** The last drawn altitude, for `__atlasMap.altitude()`. The canvas has no DOM to read it from. */
   const drawnFarTRef = useRef(0);
 
+  /** The box the last frame held the camera's centre in, for `__atlasMap.panLimits()`. */
+  const drawnPanBoundsRef = useRef<PanBounds | null>(null);
+
   // The effect runs once on mount as well as on token change, and must not overwrite the initial
   // camera. The mount-time tokens are captured by a lazy initializer, which survives StrictMode's
   // double-invoke where a boolean ref does not; the effect skips while both tokens still equal them.
@@ -115,7 +118,7 @@ export function useTopologyCameraState({
     cameraRef, cameraTargetRef, constellationCameraRef,
     previousConstellationFocusIdRef, userDrivenCameraRef, cameraGestureRevisionRef, cameraTweenRef, zoomEaseRef,
     dampingRef, cameraAngularFreqRef, overviewScaleRef, hasInitializedRef, fittedDataSourceKeyRef,
-    drawnFarTRef, initialFitTokensRef, lastProcessedSpotlightFitTokenRef, pendingSpotlightFitRef,
+    drawnFarTRef, drawnPanBoundsRef, initialFitTokensRef, lastProcessedSpotlightFitTokenRef, pendingSpotlightFitRef,
     runSpotlightFitRef, reframeViewportRef, viewportCameraTrackedRef, initialRelayoutTokenRef, panelInsetsRef,
     overviewFitRef, selectionCameraRef,
   };

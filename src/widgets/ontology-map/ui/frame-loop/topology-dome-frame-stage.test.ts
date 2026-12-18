@@ -302,6 +302,19 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     expect(sources.cameraTargetRef.current).toEqual(REST);
   });
 
+  it("refits from the rest fit however far the cloud was turned, and returns to that fit on close", () => {
+    const { sources, dome, step } = settledNeural();
+    dome.yaw += 1.2;
+    dome.pitch += 0.1;
+    dome.flyRequest = { slug: "c3", nudge: true };
+    step();
+    expect(sources.cameraTargetRef.current).toEqual(PANEL_FIT);
+    dome.yaw += 1.2;
+    dome.flyRequest = { slug: null, unnudge: true };
+    step();
+    expect(sources.cameraTargetRef.current).toEqual(REST);
+  });
+
   it("keeps a zoomed person's zoom and pose and slides only the selected cell out from under the panel", () => {
     const { sources, dome, step } = settledNeural(800);
     const at = projectDomeCoord(dome.model, dome.model.coords.get("c3")!, dome.yaw, dome.pitch);
@@ -323,11 +336,11 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
 
   it("measures zoom growth from the rest fit through the panel's refit, so a cell keeps its size after close", () => {
     const { sources, dome, step } = settledNeural();
-    const growthBase = () => ({ camera: sources.cameraTargetRef.current.tscale, rest: dome.restFit?.target.tscale });
+    const growthBase = () => ({ camera: sources.cameraTargetRef.current.tscale, rest: dome.restFit?.tscale });
     const before = growthBase();
     dome.flyRequest = { slug: "c3", nudge: true };
     step();
-    expect(dome.restFit?.target).toEqual(REST);
+    expect(dome.restFit).toEqual(REST);
     dome.flyRequest = { slug: null, unnudge: true };
     step();
     expect(growthBase()).toEqual(before);

@@ -161,7 +161,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     cameraRef, cameraTargetRef, constellationCameraRef,
     previousConstellationFocusIdRef, userDrivenCameraRef, cameraGestureRevisionRef, cameraTweenRef, zoomEaseRef,
     dampingRef, cameraAngularFreqRef, overviewScaleRef, hasInitializedRef, fittedDataSourceKeyRef,
-    drawnFarTRef, initialFitTokensRef, lastProcessedSpotlightFitTokenRef, pendingSpotlightFitRef,
+    drawnFarTRef, drawnPanBoundsRef, initialFitTokensRef, lastProcessedSpotlightFitTokenRef, pendingSpotlightFitRef,
     runSpotlightFitRef, reframeViewportRef, viewportCameraTrackedRef, initialRelayoutTokenRef, panelInsetsRef,
     overviewFitRef, selectionCameraRef,
   } = useTopologyCameraState({
@@ -669,6 +669,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       appearRef,
       tierRevealRef,
       drawnFarTRef,
+      drawnPanBoundsRef,
       colorFocusRef,
       realmDataRef,
       realmTransitionRef,
@@ -944,6 +945,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       visitedTrailRef,
       trailLensRampRef,
       drawnFarTRef,
+      drawnPanBoundsRef,
     },
   });
 

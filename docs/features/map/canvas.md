@@ -332,11 +332,12 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   the name budget. Reduced motion lights the whole impact at once. A receded cell keeps a third of its rest opacity
   (`--map-neural-veil`) and a receded title a little less (`--map-neural-title-veil`). While the detail panel is open and the camera sits at
   the rest fit, the whole cloud glides into the area the panel leaves free, on the
-  camera transition a panel opening uses, and returns when it closes; zoomed, the
-  view keeps its zoom and pose and only slides until the selected cell clears the
-  panel. A turn at the fit's tilt keeps the whole cloud inside that free area, with
-  or without a selection: the zoom follows the turn angle. A change of tilt is not
-  followed and can carry cells past the area's edge. A name that would run under a panel takes its cell's other side, and
+  camera transition a panel opening uses, and returns when it closes; zoomed or
+  panned, the view keeps its zoom and pose and only slides until the selected cell
+  clears the panel. A turn never moves the camera: the zoom and the place stay
+  exactly where they were while the cloud turns, after the hand lets go and at the
+  next drag. The fit frames the pose it was made at, so a turned cloud can reach a
+  little past the free area; Fit Map frames it again. A name that would run under a panel takes its cell's other side, and
   is moved inside the free area only when neither side fits. Reduced motion moves
   it at once. A hovered, selected or path
   dependency is lit the same way with both ends named, and the pointer presses

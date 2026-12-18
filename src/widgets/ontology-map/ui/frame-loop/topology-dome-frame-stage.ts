@@ -48,7 +48,6 @@ import {
   type DomeFitTarget,
   type DomeRuntime,
 } from "../../model/dome-view/runtime";
-import { followTurnWithZoom } from "../../model/dome-view/camera/turn-follow";
 import type { DomeModel } from "../../model/dome-view/dome-shapes";
 import type { RealmTransitionState } from "../../model/realm/realm-transition";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
@@ -106,9 +105,7 @@ export interface DomeFrameStageSources {
   ) => DomeFitTarget | null;
 }
 
-const REST_POSE_EPSILON = 1e-3;
-
-/** Is the camera, or the view a selection move left from, still the whole-cloud fit at its pose? */
+/** Is the camera, or the view a selection move left from, still the whole-cloud fit, at whatever angle the cloud was turned to? */
 function cameraAtRestFit(
   dome: DomeRuntime,
   current: CameraTarget,
@@ -116,12 +113,8 @@ function cameraAtRestFit(
 ): boolean {
   const rest = dome.restFit;
   if (rest === null) return false;
-  // Turned from a fit with the zoom still following it, the camera is that fit at this yaw.
-  const follow = dome.turnFollow;
-  if (follow?.followed && sameTarget(current, follow.followed)) return true;
-  if (Math.abs(rest.yaw - dome.yaw) > REST_POSE_EPSILON || Math.abs(rest.pitch - dome.pitch) > REST_POSE_EPSILON) return false;
   const view = dome.nudgeReturn !== null && sameTarget(current, dome.nudgeReturn.landed) ? dome.nudgeReturn.before : current;
-  return sameTarget(view, rest.target);
+  return sameTarget(view, rest);
 }
 
 export function createDomeFrameStage(sources: DomeFrameStageSources) {
@@ -152,24 +145,6 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
     cameraTokens,
     domeFitTarget,
   } = sources;
-
-  /*
-   * Neural's zoom follows the turn while the camera holds its fit (`followTurnWithZoom`), set on camera
-   * and target together so it has no motion of its own and rests when the turn does.
-   */
-  const followTurn = (dome: DomeRuntime) => {
-    if (dome.turnFollow === null || dome.poseTween !== null || dome.flight !== null) return;
-    const next = followTurnWithZoom(dome.turnFollow, cameraTargetRef.current, dome.yaw);
-    if (next === null) return;
-    cameraTargetRef.current = next;
-    const cam = cameraRef.current;
-    cam.x.value = next.tx;
-    cam.y.value = next.ty;
-    cam.scale.value = next.tscale;
-    cam.x.velocity = 0;
-    cam.y.velocity = 0;
-    cam.scale.velocity = 0;
-  };
   let orbitCadence: OrbitCadence | null = null;
 
   return function runDomeFrameStage(
@@ -487,7 +462,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
             /*
              * At the rest fit Neural lights dependencies across the whole cloud, so the click's move refits
              * the cloud into the area the panels leave free; the same move back when they close. Zoomed or
-             * turned, the next branch only slides the selected cell clear.
+             * panned, the next branch only slides the selected cell clear.
              */
             const target = domeFitTarget(dome.model, dome.yaw, dome.pitch, vw, vh, tokens);
             if (target !== null && !sameTarget(cameraTargetRef.current, target)) {
@@ -497,7 +472,6 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
                   ? dome.nudgeReturn.before
                   : { ...current };
               dome.nudgeReturn = { before, landed: { ...target } };
-              dome.turnFollow = { target, yaw: dome.yaw, followed: null };
               dome.fitScale = Math.min(dome.fitScale ?? target.tscale, target.tscale);
               cameraTargetRef.current = target;
               userDrivenCameraRef.current = false;
@@ -651,7 +625,6 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
           orbitCadence = null;
         }
         if (!dome.orbiting && dome.poseTween === null) stepOrbitRelease(dome, dtMs);
-        followTurn(dome);
         // Tier torsion decay (spring-back) — the hero's elastic torsion.
         const lagDecay = Math.pow(DOME_TIER_LAG_DECAY_PER_MS, dtMs);
         dome.lag.domain = Math.abs(dome.lag.domain) < 1e-5 ? 0 : dome.lag.domain * lagDecay;

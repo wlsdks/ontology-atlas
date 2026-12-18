@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
+import type { NeuralGrip } from "../../atlas-map-probe";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForDomeEntered } from "../../settle";
@@ -17,7 +18,7 @@ import {
 } from "../../gesture-kit/frame-invariants";
 import { LONG_FRAME_MS, steadiestPlay } from "../../gesture-kit/frame-timing";
 import { takeMapStage, type GestureRecording, type GestureStage } from "../../gesture-kit/gesture-stage";
-import { dragTrace, FLICK, MOUSE_60, PRESS_HOLD_RELEASE, TRACKPAD_120 } from "../../gesture-kit/gesture-trace";
+import { dragTrace, FLICK, MOUSE_60, PRESS_HOLD_RELEASE, TRACKPAD_120, type HandProfile } from "../../gesture-kit/gesture-trace";
 import { panGains, turnGains } from "../../gesture-kit/hand-gains";
 import { readAtlasMapPose } from "../../gesture-kit/map-pose";
 import { findRim, findZone, zoneAt } from "../../gesture-kit/press-points";
@@ -116,6 +117,18 @@ test("Neural: dragging over the dome turns it with the hand on every frame and n
   }
 });
 
+test("Neural: a turn from the untouched fit holds the zoom still while it turns, after release and into the next drag", async ({ page }) => {
+  test.setTimeout(120_000);
+  const stage = await neuralStage(page);
+  // No pan first: the camera still stands on the fit the map opened with.
+  const turn = async (x: number, profile: HandProfile) => stage.play(dragTrace(await findZone(stage, CANVAS, "grab"), [{ x, y: 0 }], profile));
+  const turns = [await turn(150, TRACKPAD_120), await turn(150, PRESS_HOLD_RELEASE), await turn(-220, FLICK)];
+  for (const [index, each] of turns.entries()) expect(turnProblems(each), `turn ${index + 1}`).toEqual([]);
+  expect(changeOver(turns[0]!, "yaw"), "150 px is at least 1 rad").toBeGreaterThan(1);
+  const joined = { ...turns.at(-1)!, frames: turns.flatMap((each) => each.frames) };
+  expect(holdsStill(joined, ["x", "y", "scale"]), "from the fit to the end of the last turn").toEqual([]);
+});
+
 test("Neural: a drag keeps what it grabbed when the pointer crosses the dome's edge", async ({ page }) => {
   test.setTimeout(120_000);
   const stage = await neuralStage(page);
@@ -183,4 +196,22 @@ test("Neural: the cursor names two zones (grab over the dome, move outside)", as
   const onTheGround = await findZone(stage, CANVAS, "move");
   expect(await zoneAt(stage, CANVAS, overTheDome), "over the dome the cursor offers to grab").toBe("grab");
   expect(await zoneAt(stage, CANVAS, onTheGround), "outside the dome the cursor offers to move").toBe("move");
+});
+
+test("Neural: the probe gives the grip's edge where the cursor changes, and the limits the camera rests in", async ({ page }) => {
+  test.setTimeout(120_000);
+  const stage = await neuralStage(page);
+  const rim = await findRim(stage, CANVAS, 2);
+  const box = (await page.locator(CANVAS).boundingBox())!;
+  const { grip, camera, limits } = await page.evaluate(() => {
+    const probe = window.__atlasMap as NonNullable<Window["__atlasMap"]> & { dome: () => { grip: NeuralGrip } };
+    return { grip: probe.dome().grip, camera: probe.camera()!, limits: probe.panLimits!()! };
+  });
+  const reach = (at: { x: number; y: number }) => Math.hypot((at.x - box.x - grip.x) / grip.halfWidth, (at.y - box.y - grip.y) / grip.halfHeight);
+  expect(reach(rim.inside), "2 px inside the edge the cursor names").toBeLessThan(1);
+  expect(reach(rim.outside), "2 px outside it").toBeGreaterThan(1);
+  expect(camera.x).toBeGreaterThan(limits.minX);
+  expect(camera.x).toBeLessThan(limits.maxX);
+  expect(camera.y).toBeGreaterThan(limits.minY);
+  expect(camera.y).toBeLessThan(limits.maxY);
 });

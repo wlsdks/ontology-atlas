@@ -21,7 +21,6 @@ import {
   domeWorldBounds,
 } from "../../model/dome-view/camera/projection";
 import type { DomeFitTarget } from "../../model/dome-view/runtime";
-import { domeTurnReach } from "../../model/dome-view/camera/turn-follow";
 import type { DomeModel } from "../../model/dome-view/dome-shapes";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { computeDomeFitCameraTarget, domeFitFreeHalfSize } from "./target/fit-targets";
@@ -211,11 +210,10 @@ export function useTopologyCameraPolicy({
           used = chromed;
         }
       }
-      // Neural fits the pose it is asked for; turning from it then zooms out only as far as each yaw needs.
+      // Neural fits the pose it is asked for, and the camera stays there while the cloud turns.
       const free = domeFitFreeHalfSize(width, height, used, DOME_NODE_FIT_ALLOWANCE_PX, tokens);
       return {
         ...target,
-        turn: domeTurnReach(model, yaw, pitch, free) ?? undefined,
         freeArea: { centreX: (used.left - used.right) / 2, centreY: (used.top - used.bottom) / 2, ...free },
       };
     },
