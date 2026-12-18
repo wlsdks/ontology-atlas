@@ -71,7 +71,7 @@ function record(name: string, docs = 0, concepts = 0): LocalFsHandleRecord {
   };
 }
 
-function successfulBuild(slug = 'project'): FakeFolderRead {
+function successfulBuild(slug = 'project', docCount = 2): FakeFolderRead {
   return {
     manifest: {
       version: '1',
@@ -83,7 +83,7 @@ function successfulBuild(slug = 'project'): FakeFolderRead {
       backlinkSources: {},
       tags: {},
       tree: { name: 'root', path: '', type: 'dir' as const },
-      contents: { docCount: 2, conceptCount: 1, folderKind: 'code' },
+      contents: { docCount, conceptCount: 1, folderKind: 'code' },
     } as never,
   };
 }
@@ -123,15 +123,16 @@ describe('obsolete vault reads', () => {
       if (action === 'replace') await hook.result.current.openRecent(b);
       else await hook.result.current.close();
     });
-    const countWrites = store.recordLocalFsHandleContents.mock.calls.length;
     await act(async () => {
-      if (outcome === 'complete') delayed.resolve(successfulBuild());
+      if (outcome === 'complete') delayed.resolve(successfulBuild('project', 9));
       else delayed.reject(new Error('Obsolete folder read failed'));
       expect((await pending).opened).toBe(false);
     });
     expect(hook.result.current.handle).toBe(action === 'replace' ? b.handle : null);
     expect(hook.result.current.status).toBe(action === 'replace' ? 'loaded' : 'idle');
-    expect(store.recordLocalFsHandleContents).toHaveBeenCalledTimes(countWrites);
+    // The folder opened instead may still be writing its own counts.
+    if (action === 'replace') await waitFor(() => expect(store.recordLocalFsHandleContents).toHaveBeenCalledTimes(1));
+    expect(store.recordLocalFsHandleContents).not.toHaveBeenCalledWith(expect.objectContaining({ docCount: 9 }));
     hook.unmount();
   });
 
