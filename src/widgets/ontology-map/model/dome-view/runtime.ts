@@ -1,15 +1,10 @@
 import { clampDomePitch, DOME_PITCH_DEFAULT, DOME_YAW_DEFAULT, type DomeDragSpring } from './camera/orbit';
 import type { DomeCoord, DomeModel, DomeViewKind } from './dome-shapes';
-import type { DomeTurnReach } from './camera/turn-follow';
 
 type CameraPose = { tx: number; ty: number; tscale: number };
 
-/**
- * A dome fit. Neural's carries the reach table its turn-following zoom reads (`followTurnWithZoom`)
- * and the free area it fills: its centre's offset from the viewport's and its half-size (px).
- */
+/** A dome fit and the free area it fills: its centre's offset from the viewport's and its half-size (px). */
 export type DomeFitTarget = CameraPose & {
-  turn?: DomeTurnReach;
   freeArea?: { centreX: number; centreY: number; halfW: number; halfH: number };
 };
 
@@ -80,11 +75,10 @@ export function beginDomeMorph(runtime: DomeRuntime, next: DomeModel, nowMs: num
       : null;
 }
 
-/** Records `target` as the whole-cloud fit at the current pose, and as the fit a turn's zoom follows. */
+/** Records `target` as the whole-cloud fit; turning the cloud afterwards leaves the camera on it. */
 export function restDomeAtFit(runtime: DomeRuntime, target: DomeFitTarget): void {
   runtime.fitScale = target.tscale;
-  runtime.restFit = { target: { ...target }, yaw: runtime.yaw, pitch: runtime.pitch };
-  runtime.turnFollow = { target: runtime.restFit.target, yaw: runtime.yaw, followed: null };
+  runtime.restFit = { ...target };
 }
 
 /**
@@ -105,7 +99,6 @@ export function settleDomeRuntimeOffscreen(runtime: DomeRuntime): void {
   runtime.flyRequest = null;
   runtime.nudgeReturn = null;
   runtime.restFit = null;
-  runtime.turnFollow = null;
   runtime.flight = null;
   runtime.lag.project = 0;
   runtime.lag.domain = 0;
@@ -199,17 +192,11 @@ export interface DomeRuntime {
    */
   fitScale: number | null;
   /**
-   * The whole-cloud fit a fit control or the entry last chose, and the pose it was made for. Neural's
+   * The whole-cloud fit a fit control or the entry last chose. Neural's
    * zoom growth measures from its scale, and a click refits the cloud only while the camera still sits
    * on it. A panel's refit never changes it. null = no fit yet.
    */
-  restFit: { target: DomeFitTarget; yaw: number; pitch: number } | null;
-  /**
-   * The fit a turn's zoom follows: the last one the camera was sent to, the rest fit or a selection's
-   * refit, and `followed`, the camera a turn last set from it. A camera anywhere else means the person
-   * zoomed or panned (`followed` undefined) until the next fit. null = none.
-   */
-  turnFollow: { target: DomeFitTarget; yaw: number; followed?: CameraPose | null } | null;
+  restFit: DomeFitTarget | null;
   /** Invalidates the edge candidate cache, since entries update in place. */
   frameEpoch: number;
   yaw: number;
@@ -278,7 +265,6 @@ export function createDomeRuntime(model: DomeModel): DomeRuntime {
     drawnBounds: null,
     fitScale: null,
     restFit: null,
-    turnFollow: null,
     frameEpoch: 0,
     yaw: DOME_YAW_DEFAULT,
     pitch: DOME_PITCH_DEFAULT,

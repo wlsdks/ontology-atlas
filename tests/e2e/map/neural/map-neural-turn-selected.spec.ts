@@ -6,8 +6,8 @@ import { storefrontSampleFiles } from "../storefront-sample-files";
 import { probe } from "./neural-dogfood";
 
 /**
- * Turning Neural after a selection keeps the whole map in the area the panels leave free, as it does
- * with nothing selected: the turn's zoom follows the selection's fit, and the camera comes to rest.
+ * Selecting a concept on a turned cloud refits the cloud into the area the panel leaves free, and a
+ * further 45 degree turn at that same zoom keeps every cell there.
  */
 
 const SUBJECT = "capability:order-placement";

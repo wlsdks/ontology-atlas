@@ -220,7 +220,7 @@ export function useTopologyMapInstrumentation({
               n.magnitudeScale *
               camera.scale.value *
               (neuralDome !== null && domeFrame !== null
-                ? neuralRadiusScale(world, n, dOff.s, camera.scale.value, neuralDome.restFit?.target.tscale ?? neuralDome.fitScale)
+                ? neuralRadiusScale(world, n, dOff.s, camera.scale.value, neuralDome.restFit?.tscale ?? neuralDome.fitScale)
                 : dOff.s)
               : 0,
           };

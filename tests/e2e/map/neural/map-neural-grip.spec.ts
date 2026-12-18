@@ -17,7 +17,7 @@ import {
 } from "../../gesture-kit/frame-invariants";
 import { LONG_FRAME_MS, steadiestPlay } from "../../gesture-kit/frame-timing";
 import { takeMapStage, type GestureRecording, type GestureStage } from "../../gesture-kit/gesture-stage";
-import { dragTrace, FLICK, MOUSE_60, PRESS_HOLD_RELEASE, TRACKPAD_120 } from "../../gesture-kit/gesture-trace";
+import { dragTrace, FLICK, MOUSE_60, PRESS_HOLD_RELEASE, TRACKPAD_120, type HandProfile } from "../../gesture-kit/gesture-trace";
 import { panGains, turnGains } from "../../gesture-kit/hand-gains";
 import { readAtlasMapPose } from "../../gesture-kit/map-pose";
 import { findRim, findZone, zoneAt } from "../../gesture-kit/press-points";
@@ -114,6 +114,18 @@ test("Neural: dragging over the dome turns it with the hand on every frame and n
     expect(turnProblems(turn), name).toEqual([]);
     expect(changeOver(turn, "yaw"), `${name}: 112 px is at least 0.8 rad`).toBeGreaterThan(0.8);
   }
+});
+
+test("Neural: a turn from the untouched fit holds the zoom still while it turns, after release and into the next drag", async ({ page }) => {
+  test.setTimeout(120_000);
+  const stage = await neuralStage(page);
+  // No pan first: the camera still stands on the fit the map opened with.
+  const turn = async (x: number, profile: HandProfile) => stage.play(dragTrace(await findZone(stage, CANVAS, "grab"), [{ x, y: 0 }], profile));
+  const turns = [await turn(150, TRACKPAD_120), await turn(150, PRESS_HOLD_RELEASE), await turn(-220, FLICK)];
+  for (const [index, each] of turns.entries()) expect(turnProblems(each), `turn ${index + 1}`).toEqual([]);
+  expect(changeOver(turns[0]!, "yaw"), "150 px is at least 1 rad").toBeGreaterThan(1);
+  const joined = { ...turns.at(-1)!, frames: turns.flatMap((each) => each.frames) };
+  expect(holdsStill(joined, ["x", "y", "scale"]), "from the fit to the end of the last turn").toEqual([]);
 });
 
 test("Neural: a drag keeps what it grabbed when the pointer crosses the dome's edge", async ({ page }) => {
