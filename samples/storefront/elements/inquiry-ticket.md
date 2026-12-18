@@ -12,3 +12,15 @@ domain: domains/support
 # Inquiry Ticket
 
 One open conversation with one customer, with the order or product it is about attached. Until it is closed it stays on somebody's plate, because a real person is waiting for the answer.
+
+## Includes
+
+- The messages, the order or product attached, who is handling it, and whether it is closed.
+
+## Excludes
+
+- The progress of a return, recorded in the return record.
+
+## Uncertainty
+
+When a customer goes silent, the ticket cannot say whether the problem was solved or abandoned.

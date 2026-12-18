@@ -62,7 +62,7 @@ const RELATION_KEY_BY_ID = new Map<string, string>(
 
 /**
  * Canonical relation array: deduplicated and `localeCompare` sorted, as `non-canonical-graph-array`
- * in `validate-vault-document.ts` requires.
+ * in `src-tauri/crates/vault-document/src/validation.rs` requires.
  */
 function canonicalRefs(values: readonly string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort((a, b) =>

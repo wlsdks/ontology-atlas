@@ -14,3 +14,17 @@ elements: [elements/point-ledger]
 # Loyalty Points
 
 Gives back a fraction of what was spent as credit that only works inside this store, which makes it a discount that invites the next purchase; that is why it lives in marketing. The hard part is clawing points back when an order is cancelled after they were already spent.
+
+## Includes
+
+- Crediting points after a purchase and writing each change into the point ledger.
+- Taking points back when the order behind them is cancelled.
+
+## Excludes
+
+- Warning that points are about to disappear, a question for Expiry Policy.
+- Grades based on spending, which Membership Tier gives.
+
+## Uncertainty
+
+Whether a balance may drop below zero when spent points have to come back is not decided.

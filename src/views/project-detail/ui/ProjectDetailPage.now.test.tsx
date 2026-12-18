@@ -98,7 +98,8 @@ describe("ProjectDetailPage", () => {
     it("counts no missing definition as a recheck: Changes does not list it", () => {
       mocks.insightNodes = [...BASE_NODES, withDoc("capability:checkout", "capability", "Checkout", "capabilities/checkout")];
       mocks.insightEdges = BASE_EDGES;
-      mocks.conceptFacts = new Map([["capabilities/checkout", { findings: ["definition-missing"] }]]);
+      const checkout = new Set(["capabilities/checkout"]);
+      mocks.conceptGaps = { documents: checkout, definition: checkout, domain: new Set() };
       renderPage();
 
       expect(screen.getByTestId("project-detail-to-check-empty")).toHaveTextContent(detail.toCheckNone);
@@ -108,9 +109,7 @@ describe("ProjectDetailPage", () => {
     it("counts a document the agent raised and leads to Changes", async () => {
       mocks.insightNodes = [...BASE_NODES, withDoc("capability:checkout", "capability", "Checkout", "capabilities/checkout")];
       mocks.insightEdges = BASE_EDGES;
-      mocks.vaultDocs = [
-        { slug: "capabilities/checkout", title: "Checkout", frontmatter: { kind: "capability", review_state: "human_decides", review_note: "One capability or two?" } },
-      ];
+      mocks.reviewRows = [{ slug: "capabilities/checkout", title: "Checkout", reason: "raised", note: "One capability or two?" }];
       renderPage();
 
       const link = await screen.findByTestId("project-detail-to-check-link");

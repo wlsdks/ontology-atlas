@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KnowledgeGraphNode } from "../../model";
-import { buildOntologyTree } from "./build-tree";
+import { treeFixture } from "@/tests/helpers/ontology-tree-fixture";
 import {
   countMatchedTreeNodes,
   filterTreeByMatches,
@@ -24,7 +24,7 @@ const node = (
   lastApprovedAt: APPROVED_AT,
   lastApprovedBy: "test",
 });
-// `buildOntologyTree` infers parents from `contains` edges; this clone only names the intent.
+// `treeFixture` reads parents from `contains` edges; this clone only names the intent.
 function withParent(n: KnowledgeGraphNode): KnowledgeGraphNode {
   return { ...n };
 }
@@ -44,7 +44,7 @@ const contains = (id: string, from: string, to: string) => ({
 // ├─ child-1 (capability)
 // │  └─ grand-1 (element)
 // └─ child-2 (capability)
-const searchTree = buildOntologyTree(
+const searchTree = treeFixture(
   [
     node("root", "Project", "project"),
     withParent(node("child-1", "Login")),
@@ -107,7 +107,7 @@ describe("filterTreeByNodeIds", () => {
     { id: "e2", from: "child-1", to: "grand-1", type: "contains", projectIds: [], evidenceIds: [], lastApprovedAt: APPROVED_AT, lastApprovedBy: "test" },
     { id: "e3", from: "root", to: "child-2", type: "contains", projectIds: [], evidenceIds: [], lastApprovedAt: APPROVED_AT, lastApprovedBy: "test" },
   ];
-  const tree = buildOntologyTree(nodes, edges);
+  const tree = treeFixture(nodes, edges);
 
   it("returns an empty array for empty ids", () => {
     expect(filterTreeByNodeIds(tree.roots, new Set())).toEqual([]);
@@ -165,7 +165,7 @@ describe("filterTreeExcludeKind", () => {
     { id: "e2", from: "child-1", to: "grand-1", type: "contains", projectIds: [], evidenceIds: [], lastApprovedAt: APPROVED_AT, lastApprovedBy: "test" },
     { id: "e3", from: "root", to: "child-2", type: "contains", projectIds: [], evidenceIds: [], lastApprovedAt: APPROVED_AT, lastApprovedBy: "test" },
   ];
-  const tree = buildOntologyTree(nodes, edges);
+  const tree = treeFixture(nodes, edges);
 
   it("removes subtrees of the excluded kind", () => {
     const r = filterTreeExcludeKind(tree.roots, "element");
@@ -203,7 +203,7 @@ describe("filterTreeExcludeKind", () => {
     const rootIsElement = [
       node("solo-root", "고아", "element"),
     ];
-    const soloTree = buildOntologyTree(rootIsElement, []);
+    const soloTree = treeFixture(rootIsElement, []);
     const r = filterTreeExcludeKind(soloTree.roots, "element");
     expect(r).toEqual([]);
   });

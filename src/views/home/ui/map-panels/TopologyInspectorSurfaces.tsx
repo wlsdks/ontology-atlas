@@ -26,8 +26,7 @@ import { useTranslations } from "use-intl";
 import { normalizeKindLabelKey } from "../../lib/inspector/topology-node-significance";
 import { returnFocusIfDropped } from "../../lib/keyboard/topology-focus-return";
 import { resolveNodeVaultRef } from "../../lib/authoring/topology-node-edit";
-import { type ConceptReviewTarget, type ReadConceptBody, useConceptReview } from "../../model/inspector/use-node-datasheet-model";
-import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { type ConceptReviewTarget, useConceptReview } from "../../model/inspector/use-node-datasheet-model";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { CodeReader } from "@/widgets/code-reader";
 import { useConceptCodeReader } from "../../model/inspector/use-concept-code-reader";
@@ -68,7 +67,6 @@ interface TopologyInspectorSurfacesProps {
     | "summaryHistoryUnavailable"
     | "setNeedsVaultReason"
     | "selectedOntologyNode"
-    | "vault"
     | "gitVaultPath"
     | "ontologyInsight"
   >;
@@ -167,7 +165,7 @@ export function TopologyInspectorSurfaces({
     handleDatasheetHoverEvidence, setFullDetailSlug, contextMenuNode, closeContextMenu, FullDetailCard,
     fullDetailOpen
   } = topologyCanvasFocus;
-  const { summaryFreshness, summaryHistoryUnavailable, setNeedsVaultReason, selectedOntologyNode, vault, gitVaultPath, ontologyInsight } = topologyVaultReadModel;
+  const { summaryFreshness, summaryHistoryUnavailable, setNeedsVaultReason, selectedOntologyNode, gitVaultPath, ontologyInsight } = topologyVaultReadModel;
   const { projectSource } = topologySourceReadiness;
   const {
     projectSourceLabels, copyNodeHandoff, projectSourceErrorLabel,
@@ -179,30 +177,20 @@ export function TopologyInspectorSurfaces({
   const { acpPresentationVisible } = acpRuntimeController;
   const { handleEnterRealm } = topologyRouteControls;
   const panelShown = Boolean(!grayAreaOpen && nodePanelMounted && panelDatasheetModel);
-  const vaultFiles = vault.status === "loaded" ? vault.fileHandles : null;
-  const readConceptBody = useMemo<ReadConceptBody>(
-    () => vaultFiles
-      ? async (slug) => {
-        const handle = vaultFiles.get(slug);
-        return handle ? parseFrontmatter(await (await handle.getFile()).text()).body : null;
-      }
-      : null,
-    [vaultFiles],
-  );
   const reviewTarget = useMemo<ConceptReviewTarget | null>(
     () => panelShown && nodeEditTarget
-      ? { slug: nodeEditTarget.vaultSlug, frontmatter: nodeEditTarget.frontmatter, mtime: nodeEditTarget.mtime }
+      ? { slug: nodeEditTarget.vaultSlug, frontmatter: nodeEditTarget.frontmatter }
       : null,
     [panelShown, nodeEditTarget],
   );
-  const conceptReview = useConceptReview(reviewTarget, readConceptBody);
+  const conceptReview = useConceptReview(reviewTarget);
   const codeConcept = useMemo(
     () => panelShown && nodeEditTarget
-      ? { slug: nodeEditTarget.vaultSlug, frontmatter: nodeEditTarget.frontmatter, mtime: nodeEditTarget.mtime }
+      ? { slug: nodeEditTarget.vaultSlug, mtime: nodeEditTarget.mtime }
       : null,
     [panelShown, nodeEditTarget],
   );
-  const conceptCode = useConceptCodeReader({ concept: codeConcept, readBody: readConceptBody, vaultPath: gitVaultPath });
+  const conceptCode = useConceptCodeReader({ concept: codeConcept, vaultPath: gitVaultPath });
   // The same nodes as the map's walk, so this reads its answer instead of walking Git again.
   const mapEvidence = useMapEvidenceStates({ nodes: ontologyInsight?.nodes, enabled: true });
   const changedEvidenceOf = (nodeId: string | undefined) =>

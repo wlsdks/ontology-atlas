@@ -1,6 +1,6 @@
 import { projectDomeEdgeControl } from "../../../model/dome-view/dome-edge";
 import { isNeuralDependency, neuralCellIsStale, neuralFocusSets, neuralGraphOf, type NeuralGraph } from "../../../model/dome-view/neural/neural-cells";
-import { isOutwardHop, type NeuralImpact } from "../../../model/dome-view/neural/neural-impact";
+import { isOutwardHop, type NeuralImpact } from "../../../model/dome-view/neural/impact-spread";
 import { isPathLensEdge } from "../../../model/visibility/path-lens";
 import type { NeuralTokens } from "../../../tokens/read-neural-tokens";
 import { radiusForKind } from "../../world/geometry/node-radius";
@@ -128,7 +128,8 @@ const CLUSTER_POOL_REACH = 1.6;
 /** What `buildNeuralFrame` reads of the frame. */
 export type NeuralFrameInputs = Pick<FrameInputs, "world" | "domeFrame" | "viewportWidth" | "viewportHeight" | "hoveredNodeId"
   | "colorFocusedNodeId" | "focusedNodeId" | "emphasisById" | "focusRampById" | "reducedMotion" | "now" | "domeLight" | "neural"
-  | "nodeFrameAt" | "tokens" | "domeFitScale" | "hoveredEdge" | "selectedEdge" | "mapLensKind" | "pathEdgeIds">;
+  | "nodeFrameAt" | "tokens" | "domeFitScale" | "hoveredEdge" | "selectedEdge" | "mapLensKind" | "pathEdgeIds">
+  & { dial?: Pick<NonNullable<FrameInputs["dial"]>, "selectionImpact"> | null };
 
 type ScreenCamera = Pick<FrameFocus, "camX" | "camY" | "camScale" | "halfW" | "halfH">;
 
@@ -247,8 +248,8 @@ export function buildNeuralFrame(frame: NeuralFrameInputs, camera: ScreenCamera)
   const ramp = litAxons !== null ? 1 : focusId === null ? 0 : focusId === hoveredNodeId ? hoverRamp : Math.min(1, Math.max(0, focusRampById.get(focusId) ?? 0));
   const sets = litAxons !== null ? axonEnds(world.edges, litAxons) : focusId !== null && ramp > 0.001 ? neuralFocusSets(world.edges, focusId) : null;
   const indexOf = nodeIndexOf(world.nodes);
-  const { impact, hopOf, spread, travel } = neuralSpreadFrame({ graph, nodes: world.nodes, indexOf, focusId,
-    focusedNodeId: frame.focusedNodeId, hoveredNodeId, sets, litAxons, now, reducedMotion }, t);
+  const { impact, hopOf, spread, travel } = neuralSpreadFrame({ nodes: world.nodes, indexOf, focusId, focusedNodeId: frame.focusedNodeId,
+    hoveredNodeId, sets, selectionImpact: frame.dial?.selectionImpact ?? null, litAxons, now, reducedMotion }, t);
   const veilCell = 1 - (1 - t.veil) * ramp;
   const veilAxon = 1 - (1 - t.axonVeil) * ramp;
 

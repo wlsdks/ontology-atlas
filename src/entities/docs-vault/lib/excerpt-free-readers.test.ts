@@ -8,7 +8,6 @@ const OWNED_READERS = [
   'src/widgets/docs-vault/lib/document-rows.ts',
   'src/widgets/search-palette/ui/SearchPalette.tsx',
   'src/views/library/ui/index-column/LibrarySection.tsx',
-  'src/entities/docs-vault/lib/doc-navigation/related-docs.ts',
   'src/entities/docs-vault/lib/projects/derive-projects-from-vault.ts',
   'src/views/project-selector/lib/authored-description.ts',
   'src/widgets/vault-agent-panel/model/use-vault-agent.ts',

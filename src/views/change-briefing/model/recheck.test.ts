@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ReviewQueueRow } from '@/entities/docs-vault';
+import type { ReviewQueueRow } from '@/shared/lib/open-vault/validation-protocol';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import type { MapCheckRecheck } from '@/features/library-rounds';
 import { buildRecheck } from './recheck';

@@ -1,9 +1,9 @@
-import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import {
-  classifyTopologyRelationQuality,
-  type TopologyRelationQuality,
-  type TopologyRelationQualityBreakdown,
-} from "../topology-analysis";
+  classifyRelationQuality,
+  type KnowledgeGraphNode,
+  type RelationQuality,
+  type RelationQualityBreakdown,
+} from "@/entities/knowledge-graph";
 import type { TopologyOntologyDrawerModel } from "./topology-ontology-drawer";
 
 interface TopologyNodeFocusConnection {
@@ -12,7 +12,7 @@ interface TopologyNodeFocusConnection {
   kind: string;
   direction: "incoming" | "outgoing";
   relationType: string;
-  relationQuality: TopologyRelationQuality;
+  relationQuality: RelationQuality;
   evidenceCount: number;
   authored: boolean;
 }
@@ -33,7 +33,7 @@ export interface TopologyNodeFocusModel {
   usedByCount: number;
   dependsOnCount: number;
   connections: TopologyNodeFocusConnection[];
-  relationQuality: TopologyRelationQualityBreakdown;
+  relationQuality: RelationQualityBreakdown;
   hiddenConnectionCount: number;
 }
 
@@ -44,7 +44,7 @@ export function buildTopologyNodeFocus(
   const totalDirect = model.incomingCount + model.outgoingCount;
   const connections: TopologyNodeFocusConnection[] = model.previewRelations.map(
     (relation) => {
-      const relationQuality = classifyTopologyRelationQuality(relation.edge);
+      const relationQuality = classifyRelationQuality(relation.edge);
       return {
         id: relation.other?.id ?? relation.edge.id,
         title: relation.other?.display ?? relation.other?.title ?? relation.edge.id,

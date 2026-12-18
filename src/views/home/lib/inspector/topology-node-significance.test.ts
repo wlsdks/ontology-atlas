@@ -73,7 +73,6 @@ function model(
       outgoingRelation("elements/mcp-sdk", "MCP SDK"),
       outgoingRelation("elements/parser", "Parser"),
     ],
-    reach: { dependents: 7, dependencies: 3 },
     ...extra,
   };
 }
@@ -129,11 +128,6 @@ describe("buildNodeSignificance", () => {
     );
     expect(result.dependsOn.count).toBe(5);
     expect(result.dependsOn.names).toEqual(["Alpha", "Bravo"]);
-  });
-
-  it("exposes the transitive blast radius as the impact reach count", () => {
-    const result = buildNodeSignificance(node(), model({ reach: { dependents: 12, dependencies: 0 } }));
-    expect(result.impact.reachCount).toBe(12);
   });
 
   it("prefers an authored significance override for the importance line when present", () => {

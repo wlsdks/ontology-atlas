@@ -14,7 +14,7 @@ import {
   directRelations, readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesCapabilityPairs, rollRelatesDomainPairs,
   type TreeInputEdge, type TreeInputNode,
 } from "../model/containment-tree";
-import { neuralImpactOfMapEdges } from "../model/dome-view/neural/neural-impact";
+import { impactOfDependents } from "../model/dome-view/neural/impact-spread";
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import { attentionWithImpact, cachedGraphAttention, impactWalkedRelations, FLAT_LINE_BITS, inkUnder, resolveGraphAttention, type GraphAttention } from "./attention";
 import { paintFlatGraphFrame } from "./frame";
@@ -68,8 +68,11 @@ const model = buildDialModel({
   tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, EDGES)),
   elementIds: ["e4"], relates: rollRelatesCapabilityPairs(tree, EDGES), direct: directRelations(EDGES),
 });
-const MAP_EDGES = EDGES.map((e) => ({ source: e.source, target: e.target, kind: e.kind as "contains" | "depends", relationType: e.relationType }));
-const impactOf = (id: string) => neuralImpactOfMapEdges(MAP_EDGES, id);
+/** Rust's answer for each selection below: the dependents, one list per hop. */
+const DEPENDENTS: Record<string, string[][]> = {
+  c0: [["c1"], ["c2"], ["c3"], ["c4"], ["e4"]], c1: [["c2"], ["c3"], ["c4"], ["e4"]], c4: [["e4"]],
+};
+const impactOf = (id: string) => impactOfDependents(id, DEPENDENTS[id] ?? []);
 /** The relations the impact walks, read from the edges as the frame reads the world's. */
 const walkedOf = (edges: readonly TreeInputEdge[]) => impactWalkedRelations(edges.map((e) => ({ sourceId: e.source, targetId: e.target, kind: e.kind as "contains" | "depends", relationType: e.relationType })));
 const WALKED = walkedOf(EDGES);
@@ -158,8 +161,7 @@ describe("a selection's impact in Flat", () => {
       elementIds: [], relates: rollRelatesCapabilityPairs(t, edges), direct: directRelations(edges),
     });
     expect(m.conceptRelations).toContainEqual({ from: "z", to: "y", kind: "depends" });
-    const impact = neuralImpactOfMapEdges(edges.map((e) => ({ source: e.source, target: e.target, kind: e.kind as "contains" | "depends", relationType: e.relationType })), "a");
-    expect(Object.fromEntries(impact.distance)).toEqual({ b: 1, x: 2, y: 2, z: 3 });
+    const impact = impactOfDependents("a", [["b"], ["x", "y"], ["z"]]);
     const a = attentionWithImpact(m, resolveGraphAttention(m, "a", true), impact, P, walkedOf(edges));
     expect(a.lines.filter((l) => l.lift !== undefined).map((l) => l.key).sort()).toEqual(["indirect:x>b", "indirect:y>b", "indirect:z>x"]);
     expect(a.lifted.has("z")).toBe(true);

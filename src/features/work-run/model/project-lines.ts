@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { NotMappedAreas } from '@/shared/lib/vault-document/not-mapped-areas';
+import type { NotMappedAreas } from '@/shared/lib/open-vault/open-vault-protocol';
 import { widestMappedShare } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 
 import type { MappingFigures } from './mapping-run';

@@ -12,9 +12,23 @@ elements: [elements/cart-session]
 review_state: confirmed
 reviewed_by: dana
 reviewed_at: 2026-08-20
-reviewed_digest: 35a595417e7295a4803263108087de2f
+reviewed_digest: 5733158c731cdc58c04179147852fc46
 ---
 
 # Shopping Cart
 
 Holds what a shopper intends to buy without committing them or the store to anything, and survives the tab being closed. Adding to the cart does not hold stock; that only happens when payment begins, so an item can sell out while it sits here.
+
+## Includes
+
+- Adding items, changing quantities and options, and taking items out.
+- Bringing the same selection back on the next visit.
+
+## Excludes
+
+- Address, coupon and payment method, filled in at Checkout.
+- Things liked but not meant for this purchase, kept in the Wishlist.
+
+## Uncertainty
+
+How to merge a guest's cart with the member's older one after login has no agreed rule yet.

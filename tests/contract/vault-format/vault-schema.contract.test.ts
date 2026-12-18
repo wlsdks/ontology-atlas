@@ -7,7 +7,6 @@ import {
   containmentKeyFor,
   kindForContainmentKey,
 } from "@/shared/lib/vault-document/containment-keys";
-import { KIND_EXPECTED_EXTRAS } from "@/shared/lib/vault-document/validate-vault-document";
 import { PRODUCT_DISCIPLINE } from "@/features/vault-agent/model/system-prompt";
 
 /**
@@ -50,15 +49,6 @@ describe("vault kind schema contract", () => {
       expect(containmentKeyFor("domain", "domain")).toBeNull();
       expect(containmentKeyFor("project", "domain")).toBe("domains");
       expect(containmentKeyFor("project", "document")).toBeNull();
-    });
-  });
-
-  describe("UI KIND_EXPECTED_EXTRAS aligns with the server's required extras", () => {
-    // The UI dictionary must produce the same missing-fields decision as the server:
-    // capability and element expect ['domain'].
-    it.each(GOLDEN.authorableKinds)("%s expects what the server recorded", (kind) => {
-      const recorded = (GOLDEN.requiredExtras as Record<string, string[]>)[kind];
-      expect(KIND_EXPECTED_EXTRAS[kind as keyof typeof KIND_EXPECTED_EXTRAS]).toEqual(recorded);
     });
   });
 });

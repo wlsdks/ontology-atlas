@@ -7,7 +7,8 @@
  */
 import { SEARCH_LIMIT_MAX, type FolderMessage } from '@/shared/lib/open-vault/open-vault-protocol';
 
-import { HELD_FOLDER_QUESTIONS, changeOpenFolder, resyncOpenFolder, startOpenFolder } from '../../scripts/design/look/open-folder-program.mjs';
+import { changeOpenFolder, resyncOpenFolder, startOpenFolder } from '../../scripts/design/look/open-folder-program.mjs';
+import { HELD_FOLDER_QUESTIONS } from './held-folder-questions';
 import { answerNameSearch } from '../../scripts/design/look/search-program.mjs';
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
 

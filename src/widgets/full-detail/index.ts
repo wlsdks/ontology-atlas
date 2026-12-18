@@ -11,11 +11,4 @@ export {
   type FullDetailGroups,
   type FullDetailGroupView,
 } from "./lib/full-detail-groups";
-export {
-  buildFullDetailReachModel,
-  type FullDetailReachAtDepth,
-  type FullDetailReachDepth,
-  type FullDetailReachDomainRow,
-  type FullDetailReachModel,
-} from "./lib/full-detail-reach";
 export { formatFullDetailHandoffChain } from "./lib/full-detail-handoff";

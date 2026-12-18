@@ -37,12 +37,16 @@ describe('Changes page by release', () => {
   it('a repository picked alone draws no concept strip and reads only its own tags', async () => {
     const { releases } = await openByRelease(SMALL_HISTORY);
     press(await screen.findByRole('button', { name: 'Change repository' }));
-    press(within(await screen.findByTestId('change-grouping')).getByRole('radio', { name: 'By release' }));
+    // The folder's own list stays until the repository's replaces it, so a row pressed before then is lost.
+    await waitFor(() => {
+      const byRelease = within(screen.getByTestId('change-grouping')).getByRole('radio', { name: 'By release' });
+      if (byRelease.getAttribute('aria-checked') !== 'true') press(byRelease);
+      expect(releases.probe.calls.some(call => call.command === 'git_source_releases')).toBe(true);
+    });
     press(await findRow('v1.1.0'));
     await waitFor(() => expect(screen.getByTestId('release-heading')).toHaveTextContent('v1.1.0'));
     expect(await screen.findByTestId('change-digest')).toBeVisible();
     expect(screen.queryByTestId('release-concepts')).toBeNull();
-    expect(releases.probe.calls.some(call => call.command === 'git_source_releases')).toBe(true);
   });
 
   it('names why there is no release to read in Commits & PRs, and never blames the folder', async () => {

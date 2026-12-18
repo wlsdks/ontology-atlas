@@ -1,10 +1,9 @@
 /**
- * One table, two implementations — the R11 contract pattern.
+ * What an approval survives, and what expires it.
  *
  * `reviewDigest` decides when a person's approval stops describing its node. The
- * MCP server checks it and the app writes it, and those live in packages with no
- * shared module, so the only thing keeping "unchanged" from meaning two
- * different things is this table.
+ * app binds one and both the app and the MCP server check it; this table keeps
+ * "unchanged" meaning what it meant when people gave the approvals they have.
  *
  * Each case states what changed relative to `base` and whether that change is
  * supposed to expire an approval. The reasons are the argument; if a case looks

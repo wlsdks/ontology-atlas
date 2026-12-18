@@ -11,10 +11,8 @@ export {
 export {
   DEFAULT_DOCS_TREE_GROUP,
   DEFAULT_DOCS_TREE_SORT,
-  DOCS_TREE_GROUPS,
-  DOCS_TREE_SORTS,
-} from './lib/tree-order';
-export type { DocsTreeGroup, DocsTreeSort } from './lib/tree-order';
+} from './model/use-documents-order';
+export type { DocsTreeGroup, DocsTreeSort } from './model/use-documents-order';
 export { DocsVaultBacklinks } from './ui/DocsVaultBacklinks';
 export { DocsVaultEditor } from './ui/DocsVaultEditor';
 export { DocsVaultUnifiedPalette } from './ui/DocsVaultUnifiedPalette';

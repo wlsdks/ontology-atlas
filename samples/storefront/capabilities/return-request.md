@@ -15,3 +15,17 @@ elements: [elements/return-record]
 # Return Request
 
 Records that a shopper wants to send something back after it arrived, and starts the collection and refund it implies. The stated reason decides who pays the return shipping, so reasons are chosen by the shopper but verified after the goods arrive.
+
+## Includes
+
+- Taking down the items and the reason while the return window is still open.
+- Booking the collection and handing the case on once the goods are back.
+
+## Excludes
+
+- Swapping for another size or colour, which is an Exchange Request.
+- An order that has not shipped, ended by Order Cancellation without any parcel.
+
+## Uncertainty
+
+How often the chosen reason turns out wrong on inspection has not been added up.

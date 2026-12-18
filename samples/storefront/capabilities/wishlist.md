@@ -14,3 +14,17 @@ elements: [elements/wishlist-entry]
 # Wishlist
 
 Keeps a product in reach without buying it: memory for the shopper, and a demand signal for the store. It promises nothing, and its heavily-wished but unsold items are often a message about price.
+
+## Includes
+
+- Adding and removing products, and showing each with its current price and stock.
+- Counting how often a product is wished for.
+
+## Excludes
+
+- Telling someone a sold-out item is back; that needs a request in Restock Alert.
+- Items chosen for this purchase, which sit in the Shopping Cart.
+
+## Uncertainty
+
+Price is only the first suspect when a much-wished item does not sell; the shoppers have not been asked.

@@ -18,12 +18,19 @@ import {
 } from '../lib/persistence';
 import { useDocsVaultPersistence } from '../lib/vault-source/use-docs-vault-persistence';
 import type { useDocsVaultAddress } from './use-docs-vault-url';
+import type { useVaultManifest } from './use-vault-manifest';
 
 /**
  * The folder this screen reads: its recents and pins, whether the folder chooser stands in for the
  * documents, and the dogfood hand-off. The screen has no other source of documents.
  */
-export function useDocsVaultFolder({ address }: { address: ReturnType<typeof useDocsVaultAddress> }) {
+export function useDocsVaultFolder({
+  address,
+  vault,
+}: {
+  address: ReturnType<typeof useDocsVaultAddress>;
+  vault: Pick<ReturnType<typeof useVaultManifest>, 'listsSettled' | 'addressSettled'>;
+}) {
   const { queryDogfood } = address;
   const localVault = useLocalVault('example', 'handle', 'isReloadingSameVault', 'manifest', 'restoreAttempted', 'status');
   const navRailSettingsSlot = useMemo(
@@ -90,9 +97,10 @@ export function useDocsVaultFolder({ address }: { address: ReturnType<typeof use
     localVaultStatus,
     hasLocalManifest: Boolean(localVault.manifest),
   });
-  const vaultScopeSettled =
+  const folderSettled =
     (localVaultRestoreAttempted || Boolean(localVault.manifest)) &&
-    (localSourceReady || showDesktopWelcome);
+    (showDesktopWelcome || (localSourceReady && vault.listsSettled));
+  const vaultScopeSettled = folderSettled && vault.addressSettled;
 
   const showDogfoodHint =
     hasDogfoodVaultPath() &&
@@ -114,6 +122,7 @@ export function useDocsVaultFolder({ address }: { address: ReturnType<typeof use
     pinnedSet,
     handleTogglePin,
     showDesktopWelcome,
+    folderSettled,
     vaultScopeSettled,
     handleOpenDogfoodVault,
     showDogfoodHint,

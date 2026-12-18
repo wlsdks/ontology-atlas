@@ -30,4 +30,4 @@ export { readDomainUsage, type DomainUsage } from "./model/domain-usage";
 export { readConceptReach, type ConceptReach } from "./model/concept-reach";
 export { readDependencyCensus, type DependencyCensus } from "./model/dependency-census";
 export type { NeuralLabels } from './ui/frame-draw/neural/paint-neural';
-export { neuralImpactOfMapEdges } from './model/dome-view/neural/neural-impact';
+export { impactOfDependents, type NeuralImpact } from './model/dome-view/neural/impact-spread';

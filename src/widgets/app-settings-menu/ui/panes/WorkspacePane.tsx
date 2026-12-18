@@ -7,6 +7,7 @@ import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-sessi
 import { createVaultFileRoundStore } from '@/entities/library-round';
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { BlockImportModule } from '@/features/ontology-blocks';
+import { useVaultProblemCounts } from '@/features/vault-ontology';
 import { DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
@@ -17,7 +18,7 @@ import {
   getTauriVaultRootPath,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
-import { vaultValidationCounts } from '../../model/vault-validation-counts';
+import { problemCaptionCounts } from '../../model/problem-caption-counts';
 import { controlClass } from '@/shared/ui/control-class';
 import { Chip, RowButton } from '@/shared/ui/controls/controls';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -109,7 +110,8 @@ export function WorkspacePane({
   const loadedHandle = isLoaded ? localVault.handle : null;
   const vaultRootPath = loadedHandle ? (getTauriVaultRootPath(loadedHandle) ?? null) : null;
   const vaultBusy = localVault.status === 'opening' || localVault.status === 'loading';
-  const validation = isLoaded && localVault.manifest ? vaultValidationCounts(localVault.manifest) : null;
+  const problems = useVaultProblemCounts();
+  const validation = isLoaded ? problemCaptionCounts(problems) : null;
 
   const connectors = useVaultConnectors(loadedHandle);
   const kept = useKeptInFolder(loadedHandle, vaultRootPath);

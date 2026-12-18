@@ -123,7 +123,6 @@ describe("buildTopologyOntologyDrawerModel", () => {
     const model = buildTopologyOntologyDrawerModel(core, nodes, edges);
     expect(model.incomingCount).toBe(1); // direct incoming only
     expect(model.outgoingCount).toBe(1); // direct outgoing only
-    expect(model.reach).toEqual({ dependents: 2, dependencies: 1 });
   });
 
   it("resolves the owning domain from an incoming domain-kind edge", () => {
@@ -135,7 +134,6 @@ describe("buildTopologyOntologyDrawerModel", () => {
       edge("cap->elem", "capabilities/login", "elements/jwt", "elements"),
     ]);
     expect(model.ownerDomain).toEqual({ id: "domains/auth", title: "domains/auth" });
-    expect(model.reach).toEqual({ dependents: 0, dependencies: 0 });
   });
 
   it("ownerDomain null for a domain node (no owning domain)", () => {
@@ -167,18 +165,6 @@ describe("buildTopologyOntologyDrawerModel", () => {
       edge("dom->project", "domains/auth", "project", "contains"),
     ]);
     expect(model.ownerDomain).toBeNull();
-  });
-
-  it("keeps transitive reach finite on cycles", () => {
-    // An a -> b -> a cycle: a's dependents count b exactly once, with no infinite loop.
-    const a = node("capabilities/a");
-    const b = node("capabilities/b");
-    const edges = [
-      edge("a->b", "capabilities/a", "capabilities/b"),
-      edge("b->a", "capabilities/b", "capabilities/a"),
-    ];
-    const model = buildTopologyOntologyDrawerModel(a, [a, b], edges);
-    expect(model.reach).toEqual({ dependents: 1, dependencies: 1 });
   });
 
   it("keeps sourceSlug null for synthetic nodes without evidence", () => {

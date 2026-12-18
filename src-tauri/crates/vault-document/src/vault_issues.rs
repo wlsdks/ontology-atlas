@@ -6,11 +6,34 @@ use std::collections::{HashMap, HashSet};
 
 use answer_format::whitespace::trim;
 
+use crate::frontmatter::Frontmatter;
 use crate::loaded_document::LoadedDocument;
 use crate::reference_index::ReferenceIndex;
 use crate::relations::neighbor_refs;
 use crate::schema::{kind_absent_by_contract, node_uid_issue};
 use crate::validation::{Issue, Severity};
+
+/// A note as the vault-wide findings read it, whoever holds it.
+pub trait VaultNote {
+    fn slug(&self) -> &str;
+    fn frontmatter(&self) -> &Frontmatter;
+    /// What the note says wrong of itself, judged without knowing where it sits.
+    fn issues(&self) -> &[Issue];
+}
+
+impl VaultNote for LoadedDocument {
+    fn slug(&self) -> &str {
+        self.slug()
+    }
+
+    fn frontmatter(&self) -> &Frontmatter {
+        self.frontmatter()
+    }
+
+    fn issues(&self) -> &[Issue] {
+        self.issues()
+    }
+}
 
 /// The vault-wide findings, by the slug each is about.
 #[derive(Debug, Default)]
@@ -29,7 +52,7 @@ fn is_path_like(reference: &str) -> bool {
 }
 
 /// The `slug:` a document declares, trimmed, when it declares one.
-fn declared_slug(document: &LoadedDocument) -> Option<&str> {
+fn declared_slug(document: &impl VaultNote) -> Option<&str> {
     document
         .frontmatter()
         .text("slug")
@@ -38,7 +61,7 @@ fn declared_slug(document: &LoadedDocument) -> Option<&str> {
 }
 
 /// The well-formed identities a document claims, its `uid` first, each once.
-fn identities(document: &LoadedDocument) -> Vec<&str> {
+fn identities(document: &impl VaultNote) -> Vec<&str> {
     let frontmatter = document.frontmatter();
     let mut identities: Vec<&str> = Vec::new();
     if let Some(uid) = frontmatter.get("uid")
@@ -75,12 +98,12 @@ struct ClaimGroup {
 
 impl ClaimGroup {
     /// The finding about the member whose slug is `slug`, naming every other member.
-    fn issue_for(&self, documents: &[LoadedDocument], slug: &str, with_messages: bool) -> Issue {
+    fn issue_for(&self, documents: &[impl VaultNote], slug: &str, with_messages: bool) -> Issue {
         let message = with_messages.then(|| {
             let rest = self
                 .members
                 .iter()
-                .filter_map(|&place| documents.get(place).map(LoadedDocument::slug))
+                .filter_map(|&place| documents.get(place).map(VaultNote::slug))
                 .filter(|other| *other != slug)
                 .collect::<Vec<_>>()
                 .join(", ");
@@ -117,7 +140,7 @@ pub struct DuplicateClaims {
 }
 
 impl DuplicateClaims {
-    pub fn of(documents: &[LoadedDocument]) -> Self {
+    pub fn of(documents: &[impl VaultNote]) -> Self {
         let mut claims = Self::default();
         claims.gather(documents, Claim::Slug, |document| {
             declared_slug(document).into_iter().collect()
@@ -127,11 +150,11 @@ impl DuplicateClaims {
     }
 
     /// The groups of `claim`, in the order the vault first makes each claim.
-    fn gather<'d>(
+    fn gather<'d, Note: VaultNote>(
         &mut self,
-        documents: &'d [LoadedDocument],
+        documents: &'d [Note],
         claim: Claim,
-        claims_of: impl Fn(&'d LoadedDocument) -> Vec<&'d str>,
+        claims_of: impl Fn(&'d Note) -> Vec<&'d str>,
     ) {
         let mut found: Vec<(&str, Vec<usize>)> = Vec::new();
         let mut position: HashMap<&str, usize> = HashMap::new();
@@ -171,7 +194,7 @@ impl DuplicateClaims {
 impl VaultIssues {
     /// Every finding about `documents`. `with_messages` is false when only their number matters.
     pub fn find<T: Copy>(
-        documents: &[LoadedDocument],
+        documents: &[impl VaultNote],
         index: &ReferenceIndex<'_, T>,
         with_messages: bool,
     ) -> Self {
@@ -193,7 +216,7 @@ impl VaultIssues {
     /// The findings about the documents of `slugs` only, each as [`Self::find`] gives it, with the
     /// duplicate claims of `duplicates`, made from these documents.
     pub fn about<T: Copy>(
-        documents: &[LoadedDocument],
+        documents: &[impl VaultNote],
         index: &ReferenceIndex<'_, T>,
         slugs: &[&str],
         duplicates: &DuplicateClaims,
@@ -235,7 +258,7 @@ impl VaultIssues {
 
     fn add_dangling_references<'d, T: Copy>(
         &mut self,
-        documents: impl Iterator<Item = &'d LoadedDocument>,
+        documents: impl Iterator<Item = &'d (impl VaultNote + 'd)>,
         index: &ReferenceIndex<'_, T>,
         with_messages: bool,
     ) {
@@ -263,28 +286,40 @@ impl VaultIssues {
     }
 }
 
+/// The problems of a vault, counted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct VaultIssueCounts {
+    pub errors: usize,
+    pub warnings: usize,
+    /// The slugs with at least one error.
+    pub slugs_with_errors: usize,
+}
+
 /// How many errors and warnings the vault holds, each document counted once for what it says
 /// alone and once for what the vault says of it. A node its project already contains is not counted
 /// as parentless, and a wiki page or an organization document, which carries no `kind:` by
 /// contract, is not counted for the absence.
 pub fn count_vault_issues(
-    documents: &[LoadedDocument],
+    documents: &[impl VaultNote],
     index: &ReferenceIndex<'_>,
-) -> (usize, usize) {
-    let mut by_slug: HashMap<String, Vec<Issue>> = HashMap::new();
+) -> VaultIssueCounts {
+    let mut by_slug: HashMap<&str, Vec<&Issue>> = HashMap::new();
     for document in documents {
         if !document.issues().is_empty() {
-            by_slug.insert(document.slug().to_string(), document.issues().to_vec());
+            // Two files of one slug are one row, the last read, as the list of findings has it.
+            by_slug.insert(document.slug(), document.issues().iter().collect());
         }
     }
-    for (slug, issues) in VaultIssues::find(documents, index, false).into_by_slug() {
+    let whole_vault = VaultIssues::find(documents, index, false).into_by_slug();
+    for (slug, issues) in &whole_vault {
         by_slug.entry(slug).or_default().extend(issues);
     }
     let parented = parented_slugs(documents);
-    let (mut errors, mut warnings) = (0, 0);
+    let mut counts = VaultIssueCounts::default();
     for (slug, issues) in &by_slug {
-        let is_parented = parented.contains(slug.as_str());
+        let is_parented = parented.contains(slug);
         let kind_absent_by_design = kind_absent_by_contract(slug);
+        let errors_before = counts.errors;
         for issue in issues {
             if is_parented
                 && issue.code == "missing-expected-field"
@@ -299,16 +334,17 @@ pub fn count_vault_issues(
                 continue;
             }
             match issue.severity {
-                Severity::Error => errors += 1,
-                Severity::Warning => warnings += 1,
+                Severity::Error => counts.errors += 1,
+                Severity::Warning => counts.warnings += 1,
             }
         }
+        counts.slugs_with_errors += usize::from(counts.errors > errors_before);
     }
-    (errors, warnings)
+    counts
 }
 
 /// The slugs another node contains, which therefore have a tree parent.
-fn parented_slugs(documents: &[LoadedDocument]) -> HashSet<&str> {
+fn parented_slugs(documents: &[impl VaultNote]) -> HashSet<&str> {
     let mut parented = HashSet::new();
     for document in documents {
         for key in ["contains", "capabilities", "elements", "domains"] {

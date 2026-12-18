@@ -5,7 +5,7 @@
  * `validate_vault` unless the first one carries the measure
  * (`src-tauri/crates/build-depth/src/not_mapped_lines.rs`);
  * the app reads the same line to offer mapping the rest
- * (`src/shared/lib/vault-document/not-mapped-areas.ts`). They share no module, so
+ * (`src-tauri/crates/open-folder/src/note/not_mapped.rs`). They share no reader, so
  * this table keeps them reading the same line as the same counts. Each case is a
  * line under `## Uncertainty` unless it gives a whole `body`; `expected` is the
  * counts both read, or null when neither reads one.

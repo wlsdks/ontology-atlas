@@ -13,3 +13,17 @@ elements: [elements/cj-logistics, elements/hanjin-express, elements/korea-post, 
 # Carrier Integration
 
 Hands a packed parcel to CJ Logistics, Hanjin, or Korea Post, and takes back the waybill number and every status update the carrier reports. Translating each carrier's own vocabulary into the store's words is shipment tracking's job, not this one's.
+
+## Includes
+
+- Booking a parcel with one of the three carriers and storing its waybill number.
+- Receiving each carrier's scans exactly as sent.
+
+## Excludes
+
+- Charging the shopper for delivery, priced by Shipping Fee Policy.
+- Getting the box ready, which Warehouse Picking finishes before a booking is made.
+
+## Uncertainty
+
+A carrier can add a status code without telling the store, and how soon anyone here would notice is uncertain.

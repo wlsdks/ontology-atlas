@@ -1,16 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { VaultManifest } from '@/entities/docs-vault';
-import {
-  buildTagIndexForDocs,
-  filterDocsByCollection,
-  firstReadableSlug,
-  followMovedSlugs,
-  resolveDocsVaultCollection,
-  resolveInitialDocsCollection,
-  type DocsVaultCollection,
-  type DocsVaultDocCollection,
-} from '../lib/docs-vault-collection';
+import type { DocumentCollection } from '@/shared/lib/open-vault/validation-protocol';
 import type { useDocsVaultAddress } from './use-docs-vault-url';
 import type { useDocsVaultFolder } from './use-docs-vault-folder';
 import type { useDocTabs } from './use-doc-tabs';
@@ -30,12 +21,16 @@ export function useDocCollection({
   src: ReturnType<typeof useDocsVaultFolder>;
   tabs: ReturnType<typeof useDocTabs>;
   documentScope: 'all' | 'ontology';
-  initialCollection: DocsVaultDocCollection;
+  initialCollection: DocumentCollection;
   setActiveTag: (tag: string | null) => void;
 }) {
   const { writeAddress, generalDocsAddress } = address;
   const {
     manifest,
+    lists,
+    listsSettled,
+    legacyDocumentMode,
+    docsBySlug,
     scopedDocs,
     scopedDocSlugs,
     selectedSlug,
@@ -49,18 +44,29 @@ export function useDocCollection({
     closeDocTabInWorkingSet,
   } = tabs;
   const navigate = useNavigate({ from: '/$locale' });
-  const [docCollection, setDocCollection] = useState<DocsVaultCollection>(initialCollection);
+  const [docCollection, setDocCollection] = useState<DocumentCollection>(initialCollection);
   const [highlightQuery, setHighlightQuery] = useState<string | undefined>(undefined);
-  const collectionDocs = useMemo(
-    () => documentScope === 'ontology'
-      ? scopedDocs
-      : filterDocsByCollection(manifest.docs, docCollection),
-    [docCollection, documentScope, manifest.docs, scopedDocs],
+  const docsOf = useCallback(
+    (collection: DocumentCollection): VaultManifest['docs'] => {
+      if (documentScope === 'ontology') return scopedDocs;
+      if (collection === 'all') return manifest.docs;
+      return manifest.docs.filter((doc) => lists.ontology.has(doc.slug) === (collection === 'ontology'));
+    },
+    [documentScope, lists, manifest.docs, scopedDocs],
   );
-  const collectionTags = useMemo(
-    () => buildTagIndexForDocs(collectionDocs),
-    [collectionDocs],
+  const firstReadableSlug = useCallback(
+    (docs: VaultManifest['docs']) => docs.find((doc) => !lists.profiles.has(doc.slug))?.slug,
+    [lists],
   );
+  const collectionDocs = useMemo(() => docsOf(docCollection), [docCollection, docsOf]);
+  const collectionTags = useMemo(() => {
+    const shown = new Set(collectionDocs.map((doc) => doc.slug));
+    return Object.fromEntries(
+      Object.entries(manifest.tags)
+        .map(([tag, slugs]) => [tag, slugs.filter((slug) => shown.has(slug))] as const)
+        .filter(([, slugs]) => slugs.length > 0),
+    );
+  }, [collectionDocs, manifest.tags]);
   const collectionTagCounts = useMemo(
     () =>
       Object.entries(collectionTags).map(([tag, slugs]) => ({
@@ -82,48 +88,42 @@ export function useDocCollection({
     [collectionDocs],
   );
 
-  const collectionCounts = useMemo<Record<DocsVaultCollection, number>>(
+  const collectionCounts = useMemo<Record<DocumentCollection, number>>(
     () => ({
       all: scopedDocs.length,
-      guides: documentScope === 'ontology'
-        ? 0
-        : filterDocsByCollection(manifest.docs, 'guides').length,
-      ontology: documentScope === 'ontology'
-        ? scopedDocs.length
-        : filterDocsByCollection(manifest.docs, 'ontology').length,
+      guides: documentScope === 'ontology' ? 0 : docsOf('guides').length,
+      ontology: docsOf('ontology').length,
     }),
-    [documentScope, manifest.docs, scopedDocs],
+    [docsOf, documentScope, scopedDocs],
   );
   const collectionPinnedSlugs = useMemo(
-    () => followMovedSlugs(pinnedSlugs, manifest.aliases).filter((slug) => collectionDocSlugs.has(slug)),
-    [collectionDocSlugs, manifest.aliases, pinnedSlugs],
+    () => pinnedSlugs.filter((slug) => collectionDocSlugs.has(slug)),
+    [collectionDocSlugs, pinnedSlugs],
   );
   const collectionRecentSlugs = useMemo(
-    () => followMovedSlugs(recentSlugs, manifest.aliases).filter((slug) => collectionDocSlugs.has(slug)),
-    [collectionDocSlugs, manifest.aliases, recentSlugs],
+    () => recentSlugs.filter((slug) => collectionDocSlugs.has(slug)),
+    [collectionDocSlugs, recentSlugs],
   );
   // Reinterpret the default collection once, when documents first land, so the first screen
   // is not empty; repeating it would undo a deliberately chosen empty collection.
   const [initialCollectionResolved, setInitialCollectionResolved] = useState(false);
-  if (documentScope !== 'ontology' && !initialCollectionResolved && manifest.docs.length > 0) {
+  if (documentScope !== 'ontology' && !initialCollectionResolved && listsSettled && manifest.docs.length > 0) {
     setInitialCollectionResolved(true);
-    setDocCollection(resolveInitialDocsCollection(manifest.docs, initialCollection));
+    setDocCollection(lists.opensOn);
   }
 
   // A newly opened document moves the list to its collection, unless the list shows them all.
   const [collectionFollowedDoc, setCollectionFollowedDoc] = useState<typeof selectedDoc>(null);
-  if (selectedDoc !== collectionFollowedDoc) {
+  if (selectedDoc !== collectionFollowedDoc && (!selectedDoc || lists.judged.has(selectedDoc.slug))) {
     setCollectionFollowedDoc(selectedDoc);
     if (documentScope !== 'ontology' && selectedDoc && docCollection !== 'all') {
-      setDocCollection(resolveDocsVaultCollection(selectedDoc));
+      setDocCollection(lists.ontology.has(selectedDoc.slug) ? 'ontology' : 'guides');
     }
   }
 
   const pickDefaultDocForCollection = useCallback(
-    (collection: DocsVaultCollection): string | null => {
-      const docs = documentScope === 'ontology'
-        ? scopedDocs
-        : filterDocsByCollection(manifest.docs, collection);
+    (collection: DocumentCollection): string | null => {
+      const docs = docsOf(collection);
       const slugs = new Set(docs.map((doc) => doc.slug));
       const candidates = [
         ...pinnedSlugs,
@@ -139,27 +139,25 @@ export function useDocCollection({
         null
       );
     },
-    [documentScope, manifest.docs, pinnedSlugs, recentSlugs, scopedDocs],
+    [docsOf, firstReadableSlug, pinnedSlugs, recentSlugs],
   );
 
   const handleCollectionChange = useCallback(
-    (next: DocsVaultCollection) => {
+    (next: DocumentCollection) => {
       if (documentScope === 'ontology') return;
       setDocCollection(next);
       setActiveTag(null);
-      const nextSlugs = new Set(
-        filterDocsByCollection(manifest.docs, next).map((doc) => doc.slug),
-      );
+      const nextSlugs = new Set(docsOf(next).map((doc) => doc.slug));
       if (selectedSlug && nextSlugs.has(selectedSlug)) return;
 
       writeAddress({ slug: pickDefaultDocForCollection(next) });
     },
-    [documentScope, manifest.docs, pickDefaultDocForCollection, writeAddress, selectedSlug, setActiveTag],
+    [docsOf, documentScope, pickDefaultDocForCollection, writeAddress, selectedSlug, setActiveTag],
   );
 
   useEffect(() => {
     if (!openDocTabsHydrated || pendingRestoredActiveSlug) return;
-    if (selectedSlug && scopedDocSlugs.has(selectedSlug)) return;
+    if (selectedDoc) return;
     if (!vaultScopeSettled) return;
 
     const candidates = [
@@ -177,11 +175,20 @@ export function useDocCollection({
     if (!nextSlug) return;
 
     writeAddress({ slug: nextSlug });
-  }, [collectionDocSlugs, collectionDocs, collectionPinnedSlugs, collectionRecentSlugs, openDocTabsHydrated, pendingRestoredActiveSlug, scopedDocSlugs, selectedSlug, vaultScopeSettled, writeAddress]);
+  }, [collectionDocSlugs, collectionDocs, collectionPinnedSlugs, collectionRecentSlugs, firstReadableSlug, openDocTabsHydrated, pendingRestoredActiveSlug, selectedDoc, vaultScopeSettled, writeAddress]);
+
+  /** A document outside the concept documents; one saved since the lists were made is not judged yet. */
+  const opensElsewhere = useCallback(
+    (slug: string) => {
+      if (documentScope !== 'ontology' || scopedDocSlugs.has(slug)) return false;
+      return legacyDocumentMode || lists.judged.has(slug) || !docsBySlug.has(slug);
+    },
+    [docsBySlug, documentScope, legacyDocumentMode, lists, scopedDocSlugs],
+  );
 
   const handleSelect = useCallback(
     (slug: string, query?: string) => {
-      if (documentScope === 'ontology' && !scopedDocSlugs.has(slug)) {
+      if (opensElsewhere(slug)) {
         void navigate({ ...generalDocsAddress(slug), resetScroll: false });
         return;
       }
@@ -190,7 +197,7 @@ export function useDocCollection({
       rememberRecent(slug);
       writeAddress({ slug });
     },
-    [documentScope, generalDocsAddress, rememberActiveSlug, writeAddress, navigate, scopedDocSlugs, rememberRecent],
+    [generalDocsAddress, opensElsewhere, rememberActiveSlug, writeAddress, navigate, rememberRecent],
   );
 
   const handleCloseDocTab = useCallback(
@@ -215,6 +222,7 @@ export function useDocCollection({
       handleSelect,
       collectionDocSlugs,
       collectionDocs,
+      firstReadableSlug,
       writeAddress,
     ],
   );

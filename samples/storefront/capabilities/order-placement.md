@@ -14,3 +14,17 @@ elements: [elements/order-line-item, elements/order-number, elements/order-recor
 # Order Placement
 
 The moment the store owes the shopper something: an order number is minted and the promise takes effect. It only happens when payment is authorised and stock is held, and it freezes a copy of that moment's price, discount, and address into the order.
+
+## Includes
+
+- Minting the order number and writing the order record with its items.
+- Asking for a yes from payment and from stock before either counts as done.
+
+## Excludes
+
+- Getting the money guaranteed, the part of Payment Authorization.
+- Later changes of address or contents, each a capability of its own.
+
+## Uncertainty
+
+When the provider approves but its answer never arrives, how the store finds out in time is not fully worked out.

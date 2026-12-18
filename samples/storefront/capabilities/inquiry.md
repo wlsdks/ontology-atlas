@@ -15,3 +15,17 @@ elements: [elements/inquiry-ticket]
 # Customer Inquiry
 
 Opens a one-to-one thread tied to a specific order or product and keeps it alive until someone answers and closes it. When an answer lands, customer messaging tells the shopper; an unannounced answer is the same as no answer.
+
+## Includes
+
+- Opening a ticket with the order or product attached and passing it to someone who can answer.
+- Keeping the whole conversation in one place.
+
+## Excludes
+
+- Ruling on a return, an exchange or a refund, each of which has a case of its own.
+- Star ratings and opinions for other shoppers, left in Product Reviews.
+
+## Uncertainty
+
+A promised reply time would calm people, but what the team can keep to is not known.

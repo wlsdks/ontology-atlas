@@ -1,6 +1,6 @@
 // Fixture vaults for the vault-health contract test (insights vs CLI health
 // disagreement). Each case is a set of vault docs ({slug, frontmatter}) fed through
-// BOTH the MCP engine health() and the src `computeVaultHealth` mirror; the
+// BOTH the MCP server's health and the app's `open_vault_health`; the
 // contract asserts identical status + per-check counts. Single source of truth.
 //
 // The scenarios deliberately include the exact divergence codex-audit found:

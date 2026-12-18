@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// What the app sends for one "map the rest" request, read from the app source at run time so a
-// chain measures the wording the panel sends today, never a pasted copy.
+// What the app sends for one "map the rest" request, read from the app's source and its
+// Rust note reader at run time, so a chain measures what the panel sends today, never a pasted copy.
 //
 //   map-area-request.mjs session <checkout> <target> <vault> <session-dir>
 //     writes mcp.json (the vault MCP bound to one folder), handoff.txt, door.txt, and the same
@@ -9,11 +9,9 @@
 //     prints the request for the project note's current figures; exit 3 when the note has none
 //   map-area-request.mjs figures <checkout> <vault>
 //     prints the note's figures as JSON, or null
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-
-import { readVaultNotes } from './vault-notes.mjs';
 
 const NO_FIGURES = 3;
 
@@ -21,28 +19,14 @@ async function importFrom(checkout, file) {
   return import(pathToFileURL(join(checkout, file)).href);
 }
 
-/** The app's own parser of the project's summary line, transpiled from its TypeScript source. */
-async function notMappedAreasParser(checkout) {
-  const { default: ts } = await import('typescript');
-  const file = 'src/shared/lib/vault-document/not-mapped-areas.ts';
-  const { outputText } = ts.transpileModule(readFileSync(join(checkout, file), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  });
-  const exports = {};
-  new Function('exports', outputText)(exports);
-  if (typeof exports.notMappedAreas !== 'function') throw new Error(`${file} no longer exports notMappedAreas`);
-  return exports.notMappedAreas;
-}
-
-function projectBodies(vault) {
-  return readVaultNotes(vault).filter((note) => note.fields.kind.trim() === 'project').map((note) => note.body);
-}
-
-/** `{ uncovered, total }` from the first project note that keeps the summary line, or null. */
+/** `{ uncovered, total }` from the first project note that keeps the summary line, as the app's Rust reads it, or null. */
 export async function noteFigures(checkout, vault) {
-  const parse = await notMappedAreasParser(checkout);
-  for (const body of projectBodies(vault)) {
-    const figures = parse(body);
+  const { readFolderFiles, startOpenFolder } = await importFrom(checkout, 'scripts/design/look/open-folder-program.mjs');
+  const notes = readFolderFiles(vault).filter(({ relativePath }) => relativePath.endsWith('.md'));
+  const opened = await startOpenFolder(notes);
+  if ('error' in opened) throw new Error(`the vault could not be read: ${opened.error}`);
+  for (const { documents = [] } of opened.ok.messages) {
+    const figures = documents.flatMap(({ rows }) => rows).find(({ notMappedAreas }) => notMappedAreas)?.notMappedAreas;
     if (figures) return { uncovered: figures.abilitiesUncovered, total: figures.abilitiesTotal };
   }
   return null;

@@ -12,3 +12,15 @@ domain: domains/marketing
 # SMS Gateway
 
 Reaches any phone with no app and no approval, and is the only channel that costs money per message. The channel of last resort, for the people no other channel can reach.
+
+## Includes
+
+- The phone number, the short text, and whether the network accepted it.
+
+## Excludes
+
+- Long text and images, which fit an email.
+
+## Uncertainty
+
+A number that has passed to a new owner still accepts messages, and the store cannot see which ones have.

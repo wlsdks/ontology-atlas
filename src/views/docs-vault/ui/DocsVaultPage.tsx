@@ -36,7 +36,7 @@ import { useDocsVaultAddress } from '../model/use-docs-vault-url';
 import { useDocsVaultCommands } from '../model/use-docs-vault-commands';
 import { useDocsVaultFolder } from '../model/use-docs-vault-folder';
 import { useVaultManifest } from '../model/use-vault-manifest';
-import type { DocsVaultDocCollection } from '../lib/docs-vault-collection';
+import type { DocumentCollection } from '@/shared/lib/open-vault/validation-protocol';
 import {
   readStoredListCollapsed,
   storeListCollapsed,
@@ -63,7 +63,7 @@ function DocsVaultContent({
   documentScope,
   search,
 }: {
-  initialCollection: DocsVaultDocCollection;
+  initialCollection: DocumentCollection;
   documentScope: 'all' | 'ontology';
   search: LibrarySearch;
 }) {
@@ -87,6 +87,7 @@ function DocsVaultContent({
   const vault = useVaultManifest({
     querySlug: address.querySlug,
     documentScope,
+    initialCollection,
   });
   const { selectedSlug } = vault;
   const { paletteQuery, setPaletteQuery, paletteOpen } = usePaletteState();
@@ -98,7 +99,7 @@ function DocsVaultContent({
   const [treeToolsHost, setTreeToolsHost] = useState<HTMLDivElement | null>(null);
   const docListPresence = usePanelPresence(!docListCollapsed);
   const docListLeaving = docListToggled && docListCollapsed && docListPresence.mounted;
-  const src = useDocsVaultFolder({ address });
+  const src = useDocsVaultFolder({ address, vault });
   const listCollapsedStored = src.stored;
   const toggleDocListCollapsed = useCallback(() => {
     setDocListToggled(true);
@@ -111,7 +112,7 @@ function DocsVaultContent({
   const {
     handleTogglePin,
     showDesktopWelcome,
-    vaultScopeSettled,
+    folderSettled,
     handleOpenDogfoodVault,
     showDogfoodHint,
     isLocalSourceLoaded,
@@ -204,7 +205,6 @@ function DocsVaultContent({
   );
   const { reviewQueue, selectedReviewRow, reviewBusy, handleReviewWrite } = useDocReview({
     scopedDocs,
-    getDocContent,
     selectedSlug,
     selectedDoc,
   });
@@ -308,8 +308,8 @@ function DocsVaultContent({
   const headerTreeTools =
     documentScope === 'ontology' && !legacyDocumentMode && !docListCollapsed && !showDesktopWelcome;
 
-  // One neutral frame until the remembered folder settles, so the empty state never paints as its data.
-  if (!vaultScopeSettled) return <RouteLoadingFallback />;
+  // One neutral frame until the remembered folder and its lists settle, so the empty state never paints as its data.
+  if (!folderSettled) return <RouteLoadingFallback />;
 
   return (
     <div className="flex h-full w-full">
@@ -614,7 +614,7 @@ export function DocsVaultPage({
   documentScope = 'all',
   search,
 }: {
-  initialCollection?: DocsVaultDocCollection;
+  initialCollection?: DocumentCollection;
   documentScope?: 'all' | 'ontology';
   search: LibrarySearch;
 }) {

@@ -356,14 +356,14 @@ describe('focused check suggestions', () => {
     }
   });
 
-  it('suggests cross-package contracts for parser schema and validator drift', () => {
+  it('suggests cross-package contracts for parser and validator-table drift', () => {
     const result = suggestFocusedChecks([
-      'src/shared/lib/vault-document/validate-vault-document.ts',
+      'src/shared/lib/vault-document/parse-frontmatter.ts',
       'tests/fixtures/validate-vault-cases.mjs',
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec eslint --max-warnings 0 src/shared/lib/vault-document/validate-vault-document.ts',
+      'pnpm exec eslint --max-warnings 0 src/shared/lib/vault-document/parse-frontmatter.ts',
       'pnpm test:contracts',
       'pnpm typecheck',
     ]);
@@ -773,6 +773,7 @@ describe('focused check suggestions', () => {
       ['src/entities/vault-session/model/local-vault/use-local-vault.ts', 'tests/e2e/web-surface-smoke.spec.ts'],
       ['src/entities/vault-session/model/local-vault/vault-sidecars.ts', 'tests/e2e/web-surface-smoke.spec.ts'],
       ['src/features/vault-switch/ui/VaultSwitchChip.tsx', 'tests/e2e/vault-session/vault-switch-release.spec.ts'],
+      ['src/features/vault-ontology/ui/OntologyLiveBaselineInit.tsx', 'tests/e2e/first-run/example-folder.spec.ts'],
       ['src/views/home/model/trail/session-trail-store.ts', 'tests/e2e/vault-session/vault-switch-release.spec.ts'],
       ['src/widgets/ontology-map/ui/camera/use-topology-camera-navigation.ts', 'tests/e2e/vault-session/vault-switch-release.spec.ts'],
       ['src/widgets/ontology-map/ui/camera/use-topology-overview-navigation.ts', 'tests/e2e/vault-session/vault-switch-release.spec.ts'],

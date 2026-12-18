@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildOntologyTree } from "@/entities/knowledge-graph/lib/ontology-tree";
+import { treeFixture } from "@/tests/helpers/ontology-tree-fixture";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { conceptAnswers } from "../model/concept-answers.fixture";
@@ -77,7 +77,7 @@ beforeEach(() => {
   conceptAnswers.reset(nodes);
 });
 // The subtree is navigated directly to keep this test free of a views-layer import.
-const subtree = buildOntologyTree(nodes, edges).roots[0].children[0];
+const subtree = treeFixture(nodes, edges).roots[0].children[0];
 
 const labels = {
   label: "Realm",

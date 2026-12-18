@@ -24,3 +24,17 @@ Sends settled money back after the fact, in the amount and to the method the ori
 A refund may cover part of an order. The remaining lines keep their original
 payment state, and the record carries both amounts so a later reconciliation can
 tell a partial refund from a failed full one.
+
+## Includes
+
+- Returning all or part of a settled payment and writing a refund record.
+- Passing a case to a person when no way back to the shopper works.
+
+## Excludes
+
+- Judging whether the money is owed, settled beforehand in Refund Review.
+- Amounts that were held but never settled, released by Payment Void.
+
+## Uncertainty
+
+How long a refund to a closed card takes to bounce is unclear, so a second attempt may start late.

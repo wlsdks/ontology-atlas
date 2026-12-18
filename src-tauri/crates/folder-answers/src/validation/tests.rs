@@ -1,0 +1,530 @@
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    reason = "a test: a bad case should fail loudly"
+)]
+
+use std::sync::Arc;
+
+use confined_files::{MemoryFileIn, MemoryFolder};
+use open_folder::{Cancellation, FolderMessage, OpenFolder};
+use vault_document::frontmatter::Frontmatter;
+use vault_document::{Document, DocumentCache, LoadedVault, ReferenceIndex, count_vault_issues};
+
+use super::code_entry::code_entry;
+use super::*;
+
+struct Held {
+    folder: OpenFolder,
+    files: Arc<MemoryFolder>,
+}
+
+fn file(path: &str, text: Option<&str>) -> MemoryFileIn {
+    MemoryFileIn {
+        relative: path.to_string(),
+        modified_ms: 1_750_000_000_000,
+        bytes: text.map(|text| text.as_bytes().to_vec()),
+    }
+}
+
+fn held(files: &[(&str, &str)]) -> Held {
+    let sent = files.iter().map(|(path, text)| file(path, Some(text)));
+    let files = MemoryFolder::new(sent.collect()).unwrap();
+    let mut folder = OpenFolder::new(files.root(), 1);
+    folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
+    Held { folder, files }
+}
+
+impl Held {
+    fn ask(&self, question: ValidationQuestion) -> Result<ValidationAnswer, &'static str> {
+        ask(&self.folder, question).answer()
+    }
+
+    fn counts(&self) -> ProblemCounts {
+        match self.ask(ValidationQuestion::Counts) {
+            Ok(ValidationAnswer::Counts(counts)) => counts,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn problems(&self, slug: &str, draft: Option<DocumentDraft>) -> DocumentProblems {
+        let slug = slug.to_string();
+        match self.ask(ValidationQuestion::Document { slug, draft }) {
+            Ok(ValidationAnswer::Document(problems)) => problems,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn codes(&self, slug: &str, draft: Option<DocumentDraft>) -> Vec<&'static str> {
+        let issues = self.problems(slug, draft).issues;
+        issues.into_iter().map(|issue| issue.code).collect()
+    }
+
+    fn reviews(&self) -> Vec<ReviewQueueRow> {
+        match self.ask(ValidationQuestion::Reviews) {
+            Ok(ValidationAnswer::Reviews { rows }) => rows,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn standing(&self, slug: &str) -> ReviewStanding {
+        let slug = slug.to_string();
+        match self.ask(ValidationQuestion::Review { slug }) {
+            Ok(ValidationAnswer::Review { standing }) => standing,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// Changes a file behind the held folder, as a save the watcher has not told it about.
+    fn write(&self, path: &str, text: Option<&str>) {
+        self.files.write(vec![file(path, text)]).unwrap();
+    }
+}
+
+const UID: [&str; 4] = [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+];
+const DEFINED: &str = "Turns the items a shopper picked into an order the shop can ship.\n\n## Includes\n- Totals\n\n## Excludes\n- Refunds\n\n## Uncertainty\n- Nothing read of the tax table.\n";
+
+fn concept(kind: &str, uid: &str, keys: &str, body: &str) -> String {
+    format!("---\nkind: {kind}\nuid: {uid}\ntitle: Checkout\n{keys}---\n{body}")
+}
+
+/// Two notes that share a slug and an identity, a reference to nothing, a thin body, a broken
+/// line, and a contained concept without a domain.
+fn faulty() -> Held {
+    let project = concept(
+        "project",
+        UID[0],
+        "capabilities: [capabilities/contained]\n",
+        "",
+    );
+    let dangling = concept(
+        "capability",
+        UID[1],
+        "domain: domains/gone\nelements: [src/pay.ts, elements/gone]\nslug: shared\n",
+        "",
+    );
+    let twin = concept(
+        "capability",
+        UID[1],
+        "domain: domains/gone\nslug: shared\nthis line is broken\n",
+        DEFINED,
+    );
+    let contained = concept("capability", UID[2], "", DEFINED);
+    let orphan = concept(
+        "domain",
+        UID[3],
+        "relation_notes: {capabilities/else: it needs it}\n",
+        DEFINED,
+    );
+    held(&[
+        ("shop.md", &project),
+        ("capabilities/dangling.md", &dangling),
+        ("capabilities/twin.md", &twin),
+        ("capabilities/contained.md", &contained),
+        ("domains/orphan.md", &orphan),
+    ])
+}
+
+#[test]
+fn the_count_is_the_one_an_agent_reads() {
+    let folder = faulty();
+    let vault = LoadedVault::load(&folder.files.root(), &DocumentCache::new()).unwrap();
+    let documents = vault.documents();
+    let agents = count_vault_issues(documents, &ReferenceIndex::new(documents));
+    let counts = folder.counts();
+    assert_eq!(
+        (counts.errors as usize, counts.warnings as usize),
+        (agents.errors, agents.warnings)
+    );
+    assert_eq!(counts.documents_with_errors, 3);
+    assert!(counts.warnings > 3, "{counts:?}");
+}
+
+#[test]
+fn every_finding_counted_is_listed_on_its_document() {
+    let folder = faulty();
+    let slugs: Vec<String> = folder
+        .folder
+        .notes()
+        .iter()
+        .map(|note| note.slug.to_string())
+        .collect();
+    let listed: usize = slugs
+        .iter()
+        .map(|slug| folder.problems(slug, None))
+        .map(|problems| problems.issues.len() + problems.dangling.len())
+        .sum();
+    let counts = folder.counts();
+    assert_eq!(listed as u32, counts.errors + counts.warnings);
+    assert_eq!(folder.codes("capabilities/contained", None), [""; 0]);
+    let twin = folder.codes("capabilities/twin", None);
+    assert_eq!(
+        twin,
+        [
+            "malformed-frontmatter-line",
+            "duplicate-slug",
+            "duplicate-uid",
+            "slug-outside-kind-folder"
+        ]
+    );
+    assert_eq!(
+        folder.problems("capabilities/dangling", None).dangling,
+        ["domains/gone", "elements/gone"]
+    );
+    assert_eq!(
+        folder.codes("domains/orphan", None),
+        ["orphaned-relation-note"]
+    );
+}
+
+#[test]
+fn a_persons_own_note_is_not_counted_and_its_unread_line_is() {
+    let folder = held(&[
+        (
+            "diary.md",
+            "---\ntitle: Monday\ndescribes: [someone]\n---\nText.\n",
+        ),
+        ("plain.md", "# No frontmatter\n"),
+    ]);
+    let nothing = ProblemCounts {
+        errors: 0,
+        warnings: 0,
+        documents_with_errors: 0,
+    };
+    assert_eq!(folder.counts(), nothing);
+    assert!(folder.problems("diary", None).dangling.is_empty());
+
+    let broken = held(&[("diary.md", "---\ntitle: Monday\nnot a key\n---\nText.\n")]);
+    assert_eq!(broken.counts().errors, 1);
+    assert_eq!(broken.codes("diary", None), ["malformed-frontmatter-line"]);
+}
+
+#[test]
+fn a_kind_being_tried_is_judged_as_it_would_be_saved() {
+    let keys = "slug: capabilities/checkout\ndomain: domains/shop\n";
+    let note = concept("capability", UID[0], keys, DEFINED);
+    let domain = concept("domain", UID[1], "", DEFINED);
+    let folder = held(&[
+        ("capabilities/checkout.md", &note),
+        ("domains/shop.md", &domain),
+    ]);
+    let draft = |kind: &str, domain: &str, moves_to: Option<&str>| {
+        Some(DocumentDraft {
+            kind: kind.to_string(),
+            domain: domain.to_string(),
+            moves_to: moves_to.map(String::from),
+        })
+    };
+    let codes = |draft| folder.codes("capabilities/checkout", draft);
+    assert_eq!(codes(None), [""; 0]);
+    assert_eq!(
+        codes(draft("capability", "", None)),
+        ["missing-expected-field"]
+    );
+    assert_eq!(
+        codes(draft("thing", "domains/shop", None)),
+        ["unknown-kind"]
+    );
+    assert_eq!(
+        codes(draft("element", "domains/shop", None)),
+        ["slug-outside-kind-folder"]
+    );
+    let moved = draft("element", "domains/shop", Some("elements/checkout"));
+    assert_eq!(codes(moved), [""; 0]);
+    assert_eq!(
+        folder
+            .ask(ValidationQuestion::Document {
+                slug: "gone".to_string(),
+                draft: None
+            })
+            .unwrap_err(),
+        NOTE_UNKNOWN
+    );
+}
+
+#[test]
+fn an_entry_in_another_kinds_list_is_misfiled_and_resolves_as_the_page_opens_it() {
+    let project = concept(
+        "project",
+        UID[0],
+        "capabilities: [shop, checkout, named, gone]\ndomain: checkout\n",
+        "",
+    );
+    let named = concept("element", UID[3], "slug: named\ndomain: shop\n", DEFINED);
+    let folder = held(&[
+        ("p.md", &project),
+        ("domains/shop.md", &concept("domain", UID[1], "", DEFINED)),
+        (
+            "capabilities/checkout.md",
+            &concept("capability", UID[2], "domain: shop\n", DEFINED),
+        ),
+        ("elements/other.md", &named),
+    ]);
+    let problems = folder.problems("p", None);
+    let misfiled: Vec<_> = problems
+        .misfiled
+        .iter()
+        .map(|entry| (entry.key, entry.token.as_str(), entry.kind.as_str()))
+        .collect();
+    assert_eq!(
+        misfiled,
+        [
+            ("capabilities", "shop", "domain"),
+            ("capabilities", "named", "element"),
+            ("domain", "checkout", "capability"),
+        ]
+    );
+    assert_eq!(problems.dangling, ["gone"]);
+}
+
+#[test]
+fn lists_and_gaps_name_documents_by_their_place() {
+    let folder = held(&[
+        (
+            "architecture.md",
+            "---\nkind: document\narchitecture_schema: architecture-profile/v1\n---\n",
+        ),
+        (
+            "capabilities/pay.md",
+            "---\nkind: capability\ntitle: Pay\n---\n",
+        ),
+        ("guide.md", "# Guide\n"),
+        ("ontology/notes.md", "# Beside the packaged folder\n"),
+    ]);
+    let order: Vec<&str> = folder
+        .folder
+        .notes()
+        .iter()
+        .map(|note| note.slug.as_ref())
+        .collect();
+    assert_eq!(
+        order,
+        [
+            "architecture",
+            "capabilities/pay",
+            "guide",
+            "ontology/notes"
+        ]
+    );
+    let lists = |preferred, address: Option<&str>| {
+        let address = address.map(String::from);
+        match folder.ask(ValidationQuestion::Lists { preferred, address }) {
+            Ok(ValidationAnswer::Lists(lists)) => lists,
+            other => panic!("{other:?}"),
+        }
+    };
+    let found = lists(DocumentCollection::Guides, Some("ontology/guide"));
+    assert_eq!(found.concepts, PositionSet::of([true, true, false, false]));
+    assert_eq!(found.ontology, PositionSet::of([false, true, false, true]));
+    assert_eq!(found.opens_on, DocumentCollection::Guides);
+    assert_eq!(found.profiles, ["architecture"]);
+    assert_eq!(found.address.as_deref(), Some("guide"));
+    let elsewhere = lists(DocumentCollection::Ontology, Some("gone"));
+    assert_eq!(elsewhere.address.as_deref(), Some("gone"));
+
+    match folder.ask(ValidationQuestion::Gaps) {
+        Ok(ValidationAnswer::Gaps(gaps)) => {
+            let pay_alone = PositionSet::of([false, true, false, false]);
+            assert_eq!(
+                (gaps.definition, gaps.domain),
+                (pay_alone.clone(), pay_alone)
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The mark says that no Atlas tool an agent can call wrote the approval; the answer says whether
+/// the document still reads as it did then, and never who approved it.
+#[test]
+fn an_approval_stands_until_the_document_says_something_else() {
+    let body = "The meaning a person read.\n";
+    let folder = held(&[
+        (
+            "capabilities/a.md",
+            &concept("capability", UID[0], "", body),
+        ),
+        (
+            "capabilities/raised.md",
+            &concept(
+                "capability",
+                UID[1],
+                "review_state: human_decides\nreview_note: which tax?\n",
+                body,
+            ),
+        ),
+        (
+            "capabilities/by-hand.md",
+            &concept("capability", UID[2], "review_state: confirmed\n", body),
+        ),
+    ]);
+    let slug = "capabilities/a".to_string();
+    let digest = match folder.ask(ValidationQuestion::ReviewDigest { slug }) {
+        Ok(ValidationAnswer::ReviewDigest { digest }) => digest,
+        other => panic!("{other:?}"),
+    };
+    let raised = ReviewQueueRow {
+        slug: "capabilities/raised".to_string(),
+        title: "Checkout".to_string(),
+        reason: ReviewQueueReason::Raised,
+        note: Some("which tax?".to_string()),
+        reviewed_by: None,
+    };
+    assert_eq!(folder.reviews(), [raised]);
+    assert_eq!(
+        folder.standing("capabilities/a"),
+        ReviewStanding::NotConfirmed
+    );
+    assert_eq!(
+        folder.standing("capabilities/by-hand"),
+        ReviewStanding::Unknown
+    );
+
+    let keys = format!("review_state: confirmed\nreviewed_by: Kim\nreviewed_digest: {digest}\n");
+    let approved = held(&[
+        (
+            "capabilities/a.md",
+            &concept("capability", UID[0], &keys, body),
+        ),
+        ("capabilities/raised.md", "---\nkind: capability\n---\n"),
+    ]);
+    assert_eq!(approved.standing("capabilities/a"), ReviewStanding::Current);
+    assert_eq!(approved.reviews(), []);
+
+    approved.write(
+        "capabilities/a.md",
+        Some(&concept("capability", UID[0], &keys, "Something else.\n")),
+    );
+    assert_eq!(
+        approved.standing("capabilities/a"),
+        ReviewStanding::ChangedSinceReview
+    );
+    let row = approved.reviews().pop().unwrap();
+    assert_eq!(row.reason, ReviewQueueReason::ChangedSinceReview);
+    assert_eq!(row.reviewed_by.as_deref(), Some("Kim"));
+
+    approved.write("capabilities/a.md", None);
+    assert_eq!(
+        approved.standing("capabilities/a"),
+        ReviewStanding::Unreadable
+    );
+    assert_eq!(
+        approved.reviews().pop().unwrap().reason,
+        ReviewQueueReason::Unverifiable
+    );
+}
+
+#[test]
+fn what_is_not_mapped_is_read_from_the_file_as_it_stands() {
+    let line = |areas: &str| {
+        let body = format!("## Uncertainty\n- Not mapped yet: {areas}.\n");
+        concept("project", UID[0], "", &body)
+    };
+    let folder = held(&[("shop.md", &line("3 of 9 areas, 12 of 40 abilities"))]);
+    folder.write("shop.md", Some(&line("2 of 9 areas, 8 of 40 abilities")));
+    let slugs = vec!["shop".to_string(), "gone".to_string()];
+    let notes = match folder.ask(ValidationQuestion::NotMapped { slugs }) {
+        Ok(ValidationAnswer::NotMapped { notes }) => notes,
+        other => panic!("{other:?}"),
+    };
+    let areas = notes[0].areas.as_ref().unwrap();
+    assert_eq!((areas.remaining, areas.abilities_uncovered), (2, 8));
+    assert!(notes[0].read && !notes[1].read);
+    assert!(notes[1].areas.is_none());
+}
+
+#[test]
+fn a_concept_whose_file_is_gone_still_starts_where_it_said() {
+    let note = concept("capability", UID[0], "path: src/pay.ts\n", "src/pay.ts:L2");
+    let folder = held(&[("a.md", &note), ("b.md", "Names no code.\n")]);
+    let starts = |slug| ask_code_entry(&folder.folder, slug).unwrap().answer();
+    let path = "src/pay.ts".to_string();
+    let range = CodeRange {
+        start_line: 2,
+        end_line: 2,
+    };
+    let cited = CodeEntry {
+        path: path.clone(),
+        ranges: vec![range],
+    };
+    assert_eq!((starts("a"), starts("b")), (Some(cited), None));
+    folder.write("a.md", None);
+    let uncited = CodeEntry {
+        path,
+        ranges: Vec::new(),
+    };
+    assert_eq!(starts("a"), Some(uncited));
+    assert_eq!(
+        ask_code_entry(&folder.folder, "c").unwrap_err(),
+        NOTE_UNKNOWN
+    );
+}
+
+fn entry(path: &str, body: &str) -> Option<(String, Vec<(u32, u32)>)> {
+    let document = Document::from_text(&format!("---\n{path}\n---\n{body}"));
+    let frontmatter: &Frontmatter = document.frontmatter();
+    code_entry(frontmatter, &document.body()).map(|entry| {
+        let ranges = entry.ranges.iter();
+        let ranges = ranges.map(|range| (range.start_line, range.end_line));
+        (entry.path, ranges.collect())
+    })
+}
+
+#[test]
+fn a_concept_opens_in_the_file_it_starts_in() {
+    let found = |path: &str, ranges: &[(u32, u32)]| Some((path.to_string(), ranges.to_vec()));
+    for (path, body, expected) in [
+        (
+            "path: src/billing/invoice.ts",
+            "Rounds per line (`src/billing/invoice.ts:L40-L52`); taxes in src/tax.ts:L3, and src/billing/invoice.ts:L7.",
+            found("src/billing/invoice.ts", &[(40, 52), (7, 7)]),
+        ),
+        (
+            "path: src/billing/",
+            "See src/tax.ts:L1 and src/billing/invoice.ts:L4.",
+            found("src/billing/invoice.ts", &[(4, 4)]),
+        ),
+        (
+            "title: a",
+            "src/a.ts:L2 then src/b.ts:L9",
+            found("src/a.ts", &[(2, 2)]),
+        ),
+        ("path: src/a.ts", "No cite.", found("src/a.ts", &[])),
+        (
+            "path: .\\문서\\결제.ts",
+            "\u{1106}\u{116e}\u{11ab}\u{1109}\u{1165}/\u{1100}\u{1167}\u{11af}\u{110c}\u{1166}.ts:L1",
+            found("문서/결제.ts", &[(1, 1)]),
+        ),
+        ("title: a", "Turns a cart into an invoice.", None),
+    ] {
+        assert_eq!(entry(path, body), expected, "{path} {body}");
+    }
+}
+
+/// Recorded from the reader this replaces, over the forms a body writes a cite in.
+#[test]
+fn a_cite_is_a_path_and_lines_however_the_prose_holds_it() {
+    for (body, expected) in [
+        (
+            "See (app/[locale]/(shop)/page.tsx:L2-L9).",
+            Some(("app/[locale]/(shop)/page.tsx", vec![(2, 9)])),
+        ),
+        ("[src/a.ts:L4", Some(("src/a.ts", vec![(4, 4)]))),
+        ("./src/a.ts:L3 - L5", Some(("src/a.ts", vec![(3, 5)]))),
+        ("a.ts:L12\u{2013}14", Some(("a.ts", vec![(12, 14)]))),
+        ("a.ts:L9-L2 a.ts:L2-L9", Some(("a.ts", vec![(2, 9)]))),
+        ("a.ts:L1:L2", Some(("a.ts:L1", vec![(2, 2)]))),
+        ("a.ts:L1-L401", None),
+        ("a.ts:L1-L400", Some(("a.ts", vec![(1, 400)]))),
+        ("Note:L1 a.ts:L0 a.ts:Lx :L3 a.ts :L3", None),
+    ] {
+        let expected = expected.map(|(path, ranges)| (path.to_string(), ranges));
+        assert_eq!(entry("title: a", body), expected, "{body}");
+    }
+}

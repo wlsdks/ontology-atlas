@@ -75,7 +75,7 @@ pub use read_hints::{
 pub use recorded_unknowns::{
     RecordedUnknownCounts, RecordedUnknowns, UnknownRow, recorded_unknown_counts, recorded_unknowns,
 };
-pub use reference_index::{MatchedBy, Names, ReferenceIndex, Resolution};
+pub use reference_index::{MatchedBy, Names, ReferenceIndex, Resolution, nfc};
 pub use relations::{
     NeighborRef, dependency_refs, neighbor_refs, normalized_refs, relation_note_for,
 };
@@ -86,7 +86,9 @@ pub use slug_resolution::{
     AmbiguousName, find_graph_references, resolve_uid, suggest_similar_slugs,
 };
 pub use uncertainty_items::{UncertaintyItem, UnknownState, is_not_mapped_line, uncertainty_items};
-pub use validation::{Issue, Severity, validate_document};
-pub use vault_issues::{DuplicateClaims, VaultIssues, count_vault_issues};
+pub use validation::{Issue, Severity, validate_document, validate_frontmatter};
+pub use vault_issues::{
+    DuplicateClaims, VaultIssueCounts, VaultIssues, VaultNote, count_vault_issues,
+};
 pub use vault_names::VaultNames;
 pub use walk_notice::{VaultWalk, vault_walk};

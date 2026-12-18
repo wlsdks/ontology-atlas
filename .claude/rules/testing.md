@@ -54,7 +54,7 @@ sleeping.
 |---|---|---|
 | Work count | yes, first for any perf guard | count the calls, visits or reads the regression multiplies; plant it red once; model: `full-detail-groups.perf.test.ts` |
 | Condition wait | yes, the default wait | `waitFor`, `findBy*`, `expect.poll`, `page.waitForFunction` |
-| Relative in one run | only with no count (regex backtracking, work the code's own structures hide) | both sides in one process, the ratio asserted, each side `startWorkClock()` (`tests/helpers/work-clock.ts`); model: `validate-vault-document.perf.test.ts` |
+| Relative in one run | only with no count (regex backtracking, work the code's own structures hide) | both sides in one process, the ratio asserted, each side `startWorkClock()` (`tests/helpers/work-clock.ts`); model: `wiki-page-schema.perf.test.ts` |
 | Product budget with headroom | only for a budget a spec, decision or frame rate sets | as above, the measured value printed, the bound 5x or more, the measurement and date commented |
 | Absolute wall clock or fixed sleep | no | an unmeasured `toBeLessThan(n)`, `waitForTimeout(n)`, or `setTimeout` used as a wait |
 
@@ -147,9 +147,8 @@ Before fixing a platform input bug, reproduce it once without the test tool.
 
 ## Cross-package contract tests
 
-When a separately delivered package such as `mcp/` and a module under `src/`
-must behave identically without sharing code, run one table of inputs and
-expected results through every implementation: the table lives in
+When the MCP server and the app must answer alike, run one table of inputs and
+expected results through both: the table lives in
 `tests/fixtures/<topic>-cases.mjs`, the runner in
 `tests/contract/<topic>.contract.test.ts` (for example `parse-frontmatter`,
 `validate-vault-document`). Codes and data structures must match; wording may

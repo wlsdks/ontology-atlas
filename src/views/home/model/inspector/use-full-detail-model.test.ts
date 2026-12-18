@@ -14,13 +14,18 @@ const groupsSpy = vi.fn(() => ({
   dependsOn: { rows: [], total: 0 },
   belongsTo: { rows: [], total: 0 },
 }));
-const reachSpy = vi.fn(() => ({ byDepth: {}, maxDepth: 3 }));
+/** What Rust is asked: a new question, or the same one for another language, is another input. */
+const reachAsked = vi.fn((_input: string | null) => ({ value: null, waiting: _input !== null }));
+const questions = () => [...new Set(reachAsked.mock.calls.map(([input]) => input))];
 const codeLocationsSpy = vi.fn(() => [] as string[]);
 
+vi.mock("./use-concept-code-reader", () => ({ useCodeEntry: () => null }));
 vi.mock("@/widgets/full-detail", () => ({
   buildFullDetailGroups: (...args: unknown[]) => groupsSpy(...(args as [])),
-  buildFullDetailReachModel: (...args: unknown[]) => reachSpy(...(args as [])),
 }));
+
+vi.mock("use-intl", () => ({ useLocale: () => "en" }));
+vi.mock("@/features/vault-ontology", () => ({ useFolderAnswerState: (input: string | null) => reachAsked(input) }));
 
 vi.mock("@/entities/knowledge-graph", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/knowledge-graph")>();
@@ -85,7 +90,7 @@ function render(open: boolean) {
 describe("useFullDetailModel: a closed surface does not traverse the graph", () => {
   beforeEach(() => {
     groupsSpy.mockClear();
-    reachSpy.mockClear();
+    reachAsked.mockClear();
     codeLocationsSpy.mockClear();
   });
 
@@ -93,7 +98,7 @@ describe("useFullDetailModel: a closed surface does not traverse the graph", () 
     const { result } = render(false);
     expect(result.current).toBeNull();
     expect(groupsSpy).toHaveBeenCalledTimes(0);
-    expect(reachSpy).toHaveBeenCalledTimes(0);
+    expect(questions()).toEqual([null]);
     expect(codeLocationsSpy).toHaveBeenCalledTimes(0);
   });
 
@@ -102,7 +107,7 @@ describe("useFullDetailModel: a closed surface does not traverse the graph", () 
     expect(result.current).not.toBeNull();
     expect(result.current?.node.id).toBe("capability:alpha");
     expect(groupsSpy).toHaveBeenCalledTimes(1);
-    expect(reachSpy).toHaveBeenCalledTimes(1);
+    expect(questions()).toEqual(["outward en capability:alpha"]);
     expect(codeLocationsSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -112,7 +117,7 @@ describe("useFullDetailModel: a closed surface does not traverse the graph", () 
     rerender();
     expect(result.current).not.toBeNull();
     expect(groupsSpy).toHaveBeenCalledTimes(1);
-    expect(reachSpy).toHaveBeenCalledTimes(1);
+    expect(questions()).toEqual(["outward en capability:alpha"]);
     expect(codeLocationsSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -134,23 +139,23 @@ describe("useFullDetailModel: a closed surface does not traverse the graph", () 
     expect(result.current?.bodyMarkdown).toBe("Updated body");
     expect(result.current?.explanationEdit?.onSave).toBe(save);
     expect(groupsSpy).toHaveBeenCalledTimes(1);
-    expect(reachSpy).toHaveBeenCalledTimes(1);
+    expect(questions()).toEqual(["outward en capability:alpha"]);
     expect(codeLocationsSpy).toHaveBeenCalledTimes(1);
 
     rerender({ ...initial, changedSlugs: new Set([selected.id]) });
     expect(result.current?.node.fresh).toBe(true);
     expect(groupsSpy).toHaveBeenCalledTimes(2);
-    expect(reachSpy).toHaveBeenCalledTimes(1);
+    expect(questions()).toEqual(["outward en capability:alpha"]);
     expect(codeLocationsSpy).toHaveBeenCalledTimes(1);
 
     const nextNodes = [...nodes, node("element:new")];
     rerender({ ...initial, insight: { nodes: nextNodes, edges } });
-    expect(reachSpy).toHaveBeenCalledTimes(2);
+    expect(questions()).toEqual(["outward en capability:alpha"]);
     expect(codeLocationsSpy).toHaveBeenCalledTimes(2);
 
     rerender({ ...initial, open: false });
     expect(result.current).toBeNull();
-    expect(reachSpy).toHaveBeenCalledTimes(2);
+    expect(reachAsked).toHaveBeenLastCalledWith(null);
     expect(codeLocationsSpy).toHaveBeenCalledTimes(2);
   });
 });
