@@ -6,12 +6,16 @@ import { useVaultHealth } from '@/features/vault-ontology';
 
 const NO_FOLDER = { checks: [], islands: [] };
 
-/** `changedSource` is the map's own Git measurement, or null where not measured. */
+/**
+ * `changedSource` is the map's own Git measurement, or null where not measured. A save asks nothing
+ * for a chat that is not `isShown`; it opens on the suggestions it had last.
+ */
 export function useChatSuggestions(
   sourceState: ChatSuggestionSourceState = 'bound',
   changedSource: readonly string[] | null = null,
+  isShown = true,
 ): ChatSuggestion[] {
-  const health = useVaultHealth();
+  const health = useVaultHealth(isShown);
   const vault = useLocalVaultState('manifest');
 
   // The manifest's presence, not `status`, so rows do not vanish during the re-read after a save

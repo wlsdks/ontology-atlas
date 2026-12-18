@@ -732,7 +732,7 @@ export async function installDesktopRailRuntime(
       };
 
       /** Counts what the arriving screen asked the native side for, per command. */
-      const calls: { command: string; at: number; view?: number; args?: { relativePath?: string } }[] = [];
+      const calls: { command: string; at: number; view?: number; asks?: string; args?: { relativePath?: string } }[] = [];
       (window as unknown as { __nativeCalls: typeof calls }).__nativeCalls = calls;
 
       const relative = (value: unknown): string =>
@@ -1468,7 +1468,9 @@ export async function installDesktopRailRuntime(
         invoke(command, args = {}) {
           /** The view a map request asks for (`fake-layout-command.ts`): 4 Flat, 5 Hex, 6 the model both are drawn from. */
           const view = command === "open_vault_layout" && ArrayBuffer.isView(args) ? new Uint8Array(args.buffer, args.byteOffset, 1)[0] : undefined;
-          calls.push({ command, at: Math.round(performance.now()), view, args: { relativePath: (args as { relativePath?: unknown }).relativePath as string | undefined } });
+          /** Which question of a command that takes several (`open_vault_validation`'s `counts`). */
+          const { question, ask } = args as { question?: { ask?: string; list?: string }; ask?: { type?: string } };
+          calls.push({ command, at: Math.round(performance.now()), view, asks: question?.ask ?? question?.list ?? ask?.type, args: { relativePath: (args as { relativePath?: unknown }).relativePath as string | undefined } });
           const handle = () => {
             const handled = nameSearch.answers(command) ? searchNames(command, args) : answer(command, args);
             // An unknown command must reject rather than hang: a pending promise would be

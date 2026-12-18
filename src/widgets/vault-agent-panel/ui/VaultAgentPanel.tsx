@@ -114,7 +114,7 @@ export function VaultAgentPanel({
   const [transcriptScrolled, setTranscriptScrolled] = useState(false);
   const focusAfterStopRef = useRef(false);
 
-  const conceptGaps = useVaultConceptGaps();
+  const conceptGaps = useVaultConceptGaps(open);
   const panelRef = usePanelDismissal({ open, onClose });
   const connection = directConnection(provider, localEndpoint);
   const names = useMemo(() => conceptNamesOf(insight?.nodes ?? []), [insight]);

@@ -375,7 +375,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const acpRuntimeController = useAcpRuntimeController(setAcpChatOpen, topologyVaultReadModel.gitVaultPath);
   const { chatWidth, acpRuntime } = acpRuntimeController;
   const changedSourceConcepts = useChangedSourceConcepts(topologyVaultReadModel.ontologyInsight?.nodes);
-  const chatSuggestions = useChatSuggestions(projectSourceReadiness.state, changedSourceConcepts);
+  const chatSuggestions = useChatSuggestions(projectSourceReadiness.state, changedSourceConcepts, acpDockFrameOpen || acpRuntimeController.chatMounted);
   const acpRuntimeLabel = acpRuntime?.label ?? null;
   const topologyAgentActivity = useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeController, topologyAuthoring });
 

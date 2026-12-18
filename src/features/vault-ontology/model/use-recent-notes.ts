@@ -22,7 +22,10 @@ const QUESTIONS: Readonly<Record<DatedBy, GitQuestion<readonly string[]>>> = {
   file: recentNotes('file'),
 };
 
-/** The slugs of the notes changed within the last week, the newest first, judged by Rust. */
-export function useRecentNotes(datedBy: DatedBy): readonly string[] {
-  return useGitAnswer(QUESTIONS[datedBy]).value ?? NONE;
+/**
+ * The slugs of the notes changed within the last week, the newest first, judged by Rust; none, and
+ * nothing asked, while `isShown` is false.
+ */
+export function useRecentNotes(datedBy: DatedBy, isShown = true): readonly string[] {
+  return useGitAnswer(isShown ? QUESTIONS[datedBy] : null).value ?? NONE;
 }
