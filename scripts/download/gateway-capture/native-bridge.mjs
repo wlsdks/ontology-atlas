@@ -3,7 +3,7 @@
 // organization folder, from the organization-documents crate's committed answers.
 import { existsSync, statSync } from "node:fs";
 
-import { askMapLayout, resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
+import { askHeldFolder, HELD_FOLDER_QUESTIONS, resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
 import { askAgentFileScan } from "../../design/look/agent-file-scan-program.mjs";
 import { answerProjectSource } from "../../design/look/project-source-program.mjs";
 import { askServeProgram } from "../../design/look/source-text-program.mjs";
@@ -50,6 +50,11 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
   };
   return async (command, input = {}) => {
     if (Object.hasOwn(answers, command)) return answers[command](input);
+    if (HELD_FOLDER_QUESTIONS.includes(command)) {
+      // The app's own Rust code answers from the folder `site-data serve` holds; a map request and its reply are bytes.
+      const answer = await askHeldFolder(command, command === "open_vault_layout" ? Buffer.from(input.base64, "base64") : input);
+      return answer instanceof Uint8Array ? { binary: Buffer.from(answer) } : answer;
+    }
     switch (command) {
       case "pick_vault_directory":
         return folder;
@@ -203,9 +208,7 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
       case "secret_status":
       case "connector_secret_status":
         return { provider: input.provider, stored: false, last4: null };
-      case "open_vault_layout":
-        // The map's model and layouts are the app's own Rust code's, of the folder `site-data serve` holds.
-        return { binary: Buffer.from(await askMapLayout(Buffer.from(input.base64, "base64"))) };
+      case "open_vault_part_taken":
       case "start_vault_watch":
       case "ensure_vault_directory":
       case "log_webview_error":

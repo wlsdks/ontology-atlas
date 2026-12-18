@@ -90,6 +90,19 @@ describe('the map model and layouts', () => {
   });
 });
 
+describe('a question about the folder held', () => {
+  it('is answered by the app\'s Rust code from the folder the bridge opened, and refused by its code', async () => {
+    const unstubbed = new Set();
+    const bridge = makeBridge(new Map(), unstubbed);
+    const { openId, messages } = await bridge('open_vault_start', { rootPath: FAKE_VAULT_ROOT });
+    const { revision } = messages.at(-1);
+    const { status, checks } = await bridge('open_vault_health', { at: { openId, revision } });
+    assert.ok(['healthy', 'needs_attention'].includes(status) && checks.length > 0);
+    await assert.rejects(bridge('open_vault_health', { at: { openId, revision: revision + 1 } }), (code) => code === 'stale-revision');
+    assert.deepEqual([...unstubbed], []);
+  });
+});
+
 describe('vault text frames', () => {
   const readU32 = (buffer, offset) => buffer.readUInt32LE(offset);
 
