@@ -679,6 +679,10 @@ describe('focused checks --run prepares the site-data program for the checks tha
     assert.deepEqual(stopped.asked, []);
   });
 
+  it('builds the program before the agent-file check, whose skill tests run it', () => {
+    assert.deepEqual(play(['pnpm lint', 'pnpm agents:check']).ran, ['pnpm lint', BUILD, 'pnpm agents:check']);
+  });
+
   it('runs no browser spec after a failed build and names the build command as the failure', () => {
     for (const keepGoing of [false, true]) {
       const run = play([SPEC_A, SPEC_B], { failing: [BUILD], keepGoing });

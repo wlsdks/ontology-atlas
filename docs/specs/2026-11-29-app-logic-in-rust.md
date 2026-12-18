@@ -316,6 +316,17 @@ The layout comes first because it is the longest wait and its proof (goldens) is
     `?synth=` graph, which no folder holds, draws no spread.
 15. **A very tangled folder may count its dependency loops differently** once the 500,000-state
     budget is spent; the count is still marked as partial.
+16. **The app counts the problems an agent counts.** Settings and the map show the errors and
+    warnings `list_concepts` shows, so a missing definition, boundary or uncertainty and a
+    reference to nothing now count, and a node its parent contains no longer lacks a `domain:`.
+    `docs/ontology` stays at 0 and 0; a generated folder of 2,000 notes goes from 1,531 errors and
+    844 warnings to 1,531 and 4,168. Notes without `kind:` stay uncounted, where the agent's count
+    includes their references to nothing.
+17. **A document's panel shows every finding the count includes**, one row for each code with how
+    many there are. A missing list member is named as it is written, and a `domain:` written as a
+    list is not a gap.
+18. **The documents page waits for the folder's first lists**; when Rust fails, it shows every
+    document.
 
 Any other difference slice 3 or 4 finds is added here, by name, before its TypeScript copy goes.
 
@@ -839,3 +850,7 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   Health has one implementation, in `ontology-graph`, but the app and the server still ask it
   differently: the server resolves longer name endings and NFC, skips elements a project already
   contains, warns of loops past eight, and counts malformed lines in every document.
+- 2026-12-18: validation, the review lists, the line check and the concept gaps come from
+  `open_vault_validation` and `open_vault_line_cite` (declared changes 16 to 18). `site-data
+  findings`, which slice 4 planned, is gone: the generated manifest no longer records findings,
+  because nothing read them.

@@ -153,6 +153,9 @@ const PLAYWRIGHT_PREFIX = 'pnpm exec playwright test ';
  */
 const PLAYWRIGHT_RUN = /\bplaywright test\b/;
 
+/** It runs the skills' own tests, and one of them asks the program for a folder's figures. */
+const AGENTS_CHECK = /\bpnpm agents:check\b/;
+
 /**
  * The module whose `siteDataRefusal` every caller of the `site-data` program asks first, so a
  * Vitest file runs the program exactly when its imports reach this module: one source of truth,
@@ -194,7 +197,7 @@ export function vitestRunsSiteData(command, readReach) {
 /** Whether a check command runs the `site-data` program; the import graph is read at most once. */
 function siteDataRunner(cwd, testReach) {
   let reach;
-  return (command) => PLAYWRIGHT_RUN.test(command) || vitestRunsSiteData(command, () => (reach ??= testReach(cwd)));
+  return (command) => PLAYWRIGHT_RUN.test(command) || AGENTS_CHECK.test(command) || vitestRunsSiteData(command, () => (reach ??= testReach(cwd)));
 }
 
 /**

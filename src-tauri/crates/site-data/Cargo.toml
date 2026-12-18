@@ -46,12 +46,10 @@ meaning-transition-record = { path = "../meaning-transition-record" }
 # and removed after it.
 # MIT or Apache-2.0, already in the lock; this program is never shipped.
 tempfile = "3"
-# `validate`, `findings` and the editor's saves read notes by the code the app reads folders with.
+# `validate` and the editor's saves read notes by the code the app reads folders with.
 vault-document = { path = "../vault-document" }
 # `validate` reports a folder's findings by the code the MCP server's `validate_vault` reports them with.
 vault-validation = { path = "../vault-validation" }
-# `findings` reads a body's lines by the whitespace rule the app's note reader uses.
-answer-format = { path = "../answer-format" }
 thiserror = "2"
 # A `serve` request carries the file's bytes as base64. The app already links this version.
 base64 = "0.22"
