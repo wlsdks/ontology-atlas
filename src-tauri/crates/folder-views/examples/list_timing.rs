@@ -63,7 +63,8 @@ fn one_row<Row>(position: usize, row: Row) -> Vec<Splice<Row>> {
 fn main() {
     let path = std::env::args().nth(1).expect("the input file");
     let file = BufReader::new(File::open(path).expect("the input file opens"));
-    let Input { input } = serde_json::from_reader(file).expect("an input write-timing-input.mjs wrote");
+    let Input { input } =
+        serde_json::from_reader(file).expect("an input write-timing-input.mjs wrote");
     let names = folder_views::NameOrder::new(korean::compare, korean::sort_key);
     concepts(&input, names);
     documents(&input, names);
