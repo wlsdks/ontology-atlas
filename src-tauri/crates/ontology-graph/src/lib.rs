@@ -23,6 +23,7 @@ mod graph_compiler;
 mod graph_hash;
 mod graph_recompiler;
 mod identity_error;
+mod note_graph;
 mod query;
 
 pub use compile_answer::{COMPILE_PAGE_MAX, CompileAnswer, CompileRequest, compile_answer};
@@ -35,10 +36,11 @@ pub use graph_compiler::{compile, merged_uids, valid_uid};
 pub use graph_recompiler::recompile;
 pub use identity_error::{IdentityError, IdentityFault};
 pub use query::{
-    AgentBriefAnswer, Direction, LineSpan, NodeSort, Operation, OutsideFacts, ProjectHoldings,
-    ProjectMeaningAttachment, ProjectMeaningFacts, QueryAnswer, QueryError, QueryRequest,
-    RELATION_TYPE_VALUES, SEARCH_BUDGET_MAX, SelectionArguments, SelectionOperation,
-    SelectionRequest, SourceNow, StaleSummary, UncertaintyRead, VaultValidationFacts,
-    WalkOperation, WitnessesNow, containment_reads, is_match_nodes, match_nodes,
-    parse_ignore_patterns, project_holdings, project_scope_slugs, run as run_query,
+    AgentBriefAnswer, Direction, FolderHealth, HealthVerdict, LineSpan, MissingDomainLink,
+    NodeSort, Operation, OutsideFacts, ProjectHoldings, ProjectMeaningAttachment,
+    ProjectMeaningFacts, QueryAnswer, QueryError, QueryRequest, RELATION_TYPE_VALUES,
+    SEARCH_BUDGET_MAX, SelectionArguments, SelectionOperation, SelectionRequest, SourceNow,
+    StaleSummary, UncertaintyRead, VaultValidationFacts, WalkOperation, WitnessesNow,
+    containment_reads, folder_health, is_match_nodes, match_nodes, parse_ignore_patterns,
+    project_holdings, project_scope_slugs, run as run_query,
 };

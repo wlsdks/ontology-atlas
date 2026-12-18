@@ -2,13 +2,11 @@
 //! does not state back. A capability or element names its domain; the domain should list it, and
 //! the one thing every such row proposes is that single `add_relations` call.
 
-use std::collections::{HashMap, HashSet};
-
 use serde::Serialize;
 
+use super::missing_domain_links::{HeldElements, missing_domain_links};
 use super::proposed_action::ProposedAction;
-use crate::compiled_graph::{CompiledGraph, NodeId};
-use crate::query::domain_lookup::named_domain;
+use crate::compiled_graph::CompiledGraph;
 use crate::query::node_summary::NodeSummary;
 use crate::query::operation_defaults::RECOMMEND_RELATIONS_LIMIT;
 use crate::query::query_error::QueryError;
@@ -50,109 +48,45 @@ pub struct Recommendations<'a> {
     pub rows: Vec<Recommendation<'a>>,
 }
 
-/// Which relation a domain links its member by: `capabilities` or `elements`.
-fn relation_for(kind: &str) -> Option<&'static str> {
-    match kind {
-        "capability" => Some("capabilities"),
-        "element" => Some("elements"),
-        _ => None,
-    }
-}
-
-/// The resolved edges a domain declares, indexed by relation, for as long as one query asks.
-struct DeclaredLinks<'a> {
-    graph: &'a CompiledGraph,
-    by_source: HashMap<NodeId, HashSet<(&'static str, NodeId)>>,
-}
-
-impl<'a> DeclaredLinks<'a> {
-    fn new(graph: &'a CompiledGraph) -> Self {
-        Self {
-            graph,
-            by_source: HashMap::new(),
-        }
-    }
-
-    fn has(&mut self, from: NodeId, to: NodeId, via: &'static str) -> bool {
-        let graph = self.graph;
-        self.by_source
-            .entry(from)
-            .or_insert_with(|| {
-                graph
-                    .outgoing(from)
-                    .iter()
-                    .filter_map(|id| {
-                        let edge = graph.edge(*id);
-                        edge.to().map(|target| (edge.via, target))
-                    })
-                    .collect()
-            })
-            .contains(&(via, to))
-    }
-}
-
-/// An element that something already owns through `elements:` or `contains:` needs no direct
-/// domain link: the domain's `domain:` field records membership, ownership is stated elsewhere.
-fn is_owned(graph: &CompiledGraph, node: NodeId) -> bool {
-    graph.incoming(node).iter().any(|id| {
-        let via = graph.edge(*id).via;
-        via == "elements" || via == "contains"
-    })
-}
-
 /// The links missing for capabilities and elements, of `kind` only when one is asked for.
 pub fn recommend<'a>(
     graph: &'a CompiledGraph,
     kind: Option<&str>,
     limit: usize,
 ) -> Recommendations<'a> {
-    let mut links = DeclaredLinks::new(graph);
-    let mut rows: Vec<Recommendation<'a>> = Vec::new();
-    let mut total = 0;
-    for id in graph.node_ids() {
-        let node = graph.node(id);
-        let Some(relation) = relation_for(node.kind()) else {
-            continue;
-        };
-        if kind.is_some_and(|wanted| node.kind() != wanted) {
-            continue;
-        }
-        let Some(domain) = named_domain(graph, id) else {
-            continue;
-        };
-        if node.kind() == "element" && is_owned(graph, id) {
-            continue;
-        }
-        if links.has(domain, id, relation) || links.has(domain, id, "contains") {
-            continue;
-        }
-        total += 1;
-        if rows.len() >= limit {
-            continue;
-        }
-        let domain_name = match node.domain() {
-            Some(Value::Text(text)) => text.as_str(),
-            _ => "",
-        };
-        let domain_slug = graph.node(domain).slug();
-        rows.push(Recommendation {
-            kind: "missing_domain_containment",
-            score: 1.0,
-            from: domain_slug,
-            to: node.slug(),
-            relation,
-            reason: format!(
-                "{} has domain \"{domain_name}\", but {domain_slug} does not link back via {relation}.",
-                node.slug()
-            ),
-            proposed_action: ProposedAction::add_relation(domain_slug, node.slug(), relation),
-            nodes: RecommendationNodes {
-                from: NodeSummary::of(graph, domain),
-                to: NodeSummary::of(graph, id),
-            },
-        });
+    let missing = missing_domain_links(graph, kind, HeldElements::Skipped);
+    let rows = missing
+        .iter()
+        .take(limit)
+        .map(|link| {
+            let member = graph.node(link.member);
+            let domain_name = match member.domain() {
+                Some(Value::Text(text)) => text.as_str(),
+                _ => "",
+            };
+            let (domain_slug, relation) = (graph.node(link.domain).slug(), link.relation);
+            Recommendation {
+                kind: "missing_domain_containment",
+                score: 1.0,
+                from: domain_slug,
+                to: member.slug(),
+                relation,
+                reason: format!(
+                    "{} has domain \"{domain_name}\", but {domain_slug} does not link back via {relation}.",
+                    member.slug()
+                ),
+                proposed_action: ProposedAction::add_relation(domain_slug, member.slug(), relation),
+                nodes: RecommendationNodes {
+                    from: NodeSummary::of(graph, link.domain),
+                    to: NodeSummary::of(graph, link.member),
+                },
+            }
+        })
+        .collect();
+    Recommendations {
+        total: missing.len(),
+        rows,
     }
-    Recommendations { total, rows }
 }
 
 #[derive(Serialize)]
