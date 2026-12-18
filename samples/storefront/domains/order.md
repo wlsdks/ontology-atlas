@@ -20,3 +20,18 @@ The flow: items go into the cart, the checkout page confirms the amount and the 
 Orders touch more areas than anything else on this map: they reserve stock, call payment, create a delivery, and generate points. When one order changes state, four areas move with it. Each of those areas does its own work; this one keeps the single record that threads them together.
 
 The hardest part is partial cancellation. Cancel one item of three and everything lands at once: who pays the shipping fee, whether the coupon's minimum-amount condition is now broken and the discount must be taken back, what happens to points already earned. Full cancellation is easy. Partial is hard.
+
+## Includes
+
+- The steps from cart to confirmed order.
+- One record that ties the order's stock, payment, delivery and points together.
+- Changes before dispatch: cancelling all or part, or moving the address.
+
+## Excludes
+
+- Holding money and giving it back, carried out by Payments.
+- Goods the shopper wants to return after delivery, taken up by Customer Support.
+
+## Uncertainty
+
+How long an order stays changeable depends on how soon it is picked that day, and no time has been promised to shoppers.

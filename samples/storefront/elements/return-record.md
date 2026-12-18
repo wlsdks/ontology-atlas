@@ -12,3 +12,15 @@ domain: domains/support
 # Return Record
 
 The declared reason, the items involved, and where the case currently stands. It is the goods-side case; the money side only starts once the item comes back and passes inspection.
+
+## Includes
+
+- The items, the shopper's reason, what the inspection found, and the current step.
+
+## Excludes
+
+- The courier's visit, booked as a pickup request.
+
+## Uncertainty
+
+Boxes sometimes arrive with no name inside, and matching them to a case is still improvised.

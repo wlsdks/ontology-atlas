@@ -14,3 +14,17 @@ elements: [elements/price-history]
 # Price Management
 
 Sets the list price and the discounted price, and keeps a record of every change so a past order can still be explained. A price is a pairing of product and moment, which is why each order keeps its own frozen copy.
+
+## Includes
+
+- The list price and discounted price of each SKU, with the moment either takes effect.
+- Adding a line to the price history at every change.
+
+## Excludes
+
+- Short price cuts with a clock on them, which Flash Sale lays over the base price and lifts again.
+- Discounts that depend on who is buying, worked out by Coupon Redemption and Membership Tier.
+
+## Uncertainty
+
+Who may approve a price below what the item cost the store has not been agreed.

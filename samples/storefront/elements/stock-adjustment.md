@@ -12,3 +12,17 @@ domain: domains/inventory
 # Stock Adjustment
 
 A signed correction with a reason attached, so the ledger never changes silently.
+
+It names what prompted it, a shelf count or a broken lamp, so anyone can ask later why the number moved.
+
+## Includes
+
+- The SKU, the amount up or down, the reason, and who entered it.
+
+## Excludes
+
+- Ordinary sales and deliveries, which reach the stock ledger without a correction.
+
+## Uncertainty
+
+Small losses are often booked as "other", so their true cause stays unknown.

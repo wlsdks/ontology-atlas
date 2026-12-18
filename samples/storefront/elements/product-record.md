@@ -12,3 +12,15 @@ domain: domains/catalog
 # Product Record
 
 The stored description of one sellable thing: name, copy, photos, category. Stock and price live per SKU; this record owns what the thing is.
+
+## Includes
+
+- Name, selling copy, the list of photos and the category branch.
+
+## Excludes
+
+- The exact variant that lands in a cart, which is a SKU.
+
+## Uncertainty
+
+Some copy came straight from suppliers, and how much of it is still accurate has not been reviewed.

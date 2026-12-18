@@ -13,3 +13,17 @@ elements: [elements/category-tree]
 # Category Management
 
 Maintains the tree a shopper browses down, like clothing to outerwear to coats, and decides where each product hangs. A branch must never be deleted before its products are re-hung, or they silently disappear from browsing.
+
+## Includes
+
+- Adding, renaming, moving and ordering the branches of the tree.
+- Re-hanging a branch's products elsewhere before that branch goes away.
+
+## Excludes
+
+- Finding a product by typed words, which is Product Search.
+- Themed selections that open and close on a date; Campaign Planning builds those outside the tree.
+
+## Uncertainty
+
+Each product hangs in one place. Whether something like a rain cape should be reachable from two branches is undecided.

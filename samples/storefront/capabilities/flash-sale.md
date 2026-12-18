@@ -15,3 +15,17 @@ elements: [elements/sale-schedule]
 # Flash Sale
 
 Drops a price for a window short enough that waiting is a real cost, and stops the moment the window or the stock ends. It borrows the base price from price management and the remaining units from stock tracking; what price a pre-sale cart should show is still undecided.
+
+## Includes
+
+- Switching the reduced price on and off at the scheduled minute.
+- Ending early when the quantity meant for the sale is gone.
+
+## Excludes
+
+- The price the item returns to, owned by Price Management.
+- A themed page that stays up for weeks, made in Campaign Planning.
+
+## Uncertainty
+
+How much a rush in the opening minute slows down the rest of the store has never been measured.
