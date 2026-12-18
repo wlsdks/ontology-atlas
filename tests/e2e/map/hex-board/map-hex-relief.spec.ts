@@ -3,6 +3,12 @@ import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { dogfoodEvidenceVault } from "../../hex-board-vaults";
 import { openMapOnApp } from "../open-map-on-app";
 import { waitForMapSettled, waitFrames } from "../../settle";
+import { hexPanProblems, hexTiltProblems } from "../../gesture-kit/gesture-checks";
+import { takeMapStage } from "../../gesture-kit/gesture-stage";
+import { dragTrace, MOUSE_60, TRACKPAD_120, withShift, type HandProfile } from "../../gesture-kit/gesture-trace";
+import { readHexBoardPose } from "../../gesture-kit/map-pose";
+import { checkRandomPaths } from "../../gesture-kit/random-paths";
+import { partsReachTheWhole, returnsToStart, stepCountsAgree } from "../../gesture-kit/run-relations";
 
 type Pt = [number, number];
 interface Face {
@@ -158,6 +164,7 @@ async function clickPass(page: Page, seed: number): Promise<string[]> {
 
 test("the hex board tilts into relief by chip and Shift-drag, and a click picks the prism drawn under it", async ({ page }) => {
   test.setTimeout(300_000);
+  await page.clock.install();
   await openBoard(page, { reduced: true, relief: false, pick: "hex" });
   const map = page.getByTestId("hex-board-map");
   await still(page);
@@ -191,25 +198,46 @@ test("the hex board tilts into relief by chip and Shift-drag, and a click picks 
   await still(page);
 
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  const drag = async (dy: number, shift: boolean) => {
-    await page.mouse.move(centre.x, centre.y);
-    if (shift) await page.keyboard.down("Shift");
-    await page.mouse.down();
-    for (let i = 1; i <= 10; i += 1) await page.mouse.move(centre.x, centre.y + (dy * i) / 10);
-    await page.mouse.up();
-    if (shift) await page.keyboard.up("Shift");
-    await still(page);
-  };
-  await drag(200, true);
-  await expect(map).toHaveAttribute("data-hex-relief-pitch", "0.000");
-  await expect(map).toHaveAttribute("data-hex-relief", "off");
-  await drag(-200, true);
-  await expect(map).toHaveAttribute("data-hex-relief-pitch", "0.750");
-  await expect(map).toHaveAttribute("data-hex-relief", "on");
-  const before = await canvas.getAttribute("data-frame");
-  await drag(-120, false);
-  await expect(map).toHaveAttribute("data-hex-relief-pitch", "0.750");
-  expect(JSON.parse((await canvas.getAttribute("data-frame"))!).offset).not.toEqual(JSON.parse(before!).offset);
+  const stage = await takeMapStage(page, readHexBoardPose);
+  const tilt = (y: number, profile: HandProfile) => stage.play(withShift(dragTrace(centre, [{ x: 0, y }], profile)));
+  for (const [name, profile] of Object.entries({ TRACKPAD_120, MOUSE_60 })) {
+    const down = await tilt(200, profile);
+    expect(hexTiltProblems(down, 0), `${name} down`).toEqual([]);
+    await expect(map).toHaveAttribute("data-hex-relief-pitch", "0.000");
+    await expect(map).toHaveAttribute("data-hex-relief", "off");
+    const up = await tilt(-200, profile);
+    expect(hexTiltProblems(up, 0.75), `${name} up`).toEqual([]);
+    await expect(map).toHaveAttribute("data-hex-relief-pitch", "0.750");
+    await expect(map).toHaveAttribute("data-hex-relief", "on");
+    expect(returnsToStart([down, up], ["x", "y", "scale", "pitch"]), name).toEqual([]);
+  }
+
+  const pan = (x: number, y: number, steps?: number) => stage.play(dragTrace(centre, [{ x, y }], TRACKPAD_120, steps));
+  const whole = await pan(60, -120);
+  expect(hexPanProblems(whole), "a pan of the tilted board").toEqual([]);
+  expect(returnsToStart([whole, await pan(-60, 120)], ["x", "y"])).toEqual([]);
+  expect(partsReachTheWhole(whole, [await pan(30, -60), await pan(30, -60)], ["x", "y"])).toEqual([]);
+  await pan(-60, 120);
+  const bySteps = new Map([[24, whole]]);
+  for (const steps of [4, 48]) {
+    bySteps.set(steps, await pan(60, -120, steps));
+    await pan(-60, 120);
+  }
+  expect(stepCountsAgree(bySteps, ["x", "y"])).toEqual([]);
+  await checkRandomPaths({
+    name: "Hex pan in relief",
+    seed: 20261218,
+    reachPx: 160,
+    runs: 8,
+    problemsOf: async (offsets) => {
+      const out = await stage.play(dragTrace(centre, offsets, TRACKPAD_120, 8));
+      const last = offsets.at(-1)!;
+      await pan(-last.x, -last.y, 8);
+      return hexPanProblems(out);
+    },
+  });
+  await page.clock.resume();
+  await still(page);
 
   const frames = await page.evaluate(() => (window as ReliefProbe).__atlasHexRelief!.state().frames);
   await waitFrames(page, 90);

@@ -12,12 +12,12 @@ import {
   stepsWithinInput,
   stillWithoutInput,
 } from "./frame-invariants";
-import { zoomsOneWayAbout } from "./gesture-checks";
+import { hexPanProblems, hexTiltProblems, zoomsOneWayAbout } from "./gesture-checks";
 import { openGestureInput } from "./gesture-input";
 import type { GestureFrame } from "./frame-recorder";
 import { joinRecordings, type GestureRecording } from "./gesture-stage";
-import { carryTrace, dragTrace, holdTrace, letGoTrace, TRACKPAD_120 } from "./gesture-trace";
-import { panGains } from "./hand-gains";
+import { carryTrace, dragTrace, holdTrace, letGoTrace, TRACKPAD_120, withShift, wheelTrace } from "./gesture-trace";
+import { panGains, tiltGains } from "./hand-gains";
 import type { MapPose } from "./map-pose";
 import { conceptStaysInHand, sameConceptsDrawn } from "./node-drag-invariants";
 import { checkRandomPaths } from "./random-paths";
@@ -56,6 +56,20 @@ test("input replay: an awaited move arrives alone, a burst arrives merged, and t
   expect(burst.length, "moves waiting together reach the page as fewer events").toBeLessThan(BURST);
   expect(burst.reduce((sum, { merged }) => sum + merged, 0), "and none is lost from their lists").toBe(BURST);
   expect(burst.at(-1)!.x).toBe(100 + BURST - 1);
+});
+
+test.describe("on a screen of two device pixels to one", () => {
+  test.use({ deviceScaleFactor: 2 });
+  test("input replay: a wheel tick reaches the page with the pixels the trace gave it, Shift included", async ({ page }) => {
+    await page.route(BLANK_PAGE, (route) => route.fulfill({ contentType: "text/html", body: '<!doctype html><body style="height:100vh"></body>' }));
+    await page.goto(BLANK_PAGE);
+    const received = page.evaluate(
+      () => new Promise((resolve) => addEventListener("wheel", (event) => resolve({ deltaY: event.deltaY, shiftKey: event.shiftKey }), { once: true, passive: true })),
+    );
+    const input = await openGestureInput(page);
+    await input.send(withShift(wheelTrace({ x: 50, y: 50 }, [-40]))[1]!);
+    expect(await received).toEqual({ deltaY: -40, shiftKey: true });
+  });
 });
 
 const LEAD = 3;
@@ -151,6 +165,48 @@ for (const { fault, plant } of CARRY_FAULTS) {
   test(`conceptStaysInHand passes a faultless carry and names ${fault}`, () => {
     expect(conceptStaysInHand(faultlessCarry(), HELD_CONCEPT)).toEqual([]);
     expect(conceptStaysInHand(faultlessCarry(plant), HELD_CONCEPT).length).toBeGreaterThan(0);
+  });
+}
+
+const TILTED = 0.75;
+
+/** A hand going 8 px up a frame on the Hex board, which stops as it lets go; `poseAt` is the board after so much travel. */
+function hexDrag(poseAt: (travel: number, released: boolean) => Partial<MapPose>, change: (frames: GestureFrame[]) => void = () => {}): GestureRecording {
+  let travel = 0;
+  const still = faultlessPan().frames.slice(0, LEAD + HELD + 3);
+  const frames = still.map((frame, index): GestureFrame => {
+    const hand = -frame.input.x;
+    travel += hand;
+    const released = index >= LEAD + HELD;
+    return {
+      ...frame,
+      input: { ...frame.input, x: 0, travelX: 0, y: hand, travelY: Math.abs(hand) },
+      pose: { ...frame.pose, x: 0, nodes: {}, holds: "idle", ...poseAt(travel, released) },
+    };
+  });
+  change(frames);
+  return { frames, handsOffIndex: LEAD + HELD + 1, settledAfterFrames: 0 };
+}
+
+test("hexPanProblems passes a tilted board whose drawn ground follows the hand and names one that follows it as if flat", () => {
+  const pan = (shortening: number) => hexDrag((travel, released) => ({ pitch: TILTED, y: -travel / shortening, holds: released ? "idle" : "pan" }));
+  expect(hexPanProblems(pan(Math.cos(TILTED)))).toEqual([]);
+  expect(hexPanProblems(pan(1))).toContainEqual(expect.stringContaining("y stepped"));
+});
+
+const TILT_FAULTS: { fault: string; plant: (frames: GestureFrame[]) => void }[] = [
+  { fault: "a camera that moves as the board tilts", plant: (frames) => setPose(frames[MID_DRAG]!, { x: 2 }) },
+  { fault: "a frame that stands while the hand moves", plant: (frames) => setPose(frames[MID_DRAG]!, { pitch: frames[MID_DRAG - 1]!.pose.pitch }) },
+  { fault: "a press that pans instead", plant: (frames) => frames.slice(LEAD, LEAD + HELD).forEach((frame) => setPose(frame, { holds: "pan" })) },
+  { fault: "a board that rests where the hand left it", plant: (frames) => frames.slice(LEAD + HELD).forEach((frame) => setPose(frame, { pitch: 0.2 })) },
+];
+
+for (const { fault, plant } of TILT_FAULTS) {
+  test(`hexTiltProblems passes a faultless tilt and names ${fault}`, () => {
+    const tilt = (change?: (frames: GestureFrame[]) => void) =>
+      hexDrag((travel, released) => ({ pitch: released ? TILTED : travel * tiltGains().pitch!.perPx, holds: released ? "idle" : "tilt" }), change);
+    expect(hexTiltProblems(tilt(), TILTED)).toEqual([]);
+    expect(hexTiltProblems(tilt(plant), TILTED).length).toBeGreaterThan(0);
   });
 }
 

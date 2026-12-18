@@ -1,4 +1,4 @@
-/** Every rule one kind of gesture must keep on Flat, gathered so that each spec asks for all of them. */
+/** Every rule one kind of gesture must keep, gathered so that each spec asks for all of them. */
 
 import type { Page } from "@playwright/test";
 
@@ -15,7 +15,7 @@ import {
 } from "./frame-invariants";
 import type { GestureRecording } from "./gesture-stage";
 import type { Point } from "./gesture-trace";
-import { panGains, wheelGains } from "./hand-gains";
+import { panGains, tiltGains, turnGains, wheelGains } from "./hand-gains";
 import { axisChange, type MapPose } from "./map-pose";
 
 /** A coast of 180 ms time constant falls from the fastest throw to rest in 7 to 8 of them, about 85 frames. */
@@ -24,24 +24,73 @@ const COAST_FRAMES = 100;
 /** A wheel notch eases in over ln(1000) time constants of 40 ms, 277 ms. */
 const ZOOM_EASE_FRAMES = 18;
 
-/** A pan on bare Flat map at 1:1. */
-export function flatPanProblems(pan: GestureRecording): string[] {
-  const held = pan.frames.filter((frame) => frame.input.held && frame.pose.holds !== "idle").map((frame) => frame.pose.holds);
+/** Where nothing coasts, as on Hex, the map is at rest in the frame after the hand lets go. */
+const NO_COAST_FRAMES = 1;
+
+/** `ORBIT_SPREAD_MAX_FRAMES`: Neural spreads one report over at most four frames. */
+const TURN_SPREAD_FRAMES = 4;
+
+/** From the press's first effect to the release, the hand holds one thing. */
+function holdsOnly({ frames }: GestureRecording, wanted: MapPose["holds"], name: string): string[] {
+  const held = frames.filter((frame) => frame.input.held && frame.pose.holds !== "idle").map((frame) => frame.pose.holds);
+  return held.length > 0 && held.every((holds) => holds === wanted) ? [] : [`the hand held ${[...new Set(held)].join(", ") || "nothing"}, not ${name}`];
+}
+
+/** A pan of any map whose pose is measured in drawn pixels. */
+export function panProblems(pan: GestureRecording, { speed = 1, coastFrames = COAST_FRAMES } = {}): string[] {
   return [
-    ...(held.length > 0 && held.every((holds) => holds === "pan") ? [] : [`the hand held ${[...new Set(held)].join(", ") || "nothing"}, not the map`]),
     ...everyValueFinite(pan),
-    ...followsHand(pan, panGains()),
-    ...stepsWithinInput(pan, panGains()),
+    ...followsHand(pan, panGains(speed)),
+    ...stepsWithinInput(pan, panGains(speed)),
     ...stillWithoutInput(pan),
-    ...holdsStill(pan, ["scale"]),
+    ...holdsStill(pan, ["scale", "yaw", "pitch"]),
     ...conceptsRideTheCamera(pan),
-    ...noJumpAtRelease(pan, panGains()),
-    ...coastOnlySlows(pan, panGains()),
-    ...settlesWithin(pan, COAST_FRAMES),
+    ...noJumpAtRelease(pan, panGains(speed)),
+    ...coastOnlySlows(pan, panGains(speed)),
+    ...settlesWithin(pan, coastFrames),
   ];
 }
 
-/** Wheel ticks one way over `anchor` (`fromCanvasMiddle`), eased by the map. */
+/** A pan on bare Flat map at 1:1. */
+export const flatPanProblems = (pan: GestureRecording): string[] => [...holdsOnly(pan, "pan", "the map"), ...panProblems(pan)];
+
+/** A pan of the Hex board at 1:1, flat or tilted: the ground stays under the hand as it is drawn. */
+export function hexPanProblems(pan: GestureRecording): string[] {
+  const asDrawn = pan.frames.map((frame) => ({ ...frame, pose: { ...frame.pose, y: frame.pose.y * Math.cos(frame.pose.pitch) } }));
+  return [...holdsOnly(pan, "pan", "the board"), ...panProblems({ ...pan, frames: asDrawn }, { coastFrames: NO_COAST_FRAMES })];
+}
+
+/** A Shift-drag that tilts the Hex board, up to the release; `rest` is the pitch it then takes at once under reduced motion. */
+export function hexTiltProblems(tilt: GestureRecording, rest: number): string[] {
+  const end = tilt.frames.at(-1)!.pose.pitch;
+  return [
+    ...holdsOnly(tilt, "tilt", "the board's tilt"),
+    ...everyValueFinite(tilt),
+    ...followsHand(tilt, tiltGains()),
+    ...stepsWithinInput(tilt, tiltGains()),
+    ...stillWithoutInput(tilt),
+    ...holdsStill(tilt, ["x", "y", "scale"]),
+    ...settlesWithin(tilt, NO_COAST_FRAMES),
+    ...(end === rest ? [] : [`the board came to rest at ${end}, not at ${rest}`]),
+  ];
+}
+
+/** A turn of Neural by its dome. `pitch` meets a wall, so only `yaw` must follow the hand exactly. */
+export function neuralTurnProblems(turn: GestureRecording): string[] {
+  const yaw = { yaw: turnGains().yaw };
+  return [
+    ...everyValueFinite(turn),
+    ...followsHand(turn, yaw, { spreadFrames: TURN_SPREAD_FRAMES }),
+    ...stepsWithinInput(turn, turnGains(), { spreadFrames: TURN_SPREAD_FRAMES }),
+    ...stillWithoutInput(turn, { easeFrames: TURN_SPREAD_FRAMES }),
+    ...holdsStill(turn, ["x", "y", "scale"]),
+    ...noJumpAtRelease(turn, yaw),
+    ...coastOnlySlows(turn, yaw),
+    ...settlesWithin(turn, COAST_FRAMES),
+  ];
+}
+
+/** Wheel ticks one way over `anchor` (`fromCanvasMiddle`, or `fromHexCorner` on Hex), eased by the map. */
 export function wheelZoomProblems(zoom: GestureRecording, anchor: Point): string[] {
   return [
     ...everyValueFinite(zoom),
@@ -59,6 +108,15 @@ export const askedZoom = (ticks: readonly number[]) => ticks.reduce((sum, tick) 
 export async function fromCanvasMiddle(page: Page, canvasSelector: string, at: Point): Promise<Point> {
   const box = (await page.locator(canvasSelector).boundingBox())!;
   return { x: at.x - box.x - box.width / 2, y: at.y - box.y - box.height / 2 };
+}
+
+/** The ground of the Hex board a point of the page stands on, in the pixels its pose is measured in. */
+export async function fromHexCorner(page: Page, canvasSelector: string, at: Point): Promise<Point> {
+  const box = (await page.locator(canvasSelector).boundingBox())!;
+  const { pitch, pivotY } = await page.evaluate(() =>
+    (window as unknown as { __atlasHexRelief: { state: () => { pitch: number; pivotY: number } } }).__atlasHexRelief.state(),
+  );
+  return { x: at.x - box.x, y: (at.y - box.y - pivotY) / Math.cos(pitch) + pivotY };
 }
 
 /** A zoom never turns back on its way, and the ground under `anchor` stays under it on every frame. */

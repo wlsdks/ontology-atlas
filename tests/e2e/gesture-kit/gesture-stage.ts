@@ -62,23 +62,8 @@ export async function takeMapStage(page: Page, readPose: PoseReader): Promise<Ge
     await page.clock.runFor(FRAME_MS);
     return readFrame(page, readPose);
   };
-  const lead = async () => {
-    const frames = [await readFrame(page, readPose)];
-    while (frames.length < LEAD_FRAMES) frames.push(await nextFrame());
-    return frames;
-  };
-  const settle = async (frames: GestureFrame[], eachFrame?: EachFrame): Promise<GestureRecording> => {
-    const handsOffIndex = frames.length;
-    let stillFrames = 0;
-    while (stillFrames < STILL_FRAMES && frames.length - handsOffIndex < GIVE_UP_FRAMES) {
-      const before = frames.at(-1)!;
-      const after = await nextFrame();
-      frames.push(after);
-      await eachFrame?.();
-      stillFrames = isRest(before.pose, after.pose) ? stillFrames + 1 : 0;
-    }
-    return { frames, handsOffIndex, settledAfterFrames: stillFrames < STILL_FRAMES ? null : frames.length - handsOffIndex - STILL_FRAMES };
-  };
+  const lead = async () => recordLead(await readFrame(page, readPose), nextFrame);
+  const settle = (frames: GestureFrame[], eachFrame?: EachFrame) => recordUntilRest(frames, nextFrame, eachFrame);
 
   return {
     page,
@@ -123,6 +108,29 @@ export async function takeMapStage(page: Page, readPose: PoseReader): Promise<Ge
       await nextFrame();
     },
   };
+}
+
+type NextFrame = () => Promise<GestureFrame>;
+
+/** The still frames before the first event. */
+export async function recordLead(first: GestureFrame, nextFrame: NextFrame): Promise<GestureFrame[]> {
+  const frames = [first];
+  while (frames.length < LEAD_FRAMES) frames.push(await nextFrame());
+  return frames;
+}
+
+/** Goes on recording after the last event until the map rests. */
+export async function recordUntilRest(frames: GestureFrame[], nextFrame: NextFrame, eachFrame?: EachFrame): Promise<GestureRecording> {
+  const handsOffIndex = frames.length;
+  let stillFrames = 0;
+  while (stillFrames < STILL_FRAMES && frames.length - handsOffIndex < GIVE_UP_FRAMES) {
+    const before = frames.at(-1)!;
+    const after = await nextFrame();
+    frames.push(after);
+    await eachFrame?.();
+    stillFrames = isRest(before.pose, after.pose) ? stillFrames + 1 : 0;
+  }
+  return { frames, handsOffIndex, settledAfterFrames: stillFrames < STILL_FRAMES ? null : frames.length - handsOffIndex - STILL_FRAMES };
 }
 
 /** Recordings made one after another, as the one gesture they are. */

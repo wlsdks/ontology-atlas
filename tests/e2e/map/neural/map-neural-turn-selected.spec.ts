@@ -1,8 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
-import { waitForDomeEntered, waitForMapStill, waitFrames } from "../../settle";
+import { waitForDomeEntered, waitForMapStill } from "../../settle";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
+import { neuralTurnProblems } from "../../gesture-kit/gesture-checks";
+import { takeMapStage } from "../../gesture-kit/gesture-stage";
+import { dragTrace, PRESS_HOLD_RELEASE } from "../../gesture-kit/gesture-trace";
+import { turnGains } from "../../gesture-kit/hand-gains";
+import { readAtlasMapPose } from "../../gesture-kit/map-pose";
+import { findZone } from "../../gesture-kit/press-points";
+import { changeOver } from "../../gesture-kit/run-relations";
 import { probe } from "./neural-dogfood";
 
 /**
@@ -10,46 +17,17 @@ import { probe } from "./neural-dogfood";
  * further 45 degree turn at that same zoom keeps every cell there.
  */
 
+const CANVAS = '[data-testid="ontology-map-canvas"]';
 const SUBJECT = "capability:order-placement";
 
-/** Drags the empty canvas sideways until the cloud has turned by `radians`, then lets it settle. */
-async function turnBy(page: Page, radians: number) {
-  const start = (await probe(page, (p) => p.dome()!.yaw));
-  const grip = await page.evaluate(() => {
-    const map = (window as unknown as { __atlasMap: { nodes: () => Array<{ x: number; y: number; radius: number; hidden: boolean }> } }).__atlasMap;
-    const canvas = document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect();
-    const nodes = map.nodes().filter((n) => !n.hidden);
-    const xs = nodes.map((n) => n.x);
-    const ys = nodes.map((n) => n.y);
-    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-    for (let ring = 0; ring < 60; ring += 1) {
-      for (let k = 0; k < 12; k += 1) {
-        const x = cx + Math.cos((k / 12) * Math.PI * 2) * ring * 6;
-        const y = cy + Math.sin((k / 12) * Math.PI * 2) * ring * 6;
-        const hit = document.elementFromPoint(canvas.left + x, canvas.top + y);
-        if (hit?.getAttribute("data-testid") === "ontology-map-canvas" && nodes.every((n) => Math.hypot(n.x - x, n.y - y) > n.radius + 10)) {
-          return { x: canvas.left + x, y: canvas.top + y };
-        }
-      }
-    }
-    return null;
-  });
-  expect(grip, "no empty canvas inside the cloud to turn it by").not.toBeNull();
-  await page.mouse.move(grip!.x, grip!.y);
-  await page.mouse.down();
-  let x = grip!.x;
-  for (let step = 0; step < 300; step += 1) {
-    x += 2;
-    await page.mouse.move(x, grip!.y);
-    if (Math.abs((await probe(page, (p) => p.dome()!.yaw)) - start) >= radians) break;
-  }
-  // Hold still for a few frames so the release carries no fling.
-  for (let k = 0; k < 6; k += 1) {
-    await page.mouse.move(x, grip!.y);
-    await waitFrames(page, 1);
-  }
-  await page.mouse.up();
+/** Turns the cloud by `radians` from bare ground inside it, the hand at rest before it lets go, and gives the clock back. */
+async function turnBy(page: Page, radians: number, name: string) {
+  const stage = await takeMapStage(page, readAtlasMapPose);
+  const grip = await findZone(stage, CANVAS, "grab");
+  const turn = await stage.play(dragTrace(grip, [{ x: radians / turnGains().yaw!.perPx, y: 0 }], PRESS_HOLD_RELEASE));
+  expect(neuralTurnProblems(turn), name).toEqual([]);
+  expect(changeOver(turn, "yaw"), `${name}: the angle the hand asked for`).toBeCloseTo(radians, 2);
+  await page.clock.resume();
   await page.mouse.move(2, 2);
   await waitForMapStill(page, { what: "dome" });
 }
@@ -73,6 +51,7 @@ async function cellsOutsideFreeArea(page: Page) {
 
 test("turning Neural after a selection keeps every cell in the free area, and the map comes to rest", async ({ page }) => {
   test.setTimeout(180_000);
+  await page.clock.install();
   await page.setViewportSize({ width: 1512, height: 945 });
   await page.addInitScript(() => {
     window.localStorage.setItem("atlas.appearance.view3d", "on");
@@ -83,7 +62,7 @@ test("turning Neural after a selection keeps every cell in the free area, and th
   await waitForDomeEntered(page, 120_000);
   await expect.poll(() => probe(page, (p) => p.nodes().some((n) => n.id === "capability:order-placement")), { timeout: 60_000 }).toBe(true);
 
-  await turnBy(page, Math.PI / 4);
+  await turnBy(page, Math.PI / 4, "the turn before the selection");
   const canvas = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
   const cell = (await probe(page, (p) => p.nodes())).find((n) => n.id === SUBJECT)!;
   await page.mouse.click(canvas.x + cell.x, canvas.y + cell.y);
@@ -91,7 +70,7 @@ test("turning Neural after a selection keeps every cell in the free area, and th
   await page.mouse.move(2, 2);
   await waitForMapStill(page, { what: "camera" });
 
-  await turnBy(page, Math.PI / 4);
+  await turnBy(page, Math.PI / 4, "the turn after it");
   await waitForMapStill(page, { what: "camera" });
   expect(await cellsOutsideFreeArea(page)).toEqual([]);
 });

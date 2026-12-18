@@ -4,8 +4,6 @@ import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForMapSettled } from "../../settle";
 import {
-  coastOnlySlows,
-  conceptsRideTheCamera,
   everyValueFinite,
   followsHand,
   holdsStill,
@@ -14,11 +12,12 @@ import {
   stepsWithinInput,
   stillWithoutInput,
 } from "../../gesture-kit/frame-invariants";
+import { fromCanvasMiddle, panProblems, zoomsOneWayAbout } from "../../gesture-kit/gesture-checks";
 import { openGestureInput } from "../../gesture-kit/gesture-input";
 import { FRAME_MS, takeMapStage, type GestureRecording, type GestureStage } from "../../gesture-kit/gesture-stage";
 import { dragTrace, FLICK, MOUSE_60, PRESS_HOLD_RELEASE, TRACKPAD_120, wheelTrace, type HandProfile } from "../../gesture-kit/gesture-trace";
 import { panGains, wheelGains } from "../../gesture-kit/hand-gains";
-import { readAtlasMapPose, readHexBoardPose, type MapPose } from "../../gesture-kit/map-pose";
+import { readAtlasMapPose, readHexBoardPose } from "../../gesture-kit/map-pose";
 import { findGround } from "../../gesture-kit/press-points";
 import { checkRandomPaths } from "../../gesture-kit/random-paths";
 import { changeOver, partsReachTheWhole, returnsToStart, stepCountsAgree } from "../../gesture-kit/run-relations";
@@ -82,21 +81,6 @@ async function emptyBoardPoint(page: Page): Promise<{ x: number; y: number }> {
   return point!;
 }
 
-/** Every frame of a background pan of the Flat map at one drag speed. */
-function panProblems(pan: GestureRecording, speed: number, coastFrames: number): string[] {
-  return [
-    ...everyValueFinite(pan),
-    ...followsHand(pan, panGains(speed)),
-    ...stepsWithinInput(pan, panGains(speed)),
-    ...stillWithoutInput(pan),
-    ...holdsStill(pan, ["scale", "yaw", "pitch"]),
-    ...conceptsRideTheCamera(pan),
-    ...noJumpAtRelease(pan, panGains(speed)),
-    ...coastOnlySlows(pan, panGains(speed)),
-    ...settlesWithin(pan, coastFrames),
-  ];
-}
-
 /** What the map said the hand held while the button was down and the drag had begun. */
 const heldThings = (pan: GestureRecording) =>
   [...new Set(pan.frames.filter((frame) => frame.input.held).map((frame) => frame.pose.holds))].filter((holds) => holds !== "idle");
@@ -111,7 +95,7 @@ test("at 2x drag speed a 200 px background drag moves the flat map 400 px, two f
   for (const [name, profile] of Object.entries({ TRACKPAD_120, MOUSE_60, FLICK, PRESS_HOLD_RELEASE })) {
     const pan = await pull(DRAG_PX, profile);
     expect(heldThings(pan), "the press landed on a node, so this moved a node, not the map").toEqual(["pan"]);
-    expect(panProblems(pan, 2, NO_COAST_FRAMES), name).toEqual([]);
+    expect(panProblems(pan, { speed: 2, coastFrames: NO_COAST_FRAMES }), name).toEqual([]);
     expect(changeOver(pan, "x"), name).toBeCloseTo(-DRAG_PX * 2, 0);
     expect(changeOver(pan, "y"), name).toBeCloseTo(0, 0);
     const back = await pull(-DRAG_PX, profile);
@@ -124,10 +108,10 @@ test("a thrown flat map coasts on the way it was going, only slows, and rests", 
   const stage = await takeMapStage(page, readAtlasMapPose);
   const from = await findGround(stage, CANVAS);
   const thrown = await stage.play(dragTrace(from, [{ x: 90, y: 40 }], FLICK, 12));
-  expect(panProblems(thrown, 1, COAST_FRAMES)).toEqual([]);
+  expect(panProblems(thrown, { speed: 1, coastFrames: COAST_FRAMES })).toEqual([]);
   expect(Math.abs(changeOver(thrown, "x")), "the throw carried the map past the hand").toBeGreaterThan(120);
   const held = await stage.play(dragTrace(await findGround(stage, CANVAS), [{ x: -90, y: -40 }], PRESS_HOLD_RELEASE, 12));
-  expect(panProblems(held, 1, NO_COAST_FRAMES), "a hand that rests before letting go throws nothing").toEqual([]);
+  expect(panProblems(held, { speed: 1, coastFrames: NO_COAST_FRAMES }), "a hand that rests before letting go throws nothing").toEqual([]);
   expect(changeOver(held, "x")).toBeCloseTo(90, 0);
 });
 
@@ -156,7 +140,7 @@ test("a flat pan splits, repeats in any number of steps and survives random path
       const out = await stage.play(dragTrace(await findGround(stage, CANVAS), offsets, TRACKPAD_120, 8));
       const last = offsets.at(-1)!;
       await drag(-last.x, -last.y, 8);
-      return panProblems(out, 1, NO_COAST_FRAMES);
+      return panProblems(out, { speed: 1, coastFrames: NO_COAST_FRAMES });
     },
   });
 });
@@ -242,33 +226,12 @@ test("wheel ticks ease the flat map's zoom to where they add up, one way and abo
     ...everyValueFinite(zoom),
     ...stepsWithinInput(zoom, wheelGains(), { spreadFrames: ZOOM_EASE_FRAMES }),
     ...stillWithoutInput(zoom, { easeFrames: ZOOM_EASE_FRAMES }),
-    ...zoomsOneWayAbout(zoom, await onCanvas(page, CANVAS, at)),
+    ...zoomsOneWayAbout(zoom, await fromCanvasMiddle(page, CANVAS, at)),
     ...settlesWithin(zoom, ZOOM_EASE_FRAMES),
   ]).toEqual([]);
   const asked = ticks.reduce((sum, tick) => sum + tick, 0) * wheelGains().scale!.perPx;
   expect(changeOver(zoom, "scale")).toBeCloseTo(asked, 3);
 });
-
-/** A point of the page in the pixels the pose is measured in, from the middle of the canvas. */
-async function onCanvas(page: Page, selector: string, at: { x: number; y: number }) {
-  const box = (await page.locator(selector).boundingBox())!;
-  return { x: at.x - box.x - box.width / 2, y: at.y - box.y - box.height / 2 };
-}
-
-/** Zooming in never zooms out on the way, and the ground under `anchor` stays under it on every frame. */
-function zoomsOneWayAbout({ frames }: GestureRecording, anchor: { x: number; y: number }, tolerancePx = 0.5): string[] {
-  const under = (pose: MapPose) => ({ x: anchor.x / pose.scale + pose.x, y: anchor.y / pose.scale + pose.y });
-  const start = under(frames[0]!.pose);
-  return frames.flatMap(({ pose }, index) => {
-    const now = under(pose);
-    const slipPx = Math.hypot(now.x - start.x, now.y - start.y) * pose.scale;
-    const shrank = index > 0 && pose.scale < frames[index - 1]!.pose.scale * (1 - 1e-6);
-    return [
-      ...(slipPx > tolerancePx ? [`frame ${index}: the ground slipped ${slipPx.toFixed(2)} px from under the anchor`] : []),
-      ...(shrank ? [`frame ${index}: the zoom went back`] : []),
-    ];
-  });
-}
 
 async function pinchWithGestures(page: Page, selector: string, at: { x: number; y: number;
 }, scale: number) {
@@ -297,7 +260,7 @@ test("a WebKit gesture pinch zooms the flat map and the hex board about the fing
     handled = await pinchWithGestures(page, CANVAS, at, 1.5);
   });
   expect(handled).toBe(true);
-  expect([...everyValueFinite(pinch), ...zoomsOneWayAbout(pinch, await onCanvas(page, CANVAS, at)), ...settlesWithin(pinch, NO_COAST_FRAMES)]).toEqual([]);
+  expect([...everyValueFinite(pinch), ...zoomsOneWayAbout(pinch, await fromCanvasMiddle(page, CANVAS, at)), ...settlesWithin(pinch, NO_COAST_FRAMES)]).toEqual([]);
   expect(Math.exp(changeOver(pinch, "scale"))).toBeCloseTo(1.5, 3);
 
   await page.clock.resume();
@@ -375,6 +338,6 @@ test("choosing speeds in Settings changes how far a drag and a zoom key move the
   const from = await findGround(stage, CANVAS);
   const pan = await stage.play(dragTrace(from, [{ x: DRAG_PX, y: 0 }], TRACKPAD_120));
   expect(heldThings(pan)).toEqual(["pan"]);
-  expect(panProblems(pan, 0.5, NO_COAST_FRAMES)).toEqual([]);
+  expect(panProblems(pan, { speed: 0.5, coastFrames: NO_COAST_FRAMES })).toEqual([]);
   expect(changeOver(pan, "x")).toBeCloseTo(-DRAG_PX * 0.5, 0);
 });
