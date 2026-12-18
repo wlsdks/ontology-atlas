@@ -17,6 +17,7 @@ const groupsSpy = vi.fn(() => ({
 const reachSpy = vi.fn(() => ({ byDepth: {}, maxDepth: 3 }));
 const codeLocationsSpy = vi.fn(() => [] as string[]);
 
+vi.mock("./use-concept-code-reader", () => ({ useCodeEntry: () => null }));
 vi.mock("@/widgets/full-detail", () => ({
   buildFullDetailGroups: (...args: unknown[]) => groupsSpy(...(args as [])),
   buildFullDetailReachModel: (...args: unknown[]) => reachSpy(...(args as [])),

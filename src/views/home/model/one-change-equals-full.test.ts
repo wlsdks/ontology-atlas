@@ -1,13 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { vaultValidationSummary } from '@/entities/docs-vault';
 import type { FolderMirror } from '@/entities/vault-session/model/held-folder/folder-mirror';
 import { computeAdaptiveRecentChanges, computeOntologyChangeset, computeVaultHealth } from '@/entities/knowledge-graph';
 import { snapshotOntology, type OntologySnapshot } from '@/entities/knowledge-graph/lib/ontology-tree/changes/ontology-changeset';
 import { derivationToInsight } from '@/features/vault-ontology/model/use-ontology-insight';
-import { manifestToConceptFacts } from '@/features/vault-ontology/model/use-vault-concept-facts';
 import { manifestToFreshnessIndex } from '@/features/vault-ontology/model/use-vault-doc-freshness';
-import { vaultValidationCounts } from '@/widgets/app-settings-menu/model/vault-validation-counts';
 import { followVaultEdits, VAULT_EDIT_OPERATIONS, type VaultEditStep } from '../../../../tests/helpers/vault-edit-sequence';
 import { buildOntologyMapGraph } from '../lib/map-canvas/map-adapter';
 import { deriveDustySlugs } from '../lib/map-canvas/topology-dusty';
@@ -38,10 +35,7 @@ function derivedFrom({ manifest, ontology: graph, projects }: FolderMirror, base
     graph,
     screenGraph,
     projects,
-    validation: vaultValidationSummary(manifest),
-    validationCounts: vaultValidationCounts(manifest),
     health: computeVaultHealth(manifest.docs),
-    conceptFacts: manifestToConceptFacts(manifest),
     fileDates,
     changes,
     dusty,
@@ -82,7 +76,8 @@ describe('one change equals a full recompute', () => {
       if (step.outcome === 'applied') seen.applied += 1;
       seen.dusty += followed.dusty.size;
       seen.changed += followed.changes.touchedNodeIds.size;
-      if (followed.validation.issuesBySlug.some((row) => row.issues.some((issue) => issue.code === 'duplicate-uid'))) seen.conflicts += 1;
+      const uids = step.mirror.manifest.docs.flatMap((doc) => (typeof doc.frontmatter?.uid === 'string' ? [doc.frontmatter.uid] : []));
+      if (new Set(uids).size < uids.length) seen.conflicts += 1;
     });
     // The sequence reached what it claims to cover: every operation, in place, with non-empty sets.
     expect([...drawn].sort()).toEqual([...VAULT_EDIT_OPERATIONS].sort());

@@ -30,7 +30,6 @@ const FILES = {
   related: '/src/entities/docs-vault/lib/doc-navigation/related-docs.ts',
   display: '/src/shared/lib/locale-text/locale-display-name.ts',
   treeOrder: '/src/widgets/docs-vault/lib/tree-order.ts',
-  collection: '/src/views/docs-vault/lib/docs-vault-collection.ts',
   shape: '/src/shared/lib/vault-folder/vault-shape.ts',
   wikiFacts: '/src/entities/docs-vault/lib/library/wiki-page-facts.ts',
   wiki: '/src/views/library/lib/wiki/wiki-index.ts',
@@ -221,17 +220,11 @@ function relatedDocuments(modules, docs, asked, limit) {
 
 export function documentAnswers(modules, { manifest, insights }) {
   const { docs } = manifest;
-  const c = modules.collection;
-  const at = positions(docs, (doc) => doc.slug);
   const projects = insights.en.nodes.filter((node) => node.kind === 'project').slice(0, 5);
   const asked = [...projects.map((node) => ({ projectSlug: node.id.slice('project:'.length), projectName: node.title })), ...RELATED_ASKED];
   const contents = modules.shape.countVaultContents(docs);
   const shape = modules.shape.describeVaultShape(docs);
   return {
-    collections: docs.map((doc) => (c.resolveDocsVaultCollection(doc) === 'ontology' ? 1 : 0) + (c.isAuthorableOntologyDocument(doc) ? 2 : 0) + (c.isArchitectureProfile(doc) ? 4 : 0)),
-    firstReadable: at.get(c.firstReadableSlug(docs)) ?? -1,
-    initial: ['guides', 'ontology'].map((preferred) => c.resolveInitialDocsCollection(docs, preferred)),
-    tags: ['all', 'guides', 'ontology'].map((name) => Object.entries(c.buildTagIndexForDocs(c.filterDocsByCollection(docs, name))).map(([tag, slugs]) => [tag, slugs.map((slug) => at.get(slug))])),
     contents: [contents.docCount, contents.conceptCount, contents.folderKind, shape.map, shape.wiki, shape.organization, shape.organizationDocuments],
     related: asked.map((ask) => [ask, relatedDocuments(modules, docs, ask, 50)]),
   };

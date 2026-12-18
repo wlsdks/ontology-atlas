@@ -4,7 +4,7 @@ import type { useTopologyRouteControls } from "./route-state/use-topology-route-
 import { computeOntologyChangeset, useChangeBaseline } from "@/entities/knowledge-graph";
 import { useArrivingVaultIdentityScope, useLocalVault, useSummaryFreshness, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { useProjects } from "@/features/project-data-source";
-import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useOntologyInsight, useVaultConceptFacts, useVaultDocDates, useVaultDocFileDates, useVaultValidationSummary } from "@/features/vault-ontology";
+import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useOntologyInsight, useVaultConceptGaps, useVaultDocDates, useVaultDocFileDates, useVaultProblemCounts } from "@/features/vault-ontology";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { createKeeper, keepEqualSet } from "@/shared/lib/identity/keep-if-equal";
 import { useToast } from "@/shared/ui";
@@ -38,7 +38,7 @@ export function useTopologyVaultReadModel({
 
   const vault = useLocalVault("acpWorkReceipts", "agentActivityStatus", "agentConfigStatus", "example", "fileHandles", "handle", "isReloadingSameVault", "manifest", "mapAnalysisRecord", "openedInsidePickedFolder", "partialTotal", "restoreAttempted", "selfEditTimestamps", "status");
   const tAgent = useTranslations("vaultAgentPanel");
-  const vaultConceptFacts = useVaultConceptFacts();
+  const vaultConceptGaps = useVaultConceptGaps();
   const arrivingInsight = useArrivingOntologyInsight();
   const { insight: settledInsight } = useOntologyInsight();
   const ontologyInsight = arrivingInsight ?? settledInsight;
@@ -107,16 +107,8 @@ export function useTopologyVaultReadModel({
   );
   // A broken `kind` drops a node and a bad frontmatter line loses a field, so the map shows a
   // validation row.
-  // It reads the same summary as settings and insights so the three agree; errors only, since
-  // warnings are advice.
-  const vaultValidation = useVaultValidationSummary();
-  const brokenDocCount = useMemo(
-    () =>
-      vaultValidation.issuesBySlug.filter((entry) =>
-        entry.issues.some((issue) => issue.severity === "error"),
-      ).length,
-    [vaultValidation],
-  );
+  // It reads the same count as settings so the two agree; errors only, since warnings are advice.
+  const brokenDocCount = useVaultProblemCounts()?.documentsWithErrors ?? 0;
   const selectedOntologyNode = useMemo(() => {
     if (!selectedSlug || selectedProject) return null;
     if (!ontologyInsight) return null;
@@ -224,7 +216,7 @@ export function useTopologyVaultReadModel({
   return {
     vault, selectedOntologyNode, ontologyInsight, setNeedsVaultReason, recentChanges, docFreshnessIndex,
     docFileDateIndex, docDatesReading, updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity,
-    gitVaultPath, tAgent, vaultConceptFacts, handleToggleSpotlight, spotlightNeedsVault,
+    gitVaultPath, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
     ontologyChangeset, brokenDocCount, spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,
     needsVaultReason, summaryFreshness, summaryHistoryUnavailable
   } as const;

@@ -327,13 +327,13 @@ export function ProjectDetailPage({
   if (!project) return <ProjectDetailLoading />;
 
   return (
-    <ProjectNowFactsReader nodes={insightNodeList} docs={vaultDocs}>
+    <ProjectNowFactsReader nodes={insightNodeList}>
       {(facts) => renderProject(project, facts)}
     </ProjectNowFactsReader>
   );
 
   // After the guards, so the Git walk and the review reads run only for a found project.
-  function renderProject(project: Project, { evidence, recentChanges, review, conceptFacts }: ProjectNowFacts) {
+  function renderProject(project: Project, { evidence, recentChanges, review, conceptGaps }: ProjectNowFacts) {
     const projectDoc = findProjectDocInList(vaultDocs, project.slug);
     const metrics = buildProjectOntologyMetrics(insightNodes, insightEdges, project.slug);
     const composition = domainComposition ?? buildProjectDomainComposition(insightNodes, insightEdges, project.slug);
@@ -360,7 +360,7 @@ export function ProjectDetailPage({
       projectSlug: project.slug,
       reviewRows: review.rows,
       stalePaths: evidenceMeasured ? evidence.stalePaths : NO_STALE_PATHS,
-      findingsBySlug: conceptFacts,
+      undefinedSlugs: conceptGaps.definition,
       domainNameById,
     });
     const changed = buildProjectChanged(recentChanges.reading ? [] : recentChanges.rows, insightNodes, project.slug);

@@ -147,7 +147,6 @@ const domUnitFiles = [
   'src/views/organization/model/use-meeting-brief.test.ts',
   'src/views/organization/model/use-organization-overview.test.ts',
   'src/views/organization/model/use-organization-report.test.ts',
-  'src/views/project-detail/model/use-project-review-rows.test.ts',
   'src/views/unknowns/model/use-recorded-unknowns.test.ts',
   'src/views/work-status/model/use-agent-sessions.test.ts',
   'src/views/work-status/model/use-file-pulse.test.ts',

@@ -12,7 +12,7 @@ elements: [elements/cart-session]
 review_state: confirmed
 reviewed_by: dana
 reviewed_at: 2026-08-20
-reviewed_digest: 35a595417e7295a4803263108087de2f
+reviewed_digest: b5da2d896d3a040ef368c2b8cd31ed1a
 ---
 
 # 장바구니

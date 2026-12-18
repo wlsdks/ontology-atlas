@@ -8,7 +8,7 @@ import { codedFailure } from "@/shared/lib/failures/failure-code";
 import type { NameFilterRequest } from "@/shared/lib/open-vault/open-vault-protocol";
 import type { NameFilterReply } from "@/shared/lib/open-vault/tauri-open-vault";
 import type { DocsTreeGroup, DocsTreeSort } from "@/widgets/docs-vault/lib/tree-order";
-import type { DocsVaultCollection } from "../../lib/docs-vault-collection";
+import type { DocumentCollection } from "@/shared/lib/open-vault/validation-protocol";
 import type { AgentFilesUiModel } from "@/entities/agent-files";
 
 /**
@@ -123,8 +123,8 @@ function renderSidebar(
     sort?: DocsTreeSort;
     group?: DocsTreeGroup;
     tree?: VaultManifest["tree"];
-    collection?: DocsVaultCollection;
-    collectionCounts?: Record<DocsVaultCollection, number>;
+    collection?: DocumentCollection;
+    collectionCounts?: Record<DocumentCollection, number>;
     showCollectionChooser?: boolean;
     showCreateDocument?: boolean;
     activeTag?: string;

@@ -7,6 +7,7 @@ import { IntlProvider } from "use-intl";
 
 import { LocalVaultProvider } from "@/entities/vault-session";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
+import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 import { vi } from "vitest";
 import enMessages from "../../messages/en.json";
 import { ProjectDetailPage } from "@/views/project-detail/ui/ProjectDetailPage";
@@ -120,7 +121,8 @@ const hoistedMocks = vi.hoisted(() => ({
     stalePaths: new Map<string, { path: string; gone: boolean; changedAt: string | null; documentChangedAt: string | null }>(),
   },
   recent: { reading: false, windowDays: 7, rows: [] as { id: string; agoDays: number }[], recentNodeIds: new Set<string>() },
-  conceptFacts: new Map<string, { findings: string[] }>(),
+  reviewRows: [] as ReviewQueueRow[],
+  conceptGaps: { documents: new Set<string>(), definition: new Set<string>(), domain: new Set<string>() },
   canEdit: false,
   vaultBody: null as string | null,
   projects: [] as ReturnType<typeof baseProject>[],
@@ -158,7 +160,8 @@ vi.mock("@/features/vault-ontology", () => ({
     return hoistedMocks.evidence;
   },
   useAdaptiveRecentChanges: () => hoistedMocks.recent,
-  useVaultConceptFacts: () => hoistedMocks.conceptFacts,
+  useVaultConceptGaps: () => hoistedMocks.conceptGaps,
+  useReviewRows: () => ({ rows: hoistedMocks.reviewRows, reading: false }),
 }));
 
 vi.mock("@/features/project-data-source", () => ({
@@ -257,7 +260,8 @@ export function resetProjectDetailMocks() {
   hoistedMocks.insightPending = false;
   hoistedMocks.evidence = { availability: "app-only", states: new Map(), movedPaths: new Map(), stalePaths: new Map() };
   hoistedMocks.recent = { reading: false, windowDays: 7, rows: [], recentNodeIds: new Set() };
-  hoistedMocks.conceptFacts = new Map();
+  hoistedMocks.conceptGaps = { documents: new Set(), definition: new Set(), domain: new Set() };
+  hoistedMocks.reviewRows = [];
   hoistedMocks.vaultBody = null;
   hoistedMocks.projects = [];
   hoistedMocks.projectsMode = "static";

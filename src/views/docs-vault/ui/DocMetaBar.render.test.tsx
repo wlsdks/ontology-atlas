@@ -2,7 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
-import type { ReviewQueueRow, VaultDoc } from "@/entities/docs-vault";
+import type { VaultDoc } from "@/entities/docs-vault";
+import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 import { DocMetaBar } from "./DocMetaBar";
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));

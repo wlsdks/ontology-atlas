@@ -55,7 +55,7 @@ await withTypeScript(async (modules) => {
 
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const domain = nodes.find((node) => node.kind === 'domain');
-  const { tree: index, census, mapCensus, structure, metrics, realm, related, treeOrder, collection, shape } = modules;
+  const { tree: index, census, mapCensus, structure, metrics, realm, related, treeOrder, shape } = modules;
   inLanguage(LANGUAGE, () => {
     timed('index tree', () => index.flattenTree(index.buildOntologyTree(nodes, edges).roots));
     timed('domain census', () => census.computeDomainCensusRows(nodes, edges));
@@ -73,13 +73,10 @@ await withTypeScript(async (modules) => {
       realm.computeRealmBoundary({ edges, memberIds: realm.collectRealmMemberIds(subtree), nodeById });
     });
     timed('related notes', () => related.findRelatedDocs(docs, ASKED, 50));
-    timed('folder contents and collections', () => {
+    timed('folder contents', () => {
       shape.countVaultContents(docs);
       shape.describeVaultShape(docs);
-      collection.filterDocsByCollection(docs, 'guides');
-      collection.filterDocsByCollection(docs, 'ontology');
     });
-    timed('tags of every note', () => Object.entries(collection.buildTagIndexForDocs(docs)));
     const docsBySlug = new Map(docs.map((doc) => [doc.slug, doc]));
     const shownName = (node) => modules.display.resolveLocaleDisplayName(node.slug ? docsBySlug.get(node.slug)?.frontmatter : undefined, LANGUAGE, node.title ?? node.name);
     timed('documents tree, newest first', () => {

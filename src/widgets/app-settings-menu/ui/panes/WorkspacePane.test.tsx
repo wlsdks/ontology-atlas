@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,10 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../../messages/en.json';
 import koMessages from '../../../../../messages/ko.json';
 import { WORKSPACE_CATALOG } from '../../model/catalog/workspace';
+import type { ProblemCounts } from '@/shared/lib/open-vault/validation-protocol';
 import { WorkspacePane } from './WorkspacePane';
 
 const env = vi.hoisted(() => ({
   desktop: true,
+  problems: null as ProblemCounts | null,
   push: vi.fn(),
   gitStatus: vi.fn(),
   roundsRead: vi.fn(),
@@ -36,6 +38,7 @@ const vault = vi.hoisted(() => ({
 vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => vault,
  useLocalVaultState: () => vault,
  useLocalVaultActions: () => vault }));
+vi.mock('@/features/vault-ontology', () => ({ useVaultProblemCounts: () => env.problems }));
 vi.mock('@/features/mcp-connectors', () => ({ useVaultConnectors: () => env.connectors }));
 vi.mock('@/features/ontology-blocks', () => ({ BlockImportModule: () => null }));
 vi.mock('@/entities/library-round', () => ({
@@ -82,6 +85,7 @@ beforeEach(() => {
   let clock = Date.parse('2026-10-02T00:00:00Z');
   vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
   env.desktop = true;
+  env.problems = null;
   env.push.mockReset();
   env.connectors.status = 'ready';
   env.connectors.connectors = [{ id: 'c1' }, { id: 'c2' }];
@@ -105,6 +109,19 @@ describe('the Ontology folder pane', () => {
     expect(screen.getByTestId('app-settings-vault-path').textContent).toContain('/Users/probe/atlas-vault');
     expect(screen.getByTestId('app-settings-vault-docs')).toBeTruthy();
     expect(screen.queryByTestId('app-settings-wiki-write-mode')).toBeNull();
+  });
+
+  it('says how many findings the folder has, and nothing before the answer or without one', () => {
+    const caption = (problems: ProblemCounts | null) => {
+      env.problems = problems;
+      mount();
+      const { textContent } = screen.getByTestId('app-settings-workspace-folder');
+      cleanup();
+      return textContent;
+    };
+    const silent = caption(null);
+    expect(caption({ errors: 0, warnings: 0, documentsWithErrors: 0 })).toBe(silent);
+    expect(caption({ errors: 2, warnings: 41, documentsWithErrors: 1 })).toMatch(/2\D+41/);
   });
 
   it('reads what the folder keeps and says where it lives', async () => {

@@ -16,12 +16,12 @@ export function useDocTabs({
   src: ReturnType<typeof useDocsVaultFolder>;
 }) {
   const { writeAddress } = address;
-  const { vaultSlugs, scopedDocSlugs, normalizedQuerySlug, selectedSlug, docsBySlug } = vault;
+  const { vaultSlugs, scopedDocSlugs, listsSettled, normalizedQuerySlug, selectedSlug, docsBySlug } = vault;
   const { recentKey, stored } = src;
   const locale = useLocale();
   const {
     tabs: openDocTabs,
-    hydrated: openDocTabsHydrated,
+    hydrated: tabsRead,
     restoredActiveSlug,
     rememberActiveSlug,
     openTab: openDocTab,
@@ -32,6 +32,8 @@ export function useDocTabs({
     visibleSlugs: scopedDocSlugs,
     stored,
   });
+  // Which tabs belong to this reader is known only once the lists are.
+  const openDocTabsHydrated = tabsRead && listsSettled;
   // Restore the last active tab once per vault, only after hydration, so the default README
   // does not open first and overwrite `lastActivatedAt`. The restore is settled once the address
   // names a document, the restored one or one named before it, or once there is none to restore.

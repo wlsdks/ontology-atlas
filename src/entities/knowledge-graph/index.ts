@@ -47,10 +47,7 @@ export {
   resolveNodeAgentTarget,
   stripVaultSlugPrefix,
 } from "./lib/node-agent-target";
-export {
-  detectMeaningGaps,
-  type ConceptDocFacts,
-} from "./lib/meaning-gaps";
+export type { ConceptGaps } from "./model/concept-gaps";
 export { computeVaultHealth } from "./lib/vault-health";
 export type { VaultHealthResult } from "./lib/vault-health";
 export {
