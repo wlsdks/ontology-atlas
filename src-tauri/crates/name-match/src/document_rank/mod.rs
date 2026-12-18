@@ -8,6 +8,7 @@ mod excerpt;
 mod phrase;
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use answer_format::{utf16, whitespace};
 
@@ -26,26 +27,68 @@ const BODY_SCALE: f64 = 10_000.0;
 /// A document's ranked fields in JavaScript's lower case, made once per revision.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct RankedFields {
-    title: String,
-    display: Vec<String>,
-    summary: String,
-    slug: String,
-    tags: Vec<String>,
+    /// In lower case, one after another: the title, the summary, every display name, every tag.
+    text: Box<str>,
+    /// Where each part of `text` ends.
+    ends: Box<[u32]>,
+    display_count: usize,
+    /// In lower case: the slug as written when that is already lower case.
+    slug: Arc<str>,
 }
 
 impl RankedFields {
-    pub(crate) fn of(document: &SearchDocument) -> Self {
+    /// `slug` is the document's slug as written, shared when its lower case is the same.
+    pub(crate) fn of(document: &SearchDocument, slug: &Arc<str>) -> Self {
         let (title, display) = document
             .names
             .split_first()
             .map_or(("", &[][..]), |(title, display)| (title.as_str(), display));
-        Self {
-            title: title.to_lowercase(),
-            display: display.iter().map(|name| name.to_lowercase()).collect(),
-            summary: document.summary.to_lowercase(),
-            slug: document.slug.to_lowercase(),
-            tags: document.tags.iter().map(|tag| tag.to_lowercase()).collect(),
+        let mut text = String::new();
+        let mut ends = Vec::with_capacity(2 + display.len() + document.tags.len());
+        let parts = [title, &document.summary]
+            .into_iter()
+            .chain(display.iter().map(String::as_str))
+            .chain(document.tags.iter().map(String::as_str));
+        for part in parts {
+            text.push_str(&part.to_lowercase());
+            ends.push(u32::try_from(text.len()).unwrap_or(u32::MAX));
         }
+        let lower_slug = slug.to_lowercase();
+        Self {
+            text: text.into_boxed_str(),
+            ends: ends.into_boxed_slice(),
+            display_count: display.len(),
+            slug: if *lower_slug == **slug {
+                Arc::clone(slug)
+            } else {
+                lower_slug.into()
+            },
+        }
+    }
+
+    fn part(&self, at: usize) -> &str {
+        let start = at
+            .checked_sub(1)
+            .and_then(|before| self.ends.get(before))
+            .map_or(0, |&end| end as usize);
+        let end = self.ends.get(at).map_or(start, |&end| end as usize);
+        self.text.get(start..end).unwrap_or_default()
+    }
+
+    fn title(&self) -> &str {
+        self.part(0)
+    }
+
+    fn summary(&self) -> &str {
+        self.part(1)
+    }
+
+    fn display(&self) -> impl Iterator<Item = &str> {
+        (2..2 + self.display_count).map(|at| self.part(at))
+    }
+
+    fn tags(&self) -> impl Iterator<Item = &str> {
+        (2 + self.display_count..self.ends.len()).map(|at| self.part(at))
     }
 }
 
@@ -201,12 +244,12 @@ impl<'a> Query<'a> {
 }
 
 fn holds(fields: &RankedFields, body: Option<&DocumentBody>, word: &str) -> bool {
-    fields.title.contains(word)
-        || fields.display.iter().any(|name| name.contains(word))
-        || fields.summary.contains(word)
+    fields.title().contains(word)
+        || fields.display().any(|name| name.contains(word))
+        || fields.summary().contains(word)
         || body.is_some_and(|body| body.excerpt.contains(word))
         || fields.slug.contains(word)
-        || fields.tags.iter().any(|tag| tag.contains(word))
+        || fields.tags().any(|tag| tag.contains(word))
         || body.is_some_and(|body| body.lower.contains(word))
 }
 
@@ -233,8 +276,8 @@ fn ranked(
     }
     let first = query.first();
     let first_length = utf16::len(first);
-    let title = index_of(&fields.title, first);
-    let summary = index_of(&fields.summary, first);
+    let title = index_of(fields.title(), first);
+    let summary = index_of(fields.summary(), first);
     let excerpt = body.and_then(|body| index_of(&body.excerpt, first));
     let lead = match (summary, excerpt) {
         (None, excerpt) => excerpt,
@@ -252,7 +295,7 @@ fn ranked(
     if fields.slug.contains(first) {
         score += 25.0;
     }
-    score += 15.0 * fields.tags.iter().filter(|tag| tag.contains(first)).count() as f64;
+    score += 15.0 * fields.tags().filter(|tag| tag.contains(first)).count() as f64;
     if let Some((_, (start, _, is_phrase))) = in_body {
         score += if is_phrase {
             body_phrase_score(start)

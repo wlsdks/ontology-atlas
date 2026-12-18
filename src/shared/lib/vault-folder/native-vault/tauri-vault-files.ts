@@ -57,25 +57,6 @@ export async function listTauriVaultEntries(
   return invoke<TauriVaultEntry[]>('list_vault_directory', { rootPath, relativePath });
 }
 
-/** One child of a listed folder; a file carries its stamp, as `NativeVaultStamp` does. */
-export interface StampedVaultEntry {
-  name: string;
-  kind: 'file' | 'directory';
-  lastModified?: number;
-  size?: number;
-  fileId?: number;
-}
-
-/**
- * One folder's children with each file's stamp, in one call and without reading a byte: what a
- * path delta needs to tell a changed file from an unchanged one. `null` outside the app.
- */
-export async function listTauriVaultStamped(rootPath: string, relativePath: string): Promise<StampedVaultEntry[] | null> {
-  const invoke = getTauriInvoke();
-  if (!invoke) return null;
-  return invoke<StampedVaultEntry[]>('list_vault_directory', { rootPath, relativePath, withStamps: true });
-}
-
 export async function listTauriVaultLinks(rootPath: string, relativePath: string): Promise<string[]> {
   const invoke = getTauriInvoke();
   if (!invoke) throw new Error('Listing links requires the installed app.');
@@ -117,16 +98,6 @@ export async function readTauriVaultTextFile(
 /** `read_vault_binary_file` answers a little-endian u64 mtime, then the file's bytes. */
 export function unstampTauriVaultBytes(stamped: ArrayBuffer): { bytes: Uint8Array<ArrayBuffer>; lastModified: number } {
   return { bytes: new Uint8Array(stamped, 8), lastModified: Number(new DataView(stamped).getBigInt64(0, true)) };
-}
-
-/** A file's bytes as they are on disk, whatever their encoding; `null` without the bridge. */
-export async function readTauriVaultBytes(
-  rootPath: string,
-  relativePath: string,
-): Promise<{ bytes: Uint8Array<ArrayBuffer>; lastModified: number } | null> {
-  const invoke = getTauriInvoke();
-  if (!invoke) return null;
-  return unstampTauriVaultBytes(await invoke<ArrayBuffer>('read_vault_binary_file', { rootPath, relativePath }));
 }
 
 export async function readTauriVaultTextFiles(

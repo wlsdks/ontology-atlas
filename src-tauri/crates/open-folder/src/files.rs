@@ -4,11 +4,10 @@
 use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::UNIX_EPOCH;
 
 use confined_files::{
     ConfinedPath, FileStamp, StableReadError, VAULT_NOTE_MAX_BYTES, VaultRoot, WalkedFile,
-    WalkedKind, walk_vault_files,
+    WalkedKind,
 };
 
 use crate::named_by::nfc;
@@ -35,15 +34,15 @@ pub(crate) struct Listing {
 pub(crate) fn list(root: &VaultRoot) -> io::Result<Listing> {
     let mut sources = Vec::new();
     let mut images: Vec<Arc<str>> = Vec::new();
-    let outcome = walk_vault_files(root.path(), &mut |found| match found.kind {
+    // One walk lists the notes and every other file.
+    let (files, outcome) = root.markdown_files_and_others(&mut |found| match found.kind {
         WalkedKind::Note => {}
         WalkedKind::Image => images.push(nfc(found.relative).into()),
         WalkedKind::Source => sources.extend(source_row(&found).map(Arc::new)),
     })?;
     sort_by_name(&mut images, |path| path);
     sort_by_name(&mut sources, |source: &Arc<SourceFileRow>| &source.path);
-    let mut notes: Vec<NoteFile> = root
-        .markdown_files()
+    let mut notes: Vec<NoteFile> = files
         .into_iter()
         .filter_map(|file| {
             let path = format!("{}.md", root.slug_of(&file)?).into();
@@ -74,13 +73,8 @@ pub(crate) fn list(root: &VaultRoot) -> io::Result<Listing> {
 
 /// `None` when the file went while the folder was listed.
 fn source_row(found: &WalkedFile<'_>) -> Option<SourceFileRow> {
-    let metadata = found.entry.metadata().ok()?;
-    let modified = metadata.modified().ok()?;
-    let mtime = match modified.duration_since(UNIX_EPOCH) {
-        Ok(since) => i64::try_from(since.as_millis()).ok()?,
-        Err(before) => -i64::try_from(before.duration().as_millis()).ok()?,
-    };
-    Some(source(found.relative, metadata.len(), mtime))
+    let (bytes, mtime) = found.size_and_modified_ms()?;
+    Some(source(found.relative, bytes, mtime))
 }
 
 pub(crate) fn source(relative: &str, bytes: u64, mtime: i64) -> SourceFileRow {

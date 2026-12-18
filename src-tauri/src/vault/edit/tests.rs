@@ -59,7 +59,8 @@ fn node(title: &str, kind: &str) -> String {
 #[test]
 fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
     let folder = Folder::with(&[("elements/a.md", &node("a", "element"))]);
-    let reply = block_on(vault_edit_frontmatter(
+    let reply = block_on(save_frontmatter(
+        &HeldFolders::default(),
         folder.path(),
         "elements/a".into(),
         vec![
@@ -81,7 +82,8 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
         folder.text("elements/a.md"),
         format!("---\nuid: {UID_A}\nslug: elements/a\nkind: element\ntitle: A one\n---\n\nBody\n")
     );
-    let unchanged = block_on(vault_edit_frontmatter(
+    let unchanged = block_on(save_frontmatter(
+        &HeldFolders::default(),
         folder.path(),
         "elements/a".into(),
         vec![text("title", "A one")],
@@ -95,13 +97,75 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
     assert!(unchanged.written.is_empty());
 }
 
+/// The open folder's rows follow an editor save before the save answers, so a window never shows
+/// the version the save replaced.
+#[test]
+fn a_save_sends_the_note_s_new_row_to_the_open_folder_before_it_answers() {
+    use std::sync::Arc;
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    use confined_files::VaultRoot;
+    use open_folder::{Cancellation, FolderEvent, FolderMessage};
+
+    let folder = Folder::with(&[("elements/a.md", &node("a", "element"))]);
+    let folders = HeldFolders::default();
+    let (sender, inbox) = channel::<FolderMessage>();
+    folders
+        .start(
+            "main",
+            VaultRoot::open(&folder.root).expect("a vault"),
+            1,
+            Arc::new(Cancellation::default()),
+            Box::new(move |message: FolderMessage| {
+                let _ = sender.send(message);
+            }),
+        )
+        .expect("held");
+    while !matches!(
+        inbox
+            .recv_timeout(Duration::from_secs(20))
+            .expect("the open")
+            .event,
+        FolderEvent::Ready
+    ) {}
+
+    block_on(save_frontmatter(
+        &folders,
+        folder.path(),
+        "elements/a".into(),
+        vec![text("title", "A one")],
+        None,
+        None,
+        None,
+        None,
+        None,
+    ))
+    .expect("saves");
+
+    let changed = inbox
+        .try_recv()
+        .expect("the new row was sent before the save answered");
+    assert!(
+        matches!(changed.event, FolderEvent::Changed(_)),
+        "{changed:?}"
+    );
+    assert_eq!(changed.revision, 2);
+    let rows = serde_json::to_string(&changed).expect("a message");
+    assert!(
+        rows.contains("\"A one\""),
+        "the row carries the saved title: {rows}"
+    );
+}
+
 #[test]
 fn a_note_reserved_for_a_person_saves_from_the_editor() {
     let reserved = format!(
         "---\nuid: {UID_A}\nkind: element\ntitle: Held\nreview_state: human_decides\n---\n\nOld\n"
     );
     let folder = Folder::with(&[("elements/held.md", &reserved)]);
-    block_on(vault_edit_frontmatter(
+    block_on(save_frontmatter(
+        &HeldFolders::default(),
         folder.path(),
         "elements/held".into(),
         vec![text("title", "Decided")],
@@ -112,7 +176,8 @@ fn a_note_reserved_for_a_person_saves_from_the_editor() {
         None,
     ))
     .expect("a person saves a reserved note");
-    block_on(vault_edit_body(
+    block_on(save_body(
+        &HeldFolders::default(),
         folder.path(),
         "elements/held".into(),
         "New\n".into(),
@@ -130,7 +195,8 @@ fn a_note_reserved_for_a_person_saves_from_the_editor() {
 #[test]
 fn a_note_changed_since_it_was_seen_is_refused_and_left_as_it_is() {
     let folder = Folder::with(&[("elements/a.md", &node("a", "element"))]);
-    let refused = block_on(vault_edit_frontmatter(
+    let refused = block_on(save_frontmatter(
+        &HeldFolders::default(),
         folder.path(),
         "elements/a".into(),
         vec![text("title", "B")],
@@ -142,7 +208,8 @@ fn a_note_changed_since_it_was_seen_is_refused_and_left_as_it_is() {
     ))
     .expect_err("an older version");
     assert!(refused.starts_with("Vault conflict"), "{refused}");
-    let refused = block_on(vault_edit_body(
+    let refused = block_on(save_body(
+        &HeldFolders::default(),
         folder.path(),
         "elements/a".into(),
         "x".into(),
@@ -163,7 +230,8 @@ fn an_identity_change_is_refused_by_its_code() {
         ),
         ("elements/bare.md", "---\nkind: element\n---\n"),
     ]);
-    let changed = block_on(vault_edit_frontmatter(
+    let changed = block_on(save_frontmatter(
+        &HeldFolders::default(),
         folder.path(),
         "elements/a".into(),
         vec![text("uid", UID_B)],
@@ -175,7 +243,8 @@ fn an_identity_change_is_refused_by_its_code() {
     ))
     .expect_err("a uid is immutable");
     assert!(changed.starts_with("identity-uid: "), "{changed}");
-    let merged = block_on(vault_edit_frontmatter(
+    let merged = block_on(save_frontmatter(
+        &HeldFolders::default(),
         folder.path(),
         "elements/a".into(),
         vec![KeyUpdate {
@@ -190,7 +259,8 @@ fn an_identity_change_is_refused_by_its_code() {
     ))
     .expect_err("merge history belongs to a merge");
     assert!(merged.starts_with("identity-history: "), "{merged}");
-    let collision = block_on(vault_edit_frontmatter(
+    let collision = block_on(save_frontmatter(
+        &HeldFolders::default(),
         folder.path(),
         "elements/bare".into(),
         vec![text("uid", UID_B)],
@@ -220,11 +290,17 @@ fn a_new_note_is_made_at_the_editor_s_address_and_never_over_another() {
         slug: None,
         keys: None,
     };
-    let preview =
-        block_on(vault_edit_new_file(None, request("Refund"), Some(true))).expect("a preview");
+    let preview = block_on(save_new_file(
+        &HeldFolders::default(),
+        None,
+        request("Refund"),
+        Some(true),
+    ))
+    .expect("a preview");
     assert_eq!(preview.slug, "capabilities/refund");
     assert!(!folder.has("capabilities/refund.md"));
-    let made = block_on(vault_edit_new_file(
+    let made = block_on(save_new_file(
+        &HeldFolders::default(),
         Some(folder.path()),
         request("Refund"),
         None,
@@ -232,7 +308,8 @@ fn a_new_note_is_made_at_the_editor_s_address_and_never_over_another() {
     .expect("made");
     assert_eq!(folder.text("capabilities/refund.md"), made.text);
     assert!(made.text.contains("domain: billing\n"), "{}", made.text);
-    let taken = block_on(vault_edit_new_file(
+    let taken = block_on(save_new_file(
+        &HeldFolders::default(),
         Some(folder.path()),
         request("Pay: by card"),
         None,
@@ -255,7 +332,8 @@ fn a_rename_moves_the_note_and_its_referrers_and_reports_one_it_cannot_change() 
             "---\nkind: capability\nrelates: [elements/search]\nrelation_notes:\n  elements/search: one\n  elements/lookup: two\n---\n",
         ),
     ]);
-    let reply = block_on(vault_edit_rename(
+    let reply = block_on(save_rename(
+        &HeldFolders::default(),
         folder.path(),
         "elements/search".into(),
         "elements/lookup".into(),
@@ -282,7 +360,8 @@ fn a_rename_moves_the_note_and_its_referrers_and_reports_one_it_cannot_change() 
         .find(|referrer| referrer.slug == "capabilities/stuck")
         .expect("reported");
     assert!(stuck.failed);
-    let case_only = block_on(vault_edit_rename(
+    let case_only = block_on(save_rename(
+        &HeldFolders::default(),
         folder.path(),
         "elements/lookup".into(),
         "elements/Lookup".into(),
@@ -304,7 +383,8 @@ fn a_kind_change_in_place_moves_each_referrer_s_entry() {
             "---\nkind: domain\ncapabilities: []\nelements: [elements/search]\n---\n",
         ),
     ]);
-    let reply = block_on(vault_edit_frontmatter(
+    let reply = block_on(save_frontmatter(
+        &HeldFolders::default(),
         folder.path(),
         "elements/search".into(),
         vec![text("kind", "capability")],
@@ -347,7 +427,8 @@ fn a_relation_and_the_title_heading_change_with_the_keys_in_one_write() {
         "---\nuid: {UID_A}\nslug: capabilities/pay\nkind: capability\ntitle: Pay\n---\n\n# Pay\n\nTakes money.\n"
     );
     let folder = Folder::with(&[("capabilities/pay.md", &raw)]);
-    let reply = block_on(vault_edit_frontmatter(
+    let reply = block_on(save_frontmatter(
+        &HeldFolders::default(),
         folder.path(),
         "capabilities/pay".into(),
         vec![text("title", "Charge")],
@@ -387,7 +468,8 @@ fn a_rename_leaves_a_referrer_that_is_not_utf8_as_it_was_and_reports_it() {
     let mut bytes = b"---\nkind: capability\ndependencies:\n  - capabilities/x\n---\n\n".to_vec();
     bytes.extend([0xb0, 0xe1, b'\n']);
     std::fs::write(&legacy, &bytes).expect("a file");
-    let reply = block_on(vault_edit_rename(
+    let reply = block_on(save_rename(
+        &HeldFolders::default(),
         folder.path(),
         "capabilities/x".into(),
         "capabilities/y".into(),
@@ -412,7 +494,8 @@ fn a_rename_leaves_a_referrer_that_is_not_utf8_as_it_was_and_reports_it() {
 #[test]
 fn a_project_starts_at_the_address_its_person_chose_with_the_form_s_keys() {
     let folder = Folder::with(&[]);
-    let made = block_on(vault_edit_new_file(
+    let made = block_on(save_new_file(
+        &HeldFolders::default(),
         Some(folder.path()),
         NewNodeRequest {
             kind: "project".into(),
@@ -444,7 +527,8 @@ fn a_preview_names_the_referrers_a_kind_change_would_move_and_writes_nothing() {
         ("domains/pay.md", &domain),
     ]);
     let before = folder.text("capabilities/card.md");
-    let reply = block_on(vault_edit_frontmatter(
+    let reply = block_on(save_frontmatter(
+        &HeldFolders::default(),
         folder.path(),
         "capabilities/card".into(),
         vec![text("kind", "element")],

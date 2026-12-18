@@ -3,8 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { buildLocalManifest } from '@/entities/docs-vault/lib/local-manifest/build-local-manifest.fixture';
-import { deriveOntologyFromVault } from '@/entities/docs-vault/lib/derive-ontology-from-vault';
+import { heldFolderThroughRust, type HeldFile } from '@/tests/helpers/held-folder-through-rust';
 
 /**
  * Only files with a frontmatter `kind:` are graph nodes. Raw sources must never enter the document
@@ -56,42 +55,23 @@ writeFileSync(
 
 afterAll(() => rmSync(fixtureRoot, { recursive: true, force: true }));
 
-/** A File System Access directory over a real temporary folder. */
-function nodeDirectoryHandle(path: string, name: string): FileSystemDirectoryHandle {
-  return {
-    kind: 'directory',
-    name,
-    async *entries() {
-      for (const entry of readdirSync(path, { withFileTypes: true })) {
-        const child = join(path, entry.name);
-        if (entry.isDirectory()) {
-          yield [entry.name, nodeDirectoryHandle(child, entry.name)];
-        } else {
-          yield [
-            entry.name,
-            {
-              kind: 'file',
-              name: entry.name,
-              getFile: async () => {
-                const stat = statSync(child);
-                const body = readFileSync(child);
-                return {
-                  size: stat.size,
-                  lastModified: stat.mtimeMs,
-                  text: async () => body.toString('utf8'),
-                };
-              },
-            } as unknown as FileSystemFileHandle,
-          ];
-        }
-      }
-    },
-  } as unknown as FileSystemDirectoryHandle;
+/** Every file of the fixture, read as the app's Rust reads the folder. */
+function fixtureFiles(path: string, prefix = ''): Record<string, HeldFile> {
+  const files: Record<string, HeldFile> = {};
+  for (const entry of readdirSync(path, { withFileTypes: true })) {
+    const child = join(path, entry.name);
+    const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) Object.assign(files, fixtureFiles(child, relative));
+    else files[relative] = { content: readFileSync(child), mtimeMs: Math.trunc(statSync(child).mtimeMs) };
+  }
+  return files;
 }
+
+const fixtureFolder = () => heldFolderThroughRust(fixtureFiles(fixtureRoot), 'fixture');
 
 describe('the library never enters the graph', () => {
   it('the manifest keeps raw sources out of docs and in their own list', async () => {
-    const build = await buildLocalManifest(nodeDirectoryHandle(fixtureRoot, 'fixture'));
+    const build = (await fixtureFolder()).mirror;
     const slugs = build.manifest.docs.map((doc) => doc.slug);
 
     expect(slugs).not.toContain('sources/plan.pdf');
@@ -107,7 +87,7 @@ describe('the library never enters the graph', () => {
   });
 
   it('the manifest lists a raw source by metadata only', async () => {
-    const build = await buildLocalManifest(nodeDirectoryHandle(fixtureRoot, 'fixture'));
+    const build = (await fixtureFolder()).mirror;
     const plan = build.manifest.sources?.find((source) => source.path === 'sources/plan.pdf');
     expect(plan).toMatchObject({ name: 'plan.pdf', format: 'pdf' });
     expect(plan!.bytes).toBeGreaterThan(0);
@@ -116,7 +96,7 @@ describe('the library never enters the graph', () => {
   });
 
   it('a sources/ file that carries kind: is not a node', async () => {
-    const appNodes = deriveOntologyFromVault((await buildLocalManifest(nodeDirectoryHandle(fixtureRoot, 'fixture'))).manifest)
+    const appNodes = (await fixtureFolder()).mirror.ontology
       .nodes.filter((node) => node.sourceSlug)
       .map((node) => node.sourceSlug);
 
@@ -124,8 +104,8 @@ describe('the library never enters the graph', () => {
   });
 
   it('a wiki page contributes no node, however much frontmatter it carries', async () => {
-    const build = await buildLocalManifest(nodeDirectoryHandle(fixtureRoot, 'fixture'));
-    const derived = deriveOntologyFromVault(build.manifest);
+    const build = (await fixtureFolder()).mirror;
+    const derived = build.ontology;
 
     expect(derived.nodes.some((node) => node.sourceSlug === 'wiki/quarter-plan')).toBe(false);
     expect(derived.nodes.some((node) => node.id.includes('quarter-plan'))).toBe(false);
@@ -135,8 +115,8 @@ describe('the library never enters the graph', () => {
   });
 
   it('Markdown under sources/ contributes no node either', async () => {
-    const build = await buildLocalManifest(nodeDirectoryHandle(fixtureRoot, 'fixture'));
-    const derived = deriveOntologyFromVault(build.manifest);
+    const build = (await fixtureFolder()).mirror;
+    const derived = build.ontology;
     expect(derived.nodes.some((node) => node.sourceSlug === 'sources/plan-notes')).toBe(false);
   });
 });

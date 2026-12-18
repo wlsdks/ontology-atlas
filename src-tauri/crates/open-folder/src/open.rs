@@ -15,6 +15,8 @@ use crate::held_rows::HeldRows;
 use crate::message::{FolderEvent, FolderFailure, FolderMessage, RowChanges};
 use crate::names::Names;
 use crate::parts::{parts_of, row_count};
+use crate::rows::DocumentRow;
+use crate::rows_cache::RowStore;
 use crate::splices::position;
 
 /// Past one row in this many, a folder sent again costs the WebView no more than its changes.
@@ -23,6 +25,8 @@ const RESET_SHARE: usize = 8;
 const CHANGED_ROWS_ALWAYS_TOLD: usize = 2_000;
 /// Progress goes out once in this many notes: a read tells of every step it takes.
 const PROGRESS_NOTES: usize = 1_000;
+/// Rows turned into values and kept in one write, so a folder's values are never all in memory.
+const KEPT_TOGETHER: usize = 1_000;
 
 /// Sets a read aside: the window opened another folder, reloaded or closed.
 #[derive(Debug, Default)]
@@ -62,6 +66,8 @@ pub struct OpenFolder {
     /// Of the folder held, at its revision.
     names: Option<Names>,
     agent_graph: AgentGraph,
+    /// Where the rows of a read are kept for the next open; none keeps nothing.
+    row_store: Option<Arc<dyn RowStore>>,
 }
 
 impl OpenFolder {
@@ -74,15 +80,37 @@ impl OpenFolder {
             held: None,
             names: None,
             agent_graph: AgentGraph::default(),
+            row_store: None,
         }
+    }
+
+    /// Takes the rows `store` kept of this folder when it reads, and keeps the rows of each read
+    /// there for the next open.
+    #[must_use]
+    pub fn with_row_store(mut self, store: Arc<dyn RowStore>) -> Self {
+        self.row_store = Some(store);
+        self
     }
 
     pub fn open_id(&self) -> u32 {
         self.open_id
     }
 
+    /// The folder held, as it was opened.
+    pub fn root_path(&self) -> &std::path::Path {
+        self.root.path()
+    }
+
     pub fn revision(&self) -> u32 {
         self.revision
+    }
+
+    /// The notes of the revision held, in the app's order; none before the first read ends or
+    /// after a failure.
+    pub fn notes(&self) -> &[Arc<DocumentRow>] {
+        self.held
+            .as_ref()
+            .map_or(&[], |folder| folder.rows.notes.as_slice())
     }
 
     /// The graph an agent is answered from, of exactly the revision held.
@@ -101,8 +129,10 @@ impl OpenFolder {
             event,
         };
         let mut told = None;
+        let store = self.row_store.clone();
         let read = Folder::read(
             self.root.clone(),
+            store.as_deref(),
             &|| cancellation.is_cancelled(),
             &mut |reading| match reading {
                 Reading::Progress { read, total } => {
@@ -119,16 +149,52 @@ impl OpenFolder {
                 }
                 Reading::Rows(changes) => {
                     for part in parts_of(*changes) {
+                        if cancellation.is_cancelled() {
+                            return;
+                        }
                         receiver.message(message(FolderEvent::Rows(part)));
                     }
                 }
             },
         );
         match read {
-            Ok(folder) => {
+            Ok((folder, kept, last)) => {
+                // The names are made before the last rows are sent, so what making them takes and
+                // the rows the page has yet to take are never held at once.
                 let names = Names::of(&folder.rows);
+                for part in parts_of(*last) {
+                    if cancellation.is_cancelled() {
+                        break;
+                    }
+                    receiver.message(message(FolderEvent::Rows(part)));
+                }
+                if cancellation.is_cancelled() {
+                    self.fail(FolderError::Cancelled, receiver);
+                    return;
+                }
                 receiver.names(revision, &names.prepared);
                 receiver.message(message(FolderEvent::Ready));
+                if let (Some(store), Some(deletions)) = (&store, kept.deletions()) {
+                    // After ready, so a reopen's page is not kept waiting for what it keeps; a
+                    // part at a time, so the values of a whole folder are never in memory at once.
+                    for notes in folder.rows.notes.chunks(KEPT_TOGETHER) {
+                        let to_keep = kept.values_of(notes);
+                        if !to_keep.is_empty() {
+                            store.keep(to_keep, None, deletions);
+                        }
+                    }
+                    let notice = &folder.rows.notice;
+                    if !notice.walk_truncated {
+                        let retain = folder
+                            .rows
+                            .notes
+                            .iter()
+                            .map(|row| row.path.to_string())
+                            .chain(notice.unread_notes.iter().cloned())
+                            .collect();
+                        store.keep(Vec::new(), Some(retain), deletions);
+                    }
+                }
                 self.names = Some(names);
                 self.held = Some(folder);
             }
@@ -137,33 +203,77 @@ impl OpenFolder {
     }
 
     /// Reads what the batch names and sends one change under the next revision, or the whole
-    /// folder when that is as cheap to take. A batch that changes nothing sends nothing.
+    /// folder when that is as cheap to take or the batch is a rescan, whose paths say nothing of
+    /// how much changed. A batch that changes nothing sends nothing.
     pub fn apply(
         &mut self,
         batch: &PathBatch,
         cancellation: &Cancellation,
         receiver: &mut dyn Receiver,
     ) {
+        self.apply_batch(batch, batch.rescan, cancellation, receiver);
+    }
+
+    /// Compares every file with the version held and sends what no batch told, as [`Self::apply`]
+    /// sends a batch; nothing when the folder is as held. A folder out of reach for now is left as
+    /// held. O(files) stamps and the bytes of the notes that changed.
+    pub fn check(&mut self, cancellation: &Cancellation, receiver: &mut dyn Receiver) {
+        if VaultRoot::open(self.root.path()).is_err() {
+            return;
+        }
+        let every_file = PathBatch {
+            rescan: true,
+            ..PathBatch::default()
+        };
+        self.apply_batch(&every_file, false, cancellation, receiver);
+    }
+
+    fn apply_batch(
+        &mut self,
+        batch: &PathBatch,
+        is_told_whole: bool,
+        cancellation: &Cancellation,
+        receiver: &mut dyn Receiver,
+    ) {
         let Some(folder) = &mut self.held else {
             return;
         };
+        let before: Vec<(&String, Option<i64>)> = batch
+            .own_writes
+            .iter()
+            .map(|path| (path, folder.held_version(path).map(|(_, mtime)| mtime)))
+            .collect();
         match folder.apply(batch, &|| cancellation.is_cancelled()) {
             Ok(None) => {}
-            Ok(Some(changes)) => {
+            Ok(Some(mut changes)) => {
+                // Only a version this revision brings: a mark for one already told would hide the
+                // next change someone else makes to that note.
+                let own_writes: Vec<Arc<str>> = before
+                    .into_iter()
+                    .filter_map(|(path, before)| {
+                        let (slug, mtime) = folder.held_version(path)?;
+                        (before != Some(mtime)).then_some(slug)
+                    })
+                    .collect();
                 self.revision = self.revision.wrapping_add(1);
                 self.names = self
                     .names
                     .as_ref()
                     .map(|names| names.after(&changes, &folder.rows));
                 let changed = row_count(&changes);
-                let is_too_large = changed > CHANGED_ROWS_ALWAYS_TOLD
-                    && changed * RESET_SHARE > folder.rows.row_count();
+                let is_too_large = is_told_whole
+                    || changed > CHANGED_ROWS_ALWAYS_TOLD
+                        && changed * RESET_SHARE > folder.rows.row_count();
                 self.tell_names(receiver);
                 if is_too_large {
-                    self.send_whole(receiver);
+                    self.send_whole(own_writes, cancellation, receiver);
                     return;
                 }
+                changes.own_writes = own_writes;
                 for part in parts_of(changes) {
+                    if cancellation.is_cancelled() {
+                        return;
+                    }
                     self.send(FolderEvent::Changed(part), receiver);
                 }
             }
@@ -177,7 +287,7 @@ impl OpenFolder {
         self.revision = self.revision.wrapping_add(1);
         if self.held.is_some() {
             self.tell_names(receiver);
-            self.send_whole(receiver);
+            self.send_whole(Vec::new(), cancellation, receiver);
         } else {
             self.send(FolderEvent::Reset, receiver);
             self.open(cancellation, receiver);
@@ -203,15 +313,24 @@ impl OpenFolder {
         });
     }
 
-    fn send_whole(&self, receiver: &mut dyn Receiver) {
-        let rows = self
+    fn send_whole(
+        &self,
+        own_writes: Vec<Arc<str>>,
+        cancellation: &Cancellation,
+        receiver: &mut dyn Receiver,
+    ) {
+        let mut rows = self
             .held
             .as_ref()
             .map_or_else(RowChanges::default, |folder| {
                 folder.rows.changes_from(&HeldRows::default())
             });
+        rows.own_writes = own_writes;
         self.send(FolderEvent::Reset, receiver);
         for part in parts_of(rows) {
+            if cancellation.is_cancelled() {
+                return;
+            }
             self.send(FolderEvent::Rows(part), receiver);
         }
         self.send(FolderEvent::Ready, receiver);

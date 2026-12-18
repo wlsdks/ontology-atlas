@@ -20,13 +20,14 @@ function renderWrites() {
   const core = {
     setState: vi.fn(),
     stateRef: { current: { handle, manifestHandle: handle, manifest: { docs: [] }, fileHandles, example: false } },
+    heldIdentity: () => ({ openId: 1, revision: 4 }),
     load,
   } as unknown as VaultSessionCore;
   return { ...renderHook(() => useVaultDocWrites(core, handle)), load };
 }
 
 describe('useVaultDocWrites in the installed app', () => {
-  it('saves keys through Rust and keeps every note it wrote from becoming an outside change', async () => {
+  it('saves keys through Rust, waits for the revision after the one held, and marks nothing itself', async () => {
     installInvokeCalls(tauriApiMock, ({ command }) => {
       if (command !== 'vault_edit_frontmatter') throw new Error(`unexpected command: ${command}`);
       return {
@@ -41,10 +42,8 @@ describe('useVaultDocWrites in the installed app', () => {
     });
     expect(report?.referrers[0]?.moved).toEqual([{ ref: 'elements/a', from: 'elements', to: 'capabilities' }]);
     expect(load).toHaveBeenCalledTimes(1);
-    expect([...result.current.consumeSelfWrittenSlugs(new Set(['elements/a', 'domains/d', 'elements/z']))]).toEqual([
-      'elements/a',
-      'domains/d',
-    ]);
+    expect(load).toHaveBeenCalledWith(expect.anything(), { before: { openId: 1, revision: 4 } });
+    expect([...result.current.consumeSelfWrittenSlugs(new Set(['elements/a', 'domains/d']))]).toEqual([]);
   });
 
   it('reports a refused save as the conflict the screens show and keeps the toaster from repeating it', async () => {
@@ -88,7 +87,6 @@ describe('useVaultDocWrites in the installed app', () => {
     });
     expect(report?.referrers.filter((row) => row.failed).map((row) => row.slug)).toEqual(['domains/d']);
     expect(load).toHaveBeenCalledTimes(1);
-    expect([...result.current.consumeSelfWrittenSlugs(new Set(['capabilities/a', 'elements/a']))]).toEqual(['capabilities/a']);
   });
 
   it('previews a kind change without writing, marking or reloading anything', async () => {
@@ -103,7 +101,7 @@ describe('useVaultDocWrites in the installed app', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
-  it('saves a body and creates a note through Rust, each marked as its own write', async () => {
+  it('saves a body and creates a note through Rust', async () => {
     installInvokeCalls(tauriApiMock, ({ command, args }) => {
       if (command === 'vault_edit_body') {
         expect(args).toMatchObject({ slug: 'elements/a', body: 'New.\n', expectedText: 'old' });
@@ -112,14 +110,11 @@ describe('useVaultDocWrites in the installed app', () => {
       if (command === 'vault_edit_new_file') return { slug: 'elements/b', text: '---\nkind: element\n---\n' };
       throw new Error(`unexpected command: ${command}`);
     });
-    const { result } = renderWrites();
+    const { result, load } = renderWrites();
     await act(async () => {
       await result.current.saveDocBody('elements/a', 'New.\n', { expectedText: 'old' });
       await result.current.createNodeDoc({ kind: 'element', title: 'B', displayNames: [] });
     });
-    expect([...result.current.consumeSelfWrittenSlugs(new Set(['elements/a', 'elements/b']))]).toEqual([
-      'elements/a',
-      'elements/b',
-    ]);
+    expect(load).toHaveBeenCalledTimes(2);
   });
 });

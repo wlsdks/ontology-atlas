@@ -2,6 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <!-- macOS malloc otherwise keeps freed large blocks for reuse, so what an open built and let go
+       stays in the app's footprint after the open ends. Malloc reads this as the process starts;
+       `run()` in lib.rs then takes it out of the environment, so no program the app starts
+       inherits it. An app relaunched by its own update starts without it until the next launch. -->
+  <key>LSEnvironment</key>
+  <dict>
+    <key>MallocLargeCache</key>
+    <string>0</string>
+  </dict>
   <key>LSRequiresCarbon</key>
   <false/>
   <key>NSPrincipalClass</key>

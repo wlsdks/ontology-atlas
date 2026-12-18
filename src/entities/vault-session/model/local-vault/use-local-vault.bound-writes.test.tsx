@@ -21,28 +21,21 @@ const store = vi.hoisted(() => ({
   verifyHandlePermission: vi.fn(async () => 'granted' as PermissionState),
 }));
 
-const docsVault = vi.hoisted(() => ({
-  buildLocalManifestWithEntries: vi.fn(async () => ({
-    build: {
-      manifest: { version: '1', generatedAt: '', docs: [], backlinksDetail: {}, tags: {}, tree: { name: 'root', path: '', type: 'dir' as const } },
-      fileHandles: new Map(),
-      imageHandles: new Map(),
-      fingerprint: 'fp',
-    },
-    entries: [],
-  })),
-  rebuildLocalManifestIncremental: vi.fn(),
-  computeLocalVaultFingerprint: vi.fn(async () => 'fp'),
-}));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => tauri);
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
-vi.mock('@/entities/docs-vault', () => docsVault);
+vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
 
+import { heldOpens } from '@/tests/helpers/fake-held-open';
 import { useLocalVaultInternal } from './use-local-vault';
+heldOpens.read.mockImplementation(async () => ({
+  manifest: { version: '1', generatedAt: '', docs: [], backlinkSources: {}, tags: {}, tree: { name: 'root', path: '', type: 'dir' as const } },
+}));
+
 
 function notFound(): Error {
   return Object.assign(new Error('not found'), { name: 'NotFoundError' });

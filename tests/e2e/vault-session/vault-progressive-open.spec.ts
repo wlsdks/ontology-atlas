@@ -146,8 +146,12 @@ test("a 2,000-document vault draws its overview while it is still being read, an
       note: call.args?.relativePath?.endsWith(".md") ?? true,
     })),
   );
-  expect(reads.filter((read) => read.command === "read_vault_text_file" && read.note), "a batch fell back to single reads").toEqual([]);
-  expect(reads.filter((read) => read.command === "read_vault_text_files").length).toBeGreaterThan(0);
+  // Rust reads the notes (`open_vault_start`); the page reads none of them itself.
+  expect(reads.filter((read) => read.command === "open_vault_start")).toHaveLength(1);
+  expect(
+    reads.filter((read) => (read.command === "read_vault_text_files" || read.command === "read_vault_text_file") && read.note),
+    "the page read the notes itself",
+  ).toEqual([]);
 });
 
 test("a large folder of wiki pages that arrives in parts reaches the Library without drawing the map", async ({ page }) => {

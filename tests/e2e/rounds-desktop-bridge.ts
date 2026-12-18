@@ -1,6 +1,7 @@
 import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
 import { answerSourceText } from "./answer-source-text";
 import { answerFlatLayouts } from "./fake-layout-command";
+import { serveOpenFolderFromReads } from "./fake-open-folder";
 import type { Page } from "@playwright/test";
 
 import { roundFingerprint, type RoundRecord } from "../../src/entities/library-round/model/round-record";
@@ -270,6 +271,7 @@ export async function installDesktopBridge(
   await answerSourceText(page);
   await serveProjectSource(page);
   await answerFlatLayouts(page);
+  await serveOpenFolderFromReads(page);
 }
 
 export async function openDocumentAutomations(page: Page) {

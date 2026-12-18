@@ -1,50 +1,40 @@
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { OpenVaultRevisionState } from '@/features/vault-ontology';
-import { encodeOpenVaultSnapshot } from '@/shared/lib/open-vault/encode-snapshot';
-import type { GraphSnapshot, RankDocumentsRequest } from '@/shared/lib/open-vault/open-vault-protocol';
+import type { RankDocumentsRequest } from '@/shared/lib/open-vault/open-vault-protocol';
+import { heldFolderThroughRust } from '@/tests/helpers/held-folder-through-rust';
 import { installInvoke, type TauriApiMock } from '@/tests/helpers/tauri-invoke-calls';
 
 import { answerNameSearch } from '../../scripts/design/look/search-program.mjs';
 
-/** The documents of a palette as the snapshot carries them (`graphSnapshotOf`'s document half). */
-function snapshotOf(docs: readonly VaultDoc[]): GraphSnapshot {
-  return {
-    nodeIds: [],
-    nodeKinds: [],
-    nodeNames: [],
-    nodeSummaries: [],
-    nodeProjects: [],
-    projectIds: [],
-    documentKinds: docs.map(() => 'other'),
-    documentSlugs: docs.map((doc) => doc.slug),
-    documentPaths: docs.map((doc) => doc.path),
-    documentNames: docs.map((doc) => [doc.title]),
-    documentSummaries: docs.map((doc) => doc.description || doc.definitionPreview || ''),
-    documentTags: docs.map((doc) => doc.tags),
-    projects: [],
-  };
+/** A note whose frontmatter gives the document `doc`'s title, tags and description, then `body`. */
+export function noteOf(doc: VaultDoc, body = ''): string {
+  const lines = [`title: ${JSON.stringify(doc.title)}`];
+  if (doc.tags.length > 0) lines.push(`tags: [${doc.tags.map((tag) => JSON.stringify(tag)).join(', ')}]`);
+  if (doc.description) lines.push(`description: ${JSON.stringify(doc.description)}`);
+  return `---\n${lines.join('\n')}\n---\n\n${body}`;
 }
 
 /**
- * Answers the documents palette with the app's own Rust code (`site-data serve`): the snapshot of
- * `docs` is held there, and each ranking carries the text of the files it names from `files`, by
- * path, as the app would read them. Resolves with the revision state a palette reads.
+ * Answers the documents palette with the app's own Rust code (`site-data serve`): a folder of
+ * `docs`, each with its text from `files` by path, is opened and held there, and each ranking
+ * carries the text of the files it names, as the app would read them. Resolves with the revision
+ * state a palette reads, its documents in the order Rust holds them.
  */
 export async function documentRowsThroughRust(
   api: TauriApiMock,
   docs: readonly VaultDoc[],
   files: Readonly<Record<string, string>> = {},
 ): Promise<OpenVaultRevisionState> {
-  const bytes = Buffer.from(encodeOpenVaultSnapshot(0, snapshotOf(docs))).toString('base64');
-  const held = await answerNameSearch({ command: 'open_vault_snapshot', bytes });
-  if ('error' in held) throw new Error(held.error);
-  const { snapshot } = held.ok as { snapshot: number };
+  const folder = await heldFolderThroughRust(Object.fromEntries(docs.map((doc) => [doc.path, noteOf(doc, files[doc.path])])));
+  const held = folder.mirror.manifest.docs;
+  const snapshot = folder.names;
+  if (snapshot === null) throw new Error('Rust told no names for the folder');
   installInvoke(api, async ({ command, args }) => {
     const { request } = args as { request: RankDocumentsRequest };
     const carried = Object.fromEntries(
       (request.bodies?.documents ?? []).flatMap((position) => {
-        const text = files[docs[position]?.path ?? ''];
-        return text === undefined ? [] : [[String(position), text]];
+        const path = held[position]?.path ?? '';
+        return path in files ? [[String(position), noteOf(held[position]!, files[path])]] : [];
       }),
     );
     const answered = await answerNameSearch({ command, snapshot, request, files: carried });
@@ -53,12 +43,6 @@ export async function documentRowsThroughRust(
   });
   return {
     status: 'acknowledged',
-    revision: {
-      identity: { openId: 1, revision: 1 },
-      renew: async () => false,
-      nodes: [],
-      documents: docs,
-      projects: [],
-    },
+    revision: { identity: folder.identity, renew: async () => false, nodes: [], documents: held, projects: [] },
   };
 }

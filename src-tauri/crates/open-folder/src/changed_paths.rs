@@ -20,6 +20,8 @@ pub struct PathBatch {
     pub paths: Vec<String>,
     /// The paths are not the whole story: list the folder again.
     pub rescan: bool,
+    /// The notes among the changes the app itself just wrote, by path.
+    pub own_writes: Vec<String>,
 }
 
 /// A file of the folder as it is now.

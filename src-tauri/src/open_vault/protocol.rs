@@ -78,7 +78,15 @@ impl RequestKind {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum OpenVaultError {
-    /// The snapshot bytes do not follow the format `snapshot.rs` reads.
+    /// A snapshot body does not follow the format `name_match::wire` reads. The app reads none since
+    /// it holds the folder itself; the programs that stand in for it in tests still give it.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "kept in the page's codes while the test programs read snapshot bodies"
+        )
+    )]
     SnapshotMalformed,
     /// The message names an open this window has since replaced or never had.
     StaleOpen,

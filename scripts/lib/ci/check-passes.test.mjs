@@ -35,7 +35,7 @@ const BASE = {
 describe('stepInputs', () => {
   it('bounds a unit test by its aliased import closure plus the message parts', () => fixture(BASE, (root) => {
     assert.deepEqual(stepInputs('pnpm exec vitest run src/a.test.ts', { root }), {
-      cache: true, scope: 'files', files: ['messages/en/common.json', 'src/a.test.ts', 'src/a.ts'], rowProducer: false,
+      cache: true, scope: 'files', files: ['messages/en/common.json', 'src/a.test.ts', 'src/a.ts'],
     });
   }));
 

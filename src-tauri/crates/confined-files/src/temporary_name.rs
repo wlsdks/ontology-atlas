@@ -178,10 +178,9 @@ mod tests {
         }
     }
 
-    /// The app's path delta recognises temporaries in TypeScript (`atlas-temporary-names.ts`);
-    /// both sides read this one list, so neither can accept a shape the other does not.
+    /// Every shape a writer gives a temporary file, and names a person could give one.
     #[test]
-    fn the_shared_list_matches_this_recognizer() {
+    fn the_listed_names_are_recognized_as_listed() {
         let cases: serde_json::Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/atlas-temporary-names.json"
         ))

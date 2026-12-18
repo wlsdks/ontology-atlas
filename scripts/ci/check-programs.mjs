@@ -81,7 +81,6 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify', runs: 'nothing' },
   { command: 'node scripts/packaging/build-mcp-binary.mjs --skip-verify', runs: 'nothing' },
   { command: 'node scripts/packaging/verify-mcp-binary.mjs', runs: 'itself' },
-  { command: 'node scripts/perf/vault-rows-equality.mjs', runs: 'itself' },
   { command: 'node scripts/registry-snapshots/build-acp-registry.mjs --check', runs: 'itself' },
   { command: 'node scripts/registry-snapshots/build-mcp-catalogue.mjs --check-online', runs: 'itself' },
   { command: 'node scripts/release/stage-linux-release-assets.mjs', runs: 'nothing' },

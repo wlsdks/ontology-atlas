@@ -1,18 +1,16 @@
-import { applyVaultChanges, type LocalVaultSnapshot } from '../../src/entities/docs-vault/lib/local-manifest/apply-vault-changes';
-import {
-  buildLocalManifestWithEntries,
-  rebuildLocalManifestIncremental,
-} from '../../src/entities/docs-vault/lib/local-manifest/build-local-manifest';
-import type { VaultManifest } from '../../src/entities/docs-vault/model/vault-manifest';
-import { MemoryVault, type MemoryPathChange } from './memory-vault';
+import { fileURLToPath } from 'node:url';
+import type { FolderMirror } from '../../src/entities/vault-session/model/held-folder/folder-mirror';
+import { heldFolderThroughRust, type HeldFile } from './held-folder-through-rust';
+import { MemoryVault } from './memory-vault';
+import { startSourceTextProgram } from '../../scripts/design/look/source-text-program.mjs';
 
 /**
- * Random edits to a folder of concepts, followed the way the app follows them: one watcher batch at
- * a time through `applyVaultChanges`, or the incremental walk it falls back to. The same seed always
- * gives the same folder and the same edits, so a failure is replayed from its seed and step.
+ * Random edits to a folder of concepts, followed the way the app follows them: Rust's open folder
+ * takes one watcher batch at a time and the page's mirror applies the rows it sends. The same seed
+ * always gives the same folder and the same edits, so a failure is replayed from its seed and step.
  *
- *     await followVaultEdits({ seed: 7, files: 60, steps: 200 }, async (step) => {
- *       expect(derive(step.manifest)).toEqual(derive(await step.fullManifest()));
+ *     await followVaultEdits({ seed: 7, files: 60, steps: 50 }, async (step) => {
+ *       expect(step.mirror.ontology).toEqual((await step.fullMirror()).ontology);
  *     });
  */
 
@@ -286,14 +284,14 @@ export interface VaultEditStep {
   step: number;
   /** The edits merged into this batch, in order. */
   operations: readonly string[];
-  /** What the app holds after the batch, carried over from the step before. */
-  manifest: VaultManifest;
-  /** `walk`: the batch was handed to the incremental walk instead of applied in place. */
-  outcome: 'opened' | 'applied' | 'unchanged' | 'walk';
+  /** What the page holds after the batch, carried over from the step before. */
+  mirror: FolderMirror;
+  /** `unchanged`: Rust sent no revision for the batch. */
+  outcome: 'opened' | 'applied' | 'unchanged';
   /** Now, for whatever dates itself; every file was written before it. */
   nowMs: number;
-  /** The folder read from nothing, sharing no object with `manifest`. */
-  fullManifest(): Promise<VaultManifest>;
+  /** The folder read from nothing, sharing no object with `mirror`. */
+  fullMirror(): Promise<FolderMirror>;
 }
 
 export interface VaultEditOptions {
@@ -326,39 +324,51 @@ export async function followVaultEdits(
     const savedAt = random.next() < 0.3 ? ARCHIVE_MS : START_MS - random.int(SEED_AGE_DAYS * DAY_MS);
     vault.write(freePath(context, kind), text, savedAt);
   }
-  let snapshot: LocalVaultSnapshot = await buildLocalManifestWithEntries(vault.root());
+  const filesOf = (from: MemoryVault): Record<string, HeldFile> =>
+    Object.fromEntries(from.paths().map((path) => {
+      const { text, lastModified } = from.read(path)!;
+      return [path, { content: text, mtimeMs: lastModified }];
+    }));
+  const folder = await heldFolderThroughRust(filesOf(vault), 'root');
+  // Each full read is an open of its own; a program of their own keeps them from letting the followed one go.
+  const fullReads = startSourceTextProgram(fileURLToPath(new URL('../..', import.meta.url)));
 
   const checkStep = async (step: number, operations: string[], outcome: VaultEditStep['outcome']) => {
-    const { manifest } = snapshot.build;
-    const fullManifest = async () => (await buildLocalManifestWithEntries(copyOfDisk(vault).root())).build.manifest;
+    const fullMirror = async () => (await heldFolderThroughRust(filesOf(copyOfDisk(vault)), 'root', (question) => fullReads.ask(question as never))).mirror;
     try {
-      await check({ step, operations, manifest, outcome, nowMs: clockMs + 1, fullManifest });
+      await check({ step, operations, mirror: folder.mirror, outcome, nowMs: clockMs + 1, fullMirror });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(`seed ${seed}, step ${step} (${outcome}: ${operations.join(' + ') || 'open'}): ${message}`, { cause: error });
     }
   };
 
-  await checkStep(0, [], 'opened');
-  for (let step = 1; step <= steps; step += 1) {
-    const operations: string[] = [];
-    const reported = new Set<string>();
-    const wanted = 1 + (random.next() < 0.5 ? 0 : random.int(MOST_EDITS_PER_BATCH));
-    while (operations.length < wanted) {
-      const operation = random.pick(VAULT_EDIT_OPERATIONS);
-      const paths = OPERATIONS[operation](context);
-      if (!paths) continue;
-      operations.push(operation);
-      for (const path of paths) reported.add(path);
+  try {
+    await checkStep(0, [], 'opened');
+    for (let step = 1; step <= steps; step += 1) {
+      const operations: string[] = [];
+      const reported = new Set<string>();
+      const wanted = 1 + (random.next() < 0.5 ? 0 : random.int(MOST_EDITS_PER_BATCH));
+      while (operations.length < wanted) {
+        const operation = random.pick(VAULT_EDIT_OPERATIONS);
+        const paths = OPERATIONS[operation](context);
+        if (!paths) continue;
+        operations.push(operation);
+        for (const path of paths) reported.add(path);
+      }
+      const saved: Record<string, HeldFile | null> = {};
+      for (const path of reported) {
+        // Drawn as before, so a seed replays the same edits; Rust's watcher reports the path as written.
+        eitherForm(random, path);
+        const file = vault.read(path);
+        saved[path] = file ? { content: file.text, mtimeMs: file.lastModified } : null;
+      }
+      const before = folder.identity.revision;
+      await folder.save(saved);
+      await checkStep(step, operations, folder.identity.revision === before ? 'unchanged' : 'applied');
+      clockMs += random.int(DAY_MS);
     }
-    const changes: MemoryPathChange[] = [...reported].map((path) => ({
-      ...vault.change(path),
-      path: eitherForm(random, path),
-    }));
-    const result = await applyVaultChanges(vault.root(), snapshot, changes);
-    if (result.kind === 'applied') snapshot = result.snapshot;
-    if (result.kind === 'rescan') snapshot = await rebuildLocalManifestIncremental(vault.root(), snapshot.entries, vault.stamps());
-    await checkStep(step, operations, result.kind === 'rescan' ? 'walk' : result.kind);
-    clockMs += random.int(DAY_MS);
+  } finally {
+    await fullReads.close();
   }
 }

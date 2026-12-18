@@ -4,10 +4,10 @@
 use std::sync::Arc;
 
 use indexmap::IndexMap;
-use name_match::SearchProject;
 use name_match::wire::{
     GraphSnapshot, NodeKind, PreparedSnapshot, SNAPSHOT_CHANGE_VERSION, SnapshotMalformed,
 };
+use name_match::{SearchDocument, SearchProject};
 
 use crate::graph::{kind_of, readable_locale_names};
 use crate::held_rows::HeldRows;
@@ -55,6 +55,16 @@ fn document_summary(note: &DocumentRow) -> &str {
         .map(|text| &**text)
         .find(|text| !text.is_empty())
         .unwrap_or_default()
+}
+
+fn search_document(note: &DocumentRow) -> SearchDocument {
+    SearchDocument {
+        slug: note.slug.to_string(),
+        path: note.path.to_string(),
+        names: owned(document_names(note)),
+        summary: document_summary(note).to_string(),
+        tags: owned(note.tags.iter().map(|tag| &**tag)),
+    }
 }
 
 fn project_card(project: &ProjectRow) -> SearchProject {
@@ -105,36 +115,16 @@ impl Names {
                 .collect(),
             node_projects,
             project_ids: owned(project_ids.keys().map(|id| &**id)),
-            document_kinds: rows.notes.iter().map(document_kind).collect(),
-            document_slugs: rows
-                .notes
-                .iter()
-                .map(|note| note.slug.to_string())
-                .collect(),
-            document_paths: rows
-                .notes
-                .iter()
-                .map(|note| note.path.to_string())
-                .collect(),
-            document_names: rows
-                .notes
-                .iter()
-                .map(|note| owned(document_names(note)))
-                .collect(),
-            document_summaries: rows
-                .notes
-                .iter()
-                .map(|note| document_summary(note).to_string())
-                .collect(),
-            document_tags: rows
-                .notes
-                .iter()
-                .map(|note| owned(note.tags.iter().map(|tag| &**tag)))
-                .collect(),
             projects: rows.projects.iter().map(|row| project_card(row)).collect(),
+            ..GraphSnapshot::default()
         };
+        // Each document is made from its row as the index takes it, never all at once.
+        let documents = rows
+            .notes
+            .iter()
+            .map(|note| (document_kind(note), search_document(note)));
         Self {
-            prepared: Arc::new(PreparedSnapshot::new(&snapshot)),
+            prepared: Arc::new(PreparedSnapshot::with_documents(&snapshot, documents)),
             project_ids,
         }
     }
