@@ -1,41 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { neuralGraphOf } from './neural-cells';
-import { impactHopsByIndex, isOutwardHop, neuralImpact, neuralSpreadAt, neuralSpreadHopMs } from './neural-impact';
+import { impactHopsByIndex, impactOfDependents, isOutwardHop, neuralSpreadAt, neuralSpreadHopMs } from './impact-spread';
 
-const depends = (sourceId: string, targetId: string, relationType = 'depends_on') =>
-  ({ sourceId, targetId, kind: 'depends' as const, relationType });
-const impactOf = (edges: ReturnType<typeof depends>[], focusId: string) => neuralImpact(neuralGraphOf([], edges), focusId);
-const distances = (edges: ReturnType<typeof depends>[], focusId: string) => Object.fromEntries(impactOf(edges, focusId).distance);
+const depends = (sourceId: string, targetId: string) => ({ sourceId, targetId });
 
 describe("a selection's impact", () => {
-  it('reaches every dependent of a chain, one hop further each', () => {
-    const chain = [depends('b', 'a'), depends('c', 'b'), depends('d', 'c')];
-    expect(distances(chain, 'a')).toEqual({ b: 1, c: 2, d: 3 });
-    expect(impactOf(chain, 'a').countAt).toEqual([1, 1, 1]);
-  });
-
-  it('gives a concept reached two ways its fewest hops', () => {
-    const diamond = [depends('b', 'a'), depends('c', 'a'), depends('d', 'b'), depends('e', 'd'), depends('e', 'c')];
-    expect(distances(diamond, 'a')).toEqual({ b: 1, c: 1, d: 2, e: 2 });
-  });
-
-  it('ends on a cycle and never counts the selection among its dependents', () => {
-    const cycle = [depends('b', 'a'), depends('c', 'b'), depends('a', 'c')];
-    expect(distances(cycle, 'a')).toEqual({ b: 1, c: 2 });
-  });
-
-  it('is empty for a concept nothing depends on, and follows dependencies only', () => {
-    const edges = [depends('a', 'b'), depends('c', 'a', 'related_to')];
-    expect(impactOf(edges, 'a')).toMatchObject({ hops: 0, countAt: [] });
-    expect(distances(edges, 'a')).toEqual({});
+  it('gives each dependent the hop of its list', () => {
+    const impact = impactOfDependents('a', [['b', 'c'], ['d']]);
+    expect(Object.fromEntries(impact.distance)).toEqual({ b: 1, c: 1, d: 2 });
+    expect(impact).toMatchObject({ focusId: 'a', countAt: [2, 1], hops: 2 });
+    expect(impactOfDependents('a', [])).toMatchObject({ hops: 0, countAt: [] });
   });
 });
 
 describe('which dependencies carry the change', () => {
   /** The dependencies the painter lights for a selection, as "source>target@hop", from its hop index. */
-  const carried = (edges: ReturnType<typeof depends>[], nodes: string[], focusId: string) => {
+  const carried = (edges: ReturnType<typeof depends>[], nodes: string[], dependents: string[][]) => {
     const indexOf = new Map(nodes.map((id, i) => [id, i]));
-    const hopOf = impactHopsByIndex(impactOf(edges, focusId), indexOf, nodes.length);
+    const hopOf = impactHopsByIndex(impactOfDependents('a', dependents), indexOf, nodes.length);
     return edges
       .filter((edge) => isOutwardHop(hopOf[indexOf.get(edge.targetId)!], hopOf[indexOf.get(edge.sourceId)!]))
       .map((edge) => `${edge.sourceId}>${edge.targetId}@${hopOf[indexOf.get(edge.sourceId)!]}`);
@@ -44,18 +25,18 @@ describe('which dependencies carry the change', () => {
   it('lights only dependencies whose source is one hop farther out than their target', () => {
     const edges = [depends('b', 'a'), depends('c', 'a'), depends('d', 'b'), depends('c', 'b'), depends('d', 'a'), depends('a', 'x')];
     // c→b joins two concepts at distance 1; a→x is the selection's own need, and x lies outside.
-    expect(carried(edges, ['a', 'b', 'c', 'd', 'x'], 'a')).toEqual(['b>a@1', 'c>a@1', 'd>a@1']);
+    expect(carried(edges, ['a', 'b', 'c', 'd', 'x'], [['b', 'c', 'd']])).toEqual(['b>a@1', 'c>a@1', 'd>a@1']);
   });
 
   it('lights the next hop out and not one that skips back a level', () => {
     const edges = [depends('b', 'a'), depends('c', 'b'), depends('d', 'c'), depends('b', 'd')];
-    expect(carried(edges, ['a', 'b', 'c', 'd'], 'a')).toEqual(['b>a@1', 'c>b@2', 'd>c@3']);
+    expect(carried(edges, ['a', 'b', 'c', 'd'], [['b'], ['c'], ['d']])).toEqual(['b>a@1', 'c>b@2', 'd>c@3']);
   });
 
   it('leaves the selection\'s own need and dependencies outside the impact unlit', () => {
     // a→y runs from the selection (0) to y outside (−1): the sentinel must not read as one hop short of it.
     const edges = [depends('b', 'a'), depends('a', 'y'), depends('y', 'x')];
-    expect(carried(edges, ['a', 'b', 'x', 'y'], 'a')).toEqual(['b>a@1']);
+    expect(carried(edges, ['a', 'b', 'x', 'y'], [['b']])).toEqual(['b>a@1']);
     expect(isOutwardHop(-1, 0)).toBe(false);
   });
 

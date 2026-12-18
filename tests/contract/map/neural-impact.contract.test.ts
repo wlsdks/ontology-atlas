@@ -1,15 +1,13 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { resolveStaticVaultSource } from "@/entities/docs-vault";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import type { VaultDoc, VaultManifest } from "@/entities/docs-vault/model/vault-manifest";
 import { derivationToInsight } from "@/features/vault-ontology/model/use-ontology-insight";
-import { buildOntologyMapGraph } from "@/views/home/lib/map-canvas/map-adapter";
-import { neuralImpactOfMapEdges } from "@/widgets/ontology-map";
+import { impactOfDependents } from "@/widgets/ontology-map";
 import { buildMarkdown } from "@/shared/lib/vault-document/frontmatter-codec.mjs";
 import { NEURAL_IMPACT_CASES } from "../../fixtures/neural-impact-cases.mjs";
+import { reachThroughRust } from "../../helpers/graph-answers-through-rust";
+import { heldFolderThroughRust } from "../../helpers/held-folder-through-rust";
 import { callServerTools } from "../server-session/call-server-tool";
 
 /**
@@ -24,35 +22,29 @@ import { callServerTools } from "../server-session/call-server-tool";
  */
 const SERVER_DEPTH = 10;
 
-function manifestOf(docs: readonly { slug: string; frontmatter: Record<string, unknown> }[]): VaultManifest {
-  const vaultDocs: VaultDoc[] = docs.map(({ slug, frontmatter }) => ({
-    slug,
-    path: `${slug}.md`,
-    title: slug,
-    tags: [],
-    frontmatter,
-    updatedAt: "2026-04-01T00:00:00.000Z",
-    linksOut: [],
-  }));
-  return { version: "2026-04-23", generatedAt: "2026-04-23T00:00:00.000Z", docs: vaultDocs, backlinkSources: {}, tags: {}, tree: { name: "root", path: "", type: "dir" } };
-}
-
 type CaseDocs = readonly { slug: string; frontmatter: Record<string, unknown> }[];
+type Impact = Record<string, number>;
 
-function mapImpactOf(docs: CaseDocs) {
-  const insight = derivationToInsight(deriveOntologyFromVault(manifestOf(docs)), "en");
-  const slugOf = new Map(insight.nodes.map((node) => [node.id, node.agentSlug] as const));
-  const graph = buildOntologyMapGraph(insight.nodes, insight.edges);
-  return (center: string): Record<string, number> => {
-    const centerId = insight.nodes.find((node) => node.agentSlug === center)?.id;
+const filesOf = (docs: CaseDocs) => Object.fromEntries(docs.map(({ slug, frontmatter }) => [`${slug}.md`, buildMarkdown({ frontmatter, body: `${slug}.` })]));
+
+/** What the map lights for each center, as the app's Rust code answers the page. */
+async function mapImpactsOf(files: Readonly<Record<string, string>>, centers: readonly string[]): Promise<Map<string, Impact>> {
+  const held = await heldFolderThroughRust(files);
+  const { nodes } = derivationToInsight(held.mirror.ontology, "en");
+  const slugOf = new Map(nodes.map((node) => [node.id, node.agentSlug] as const));
+  const impacts = new Map<string, Impact>();
+  for (const center of centers) {
+    const centerId = nodes.find((node) => node.agentSlug === center)?.id;
     expect(centerId, `${center} is not on the map`).toBeDefined();
-    const impact = neuralImpactOfMapEdges(graph.edges, centerId!);
-    return Object.fromEntries([...impact.distance].map(([id, distance]) => [slugOf.get(id) ?? `unnamed:${id}`, distance]));
-  };
+    const { dependents } = await reachThroughRust(held.identity, { ask: "around", concept: centerId! });
+    const { distance } = impactOfDependents(centerId!, dependents!);
+    impacts.set(center, Object.fromEntries([...distance].map(([id, hops]) => [slugOf.get(id) ?? `unnamed:${id}`, hops])));
+  }
+  return impacts;
 }
 
 /** The incoming impact of each center, asked of a vault folder in one server session. */
-async function serverImpactsOf(vault: string, centers: readonly string[]): Promise<Map<string, Record<string, number>>> {
+async function serverImpactsOf(vault: string, centers: readonly string[]): Promise<Map<string, Impact>> {
   const answers = await callServerTools(
     vault,
     centers.map((center) => ({
@@ -72,18 +64,19 @@ async function serverImpactsOf(vault: string, centers: readonly string[]): Promi
 }
 
 function writeVault(vault: string, docs: CaseDocs) {
-  for (const { slug, frontmatter } of docs) {
-    const file = join(vault, `${slug}.md`);
+  for (const [path, text] of Object.entries(filesOf(docs))) {
+    const file = join(vault, path);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, buildMarkdown({ frontmatter, body: `${slug}.` }));
+    writeFileSync(file, text);
   }
 }
 
 describe("impact case table (Neural vs the server's impact)", () => {
   for (const testCase of NEURAL_IMPACT_CASES) {
     describe(testCase.name, () => {
-      it("Neural's impact distances equal the expected ones", () => {
-        expect(mapImpactOf(testCase.docs)(testCase.center)).toEqual(testCase.expected);
+      it("Neural's impact distances equal the expected ones", async () => {
+        const impacts = await mapImpactsOf(filesOf(testCase.docs), [testCase.center]);
+        expect(impacts.get(testCase.center)).toEqual(testCase.expected);
       });
 
       it("the server's impact, incoming, equals the expected ones", async () => {
@@ -101,28 +94,26 @@ describe("impact case table (Neural vs the server's impact)", () => {
 });
 
 describe("dogfood vault: every concept's impact agrees", () => {
-  const docs = resolveStaticVaultSource("dogfood").manifest.docs
-    .filter((doc) => typeof doc.frontmatter.kind === "string")
-    .map((doc) => ({ slug: doc.slug, frontmatter: doc.frontmatter }));
-  const onMap = mapImpactOf(docs);
-  const centers = docs.filter((doc) => doc.frontmatter.kind === "capability" || doc.frontmatter.kind === "element").map((doc) => doc.slug);
-  let viaServer = new Map<string, Record<string, number>>();
-
-  /** The bundled sample names its documents under `ontology/`; the folder the server reads does not. */
-  const inFolder = (slug: string) => slug.replace(/^ontology\//, "");
-  const withFolderNames = (impact: Record<string, number>) =>
-    Object.fromEntries(Object.entries(impact).map(([slug, distance]) => [inFolder(slug), distance]));
+  const vault = join(process.cwd(), "docs/ontology");
+  const files = Object.fromEntries(
+    readdirSync(vault, { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".md")).map((path) => [path, readFileSync(join(vault, path), "utf8")]),
+  );
+  const centers = Object.keys(files).filter((path) => /^(capabilities|elements)\//.test(path)).map((path) => path.replace(/\.md$/, ""));
+  let viaServer = new Map<string, Impact>();
+  let onMap = new Map<string, Impact>();
 
   beforeAll(async () => {
-    viaServer = await serverImpactsOf(join(process.cwd(), "docs/ontology"), centers.map(inFolder));
+    viaServer = await serverImpactsOf(vault, centers);
+    onMap = await mapImpactsOf(files, centers);
   }, 120_000);
 
   it("reads a vault where some impact reaches three distances", () => {
-    expect(centers.some((slug) => Object.values(viaServer.get(inFolder(slug)) ?? {}).some((distance) => distance >= 3))).toBe(true);
+    expect(centers.some((slug) => Object.values(viaServer.get(slug) ?? {}).some((distance) => distance >= 3))).toBe(true);
   });
 
   it("gives every capability and element the same impact on the map as over the server", () => {
-    const differ = centers.filter((slug) => JSON.stringify(Object.entries(withFolderNames(onMap(slug))).sort()) !== JSON.stringify(Object.entries(viaServer.get(inFolder(slug)) ?? {}).sort()));
-    expect(differ).toEqual([]);
+    const inOrder = (impact: Impact | undefined) => JSON.stringify(Object.entries(impact ?? {}).sort());
+    expect(centers.length).toBeGreaterThan(50);
+    expect(centers.filter((slug) => inOrder(onMap.get(slug)) !== inOrder(viaServer.get(slug)))).toEqual([]);
   });
 });

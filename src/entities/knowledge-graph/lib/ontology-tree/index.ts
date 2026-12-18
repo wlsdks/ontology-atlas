@@ -4,11 +4,6 @@ export type {
 } from "./ontology-tree-node";
 export { buildOntologyTree, flattenTree } from "./build-tree";
 export {
-  buildOntologyReachability,
-  computeOntologyDependents,
-  IMPACT_RELATION_TYPES,
-} from "./reachability";
-export {
   filterTreeByMatches,
   countMatchedTreeNodes,
   filterTreeByNodeIds,
@@ -25,10 +20,9 @@ export {
   DOGFOOD_MCP_WALK_COMMAND,
   DOGFOOD_MCP_WALK_CHECK_COUNT,
 } from "./agent-readiness";
-export type { OntologyChangeset } from "./changes/ontology-changeset";
-export { computeOntologyChangeset, prepareGraphSignatures } from "./changes/ontology-changeset";
 export {
-  markChangeBaseline,
+  keepChangeBaseline,
+  renewFirstForms,
   restorePersistedBaseline,
   getChangeBaseline,
   setChangeBaselineScope,

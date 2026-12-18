@@ -7,22 +7,7 @@ export type ReachQuestion = { "ask": "around", concept: string, } | { "ask": "ou
  * The answer to the question of the same `ask`; null where the folder has no such concept, or no
  * way joins the two.
  */
-export type ReachAnswer = { "ask": "around", reach: ConceptReach | null, } | { "ask": "outward", reach: OutwardReach | null, } | { "ask": "path", path: ShortPath | null, };
-
-export type ConceptReach = {
-/**
- * Every concept that depends on it, directly or through others, notes included.
- */
-dependents: number,
-/**
- * Every concept it depends on, counted alike.
- */
-dependencies: number,
-/**
- * The dependents the map draws, by the fewest dependencies to each: the first list is one
- * away. A way through something the map does not draw is not taken.
- */
-dependentsByHop: Array<Array<string>>, };
+export type ReachAnswer = { "ask": "around", dependents: Array<Array<string>> | null, } | { "ask": "outward", reach: OutwardReach | null, } | { "ask": "path", path: ShortPath | null, };
 
 export type OutwardReach = {
 /**

@@ -1,6 +1,7 @@
 
 export { useArrivingOntologyInsight, useOntologyInsight } from './model/use-ontology-insight';
 export { useVaultHealth } from './model/use-vault-health';
+export { useChangesSinceBaseline } from './model/use-changes-since-baseline';
 export { useVaultValidationSummary } from './model/use-vault-validation';
 export { useVaultDocDates, useVaultDocFileDates } from './model/use-vault-doc-freshness';
 export {
@@ -13,6 +14,7 @@ export {
   type MapEvidenceAvailability,
   type StaleEvidencePath,
 } from './model/use-map-evidence-states';
+export { useFolderAnswer, useFolderAnswerState } from './model/use-folder-answer';
 export { useRecheckedConcepts } from './model/use-rechecked-concepts';
 export { OntologyLiveBaselineInit } from './ui/OntologyLiveBaselineInit';
 export {

@@ -1,11 +1,14 @@
-import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { Project } from "@/entities/project";
+import { useFolderAnswerState } from "@/features/vault-ontology";
 import { copyText } from "@/shared/lib/clipboard/copy-text";
 import { COPY_FEEDBACK_RESET_MS } from "@/shared/lib/clipboard/use-copy-feedback";
+import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
+import { pathInOpenVault } from "@/shared/lib/open-vault/tauri-open-vault-graph";
 import type { OntologyMapEdge, OntologyMapNode } from "@/widgets/ontology-map";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { resolveTopologyNodeTitle } from "../../lib/map-canvas/resolve-topology-node-title";
-import { computeTopologyShortestPath, formatTopologyPathAgentPacket } from "../../lib/topology-analysis";
+import { formatTopologyPathAgentPacket } from "../../lib/map-canvas/topology-path-packet";
 import { canCopyTopologyPathPacket, resolveTopologyPathChipState } from "../../lib/map-canvas/topology-path-chip-state";
 import { buildContainmentParentMap, deriveDeeplinkAncestorExpansion } from "../route-state/url-state";
 
@@ -16,7 +19,6 @@ export function useTopologyPathLens({
   targetSlug,
   projectBySlug,
   ontologyNodes,
-  ontologyEdges,
   mapNodes,
   mapEdges,
   expandedParentSet,
@@ -27,7 +29,6 @@ export function useTopologyPathLens({
   targetSlug: string | null;
   projectBySlug: ReadonlyMap<string, Project>;
   ontologyNodes: readonly KnowledgeGraphNode[] | null | undefined;
-  ontologyEdges: readonly KnowledgeGraphEdge[] | null | undefined;
   mapNodes: readonly OntologyMapNode[];
   mapEdges: readonly OntologyMapEdge[];
   expandedParentSet: ReadonlySet<string>;
@@ -42,13 +43,18 @@ export function useTopologyPathLens({
     () => resolveTopologyNodeTitle({ slug: targetSlug, projectBySlug, ontologyNodes, locale }),
     [targetSlug, projectBySlug, ontologyNodes, locale],
   );
-  const result = useMemo(() => {
-    if (!sourceSlug || !targetSlug || !ontologyEdges) return null;
-    return computeTopologyShortestPath(sourceSlug, targetSlug, mapNodes, ontologyEdges);
-  }, [sourceSlug, targetSlug, ontologyEdges, mapNodes]);
-  const hopCount = result?.hops ?? null;
-  const nodeIds = useMemo(() => (result ? new Set(result.nodeIds) : null), [result]);
-  const edgeIds = useMemo(() => (result ? new Set(result.edgeIds) : null), [result]);
+  const pair = sourceSlug && targetSlug ? `path ${sourceSlug} ${targetSlug}` : null;
+  const ask = useCallback(
+    async (at: OpenVaultIdentity) => ({ pair, way: await pathInOpenVault(at, sourceSlug ?? "", targetSlug ?? "") }),
+    [pair, sourceSlug, targetSlug],
+  );
+  // The map keeps one pair's way lit until the next pair's is known, so it never goes dark between
+  // them; the chip says nothing of a pair before its own answer.
+  const { value: answer } = useFolderAnswerState(pair === null ? null : "path", ask, pair);
+  const way = answer?.way ?? null;
+  const hopCount = answer?.pair === pair ? (way?.relations.length ?? null) : undefined;
+  const nodeIds = useMemo(() => (way ? new Set(way.concepts) : null), [way]);
+  const edgeIds = useMemo(() => (way ? new Set(way.relations) : null), [way]);
   const allMapNodeIds = useMemo(() => new Set(mapNodes.map((node) => node.id)), [mapNodes]);
   const allExpandedParentIds = useMemo(
     () => new Set(mapEdges.filter((edge) => edge.kind === "contains").map((edge) => edge.source)),
@@ -74,6 +80,7 @@ export function useTopologyPathLens({
         return t("analysis.pathChipMissingEndpoints", { slugs: chipState.missing.join(" · ") });
       case "awaiting-target":
         return t("analysis.pathChipUnresolved", { source: chipState.sourceTitle });
+      case "unanswered":
       case "no-path":
       case "resolved":
         return t("analysis.pathChipEndpoints", { source: chipState.sourceTitle, target: chipState.targetTitle });
@@ -99,7 +106,7 @@ export function useTopologyPathLens({
       targetSlug,
       sourceTitle,
       targetTitle,
-      hopCount,
+      hopCount: hopCount ?? null,
       locale,
       labels: {
         title: t("analysis.pathChipPacketTitle"), source: t("analysis.pathChipPacketSource"),
@@ -118,7 +125,6 @@ export function useTopologyPathLens({
   return {
     pathSourceTitle: sourceTitle,
     pathTargetTitle: targetTitle,
-    pathHopCount: hopCount,
     pathLensNodeIds: nodeIds,
     pathLensEdgeIds: edgeIds,
     allMapNodeIds,

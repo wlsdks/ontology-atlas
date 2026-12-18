@@ -23,6 +23,7 @@ export {
 export type { MeaningEditRelation } from "./lib/ontology-node-address";
 export { PROMOTION_MIN_FAN_IN } from "./lib/ontology-health-signals";
 export { classifyRelationQuality } from "./lib/relation-quality";
+export type { RelationQuality, RelationQualityBreakdown } from "./lib/relation-quality";
 export { translateOntologyDeeplinkToTopologyParam } from "./lib/translate-ontology-deeplink";
 export {
   buildOntologyChangeSet,
@@ -51,15 +52,14 @@ export {
   detectMeaningGaps,
   type ConceptDocFacts,
 } from "./lib/meaning-gaps";
-export { computeVaultHealth } from "./lib/vault-health";
-export type { VaultHealthResult } from "./lib/vault-health";
 export {
   isContainmentRelation,
   computeAdaptiveRecentChanges,
   computeRecentChanges,
   RECENT_CHANGES_DEFAULT_WINDOW_DAYS,
   getChangeBaseline,
-  markChangeBaseline,
+  keepChangeBaseline,
+  renewFirstForms,
   restorePersistedBaseline,
   setChangeBaselineScope,
   shouldAutoMarkBaseline,
@@ -70,13 +70,8 @@ export {
   domainCensusById,
   buildContainmentParents,
   nearestDomainId,
-  buildOntologyReachability,
-  computeOntologyDependents,
-  IMPACT_RELATION_TYPES,
   isWithinRecentWindow,
   buildOntologyTree,
-  computeOntologyChangeset,
-  prepareGraphSignatures,
   filterTreeExcludeKind,
   useChangeBaseline,
   computeDegreeCentrality,
@@ -90,7 +85,6 @@ export {
 export type {
   OntologyTreeNode,
   AdaptiveRecentChangesResult,
-  OntologyChangeset,
   DomainCensusRow,
   OntologyTreeBuildResult,
 } from "./lib/ontology-tree";

@@ -58,7 +58,7 @@ mod bindings {
     use std::path::Path;
 
     use folder_answers::graph::{
-        ChangeBaseline, ConceptReach, FirstChangeBaseline, GraphChanges, HealthCheck, OutwardDepth,
+        ChangeBaseline, FirstChangeBaseline, GraphChanges, HealthCheck, OutwardDepth,
         OutwardDomain, OutwardReach, ShortPath,
     };
     use ts_rs::{Config, TS};
@@ -84,7 +84,6 @@ mod bindings {
             ),
             declaration::<ReachQuestion>(&config),
             declaration::<ReachAnswer>(&config),
-            declaration::<ConceptReach>(&config),
             declaration::<OutwardReach>(&config),
             declaration::<OutwardDepth>(&config),
             declaration::<OutwardDomain>(&config),

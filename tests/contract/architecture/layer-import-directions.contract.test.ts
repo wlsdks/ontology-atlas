@@ -58,7 +58,7 @@ describe("FSD layer import directions", () => {
     [
       "entity → sibling entity",
       "src/entities/project/__boundaries-probe__.ts",
-      "import { computeVaultHealth } from '@/entities/knowledge-graph';\nexport const probe = computeVaultHealth;\n",
+      "import { buildOntologyTree } from '@/entities/knowledge-graph';\nexport const probe = buildOntologyTree;\n",
     ],
     [
       "views → app-layer",

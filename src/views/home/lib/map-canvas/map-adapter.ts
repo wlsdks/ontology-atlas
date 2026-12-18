@@ -1,5 +1,6 @@
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import {
+  classifyRelationQuality,
   computeDomainCensusRows,
   domainCensusById,
   isContainmentRelation,
@@ -8,7 +9,6 @@ import {
 import { keepEqualItems } from "@/shared/lib/identity/keep-if-equal";
 import type { OntologyMapEdge, OntologyMapNode } from "@/widgets/ontology-map";
 import { computeSubtreeWeights } from "./subtree-weights";
-import { classifyTopologyRelationQuality } from "../topology-analysis";
 
 type RenderableKind = OntologyMapNode["kind"];
 
@@ -99,7 +99,7 @@ export function buildOntologyMapGraph(
   }));
 
   const mapEdges: OntologyMapEdge[] = includedEdges.map((edge) => {
-    const quality = classifyTopologyRelationQuality(edge);
+    const quality = classifyRelationQuality(edge);
     return {
       id: edge.id,
       source: edge.from,

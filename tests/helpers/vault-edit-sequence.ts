@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import type { FolderMirror } from '../../src/entities/vault-session/model/held-folder/folder-mirror';
+import type { OpenVaultIdentity } from '../../src/shared/lib/open-vault/open-vault-protocol';
 import { heldFolderThroughRust, type HeldFile } from './held-folder-through-rust';
 import { MemoryVault } from './memory-vault';
 import { startSourceTextProgram } from '../../scripts/design/look/source-text-program.mjs';
@@ -286,6 +287,8 @@ export interface VaultEditStep {
   operations: readonly string[];
   /** What the page holds after the batch, carried over from the step before. */
   mirror: FolderMirror;
+  /** The revision the page holds, to ask Rust about. */
+  identity: OpenVaultIdentity;
   /** `unchanged`: Rust sent no revision for the batch. */
   outcome: 'opened' | 'applied' | 'unchanged';
   /** Now, for whatever dates itself; every file was written before it. */
@@ -336,7 +339,7 @@ export async function followVaultEdits(
   const checkStep = async (step: number, operations: string[], outcome: VaultEditStep['outcome']) => {
     const fullMirror = async () => (await heldFolderThroughRust(filesOf(copyOfDisk(vault)), 'root', (question) => fullReads.ask(question as never))).mirror;
     try {
-      await check({ step, operations, mirror: folder.mirror, outcome, nowMs: clockMs + 1, fullMirror });
+      await check({ step, operations, mirror: folder.mirror, identity: folder.identity, outcome, nowMs: clockMs + 1, fullMirror });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(`seed ${seed}, step ${step} (${outcome}: ${operations.join(' + ') || 'open'}): ${message}`, { cause: error });

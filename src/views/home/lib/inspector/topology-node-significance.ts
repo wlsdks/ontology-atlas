@@ -19,9 +19,6 @@ export interface NodeSignificanceModel {
     count: number;
     names: string[];
   };
-  impact: {
-    reachCount: number;
-  };
 }
 
 export interface BuildNodeSignificanceOptions {
@@ -81,9 +78,6 @@ export function buildNodeSignificance(
     dependsOn: {
       count: model.outgoingCount,
       names,
-    },
-    impact: {
-      reachCount: model.reach.dependents,
     },
   };
 }

@@ -1,5 +1,5 @@
-//! What a concept reaches: who depends on it and what it depends on, how far its relations go by
-//! domain, and the shortest way between two concepts.
+//! What a concept reaches: who depends on it, how far its relations go by domain, and the shortest
+//! way between two concepts.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -20,7 +20,7 @@ use super::places::{Step, Way, places_of, steps};
 #[cfg_attr(feature = "typescript", derive(TS))]
 #[serde(tag = "ask", rename_all = "camelCase")]
 pub enum ReachQuestion {
-    /// Who depends on a concept and what it depends on, through any number of steps.
+    /// Who depends on a concept, through any number of steps.
     Around { concept: String },
     /// How far a concept's relations go in one, two and three steps, by the domain reached.
     /// `locale` is the language the domains are named in.
@@ -35,22 +35,17 @@ pub enum ReachQuestion {
 #[cfg_attr(feature = "typescript", derive(TS))]
 #[serde(tag = "ask", rename_all = "camelCase")]
 pub enum ReachAnswer {
-    Around { reach: Option<ConceptReach> },
-    Outward { reach: Option<OutwardReach> },
-    Path { path: Option<ShortPath> },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "typescript", derive(TS))]
-#[serde(rename_all = "camelCase")]
-pub struct ConceptReach {
-    /// Every concept that depends on it, directly or through others, notes included.
-    pub dependents: u32,
-    /// Every concept it depends on, counted alike.
-    pub dependencies: u32,
     /// The dependents the map draws, by the fewest dependencies to each: the first list is one
     /// away. A way through something the map does not draw is not taken.
-    pub dependents_by_hop: Vec<Vec<Arc<str>>>,
+    Around {
+        dependents: Option<Vec<Vec<Arc<str>>>>,
+    },
+    Outward {
+        reach: Option<OutwardReach>,
+    },
+    Path {
+        path: Option<ShortPath>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -101,7 +96,7 @@ pub fn reach(folder: &OpenFolder, question: &ReachQuestion) -> ReachAnswer {
     let (concepts, relations) = (folder.concepts(), folder.relations());
     match question {
         ReachQuestion::Around { concept } => ReachAnswer::Around {
-            reach: around(concepts, relations, concept),
+            dependents: dependents(concepts, relations, concept),
         },
         ReachQuestion::Outward { concept, locale } => ReachAnswer::Outward {
             reach: outward(concepts, relations, concept, locale),
@@ -120,41 +115,31 @@ fn count_of(number: usize) -> u32 {
     u32::try_from(number).unwrap_or(u32::MAX)
 }
 
-fn around(
+fn dependents(
     concepts: &[Arc<ConceptRow>],
     relations: &[Arc<RelationRow>],
     concept: &str,
-) -> Option<ConceptReach> {
+) -> Option<Vec<Vec<Arc<str>>>> {
     let places = places_of(concepts);
     let start = *places.get(concept)?;
     let on_map: Vec<bool> = concepts.iter().map(|concept| is_on_map(concept)).collect();
     let drawn = |place: u32| on_map.get(place as usize).copied().unwrap_or(false);
-    let is_dependency = |relation: &RelationRow| relation.relation_type == RelationType::DependsOn;
-    let total = |way| {
-        steps(concepts.len(), &places, relations, way, |relation, _, _| {
-            is_dependency(relation)
-        })
-        .reached(concepts.len(), start, usize::MAX)
-        .iter()
-        .map(Vec::len)
-        .sum()
-    };
-    let dependents_by_hop = steps(
+    let layers = steps(
         concepts.len(),
         &places,
         relations,
         Way::Against,
-        |relation, from, to| is_dependency(relation) && drawn(from) && drawn(to),
+        |relation, from, to| {
+            relation.relation_type == RelationType::DependsOn && drawn(from) && drawn(to)
+        },
     )
-    .reached(concepts.len(), start, usize::MAX)
-    .into_iter()
-    .map(|layer| ids(concepts, layer))
-    .collect();
-    Some(ConceptReach {
-        dependents: count_of(total(Way::Against)),
-        dependencies: count_of(total(Way::Along)),
-        dependents_by_hop,
-    })
+    .reached(concepts.len(), start, usize::MAX);
+    Some(
+        layers
+            .into_iter()
+            .map(|layer| ids(concepts, layer))
+            .collect(),
+    )
 }
 
 fn ids(concepts: &[Arc<ConceptRow>], places: Vec<u32>) -> Vec<Arc<str>> {

@@ -11,6 +11,5 @@ pub use changes::{
 };
 pub use health::{FolderHealthAnswer, HealthCheck, health};
 pub use reach::{
-    ConceptReach, OutwardDepth, OutwardDomain, OutwardReach, ReachAnswer, ReachQuestion, ShortPath,
-    reach,
+    OutwardDepth, OutwardDomain, OutwardReach, ReachAnswer, ReachQuestion, ShortPath, reach,
 };

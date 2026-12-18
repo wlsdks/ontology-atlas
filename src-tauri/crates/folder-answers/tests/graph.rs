@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use confined_files::{MemoryFileIn, MemoryFolder};
 use folder_answers::graph::{
-    ChangeBaseline, ChangesAnswer, ChangesQuestion, ConceptReach, FirstChangeBaseline,
-    GraphChanges, OutwardReach, ReachAnswer, ReachQuestion, ShortPath, changes, health, reach,
+    ChangeBaseline, ChangesAnswer, ChangesQuestion, FirstChangeBaseline, GraphChanges,
+    OutwardReach, ReachAnswer, ReachQuestion, ShortPath, changes, health, reach,
 };
 use open_folder::{Cancellation, FolderMessage, OpenFolder};
 
@@ -28,12 +28,17 @@ fn held(files: &[(&str, &str)]) -> OpenFolder {
     folder
 }
 
-fn around(folder: &OpenFolder, concept: &str) -> Option<ConceptReach> {
+fn dependents(folder: &OpenFolder, concept: &str) -> Option<Vec<Vec<String>>> {
     let question = ReachQuestion::Around {
         concept: concept.to_string(),
     };
     match reach(folder, &question) {
-        ReachAnswer::Around { reach } => reach,
+        ReachAnswer::Around { dependents } => dependents.map(|layers| {
+            layers
+                .iter()
+                .map(|layer| layer.iter().map(|id| id.to_string()).collect())
+                .collect()
+        }),
         other => panic!("another answer: {other:?}"),
     }
 }
@@ -60,14 +65,6 @@ fn path(folder: &OpenFolder, from: &str, to: &str) -> Option<ShortPath> {
     }
 }
 
-fn hops(reach: &ConceptReach) -> Vec<Vec<&str>> {
-    reach
-        .dependents_by_hop
-        .iter()
-        .map(|layer| layer.iter().map(|id| &**id).collect())
-        .collect()
-}
-
 #[test]
 fn a_change_reaches_every_dependent_by_its_fewest_hops_and_a_cycle_ends() {
     let folder = held(&[
@@ -92,22 +89,21 @@ fn a_change_reaches_every_dependent_by_its_fewest_hops_and_a_cycle_ends() {
             "---\nkind: capability\ndepends_on: [c, e]\n---\n",
         ),
     ]);
-    let reach = around(&folder, "capability:a").expect("a concept");
+    let first = vec!["capability:b".to_string(), "capability:c".to_string()];
     assert_eq!(
-        hops(&reach),
-        [vec!["capability:b", "capability:c"], vec!["capability:e"]]
+        dependents(&folder, "capability:a"),
+        Some(vec![first, vec!["capability:e".to_string()]])
     );
-    assert_eq!((reach.dependents, reach.dependencies), (3, 3));
     assert_eq!(
-        around(&folder, "capability:d").map(|reach| (reach.dependents, reach.dependencies)),
-        Some((0, 0)),
+        dependents(&folder, "capability:d"),
+        Some(Vec::new()),
         "a relation that is no dependency carries no change"
     );
-    assert_eq!(around(&folder, "capability:gone"), None);
+    assert_eq!(dependents(&folder, "capability:gone"), None);
 }
 
 #[test]
-fn the_map_takes_no_way_through_a_note_it_does_not_draw_and_the_count_does() {
+fn a_change_takes_no_way_through_a_note_the_map_does_not_draw() {
     let folder = held(&[
         ("capabilities/a", "---\nkind: capability\n---\n"),
         (
@@ -119,9 +115,7 @@ fn the_map_takes_no_way_through_a_note_it_does_not_draw_and_the_count_does() {
             "---\nkind: capability\ndepends_on: [documents/note]\n---\n",
         ),
     ]);
-    let reach = around(&folder, "capability:a").expect("a concept");
-    assert_eq!(reach.dependents, 2);
-    assert_eq!(hops(&reach), Vec::<Vec<&str>>::new());
+    assert_eq!(dependents(&folder, "capability:a"), Some(Vec::new()));
 }
 
 #[test]
