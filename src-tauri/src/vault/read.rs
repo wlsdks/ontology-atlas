@@ -40,11 +40,34 @@ fn read_vault_text_file_pausing(
 ) -> Result<TauriTextFile, String> {
     let path = resolve_existing_inside(root_path, relative_path)?;
     let vault = open_vault(&canonical_root(root_path)?)?;
+    refuse_note_too_large(&vault, &path)?;
     let (text, last_modified) = read_text_snapshot(&vault, &path, after_read)?;
     Ok(TauriTextFile {
         text,
         last_modified,
     })
+}
+
+/// A Markdown note over the size the folder holds is refused before a byte of it is read; other
+/// vault files, such as the append-only records, have no such limit.
+const NOTE_TOO_LARGE: &str = "note-too-large";
+
+fn refuse_note_too_large(vault: &::confined_files::VaultRoot, path: &Path) -> Result<(), String> {
+    let is_note = path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
+    let stamp = path
+        .strip_prefix(vault.path())
+        .ok()
+        .filter(|_| is_note)
+        .and_then(|relative| vault.confined_file(relative))
+        .and_then(|file| file.stamp().ok().flatten());
+    match stamp {
+        Some(stamp) if stamp.size() > ::confined_files::VAULT_NOTE_MAX_BYTES => {
+            Err(NOTE_TOO_LARGE.to_string())
+        }
+        _ => Ok(()),
+    }
 }
 
 fn open_vault(root: &Path) -> Result<::confined_files::VaultRoot, String> {
@@ -298,6 +321,46 @@ mod tests {
         assert_eq!(bytes, body.as_slice());
         let expected = crate::vault::walk::metadata_mtime_ms(&file).unwrap() as i64;
         assert_eq!(i64::from_le_bytes(stamp.try_into().unwrap()), expected);
+    }
+
+    /// The note a screen shows comes only from the folder it opened: a name that climbs out, a
+    /// whole path, a link that leads out and a note over the size limit are refused, and the
+    /// refusal carries no text of what they name.
+    #[test]
+    fn a_note_outside_the_folder_or_over_the_limit_is_refused_unread() {
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path();
+        let vault = base.join("vault");
+        std::fs::create_dir_all(vault.join("notes")).unwrap();
+        std::fs::write(base.join("outside.md"), "planted secret").unwrap();
+        std::fs::write(vault.join("notes/kept.md"), "kept").unwrap();
+        std::fs::File::create(vault.join("notes/large.md"))
+            .unwrap()
+            .set_len(::confined_files::VAULT_NOTE_MAX_BYTES + 1)
+            .unwrap();
+        let read =
+            |path: &str| super::read_vault_text_file(vault.to_string_lossy().into(), path.into());
+
+        assert_eq!(read("notes/kept.md").unwrap().text, "kept");
+        assert_eq!(
+            read("notes/large.md").unwrap_err(),
+            super::NOTE_TOO_LARGE,
+            "a note over the limit"
+        );
+        // Windows makes a link only for an administrator, so it has no such path to refuse here.
+        let leaving = [
+            "../outside.md",
+            "notes/../../outside.md",
+            "/etc/hosts",
+            #[cfg(unix)]
+            "notes/x.md",
+        ];
+        #[cfg(unix)]
+        std::os::unix::fs::symlink("../../outside.md", vault.join("notes/x.md")).unwrap();
+        for path in leaving {
+            let refused = read(path).expect_err(path);
+            assert!(!refused.contains("planted secret"), "{path}: {refused}");
+        }
     }
 
     /// A save is checked against the time a read returned, so a read must never pair the text of

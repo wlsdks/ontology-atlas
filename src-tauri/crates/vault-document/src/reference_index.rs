@@ -16,7 +16,7 @@ use crate::slug_list::SlugList;
 
 /// The slug a reference is looked up as: slugs come from the file walk in NFC, so a reference typed
 /// in another form names the same document.
-pub(crate) fn nfc(text: &str) -> Cow<'_, str> {
+pub fn nfc(text: &str) -> Cow<'_, str> {
     ComposingNormalizerBorrowed::new_nfc().normalize(text)
 }
 
