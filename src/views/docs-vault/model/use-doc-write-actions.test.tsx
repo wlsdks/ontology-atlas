@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SimilarTitleReply, SimilarTitleRequest } from '@/shared/lib/open-vault/open-vault-protocol';
 
@@ -6,6 +7,8 @@ const localVault = vi.hoisted(() => ({
   fileHandles: new Map<string, { getFile(): Promise<File> }>(),
   saveDoc: vi.fn(async () => {}),
   createNodeDoc: vi.fn(async () => ({ slug: 'capabilities/legacy-flow', text: '' })),
+  renameDoc: vi.fn(),
+  deleteDoc: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }));
 const nearTitle = vi.hoisted(() => ({
@@ -61,6 +64,7 @@ vi.mock('@/widgets/docs-vault', () => ({
 }));
 
 const { useDocWriteActions } = await import('./use-doc-write-actions');
+const { useQuerySlugVerdict } = await import('./use-query-slug-verdict');
 
 const SLUG = 'capabilities/legacy';
 
@@ -165,5 +169,51 @@ describe('creating a document next to a concept of a near title', () => {
     expect(refusal).toBeUndefined();
     expect(toast.show).not.toHaveBeenCalledWith(expect.anything(), 'error');
     expect(localVault.createNodeDoc).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a write that takes the open document off the folder', () => {
+  const docOf = (slug: string) => ({ slug, path: `${slug}.md`, title: 'Legacy', frontmatter: {}, mtime: 1000 });
+
+  /** The document page's address verdict beside its write actions, over a folder whose documents `setSlugs` replaces. */
+  function renderPage() {
+    return renderHook(() => {
+      const [slugs, setSlugs] = useState<string[]>([SLUG]);
+      const [query, setQuery] = useState<string | null>(SLUG);
+      const docs = slugs.map(docOf);
+      const docsBySlug = new Map(docs.map((doc) => [doc.slug, doc]));
+      const address = { writeAddress: ({ slug }: { slug: string | null }) => setQuery(slug), generalDocsAddress: '/docs/' } as never;
+      const vault = { manifest: { docs, backlinkSources: {} }, docsBySlug, normalizedQuerySlug: query, selectedSlug: SLUG, selectedDoc: docOf(SLUG) } as never;
+      const src = { recentKey: 'local', vaultScopeSettled: true, rememberRecent: vi.fn(), setRecentSlugs: vi.fn(), setPinnedSlugs: vi.fn() } as never;
+      const { missingQuerySlug, appTouchedSlugsRef } = useQuerySlugVerdict({ address, vault, src });
+      const actions = useDocWriteActions({
+        address, vault, src, appTouchedSlugsRef, access: { canEditCurrent: true } as never, setAdvancedOpen: vi.fn(), closePopovers: vi.fn(),
+      });
+      return { actions, missingQuerySlug, query, setSlugs };
+    });
+  }
+
+  it.each([
+    { name: 'a rename', after: ['capabilities/renamed', 'domains/kept'], query: 'capabilities/renamed' },
+    { name: 'a delete', after: ['domains/kept'], query: null },
+  ])('reports no missing document when the folder shows $name before its answer', async ({ name, after, query }) => {
+    const { result } = renderPage();
+    let answer: () => void = () => undefined;
+    const write = () => new Promise<void>((resolve) => { answer = resolve; });
+    localVault.renameDoc.mockImplementation(write);
+    localVault.deleteDoc.mockImplementation(write);
+    act(() => (name === 'a rename' ? result.current.actions.handleRenameCurrent() : result.current.actions.handleDeleteCurrent()));
+    let done: Promise<unknown> = Promise.resolve();
+    act(() => {
+      done = name === 'a rename' ? result.current.actions.confirmRename('capabilities/renamed') : result.current.actions.confirmDelete();
+    });
+    act(() => result.current.setSlugs(after));
+    expect(result.current.missingQuerySlug).toBeNull();
+    await act(async () => {
+      answer();
+      await done;
+    });
+    expect(result.current.missingQuerySlug).toBeNull();
+    expect(result.current.query).toBe(query);
   });
 });

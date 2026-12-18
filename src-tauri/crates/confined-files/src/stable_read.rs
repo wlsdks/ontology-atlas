@@ -14,6 +14,7 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
 
+use crate::memory_folder::{HeldFile, held_at, held_file};
 use crate::modified_time::ModifiedTime;
 use crate::os_error::OsErrorCode;
 use crate::plain_file::{self, FileFacts};
@@ -40,6 +41,17 @@ impl FileStamp {
             modified_ns: facts.modified_ns,
             changed_ns: facts.changed_ns,
             identity: facts.identity,
+        }
+    }
+
+    /// The stamp of a file held in memory (`memory_folder.rs`): settled at its own time, and a new
+    /// identity for each write, as a file written anew on disk gets.
+    pub(crate) fn held(size: u64, modified_ns: i128, identity: (u64, u64)) -> Self {
+        Self {
+            size,
+            modified_ns,
+            changed_ns: modified_ns,
+            identity,
         }
     }
 
@@ -95,6 +107,11 @@ pub enum StableReadError {
 /// The file the stamp of `path` now says, or `None` when nothing regular is there. This is the
 /// cheap question a cache asks before it trusts what it kept.
 pub(crate) fn stamp_of(path: &Path) -> Result<Option<FileStamp>, StableReadError> {
+    match held_file(path) {
+        HeldFile::OnDisk => {}
+        HeldFile::Missing => return Ok(None),
+        HeldFile::File(file) => return Ok(Some(file.stamp)),
+    }
     match plain_file::facts_at(path) {
         Ok(facts) => Ok(facts.regular.then(|| FileStamp::of(facts))),
         Err(error) if OsErrorCode::of(&error) == OsErrorCode::NotFound => Ok(None),
@@ -105,6 +122,9 @@ pub(crate) fn stamp_of(path: &Path) -> Result<Option<FileStamp>, StableReadError
 /// [`stamp_of`] for each path, in order. Consecutive paths in one folder share one look at the
 /// folder, which is what makes asking about every file of a large vault cheap.
 pub(crate) fn stamps_of(paths: &[&Path]) -> Vec<Result<Option<FileStamp>, StableReadError>> {
+    if paths.first().is_some_and(|path| held_at(path).is_some()) {
+        return paths.iter().map(|path| stamp_of(path)).collect();
+    }
     plain_file::facts_of_paths(paths)
         .into_iter()
         .map(|facts| match facts {
@@ -121,6 +141,16 @@ pub(crate) fn read_stable(
     path: &Path,
     after_read: &dyn Fn(usize),
 ) -> Result<Option<FileSnapshot>, StableReadError> {
+    match held_file(path) {
+        HeldFile::OnDisk => {}
+        HeldFile::Missing => return Ok(None),
+        HeldFile::File(file) => {
+            return Ok(Some(FileSnapshot {
+                bytes: file.bytes.to_vec(),
+                stamp: file.stamp,
+            }));
+        }
+    }
     let read = read_one_version(path, after_read, |file, size| {
         // A file that grows while it is read is read again; the hint is only a start.
         let hint = usize::try_from(size).map_or(0, |size| size.min(1 << 24));
@@ -134,6 +164,16 @@ pub(crate) fn read_stable(
 
 /// The hash of `path` as one version, whatever its size: no more than a buffer of it is held.
 pub(crate) fn hash_stable(path: &Path) -> Result<Option<FileHash>, StableReadError> {
+    match held_file(path) {
+        HeldFile::OnDisk => {}
+        HeldFile::Missing => return Ok(None),
+        HeldFile::File(file) => {
+            return Ok(Some(FileHash {
+                sha256: crate::source_snapshot::sha256_hex(&file.bytes),
+                stamp: file.stamp,
+            }));
+        }
+    }
     let read = read_one_version(path, &|_| {}, |file, size| {
         sha256_of_stream(&mut file.take(size.saturating_add(1)))
     })?;

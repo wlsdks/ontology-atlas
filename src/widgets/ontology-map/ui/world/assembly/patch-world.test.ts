@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deriveOntologyFromVault, type VaultManifest } from "@/entities/docs-vault";
+import type { FolderMirror } from "@/entities/vault-session/model/held-folder/folder-mirror";
 import { isContainmentRelation, isMapConcept } from "@/entities/knowledge-graph";
 import { derivationToInsight } from "@/features/vault-ontology/model/use-ontology-insight";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
@@ -21,9 +21,9 @@ const mapNode = (node: Partial<OntologyMapNode> & Pick<OntologyMapNode, "id" | "
   size: 1, x: 0, y: 0, isHub: false, ownerKey: null, recentlyUpdated: false, stale: false, fullDegree: 0, descendantCount: 0, ...node,
 });
 
-/** What the map is handed for one manifest, every record made anew. */
-function graphOf(manifest: VaultManifest, nowMs: number): MapGraph {
-  const insight = derivationToInsight(deriveOntologyFromVault(manifest), "en");
+/** What the map is handed for one folder, every record made anew. */
+function graphOf({ manifest, ontology }: FolderMirror, nowMs: number): MapGraph {
+  const insight = derivationToInsight(ontology, "en");
   const savedAt = new Map(manifest.docs.map((doc) => [doc.slug, Date.parse(doc.updatedAt ?? "")] as const));
   const concepts = insight.nodes.filter(isMapConcept);
   const ids = new Set(concepts.map((node) => node.id));
@@ -51,8 +51,8 @@ describe("a patched world", () => {
     const seen = { patched: 0, renamed: 0, flagged: 0, whole: 0 };
     let drawn: MapGraph | null = null;
     let world: TopologyWorld | null = null;
-    await followVaultEdits({ seed, files: 40, steps: 120 }, async ({ manifest, nowMs }) => {
-      const next = graphOf(manifest, nowMs);
+    await followVaultEdits({ seed, files: 40, steps: 120 }, async ({ mirror, nowMs }) => {
+      const next = graphOf(mirror, nowMs);
       const patch = world && drawn ? planWorldPatch(world, drawn, next) : null;
       if (world && patch) {
         applyWorldPatch(world, next, patch);

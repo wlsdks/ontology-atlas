@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDefinitionPreview, parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { parseFrontmatter, readLeadParagraph, recordedTitles } from "@/shared/lib/vault-document/parse-frontmatter";
 
 import { descriptionEdit, replaceLeadParagraph } from "./lead-paragraph";
 
 const HEAD = "---\nkind: capability\ntitle: Refunds\n---\n";
 const preview = (raw: string) => {
   const { frontmatter, body } = parseFrontmatter(raw);
-  return buildDefinitionPreview(body, frontmatter);
+  return readLeadParagraph(body, recordedTitles(frontmatter)).text || undefined;
 };
 
 describe("replaceLeadParagraph", () => {

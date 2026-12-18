@@ -86,12 +86,6 @@
       "witness": "resetStaticVaultSourcesForTests"
     },
     {
-      "key": "frontend:runtime:exports:src/entities/docs-vault/lib/local-manifest/vault-entry-rows.ts:vaultRowWritesSettled",
-      "reason": "Tests wait for the module's queued row writes before reading the rows back; the queue is module state; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "src/entities/docs-vault/lib/local-manifest/build-local-manifest.rows.test.ts",
-      "witness": "vaultRowWritesSettled"
-    },
-    {
       "key": "frontend:runtime:exports:src/entities/library-round/model/round-ledger.ts:createMemoryRoundLedger",
       "reason": "The rounds tests run the ledger over memory; it needs the module-private createRoundLedger, and the rounds runner's tests import it through the slice index; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "src/entities/library-round/model/round-ledger.test.ts",
@@ -594,12 +588,6 @@
       "witness": "DESK_MEANING_MAX"
     },
     {
-      "key": "frontend:runtime:types:src/shared/lib/open-vault/open-vault-protocol.ts:FolderMessage",
-      "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
-      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
-      "witness": "FolderMessage"
-    },
-    {
       "key": "frontend:runtime:binaries:scripts/verify-linux/check-glibc-floor.mjs:objdump",
       "reason": "The glibc floor check lists the Linux binaries dynamic symbol imports with objdump, installed in the release build container.",
       "consumer": "scripts/verify-linux/check-glibc-floor.mjs",
@@ -694,6 +682,12 @@
       "reason": "The Windows Rust lint asks the system rustup whether the pinned toolchain has the Windows target, to name the install command instead of failing inside cargo.",
       "consumer": "scripts/ci/lint-rust-windows.mjs",
       "witness": "rustup"
+    },
+    {
+      "key": "frontend:runtime:exports:src/shared/lib/vault-document/meaning-findings.ts:hasDefinitionProse",
+      "reason": "The docs vault generator imports this module dynamically, so a build without `src/` still runs; the lane cannot see the call.",
+      "consumer": "scripts/docs-vault/generator/vault-scan.mjs",
+      "witness": "hasDefinitionProse"
     }
   ]
 }

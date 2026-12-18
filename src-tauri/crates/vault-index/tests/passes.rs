@@ -36,9 +36,12 @@ fn listed(vault: &TempVault) -> Vec<ListedFile> {
     let volume = Volume::of(&vault.root);
     let mut files = Vec::new();
     confined_files::walk_vault_files(&vault.root, &mut |file| {
+        let confined_files::WalkedEntry::Disk(entry) = file.entry else {
+            unreachable!("a folder on disk lists files on disk");
+        };
         files.push(ListedFile {
             path: file.relative.to_string(),
-            stamp: volume.stamp_listed(&file.entry.metadata().unwrap()),
+            stamp: volume.stamp_listed(&entry.metadata().unwrap()),
         });
     })
     .unwrap();

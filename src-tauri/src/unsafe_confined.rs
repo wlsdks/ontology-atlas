@@ -266,10 +266,39 @@ fn each_environment_write_is_called_only_from_its_one_place() {
         "set_before_any_thread runs in lib.rs before line {first_thread_line}: {startup:?}"
     );
 
+    let removed = callers_of("remove_before_any_thread");
+    assert!(
+        matches!(&removed[..], [(file, line)] if file == "lib.rs" && *line < first_thread_line),
+        "remove_before_any_thread runs once in lib.rs before line {first_thread_line}: {removed:?}"
+    );
+
     let tests = callers_of("set_test_index_folder");
     assert!(!tests.is_empty(), "set_test_index_folder is called");
     assert!(
         tests.iter().all(|(file, _)| file == "test_folder.rs"),
         "set_test_index_folder: {tests:?}"
     );
+}
+
+/// What `Info.plist` sets for the app's own process must not reach git, a hook, npm or an agent:
+/// `run()` takes each variable out of the environment before anything can start a program.
+#[test]
+fn every_variable_the_bundle_sets_is_taken_out_at_startup() {
+    let crate_root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let plist = std::fs::read_to_string(crate_root.join("Info.plist")).unwrap();
+    let (_, set) = plist.split_once("<key>LSEnvironment</key>").unwrap();
+    let (set, _) = set.split_once("</dict>").unwrap();
+    let names: Vec<&str> = set
+        .split("<key>")
+        .skip(1)
+        .filter_map(|rest| rest.split_once("</key>"))
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(names, [crate::MALLOC_LARGE_CACHE_ENV]);
+    let lib = std::fs::read_to_string(crate_root.join("src/lib.rs")).unwrap();
+    let (_, run) = lib.split_once("pub fn run() {").unwrap();
+    let removed = run
+        .find("environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV)")
+        .expect("run() takes the variable out");
+    assert!(removed < run.find("set_before_any_thread").unwrap());
 }

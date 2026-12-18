@@ -79,6 +79,8 @@ test('keeps keyboard focus visible when the file workspace changes width', async
   await page.getByTestId('briefing-group-capabilities/checkout').click();
   const row = page.getByRole('button', { name: 'Show diff: src/features/checkout/service.ts', exact: true });
   await row.click();
+  // An opened diff takes focus on the next frame, so a focus placed before then would be taken back.
+  await expect(page.locator(':focus').filter({ has: page.getByTestId('briefing-patch') })).toHaveCount(1);
   const search = page.getByRole('searchbox', { name: 'Find a changed file', exact: true });
   await search.focus();
   await page.setViewportSize({ width: 800, height: 900 });

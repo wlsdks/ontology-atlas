@@ -21,19 +21,16 @@ const store = vi.hoisted(() => ({
   verifyHandlePermission: vi.fn<() => Promise<PermissionState>>(async () => 'granted'),
 }));
 
-const docsVault = vi.hoisted(() => ({
-  buildLocalManifestWithEntries: vi.fn(),
-  rebuildLocalManifestIncremental: vi.fn(),
-  computeLocalVaultFingerprintWithStamps: vi.fn(async () => ({ fingerprint: 'fp-vault', nativeStamps: null })),
-}));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => tauri);
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
-vi.mock('@/entities/docs-vault', () => docsVault);
+vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
 
+import { heldOpens } from '@/tests/helpers/fake-held-open';
 import { useLocalVaultInternal } from './use-local-vault';
 
 const sidecars = new Map<string, string>();
@@ -64,13 +61,7 @@ function savedVault(rootPath?: string): LocalFsHandleRecord {
 
 function builtVault() {
   return {
-    build: {
-      manifest: { version: '1', generatedAt: '', docs: [], backlinksDetail: {}, tags: {}, tree: { name: 'root', path: '', type: 'dir' as const } },
-      fileHandles: new Map(),
-      imageHandles: new Map(),
-      fingerprint: 'fp-vault',
-    },
-    entries: [],
+    manifest: { version: '1', generatedAt: '', docs: [], backlinkSources: {}, tags: {}, tree: { name: 'root', path: '', type: 'dir' as const } },
   };
 }
 
@@ -78,7 +69,7 @@ async function openVault() {
   store.getLocalFsHandle.mockResolvedValue(savedVault('/Users/dana/vault'));
   const hook = renderHook(() => useLocalVaultInternal());
   await vi.waitFor(() => expect(hook.result.current.status).toBe('loaded'));
-  docsVault.computeLocalVaultFingerprintWithStamps.mockClear();
+  heldOpens.check.mockClear();
   return hook;
 }
 
@@ -90,12 +81,13 @@ const idleMinutes = async (minutes: number) => {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-  docsVault.buildLocalManifestWithEntries.mockResolvedValue(builtVault());
+  heldOpens.read.mockResolvedValue(builtVault());
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
+  heldOpens.reset();
   sidecars.clear();
 });
 
@@ -103,7 +95,15 @@ describe('keeping an open vault current', () => {
   it('checks an idle app folder once a minute, since its watcher reports changes at once', async () => {
     await openVault();
     await idleMinutes(10);
-    expect(docsVault.computeLocalVaultFingerprintWithStamps).toHaveBeenCalledTimes(10);
+    expect(heldOpens.check).toHaveBeenCalledTimes(10);
+  });
+
+  it('shows an edit of the first minute, which no watcher told, at the first check', async () => {
+    const hook = await openVault();
+    const edited = builtVault();
+    heldOpens.check.mockImplementationOnce(async (open) => open.tell(edited));
+    await idleMinutes(1);
+    expect(hook.result.current.manifest).toBe(edited.manifest);
   });
 
   it('marks a quiet agent heartbeat stale when it passes five minutes, between two checks', async () => {
@@ -138,7 +138,7 @@ describe('keeping an open vault current', () => {
       window.dispatchEvent(new Event('focus'));
     });
 
-    await vi.waitFor(() => expect(docsVault.computeLocalVaultFingerprintWithStamps).toHaveBeenCalledTimes(1));
-    expect(docsVault.buildLocalManifestWithEntries).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(heldOpens.check).toHaveBeenCalledTimes(1));
+    expect(heldOpens.opens).toHaveLength(1);
   });
 });

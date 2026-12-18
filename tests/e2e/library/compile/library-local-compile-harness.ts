@@ -1,5 +1,6 @@
 import { answerSourceText } from "../../answer-source-text";
 import { answerFlatLayouts } from "../../fake-layout-command";
+import { serveOpenFolderFromReads } from "../../fake-open-folder";
 import { compileTurnFiles, installCompileTurnPlayer } from "../../../helpers/compile-turn-player";
 import type { Page } from "@playwright/test";
 
@@ -304,6 +305,7 @@ export async function installLocalCompileHarness(
   await installCompileTurnPlayer(page, options.files || options.extraFiles ? null : "records");
   await answerSourceText(page);
   await answerFlatLayouts(page);
+  await serveOpenFolderFromReads(page);
 
   return {
     snapshot: (currentPage) =>

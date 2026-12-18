@@ -19,6 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { startOpenFolder } from '../design/look/open-folder-program.mjs';
 import { answerNameSearch } from '../design/look/search-program.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -172,26 +173,38 @@ export async function importDesk() {
     }`;
   register(`data:text/javascript,${encodeURIComponent(hooks)}`);
   const desk = await import(pathToFileURL(join(ROOT, 'src/features/library/lib/questions/question-desk.ts')).href);
-  const snapshot = await import(pathToFileURL(join(ROOT, 'src/shared/lib/open-vault/encode-snapshot.ts')).href);
+  const stream = await import(pathToFileURL(join(ROOT, 'src/entities/vault-session/model/held-folder/folder-stream.ts')).href);
   const frontmatter = await import(pathToFileURL(join(ROOT, 'src/shared/lib/vault-document/parse-frontmatter.ts')).href);
-  return { ...desk, ...snapshot, ...frontmatter };
+  return { ...desk, ...stream, ...frontmatter };
 }
 
-/** Holds the snapshot of `docs` in `site-data serve`, as the app sends it to Rust. */
-async function holdSnapshot(app, docs) {
-  const snapshot = {
-    nodeIds: [], nodeKinds: [], nodeNames: [], nodeSummaries: [], nodeProjects: [], projectIds: [], projects: [],
-    documentKinds: docs.map(() => 'other'),
-    documentSlugs: docs.map((doc) => doc.slug),
-    documentPaths: docs.map((doc) => doc.path),
-    documentNames: docs.map((doc) => [doc.title]),
-    documentSummaries: docs.map(() => ''),
-    documentTags: docs.map(() => []),
-  };
-  const bytes = Buffer.from(app.encodeOpenVaultSnapshot(0, snapshot)).toString('base64');
-  const held = await answerNameSearch({ command: 'open_vault_snapshot', bytes });
-  if ('error' in held) throw new Error(held.error);
-  return held.ok.snapshot;
+/**
+ * Opens the fixture's files in `site-data serve`, as the app's Rust code opens a folder: the number
+ * its names are held under, and its document rows in the order Rust holds them, which the desk's
+ * page bits follow.
+ */
+async function holdFolder(app, files) {
+  const opened = await startOpenFolder(Object.entries(files).map(([relativePath, content]) => ({ relativePath, mtimeMs: 0, content })));
+  if ('error' in opened) throw new Error(opened.error);
+  let held = null;
+  const stream = new app.FolderStream(
+    {
+      progress() {},
+      arriving() {},
+      settled: (lists) => {
+        held = lists;
+      },
+      failed: (error) => {
+        throw new Error(`the fixture did not open: ${JSON.stringify(error)}`);
+      },
+    },
+    () => {
+      throw new Error('the fixture open missed a message');
+    },
+  );
+  for (const message of opened.ok.messages) stream.take(message);
+  if (!held || opened.ok.snapshot === undefined) throw new Error('the fixture open told no whole revision');
+  return { snapshot: opened.ok.snapshot, docs: held.documents };
 }
 
 /**
@@ -201,15 +214,15 @@ async function holdSnapshot(app, docs) {
  * for a claim, the cited files its presses open.
  */
 export async function deskRows(app, vault, question, meaningHits) {
-  vault.snapshot ??= await holdSnapshot(app, vault.docs);
-  const read = new Map(vault.docs.map((doc) => [doc.slug, true]));
+  vault.held ??= await holdFolder(app, vault.texts);
+  const read = new Map(vault.held.docs.map((doc) => [doc.slug, true]));
   const files = Object.fromEntries(Object.entries(vault.texts).map(([path, text]) => [path, { mtimeMs: 0, bytes: Buffer.from(text).toString('base64') }]));
   const request = {
     stamp: { openId: 1, revision: 1, request: 1 }, rootPath: '/fixture',
-    ...app.deskPageBits(vault.docs, vault.docs, read), sources: vault.sources, question,
+    ...app.deskPageBits(vault.held.docs, vault.held.docs, read), sources: vault.sources, question,
     ...(meaningHits ? { meaning: meaningHits } : {}),
   };
-  const answered = await answerNameSearch({ command: 'open_vault_question_desk', snapshot: vault.snapshot, request, files });
+  const answered = await answerNameSearch({ command: 'open_vault_question_desk', snapshot: vault.held.snapshot, request, files });
   if ('error' in answered) throw new Error(answered.error);
   return answered.ok.found.leads.map((lead) => ({
     files: lead.kind === 'claim'

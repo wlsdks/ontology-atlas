@@ -34,6 +34,7 @@ import { resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
 import { FULL_STARTER_SHAPE, writeVaultStarter } from './vault-starter';
 import { ExampleReadOnlyError } from './example-vault';
 import type { VaultSessionCore } from './vault-state';
+import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 
 /** How a key edit is written: `expectedMtime` is the version the person saw. */
 interface FrontmatterWriteOptions {
@@ -44,7 +45,7 @@ interface FrontmatterWriteOptions {
 }
 
 export function useVaultDocWrites(
-  { setState, stateRef, load }: VaultSessionCore,
+  { setState, stateRef, heldIdentity, load }: VaultSessionCore,
   openFolderHandle: FileSystemDirectoryHandle | null,
 ) {
   /** Secures readwrite permission before any write; on refusal the state moves to 'permission-needed' and it still throws, so the caller's inline error shows. */
@@ -84,16 +85,18 @@ export function useVaultDocWrites(
     [requireWritePermission],
   );
 
+  /** The open folder a write is made in, and the revision held before it. */
   const openState = useCallback(() => {
     const live = stateRef.current;
     if (live.example) throw new ExampleReadOnlyError();
     if (live.handle !== openFolderHandle) throw new Error('The folder this action was made for is no longer open');
     if (!live.manifest || live.manifestHandle !== live.handle) throw new Error('The folder is still being read');
-    return live;
-  }, [stateRef, openFolderHandle]);
+    return { ...live, before: heldIdentity() };
+  }, [stateRef, openFolderHandle, heldIdentity]);
+  /** Waits until the screen shows the folder after the write: a revision past `before`. */
   const reloadIfOpen = useCallback(
-    async (handle: FileSystemDirectoryHandle | null) => {
-      if (handle && stateRef.current.handle === handle) await load(handle);
+    async ({ handle, before }: { handle: FileSystemDirectoryHandle | null; before: OpenVaultIdentity | null }) => {
+      if (handle && stateRef.current.handle === handle) await load(handle, { before });
     },
     [stateRef, load],
   );
@@ -187,12 +190,14 @@ export function useVaultDocWrites(
     const rootPath = handle ? getTauriVaultRootPath(handle) : undefined;
     return rootPath && getTauriInvoke() ? rootPath : null;
   }, []);
-  /** Runs a vault-edit command, marking every note it wrote as the app's own save. */
+  /**
+   * Runs a vault-edit command. Rust sends the revision that shows the save before it answers, and
+   * names in it every note it wrote as the app's own, so nothing is marked here.
+   */
   const runEdit = useCallback(
     async (slug: string, edit: () => Promise<EditReply>): Promise<EditReply> => {
-      let reply: EditReply;
       try {
-        reply = await edit();
+        return await edit();
       } catch (error) {
         const failure = editFailureOf(error, slug);
         if (failure instanceof VaultConflictError) {
@@ -200,10 +205,8 @@ export function useVaultDocWrites(
         }
         throw failure;
       }
-      for (const written of reply.written) markSelfWrite(written);
-      return reply;
     },
-    [markSelfWrite],
+    [],
   );
 
   /**
@@ -235,7 +238,7 @@ export function useVaultDocWrites(
       await writable.write(content);
       await closeSave(slug, writable);
       markSelfWrite(slug);
-      await reloadIfOpen(live.handle);
+      await reloadIfOpen(live);
     },
     [openState, reloadIfOpen, requireWritePermission, markSelfWrite, guardExpectedMtime, reportingConflict, closeSave],
   );
@@ -269,7 +272,7 @@ export function useVaultDocWrites(
       markSelfWrite(slug);
       // `opts.skipRefresh` lets a caller that creates several documents in a row (bootstrap)
       // reload only on the last write — same contract as `updateFrontmatter`.
-      if (!options.skipRefresh) await reloadIfOpen(live.handle);
+      if (!options.skipRefresh) await reloadIfOpen(live);
     },
     [openState, getParentAndName, reloadIfOpen, markSelfWrite],
   );
@@ -290,7 +293,7 @@ export function useVaultDocWrites(
       const resolved = await getParentAndName(live.handle, slug, false);
       if (!resolved) throw new Error('Vault is not open');
       await resolved.parent.removeEntry(resolved.fileName);
-      await reloadIfOpen(live.handle);
+      await reloadIfOpen(live);
     },
     [openState, getParentAndName, reloadIfOpen, guardExpectedMtime],
   );
@@ -331,7 +334,7 @@ export function useVaultDocWrites(
         }),
       );
       const wrote = reply.written.length > 0;
-      if (wrote && !options.skipRefresh) await reloadIfOpen(live.handle);
+      if (wrote && !options.skipRefresh) await reloadIfOpen(live);
       return { report: referrerReportOf(reply), wrote };
     },
     [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, runEdit],
@@ -375,7 +378,7 @@ export function useVaultDocWrites(
       await requireWritePermission(fh);
       const rootPath = nativeRootOrRefuse(live.handle);
       const reply = await runEdit(slug, () => editBody(rootPath, slug, body, options.expectedText));
-      if (reply.written.length > 0) await reloadIfOpen(live.handle);
+      if (reply.written.length > 0) await reloadIfOpen(live);
     },
     [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, runEdit],
   );
@@ -392,11 +395,10 @@ export function useVaultDocWrites(
       } catch (error) {
         throw editFailureOf(error, '');
       }
-      markSelfWrite(made.slug);
-      await reloadIfOpen(live.handle);
+      await reloadIfOpen(live);
       return made;
     },
-    [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, markSelfWrite],
+    [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse],
   );
 
   /**
@@ -445,7 +447,7 @@ export function useVaultDocWrites(
           moveReferrers: options.rewriteBacklinks ?? false,
         }),
       );
-      await reloadIfOpen(live.handle);
+      await reloadIfOpen(live);
       return referrerReportOf(reply);
     },
     [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, runEdit],
@@ -472,7 +474,7 @@ export function useVaultDocWrites(
         if (stateRef.current.handle === vaultHandle && path.endsWith('.md')) markSelfWrite(path.slice(0, -3));
       },
     );
-    await reloadIfOpen(vaultHandle);
+    await reloadIfOpen(live);
     if (firstFailure) throw firstFailure;
     return { markdownCreated, agentConfigCreated, created, skipped };
   }, [openState, reloadIfOpen, requireWritePermission, stateRef, markSelfWrite]);
@@ -499,7 +501,7 @@ export function useVaultDocWrites(
       launch,
       client ? filesForClient(client) : undefined,
     );
-    await reloadIfOpen(vaultHandle);
+    await reloadIfOpen(live);
     return result;
   }, [openState, reloadIfOpen, requireWritePermission]);
 

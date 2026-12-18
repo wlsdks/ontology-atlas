@@ -2,7 +2,8 @@
  * The Library in jsdom on the browser fakes' native bridge (`library-bridge.ts`): the workspace as its
  * route draws it, a folder open on the bridge's files, and the providers the app shell puts around
  * it. Import it first, so the runtime is installed before the page's modules ask whether they run in
- * the app. A write the bridge reports reads the folder again, as the watcher does. `leave()` unmounts
+ * the app. The folder is opened by the app's own `HeldOpen`, and a write the bridge reports reaches it as the
+ * watcher's does. `leave()` unmounts
  * the page and `visit()` draws it again, which is what a route away and back does.
  */
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -11,8 +12,8 @@ import { IntlProvider } from 'use-intl';
 import { expect } from 'vitest';
 
 import { LibraryWorkspace } from '@/app-providers/library-workspace';
+import { folderOnDisk, HeldOpen } from '@/entities/vault-session/model/held-folder/held-open';
 import { readVaultSidecarStatuses } from '@/entities/vault-session/model/local-vault/vault-sidecars';
-import { buildLocalManifestWithEntries } from '@/entities/docs-vault/lib/local-manifest/build-local-manifest';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { applyFirstRunSeen } from '@/shared/lib/preferences/first-run-seen';
 import { librarySearch, type LibrarySearch } from '@/shared/lib/navigation/screen-searches';
@@ -77,29 +78,33 @@ Element.prototype.getBoundingClientRect = function getBoundingClientRect(this: E
   return shown(this) ? box(this) : new DOMRect();
 };
 
-/** The folder as the app reads it: a manifest built through the app's own handle on the bridge. */
-async function readFolder(bridge: LibraryBridge): Promise<FixedVault> {
-  const handle = createTauriVaultHandle(bridge.root);
-  const [{ build }, sidecars] = await Promise.all([buildLocalManifestWithEntries(handle), readVaultSidecarStatuses(handle)]);
-  return {
-    ...sidecars,
-    status: 'loaded',
-    handle,
-    manifest: build.manifest,
-    fileHandles: build.fileHandles,
-    imageHandles: build.imageHandles,
-    sourceHandles: build.sourceHandles,
-    lastLoadedAt: 1,
-    example: false,
-    partialTotal: 0,
-  };
+/** The vault's state as the session makes it of the revision `open` holds, with the sidecars read again. */
+async function folderState(open: HeldOpen, handle: FileSystemDirectoryHandle): Promise<FixedVault> {
+  const sidecars = await readVaultSidecarStatuses(handle);
+  const { manifest, fileHandles, imageHandles, sourceHandles } = open.held()!;
+  return { ...sidecars, status: 'loaded', handle, manifest, fileHandles, imageHandles, sourceHandles, lastLoadedAt: 1, example: false, partialTotal: 0 };
 }
 
-function Folder({ initial, bridge, children }: { initial: FixedVault; bridge: LibraryBridge; children: ReactNode }) {
+/** Opens the bridge's folder as the session does: Rust reads it and tells the app's own `HeldOpen`. */
+async function openHeldFolder(bridge: LibraryBridge): Promise<() => Promise<FixedVault>> {
+  const handle = createTauriVaultHandle(bridge.root);
+  const open = new HeldOpen(folderOnDisk(handle, bridge.root), {
+    progress: () => undefined,
+    arriving: () => undefined,
+    settled: () => undefined,
+    failed: (error) => {
+      throw new Error(`the folder failed: ${error}`);
+    },
+  });
+  await open.start();
+  return () => folderState(open, handle);
+}
+
+function Folder({ initial, bridge, read, children }: { initial: FixedVault; bridge: LibraryBridge; read: () => Promise<FixedVault>; children: ReactNode }) {
   const [vault, setVault] = useState(initial);
   useEffect(() => bridge.onChange(() => {
-    void readFolder(bridge).then((next) => setVault((previous) => ({ ...previous, ...next, handle: previous.handle })));
-  }), [bridge]);
+    void read().then((next) => setVault((previous) => ({ ...previous, ...next })));
+  }), [bridge, read]);
   return <FixedLocalVault vault={vault}>{children}</FixedLocalVault>;
 }
 
@@ -196,7 +201,8 @@ export async function openLibrary({ address = '/en/library/', storage = {}, firs
   // A fresh launch asks this computer's agents again; the app reuses a login check for a minute.
   await detectAcpRuntimes({ probeLogin: true, force: true });
   if (vectorChoice) localStorage.setItem(VECTOR_CHOICE_KEY, JSON.stringify({ [bridge.root]: vectorChoice }));
-  const initial = { ...ACTIONS, ...pageWrites(bridge), ...(await readFolder(bridge)) } as FixedVault;
+  const read = await openHeldFolder(bridge);
+  const initial = { ...ACTIONS, ...pageWrites(bridge), ...(await read()) } as FixedVault;
   const visit = async (to = address) => {
     window.history.replaceState(null, '', to);
     const view = await renderScreenInRouter(
@@ -204,7 +210,7 @@ export async function openLibrary({ address = '/en/library/', storage = {}, firs
         <IntlProvider locale={locale} messages={locale === 'ko' ? koMessages : enMessages} timeZone="UTC">
           <ToastProvider notificationsLabel="Notifications">
             <TooltipProvider delayDuration={0}>
-              <Folder initial={initial} bridge={bridge}>
+              <Folder initial={initial} bridge={bridge} read={read}>
                 <AcpChatPanelKeeper />
                 <LibraryRoundsProvider>
                   <LibraryFolderMirror />

@@ -11,20 +11,28 @@ const tauriApiMock = vi.hoisted(() => ({
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: tauriApiMock.invoke,
   isTauri: () => tauriApiMock.runtimeAvailable,
+  Channel: class {
+    onmessage: (message: unknown) => void;
+    constructor(onmessage: (message: unknown) => void) {
+      this.onmessage = onmessage;
+    }
+  },
 }));
 
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 
 import { decodeFlatLayoutReply } from './flat-layout-wire';
-import { SNAPSHOT_BYTES_MAX, type GraphSnapshot } from './open-vault-protocol';
 import {
   filterOpenVaultNames,
   findSimilarOpenVaultTitle,
   isKeptAt,
   rankOpenVaultProjects,
   requestOpenVaultLayout,
-  sendOpenVaultSnapshot,
+  resyncOpenVault,
+  startOpenVault,
+  startOpenVaultOfFiles,
 } from './tauri-open-vault';
+import { vaultIndexPreference } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 
 const installInvoke = (handler: Parameters<typeof installInvokeCalls>[1]) => installInvokeCalls(tauriApiMock, handler);
 
@@ -122,28 +130,73 @@ describe('outside the app', () => {
   });
 });
 
-describe('sendOpenVaultSnapshot', () => {
-  it('refuses a snapshot past the size Rust reads, without sending it', async () => {
+describe('startOpenVault', () => {
+  it('names the folder and hands Rust the channel its messages arrive on', async () => {
+    const calls = installInvoke(() => ({ openId: 3, revision: 1 }));
+    const received: unknown[] = [];
+
+    const identity = await startOpenVault('/vault', (message) => received.push(message));
+    const { messages } = calls[0]!.args as { messages: { onmessage: (message: unknown) => void } };
+    messages.onmessage({ type: 'ready' });
+
+    expect(identity).toEqual({ openId: 3, revision: 1 });
+    expect(calls[0]).toMatchObject({ command: 'open_vault_start', args: { rootPath: '/vault' } });
+    expect(received).toEqual([{ type: 'ready' }]);
+  });
+
+  it('tells Rust each row part was taken, after the page handled it, and nothing else', async () => {
+    const calls = installInvoke(() => ({ openId: 3, revision: 1 }));
+    const handled: string[] = [];
+
+    await startOpenVault('/vault', (message) => {
+      handled.push(message.type);
+      if (message.type === 'changed') throw new Error('page failed');
+    });
+    const { messages } = calls[0]!.args as { messages: { onmessage: (message: unknown) => void } };
+    for (const type of ['progress', 'rows', 'ready', 'changed']) {
+      try {
+        messages.onmessage({ openId: 3, revision: 1, type });
+      } catch {
+        // The page's own failure still reaches the channel; the part still counts as taken.
+      }
+    }
+
+    expect(handled).toEqual(['progress', 'rows', 'ready', 'changed']);
+    expect(calls.slice(1)).toEqual([
+      { command: 'open_vault_part_taken', args: { openId: 3 } },
+      { command: 'open_vault_part_taken', args: { openId: 3 } },
+    ]);
+  });
+
+  it('asks Rust to keep the rows only while the derived index is on', async () => {
     const calls = installInvoke(() => ({ openId: 1, revision: 1 }));
-    const oversized: GraphSnapshot = {
-      nodeIds: ['a'],
-      nodeKinds: ['domain'],
-      nodeNames: [[]],
-      nodeSummaries: ['a'.repeat(SNAPSHOT_BYTES_MAX)],
-      nodeProjects: [[]],
-      projectIds: [],
-      documentKinds: [],
-      documentSlugs: [],
-      documentPaths: [],
-      documentNames: [],
-      documentSummaries: [],
-      documentTags: [],
-      projects: [],
-    };
+    const read = vi.spyOn(vaultIndexPreference, 'read').mockReturnValueOnce('on').mockReturnValueOnce('off');
+    await startOpenVault('/vault', () => undefined);
+    await startOpenVault('/vault', () => undefined);
+    read.mockRestore();
 
-    const refusal = await sendOpenVaultSnapshot(0, oversized).catch((error: unknown) => error);
+    expect(calls.map((call) => (call.args as { keepRows: boolean }).keepRows)).toEqual([true, false]);
+  });
 
-    expect(failureCodeOf(refusal)).toBe('snapshot-malformed');
-    expect(calls).toEqual([]);
+  it('opens sent files in place of a folder, with no path and no rows kept', async () => {
+    const calls = installInvoke(() => ({ openId: 4, revision: 1 }));
+    const files = [{ relativePath: 'a.md', mtimeMs: 1, bytes: 'YQ==' }];
+
+    await startOpenVaultOfFiles(files, () => undefined);
+
+    expect(calls[0]).toMatchObject({ command: 'open_vault_start', args: { files } });
+    expect(calls[0]!.args).not.toHaveProperty('rootPath');
+    expect(calls[0]!.args).not.toHaveProperty('keepRows');
+  });
+
+  it('refuses outside the app and asks nothing', async () => {
+    const refusals = await Promise.all([
+      startOpenVault('/vault', () => undefined).catch((error: unknown) => error),
+      startOpenVaultOfFiles([], () => undefined).catch((error: unknown) => error),
+      resyncOpenVault(1).catch((error: unknown) => error),
+    ]);
+
+    expect(refusals.map(failureCodeOf)).toEqual(['no-runtime', 'no-runtime', 'no-runtime']);
+    expect(tauriApiMock.invoke).not.toHaveBeenCalled();
   });
 });

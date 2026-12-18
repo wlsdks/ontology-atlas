@@ -16,6 +16,7 @@ use crate::message::{FolderFailure, RowChanges};
 use crate::named_by::NoteEdit;
 use crate::order;
 use crate::rows::{DocumentRow, SourceFileRow, WalkNotice};
+use crate::rows_cache::{KeptRows, RowStore};
 
 /// Why a folder gave no rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +37,32 @@ const FIRST_FOLDERS: [&str; 4] = ["projects", "domains", "capabilities", "elemen
 const ARRIVING_NOTES_MIN: usize = 400;
 const FIRST_ROWS_AFTER: Duration = Duration::from_millis(200);
 const NEXT_ROWS_AFTER: Duration = Duration::from_secs(1);
+
+/// Notes stamped together on one thread, so neighbours share their folder's open handle.
+const STAMPED_TOGETHER: usize = 256;
+
+/// Each note's kept row while its file is at the stamp it was read at. O(files) stamps, spread
+/// over the pool; none when nothing is kept.
+fn taken_rows(notes: &[NoteFile], kept: &KeptRows) -> Vec<Option<HeldNote>> {
+    if kept.is_empty() {
+        return vec![None; notes.len()];
+    }
+    notes
+        .par_chunks(STAMPED_TOGETHER)
+        .flat_map_iter(|notes| {
+            let files: Vec<ConfinedPath> = notes.iter().map(|note| note.file.clone()).collect();
+            ConfinedPath::stamps(&files)
+                .into_iter()
+                .zip(notes)
+                .map(|(stamp, note)| {
+                    let stamp = stamp.ok().flatten()?;
+                    let row = kept.row(&note.path, stamp)?;
+                    Some(HeldNote { row, stamp })
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
 
 fn read_tier(path: &str) -> usize {
     path.split_once('/').map_or(0, |(folder, _)| {
@@ -61,52 +88,87 @@ pub(crate) struct Folder {
 }
 
 impl Folder {
-    /// Lists and reads the folder, handing on the rows as they arrive; after the last of them the
-    /// caller holds every row. O(files + bytes), and one assembly of every list for each time rows
-    /// are handed on.
+    /// Lists and reads the folder, handing on the rows as they arrive, and answers with the last
+    /// of them, after which the caller holds every row. A note whose file is still the version `store` kept a row of is
+    /// not read again; what the store answered comes back with the folder, to keep the rows read
+    /// there. O(files + bytes of the notes read), and one assembly of every list for each time
+    /// rows are handed on.
     pub fn read(
         root: VaultRoot,
+        store: Option<&dyn RowStore>,
         is_cancelled: &(dyn Fn() -> bool + Sync),
         tell: &mut (dyn FnMut(Reading) + Send),
-    ) -> Result<Self, FolderError> {
+    ) -> Result<(Self, KeptRows, Box<RowChanges>), FolderError> {
         let started = Instant::now();
-        let mut listing = list(&root).map_err(|_| FolderError::Failed(failure_of(&root)))?;
+        // The store's rows are read and parsed while the folder is listed: neither needs the other.
+        let (listing, kept) = rayon::join(
+            || list(&root),
+            || store.map(KeptRows::of_store).unwrap_or_default(),
+        );
+        let mut listing = listing.map_err(|_| FolderError::Failed(failure_of(&root)))?;
         listing.notes.sort_by_key(|note| read_tier(&note.path));
         let total = listing.notes.len();
         let (sources, images) = (Arc::new(listing.sources), Arc::new(listing.images));
         let notice = Arc::new(listing.notice.clone());
         tell(Reading::Progress { read: 0, total });
 
+        let mut kept = kept;
+        if let Some(store) = store {
+            let paths: Vec<Arc<str>> = listing.notes.iter().map(|note| note.path.clone()).collect();
+            kept.complete(store, &paths);
+        }
+        let taken = taken_rows(&listing.notes, &kept);
+        let unread_notes: Vec<NoteFile> = listing
+            .notes
+            .iter()
+            .zip(&taken)
+            .filter(|(_, taken)| taken.is_none())
+            .map(|(note, _)| note.clone())
+            .collect();
+        let taken_count = total - unread_notes.len();
         let mut sent = HeldRows::default();
         let mut sent_at: Option<Instant> = None;
-        let read = read_notes(&listing.notes, is_cancelled, &mut |count, read| {
-            tell(Reading::Progress { read: count, total });
+        let read = read_notes(&unread_notes, is_cancelled, &mut |count, read| {
+            tell(Reading::Progress {
+                read: taken_count + count,
+                total,
+            });
             let is_due = match sent_at {
                 None => started.elapsed() >= FIRST_ROWS_AFTER,
                 Some(sent_at) => sent_at.elapsed() >= NEXT_ROWS_AFTER,
             };
-            if total < ARRIVING_NOTES_MIN || !is_due || count == total {
+            if total < ARRIVING_NOTES_MIN || !is_due || taken_count + count == total {
                 return;
             }
-            let notes = read
+            let notes = taken
                 .iter()
                 .flatten()
-                .filter_map(|read| match read {
+                .map(|note| note.row.clone())
+                .chain(read.iter().flatten().filter_map(|read| match read {
                     NoteRead::Read(note) => Some(note.row.clone()),
                     _ => None,
-                })
+                }))
                 .collect();
-            let arriving = HeldRows::of(
+            let (arriving, changes) = HeldRows::of_after(
                 in_order(notes, |note| note),
                 sources.clone(),
                 images.clone(),
                 notice.clone(),
                 Scope::Arriving,
+                std::mem::take(&mut sent),
             );
-            tell(Reading::Rows(Box::new(arriving.changes_from(&sent))));
+            tell(Reading::Rows(Box::new(changes)));
             sent = arriving;
             sent_at = Some(Instant::now());
         })?;
+        let mut read = read.into_iter();
+        let read: Vec<NoteRead> = taken
+            .into_iter()
+            .map(|taken| match taken {
+                Some(note) => NoteRead::Read(note),
+                None => read.next().unwrap_or(NoteRead::Gone),
+            })
+            .collect();
         tell(Reading::Progress { read: total, total });
 
         let mut unread = Vec::new();
@@ -120,22 +182,20 @@ impl Folder {
         }
         answer_format::utf16::sort(&mut unread);
         let notes = in_order(notes, |note| &note.row);
-        let folder = Self {
-            root,
-            stamps: notes.iter().map(|note| note.stamp).collect(),
-            rows: HeldRows::of(
-                notes.into_iter().map(|note| note.row).collect(),
-                sources,
-                images,
-                Arc::new(WalkNotice {
-                    unread_notes: unread,
-                    ..listing.notice
-                }),
-                Scope::Whole,
-            ),
-        };
-        tell(Reading::Rows(Box::new(folder.rows.changes_from(&sent))));
-        Ok(folder)
+        let stamps = notes.iter().map(|note| note.stamp).collect();
+        let (rows, last) = HeldRows::of_after(
+            notes.into_iter().map(|note| note.row).collect(),
+            sources,
+            images,
+            Arc::new(WalkNotice {
+                unread_notes: unread,
+                ..listing.notice
+            }),
+            Scope::Whole,
+            sent,
+        );
+        let folder = Self { root, stamps, rows };
+        Ok((folder, kept, Box::new(last)))
     }
 
     /// Reads what `batch` names and moves to the next revision. `None` when every file is the
@@ -348,6 +408,12 @@ impl Folder {
         }
         self.stamps = stamps;
         next
+    }
+
+    /// The slug and modification time of the note held at `path`.
+    pub fn held_version(&self, path: &str) -> Option<(Arc<str>, i64)> {
+        let note = self.rows.notes.get(self.position_of(path)?)?;
+        Some((note.slug.clone(), note.mtime))
     }
 
     fn insertion_point(&self, slug: &str) -> usize {

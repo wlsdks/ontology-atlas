@@ -126,6 +126,9 @@ const WINDOW_STATE_FLAGS: tauri_plugin_window_state::StateFlags =
 pub(crate) const APP_LOCALES: [&str; 4] = ["en", "ko", "ja", "zh"];
 const DEFAULT_APP_LOCALE: &str = "en";
 
+/// Set for the app alone by `LSEnvironment` in `Info.plist`: malloc gives freed large blocks back.
+const MALLOC_LARGE_CACHE_ENV: &str = "MallocLargeCache";
+
 /// Present only while NVIDIA's proprietary driver is loaded.
 #[cfg(target_os = "linux")]
 const NVIDIA_DRIVER_PROBE: &str = "/proc/driver/nvidia/version";
@@ -156,6 +159,8 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     raise_open_file_limit();
     install_panic_logger();
+    // Malloc read it as the process started, and git, hooks, npm and agents must not run under it.
+    system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
     if let Some(path) = std::env::var_os("PATH") {
         system_calls::environment::set_before_any_thread(
             "PATH",
@@ -252,6 +257,7 @@ pub fn run() {
         .manage(AcpSessions::default())
         .manage(open_vault::OpenVaults::default())
         .manage(open_vault::session::HeldFolders::default())
+        .manage(open_vault::parts_in_flight::PagesTaking::default())
         .manage(git::kept_dates::KeptDates::default())
         .manage(source_search::SourceSearches::default())
         .manage(open_vault::search::desk::QuestionDesks::default())
@@ -527,9 +533,10 @@ pub fn run() {
             library::reveal::reveal_sources_folder,
             library::dropped::arm_source_drop,
             vault::watch::start_vault_watch,
-            open_vault::open_vault_snapshot,
             open_vault::session::open_vault_start,
             open_vault::session::open_vault_resync,
+            open_vault::session::open_vault_check,
+            open_vault::parts_in_flight::open_vault_part_taken,
             open_vault::layout::open_vault_layout,
             open_vault::search::open_vault_search,
             open_vault::search::open_vault_name_filter,

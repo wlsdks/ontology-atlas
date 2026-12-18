@@ -31,7 +31,7 @@ function relationRefStrings(frontmatter) {
 }
 
 /**
- * Registers frontmatter relation-ref backlinks (mirrors `src/entities/docs-vault/lib/local-manifest/md-entry.ts`):
+ * Registers frontmatter relation-ref backlinks (mirrors `src-tauri/crates/open-folder/src/named_by.rs`):
  * the body pass sees only markdown links, so a doc referenced purely through frontmatter showed no
  * backlinks. Same relation-key set as the MCP `find_backlinks`. A reference resolves to a slug, or to
  * the one slug with that tail; a tail shared by two slugs is ambiguous and resolves to nothing.

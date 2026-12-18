@@ -3,10 +3,7 @@ use std::sync::Arc;
 use super::OpenVaults;
 use super::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use super::search::NameFilterList;
-use super::snapshot::{
-    GraphSnapshot, NodeKind, PreparedSnapshot, SNAPSHOT_CHANGE_VERSION, SnapshotMessage,
-    change_head, changed,
-};
+use super::snapshot::{GraphSnapshot, NodeKind, SnapshotMessage};
 
 fn snapshot_of(nodes: usize) -> GraphSnapshot {
     GraphSnapshot {
@@ -248,99 +245,4 @@ fn windows_keep_separate_opens() {
         .unwrap();
     vaults.forget_window("other");
     assert!(!main_layout.is_cancelled());
-}
-
-/// A change of `base` that removes its first `removed` concepts, as the page writes it.
-fn change_body(base: OpenVaultIdentity, removed: u32) -> Vec<u8> {
-    let mut body = vec![SNAPSHOT_CHANGE_VERSION];
-    // No project ids, one concept splice, no document or project splices.
-    for number in [base.open_id, base.revision, 0, 1, 0, removed, 0, 0, 0] {
-        body.extend(number.to_le_bytes());
-    }
-    body
-}
-
-/// What `open_vault_snapshot` does with a change.
-fn send_change(
-    vaults: &OpenVaults,
-    window: &str,
-    body: &[u8],
-) -> Result<OpenVaultIdentity, OpenVaultError> {
-    let head = change_head(body)?.expect("the body is a change");
-    let base = vaults.base_of(window, head)?;
-    let names = changed(&base, body)?;
-    vaults.accept_change(window, head, names)
-}
-
-fn names_of(vaults: &OpenVaults, identity: OpenVaultIdentity) -> Arc<PreparedSnapshot> {
-    vaults
-        .begin_request("main", stamp(identity, 1), RequestKind::Search)
-        .unwrap()
-        .0
-}
-
-#[test]
-fn a_change_makes_the_next_revision_of_the_one_it_names() {
-    let vaults = OpenVaults::default();
-    let first = send(&vaults, "main", 0, 5).unwrap();
-    let second = send_change(&vaults, "main", &change_body(first, 2)).unwrap();
-    assert_eq!(second.open_id, first.open_id);
-    assert_eq!(second.revision, 2);
-    assert_eq!(names_of(&vaults, second).concept_count(), 3);
-}
-
-#[test]
-fn a_change_on_the_wrong_base_or_out_of_shape_leaves_the_newest_revision_whole() {
-    let vaults = OpenVaults::default();
-    let first = send(&vaults, "main", 0, 5).unwrap();
-    let second = send(&vaults, "main", first.open_id, 6).unwrap();
-    let ahead = OpenVaultIdentity {
-        revision: second.revision + 1,
-        ..second
-    };
-    for (base, refusal) in [
-        (first, OpenVaultError::StaleRevision),
-        (ahead, OpenVaultError::StaleRevision),
-        (
-            OpenVaultIdentity {
-                open_id: second.open_id + 1,
-                ..second
-            },
-            OpenVaultError::StaleOpen,
-        ),
-    ] {
-        assert_eq!(
-            send_change(&vaults, "main", &change_body(base, 1)),
-            Err(refusal)
-        );
-    }
-    assert_eq!(
-        send_change(&vaults, "other", &change_body(second, 1)),
-        Err(OpenVaultError::StaleOpen)
-    );
-    let mut cut = change_body(second, 1);
-    cut.pop();
-    for malformed in [cut, change_body(second, 7), vec![SNAPSHOT_CHANGE_VERSION]] {
-        assert_eq!(
-            send_change(&vaults, "main", &malformed),
-            Err(OpenVaultError::SnapshotMalformed)
-        );
-    }
-    assert_eq!(names_of(&vaults, second).concept_count(), 6);
-}
-
-/// Another snapshot of the window arrives while a change is read off its lock.
-#[test]
-fn a_change_read_while_its_base_was_replaced_is_refused() {
-    let vaults = OpenVaults::default();
-    let first = send(&vaults, "main", 0, 5).unwrap();
-    let body = change_body(first, 1);
-    let head = change_head(&body).unwrap().unwrap();
-    let names = changed(&vaults.base_of("main", head).unwrap(), &body).unwrap();
-    let second = send(&vaults, "main", first.open_id, 9).unwrap();
-    assert_eq!(
-        vaults.accept_change("main", head, names),
-        Err(OpenVaultError::StaleRevision)
-    );
-    assert_eq!(names_of(&vaults, second).concept_count(), 9);
 }

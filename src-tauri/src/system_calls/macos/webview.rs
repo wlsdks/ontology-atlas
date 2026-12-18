@@ -1,7 +1,8 @@
 //! WKWebView caps `requestAnimationFrame` at 60 fps through the private
 //! `PreferPageRenderingUpdatesNear60FPSEnabled` feature; the private `_features` API lifts it for
-//! ProMotion, and turns App Nap off for a measured page. WebKit publishes no API for either, so they
-//! are reached with `msg_send!`.
+//! ProMotion, and turns App Nap off for a measured page; a private WKWebView setter keeps a measured
+//! page visible while its window is covered. WebKit publishes no API for these, so they are reached
+//! with `msg_send!`.
 
 use objc2::runtime::{AnyClass, AnyObject, Bool};
 use objc2::{msg_send, sel};
@@ -23,6 +24,30 @@ pub(crate) fn keep_page_awake(platform_webview: &tauri::webview::PlatformWebview
         platform_webview,
         "PageVisibilityBasedProcessSuppressionEnabled",
     );
+}
+
+/// Keeps `platform_webview`'s page visible to itself while its window is covered or the screen is
+/// locked, or leaves it and logs why. WebKit otherwise reports such a page hidden, where the map
+/// never mounts and a measured run has no load figures.
+pub(crate) fn ignore_window_occlusion(platform_webview: &tauri::webview::PlatformWebview) {
+    // SAFETY: as in `turn_off_feature`: the live WKWebView, on the main thread, null-checked, and
+    // the private selector asked `respondsToSelector:` before it is sent.
+    unsafe {
+        let webview = platform_webview.inner().cast::<AnyObject>();
+        if webview.is_null() {
+            return;
+        }
+        let responds: Bool = msg_send![
+            &*webview,
+            respondsToSelector: sel!(_setWindowOcclusionDetectionEnabled:)
+        ];
+        if !responds.as_bool() {
+            log::warn!("[webview-feature] occlusion detection API unavailable; it stays on");
+            return;
+        }
+        let _: () = msg_send![&*webview, _setWindowOcclusionDetectionEnabled: Bool::NO];
+        log::info!("[webview-feature] turned off window occlusion detection");
+    }
 }
 
 fn turn_off_feature(platform_webview: &tauri::webview::PlatformWebview, name: &str) {

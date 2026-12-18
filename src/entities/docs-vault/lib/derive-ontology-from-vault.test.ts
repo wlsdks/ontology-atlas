@@ -1,8 +1,6 @@
-import v8 from 'node:v8';
-import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { buildLocalManifest } from './local-manifest/build-local-manifest.fixture';
-import { deriveArrivedOntology, deriveOntologyFromVault } from './derive-ontology-from-vault';
+import { heldFolderThroughRust } from '@/tests/helpers/held-folder-through-rust';
+import { deriveOntologyFromVault } from './derive-ontology-from-vault';
 import type { VaultDoc, VaultManifest } from '../model/vault-manifest';
 
 function makeDoc(partial: Partial<VaultDoc> & { slug: string }): VaultDoc {
@@ -585,7 +583,7 @@ describe("element display names from code paths", () => {
 });
 
 
-describe('authored definition projection through the local manifest', () => {
+describe('authored definition projection through the folder Rust holds', () => {
   const intro = 'Retries a failed read, but does not persist a report.';
   const boundaries = '\n\n## Includes\nRetrying reads.\n\n## Excludes\nPersisting a report.\n\n## Uncertainty\nThe retry limit is unknown.';
   const cases = [
@@ -610,73 +608,10 @@ describe('authored definition projection through the local manifest', () => {
   ];
   it.each(cases)('preserves definition eligibility for $name', async ({ name, metadata, body, expected, omitTitle, unread }) => {
     const raw = `---\nkind: capability\n${omitTitle ? '' : 'title: Retry\n'}${metadata}---\n${body}`;
-    const file = { kind: 'file', name: `${name}.md`, getFile: async () => ({ text: async () => raw, lastModified: 1 }) };
-    const root = { kind: 'directory', name: 'Definitions', entries: async function* () { yield [file.name, file]; } } as unknown as FileSystemDirectoryHandle;
-    const { manifest } = await buildLocalManifest(root);
-    const result = deriveOntologyFromVault(manifest);
+    const { mirror } = await heldFolderThroughRust({ [`${name}.md`]: raw }, 'Definitions');
+    const result = mirror.ontology;
     expect(result.nodes).toHaveLength(1);
     expect(result.nodes[0].summary).toBe(expected);
     expect(result.nodes[0].summaryUnread).toBe(unread);
-    if (name === 'intro') {
-      expect(await (await file.getFile()).text()).toContain('## Excludes\nPersisting a report.');
-    }
-  });
-});
-
-describe('deriveArrivedOntology', () => {
-  it('draws only documents already read and the relations between them', () => {
-    const arrived = deriveArrivedOntology(
-      makeManifest([
-        makeDoc({ slug: 'domains/order', frontmatter: { kind: 'domain', title: 'Order' } }),
-        makeDoc({
-          slug: 'capabilities/checkout',
-          frontmatter: {
-            kind: 'capability',
-            title: 'Checkout',
-            domain: 'domains/order',
-            elements: ['elements/cart', 'elements/payment'],
-          },
-        }),
-      ]),
-    );
-
-    expect(arrived.nodes.map((node) => node.id).sort()).toEqual(['capability:checkout', 'domain:order']);
-    expect(arrived.edges.map((edge) => edge.id)).toEqual(['domain:order--contains-->capability:checkout']);
-  });
-});
-
-describe('deriveOntologyFromVault while a folder arrives', () => {
-  it('lets the list drawn while the folder arrived go once the whole folder is derived', async () => {
-    v8.setFlagsFromString('--expose-gc');
-    const collect = runInNewContext('gc') as () => void;
-    const docs = Array.from({ length: 9 }, (_, at) =>
-      makeDoc({ slug: `capabilities/part-${at}`, frontmatter: { kind: 'capability', title: `Part ${at}` } }),
-    );
-    // The first six documents are read and drawn before the rest; the whole folder reuses their objects.
-    const arriving = new WeakRef(deriveOntologyFromVault(makeManifest(docs.slice(0, 6))));
-    const whole = deriveOntologyFromVault(makeManifest(docs));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    collect();
-
-    expect(whole.nodes).toHaveLength(9);
-    expect(arriving.deref(), 'the arriving list is still held by the documents it shares').toBeUndefined();
-  });
-});
-
-describe('deriveOntologyFromVault after one note is saved', () => {
-  const pay = (slug: string, title: string) => makeDoc({ slug, title, frontmatter: { kind: 'capability', title } });
-  const nested = pay('capabilities/pay', 'Pay');
-  const atTheTop = pay('pay', 'Pay at the top');
-  const later = pay('refund', 'Refund');
-
-  it.each([
-    { place: 'before another note', docs: [nested, atTheTop, later] },
-    { place: 'as the last note', docs: [nested, atTheTop] },
-  ])('renames only that note when its full-path id is already taken, $place', ({ docs }) => {
-    deriveOntologyFromVault(makeManifest(docs));
-    const saved = docs.map((doc) => (doc === atTheTop ? pay('pay', 'Pay renamed') : doc));
-    const followed = deriveOntologyFromVault(makeManifest(saved));
-    expect(followed).toEqual(deriveOntologyFromVault(makeManifest(saved.map((doc) => structuredClone(doc)))));
-    expect(followed.nodes.map((node) => node.title)).toEqual(['Pay renamed', 'Refund'].slice(0, docs.length - 1));
   });
 });
