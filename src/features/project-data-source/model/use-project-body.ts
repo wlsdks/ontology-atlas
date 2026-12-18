@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useLocalVaultState } from '@/entities/vault-session';
-import { extractProjectBody, findProjectVaultDoc } from '@/entities/docs-vault';
+import { projectNoteOfManifest, useLocalVaultState } from '@/entities/vault-session';
+import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 
 export interface UseProjectBodyState {
   body: string | null;
@@ -25,7 +25,7 @@ export function useProjectBody(slug: string | null): UseProjectBodyState {
       };
     }
 
-    const doc = vault.manifest ? findProjectVaultDoc(vault.manifest, slug) : null;
+    const doc = projectNoteOfManifest(vault.manifest, slug)?.doc;
     const fh = doc ? vault.fileHandles.get(doc.slug) : null;
     if (!fh) {
       window.queueMicrotask(() => {
@@ -37,8 +37,10 @@ export function useProjectBody(slug: string | null): UseProjectBodyState {
     }
     fh.getFile()
       .then((file) => file.text())
-      .then((raw) => {
-        if (!cancelled) setResolved({ slug, body: extractProjectBody(raw) ?? null });
+      .then(readNoteText)
+      /* Display only: kept out of `Project.detail`, or the editor would save the body as frontmatter. */
+      .then((note) => {
+        if (!cancelled) setResolved({ slug, body: note.body.trim() || null });
       })
       .catch(() => {
         if (!cancelled) setResolved({ slug, body: null });

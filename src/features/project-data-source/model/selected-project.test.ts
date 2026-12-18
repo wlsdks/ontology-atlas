@@ -1,20 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { VaultDoc } from "@/entities/docs-vault";
-
 import { resolveSelectedProjectSlug } from "./selected-project";
 
-function project(slug: string): VaultDoc {
-  return {
-    slug: `projects/${slug}`,
-    path: `projects/${slug}.md`,
-    title: slug,
-    tags: [],
-    frontmatter: { kind: "project", slug },
-    updatedAt: "2026-11-17T00:00:00.000Z",
-    linksOut: [],
-  };
-}
+/** The folder's project rows, as Rust answers them. */
+const project = (slug: string) => ({ slug });
 
 const ONE = [project("shop")];
 const TWO = [project("shop"), project("ledger")];
