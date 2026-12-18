@@ -174,6 +174,36 @@ describe("useTopologyWorldLifecycle with a build spanning several slices", () =>
   });
 });
 
+describe("rescuing a camera that shows no concept", () => {
+  const resting = { tx: 0, ty: 0, tscale: 1 };
+  const axis = (value: number) => ({ value, velocity: 0 });
+  /** The map's target and owner after a rescue, with the camera at 0,0 and the Flat places at `bounds`. */
+  function rescued(bounds: Parameters<typeof worldSpanning>[0], dome: { active: boolean } | null) {
+    const world = worldSpanning(bounds);
+    const fixed = {
+      ...fixedRefs(ref<TopologyWorld | null>(world)), viewportRef: ref({ width: 1000, height: 800, dpr: 1 }), domeRuntimeRef: ref(dome),
+      cameraRef: ref({ x: axis(0), y: axis(0), scale: axis(1) }), cameraTargetRef: ref(resting), userDrivenCameraRef: ref(true),
+    };
+    const hook = renderHook(() => useTopologyWorldLifecycle({ ...fixed, nodes: [], dataSourceKey: null, flatRingMemory: storeOf(), edges: [] } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]));
+    fixed.worldRef.current = world;
+    hook.result.current.rescueCameraIfEverythingOffscreen(MAP_TOKENS as unknown as OntologyMapTokens);
+    hook.unmount();
+    return { target: fixed.cameraTargetRef.current, userDriven: fixed.userDrivenCameraRef.current, overview: computeOverviewCameraTarget(bounds, 1000, 800, MAP_TOKENS as unknown as OntologyMapTokens, world.nodes.length) };
+  }
+  const faraway = { minX: 5000, maxX: 5600, minY: 4000, maxY: 4400 };
+
+  it("sends a Flat camera that shows nothing to the overview, and leaves one that shows a concept", () => {
+    const { target, userDriven, overview } = rescued(faraway, null);
+    expect(target).toEqual({ tx: overview.tx, ty: overview.ty, tscale: overview.tscale });
+    expect(userDriven).toBe(false);
+    expect(rescued({ minX: 100, maxX: 5600, minY: 100, maxY: 4400 }, null).target).toBe(resting);
+  });
+
+  it("leaves an active dome alone, which draws its concepts away from their Flat places", () => {
+    expect(rescued(faraway, { active: true })).toMatchObject({ target: resting, userDriven: true });
+  });
+});
+
 describe("useTopologyWorldLifecycle when the open folder's world is rebuilt larger", () => {
   type CameraTarget = ReturnType<typeof computeOverviewCameraTarget>;
   const VIEWPORT = { width: 1000, height: 800, dpr: 1 };

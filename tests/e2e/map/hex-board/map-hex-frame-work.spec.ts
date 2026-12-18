@@ -3,10 +3,22 @@ import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
 import { installFrameWork, p95, startFrameWork, stopFrameWork } from "../frame-work";
+import { askedZoom, fromHexCorner, hexPanProblems, wheelZoomProblems } from "../../gesture-kit/gesture-checks";
+import type { GestureRecording } from "../../gesture-kit/gesture-stage";
+import { dragTrace, MOUSE_60, wheelTrace } from "../../gesture-kit/gesture-trace";
+import { takeLiveStage } from "../../gesture-kit/live-stage";
+import { readHexCameraPose } from "../../gesture-kit/map-pose";
+import { changeOver, returnsToStart } from "../../gesture-kit/run-relations";
 
-const PAN_MS = 3_000;
+const HEX_CANVAS = '[data-testid="hex-board-map"] canvas';
 const MIN_WORK_FRAMES = 30;
-const PAN_MIN_STEPS = 45;
+
+/** 160 reports, one a frame: about the three seconds of drawing the work figures are read from. */
+const PAN_PATH = [{ x: 160, y: 0 }, { x: 0, y: 120 }, { x: -160, y: 0 }, { x: 0, y: -120 }, { x: 0, y: 0 }];
+const PAN_STEPS_PER_LEG = 32;
+
+const ZOOM_TICK = -20;
+const WHEEL_BURST = Array<number>(10).fill(50);
 const bars = process.env.MAP_PERF_BARS === "1";
 const SCENARIOS = [
   { name: "rest", band: "regions", R: 0, bar: 4.0 },
@@ -24,6 +36,7 @@ test.use({
   },
 });
 
+type LiveStage = Awaited<ReturnType<typeof takeLiveStage>>;
 type Probe = Window & { __gradients?: Map<number, number>; __frameT?: number; __lastFrame?: string };
 
 interface Frame {
@@ -66,13 +79,20 @@ async function centre(page: Page) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-async function zoomTo(page: Page, R: number) {
-  const c = await centre(page);
-  await page.mouse.move(c.x, c.y);
-  while ((await readFrame(page)).R < R) {
-    await page.mouse.wheel(0, -40);
-    await still(page);
-  }
+/** Wheel ticks over the middle of the board until its cells are `R` px, each frame of the zoom checked. */
+async function zoomTo(stage: LiveStage, R: number) {
+  const away = Math.log(R / (await readFrame(stage.page)).R);
+  const ticks = Array<number>(Math.max(0, Math.ceil(away / askedZoom([ZOOM_TICK])))).fill(ZOOM_TICK);
+  if (ticks.length > 0) await wheelOverMiddle(stage, ticks);
+  await still(stage.page);
+}
+
+async function wheelOverMiddle(stage: LiveStage, ticks: readonly number[]): Promise<GestureRecording> {
+  const middle = await centre(stage.page);
+  const zoom = await stage.play(wheelTrace(middle, ticks));
+  expect(wheelZoomProblems(zoom, await fromHexCorner(stage.page, HEX_CANVAS, middle)), `${ticks.length} ticks of ${ticks[0]} px`).toEqual([]);
+  expect(changeOver(zoom, "scale"), `the zoom ${ticks.length} ticks of ${ticks[0]} px add up to`).toBeCloseTo(askedZoom(ticks), 3);
+  return zoom;
 }
 
 async function plateOverlaps(page: Page): Promise<string[]> {
@@ -93,32 +113,23 @@ async function plateOverlaps(page: Page): Promise<string[]> {
   });
 }
 
-async function pan(page: Page) {
-  const c = await centre(page);
-  await page.mouse.move(c.x, c.y);
-  await page.mouse.down();
-  await startFrameWork(page);
-  await page.evaluate(() => (window as Probe).__gradients!.clear());
+/** One drag around the middle of the board and back to it, each frame checked and its work counted. */
+async function pan(stage: LiveStage) {
+  const { page } = stage;
   const painted: Frame[] = [];
   let last = "";
-  const start = Date.now();
-  let step = 0;
-  while (Date.now() - start < PAN_MS || step < PAN_MIN_STEPS) {
-    const angle = step * 0.05;
-    await page.mouse.move(c.x + Math.cos(angle) * 160, c.y + Math.sin(angle) * 120);
-    const frame = await page.evaluate(
-      () => new Promise<string>((resolve) => requestAnimationFrame(() => resolve(document.querySelector<HTMLCanvasElement>('[data-testid="hex-board-map"] canvas')!.dataset.frame ?? ""))),
-    );
-    if (frame && frame !== last) painted.push(JSON.parse(frame) as Frame);
+  const trace = dragTrace(await centre(page), PAN_PATH, MOUSE_60, PAN_STEPS_PER_LEG);
+  await startFrameWork(page);
+  await page.evaluate(() => (window as Probe).__gradients!.clear());
+  const recording = await stage.play(trace, async () => {
+    const frame = (await page.locator(HEX_CANVAS).getAttribute("data-frame"))!;
+    if (frame !== last) painted.push(JSON.parse(frame) as Frame);
     last = frame;
-    step += 1;
-  }
+  });
   const work = await stopFrameWork(page);
   const gradients = await page.evaluate(() => [...(window as Probe).__gradients!.values()]);
-  await page.mouse.move(c.x, c.y);
-  await page.mouse.up();
   await still(page);
-  return { work, gradients, painted };
+  return { work, gradients, painted, problems: [...hexPanProblems(recording), ...returnsToStart([recording], ["x", "y"])] };
 }
 
 for (const relief of [false, true]) {
@@ -154,19 +165,21 @@ test(`the hex board at 10,000 concepts${relief ? " in relief" : ""}: one gradien
   await still(page);
   await expect(page.getByTestId("hex-board-map")).toHaveAttribute("data-hex-relief-pitch", relief ? "0.750" : "0.000");
 
+  const stage = await takeLiveStage(page, readHexCameraPose);
   const results: Record<string, { p95: number; runs: number[]; frames: number; offsets: number; maxGradients: number; maxDrawnShare: number }> = {};
   for (const s of SCENARIOS) {
-    await zoomTo(page, s.R);
+    if (s.R) await zoomTo(stage, s.R);
     const at = await readFrame(page);
     expect(at.band, `${s.name}: band`).toBe(s.band);
     if (s.band === "regions") {
       expect(at.slabs, `${s.name}: slabs`).toBe(s.name === "rest");
       expect(await plateOverlaps(page), `${s.name}: name plates overlap`).toEqual([]);
     }
-    const { work, gradients, painted } = await pan(page);
+    const { work, gradients, painted, problems } = await pan(stage);
+    expect(problems, `${s.name}: the pan on every frame`).toEqual([]);
     const inBand = painted.filter((f) => f.band === s.band);
     const p95s = [p95(work)];
-    while (bars && p95s.length < 3) p95s.push(p95((await pan(page)).work));
+    while (bars && p95s.length < 3) p95s.push(p95((await pan(stage)).work));
     results[s.name] = {
       p95: +[...p95s].sort((a, b) => a - b)[p95s.length >> 1]!.toFixed(2),
       runs: p95s.map((v) => +v.toFixed(2)),
@@ -210,7 +223,8 @@ test(`the hex board at 10,000 concepts${pose.relief ? ` in relief at ${pose.R ? 
   await openMapOnApp(page, "/en/topology/?synth=10000&synthDeps=1&view=hex&guides=off&e2e=1");
   await expect(page.getByTestId("hex-board-map")).toHaveAttribute("data-hex-ready", "true", { timeout: 90_000 });
   await still(page);
-  if (pose.R) await zoomTo(page, pose.R);
+  const stage = await takeLiveStage(page, readHexCameraPose);
+  if (pose.R) await zoomTo(stage, pose.R);
 
   const box = (await page.getByTestId("hex-board-map").locator("canvas").boundingBox())!;
   const targets = await page.evaluate(() => {
@@ -248,8 +262,9 @@ test(`the hex board at 10,000 concepts${pose.relief ? ` in relief at ${pose.R ? 
   const hoverWork = await stopFrameWork(page);
   const hover = await counters();
 
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  for (const dy of [...Array<number>(10).fill(-100), ...Array<number>(10).fill(100)]) await page.mouse.wheel(0, dy);
+  const inwards = await wheelOverMiddle(stage, WHEEL_BURST.map((tick) => -tick));
+  const outwards = await wheelOverMiddle(stage, WHEEL_BURST);
+  expect(returnsToStart([inwards, outwards], ["x", "y", "scale"]), "as many ticks out as in").toEqual([]);
   await still(page);
   const wheel = await counters();
 

@@ -602,6 +602,32 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.equal(called(world, 'mergePr')[0][1], 27);
   });
 
+  describe('a rerun just asked for, whose requeued jobs the rollup does not list yet', () => {
+    const queuedFor = (reads) => {
+      let left = reads;
+      return () => [{ id: 7, name: 'Windows x64 Beta Check', path: '.github/workflows/windows-beta-check.yml', status: left-- > 0 ? 'queued' : 'completed', conclusion: null }];
+    };
+    const readsBeforeMerge = (world) => world.calls.slice(0, world.calls.findIndex(([name]) => name === 'mergePr')).filter(([name]) => name === 'listWorkflowRuns').length;
+
+    it('holds a train that reads green', () => {
+      const world = fakeWorld({ prs: [component(41)], queued: [41], runs: queuedFor(4) });
+      assert.equal(land(world, ['--conduct']), 0);
+      assert.ok(readsBeforeMerge(world) > 4, 'it merged while the run was queued');
+    });
+
+    it('holds a direct merge that reads green', () => {
+      const world = fakeWorld({ prs: [component(42)], ownRuns: queuedFor(4) });
+      assert.equal(land(world, ['42']), 0);
+      assert.ok(readsBeforeMerge(world) > 4, 'it merged while the run was queued');
+    });
+
+    it('waits for no run once --allow-failing names the lane', () => {
+      const world = fakeWorld({ prs: [component(43)], queued: [43], runs: queuedFor(Number.POSITIVE_INFINITY) });
+      assert.equal(land(world, ['--conduct', '--allow-failing=Test Rust on Windows']), 0);
+      assert.equal(called(world, 'mergePr').length, 1);
+    });
+  });
+
   it('hands back an own run red at a Rust lint step without rerunning it', () => {
     const world = fakeWorld({
       prs: [component(31)],
@@ -1051,7 +1077,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.match(text, /#35 feat\/change-35@35ccccccc: would conflict and be ejected/);
     assert.match(text, /\| feat: change 33 \(#33\)  \(Author 33\)/, 'the plan shows the commit main would get for each pull request');
     assert.match(text, /dry run: nothing was written to GitHub/);
-    assert.deepEqual(world.calls.filter(([name]) => !['readPr'].includes(name)), [], 'plan made a write call');
+    assert.deepEqual(world.calls.filter(([name]) => !['readPr', 'listWorkflowRuns'].includes(name)), [], 'plan made a write call');
   });
 
   it('plans the shared-tests run for a green head behind main without running it', () => {
@@ -1070,7 +1096,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.match(text, /speculative train while its CI runs \(1\): chore\(merge\): #52 /);
     assert.match(text, /lands only if that train lands, discarded if it does not/);
     assert.match(text, /#52 feat\/change-52@52ccccccc: merges cleanly/);
-    assert.deepEqual(world.calls.filter(([name]) => !['readPr'].includes(name)), [], 'plan made a write call');
+    assert.deepEqual(world.calls.filter(([name]) => !['readPr', 'listWorkflowRuns'].includes(name)), [], 'plan made a write call');
 
     // With a train in flight, its riders are not planned again and the next train rides on it.
     const trainLock = {

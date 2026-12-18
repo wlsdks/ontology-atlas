@@ -160,4 +160,14 @@ describe('clusterVolumeAnchors', () => {
     expect(Math.hypot(loose.x - (box.left + box.right) / 2, loose.y - (box.top + box.bottom) / 2)).toBeLessThan(2 * smallest + gap);
     for (const cluster of discs.slice(0, -1)) expect(clearance(cluster, loose, gap, band, false)).toBeGreaterThanOrEqual(1 - SETTLED);
   });
+
+  it.each([[[6, 6]], [[20, 4]]])('stands two clusters %j as close as their titles allow, the loose group in the notch under them', (members) => {
+    const { discs, gap, band } = drawn(members, 1);
+    const [big, small, loose] = discs;
+    expect(clearance(big, small, gap, band), 'no wider apart than they must stand').toBeLessThan(1.05);
+    expect(loose.y).toBeLessThan(Math.min(big.y, small.y));
+    expect(loose.x).toBeGreaterThan(Math.min(big.x, small.x));
+    expect(loose.x).toBeLessThan(Math.max(big.x, small.x));
+    for (const cluster of [big, small]) expect(clearance(cluster, loose, gap, band, false)).toBeGreaterThanOrEqual(1 - SETTLED);
+  });
 });

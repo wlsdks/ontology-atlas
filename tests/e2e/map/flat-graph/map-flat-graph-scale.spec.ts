@@ -3,25 +3,33 @@ import { expect, test, type Page } from "@playwright/test";
 import "../../atlas-map-probe";
 import { atlasSampleFiles, installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
-import { canvasBox, openDogfoodFlat, pressAt, readDial, settleSelection, tokenOf } from "./domain-star";
+import { canvasBox, openDogfoodFlat, pressAt, readDial, settleSelection } from "./domain-star";
 import { storefrontSampleFiles } from "../storefront-sample-files";
-import { waitForMapSettled, waitForMapStill } from "../../settle";
+import { waitForBoxStill, waitForMapSettled, waitForMapStill } from "../../settle";
+import { flatPanProblems, fromCanvasMiddle, wheelZoomProblems } from "../../gesture-kit/gesture-checks";
+import { takeMapStage } from "../../gesture-kit/gesture-stage";
+import { dragTrace, MOUSE_60, PRESS_HOLD_RELEASE, wheelTrace } from "../../gesture-kit/gesture-trace";
+import { readAtlasMapPose } from "../../gesture-kit/map-pose";
+import { findGround } from "../../gesture-kit/press-points";
+import { changeOver } from "../../gesture-kit/run-relations";
 import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
 
 const IDLE_QUIET_MS = 3_000;
-const PAN_STEPS = 40;
+/** Frames stop one idle grace (1,200 ms, `IDLE_GRACE_MS`) after the last motion; the budget allows 300 ms past it. */
+const REST_BUDGET_MS = 1_500;
+const CANVAS = '[data-testid="ontology-map-canvas"]';
 /** Canvas calls a frame may spend beyond its drawn marks: background, lights per domain, grouped paths. */
 const CALL_BASE = 80;
 const CALLS_PER_DOMAIN = 16;
 /** A drawn disc costs its glow sprite plus its share of grouped paths; a name its halo and fill. */
 const CALLS_PER_MARK = 2;
 
-type CallWindow = Window & { __calls?: { calls: number; frames: number[]; lastAt: number } };
+type CallWindow = Window & { __calls?: { calls: number; frames: number[]; asked: number } };
 
 async function instrument(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const w = window as CallWindow;
-    const state = { calls: 0, frames: [] as number[], lastAt: 0 };
+    const state = { calls: 0, frames: [] as number[], asked: 0 };
     w.__calls = state;
     const proto = CanvasRenderingContext2D.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
     for (const name of ["stroke", "fill", "drawImage", "fillText", "strokeText", "fillRect", "strokeRect"]) {
@@ -34,7 +42,7 @@ async function instrument(page: Page): Promise<void> {
     const raf = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (callback) => raf((t) => {
       const before = state.calls;
-      state.lastAt = performance.now();
+      state.asked += 1;
       callback(t);
       if (state.calls > before) state.frames.push(state.calls - before);
     });
@@ -74,35 +82,28 @@ function discsOnTitles(dial: DialProbe): string[] {
 test("at 2,000 concepts a pan paints per drawn mark, never per concept, and a resting map draws nothing", async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.clock.install();
   await instrument(page);
   const dial = await open(page, "synth=2000&synthDeps=1&");
-  const box = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
-  const r = dial.freeRect;
-  const corners = [{ x: r.minX + 30, y: r.maxY - 30 }, { x: r.maxX - 30, y: r.maxY - 30 }, { x: r.minX + 30, y: r.minY + 30 }, { x: r.maxX - 30, y: r.minY + 30 }];
-  let start: { x: number; y: number } | null = null;
-  for (const c of corners) {
-    await page.mouse.move(box.x + c.x, box.y + c.y);
-    const hit = await page.evaluate(() => new Promise<string | null>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.__atlasMap!.hover())))));
-    if (hit === null) {
-      start = { x: box.x + c.x, y: box.y + c.y };
-      break;
-    }
-  }
-  expect(start, "an empty corner to pan from").not.toBeNull();
-  await page.evaluate(() => { (window as CallWindow).__calls!.frames.length = 0; });
-  await page.mouse.down();
-  for (let step = 1; step <= PAN_STEPS; step += 1) await page.mouse.move(start!.x + step * 4, start!.y - step * 2);
-  await page.mouse.up();
-  const frames = await page.evaluate(() => [...(window as CallWindow).__calls!.frames]);
-  const panned = await page.evaluate(() => window.__atlasMap!.dial!() as DialProbe);
-  expect(frames.length, "the pan drew frames").toBeGreaterThan(5);
-  const median = [...frames].sort((a, b) => a - b)[frames.length >> 1]!;
+  const stage = await takeMapStage(page, readAtlasMapPose);
+  const takeFrames = () => page.evaluate(() => (window as CallWindow).__calls!.frames.splice(0));
+  const ground = await findGround(stage, CANVAS);
+  await stage.hover(ground.x, ground.y);
+  await takeFrames();
+  const pan = await stage.play(dragTrace(ground, [{ x: 160, y: -80 }], PRESS_HOLD_RELEASE));
+  const frames = await takeFrames();
+  const panned = await readDial(page);
+  expect(flatPanProblems(pan)).toEqual([]);
+  expect(frames.length, "the pan drew every frame the hand moved in").toBeGreaterThanOrEqual(12);
+  const most = Math.max(...frames);
   const bound = CALL_BASE + CALLS_PER_DOMAIN * dial.clusters.length + CALLS_PER_MARK * (Math.max(dial.discs.length, panned.discs.length) + Math.max(dial.texts.length, panned.texts.length));
-  console.log(`[flat-graph-scale] calls/frame median ${median}, bound ${bound}, frames ${frames.length}, discs ${dial.discs.length}, texts ${dial.texts.length}`);
-  expect(median, "canvas calls per panned frame").toBeLessThanOrEqual(bound);
-
-  await waitForMapStill(page);
-  await page.waitForFunction((quietMs) => performance.now() - (window as CallWindow).__calls!.lastAt > quietMs, IDLE_QUIET_MS, { polling: 250, timeout: 60_000 });
+  console.log(`[flat-graph-scale] calls/frame at most ${most}, bound ${bound}, frames ${frames.length}, discs ${dial.discs.length}, texts ${dial.texts.length}`);
+  expect(most, "canvas calls of the busiest panned frame").toBeLessThanOrEqual(bound);
+  await page.clock.runFor(REST_BUDGET_MS);
+  const asked = () => page.evaluate(() => (window as CallWindow).__calls!.asked);
+  const resting = await asked();
+  await page.clock.runFor(IDLE_QUIET_MS);
+  expect(await asked(), "a resting map asks for no frame").toBe(resting);
 });
 
 /** Pairs of capability discs drawn into each other, by more than antialiasing. O(n²) over the drawn discs. */
@@ -176,6 +177,7 @@ const overlaps = (a: { minX: number; maxX: number; minY: number; maxY: number },
 
 test("a name stays drawn while its capability stays in the free map: zooming in beside INDEX moves it off the panel, and the empty slot below INDEX hides none", async ({ page }) => {
   test.setTimeout(240_000);
+  await page.clock.install();
   // At rest, a pan carries a named capability below INDEX: no panel stands there.
   await openDogfoodFlat(page, { width: 1512, height: 900 }, false);
   const canvas = await canvasBox(page);
@@ -195,16 +197,9 @@ test("a name stays drawn while its capability stays in the free map: zooming in 
     if ((await page.evaluate(([x, y]) => window.__atlasMap!.nodeAt?.(x!, y!) ?? null, [at.x, at.y])) === null) grip = at;
   }
   if (grip === null) throw new Error("no empty map along the free map's foot to grip a pan on");
-  await page.mouse.move(canvas.x + grip.x, canvas.y + grip.y);
-  await page.mouse.down();
-  await page.mouse.move(canvas.x + grip.x + shift.x, canvas.y + grip.y + shift.y, { steps: 12 });
-  // Held still past the window the release reads its speed over, the pan lands where the pointer let go.
-  const heldFrom = await page.evaluate(() => performance.now());
-  const releaseWindowMs = await tokenOf(page, "--map-camera-release-velocity-window-ms");
-  await page.waitForFunction(([from, windowMs]) => performance.now() - from! > windowMs!, [heldFrom, releaseWindowMs]);
-  await page.mouse.move(canvas.x + grip.x + shift.x, canvas.y + grip.y + shift.y);
-  await page.mouse.up();
-  await waitForMapStill(page);
+  const stage = await takeMapStage(page, readAtlasMapPose);
+  const pan = await stage.play(dragTrace({ x: canvas.x + grip.x, y: canvas.y + grip.y }, [shift], PRESS_HOLD_RELEASE));
+  expect(flatPanProblems(pan)).toEqual([]);
   const panned = await readDial(page);
   const moved = discOf(panned, id);
   const carried = { minX: box.minX + moved.x - disc.x, maxX: box.maxX + moved.x - disc.x, minY: box.minY + moved.y - disc.y, maxY: box.maxY + moved.y - disc.y };
@@ -212,6 +207,7 @@ test("a name stays drawn while its capability stays in the free map: zooming in 
   expect(overlaps(carried, index), `${id}'s name lands clear of INDEX`).toBe(false);
   expect(carried.maxX, `${id}'s name lands left of the free map, below INDEX`).toBeLessThan(panned.freeRect.minX);
   expect(capabilityNames(panned).has(id), `${id} keeps its name below INDEX`).toBe(true);
+  await page.clock.resume();
 
   // The owner's walk: the dock open, a domain and then its first member pressed, Escape, then the wheel.
   await openDogfoodFlat(page, { width: 1512, height: 900 }, true);
@@ -227,17 +223,27 @@ test("a name stays drawn while its capability stays in the free map: zooming in 
     const r = dial.freeRect;
     return d !== undefined && d.x - d.r >= r.minX && d.x + d.r <= r.maxX && d.y - d.r >= r.minY && d.y + d.r <= r.maxY;
   };
-  const docked = await canvasBox(page);
-  await page.mouse.move(docked.x + docked.width / 2, docked.y + docked.height / 2);
+  // Escape closes the dock too: the canvas grows back, and the camera with it, before the wheel turns.
+  await waitForBoxStill(page.getByTestId("ontology-map-canvas"));
+  await waitForMapStill(page);
+  const wide = await canvasBox(page);
+  const middle = { x: wide.x + wide.width / 2, y: wide.y + wide.height / 2 };
+  const anchor = await fromCanvasMiddle(page, CANVAS, middle);
+  const wideStage = await takeMapStage(page, readAtlasMapPose);
   let before = capabilityNames(await readDial(page));
-  const dropped: string[] = [];
-  for (let step = 0; step < 3; step += 1) {
-    await page.mouse.wheel(0, -240);
-    await waitForMapStill(page);
+  const dropped = new Set<string>();
+  const keepsNames = async () => {
     const now = await readDial(page);
     const named = capabilityNames(now);
-    for (const shown of before.keys()) if (!named.has(shown) && inFree(now, shown)) dropped.push(`${shown} at zoom ${now.zoomRatio.toFixed(2)}`);
+    for (const shown of before.keys()) if (!named.has(shown) && inFree(now, shown)) dropped.add(`${shown} at zoom ${now.zoomRatio.toFixed(2)}`);
     before = named;
+  };
+  let zoomed = 0;
+  for (let step = 0; step < 3; step += 1) {
+    const zoom = await wideStage.play(wheelTrace(middle, [-80, -80, -80], MOUSE_60.reportEveryMs), keepsNames);
+    expect(wheelZoomProblems(zoom, anchor), `wheel notch ${step + 1}`).toEqual([]);
+    zoomed += changeOver(zoom, "scale");
   }
-  expect(dropped, "a name shown at a smaller zoom stays while its capability stays in the free map").toEqual([]);
+  expect(zoomed, "the notches zoomed in").toBeGreaterThan(0.1);
+  expect([...dropped], "a name shown on one frame stays on the next while its capability stays in the free map").toEqual([]);
 });
