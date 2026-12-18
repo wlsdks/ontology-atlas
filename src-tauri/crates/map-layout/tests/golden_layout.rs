@@ -709,8 +709,8 @@ fn the_same_input_gives_the_same_bytes_every_run_and_on_one_or_six_threads() {
     }
 }
 
-/// The storefront sample at four `/sample` window sizes: the request bytes the sample writer sent
-/// and the reply the retired TypeScript layout gave in Node
+/// The storefront sample at four window sizes of the retired website map: the request bytes its
+/// writer sent and the reply the retired TypeScript layout gave in Node
 /// (`tests/fixtures/flat-layout-sample-frames/`), kept as this test's fixed reference.
 macro_rules! sample_frame {
     ($name:literal) => {

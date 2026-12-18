@@ -34,7 +34,6 @@ export const AUDITED_ROUTES = [
   "/ko/automations/",
   "/ko/overview/",
   "/ko/download/",
-  "/ko/sample/",
   "/ko/guide/",
   "/ko/guide/what-is-atlas/",
   "/ko/changelog/",
@@ -49,7 +48,7 @@ export const AUDITED_ROUTES = [
  * app answers both with its not-found screen, which `/ko/this-route-does-not-exist/` already measures;
  * the specs that measure the app's screens leave them out.
  */
-export const WEBSITE_ONLY_ROUTES: readonly string[] = ["/ko/overview/", "/ko/download/", "/ko/sample/"];
+export const WEBSITE_ONLY_ROUTES: readonly string[] = ["/ko/overview/", "/ko/download/"];
 
 /** `AUDITED_ROUTES` as the app opens them: every one but the website's own pages. */
 export const APP_AUDITED_ROUTES = AUDITED_ROUTES.filter((route) => !WEBSITE_ONLY_ROUTES.includes(route));

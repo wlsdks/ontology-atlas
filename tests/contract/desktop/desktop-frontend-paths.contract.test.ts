@@ -36,7 +36,7 @@ describe("the app bundle carries every screen the app can open", () => {
   it("the app's tree leaves out exactly the website-only pages and nothing else", () => {
     const everything = routeTreeAddresses(ROOT);
     const left = [...everything].filter((address) => !addresses.has(address)).sort();
-    expect(left).toEqual(["/$locale/download", "/$locale/overview", "/$locale/sample"]);
+    expect(left).toEqual(["/$locale/download", "/$locale/overview"]);
     expect([...addresses].filter((address) => !everything.has(address))).toEqual([]);
   });
 

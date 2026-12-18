@@ -5,7 +5,7 @@ import path from 'node:path';
 /**
  * Single-source guard: the bundled vault's JSON reaches screens only through the callers named
  * below. `resolveStaticVaultSource` statically imports all five JSON files, so only the build-time
- * and `/download` callers may use it (the guide pages and the `/sample` map's size line).
+ * and `/download` callers may use it (the guide pages).
  * Walks with node:fs and asserts the file count, since a missing external tool returns 0 hits
  * quietly.
  */

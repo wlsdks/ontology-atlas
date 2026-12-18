@@ -45,9 +45,9 @@ function gitDatesAsync(args: string[]): Promise<string[]> {
   return pending;
 }
 
-/** The committer date (ISO 8601) of the last commit touching any of `paths`. */
+/** The committer date (ISO 8601) of the last commit touching any of `paths`; a merge writes no words, so it never dates a page. */
 export function lastCommitDate(paths: string[]): string | undefined {
-  return gitDates(['-1', '--format=%cI', '--', ...paths])[0];
+  return gitDates(['-1', '--no-merges', '--format=%cI', '--', ...paths])[0];
 }
 
 /** The committer date (ISO 8601) of the commit that first added `path`, followed across renames. */
@@ -56,7 +56,7 @@ export function firstCommitDate(path: string): string | undefined {
 }
 
 export async function lastCommitDateAsync(paths: string[]): Promise<string | undefined> {
-  return (await gitDatesAsync(['-1', '--format=%cI', '--', ...paths]))[0];
+  return (await gitDatesAsync(['-1', '--no-merges', '--format=%cI', '--', ...paths]))[0];
 }
 
 export async function firstCommitDateAsync(path: string): Promise<string | undefined> {

@@ -43,8 +43,8 @@ reduced motion, shows the new page at once.
   beta's SmartScreen steps above its button. Linux files show as three equal
   outline buttons (deb, rpm, AppImage), each with its distribution on a second
   line, because a user agent cannot name the distribution. A platform the
-  release has no file for shows *{tag} has no {platform} file* with the sample
-  map and the MCP server from source, and no status chip. Arm Linux and phones
+  release has no file for shows *{tag} has no {platform} file* with the MCP
+  server from source, and no status chip. Arm Linux and phones
   get no card marked; every card stays on screen in the same order whatever the
   guess, and the static page marks the Mac card.
 - **What each row states**: under the requirement line, what the system says
@@ -124,12 +124,11 @@ press their download without hunting for it.* Spec:
 - **Motion**: the amber marks fade in once over a map that is already there;
   nothing loops, so the page has no pause control. Reduced motion and a page
   without scripts show the marked map at once.
-- **A phone, or a system with no file**: the sample map leads, and the source
-  is beside it. Links to `/sample` fetch that page's map only once a visitor
-  points at, focuses or touches one (`MapLink`).
+- **A phone, or a system with no file**: the source on GitHub is the one
+  filled action.
 - **One filled indigo button per release state, and it is the one that works.** Generated GitHub Release facts select the CTA: published assets show their real platform/architecture download and size; an unavailable asset gets honest pending copy instead of a dead release button. The releases link stays at lower weight.
 - **Apple Silicon only**: the Mac control is one direct link to the Apple Silicon DMG with its size, and the Requires fact names Apple Silicon. v1.5.0 is the last Intel build and stays on its GitHub Release (decision `apple-silicon-only-macos`).
 - **One release-state source**: everything the page may claim about a build comes from `src/views/download/model/macos-release.generated.ts`, and whether Linux shipped from `src/shared/config/site/release-platforms.generated.ts` (`LINUX_SHIPPED`, which the app-only page reads without the download view); `pnpm download:release-facts` writes both out of the real GitHub Release and `--check` compares both. Published macOS → the Apple Silicon DMG; published Windows → the x64 NSIS installer; published Linux → the `.deb`, `.rpm` and AppImage; each carries real byte size, filename, direct URL, and copyable SHA-256. Unpublished → plain pending copy instead of placeholder facts. There is no state where the page shows a size or checksum that does not exist. The page names stable releases only: a beta release (`vX.Y.Z-beta.N`, a GitHub pre-release) is never written into the facts, because `download:release-facts` refuses a beta tag or a pre-release and `--check` compares with the newest stable release (`docs/DESKTOP-MACOS.md`, "Release versions").
-- **Computers with no app**: under the download buttons one sentence says the app runs on Apple Silicon Macs and, as a beta, on Windows x64, and sends an Intel Mac, Linux or phone visitor to the sample map or to the guide's "Connect from a source checkout" (`download.otherComputers`); once the release carries Linux files the sentence names Linux among the supported computers instead (`LINUX_SHIPPED`). A user agent cannot tell Apple Silicon from Intel, so every visitor sees it.
+- **Computers with no app**: under the download buttons one sentence says the app runs on Apple Silicon Macs and, as a beta, on Windows x64, and sends an Intel Mac or Linux visitor to the guide's "Connect from a source checkout" (`download.otherComputers`); once the release carries Linux files the sentence names Linux among the supported computers instead (`LINUX_SHIPPED`). A user agent cannot tell Apple Silicon from Intel, so every visitor sees it.
 - **Live deploy verification**: `pnpm desktop:verify-hosted` checks the deployed `ontologyatlas.com` root/download pages, and that `/en/` and `/en/download/` both canonicalize to `/en/download/` with the hreflang set the live sitemap declares, after the Pages workflow deploys; on a published release it also runs `pnpm desktop:verify-download` for that tag. It asserts only **server-rendered** text: a loaded-vault map hydrates client-side, so its in-app CTAs never reach the static HTML — expecting them is what kept this gate failing on every Pages deploy while the site itself was fine (5/5 runs red, 2026-07-26~27). Expected download copy is read from `messages/ko.json` instead of duplicated in the checker, so the contract is "the page renders its own copy" and cannot drift: title, source-code CTA, both platform headings, the Windows beta trust state, the hosted-site scope note, a stable GitHub Releases href, and no `/releases/latest` dependency.
 - **Footer**: a colophon on the closing's grid: the Atlas symbol and name with the trademark notice under it on the left; in the map's column the license and third-party licenses (`/third-party-licenses.txt`, generated by `pnpm notice:build`), the *Code signing policy* (`/guide/code-signing`) and *Privacy* (`/guide/trust`) links and the stack line. Below `sm` the guide and changelog links lead it

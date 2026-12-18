@@ -164,16 +164,6 @@ Use `pnpm test:run` for one-shot mode. `pnpm test` is watch mode.
 
 ---
 
-## The website
-
-### The website's map is not my folder
-
-`/sample` on the website draws a sample online store, read-only. It never shows your
-folder, because no page of the website opens one. Your folder opens only in the installed
-app: choose it on the app's first-run page.
-
----
-
 ## Still stuck?
 
 - Open an issue: https://github.com/wlsdks/ontology-atlas/issues

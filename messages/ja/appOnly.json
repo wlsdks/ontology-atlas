@@ -2,6 +2,5 @@
   "title": "Ontology Atlasはインストールしたアプリで動きます",
   "body": "このアドレスはアプリの画面です。Ontology Atlasは、コンピューターにインストールしたアプリでのみMarkdownフォルダを読み書きします。",
   "download": "アプリ入手",
-  "sample": "サンプル地図を見る",
-  "otherComputers": "{linux, select, shipped {アプリはApple Silicon搭載のMac、Linux x64、ベータ版としてWindows x64で動きます。Intel Macやスマートフォンでは<sample>サンプル地図</sample>を見られます。Intel Macでは<guide>ソースコードからMCPサーバーを動かして</guide>コーディングエージェントを接続することもできます。それにはGit、Node.js 24、pnpm、Rustが必要です。} other {アプリはApple Silicon搭載のMacと、ベータ版としてWindows x64で動きます。Intel Mac、Linux、スマートフォンでは<sample>サンプル地図</sample>を見られます。Intel MacやLinuxのコンピューターでは<guide>ソースコードからMCPサーバーを動かして</guide>コーディングエージェントを接続することもできます。それにはGit、Node.js 24、pnpm、Rustが必要です。}}"
+  "otherComputers": "{linux, select, shipped {アプリはApple Silicon搭載のMac、Linux x64、ベータ版としてWindows x64で動きます。Intel Macでは<guide>ソースコードからMCPサーバーを動かして</guide>コーディングエージェントを接続できます。それにはGit、Node.js 24、pnpm、Rustが必要です。} other {アプリはApple Silicon搭載のMacと、ベータ版としてWindows x64で動きます。Intel MacやLinuxのコンピューターでは<guide>ソースコードからMCPサーバーを動かして</guide>コーディングエージェントを接続できます。それにはGit、Node.js 24、pnpm、Rustが必要です。}}"
 }

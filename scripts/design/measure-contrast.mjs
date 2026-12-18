@@ -42,7 +42,6 @@ export const DEFAULT_ROUTES = [
   "/ko/project/fallback/",
   "/ko/overview/",
   "/ko/download/",
-  "/ko/sample/",
   "/ko/changelog/",
   "/ko/guide/",
   "/ko/guide/what-is-atlas/",

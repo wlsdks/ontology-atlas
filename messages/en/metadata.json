@@ -6,7 +6,6 @@
   "keywords": "ontology, codebase ontology, code knowledge graph, MCP server, Claude Code, Codex, coding agents, software architecture",
   "pages": {
     "topology": "Map",
-    "sample": "Sample map",
     "docs": "Map · Documents",
     "projects": "Overview",
     "ontology": "Ontology",
@@ -18,7 +17,6 @@
     "home": "After your coding agent says it's done: what to recheck, by feature, on a Markdown map in your repo, marking parts whose code changed since the map's commit.",
     "download": "Download Ontology Atlas to share codebase context with agents and inspect meaning, evidence and unknowns. macOS (signed), Linux, Windows beta. No Atlas backend.",
     "topology": "See your project's domains, capabilities, elements and dependencies as one map. Each file's info block is the map, and the files stay on your own disk.",
-    "sample": "A read-only map of a sample online store's code: domains, capabilities, elements and their relations. Ontology Atlas draws your own code this way in the app.",
     "docs": "Read and edit the markdown folder directly. Change the info block at the top of a file and the map follows.",
     "projects": "Every project and hub on this map, with the domains and capabilities each one is made of.",
     "guide": "Start with a Markdown folder, connect your coding agent, and learn how to inspect recorded meaning, evidence, and unknowns in Ontology Atlas.",
@@ -39,7 +37,7 @@
   "guideDescriptions": {
     "whatIsAnOntology": "What an ontology is: concepts, kinds, relations and agreed meaning, how it differs from a taxonomy, schema or knowledge graph, and one for a codebase.",
     "atlasCompared": "How Ontology Atlas compares with code graphs, repository wikis, Obsidian and Notion, CLAUDE.md and AGENTS.md, and graph databases, and when to use each.",
-    "firstFiveMinutes": "Getting started with Ontology Atlas: download the app, open or create an ontology folder, and connect Claude Code or Codex. A browser shows the sample map only.",
+    "firstFiveMinutes": "Getting started with Ontology Atlas: download the app, open or create an ontology folder, and connect Claude Code or Codex.",
     "readingTheMap": "Reading the Ontology Atlas map: domains, capabilities and elements, relation lines, the concept panel, and stale or unknown code evidence.",
     "vaultStructure": "The Atlas ontology folder: one Markdown file per concept, the fields in the info block at its top (uid, slug, kind, title, display names, relations) and layout.",
     "whatBecomesANode": "How to choose concepts for a codebase ontology: when something is a domain, capability, element or document, and the one-sentence test.",

@@ -42,7 +42,6 @@ vi.mock('@/i18n/locales', async (importOriginal) => {
 const PUBLIC_STATIC_PATHS = [
   'overview',
   'download',
-  'sample',
   'guide',
   ...GUIDE_PAGES.filter((page) => page.segment !== GUIDE_ENTRY_PAGE.segment).map(
     (page) => `guide/${page.segment}`,
@@ -80,9 +79,8 @@ describe('public sitemap', () => {
     expect(sitemapXml(ranked.slice(0, 1))).toContain('<priority>1.0</priority>');
   });
 
-  it('lists the sample map and no address that is a screen of the installed app', () => {
+  it('lists no address that is a screen of the installed app', () => {
     const urls = (sitemapEntries()).map((entry) => entry.url);
-    expect(urls).toContain(`${SITE_URL}/en/sample/`);
     expect(urls.filter((url) => /\/(topology|project|projects|library|agents)\//.test(url))).toEqual([]);
   });
 

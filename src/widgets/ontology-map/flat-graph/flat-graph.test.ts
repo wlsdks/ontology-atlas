@@ -1245,9 +1245,12 @@ describe("resting capability names in a small window", () => {
   });
 });
 
-describe("resting capability names on the sample's overview", () => {
-  /** `/sample`'s committed English answers, per window: the positions the website draws there. */
-  const frames = (JSON.parse(readFileSync(join(process.cwd(), "src/views/sample-map/lib/layout/storefront.en.json"), "utf8")) as {
+describe("resting capability names on the storefront's overview", () => {
+  /**
+   * The Flat layout's English answers for the storefront sample, per window, recorded from Rust: fixed
+   * positions, so these cases test which names are admitted and not where the layout puts discs.
+   */
+  const frames = (JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/storefront-flat-layout.en.json"), "utf8")) as {
     frames: Record<string, Omit<FlatLayoutReply, "requestNumber" | "outcome" | "durationUs" | "positions"> & { positions: [string, number, number][] }>;
   }).frames;
   const model = vaultModel(STOREFRONT);

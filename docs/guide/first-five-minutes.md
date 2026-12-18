@@ -23,20 +23,8 @@ your system's credential store, and registers the MCP server with your coding
 agent in one click. A web page opens none of your folders, so ontologyatlas.com
 only introduces Atlas and hands over the app.
 
-There is no app for an Intel Mac. There, look at the sample map below,
-or run the MCP server from a source checkout:
-[Connect from a source checkout](/guide/connect-agent).
-
-## Look at the sample map
-
-Before you install, [the sample map](https://ontologyatlas.com/en/sample/) shows
-what Atlas draws. It is an online store: products, orders, members and
-delivery, with names everyone knows. It is read-only and opens no folder.
-
-Click a concept: the lines to what it depends on and to what uses it light up,
-and a panel names them. [Reading the map](/guide/reading-the-map) explains the
-rest. In the app, Atlas draws your own code this way from the Markdown files in
-your folder.
+There is no app for an Intel Mac. There, run the MCP server from a source
+checkout: [Connect from a source checkout](/guide/connect-agent).
 
 ## Open or create your ontology folder
 

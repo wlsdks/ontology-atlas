@@ -26,8 +26,6 @@
     "build:site": "node scripts/web/build-app-and-site.mjs --only=site",
     "build:unless-built": "node scripts/web/build-unless-built.mjs",
     "site:diff": "node scripts/web/site/diff-site-pages.mjs",
-    "sample:graph": "node scripts/web/sample-graph/write-sample-graph.mjs",
-    "sample:layout": "node scripts/web/sample-layout/write-sample-layout.mjs",
     "record:folder-views": "node scripts/folder-views/write-recorded-lists.mjs",
     "record:folder-views:timing-input": "node scripts/folder-views/time-lists.mjs",
     "record:open-folder": "node scripts/open-folder/write-golden.mjs",

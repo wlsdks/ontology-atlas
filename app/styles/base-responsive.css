@@ -33,14 +33,6 @@
     --map-safe-inset-right: 100;
   }
 
-  /* A map with no app chrome over it (`/sample`): only air, so the drawing fills its room. */
-  :root:has([data-map-chrome="none"]) {
-    --map-safe-inset-left: 24;
-    --map-safe-inset-right: 24;
-    --map-safe-inset-top: 32;
-    --map-safe-inset-bottom: 32;
-  }
-
   html {
     background-color: var(--color-canvas);
     color: var(--color-text-primary);
@@ -119,7 +111,7 @@
     }
   }
 
-  /* Below `lg` the website's sample map stands its panels as bottom sheets; the app is never this narrow. */
+  /* Below `lg` the selected-node inspector stands as a bottom sheet. */
   @media (width < 64rem) {
     :root {
       /*

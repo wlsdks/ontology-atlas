@@ -223,9 +223,8 @@ Pull may change files anywhere in the repository, including outside the selected
 
 Decided in `docs/DECISIONS.md` (2026-11-27); the enforceable version is
 `.claude/rules/surfaces.md`. Atlas opens a folder only in the installed app. The
-website introduces it: the gateway, the guide, the changelog and `/sample`, a
-read-only map of a sample online store. No page of the website opens, reads or
-remembers a folder, and every app address opened in a plain browser shows one page
+website introduces it: the gateway, the guide and the changelog; it draws no map
+of its own. No page of the website opens, reads or remembers a folder, and every app address opened in a plain browser shows one page
 saying Atlas runs in the installed app. The app loads the same static export in a
 WebView, so this table lists what the app does, not a parity backlog.
 
@@ -254,8 +253,8 @@ WebView, so this table lists what the app does, not a parity backlog.
 **Windows**: an unsigned x64 beta carries the same local folder and MCP
 surface as the desktop app. `/download` states the SmartScreen unknown-publisher
 and managed-PC risk before the executable CTA. When that warning or an
-organization policy is a blocker there is no browser fallback: the website
-offers the sample map, and the MCP server can run from a source checkout.
+organization policy is a blocker there is no browser fallback: the MCP server
+can run from a source checkout.
 
 Before a vault is connected, the installed app keeps Changes, Wiki and Agents on the rail, Workshop (Work status) reachable by address and `g w`, and offers a folder chooser above the rail; the door also opens the bundled example, read only, without writing anything on the computer ([first run](features/first-run.md)). A folder containing only wiki pages still opens in Library; its loaded-folder navigation remains based on its contents.
 

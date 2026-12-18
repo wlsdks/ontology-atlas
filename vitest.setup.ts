@@ -6,7 +6,7 @@ import { loadStaticVaultSource } from './src/entities/docs-vault/lib/bundled-vau
 import { clearArrivalMemory } from './src/shared/lib/navigation/route-arrival-memory-store';
 
 /**
- * The browser fetches the sample map's vault the first time `/sample` shows it; a unit test renders
+ * The browser fetches the bundled sample vault the first time a screen shows it; a unit test renders
  * synchronously, so it is in hand before any test file runs, as it was when it was a static import.
  * A test of the loading step itself resets with `resetStaticVaultSourcesForTests`.
  */

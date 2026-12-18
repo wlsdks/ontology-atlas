@@ -1,7 +1,7 @@
 [package]
 name = "map-model"
 version = "0.1.0"
-description = "What the map draws of a folder's graph: which domain holds each capability and element, the flows between domains and their order round the circle, kept in step with each saved file; and the graph the website's sample page reads"
+description = "What the map draws of a folder's graph: which domain holds each capability and element, the flows between domains and their order round the circle, kept in step with each saved file"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -17,12 +17,10 @@ answer-format = { path = "../answer-format" }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
-# The recorded answers are gzipped JSON, each edit's model a digest, and `ts-rs` writes the sample
-# graph's TypeScript types. All four are in the lock.
+# The recorded answers are gzipped JSON and each edit's model a digest. All three are in the lock.
 flate2 = "1"
 serde_json = "1.0.157"
 sha2 = { version = "0.11.1", default-features = false }
-ts-rs = "12.0.1"
 
 [lints]
 workspace = true

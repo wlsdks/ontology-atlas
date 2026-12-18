@@ -6,10 +6,9 @@ import path from "node:path";
 
 import { test, type Page } from "@playwright/test";
 
-import { APP_FOLDER, SITE_FOLDER } from "../../../scripts/lib/web/built-folders.mjs";
+import { APP_FOLDER } from "../../../scripts/lib/web/built-folders.mjs";
 import { startStaticExportServer } from "../../../scripts/web/serve-built-folder.mjs";
 import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime, seedKnownDesktopFolders } from "../desktop-rail-arrival-harness";
-import { seedFirstRunSeen } from "../first-run-seed";
 import { dogfoodVaultFiles } from "../map/dogfood-vault-files";
 import { waitForMapSettled } from "../settle";
 // The `window.__atlasMap` type is declared in exactly one place.
@@ -18,8 +17,8 @@ import "../atlas-map-probe";
 /**
  * Writes every concept's world position on the settled Flat map, for
  * `node scripts/perf/compare-map-positions.mjs before.json after.json`: this repository's vault
- * through the faked app runtime, and the website's `/en/sample` and `/ko/sample`, each at 1512x982.
- * It serves the built folders itself, on ports the system picks, and stops them after:
+ * through the faked app runtime, at 1512x982. It serves the built app folder itself, on a port the
+ * system picks, and stops it after:
  *
  *   pnpm build:unless-built
  *   PLAYWRIGHT_STATIC=1 PLAYWRIGHT_PROBES=1 ATLAS_POSITIONS_DIR=<folder> pnpm exec playwright test flat-layout-positions
@@ -29,13 +28,9 @@ import "../atlas-map-probe";
  */
 const OUTPUT_DIR = process.env.ATLAS_POSITIONS_DIR;
 const ROOT = path.resolve(import.meta.dirname, "../../..");
-const VIEWPORTS = [
-  { width: 1512, height: 982 },
-] as const;
+const VIEWPORTS = [{ width: 1512, height: 982 }] as const;
 const CASES = [
-  { vault: "repo-vault", locale: "en", surface: "app", address: "/en/topology/?e2e=1&guides=off" },
-  { vault: "sample", locale: "en", surface: "site", address: "/en/sample/?e2e=1" },
-  { vault: "sample", locale: "ko", surface: "site", address: "/ko/sample/?e2e=1" },
+  { vault: "repo-vault", locale: "en", address: "/en/topology/?e2e=1&guides=off" },
 ] as const;
 /** Hang ceiling for one map to open and settle, not a budget. */
 const SETTLE_LIMIT_MS = 120_000;
@@ -43,14 +38,14 @@ const SETTLE_LIMIT_MS = 120_000;
 /** The server's untyped `fallback = null` default reads as `null` to TypeScript; it takes a file name. */
 const startServer = startStaticExportServer as (options: { root: string; port: number; fallback?: string }) => Server;
 
-const origins: Record<"app" | "site", string> = { app: "", site: "" };
+let origin = "";
 const servers: Server[] = [];
 
-/** Serves a built folder; the app folder answers a path it lacks with its one document, as Tauri does. */
-async function serve(folder: string, asApp: boolean): Promise<string> {
+/** Serves the built app folder, which answers a path it lacks with its one document, as Tauri does. */
+async function serve(folder: string): Promise<string> {
   const root = path.join(ROOT, folder);
   if (!existsSync(root)) throw new Error(`${folder} is missing: run \`pnpm build:unless-built\` first`);
-  const server = startServer({ root, port: 0, ...(asApp ? { fallback: "index.html" } : {}) });
+  const server = startServer({ root, port: 0, fallback: "index.html" });
   servers.push(server);
   await new Promise<void>((resolve, reject) => {
     server.once("listening", resolve);
@@ -96,8 +91,7 @@ test.describe("flat layout positions", () => {
   test.skip(!OUTPUT_DIR, "ATLAS_POSITIONS_DIR is not set: this probe writes the positions compare-map-positions reads");
 
   test.beforeAll(async () => {
-    origins.app = await serve(APP_FOLDER, true);
-    origins.site = await serve(SITE_FOLDER, false);
+    origin = await serve(APP_FOLDER);
     mkdirSync(OUTPUT_DIR!, { recursive: true });
   });
 
@@ -117,13 +111,9 @@ test.describe("flat layout positions", () => {
         page.on("pageerror", (error) => consoleErrors.push(`uncaught: ${error.message}`));
         await page.setViewportSize(viewport);
         await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
-        if (item.surface === "app") {
-          await installDesktopRailRuntime(page, dogfoodVaultFiles(), undefined, { replaceFixture: true });
-          await seedKnownDesktopFolders(page, [{ path: DESKTOP_VAULT_ROOT }]);
-        } else {
-          await seedFirstRunSeen(page);
-        }
-        await page.goto(`${origins[item.surface]}${item.address}`, { waitUntil: "domcontentloaded" });
+        await installDesktopRailRuntime(page, dogfoodVaultFiles(), undefined, { replaceFixture: true });
+        await seedKnownDesktopFolders(page, [{ path: DESKTOP_VAULT_ROOT }]);
+        await page.goto(`${origin}${item.address}`, { waitUntil: "domcontentloaded" });
         await waitForSettledPlacement(page);
         await waitForMapSettled(page, { timeout: SETTLE_LIMIT_MS });
         const { camera, concepts } = await readWorldPositions(page);

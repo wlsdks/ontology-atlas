@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { controlClass } from '@/shared/ui/control-class';
-import { Link } from '@/shared/ui/routing/link';
 
 import { listedFiles } from '../../lib/store-example/store-example';
 import { STORE_PICTURES, storeExample, storePictureSrc } from '../../model/gateway-screens';
@@ -94,16 +92,7 @@ export function StoreCommit() {
           </div>
         </div>
       </div>
-      <figcaption className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-body leading-body text-[color:var(--color-text-tertiary)]">
-        <span className="break-keep">{t('caption')}</span>
-        <Link
-          to="/$locale/sample/"
-          data-testid="gateway-hero-web-cta"
-          className={controlClass({ shape: 'link', tone: 'accent', className: 'touch-hit-expand text-body leading-body' })}
-        >
-          {t('openSample')}
-        </Link>
-      </figcaption>
+      <figcaption className="mt-2 break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">{t('caption')}</figcaption>
     </figure>
   );
 }

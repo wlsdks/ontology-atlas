@@ -178,13 +178,12 @@ describe('DownloadPage', () => {
       expect(main).not.toHaveTextContent(/SHA-256/);
     });
 
-    it('makes the sample map the strongest action while nothing is published', () => {
+    it('makes the source the strongest action while nothing is published', () => {
       renderDownloadPage();
 
       const primary = screen.getByTestId('gateway-hero-cta');
-      // Not `/`, which is this page again.
-      expect(primary).toHaveAttribute('href', '/sample/');
-      expect(primary).toHaveTextContent(/See a sample map/i);
+      expect(primary).toHaveAttribute('href', GITHUB_REPO_URL);
+      expect(primary).toHaveTextContent(enMessages.download.githubCta);
       expect(primary.className).toMatch(/--color-indigo-brand/);
       expect(filledIds()).toEqual(['gateway-hero-cta', 'gateway-closing-cta']);
     });
@@ -228,7 +227,7 @@ describe('DownloadPage', () => {
       ).toBeTruthy();
     });
 
-    it('shows every offered file as a button in the hero bar, one filled, and the sample map under the example', () => {
+    it('shows every offered file as a button in the hero bar, one filled', () => {
       publishWindowsRelease();
       renderDownloadPage();
 
@@ -246,18 +245,11 @@ describe('DownloadPage', () => {
       );
       expect(windows).toHaveTextContent(/unsigned/i);
 
-      const web = screen.getByTestId('gateway-hero-web-cta');
-      expect(web).toHaveAttribute('href', '/sample/');
       expect(filledIds()).toEqual(['gateway-hero-cta', 'gateway-closing-cta']);
 
       const bar = screen.getByTestId('gateway-hero-bar');
       for (const link of [primary, windows]) expect(bar).toContainElement(link);
-      expect(bar).not.toContainElement(web);
-      expect(screen.getByTestId('gateway-store')).toContainElement(web);
-
-      for (const secondary of [windows, web]) {
-        expect(secondary.className).not.toMatch(/--color-indigo-brand/);
-      }
+      expect(windows.className).not.toMatch(/--color-indigo-brand/);
     });
 
     it('promotes the Windows installer for a Windows visitor, unsigned fact in the trust slot', () => {
@@ -302,13 +294,12 @@ describe('DownloadPage', () => {
 
         expect(screen.getByTestId('gateway-hero-cta')).toHaveTextContent(/Download for Apple Silicon/i);
         expect(screen.queryByTestId('gateway-hero-windows')).not.toBeInTheDocument();
-        expect(screen.getByTestId('gateway-hero-web-cta')).toHaveAttribute('href', '/sample/');
       } finally {
         delete (navigator as { userAgent?: string }).userAgent;
       }
     });
 
-    it('offers a phone the browser map and the source, with nothing to install and no file facts', () => {
+    it('offers a phone the source, with nothing to install and no file facts', () => {
       Object.defineProperty(navigator, 'userAgent', {
         value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
         configurable: true,
@@ -317,11 +308,9 @@ describe('DownloadPage', () => {
         renderDownloadPage();
 
         for (const scope of ['hero', 'closing'] as const) {
-          expect(screen.getByTestId(`gateway-${scope}-github`)).toHaveAttribute('href', GITHUB_REPO_URL);
+          expect(screen.getByTestId(`gateway-${scope}-cta`)).toHaveAttribute('href', GITHUB_REPO_URL);
         }
         expect(screen.queryByText('DMG')).not.toBeInTheDocument();
-
-        expect(screen.getByTestId('gateway-hero-cta')).toHaveAttribute('href', '/sample/');
         expect(screen.getByTestId('gateway-hero-trust')).toHaveTextContent(enMessages.download.trustLineHandheld);
         expect(screen.queryByText(/Checked by Apple/i)).not.toBeInTheDocument();
       } finally {

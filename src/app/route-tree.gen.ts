@@ -36,7 +36,6 @@ import { Route as LocaleAppWorkStatusRouteImport } from './routes/$locale/_app/w
 import { Route as LocaleSiteChangelogRouteImport } from './routes/$locale/_site/changelog';
 import { Route as LocaleSiteDownloadRouteImport } from './routes/$locale/_site/download';
 import { Route as LocaleSiteOverviewRouteImport } from './routes/$locale/_site/overview';
-import { Route as LocaleSiteSampleRouteImport } from './routes/$locale/_site/sample';
 import { Route as LocaleAppOntologyIndexRouteImport } from './routes/$locale/_app/ontology/index';
 import { Route as LocaleAppOntologyEditRouteImport } from './routes/$locale/_app/ontology/edit';
 import { Route as LocaleAppOntologyInsightsRouteImport } from './routes/$locale/_app/ontology/insights';
@@ -180,11 +179,6 @@ const LocaleSiteOverviewRoute = LocaleSiteOverviewRouteImport.update({
   path: '/overview',
   getParentRoute: () => LocaleSiteRouteRoute,
 } as any);
-const LocaleSiteSampleRoute = LocaleSiteSampleRouteImport.update({
-  id: '/sample',
-  path: '/sample',
-  getParentRoute: () => LocaleSiteRouteRoute,
-} as any);
 const LocaleAppOntologyIndexRoute = LocaleAppOntologyIndexRouteImport.update({
   id: '/ontology/',
   path: '/ontology/',
@@ -253,7 +247,6 @@ export interface FileRoutesByFullPath {
   '/$locale/changelog': typeof LocaleSiteChangelogRoute;
   '/$locale/download': typeof LocaleSiteDownloadRoute;
   '/$locale/overview': typeof LocaleSiteOverviewRoute;
-  '/$locale/sample': typeof LocaleSiteSampleRoute;
   '/$locale/': typeof LocaleAppIndexRoute;
   '/$locale/ontology/edit': typeof LocaleAppOntologyEditRoute;
   '/$locale/ontology/insights': typeof LocaleAppOntologyInsightsRoute;
@@ -289,7 +282,6 @@ export interface FileRoutesByTo {
   '/$locale/changelog': typeof LocaleSiteChangelogRoute;
   '/$locale/download': typeof LocaleSiteDownloadRoute;
   '/$locale/overview': typeof LocaleSiteOverviewRoute;
-  '/$locale/sample': typeof LocaleSiteSampleRoute;
   '/$locale/ontology/edit': typeof LocaleAppOntologyEditRoute;
   '/$locale/ontology/insights': typeof LocaleAppOntologyInsightsRoute;
   '/$locale/ontology/studio': typeof LocaleAppOntologyStudioRoute;
@@ -327,7 +319,6 @@ export interface FileRoutesById {
   '/$locale/_site/changelog': typeof LocaleSiteChangelogRoute;
   '/$locale/_site/download': typeof LocaleSiteDownloadRoute;
   '/$locale/_site/overview': typeof LocaleSiteOverviewRoute;
-  '/$locale/_site/sample': typeof LocaleSiteSampleRoute;
   '/$locale/_app/': typeof LocaleAppIndexRoute;
   '/$locale/_app/ontology/edit': typeof LocaleAppOntologyEditRoute;
   '/$locale/_app/ontology/insights': typeof LocaleAppOntologyInsightsRoute;
@@ -365,7 +356,6 @@ export interface FileRouteTypes {
     | '/$locale/changelog'
     | '/$locale/download'
     | '/$locale/overview'
-    | '/$locale/sample'
     | '/$locale/'
     | '/$locale/ontology/edit'
     | '/$locale/ontology/insights'
@@ -401,7 +391,6 @@ export interface FileRouteTypes {
     | '/$locale/changelog'
     | '/$locale/download'
     | '/$locale/overview'
-    | '/$locale/sample'
     | '/$locale/ontology/edit'
     | '/$locale/ontology/insights'
     | '/$locale/ontology/studio'
@@ -438,7 +427,6 @@ export interface FileRouteTypes {
     | '/$locale/_site/changelog'
     | '/$locale/_site/download'
     | '/$locale/_site/overview'
-    | '/$locale/_site/sample'
     | '/$locale/_app/'
     | '/$locale/_app/ontology/edit'
     | '/$locale/_app/ontology/insights'
@@ -646,13 +634,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleSiteOverviewRouteImport;
       parentRoute: typeof LocaleSiteRouteRoute;
     };
-    '/$locale/_site/sample': {
-      id: '/$locale/_site/sample';
-      path: '/sample';
-      fullPath: '/$locale/sample';
-      preLoaderRoute: typeof LocaleSiteSampleRouteImport;
-      parentRoute: typeof LocaleSiteRouteRoute;
-    };
     '/$locale/_app/ontology/': {
       id: '/$locale/_app/ontology/';
       path: '/ontology';
@@ -778,7 +759,6 @@ interface LocaleSiteRouteRouteChildren {
   LocaleSiteChangelogRoute: typeof LocaleSiteChangelogRoute;
   LocaleSiteDownloadRoute: typeof LocaleSiteDownloadRoute;
   LocaleSiteOverviewRoute: typeof LocaleSiteOverviewRoute;
-  LocaleSiteSampleRoute: typeof LocaleSiteSampleRoute;
   LocaleSiteGuideSegmentRoute: typeof LocaleSiteGuideSegmentRoute;
   LocaleSiteGuideIndexRoute: typeof LocaleSiteGuideIndexRoute;
 }
@@ -787,7 +767,6 @@ const LocaleSiteRouteRouteChildren: LocaleSiteRouteRouteChildren = {
   LocaleSiteChangelogRoute: LocaleSiteChangelogRoute,
   LocaleSiteDownloadRoute: LocaleSiteDownloadRoute,
   LocaleSiteOverviewRoute: LocaleSiteOverviewRoute,
-  LocaleSiteSampleRoute: LocaleSiteSampleRoute,
   LocaleSiteGuideSegmentRoute: LocaleSiteGuideSegmentRoute,
   LocaleSiteGuideIndexRoute: LocaleSiteGuideIndexRoute,
 };

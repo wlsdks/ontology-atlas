@@ -27,12 +27,11 @@ export interface SitemapEntry {
 /** The canonical home: the language root's canonical and the browser's landing. */
 const HOME_PAGE = 'overview';
 
-const PAGES = [HOME_PAGE, 'download', 'sample', 'guide', 'changelog', ...GUIDE_PAGES.slice(1).map(guideCanonicalPath)];
+const PAGES = [HOME_PAGE, 'download', 'guide', 'changelog', ...GUIDE_PAGES.slice(1).map(guideCanonicalPath)];
 
 function sourcesOf(route: string, locale: string): string[] {
   if (route === 'overview' || route === 'download') return ['src/views/download', 'messages/en/download.json'];
   if (route === 'changelog') return ['docs/records/changes', 'docs/records/releases'];
-  if (route === 'sample') return ['src/views/sample-map', 'samples/storefront', 'messages/en/sampleMap.json'];
   const page = route === 'guide' ? GUIDE_ENTRY_PAGE : GUIDE_PAGES.find((guide) => guideCanonicalPath(guide) === route);
   if (!page) return ['src/views/gateway-doc', `messages/${locale}`];
   return [
