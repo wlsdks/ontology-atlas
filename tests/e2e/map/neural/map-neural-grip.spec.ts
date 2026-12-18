@@ -70,17 +70,17 @@ async function leaveTheFit(stage: GestureStage): Promise<void> {
 async function selectedStage(page: Page, zoomSteps = 0): Promise<GestureStage> {
   await page.clock.install();
   await openNeural(page, syntheticVault(30, 6));
-  return selectConcept(page, zoomSteps);
+  return selectConcept(page, { zoomSteps });
 }
 
-async function selectConcept(page: Page, zoomSteps = 0): Promise<GestureStage> {
-  const cell = await page.evaluate((selector) => {
+async function selectConcept(page: Page, { zoomSteps = 0, id: wanted }: { zoomSteps?: number; id?: string } = {}): Promise<GestureStage> {
+  const cell = await page.evaluate(({ selector, wanted }) => {
     const canvas = document.querySelector(selector)!;
     const box = canvas.getBoundingClientRect();
-    const cells = window.__atlasMap!.nodes().filter((node) => !node.hidden && document.elementFromPoint(box.left + node.x, box.top + node.y) === canvas);
+    const cells = window.__atlasMap!.nodes().filter((node) => !node.hidden && (wanted === undefined || node.id === wanted) && document.elementFromPoint(box.left + node.x, box.top + node.y) === canvas);
     const { id, x, y } = cells.reduce((right, node) => (node.x > right.x ? node : right));
     return { id, x: box.left + x, y: box.top + y };
-  }, CANVAS);
+  }, { selector: CANVAS, wanted });
   await page.mouse.click(cell.x, cell.y);
   await expect(page.getByTestId("map-detail-panel")).toHaveAttribute("data-selected-node-id", cell.id);
   await page.mouse.move(2, 2);
@@ -283,6 +283,32 @@ for (const selected of [false, true]) {
     expect(holdsStill(await resizeWindow(stage, { width: 1500, height: 900 }), MAP_AXES)).toEqual([]);
   });
 }
+
+test("Neural: turned with a concept selected, a slow drag of the window's edge keeps the concept clear of its panel on every frame and frames the map anew once", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.clock.install();
+  await openNeural(page, THREE_DOMAINS_OF_SIX);
+  const concept = "capability:d1c1";
+  const stage = await selectConcept(page, { id: concept });
+  for (let turn = 0; turn < 4; turn += 1) await turnBy120(stage);
+  const narrower = Array.from({ length: 12 }, (_, step) => 1416 - step * 8);
+  const reframed: string[] = [];
+  for (const [pass, widths] of Object.entries({ narrower, wider: narrower.toReversed(), again: narrower })) {
+    for (const width of widths) {
+      if (width === stage.page.viewportSize()!.width) continue;
+      const step = drawnAtTheNewSize(await resizeWindow(stage, { width, height: 900 }));
+      const [canvas, panel] = await Promise.all([page.locator(CANVAS).boundingBox(), page.getByTestId("map-detail-panel").boundingBox()]);
+      const at = `${pass}, ${width} px wide`;
+      expect(Math.max(...step.frames.map(({ pose }) => pose.nodes[concept]![0])), at).toBeLessThan(panel!.x - canvas!.x);
+      const moves = step.frames.slice(1).map(({ pose }, i) => (pose.x - step.frames[i]!.pose.x) * pose.scale);
+      const net = Math.abs(moves.reduce((sum, move) => sum + move, 0));
+      expect(moves.reduce((sum, move) => sum + Math.abs(move), 0) - net, `${at}: the map moves one way`).toBeLessThan(1);
+      if (net > 20) reframed.push(at);
+    }
+  }
+  expect(reframed, "widths at which the map slid further than the edge did").toHaveLength(1);
+  expect(reframed[0]).toContain("narrower");
+});
 
 test("Neural: panned to its limit and turned, a narrower window leaves the map where it stands", async ({ page }) => {
   test.setTimeout(120_000);

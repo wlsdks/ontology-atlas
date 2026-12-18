@@ -1,5 +1,5 @@
 import { editText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { buildDocLinkMarkdown } from './relative-doc-path';
 
 /**
@@ -62,7 +62,7 @@ const RELATION_KEY_BY_ID = new Map<string, string>(
 
 /**
  * Canonical relation array: deduplicated and `localeCompare` sorted, as `non-canonical-graph-array`
- * in `validate-vault-document.ts` requires.
+ * in `src-tauri/crates/vault-document/src/validation.rs` requires.
  */
 function canonicalRefs(values: readonly string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort((a, b) =>
@@ -118,7 +118,7 @@ export async function insertMentionRelation({
     content.slice(trigger.start + 1 + trigger.query.length);
   const caretAfterLabel = trigger.start + inserted.length;
 
-  const { frontmatter } = parseFrontmatter(withLabel);
+  const { frontmatter } = await readNoteText(withLabel);
   const existingRaw = frontmatter[key];
   const existing = Array.isArray(existingRaw)
     ? existingRaw.filter((item): item is string => typeof item === 'string')

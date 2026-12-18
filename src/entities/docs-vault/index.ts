@@ -10,8 +10,8 @@ export type {
 export { resolveStaticVaultSource } from './lib/bundled-vault/static-vault-source';
 export { bundledSamples } from './lib/bundled-vault/load-static-vault-source';
 export { loadGatewayChangelog } from './lib/bundled-vault/load-gateway-changelog';
-export { deriveDocumentDetail, type DocumentRef, type VaultDocDetail } from './store/document-detail';
-export { createDocumentStore, type DocumentStore } from './store/document-store';
+export type { DocumentRef, VaultDocDetail } from './store/document-detail';
+export { createDocumentStore, type DocumentStore, type ReadDocumentDetails } from './store/document-store';
 export {
   pinnedDocsStorageKey,
   recentDocsStorageKey,
@@ -20,13 +20,9 @@ export {
   type VaultIdentityScope,
 } from './lib/vault-scope-key';
 export { VAULT_SOURCES_DIR } from '@/shared/lib/vault-folder/vault-sources-dir';
-export { buildLibraryModel, createLibraryModelBuilder, isBlankSource, sourceNeedsCompile } from './lib/library/vault-library';
-export type { LibraryModel, LibraryOriginalLink, LibrarySourceRow, LibraryWriteUpLink } from './lib/library/vault-library';
-export { countWikiPages, isWikiPage, newestWikiPage, selectWikiPages } from './lib/library/wiki-page-facts';
-export type { LibraryWikiPage } from './lib/library/wiki-page-facts';
+export type { LibraryOriginalLink, LibrarySourceRow, LibraryWikiPage, LibraryWriteUpLink } from './model/library-rows';
+export { countWikiPages, isListedWikiPage, isWikiPage } from './lib/library/wiki-page-facts';
 export { countSourceFormats, formatSourceBytes } from './lib/library/source-list-summary';
-export { deriveSourceProgress } from './lib/library/source-progress';
-export type { SourceProgress, SourceProgressPoint } from './lib/library/source-progress';
 export { sourceFolderOf } from './lib/library/source-folder';
 export {
   projectStartKeys,
@@ -34,20 +30,7 @@ export {
   buildStarterDisplaySync,
   isStarterProjectDescription,
 } from './lib/projects/project-frontmatter';
-export { deriveOntologyFromVault } from './lib/derive-ontology-from-vault';
-export { borrowedDescription, deriveProjectsFromVault, writtenDescription } from './lib/projects/derive-projects-from-vault';
+export { noteOfProject, writtenDescription } from './lib/projects/project-note';
 export { projectOfRow, type FolderProject } from './lib/projects/project-of-row';
-export {
-  computeProjectSlug,
-  findProjectVaultDoc,
-  findProjectDocInList,
-  resolveSoleProjectSlug,
-} from './lib/projects/project-slug';
-export { extractProjectBody } from './lib/projects/resolve-project-body';
 export type { VaultOntologyDerivation } from './model/vault-ontology';
-export { findRelatedDocs } from './lib/doc-navigation/related-docs';
 export { docsVaultAddress } from './lib/doc-navigation/docs-vault-address';
-export { descriptionEdit } from './lib/authoring/lead-paragraph';
-export { vaultValidationSummary } from './lib/vault-validation-summary';
-export { buildReviewQueue, reviewCurrentness, reviewDigest } from './lib/review';
-export type { ReviewQueueRow } from './lib/review';

@@ -1,95 +1,52 @@
 import { describe, expect, it } from "vitest";
-import type { KnowledgeGraphNode } from "../../../model";
-import { snapshotOntology } from "./ontology-changeset";
-import {
-  deserializeSnapshot,
-  serializeSnapshot,
-  snapshotMatchesGraph,
-} from "./change-baseline-persist";
+import { baselineMatchesGraph, readBaseline, readFirstForm } from "./change-baseline-persist";
 
-function node(id: string): KnowledgeGraphNode {
-  return { id, title: id, kind: "capability", projectIds: [], evidenceIds: [], lastApprovedAt: new Date(0), lastApprovedBy: "t" };
-}
-const nodes = [node("a"), node("b"), node("c")];
-const edges = [
-  { id: "ab", from: "a", to: "b", type: "contains", projectIds: [], evidenceIds: [], lastApprovedAt: new Date(0), lastApprovedBy: "t" },
-];
+const STORED = {
+  v: 2, takenAt: 1234, ids: ["a", "b", "c", "z"], sigs: [1, 2, 3], kinds: ["capability"], kindOf: [0, 0, -1], types: ["contains"], edges: [0, 1, 0, 0, 3, 0],
+};
+const FIRST = { v: 1, takenAt: 7, nodeSigs: [["a", "capability\u0001a"]], nodeKinds: [["a", "capability"]], edgeKeys: ["a\u0001b\u0001contains"] };
+const ids = (...names: string[]) => names.map((id) => ({ id }));
 
-describe("change-baseline-persist — serialization", () => {
-  it("round-trips a snapshot, keeping Map and Set", () => {
-    const snap = snapshotOntology(nodes, edges, 1234);
-    const back = deserializeSnapshot(serializeSnapshot(snap));
-    expect(back?.takenAt).toBe(1234);
-    expect([...(back?.nodeSigs ?? [])]).toEqual([...snap.nodeSigs]);
-    expect([...(back?.nodeKinds ?? [])]).toEqual([...snap.nodeKinds]);
-    expect([...(back?.edgeKeys ?? [])]).toEqual([...snap.edgeKeys]);
-  });
-
-  it("keeps an edge whose endpoint is not a baseline node", () => {
-    const snap = snapshotOntology(nodes, [{ ...edges[0], id: "az", to: "z" }], 1);
-    const back = deserializeSnapshot(serializeSnapshot(snap));
-    expect([...(back?.edgeKeys ?? [])]).toEqual([...snap.edgeKeys]);
-    expect(back?.nodeSigs.has("z")).toBe(false);
-  });
-
-  it("stores a number per node, not the node's text", () => {
-    const summary = "A long definition sentence. ".repeat(200);
-    const wordy = [{ ...node("a"), title: "Payments settlement ledger", summary }];
-    const stored = serializeSnapshot(snapshotOntology(wordy, [], 1));
-    expect(stored).not.toContain("Payments settlement ledger");
-    expect(stored.length).toBeLessThan(summary.length / 20);
-  });
-
-  it("reads the first stored form, whose signatures were text, as today's hashes", () => {
-    const snap = snapshotOntology(nodes, edges, 7);
-    const signature = (id: string, outgoing: string) => ["capability", id, "", outgoing].join("\u0001");
-    const first = JSON.stringify({
-      v: 1,
-      nodeSigs: [["a", signature("a", "b:contains")], ["b", signature("b", "")], ["c", signature("c", "")]],
-      nodeKinds: [["a", "capability"], ["b", "capability"], ["c", "capability"]],
-      edgeKeys: [...snap.edgeKeys],
-      takenAt: 7,
-    });
-    expect([...(deserializeSnapshot(first)?.nodeSigs ?? [])]).toEqual([...snap.nodeSigs]);
+describe("change-baseline-persist: what a stored baseline may be read as", () => {
+  it("reads a stored baseline as it was written, an end that is no concept included", () => {
+    expect(readBaseline(JSON.stringify(STORED))).toEqual(STORED);
   });
 
   it("returns null for corrupt, null or unknown-version input", () => {
-    const stored = JSON.parse(serializeSnapshot(snapshotOntology(nodes, edges, 1)));
-    expect(deserializeSnapshot(null)).toBeNull();
-    expect(deserializeSnapshot("not json")).toBeNull();
-    expect(deserializeSnapshot("{}")).toBeNull();
-    expect(deserializeSnapshot(JSON.stringify({ ...stored, v: 3 }))).toBeNull();
-    expect(deserializeSnapshot(JSON.stringify({ ...stored, edges: [0, 99, 0] }))).toBeNull();
-    expect(deserializeSnapshot(JSON.stringify({ ...stored, kindOf: [0] }))).toBeNull();
-    expect(deserializeSnapshot(JSON.stringify({ v: 1, nodeSigs: "x", nodeKinds: [], edgeKeys: [], takenAt: 0 }))).toBeNull();
+    const broken: Record<string, unknown>[] = [
+      { v: 3 }, { takenAt: "1" }, { ids: ["a"] }, { sigs: [1.5, 2, 3] }, { sigs: [-1, 2, 3] }, { kindOf: [0] }, { kindOf: [0, 0, 1] },
+      { edges: [0, 99, 0] }, { edges: [0, 1] }, { edges: [0, 1, 2] }, { edges: [0, 1, 1] }, { types: undefined },
+    ];
+    for (const change of broken) expect(readBaseline(JSON.stringify({ ...STORED, ...change })), JSON.stringify(change)).toBeNull();
+    for (const raw of [null, "", "not json", "{}", "3", "null"]) expect(readBaseline(raw)).toBeNull();
+    expect(readBaseline(JSON.stringify(FIRST))).toBeNull();
+  });
+
+  it("reads the first stored form for Rust to renew, and nothing else as it", () => {
+    const { v: _v, ...first } = FIRST;
+    void _v;
+    expect(readFirstForm(JSON.stringify(FIRST))).toEqual(first);
+    expect(readFirstForm(JSON.stringify({ ...FIRST, nodeSigs: "x" }))).toBeNull();
+    expect(readFirstForm(JSON.stringify(STORED))).toBeNull();
+    expect(readFirstForm(null)).toBeNull();
   });
 });
 
-describe("change-baseline-persist — snapshotMatchesGraph (overlap scope guard)", () => {
-  const snap = snapshotOntology(nodes, edges, 1); // a, b, c.
+describe("change-baseline-persist: baselineMatchesGraph (overlap scope guard)", () => {
+  const baseline = readBaseline(JSON.stringify(STORED))!;
 
-  it("returns true for the same vault", () => {
-    expect(snapshotMatchesGraph(snap, nodes)).toBe(true);
-  });
-
-  it("returns true when nodes were only added", () => {
-    expect(snapshotMatchesGraph(snap, [...nodes, node("d"), node("e")])).toBe(true);
-  });
-
-  it("returns false for a different vault", () => {
-    expect(snapshotMatchesGraph(snap, [node("x"), node("y"), node("z")])).toBe(false);
-  });
-
-  it("returns false when under half the nodes remain", () => {
-    // Only `a` remains: 1/3 < 0.5.
-    expect(snapshotMatchesGraph(snap, [node("a")])).toBe(false);
-  });
-
-  it("returns true when at least half the nodes remain", () => {
-    expect(snapshotMatchesGraph(snap, [node("a"), node("b")])).toBe(true);
+  it.each([
+    ["the same vault", ids("a", "b", "c"), true],
+    ["only added concepts", ids("a", "b", "c", "d", "e"), true],
+    ["at least half the concepts", ids("a", "b"), true],
+    ["under half the concepts", ids("a"), false],
+    ["an end that was no concept", ids("a", "z"), false],
+    ["a different vault", ids("x", "y"), false],
+  ])("%s: %s", (_name, nodes, expected) => {
+    expect(baselineMatchesGraph(baseline, nodes)).toBe(expected);
   });
 
   it("returns false for an empty baseline", () => {
-    expect(snapshotMatchesGraph(snapshotOntology([], [], 1), nodes)).toBe(false);
+    expect(baselineMatchesGraph({ ...baseline, ids: [], sigs: [], kindOf: [], edges: [] }, ids("a"))).toBe(false);
   });
 });

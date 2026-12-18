@@ -1,20 +1,23 @@
-import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import type { DomainCensusRow, KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import {
-  computeDomainCensusRows,
-  domainCensusById,
+  classifyRelationQuality,
   isContainmentRelation,
   isMapConcept,
 } from "@/entities/knowledge-graph";
 import { keepEqualItems } from "@/shared/lib/identity/keep-if-equal";
 import type { OntologyMapEdge, OntologyMapNode } from "@/widgets/ontology-map";
 import { computeSubtreeWeights } from "./subtree-weights";
-import { classifyTopologyRelationQuality } from "../topology-analysis";
 
 type RenderableKind = OntologyMapNode["kind"];
 
 export interface BuildOntologyMapGraphOptions {
   changedSlugs?: ReadonlySet<string>;
   dustySlugs?: ReadonlySet<string>;
+  /**
+   * What each domain and project holds, as the INDEX counts it. `null`: not counted yet, so no badge
+   * shows a number that would change. Absent: a graph no folder holds, sized by its elements.
+   */
+  census?: ReadonlyMap<string, DomainCensusRow> | null;
 }
 
 export interface OntologyMapGraph {
@@ -54,7 +57,6 @@ export function buildOntologyMapGraph(
   );
 
   const subtreeWeightBySlug = computeSubtreeWeights(nodes, edges);
-  const censusById = domainCensusById(computeDomainCensusRows(nodes, edges));
 
   const fullDegreeById = new Map<string, number>();
   const incomingById = new Map<string, number>();
@@ -95,11 +97,13 @@ export function buildOntologyMapGraph(
     createdBy: node.createdBy,
     stale: options.dustySlugs?.has(node.id) ?? false,
     fullDegree: fullDegreeById.get(node.id) ?? 0,
-    descendantCount: censusById.get(node.id)?.total ?? subtreeWeightBySlug.get(node.id) ?? 0,
+    descendantCount: options.census !== undefined && (node.kind === "domain" || node.kind === "project")
+      ? options.census?.get(node.id)?.total ?? 0
+      : subtreeWeightBySlug.get(node.id) ?? 0,
   }));
 
   const mapEdges: OntologyMapEdge[] = includedEdges.map((edge) => {
-    const quality = classifyTopologyRelationQuality(edge);
+    const quality = classifyRelationQuality(edge);
     return {
       id: edge.id,
       source: edge.from,

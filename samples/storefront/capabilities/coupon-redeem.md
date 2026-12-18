@@ -14,3 +14,17 @@ elements: [elements/coupon-wallet]
 # Coupon Redemption
 
 Checks a coupon against the cart it is being used on and consumes it once, which is where most of the rules actually bite. The coupon burns at order confirmation, not at selection, so a failed payment must hand it back.
+
+## Includes
+
+- Testing the minimum amount, the covered products and the expiry date.
+- Marking a coupon used at confirmation, and usable again after a failed payment.
+
+## Excludes
+
+- Writing the conditions, fixed earlier in Coupon Issuing.
+- Sharing out the discount after one item is dropped, worked out in Partial Cancellation.
+
+## Uncertainty
+
+What happens when two devices use one coupon in the same second has not been tried.

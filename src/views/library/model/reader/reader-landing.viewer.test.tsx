@@ -12,6 +12,8 @@ import { claimSentence } from "../../ui/questions/desk/DeskLeadRow";
 import { findClaimBlock } from "./reader-landing";
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", async (importOriginal) =>
+  (await import("@/tests/helpers/text-commands")).textCommandRuntime(importOriginal));
 
 const page: VaultDoc = {
   slug: "wiki/returns", path: "wiki/returns.md", title: "Returns", tags: [], frontmatter: {},

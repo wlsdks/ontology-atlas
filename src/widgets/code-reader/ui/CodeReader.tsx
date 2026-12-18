@@ -4,12 +4,12 @@ import { useTranslations } from "use-intl";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { truncateMiddlePath } from "@/shared/lib/concept-display/truncate-middle-path";
 import { CODE_FILE_MAX_BYTES, CODE_WINDOW_MAX_BYTES } from "@/shared/lib/project-source/tauri-code-reader";
-import type { LineCite } from "@/shared/lib/vault-document/line-cite";
+import type { CodeEntry, CodeRange } from "@/shared/lib/open-vault/validation-protocol";
 import { Button, Chip, Surface, controlClass } from "@/shared/ui";
 
 import { codeLinePieces } from "../lib/code-line-pieces";
 import { glideScroll } from "../lib/glide-scroll";
-import { type CiteTrust, type CodeReaderRefusalState, type CodeReaderTarget, citeTrust, WINDOW_STEP_LINES } from "../model/code-reader-model";
+import { type CiteTrust, type CodeReaderRefusalState, citeTrust, WINDOW_STEP_LINES } from "../model/code-reader-model";
 import type { CodeReader as CodeReaderModel } from "../model/use-code-reader";
 
 /** Lines kept above a cited range when it is brought into view. */
@@ -29,7 +29,7 @@ export interface CodeReaderProps {
   /** The reader stands in the concept panel's place, so it leads with the way back. */
   replacesList: boolean;
   conceptTitle: string;
-  target: CodeReaderTarget;
+  target: CodeEntry;
   reader: CodeReaderModel;
   /** When the concept's document was last written, to say whether the cited lines still hold. */
   documentModifiedMs: number | null;
@@ -61,7 +61,7 @@ export function CodeReader({
   const t = useTranslations("codeReader");
   const copyFeedback = useCopyFeedback();
   const activeRange = reader.activeRange === null ? null : target.ranges[reader.activeRange] ?? null;
-  const rangeLabel = (range: LineCite) =>
+  const rangeLabel = (range: CodeRange) =>
     range.startLine === range.endLine
       ? t("lines.single", { line: range.startLine })
       : t("lines.range", { start: range.startLine, end: range.endLine });
@@ -231,8 +231,8 @@ function TrustLine({
   lastLine,
 }: {
   trust: CiteTrust;
-  range: LineCite | null;
-  rangeLabel: (range: LineCite) => string;
+  range: CodeRange | null;
+  rangeLabel: (range: CodeRange) => string;
   lastLine: number;
 }) {
   const t = useTranslations("codeReader");
@@ -277,7 +277,7 @@ function Refusal({ state, path, nextSteps }: { state: CodeReaderRefusalState; pa
   );
 }
 
-function CodeLines({ reader, activeRange }: { reader: CodeReaderModel; activeRange: LineCite | null }) {
+function CodeLines({ reader, activeRange }: { reader: CodeReaderModel; activeRange: CodeRange | null }) {
   const t = useTranslations("codeReader");
   const boxRef = useRef<HTMLDivElement | null>(null);
   const shownFirstLine = useRef<number | null>(null);

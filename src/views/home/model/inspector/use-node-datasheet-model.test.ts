@@ -1,21 +1,13 @@
 import { renderHook } from "@testing-library/react";
-import { waitFor } from "@/tests/helpers/wait-for";
+import { mapModelOf } from "@/tests/helpers/map-model";
 import { describe, expect, it } from "vitest";
 import { textOfAddress, type AppAddress } from "@/shared/lib/navigation/app-address";
 import type { AgentActivityStatus } from "@/entities/vault-session";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import {
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesDomainPairs,
-} from "@/widgets/ontology-map/model/containment-tree";
 import { buildOntologyMapGraph } from "../../lib/map-canvas/map-adapter";
-import { reviewDigest } from "@/entities/docs-vault";
 import {
+  composeConceptReview,
   NO_CONCEPT_REVIEW,
-  type ReadConceptBody,
-  useConceptReview,
   useNodeDatasheetModel,
 } from "./use-node-datasheet-model";
 
@@ -25,7 +17,12 @@ const textOf = (address: AppAddress | null | undefined) => (address ? textOfAddr
 /** A concept without its own `.md` must not open another concept's document from its button. */
 
 const stamp = new Date(0);
-const NO_MAP = { nodes: [], edges: [] };
+
+/** The model of what the map draws, as Rust makes it. */
+function modelOf(nodes: readonly KnowledgeGraphNode[], edges: readonly KnowledgeGraphEdge[]) {
+  const drawn = buildOntologyMapGraph(nodes, edges);
+  return mapModelOf(drawn.nodes, drawn.edges);
+}
 
 function node(
   id: string,
@@ -56,15 +53,17 @@ function renderModel(
   selected: KnowledgeGraphNode,
   nodes: KnowledgeGraphNode[],
   edges: KnowledgeGraphEdge[] = [],
+  recentNotes: readonly string[] = [],
 ) {
   return renderHook(() =>
     useNodeDatasheetModel({
       selectedOntologyNode: selected,
       insight: { nodes, edges },
-      mapGraph: buildOntologyMapGraph(nodes, edges),
+      mapModel: modelOf(nodes, edges),
       handoffSource: "read-only-sample",
       authoredSignificance: null,
       docFreshnessIndex: new Map(),
+      recentNotes,
       editBaselineScopeKey: "sample:test",
       updatedAgoNowMs: Date.parse("2026-07-26T00:00:00.000Z"),
       formatUpdatedLabel: (key) => key,
@@ -75,6 +74,15 @@ function renderModel(
     }),
   ).result.current;
 }
+
+describe("useNodeDatasheetModel recent change", () => {
+  it("says a concept changed lately only when Rust names its own note", () => {
+    const selected = node("capability:pay", ["capabilities/pay"]);
+    const powered = (recentNotes: string[]) => renderModel(selected, [selected], [], recentNotes).datasheetModel?.powered;
+    expect(powered(["capabilities/ship", "capabilities/pay"])).toBe(true);
+    expect(powered(["capabilities/ship"])).toBe(false);
+  });
+});
 
 describe("useNodeDatasheetModel document link honesty", () => {
   it("a node with its own document links directly to its canonical Library document", () => {
@@ -160,10 +168,11 @@ describe("useNodeDatasheetModel document link honesty", () => {
       return useNodeDatasheetModel({
         selectedOntologyNode: selected,
         insight: { nodes: [alpha, beta], edges: [] },
-        mapGraph: NO_MAP,
+        mapModel: null,
         handoffSource: "read-only-sample",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
+        recentNotes: [],
         editBaselineScopeKey,
         updatedAgoNowMs: now,
         formatUpdatedLabel: (key) => key,
@@ -220,10 +229,11 @@ describe("useNodeDatasheetModel document link honesty", () => {
       return useNodeDatasheetModel({
         selectedOntologyNode: coupon,
         insight: { nodes: [coupon], edges: [] },
-        mapGraph: NO_MAP,
+        mapModel: null,
         handoffSource: "loaded-vault",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
+        recentNotes: [],
         editBaselineScopeKey: "local:storefront",
         updatedAgoNowMs: sessionStartedAt,
         formatUpdatedLabel: (key) => key,
@@ -257,10 +267,11 @@ describe("useNodeDatasheetModel document link honesty", () => {
       return useNodeDatasheetModel({
         selectedOntologyNode: coupon,
         insight: { nodes: [coupon, cart], edges: [] },
-        mapGraph: NO_MAP,
+        mapModel: null,
         handoffSource: "loaded-vault",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
+        recentNotes: [],
         editBaselineScopeKey: "local:storefront",
         updatedAgoNowMs: Date.parse("2026-08-24T00:00:00.000Z"),
         formatUpdatedLabel: (key) => key,
@@ -297,10 +308,11 @@ describe("useNodeDatasheetModel document link honesty", () => {
       return useNodeDatasheetModel({
         selectedOntologyNode: coupon,
         insight: { nodes: [coupon], edges: [] },
-        mapGraph: NO_MAP,
+        mapModel: null,
         handoffSource: "loaded-vault",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
+        recentNotes: [],
         editBaselineScopeKey: "local:storefront",
         updatedAgoNowMs: Date.parse("2026-08-24T00:00:00.000Z"),
         formatUpdatedLabel: (key) => key,
@@ -349,10 +361,11 @@ describe("useNodeDatasheetModel document link honesty", () => {
       return useNodeDatasheetModel({
         selectedOntologyNode: selected,
         insight: { nodes: [coupon], edges: [] },
-        mapGraph: NO_MAP,
+        mapModel: null,
         handoffSource,
         authoredSignificance: null,
         docFreshnessIndex: freshness,
+        recentNotes: [],
         editBaselineScopeKey,
         updatedAgoNowMs: now,
         formatUpdatedLabel: (key) => key,
@@ -415,10 +428,11 @@ describe("useNodeDatasheetModel document link honesty", () => {
       return useNodeDatasheetModel({
         selectedOntologyNode: selected,
         insight: { nodes: [selected], edges: [] },
-        mapGraph: NO_MAP,
+        mapModel: null,
         handoffSource: "loaded-vault",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
+        recentNotes: [],
         editBaselineScopeKey: "local:storefront",
         updatedAgoNowMs: Date.parse("2026-08-24T00:00:00.000Z"),
         formatUpdatedLabel: (key) => key,
@@ -480,9 +494,7 @@ describe("useNodeDatasheetModel relations read as the map draws them", () => {
 
   it("gives a domain its partners from the flows the dial draws", () => {
     const usage = renderModel(domain, graphNodes, graphEdges).datasheetModel?.domainUsage;
-    const map = buildOntologyMapGraph(graphNodes, graphEdges);
-    const tree = readContainmentTree(map.nodes, map.edges);
-    const flows = rollDirectedDomainFlows(rollDomainDependencies(tree, map.edges), rollRelatesDomainPairs(tree, map.edges))
+    const flows = modelOf(graphNodes, graphEdges).flows
       .filter((flow) => flow.a === domain.id || flow.b === domain.id);
     expect(flows.length).toBeGreaterThan(0);
     for (const flow of flows) {
@@ -538,44 +550,25 @@ describe("useNodeDatasheetModel header facts", () => {
   });
 });
 
-describe("useConceptReview", () => {
-  const body = "Walks a shopper through checkout.";
-  const confirmedFor = async (text: string) => {
-    const base = { kind: "capability", title: "Checkout" };
-    return { ...base, review_state: "confirmed", reviewed_at: "2026-10-02", reviewed_digest: await reviewDigest(base, text) };
-  };
-  const review = (frontmatter: Record<string, unknown>, readBody: ReadConceptBody) => {
-    const target = { slug: "capabilities/checkout", frontmatter };
-    return renderHook(() => useConceptReview(target, readBody));
-  };
+describe("composeConceptReview", () => {
+  const confirmed = { kind: "capability", title: "Checkout", review_state: "confirmed", reviewed_at: "2026-10-02" };
 
   it("reads a question raised for a person at once, with its note word for word", () => {
     const note = "The reserve ratio differs per contract. Finance decides.";
-    const { result } = review({ kind: "capability", review_state: "human_decides", review_note: note }, null);
-    expect(result.current).toEqual({ ...NO_CONCEPT_REVIEW, raised: { note } });
+    const raised = { kind: "capability", review_state: "human_decides", review_note: note };
+    expect(composeConceptReview(raised, null)).toEqual({ ...NO_CONCEPT_REVIEW, raised: { note } });
   });
 
-  it("dates a confirmation that still matches the file, and only then", async () => {
-    const { result } = review(await confirmedFor(body), async () => body);
-    expect(result.current.reviewedOn).toBeNull();
-    await waitFor(() => expect(result.current.reviewedOn).toBe("2026-10-02"));
-    expect(result.current.changedSinceReview).toBe(false);
+  it("dates a confirmation that still holds, and only then", () => {
+    expect(composeConceptReview(confirmed, null).reviewedOn).toBeNull();
+    expect(composeConceptReview(confirmed, "current")).toEqual({ ...NO_CONCEPT_REVIEW, reviewedOn: "2026-10-02" });
+    expect(composeConceptReview(confirmed, "changed-since-review")).toEqual({ ...NO_CONCEPT_REVIEW, changedSinceReview: true });
+    expect(composeConceptReview(confirmed, "unreadable")).toEqual({ ...NO_CONCEPT_REVIEW, unverifiable: true });
   });
 
-  it("names a confirmation the file outgrew", async () => {
-    const { result } = review(await confirmedFor(body), async () => `${body} It also books a slot.`);
-    await waitFor(() => expect(result.current.changedSinceReview).toBe(true));
-    expect(result.current.reviewedOn).toBeNull();
-  });
-
-  it("says the file could not be read rather than calling it current", async () => {
-    const { result } = review(await confirmedFor(body), async () => null);
-    await waitFor(() => expect(result.current.unverifiable).toBe(true));
-    expect(result.current.reviewedOn).toBeNull();
-  });
-
-  it("claims nothing where no file can be read, or where the concept has no mark", async () => {
-    expect(review(await confirmedFor(body), null).result.current).toEqual(NO_CONCEPT_REVIEW);
-    expect(review({ kind: "capability" }, async () => body).result.current).toEqual(NO_CONCEPT_REVIEW);
+  it("claims nothing of an approval without a binding, or where the concept has no mark", () => {
+    expect(composeConceptReview(confirmed, "unknown")).toEqual(NO_CONCEPT_REVIEW);
+    expect(composeConceptReview({ kind: "capability" }, null)).toEqual(NO_CONCEPT_REVIEW);
+    expect(composeConceptReview(null, null)).toEqual(NO_CONCEPT_REVIEW);
   });
 });

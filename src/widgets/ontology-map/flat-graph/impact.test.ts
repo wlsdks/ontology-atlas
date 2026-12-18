@@ -1,25 +1,19 @@
+import { layOutFlatGraph } from "../../../../tests/helpers/flat-layout";
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
 
-import { askLayoutProgramSync } from "../../../../scripts/design/look/layout-program.mjs";
-import { buildDialModel } from "../dial/dial-model";
-import { circularDomainOrder } from "../dial/order";
 import { dialFrameSummary, describeLastDialFrame } from "../dial/frame/frame";
 import type { DialFrameInput, DialLabels, Point } from "../dial/dial-shapes";
-import {
-  directRelations, readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesCapabilityPairs, rollRelatesDomainPairs,
-  type TreeInputEdge, type TreeInputNode,
-} from "../model/containment-tree";
-import { neuralImpactOfMapEdges } from "../model/dome-view/neural/neural-impact";
+import { impactOfDependents } from "../model/dome-view/neural/impact-spread";
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import { attentionWithImpact, cachedGraphAttention, impactWalkedRelations, FLAT_LINE_BITS, inkUnder, resolveGraphAttention, type GraphAttention } from "./attention";
 import { paintFlatGraphFrame } from "./frame";
 import { FLAT_MOTION, GraphMotion, waveDelays } from "./motion";
-import { fromFlatLayoutReply, toFlatLayoutRequest } from "./flat-layout-request";
 import { flatGraphScene } from "./scene";
 import { resolveFlatGraphTokens } from "./tokens";
 
@@ -45,33 +39,31 @@ const LABELS: DialLabels = {
  * ..., `c4` on `c3`), and an element of `c4` that depends on `c4`. Selecting `c0` reaches `c1` directly,
  * then `c2`, `c3`, `c4` and the element at distances 2 to 5.
  */
-const NODES: TreeInputNode[] = [
+const NODES: MapConcept[] = [
   { id: "p", label: "Project", kind: "project" },
   { id: "d0", label: "Chain", kind: "domain" },
   { id: "d1", label: "Other", kind: "domain" },
-  ...[0, 1, 2, 3, 4].map((i): TreeInputNode => ({ id: `c${i}`, label: `Step ${i}`, kind: "capability" })),
+  ...[0, 1, 2, 3, 4].map((i): MapConcept => ({ id: `c${i}`, label: `Step ${i}`, kind: "capability" })),
   { id: "o0", label: "Other step", kind: "capability" },
   { id: "e4", label: "Step four part", kind: "element" },
 ];
-const EDGES: TreeInputEdge[] = [
-  { source: "p", target: "d0", kind: "contains", relationType: "contains" },
-  { source: "p", target: "d1", kind: "contains", relationType: "contains" },
-  ...[0, 1, 2, 3, 4].map((i): TreeInputEdge => ({ source: "d0", target: `c${i}`, kind: "contains", relationType: "contains" })),
-  { source: "d1", target: "o0", kind: "contains", relationType: "contains" },
-  { source: "c4", target: "e4", kind: "contains", relationType: "contains" },
-  ...[1, 2, 3, 4].map((i): TreeInputEdge => ({ source: `c${i}`, target: `c${i - 1}`, kind: "depends", relationType: "depends_on" })),
-  { source: "e4", target: "c4", kind: "depends", relationType: "depends_on" },
+const EDGES: MapRelation[] = [
+  { source: "p", target: "d0", relationType: "contains" },
+  { source: "p", target: "d1", relationType: "contains" },
+  ...[0, 1, 2, 3, 4].map((i): MapRelation => ({ source: "d0", target: `c${i}`, relationType: "contains" })),
+  { source: "d1", target: "o0", relationType: "contains" },
+  { source: "c4", target: "e4", relationType: "contains" },
+  ...[1, 2, 3, 4].map((i): MapRelation => ({ source: `c${i}`, target: `c${i - 1}`, relationType: "depends_on" })),
+  { source: "e4", target: "c4", relationType: "depends_on" },
 ];
-const tree = readContainmentTree(NODES, EDGES);
-const dependencies = rollDomainDependencies(tree, EDGES);
-const model = buildDialModel({
-  tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, EDGES)),
-  elementIds: ["e4"], relates: rollRelatesCapabilityPairs(tree, EDGES), direct: directRelations(EDGES),
-});
-const MAP_EDGES = EDGES.map((e) => ({ source: e.source, target: e.target, kind: e.kind as "contains" | "depends", relationType: e.relationType }));
-const impactOf = (id: string) => neuralImpactOfMapEdges(MAP_EDGES, id);
+const model = mapModelOf(NODES, EDGES);
+/** Rust's answer for each selection below: the dependents, one list per hop. */
+const DEPENDENTS: Record<string, string[][]> = {
+  c0: [["c1"], ["c2"], ["c3"], ["c4"], ["e4"]], c1: [["c2"], ["c3"], ["c4"], ["e4"]], c4: [["e4"]],
+};
+const impactOf = (id: string) => impactOfDependents(id, DEPENDENTS[id] ?? []);
 /** The relations the impact walks, read from the edges as the frame reads the world's. */
-const walkedOf = (edges: readonly TreeInputEdge[]) => impactWalkedRelations(edges.map((e) => ({ sourceId: e.source, targetId: e.target, kind: e.kind as "contains" | "depends", relationType: e.relationType })));
+const walkedOf = (edges: readonly MapRelation[]) => impactWalkedRelations(edges.map((e) => ({ sourceId: e.source, targetId: e.target, kind: e.relationType === "contains" ? "contains" as const : "depends" as const, relationType: e.relationType })));
 const WALKED = walkedOf(EDGES);
 const selected = (id: string) => resolveGraphAttention(model, id, true);
 
@@ -137,29 +129,23 @@ describe("a selection's impact in Flat", () => {
 
   it("draws no hop for a directional relation other than depends_on between concepts at adjacent distances", () => {
     // `b` needs `a`; `x` and `y` need `b`; `z` needs `x` and implements `y`: `y` at 2, `z` at 3.
-    const nodes: TreeInputNode[] = [
+    const nodes: MapConcept[] = [
       { id: "p", label: "Project", kind: "project" },
       { id: "d", label: "Domain", kind: "domain" },
-      ...["a", "b", "x", "y", "z"].map((id): TreeInputNode => ({ id, label: `Concept ${id}`, kind: "capability" })),
+      ...["a", "b", "x", "y", "z"].map((id): MapConcept => ({ id, label: `Concept ${id}`, kind: "capability" })),
     ];
-    const edges: TreeInputEdge[] = [
-      { source: "p", target: "d", kind: "contains", relationType: "contains" },
-      ...["a", "b", "x", "y", "z"].map((id): TreeInputEdge => ({ source: "d", target: id, kind: "contains", relationType: "contains" })),
-      { source: "b", target: "a", kind: "depends", relationType: "depends_on" },
-      { source: "x", target: "b", kind: "depends", relationType: "depends_on" },
-      { source: "y", target: "b", kind: "depends", relationType: "depends_on" },
-      { source: "z", target: "x", kind: "depends", relationType: "depends_on" },
-      { source: "z", target: "y", kind: "depends", relationType: "implements" },
+    const edges: MapRelation[] = [
+      { source: "p", target: "d", relationType: "contains" },
+      ...["a", "b", "x", "y", "z"].map((id): MapRelation => ({ source: "d", target: id, relationType: "contains" })),
+      { source: "b", target: "a", relationType: "depends_on" },
+      { source: "x", target: "b", relationType: "depends_on" },
+      { source: "y", target: "b", relationType: "depends_on" },
+      { source: "z", target: "x", relationType: "depends_on" },
+      { source: "z", target: "y", relationType: "implements" },
     ];
-    const t = readContainmentTree(nodes, edges);
-    const deps = rollDomainDependencies(t, edges);
-    const m = buildDialModel({
-      tree: t, dependencies: deps, flows: rollDirectedDomainFlows(deps, rollRelatesDomainPairs(t, edges)),
-      elementIds: [], relates: rollRelatesCapabilityPairs(t, edges), direct: directRelations(edges),
-    });
+    const m = mapModelOf(nodes, edges);
     expect(m.conceptRelations).toContainEqual({ from: "z", to: "y", kind: "depends" });
-    const impact = neuralImpactOfMapEdges(edges.map((e) => ({ source: e.source, target: e.target, kind: e.kind as "contains" | "depends", relationType: e.relationType })), "a");
-    expect(Object.fromEntries(impact.distance)).toEqual({ b: 1, x: 2, y: 2, z: 3 });
+    const impact = impactOfDependents("a", [["b"], ["x", "y"], ["z"]]);
     const a = attentionWithImpact(m, resolveGraphAttention(m, "a", true), impact, P, walkedOf(edges));
     expect(a.lines.filter((l) => l.lift !== undefined).map((l) => l.key).sort()).toEqual(["indirect:x>b", "indirect:y>b", "indirect:z>x"]);
     expect(a.lifted.has("z")).toBe(true);
@@ -177,10 +163,8 @@ const H = 800;
 
 /** The scene the map draws for the model, laid out by the app's Rust code (`site-data layout`). */
 const SCENE = (() => {
-  const { order } = circularDomainOrder(model, null);
-  const request = toFlatLayoutRequest(model, order, TOKENS.layout, null, null, 1);
-  const { bytes, ids } = encodeFlatLayoutRequest(request);
-  return flatGraphScene(order, TOKENS.layout, fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids), request));
+  const { order } = model;
+  return flatGraphScene(order, TOKENS.layout, layOutFlatGraph(model, TOKENS.layout));
 })();
 
 function frameInput(over: Partial<DialFrameInput>, worldKey: object): DialFrameInput {

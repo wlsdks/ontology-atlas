@@ -97,6 +97,18 @@ export const rules = [
     ],
   },
   {
+    order: 862,
+    command: 'pnpm exec playwright test tests/e2e/first-run/example-folder.spec.ts',
+    reason: 'the example folder or something kept per folder changed; reading the example stores nothing',
+    matches: [
+      /^src\/features\/vault-ontology\/ui\/OntologyLiveBaselineInit\.tsx$/,
+      /^src\/entities\/knowledge-graph\/lib\/ontology-tree\/changes\//,
+      /^src\/views\/home\/model\/map-canvas\/(?:hex-board-placement-store|use-flat-ring-memory)\.ts$/,
+      /^samples\/storefront(?:\.ko)?\//,
+      /^tests\/e2e\/first-run\/example-folder\.spec\.ts$/,
+    ],
+  },
+  {
     order: 870,
     // One spec measures the Unknowns pipeline's row and one its list at 3,150 rows; the reader's rows are
     // their input.
@@ -118,7 +130,8 @@ export const rules = [
     matches: [
       /^src\/views\/organization\//,
       /^src\/features\/acp-session\/model\/permissions\/(?:organization-write-judge|standing-approval)\.ts$/,
-      /^src\/shared\/lib\/vault-folder\/(?:vault-shape|native-vault\/tauri-organization)\.ts$/,
+      /^src\/shared\/lib\/vault-folder\/native-vault\/tauri-organization\.ts$/,
+      /^src-tauri\/crates\/open-folder\/src\/contents\.rs$/,
       /^src-tauri\/(?:src\/organization|crates\/organization-documents\/src)\//,
     ],
   },

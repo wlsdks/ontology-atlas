@@ -50,13 +50,13 @@ describe("the Wiki column is the wiki's index", () => {
 
   it('says once that an open page left wiki/, and clears the selection', async () => {
     const page = await openWiki(sixtyPages());
-    press(screen.getByTestId('library-wiki-wiki/answers/answer-0'));
+    press(await screen.findByTestId('library-wiki-wiki/answers/answer-0'));
     await waitFor(() => expect(screen.getByTestId('library-page')).toHaveAttribute('data-library-state', 'wiki'));
     page.bridge.files.delete('wiki/answers/answer-0.md');
     page.bridge.writeFiles({});
     await waitFor(() => expect(screen.getByTestId('library-page')).toHaveAttribute('data-library-state', 'nothing-open'));
     await waitFor(() => expect([...document.querySelectorAll('[data-sonner-toast]')].filter((toast) => toast.textContent?.includes('Saved answer 0 is no longer in wiki/'))).toHaveLength(1));
-    expect(screen.queryByTestId('library-wiki-wiki/answers/answer-0')).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId('library-wiki-wiki/answers/answer-0')).toBeNull());
   });
 
   it('shows five a group past 200 pages, one group alone on Show all, and the index again on Escape', async () => {

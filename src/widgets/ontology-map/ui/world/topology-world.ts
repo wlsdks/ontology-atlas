@@ -8,6 +8,7 @@ import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
 import type { ExpandStructure } from "@/shared/lib/preferences/expand-preferences";
 import type { DialModel, DialWorld, DialWorldInput } from "../../dial/dial-shapes";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import type { MapModelSource } from "../../model/map-model";
 import { computeConcentricLayout, type LayoutGraphNode, type LayoutRings } from "../../model/layout/layout";
 import { fireflySeed } from "../../render/edge-fireflies";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
@@ -170,7 +171,8 @@ export function* buildTopologyWorldSteps(
   expandStructure: ExpandStructure = DEFAULT_EXPAND.structure,
   dialInput: DialWorldInput | null = null,
   placeDial: ((model: DialModel) => DialModel) | null = null,
-  flatLayoutSource: FlatLayoutSource | null = null): LayoutSteps<TopologyWorld> {
+  flatLayoutSource: FlatLayoutSource | null = null,
+  mapModelSource?: MapModelSource): LayoutSteps<TopologyWorld> {
   const containsParentById = resolveContainsParents(nodes, edges);
 
   const layoutInput: LayoutGraphNode[] = nodes.map((n) => ({
@@ -184,7 +186,7 @@ export function* buildTopologyWorldSteps(
     element: tokens.layoutRingElement,
   };
   yield;
-  const dial = dialInput ? yield* buildDialWorld(nodes, edges, dialInput, placeDial, flatLayoutSource) : null;
+  const dial = dialInput ? yield* buildDialWorld(nodes, edges, dialInput, placeDial, flatLayoutSource, mapModelSource) : null;
   yield;
   const pointById = new Map<string, { x: number; y: number;
     }>();

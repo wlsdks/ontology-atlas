@@ -12,3 +12,17 @@ domain: domains/inventory
 # Supplier Lead Time
 
 How many days this supplier has actually taken, not how many they promised.
+
+The days run from sending the purchase order to counting the goods in, so a quick dispatch cannot hide a slow truck.
+
+## Includes
+
+- The days each past order took, per supplier.
+
+## Excludes
+
+- The date the supplier promised, written on the purchase order.
+
+## Uncertainty
+
+A supplier used only once or twice gives too few orders for the figure to mean much.

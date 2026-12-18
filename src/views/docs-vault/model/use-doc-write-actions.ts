@@ -2,11 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useNavigate } from '@tanstack/react-router';
 import {
+  useAskOpenFolder,
   useLocalVault,
   VaultConflictError,
   type ReferrerRewriteReport,
 } from '@/entities/vault-session';
-import { deriveDocumentDetail, type VaultDoc } from '@/entities/docs-vault';
+import type { VaultDoc } from '@/entities/docs-vault';
 import {
   useOntologyInsight,
   useOpenVaultRevisionState,
@@ -17,6 +18,7 @@ import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-displa
 import { askOnSnapshot } from '@/shared/lib/open-vault/ask-on-snapshot';
 import { replyIsCurrent } from '@/shared/lib/open-vault/reply-is-current';
 import { nextRequestNumber } from '@/shared/lib/open-vault/request-number';
+import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';
 import { findSimilarOpenVaultTitle } from '@/shared/lib/open-vault/tauri-open-vault';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
@@ -27,6 +29,7 @@ import {
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { useToast } from '@/shared/ui';
 import {
+  bodyStartOffset,
   PINNED_DOCS_STORAGE_PREFIX,
   RECENT_DOCS_STORAGE_PREFIX,
 } from '@/widgets/docs-vault';
@@ -156,6 +159,7 @@ export function useDocWriteActions({
   const locale = useLocale();
   const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
+  const askOpenFolder = useAskOpenFolder();
   const failureSentence = useFailureSentence();
   const tExample = useTranslations('firstRun.example');
   // The example refuses every write; its reason is a sentence, never the error's English.
@@ -375,10 +379,11 @@ export function useDocWriteActions({
       return;
     }
     try {
+      // Asked anew, so a pending detail is never taken for "no headings".
+      const { notes } = await askOpenFolder((at) => askValidation(at, { type: 'noteDetails', slugs: [selectedSlug] }));
       const file = await fh.getFile();
       const raw = await readStrictUtf8Text(file, `${selectedSlug}.md`);
-      // Decided from the text just read, so a pending detail is never taken for "no headings".
-      const headings = deriveDocumentDetail(raw).headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+      const headings = (notes[0]?.headings ?? []).filter((h) => h.depth >= 2 && h.depth <= 3);
       if (headings.length === 0) {
         toast.show(t('dialog.noHeadings'), 'info');
         return;
@@ -394,12 +399,7 @@ export function useDocWriteActions({
         ...tocLines,
         '<!-- toc:end -->',
       ].join('\n');
-      let insertAfter = 0;
-      if (raw.startsWith('---')) {
-        const end = raw.indexOf('\n---', 3);
-        if (end !== -1) insertAfter = end + 4;
-        while (raw[insertAfter] === '\n') insertAfter += 1;
-      }
+      const insertAfter = bodyStartOffset(raw);
       const stripped = raw.replace(
         /<!-- toc:start -->[\s\S]*?<!-- toc:end -->\n?/,
         '',
@@ -417,7 +417,7 @@ export function useDocWriteActions({
         'error',
       );
     }
-  }, [canEditCurrent, selectedSlug, manifest, localVault, t, toast, failureSentence]);
+  }, [askOpenFolder, canEditCurrent, selectedSlug, manifest, localVault, t, toast, failureSentence]);
 
   const handleExportDocHtml = useCallback(() => {
     if (!selectedSlug || typeof window === 'undefined') return;

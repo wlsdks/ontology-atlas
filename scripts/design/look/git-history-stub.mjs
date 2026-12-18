@@ -5,6 +5,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 
+import { citedPaths } from "./cited-paths.mjs";
+
 /** The app's walk reads this many commits that touch the asked paths (`DATING_WINDOW_COMMITS`). */
 const WINDOW_COMMITS = 3000;
 const RECORD = "\u0001";
@@ -25,21 +27,10 @@ function repositoryOf(directory) {
   }
 }
 
-/** `path:` values of every vault document, as written. */
-function citedPaths(files) {
-  const cited = new Set();
-  for (const text of Object.values(files)) {
-    const head = text.replace(/\r\n?/g, "\n").match(/^---\n([\s\S]*?)\n---/);
-    const value = head?.[1].match(/^path:[ \t]*["']?([^"'\n]+?)["']?[ \t]*$/m)?.[1];
-    if (value) cited.add(value);
-  }
-  return [...cited];
-}
-
 /** The newest commit in the window that touched each path, a folder by any file below it. O(commits × files × folders). */
 function readHistory(root, prefix, files) {
   const documents = Object.keys(files).map((relative) => ({ key: relative, repoPath: `${prefix}${relative}`, document: true }));
-  const cited = citedPaths(files).map((repoPath) => ({ key: repoPath, repoPath: repoPath.replace(/\/$/, ""), document: false }));
+  const cited = citedPaths(Object.values(files)).map((repoPath) => ({ key: repoPath, repoPath: repoPath.replace(/\/$/, ""), document: false }));
   const wanted = [...documents, ...cited].map((entry) => {
     const onDisk = path.join(root, entry.repoPath);
     const exists = existsSync(onDisk);
@@ -61,29 +52,23 @@ function readHistory(root, prefix, files) {
       for (const folder of folders) if (!dated.has(folder) && name.startsWith(`${folder.repoPath}/`)) dated.set(folder, { commit, committedAt });
     }
   }
-  const rows = {};
+  const changes = { documents: {}, cited: {} };
   for (const entry of wanted) {
     const date = dated.get(entry);
-    const key = `${entry.document ? "doc" : "src"}:${entry.key}`;
-    rows[key] = { exists: entry.exists, isDir: entry.isDir, lastChangedAt: date?.committedAt ?? null, lastCommit: date?.commit ?? null };
+    changes[entry.document ? "documents" : "cited"][entry.key] = { exists: entry.exists, isDir: entry.isDir, lastChangedAt: date?.committedAt ?? null, lastCommit: date?.commit ?? null };
   }
-  return { rows, subjects, head: git(root, ["rev-parse", "HEAD"]).trim() };
+  return { changes, subjects, head: git(root, ["rev-parse", "HEAD"]).trim() };
 }
 
 /** Wraps the faked runtime's bridge: the walk, the causes and the recheck's Git state answer from `history`. */
 function answerFromHistory(history) {
   const internals = window.__TAURI_INTERNALS__;
   const fallback = internals.invoke.bind(internals);
-  const none = { exists: false, isDir: false, lastChangedAt: null, lastCommit: null };
-  const row = (key, document) => ({ path: key, ...(history.rows[`${document ? "doc" : "src"}:${key}`] ?? none), document, stamp: document ? null : "look" });
   internals.invoke = async (command, args = {}) => {
     switch (command) {
-      case "git_dates_since":
-        return { history: "look", reset: false, rows: [...(args.vaultPaths ?? []).map((key) => row(key, true)), ...(args.repoPaths ?? []).map((key) => row(key, false))] };
-      case "git_paths_last_change":
-        return [...(args.repoPaths ?? []).map((key) => row(key, false)), ...(args.vaultPaths ?? []).map((key) => row(key, true))];
-      case "git_evidence_text_pairs":
-        return [];
+      case "open_vault_evidence_states":
+      case "open_vault_doc_dates":
+        return fallback(command, { ...args, history: history.changes });
       case "git_recheck_causes":
         return (args.commits ?? []).filter((commit) => history.subjects[commit]).map((commit) => ({ commit, ...history.subjects[commit] }));
       case "git_recheck_state":
@@ -104,6 +89,6 @@ export function gitHistoryStubScripts(directory, files) {
   const repository = repositoryOf(directory);
   if (!repository) return [];
   const history = readHistory(repository.root, repository.prefix, files);
-  const citesThisRepository = Object.entries(history.rows).some(([key, row]) => key.startsWith("src:") && row.exists);
+  const citesThisRepository = Object.values(history.changes.cited).some((change) => change.exists);
   return citesThisRepository ? [{ script: answerFromHistory, arg: history }] : [];
 }

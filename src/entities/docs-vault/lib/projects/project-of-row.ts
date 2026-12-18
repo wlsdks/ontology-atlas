@@ -1,14 +1,20 @@
 import type { Project } from '@/entities/project';
 import type { FolderProjectRow } from '@/shared/lib/open-vault/open-vault-protocol';
 
+/** A project of the open folder, and the note it is drawn from: a note may name its project otherwise. */
+export interface FolderProject extends Project {
+  noteSlug: string;
+}
+
 const dateOf = (ms: number | undefined) => (ms === undefined ? undefined : new Date(ms));
 
 /** A project as screens read it, made from the row Rust sent for its note: no field is derived here. */
-export function projectOfRow(row: FolderProjectRow): Project {
+export function projectOfRow(row: FolderProjectRow): FolderProject {
   const startedAt = dateOf(row.timeline?.startedAt);
   const launchedAt = dateOf(row.timeline?.launchedAt);
   return {
     slug: row.slug,
+    noteSlug: row.source,
     name: row.name,
     displayNames: row.displayNames,
     category: row.category,
@@ -30,5 +36,3 @@ export function projectOfRow(row: FolderProjectRow): Project {
   };
 }
 
-/** The project type a held folder lists, named here so the open folder needs no other entity. */
-export type FolderProject = Project;

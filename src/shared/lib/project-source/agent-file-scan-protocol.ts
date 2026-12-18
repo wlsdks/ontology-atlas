@@ -5,7 +5,11 @@ export type ScannedFile = { path: string, text: string,
 /**
  * The size on disk, which a config file's kept part is smaller than.
  */
-bytes: number, };
+bytes: number,
+/**
+ * What a skill says of itself in its `SKILL.md`'s frontmatter, which a tool reads first.
+ */
+description?: string, };
 
 export type HookStatus = "wired" | "missing" | "unresolved";
 

@@ -45,7 +45,7 @@ export interface WikiProblemFix {
   disabled?: boolean;
   /**
    * Whether every write from this turn stops at a permission card. A prop because the default `auto`
-   * mode answers the permission itself for a page `validateWikiPage` accepts.
+   * mode answers the permission itself for a page the wiki check accepts.
    */
   askEveryWrite?: boolean;
 }

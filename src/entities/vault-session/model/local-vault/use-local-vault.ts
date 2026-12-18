@@ -1,6 +1,7 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import { readFolderContents } from '@/shared/lib/vault-folder/map-summary/folder-contents';
+import { mapSummaryOfOpenVault } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
+import { contentsOfFolder } from '@/shared/lib/vault-folder/folder-contents';
 import type { VaultManifest } from '@/entities/docs-vault';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import { recordLocalFsHandleContents, verifyHandlePermission } from '@/entities/local-fs-handle';
@@ -67,15 +68,20 @@ export function useLocalVaultInternal() {
 
   /** The recent record's facts last written for the open folder, so a change rewrites them only when they differ. */
   const writtenContentsRef = useRef<string | null>(null);
-  const writeFolderContents = useCallback((docs: VaultManifest['docs']) => {
-    const contents = readFolderContents(docs);
+  const windowOpenRef = useRef<WindowOpen | null>(null);
+  /** Writes nothing of a revision another has replaced by the time its picture is drawn. */
+  const writeFolderContents = useCallback(async (held: HeldFolderState) => {
+    const { identity, manifest } = held;
+    if (!identity) return;
+    const mapSummary = await mapSummaryOfOpenVault(identity);
+    if (windowOpenRef.current?.open.held()?.identity !== identity) return;
+    const contents = { ...contentsOfFolder(manifest), mapSummary };
     const key = JSON.stringify(contents);
     if (key === writtenContentsRef.current) return;
     writtenContentsRef.current = key;
-    void recordLocalFsHandleContents(contents).catch(() => {});
+    await recordLocalFsHandleContents(contents);
   }, []);
 
-  const windowOpenRef = useRef<WindowOpen | null>(null);
   const heldIdentity = useCallback(() => windowOpenRef.current?.open.held()?.identity ?? null, []);
   /** `useVaultDocWrites`' own, which is made after the open that calls it. */
   const markSelfWriteRef = useRef<(slug: string) => void>(() => undefined);
@@ -171,11 +177,9 @@ export function useLocalVaultInternal() {
           lastLoadedAt: Date.now(),
         });
         /* A rename or move keeps the count but redraws the map: compared whole, written when it differs. */
-        try {
-          writeFolderContents(held.manifest.docs);
-        } catch {
+        writeFolderContents(held).catch(() => {
           /* The chooser's counts stay as they were. */
-        }
+        });
       },
       failed: (failure) => {
         if (first) {
@@ -333,17 +337,10 @@ export function useLocalVaultInternal() {
       };
       if (arrivedPart) startTransition(() => setState(loaded));
       else setState(loaded);
-      /*
-       * The chooser's row facts are written here, where the read was already paid for. Own
-       * try/catch: a failure must not turn a loaded folder into an error, and a sync throw
-       * (partial module mock) never becomes a rejection.
-       */
-      try {
-        writtenContentsRef.current = null;
-        writeFolderContents(current.manifest.docs);
-      } catch {
-        /* The counts stay absent; the row says so. */
-      }
+      writtenContentsRef.current = null;
+      writeFolderContents(current).catch(() => {
+        /* The folder stays open; the chooser's row keeps what it had. */
+      });
       return { starterWritten, starterError };
     } catch (error) {
       if (!isCurrent()) return null;

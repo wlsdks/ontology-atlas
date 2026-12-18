@@ -8,13 +8,13 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { IntlProvider } from 'use-intl';
 import { expect, vi } from 'vitest';
 
-import type { VaultDoc, VaultManifest } from '@/entities/docs-vault';
 import { clearPublicPullLedger } from '@/shared/lib/git/public-pull-ledger';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import enMessages from '../../messages/en.json';
 import { renderInAppRouter } from './app-router';
 import { createBriefingBridge, type BriefingBridge } from './change-briefing-bridge';
 import { FixedLocalVault, type FixedVault } from './fixed-local-vault';
+import { heldVaultThroughRust } from './held-vault-through-rust';
 
 const native = vi.hoisted(() => ({
   bridge: null as null | { invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown> },
@@ -35,18 +35,12 @@ Element.prototype.scrollIntoView = function scrollIntoView() {};
 
 export const VAULT_ROOT = '/Users/probe/atlas-vault';
 
-function doc(slug: string, title: string, frontmatter: Record<string, unknown>): VaultDoc {
-  return { slug, path: `${slug}.md`, title, description: '', tags: [], frontmatter: { title, ...frontmatter }, linksOut: [] } as unknown as VaultDoc;
-}
-
-const DOCS = [
-  doc('storefront', 'Storefront', { kind: 'project', uid: '11111111-1111-4111-8111-111111111111', contains: ['domains/orders'] }),
-  doc('domains/orders', 'Orders', { kind: 'domain', uid: '33333333-3333-4333-8333-333333333333', capabilities: ['capabilities/checkout'] }),
-  doc('capabilities/checkout', 'Checkout', { kind: 'capability', uid: '22222222-2222-4222-8222-222222222222', domain: 'domains/orders', elements: ['elements/checkout-service'] }),
-  doc('elements/checkout-service', 'Checkout service', { kind: 'element', uid: '44444444-4444-4444-8444-444444444444', path: 'src/features/checkout/service.ts' }),
-];
-
-const MANIFEST = { version: '1', generatedAt: '2026-12-18T00:00:00.000Z', docs: DOCS, backlinkSources: {}, tags: {}, tree: { name: 'vault', path: '', type: 'dir', children: [] } } as unknown as VaultManifest;
+const NOTES = {
+  'storefront.md': '---\nkind: project\nuid: 11111111-1111-4111-8111-111111111111\ntitle: Storefront\ncontains: [domains/orders]\n---\n',
+  'domains/orders.md': '---\nkind: domain\nuid: 33333333-3333-4333-8333-333333333333\ntitle: Orders\ncapabilities: [capabilities/checkout]\n---\n',
+  'capabilities/checkout.md': '---\nkind: capability\nuid: 22222222-2222-4222-8222-222222222222\ntitle: Checkout\ndomain: domains/orders\nelements: [elements/checkout-service]\n---\n',
+  'elements/checkout-service.md': '---\nkind: element\nuid: 44444444-4444-4444-8444-444444444444\ntitle: Checkout service\npath: src/features/checkout/service.ts\n---\n',
+};
 
 /** Native commands outside the briefing fake: the page's other reads answer as an idle folder would. */
 async function idleFolder(command: string): Promise<unknown> {
@@ -80,14 +74,15 @@ export async function openChanges({ mode = 'ready', vault = {}, wrap }: ChangesO
   sessionStorage.clear();
   clearPublicPullLedger();
   localStorage.setItem('ontology-atlas:local-endpoint', JSON.stringify({ baseUrl: 'http://localhost:11434', model: 'fixture-text-model' }));
-  const bridge = createBriefingBridge(idleFolder);
+  // The page's questions about the folder it holds are answered by the app's own Rust code.
+  const folder = await heldVaultThroughRust(NOTES);
+  const bridge = createBriefingBridge((command, args) => (args && 'at' in args ? folder.invoke(command, args) : idleFolder(command)));
   bridge.probe.mode = mode;
   if (wrap) bridge.invoke = wrap(bridge.invoke) as typeof bridge.invoke;
   native.bridge = bridge;
   const fixed: FixedVault = {
-    status: 'loaded',
+    ...folder.vault(),
     handle: { kind: 'directory', name: 'atlas-vault', rootPath: VAULT_ROOT } as unknown as FileSystemDirectoryHandle,
-    manifest: MANIFEST,
     lastLoadedAt: 1,
     example: false,
     ...vault,

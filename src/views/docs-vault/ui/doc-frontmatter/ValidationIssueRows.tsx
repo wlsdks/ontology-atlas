@@ -1,18 +1,26 @@
 import { useMemo } from "react";
 import { useTranslations } from "use-intl";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
-import type { VaultDocumentIssue, VaultIssueCode } from "@/shared/lib/vault-document/validate-vault-document";
-import { mapVaultIssueCodeToPlainMessage } from "@/shared/lib/vault-document/vault-issue-plain-message";
+import type { DocumentProblems, IssueSeverity } from "@/shared/lib/open-vault/validation-protocol";
+import { mapVaultIssueCodeToPlainMessage, type VaultIssuePlainMessageDict } from "@/shared/lib/vault-document/vault-issue-plain-message";
 import { controlClass } from "@/shared/ui";
-import type { MisfiledRef } from "../../lib/doc-frontmatter/reference-checks";
 import { useReferrerListName } from "../../model/use-doc-write-actions";
 
 const DANGLING_NAMED_MAX = 3;
 
+/** One row per sentence: two findings with one code read alike, so the row says how many it stands for. */
+function rowsOf(issues: DocumentProblems["issues"]) {
+  const rows = new Map<string, { code: string; severity: IssueSeverity; count: number }>();
+  for (const { code, severity } of issues) {
+    const row = rows.get(`${severity} ${code}`);
+    if (row) row.count += 1;
+    else rows.set(`${severity} ${code}`, { code, severity, count: 1 });
+  }
+  return [...rows.values()];
+}
+
 interface Props {
-  validationIssues: VaultDocumentIssue[];
-  danglingRefs: string[];
-  misfiledRefs: MisfiledRef[];
+  problems: DocumentProblems;
   /** Where the folder warning's one-press move would send the document, or null. */
   kindFolderTarget: string | null;
   editing: boolean;
@@ -21,9 +29,7 @@ interface Props {
 
 /** The warnings under the frontmatter: validator issues, dangling references, misfiled entries. */
 export function ValidationIssueRows({
-  validationIssues,
-  danglingRefs,
-  misfiledRefs,
+  problems: { issues: validationIssues, dangling: danglingRefs, misfiled: misfiledRefs },
   kindFolderTarget,
   editing,
   onMoveToKindFolder,
@@ -31,7 +37,7 @@ export function ValidationIssueRows({
   const t = useTranslations("docsVault.frontmatterBlock");
   const kindLabel = useOntologyKindLabel();
   const listName = useReferrerListName();
-  const issueMessageDict = useMemo<Partial<Record<VaultIssueCode, string>>>(
+  const issueMessageDict = useMemo<VaultIssuePlainMessageDict>(
     () => ({
       "unclosed-frontmatter": t("validatorIssues.unclosedFrontmatter"),
       "empty-kind": t("validatorIssues.emptyKind"),
@@ -43,6 +49,9 @@ export function ValidationIssueRows({
       "missing-uid": t("validatorIssues.missingUid"),
       "invalid-uid": t("validatorIssues.invalidUid"),
       "duplicate-uid": t("validatorIssues.duplicateUid"),
+      "duplicate-slug": t("validatorIssues.duplicateSlug"),
+      "orphaned-relation-note": t("validatorIssues.orphanedRelationNote"),
+      "swallowed-relation-note": t("validatorIssues.swallowedRelationNote"),
       "invalid-merged-uids": t("validatorIssues.invalidMergedUids"),
       "non-canonical-merged-uids": t("validatorIssues.nonCanonicalMergedUids"),
       "malformed-frontmatter-line": t("validatorIssues.malformedFrontmatterLine"),
@@ -58,16 +67,17 @@ export function ValidationIssueRows({
     [t],
   );
 
-  const issueRowClass = (severity: VaultDocumentIssue["severity"]) =>
+  const issueRowClass = (severity: IssueSeverity) =>
     // Only the tone varies by severity; duplicating the class raises the utility ratchet.
     `flex items-start gap-2 rounded-micro border px-2 py-1.5 text-label leading-label ${
       severity === "error"
         ? "border-[color:var(--color-danger-a32)] bg-[color:var(--color-danger-a08)] text-[color:var(--color-status-danger)]"
         : "border-[color:var(--color-amber-docs-a18)] bg-[color:var(--color-amber-source-a08)] text-[color:var(--color-amber-docs-a92)]"
     }`;
-  const severityTag = (severity: VaultDocumentIssue["severity"]) => (
+  const severityTag = (severity: IssueSeverity, count = 1) => (
     <span className="mr-1.5 font-mono text-caption uppercase tracking-[var(--tracking-caps-08)]">
       {severity === "error" ? t("issueSeverityError") : t("issueSeverityWarning")}
+      {count > 1 ? ` ×${count}` : null}
     </span>
   );
   if (validationIssues.length === 0 && danglingRefs.length === 0 && misfiledRefs.length === 0) return null;
@@ -77,16 +87,16 @@ export function ValidationIssueRows({
       aria-label={t("validatorWarningsAriaLabel")}
       className="mt-2 flex flex-col gap-1 font-sans"
     >
-      {validationIssues.map((issue, index) => (
+      {rowsOf(validationIssues).map((issue) => (
         <div
-          key={`${issue.code}-${index}`}
+          key={`${issue.severity}-${issue.code}`}
           data-testid="doc-frontmatter-issue"
           data-severity={issue.severity}
           data-issue-code={issue.code}
           className={issueRowClass(issue.severity)}
         >
           <p className="min-w-0 flex-1">
-            {severityTag(issue.severity)}
+            {severityTag(issue.severity, issue.count)}
             {mapVaultIssueCodeToPlainMessage(issue.code, issueMessageDict)}
           </p>
           {issue.code === "slug-outside-kind-folder" && kindFolderTarget && !editing ? (

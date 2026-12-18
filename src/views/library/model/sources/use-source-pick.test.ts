@@ -1,14 +1,13 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { LibrarySourceRow } from "@/entities/docs-vault";
 import type { SourcePick } from "@/widgets/library-sources-overview";
 
+import { sourceRow } from "@/tests/helpers/library-model-literal";
 import { useSourcePick } from "./use-source-pick";
 
 const t = ((key: string, values?: Record<string, string>) => `${key}:${Object.values(values ?? {}).join(",")}`) as never;
 const folderPick: SourcePick = { grouping: "folder", keys: ["folder:notes"], name: "notes" };
-const row = (path: string) => ({ path, format: "md" }) as unknown as LibrarySourceRow;
 
 describe("useSourcePick", () => {
   it("narrows to the picked folder, names it and clears itself", () => {
@@ -16,8 +15,8 @@ describe("useSourcePick", () => {
     expect(result.current.sourceGroupFilter).toBeNull();
     act(() => result.current.setSourcePick(folderPick));
     expect(result.current.sourceGroupFilter?.label).toBe("sourcesHome.listFolder:notes");
-    expect(result.current.sourceGroupFilter?.includes(row("notes/a.md"))).toBe(true);
-    expect(result.current.sourceGroupFilter?.includes(row("other/a.md"))).toBe(false);
+    expect(result.current.sourceGroupFilter?.includes(sourceRow("sources/notes/a.md"))).toBe(true);
+    expect(result.current.sourceGroupFilter?.includes(sourceRow("sources/other/a.md"))).toBe(false);
     act(() => result.current.sourceGroupFilter?.onClear());
     expect(result.current.sourcePick).toBeNull();
   });

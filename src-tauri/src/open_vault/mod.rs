@@ -13,7 +13,11 @@
 //! `cancelled` until they pass it. A per-page epoch on the wire would close it.
 
 mod changes;
+pub(crate) mod evidence;
+pub(crate) mod graph_answers;
 pub(crate) mod layout;
+pub(crate) mod library;
+pub(crate) mod listed_folder;
 pub(crate) mod parts_in_flight;
 pub(crate) mod pool;
 pub(crate) mod protocol;
@@ -21,6 +25,8 @@ mod requests;
 pub(crate) mod search;
 pub(crate) mod session;
 pub(crate) mod snapshot;
+pub(crate) mod tree_facts;
+pub(crate) mod validation;
 
 #[cfg(test)]
 mod bindings_tests;

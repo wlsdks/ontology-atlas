@@ -44,6 +44,8 @@ vi.mock('@/entities/local-fs-handle', () => ({
 }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
   (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
+vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedMapSummaryModule(importOriginal));
 const forgetVaultIndex = vi.hoisted(() => vi.fn(async (_rootPath: string) => {}));
 vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({ forgetVaultIndex }));
 
@@ -69,7 +71,7 @@ function record(name: string, docs = 0, concepts = 0): LocalFsHandleRecord {
   };
 }
 
-function successfulBuild(slug = 'project'): FakeFolderRead {
+function successfulBuild(slug = 'project', docCount = 2): FakeFolderRead {
   return {
     manifest: {
       version: '1',
@@ -81,6 +83,7 @@ function successfulBuild(slug = 'project'): FakeFolderRead {
       backlinkSources: {},
       tags: {},
       tree: { name: 'root', path: '', type: 'dir' as const },
+      contents: { docCount, conceptCount: 1, folderKind: 'code' },
     } as never,
   };
 }
@@ -120,15 +123,16 @@ describe('obsolete vault reads', () => {
       if (action === 'replace') await hook.result.current.openRecent(b);
       else await hook.result.current.close();
     });
-    const countWrites = store.recordLocalFsHandleContents.mock.calls.length;
     await act(async () => {
-      if (outcome === 'complete') delayed.resolve(successfulBuild());
+      if (outcome === 'complete') delayed.resolve(successfulBuild('project', 9));
       else delayed.reject(new Error('Obsolete folder read failed'));
       expect((await pending).opened).toBe(false);
     });
     expect(hook.result.current.handle).toBe(action === 'replace' ? b.handle : null);
     expect(hook.result.current.status).toBe(action === 'replace' ? 'loaded' : 'idle');
-    expect(store.recordLocalFsHandleContents).toHaveBeenCalledTimes(countWrites);
+    // The folder opened instead may still be writing its own counts.
+    if (action === 'replace') await waitFor(() => expect(store.recordLocalFsHandleContents).toHaveBeenCalledTimes(1));
+    expect(store.recordLocalFsHandleContents).not.toHaveBeenCalledWith(expect.objectContaining({ docCount: 9 }));
     hook.unmount();
   });
 
@@ -430,7 +434,7 @@ describe('useLocalVaultInternal launch path', () => {
 
     // The manifest goes live regardless - that half was never in doubt.
     await waitFor(() => expect(hook.result.current.status).toBe('loaded'));
-    expect(store.recordLocalFsHandleContents).toHaveBeenCalled();
+    await waitFor(() => expect(store.recordLocalFsHandleContents).toHaveBeenCalled());
     // And the load it belongs to finished, so every caller awaiting it can proceed.
     await waitFor(
       () => expect(hook.result.current.restoreAttempted).toBe(true),
@@ -446,16 +450,15 @@ describe('useLocalVaultInternal launch path', () => {
     const hook = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(hook.result.current.status).toBe('loaded'));
 
-    // Two documents, one of which is a kind-bearing node outside `wiki/`. The counts are
-    // taken by the path that already paid for the walk, which is why a chooser row can say
-    // what is inside a folder it has not opened.
+    // The counts Rust sent with the folder, which is how a chooser row can say what is
+    // inside a folder it has not opened.
     await waitFor(() =>
       expect(store.recordLocalFsHandleContents).toHaveBeenCalledWith(expect.objectContaining({
         docCount: 2,
         conceptCount: 1,
         folderKind: 'code',
         // The door's map picture is taken from the same walk, so its census agrees with the row.
-        mapSummary: expect.objectContaining({ counts: expect.objectContaining({ project: expect.any(Number) }) }),
+        mapSummary: expect.objectContaining({ counts: expect.objectContaining({ project: 1 }) }),
       })),
     );
   });

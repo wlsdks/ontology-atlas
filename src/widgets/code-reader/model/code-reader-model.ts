@@ -3,44 +3,7 @@ import {
   CODE_WINDOW_MAX_LINES,
   type CodeReaderRefusal,
 } from "@/shared/lib/project-source/tauri-code-reader";
-import { citedLineRanges, type LineCite } from "@/shared/lib/vault-document/line-cite";
-
-/** The file the reader opens for a concept and the ranges its document cites in that file. */
-export interface CodeReaderTarget {
-  path: string;
-  ranges: LineCite[];
-}
-
-/** One path form: forward slashes, no `./` or trailing slash, one Unicode form for Hangul. */
-export function normalizeCodePath(path: string): string {
-  return path
-    .normalize("NFC")
-    .trim()
-    .replace(/\\/g, "/")
-    .replace(/^(?:\.\/)+/, "")
-    .replace(/\/+$/, "");
-}
-
-function frontmatterPath(value: unknown): string | null {
-  const first = Array.isArray(value) ? value.find((item) => typeof item === "string") : value;
-  if (typeof first !== "string") return null;
-  const path = normalizeCodePath(first);
-  return path || null;
-}
-
-/**
- * The concept's entry file: `path:`, or the first cited file inside it when `path:` names a folder,
- * or the first cited file when there is no `path:`. Null when the document names no code.
- */
-export function codeReaderTarget(pathValue: unknown, body: string): CodeReaderTarget | null {
-  const cites = citedLineRanges(body).map((cite) => ({ ...cite, path: normalizeCodePath(cite.path) }));
-  const declared = frontmatterPath(pathValue);
-  const entry = declared
-    ? cites.find((cite) => cite.path === declared || cite.path.startsWith(`${declared}/`))?.path ?? declared
-    : cites[0]?.path;
-  if (!entry) return null;
-  return { path: entry, ranges: cites.filter((cite) => cite.path === entry) };
-}
+import type { CodeRange } from "@/shared/lib/open-vault/validation-protocol";
 
 /** Lines shown above a cited range, so the rule's surroundings are in view. */
 export const LINES_ABOVE_CITE = 12;
@@ -53,7 +16,7 @@ export interface WindowRequest {
 }
 
 /** The window that holds `range` with context above it, or the file's top. */
-export function windowAround(range: LineCite | null): WindowRequest {
+export function windowAround(range: CodeRange | null): WindowRequest {
   if (!range) return { firstLine: 1, lineCount: WINDOW_STEP_LINES };
   const firstLine = Math.max(1, range.startLine - LINES_ABOVE_CITE);
   const needed = range.endLine - firstLine + 1;
@@ -64,7 +27,7 @@ export function windowAround(range: LineCite | null): WindowRequest {
  * One window holding both the lines shown now and `range` with its lead-in, so the reader can
  * glide from one to the other; null when together they pass the window's line bound.
  */
-export function windowJoining(shown: { firstLine: number; lineCount: number }, range: LineCite): WindowRequest | null {
+export function windowJoining(shown: { firstLine: number; lineCount: number }, range: CodeRange): WindowRequest | null {
   const firstLine = Math.min(shown.firstLine, Math.max(1, range.startLine - LINES_ABOVE_CITE));
   const lastLine = Math.max(shown.firstLine + shown.lineCount - 1, range.endLine + LINES_ABOVE_CITE);
   const lineCount = lastLine - firstLine + 1;
@@ -81,7 +44,7 @@ export type CiteTrust = "current" | "stale" | "unknown" | "beyond" | "none";
 export const SAME_WRITE_SLACK_MS = 5_000;
 
 export function citeTrust(input: {
-  range: LineCite | null;
+  range: CodeRange | null;
   totalLines: number;
   fileModifiedMs: number;
   documentModifiedMs: number | null;

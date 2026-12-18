@@ -24,9 +24,9 @@ pub struct ConceptEntry<'a> {
 
 /// What an entry names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Named {
-    /// A `kind:` node: the entry is fine.
-    Concept,
+pub enum Named<'a> {
+    /// A `kind:` node, by its slug: the entry is fine.
+    Concept(&'a str),
     /// A document that is not a concept: a wiki page or the vault README.
     NotAConcept,
     Missing,
@@ -59,9 +59,9 @@ impl<'a> ConceptIndex<'a> {
         }
     }
 
-    pub fn resolve(&self, reference: &str) -> Named {
+    pub fn resolve(&self, reference: &str) -> Named<'a> {
         match self.names.lookup(reference) {
-            Resolution::Named((_, true), _) => Named::Concept,
+            Resolution::Named((slug, true), _) => Named::Concept(slug),
             Resolution::Named((_, false), _) => Named::NotAConcept,
             Resolution::Ambiguous(..) => Named::Ambiguous,
             Resolution::Unnamed => Named::Missing,
@@ -101,9 +101,10 @@ mod tests {
     #[test]
     fn a_full_slug_an_alias_and_a_unique_tail_name_a_concept() {
         let index = index();
-        assert_eq!(index.resolve("capabilities/a"), Named::Concept);
-        assert_eq!(index.resolve("alpha"), Named::Concept);
-        assert_eq!(index.resolve("only"), Named::Concept);
+        let a = Named::Concept("capabilities/a");
+        assert_eq!(index.resolve("capabilities/a"), a);
+        assert_eq!(index.resolve("alpha"), a);
+        assert_eq!(index.resolve("only"), Named::Concept("capabilities/only"));
     }
 
     #[test]

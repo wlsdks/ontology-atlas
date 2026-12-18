@@ -3,9 +3,10 @@ import { editErrorCodeOf } from '@/shared/lib/vault-folder/native-vault/tauri-va
 import { changedOnDiskErrorOf } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { toErrorMessage } from '@/shared/lib/failures/error-message';
-import type { ContainmentKey } from '@/shared/lib/vault-document/containment-keys';
-
+import type { CONTAINMENT_LISTS } from '@/shared/lib/open-vault/validation-protocol';
 import { VaultConflictError } from './vault-identity-guards';
+
+type ContainmentKey = (typeof CONTAINMENT_LISTS)[number]['list'];
 
 /** An entry a kind change moved from one of a referrer's lists to another. */
 export interface ReferrerListMove {

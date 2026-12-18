@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
-import { sourceNeedsCompile, type LibrarySourceRow } from "@/entities/docs-vault";
+import type { LibrarySourceRow } from "@/entities/docs-vault";
 import { COMPILE_BATCH_SIZE, selectCompileBatch } from "@/features/library";
 
 /**
@@ -49,7 +49,7 @@ function abandon(key: string): void {
 function settle(key: string, sources: readonly LibrarySourceRow[]): void {
   const session = readSession(key);
   if (session.inFlight.length === 0) return;
-  const waiting = new Set(sources.filter(sourceNeedsCompile).map((row) => row.path));
+  const waiting = new Set(sources.filter((row) => row.needsCompile).map((row) => row.path));
   // Earlier returns that since got a page drop out; this request's paths all join, because its
   // last pages may still be on their way through the folder watch.
   const returned = new Set([...session.returned].filter((path) => waiting.has(path)));
@@ -71,10 +71,10 @@ function pick(
   const open =
     inFlight.size === 0 && !eligible
       ? sources
-      : sources.filter((row) => !inFlight.has(row.path) && (!eligible || !sourceNeedsCompile(row) || eligible(row)));
+      : sources.filter((row) => !inFlight.has(row.path) && (!eligible || !row.needsCompile || eligible(row)));
   const last = new Set(session.last);
   let back = 0;
-  if (last.size > 0) for (const row of open) if (last.has(row.path) && sourceNeedsCompile(row)) back += 1;
+  if (last.size > 0) for (const row of open) if (last.has(row.path) && row.needsCompile) back += 1;
   return { batch: selectCompileBatch(open, { size, returned: session.returned }), returned: back };
 }
 

@@ -159,12 +159,10 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   );
   const wikiPageTitle = useCallback((ref: string) => wikiTitleBySlug.get(ref) ?? null, [wikiTitleBySlug]);
   const model = useLibraryModel({
-    docs,
-    sources: manifest?.sources,
-    sourceHandles: localVault.sourceHandles,
+    manifest,
     fileHandles: localVault.fileHandles,
     vaultRootPath: nativeVaultRootPath,
-    vaultScope: workVaultScope,
+    locale,
     enabled: hasFolder,
   });
   const currentDeskListingVersion = questionDeskListingVersion(docs, model.sources);
@@ -565,7 +563,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
             >
               {bandShown ? (
                 <SourceProgressBand
-                  sources={model.sources}
+                  progress={model.progress}
                   vaultScope={workVaultScope}
                   batch={continueBatch}
                   blocked={turns.compileBlocked
@@ -592,6 +590,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
                 <AfterFirstFrame key={workVaultScope} reading={localVault.partialTotal > 0}>
                 <SourcesOverview
                   scope={workVaultScope}
+                  asked={model.asked}
                   sources={model.sources}
                   pages={model.wikiPages}
                   batch={overviewBatch}
@@ -636,7 +635,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
 
       {answerRefresh.snapshot && answerRefresh.proposal ? <AnswerRevisionComparison
         open={answerComparisonOpen} question={answerRefresh.snapshot.question}
-        before={answerRefresh.snapshot.previousText} after={answerRefresh.proposal.text}
+        before={answerRefresh.snapshot.previousText} after={answerRefresh.proposal.text} notes={answerRefresh.proposal.notes}
         knownOriginalPaths={knownOriginalPaths}
         problems={answerRefresh.proposal.problems} error={answerRefresh.error}
         saving={answerRefresh.phase === 'saving'} onClose={() => setAnswerComparisonOpen(false)}

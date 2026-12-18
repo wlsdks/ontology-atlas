@@ -10,7 +10,7 @@ import {
   type AnalysisRun,
   type AnalysisScope,
 } from '@/entities/analysis-record';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { resolveNodeAgentTarget, type KnowledgeProjectInsight } from '@/entities/knowledge-graph';
 
@@ -83,8 +83,8 @@ async function currentAnalysisBasis(context: AnalysisCaptureContext, slugs: read
       const file = await handle.getFile();
       if (file.size > 500_000) continue;
       const markdown = await file.text();
-      const parsed = parseFrontmatter(markdown);
-      if (parsed.diagnostics?.length) continue;
+      const parsed = await readNoteText(markdown);
+      if (parsed.diagnostics.length) continue;
       documents.push({ slug, digest: await analysisDigest({ frontmatter: parsed.frontmatter, body: parsed.body }) });
     } catch { }
   }

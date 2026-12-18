@@ -156,7 +156,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src/views/home/ui/HomePage.tsx` | Composes typed domain controllers and surface components. `home/model/use-topology-*` owns graph projection, route/index navigation, authoring, source actions, selection, keyboard/tour state, and review actions; ACP hooks own startup and session orchestration. `TopologyCommandChrome`, `TopologyCanvasSurface`, `TopologyIndexSlot`, `TopologyInspectorSurfaces`, `TopologyAgentDock`, and overlay components own their respective JSX. |
 | `src/widgets/ontology-map/ui/loop/use-topology-loop.ts` | Wires camera, world, realm, interaction, and presentation state to their lifecycle hooks. Ordered frame stages own dome projection (Neural's view), world motion, physics/camera, clusters, realms, reveal, visual state, and rendering; the light stage (`light/`) prepares before the presentation stage and renders after it on its own WebGL2 canvas, which draws light only, in Flat, for an event; Neural's stage (`neural-gl/`) hands the frame's `NeuralFrame` to a three.js painter loaded on first entry to Neural, or leaves it to the canvas painter. The frame scheduler owns request/cancel, idle/yield decisions, and context recovery. Stage factories capture stable dependencies once per effect and reuse frame result objects. Viewport lifecycle and opt-in instrumentation remain separate. |
 | `src/widgets/ontology-map/dial/` | The Flat dial hosts the Flat overview, whose full map `flat-graph/` paints through `DialScene.graph`: the dial model and its per-direction domain counts, rings by dependents, order and spatial memory, layout, links and stubs, labels, ledger, placement, fit, picking and the light source; `frame/` turns the world-space scene into pooled marks per frame and paints them. It owns Flat's paint only with no realm, lens, edge (`frame/frame.ts`); otherwise the Flat pass draws on the dial's positions. |
-| `src/widgets/ontology-map/flat-graph/` | The full Flat map as an attention-lit force graph: the layout request built from the model about to be drawn and its reply read back (`flat-layout-request.ts`; the Rust `map-layout` crate places every concept), in-session memory settled once per read, whose pins travel in the next request (`scene.ts`), attention and its crossfade (`attention.ts`), name admission per zoom step (`names.ts`, its parts in `names/`: the sides a name may take, title blocks, lit-line and zoom-step geometry, candidate order and the admission itself), and the frame painter with pooled marks (`frame.ts`, its parts in `frame/`: shared frame state, star placement and pushes, name planning, the plan, paint and probes). The dial's world, picking and probes host it through `DialScene.graph`; scoped realms still use `dial/branches/`. |
+| `src/widgets/ontology-map/flat-graph/` | The full Flat map as an attention-lit force graph: the layout request built from Rust's model and its reply read back (`flat-layout-request.ts`; the Rust `map-layout` crate places every concept), in-session memory settled once per read, whose pins travel in the next request (`scene.ts`), attention and its crossfade (`attention.ts`), name admission per zoom step (`names.ts`, its parts in `names/`: the sides a name may take, title blocks, lit-line and zoom-step geometry, candidate order and the admission itself), and the frame painter with pooled marks (`frame.ts`, its parts in `frame/`: shared frame state, star placement and pushes, name planning, the plan, paint and probes). The dial's world, picking and probes host it through `DialScene.graph`; scoped realms still use `dial/branches/`. |
 | `src/widgets/organization-map/` | The second canvas-2D painter, for an organization folder's documents only; it imports nothing from `ontology-map/` and lays out nothing. `model/` holds the node outline shared by paint and hit test (`node-shape.ts`, `hit-test.ts`), the basis stroke, placement that never moves a shown node, drag and tug offsets on the shared springs (`node-motion.ts`), focus easing and stub angles, the camera's geometry, title admission and a frame loop that sleeps at rest; `ui/` paints from `--organization-map-*` and wires pointer, wheel, pinch and keys from `shared/lib/map-canvas/`. |
 | `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
 | `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. |
@@ -206,27 +206,35 @@ The rule for new work: Rust takes every computation whose cost grows with the
 vault (reading and parsing notes, the graph, layout, search, validation),
 every rule the app and an agent must agree on, and every file access.
 TypeScript keeps rendering (canvas 2D, the WebGL2 light layer, three.js
-Neural), interaction, UI state, routing and copy. Today the app still parses
-and builds the graph in the WebView; name search has moved. Every screen that
+Neural), interaction, UI state, routing and copy. The page reads no
+note: Rust holds the open folder (`open-folder`) and answers the screens'
+questions about it (`folder-answers`), each at the revision the page draws. A
+text that is in no file yet, such as a draft, goes to `read_note_texts`;
+`no-vault-parsing.contract.test.ts` refuses a second reader under `src/`. Every screen that
 searches the open folder by name (the `⌘K` palette's concept and project rows,
 a project page's palette, the map INDEX and realm ledger, the documents tree,
 and the near-title check before a create) asks Rust and draws only its answer,
 holding the last answer's rows until the next arrives (`use-held-answer.ts`).
 The WebView keeps one copy of the Hangul rule for the two callers that are not
 folder-sized: the mark inside a row already on screen and the settings list.
-`docs/specs/2026-11-29-app-logic-in-rust.md` moves the rest, slice by slice,
-to the crates the MCP server uses and to two new ones, `map-layout` and
+`docs/specs/2026-11-29-app-logic-in-rust.md` moves what is left, the Neural
+and tree layouts, to the crates the MCP server uses and to two new ones, `map-layout` and
 `name-match`, behind one typed command surface (`src-tauri/src/open_vault/`),
 and deletes each TypeScript copy as it moves (decision
 `docs/records/decisions/2026-11-29-app-logic-in-rust-70acd733-6536-4bc6-9547-7b13aa167f38.md`).
 
-The Flat map lays out in Rust. The world build makes the model about to be
-drawn, its measured title blocks and its pins in TypeScript, then awaits
-`open_vault_layout` through one client per window
+The map's model and its Flat and Hex layouts are made in Rust from the folder
+the app holds. The page names the folder and its revision
+(`src/shared/lib/open-vault/view-layout/map-graph.ts`); only while the folder is
+still being read does the request carry the concepts and relations read so far.
+The world build first asks `open_vault_layout` for the model (`map-model`: which
+domain holds each concept, the flows between domains and their order), measures
+its title blocks, and then asks for the layout with those blocks and its pins
+through one client per window
 (`src/shared/lib/open-vault/flat-layout-client.ts`: numbered requests, the
 newest wins, one shared reply per picture, so the morph into Flat and the map
-never ask twice); `map_layout::wire::answer` replies with every position,
-cluster and fitted scale. The previous map stays drawn while Rust works; a
+never ask twice). `map_model::wire` reads every request and `map-layout` places
+it. A save never cancels a layout already asked: the next build waits for it. The previous map stays drawn while Rust works; a
 failed or timed-out arrangement keeps it and offers Arrange again. The drag
 relaxation stays in TypeScript, on graphology, until the other layouts move.
 Outside the app, the `site-data` program answers the same requests through the
@@ -296,6 +304,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |
 | `document-absorption` | rule | library | `src-tauri/crates/document-absorption` |
+| `folder-answers` | rule | vault | `src-tauri/crates/folder-answers` |
 | `folder-views` | rule | vault | `src-tauri/crates/folder-views` |
 | `map-analysis-record` | rule | record | `src-tauri/crates/map-analysis-record` |
 | `map-layout` | rule | vault | `src-tauri/crates/map-layout` |
@@ -383,9 +392,9 @@ derived index holds only what can be recomputed from vault files: no user state,
 edits, approvals or drafts. It lives in the OS cache directory, never in the
 vault or Git, is private to the user account, and never leaves the computer;
 with it off the app still opens and edits every vault. The crate never
-interprets frontmatter; graph queries stay in memory. Parsing, the graph and
-validation run in TypeScript in the app and in Rust in the MCP server until
-the move above gives the app the same Rust crates.
+interprets frontmatter; graph queries stay in memory. The app validates the
+folder Rust holds with the crates the MCP server runs (`folder-answers`,
+"Validation").
 
 The crate decides what it reads: only `.md` files under the canonical vault
 root, reached through real folders, never through a symlink or a component
@@ -673,9 +682,8 @@ waiting in a backlog.
 **What "the same data" actually guarantees.** The folder on disk is the single
 source of truth. The app opens it through an absolute path, and MCP agents read
 the same folder through the filesystem. They cannot end up reading the same
-file differently, because one fixture runs through every parser (the screens',
-the codec the document-patch preview and the scripts share, and the server's
-Rust reader) and the schema is written in exactly one place,
+file differently, because one Rust reader (`vault-document`) reads every note for both, and the
+repository's scripts, the one other reader, run through the same fixture; the schema is written in exactly one place,
 `src-tauri/crates/vault-document/src/schema.rs`. Anything that has to pass
 between programs is written **inside the vault** as plain text —
 `.ontology-atlas/activity.jsonl`, `map-analysis.jsonl` (the MCP server's
@@ -806,9 +814,10 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   `tests/contract/vault-format/vault-walk-rules.contract.test.ts` holds the page's folder
   skips to them.
 - The wiki page contract is `docs/ONTOLOGY-ATLAS-SPEC.md` §11. Its machine half is
-  `src-tauri/crates/wiki-pages` (executed by MCP `validate_wiki`), mirrored for the
-  renderer by `src/shared/lib/library/wiki-page-schema.ts` and held together by
-  `tests/contract/library/wiki-page-schema.contract.test.ts`.
+  `src-tauri/crates/wiki-pages`, which both the app and MCP `validate_wiki` run;
+  `src/shared/lib/library/wiki-page-schema.ts` keeps the section names and the page
+  template the screens print. `tests/contract/library/wiki-page-schema.contract.test.ts`
+  holds the three together.
 - `tests/contract/library/library-never-enters-the-graph.contract.test.ts` runs one fixture
   folder through both walkers and the derivation, so neither file kind can become a node
   by accident.
@@ -904,7 +913,9 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   These observations are separate from source-read provenance. The record and
   concurrency limits are defined in [Retained answers](contracts/retained-answers.md).
 
-- `vault-library.ts` keeps source coverage separate from per-page freshness.
+- `src-tauri/crates/folder-answers/src/library/` answers the Library from the folder
+  Rust holds (`open_vault_library`); `use-library-model.ts` keeps the last answer until
+  the next one lands. It keeps source coverage separate from per-page freshness.
   `reviewPages` names stale or unmeasured ordinary Wiki pages even when another write-up
   covers current bytes; reserved answer histories use their separate refresh workflow; Compile target selection and the waiting caption share that
   work. The local Compile reader bounds reads to permitted inventoried wiki paths,
@@ -1296,7 +1307,7 @@ Overview and Wiki, then after a gap Agents, Harness and Git (`RAIL_ORDER`,
 (`navRail.hints`). Agents carries
 three body tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;
-which list shows comes from the open folder's files (`describeVaultShape`;
+which list shows comes from the open folder's files (`VaultShape`, sent with the folder's counts;
 `railDestinationsForVaultShape` for the rail, `destinationsForVaultShape` for the `G` keys,
 the shortcut sheet and the bottom bar), never a setting. That codebase rail has no
 Automations or Work status tile: both pages open by address and by `g u` and `g w`, with no

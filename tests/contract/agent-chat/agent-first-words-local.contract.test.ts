@@ -74,15 +74,15 @@ describe('first-words generator — zero model calls', () => {
         agentSlug: 'capabilities/pay',
         ref: null,
       } as unknown as Parameters<typeof buildFirstWords>[0]['nodes'][number];
-      const docFacts = new Map([
-        ['capabilities/pay', { findings: ['definition-missing'], domainRef: null, mtime: null }],
-      ]);
+      const pay = new Set(['capabilities/pay']);
+      const conceptGaps = { documents: pay, definition: pay, domain: pay };
+      const none = new Set<string>();
 
       // Empty folder, folder with a queue, node selected — all three cases the screen renders.
       const states: Array<Parameters<typeof buildFirstWords>[0]> = [
-        { nodes: [], docFacts: new Map(), focusedRef: null },
-        { nodes: [conceptNode], docFacts, focusedRef: null },
-        { nodes: [conceptNode], docFacts, focusedRef: 'capabilities/pay' },
+        { nodes: [], conceptGaps: { documents: none, definition: none, domain: none }, focusedRef: null },
+        { nodes: [conceptNode], conceptGaps, focusedRef: null },
+        { nodes: [conceptNode], conceptGaps, focusedRef: 'capabilities/pay' },
       ];
       for (const state of states) {
         expect(buildFirstWords(state, labels).length).toBeGreaterThan(0);

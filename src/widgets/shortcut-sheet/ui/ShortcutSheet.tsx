@@ -8,7 +8,7 @@ import {
   destinationsForVaultShape,
   type DestinationId,
 } from "@/shared/config/destinations";
-import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
+import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { useLocalVaultState } from "@/entities/vault-session";
 import { CloseButton } from "@/shared/ui/controls/close-button";
 import {
@@ -282,7 +282,7 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
   }
   const vault = useLocalVaultState("manifest");
   const shownDestinations = useMemo(
-    () => destinationsForVaultShape(vault.manifest ? describeVaultShape(vault.manifest.docs) : null),
+    () => destinationsForVaultShape(vault.manifest ? contentsOfFolder(vault.manifest).shape : null),
     [vault.manifest],
   );
   const dialogRef = useRef<HTMLDivElement | null>(null);

@@ -5,6 +5,9 @@ import type { PendingPermission, TaskBaselineCaptureResult } from '@/features/ac
 import { keepToolOutput } from '@/features/acp-session/model/tool-calls/tool-output';
 import { useTaskMeaningReview } from './use-task-meaning-review';
 
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
+  (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
+
 const hash = (value: string) => `sha256:${value.repeat(64)}`;
 const raw = ['---', 'kind: capability', 'uid: 994ad212-519b-45fd-b66a-66a5a2946134', 'title: Refund', 'relation_notes:', '  elements/ledger: Captures settlement', 'description: Before', '---', 'Before body'].join('\n');
 const events = [
@@ -203,7 +206,7 @@ describe('useTaskMeaningReview', () => {
       rerender({ capture: next });
     });
     expect(result.current.meaningStatus).toBe('unknown');
-    expect(next).toHaveBeenCalled();
+    await waitFor(() => expect(next).toHaveBeenCalled());
     expect(await staleAccept({ acknowledgeFullScope: true })).toBe(false);
   });
   it('archives the exact reviewed decision before marking meaning accepted without resolving permission', async () => {

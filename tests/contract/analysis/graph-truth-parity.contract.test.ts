@@ -2,10 +2,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { deriveOntologyFromVault, resolveStaticVaultSource } from "@/entities/docs-vault";
+import { resolveStaticVaultSource } from "@/entities/docs-vault";
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { derivationToInsight } from "@/features/vault-ontology/model/use-ontology-insight";
 import { callServerTool } from "../server-session/call-server-tool";
+import { repositoryOntology } from "@/tests/helpers/ontology-through-rust";
+
+const REPOSITORY_ONTOLOGY = await repositoryOntology();
 
 /**
  * The web and the MCP server must answer with the same concepts for the same vault; identities and
@@ -64,7 +67,7 @@ const compiledNames = new Set<string>([
   ...compiled.aliases.map((entry) => entry.alias),
 ]);
 
-const derivation = deriveOntologyFromVault(resolveStaticVaultSource("dogfood").manifest);
+const derivation = REPOSITORY_ONTOLOGY;
 const insight = derivationToInsight(derivation, "ko", {
   agentSlugPrefix: resolveStaticVaultSource("dogfood").agentSlugPrefix,
 });

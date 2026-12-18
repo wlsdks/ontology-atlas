@@ -14,3 +14,17 @@ elements: [elements/customer-account]
 # Sign-up
 
 Creates the identity everything else in the store attaches to: orders, addresses, points, coupons. With guest checkout available, signing up is a choice rather than a gate, so the form asks only what it needs now and leaves the rest for later.
+
+## Includes
+
+- Asking for the few details an account needs, and recording each consent separately.
+- Refusing a second account for contact details already in use.
+
+## Excludes
+
+- Proving identity on later visits, the work of Login.
+- The welcome coupon, which Coupon Issuing creates.
+
+## Uncertainty
+
+Where people give up on the form has not been measured, so "only what it needs now" is still a judgement.

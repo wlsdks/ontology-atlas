@@ -438,8 +438,6 @@ export async function installHarnessRuntime(
           }
           case "pick_vault_directory":
             return Promise.resolve(vaultRoot);
-          case "vault_fingerprint":
-            return Promise.resolve(`harness-${Object.keys(vaultFiles).length}`);
           case "hash_vault_files":
             return Promise.resolve(
               (args.relativePaths as string[]).map((relativePath) => ({ relativePath, hash: "0".repeat(64) })),

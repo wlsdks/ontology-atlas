@@ -1,43 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { resolveEvidenceStates } from "@/shared/lib/git/evidence-states";
 import type { HexEvidenceState } from "../../render/hex-board";
 import { CHECK_FIRST_LIMIT, rankCheckFirst, tallyTrust } from "./trust-board";
 
-const DOC = "2026-09-10T00:00:00Z";
-const CHANGES = new Map([
-  ["capabilities/a.md", { exists: true, lastChangedAt: DOC }],
-  ["src/moved.ts", { exists: true, lastChangedAt: "2026-09-12T00:00:00Z" }],
-  ["src/still.ts", { exists: true, lastChangedAt: "2026-09-01T00:00:00Z" }],
-  ["src/gone.ts", { exists: false, lastChangedAt: "2026-09-01T00:00:00Z" }],
-  ["src/folder", { exists: true, isDir: true, lastChangedAt: "2026-09-15T00:00:00Z" }],
-]);
-
-/** The map's evidence states as `useMapEvidenceStates` builds them: missing reads as stale. */
-function mapStates(resolved: ReturnType<typeof resolveEvidenceStates>): Map<string, HexEvidenceState> {
-  const states = new Map<string, HexEvidenceState>();
-  for (const id of resolved.current) states.set(id, "current");
-  for (const id of [...resolved.stale, ...resolved.missing]) states.set(id, "stale");
-  return states;
-}
-
 describe("trust board tally", () => {
-  it("counts each capability once and agrees with the server's verdict counts", () => {
-    const concepts = [
-      { id: "match", docPath: "capabilities/a.md", evidencePaths: ["src/still.ts"] },
-      { id: "moved", docPath: "capabilities/a.md", evidencePaths: ["src/moved.ts"] },
-      { id: "gone", docPath: "capabilities/a.md", evidencePaths: ["src/gone.ts"] },
-      { id: "folder", docPath: "capabilities/a.md", evidencePaths: ["src/folder"] },
-      { id: "nothing", docPath: "capabilities/a.md", evidencePaths: [] },
-    ];
-    const resolved = resolveEvidenceStates(concepts, CHANGES);
-    const tally = tallyTrust(concepts.map((c) => c.id), mapStates(resolved), true);
-    // validate_vault counts stale and missing as changed code and the rest as not compared.
-    expect(tally).toEqual({
-      matches: resolved.current.size,
-      changed: resolved.stale.size + resolved.missing.size,
-      unchecked: resolved.unknown.size,
-    });
-    expect(tally.matches + tally.changed + tally.unchecked).toBe(concepts.length);
+  it("counts each capability once, and one the evidence says nothing of as not compared", () => {
+    const states = new Map<string, HexEvidenceState>([["match", "current"], ["moved", "stale"], ["gone", "stale"], ["elsewhere", "stale"]]);
+    expect(tallyTrust(["match", "moved", "gone", "folder", "nothing"], states, true)).toEqual({ matches: 1, changed: 2, unchecked: 2 });
   });
 
   it("counts every tile as not compared while the evidence was not measured", () => {

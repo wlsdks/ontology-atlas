@@ -91,8 +91,8 @@ Empty asks one question before writing anything, in its Holds control: Ontology 
 codebase, the default), Wiki (a documents wiki), or Both. Nothing is written until a location
 is pressed. The answer is written as files — the wiki's
 `wiki/_template.md`, the map's starter nodes and skills — and every folder of the fixed
-`atlas/` tree is made either way. Nothing is stored as a preference: `describeVaultShape`
-reads the folder, so a teammate who pulls it sees the same thing. A wiki without a map lands
+`atlas/` tree is made either way. Nothing is stored as a preference: Rust reads the
+folder's shape from its files (`contents.rs`), so a teammate who pulls it sees the same thing. A wiki without a map lands
 on `/library`, and the map view is never drawn on the way there; the opening frame names the folder rather than the map when its last read found documents and no concept. Settings › Workspace carries an add-only row, "This folder holds", whose one
 chip writes the missing part's starter files; the tabs follow the files.
 

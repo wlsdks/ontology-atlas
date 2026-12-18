@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ReviewQueueRow } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 import { buildProjectToCheck, type ProjectToCheckInput, type ToCheckRow } from "./project-to-check";
 
 const SLUG = "shop";
@@ -24,7 +24,7 @@ function input(overrides: Partial<ProjectToCheckInput>): ProjectToCheckInput {
     projectSlug: SLUG,
     reviewRows: [],
     stalePaths: new Map(),
-    findingsBySlug: new Map(),
+    undefinedSlugs: new Set(),
     domainNameById: new Map(),
     ...overrides,
   };
@@ -45,7 +45,7 @@ describe("buildProjectToCheck", () => {
         nodes,
         reviewRows,
         stalePaths: new Map([["capability:c", { path: "src/c.ts", gone: false, changedAt: "2026-11-10T00:00:00Z", documentChangedAt: null }]]),
-        findingsBySlug: new Map([["docs/e", { findings: ["definition-missing"] }]]),
+        undefinedSlugs: new Set(["docs/e"]),
       }),
     );
     expect(reasonsOf(result.rows)).toEqual(["raised", "changed-since-review", "stale", "unverifiable", "definition-missing"]);
@@ -69,11 +69,11 @@ describe("buildProjectToCheck", () => {
 
   it("breaks ties inside a reason by the display name the page shows", () => {
     const nodes = [concept("x", "capability", "Zeta", [SLUG], "Alpha"), concept("y", "capability", "Beta")];
-    const findingsBySlug = new Map([
-      ["docs/x", { findings: ["definition-missing"] }],
-      ["docs/y", { findings: ["definition-missing"] }],
+    const undefinedSlugs = new Set([
+      "docs/x",
+      "docs/y",
     ]);
-    const { rows } = buildProjectToCheck(input({ nodes, findingsBySlug }));
+    const { rows } = buildProjectToCheck(input({ nodes, undefinedSlugs }));
     expect(rows.map((r) => r.name)).toEqual(["Alpha", "Beta"]);
   });
 
@@ -96,8 +96,8 @@ describe("buildProjectToCheck", () => {
   it("lists a missing definition once, for the document that lacks it, not for the concepts it names", () => {
     const pay = concept("pay", "capability", "Pay");
     const stub = (slug: string): KnowledgeGraphNode => ({ ...concept(slug, "element", slug), evidenceIds: ["docs/pay"], hasOwnDocument: false });
-    const findingsBySlug = new Map([["docs/pay", { findings: ["definition-missing"] }]]);
-    const { rows } = buildProjectToCheck(input({ nodes: [pay, stub("ledger"), stub("gateway")], findingsBySlug }));
+    const undefinedSlugs = new Set(["docs/pay"]);
+    const { rows } = buildProjectToCheck(input({ nodes: [pay, stub("ledger"), stub("gateway")], undefinedSlugs }));
     expect(rows.map((r) => r.nodeId)).toEqual(["capability:pay"]);
   });
 
@@ -108,9 +108,9 @@ describe("buildProjectToCheck", () => {
         nodes,
         reviewRows: [{ slug: "docs/pay", title: "Pay", reason: "raised", note: "One or two?" }],
         stalePaths: new Map([["capability:pay", { path: "src/pay.ts", gone: false, changedAt: "2026-11-10T00:00:00Z", documentChangedAt: null }]]),
-        findingsBySlug: new Map([
-          ["docs/pay", { findings: ["definition-missing"] }],
-          ["docs/ship", { findings: ["definition-missing"] }],
+        undefinedSlugs: new Set([
+          "docs/pay",
+          "docs/ship",
         ]),
       }),
     );
@@ -124,8 +124,8 @@ describe("buildProjectToCheck", () => {
 
   it("names the domain a row belongs to", () => {
     const nodes = [concept("a", "capability", "A")];
-    const findingsBySlug = new Map([["docs/a", { findings: ["definition-missing"] }]]);
-    const { rows } = buildProjectToCheck(input({ nodes, findingsBySlug, domainNameById: new Map([["capability:a", "Orders"]]) }));
+    const undefinedSlugs = new Set(["docs/a"]);
+    const { rows } = buildProjectToCheck(input({ nodes, undefinedSlugs, domainNameById: new Map([["capability:a", "Orders"]]) }));
     expect(rows[0]?.domainName).toBe("Orders");
   });
 });

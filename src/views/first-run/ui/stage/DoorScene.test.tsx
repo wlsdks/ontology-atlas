@@ -3,7 +3,8 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DoorScene, type DoorSceneSpec } from './DoorScene';
-import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import { readVaultMapSummary } from '@/shared/lib/vault-folder/map-summary';
+import { mapSummaryOf, type WrittenNote } from '@/tests/helpers/ontology-through-rust';
 
 import { doorExample, exampleScene } from './door-examples';
 import { codeScene, placeholderScene, summaryScene } from './door-scene';
@@ -14,7 +15,7 @@ const SPECS: DoorSceneSpec[] = [
   { key: 'many', compose: (width, height) => placeholderScene(40, width, height) },
 ];
 
-const islands = readVaultMapSummary(summarizeVaultMap([
+const islands = readVaultMapSummary(await mapSummaryOf([
   { slug: 'p', frontmatter: { kind: 'project', domains: ['a'] } },
   { slug: 'a', title: 'A', frontmatter: { kind: 'domain', capabilities: ['c'] } },
   { slug: 'c', frontmatter: { kind: 'capability' } },
@@ -104,10 +105,10 @@ describe('DoorScene', () => {
     expect(container.querySelectorAll('[data-leaving]').length).toBeLessThanOrEqual(2);
   });
 
-  it('blooms each band of a large map out of its own domain, not from where its island travelled', () => {
-    const docs: MapSummaryDoc[] = [{ slug: 'p', frontmatter: { kind: 'project' } }, { slug: 'd', title: 'D', frontmatter: { kind: 'domain' } }];
+  it('blooms each band of a large map out of its own domain, not from where its island travelled', async () => {
+    const docs: WrittenNote[] = [{ slug: 'p', frontmatter: { kind: 'project' } }, { slug: 'd', title: 'D', frontmatter: { kind: 'domain' } }];
     for (let m = 0; m < 120; m += 1) docs.push({ slug: `c${m}`, frontmatter: { kind: 'capability', domain: 'd' } });
-    const large = readVaultMapSummary(summarizeVaultMap(docs))!;
+    const large = readVaultMapSummary(await mapSummaryOf(docs))!;
     const { container } = render(<DoorScene spec={{ key: 'large', compose: (width, height) => summaryScene(large, width, height) }} />);
     const bands = [...container.querySelectorAll<SVGGElement>('.door-island-member-in')];
     expect(bands.length).toBeGreaterThan(0);

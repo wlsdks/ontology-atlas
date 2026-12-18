@@ -82,30 +82,6 @@ pub(crate) fn list_vault_directory(
     Ok(out)
 }
 
-/// Path and stamp only, never content.
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct VaultStamp {
-    pub(super) relative_path: String,
-    /// Milliseconds since the epoch, negative before it, as JavaScript's `File.lastModified`.
-    last_modified: i64,
-    /// From directory metadata; reading the file would undo this command's purpose.
-    size: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    file_id: Option<u64>,
-}
-
-/// Truncation and pruning are returned, not hidden.
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct VaultFingerprint {
-    pub(super) entries: Vec<VaultStamp>,
-    truncated: bool,
-    pruned_dirs: Vec<String>,
-    /// Build output folders the walk skipped that hold notes, so the page can say so.
-    skipped_note_dirs: Vec<String>,
-}
-
 /// The vault walk's rule lives in `confined-files`, shared with the agent's program and undo; the
 /// sweep of temporary files names it from here.
 pub(super) use confined_files::{
@@ -207,40 +183,6 @@ pub(super) fn signed_millis(metadata: &fs::Metadata) -> Option<i64> {
     i64::try_from(millis).ok()
 }
 
-/// Walks the vault at the canonical `root` by the one vault walk, stamping each listed file. A file
-/// gone between the listing and its stamp is left out, as the next walk would leave it.
-pub(super) fn walk_vault_stamps(root: &Path) -> Result<VaultFingerprint, String> {
-    let mut entries = Vec::new();
-    let volume = Volume::of(root);
-    let outcome = confined_files::walk_vault_files(root, &mut |file| {
-        let Some(metadata) = listed_metadata(&file) else {
-            return;
-        };
-        entries.push(VaultStamp {
-            relative_path: file.relative.to_string(),
-            last_modified: signed_millis(&metadata).unwrap_or(0),
-            size: metadata.len(),
-            file_id: file_id(&volume, &metadata),
-        });
-    })
-    .map_err(|err| err.to_string())?;
-    Ok(VaultFingerprint {
-        entries,
-        truncated: outcome.partial.is_some(),
-        pruned_dirs: outcome.pruned,
-        skipped_note_dirs: outcome.skipped_with_notes,
-    })
-}
-
-/// Paths and stamps only, in one call instead of reading every body across IPC. The
-/// walk rules must match TS exactly or fingerprints diverge; the contract
-/// test `tests/contract/vault-format/vault-walk-rules.contract.test.ts` holds both.
-#[tauri::command(async)]
-pub(crate) fn vault_fingerprint(root_path: String) -> Result<VaultFingerprint, String> {
-    let root = resolve_existing_inside(&root_path, "")?;
-    walk_vault_stamps(&root)
-}
-
 #[cfg(test)]
 mod tests {
     #[cfg(unix)]
@@ -307,12 +249,18 @@ mod tests {
             std::fs::write(path, "# note").unwrap();
         }
         let root = std::fs::canonicalize(&root).unwrap();
-        let fingerprint = super::walk_vault_stamps(&root).unwrap();
+        let mut app: Vec<String> = Vec::new();
+        let walked = confined_files::walk_vault_files(&root, &mut |file| {
+            if file.relative.ends_with(".md") {
+                app.push(file.relative.to_string());
+            }
+        })
+        .unwrap();
         // No note is left out unsaid: the app and the agent both name the build output folders
         // that hold notes, and both say the walk stopped short of the deepest folder.
         let told = ["build".to_string(), "dist".into(), "out".into()];
-        assert_eq!(fingerprint.skipped_note_dirs, told, "the app's notice");
-        assert!(fingerprint.truncated, "the app's notice");
+        assert_eq!(walked.skipped_with_notes, told, "the app's notice");
+        assert!(walked.partial.is_some(), "the app's notice");
         let listing = confined_files::VaultRoot::open(&root)
             .unwrap()
             .markdown_listing();
@@ -326,12 +274,6 @@ mod tests {
             Some(confined_files::WalkPartial::Depth),
             "the agent's notice"
         );
-        let app: Vec<String> = fingerprint
-            .entries
-            .into_iter()
-            .map(|stamp| stamp.relative_path)
-            .filter(|path| path.ends_with(".md"))
-            .collect();
         let vault = confined_files::VaultRoot::open(&root).unwrap();
         let mut agent: Vec<String> = vault
             .markdown_files()
@@ -360,22 +302,19 @@ mod tests {
             format!("{deep}/kept.md"),
         ];
         expected.sort();
-        let mut app_sorted = app.clone();
-        app_sorted.sort();
-        assert_eq!(app_sorted, expected, "the app's walk");
+        app.sort();
+        assert_eq!(app, expected, "the app's walk");
         assert_eq!(agent, expected, "the agent's walk");
         assert_eq!(undo, expected, "undo's tracked check");
     }
 
-    /// A file from before 1970 has a negative time, and a file gone between the listing and its
-    /// stamp is left out; neither fails the fingerprint.
+    /// A file from before 1970 has a negative time, which fails no listing.
     #[test]
-    fn a_file_from_before_1970_is_stamped_and_the_walk_goes_on() {
+    fn a_file_from_before_1970_is_listed_with_its_time() {
         let root_temp = tempfile::tempdir().expect("a temporary folder");
         let root = root_temp.path().join("atlas-walk-1960");
         std::fs::create_dir_all(root.join("notes")).unwrap();
         std::fs::write(root.join("notes/a.md"), "# A").unwrap();
-        std::fs::write(root.join("b.md"), "# B").unwrap();
         let old = std::time::UNIX_EPOCH - std::time::Duration::from_millis(315_619_200_000 + 1);
         std::fs::File::options()
             .write(true)
@@ -383,15 +322,6 @@ mod tests {
             .unwrap()
             .set_modified(old)
             .unwrap();
-        let root = std::fs::canonicalize(&root).unwrap();
-        let stamps = super::walk_vault_stamps(&root).unwrap();
-        let stamp = stamps
-            .entries
-            .iter()
-            .find(|stamp| stamp.relative_path == "notes/a.md")
-            .unwrap();
-        assert_eq!(stamp.last_modified, -315_619_200_001);
-        assert_eq!(stamps.entries.len(), 2);
         let listed = super::list_vault_directory(
             root.to_string_lossy().into(),
             "notes".into(),

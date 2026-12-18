@@ -43,7 +43,7 @@ import {
 } from "@/features/work-run";
 import { AgentAttentionWatcher } from "@/features/agent-attention";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
-import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
+import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, destinationsForVaultShape, EXAMPLE_DESTINATIONS, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
@@ -178,7 +178,7 @@ function VaultRouteIdentityBoundary({
   const destination = resolveActiveNavDestination(pathname);
   const workbenchDestination = !isLocaleRoot(pathname) && destination !== null;
   const arriving = useArrivingManifest();
-  const mapHasArrived = isMapCanvasRoute(pathname) && arriving !== null && describeVaultShape(arriving.docs).map;
+  const mapHasArrived = isMapCanvasRoute(pathname) && arriving !== null && contentsOfFolder(arriving).shape.map;
   const localReady = vault.status === "loaded" || vault.isReloadingSameVault === true || mapHasArrived;
   const localLoadPending =
     hydrated &&
@@ -280,7 +280,7 @@ function AppNavRailSlot() {
 
   // The `G` keys reach every destination the folder earns; the rail draws fewer tiles
   // (`railDestinationsForVaultShape`), so a codebase folder's Automations and Workshop have keys and no tile.
-  const vaultShape = useMemo(() => (vault.manifest ? describeVaultShape(vault.manifest.docs) : null), [vault.manifest]);
+  const vaultShape = vault.manifest ? contentsOfFolder(vault.manifest).shape : null;
   const visibleDestinations = useMemo(() => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vaultShape)), [vault.example, vaultShape]);
   const automationsBusy = workRuns.some((run) => run.destination === "automations");
   const railDestinations = useMemo(

@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Link } from '@/shared/ui/routing/link';
-import type { OntologyChangeset } from "@/entities/knowledge-graph";
+import type { GraphChanges } from "@/shared/lib/open-vault/graph-protocol";
 import { buttonVariants, FeatureStage } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
 import type { Translator } from "../lib/translator";
@@ -129,8 +129,8 @@ export function SetupFrame({
 }
 
 /**
- * What changed this session, independent of git: `computeOntologyChangeset` against the
- * per-vault `change-baseline-store` baseline, which survives a reload.
+ * What changed this session, independent of git: the folder against its `change-baseline-store`
+ * baseline, which survives a reload. Until that is known it claims neither changes nor none.
  */
 export function SessionChangeSummary({
   t,
@@ -138,17 +138,17 @@ export function SessionChangeSummary({
   title,
 }: {
   t: Translator;
-  changeset: OntologyChangeset | null;
+  changeset: GraphChanges | null;
   title: string;
 }) {
   const rows = changeset
     ? (
         [
-          ["sessionNodesAdded", changeset.addedNodes.length],
-          ["sessionNodesChanged", changeset.changedNodes.length],
-          ["sessionNodesRemoved", changeset.removedNodes.length],
-          ["sessionEdgesAdded", changeset.addedEdges.length],
-          ["sessionEdgesRemoved", changeset.removedEdges.length],
+          ["sessionNodesAdded", changeset.addedConcepts],
+          ["sessionNodesChanged", changeset.changedConcepts],
+          ["sessionNodesRemoved", changeset.removedConcepts],
+          ["sessionEdgesAdded", changeset.addedRelations],
+          ["sessionEdgesRemoved", changeset.removedRelations],
         ] as const
       ).filter(([, count]) => count > 0)
     : [];
@@ -170,7 +170,7 @@ export function SessionChangeSummary({
           ))}
         </ul>
       ) : (
-        <p className="text-body text-[color:var(--color-text-quaternary)]">{t("sessionNoChanges")}</p>
+        <p className="min-h-[1lh] text-body text-[color:var(--color-text-quaternary)]">{changeset ? t("sessionNoChanges") : null}</p>
       )}
     </div>
   );

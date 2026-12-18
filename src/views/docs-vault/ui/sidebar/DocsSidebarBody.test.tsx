@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,8 +7,8 @@ import type { VaultDoc, VaultManifest } from "@/entities/docs-vault";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import type { NameFilterRequest } from "@/shared/lib/open-vault/open-vault-protocol";
 import type { NameFilterReply } from "@/shared/lib/open-vault/tauri-open-vault";
-import type { DocsTreeGroup, DocsTreeSort } from "@/widgets/docs-vault/lib/tree-order";
-import type { DocsVaultCollection } from "../../lib/docs-vault-collection";
+import type { DocsTreeGroup, DocsTreeSort } from "@/widgets/docs-vault";
+import type { DocumentCollection } from "@/shared/lib/open-vault/validation-protocol";
 import type { AgentFilesUiModel } from "@/entities/agent-files";
 
 /**
@@ -18,8 +18,12 @@ import type { AgentFilesUiModel } from "@/entities/agent-files";
 const answering = vi.hoisted(() => ({
   folder: "a",
   documents: [] as Array<{ slug: string; title: string; frontmatter?: Record<string, unknown> }>,
+  /** The notes Rust says were written this week, the newest first. */
+  recentNotes: [] as string[],
   hold: false,
   failWith: null as string | null,
+  /** The tree's newest question; unanswered, so its rows stand as the folder lists them. */
+  orderAsked: null as string | null,
   asked: [] as Array<{ request: NameFilterRequest; answer: () => void; refuse: (code: string) => void }>,
 }));
 
@@ -36,6 +40,11 @@ function keptBits(query: string): NameFilterReply["bits"] {
 const revisionStates = new WeakMap<object, unknown>();
 vi.mock("@/features/vault-ontology", () => ({
   useOntologyInsight: () => ({ insight: null }),
+  useRecentNotes: () => answering.recentNotes,
+  useFolderAnswerState: (_input: string, _ask: unknown, exact: string) => {
+    answering.orderAsked = exact;
+    return { value: null, waiting: false };
+  },
   useOpenVaultRevisionState: () => {
     const known = revisionStates.get(answering.documents);
     if (known) return known;
@@ -68,6 +77,7 @@ const { DocsSidebarBody } = await import("./DocsSidebarBody");
 
 beforeEach(() => {
   answering.folder = "a";
+  answering.recentNotes = [];
   answering.hold = false;
   answering.failWith = null;
   answering.asked.length = 0;
@@ -123,8 +133,8 @@ function renderSidebar(
     sort?: DocsTreeSort;
     group?: DocsTreeGroup;
     tree?: VaultManifest["tree"];
-    collection?: DocsVaultCollection;
-    collectionCounts?: Record<DocsVaultCollection, number>;
+    collection?: DocumentCollection;
+    collectionCounts?: Record<DocumentCollection, number>;
     showCollectionChooser?: boolean;
     showCreateDocument?: boolean;
     activeTag?: string;
@@ -181,27 +191,26 @@ function renderSidebar(
 }
 
 describe("DocsSidebarBody recently changed docs section", () => {
-  const now = Date.now();
-  const recentIso = new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(); // 2 days ago
-  const oldIso = new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString(); // 90 days ago
+  const written = new Date(0).toISOString();
 
-  it("is collapsed by default and shows only recent docs when opened", () => {
-    renderSidebar([makeDoc("a", "Recent Doc", recentIso), makeDoc("b", "Old Doc", oldIso)]);
+  it("is collapsed by default and lists the notes Rust named, in its order, when opened", () => {
+    answering.recentNotes = ["c", "a"];
+    renderSidebar([makeDoc("a", "First Doc", written), makeDoc("b", "Old Doc", written), makeDoc("c", "Newest Doc", written)]);
 
     expect(screen.queryByTestId("docs-sidebar-recently-changed-list")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("docs-sidebar-recently-changed-toggle"));
-    expect(screen.getByTestId("docs-sidebar-recently-changed-list")).toBeInTheDocument();
-    expect(screen.getByText("Recent Doc")).toBeInTheDocument();
-    expect(screen.queryByText("Old Doc")).not.toBeInTheDocument();
+    const rows = within(screen.getByTestId("docs-sidebar-recently-changed-list")).getAllByRole("button");
+    expect(rows.map((row) => row.textContent)).toEqual(["Newest Doc", "First Doc"]);
   });
 
-  it("hides the strip entirely when nothing changed in the last 7 days", () => {
-    renderSidebar([makeDoc("b", "Old Doc", oldIso)]);
+  it("hides the strip entirely when nothing was written this week", () => {
+    renderSidebar([makeDoc("b", "Old Doc", written)]);
     expect(screen.queryByTestId("docs-sidebar-recently-changed-toggle")).not.toBeInTheDocument();
   });
 
   it("toggling the header expands and re-collapses the list", () => {
-    renderSidebar([makeDoc("a", "Recent Doc", recentIso)]);
+    answering.recentNotes = ["a"];
+    renderSidebar([makeDoc("a", "Recent Doc", written)]);
     const toggle = screen.getByTestId("docs-sidebar-recently-changed-toggle");
     expect(screen.queryByTestId("docs-sidebar-recently-changed-list")).not.toBeInTheDocument();
 
@@ -213,7 +222,8 @@ describe("DocsSidebarBody recently changed docs section", () => {
   });
 
   it("clicking a doc in the strip calls onSelect with its slug", () => {
-    const { onSelect } = renderSidebar([makeDoc("a", "Recent Doc", recentIso)]);
+    answering.recentNotes = ["a"];
+    const { onSelect } = renderSidebar([makeDoc("a", "Recent Doc", written)]);
     fireEvent.click(screen.getByTestId("docs-sidebar-recently-changed-toggle"));
     fireEvent.click(screen.getByText("Recent Doc"));
     expect(onSelect).toHaveBeenCalledWith("a");
@@ -616,24 +626,12 @@ describe("DocsSidebarBody list order menu", () => {
     makeDoc("benchmark/run", "Run", iso),
   ];
 
-  /** Top-level rows only; collapsed folders are not inspected. */
-  function treeLabels() {
-    const nav = screen.getByRole("navigation", {
-      name: koMessages.vaultWidgets.tree.navAria,
-    });
-    return [...nav.children].map(
-      (row) => row.querySelector("span.truncate")?.textContent?.trim() ?? "",
-    );
-  }
-
-  it("lists folders first by default", () => {
-    renderSidebar(docs, { tree });
-    expect(treeLabels().slice(0, 2)).toEqual(["archive", "benchmark"]);
-  });
-
-  it("lists docs first when chosen", () => {
-    renderSidebar(docs, { tree, group: "docs" });
-    expect(treeLabels().slice(0, 2)).toEqual(["Architecture", "Backlog"]);
+  it("asks for the tree in the order chosen, folders by name unless told otherwise", () => {
+    const { unmount } = renderSidebar(docs, { tree });
+    expect(answering.orderAsked).toBe("documents-order ko folders name");
+    unmount();
+    renderSidebar(docs, { tree, sort: "recent", group: "docs" });
+    expect(answering.orderAsked).toBe("documents-order ko docs recent");
   });
 
   it("starts closed and shows both axes when opened", () => {

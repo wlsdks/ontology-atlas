@@ -1,3 +1,4 @@
+import { libraryModelOf, wikiPageText } from "@/tests/helpers/library-through-rust";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider, useTranslations } from "use-intl";
@@ -6,27 +7,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../../messages/en.json";
 import { writeLibraryIndexQuery } from "@/shared/lib/preferences/library-preferences";
 import type { LibraryUiModel } from "@/features/library";
+import { libraryModel, sourceRow } from "@/tests/helpers/library-model-literal";
 import { LibrarySection } from "./LibrarySection";
 
-const MODEL = {
-  sources: [],
-  wikiPages: [
-    { slug: "wiki/a", title: "A", sourcePaths: [], createdBy: "agent:claude", compiledAt: null },
-    { slug: "wiki/b", title: "B", sourcePaths: [], createdBy: "agent:claude", compiledAt: null },
-  ],
-  needsCompileCount: 0,
-  notCompiledCount: 0,
-  staleCount: 0,
-  pathsNeedingHash: [],
-  verdicts: new Map(),
-  offTemplateCount: 0,
-  hashes: new Map(),
-  pageFacts: new Map(),
-  log: { lastCompile: null, lastLint: null },
-  /* The index reads source doubt from the pairing and waits for the app checks in `structural`. */
-  pairing: { originalsByWiki: new Map(), writeUpsBySource: new Map() },
-  structural: { unmeasured: [], findingCount: 0 },
-} as unknown as LibraryUiModel;
+const pageRow = (slug: string, title: string) => ({ slug, title, sourcePaths: [], createdBy: "agent:claude", compiledAt: null });
+const MODEL = libraryModel({ wikiPages: [pageRow("wiki/a", "A"), pageRow("wiki/b", "B")] });
 
 type ReportProp = { count: number; open: boolean; onOpen: () => void; running?: boolean; unseen?: boolean };
 
@@ -72,7 +57,8 @@ describe("the wiki half of the column is an index: a tool row, two views, the gr
   const rows = () => [...document.querySelectorAll("[data-index-frame][data-current] [data-index-row]")];
 
   it("replaces the groups with the matching pages while the filter holds a word, and restores them when cleared", async () => {
-    mount(<Harness />);
+    const { model } = await libraryModelOf({ "wiki/a.md": wikiPageText({ title: "A" }), "wiki/b.md": wikiPageText({ title: "B" }) });
+    mount(<Harness model={model} />);
     await waitFor(() => expect(rows()).toHaveLength(2));
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "b" } });
     await waitFor(() => expect(screen.getByTestId("wiki-index")).toHaveAttribute("data-state", "matches"));
@@ -97,7 +83,7 @@ describe("the wiki half of the column is an index: a tool row, two views, the gr
   it("says before the press that a title names a page already here, and opens it instead of writing", () => {
     const onNewPage = vi.fn();
     const onSelect = vi.fn();
-    const model = { ...MODEL, wikiPages: [{ ...MODEL.wikiPages[0]!, slug: "wiki/C", title: "C" }, { ...MODEL.wikiPages[0]!, slug: "wiki/refund-rules", title: "Refunds" }] } as LibraryUiModel;
+    const model = libraryModel({ wikiPages: [pageRow("wiki/C", "C"), pageRow("wiki/refund-rules", "Refunds")] });
     mount(<Harness onNewPage={onNewPage} onSelect={onSelect} model={model} />);
     const type = (value: string) => {
       fireEvent.click(screen.getByTestId("library-new-page"));
@@ -241,11 +227,7 @@ describe("a search whose matches sit on the other half of the switch", () => {
 
   it("names the matches on the other list and switches there, instead of an empty list under a count", () => {
     const onSegmentChange = vi.fn();
-    const model = {
-      ...MODEL,
-      sources: [{ path: "sources/quotes.csv", name: "quotes.csv", format: "csv", size: 10, state: "compiled", citedBy: [] }],
-      wikiPages: [{ slug: "wiki/sash", title: "Sash frames", sourcePaths: [], createdBy: "agent:claude", compiledAt: null }],
-    } as unknown as LibraryUiModel;
+    const model = libraryModel({ sources: [sourceRow("sources/quotes.csv", "compiled")], wikiPages: [pageRow("wiki/sash", "Sash frames")] });
     render(
       <IntlProvider locale="en" messages={enMessages}>
         <SourcesHarness model={model} onSegmentChange={onSegmentChange} />
@@ -265,7 +247,7 @@ describe("the Sources place inside the Wiki", () => {
     const t = useTranslations("library");
     return (
       <LibrarySection
-        model={{ ...MODEL, sources: [{ path: "sources/a.md", name: "a.md", format: "md", size: 1, state: "compiled", citedBy: [] }] } as unknown as LibraryUiModel}
+        model={libraryModel({ sources: [sourceRow("sources/a.md", "compiled")], wikiPages: MODEL.wikiPages })}
         selectedSlug={null}
         selectedSourcePath={null}
         onSelect={() => {}}

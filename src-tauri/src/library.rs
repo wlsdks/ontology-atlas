@@ -9,6 +9,7 @@ mod import_destination;
 mod import_run;
 pub(crate) mod page_write_judgement;
 pub(crate) mod reveal;
+pub(crate) mod round_texts;
 pub(crate) mod running_imports;
 mod source_copy;
 pub(crate) mod source_discovery;

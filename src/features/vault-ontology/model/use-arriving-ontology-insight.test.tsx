@@ -30,17 +30,18 @@ vi.mock('@/entities/vault-session/model/vault-provider/local-vault-context', asy
   useLocalVaultActions: () => mocks.vault,
 }));
 
-// The rows Rust sent of an arriving folder: here its concepts, read as a whole folder's would be.
+// The rows Rust sent of a folder still arriving.
 vi.mock('@/entities/vault-session', async (importOriginal) => {
-  const { deriveOntologyFromVault } = await import('@/entities/docs-vault');
+  const { folderOfDocs } = await import('@/tests/helpers/ontology-through-rust');
+  const { ontology } = await folderOfDocs([{ slug: 'domains/arriving-only', frontmatter: { kind: 'domain', title: 'Arriving only' } }]);
   return {
     ...(await importOriginal<typeof import('@/entities/vault-session')>()),
-    heldFolderOf: (held: VaultManifest | null) => (held ? { ontology: deriveOntologyFromVault(held) } : null),
+    heldFolderOf: (held: VaultManifest | null) => (held ? { ontology } : null),
+    ontologyOfManifest: () => ontology,
   };
 });
 
 import { useArrivingOntologyInsight, useOntologyInsight } from './use-ontology-insight';
-import { useVaultConceptFacts } from './use-vault-concept-facts';
 import { useVaultOntology } from './use-vault-ontology';
 
 const manifest = {
@@ -81,18 +82,15 @@ describe('a folder that is still arriving', () => {
       map: useArrivingOntologyInsight(),
       insights: useOntologyInsight().insight,
       ontology: useVaultOntology(),
-      facts: useVaultConceptFacts(),
     }));
 
     expect(holds(arriving.result.current.map?.nodes)).toBe(true);
     expect(holds(arriving.result.current.insights?.nodes)).toBe(false);
     expect(arriving.result.current.ontology.nodes).toEqual([]);
-    expect(arriving.result.current.facts.size).toBe(0);
 
     mocks.vault = { ...mocks.vault, status: 'loaded', manifest, partialTotal: 0 };
     arriving.rerender();
     expect(arriving.result.current.map).toBeNull();
     expect(holds(arriving.result.current.insights?.nodes)).toBe(true);
-    expect(arriving.result.current.facts.size).toBeGreaterThan(0);
   });
 });

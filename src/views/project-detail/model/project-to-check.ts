@@ -1,11 +1,9 @@
-import type { ReviewQueueRow } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 
 /** Rank order: a person's open decision first, then drift a person confirmed, then code drift, then gaps. */
 export const TO_CHECK_REASONS = ["raised", "changed-since-review", "stale", "unverifiable", "definition-missing"] as const;
 export type ToCheckReason = (typeof TO_CHECK_REASONS)[number];
-
-const MISSING_DEFINITION_CODE = "definition-missing";
 
 export interface ToCheckRow {
   reason: ToCheckReason;
@@ -36,7 +34,8 @@ export interface ProjectToCheckInput {
   reviewRows: readonly ReviewQueueRow[];
   /** Only a measured walk passes stale paths; any other availability passes an empty map. */
   stalePaths: ReadonlyMap<string, StaleEvidenceInput>;
-  findingsBySlug: ReadonlyMap<string, { findings: readonly string[] }>;
+  /** Slugs of the documents that do not say what their concept is. */
+  undefinedSlugs: ReadonlySet<string>;
   domainNameById: ReadonlyMap<string, string>;
 }
 
@@ -104,7 +103,7 @@ export function buildProjectToCheck(input: ProjectToCheckInput): ProjectToCheck 
     }
     // A concept without its own document borrows the slug of the document that named it.
     const slug = node.hasOwnDocument === false ? undefined : node.evidenceIds[0];
-    if (slug && input.findingsBySlug.get(slug)?.findings.includes(MISSING_DEFINITION_CODE)) {
+    if (slug && input.undefinedSlugs.has(slug)) {
       groups.get("definition-missing")!.push(rowFor(node, "definition-missing"));
     }
   }

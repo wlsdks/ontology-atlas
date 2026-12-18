@@ -1,0 +1,48 @@
+use serde::Serialize;
+#[cfg(feature = "typescript")]
+use ts_rs::TS;
+
+/// What a folder holds, as a row offering to open it and the rail beside it say: read from its
+/// notes at this revision and nothing else, since a stored choice could disagree with files a
+/// teammate pulled.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct FolderContents {
+    /// Every note, wiki pages among them.
+    pub doc_count: u32,
+    /// The notes the map draws: a project, domain, capability or element outside `wiki/`.
+    pub concept_count: u32,
+    /// `None` for an empty folder.
+    pub folder_kind: Option<FolderKind>,
+    pub shape: FolderShape,
+}
+
+/// What a chooser calls the folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum FolderKind {
+    /// Any folder with notes that is not an organization's.
+    Code,
+    /// An organization folder.
+    Fde,
+}
+
+/// What the rail, the landing and the settings ask of a folder. None of them means an empty
+/// folder, or none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct FolderShape {
+    /// Any note with a `kind:` outside `wiki/`, `organization/` and `deliverables/`; the vault's
+    /// own README is none.
+    pub map: bool,
+    /// Any note under `wiki/`, `_template.md` included.
+    pub wiki: bool,
+    /// Any note under `organization/`, `_template.md` included. With `map` it is a codebase
+    /// folder still.
+    pub organization: bool,
+    /// An organization document with one of the seven types: there is something to draw.
+    pub organization_documents: bool,
+}

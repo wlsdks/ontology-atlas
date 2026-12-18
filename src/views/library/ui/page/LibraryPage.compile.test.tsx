@@ -148,7 +148,7 @@ describe('local Compile carries existing Wiki context safely', () => {
     await openWikiPlace();
     await screen.findByTestId('library-questions-open');
     if (selectPage) {
-      press(screen.getByTestId('library-wiki-wiki/records'));
+      press(await screen.findByTestId('library-wiki-wiki/records'));
       await waitFor(() => expect(screen.getByTestId('library-page')).toHaveAttribute('data-library-state', 'wiki'));
       press(screen.getByTestId('library-index-home'));
     }

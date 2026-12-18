@@ -2,7 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useSta
 import type { HoverAvoidRect } from "./input/topology-pointer-types";
 import type { FlatDialState, FlatRingMemoryStore } from "./loop/topology-loop-contract";
 import type { DialEvidence, DialLabels } from "../dial/dial-shapes";
-import type { NeuralImpact } from "../model/dome-view/neural/neural-impact";
+import type { NeuralImpact } from "../model/dome-view/neural/impact-spread";
 import { Orbit } from "lucide-react";
 import { MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { copyCanvasAtCssSize, isMapLayoutMorphArmed, publishMapLayoutSnapshot } from "@/shared/lib/map-canvas/map-layout-morph-store";
@@ -30,6 +30,7 @@ import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { measureCanvasInsets } from "../interaction/free-area";
 import type { NeuralLabels } from "./frame-draw/neural/paint-neural";
 import { askRustForFlatLayout } from "@/shared/lib/open-vault/flat-layout-client";
+import { askRustForMapModel } from "../model/map-model";
 import type { ArrangeFailure } from "./world/lifecycle/use-topology-world-lifecycle";
 import { ArrangeFailedNotice } from "./ArrangeFailedNotice";
 
@@ -328,8 +329,9 @@ export interface OntologyMapProps {
   evidenceStates?: ReadonlyMap<string, DialEvidence> | null;
   impactLens?: boolean;
   /**
-   * What a change to the person's selection reaches (`neuralImpactOfMapEdges`): Flat lifts its
-   * dependants beyond the selection's own lines. Never the agent's focus or a hover.
+   * What a change to the person's selection reaches, as Rust answered it, and null until it has:
+   * Flat lifts its dependants beyond the selection's own lines, Neural spreads through them. Never
+   * the agent's focus or a hover.
    */
   selectionImpact?: NeuralImpact | null;
   onFlatDialChange?: (state: FlatDialState) => void;
@@ -522,6 +524,7 @@ export function OntologyMap(props: OntologyMapProps) {
       loadProgress: props.loadProgress ?? null,
       placingTierRead: props.placingTierRead ?? false,
       flatLayoutSource: askRustForFlatLayout,
+      mapModelSource: askRustForMapModel,
       onArrangeFailureChange: setArrangeFailure,
       detailPanelVisible,
       footprint,

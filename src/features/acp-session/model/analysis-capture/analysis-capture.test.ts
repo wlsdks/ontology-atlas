@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { serializeAnalysisRecord } from '@/entities/analysis-record';
 import { analysisGraphDigest, analysisGraphFromInsight, buildAnalysisRun, type AnalysisCaptureContext } from './analysis-capture';
 import { architectureResultRows, fullBodyResultRows } from '../tool-calls/tool-output-evidence';
@@ -7,6 +7,9 @@ import type { KnowledgeProjectInsight } from '@/entities/knowledge-graph';
 import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
 import type { AcpEvent, AcpTurnCompletion } from '../use-acp-session';
 import { underDefaultLocale } from '../../../../../tests/helpers/under-collation';
+
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
+  (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
 
 const slug = 'capabilities/refund';
 const frontmatter = { kind: 'capability', title: 'Refund' };

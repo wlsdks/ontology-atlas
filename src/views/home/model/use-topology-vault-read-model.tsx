@@ -1,14 +1,13 @@
 import type { useTopologyPreferences } from "./use-topology-preferences";
 import type { useTopologyRouteControls } from "./route-state/use-topology-route-controls";
 
-import { computeOntologyChangeset, useChangeBaseline } from "@/entities/knowledge-graph";
 import { useArrivingVaultIdentityScope, useLocalVault, useSummaryFreshness, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { useProjects } from "@/features/project-data-source";
-import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useOntologyInsight, useVaultConceptFacts, useVaultDocDates, useVaultDocFileDates, useVaultValidationSummary } from "@/features/vault-ontology";
+import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useChangesSinceBaseline, useOntologyInsight, useOpenVaultRevisionState, useRecentNotes, useVaultConceptGaps, useVaultDocDates, useVaultDocFileDates } from "@/features/vault-ontology";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { createKeeper, keepEqualSet } from "@/shared/lib/identity/keep-if-equal";
 import { useToast } from "@/shared/ui";
-import { useTranslations } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { resolveDeeplinkMissDecision } from "../lib/selection/deeplink-miss-notice";
 import { resolveTopologySelectedOntologyNode } from "../lib/selection/resolve-topology-selected-node";
@@ -38,10 +37,16 @@ export function useTopologyVaultReadModel({
 
   const vault = useLocalVault("acpWorkReceipts", "agentActivityStatus", "agentConfigStatus", "example", "fileHandles", "handle", "isReloadingSameVault", "manifest", "mapAnalysisRecord", "openedInsidePickedFolder", "partialTotal", "restoreAttempted", "selfEditTimestamps", "status");
   const tAgent = useTranslations("vaultAgentPanel");
-  const vaultConceptFacts = useVaultConceptFacts();
   const arrivingInsight = useArrivingOntologyInsight();
   const { insight: settledInsight } = useOntologyInsight();
   const ontologyInsight = arrivingInsight ?? settledInsight;
+  const language = useLocale();
+  // A folder still being read has no revision Rust can be asked about.
+  const revision = useOpenVaultRevisionState(arrivingInsight ? null : settledInsight);
+  const heldGraph = useMemo(
+    () => (revision.status === "acknowledged" ? { ...revision.revision.identity, language } : null),
+    [revision, language],
+  );
   const { index: docFreshnessIndex, reading: docDatesReading } = useVaultDocDates();
   // File dates, not commits, answer whether the document on screen changed since it opened
   // (conflict baseline).
@@ -91,37 +96,23 @@ export function useTopologyVaultReadModel({
   const [updatedAgoNowMs] = useState(() => Date.now());
   // A pinned baseline makes nodes changed since it pulse, matching the change panel during a
   // review.
-  const changeBaseline = useChangeBaseline();
-  const ontologyChangeset = useMemo(
-    () =>
-      computeOntologyChangeset(changeBaseline, ontologyInsight?.nodes ?? [], ontologyInsight?.edges ?? []),
-    [changeBaseline, ontologyInsight],
-  );
+  const ontologyChanges = useChangesSinceBaseline();
   // Git answers after every save with new dates; a set naming the same concepts stays the same set.
   const [keepChanged] = useState(() => createKeeper<ReadonlySet<string>>(keepEqualSet));
   const [keepDusty] = useState(() => createKeeper<ReadonlySet<string>>(keepEqualSet));
-  const changedSlugs = useMemo(() => keepChanged(ontologyChangeset.touchedNodeIds), [keepChanged, ontologyChangeset]);
+  const changedSlugs = useMemo(() => keepChanged(new Set(ontologyChanges?.touched)), [keepChanged, ontologyChanges]);
   const dustySlugs = useMemo(
     () => keepDusty(deriveDustySlugs(ontologyInsight?.nodes ?? [], docFreshnessIndex, updatedAgoNowMs)),
     [keepDusty, ontologyInsight, docFreshnessIndex, updatedAgoNowMs],
-  );
-  // A broken `kind` drops a node and a bad frontmatter line loses a field, so the map shows a
-  // validation row.
-  // It reads the same summary as settings and insights so the three agree; errors only, since
-  // warnings are advice.
-  const vaultValidation = useVaultValidationSummary();
-  const brokenDocCount = useMemo(
-    () =>
-      vaultValidation.issuesBySlug.filter((entry) =>
-        entry.issues.some((issue) => issue.severity === "error"),
-      ).length,
-    [vaultValidation],
   );
   const selectedOntologyNode = useMemo(() => {
     if (!selectedSlug || selectedProject) return null;
     if (!ontologyInsight) return null;
     return resolveTopologySelectedOntologyNode(selectedSlug, ontologyInsight.nodes);
   }, [selectedSlug, selectedProject, ontologyInsight]);
+  // Only the selected concept's panel and its Ask button read these two.
+  const recentNotes = useRecentNotes('commit', selectedOntologyNode !== null);
+  const vaultConceptGaps = useVaultConceptGaps(selectedOntologyNode !== null);
   // The one place `?p=` resolves, so the one place that reports a miss, once per distinct
   // slug. `resolveDeeplinkMissDecision` decides when: a bare slug waits for projects, but
   // only `DEEPLINK_MISS_GRACE_MS`.
@@ -222,10 +213,10 @@ export function useTopologyVaultReadModel({
   const handoffSource: "loaded-vault" | "read-only-sample" =
     vault.status === "loaded" ? "loaded-vault" : "read-only-sample";
   return {
-    vault, selectedOntologyNode, ontologyInsight, setNeedsVaultReason, recentChanges, docFreshnessIndex,
+    vault, selectedOntologyNode, ontologyInsight, heldGraph, setNeedsVaultReason, recentChanges, recentNotes, docFreshnessIndex,
     docFileDateIndex, docDatesReading, updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity,
-    gitVaultPath, tAgent, vaultConceptFacts, handleToggleSpotlight, spotlightNeedsVault,
-    ontologyChangeset, brokenDocCount, spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,
+    gitVaultPath, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
+    spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,
     needsVaultReason, summaryFreshness, summaryHistoryUnavailable
   } as const;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { useLocale, useTranslations } from "use-intl";
-import { findProjectDocInList } from "@/entities/docs-vault";
+import { noteOfProject, type FolderProject } from "@/entities/docs-vault";
 import { MOTION, OVERLAY_RISE, OVERLAY_RISE_REDUCED, OVERLAY_SETTLED } from "@/shared/motion";
 import { framerSpring, SPRING } from "@/shared/motion/spring";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
@@ -166,7 +166,7 @@ function ProjectSelectorContent() {
               className={cn("mt-7 grid list-none gap-[var(--card-gap)] p-0 grid-cols-2")}
             >
               {orderedProjects.map((project) => {
-                const doc = findProjectDocInList(docs, project.slug);
+                const doc = noteOfProject(project, docs);
                 return (
                   <motion.li
                     key={project.slug}
@@ -199,7 +199,7 @@ function ProjectSelectorContent() {
   );
 }
 
-function selectedFirst(projects: Project[], selectedSlug: string | null): Project[] {
+function selectedFirst(projects: FolderProject[], selectedSlug: string | null): FolderProject[] {
   const selected = projects.find((project) => project.slug === selectedSlug);
   return selected ? [selected, ...projects.filter((project) => project !== selected)] : projects;
 }

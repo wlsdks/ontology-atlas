@@ -1,6 +1,6 @@
-import type { ReviewQueueRow } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import type { AreaBehindRow, MapCheckRecheck, NamesGoneRow } from '@/features/library-rounds';
+import type { ReviewQueueRow } from '@/shared/lib/open-vault/validation-protocol';
 
 /**
  * A person's open decision first, then drift a person confirmed, then code drift, then approvals that

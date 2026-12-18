@@ -43,6 +43,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record', () =
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
   (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
+vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedMapSummaryModule(importOriginal));
 
 import { heldOpens } from '@/tests/helpers/fake-held-open';
 import { SIDECAR_PATHS, VAULT_SIDECARS } from './sidecar-paths';
@@ -135,14 +137,15 @@ describe('following the folder Rust holds', () => {
     heldOpens.read.mockResolvedValue(withDomain('payments'));
     await openVault();
     const written = () => store.recordLocalFsHandleContents.mock.calls.length;
-    const afterOpen = written();
+    await vi.waitFor(() => expect(written()).toBe(1));
 
     act(() => openOf().tell(withDomain('orders')));
-    expect(written()).toBe(afterOpen + 1);
+    await vi.waitFor(() => expect(written()).toBe(2));
 
-    // The same map again writes nothing.
+    // The same map again writes nothing; the next change of it does.
     act(() => openOf().tell(withDomain('orders')));
-    expect(written()).toBe(afterOpen + 1);
+    act(() => openOf().tell(withDomain('payments')));
+    await vi.waitFor(() => expect(written()).toBe(3));
   });
 
   it('has Rust compare the folder on a rescan, and keeps the open and the screen when nothing moved', async () => {

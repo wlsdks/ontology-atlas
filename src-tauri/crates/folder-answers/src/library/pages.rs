@@ -1,0 +1,243 @@
+//! What the frontmatter of the wiki pages says: each page's own facts and which sources it cites.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use answer_format::utf16;
+use answer_format::whitespace::trim;
+use folder_views::NameOrder;
+use open_folder::DocumentRow;
+use serde::Serialize;
+#[cfg(feature = "typescript")]
+use ts_rs::TS;
+use vault_document::frontmatter::{Frontmatter, Scalar, Value};
+use wiki_pages::{
+    ConceptEntry, ConceptIndex, Named as NamedConcept, WIKI_DIR, is_wiki_furniture_slug,
+    recorded_path,
+};
+
+use super::changes::Named;
+use super::page_checks::PageVerdict;
+use super::reader::LibraryReader;
+
+const SHA256_HEX_LENGTH: usize = 64;
+
+/// A page under `wiki/`. A `kind:` there is a misfiled concept, which stays on the map instead.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryPage {
+    pub slug: Arc<str>,
+    pub title: Arc<str>,
+    /// The sources it cites, in its own order.
+    pub source_paths: Vec<Arc<str>>,
+    pub created_by: Option<Box<str>>,
+    pub compiled_at: Option<Box<str>>,
+    /// Its description, or its first paragraph.
+    pub summary: Arc<str>,
+    pub tags: Vec<Arc<str>>,
+    /// `_template.md`, `_log.md`: part of the folder, listed and judged nowhere.
+    pub is_furniture: bool,
+    /// The concepts its `describes:` names that exist, by slug.
+    pub describes: Vec<Arc<str>>,
+    /// What judging its text found; `null` while it is not read.
+    pub verdict: Option<PageVerdict>,
+    /// The SHA-256 of a saved answer's text, which its next version records.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub answer_hash: Option<Box<str>>,
+    /// Of the version it was read from, whole milliseconds since 1970.
+    #[cfg_attr(feature = "typescript", ts(type = "number"))]
+    pub mtime: i64,
+}
+
+impl Named for LibraryPage {
+    fn name(&self) -> &str {
+        &self.slug
+    }
+}
+
+/// One page's claim to have been written from one source.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Citation {
+    pub slug: Arc<str>,
+    pub title: Arc<str>,
+    /// The hash it recorded of the source, in lower case.
+    pub hash: Option<Box<str>>,
+    /// It read only part of the source.
+    pub is_truncated: bool,
+    /// The reader's day of its `compiled_at`.
+    pub compiled_day: Option<i32>,
+}
+
+/// What the notes of one revision say of the wiki.
+#[derive(Debug)]
+pub(super) struct WikiNotes {
+    /// Every page, in the folder's order; none is judged yet.
+    pub pages: Vec<LibraryPage>,
+    /// Per source path.
+    pub citations: HashMap<Arc<str>, Vec<Citation>>,
+    /// Sources a saved answer observed, which its comparison needs the hash of.
+    pub observed: HashSet<Box<str>>,
+}
+
+pub(super) fn is_wiki_page(note: &DocumentRow) -> bool {
+    note.slug
+        .strip_prefix(WIKI_DIR)
+        .is_some_and(|rest| rest.starts_with('/'))
+        && note
+            .frontmatter
+            .text("kind")
+            .is_none_or(|kind| trim(kind).is_empty())
+}
+
+impl WikiNotes {
+    /// O(notes), and O(citations and concepts) of the pages among them.
+    pub fn of(notes: &[Arc<DocumentRow>], reader: &LibraryReader) -> Self {
+        let mut wiki = Self {
+            pages: Vec::new(),
+            citations: HashMap::new(),
+            observed: HashSet::new(),
+        };
+        // Pages written in one run share one `compiled_at`.
+        let mut days: HashMap<Box<str>, Option<i32>> = HashMap::new();
+        let mut concepts = None;
+        for note in notes {
+            observe(&note.frontmatter, &mut wiki.observed);
+            if !is_wiki_page(note) {
+                continue;
+            }
+            let mut page = page_of(note);
+            if let Some(described) = note.frontmatter.list("describes") {
+                let concepts = concepts.get_or_insert_with(|| concept_index(notes));
+                page.describes = described
+                    .iter()
+                    .filter_map(|entry| match concepts.resolve(entry) {
+                        NamedConcept::Concept(slug) => Some(slug.into()),
+                        _ => None,
+                    })
+                    .collect();
+            }
+            let hashes = recorded_hashes(&note.frontmatter);
+            let truncated = paths_under(&note.frontmatter, "sources_truncated");
+            let compiled_day = page.compiled_at.as_ref().and_then(|recorded| {
+                *days
+                    .entry(recorded.clone())
+                    .or_insert_with(|| reader.recorded_day(recorded))
+            });
+            for path in &page.source_paths {
+                let citation = Citation {
+                    slug: Arc::clone(&note.slug),
+                    title: Arc::clone(&note.title),
+                    hash: hashes.get(&**path).cloned(),
+                    is_truncated: truncated.contains(path),
+                    compiled_day,
+                };
+                wiki.citations
+                    .entry(Arc::clone(path))
+                    .or_default()
+                    .push(citation);
+            }
+            wiki.pages.push(page);
+        }
+        wiki
+    }
+}
+
+/// What a `describes:` entry may name, among every note of the folder.
+pub(super) fn concept_index(notes: &[Arc<DocumentRow>]) -> ConceptIndex<'_> {
+    ConceptIndex::new(notes.iter().map(|note| ConceptEntry {
+        slug: &note.slug,
+        kind: note.frontmatter.text("kind"),
+        alias: note.frontmatter.text("slug"),
+    }))
+}
+
+fn page_of(note: &DocumentRow) -> LibraryPage {
+    let described = [&note.description, &note.definition_preview];
+    let summary = described
+        .into_iter()
+        .flatten()
+        .find(|text| !text.is_empty())
+        .map_or_else(|| "".into(), Arc::clone);
+    LibraryPage {
+        slug: Arc::clone(&note.slug),
+        title: Arc::clone(&note.title),
+        source_paths: paths_under(&note.frontmatter, "sources"),
+        created_by: text_under(&note.frontmatter, "created_by"),
+        compiled_at: text_under(&note.frontmatter, "compiled_at"),
+        summary,
+        tags: note.tags.clone(),
+        is_furniture: is_wiki_furniture_slug(&note.slug),
+        describes: Vec::new(),
+        verdict: None,
+        answer_hash: None,
+        mtime: note.mtime,
+    }
+}
+
+fn text_under(frontmatter: &Frontmatter, key: &str) -> Option<Box<str>> {
+    frontmatter
+        .text(key)
+        .map(trim)
+        .filter(|text| !text.is_empty())
+        .map(Into::into)
+}
+
+/// A single value is the commonest edit by hand, so it counts as one path.
+fn paths_under(frontmatter: &Frontmatter, key: &str) -> Vec<Arc<str>> {
+    let path = |text: &str| -> Option<Arc<str>> {
+        let path = recorded_path(text);
+        (!path.is_empty()).then(|| path.into())
+    };
+    match frontmatter.get(key) {
+        Some(Value::List(items)) => items.iter().filter_map(|item| path(item)).collect(),
+        Some(Value::Text(text)) => path(text).into_iter().collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn recorded_hashes(frontmatter: &Frontmatter) -> HashMap<String, Box<str>> {
+    let Some(Value::Map(hashes)) = frontmatter.get("source_hash") else {
+        return HashMap::new();
+    };
+    let recorded = hashes.iter().filter_map(|(path, hash)| {
+        let Scalar::Text(hash) = hash else {
+            return None;
+        };
+        let hash = trim(hash);
+        (!hash.is_empty()).then(|| (recorded_path(path), hash.to_lowercase().into()))
+    });
+    recorded.collect()
+}
+
+fn observe(frontmatter: &Frontmatter, observed: &mut HashSet<Box<str>>) {
+    let Some(Value::Map(observations)) = frontmatter.get("answer_source_observations") else {
+        return;
+    };
+    for (path, hash) in observations.iter() {
+        if let Scalar::Text(hash) = hash
+            && hash.len() == SHA256_HEX_LENGTH
+            && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+        {
+            observed.insert(path.as_str().into());
+        }
+    }
+}
+
+/// The page that records the latest `compiled_at` as text, then the first by slug, so a folder
+/// written by hand still gets one answer.
+pub(super) fn newest<'a>(
+    pages: impl Iterator<Item = &'a Arc<LibraryPage>>,
+    names: NameOrder,
+) -> Option<Arc<str>> {
+    let newest = pages
+        .filter(|page| !page.is_furniture)
+        .reduce(|newest, page| {
+            let recorded = |page: &LibraryPage| page.compiled_at.clone().unwrap_or_default();
+            let later = utf16::compare(&recorded(page), &recorded(newest))
+                .then_with(|| names.compare(&newest.slug, &page.slug));
+            if later.is_gt() { page } else { newest }
+        });
+    newest.map(|page| Arc::clone(&page.slug))
+}

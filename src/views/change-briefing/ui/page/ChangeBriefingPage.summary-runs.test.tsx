@@ -7,7 +7,7 @@ const create = async () => press(await screen.findByRole('button', { name: 'Crea
 describe('Changes page summary runs', () => {
   it('keeps combined and commit explanations separate after running both and returning', async () => {
     const page = await openMixed();
-    press(screen.getByRole('button', { name: 'Read GitHub PR descriptions' }));
+    press(await screen.findByRole('button', { name: 'Read GitHub PR descriptions' }));
     press(await screen.findByRole('button', { name: 'Create summary' }));
     await create();
     await screen.findByText('Readable map navigation');
@@ -26,10 +26,11 @@ describe('Changes page summary runs', () => {
 
   it('serializes combined and commit requests and keeps Stop reachable after leaving', async () => {
     const page = await openMixed();
-    press(screen.getByRole('button', { name: 'Read GitHub PR descriptions' }));
+    press(await screen.findByRole('button', { name: 'Read GitHub PR descriptions' }));
     press(await screen.findByRole('button', { name: 'Create summary' }));
+    const start = await screen.findByRole('button', { name: 'Create period summary' });
     page.bridge.probe.hold = true;
-    await create();
+    press(start);
     await waitFor(() => expect(page.bridge.calls('source_briefing_chat')).toHaveLength(1));
     press(screen.getByRole('button', { name: 'Back to PRs' }));
     expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled();
@@ -63,6 +64,8 @@ describe('Changes page summary runs', () => {
     press(within(dialog).getByRole('button', { name: 'Close coverage' }));
     await waitFor(() => expect(screen.queryByTestId('briefing-coverage-dialog')).toBeNull());
     await waitFor(() => expect(screen.getByTestId('briefing-original')).toHaveFocus());
+    // Only a request already sent can be released.
+    await waitFor(() => expect(page.bridge.calls('source_briefing_chat')).toHaveLength(2));
     page.bridge.probe.release();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull());
     expect(screen.getByTestId('briefing-original')).toHaveFocus();

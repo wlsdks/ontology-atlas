@@ -6,6 +6,8 @@
 export type TopologyPathChipState =
   | { kind: "awaiting-target"; sourceTitle: string }
   | { kind: "missing-endpoints"; missing: readonly string[] }
+  /** Both ends resolve and no answer joins or parts them yet, or Rust could not answer. */
+  | { kind: "unanswered"; sourceTitle: string; targetTitle: string }
   | { kind: "no-path"; sourceTitle: string; targetTitle: string }
   | { kind: "resolved"; sourceTitle: string; targetTitle: string; hops: number };
 
@@ -15,7 +17,8 @@ export interface TopologyPathChipInput {
   /** Null on failure; never substitute the slug. */
   sourceTitle: string | null;
   targetTitle: string | null;
-  hopCount: number | null;
+  /** The way's length, null when nothing joins the two, undefined until Rust has answered. */
+  hopCount: number | null | undefined;
 }
 
 export function resolveTopologyPathChipState({
@@ -35,6 +38,9 @@ export function resolveTopologyPathChipState({
   const resolvedSourceTitle = sourceTitle as string;
   if (!targetSlug || !targetTitle) {
     return { kind: "awaiting-target", sourceTitle: resolvedSourceTitle };
+  }
+  if (hopCount === undefined) {
+    return { kind: "unanswered", sourceTitle: resolvedSourceTitle, targetTitle };
   }
   if (hopCount === null) {
     return { kind: "no-path", sourceTitle: resolvedSourceTitle, targetTitle };

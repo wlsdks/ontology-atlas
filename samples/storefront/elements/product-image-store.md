@@ -12,3 +12,15 @@ domain: domains/catalog
 # Product Image Store
 
 Where product photos live and how each size a page needs is produced from the original. A product page without images is a shelf with nothing on it, so a failure here reads as a sales problem.
+
+## Includes
+
+- Originals as uploaded, and the smaller copies made from them.
+
+## Excludes
+
+- Which photo comes first on the page, a choice written in the product record.
+
+## Uncertainty
+
+How long to keep the photos of a discontinued product has not been agreed.

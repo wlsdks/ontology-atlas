@@ -1,6 +1,6 @@
 import { codedFailure } from '@/shared/lib/failures/failure-code';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
-import { WIKI_CITATION_PATTERN, validateWikiPage } from '@/shared/lib/library/wiki-page-schema';
+import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
+import { WIKI_CITATION_PATTERN } from '@/shared/lib/library/wiki-page-schema';
 import { answerSlug, type AnswerPageResult } from './answer-page';
 
 export const SHA256 = /^[a-f0-9]{64}$/i;
@@ -146,8 +146,11 @@ export interface AnswerRevisionInput {
   filingId?: string;
 }
 
-/** Preserve the proposed section meanings; citation presence never reclassifies a question as fact. */
-export function buildAnswerRevision(input: AnswerRevisionInput): AnswerPageResult {
+/**
+ * Preserve the proposed section meanings; citation presence never reclassifies a question as fact.
+ * `problems` are the draft's own; `judgeAnswerPage` adds what the wiki's rules find.
+ */
+export async function buildAnswerRevision(input: AnswerRevisionInput): Promise<AnswerPageResult> {
   const filingId = input.filingId ?? globalThis.crypto.randomUUID();
   if (!UUID.test(filingId) || !answerReference(input.previousSlug) || !answerReference(input.thread)
     || !SHA256.test(input.previousHash) || !input.question.trim() || Number.isNaN(Date.parse(input.observedAt))) {
@@ -176,12 +179,10 @@ export function buildAnswerRevision(input: AnswerRevisionInput): AnswerPageResul
     }),
     '---', '', body, '', `Previous retained answer: [[${input.previousSlug}]].`, '',
   ].join('\n');
-  const problems: Array<{ code: string; message: string; line?: number }> = [
-    ...validateWikiPage(text, { knownSources: input.knownSources }).problems,
-  ];
+  const problems: Array<{ code: string; message: string; line?: number }> = [];
   if (sources.some((path) => /[:\r\n]/.test(path))) problems.push({ code: 'unsupported-source-path', message: 'A source path containing a colon or newline cannot be represented in this page format.' });
   if (sources.length === 0) problems.push({ code: 'no-cited-source', message: 'A retained revision needs at least one source citation.' });
-  if (Object.keys(parseFrontmatter(body).frontmatter).length > 0 || fenced.length > 1) {
+  if (Object.keys((await readNoteText(body)).frontmatter).length > 0 || fenced.length > 1) {
     problems.push({ code: 'ambiguous-revision', message: 'Return one wiki body with its sections, without frontmatter or competing drafts.' });
   }
   return { slug, path: `${slug}.md`, text, problems };

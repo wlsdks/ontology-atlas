@@ -11,6 +11,8 @@ use ts_rs::TS;
 #[cfg_attr(feature = "typescript", derive(TS), ts(rename = "FolderProjectRow"))]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectRow {
+    /// The slug of its note.
+    pub source: Arc<str>,
     pub slug: Arc<str>,
     pub name: Arc<str>,
     /// `display_<locale>` names.

@@ -8,7 +8,7 @@ import { revealAppLogFolder } from '@/shared/lib/desktop-shell/tauri-app-logs';
 import { requestShortcutSheet } from '@/shared/lib/keyboard/surface-requests';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
-import { countVaultContents, describeVaultShape } from '@/shared/lib/vault-folder/vault-shape';
+import { contentsOfFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { Chip } from '@/shared/ui/controls/controls';
 import { controlClass } from '@/shared/ui/control-class';
 import { Dialog } from '@/shared/ui/surfaces/dialog';
@@ -247,16 +247,14 @@ function useDiagnosticsText(): string {
   const localVault = useLocalVaultState('manifest', 'status');
 
   const build = t('buildApp', { version: version || t('buildUnknown') });
-  const docs = localVault.status === 'loaded' ? localVault.manifest?.docs : undefined;
-  const folder = docs
-    ? (() => {
-        const shape = describeVaultShape(docs);
-        return t('folderValue', {
-          count: countVaultContents(docs).conceptCount,
-          map: shape.map ? t('yes') : t('no'),
-          wiki: shape.wiki ? t('yes') : t('no'),
-        });
-      })()
+  const manifest = localVault.status === 'loaded' ? localVault.manifest : null;
+  const { conceptCount, shape } = contentsOfFolder(manifest);
+  const folder = manifest
+    ? t('folderValue', {
+        count: conceptCount,
+        map: shape.map ? t('yes') : t('no'),
+        wiki: shape.wiki ? t('yes') : t('no'),
+      })
     : t('folderNone');
   const windowSize =
     typeof window === 'undefined'

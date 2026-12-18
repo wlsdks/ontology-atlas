@@ -52,7 +52,7 @@ describe('every file the Rust code embeds is checked out with LF on Windows too'
 
   it('finds the embedded files, a call split over lines among them, and reads an unpinned path as unpinned', () => {
     expect(embedded).toContain('src-tauri/crates/mcp-server/surface/instructions.txt');
-    expect(embedded).toContain('tests/fixtures/vault-text-frames.json');
+    expect(embedded).toContain('tests/fixtures/atlas-temporary-names.json');
     expect(ends.get(control)).toBe('unspecified');
     expect(text.get(control)).toBe('unspecified');
   });

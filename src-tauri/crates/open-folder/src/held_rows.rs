@@ -2,11 +2,14 @@
 
 use std::sync::Arc;
 
+use crate::contents::contents_of;
 use crate::graph::{Graph, Scope};
 use crate::message::{RowChanges, SavedTime};
 use crate::named_by::{NamedBy, NoteEdit};
 use crate::projects::{is_project, projects};
-use crate::rows::{ConceptRow, DocumentRow, ProjectRow, RelationRow, SourceFileRow, WalkNotice};
+use crate::rows::{
+    ConceptRow, DocumentRow, FolderContents, ProjectRow, RelationRow, SourceFileRow, WalkNotice,
+};
 use crate::splices::{RowKey, position, splices_between};
 use crate::tree::Tree;
 
@@ -22,6 +25,7 @@ pub(crate) struct HeldRows {
     pub images: List<str>,
     pub tree: Tree,
     pub named_by: NamedBy,
+    pub contents: FolderContents,
     pub notice: Arc<WalkNotice>,
 }
 
@@ -53,6 +57,7 @@ impl HeldRows {
             tree,
             named_by,
             projects: Arc::new(projects(&notes)),
+            contents: contents_of(&notes),
             notes: Arc::new(notes),
             sources,
             images,
@@ -85,6 +90,7 @@ impl HeldRows {
             images: sent_images,
             tree: sent_tree,
             named_by: sent_named_by,
+            contents: _,
             notice: _,
         } = sent;
         let graph = Graph::of(&notes, scope);
@@ -98,6 +104,7 @@ impl HeldRows {
         let (backlinks, tags) = named_by.changes_from(&sent_named_by);
         drop(sent_named_by);
         let projects = Arc::new(projects(&notes));
+        let contents = contents_of(&notes);
         let notes = Arc::new(notes);
         let changes = RowChanges {
             documents: splices_between(&sent_notes, &notes, note_key),
@@ -110,6 +117,7 @@ impl HeldRows {
             sources: list_changes(&sent_sources, &sources, |row| RowKey::Name(&row.path)),
             images: list_changes(&sent_images, &images, |path| RowKey::Name(path)),
             census: Some(graph.census.clone()),
+            contents: Some(contents.clone()),
             walk: Some(notice.clone()),
             ..RowChanges::default()
         };
@@ -121,13 +129,14 @@ impl HeldRows {
             images,
             tree,
             named_by,
+            contents,
             notice,
         };
         (rows, changes)
     }
 
-    /// What turns `held` into these rows, O(rows of both). The census and the walk notice are
-    /// always among them: a WebView told of no folder yet holds neither.
+    /// What turns `held` into these rows, O(rows of both). The census, the contents and
+    /// the walk notice are always among them: a WebView told of no folder yet holds none.
     pub fn changes_from(&self, held: &Self) -> RowChanges {
         let (backlinks, tags) = self.named_by.changes_from(&held.named_by);
         RowChanges {
@@ -136,6 +145,7 @@ impl HeldRows {
             backlinks,
             tags,
             census: Some(self.graph.census.clone()),
+            contents: Some(self.contents.clone()),
             walk: Some(self.notice.clone()),
             ..self.list_changes_from(held)
         }
@@ -153,6 +163,7 @@ impl HeldRows {
             sources: list_changes(&held.sources, &self.sources, |row| RowKey::Name(&row.path)),
             images: list_changes(&held.images, &self.images, |path| RowKey::Name(path)),
             census: (held_graph.census != graph.census).then(|| graph.census.clone()),
+            contents: (held.contents != self.contents).then(|| self.contents.clone()),
             walk: (held.notice != self.notice).then(|| self.notice.clone()),
             ..RowChanges::default()
         }
@@ -211,6 +222,7 @@ impl HeldRows {
             projects: self.projects.clone(),
             sources: std::mem::replace(&mut self.sources, sources),
             images: std::mem::replace(&mut self.images, images),
+            contents: std::mem::replace(&mut self.contents, contents_of(&notes)),
             notice: std::mem::replace(&mut self.notice, notice),
             ..Self::default()
         };

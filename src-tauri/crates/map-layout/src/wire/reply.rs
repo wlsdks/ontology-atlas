@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use super::bytes::{Reader, Writer};
-use super::request::{read_fitted, write_fitted};
-use super::{WireError, WIRE_VERSION};
+use super::settings::{read_fitted, write_fitted};
+use super::{View, WireError};
 use crate::{Bounds, FittedScales, FlatLayout};
 
 /// The id written for a domain's item that holds its elements outside any capability.
@@ -143,7 +143,7 @@ pub fn encode_reply(reply: &Reply, ids: &[String]) -> Result<Vec<u8>, WireError>
         .collect();
     let position = |id: &str| index.get(id).copied().ok_or(WireError::Failed);
     let mut out = Writer::default();
-    out.u8(WIRE_VERSION);
+    out.u8(View::Flat.tag());
     out.u32(reply.number);
     out.u8(match reply.outcome {
         Outcome::Settled => 0,
@@ -190,7 +190,7 @@ pub fn encode_reply(reply: &Reply, ids: &[String]) -> Result<Vec<u8>, WireError>
 /// Reads a reply against the string table of the request it answers. O(bytes).
 pub fn decode_reply(bytes: &[u8], ids: &[String]) -> Result<Reply, WireError> {
     let mut read = Reader::new(bytes);
-    if read.u8()? != WIRE_VERSION {
+    if read.u8()? != View::Flat.tag() {
         return Err(read.refuse("another wire version"));
     }
     let number = read.u32()?;

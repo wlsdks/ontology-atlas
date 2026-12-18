@@ -1,29 +1,30 @@
 // @vitest-environment node
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "@/tests/helpers/map-model";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { isContainmentRelation } from "@/entities/knowledge-graph";
-import { decodeFlatLayoutReply, encodeFlatLayoutRequest, type FlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
+import type { FlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-client";
+import { decodeFlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
+import { answeredMapModel } from "@/shared/lib/open-vault/view-layout/map-model-client";
+import { conceptPlaces, MODEL_VIEW, numberRequest, writeMapRequest } from "@/shared/lib/open-vault/view-layout/map-wire";
+import { holdMapGraph } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { writeFlatRequest } from "@/tests/helpers/flat-layout";
 import { heldFolderThroughRust } from "@/tests/helpers/held-folder-through-rust";
 
 import { askLayoutProgramSync } from "../../../../../../scripts/design/look/layout-program.mjs";
 import { generateScaleVault } from "../../../../../../scripts/perf/gen-scale-vault.mjs";
 import { startWorkClock } from "../../../../../../tests/helpers/work-clock";
-import { buildDialModel } from "../../../dial/dial-model";
 import type { DialLabels, DialModel } from "../../../dial/dial-shapes";
-import { circularDomainOrder } from "../../../dial/order";
 import type { FlatGraphFrame } from "../../../flat-graph/flat-graph-shapes";
 import { fromFlatLayoutReply, toFlatLayoutRequest } from "../../../flat-graph/flat-layout-request";
 import { domainTitleBlocks, hubBlockReachPx } from "../../../flat-graph/names/titles";
 import { claimFlatGraphFolder, flatGraphPins, flatGraphScene, settleFlatGraph } from "../../../flat-graph/scene";
+import { dialModelOf } from "../../../model/map-model";
 import { resolveFlatGraphTokens } from "../../../flat-graph/tokens";
-import {
-  directRelations, readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesCapabilityPairs, rollRelatesDomainPairs,
-  type TreeInputEdge, type TreeInputNode,
-} from "../../../model/containment-tree";
 
 const invoked = vi.hoisted(() => ({ reply: new ArrayBuffer(0) }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: () => Promise.resolve(invoked.reply) }));
@@ -46,6 +47,7 @@ const { askRustForFlatLayout } = await import("@/shared/lib/open-vault/flat-layo
 const LONG_TASK_MS = 50;
 const REQUEST_TASK_BOUND_MS = 155;
 const REPLY_TASK_BOUND_MS = 18;
+const MODEL_TASK_BOUND_MS = 50;
 const RUNS = 5;
 const FILES = 20_000;
 const FACE = "Pretendard Variable";
@@ -83,17 +85,9 @@ async function generatedModel(files: number): Promise<DialModel> {
     };
     walk(folder);
     const derivation = (await heldFolderThroughRust(texts)).mirror.ontology;
-    const treeNodes: TreeInputNode[] = derivation.nodes.filter((n) => DIAL_KINDS.has(n.kind)).map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] }));
-    const treeEdges: TreeInputEdge[] = derivation.edges.map((e) => ({ source: e.from, target: e.to, kind: isContainmentRelation(e.type) ? "contains" : "depends", relationType: e.type }));
-    const tree = readContainmentTree(treeNodes, treeEdges);
-    const dependencies = rollDomainDependencies(tree, treeEdges);
-    return buildDialModel({
-      tree, dependencies,
-      flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, treeEdges)),
-      elementIds: treeNodes.filter((n) => n.kind === "element").map((n) => n.id),
-      relates: rollRelatesCapabilityPairs(tree, treeEdges),
-      direct: directRelations(treeEdges),
-    });
+    const treeNodes: MapConcept[] = derivation.nodes.filter((n) => DIAL_KINDS.has(n.kind)).map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as MapConcept["kind"] }));
+    const treeEdges: MapRelation[] = derivation.edges.map((e) => ({ source: e.from, target: e.to, relationType: e.type }));
+    return mapModelOf(treeNodes, treeEdges);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -106,26 +100,30 @@ let frame: FlatGraphFrame;
 let replyBytes: Uint8Array;
 let replyIds: readonly string[];
 let request: FlatLayoutRequest;
+let modelBytes: Uint8Array;
 
 beforeAll(async () => {
   model = await generatedModel(FILES);
   const title = { model, tokens: TOKENS.paint, labels: LABELS, measureText, fontFamily: FACE };
   frame = { areaPx: DESKTOP_AREA, titles: domainTitleBlocks(title), compactTitles: domainTitleBlocks(title, "name"), capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: hubBlockReachPx({ model, tokens: TOKENS.paint }) };
-  const { order } = circularDomainOrder(model, null);
-  request = toFlatLayoutRequest(model, order, TOKENS.layout, null, frame, 1);
-  const encoded = encodeFlatLayoutRequest(request);
+  const modelRequest = writeMapRequest(MODEL_VIEW, model.about.graph, null, null, null);
+  numberRequest(modelRequest, 1);
+  modelBytes = askLayoutProgramSync(modelRequest);
+  // The app names the folder it holds and never sends its concepts.
+  holdMapGraph(model.about.graph.nodes, { openId: 1, revision: 1, language: "en" });
+  request = toFlatLayoutRequest(model, TOKENS.layout, null, frame);
+  const encoded = writeFlatRequest(request);
   replyBytes = askLayoutProgramSync(encoded.bytes);
   replyIds = encoded.ids;
   // A rebuild of a settled folder sends its pins, the larger request.
   claimFlatGraphFolder("build-dial-world-perf");
-  settleFlatGraph(model, fromFlatLayoutReply(decodeFlatLayoutReply(replyBytes, replyIds), request), "settled", FACE);
+  settleFlatGraph(model, fromFlatLayoutReply(decodeFlatLayoutReply(replyBytes, replyIds), model), "settled", FACE);
 }, 120_000);
 
-/** The request task: domain order, request, pins, then the client's encode, key and kept-reply lookup. */
+/** The request task: request, pins, then the client's encode, key and kept-reply lookup. */
 function requestTask(): number {
   const spent = startWorkClock();
-  const { order } = circularDomainOrder(model, null);
-  void askRustForFlatLayout(toFlatLayoutRequest(model, order, TOKENS.layout, flatGraphPins(model, FACE), frame, 0)).catch(() => {});
+  void askRustForFlatLayout(toFlatLayoutRequest(model, TOKENS.layout, flatGraphPins(model, FACE), frame)).catch(() => {});
   return spent();
 }
 
@@ -133,7 +131,17 @@ function requestTask(): number {
 function replyTask(): number {
   const spent = startWorkClock();
   const reply = decodeFlatLayoutReply(replyBytes, replyIds);
-  flatGraphScene(request.order, TOKENS.layout, fromFlatLayoutReply(reply, request));
+  flatGraphScene(model.order, TOKENS.layout, fromFlatLayoutReply(reply, model));
+  return spent();
+}
+
+/** The model task: read Rust's model and name its concepts. One id differs each run, so no kept answer serves it. */
+function modelTask(run: number): number {
+  const { nodes, edges } = model.about.graph;
+  const graph = { nodes: nodes.map((node, k) => (k === nodes.length - 1 ? { ...node, id: `${node.id}-${run}` } : node)), edges };
+  const places = conceptPlaces(graph.nodes);
+  const spent = startWorkClock();
+  dialModelOf(answeredMapModel(graph, places, modelBytes));
   return spent();
 }
 
@@ -143,9 +151,11 @@ describe("the main thread's share of a Flat layout of 20,000 files", () => {
     invoked.reply = new Uint8Array(replyBytes).buffer;
     const requestMs = median(Array.from({ length: RUNS }, requestTask));
     const replyMs = median(Array.from({ length: RUNS }, replyTask));
+    const modelMs = median(Array.from({ length: RUNS }, (_, run) => modelTask(run)));
     const concepts = decodeFlatLayoutReply(replyBytes, replyIds).positions.size;
     const within = (ms: number) => (ms <= LONG_TASK_MS ? `within the ${LONG_TASK_MS} ms task` : `OVER the ${LONG_TASK_MS} ms task`);
-    console.log(`flat layout main thread, ${concepts} concepts: request task ${requestMs.toFixed(1)} ms (${within(requestMs)}), reply task ${replyMs.toFixed(1)} ms (${within(replyMs)}, ${replyBytes.byteLength} reply bytes); median of ${RUNS}`);
+    console.log(`flat layout main thread, ${concepts} concepts: model task ${modelMs.toFixed(1)} ms (${within(modelMs)}, ${modelBytes.byteLength} bytes), request task ${requestMs.toFixed(1)} ms (${within(requestMs)}), reply task ${replyMs.toFixed(1)} ms (${within(replyMs)}, ${replyBytes.byteLength} reply bytes); median of ${RUNS}`);
+    expect(modelMs, "the model task").toBeLessThanOrEqual(MODEL_TASK_BOUND_MS);
     expect(requestMs, "the request task").toBeLessThanOrEqual(REQUEST_TASK_BOUND_MS);
     expect(replyMs, "the reply task").toBeLessThanOrEqual(REPLY_TASK_BOUND_MS);
   });

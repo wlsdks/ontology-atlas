@@ -11,7 +11,7 @@ import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { normalizeOriginalPaths, rewriteWikilinks } from '@/shared/lib/library/source-citation';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { readerTree, type WikiSectionWords } from '../lib/viewer/reader-tree';
 import { WIKI_SECTION_MESSAGE_KEYS, WIKI_SECTION_ORDER } from '@/shared/lib/library/wiki-page-schema';
 import { remarkHeadingAnchors } from '../lib/viewer/remark-heading-anchors';
@@ -40,10 +40,11 @@ interface Props {
   namedSourcePath?: string;
   compactTop?: boolean;
   /**
-   * Called once a body is painted, or with null when it failed. `citations` counts the citations
+   * Called once a body is painted, or with null when it failed. `titled` says the body opens its
+   * own title with a `# ` line. `citations` counts the citations
    * the Library reader drew, per NFC path: one inside a comment or a code block is not drawn.
    */
-  onBodyPainted?: (body: string | null, citations: ReadonlyMap<string, number>) => void;
+  onBodyPainted?: (body: { titled: boolean } | null, citations: ReadonlyMap<string, number>) => void;
   /**
    * Titles by NFC slug, from the listing the parent already holds. When given, an unlabelled
    * wikilink says its target's title (a concept's with its kind glyph), a link to this page is
@@ -89,14 +90,15 @@ export function DocsVaultViewer({
    * (`shared/lib/navigation/route-arrival-memory.ts`), so an edited file is read again. The read below still
    * runs and replaces it.
    */
-  const [read, setRead] = useArrivalMemory<string | null>(
+  const [read, setRead] = useArrivalMemory<{ body: string; titled: boolean } | null>(
     `docs-vault-body:${doc.slug}:${doc.mtime ?? 0}`,
     null,
   );
   // An edit elsewhere changes the key while the page is open: the last body stays until the next arrives.
   const [painted, setPainted] = useState(read);
   if (read !== null && read !== painted) setPainted(read);
-  const raw = read ?? painted;
+  const raw = (read ?? painted)?.body ?? null;
+  const titled = (read ?? painted)?.titled ?? false;
   const [error, setError] = useState<string | null>(null);
   const showSkeleton = useDelayedVisible(raw === null && error === null);
 
@@ -121,17 +123,18 @@ export function DocsVaultViewer({
     if (!getDocContent) return;
     let cancelled = false;
     getDocContent(doc.slug)
-      .then((text) => {
+      .then(readNoteText)
+      .then((note) => {
         if (cancelled) return;
         /* The body as the question desk reads it (BOM and CRLF normalised), so a claim's line agrees. */
-        let cleaned = parseFrontmatter(text).body;
+        let cleaned = note.body;
         /*
          * Wikilinks become standard links with a sentinel the `a` component catches. The sentinel
          * must not look like a URL scheme, or react-markdown's `defaultUrlTransform` empties the
          * href (`tests/contract/security/wikilink-url-scheme.contract.test.ts`).
          */
         cleaned = rewriteWikilinks(cleaned);
-        setRead(cleaned);
+        setRead({ body: cleaned, titled: note.firstHeading !== null });
         setError(null);
       })
       .catch((caughtError) => {
@@ -145,9 +148,9 @@ export function DocsVaultViewer({
 
   const drawnCitations = useRef<ReadonlyMap<string, number>>(NO_CITATIONS);
   useLayoutEffect(() => {
-    if (raw !== null) onBodyPainted?.(raw, drawnCitations.current);
+    if (raw !== null) onBodyPainted?.({ titled }, drawnCitations.current);
     else if (error !== null) onBodyPainted?.(null, NO_CITATIONS);
-  }, [raw, error, onBodyPainted]);
+  }, [raw, titled, error, onBodyPainted]);
 
   const highlightChildren = useMemo(() => createMatchHighlighter(highlightQuery), [highlightQuery]);
 

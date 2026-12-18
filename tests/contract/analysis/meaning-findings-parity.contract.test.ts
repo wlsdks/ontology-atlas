@@ -1,27 +1,17 @@
 import { describe, expect, it } from "vitest";
-import {
-  BODY_BOUNDARY_SECTIONS as BOUNDARY_TS,
-  BODY_DEFINITION_SECTIONS as DEFINITION_TS,
-  BODY_UNCERTAINTY_SECTIONS as UNCERTAINTY_TS,
-  KIND_BODY_TEMPLATES,
-  folderForKind as folderTs,
-  isEpistemicExclusionBoundary as epistemicRuleTs,
-  meaningFindings as meaningFindingsTs,
-  parseBodySections,
-} from "@/shared/lib/vault-document/meaning-findings";
+import { heldJudgement } from "@/tests/helpers/held-judgement";
 import golden from "../../fixtures/meaning-findings-golden.json";
 
 /**
  * **The body half of the validator contract.**
  *
- * The script server's `meaning-findings.mjs` is the judgement the port
- * `src/shared/lib/vault-document/meaning-findings.ts` follows. Two implementations of one rule
- * drift, so the port runs over one fixture table here and must return the code set each row
- * names. The rows were checked against the script server on 2026-11-28; the constants it decides
- * with are recorded in `tests/fixtures/meaning-findings-golden.json`.
+ * `src-tauri/crates/vault-document/src/body_findings.rs` decides what a concept's body leaves
+ * unsaid, for the app, the MCP server and the scripts alike. Each row states a note and the codes it
+ * must get; the headings, starters and sentences in `tests/fixtures/meaning-findings-golden.json`
+ * are the script server's, recorded 2026-11-28.
  *
  * Only `folder-only-evidence` is absent: it asks the filesystem whether a cited path is a
- * directory, which the port deliberately does not do.
+ * directory, which an open folder of notes deliberately does not do.
  *
  * Every row exists because it once decided something:
  *  - the `## Definition`-first shape, which the qualification lane writes and an
@@ -36,9 +26,9 @@ interface BodyCase {
   name: string;
   kind: string;
   title: string;
-  slug?: string;
+  slug: string;
   body: string;
-  /** The codes the port must return, sorted. */
+  /** The codes the note must get, sorted. */
   expected: string[];
 }
 
@@ -226,58 +216,53 @@ const CASES: BodyCase[] = [
   },
 ];
 
-describe("meaning findings — the browser port returns the codes each row names", () => {
-  for (const bodyCase of CASES) {
-    it(bodyCase.name, () => {
-      const fromTs = meaningFindingsTs({
-        kind: bodyCase.kind,
-        slug: bodyCase.slug,
-        title: bodyCase.title,
-        body: bodyCase.body,
-      })
-        .map((finding) => finding.code)
-        .sort();
-      expect(fromTs).toEqual([...bodyCase.expected].sort());
-    });
-  }
+/** The codes the open folder holds of one note. */
+async function codesOf({ kind, title, slug, body }: Pick<BodyCase, "kind" | "title" | "slug" | "body">) {
+  const folder = await heldJudgement({ [slug]: `---\nkind: ${kind}\ntitle: ${title}\n---\n${body}` });
+  return [...(folder.row(slug).meaningFindings ?? [])].sort();
+}
+
+describe("meaning findings: a note gets the codes its row names", () => {
+  it.each(CASES.map((bodyCase) => [bodyCase.name, bodyCase] as const))("%s", async (_name, bodyCase) => {
+    expect(await codesOf(bodyCase)).toEqual([...bodyCase.expected].sort());
+  });
 });
 
-describe("the constants the port decides with, against the script server's recording", () => {
-  it("the starter template for every kind is byte-identical to the schema's", () => {
-    for (const kind of Object.keys(KIND_BODY_TEMPLATES)) {
-      expect(KIND_BODY_TEMPLATES[kind]("Sample Title"), kind).toBe(
-        (golden.starterBodies as Record<string, string>)[kind],
-      );
+describe("meaning findings against the recorded headings, starters and sentences", () => {
+  const element = { kind: "element", title: "Token Rotator", slug: "elements/token-rotator" };
+  const capability = { kind: "capability", title: "Vault Compiler", slug: "capabilities/vault-compiler" };
+  const DEFINITION = "Holds the one address every agent-facing link resolves to, so a moved surface renames once.";
+
+  it("an untouched starter of a kind that must say what it means is not an answer", async () => {
+    for (const kind of ["domain", "capability", "element"] as const) {
+      const codes = await codesOf({ kind, title: "Sample Title", slug: `${golden.folders[kind]}sample`, body: golden.starterBodies[kind] });
+      expect(codes, kind).toEqual(expect.arrayContaining(["definition-missing", "uncertainty-missing"]));
     }
   });
 
-  it("every schema kind that has a starter body is mirrored in the port", () => {
-    // A new authorable kind must appear on both sides, or the placeholder
-    // derivation silently stops recognising its scaffold.
-    for (const kind of ["project", "domain", "capability", "element", "document"]) {
-      expect(Object.keys(KIND_BODY_TEMPLATES)).toContain(kind);
-      expect(folderTs(kind)).toBe((golden.folders as Record<string, string>)[kind]);
-    }
+  it.each(golden.headings.definition)("reads a definition under `## %s`", async (heading) => {
+    const body = `## ${heading}\n\n${DEFINITION}\n\n## Uncertainty\n\n- The tablet layout was not measured\n`;
+    expect(await codesOf({ ...element, body })).toEqual([]);
   });
 
-  it("the heading synonym lists match", () => {
-    expect([...DEFINITION_TS]).toEqual(golden.headings.definition);
-    expect([...UNCERTAINTY_TS]).toEqual(golden.headings.uncertainty);
-    expect([...BOUNDARY_TS.includes]).toEqual(golden.headings.includes);
-    expect([...BOUNDARY_TS.excludes]).toEqual(golden.headings.excludes);
+  it.each(golden.headings.uncertainty)("reads what is not known under `## %s`", async (heading) => {
+    expect(await codesOf({ ...element, body: `${DEFINITION}\n\n## ${heading}\n\n- The tablet layout was not measured\n` })).toEqual([]);
   });
 
-  it("the epistemic-exclusion rule answers as recorded, sentence by sentence", () => {
+  it.each([
+    ...golden.headings.includes.map((heading) => ["Includes", heading]),
+    ...golden.headings.excludes.map((heading) => ["Excludes", heading]),
+  ])("reads the %s side under `## %s`", async (side, heading) => {
+    expect(await codesOf({ ...capability, body: FULL_CAPABILITY_BODY.replace(`## ${side}`, `## ${heading}`) })).toEqual([]);
+  });
+
+  it("an exclusion is an evidence limit exactly where the recording says so", async () => {
     const recorded = Object.entries(golden.epistemic);
     expect(recorded.some(([, verdict]) => verdict)).toBe(true);
     expect(recorded.some(([, verdict]) => !verdict)).toBe(true);
     for (const [sentence, verdict] of recorded) {
-      expect(epistemicRuleTs(sentence), sentence).toBe(verdict);
+      const body = FULL_CAPABILITY_BODY.replace("- Drawing the result on screen, which the map surface owns", `- ${sentence}`);
+      expect(await codesOf({ ...capability, body }), sentence).toEqual(verdict ? ["epistemic-exclusion"] : []);
     }
-  });
-
-  it("a fenced block never becomes a section on either side", () => {
-    const { sections } = parseBodySections("```\n## Uncertainty\n```\n\n## Includes\n\n- real\n");
-    expect(sections.map((section) => section.heading)).toEqual(["Includes"]);
   });
 });

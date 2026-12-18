@@ -14,3 +14,17 @@ elements: [elements/purchase-order]
 # Goods Receiving
 
 Counts what physically arrived from a supplier and books it, per sellable unit, against what was ordered, so stock reflects the shelf and not the plan. Booking the ordered quantity without counting creates ghost stock that returns weeks later as unshippable orders.
+
+## Includes
+
+- Counting a delivery against its purchase order and booking the counted number.
+- Noting shortages, extras and damage, ready for a claim.
+
+## Excludes
+
+- Goods sent back by shoppers, which come in through Return Pickup.
+- Choosing the shelf route for outgoing goods, planned in Warehouse Picking.
+
+## Uncertainty
+
+Counting only a sample of a large delivery would be faster; how many mistakes would slip through is not known.

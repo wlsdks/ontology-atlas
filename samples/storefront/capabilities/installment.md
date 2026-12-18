@@ -14,3 +14,17 @@ elements: []
 # Instalment Payment
 
 Splits one card payment across months. What changes is what the shopper owes each month, not what the store receives; and an interest-free promotion is really a decision about who absorbs the interest.
+
+## Includes
+
+- Offering the numbers of months a card allows and sending the choice with the authorisation.
+- Marking the orders on which the store carries the interest.
+
+## Excludes
+
+- Getting the amount approved, the same step in Payment Authorization for every card.
+- Sums split inside a wallet's own app, seen here only as One-Tap Wallet Payment.
+
+## Uncertainty
+
+From which order amount an interest-free offer pays for itself has not been worked out.

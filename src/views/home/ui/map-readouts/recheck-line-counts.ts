@@ -1,6 +1,6 @@
-import type { ReviewQueueRow } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { MapEvidenceAvailability } from "@/features/vault-ontology";
+import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 
 export interface RecheckLineCounts {
   /** Distinct concepts (or documents without one) due: a concept raised and stale counts once. */

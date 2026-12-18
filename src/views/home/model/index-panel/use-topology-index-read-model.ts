@@ -1,83 +1,68 @@
-import {
-  buildOntologyTree,
-  computeCanonicalCensus,
-  computeDomainCensusRows,
-  domainCensusById,
-  type KnowledgeProjectInsight,
-  type useRelationVocabulary,
-} from "@/entities/knowledge-graph";
-import { useMemo } from "react";
-import {
-  collectRealmMemberIds,
-  computeRealmBoundary,
-  computeRealmCensus,
-  findRealmSubtree,
-} from "../../lib/index-panel/realm-ledger";
+import type { KnowledgeProjectInsight, useRelationVocabulary } from "@/entities/knowledge-graph";
+import { useFolderAnswer } from "@/features/vault-ontology";
+import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
+import { realmOfOpenVault } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
+import { useCallback, useMemo } from "react";
+import { useLocale } from "use-intl";
+import type { ConceptIndexView } from "../../lib/index-panel/concept-index-view";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
+/** How many relations leaving a realm its ledger lists; the rest are only counted. */
+const BOUNDARY_ROWS_SHOWN = 6;
+
 export function useTopologyIndexReadModel({
   insight,
+  index,
   resolvedRealmSlug,
   relationVocabulary,
   t,
 }: {
   insight: KnowledgeProjectInsight | null;
+  index: ConceptIndexView | null;
   resolvedRealmSlug: string | null;
   relationVocabulary: ReturnType<typeof useRelationVocabulary>;
   t: Translate;
 }) {
-  const canonicalCensus = computeCanonicalCensus(insight?.nodes ?? [], insight?.edges ?? []);
-  const indexTreeResult = useMemo(
-    () => (insight ? buildOntologyTree(insight.nodes, insight.edges) : null),
-    [insight],
+  const locale = useLocale();
+  const askRealm = useCallback(
+    async (at: OpenVaultIdentity) => {
+      const { nodes, edges } = insight!;
+      const realm = await realmOfOpenVault(at, locale, { concept: resolvedRealmSlug!, crossings: BOUNDARY_ROWS_SHOWN });
+      if (!realm) return { realm, crossings: [] };
+      const nameById = new Map(nodes.map((node) => [node.id, node.display ?? node.title] as const));
+      const crossings = realm.crossings.map(({ relation, outside, jump }) => {
+        const edge = edges[relation]!;
+        return {
+          edgeId: edge.id,
+          fromTitle: nameById.get(edge.from)!,
+          toTitle: nameById.get(edge.to)!,
+          relationType: edge.type,
+          outsideId: nodes[outside]!.id,
+          jumpRealmId: nodes[jump]!.id,
+        };
+      });
+      return { realm, crossings };
+    },
+    [insight, locale, resolvedRealmSlug],
   );
-  const indexDomainCount = useMemo(
-    () => insight?.nodes.filter((node) => node.kind === "domain").length ?? 0,
-    [insight],
-  );
-
-  // Includes projects so the INDEX badge and map node share one transitive count.
-  const indexDomainCensus = useMemo(
-    () =>
-      insight
-        ? domainCensusById(
-          computeDomainCensusRows(insight.nodes, insight.edges, ["domain", "project"]),
-        )
-        : null,
-    [insight],
-  );
-
-  const realmNodeById = useMemo(
-    () => new Map((insight?.nodes ?? []).map((node) => [node.id, node] as const)),
-    [insight],
-  );
+  const answer = useFolderAnswer(insight && resolvedRealmSlug ? `realm ${locale} ${resolvedRealmSlug}` : null, askRealm);
   const realmLedgerModel = useMemo(() => {
-    if (!resolvedRealmSlug || !indexTreeResult || !insight) return null;
-    const subtree = findRealmSubtree(indexTreeResult.roots, resolvedRealmSlug);
-    if (!subtree) return null;
-    const census = computeRealmCensus(subtree);
-    const boundary = computeRealmBoundary({
-      edges: insight.edges,
-      memberIds: collectRealmMemberIds(subtree),
-      nodeById: realmNodeById,
-    });
+    const subtree = index?.rows.find((row) => row.node.id === resolvedRealmSlug);
+    if (!subtree || !answer?.realm) return null;
+    const { elements, capabilities, depth, boundary } = answer.realm;
     return {
       rootKind: subtree.node.kind,
       rootTitle: subtree.node.display ?? subtree.node.title,
-      census,
+      census: { elementCount: elements, capabilityCount: capabilities, depth },
       subtree,
-      boundaryRows: boundary.crossings.slice(0, 6).map((crossing) => ({
-        edgeId: crossing.edgeId,
-        fromTitle: crossing.fromTitle,
-        toTitle: crossing.toTitle,
-        relationLabel: relationVocabulary(crossing.relationType, "formal"),
-        outsideId: crossing.outsideId,
-        jumpRealmId: crossing.jumpRealmId,
+      boundaryRows: answer.crossings.map(({ relationType, ...crossing }) => ({
+        ...crossing,
+        relationLabel: relationVocabulary(relationType, "formal"),
       })),
-      boundaryTotal: boundary.total,
+      boundaryTotal: boundary,
     };
-  }, [resolvedRealmSlug, indexTreeResult, insight, realmNodeById, relationVocabulary]);
+  }, [answer, index, resolvedRealmSlug, relationVocabulary]);
   const realmCaption = useMemo(() => {
     if (!realmLedgerModel) return null;
     const { census, rootTitle } = realmLedgerModel;
@@ -89,11 +74,6 @@ export function useTopologyIndexReadModel({
   }, [realmLedgerModel, t]);
 
   return {
-    topologyTotalNodes: canonicalCensus.conceptCount,
-    topologyTotalRelations: canonicalCensus.relationCount,
-    indexTreeResult,
-    indexDomainCount,
-    indexDomainCensus,
     realmLedgerModel,
     realmActive: resolvedRealmSlug !== null && realmLedgerModel !== null,
     realmCaption,

@@ -20,3 +20,18 @@ The flow: payment authorization is the first step, and it holds the amount. Card
 The moment the money is taken and the moment it is settled are different. The card is authorized to hold the amount, and only when the goods go out is it settled. Most questions in this area live in that gap: authorized but out of stock? A partial cancellation before settlement? An authorization that expires before the parcel is ready? The last one is the most common incident here: while a delivery slips, the hold quietly lapses, and the goods go out with no money left to collect.
 
 A refund is not payment in reverse. Returning money to the original method is the rule, but that card may already be closed, and from there it is a settlement problem rather than a payment one. The boundary is drawn the same way: whether money goes back is the support area's review, and this area executes the decided refund with real money.
+
+## Includes
+
+- Holding, settling, voiding and refunding an order's money.
+- Every way to pay: cards, instalments, one-tap wallets, bank transfers and virtual accounts.
+- The receipts a shopper needs for tax.
+
+## Excludes
+
+- Whether a refund is deserved, judged in Customer Support.
+- Which discounts apply to an order, ruled on by Marketing & Promotions.
+
+## Uncertainty
+
+Orders that shipped after their hold had lapsed are noticed one at a time, so how often it happens is not known.

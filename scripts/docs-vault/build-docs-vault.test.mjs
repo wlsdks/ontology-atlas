@@ -1,16 +1,12 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import { mkdtemp, mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { after, before, describe, it, test } from 'node:test';
 import { excerptMarkCases } from '../../tests/fixtures/excerpt-mark-cases.mjs';
 import { definitionSectionCases } from '../../tests/fixtures/definition-section-cases.mjs';
-
-/** This checkout's root — the source the bare-worktree probe below copies from. */
-const SOURCE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 import {
   comparableDoc,
@@ -27,10 +23,8 @@ import {
 } from './build-docs-vault.mjs';
 import { addFrontmatterRelationBacklinks, groupBacklinksBySource } from './generator/backlinks.mjs';
 import { jsonOutputIssue } from './generator/freshness-check.mjs';
-import { buildLocaleOverlay, sampleOverlays, withCarriedReviews } from './generator/locale-overlay.mjs';
+import { buildLocaleOverlay, sampleOverlays } from './generator/locale-overlay.mjs';
 import { ROOT } from './generator/output-paths.mjs';
-import { importTypeScriptModule } from '../lib/import-typescript-module.mjs';
-import { parseFrontmatter } from '../../src/shared/lib/vault-document/frontmatter-codec.mjs';
 
 describe('build-docs-vault script helpers', () => {
   it('parses check/help flags and rejects accidental writes from unknown args', () => {
@@ -95,10 +89,8 @@ describe('build-docs-vault script helpers', () => {
 });
 
 describe('resolveWikilinkTargetSlug / extractOutLinksWithContext — nested ontology/ vault', () => {
-  // persona QA (fix/persona-findings ③) — mirror of the shared TS test in
-  // src/shared/lib/vault-document/parse-frontmatter.test.ts. This .mjs copy is the one that
-  // actually builds the static dogfood manifest (`docs-vault:build`), so it
-  // needs its own regression guard against the same drift.
+  // The website's generator runs before any Rust is built, so it keeps its own copy of the rule
+  // the app reads notes with (`src-tauri/crates/open-folder/src/note/`).
   it('normalizes wikilinks inside ontology/ documents by adding the ontology/ prefix', () => {
     assert.equal(
       resolveWikilinkTargetSlug('capabilities/topology-canvas-render', 'ontology/elements/sigma-graphology'),
@@ -403,131 +395,13 @@ describe('sample locale overlay', () => {
   });
 });
 
-describe('reviews on the storefront overlay', () => {
-  it('reads every review on a translation as the English document reads it', async () => {
-    const { reviewCurrentness } = await importTypeScriptModule(new URL('../../src/entities/docs-vault/lib/review.ts', import.meta.url));
-    const read = async (raw) => {
-      const { frontmatter, body } = parseFrontmatter(raw);
-      return reviewCurrentness(frontmatter, body);
-    };
-    const sample = path.join(ROOT, 'samples/storefront');
-    const base = await scanVaultDir(sample, { rootDir: ROOT, check: true });
-    for (const { locale, directory } of sampleOverlays(sample)) {
-      const scan = await scanVaultDir(directory, { rootDir: ROOT, check: true });
-      const overlay = await withCarriedReviews(buildLocaleOverlay({
-        baseManifest: base.manifest, overlayManifest: scan.manifest, overlayContent: scan.content, locale,
-      }), base.content);
-      const verdicts = {};
-      for (const doc of overlay.docs.filter((candidate) => candidate.frontmatter.reviewed_digest)) {
-        verdicts[doc.slug] = await read(overlay.content[doc.slug]);
-        assert.equal(verdicts[doc.slug], await read(base.content[doc.slug]), `${locale} ${doc.slug}`);
-        assert.ok(overlay.content[doc.slug].includes(`reviewed_digest: ${doc.frontmatter.reviewed_digest}`));
-      }
-      assert.deepEqual(verdicts, { 'capabilities/cart': 'current', 'capabilities/refund': 'changed-since-review' });
-    }
-  });
-
+describe('the storefront overlay', () => {
   it('carries every document of the sample in Korean', () => {
     const sample = path.join(ROOT, 'samples/storefront');
     const files = (root) => readdirSync(root, { recursive: true }).filter((file) => file.endsWith('.md')).sort();
     assert.deepEqual(files(`${sample}.ko`), files(sample));
   });
 });
-
-/**
- * **The manifest records what the validator hears about each body — or says it did not ask.**
- *
- * The five portable meaning findings come from the app's `meaningFindings`, which this script
- * imports rather than retypes, so the static manifest and the app's own builder answer
- * with one rule. That import is optional: a checkout without the app's rules must still build a
- * manifest — recording `null` (nobody asked) rather than `[]` (asked and clean), because a later
- * reader turning the second into "this file is fine" is the whole failure this field exists to
- * prevent.
- */
-test('meaning findings ride the scan: codes for a node, no key for a plain document', async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'docs-vault-meaning-findings-'));
-  try {
-    await mkdir(path.join(root, 'docs', 'ontology', 'capabilities'), { recursive: true });
-    await writeFile(
-      path.join(root, 'docs', 'ontology', 'capabilities', 'pay.md'),
-      ['---', 'title: Pay', 'kind: capability', '---', '# Pay', ''].join('\n'),
-      'utf8',
-    );
-    await writeFile(path.join(root, 'docs', 'GUIDE.md'), '# Guide\n\nPlain prose.\n', 'utf8');
-
-    const result = await scanVaultDir(path.join(root, 'docs'), {
-      rootDir: root,
-      check: true,
-      publicOutDir: null,
-      vaultSlugPrefix: 'ontology/',
-    });
-    const bySlug = new Map(result.manifest.docs.map((doc) => [doc.slug, doc]));
-    assert.deepEqual(bySlug.get('ontology/capabilities/pay').meaningFindings, [
-      'definition-missing',
-      'boundary-missing',
-      'boundary-missing',
-      'uncertainty-missing',
-    ]);
-    // The vault root is `docs/ontology`, so the node is inside its kind folder and the
-    // position finding stays quiet — without the prefix subtraction every sample node
-    // would be accused of sitting outside its own folder.
-    assert.equal(
-      bySlug.get('ontology/capabilities/pay').meaningFindings.includes('slug-outside-kind-folder'),
-      false,
-    );
-    assert.equal('meaningFindings' in bySlug.get('GUIDE'), false);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-test('a checkout without the app\'s meaning rules records null, not an empty list, and says why', async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'docs-vault-no-src-'));
-  try {
-    // This script, its `generator/` parts and the libraries it imports (the frontmatter codec is
-    // the only `src/` file), without the app's meaning rules.
-    await mkdir(path.join(root, 'scripts', 'lib'), { recursive: true });
-    cpSync(path.join(SOURCE_ROOT, 'scripts/docs-vault/generator'), path.join(root, 'scripts/docs-vault/generator'), {
-      recursive: true,
-    });
-    for (const relative of [
-      'scripts/docs-vault/build-docs-vault.mjs',
-      'src/shared/lib/vault-document/frontmatter-codec.mjs',
-      'scripts/lib/import-typescript-module.mjs',
-      'scripts/lib/records/record-ledgers.mjs',
-      'scripts/lib/records/po-pilot-records.mjs',
-      'scripts/lib/records/po-pilot.mjs',
-      'scripts/lib/records/po-risk-router.mjs',
-      'scripts/lib/records/decision-record-template.mjs',
-    ]) {
-      cpSync(path.join(SOURCE_ROOT, relative), path.join(root, relative));
-    }
-    await mkdir(path.join(root, 'docs', 'capabilities'), { recursive: true });
-    await writeFile(
-      path.join(root, 'docs', 'capabilities', 'pay.md'),
-      ['---', 'title: Pay', 'kind: capability', '---', '# Pay', ''].join('\n'),
-      'utf8',
-    );
-
-    const probe = [
-      "const { scanVaultDir } = await import('./scripts/docs-vault/build-docs-vault.mjs');",
-      "const result = await scanVaultDir(process.cwd() + '/docs', { rootDir: process.cwd(), check: true, publicOutDir: null });",
-      "console.log(JSON.stringify(result.manifest.docs.map((doc) => [doc.slug, doc.meaningFindings])));",
-    ].join('\n');
-    const run = spawnSync(process.execPath, ['--input-type=module', '-e', probe], {
-      cwd: root,
-      encoding: 'utf8',
-    });
-    assert.equal(run.status, 0, run.stderr);
-    const rows = JSON.parse(run.stdout.trim().split('\n').at(-1));
-    assert.deepEqual(rows, [['capabilities/pay', null]]);
-    // The silence is named once, where whoever reads the build output can see it.
-    assert.match(run.stderr, /src\/shared\/lib\/vault-document\/meaning-findings\.ts is not in this checkout/);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
 
 test('generated manifests retain eligible definitions without flattening boundaries', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'definition-preview-'));

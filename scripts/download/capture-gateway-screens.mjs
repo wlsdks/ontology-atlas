@@ -143,7 +143,7 @@ async function installRuntime(context, bridge) {
         const sent = layout ? { base64: btoa(Array.from(input, (byte) => String.fromCharCode(byte)).join("")) } : input;
         const answer = await window.__atlasCaptureBridge(command, sent);
         if (!answer.ok) throw layout && answer.code ? answer.code : new Error(answer.message);
-        if (command === "read_vault_text_files" || layout) {
+        if (layout) {
           const bytes = Uint8Array.from(atob(answer.value.base64), (char) => char.charCodeAt(0));
           return bytes.buffer;
         }

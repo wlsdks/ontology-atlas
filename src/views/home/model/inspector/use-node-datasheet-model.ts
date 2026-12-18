@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   topologyMeaningEditorNodeAddress,
   buildConnections,
@@ -7,12 +7,13 @@ import {
   resolveNodeAgentTarget,
   type KnowledgeGraphEdge,
   type KnowledgeGraphNode,
-  isWithinRecentWindow,
 } from "@/entities/knowledge-graph";
-import { docsVaultAddress, reviewCurrentness } from "@/entities/docs-vault";
+import { docsVaultAddress } from "@/entities/docs-vault";
 import type { AgentActivityStatus } from "@/entities/vault-session";
+import { useReviewStanding } from "@/features/vault-ontology";
 import { computeEditAge } from "@/shared/lib/edit-provenance/edit-age";
 import type { LastEditSubjectKind } from "@/shared/lib/edit-provenance/last-edit-subject";
+import type { ReviewStanding } from "@/shared/lib/open-vault/validation-protocol";
 import { computeUpdatedAgo } from "../../lib/inspector/format-updated-ago";
 import { hasNodeMtimeConflict, resolveNodeLastEditSubject } from "../../lib/inspector/resolve-node-edit-subject";
 import { buildTopologyOntologyDrawerModel } from "../../lib/inspector/topology-ontology-drawer";
@@ -26,9 +27,9 @@ import {
   readDomainUsage,
   type ConceptReach,
   type ConceptReview,
+  type DialModel,
   type DomainUsage,
 } from "@/widgets/ontology-map";
-import type { OntologyMapGraph } from "../../lib/map-canvas/map-adapter";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 /**
@@ -40,11 +41,13 @@ import type { AppAddress } from "@/shared/lib/navigation/app-address";
 export interface UseNodeDatasheetModelArgs {
   selectedOntologyNode: KnowledgeGraphNode | null;
   insight: { nodes: readonly KnowledgeGraphNode[]; edges: readonly KnowledgeGraphEdge[] } | null;
-  mapGraph: OntologyMapGraph;
+  mapModel: DialModel | null;
   /** Static samples are facts to inspect, never an MCP write target. */
   handoffSource: "loaded-vault" | "read-only-sample";
   authoredSignificance: string | null;
   docFreshnessIndex: ReadonlyMap<string, string>;
+  /** The slugs of the notes changed within the last week, which Rust answers. */
+  recentNotes: readonly string[];
   /**
    * File dates for the conflict badge alone: a commit moves `docFreshnessIndex` without writing the
    * file. Defaults to `docFreshnessIndex`.
@@ -122,10 +125,11 @@ export interface NodeDatasheetDerivation {
 export function useNodeDatasheetModel({
   selectedOntologyNode,
   insight,
-  mapGraph,
+  mapModel,
   handoffSource,
   authoredSignificance,
   docFreshnessIndex,
+  recentNotes,
   docFileDateIndex = docFreshnessIndex,
   docDatesReading = false,
   editBaselineScopeKey,
@@ -189,15 +193,15 @@ export function useNodeDatasheetModel({
 
   const domainUsage = useMemo(
     () =>
-      selectedOntologyNode?.kind === "domain"
-        ? readDomainUsage(mapGraph.nodes, mapGraph.edges, selectedOntologyNode.id)
+      mapModel && selectedOntologyNode?.kind === "domain"
+        ? readDomainUsage(mapModel, selectedOntologyNode.id)
         : null,
-    [mapGraph, selectedOntologyNode],
+    [mapModel, selectedOntologyNode],
   );
 
   const reach = useMemo(
-    () => (selectedOntologyNode ? readConceptReach(mapGraph.nodes, mapGraph.edges, selectedOntologyNode.id) : null),
-    [mapGraph, selectedOntologyNode],
+    () => (mapModel && selectedOntologyNode ? readConceptReach(mapModel, selectedOntologyNode.id) : null),
+    [mapModel, selectedOntologyNode],
   );
 
   const datasheetModel = useMemo(() => {
@@ -275,7 +279,7 @@ export function useNodeDatasheetModel({
       owner: readOwner(nodeFocus.kind, nodeFocusData?.significance ?? null, groups),
       definition: selectedOntologyNode.summary?.trim() || null,
       definitionUnread: selectedOntologyNode.summaryUnread === true,
-      powered: freshnessIso ? isWithinRecentWindow(freshnessIso, updatedAgoNowMs) : false,
+      powered: nodeFocus.sourceSlug ? recentNotes.includes(nodeFocus.sourceSlug) : false,
       updatedAtLabel: ago ? formatUpdatedLabel(ago.key, ago.count) : docDatesReading ? "" : null,
       metric,
       groups,
@@ -312,6 +316,7 @@ export function useNodeDatasheetModel({
     handoffSource,
     nodeFocusData,
     docFreshnessIndex,
+    recentNotes,
     currentFreshnessIso,
     docDatesReading,
     updatedAgoNowMs,
@@ -351,13 +356,7 @@ export const NO_CONCEPT_REVIEW: ConceptReview = {
 export interface ConceptReviewTarget {
   slug: string;
   frontmatter: Record<string, unknown>;
-  mtime?: number | string;
 }
-
-/** Null when nothing can read the file (no folder is open), which is not an unreadable file. */
-export type ReadConceptBody = ((slug: string) => Promise<string | null>) | null;
-
-type ConfirmedCheck = "current" | "changed-since-review" | "unreadable" | "unknown";
 
 function readRaised(frontmatter: Record<string, unknown>): ConceptReview["raised"] {
   if (frontmatter.review_state !== "human_decides") return null;
@@ -371,54 +370,26 @@ function readReviewedOn(frontmatter: Record<string, unknown>): string | null {
   return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : null;
 }
 
-export async function checkConfirmedReview(
-  frontmatter: Record<string, unknown>,
-  body: string | null,
-): Promise<ConfirmedCheck> {
-  // An empty body still tells a malformed binding apart, which is neither current nor changed.
-  if (body === null) return (await reviewCurrentness(frontmatter, "")) === "unknown" ? "unknown" : "unreadable";
-  const currentness = await reviewCurrentness(frontmatter, body);
-  return currentness === "not-confirmed" ? "unknown" : currentness;
-}
-
 export function composeConceptReview(
   frontmatter: Record<string, unknown> | null,
-  check: ConfirmedCheck | null,
+  standing: ReviewStanding | null,
 ): ConceptReview {
   if (!frontmatter) return NO_CONCEPT_REVIEW;
   const raised = readRaised(frontmatter);
   if (raised) return { ...NO_CONCEPT_REVIEW, raised };
   return {
     raised: null,
-    changedSinceReview: check === "changed-since-review",
-    unverifiable: check === "unreadable",
-    reviewedOn: check === "current" ? readReviewedOn(frontmatter) : null,
+    changedSinceReview: standing === "changed-since-review",
+    unverifiable: standing === "unreadable",
+    reviewedOn: standing === "current" ? readReviewedOn(frontmatter) : null,
   };
 }
 
 /**
- * The selected concept's review mark. A raised question is read at once from frontmatter; a
- * confirmation needs the file's body hashed, so whether it still holds arrives after one read.
+ * The selected concept's review mark. A raised question is read at once from frontmatter; whether a
+ * confirmation still holds is Rust's answer about the file as it stands.
  */
-export function useConceptReview(target: ConceptReviewTarget | null, readBody: ReadConceptBody): ConceptReview {
-  const confirmed = target?.frontmatter.review_state === "confirmed" && readBody !== null;
-  const key = target && confirmed
-    ? [target.slug, target.mtime ?? "", String(target.frontmatter.reviewed_digest ?? "")].join("\u0000")
-    : null;
-  const [checked, setChecked] = useState<{ key: string; check: ConfirmedCheck } | null>(null);
-  useEffect(() => {
-    if (key === null || !target || !readBody) return;
-    let cancelled = false;
-    void readBody(target.slug)
-      .catch(() => null)
-      .then((body) => checkConfirmedReview(target.frontmatter, body))
-      .then((check) => {
-        if (!cancelled) setChecked({ key, check });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [key, target, readBody]);
-  const check = checked && checked.key === key ? checked.check : null;
-  return useMemo(() => composeConceptReview(target?.frontmatter ?? null, check), [target, check]);
+export function useConceptReview(target: ConceptReviewTarget | null): ConceptReview {
+  const standing = useReviewStanding(target?.frontmatter.review_state === "confirmed" ? target.slug : null);
+  return useMemo(() => composeConceptReview(target?.frontmatter ?? null, standing), [target, standing]);
 }

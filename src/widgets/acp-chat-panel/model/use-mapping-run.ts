@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
-import { useGrantedVaultFiles, useLocalVaultState } from '@/entities/vault-session';
+import { useAskOpenFolder, useGrantedVaultFiles, useLocalVaultState } from '@/entities/vault-session';
 import {
   folderMappingRun,
   isMappingActive,
@@ -18,9 +18,8 @@ import {
 } from '@/features/work-run';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { MOTION } from '@/shared/motion';
-import { notMappedAreas } from '@/shared/lib/vault-document/not-mapped-areas';
+import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { createVaultTextReader } from '@/shared/lib/vault-folder/vault-text-reader';
 
 /**
  * Drives one press that maps the rest of the code (`docs/specs/2026-11-23-one-press-maps-the-rest.md`):
@@ -144,6 +143,7 @@ export function mayOpenRunRequest(state: { driving: boolean; busy: boolean; fold
 export function useFolderMappingFigures(): { resting: MappingProjectLine | null; reader: MappingFiguresReader } {
   const { manifest } = useLocalVaultState('manifest');
   const granted = useGrantedVaultFiles();
+  const askOpenFolder = useAskOpenFolder();
   const projects = useMemo(
     () => (manifest?.docs ?? []).filter((doc) => doc.frontmatter.kind === 'project'),
     [manifest],
@@ -154,28 +154,23 @@ export function useFolderMappingFigures(): { resting: MappingProjectLine | null;
   );
   const resting = useWidestProjectLine(granted ? getTauriVaultRootPath(granted.root) ?? null : null, lines) ?? null;
   const reader = useMemo<MappingFiguresReader>(() => {
-    const readNotes = async (slugs: readonly string[]) => {
-      if (!granted) return slugs.map(() => null);
-      const nativeRoot = getTauriVaultRootPath(granted.root) ?? null;
-      return createVaultTextReader(nativeRoot, granted.fileHandles)(slugs.map((slug) => ({ slug, path: `${slug}.md` })));
-    };
+    const readNotes = async (slugs: string[]) =>
+      (await askOpenFolder((at) => askValidation(at, { type: 'notMapped', slugs }))).notes;
     return {
       widest: async () => {
-        if (!granted || projects.length === 0) return widestProjectLine(lines);
-        const texts = await readNotes(projects.map((doc) => doc.slug));
-        // At a press a note the reader cannot open keeps its manifest line, so the choice of project still sees it.
-        return widestProjectLine(projects.map((doc, index) => {
-          const text = texts[index];
-          return { project: doc.slug, counts: text == null ? doc.notMappedAreas ?? null : notMappedAreas(text) };
-        }));
+        if (projects.length === 0) return widestProjectLine(lines);
+        // At a press a note Rust cannot open keeps its manifest line, so the choice of project still sees it.
+        const notes = await readNotes(projects.map((doc) => doc.slug)).catch(() => []);
+        const now = new Map(notes.filter((note) => note.read).map((note) => [note.slug, note.areas]));
+        return widestProjectLine(lines.map((line) => (now.has(line.project) ? { ...line, counts: now.get(line.project) ?? null } : line)));
       },
       project: async (project) => {
-        const [text] = await readNotes([project]);
-        if (text == null) throw new Error(`The project note ${project} could not be read.`);
-        return (await widestProjectLine([{ project, counts: notMappedAreas(text) }]))?.figures ?? null;
+        const [note] = await readNotes([project]);
+        if (!note?.read) throw new Error(`The project note ${project} could not be read.`);
+        return (await widestProjectLine([{ project, counts: note.areas }]))?.figures ?? null;
       },
     };
-  }, [granted, lines, projects]);
+  }, [askOpenFolder, lines, projects]);
   return { resting, reader };
 }
 

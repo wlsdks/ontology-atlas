@@ -9,7 +9,6 @@ import {
   computeRealmLayout,
   computeVisibleBounds,
   computeVisibleWardingRadius,
-  extractRealmSubtree,
   realmMaxDepth,
   realmRingsForDepth,
   type RealmBounds,
@@ -19,7 +18,8 @@ import { computeTopologyClusterState } from "../cluster/topology-cluster-state";
 import { radiusForKind } from "../geometry/node-radius";
 import { type TopologyWorld } from "../topology-world";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
-import type { DialWorld, DialWorldInput, Pad } from "../../../dial/dial-shapes";
+import type { DialModel, DialWorld, DialWorldInput, Pad } from "../../../dial/dial-shapes";
+import { branchOf } from "./branch-model";
 import { scopedBranches, scopedTreePositions } from "./scoped-branches";
 
 /** Content bbox slack (world units) — so the camera fit holds the outermost node comfortably. */
@@ -176,18 +176,13 @@ export function buildRealmRuntimeData(
    */
   expandedParents: ReadonlySet<string> = EMPTY_EXPANDED,
   dialInput?: DialWorldInput,
+  /** The model of what the branch holds (`branch-model.ts`); without one a flat branch is drawn as a tree. */
+  model: DialModel | null = null,
 ): RealmRuntimeData | null {
   if (!world.nodeById.has(rootId)) return null;
   // Membership walks every `contains` edge, like the ledger and datasheet, so shared multi-parent
   // elements come along. `childrenByParent` is single-parent and would drop them.
-  const containsChildren = new Map<string, string[]>();
-  for (const e of world.edges) {
-    if (e.kind !== "contains") continue;
-    const list = containsChildren.get(e.sourceId);
-    if (list) list.push(e.targetId);
-    else containsChildren.set(e.sourceId, [e.targetId]);
-  }
-  const subtree = extractRealmSubtree(rootId, containsChildren);
+  const subtree = branchOf(world, rootId);
   const rings: LayoutRings = realmRingsForDepth(
     realmMaxDepth(subtree),
     { domain: tokens.layoutRingDomain, capability: tokens.layoutRingCapability, element: tokens.layoutRingElement },
@@ -199,7 +194,7 @@ export function buildRealmRuntimeData(
     capability: tokens.radiusCapability,
     element: tokens.radiusElement,
   };
-  const dial = dialInput ? scopedBranches(world, subtree.memberIds, dialInput) : null;
+  const dial = dialInput && model ? scopedBranches(model, dialInput) : null;
   const layout = dial?.scene.positions ?? (dialInput
     ? scopedTreePositions(rootId, subtree.memberIds, subtree.depthById, dialInput.tokens.pitch)
     : computeRealmLayout(subtree, rings, radii));

@@ -1,31 +1,22 @@
+import { layOutFlatGraph } from "../../../../../../tests/helpers/flat-layout";
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import { isContainmentRelation } from "@/entities/knowledge-graph";
+import type { VaultOntologyDerivation } from "@/entities/docs-vault";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
-import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
-import { askLayoutProgramSync } from "../../../../../../scripts/design/look/layout-program.mjs";
-import { buildDialModel } from "../../../dial/dial-model";
 import type { DialLabels, DialModel, DialWorld } from "../../../dial/dial-shapes";
-import { circularDomainOrder } from "../../../dial/order";
 import { cachedGraphAttention } from "../../../flat-graph/attention";
 import { elementDotRadiusPx, graphDiscRadiusPx, zoomGrowth } from "../../../flat-graph/marks";
 import { admitNamesAt } from "../../../flat-graph/names";
 import { domainTitleBlocks, hubBlockReachPx } from "../../../flat-graph/names/titles";
 import { stepScale, zoomStep } from "../../../flat-graph/names/zoom-step";
 import { domainStarIds, domainStarRooms, openRadiusPx } from "../../../flat-graph/open-star";
-import { fromFlatLayoutReply, toFlatLayoutRequest } from "../../../flat-graph/flat-layout-request";
 import { flatGraphScene } from "../../../flat-graph/scene";
 import { resolveFlatGraphTokens } from "../../../flat-graph/tokens";
-import {
-  directRelations, readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesCapabilityPairs,
-  rollRelatesDomainPairs, type TreeInputEdge, type TreeInputNode,
-} from "../../../model/containment-tree";
 import type { TopologyWorld } from "../../world/topology-world";
 import { computeOverviewCameraTarget, computeOverviewFitScale, overviewEntryArea } from "../target/fit-targets";
 import { computeEffectiveCameraScaleMax } from "../target/zoom-range";
@@ -40,6 +31,9 @@ vi.mock("../../../render/labels", async (actual) => ({ ...(await actual<object>(
 import { selectionFrameTarget, type FramedMark } from "../../../model/camera/flat-selection-camera";
 import { domainSelectionZoom } from "./graph-selection-zoom";
 import { selectionSlideTarget } from "./selection-margin";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const storefrontVault = await storefrontOntology();
 
 function measureText(text: string, font: string): number {
   return text.length * (Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1]) || 12) * 0.6;
@@ -60,27 +54,21 @@ const paint = tokens.paint;
 
 /** The repository's own vault, frozen so these verdicts move with the camera's code only, and the bundled storefront sample. */
 const docsVault = frozenVaultDerivation();
-const storefrontVault = deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest);
+
 
 function vaultModel(d: VaultOntologyDerivation): { model: DialModel; titles: Map<string, string> } {
   const kinds = new Set(["project", "domain", "capability", "element"]);
   const titles = new Map<string, string>();
-  const treeNodes: TreeInputNode[] = (d.nodes as { id: string; kind: string; title?: string }[])
+  const treeNodes: MapConcept[] = (d.nodes as { id: string; kind: string; title?: string }[])
     .filter((n) => kinds.has(n.kind))
     .map((n) => {
       titles.set(n.id, n.title ?? n.id);
-      return { id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] };
+      return { id: n.id, label: n.title ?? n.id, kind: n.kind as MapConcept["kind"] };
     });
-  const treeEdges: TreeInputEdge[] = (d.edges as { from: string; to: string; type: string }[]).map((e) => ({
-    source: e.from, target: e.to, kind: isContainmentRelation(e.type) ? "contains" : "depends", relationType: e.type,
+  const treeEdges: MapRelation[] = (d.edges as { from: string; to: string; type: string }[]).map((e) => ({
+    source: e.from, target: e.to, relationType: e.type,
   }));
-  const tree = readContainmentTree(treeNodes, treeEdges);
-  const dependencies = rollDomainDependencies(tree, treeEdges);
-  const model = buildDialModel({
-    tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, treeEdges)),
-    elementIds: treeNodes.filter((n) => n.kind === "element").map((n) => n.id),
-    relates: rollRelatesCapabilityPairs(tree, treeEdges), direct: directRelations(treeEdges),
-  });
+  const model = mapModelOf(treeNodes, treeEdges);
   return { model, titles };
 }
 
@@ -100,11 +88,10 @@ function vaultMap(vault: VaultOntologyDerivation, viewport: { width: number; hei
   };
   const area = overviewEntryArea(viewport.width, viewport.height, overview as never, { padPx });
   const titleBlocks = domainTitleBlocks({ model, tokens: paint, labels: LABELS, measureText, fontFamily: "sans-serif" });
-  const { order } = circularDomainOrder(model, null);
-  const request = toFlatLayoutRequest(model, order, tokens.layout, null, { areaPx: area, titles: titleBlocks, capDiscPx: paint.capDiscMaxPx, hubPx: hubBlockReachPx({ model, tokens: paint }) }, 1);
-  const { bytes, ids: requestIds } = encodeFlatLayoutRequest(request);
+  const { order } = model;
+  const room = { areaPx: area, titles: titleBlocks, capDiscPx: paint.capDiscMaxPx, hubPx: hubBlockReachPx({ model, tokens: paint }) };
   // Laid out by the app's Rust code (`site-data layout`), as the map is.
-  const scene = flatGraphScene(order, tokens.layout, fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), requestIds), request));
+  const scene = flatGraphScene(order, tokens.layout, layOutFlatGraph(model, tokens.layout, null, room));
   const layout = scene.graph!;
   const at = (id: string) => layout.positions.get(id) ?? layout.itemAt.get(id)!;
   const ids = [...new Set([...model.capabilityOf.keys(), ...layout.positions.keys()])].filter((id) => at(id));

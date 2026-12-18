@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { workRuns } from "@/features/work-run";
 
 import { mappingFiguresOf } from "../../../tests/helpers/mapped-share-program";
+import { countedFolder } from "../../../tests/helpers/ontology-through-rust";
 
 import { AppShell } from "./AppShell";
 
@@ -19,7 +20,7 @@ const shellMocks = vi.hoisted(() => ({
     restoreAttempted: true,
     isReloadingSameVault: false,
   },
-  arriving: null as { docs: { slug: string; frontmatter?: Record<string, unknown> }[] } | null,
+  arriving: null as object | null,
   folder: null as string | null,
 }));
 
@@ -204,11 +205,11 @@ describe("a folder that is opening", () => {
     expect(screen.queryByText("page")).not.toBeInTheDocument();
   });
 
-  it("draws the map once an arriving part brings a concept", () => {
+  it("draws the map once an arriving part brings a concept", async () => {
     shellMocks.pathname = "/ko/topology";
     shellMocks.vault.status = "loading";
     shellMocks.vault.partialTotal = 450;
-    shellMocks.arriving = { docs: [{ slug: "domains/reading", frontmatter: { kind: "domain" } }] };
+    shellMocks.arriving = await countedFolder({ slug: "domains/reading", frontmatter: { kind: "domain" } });
     render(
       <AppShell>
         <div>page</div>

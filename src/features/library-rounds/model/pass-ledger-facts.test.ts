@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ConsistencyPassResult } from './consistency-pass';
+import type { RoundCheck } from '@/shared/lib/open-vault/library-protocol';
 import { passLedgerFacts } from './pass-ledger-facts';
 
-function check(overrides: Partial<ConsistencyPassResult> = {}): ConsistencyPassResult {
+function check(overrides: Partial<RoundCheck> = {}): RoundCheck {
   return { checked: 14, stalePages: [], staleSources: [], offTemplate: [], notCompiled: 3, ...overrides };
 }
 

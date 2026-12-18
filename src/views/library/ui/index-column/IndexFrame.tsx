@@ -2,15 +2,15 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
 
-import type { WikiIndexGroupKey, WikiIndexItem } from "../../lib/wiki/wiki-index";
+import type { WikiIndexItem } from "../../lib/wiki/wiki-index";
 import { fadeView, glideFrom } from "./index-motion";
 import { WindowedItems, type StopProps } from "./WindowedItems";
 
 export const INDEX_VIEW = "index";
 export const MATCHES_VIEW = "matches";
 
-/** The whole index, one group shown alone, or the filter's matches. */
-export type ViewKey = WikiIndexGroupKey | typeof INDEX_VIEW | typeof MATCHES_VIEW;
+/** The whole index (`INDEX_VIEW`), the filter's matches (`MATCHES_VIEW`), or the key of one group shown alone. */
+export type ViewKey = string;
 
 export function frameSelector(view: ViewKey): string {
   return `[data-index-frame="${CSS.escape(view)}"]`;

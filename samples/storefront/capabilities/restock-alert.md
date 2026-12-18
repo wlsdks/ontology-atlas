@@ -14,3 +14,17 @@ elements: [elements/restock-subscription]
 # Restock Alert
 
 Remembers who wanted a sold-out item and tells them the moment stock comes back, turning a lost sale into a later one. Alerting more people than there are units manufactures a second disappointment, so alerts go out in request order, in batches whose size is still undecided.
+
+## Includes
+
+- Taking a request for one sold-out item and sending one message when it returns.
+- Working through the requests from the oldest to the newest.
+
+## Excludes
+
+- Keeping a unit for someone who was told: whoever pays first gets it, as Stock Reservation decides.
+- Carrying the message by text or push, left to Customer Messaging.
+
+## Uncertainty
+
+How many people still want the item by the time it returns has not been followed up.

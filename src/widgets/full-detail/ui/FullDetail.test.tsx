@@ -3,7 +3,7 @@ import { IntlProvider } from "use-intl";
 import koMessages from "../../../../messages/ko.json";
 import { describe, expect, it, vi } from "vitest";
 import { buildFullDetailGroups } from "../lib/full-detail-groups";
-import { buildFullDetailReachModel } from "../lib/full-detail-reach";
+import type { OutwardDepth } from "@/shared/lib/open-vault/graph-protocol";
 import { FullDetail } from "./FullDetail";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-protocol";
@@ -130,9 +130,15 @@ const edges = [
   edge("e2", "capability:user", "domain:a", "depends_on"),
 ];
 
+/** Three concepts in all; the child, in the domain's own, is the one a walk outward meets. */
+const atDepth = (concepts: number): OutwardDepth => ({
+  concepts,
+  domains: concepts === 0 ? [] : [{ domain: "domain:a", title: "Domain A", concepts, isOwn: true }],
+});
+const reach = { waiting: false, value: { totalConcepts: 3, byDepth: [atDepth(1), atDepth(1), atDepth(1)] as [OutwardDepth, OutwardDepth, OutwardDepth] } };
+
 function renderFullDetail(overrides: Partial<Parameters<typeof FullDetail>[0]> = {}) {
   const groups = buildFullDetailGroups("domain:a", nodes, edges);
-  const reach = buildFullDetailReachModel("domain:a", nodes, edges);
   const onSelectNode = vi.fn();
   const onClose = vi.fn();
   render(
@@ -158,7 +164,7 @@ function renderFullDetailWithContainer(overrides: Partial<Parameters<typeof Full
       <FullDetail
         node={{ id: "domain:a", title: "Domain A", kind: "domain", slug: "domains/a", fresh: true }}
         groups={buildFullDetailGroups("domain:a", nodes, edges)}
-        reach={buildFullDetailReachModel("domain:a", nodes, edges)}
+        reach={reach}
         bodyMarkdown="본문 텍스트입니다."
         onSelectNode={onSelectNode}
         onClose={vi.fn()}
@@ -286,6 +292,14 @@ describe("FullDetail", () => {
     const { onSelectNode } = renderFullDetail();
     fireEvent.click(screen.getByText("Child Capability"));
     expect(onSelectNode).toHaveBeenCalledWith("capability:child");
+  });
+
+  it('keeps the reach section empty while its answer is out, and leaves it out when none comes', () => {
+    const { container } = renderFullDetailWithContainer({ reach: { value: null, waiting: true } });
+    expect(container.querySelector('[data-fulldetail-reach-summary]')?.textContent).toBe("");
+    expect(container.querySelector('[data-fulldetail-domain-bars]')).toBeNull();
+    const none = renderFullDetailWithContainer({ reach: { value: null, waiting: false } });
+    expect(none.container.querySelector('[data-fulldetail-reach]')).toBeNull();
   });
 
   it('renders reach steps as a named radio group with the selection exposed', () => {

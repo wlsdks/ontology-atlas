@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SimilarTitleReply, SimilarTitleRequest } from '@/shared/lib/open-vault/open-vault-protocol';
+import type { ValidationQuestion } from '@/shared/lib/open-vault/validation-protocol';
 
 const localVault = vi.hoisted(() => ({
   fileHandles: new Map<string, { getFile(): Promise<File> }>(),
@@ -42,8 +43,16 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', async (import
   ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-edit')>()),
   editorSlug: async (title: string) => `capabilities/${title.toLowerCase().replaceAll(' ', '-')}`,
 }));
+/** The open document's text on disk, whose headings Rust answers. */
+const held = vi.hoisted(() => ({ text: '' }));
+vi.mock('@/shared/lib/open-vault/tauri-open-vault-validation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/open-vault/tauri-open-vault-validation')>()),
+  askValidation: async (_at: unknown, question: ValidationQuestion) =>
+    (await (await import('@/tests/helpers/held-judgement')).heldJudgement({ 'capabilities/legacy': held.text })).ask(question),
+}));
 vi.mock('@/entities/vault-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/vault-session')>()),
+  useAskOpenFolder: () => (ask: (at: unknown) => Promise<unknown>) => ask({ openId: 1, revision: 1 }),
   useLocalVault: () => localVault,
   useLocalVaultState: () => localVault,
   useLocalVaultActions: () => localVault,
@@ -57,7 +66,8 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: vi.fn() }) };
 });
 vi.mock('@/shared/ui', () => ({ useToast: () => toast }));
-vi.mock('@/widgets/docs-vault', () => ({
+vi.mock('@/widgets/docs-vault', async () => ({
+  bodyStartOffset: (await import('@/widgets/docs-vault/lib/editor/editor-text-edit')).bodyStartOffset,
   PINNED_DOCS_STORAGE_PREFIX: 'pinned:',
   RECENT_DOCS_STORAGE_PREFIX: 'recent:',
   pushRecentDoc: vi.fn(),
@@ -86,6 +96,7 @@ function renderActions() {
 describe('inserting a table of contents', () => {
   it('refuses a document that is not UTF-8 and says why, so its bytes stay', async () => {
     const legacy = Uint8Array.from([...new TextEncoder().encode('# Legacy\n\n## Part\n\n'), 0xb0, 0xe1, 0x0a]);
+    held.text = '# Legacy\n\n## Part\n';
     localVault.fileHandles.set(SLUG, { getFile: async () => new File([legacy], 'legacy.md', { lastModified: 1000 }) });
     const { result } = renderActions();
 
@@ -101,6 +112,7 @@ describe('inserting a table of contents', () => {
     localVault.saveDoc.mockClear();
     const oldToc = '<!-- toc:start -->\n## Old contents\n<!-- toc:end -->\n';
     const raw = `---\ntitle: Legacy\n---\n\n${oldToc}# Legacy\n\n## Part\n\nBody.\n`;
+    held.text = raw;
     localVault.fileHandles.set(SLUG, { getFile: async () => new File([raw], 'legacy.md', { lastModified: 1000 }) });
     const { result } = renderActions();
 

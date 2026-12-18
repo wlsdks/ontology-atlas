@@ -15,6 +15,16 @@ elements: []
 
 Drops some items and keeps the rest alive, so only the difference is refunded and the remaining parcel still ships. Full cancellation is easy; the partial case drags shipping fees, coupon thresholds, earned points, and already-picked stock into one recalculation.
 
+## Includes
+
+- Choosing which items leave the order and what difference goes back.
+- Recalculating shipping, discount and points for the items that stay.
+
+## Excludes
+
+- Ending the whole order, the simpler case in Order Cancellation.
+- Sending the difference to the shopper, done by Refund Processing.
+
 ## Open questions
 
 - [ ] Check whether cancelling one item re-checks the coupon's minimum amount.

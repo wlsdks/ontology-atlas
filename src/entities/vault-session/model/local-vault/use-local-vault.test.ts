@@ -44,9 +44,18 @@ vi.mock('@/entities/local-fs-handle', () => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
   pickTauriVaultDirectory: vi.fn(),
 }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
-  getTauriVaultRootPath: vi.fn(() => '/Users/dana/my-vault'),
-}));
+/** The folder's notes by path, as Rust reads them to judge a whole text before a save. */
+const onDisk = vi.hoisted(() => ({ notes: {} as Record<string, string> }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async () => {
+  const { checkNoteTextIn } = await import('@/tests/helpers/text-commands');
+  return {
+    getTauriVaultRootPath: vi.fn(() => '/Users/dana/my-vault'),
+    getTauriInvoke: () => (command: string, args: Record<string, unknown>) => {
+      if (command !== 'vault_edit_check_text') throw new Error(`unexpected command: ${command}`);
+      return checkNoteTextIn(onDisk.notes, args);
+    },
+  };
+});
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-files')>()),
   tauriVaultPathExists: vi.fn(async () => true),
@@ -69,25 +78,6 @@ function emptyManifest() {
     backlinkSources: {},
     tags: {},
     tree: { name: 'root', path: '', type: 'dir' as const },
-  };
-}
-
-function manifestWithDoc(slug: string, frontmatter: Record<string, unknown>): VaultManifest {
-  return {
-    ...emptyManifest(),
-    docs: [
-      {
-        slug,
-        path: `${slug}.md`,
-        title: String(frontmatter.title ?? slug),
-        description: '',
-        tags: [],
-        frontmatter,
-        updatedAt: '',
-        linksOut: [],
-        mtime: 1000,
-      },
-    ],
   };
 }
 
@@ -147,6 +137,7 @@ function makeRecord(handle: FileSystemDirectoryHandle): LocalFsHandleRecord {
 afterEach(() => {
   vi.clearAllMocks();
   heldOpens.reset();
+  onDisk.notes = {};
   // Reset the defaults for every test, so a test that does not override explicitly never depends on
   // mock residue from the previous one.
   fsHandleMocks.listRecentLocalFsHandles.mockResolvedValue([]);
@@ -502,16 +493,8 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
     } as unknown as FileSystemDirectoryHandle;
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    heldOpens.read.mockResolvedValue(
-      makeBuildResult({
-        manifest: manifestWithDoc('existing', {
-          uid,
-          merged_uids: [mergedUid],
-          kind: 'project',
-          title: 'Existing',
-        }),
-      }),
-    );
+    onDisk.notes = { 'existing.md': `---\nuid: ${uid}\nmerged_uids: [${mergedUid}]\nkind: project\ntitle: Existing\n---\n` };
+    heldOpens.read.mockResolvedValue(makeBuildResult());
 
     const { result } = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(result.current.status).toBe('loaded'));

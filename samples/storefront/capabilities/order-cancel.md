@@ -15,3 +15,17 @@ elements: []
 # Order Cancellation
 
 Voids a whole order before it ships: money returns in full through payment void, held stock returns to the ledger, and the order stops existing as a commitment. Cancelling only part of an order is a different, harder capability, and after dispatch this becomes a return instead.
+
+## Includes
+
+- Ending an unshipped order as a whole, releasing its money and its stock together.
+- Making the coupon used on it usable again.
+
+## Excludes
+
+- Dropping one item of several, which is Partial Cancellation.
+- Goods that have left the warehouse, handled through Return Request.
+
+## Uncertainty
+
+Catching an order that is in a picker's hands that minute takes a phone call; whether it can be caught every time is uncertain.

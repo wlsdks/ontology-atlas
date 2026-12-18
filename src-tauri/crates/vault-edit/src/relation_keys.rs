@@ -5,6 +5,7 @@
 
 use answer_format::whitespace::trim;
 use vault_document::Document;
+use vault_document::schema::containment_list;
 
 use crate::document_edit::{EditRefusal, KeyChange, edit_frontmatter};
 use crate::held_value::{HeldNote, HeldValue, Written, held_notes};
@@ -176,18 +177,7 @@ pub fn notes_about(
 /// The typed list `contains` stands for between two kinds, when they have one: a project holds
 /// domains, a domain holds capabilities, so the edge is written in the vocabulary of the lists.
 pub fn typed_containment(from_kind: Option<&str>, to_kind: Option<&str>) -> Option<&'static str> {
-    let holders: &[&str] = match to_kind? {
-        "domain" => &["project"],
-        "capability" => &["project", "domain"],
-        "element" => &["project", "domain", "capability"],
-        _ => return None,
-    };
-    let list = match to_kind? {
-        "domain" => "domains",
-        "capability" => "capabilities",
-        _ => "elements",
-    };
-    holders.contains(&from_kind?).then_some(list)
+    containment_list(from_kind?, to_kind?)
 }
 
 #[cfg(test)]

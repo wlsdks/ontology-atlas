@@ -20,6 +20,15 @@ pub(crate) async fn recorded_unknowns(
     .await?)
 }
 
+/// `recorded_unknowns` of notes the page holds as text, each beside its slug: the bundled example,
+/// which has no folder.
+#[tauri::command(async)]
+pub(crate) fn recorded_unknowns_in_texts(
+    notes: Vec<(String, String)>,
+) -> vault_document::RecordedUnknowns {
+    vault_document::recorded_unknowns_in(notes)
+}
+
 /// How many unknowns of each figure the granted folder at `root_path` records, without their
 /// text; refused as `recorded_unknowns` is.
 #[tauri::command]

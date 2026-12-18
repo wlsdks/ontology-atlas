@@ -2,7 +2,6 @@ import { isOntologyRoundKind, type RoundKind } from '@/entities/library-round';
 import { isWikiFurnitureSlug } from '@/shared/lib/library/wiki-page-schema';
 
 import { pageIdentity } from './pass-pages';
-import { roundDraftProblem } from './round-draft-problem';
 
 /**
  * One unattended pass may only allow or reject, never ask, and fails closed on anything
@@ -35,16 +34,14 @@ export interface ScopeInput {
   vaultServerName: string;
   /** `'read' | 'write' | null` for the vault server's own tools; `null` when it is not one. */
   atlasToolMode: (toolName: string | null, serverName: string) => 'read' | 'write' | null;
-  /**
-   * The page as the write would leave it, its problems, and `before`, the page as the pass knows it
-   * (`null` for a new page), against which its links to concepts must be unchanged.
-   */
+  /** The page as the write would leave it and its problems. */
   judgeWrite: (request: ScopeRequest) => {
     path: string;
     ok: boolean;
     text: string;
-    before?: string | null;
     problems?: ReadonlyArray<{ code: string }>;
+    /** Whether a pass may leave the text over the page it found (`readRoundTexts`). */
+    isDraft: boolean;
   } | null;
   node?: (relative: string) => boolean;
   unsafe?: (relative: string) => boolean;
@@ -144,9 +141,9 @@ export function judgeRoundScope({
     }
     const verdict = judgeWrite(request);
     // A link the round carries unchanged is the page writer's, so a concept that has since gone
-    // does not stop the round revising the page; `roundDraftProblem` refuses any changed link.
+    // does not stop the round revising the page; `isDraft` refuses any changed link.
     const fits = verdict !== null && (verdict.ok || ((verdict.problems?.length ?? 0) > 0 && verdict.problems!.every((entry) => entry.code === 'describes-target-missing')));
-    return verdict && fits && roundDraftProblem(verdict.text, verdict.before ?? null) === null
+    return verdict && fits && verdict.isDraft
       ? { decision: 'allow', note: `write ${relative}`, wrote: { path: relative, text: verdict.text } }
       : { decision: 'reject', reason: relative };
   }

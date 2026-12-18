@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { DocumentRef, VaultDocDetail } from '@/entities/docs-vault';
-import { useGrantedVaultFiles } from '@/entities/vault-session';
+import { useEffect, useMemo, useState } from 'react';
+import type { DocumentRef, ReadDocumentDetails, VaultDocDetail } from '@/entities/docs-vault';
+import { useAskOpenFolder, useGrantedVaultFiles } from '@/entities/vault-session';
+import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { documentStoreFor, type ResolvedDocumentStore } from './document-store-for';
 
@@ -28,6 +29,7 @@ function stampedKey(docs: readonly DocumentRef[]): string {
 /** `undefined` until every answer is known; a save never empties a surface because the answer for the version already shown stays. */
 export function useDocumentDetails(docs: readonly DocumentRef[] | null | undefined): DocumentDetailAnswer[] | undefined {
   const resolved = useResolvedStore(docs?.[0]);
+  const askOpenFolder = useAskOpenFolder();
   const key = docs ? stampedKey(docs) : '';
   const paths = docs ? docs.map((doc) => doc.path).join('\n') : '';
   const [shown, setShown] = useState<Shown | null>(null);
@@ -44,17 +46,15 @@ export function useDocumentDetails(docs: readonly DocumentRef[] | null | undefin
     const asked = latestDocs.current;
     if (!asked || !resolved || !readNeeded) return undefined;
     let live = true;
-    // After every effect of this commit, so a reader that adopts the text it reads is joined, not repeated.
-    queueMicrotask(() => {
-      if (!live) return;
-      void resolved.store.details(asked).then((value) => {
-        if (live) setShown({ origin: resolved.origin, paths, key, value });
-      });
+    const read: ReadDocumentDetails = async (unread) =>
+      (await askOpenFolder((at) => askValidation(at, { type: 'noteDetails', slugs: unread.map((doc) => doc.slug) }))).notes;
+    void resolved.store.details(asked, read).then((value) => {
+      if (live) setShown({ origin: resolved.origin, paths, key, value });
     });
     return () => {
       live = false;
     };
-  }, [key, paths, resolved, readNeeded, latestDocs]);
+  }, [key, paths, resolved, readNeeded, latestDocs, askOpenFolder]);
 
   // Whatever is shown is remembered, cache-served or read, so a rebuild that empties the cache
   // keeps it on screen until the new version arrives.
@@ -72,15 +72,4 @@ export function useDocumentDetails(docs: readonly DocumentRef[] | null | undefin
 export function useDocumentDetail(doc: DocumentRef | null | undefined): DocumentDetailAnswer | undefined {
   const docs = useMemo(() => (doc ? [doc] : null), [doc]);
   return useDocumentDetails(docs)?.[0];
-}
-
-/** Its detail derives from the same text, arriving with the body instead of after it. */
-export function useAdoptDocumentText(): (doc: DocumentRef, text: Promise<string>) => void {
-  const local = useGrantedVaultFiles();
-  return useCallback(
-    (doc: DocumentRef, text: Promise<string>) => {
-      documentStoreFor(doc, local)?.store.adoptText(doc, text);
-    },
-    [local],
-  );
 }

@@ -1,23 +1,5 @@
 import { getTauriInvoke } from './tauri-vault-runtime';
 
-export interface NativeVaultStamp {
-  relativePath: string;
-  lastModified: number;
-  /** Bytes, carried with the mtime: the library list shows it, and asking separately walks twice. */
-  size: number;
-  /** The system's number for the file, which moves with it on a rename; absent on Windows. */
-  fileId?: number;
-}
-
-/** Paths and stamps only, in one call; `null` outside Tauri, which has no batch API. */
-export async function nativeVaultFingerprint(
-  rootPath: string,
-): Promise<{ entries: NativeVaultStamp[]; truncated: boolean; prunedDirs: string[]; skippedNoteDirs: string[] } | null> {
-  const invoke = getTauriInvoke();
-  if (!invoke) return null;
-  return invoke('vault_fingerprint', { rootPath });
-}
-
 /** Native so a 20 MB scan never crosses IPC to produce 64 characters; the web uses `crypto.subtle`. */
 export async function nativeVaultFileHashes(
   rootPath: string,

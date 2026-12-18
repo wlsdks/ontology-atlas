@@ -7,6 +7,7 @@ use answer_format::whitespace::trim;
 use vault_document::frontmatter::Frontmatter;
 use vault_document::schema::GRAPH_ARRAY_KEYS;
 
+use crate::document_edit::KeyChange;
 use crate::setting::Setting;
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -94,6 +95,21 @@ pub fn stored_setting(key: &str, value: Setting) -> Setting {
 
 /// A patch: `Null` removes a key, anything else sets it.
 pub type FieldPatch = Vec<(String, Setting)>;
+
+/// The changes a patch makes to the lines of a file, with the uid its first write gives the node.
+pub fn key_changes(patch: &FieldPatch, minted_uid: Option<&str>) -> Vec<KeyChange> {
+    let mut changes: Vec<KeyChange> = patch
+        .iter()
+        .map(|(key, value)| match value {
+            Setting::Null => KeyChange::remove(key.clone()),
+            other => KeyChange::set(key.clone(), stored_setting(key, other.clone())),
+        })
+        .collect();
+    if let Some(uid) = minted_uid {
+        changes.push(KeyChange::set("uid", Setting::text(uid)));
+    }
+    changes
+}
 
 /// The node after `patch`, without touching any line.
 pub fn patched(fields: &NodeFields, patch: &FieldPatch) -> NodeFields {

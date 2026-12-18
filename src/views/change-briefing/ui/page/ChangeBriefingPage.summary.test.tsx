@@ -1,4 +1,4 @@
-import { expectCoverage, openMixed, prepareSummary, press, readDescriptions, reviewSummary } from '@/tests/helpers/change-briefing-page-harness';
+import { expectCoverage, openMixed, prepareSummary, press, pressButton, readDescriptions, reviewSummary } from '@/tests/helpers/change-briefing-page-harness';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -28,7 +28,7 @@ describe('Changes page summary', () => {
 
   it('can enrich a commit-only explanation with newly fetched PR descriptions', async () => {
     const page = await openMixed();
-    press(screen.getByRole('button', { name: 'Summarize commit messages only' }));
+    await pressButton('Summarize commit messages only');
     await create();
     await screen.findByTestId('briefing-theme');
     await readDescriptions();
@@ -47,7 +47,7 @@ describe('Changes page summary', () => {
     const page = await openMixed();
     page.setMode('pr-unavailable');
     await readDescriptions();
-    press(screen.getByRole('button', { name: 'Summarize commit messages only' }));
+    await pressButton('Summarize commit messages only');
     await create();
     await screen.findByTestId('briefing-theme');
     page.setMode('pr-empty');

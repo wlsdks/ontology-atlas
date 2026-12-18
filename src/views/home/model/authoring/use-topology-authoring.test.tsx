@@ -26,6 +26,8 @@ vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-edit", async (import
   ...(await importOriginal<typeof import("@/shared/lib/vault-folder/native-vault/tauri-vault-edit")>()),
   editorSlug: async () => "capabilities/billing",
 }));
+vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", async (importOriginal) =>
+  (await import("@/tests/helpers/text-commands")).textCommandRuntime(importOriginal));
 vi.mock("@/entities/vault-session", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/entities/vault-session")>()),
   useAgentServer: () => ({ status: "unavailable" }),

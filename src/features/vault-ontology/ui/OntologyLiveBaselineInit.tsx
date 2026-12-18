@@ -1,20 +1,23 @@
 import { useEffect, useRef } from "react";
-import { useDataSourceMode, useVaultIdentityScope } from "@/entities/vault-session";
+import { heldFolderOf, useDataSourceMode, useLocalVaultState, useOpenFolderManifest, useVaultIdentityScope } from "@/entities/vault-session";
 import {
   getChangeBaseline,
-  markChangeBaseline,
-  prepareGraphSignatures,
+  keepChangeBaseline,
+  renewFirstForms,
   restorePersistedBaseline,
   setChangeBaselineScope,
   shouldAutoMarkBaseline,
 } from "@/entities/knowledge-graph";
+import { markOpenVault, renewBaseline } from "@/shared/lib/open-vault/tauri-open-vault-graph";
 import { useOntologyInsight } from "../model/use-ontology-insight";
 
 /** Per scope, not per mount, or a folder switch compares one vault's baseline against another's graph. Once, so an explicit Clear is not re-marked. */
 export function OntologyLiveBaselineInit() {
   const mode = useDataSourceMode();
+  const { example } = useLocalVaultState("example");
   const { insight } = useOntologyInsight();
   const vaultScope = useVaultIdentityScope();
+  const identity = heldFolderOf(useOpenFolderManifest())?.identity ?? null;
   const handledScopeRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -22,26 +25,27 @@ export function OntologyLiveBaselineInit() {
     if (handledScopeRef.current === vaultScope) return;
     setChangeBaselineScope(vaultScope);
     handledScopeRef.current = null;
-    const preparing = new AbortController();
-    prepareGraphSignatures(insight.nodes, insight.edges, { signal: preparing.signal }).then(() => {
-      // A pass can finish after its abort; its graph is no longer the one on screen.
-      if (preparing.signal.aborted) return;
-      handledScopeRef.current = vaultScope;
-      const restored = restorePersistedBaseline(insight.nodes);
-      // Read `getChangeBaseline()` directly: the scope switch above may just have discarded it.
-      if (
-        !restored &&
-        shouldAutoMarkBaseline({
-          mode,
-          hasBaseline: getChangeBaseline() !== null,
-          nodeCount: insight.nodes.length,
-        })
-      ) {
-        markChangeBaseline(insight.nodes, insight.edges, Date.now());
+    // The example is read only, and reading it leaves nothing on the computer.
+    if (identity === null || example) return;
+    // A revision that replaced this one starts over with its own; nothing of this one is kept.
+    let current = true;
+    const settle = async () => {
+      await renewFirstForms((first) => renewBaseline(identity, first)).catch(() => undefined);
+      if (!current) return;
+      const isKept = restorePersistedBaseline(insight.nodes) || getChangeBaseline() !== null;
+      if (shouldAutoMarkBaseline({ mode, hasBaseline: isKept, nodeCount: insight.nodes.length })) {
+        const marked = await markOpenVault(identity, Date.now());
+        if (!current) return;
+        keepChangeBaseline(marked);
       }
-    }, () => undefined);
-    return () => preparing.abort();
-  }, [mode, insight, vaultScope]);
+      handledScopeRef.current = vaultScope;
+    };
+    // Refused as the folder moved on: the next revision runs this again.
+    settle().catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [mode, example, insight, vaultScope, identity]);
 
   return null;
 }

@@ -16,7 +16,7 @@ import {
   trimToRecentSections,
   type DocEntry,
 } from '../lib/vault-doc';
-import type { GatewayDocument } from '../lib/read-vault-doc';
+import type { GatewayDocument } from '../lib/load-changelog-document';
 import { GUIDE_ENTRY_PAGE, GUIDE_PAGES, type GuidePage } from '../model/guide-pages';
 import { Link } from '@/shared/ui/routing/link';
 import { controlClass } from '@/shared/ui/control-class';

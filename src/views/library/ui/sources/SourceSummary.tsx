@@ -1,7 +1,7 @@
 import type { useTranslations } from "use-intl";
 import { FolderOpen, Download } from "lucide-react";
 
-import { isBlankSource, type LibrarySourceRow, type LibraryWriteUpLink } from "@/entities/docs-vault";
+import type { LibrarySourceRow, LibraryWriteUpLink } from "@/entities/docs-vault";
 import { cn } from "@/shared/lib/cn";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -121,7 +121,7 @@ export function SourceSummary({
       </dl>
 
       <SourceWriteUps
-        blank={isBlankSource(row)}
+        blank={row.isBlank ?? false}
         writeUps={writeUps}
         onOpenWiki={onOpenWiki}
         onCompile={onCompile}

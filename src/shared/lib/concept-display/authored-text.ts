@@ -1,5 +1,3 @@
-import { dropUnderscoreEmphasis } from '@/shared/lib/vault-document/parse-frontmatter';
-
 export interface AuthoredPart {
   /** A backtick span: a name or a path, kept exactly as written. */
   code: boolean;
@@ -11,6 +9,18 @@ const LINK = /\[([^[\]]+)\]\([^()\s]*\)/g;
 /** `**` at a word's edge; the one inside a glob such as `src/**\/x` stays. */
 const STRONG = /(?<![/\w])\*\*(?=\S)|(?<=[^\s/])\*\*(?![/\w])/g;
 const EMPHASIS = /(?<![\p{L}\p{N}*/])\*(?=[^\s*])([^*\n]{0,400}[^\s*])\*(?![\p{L}\p{N}*])/gu;
+
+const UNDERSCORE_EMPHASIS = /(?<![\p{L}\p{N}_])(_{1,2})(?=[^\s_])([^_\n]{0,400}[^\s_])\1(?![\p{L}\p{N}_])/gu;
+
+/**
+ * Drops `_…_` and `__…__` around words, never an underscore that belongs to a name: `validate_vault`,
+ * `_private` and `__init__` (one word between double underscores) stay whole.
+ */
+function dropUnderscoreEmphasis(text: string): string {
+  return text.replace(UNDERSCORE_EMPHASIS, (whole, mark: string, inner: string) =>
+    mark === '__' && !/\s/.test(inner) ? whole : inner,
+  );
+}
 
 function proseWords(text: string): string {
   return dropUnderscoreEmphasis(

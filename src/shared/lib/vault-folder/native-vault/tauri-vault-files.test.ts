@@ -12,12 +12,10 @@ vi.mock('@tauri-apps/api/core', () => ({
   isTauri: () => tauriApiMock.runtimeAvailable,
 }));
 
-import { encodeVaultTextFrames } from '../../../../../tests/helpers/vault-text-frames';
 import {
   createTauriVaultTextFile,
   ensureTauriChildDirectory,
   listTauriDirectoryNames,
-  readTauriVaultTextFiles,
   tauriVaultPathExists,
   unstampTauriVaultBytes,
 } from './tauri-vault-files';
@@ -78,24 +76,6 @@ describe('tauri vault files', () => {
 
   it('reports native vault root paths as absent when the runtime is unavailable', async () => {
     await expect(tauriVaultPathExists('/Users/me/vault')).resolves.toBe(false);
-  });
-
-  it('reads a batch as framed bytes and hands back each file or its reason', async () => {
-    const answer = [
-      { relativePath: 'domains/order.md', text: '# order', lastModified: 123, error: null },
-      { relativePath: '.env.md', text: null, lastModified: null, error: 'dot folder' },
-    ];
-    const calls = installInvoke(() => encodeVaultTextFrames(answer));
-
-    const reads = await readTauriVaultTextFiles('/vault', ['domains/order.md', '.env.md']);
-
-    expect(calls).toEqual([
-      {
-        command: 'read_vault_text_files',
-        args: { rootPath: '/vault', relativePaths: ['domains/order.md', '.env.md'] },
-      },
-    ]);
-    expect(reads).toEqual(answer);
   });
 
   it('lists only directory names at the root of a path', async () => {

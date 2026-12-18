@@ -1,24 +1,16 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../tests/helpers/map-model";
 import { describe, expect, it } from "vitest";
 
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
-import { isContainmentRelation } from "@/entities/knowledge-graph";
+import type { VaultOntologyDerivation } from "@/entities/docs-vault";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
-import {
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesDomainPairs,
-  type TreeInputEdge,
-  type TreeInputNode,
-} from "../model/containment-tree";
-import { buildDialModel } from "./dial-model";
 import { layoutDial, layoutPackedDial } from "./layout";
-import { circularDomainOrder } from "./order";
 import { ladderStep } from "./rings";
 import type { DialMemory, DialModel, DialScene } from "./dial-shapes";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT_ONTOLOGY = await storefrontOntology();
 
 const tokens = {
   pitch: 34,
@@ -37,20 +29,15 @@ type Node = { id: string; kind: string; title?: string };
 type Edge = { from: string; to: string; type: string };
 
 function modelOf(nodes: readonly Node[], edges: readonly Edge[]): DialModel {
-  const treeNodes: TreeInputNode[] = nodes
+  const treeNodes: MapConcept[] = nodes
     .filter((n) => KINDS.has(n.kind))
-    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] }));
-  const treeEdges: TreeInputEdge[] = edges.map((e) => ({
+    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as MapConcept["kind"] }));
+  const treeEdges: MapRelation[] = edges.map((e) => ({
     source: e.from,
     target: e.to,
-    kind: isContainmentRelation(e.type) ? "contains" : "depends",
     relationType: e.type,
   }));
-  const tree = readContainmentTree(treeNodes, treeEdges);
-  const dependencies = rollDomainDependencies(tree, treeEdges);
-  const flows = rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, treeEdges));
-  const elementIds = treeNodes.filter((n) => n.kind === "element").map((n) => n.id);
-  return buildDialModel({ tree, dependencies, flows, elementIds });
+  return mapModelOf(treeNodes, treeEdges);
 }
 
 function vaultGraph(d: VaultOntologyDerivation) {
@@ -82,7 +69,7 @@ function crafted(domains: number, capsOf: (i: number) => number, deps: readonly 
 }
 
 function lay(model: DialModel, memory: DialMemory | null): DialScene {
-  return layoutPackedDial(model, circularDomainOrder(model, memory?.order ?? null).order, tokens, memory);
+  return layoutPackedDial(model, memory?.order ?? model.order, tokens, memory);
 }
 
 function overviewScale(scene: DialScene) {
@@ -125,7 +112,7 @@ function minItemDistance(scene: DialScene) {
   return min;
 }
 
-const storefront = vaultGraph(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest));
+const storefront = vaultGraph(STOREFRONT_ONTOLOGY);
 const dogfood = vaultGraph(frozenVaultDerivation());
 const fixtures = {
   storefront,
@@ -279,7 +266,7 @@ describe("packed disclosure layout", () => {
 describe("branch overview", () => {
   it("keeps implementation elements clear of capability faces in detail readers", () => {
     const model = modelOf(dogfood.nodes, dogfood.edges);
-    const scene = layoutDial(model, circularDomainOrder(model, null).order, tokens, null);
+    const scene = layoutDial(model, model.order, tokens, null);
     const nodes = [...scene.positions.entries()];
     const collisions = nodes.flatMap(([id, p], i) => nodes.slice(i + 1)
       .filter(([, q]) => Math.hypot(p.x - q.x, p.y - q.y) < 28)
@@ -289,7 +276,7 @@ describe("branch overview", () => {
 
   it("keeps every real concept and separates member rows from the dependency corridor", () => {
     const model = modelOf(dogfood.nodes, dogfood.edges);
-    const scene = layoutDial(model, circularDomainOrder(model, null).order, tokens, null);
+    const scene = layoutDial(model, model.order, tokens, null);
     expect(scene.branches).toBe(true);
     expect(scene.rings).toHaveLength(0);
     const project = scene.positions.get(model.projectId!)!;
@@ -305,7 +292,7 @@ describe("branch overview", () => {
   it("retains branch shape and every position when one domain has two hundred capabilities", () => {
     const g = crafted(3, (i) => i === 0 ? 200 : 5, [[1, 0]]);
     const model = modelOf(g.nodes, g.edges);
-    const scene = layoutDial(model, circularDomainOrder(model, null).order, tokens, null);
+    const scene = layoutDial(model, model.order, tokens, null);
     expect(scene.branches).toBe(true);
     expect(scene.positions.size).toBe(g.nodes.length);
   });
@@ -316,9 +303,9 @@ describe("scalable branch overview", () => {
   it("keeps remembered branches still when a dependency arrives within its rank step", () => {
     const graph = crafted(20, () => 8, []);
     const model = modelOf(graph.nodes, graph.edges);
-    const before = layoutDial(model, circularDomainOrder(model, null).order, tokens, null);
+    const before = layoutDial(model, model.order, tokens, null);
     const next = modelOf(graph.nodes, [...graph.edges, { from: "d02-c000", to: "d03-c000", type: "depends_on" }]);
-    const after = layoutDial(next, circularDomainOrder(next, before.memory.order).order, tokens, before.memory);
+    const after = layoutDial(next, before.memory.order, tokens, before.memory);
     expect([...after.positions]).toEqual([...before.positions]);
   });
 
@@ -328,7 +315,7 @@ describe("scalable branch overview", () => {
     const before = layoutDial(model, model.domains.map((d) => d.id), tokens, null);
     const extended = crafted(21, () => 8, []);
     const next = modelOf(extended.nodes, extended.edges);
-    const after = layoutDial(next, circularDomainOrder(next, before.memory.order).order, tokens, before.memory);
+    const after = layoutDial(next, [...before.memory.order, "d20"], tokens, before.memory);
     const firstPair = before.clusters.filter((c) => c.branchPair === 0).flatMap((c) => [c.domainId, ...c.items.filter((it) => !it.direct).map((it) => it.id)]);
     expect(moved(before, after, firstPair).filter(([, distance]) => distance > 0)).toEqual([]);
     expect(after.positions.size).toBe(extended.nodes.length);
@@ -349,7 +336,7 @@ describe("scalable branch overview", () => {
   for (const [name, graph] of [["default storefront", storefront], ["twenty domains", crafted(20, () => 8, [[1, 0], [19, 0]])], ["fifty domains", crafted(50, () => 8, [[1, 0], [49, 0]])]] as const) {
     it(`${name}: preserves the branch grammar and every concept position`, () => {
       const model = modelOf(graph.nodes, graph.edges);
-      const scene = layoutDial(model, circularDomainOrder(model, null).order, tokens, null);
+      const scene = layoutDial(model, model.order, tokens, null);
       expect(scene.branches).toBe(true);
       expect(scene.rings).toEqual([]);
       expect([...scene.positions.keys()].sort()).toEqual(graph.nodes.map((n) => n.id).sort());

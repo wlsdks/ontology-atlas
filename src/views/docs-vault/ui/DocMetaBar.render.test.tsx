@@ -2,7 +2,9 @@ import { render, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
-import type { ReviewQueueRow, VaultDoc } from "@/entities/docs-vault";
+import type { VaultDoc } from "@/entities/docs-vault";
+import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
+import { FixedLocalVault } from "@/tests/helpers/fixed-local-vault";
 import { DocMetaBar } from "./DocMetaBar";
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
@@ -24,7 +26,7 @@ const doc: VaultDoc = {
 function renderMetaBar(targetDoc: VaultDoc = doc) {
   return render(
     <IntlProvider locale="ko" messages={koMessages}>
-      <DocMetaBar doc={targetDoc} />
+      <FixedLocalVault vault={{ manifest: null }}><DocMetaBar doc={targetDoc} projects={[]} /></FixedLocalVault>
     </IntlProvider>,
   );
 }
@@ -54,11 +56,12 @@ describe("DocMetaBar", () => {
   it("draws the review state as a sentence above the actions, not as a chip among them", () => {
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocMetaBar
+        <FixedLocalVault vault={{ manifest: null }}><DocMetaBar
           doc={doc}
+          projects={[]}
           reviewRow={{ reason: "raised" } as ReviewQueueRow}
           review={{ reserved: true, busy: false, onConfirm: () => {}, onRelease: () => {} }}
-        />
+        /></FixedLocalVault>
       </IntlProvider>,
     );
 
@@ -121,7 +124,7 @@ describe("DocMetaBar", () => {
 });
 
 /**
- * A wiki page has no `kind:` by contract (`validateWikiPage` reports one as `kind-present`), so
+ * A wiki page has no `kind:` by contract (the page check reports one as `kind-present`), so
  * it must not be told to add one.
  */
 describe("DocMetaBar — a wiki page is not a document that failed to become a node", () => {

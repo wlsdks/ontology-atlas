@@ -11,15 +11,14 @@ export {
 export {
   DEFAULT_DOCS_TREE_GROUP,
   DEFAULT_DOCS_TREE_SORT,
-  DOCS_TREE_GROUPS,
-  DOCS_TREE_SORTS,
-} from './lib/tree-order';
-export type { DocsTreeGroup, DocsTreeSort } from './lib/tree-order';
+} from './model/use-documents-order';
+export type { DocsTreeGroup, DocsTreeSort } from './model/use-documents-order';
 export { DocsVaultBacklinks } from './ui/DocsVaultBacklinks';
 export { DocsVaultEditor } from './ui/DocsVaultEditor';
 export { DocsVaultUnifiedPalette } from './ui/DocsVaultUnifiedPalette';
 export { DocsVaultViewer } from './ui/DocsVaultViewer';
 export type { VaultCommand } from './model/command';
+export { bodyStartOffset } from './lib/editor/editor-text-edit';
 export { PINNED_DOCS_STORAGE_PREFIX } from './lib/pinned-docs';
 export { DocsVaultTree } from './ui/DocsVaultTree';
 export type { DocsTreeSearch } from './ui/DocsVaultTree';

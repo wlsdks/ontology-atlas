@@ -1,6 +1,7 @@
-import { useAgentServer, useLocalVault, type LocalVaultState } from '@/entities/vault-session';
-import { vaultValidationCounts } from '../../model/vault-validation-counts';
+import { useAgentServer, useLocalVault } from '@/entities/vault-session';
+import { useVaultProblemCounts } from '@/features/vault-ontology';
 
+import { problemCaptionCounts } from '../../model/problem-caption-counts';
 import { VaultAgentSetupPanel } from './VaultAgentSetupPanel';
 
 /**
@@ -10,6 +11,7 @@ import { VaultAgentSetupPanel } from './VaultAgentSetupPanel';
 export function AgentSetupSection({ openerLabel }: { openerLabel: string }) {
   const localVault = useLocalVault('agentConfigStatus', 'handle', 'manifest', 'recentVaults', 'status');
   const serverAvailability = useAgentServer();
+  const problems = useVaultProblemCounts();
   if (localVault.status !== 'loaded') return null;
   return (
     <div data-testid="agent-setup-section" className="min-w-0">
@@ -17,18 +19,11 @@ export function AgentSetupSection({ openerLabel }: { openerLabel: string }) {
         canEditCurrent
         localVault={localVault}
         serverAvailability={serverAvailability}
-        validationSummary={deriveValidationSummary(localVault)}
+        validationSummary={problemCaptionCounts(problems)}
         // The check's guide link has no sheet to close here; the prop stays required, so a no-op is explicit.
         onOpenWorkflowGuide={() => undefined}
         openerLabel={openerLabel}
       />
     </div>
   );
-}
-
-function deriveValidationSummary(
-  localVault: Pick<LocalVaultState, 'status' | 'manifest'>,
-): { errorCount: number; warningCount: number } | null {
-  if (localVault.status !== 'loaded' || !localVault.manifest) return null;
-  return vaultValidationCounts(localVault.manifest);
 }

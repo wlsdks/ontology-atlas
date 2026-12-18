@@ -54,6 +54,7 @@ import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
 import { useHomeWorkbenchController } from "../model/use-home-workbench-controller";
 import { useNodeDatasheetModel } from "../model/inspector/use-node-datasheet-model";
+import { useConceptIndex } from "../model/index-panel/use-concept-index";
 import { useTopologyGraphProjection } from "../model/map-canvas/use-topology-graph-projection";
 import { isDeeplinkRouteState, type HomeSearch } from "../model/route-state/url-state";
 
@@ -224,13 +225,13 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     selectedSlug, projectsQuery, toast, topologyRouteControls, topologyPreferences
   });
   const {
-    vault, selectedOntologyNode, ontologyInsight, recentChanges, docFreshnessIndex, docFileDateIndex, docDatesReading,
+    vault, selectedOntologyNode, ontologyInsight, heldGraph, recentChanges, recentNotes, docFreshnessIndex, docFileDateIndex, docDatesReading,
     updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity
   } = topologyVaultReadModel;
   const vaultStatus = vault.status;
   const openVault = vault.open;
   // `AppNavRail` lives in the layout, so this page registers its settings node
-  // through `useNavRailSettingsSlot`. The memo sits after `vault` and `ontologyChangeset`, which
+  // through `useNavRailSettingsSlot`. The memo sits after `vault` and `changedSlugs`, which
   // the history tile reads.
   const navRailSettingsSlot = useMemo(
     () => (
@@ -275,10 +276,13 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       ),
     ).join(" · ") || null,
   );
+  const conceptIndex = useConceptIndex(ontologyInsight);
   const topologyGraphProjection = useTopologyGraphProjection({
     projects: renderProjects,
     localGraphRoot,
     insight: ontologyInsight,
+    heldGraph,
+    census: conceptIndex?.census ?? null,
     spotlightOn,
     recentNodeIds: recentChanges.recentNodeIds,
     changedSlugs,
@@ -289,9 +293,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     deeplinkSourceReady,
     projectsLoaded: projectsQuery.loaded,
     realmSlug,
-    search,
   });
-  const { reverseDeps, ontologyMapGraph, canvasSelectedSlug } = topologyGraphProjection;
+  const { reverseDeps, ontologyMapGraph, mapModel, canvasSelectedSlug } = topologyGraphProjection;
   const topologyExplorationLenses = useTopologyExplorationLenses({
     routeState, setRouteState, topologyVaultReadModel, topologyGraphProjection, topologyRouteControls,
     foldsApply: neural || topologyGraphProjection.resolvedRealmSlug !== null,
@@ -340,10 +343,11 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const { nodeFocus, datasheetModel } = useNodeDatasheetModel({
     selectedOntologyNode,
     insight: ontologyInsight,
-    mapGraph: ontologyMapGraph,
+    mapModel,
     handoffSource,
     authoredSignificance,
     docFreshnessIndex,
+    recentNotes,
     docFileDateIndex,
     docDatesReading,
     editBaselineScopeKey: deeplinkSourceReady ? vaultIdentity : null,
@@ -371,7 +375,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const acpRuntimeController = useAcpRuntimeController(setAcpChatOpen, topologyVaultReadModel.gitVaultPath);
   const { chatWidth, acpRuntime } = acpRuntimeController;
   const changedSourceConcepts = useChangedSourceConcepts(topologyVaultReadModel.ontologyInsight?.nodes);
-  const chatSuggestions = useChatSuggestions(projectSourceReadiness.state, changedSourceConcepts);
+  const chatSuggestions = useChatSuggestions(projectSourceReadiness.state, changedSourceConcepts, acpDockFrameOpen || acpRuntimeController.chatMounted);
   const acpRuntimeLabel = acpRuntime?.label ?? null;
   const topologyAgentActivity = useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeController, topologyAuthoring });
 
@@ -403,7 +407,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     };
   }, [renderedIndexState, neural, acpDockFrameOpen, selectedSlugRef]);
   const topologyInspectorState = useTopologyInspectorState({
-    setExpandAllActive, setRouteState, nodeFocus, datasheetModel, mapGraph: ontologyMapGraph, analysisMode, selectedSlug,
+    setExpandAllActive, setRouteState, nodeFocus, datasheetModel, mapModel, analysisMode, selectedSlug,
     topologyCanvasFocus, topologyVaultReadModel, topologyAuthoring, homeWorkbenchController,
     topologyIndexPresentation
   });
@@ -465,7 +469,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const topologySceneControls = useTopologySceneControls({
     pathSourceSlug, pathTargetSlug, analysisMode, expandAllActive, setRouteState, setExpandAllActive,
-    setFitViewToken, toast, mapEntryTicket, localGraphRoot, topologyGraphStats,
+    setFitViewToken, toast, mapEntryTicket, localGraphRoot, conceptIndex, topologyGraphStats,
     projectsQuery, activeCategory, topologyVisibleCount, setTopologyGraphStats, topologyExplorationLenses,
     topologyVaultReadModel, topologyGraphProjection, topologyRouteControls, topologyPreferences,
     topologyAuthoring, topologyCanvasFocus
@@ -560,7 +564,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             closeCreateNode={closeCreateNode}
             createNodePending={Boolean(createNodePending)} openDocsDrawer={() => setDocsDrawerOpen(true)}
           />
-          {!topologyGraphProjection.isSynthetic && <TopologyIndexSlot
+          <TopologyIndexSlot
+            conceptIndex={conceptIndex}
             indexSlotFrames={indexSlotFrames}
             setRouteState={setRouteState}
             recentWindow={recentWindow}
@@ -576,7 +581,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             acpRuntimeController={acpRuntimeController}
             topologyAgentOrchestration={topologyAgentOrchestration}
             topologyCreateIntent={topologyCreateIntent}
-          />}
+          />
         </>
         <TopologyCanvasSurface
           mapAnalysis={mapAnalysis}
