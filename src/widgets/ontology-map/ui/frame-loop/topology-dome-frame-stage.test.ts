@@ -321,6 +321,61 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     expect(sources.cameraTargetRef.current, "a deselect after it has nothing left to undo").toEqual(wider);
   });
 
+  it.each([
+    ["nothing selected", false],
+    ["a concept selected", true],
+  ])("a resize at the rest fit with %s asks for the fit at the pose it was made for, however far the cloud was turned since", (_, selected) => {
+    const { sources, dome, step, fit } = settledNeural();
+    const pose = { yaw: dome.yaw, pitch: dome.pitch };
+    if (selected) {
+      dome.flyRequest = { slug: "c3", nudge: true };
+      step();
+      expect(dome.nudgeReturn).not.toBeNull();
+    }
+    dome.yaw += 1.2;
+    dome.pitch += 0.1;
+    const narrower = { tx: 5, ty: 0, tscale: 0.7 };
+    fit.mockImplementation(() => ({ ...narrower }));
+    if (selected) dome.flyRequest = { slug: "c3", nudge: true, resized: true };
+    else sources.domeFocusPendingRef.current = { slug: null };
+    step();
+    expect(fit.mock.lastCall!.slice(1, 3)).toEqual([pose.yaw, pose.pitch]);
+    expect(sources.cameraTargetRef.current).toEqual(narrower);
+    expect(dome.restFit).toMatchObject(pose);
+  });
+
+  it("a click after a turn fits the cloud as it stands, and every later resize repeats that fit", () => {
+    const { sources, dome, step, fit } = settledNeural(320);
+    const rest = { ...dome.restFit! };
+    dome.yaw += 1.2;
+    const clicked = { yaw: dome.yaw, pitch: dome.pitch };
+    dome.flyRequest = { slug: "c3", nudge: true };
+    step();
+    expect(fit.mock.lastCall!.slice(1, 3)).toEqual([clicked.yaw, clicked.pitch]);
+    for (const tscale of [0.7, 0.6]) {
+      dome.yaw += 0.9;
+      fit.mockImplementation(() => ({ tx: 5, ty: 0, tscale }));
+      dome.flyRequest = { slug: "c3", nudge: true, resized: true };
+      step();
+      expect(fit.mock.lastCall!.slice(1, 3)).toEqual([clicked.yaw, clicked.pitch]);
+      expect(sources.cameraTargetRef.current.tscale).toBe(tscale);
+    }
+    expect(dome.restFit).toEqual(rest);
+    dome.flyRequest = { slug: null, panelClosed: true };
+    step();
+    expect(fit.mock.lastCall!.slice(1, 3)).toEqual([rest.yaw, rest.pitch]);
+  });
+
+  it("away from the rest fit, the whole cloud is framed at the pose it stands in", () => {
+    const { sources, dome, step, fit } = settledNeural();
+    sources.cameraTargetRef.current = { tx: 900, ty: 0, tscale: 2 };
+    dome.yaw += 1.2;
+    sources.domeFocusPendingRef.current = { slug: null };
+    step();
+    expect(fit.mock.lastCall!.slice(1, 3)).toEqual([dome.yaw, dome.pitch]);
+    expect(dome.restFit).toEqual({ ...PANEL_FIT, yaw: dome.yaw, pitch: dome.pitch });
+  });
+
   it("closing the panel never moves a zoomed or flown-to view, wherever a turn carried the selected cell", () => {
     const { sources, dome, step } = settledNeural(800);
     const zoomed = { tx: 900, ty: 0, tscale: 2 };

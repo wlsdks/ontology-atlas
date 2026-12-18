@@ -144,16 +144,16 @@ export interface DomeRuntime {
   /**
    * A pending fly-to: a slug flies to that node, null flies back; consumed by the next dome
    * frame. `nudge` is the one camera move a click may make: slide sideways just enough that
-   * the inspector it opened does not cover the selected node. `panelClosed` gives the whole-cloud
-   * fit its width back and moves no other view.
+   * the inspector it opened does not cover the selected node. `resized` marks the same check after the
+   * canvas changed size. `panelClosed` gives the whole-cloud fit its width back and moves no other view.
    */
-  flyRequest: { slug: string | null; nudge?: true; unnudge?: true; panelClosed?: true } | null;
+  flyRequest: { slug: string | null; nudge?: true; resized?: true; unnudge?: true; panelClosed?: true } | null;
   /**
    * A deselect slides back to `before` only while the target still equals `landed`, so a
    * view the reader moved since is never taken; without the return a nudge could leave the
-   * next concept under the INDEX panel.
+   * next concept under the INDEX panel. `pose` is the one `landed` was fitted for, when it is a fit.
    */
-  nudgeReturn: { before: { tx: number; ty: number; tscale: number }; landed: { tx: number; ty: number; tscale: number } } | null;
+  nudgeReturn: { before: CameraPose; landed: CameraPose; pose?: { yaw: number; pitch: number } } | null;
   /** null when no fly-to has moved the view. */
   flight: DomeFlight | null;
   /** The lit stage rises with its tier. */

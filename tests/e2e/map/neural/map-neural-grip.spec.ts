@@ -273,6 +273,17 @@ test("Neural: zoomed in and panned to its limit with nothing selected, the map s
   expect(await fewestInView(page, drawnAtTheNewSize(await resizeWindow(stage, { width: 1040, height: 720 }))), "in the smaller window").toBeGreaterThan(0);
 });
 
+for (const selected of [false, true]) {
+  test(`Neural: turned at the fit with ${selected ? "a concept" : "nothing"} selected, a narrower window leaves the map where it stands`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.clock.install();
+    await openNeural(page, syntheticVault(30, 6));
+    const stage = selected ? await selectConcept(page) : await takeMapStage(page, readAtlasMapPose);
+    await turnBy120(stage);
+    expect(holdsStill(await resizeWindow(stage, { width: 1500, height: 900 }), MAP_AXES)).toEqual([]);
+  });
+}
+
 test("Neural: panned to its limit and turned, a narrower window leaves the map where it stands", async ({ page }) => {
   test.setTimeout(120_000);
   const stage = await zoomedStage(page, syntheticVault(30, 6));

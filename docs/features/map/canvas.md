@@ -338,9 +338,9 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   the opening panel, and stays where it is when the panel closes. A turn never
   moves the camera: the zoom and the place stay exactly where they were while
   the cloud turns, after the hand lets go and at the next drag. So the fit
-  leaves room for the whole turn at the current tilt: the rest pose stays in the
-  free area, and however far round the cloud is turned every concept's centre
-  stays on the canvas. Tilting further can pass its edge: the storefront sample
+  leaves room for the whole turn at the tilt it was made for: the rest pose stays
+  in the free area, and however far round the cloud is turned every concept's
+  centre stays on the canvas. Tilting further can pass its edge: the storefront sample
   by 9 px at the steepest tilt in a 1512 by 900 window. A pack of up to 100
   domains that a turn would shrink by more than a tenth is packed shallower for
   it, and two domains stand side by side with the project's group under them. A
@@ -352,7 +352,9 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   turn can carry the concept off the canvas and the map still stays; Fit Map
   frames it again. A window that changes size, or the agent chat opening beside the
   map, moves a zoomed or panned map only when no concept would be left on the
-  canvas, and then at once, by the least that brings one 120 px inside it.
+  canvas, and then at once, by the least that brings one 120 px inside it. A cloud
+  still at its fit is fitted again for the pose that fit was made for, not the one
+  it was turned to since, so a turn before the resize changes nothing.
   A name that would run under a panel takes its cell's other side, and
   is moved inside the free area only when neither side fits. Reduced motion moves
   it at once. A hovered, selected or path

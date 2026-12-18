@@ -322,7 +322,7 @@ export function useTopologyCameraNavigation({
          * a fly-to framed this node, which is re-flown against the new size (return view kept).
          */
         if (dome === null || focused === null) return false;
-        dome.flyRequest = dome.flight !== null && dome.flight.slug === focused ? { slug: focused } : { slug: focused, nudge: true };
+        dome.flyRequest = dome.flight !== null && dome.flight.slug === focused ? { slug: focused } : { slug: focused, nudge: true, resized: true };
         lastActiveMsRef.current = performance.now();
         return true;
       }
