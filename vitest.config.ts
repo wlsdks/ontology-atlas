@@ -242,6 +242,7 @@ const isolatedUnitFiles = [
   'src/shared/lib/locale-text/format-date.test.ts',
   'src/shared/lib/navigation/map-navigation-pending.test.ts',
   'src/shared/lib/open-vault/flat-layout-client.test.ts',
+  'src/shared/lib/open-vault/tauri-open-vault-library.test.ts',
   'src/shared/lib/open-vault/tauri-open-vault.test.ts',
   'src/shared/lib/open-vault/view-layout/view-layout-client.test.ts',
   'src/shared/lib/project-source/tauri-agent-file-scan.test.ts',
