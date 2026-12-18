@@ -671,16 +671,18 @@ describe('focused checks --run prepares the site-data program for the checks tha
   });
 
   it('never asks about the program for a run without browser specs, or one stopped before them', () => {
-    const none = play(['pnpm lint', 'pnpm test:design']);
-    assert.deepEqual(none.ran, ['pnpm lint', 'pnpm test:design']);
+    const none = play(['pnpm lint', 'pnpm docs:links']);
+    assert.deepEqual(none.ran, ['pnpm lint', 'pnpm docs:links']);
     assert.deepEqual(none.asked, []);
     const stopped = play(['pnpm lint', SPEC_A], { failing: ['pnpm lint'] });
     assert.deepEqual(stopped.ran, ['pnpm lint']);
     assert.deepEqual(stopped.asked, []);
   });
 
-  it('builds the program before the agent-file check, whose skill tests run it', () => {
-    assert.deepEqual(play(['pnpm lint', 'pnpm agents:check']).ran, ['pnpm lint', BUILD, 'pnpm agents:check']);
+  it('builds the program before a Node test file or a script that runs some, which start it unseen', () => {
+    for (const command of ['pnpm agents:check', 'pnpm test:docs-vault', 'pnpm vault:validate', 'pnpm exec node --test scripts/a.test.mjs']) {
+      assert.deepEqual(play(['pnpm lint', command]).ran, ['pnpm lint', BUILD, command], command);
+    }
   });
 
   it('runs no browser spec after a failed build and names the build command as the failure', () => {
@@ -720,7 +722,7 @@ describe('focused checks --run prepares the site-data program for the checks tha
   });
 
   it('runs no Vitest file that needs the program after a failed build, but still runs the rest', () => {
-    const plain = 'pnpm test:design';
+    const plain = 'pnpm docs:links';
     const run = play([`pnpm exec vitest run ${LAYOUT_TEST}`, SPEC_A, plain], { failing: [BUILD], keepGoing: true });
     assert.equal(run.code, 1);
     assert.deepEqual(run.ran, [BUILD, plain]);
