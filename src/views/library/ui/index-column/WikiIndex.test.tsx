@@ -1,44 +1,58 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { isSettled, openLibraryFolder, renderLibraryModel, wikiPageText, type LibraryFolder } from "@/tests/helpers/library-through-rust";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import enMessages from "../../../../../messages/en.json";
-import type { LibraryWikiPage } from "@/entities/docs-vault";
-import { WIKI_INDEX_FULL_LIMIT } from "../../lib/wiki/wiki-index";
+import type { LibraryUiModel } from "@/features/library";
+import { libraryModel, sourceRow } from "@/tests/helpers/library-model-literal";
 import { WikiIndex, type WikiIndexProps } from "./WikiIndex";
 
-const ONE_SOURCE = WIKI_INDEX_FULL_LIMIT + 20;
+const ONE_SOURCE = 220;
+const SOURCE_TEXT = "A source.\n";
 
-function pages(): LibraryWikiPage[] {
-  const out: LibraryWikiPage[] = Array.from({ length: ONE_SOURCE }, (_, i) => ({
-    slug: `wiki/p${i}`,
-    title: `Page ${i}`,
-    sourcePaths: [`sources/p${i}.md`],
-    createdBy: null,
-    compiledAt: new Date(Date.now() - (i + 1) * 60_000 * 10).toISOString(),
-  }));
-  for (let i = 0; i < 7; i += 1) out.push({ slug: `wiki/bad${i}`, title: `Bad ${i}`, sourcePaths: [], createdBy: null, compiledAt: null });
-  return out;
+/** A page a fact of which names no source, so it needs a look. */
+const uncited = (title: string, compiledAt = "someday", sources = {}) => wikiPageText({ title, compiledAt, sources, facts: ["- Nobody backs this up."] });
+
+const BAD = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`wiki/bad${i}.md`, uncited(`Bad ${i}`)]));
+
+/** One page per source, the newest first, beside the seven that need a look. */
+function pageFiles(): Record<string, string> {
+  const files: Record<string, string> = { ...BAD };
+  for (let i = 0; i < ONE_SOURCE; i += 1) {
+    files[`sources/p${i}.md`] = SOURCE_TEXT;
+    files[`wiki/p${i}.md`] = wikiPageText({
+      title: `Page ${i}`, sources: { [`sources/p${i}.md`]: SOURCE_TEXT }, compiledAt: new Date(Date.now() - (i + 1) * 600_000).toISOString(),
+    });
+  }
+  return files;
 }
 
-function modelOf(wikiPages: LibraryWikiPage[], verdicts = badVerdicts(wikiPages), unmeasured: string[] = []): WikiIndexProps["model"] {
-  return {
-    wikiPages,
-    sources: [],
-    verdicts,
-    pairing: { originalsByWiki: new Map(), writeUpsBySource: new Map() },
-    structural: { unmeasured },
-  } as unknown as WikiIndexProps["model"];
-}
+const PAGES = pageFiles();
 
-function badVerdicts(wikiPages: readonly LibraryWikiPage[]) {
-  return new Map(wikiPages.filter((p) => p.slug.startsWith("wiki/bad")).map((p) => [p.slug, { problems: [{ code: "uncited-fact" }] }]));
-}
+let folder: LibraryFolder;
+let full: LibraryUiModel;
+/** Saves files into the folder the column is drawn from, and gives its model once it is read again. */
+let saved: (files: Record<string, string | null>) => Promise<LibraryUiModel>;
+
+beforeEach(async () => {
+  folder = await openLibraryFolder(PAGES);
+  const { result, redraw } = renderLibraryModel(folder);
+  await waitFor(() => expect(isSettled(result.current)).toBe(true));
+  full = result.current;
+  saved = async (files) => {
+    const { version } = result.current.asked!;
+    await folder.save(files);
+    redraw();
+    await waitFor(() => expect(result.current.asked!.version > version && isSettled(result.current)).toBe(true));
+    return result.current;
+  };
+});
 
 function renderIndex(over: Partial<WikiIndexProps> = {}) {
   const props: WikiIndexProps = {
-    model: modelOf(pages()),
+    model: full,
     findings: [],
     vaultScope: "test",
     selectedSlug: null,
@@ -91,9 +105,10 @@ describe("the wiki index column", () => {
     const { update } = renderIndex();
     fireEvent.click(await screen.findByRole("button", { name: `Show all ${ONE_SOURCE}` }));
     expect(screen.getByTestId("wiki-index").dataset.state).toBe("alone");
-    update({ model: modelOf(pages().filter((p) => p.slug.startsWith("wiki/bad"))) });
+    const sourced = Object.keys(PAGES).filter((path) => path.startsWith("wiki/p"));
+    update({ model: await saved(Object.fromEntries(sourced.map((path) => [path, null]))) });
     await waitFor(() => expect(screen.getByTestId("wiki-index").dataset.state).toBe("index"));
-    update({ model: modelOf(pages()) });
+    update({ model: await saved(PAGES) });
     await screen.findByRole("button", { name: `Show all ${ONE_SOURCE}` });
     expect(screen.getByTestId("wiki-index").dataset.state).toBe("index");
   });
@@ -107,26 +122,26 @@ describe("the wiki index column", () => {
   });
 
   it("draws nothing until the first check results arrive, then draws Needs a look first", async () => {
-    const all = pages();
-    const { update } = renderIndex({ model: modelOf(all, new Map(), all.map((p) => p.slug)), readingCount: 0 });
+    const unread = { ...full, verdicts: new Map(), structural: { ...full.structural, unmeasured: full.wikiPages.map((page) => page.slug) } };
+    const { update } = renderIndex({ model: unread, readingCount: 0 });
     await screen.findByText("Reading wiki pages · 0 so far");
+    // The column's own answer has landed, and still no row is drawn.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
     expect(document.querySelectorAll("[data-index-row]")).toHaveLength(0);
-    update({ model: modelOf(all, badVerdicts(all), all.slice(0, 50).map((p) => p.slug)) });
+    update({ model: full });
     const headings = await screen.findAllByRole("heading");
     expect(headings[0]!.textContent).toMatch(/^Needs a look/);
   });
 
   it("keeps keyboard focus on a page that newer problems push out of Needs a look's five", async () => {
-    const all = pages();
     const { update } = renderIndex();
     const bad0 = (await screen.findAllByRole("button", { name: /^Bad 0 · / }))[0]!;
     bad0.focus();
     fireEvent.focus(bad0);
-    const newer = Array.from({ length: 5 }, (_, i) => ({ slug: `wiki/worse${i}`, title: `Worse ${i}`, sourcePaths: [`sources/worse${i}.md`], createdBy: null, compiledAt: new Date().toISOString() }));
-    const next = [...all, ...newer];
-    const verdicts = badVerdicts(all);
-    for (const p of newer) verdicts.set(p.slug, { problems: [{ code: "uncited-fact" }] });
-    update({ model: modelOf(next, verdicts) });
+    const newer = Object.fromEntries(Array.from({ length: 5 }, (_, i) => [
+      `wiki/worse${i}.md`, uncited(`Worse ${i}`, new Date(Date.now() - 1000).toISOString(), { "sources/p0.md": SOURCE_TEXT }),
+    ]));
+    update({ model: await saved(newer) });
     await screen.findAllByRole("button", { name: /^Worse 0 · / });
     await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Bad 0 · /));
   });
@@ -140,7 +155,7 @@ describe("the wiki index column", () => {
   });
 
   it("offers Sources on the first day when sources wait", () => {
-    const { props } = renderIndex({ model: { ...modelOf([]), sources: [{}] } as unknown as WikiIndexProps["model"] });
+    const { props } = renderIndex({ model: libraryModel({ sources: [sourceRow("sources/a.md")] }) });
     fireEvent.click(screen.getByRole("button", { name: "Write wiki pages from Sources" }));
     expect(props.onEmptyPress).toHaveBeenCalledTimes(1);
   });

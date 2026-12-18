@@ -48,6 +48,27 @@ host.__TAURI_INTERNALS__ = {
 
 export const sha256Of = (text: string) => createHash('sha256').update(text).digest('hex');
 
+/** A wiki page that keeps the contract, citing `sources` with the hash of each text it was written from. */
+export function wikiPageText({ title, sources = {}, compiledAt = '2025-06-10T00:00:00Z', summary = `About ${title}.`, facts, extra = '' }: {
+  title: string;
+  sources?: Readonly<Record<string, string>>;
+  compiledAt?: string;
+  summary?: string;
+  /** Lines under `## Facts`; by default one per source. */
+  facts?: readonly string[];
+  /** More frontmatter lines, each ending in a line break. */
+  extra?: string;
+}): string {
+  const paths = Object.keys(sources);
+  return [
+    '---', `title: ${title}`, 'created_by: agent:test', `compiled_at: ${compiledAt}`, `sources: [${paths.join(', ')}]`,
+    paths.length > 0 ? 'source_hash:' : 'source_hash: {}', ...paths.map((path) => `  ${path}: ${sha256Of(sources[path]!)}`),
+    'status: draft', `summary: ${summary}`, `${extra}---`, '',
+    '## Summary', '', summary, '', '## Facts', '', ...(facts ?? paths.map((path) => `- A fact. [[src:${path}#l1]]`)), '',
+    '## Decisions', '', '## Open questions', '', '## Not in sources', '',
+  ].join('\n');
+}
+
 /** Opens `files` as the app opens a folder; a path in `unreadable` is listed and cannot be hashed. */
 export async function openLibraryFolder(
   files: Readonly<Record<string, string>>,
