@@ -37,7 +37,7 @@ const minutesEast = (ms: number) => -new Date(ms).getTimezoneOffset();
  * The offsets this computer's zone has had, each from its first minute, up to `untilMs`. Rust has no
  * zone rules of its own. A week apart, two looks straddle at most one change of any zone's clock.
  */
-export function zoneOffsets(untilMs: number): ZoneOffset[] {
+function zoneOffsets(untilMs: number): ZoneOffset[] {
   const offsets: ZoneOffset[] = [{ fromMs: ZONE_FROM_MS, minutes: minutesEast(ZONE_FROM_MS) }];
   for (let from = ZONE_FROM_MS; from < untilMs; from += WEEK_MS) {
     const after = minutesEast(from + WEEK_MS);
