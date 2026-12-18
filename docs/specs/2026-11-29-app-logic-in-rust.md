@@ -372,7 +372,7 @@ The layout comes first because it is the longest wait and its proof (goldens) is
     folder keeps its old picture until it is opened again.
 41. **An agent's proposed change is previewed as it will be written.** Lines the change does not
     touch keep the person's own quotes, comments and spacing; the preview used to write every line
-    again, so `display_ko: "1:1 문의"` could read as a change nobody proposed.
+    again, so `display_en: "Product Options & SKUs"` could read as a change nobody proposed.
 42. **The first screen's example shows a whole unknown.** A sentence that runs onto a second line
     is shown to its end, where it stopped at the end of the first.
 43. **A document's short text keeps the line under an empty heading.** A bare `##` hid the line
