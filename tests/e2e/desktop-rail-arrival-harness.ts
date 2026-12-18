@@ -21,6 +21,7 @@ import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "
 import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
 import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
 import { NAME_SEARCH_COMMANDS, serveFakeNameSearch, type FakeNameSearchWindow } from "./fake-name-search-commands";
+import { serveFakeSynthFolder, type FakeSynthFolderWindow } from "./fake-synth-folder";
 import { serveFakeOpenFolder, type FakeFolderFile, type FakeOpenFolderWindow } from "./fake-open-folder";
 import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
@@ -41,6 +42,8 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  *
  * - The folder picker is `pick_vault_directory`; `{ replaceFixture: true }` serves `extraFiles`
  *   instead of the default Storefront fixture folder.
+ * - An address with `?synth=<concepts>` is served a synthetic folder of that size
+ *   (`fake-synth-folder.ts`); the app itself knows no such address.
  * - Files change through `writeDesktopFile`, `removeDesktopFile` and `renameDesktopFile`, and are
  *   read back with `readDesktopFile`.
  * - The source file picker is `externalFiles` with `chooseSourceFiles` (`pick_source_files`, then
@@ -87,8 +90,8 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * program, or with one older than its sources, the test fails with the command that builds it.
  *
  * The map's layouts, Flat, hex board and tree: `open_vault_layout` is answered by the app's own Rust code too, as every
- * fake answers it (`fake-layout-command.ts`). A spec holds every layout
- * answer with `holdDesktopReads(page, [FLAT_LAYOUTS])` and makes them fail with
+ * fake answers it (`fake-layout-command.ts`). A spec holds every layout (the model a layout is
+ * made from still answers) with `holdDesktopReads(page, [FLAT_LAYOUTS])` and makes them fail with
  * `refuseDesktopLayouts`.
  *
  * The open folder: `open_vault_start`, `open_vault_resync` and `open_vault_check` are answered by the app's own Rust
@@ -181,8 +184,8 @@ index 1111111..2222222 100644
 `;
 
 /**
- * Put in `holdDesktopReads`' list to hold every `open_vault_layout` answer until
- * `releaseDesktopReads`, as a held path holds its reads. No vault-relative path looks like it.
+ * Put in `holdDesktopReads`' list to hold every layout `open_vault_layout` answers until
+ * `releaseDesktopReads`, as a held path holds its reads; a map model is never held. No vault-relative path looks like it.
  */
 export const FLAT_LAYOUTS = "<open_vault_layout>";
 
@@ -339,6 +342,7 @@ export async function installDesktopRailRuntime(
   await serveFakeLayoutCommand(page);
   await serveFakeNameSearch(page);
   await serveFakeOpenFolder(page);
+  await serveFakeSynthFolder(page);
   const served = options.replaceFixture ? { ...extraFiles } : { ...FIXTURE_VAULT, ...extraFiles };
   const proposed = options.proposeSources ? documentsTheWalkProposes(served) : [];
   const externalFiles = {
@@ -409,6 +413,13 @@ export async function installDesktopRailRuntime(
         if (folderRoot === root) Object.assign(files, seed);
         else folders.set(folderRoot, { files: { ...seed }, binaries: {}, dirs: new Set(), stamps: new Map() });
       }
+      /** The default folder's files give way to the ones `?synth=` asks for, before any command is answered. */
+      let synthServed = (window as unknown as FakeSynthFolderWindow).__synthFolder?.then((synth) => {
+        for (const path of Object.keys(files)) delete files[path];
+        Object.assign(files, synth.files);
+        if (Object.keys(synth.changes).length > 0) input.gitPathChanges = synth.changes;
+        synthServed = null;
+      }) ?? null;
       const strictRoots = input.folders !== undefined;
       const persist = Boolean(input.writable) || strictRoots;
       const external = new Map<string, string | { bytes: number[] }>(Object.entries(input.externalFiles ?? {}));
@@ -721,7 +732,7 @@ export async function installDesktopRailRuntime(
       };
 
       /** Counts what the arriving screen asked the native side for, per command. */
-      const calls: { command: string; at: number; args?: { relativePath?: string } }[] = [];
+      const calls: { command: string; at: number; view?: number; args?: { relativePath?: string } }[] = [];
       (window as unknown as { __nativeCalls: typeof calls }).__nativeCalls = calls;
 
       const relative = (value: unknown): string =>
@@ -973,7 +984,7 @@ export async function installDesktopRailRuntime(
           return Promise.reject(new Error("vault-root-not-granted"));
         }
         // A question about the folder held, answered by the app's own Rust code.
-        if (openFolder.answers(command) && "at" in args) {
+        if (openFolder.answers(command) && !ArrayBuffer.isView(args) && "at" in args) {
           const changes = input.gitPathChanges;
           const history = args.history ?? (changes && { documents: changes, cited: changes, uncommitted: uncommittedNotes() });
           return openFolder.invoke(command, { ...args, history }, () => Promise.resolve({})).then(slow);
@@ -1455,11 +1466,16 @@ export async function installDesktopRailRuntime(
           return id;
         },
         invoke(command, args = {}) {
-          calls.push({ command, at: Math.round(performance.now()), args: { relativePath: (args as { relativePath?: unknown }).relativePath as string | undefined } });
-          const handled = nameSearch.answers(command) ? searchNames(command, args) : answer(command, args);
-          // An unknown command must reject rather than hang: a pending promise would be
-          // indistinguishable from a slow machine and would make every measurement below a lie.
-          return handled ?? Promise.reject(new Error(`unstubbed native command: ${command}`));
+          /** The view a map request asks for (`fake-layout-command.ts`): 4 Flat, 5 Hex, 6 the model both are drawn from. */
+          const view = command === "open_vault_layout" && ArrayBuffer.isView(args) ? new Uint8Array(args.buffer, args.byteOffset, 1)[0] : undefined;
+          calls.push({ command, at: Math.round(performance.now()), view, args: { relativePath: (args as { relativePath?: unknown }).relativePath as string | undefined } });
+          const handle = () => {
+            const handled = nameSearch.answers(command) ? searchNames(command, args) : answer(command, args);
+            // An unknown command must reject rather than hang: a pending promise would be
+            // indistinguishable from a slow machine and would make every measurement below a lie.
+            return handled ?? Promise.reject(new Error(`unstubbed native command: ${command}`));
+          };
+          return synthServed ? synthServed.then(handle) : handle();
         },
       };
       (
@@ -1723,7 +1739,7 @@ export async function refuseDesktopWrites(page: Page, patterns: readonly RegExp[
 }
 
 /**
- * Makes every later `open_vault_layout` answer fail with `code`, as the app's command fails, until
+ * Makes every later layout of `open_vault_layout` fail with `code`, as the app's command fails, until
  * a call with `null`; numbering, holds and latency stay as they are.
  */
 export async function refuseDesktopLayouts(page: Page, code: LayoutRefusalCode | null): Promise<void> {

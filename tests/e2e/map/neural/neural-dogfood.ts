@@ -134,8 +134,9 @@ export async function openNeural(page: Page, width = 1512) {
   await page.getByTestId("first-run-open").click();
   await page.getByTestId("topology-view-3d").click();
   await page.getByTestId("topology-view-3d-choice-neural").click();
-  // The starter's own Neural may already be drawn; the claims are about this vault.
-  await expect.poll(() => probe(page, (p) => p.nodes().some((n) => n.id === "capability:mcp-tool-server")), { timeout: 60_000 }).toBe(true);
+  // The starter's own Neural may already be drawn, and the map remounts as the folder opens, so the
+  // probe may be missing for a moment; the claims are about this vault.
+  await expect.poll(() => probe(page, (p) => p?.nodes().some((n) => n.id === "capability:mcp-tool-server")), { timeout: 60_000 }).toBe(true);
   await waitForDomeEntered(page, 60_000);
   const legend = page.getByTestId("topology-neural-legend");
   await expect(legend).toHaveAttribute("data-evidence-availability", "measured", { timeout: 30_000 });

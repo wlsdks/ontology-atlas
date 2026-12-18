@@ -1,11 +1,10 @@
 /**
- * The bytes one Flat layout request and its reply cross in. Rust's codec and the format it states
- * are `src-tauri/crates/map-layout/src/wire/`; `tests/fixtures/flat-layout-wire-cases.json` holds
- * cases both sides must write and read byte for byte. The WebView writes requests and reads
- * replies; ids cross as positions in the request's string table, so a reply is read against it.
+ * The Flat layout's own part of a map request, and its reply. Rust's codec and the format it states
+ * are `src-tauri/crates/map-layout/src/wire/`; `tests/fixtures/map-wire-cases.json` holds cases
+ * both sides must write and read byte for byte. An id crosses as its place among the request's
+ * concepts, so a reply is read against them.
  */
-
-export const FLAT_LAYOUT_WIRE_VERSION = 1;
+import { FLAT_VIEW, ReplyReader, writeViewPart, type RequestWriter, type ViewPart } from './view-layout/map-wire';
 
 /** The id a reply writes for a domain's item holding its elements outside any capability. */
 const DIRECT_ITEM = 0xffff_ffff;
@@ -55,15 +54,6 @@ export interface FlatLayoutWireFrame {
   hubPx: number;
 }
 
-export interface FlatLayoutWireModel {
-  projectId: string | null;
-  domains: readonly { id: string; capabilityIds: readonly string[]; directElementIds: readonly string[] }[];
-  capabilities: readonly { id: string; elementIds: readonly string[] }[];
-  flows: readonly { a: string; b: string; total: number }[];
-  capabilityDependencies: readonly { from: string; to: string; fromDomain: string; toDomain: string }[];
-  orphanIds: readonly string[];
-}
-
 export interface FlatLayoutWirePins {
   positions: ReadonlyMap<string, FlatLayoutWirePoint>;
   seeds: ReadonlyMap<string, FlatLayoutWirePoint>;
@@ -71,19 +61,11 @@ export interface FlatLayoutWirePins {
   fittedAt?: FlatLayoutWireFittedScales | null;
 }
 
-export interface FlatLayoutRequest {
-  requestNumber: number;
+/** How a Flat map is laid out, whatever its graph. */
+export interface FlatLayoutSettings {
   tokens: FlatLayoutWireTokens;
   frame: FlatLayoutWireFrame | null;
-  model: FlatLayoutWireModel;
-  order: readonly string[];
   pins: FlatLayoutWirePins | null;
-}
-
-/** A request's bytes and the string table they carry, which its reply is read against. */
-export interface EncodedFlatLayoutRequest {
-  bytes: Uint8Array;
-  ids: readonly string[];
 }
 
 export interface FlatLayoutReplyItem {
@@ -114,257 +96,106 @@ export interface FlatLayoutReply {
   orphanIds: string[];
 }
 
-/** Bytes 0 to 4: the version and the request number, the only bytes a newer request for the same picture changes. */
-const KEY_FROM = 5;
-
-/**
- * What decides a request's picture: its bytes after the version and number. Two requests with equal keys get the
- * same layout, so a kept reply can answer the second. A view of the bytes, not a copy. O(1).
- */
-export function flatLayoutRequestKey(bytes: Uint8Array): Uint8Array {
-  return bytes.subarray(KEY_FROM);
-}
-
 /** UTF-16 code-unit order, the order Rust writes map entries in (`by_id`). */
 function sortedEntries<V>(map: ReadonlyMap<string, V>): [string, V][] {
   return [...map].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-/** A little-endian writer that grows by doubling. O(bytes) amortised. */
-function createWriter() {
-  let bytes = new Uint8Array(1024);
-  let view = new DataView(bytes.buffer);
-  let at = 0;
-  const room = (length: number) => {
-    if (at + length <= bytes.length) return;
-    let size = bytes.length * 2;
-    while (size < at + length) size *= 2;
-    const grown = new Uint8Array(size);
-    grown.set(bytes.subarray(0, at));
-    bytes = grown;
-    view = new DataView(bytes.buffer);
-  };
-  return {
-    u8(value: number) {
-      room(1);
-      view.setUint8(at, value);
-      at += 1;
-    },
-    u32(value: number) {
-      room(4);
-      view.setUint32(at, value, true);
-      at += 4;
-    },
-    f64(value: number) {
-      room(8);
-      view.setFloat64(at, value, true);
-      at += 8;
-    },
-    raw(value: Uint8Array) {
-      room(value.length);
-      bytes.set(value, at);
-      at += value.length;
-    },
-    done: () => bytes.slice(0, at),
-  };
-}
-
 /**
- * Writes a request. Ids are numbered in the order first written and map entries go in id order,
- * so equal requests give equal bytes. Throws on an id holding a lone surrogate: UTF-8 cannot carry
- * it, and two such ids could reach Rust as one. O(bytes + map entries · log).
+ * Writes a Flat request's own part. Map entries go in id order, so equal settings over the same
+ * concepts give equal bytes. O(map entries · log).
  */
-export function encodeFlatLayoutRequest(request: FlatLayoutRequest): EncodedFlatLayoutRequest {
-  const ids: string[] = [];
-  const index = new Map<string, number>();
-  const body = createWriter();
-  const id = (value: string) => {
-    let position = index.get(value);
-    if (position === undefined) {
-      if (!value.isWellFormed()) throw new Error('flat layout request: an id holds a lone surrogate, which UTF-8 cannot carry');
-      position = ids.length;
-      ids.push(value);
-      index.set(value, position);
+export function writeFlatSettings(conceptPlaces: ReadonlyMap<string, number>, { tokens, frame, pins }: FlatLayoutSettings): ViewPart {
+  return writeViewPart(conceptPlaces, (out, place) => {
+    const titles = (map: ReadonlyMap<string, FlatLayoutWireTitle>) => {
+      const entries = sortedEntries(map);
+      out.u32(entries.length);
+      for (const [id, title] of entries) {
+        out.u32(place(id));
+        out.f64(title.halfWidthPx);
+        out.f64(title.topPx);
+        out.f64(title.bottomPx);
+      }
+    };
+    const points = (map: ReadonlyMap<string, FlatLayoutWirePoint>) => {
+      const entries = sortedEntries(map);
+      out.u32(entries.length);
+      for (const [id, point] of entries) {
+        out.u32(place(id));
+        out.f64(point.x);
+        out.f64(point.y);
+      }
+    };
+    for (const key of TOKEN_ORDER) out.f64(tokens[key]);
+    out.flag(frame !== null);
+    if (frame) {
+      out.flag(frame.areaPx !== null);
+      if (frame.areaPx) {
+        out.f64(frame.areaPx.width);
+        out.f64(frame.areaPx.height);
+      }
+      out.f64(frame.capDiscPx);
+      out.f64(frame.hubPx);
+      titles(frame.titles);
+      out.flag(frame.compactTitles !== undefined);
+      if (frame.compactTitles) titles(frame.compactTitles);
     }
-    body.u32(position);
-  };
-  const idList = (list: readonly string[]) => {
-    body.u32(list.length);
-    for (const value of list) id(value);
-  };
-  const flag = (value: boolean) => body.u8(value ? 1 : 0);
-  const titles = (map: ReadonlyMap<string, FlatLayoutWireTitle>) => {
-    const entries = sortedEntries(map);
-    body.u32(entries.length);
-    for (const [key, title] of entries) {
-      id(key);
-      body.f64(title.halfWidthPx);
-      body.f64(title.topPx);
-      body.f64(title.bottomPx);
+    out.flag(pins !== null);
+    if (pins) {
+      points(pins.positions);
+      points(pins.seeds);
+      out.flag(pins.compactTitles);
+      writeFitted(out, pins.fittedAt ?? null);
     }
-  };
-  const points = (map: ReadonlyMap<string, FlatLayoutWirePoint>) => {
-    const entries = sortedEntries(map);
-    body.u32(entries.length);
-    for (const [key, point] of entries) {
-      id(key);
-      body.f64(point.x);
-      body.f64(point.y);
-    }
-  };
-
-  const { model, frame, pins } = request;
-  flag(model.projectId !== null);
-  if (model.projectId !== null) id(model.projectId);
-  body.u32(model.domains.length);
-  for (const domain of model.domains) {
-    id(domain.id);
-    idList(domain.capabilityIds);
-    idList(domain.directElementIds);
-  }
-  body.u32(model.capabilities.length);
-  for (const capability of model.capabilities) {
-    id(capability.id);
-    idList(capability.elementIds);
-  }
-  idList(request.order);
-  body.u32(model.flows.length);
-  for (const flow of model.flows) {
-    id(flow.a);
-    id(flow.b);
-    body.f64(flow.total);
-  }
-  body.u32(model.capabilityDependencies.length);
-  for (const dependency of model.capabilityDependencies) {
-    id(dependency.from);
-    id(dependency.to);
-    id(dependency.fromDomain);
-    id(dependency.toDomain);
-  }
-  idList(model.orphanIds);
-  if (frame) {
-    titles(frame.titles);
-    flag(frame.compactTitles !== undefined);
-    if (frame.compactTitles) titles(frame.compactTitles);
-  }
-  flag(pins !== null);
-  if (pins) {
-    points(pins.positions);
-    points(pins.seeds);
-    flag(pins.compactTitles);
-    writeFitted(body, pins.fittedAt ?? null);
-  }
-
-  const out = createWriter();
-  out.u8(FLAT_LAYOUT_WIRE_VERSION);
-  out.u32(request.requestNumber);
-  for (const key of TOKEN_ORDER) out.f64(request.tokens[key]);
-  out.u8(frame ? 1 : 0);
-  if (frame) {
-    out.u8(frame.areaPx ? 1 : 0);
-    if (frame.areaPx) {
-      out.f64(frame.areaPx.width);
-      out.f64(frame.areaPx.height);
-    }
-    out.f64(frame.capDiscPx);
-    out.f64(frame.hubPx);
-  }
-  const encoder = new TextEncoder();
-  out.u32(ids.length);
-  for (const value of ids) {
-    const encoded = encoder.encode(value);
-    out.u32(encoded.length);
-    out.raw(encoded);
-  }
-  out.raw(body.done());
-  return { bytes: out.done(), ids };
+  });
 }
 
-function writeFitted(out: ReturnType<typeof createWriter>, fitted: FlatLayoutWireFittedScales | null) {
-  out.u8(fitted ? 1 : 0);
+function writeFitted(out: RequestWriter, fitted: FlatLayoutWireFittedScales | null): void {
+  out.flag(fitted !== null);
   if (!fitted) return;
   out.f64(fitted.worldPerPx);
   out.f64(fitted.memberWorldPerPx);
   for (const side of [fitted.areaWidthPx, fitted.areaHeightPx]) {
-    out.u8(side === undefined ? 0 : 1);
+    out.flag(side !== undefined);
     if (side !== undefined) out.f64(side);
   }
 }
 
-/** Reads a reply against the string table of the request it answers; throws on bytes that are not one. O(bytes). */
-export function decodeFlatLayoutReply(bytes: Uint8Array, ids: readonly string[]): FlatLayoutReply {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let at = 0;
-  const refuse = (reason: string): never => {
-    throw new Error(`flat layout reply: ${reason} at byte ${at}`);
-  };
-  const take = (length: number) => {
-    if (at + length > bytes.length) refuse('the body ends early');
-    const from = at;
-    at += length;
-    return from;
-  };
-  const u8 = () => view.getUint8(take(1));
-  const u32 = () => view.getUint32(take(4), true);
-  const flag = () => {
-    const value = u8();
-    if (value > 1) refuse('a flag is neither 0 nor 1');
-    return value === 1;
-  };
-  const finite = (value: number) => (Number.isFinite(value) ? value : refuse('a number is not finite'));
-  const f64 = () => finite(view.getFloat64(take(8), true));
-  const f32 = () => finite(view.getFloat32(take(4), true));
-  const count = (entryBytes: number) => {
-    const value = u32();
-    if (value * entryBytes > bytes.length - at) refuse('a count is larger than the bytes left');
-    return value;
-  };
-  const idAt = (position: number) => (position < ids.length ? ids[position]! : refuse('an id is outside the string table'));
-  const id = () => idAt(u32());
-  const idList = () => {
-    const length = count(4);
-    const list: string[] = [];
-    for (let k = 0; k < length; k += 1) list.push(id());
-    return list;
-  };
+const OUTCOMES = ['settled', 'seeded'] as const;
 
-  if (u8() !== FLAT_LAYOUT_WIRE_VERSION) refuse('another wire version');
-  const requestNumber = u32();
-  const outcomeByte = u8();
-  if (outcomeByte > 1) refuse('an outcome the format does not name');
-  const outcome = outcomeByte === 0 ? 'settled' : 'seeded';
-  const durationUs = u32();
-  const compactTitles = flag();
+/**
+ * Reads a reply against the request's ids, its concepts and then those its part names beside them;
+ * throws on bytes that are not one. O(bytes).
+ */
+export function decodeFlatLayoutReply(bytes: Uint8Array, ids: readonly string[]): FlatLayoutReply {
+  const read = new ReplyReader(bytes);
+  const idAt = (position: number) => ids[position] ?? read.refuse('an id is outside the string table');
+  const id = () => idAt(read.u32());
+  const list = <Entry>(entryBytes: number, entry: () => Entry): Entry[] => Array.from({ length: read.count(entryBytes) }, entry);
+  if (read.u8() !== FLAT_VIEW) read.refuse('another wire version');
+  const requestNumber = read.u32();
+  const outcome = OUTCOMES[read.u8()] ?? read.refuse('an outcome the format does not name');
+  const durationUs = read.u32();
+  const compactTitles = read.flag();
   let fittedAt: FlatLayoutWireFittedScales | null = null;
-  if (flag()) {
-    const worldPerPx = f64();
-    const memberWorldPerPx = f64();
-    const areaWidthPx = flag() ? f64() : undefined;
-    const areaHeightPx = flag() ? f64() : undefined;
+  if (read.flag()) {
+    const worldPerPx = read.f64();
+    const memberWorldPerPx = read.f64();
+    const areaWidthPx = read.flag() ? read.f64() : undefined;
+    const areaHeightPx = read.flag() ? read.f64() : undefined;
     fittedAt = { worldPerPx, memberWorldPerPx, areaWidthPx, areaHeightPx };
   }
-  const extent = { minX: f64(), minY: f64(), maxX: f64(), maxY: f64() };
-  const positionCount = count(12);
-  const positions = new Map<string, FlatLayoutWirePoint>();
-  for (let k = 0; k < positionCount; k += 1) {
-    const key = id();
-    positions.set(key, { x: f32(), y: f32() });
-  }
-  const clusterCount = count(16);
-  const clusters: FlatLayoutReplyCluster[] = [];
-  for (let c = 0; c < clusterCount; c += 1) {
-    const domainId = id();
-    const footprint = f64();
-    const itemCount = count(16);
-    const items: FlatLayoutReplyItem[] = [];
-    for (let k = 0; k < itemCount; k += 1) {
-      const position = u32();
-      const itemId = position === DIRECT_ITEM ? null : idAt(position);
-      items.push({ id: itemId, x: f32(), y: f32(), elementIds: idList() });
-    }
-    clusters.push({ domainId, footprint, items });
-  }
-  const orphanIds = idList();
-  if (at !== bytes.length) refuse('bytes follow the end');
+  const extent = { minX: read.f64(), minY: read.f64(), maxX: read.f64(), maxY: read.f64() };
+  const positions = new Map(list(12, () => [id(), { x: read.f32(), y: read.f32() }] as const));
+  const clusters = list(16, (): FlatLayoutReplyCluster => ({
+    domainId: id(),
+    footprint: read.f64(),
+    items: list(16, (): FlatLayoutReplyItem => {
+      const position = read.u32();
+      return { id: position === DIRECT_ITEM ? null : idAt(position), x: read.f32(), y: read.f32(), elementIds: list(4, id) };
+    }),
+  }));
+  const orphanIds = list(4, id);
+  read.end();
   return { requestNumber, outcome, durationUs, compactTitles, fittedAt, extent, positions, clusters, orphanIds };
 }

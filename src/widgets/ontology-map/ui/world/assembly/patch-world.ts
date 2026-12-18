@@ -6,10 +6,11 @@
  * The world built from the same graph must be equal to the patched one (`patch-world.test.ts`), so
  * every field this file does not name sends the save the full way, a field added later included.
  */
-import type { DialWorld } from "../../../dial/dial-shapes";
+import type { DialModel, DialWorld } from "../../../dial/dial-shapes";
 import { forgetMeasuredNames } from "../../../flat-graph/frame/plan";
 import { forgetAdmittedNames } from "../../../flat-graph/names";
 import type { OntologyMapEdge, OntologyMapNode } from "../../OntologyMap";
+import { keptBranchModels } from "../realm/branch-model";
 import type { TopologyWorld } from "../topology-world";
 
 interface MapGraph {
@@ -76,25 +77,37 @@ export function planWorldPatch(world: TopologyWorld, drawn: MapGraph, next: MapG
 
 /** Drops what the Flat frame remembers by name: which names it admitted on which side, and their widths. */
 export function forgetDrawnNames(world: TopologyWorld): void {
+  for (const model of keptBranchModels(world)) forgetMeasuredNames(model);
   const graph = world.dial?.scene.graph;
   if (!world.dial || !graph) return;
   forgetAdmittedNames(graph);
   forgetMeasuredNames(world.dial.model);
 }
 
-function renameInDial(dial: DialWorld | null | undefined, id: string, label: string): void {
-  if (!dial) return;
-  const concept = dial.model.capabilityById.get(id) ?? dial.model.domainById.get(id);
-  if (concept) concept.label = label;
-  if (dial.model.projectId === id) dial.model.projectLabel = label;
+function renameInModels(models: Iterable<DialModel>, id: string, label: string): void {
+  for (const model of models) {
+    const concept = model.capabilityById.get(id) ?? model.domainById.get(id);
+    if (concept) concept.label = label;
+    if (model.projectId === id) model.projectLabel = label;
+  }
 }
 
-/** Writes `patch` of `next` into `world` and its dial model. O(changed), and the dropped name caches. */
+/** The models `world` is drawn and scoped from, each once. */
+function modelsOf(world: TopologyWorld, scopeDial?: DialWorld | null): Set<DialModel> {
+  return new Set([world.dial, scopeDial].flatMap((dial) => (dial ? [dial.model] : [])).concat(keptBranchModels(world)));
+}
+
+/**
+ * Writes `patch` of `next` into `world` and its dial model, which is asked about as `next` from now
+ * on. O(changed), and the dropped name caches.
+ */
 export function applyWorldPatch(world: TopologyWorld, next: MapGraph, patch: WorldPatch): void {
+  const models = patch.renamed ? modelsOf(world) : [];
+  if (world.dial) world.dial.model.about = { ...world.dial.model.about, graph: next };
   for (const at of patch.nodes) {
     const from = next.nodes[at]!;
     const node = world.nodes[at]!;
-    if (node.label !== from.label) renameInDial(world.dial, node.id, from.label);
+    if (node.label !== from.label) renameInModels(models, node.id, from.label);
     node.label = from.label;
     node.createdBy = from.createdBy;
     node.fresh = from.recentlyUpdated;
@@ -122,6 +135,7 @@ export function carryNames(
   drawn: readonly OntologyMapNode[],
   next: readonly OntologyMapNode[],
 ): readonly OntologyMapNode[] | null {
+  const models = modelsOf(world, scopeDial);
   const nextById = new Map(next.map((node) => [node.id, node] as const));
   let renamed = false;
   const named = drawn.map((was) => {
@@ -130,8 +144,7 @@ export function carryNames(
     if (!now || !node || now.label === was.label) return was;
     renamed = true;
     node.label = now.label;
-    renameInDial(world.dial, was.id, now.label);
-    renameInDial(scopeDial, was.id, now.label);
+    renameInModels(models, was.id, now.label);
     return { ...was, label: now.label };
   });
   if (!renamed) return null;

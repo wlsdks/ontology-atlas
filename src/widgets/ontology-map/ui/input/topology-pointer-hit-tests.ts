@@ -95,7 +95,7 @@ export function createPointerHitTests(ctx: PointerContext) {
     const s = frame.get(node.id)?.s ?? 1;
     const dome = domeRuntimeRef?.current ?? null;
     if (dome === null) return s;
-    return neuralRadiusScale(world, node, s, scale, dome.restFit?.target.tscale ?? dome.fitScale);
+    return neuralRadiusScale(world, node, s, scale, dome.restFit?.tscale ?? dome.fitScale);
   };
 
   /**

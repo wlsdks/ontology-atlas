@@ -27,9 +27,9 @@ import {
   readDomainUsage,
   type ConceptReach,
   type ConceptReview,
+  type DialModel,
   type DomainUsage,
 } from "@/widgets/ontology-map";
-import type { OntologyMapGraph } from "../../lib/map-canvas/map-adapter";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 /**
@@ -41,7 +41,7 @@ import type { AppAddress } from "@/shared/lib/navigation/app-address";
 export interface UseNodeDatasheetModelArgs {
   selectedOntologyNode: KnowledgeGraphNode | null;
   insight: { nodes: readonly KnowledgeGraphNode[]; edges: readonly KnowledgeGraphEdge[] } | null;
-  mapGraph: OntologyMapGraph;
+  mapModel: DialModel | null;
   /** Static samples are facts to inspect, never an MCP write target. */
   handoffSource: "loaded-vault" | "read-only-sample";
   authoredSignificance: string | null;
@@ -125,7 +125,7 @@ export interface NodeDatasheetDerivation {
 export function useNodeDatasheetModel({
   selectedOntologyNode,
   insight,
-  mapGraph,
+  mapModel,
   handoffSource,
   authoredSignificance,
   docFreshnessIndex,
@@ -193,15 +193,15 @@ export function useNodeDatasheetModel({
 
   const domainUsage = useMemo(
     () =>
-      selectedOntologyNode?.kind === "domain"
-        ? readDomainUsage(mapGraph.nodes, mapGraph.edges, selectedOntologyNode.id)
+      mapModel && selectedOntologyNode?.kind === "domain"
+        ? readDomainUsage(mapModel, selectedOntologyNode.id)
         : null,
-    [mapGraph, selectedOntologyNode],
+    [mapModel, selectedOntologyNode],
   );
 
   const reach = useMemo(
-    () => (selectedOntologyNode ? readConceptReach(mapGraph.nodes, mapGraph.edges, selectedOntologyNode.id) : null),
-    [mapGraph, selectedOntologyNode],
+    () => (mapModel && selectedOntologyNode ? readConceptReach(mapModel, selectedOntologyNode.id) : null),
+    [mapModel, selectedOntologyNode],
   );
 
   const datasheetModel = useMemo(() => {

@@ -13,6 +13,7 @@ import { useTopologyRealmState } from "../world/realm/use-topology-realm-state";
 import { useTopologySurfaceState } from "./use-topology-surface-state";
 import { useTopologyVisibilityState } from "./use-topology-visibility-state";
 import { useTopologyWorldState } from "../world/lifecycle/use-topology-world-state";
+import { heldMapGraph, holdMapGraph } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { useEqualRecordsKept } from "./use-equal-records-kept";
 
 import type { FlatDialFrameProps, UseTopologyLoopArgs } from "./topology-loop-contract";
@@ -80,10 +81,13 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
     onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange,
     relationCaptions, flatRingMemory = null, loadProgress = null, placingTierRead = false,
-    flatLayoutSource, onArrangeFailureChange,
+    flatLayoutSource, mapModelSource, onArrangeFailureChange,
   } = args;
   const nodes = useEqualRecordsKept(givenNodes, dataSourceKey);
   const edges = useEqualRecordsKept(givenEdges, dataSourceKey);
+  // The kept list draws the folder at the revision the given one does, and a layout is asked about it.
+  const held = nodes === givenNodes ? null : heldMapGraph(givenNodes);
+  if (held) holdMapGraph(nodes, held);
   const {
     getRealmCaption, getClusterBarLabels, realmTransitionRef, realmDataRef, realmActiveHandedOffRef,
     wardingFitRef, previousRealmRootIdRef, realmEnterTargetRef, onEnterRealmRef, realmEnterButtonElementRef,
@@ -161,7 +165,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     cameraRef, cameraTargetRef, constellationCameraRef,
     previousConstellationFocusIdRef, userDrivenCameraRef, cameraGestureRevisionRef, cameraTweenRef, zoomEaseRef,
     dampingRef, cameraAngularFreqRef, overviewScaleRef, hasInitializedRef, fittedDataSourceKeyRef,
-    drawnFarTRef, initialFitTokensRef, lastProcessedSpotlightFitTokenRef, pendingSpotlightFitRef,
+    drawnFarTRef, drawnPanBoundsRef, initialFitTokensRef, lastProcessedSpotlightFitTokenRef, pendingSpotlightFitRef,
     runSpotlightFitRef, reframeViewportRef, viewportCameraTrackedRef, initialRelayoutTokenRef, panelInsetsRef,
     overviewFitRef, selectionCameraRef,
   } = useTopologyCameraState({
@@ -359,7 +363,9 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     flatRingMemory,
     loadProgress,
     placingTierRead,
+    openBranchRootRef: previousRealmRootIdRef,
     flatLayoutSource,
+    mapModelSource,
     onArrangeFailureChange,
   });
 
@@ -535,7 +541,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     selectionReframeToken,
   });
   useTopologyRealmTransition({
-    view3d, cameraTokens, dialLabels, realmRootId,
+    view3d, cameraTokens, dialLabels, mapModelSource, realmRootId,
     previousRealmRootIdRef,
     lastActiveMsRef,
     worldRef,
@@ -658,6 +664,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       pointerMachineRef,
       domeRuntimeRef,
       focusLeashPxRef,
+      panelInsetsRef,
       userDrivenCameraRef,
       clusteredIdsRef,
       emphasisRef,
@@ -669,6 +676,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       appearRef,
       tierRevealRef,
       drawnFarTRef,
+      drawnPanBoundsRef,
       colorFocusRef,
       realmDataRef,
       realmTransitionRef,
@@ -944,6 +952,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       visitedTrailRef,
       trailLensRampRef,
       drawnFarTRef,
+      drawnPanBoundsRef,
     },
   });
 

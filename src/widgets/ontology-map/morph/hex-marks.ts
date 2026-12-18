@@ -2,6 +2,7 @@ import type { MapLayoutMark } from "@/shared/lib/map-canvas/map-layout-morph-sto
 import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex-layout-wire";
 import { collectCanvasObstacles, computeFreeArea, type Rect } from "../interaction/free-area";
 import { fitHexRadius, hexBandFor, HEX_BAND_NAMES, hexGutter } from "../model/board/face/hex-bands";
+import { askRustForMapModel } from "../model/map-model";
 import { askHexBoard } from "../model/board/hex-board-answer";
 import type { HexBoardLayout, HexTile } from "../model/board/hex-board-shapes";
 import { buildBoardScene, isSlabBand, reliefLiftPx } from "../board/board-scene";
@@ -149,10 +150,11 @@ export function predictHexMarks({
   const box = host.getBoundingClientRect();
   if (box.width <= 0 || box.height <= 0) return null;
   const room = readHexRoom(host, box.width, box.height);
-  return askHexBoard(nodes, edges, { aspect: room.width / Math.max(1, room.height), kept }).then(({ layout }) => {
+  return Promise.resolve(askRustForMapModel(nodes, edges)).then(async (model) => {
+    const { layout } = await askHexBoard(model, { aspect: room.width / Math.max(1, room.height), kept });
     const cam = hexRestCamera(layout, room);
     if (!relief) return hexMarks(layout, cam, tokens, () => 1);
-    const scene = buildBoardScene(layout, declaredDependents(nodes, edges));
+    const scene = buildBoardScene(layout, declaredDependents(model));
     const slabs = isSlabBand(hexBandFor(cam.R, HEX_BAND_NAMES), cam.R);
     const heightOf = (tile: HexTile) => reliefLiftPx(scene, layout, tile, cam.R, slabs);
     return hexMarks(layout, cam, tokens, () => 1, { pitch: RELIEF_PITCH_REST, pivotY: room.y + room.height / 2, heightOf });

@@ -1,15 +1,7 @@
 import { conceptLines, type GraphLineKind } from "../flat-graph/attention";
-import {
-  directRelations,
-  domainPartners,
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesDomainPairs,
-  type CapabilityRelation,
-  type TreeInputEdge,
-  type TreeInputNode,
-} from "./containment-tree";
+import type { MapStatedRelation } from "@/shared/lib/open-vault/view-layout/map-model-client";
+import type { DialModel } from "../dial/dial-shapes";
+import { domainPartners } from "../dial/domain-partners";
 
 export interface ReachRow {
   id: string;
@@ -37,7 +29,7 @@ const byNeededBy = (a: ReachRow, b: ReachRow) => b.neededBy - a.neededBy || byLa
 const byLinks = (a: ReachRow, b: ReachRow) => (b.links ?? 0) - (a.links ?? 0) || byLabel(a, b);
 
 /** Distinct concepts that need each concept, over every dependency. O(E). */
-function neededByCounts(relations: readonly CapabilityRelation[]): Map<string, number> {
+function neededByCounts(relations: readonly MapStatedRelation[]): Map<string, number> {
   const sources = new Map<string, Set<string>>();
   for (const r of relations) {
     if (r.kind !== "depends") continue;
@@ -50,19 +42,15 @@ function neededByCounts(relations: readonly CapabilityRelation[]): Map<string, n
 
 /**
  * The reach the detail panel lists, read with the map's own counting: `domainPartners` for a
- * domain and `conceptLines` over `directRelations` for a capability or element, so every row and
+ * domain and `conceptLines` over the model's stated relations for a capability or element, so every row and
  * number equals the map's lines and count line. Null for a project or a concept the map does not
  * draw. O(N + E).
  */
-export function readConceptReach(
-  nodes: readonly TreeInputNode[],
-  edges: readonly TreeInputEdge[],
-  conceptId: string,
-): ConceptReach | null {
-  const nodeById = new Map(nodes.map((n) => [n.id, n] as const));
+export function readConceptReach(model: DialModel, conceptId: string): ConceptReach | null {
+  const nodeById = new Map(model.about.graph.nodes.map((n) => [n.id, n] as const));
   const concept = nodeById.get(conceptId);
   if (!concept || concept.kind === "project") return null;
-  const relations = directRelations(edges);
+  const relations = model.conceptRelations;
   const counts = neededByCounts(relations);
   const row = (id: string, line: GraphLineKind, links: number | null = null): ReachRow => {
     const node = nodeById.get(id);
@@ -73,16 +61,15 @@ export function readConceptReach(
     .filter((l) => l.kind === "relates" || l.kind === "broader")
     .map((l) => row(l.from === conceptId ? l.to : l.from, l.kind));
   if (concept.kind === "domain") {
-    const tree = readContainmentTree(nodes, edges);
-    const flows = rollDirectedDomainFlows(rollDomainDependencies(tree, edges), rollRelatesDomainPairs(tree, edges));
-    const partners = domainPartners(flows, conceptId);
+    const domain = model.domainById.get(conceptId);
+    const partners = domainPartners(model.flows, conceptId);
     return {
       needs: partners.needs.map((p) => row(p.domainId, "needs", p.links)).sort(byLinks),
       neededBy: partners.usedBy.map((p) => row(p.domainId, "neededBy", p.links)).sort(byLinks),
       other,
       domainUnits: {
-        capabilities: tree.capabilities.filter((c) => tree.capabilityDomain.get(c.id) === conceptId).length,
-        elements: tree.domainElementCount.get(conceptId) ?? 0,
+        capabilities: domain?.capabilityIds.length ?? 0,
+        elements: domain?.elementCount ?? 0,
       },
     };
   }

@@ -51,7 +51,7 @@ impl ReaderLanguage {
     }
 
     /// What a concept's row is called.
-    pub(super) fn concept_name(self, concept: &ConceptRow) -> &str {
+    pub fn concept_name(self, concept: &ConceptRow) -> &str {
         let named = concept.display_locales.as_ref();
         named
             .and_then(|names| names.get(self.code()))

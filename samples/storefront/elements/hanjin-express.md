@@ -12,3 +12,15 @@ domain: domains/fulfillment
 # Hanjin Express Integration
 
 The delivery-company integration for Hanjin Express: its own booking call, its own status codes. It cannot be merged with the other carrier integrations, because formats and codes differ per company.
+
+## Includes
+
+- This carrier's parcel booking and the table of what each of its codes means.
+
+## Excludes
+
+- The store's own wording for a parcel's state, written in the delivery status log.
+
+## Uncertainty
+
+Whether its codes tell "handed over" from "left at the door" still has to be asked.

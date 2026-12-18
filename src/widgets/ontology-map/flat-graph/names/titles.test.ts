@@ -1,10 +1,10 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../../tests/helpers/map-model";
 import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
 
 import en from "../../../../../messages/en.json";
-import { buildDialModel } from "../../dial/dial-model";
 import type { DialLabels, DialModel } from "../../dial/dial-shapes";
-import { readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesDomainPairs, type TreeInputEdge, type TreeInputNode } from "../../model/containment-tree";
 import type { FlatGraphPaintTokens } from "../flat-graph-shapes";
 import { blockAbove, domainBlock, reachText, tabularPieces, titleMayRise, type DomainBlockInput } from "./titles";
 import type { NameInput, PlacedName } from "./placed-name";
@@ -60,20 +60,18 @@ describe("a domain's resting caption", () => {
 
   /** Four domains of one capability each, with `depends_on` between the named pairs of domains. */
   function modelOf(depends: readonly [string, string][]): DialModel {
-    const nodes: TreeInputNode[] = [
+    const nodes: MapConcept[] = [
       { id: "p", label: "P", kind: "project" },
-      ...domains.flatMap((d): TreeInputNode[] => [{ id: `d/${d}`, label: d, kind: "domain" }, { id: `c/${d}`, label: d, kind: "capability" }]),
+      ...domains.flatMap((d): MapConcept[] => [{ id: `d/${d}`, label: d, kind: "domain" }, { id: `c/${d}`, label: d, kind: "capability" }]),
     ];
-    const edges: TreeInputEdge[] = [
-      ...domains.flatMap((d): TreeInputEdge[] => [
-        { source: "p", target: `d/${d}`, kind: "contains", relationType: "contains" },
-        { source: `d/${d}`, target: `c/${d}`, kind: "contains", relationType: "contains" },
+    const edges: MapRelation[] = [
+      ...domains.flatMap((d): MapRelation[] => [
+        { source: "p", target: `d/${d}`, relationType: "contains" },
+        { source: `d/${d}`, target: `c/${d}`, relationType: "contains" },
       ]),
-      ...depends.map(([from, to]): TreeInputEdge => ({ source: `c/${from}`, target: `c/${to}`, kind: "depends", relationType: "depends_on" })),
+      ...depends.map(([from, to]): MapRelation => ({ source: `c/${from}`, target: `c/${to}`, relationType: "depends_on" })),
     ];
-    const tree = readContainmentTree(nodes, edges);
-    const dependencies = rollDomainDependencies(tree, edges);
-    return buildDialModel({ tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, edges)) });
+    return mapModelOf(nodes, edges);
   }
 
   const input = (model: DialModel, stale: ReadonlyMap<string, number> | null = null): DomainBlockInput => ({

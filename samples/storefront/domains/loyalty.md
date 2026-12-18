@@ -14,3 +14,19 @@ relates: [domains/customer, domains/order]
 # Loyalty
 
 Why a shopper comes back: points they have earned, a tier they do not want to lose, and rewards they are saving toward.
+
+Only the balance is built. Earning, spending, expiry, rewards and tier evaluation are written here as plans, under one rule: a point is a promise to a shopper, so its terms are fixed before the first one is given.
+
+## Includes
+
+- How points would be earned, spent and run out, and the balance a shopper sees.
+- Rewards to save for, and the calculation behind a tier.
+
+## Excludes
+
+- The credit paid on purchases today, which Marketing & Promotions runs as Loyalty Points.
+- What a tier gives its member in the store, shown by Customers.
+
+## Uncertainty
+
+Whether today's points should move here from marketing or stay split between the two has not been decided.

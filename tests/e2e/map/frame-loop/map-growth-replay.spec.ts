@@ -3,6 +3,11 @@ import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForMapStill, waitFrames } from "../../settle";
+import { askedZoom, fromCanvasMiddle, wheelZoomProblems } from "../../gesture-kit/gesture-checks";
+import { takeMapStage } from "../../gesture-kit/gesture-stage";
+import { TRACKPAD_120, wheelTrace } from "../../gesture-kit/gesture-trace";
+import { readAtlasMapPose } from "../../gesture-kit/map-pose";
+import { changeOver } from "../../gesture-kit/run-relations";
 
 type LastActive = { t: number; causes: string[] } | null;
 
@@ -11,26 +16,6 @@ async function lastActiveCauses(page: import("@playwright/test").Page): Promise<
     const m = (window as unknown as { __atlasMap?: { idleDebug: () => { lastActive: { causes: string[] } | null } } }).__atlasMap;
     return m?.idleDebug().lastActive?.causes ?? [];
   });
-}
-
-async function lastActiveStamp(page: import("@playwright/test").Page): Promise<number> {
-  return page.evaluate(() => {
-    const m = (window as unknown as { __atlasMap?: { idleDebug: () => { lastActive: LastActive } } }).__atlasMap;
-    return m?.idleDebug().lastActive?.t ?? 0;
-  });
-}
-
-async function causesAfter(page: import("@playwright/test").Page, since: number): Promise<string[]> {
-  await page.waitForFunction(
-    (stamp) => {
-      const m = (window as unknown as { __atlasMap?: { idleDebug: () => { lastActive: LastActive } } }).__atlasMap;
-      const recorded = m?.idleDebug().lastActive;
-      return recorded !== null && recorded !== undefined && recorded.t > stamp;
-    },
-    since,
-    { polling: "raf", timeout: 15_000 },
-  );
-  return lastActiveCauses(page);
 }
 
 async function causesSince(page: import("@playwright/test").Page, since: number): Promise<string[]> {
@@ -59,6 +44,7 @@ async function openFlat(page: import("@playwright/test").Page): Promise<void> {
   await waitForMapStill(page);
 }
 
+const CANVAS = '[data-testid="ontology-map-canvas"]';
 const VIEW_SEGMENT = '[data-testid="topology-view-3d"]';
 
 /** Presses the View menu's replay row, which starts a replay or stops the running one. */
@@ -142,6 +128,7 @@ test("stopping the Flat replay midway brings every domain's name back", async ({
 
 test("the replay row toggles the replay, survives pointer input, and stops on a second press", async ({ page }) => {
   test.setTimeout(120_000);
+  await page.clock.install();
   await page.setViewportSize({ width: 1400, height: 860 });
   await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
   await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
@@ -156,15 +143,25 @@ test("the replay row toggles the replay, survives pointer input, and stops on a 
     .toContain("growthReplaying");
   await expect(tile, "the View segment says a replay runs").toHaveAttribute("data-growth-replaying", "true");
 
-  const canvas = page.locator('[data-testid="ontology-map-canvas"]');
-  const box = (await canvas.boundingBox())!;
-  const beforeInput = await lastActiveStamp(page);
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2 + 30);
-  await page.mouse.wheel(0, -120);
-  expect(await causesAfter(page, beforeInput), "마우스를 움직이고 휠을 굴려도 재생은 계속된다").toContain(
-    "growthReplaying",
-  );
+  const box = (await page.locator(CANVAS).boundingBox())!;
+  const at = { x: box.x + box.width / 2 + 40, y: box.y + box.height / 2 + 30 };
+  const stage = await takeMapStage(page, readAtlasMapPose);
+  const without: number[] = [];
+  let frame = 0;
+  let drawnAt = 0;
+  const ticks = [-40, -40, -40];
+  await stage.hover(at.x - 40, at.y - 30);
+  const zoom = await stage.play(wheelTrace(at, ticks, TRACKPAD_120.reportEveryMs), async () => {
+    frame += 1;
+    const active = await page.evaluate(() =>
+      (window as unknown as { __atlasMap: { idleDebug: () => { lastActive: LastActive } } }).__atlasMap.idleDebug().lastActive);
+    if (!active || active.t <= drawnAt || !active.causes.includes("growthReplaying")) without.push(frame);
+    drawnAt = active?.t ?? drawnAt;
+  });
+  expect(without, "frames on which the pointer or the wheel had ended the replay").toEqual([]);
+  expect(wheelZoomProblems(zoom, await fromCanvasMiddle(page, CANVAS, at)), "the wheel zooms under a replay as it does at rest").toEqual([]);
+  expect(changeOver(zoom, "scale")).toBeCloseTo(askedZoom(ticks), 3);
+  await page.clock.resume();
   await expect(tile, "pointer input does not end the replay").toHaveAttribute("data-growth-replaying", "true");
 
   await pressReplay(page);

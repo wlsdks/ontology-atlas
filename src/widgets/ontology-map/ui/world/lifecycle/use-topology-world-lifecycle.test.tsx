@@ -3,6 +3,7 @@ import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { DialLabels, DialMemory } from "../../../dial/dial-shapes";
 import { dialPlacementOf } from "../../../dial/placement";
+import type { RunningLayout } from "../../../flat-graph/running-layout";
 import { isTierAssembling } from "../../../morph/tier-assembly";
 import type { FlatRingMemoryStore } from "../../loop/topology-loop-contract";
 import type { TopologyWorld } from "../topology-world";
@@ -10,6 +11,7 @@ import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { computeOverviewCameraTarget, overviewEntryArea } from "../../camera/target/fit-targets";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import type { FlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-client";
 import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
 import { useTopologyWorldLifecycle, type ArrangeFailure } from "./use-topology-world-lifecycle";
 import { isWorldBuilding } from "./world-swap";
@@ -116,6 +118,7 @@ function fixedRefs(worldRef: { current: TopologyWorld | null }) {
     homeSpringsRef: ref(new Map()), homingActiveRef: ref(false), homeTargetOverrideRef: ref(null), previousPinnedNodeIdRef: ref(null),
     assembleOnOpen: true, arrivingDocuments: 0, fittedDataSourceKeyRef: ref(null), pendingFlatCameraRef: ref(null),
     dialLabels: null, loadProgress: null, placingTierRead: false,
+    openBranchRootRef: ref(null), mapModelSource: () => Promise.reject("unused"),
     flatLayoutSource: () => Promise.resolve({ outcome: "settled" } as FlatLayoutReply), onArrangeFailureChange: () => {},
   };
 }
@@ -174,6 +177,36 @@ describe("useTopologyWorldLifecycle with a build spanning several slices", () =>
   });
 });
 
+describe("rescuing a camera that shows no concept", () => {
+  const resting = { tx: 0, ty: 0, tscale: 1 };
+  const axis = (value: number) => ({ value, velocity: 0 });
+  /** The map's target and owner after a rescue, with the camera at 0,0 and the Flat places at `bounds`. */
+  function rescued(bounds: Parameters<typeof worldSpanning>[0], dome: { active: boolean } | null) {
+    const world = worldSpanning(bounds);
+    const fixed = {
+      ...fixedRefs(ref<TopologyWorld | null>(world)), viewportRef: ref({ width: 1000, height: 800, dpr: 1 }), domeRuntimeRef: ref(dome),
+      cameraRef: ref({ x: axis(0), y: axis(0), scale: axis(1) }), cameraTargetRef: ref(resting), userDrivenCameraRef: ref(true),
+    };
+    const hook = renderHook(() => useTopologyWorldLifecycle({ ...fixed, nodes: [], dataSourceKey: null, flatRingMemory: storeOf(), edges: [] } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]));
+    fixed.worldRef.current = world;
+    hook.result.current.rescueCameraIfEverythingOffscreen(MAP_TOKENS as unknown as OntologyMapTokens);
+    hook.unmount();
+    return { target: fixed.cameraTargetRef.current, userDriven: fixed.userDrivenCameraRef.current, overview: computeOverviewCameraTarget(bounds, 1000, 800, MAP_TOKENS as unknown as OntologyMapTokens, world.nodes.length) };
+  }
+  const faraway = { minX: 5000, maxX: 5600, minY: 4000, maxY: 4400 };
+
+  it("sends a Flat camera that shows nothing to the overview, and leaves one that shows a concept", () => {
+    const { target, userDriven, overview } = rescued(faraway, null);
+    expect(target).toEqual({ tx: overview.tx, ty: overview.ty, tscale: overview.tscale });
+    expect(userDriven).toBe(false);
+    expect(rescued({ minX: 100, maxX: 5600, minY: 100, maxY: 4400 }, null).target).toBe(resting);
+  });
+
+  it("leaves an active dome alone, which draws its concepts away from their Flat places", () => {
+    expect(rescued(faraway, { active: true })).toMatchObject({ target: resting, userDriven: true });
+  });
+});
+
 describe("useTopologyWorldLifecycle when the open folder's world is rebuilt larger", () => {
   type CameraTarget = ReturnType<typeof computeOverviewCameraTarget>;
   const VIEWPORT = { width: 1000, height: 800, dpr: 1 };
@@ -213,6 +246,42 @@ describe("useTopologyWorldLifecycle when the open folder's world is rebuilt larg
       cameraTargetRef.current = framed;
     });
     expect(fixed.cameraTargetRef.current).toEqual(framed);
+  });
+});
+
+describe("useTopologyWorldLifecycle when a save arrives while the map is laid out", () => {
+  it("has the saved graph wait for the running layout until that map is drawn, and a folder still being read wait for none", () => {
+    type Turn = { runningLayout?: RunningLayout };
+    const graphs = [0, 1, 2, 3].map((k) => {
+      const nodes: never[] = [];
+      builds.worlds.set(nodes, worldOf({ ring: `save-${k}` } as unknown as DialMemory));
+      // The first two graphs are overtaken before their layout answers.
+      if (k < 2) builds.laidOut.add(nodes);
+      return nodes;
+    });
+    builds.dialInputs.length = 0;
+    const worldRef = ref<TopologyWorld | null>(null);
+    const fixed = fixedRefs(worldRef);
+    const edges: never[] = [];
+    const flatRingMemory = storeOf();
+    const hook = renderHook((live: { nodes: never[]; arrivingDocuments: number }) => {
+      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-overtaken-folder", flatRingMemory, edges, flatLayoutSource: () => new Promise(() => {}) } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+    }, { initialProps: { nodes: graphs[0]!, arrivingDocuments: 0 } });
+    const turnOf = (build: number) => (builds.dialInputs[build] as Turn).runningLayout;
+    turn();
+    turnOf(0)!.asked({} as FlatLayoutRequest, new Promise(() => {}), () => {});
+
+    hook.rerender({ nodes: graphs[1]!, arrivingDocuments: 0 });
+    turn();
+    expect(turnOf(1)!.ended()).not.toBeNull();
+    hook.rerender({ nodes: graphs[2]!, arrivingDocuments: 0 });
+    turn();
+    expect(turnOf(2)!.ended(), "the drawn map pins the next layout itself").toBeNull();
+
+    hook.rerender({ nodes: graphs[3]!, arrivingDocuments: 40 });
+    turn();
+    expect(turnOf(3)).toBeUndefined();
+    hook.unmount();
   });
 });
 

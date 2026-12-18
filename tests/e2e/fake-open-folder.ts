@@ -59,6 +59,7 @@ function installFakeOpenFolder({ commands, questions }: { commands: string[]; qu
   const host = window as unknown as FakeOpenFolderWindow & {
     __askOpenFolder(question: Record<string, unknown>): Promise<FolderAnswer>;
     /** `fake-name-search-commands.ts`, when the fake routes the name commands too. */
+    __fakeLayoutCommand?: { layOut(args: unknown): Promise<ArrayBuffer> };
     __fakeNameSearch?: { held(openId: number, revision: number, snapshot: number): void };
   };
   /**
@@ -185,6 +186,8 @@ function installFakeOpenFolder({ commands, questions }: { commands: string[]; qu
           return { openId: opened.openId, revision: 1 };
         });
       }
+      // The page sends a layout as raw bytes: the layout command reads them and asks back here with `at`.
+      if (command === "open_vault_layout" && ArrayBuffer.isView(args)) return host.__fakeLayoutCommand!.layOut(args);
       if (questions.includes(command)) {
         const { at } = args as { at: { openId: number; revision: number } };
         return inTurn(async () => {

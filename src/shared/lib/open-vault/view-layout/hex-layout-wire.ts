@@ -1,7 +1,5 @@
-/** One hex board request and its reply; the format is `src-tauri/crates/map-layout/src/wire/hex.rs`. */
-import { encodeGraphRequest, ReplyReader, type EncodedRequest, type LayoutGraph } from './graph-wire';
-
-const HEX_VIEW = 2;
+/** The hex board's own part of a map request, and its reply; the format is `src-tauri/crates/map-layout/src/wire/hex.rs`. */
+import { HEX_VIEW, ReplyReader, writeViewPart, type ViewPart } from './map-wire';
 
 /** Where a board put its concepts, kept for the folder. `reg` is the region radius its seeds were spaced for. */
 export interface HexPlacementRecord {
@@ -11,8 +9,8 @@ export interface HexPlacementRecord {
   cells: Record<string, [number, number]>;
 }
 
-export interface HexLayoutRequest {
-  graph: LayoutGraph;
+/** How a board is laid out, whatever its graph. */
+export interface HexLayoutSettings {
   /** Width over height of the first room; only a first placement and a re-seeding read it. */
   aspect: number;
   kept: HexPlacementRecord | null;
@@ -72,34 +70,26 @@ const PLACE_BYTES = 12;
 /** A tile with no elements. */
 const TILE_BYTES = 42;
 
-export function encodeHexLayoutRequest({ graph, aspect, kept }: HexLayoutRequest): EncodedRequest {
-  const places = kept ? [Object.entries(kept.seeds), Object.entries(kept.cells)] : [];
-  return encodeGraphRequest(HEX_VIEW, graph, {
-    byteLength: 8 + 1 + (kept ? 4 : 0) + places.reduce((sum, list) => sum + 4 + list.length * PLACE_BYTES, 0),
-    ids: places.flatMap((list) => list.map(([id]) => id)),
-    write(view, from, placeOf) {
-      view.setFloat64(from, aspect, true);
-      view.setUint8(from + 8, kept ? 1 : 0);
-      let at = from + 9;
-      if (kept) {
-        view.setUint32(at, kept.reg, true);
-        at += 4;
+/** Writes a board's own part. O(kept cells). */
+export function writeHexSettings(conceptPlaces: ReadonlyMap<string, number>, { aspect, kept }: HexLayoutSettings): ViewPart {
+  return writeViewPart(conceptPlaces, (out, place) => {
+    out.f64(aspect);
+    out.flag(kept !== null);
+    if (!kept) return;
+    out.u32(kept.reg);
+    for (const placed of [kept.seeds, kept.cells]) {
+      const entries = Object.entries(placed);
+      out.u32(entries.length);
+      for (const [id, [q, r]] of entries) {
+        out.u32(place(id));
+        out.i32(q);
+        out.i32(r);
       }
-      for (const list of places) {
-        view.setUint32(at, list.length, true);
-        at += 4;
-        for (const [id, [q, r]] of list) {
-          view.setUint32(at, placeOf(id), true);
-          view.setInt32(at + 4, q, true);
-          view.setInt32(at + 8, r, true);
-          at += PLACE_BYTES;
-        }
-      }
-    },
+    }
   });
 }
 
-/** Reads a reply against the string table of its request; throws on bytes that are not one. O(bytes). */
+/** Reads a reply against the request's ids, its concepts and then those its part names; throws on bytes that are not one. O(bytes). */
 export function decodeHexLayoutReply(bytes: Uint8Array, ids: readonly string[]): HexLayoutReply {
   const read = new ReplyReader(bytes);
   const list = <Entry>(entryBytes: number, entry: () => Entry): Entry[] => Array.from({ length: read.count(entryBytes) }, entry);

@@ -116,7 +116,7 @@ export function askLayoutProgramSync(request, root = ROOT) {
 
 /**
  * A reply as base64, or the code the app's command refuses the request with.
- * @typedef {{ ok: string } | { error: "layout-malformed" | "layout-failed" }} LayoutAnswer
+ * @typedef {{ ok: string } | { error: "layout-malformed" | "layout-failed" | "stale-open" | "stale-revision" }} LayoutAnswer
  */
 
 /**

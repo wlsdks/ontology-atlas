@@ -12,3 +12,15 @@ domain: domains/catalog
 # Price History
 
 Every price this product has had, with when it changed, so a past order still adds up. It is also what makes a 'lowest price in 30 days' badge honest.
+
+## Includes
+
+- The old price, the new price and the time of each change, per SKU.
+
+## Excludes
+
+- What one shopper paid, frozen in the order line item.
+
+## Uncertainty
+
+Changes from before this record was kept are lost, so the oldest products may be missing their first price.

@@ -12,3 +12,15 @@ domain: domains/payment
 # Card Payment
 
 Authorisation against a credit or debit card, settled later and reversible until it settles. That window is why some refunds are instant and others are not.
+
+## Includes
+
+- The approval number, the held amount, the months chosen, and whether it has settled.
+
+## Excludes
+
+- Full card numbers, which stay with the payment gateway.
+
+## Uncertainty
+
+Which foreign cards accept a partial reversal has not been tested.

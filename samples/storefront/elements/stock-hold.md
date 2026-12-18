@@ -12,3 +12,17 @@ domain: domains/inventory
 # Stock Hold
 
 A short-lived claim on units for an order in progress; it expires by itself if the order never lands.
+
+It lowers the number that can be sold while the goods stay on their shelf.
+
+## Includes
+
+- The order in progress, the SKU, the quantity, and the moment it lapses.
+
+## Excludes
+
+- The lasting decrease after a sale, written in the stock ledger.
+
+## Uncertainty
+
+How many of them lapse while the shopper is still typing a card number has not been counted.

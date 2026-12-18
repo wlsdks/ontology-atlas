@@ -23,14 +23,17 @@ interface WireCase {
   reply?: { hex: string };
 }
 
-const CASES = JSON.parse(readFileSync(path.join(process.cwd(), "tests/fixtures/flat-layout-wire-cases.json"), "utf8")) as {
-  requests: (WireCase & { reply: { hex: string } })[];
+const CASES = JSON.parse(readFileSync(path.join(process.cwd(), "tests/fixtures/map-wire-cases.json"), "utf8")) as {
+  requests: (WireCase & { request: { view: string; held: object | null }; reply: { hex: string } })[];
   malformedRequests: WireCase[];
 };
 
 /** Bytes 6 to 9 of a reply: its duration in microseconds, which the table writes as 0. */
 const DURATION_BYTES = [6, 10] as const;
 const BLANK = "/layout-probe";
+/** No folder is open on the blank page, so its requests carry their graph. */
+const CARRIED = CASES.requests.filter(({ request }) => request.held === null);
+const NUMBERED = CARRIED.find(({ request }) => request.view !== "model")!;
 
 /** Sends one body through the bridge and settles with the reply's hex, durations zeroed, or the refusal. */
 function sendLayout(page: Page, hex: string): Promise<{ reply: string } | { refused: unknown }> {
@@ -65,24 +68,27 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("every request of the wire table is answered with its reply, byte for byte", async ({ page }) => {
-  expect(CASES.requests.length, "the wire table lost its requests").toBeGreaterThan(3);
-  for (const { name, hex, reply } of CASES.requests) {
+  expect(CARRIED.length, "the wire table lost its requests").toBeGreaterThan(3);
+  for (const { name, hex, reply } of CARRIED) {
     // A reload forgets the page's numbers, as the app does, so each case may reuse a number.
     await page.reload();
     expect(await sendLayout(page, hex), name).toEqual({ reply: reply.hex });
   }
 });
 
+/** Well formed for the app, which refuses it by another code: the page has no folder open. */
+const NO_FOLDER = "a folder no caller holds";
+
 test("every malformed request of the wire table, and a body over 8 MiB, is refused as malformed", async ({ page }) => {
   expect(CASES.malformedRequests.length, "the wire table lost its malformed requests").toBeGreaterThan(3);
   for (const { name, hex } of CASES.malformedRequests) {
     await page.reload();
-    expect(await sendLayout(page, hex), name).toEqual({ refused: "layout-malformed" });
+    expect(await sendLayout(page, hex), name).toEqual({ refused: name === NO_FOLDER ? "stale-open" : "layout-malformed" });
   }
   await page.reload();
   const oversized = await page.evaluate(() => {
     const body = new Uint8Array(8 * 1024 * 1024 + 1);
-    body.set([1, 1, 0, 0, 0]);
+    body.set([4, 1, 0, 0, 0]);
     return (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args: unknown): Promise<unknown> } }).__TAURI_INTERNALS__
       .invoke("open_vault_layout", body)
       .then(() => "answered", (refused: unknown) => refused);
@@ -91,7 +97,7 @@ test("every malformed request of the wire table, and a body over 8 MiB, is refus
 });
 
 test("a number at or below one the page already sent is refused as cancelled", async ({ page }) => {
-  const [first] = CASES.requests;
+  const first = NUMBERED;
   expect(await sendLayout(page, renumbered(first.hex, 2))).toEqual({ reply: renumbered(first.reply.hex, 2) });
   expect(await sendLayout(page, renumbered(first.hex, 2))).toEqual({ refused: "cancelled" });
   expect(await sendLayout(page, renumbered(first.hex, 1))).toEqual({ refused: "cancelled" });
@@ -99,7 +105,7 @@ test("a number at or below one the page already sent is refused as cancelled", a
 });
 
 test("a held layout waits for its release, and a newer request outdates an older one meanwhile", async ({ page }) => {
-  const [first] = CASES.requests;
+  const first = NUMBERED;
   await holdDesktopReads(page, [FLAT_LAYOUTS]);
   const older = sendLayout(page, renumbered(first.hex, 1));
   const newer = sendLayout(page, renumbered(first.hex, 2));
@@ -112,7 +118,7 @@ test("a held layout waits for its release, and a newer request outdates an older
 });
 
 test("a refused layout fails with the command's code until the refusal is lifted", async ({ page }) => {
-  const [first] = CASES.requests;
+  const first = NUMBERED;
   await refuseDesktopLayouts(page, "layout-failed");
   expect(await sendLayout(page, renumbered(first.hex, 1))).toEqual({ refused: "layout-failed" });
   await refuseDesktopLayouts(page, null);

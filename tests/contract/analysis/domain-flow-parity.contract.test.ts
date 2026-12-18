@@ -1,3 +1,5 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../helpers/map-model";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -5,17 +7,9 @@ import { deriveOntologyFromVault, resolveStaticVaultSource } from "@/entities/do
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { derivationToInsight } from "@/features/vault-ontology/model/use-ontology-insight";
 import { buildOntologyMapGraph } from "@/views/home/lib/map-canvas/map-adapter";
-import { buildDialModel, resolveDialAttention } from "@/widgets/ontology-map/dial/dial-model";
+import { resolveDialAttention } from "@/widgets/ontology-map/dial/dial-model";
 import type { DialModel } from "@/widgets/ontology-map/dial/dial-shapes";
-import {
-  domainPartners,
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesDomainPairs,
-  type TreeInputEdge,
-  type TreeInputNode,
-} from "@/widgets/ontology-map/model/containment-tree";
+import { domainPartners } from "@/widgets/ontology-map/dial/domain-partners";
 import { readDependencyCensus } from "@/widgets/ontology-map/model/dependency-census";
 import { parseFrontmatter } from "@/shared/lib/vault-document/frontmatter-codec.mjs";
 import { DOMAIN_FLOW_CASES } from "../../fixtures/domain-flow-cases.mjs";
@@ -86,15 +80,11 @@ function loadDocs(dir: string, base = dir): CompilerDoc[] {
   return out;
 }
 
-function dialOf(nodes: readonly { id: string; label: string; kind: string }[], edges: readonly TreeInputEdge[]) {
-  const treeNodes: TreeInputNode[] = nodes
+function dialOf(nodes: readonly { id: string; label: string; kind: string }[], edges: readonly MapRelation[]) {
+  const treeNodes: MapConcept[] = nodes
     .filter((n) => MAP_KINDS.has(n.kind))
-    .map((n) => ({ id: n.id, label: n.label, kind: n.kind as TreeInputNode["kind"] }));
-  const tree = readContainmentTree(treeNodes, edges);
-  const dependencies = rollDomainDependencies(tree, edges);
-  const flows = rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, edges));
-  const elementIds = treeNodes.filter((n) => n.kind === "element").map((n) => n.id);
-  return buildDialModel({ tree, dependencies, flows, elementIds });
+    .map((n) => ({ id: n.id, label: n.label, kind: n.kind as MapConcept["kind"] }));
+  return mapModelOf(treeNodes, edges);
 }
 
 function directedCounts(model: DialModel, name: (id: string) => string): Map<string, number> {
@@ -115,7 +105,7 @@ function relatesOnlyPairs(model: DialModel, name: (id: string) => string): strin
 describe("domain flow case table (map roll-up)", () => {
   for (const testCase of DOMAIN_FLOW_CASES) {
     describe(testCase.name, () => {
-      const model = dialOf(testCase.map.nodes, testCase.map.edges as TreeInputEdge[]);
+      const model = dialOf(testCase.map.nodes, testCase.map.edges as MapRelation[]);
       const expectedCounts = new Map(testCase.expected.directed.map((r) => [`${r.from} > ${r.to}`, r.count] as const));
 
       it("the map roll-up equals the expected directed counts", () => {
@@ -211,7 +201,7 @@ describe.each(VAULTS)("$source vault: dial roll-ups equal the server's domain_ma
   });
 
   it("the corner's dependency figures equal the depends_on edges and the domain_matrix rows", () => {
-    const census = readDependencyCensus(graph.nodes, graph.edges);
+    const census = readDependencyCensus(model);
     const summary = dependsSummary!;
     expect(census.dependencies).toBe(summary.crossDomainEdges + summary.selfDomainEdges + summary.externalEdges + summary.unresolvedEdges);
     expect(census.betweenDomains).toBe(depends.reduce((sum, r) => sum + r.count, 0));

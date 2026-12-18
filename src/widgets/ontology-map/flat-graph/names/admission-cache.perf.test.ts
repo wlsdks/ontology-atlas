@@ -1,17 +1,13 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, it, vi } from "vitest";
 
-import { isContainmentRelation } from "@/entities/knowledge-graph";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
-import { buildDialModel } from "../../dial/dial-model";
 import type { DialLabels, DialModel, Point } from "../../dial/dial-shapes";
-import {
-  directRelations, readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesCapabilityPairs, rollRelatesDomainPairs,
-  type TreeInputEdge, type TreeInputNode,
-} from "../../model/containment-tree";
 import { cachedGraphAttention } from "../attention";
 import { directItemId, type FittedLayout, type FlatGraphCluster, type FlatGraphItem } from "../flat-graph-shapes";
 import { admittedNames, FOCUS_CACHE_MAX } from "../names";
@@ -30,16 +26,11 @@ const KINDS = new Set(["project", "domain", "capability", "element"]);
 
 function dogfoodModel(): DialModel {
   const d = frozenVaultDerivation();
-  const treeNodes: TreeInputNode[] = (d.nodes as { id: string; kind: string; title?: string }[])
-    .filter((n) => KINDS.has(n.kind)).map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] }));
-  const treeEdges: TreeInputEdge[] = (d.edges as { from: string; to: string; type: string }[])
-    .map((e) => ({ source: e.from, target: e.to, kind: isContainmentRelation(e.type) ? "contains" : "depends", relationType: e.type }));
-  const tree = readContainmentTree(treeNodes, treeEdges);
-  const dependencies = rollDomainDependencies(tree, treeEdges);
-  return buildDialModel({
-    tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, treeEdges)),
-    elementIds: treeNodes.filter((n) => n.kind === "element").map((n) => n.id), relates: rollRelatesCapabilityPairs(tree, treeEdges), direct: directRelations(treeEdges),
-  });
+  const treeNodes: MapConcept[] = (d.nodes as { id: string; kind: string; title?: string }[])
+    .filter((n) => KINDS.has(n.kind)).map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as MapConcept["kind"] }));
+  const treeEdges: MapRelation[] = (d.edges as { from: string; to: string; type: string }[])
+    .map((e) => ({ source: e.from, target: e.to, relationType: e.type }));
+  return mapModelOf(treeNodes, treeEdges);
 }
 
 /**

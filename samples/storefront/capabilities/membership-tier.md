@@ -15,3 +15,17 @@ elements: [elements/tier-rule]
 # Membership Tier
 
 Grades a customer by what they have actually spent over a period, and the grade really changes the prices and perks they see. Spend must be counted net of cancellations and refunds, or the tier can be gamed by buying and returning.
+
+## Includes
+
+- Showing members their grade, what it gives them, and what the next one takes.
+- Applying the grade's prices and perks while they shop.
+
+## Excludes
+
+- Credit earned on each purchase, which Loyalty Points pays.
+- The planned calculation from purchase history, drafted separately as Tier Evaluation.
+
+## Uncertainty
+
+Whether a member about to drop a grade should be warned first is an open choice.

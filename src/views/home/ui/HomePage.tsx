@@ -225,7 +225,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     selectedSlug, projectsQuery, toast, topologyRouteControls, topologyPreferences
   });
   const {
-    vault, selectedOntologyNode, ontologyInsight, recentChanges, recentNotes, docFreshnessIndex, docFileDateIndex, docDatesReading,
+    vault, selectedOntologyNode, ontologyInsight, heldGraph, recentChanges, recentNotes, docFreshnessIndex, docFileDateIndex, docDatesReading,
     updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity
   } = topologyVaultReadModel;
   const vaultStatus = vault.status;
@@ -281,6 +281,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     projects: renderProjects,
     localGraphRoot,
     insight: ontologyInsight,
+    heldGraph,
     census: conceptIndex?.census ?? null,
     spotlightOn,
     recentNodeIds: recentChanges.recentNodeIds,
@@ -292,9 +293,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     deeplinkSourceReady,
     projectsLoaded: projectsQuery.loaded,
     realmSlug,
-    search,
   });
-  const { reverseDeps, ontologyMapGraph, canvasSelectedSlug } = topologyGraphProjection;
+  const { reverseDeps, ontologyMapGraph, mapModel, canvasSelectedSlug } = topologyGraphProjection;
   const topologyExplorationLenses = useTopologyExplorationLenses({
     routeState, setRouteState, topologyVaultReadModel, topologyGraphProjection, topologyRouteControls,
     foldsApply: neural || topologyGraphProjection.resolvedRealmSlug !== null,
@@ -343,7 +343,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const { nodeFocus, datasheetModel } = useNodeDatasheetModel({
     selectedOntologyNode,
     insight: ontologyInsight,
-    mapGraph: ontologyMapGraph,
+    mapModel,
     handoffSource,
     authoredSignificance,
     docFreshnessIndex,
@@ -407,7 +407,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     };
   }, [renderedIndexState, neural, acpDockFrameOpen, selectedSlugRef]);
   const topologyInspectorState = useTopologyInspectorState({
-    setExpandAllActive, setRouteState, nodeFocus, datasheetModel, mapGraph: ontologyMapGraph, analysisMode, selectedSlug,
+    setExpandAllActive, setRouteState, nodeFocus, datasheetModel, mapModel, analysisMode, selectedSlug,
     topologyCanvasFocus, topologyVaultReadModel, topologyAuthoring, homeWorkbenchController,
     topologyIndexPresentation
   });
@@ -564,7 +564,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             closeCreateNode={closeCreateNode}
             createNodePending={Boolean(createNodePending)} openDocsDrawer={() => setDocsDrawerOpen(true)}
           />
-          {!topologyGraphProjection.isSynthetic && <TopologyIndexSlot
+          <TopologyIndexSlot
             conceptIndex={conceptIndex}
             indexSlotFrames={indexSlotFrames}
             setRouteState={setRouteState}
@@ -581,7 +581,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             acpRuntimeController={acpRuntimeController}
             topologyAgentOrchestration={topologyAgentOrchestration}
             topologyCreateIntent={topologyCreateIntent}
-          />}
+          />
         </>
         <TopologyCanvasSurface
           mapAnalysis={mapAnalysis}

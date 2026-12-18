@@ -59,9 +59,9 @@ export function useTopologyDomeTransitions({
     lastActiveMsRef.current = lastInputMsRef.current;
   }, [domeFitDurationRef, domeFitPendingRef, domeRuntimeRef, flatFitPendingRef, lastActiveMsRef, lastInputMsRef, view3d, view3dRef]);
 
-  // In 3D, the detail panel opening or closing counts as a resize: a live selection is reframed
-  // against the new insets on the same tween. The value is mount-based, so a close arrives after exit.
-  // 2D does not use it: its focus target already accounts for panel insets.
+  // In 3D, the detail panel opening reframes a live selection against the new insets on the same tween.
+  // The value is mount-based, so a close arrives after exit. 2D does not use it: its focus target
+  // already accounts for panel insets.
   const lastDetailPanelVisibleRef = useRef(detailPanelVisible);
 
   useEffect(() => {
@@ -70,6 +70,12 @@ export function useTopologyDomeTransitions({
     if (!view3dRef.current || realmTransitionRef.current.phase !== "idle") return;
     const dome = domeRuntimeRef.current;
     if (dome === null) return;
+    if (!detailPanelVisible) {
+      // A closing panel covers nothing, and a turn may have carried the selection anywhere: only the fit moves.
+      dome.flyRequest ??= { slug: null, panelClosed: true };
+      lastActiveMsRef.current = performance.now();
+      return;
+    }
     const slug = focusedSlugRef.current;
     if (slug === null) return;
     /*

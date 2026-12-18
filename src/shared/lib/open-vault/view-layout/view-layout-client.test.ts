@@ -1,28 +1,33 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { askLayoutProgramSync } from '../../../../../scripts/design/look/layout-program.mjs';
-import type { LayoutGraph } from './graph-wire';
 import type { HexPlacementRecord } from './hex-layout-wire';
+import type { MapAnswered } from './map-model-client';
+import { conceptPlaces } from './map-wire';
 
 const requestOpenVaultLayout = vi.hoisted(() => vi.fn<(body: Uint8Array) => Promise<Uint8Array>>());
 vi.mock('../tauri-open-vault', () => ({ requestOpenVaultLayout }));
 
-const contains = (source: string, target: string) => ({ source, target, kind: 'contains' as const, relationType: 'contains' });
+const contains = (source: string, target: string) => ({ source, target, relationType: 'contains' });
 
-/** A project of one domain whose capabilities are `names`; ids beyond ASCII cross as UTF-8. */
-function shop(...names: string[]): LayoutGraph {
-  return {
-    concepts: [
-      { id: 'project:가게', kind: 'project' },
-      { id: 'domain:d', kind: 'domain' },
-      ...names.map((id) => ({ id, kind: 'capability' as const })),
-    ],
-    relations: [contains('project:가게', 'domain:d'), ...names.map((id) => contains('domain:d', id))],
-  };
+const shops = new Map<string, MapAnswered>();
+/** A project of one domain whose capabilities are `names`, as one answered picture; ids beyond ASCII cross as UTF-8. */
+function shop(...names: string[]): MapAnswered {
+  const key = names.join('\0');
+  const known = shops.get(key);
+  if (known) return known;
+  const nodes = [
+    { id: 'project:가게', label: '가게', kind: 'project' as const },
+    { id: 'domain:d', label: 'd', kind: 'domain' as const },
+    ...names.map((id) => ({ id, label: id, kind: 'capability' as const })),
+  ];
+  const about = { graph: { nodes, edges: [contains('project:가게', 'domain:d'), ...names.map((id) => contains('domain:d', id))] }, places: conceptPlaces(nodes), picture: {} };
+  shops.set(key, about);
+  return about;
 }
 
-/** A board of `graph` in a room 1.35 wide for 1 high, keeping no earlier record. */
-const hex = (graph: LayoutGraph) => client.askHexLayout({ graph, aspect: 1.35, kept: null });
+/** A board of `about` in a room 1.35 wide for 1 high, keeping no earlier record. */
+const hex = (about: MapAnswered) => client.askHexLayout(about, { aspect: 1.35, kept: null });
 
 /** The first tile's kind byte: the shared head (10), the re-seed flag (1), the bounds (32), the tile count (4), its concept (4). */
 const FIRST_TILE_KIND = 51;
@@ -51,22 +56,30 @@ beforeEach(async () => {
 
 describe('the layouts of the hex board', () => {
   it('reads the board Rust wrote, its ids and its record', async () => {
-    const graph = shop('capability:a', 'capability:나');
-    const board = await client.askHexLayout({ graph, aspect: 1.35, kept: null });
+    const about = shop('capability:a', 'capability:나');
+    const { nodes } = about.graph;
+    const board = await hex(about);
 
-    expect(board.tiles.map((tile) => [graph.concepts[tile.concept]!.id, tile.kind, tile.domain])).toEqual([
+    expect(board.tiles.map((tile) => [nodes[tile.concept]!.id, tile.kind, tile.domain])).toEqual([
       ['project:가게', 'project', -1], ['domain:d', 'domain', 1], ['capability:a', 'capability', 1], ['capability:나', 'capability', 1],
     ]);
     expect(board.regions).toEqual([{ domain: 1, firstCapability: 2, capabilityCount: 2, elementCount: 0 }]);
     expect(Object.keys(board.record.cells)).toEqual(['capability:a', 'capability:나']);
-    for (const tile of board.tiles.slice(2)) expect(board.record.cells[graph.concepts[tile.concept]!.id]).toEqual([tile.q, tile.r]);
+    for (const tile of board.tiles.slice(2)) expect(board.record.cells[nodes[tile.concept]!.id]).toEqual([tile.q, tile.r]);
     expect(board.lattice.terminalsOf.map((of) => of.length)).toEqual([6, 6, 6, 6]);
   });
 
   it('hands a kept record back, concepts the graph no longer holds included', async () => {
     const kept: HexPlacementRecord = { version: 1, reg: 2, seeds: { 'domain:d': [-4, 5], 'domain:gone': [9, -3] }, cells: { 'capability:a': [-5, 5], 'capability:gone': [-4, 4] } };
-    const { record } = await client.askHexLayout({ graph: shop('capability:a'), aspect: 1.35, kept });
+    const { record } = await client.askHexLayout(shop('capability:a'), { aspect: 1.35, kept });
     expect(record).toEqual(kept);
+  });
+
+  it('asks nothing again for a later list of the same picture, as a save that changes no relation makes', async () => {
+    const about = shop('a');
+    const board = await hex(about);
+    expect(await hex({ ...about, graph: { ...about.graph, nodes: about.graph.nodes.map((node) => ({ ...node, label: `${node.label}!` })) } })).toBe(board);
+    expect(numbers()).toEqual([1]);
   });
 
   it('numbers requests from 1, sends one request for two askings of a picture, and none once it settled', async () => {

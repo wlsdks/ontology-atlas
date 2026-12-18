@@ -3,6 +3,11 @@ import { expect, test, type Page } from "@playwright/test";
 import "../../atlas-map-probe";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { waitForMapStill } from "../../settle";
+import { askedZoom, fromCanvasMiddle, wheelZoomProblems } from "../../gesture-kit/gesture-checks";
+import { takeMapStage } from "../../gesture-kit/gesture-stage";
+import { MOUSE_60, wheelTrace } from "../../gesture-kit/gesture-trace";
+import { readAtlasMapPose } from "../../gesture-kit/map-pose";
+import { changeOver, returnsToStart } from "../../gesture-kit/run-relations";
 import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
 
 const DOMAINS = ["orders", "catalog", "payments", "inventory", "shipping", "returns"];
@@ -12,6 +17,9 @@ const DEPENDS: readonly [string, string][] = [
   ["orders-0", "catalog-0"], ["orders-1", "catalog-1"], ["orders-0", "payments-0"], ["orders-2", "inventory-0"],
   ["shipping-0", "orders-0"], ["payments-1", "orders-1"], ["returns-0", "shipping-1"],
 ];
+const CANVAS = '[data-testid="ontology-map-canvas"]';
+/** Four mouse notches towards the map. */
+const NOTCHES_IN = [-120, -120, -120, -120];
 const IDLE_WINDOW_MS = 3_000;
 
 type FrameWindow = Window & { __graphFrameAt?: number };
@@ -74,6 +82,7 @@ const ORDERS_LINES = ["neededBy:payments>orders", "neededBy:shipping>orders", "n
 
 test("pointing at a domain draws one line per partner domain and direction, and lights those domains", async ({ page }) => {
   test.setTimeout(180_000);
+  await page.clock.install();
   await openVault(page);
   const box = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
   const orders = await domainNode(page, "orders");
@@ -100,16 +109,22 @@ test("pointing at a domain draws one line per partner domain and direction, and 
   const widths = (d: DialProbe) => Object.fromEntries(d.strips.filter((s) => /^(needs|neededBy):/.test(s.flowKey)).map((s) => [s.flowKey, s.widthPx]));
   const atFit = widths(dial);
   expect(Math.max(...Object.values(atFit)), "a two-relation taper is wider than a one-relation one").toBeGreaterThan(Math.min(...Object.values(atFit)));
-  for (let k = 0; k < 4; k += 1) await page.mouse.wheel(0, -120);
-  await waitForMapStill(page, { what: "camera" });
-  const zoomed = await domainNode(page, "orders");
-  await page.mouse.move(box.x + zoomed.x, box.y + zoomed.y);
-  await expect.poll(() => page.evaluate(() => window.__atlasMap!.hover())).toBe(orders.id);
-  await waitForMapStill(page);
-  await expect.poll(() => page.evaluate(() => window.__atlasMap!.dialMotionSettled?.() === true)).toBe(true);
-  const closer = await readDial(page);
-  expect(closer.zoomRatio, "the wheel zoomed in").toBeGreaterThan(dial.zoomRatio * 1.2);
-  expect(widths(closer), "a line keeps its screen width at every zoom").toEqual(atFit);
+
+  const stage = await takeMapStage(page, readAtlasMapPose);
+  const over = { x: box.x + orders.x, y: box.y + orders.y };
+  const uneven = new Set<string>();
+  const readWidths = async () => {
+    const now = widths(await readDial(page));
+    if (JSON.stringify(now) !== JSON.stringify(atFit)) uneven.add(JSON.stringify(now));
+  };
+  const zoomIn = await stage.play(wheelTrace(over, NOTCHES_IN, MOUSE_60.reportEveryMs), readWidths);
+  const anchor = await fromCanvasMiddle(page, CANVAS, over);
+  expect(wheelZoomProblems(zoomIn, anchor)).toEqual([]);
+  expect(changeOver(zoomIn, "scale"), "the wheel zoomed in as far as its notches ask").toBeCloseTo(askedZoom(NOTCHES_IN), 3);
+  expect([...uneven], "a line keeps its screen width on every frame of a zoom").toEqual([]);
+  const zoomOut = await stage.play(wheelTrace(over, NOTCHES_IN.map((tick) => -tick), MOUSE_60.reportEveryMs), readWidths);
+  expect([...wheelZoomProblems(zoomOut, anchor), ...returnsToStart([zoomIn, zoomOut], ["x", "y", "scale"])], "as many notches back undo it").toEqual([]);
+  expect([...uneven], "and on the way back").toEqual([]);
 });
 
 test("selecting a domain counts its partner domains under its name as the panel does, names both line kinds, then rests", async ({ page }) => {

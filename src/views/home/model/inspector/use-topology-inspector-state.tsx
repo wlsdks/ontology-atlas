@@ -8,8 +8,7 @@ import { docsVaultAddress } from "@/entities/docs-vault";
 import { topologyMeaningEditorNodeAddress, buildConnections, buildTopologyReturnMarker, resolveNodeAgentTarget, resolveNodeDocument } from "@/entities/knowledge-graph";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { useViewportBelow } from "@/shared/lib/use-viewport-below";
-import { buildConnectionGroups, buildEvidenceDocumentRows, formatNodeHandoffText, readDomainUsage } from "@/widgets/ontology-map";
-import type { OntologyMapGraph } from "../../lib/map-canvas/map-adapter";
+import { buildConnectionGroups, buildEvidenceDocumentRows, formatNodeHandoffText, readDomainUsage, type DialModel } from "@/widgets/ontology-map";
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { isSearchLaneCrowded, SEARCH_LANE_CROWDED_BELOW_PX } from "./search-lane-density";
 import { selectTopologyPathRouteState } from "../route-state/url-state";
@@ -22,7 +21,7 @@ interface Options {
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   nodeFocus: import("@/views/home/lib/inspector/topology-node-focus").TopologyNodeFocusModel | null;
   datasheetModel: NodeDatasheetDerivation["datasheetModel"];
-  mapGraph: OntologyMapGraph;
+  mapModel: DialModel | null;
   analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
   selectedSlug: string | null;
   topologyIndexPresentation: Pick<ReturnType<typeof useTopologyIndexPresentation>, "agentDockRequestedOpen" | "renderedIndexState">;
@@ -53,7 +52,7 @@ interface Options {
   >;
 }
 export function useTopologyInspectorState({
-  setExpandAllActive, setRouteState, nodeFocus, datasheetModel, mapGraph, analysisMode, selectedSlug,
+  setExpandAllActive, setRouteState, nodeFocus, datasheetModel, mapModel, analysisMode, selectedSlug,
   topologyCanvasFocus, topologyVaultReadModel, topologyAuthoring, homeWorkbenchController,
   topologyIndexPresentation
 }: Options) {
@@ -113,7 +112,7 @@ export function useTopologyInspectorState({
       dependsNames: groups.dependsOn.rows.map((connection) => connection.title),
       belongsToNames: groups.belongsTo.rows.map((connection) => connection.title),
       relatedNames: groups.related.rows.map((connection) => connection.title),
-      domainUsage: node.kind === "domain" ? readDomainUsage(mapGraph.nodes, mapGraph.edges, node.id) : null,
+      domainUsage: mapModel && node.kind === "domain" ? readDomainUsage(mapModel, node.id) : null,
     });
     return {
       nodeId: node.id,
@@ -131,7 +130,7 @@ export function useTopologyInspectorState({
       meaningEditAddress: topologyMeaningEditorNodeAddress(node.id),
       handoffText,
     };
-  }, [contextMenuNode, handoffSource, ontologyInsight, mapGraph]);
+  }, [contextMenuNode, handoffSource, ontologyInsight, mapModel]);
   // Held through the exit window, or it closes as an empty menu. Keyed by slug and position.
   const contextMenuKey = contextMenuNode
     ? `${contextMenuNode.slug}@${contextMenuNode.x},${contextMenuNode.y}`

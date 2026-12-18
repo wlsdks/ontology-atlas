@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { heldFolderOf, useDataSourceMode, useOpenFolderManifest, useVaultIdentityScope } from "@/entities/vault-session";
+import { heldFolderOf, useDataSourceMode, useLocalVaultState, useOpenFolderManifest, useVaultIdentityScope } from "@/entities/vault-session";
 import {
   getChangeBaseline,
   keepChangeBaseline,
@@ -14,6 +14,7 @@ import { useOntologyInsight } from "../model/use-ontology-insight";
 /** Per scope, not per mount, or a folder switch compares one vault's baseline against another's graph. Once, so an explicit Clear is not re-marked. */
 export function OntologyLiveBaselineInit() {
   const mode = useDataSourceMode();
+  const { example } = useLocalVaultState("example");
   const { insight } = useOntologyInsight();
   const vaultScope = useVaultIdentityScope();
   const identity = heldFolderOf(useOpenFolderManifest())?.identity ?? null;
@@ -24,7 +25,8 @@ export function OntologyLiveBaselineInit() {
     if (handledScopeRef.current === vaultScope) return;
     setChangeBaselineScope(vaultScope);
     handledScopeRef.current = null;
-    if (identity === null) return;
+    // The example is read only, and reading it leaves nothing on the computer.
+    if (identity === null || example) return;
     // A revision that replaced this one starts over with its own; nothing of this one is kept.
     let current = true;
     const settle = async () => {
@@ -43,7 +45,7 @@ export function OntologyLiveBaselineInit() {
     return () => {
       current = false;
     };
-  }, [mode, insight, vaultScope, identity]);
+  }, [mode, example, insight, vaultScope, identity]);
 
   return null;
 }

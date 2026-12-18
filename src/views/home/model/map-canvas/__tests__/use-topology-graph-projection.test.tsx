@@ -1,31 +1,13 @@
 import type { KnowledgeProjectInsight } from "@/entities/knowledge-graph";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { heldMapGraph, type HeldMapGraph } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { deriveOntologyFromVault, type VaultDoc, type VaultManifest } from "@/entities/docs-vault";
 import { derivationToInsight } from "@/features/vault-ontology/model/use-ontology-insight";
 import { useTopologyGraphProjection } from "../use-topology-graph-projection";
 const empty = new Set<string>();
-const base = { projects: [], localGraphRoot: null, insight: { nodes: [], edges: [] } as unknown as KnowledgeProjectInsight, census: null, spotlightOn: false, recentNodeIds: empty, changedSlugs: empty, dustySlugs: empty,
-  selectedProject: null, selectedOntologyNodeId: null, selectedSlug: "synth-cap-0", deeplinkSourceReady: true, projectsLoaded: true, realmSlug: "synth-domain-0", search: {} };
-describe("synthetic map interaction projection", () => {
-  it("resolves selected members and scope against the explicitly requested synthetic graph", () => {
-    const { result } = renderHook(() => useTopologyGraphProjection({ ...base, search: { synth: "2000" } }));
-    expect(result.current.canvasSelectedSlug).toBe("synth-cap-0");
-    expect(result.current.canvasSelectedGraphNode?.kind).toBe("capability");
-    expect(result.current.resolvedRealmSlug).toBe("synth-domain-0");
-    expect(result.current.ontologyMapGraph.nodes.some(n => n.id === result.current.canvasSelectedSlug)).toBe(true);
-  });
-  it("rejects synthetic and unknown addresses outside their requested projection", () => {
-    const normal = renderHook(() => useTopologyGraphProjection(base));
-    expect(normal.result.current.canvasSelectedSlug).toBeNull();
-    expect(normal.result.current.resolvedRealmSlug).toBeNull();
-    normal.unmount();
-    const missing = renderHook(() => useTopologyGraphProjection({ ...base, selectedSlug: "not-in-graph", realmSlug: "not-in-graph", search: { synth: "2000" } }));
-    expect(missing.result.current.canvasSelectedSlug).toBeNull();
-    expect(missing.result.current.resolvedRealmSlug).toBeNull();
-  });
-});
-
+const base = { projects: [], localGraphRoot: null, insight: { nodes: [], edges: [] } as unknown as KnowledgeProjectInsight, heldGraph: null, census: null, spotlightOn: false, recentNodeIds: empty, changedSlugs: empty, dustySlugs: empty,
+  selectedProject: null, selectedOntologyNodeId: null, selectedSlug: "capability:d0c0", deeplinkSourceReady: true, projectsLoaded: true, realmSlug: "domain:d0" };
 const DOMAINS = 4;
 const CAPABILITIES = 6;
 const doc = (slug: string, title: string, frontmatter: Record<string, unknown>, body = ""): VaultDoc => ({
@@ -43,6 +25,25 @@ const manifestOf = (docs: VaultDoc[]): VaultManifest => ({
 });
 const insightOf = (docs: VaultDoc[]) => derivationToInsight(deriveOntologyFromVault(manifestOf(docs)), "en");
 const replaced = (docs: VaultDoc[], at: number, change: (was: VaultDoc) => VaultDoc) => docs.map((one, i) => (i === at ? change(one) : one));
+
+describe("what the map's address names", () => {
+  it("is selected and scoped to when the folder holds it", () => {
+    const { result } = renderHook(() => useTopologyGraphProjection({ ...base, insight: insightOf(folder()), selectedOntologyNodeId: "capability:d0c0" }));
+    expect(result.current.canvasSelectedSlug).toBe("capability:d0c0");
+    expect(result.current.canvasSelectedGraphNode?.kind).toBe("capability");
+    expect(result.current.resolvedRealmSlug).toBe("domain:d0");
+    expect(result.current.ontologyMapGraph.nodes.some((node) => node.id === result.current.canvasSelectedSlug)).toBe(true);
+  });
+  it("is nothing when the folder does not", () => {
+    const empty = renderHook(() => useTopologyGraphProjection(base));
+    expect(empty.result.current.canvasSelectedSlug).toBeNull();
+    expect(empty.result.current.resolvedRealmSlug).toBeNull();
+    empty.unmount();
+    const missing = renderHook(() => useTopologyGraphProjection({ ...base, insight: insightOf(folder()), selectedSlug: "not-in-graph", realmSlug: "not-in-graph" }));
+    expect(missing.result.current.canvasSelectedSlug).toBeNull();
+    expect(missing.result.current.resolvedRealmSlug).toBeNull();
+  });
+});
 
 describe("the map graph across saves of one folder", () => {
   /** The projection of `docs`, then of each saved list, its changed and dusty sets made anew as Git answers. */
@@ -96,6 +97,16 @@ describe("the map graph across saves of one folder", () => {
     const after = result.current.ontologyMapGraph;
     expect(after.nodes.filter((node, at) => node !== before.nodes[at]).map((node) => [node.id, node.descendantCount])).toEqual([["domain:d1", CAPABILITIES]]);
     expect(after.edges).toBe(before.edges);
+  });
+
+  it("names the folder held for each list it draws, so Rust lays out what the screen shows", () => {
+    const docs = folder();
+    const held = (revision: number): HeldMapGraph => ({ openId: 7, revision, language: "en" });
+    const props = (insight: KnowledgeProjectInsight, heldGraph: HeldMapGraph | null) => ({ ...base, selectedSlug: null, realmSlug: null, insight, heldGraph });
+    const { result, rerender } = renderHook(useTopologyGraphProjection, { initialProps: props(insightOf(docs), null) });
+    expect(heldMapGraph(result.current.ontologyMapGraph.nodes)).toBeNull();
+    rerender(props(insightOf(docs), held(1)));
+    expect(heldMapGraph(result.current.ontologyMapGraph.nodes)).toMatchObject({ openId: 7, revision: 1 });
   });
 
   it("another folder with the same concepts hands over its own lists", () => {

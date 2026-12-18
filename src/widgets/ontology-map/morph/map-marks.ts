@@ -253,7 +253,7 @@ function predictOntologyMapMarks({
   // The layout size, as the map measures its own viewport, so both ask for one picture.
   const size = layoutSizeOf(host, box);
   const graphAreaPx = graphTokens ? overviewEntryArea(size.width, size.height, fitTokens, { padPx: { left: pad, right: pad, top: pad, bottom: pad } }) : null;
-  const dialInput = dialTokens ? { graph: graphTokens, graphAreaPx, labels: dialLabels ?? null, tokens: dialTokens, measureText: createMeasureText(), rememberOrder: false, memory: dialMemory ?? null } : null;
+  const dialInput = dialTokens ? { graph: graphTokens, graphAreaPx, labels: dialLabels ?? null, tokens: dialTokens, measureText: createMeasureText(), memory: dialMemory ?? null } : null;
   const steps = buildTopologyWorldSteps(nodes, edges, tokens, expandStructure, dialInput, null, settledFlatLayout);
   return layOutPredictedWorld(steps, signal).then((world) => {
     const bounds = overviewBoundsFor(overviewFit, world, tokens, expandedParents, null);

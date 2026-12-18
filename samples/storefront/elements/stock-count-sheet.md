@@ -12,3 +12,17 @@ domain: domains/inventory
 # Stock Count Sheet
 
 What a person actually counted on the shelf, kept separately from what the system believed.
+
+The expected number stays off the sheet, because a person who knows it tends to find it.
+
+## Includes
+
+- The shelf, the SKU, the number counted, the person and the time.
+
+## Excludes
+
+- The correction after a mismatch, written as a stock adjustment.
+
+## Uncertainty
+
+Goods being picked at that moment may be counted or missed, and the sheet cannot tell which.
