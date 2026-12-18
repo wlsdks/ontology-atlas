@@ -2,13 +2,14 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use confined_files::{ScanRoots, SourceRoot, now_nanoseconds};
+use confined_files::{FileStamp, ScanRoots, SourceRoot, now_nanoseconds};
 use hardened_git::{GitReadError, GitRunError, RepoPath};
 use serde::{Deserialize, Serialize};
 use source_scan::{
     DATING_WINDOW_COMMITS, Dating, DatingCommit, WantedPath, date_paths, place_folder,
 };
 
+pub(crate) mod folder_history;
 pub(crate) mod text;
 
 use super::kept_dates::{KeptDates, Walk};
@@ -314,15 +315,20 @@ impl<'a> WorkingFiles<'a> {
         self.stamp_at(path, now_nanoseconds())
     }
 
+    /// Of a regular file, under the same two seconds.
+    fn file_stamp_at(&self, path: &RepoPath, taken_at: i128) -> Option<FileStamp> {
+        let parts: Vec<&str> = path.as_str().split('/').collect();
+        self.files
+            .as_ref()?
+            .repository_file_stamp(&parts)
+            .filter(|stamp| stamp.is_settled_at(taken_at))
+    }
+
     fn stamp_at(&self, path: &RepoPath, taken_at: i128) -> Option<String> {
         match entry_at(self.repo_root, path) {
-            RepoEntry::File => {
-                let parts: Vec<&str> = path.as_str().split('/').collect();
-                let stamp = self.files.as_ref()?.repository_file_stamp(&parts)?;
-                stamp
-                    .is_settled_at(taken_at)
-                    .then(|| self.kept.opaque_stamp(stamp))
-            }
+            RepoEntry::File => self
+                .file_stamp_at(path, taken_at)
+                .map(|stamp| self.kept.opaque_stamp(stamp)),
             RepoEntry::Folder => Some("folder".to_string()),
             RepoEntry::Gone => Some("gone".to_string()),
             RepoEntry::Link => Some("link".to_string()),

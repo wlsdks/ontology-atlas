@@ -238,7 +238,7 @@ mod since {
         )
     }
 
-    /// The page's side of the command, as `kept-git-dates.ts` plays it.
+    /// The page's side of the command, keeping each row until Git names another history.
     #[derive(Default)]
     struct Page {
         vault: String,

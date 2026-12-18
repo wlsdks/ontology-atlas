@@ -21,8 +21,8 @@ mod tests;
 
 #[derive(Debug, Deserialize)]
 pub struct EvidenceTextRequest {
-    path: String,
-    commit: String,
+    pub(super) path: String,
+    pub(super) commit: String,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -31,9 +31,9 @@ pub struct EvidenceTextPair {
     path: String,
     commit: String,
     /// The file at `commit`; `None` when absent, binary, not UTF-8, over 1 MiB or refused.
-    before: Option<String>,
+    pub(super) before: Option<String>,
     /// The working-tree file, under the same conditions.
-    after: Option<String>,
+    pub(super) after: Option<String>,
 }
 
 /// Reads each (commit, repository path) pair under the vault grant. A path that could
@@ -90,7 +90,10 @@ impl EvidenceFiles for AppEvidenceFiles {
     }
 }
 
-fn read_text_pairs(repo_root: &Path, pairs: &[EvidenceTextRequest]) -> Vec<EvidenceTextPair> {
+pub(super) fn read_text_pairs(
+    repo_root: &Path,
+    pairs: &[EvidenceTextRequest],
+) -> Vec<EvidenceTextPair> {
     let requests: Vec<EvidenceRequest<'_>> = pairs
         .iter()
         .map(|pair| EvidenceRequest {

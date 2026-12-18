@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use confined_files::FileStamp;
 use hardened_git::{CommitId, GitReadError, GitRunError, HistoryState, RepoPath, Repository};
 use source_scan::{Dating, DatingCommit, MAX_DATED_PATHS, WantedPath};
+use vault_validation::EvidencePair;
 
 #[cfg(test)]
 mod tests;
@@ -23,6 +24,8 @@ mod tests;
 pub(super) const MAX_KEPT_PATHS: usize = 100_000;
 /// What the kept paths and commits hold together: a page may send names of any length.
 const MAX_KEPT_BYTES: usize = 32 * 1024 * 1024;
+/// Files read to tell whether more than comments, imports or layout changed, in one repository.
+const MAX_KEPT_VERDICTS: usize = 20_000;
 /// Repositories kept, the last few asked: a session opens one or two.
 const MAX_KEPT_REPOSITORIES: usize = 4;
 /// `git log` runs at once, so a first read of a large folder leaves cores for the screen.
@@ -49,6 +52,9 @@ struct KeptRepository {
     code: HashMap<RepoPath, KeptDate>,
     /// Each commit once, however many paths it dates.
     commits: HashMap<CommitId, Arc<DatingCommit>>,
+    /// Whether a file differs only in comments, imports or layout from a commit's, as it was when
+    /// it had the stamp.
+    verdicts: HashMap<EvidencePair, (FileStamp, bool)>,
     bytes: usize,
 }
 
@@ -61,6 +67,7 @@ impl KeptRepository {
             documents: HashMap::new(),
             code: HashMap::new(),
             commits: HashMap::new(),
+            verdicts: HashMap::new(),
             bytes: 0,
         }
     }
@@ -196,6 +203,47 @@ impl KeptDates {
             history: finished.then(|| self.name_of(id)),
             dates,
         }))
+    }
+
+    /// Whether the file of `pair` was found unchanged by reading it under the history called
+    /// `history`, when it had `stamp`.
+    pub(super) fn verdict(
+        &self,
+        history: &str,
+        pair: &EvidencePair,
+        stamp: FileStamp,
+    ) -> Option<bool> {
+        let repositories = self.locked();
+        let kept = repositories
+            .iter()
+            .find(|kept| self.name_of(kept.id) == history)?;
+        let (judged_at, is_unchanged) = kept.verdicts.get(pair)?;
+        (*judged_at == stamp).then_some(*is_unchanged)
+    }
+
+    /// Keeps `verdicts` beside the dates read under `history`, when those are still kept. Past the
+    /// bound the older ones are dropped, and read again when asked.
+    pub(super) fn keep_verdicts(
+        &self,
+        history: &str,
+        verdicts: Vec<(EvidencePair, FileStamp, bool)>,
+    ) {
+        let mut repositories = self.locked();
+        let Some(kept) = repositories
+            .iter_mut()
+            .find(|kept| self.name_of(kept.id) == history)
+        else {
+            return;
+        };
+        if kept.verdicts.len() + verdicts.len() > MAX_KEPT_VERDICTS {
+            kept.verdicts.clear();
+        }
+        kept.verdicts.extend(
+            verdicts
+                .into_iter()
+                .take(MAX_KEPT_VERDICTS)
+                .map(|(pair, stamp, is_unchanged)| (pair, (stamp, is_unchanged))),
+        );
     }
 
     fn locked(&self) -> MutexGuard<'_, Vec<KeptRepository>> {

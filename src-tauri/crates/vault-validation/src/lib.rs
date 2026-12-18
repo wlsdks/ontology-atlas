@@ -18,10 +18,13 @@ mod summary_freshness;
 mod validation_page;
 
 pub use evidence_drift::{
-    EvidenceConcept, EvidenceCounts, EvidenceDrift, EvidenceHistory, evidence_concepts,
-    evidence_drift, evidence_drift_root_missing,
+    Changes, CitedPaths, EvidenceConcept, EvidenceCounts, EvidenceDrift, EvidenceHistory,
+    evidence_concepts, evidence_drift, evidence_drift_root_missing, is_same_code, judge_concept,
+    moved_pairs,
 };
-pub use evidence_verdict::{CitedEntry, Judgement, PathChange, Verdict, judge_evidence};
+pub use evidence_verdict::{
+    CitedEntry, EvidencePair, Judgement, PathChange, Verdict, judge_evidence,
+};
 pub use issue_collection::{IssueCollection, collect_issues};
 pub use kept_history::KeptHistory;
 pub use map_check::{MapCheck, MapCheckFinding, MapCheckRule, check_map};
