@@ -1,9 +1,14 @@
-import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 import koMessages from '../../../../messages/ko.json';
 import type { VaultDoc, VaultTreeNode } from '@/entities/docs-vault';
+import { FixedLocalVault } from '@/tests/helpers/fixed-local-vault';
 import { DocsVaultTree, type DocsTreeSearch } from './DocsVaultTree';
+
+/** With no folder held, so the rows stand in the order the tree lists them. */
+const rtlRender = (ui: ReactElement) => render(<FixedLocalVault vault={{}}>{ui}</FixedLocalVault>);
 
 const tree: VaultTreeNode = {
   name: 'root',

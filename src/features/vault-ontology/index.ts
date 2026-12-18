@@ -15,6 +15,7 @@ export {
 } from './model/use-map-evidence-states';
 export { useFolderAnswer, useFolderAnswerState } from './model/use-folder-answer';
 export { useAskOpenFolder } from './model/use-ask-open-folder';
+export { useRelatedDocs, type RelatedDoc } from './model/use-related-docs';
 export { useRecheckedConcepts } from './model/use-rechecked-concepts';
 export { OntologyLiveBaselineInit } from './ui/OntologyLiveBaselineInit';
 export {

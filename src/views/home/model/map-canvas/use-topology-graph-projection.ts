@@ -1,4 +1,4 @@
-import type { KnowledgeProjectInsight } from "@/entities/knowledge-graph";
+import type { DomainCensusRow, KnowledgeProjectInsight } from "@/entities/knowledge-graph";
 import type { Project } from "@/entities/project";
 import { useMemo, useState } from "react";
 import { createKeeper, sharesItem } from "@/shared/lib/identity/keep-if-equal";
@@ -23,6 +23,7 @@ export function useTopologyGraphProjection({
   projects,
   localGraphRoot,
   insight,
+  census,
   spotlightOn,
   recentNodeIds,
   changedSlugs,
@@ -38,6 +39,8 @@ export function useTopologyGraphProjection({
   projects: readonly Project[];
   localGraphRoot: string | null;
   insight: KnowledgeProjectInsight | null;
+  /** What each domain and project holds, as Rust counts it; `null` until it has. */
+  census: ReadonlyMap<string, DomainCensusRow> | null;
   spotlightOn: boolean;
   recentNodeIds: ReadonlySet<string>;
   changedSlugs: ReadonlySet<string>;
@@ -108,9 +111,9 @@ export function useTopologyGraphProjection({
   const graph = useMemo(() => keep({
     source: projectedSource,
     graph: projectedSource
-      ? buildOntologyMapGraph(projectedSource.nodes, projectedSource.edges, { changedSlugs: freshChannelSlugs, dustySlugs })
+      ? buildOntologyMapGraph(projectedSource.nodes, projectedSource.edges, { changedSlugs: freshChannelSlugs, dustySlugs, census: synthSize === null ? census : undefined })
       : { nodes: [], edges: [] },
-  }).graph, [dustySlugs, freshChannelSlugs, keep, projectedSource]);
+  }).graph, [census, dustySlugs, freshChannelSlugs, keep, projectedSource, synthSize]);
   const synthEvidence = useMemo<MapEvidence | null>(() => {
     if (synthSize === null || synthStaleShare === null) return null;
     return {

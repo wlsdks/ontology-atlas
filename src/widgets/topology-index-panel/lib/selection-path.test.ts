@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOntologyTree } from "@/entities/knowledge-graph/lib/ontology-tree";
+import { treeFixture } from "@/tests/helpers/ontology-tree-fixture";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { closedAncestorHolding, treeAncestorIds } from "./selection-path";
 
@@ -13,11 +13,11 @@ const node = (id: string, kind: string): KnowledgeGraphNode => ({
   lastApprovedBy: "system",
 });
 
-const edge = (from: string, to: string, type: "contains" | "belongs_to"): KnowledgeGraphEdge => ({
+const edge = (from: string, to: string): KnowledgeGraphEdge => ({
   id: `${from}>${to}`,
   from,
   to,
-  type,
+  type: "contains",
   projectIds: [],
   evidenceIds: [],
   lastApprovedAt: new Date("2026-09-25"),
@@ -25,7 +25,7 @@ const edge = (from: string, to: string, type: "contains" | "belongs_to"): Knowle
 });
 
 const tree = () =>
-  buildOntologyTree(
+  treeFixture(
     [
       node("project:atlas", "project"),
       node("domain:workbench", "domain"),
@@ -34,11 +34,10 @@ const tree = () =>
       node("element:change-headline", "element"),
     ],
     [
-      edge("project:atlas", "domain:workbench", "contains"),
-      edge("project:atlas", "domain:evidence", "contains"),
-      // A capability reaches its domain through `belongs_to`, as a vault usually writes it.
-      edge("capability:git-history", "domain:workbench", "belongs_to"),
-      edge("capability:git-history", "element:change-headline", "contains"),
+      edge("project:atlas", "domain:workbench"),
+      edge("project:atlas", "domain:evidence"),
+      edge("domain:workbench", "capability:git-history"),
+      edge("capability:git-history", "element:change-headline"),
     ],
   ).roots;
 
@@ -51,7 +50,7 @@ describe("treeAncestorIds", () => {
     ]);
   });
 
-  it("follows the branch the tree put the row in, including a belongs_to parent", () => {
+  it("follows the branch the tree put the row in", () => {
     expect(treeAncestorIds(tree(), "capability:git-history")).toEqual(["project:atlas", "domain:workbench"]);
   });
 

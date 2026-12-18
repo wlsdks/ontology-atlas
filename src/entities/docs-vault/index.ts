@@ -45,6 +45,5 @@ export {
 } from './lib/projects/project-slug';
 export { extractProjectBody } from './lib/projects/resolve-project-body';
 export type { VaultOntologyDerivation } from './model/vault-ontology';
-export { findRelatedDocs } from './lib/doc-navigation/related-docs';
 export { docsVaultAddress } from './lib/doc-navigation/docs-vault-address';
 export { descriptionEdit } from './lib/authoring/lead-paragraph';

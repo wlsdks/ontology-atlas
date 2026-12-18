@@ -1,8 +1,8 @@
 export type {
   OntologyTreeNode,
   OntologyTreeBuildResult,
+  DomainCensusRow,
 } from "./ontology-tree-node";
-export { buildOntologyTree, flattenTree } from "./build-tree";
 export {
   buildOntologyReachability,
   computeOntologyDependents,
@@ -16,7 +16,6 @@ export {
 } from "./filter-tree";
 export { isContainmentRelation } from "./relations";
 export {
-  computeDegreeCentrality,
   buildContainmentParents,
   nearestDomainId,
 } from "./graph-structure";
@@ -44,5 +43,3 @@ export {
   isWithinRecentWindow,
   selectRecentVaultDocs,
 } from "./changes/recent-changes";
-export type { DomainCensusRow } from "./census/domain-census";
-export { computeDomainCensusRows, domainCensusById } from "./census/domain-census";

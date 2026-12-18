@@ -7,7 +7,7 @@ import type { VaultDoc, VaultManifest } from "@/entities/docs-vault";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import type { NameFilterRequest } from "@/shared/lib/open-vault/open-vault-protocol";
 import type { NameFilterReply } from "@/shared/lib/open-vault/tauri-open-vault";
-import type { DocsTreeGroup, DocsTreeSort } from "@/widgets/docs-vault/lib/tree-order";
+import type { DocsTreeGroup, DocsTreeSort } from "@/widgets/docs-vault";
 import type { DocumentCollection } from "@/shared/lib/open-vault/validation-protocol";
 import type { AgentFilesUiModel } from "@/entities/agent-files";
 
@@ -20,6 +20,8 @@ const answering = vi.hoisted(() => ({
   documents: [] as Array<{ slug: string; title: string; frontmatter?: Record<string, unknown> }>,
   hold: false,
   failWith: null as string | null,
+  /** The tree's newest question; unanswered, so its rows stand as the folder lists them. */
+  orderAsked: null as string | null,
   asked: [] as Array<{ request: NameFilterRequest; answer: () => void; refuse: (code: string) => void }>,
 }));
 
@@ -36,6 +38,10 @@ function keptBits(query: string): NameFilterReply["bits"] {
 const revisionStates = new WeakMap<object, unknown>();
 vi.mock("@/features/vault-ontology", () => ({
   useOntologyInsight: () => ({ insight: null }),
+  useFolderAnswerState: (_input: string, _ask: unknown, exact: string) => {
+    answering.orderAsked = exact;
+    return { value: null, waiting: false };
+  },
   useOpenVaultRevisionState: () => {
     const known = revisionStates.get(answering.documents);
     if (known) return known;
@@ -616,24 +622,12 @@ describe("DocsSidebarBody list order menu", () => {
     makeDoc("benchmark/run", "Run", iso),
   ];
 
-  /** Top-level rows only; collapsed folders are not inspected. */
-  function treeLabels() {
-    const nav = screen.getByRole("navigation", {
-      name: koMessages.vaultWidgets.tree.navAria,
-    });
-    return [...nav.children].map(
-      (row) => row.querySelector("span.truncate")?.textContent?.trim() ?? "",
-    );
-  }
-
-  it("lists folders first by default", () => {
-    renderSidebar(docs, { tree });
-    expect(treeLabels().slice(0, 2)).toEqual(["archive", "benchmark"]);
-  });
-
-  it("lists docs first when chosen", () => {
-    renderSidebar(docs, { tree, group: "docs" });
-    expect(treeLabels().slice(0, 2)).toEqual(["Architecture", "Backlog"]);
+  it("asks for the tree in the order chosen, folders by name unless told otherwise", () => {
+    const { unmount } = renderSidebar(docs, { tree });
+    expect(answering.orderAsked).toBe("documents-order ko folders name");
+    unmount();
+    renderSidebar(docs, { tree, sort: "recent", group: "docs" });
+    expect(answering.orderAsked).toBe("documents-order ko docs recent");
   });
 
   it("starts closed and shows both axes when opened", () => {
