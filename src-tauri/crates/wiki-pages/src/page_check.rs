@@ -147,15 +147,12 @@ fn nfc(text: &str) -> String {
         .into_owned()
 }
 
-fn describes_problems(frontmatter: &Frontmatter, concepts: &ConceptIndex) -> Vec<Problem> {
-    let Some(Value::List(entries)) = frontmatter.get("describes") else {
-        return Vec::new();
-    };
+fn describes_problems(entries: &[String], concepts: &ConceptIndex<'_>) -> Vec<Problem> {
     let mut seen: HashSet<String> = HashSet::new();
     let mut problems = Vec::new();
     for entry in entries {
         let named = concepts.resolve(entry);
-        if named == Named::Concept {
+        if matches!(named, Named::Concept(_)) {
             continue;
         }
         let target = nfc(entry);
@@ -263,14 +260,99 @@ fn section_order_problem(sections: &[Section]) -> Option<Problem> {
     ))
 }
 
-/// Judges one page. `known_sources`, given, makes a citation of a path nobody has a problem;
-/// omitted, citations are checked against the page's own `sources:` only. `concepts`, given, makes
-/// each `describes:` entry name a `kind:` node; omitted, `describes:` is not checked.
+/// What one version of a page gives every later judgement. The problems no folder input changes
+/// are kept apart from what the folder decides, so a new concept or source judges a page again
+/// without its text.
+#[derive(Debug, Clone)]
+pub struct PageFacts {
+    /// The problems named before those of `describes:`.
+    head: Vec<Problem>,
+    /// The entries under `describes:`, empty when it is no list.
+    pub describes: Vec<String>,
+    tail: Vec<Problem>,
+    /// The distinct cited paths in the order the body cites them.
+    cited: Vec<String>,
+    /// The distinct declared sources, the first being the primary.
+    pub sources: Vec<String>,
+    /// Each distinct link target with the file line it first appears on.
+    pub links: Vec<(String, usize)>,
+}
+
+impl PageFacts {
+    /// One parse and one pass per section. O(page bytes).
+    pub fn read(raw: &str) -> Self {
+        read_page(raw)
+    }
+
+    /// The page's problems in one folder. `known_sources`, given, makes a citation of a path
+    /// nobody has a problem; omitted, citations are checked against the page's own `sources:` only.
+    /// `concepts`, given, makes each `describes:` entry name a `kind:` node; omitted, `describes:`
+    /// is not checked. O(problems + entries + cited paths).
+    pub fn problems(
+        &self,
+        known_sources: Option<&HashSet<String>>,
+        concepts: Option<&ConceptIndex<'_>>,
+    ) -> Vec<Problem> {
+        let mut problems = self.head.clone();
+        if let Some(concepts) = concepts {
+            problems.extend(describes_problems(&self.describes, concepts));
+        }
+        problems.extend(self.tail.iter().cloned());
+        problems.extend(self.cited_problems(known_sources));
+        problems
+    }
+
+    fn cited_problems<'a>(
+        &'a self,
+        known_sources: Option<&'a HashSet<String>>,
+    ) -> impl Iterator<Item = Problem> + 'a {
+        let declared: HashSet<&str> = self.sources.iter().map(String::as_str).collect();
+        self.cited.iter().filter_map(move |path| {
+            let absent = known_sources.is_some_and(|known| !known.contains(path));
+            if !absent && declared.contains(path.as_str()) {
+                return None;
+            }
+            let (message, key) = if absent {
+                (
+                    format!(
+                        "`{path}` is cited but is not in this folder. A citation a reader cannot open is not a citation."
+                    ),
+                    "citation-target-missing-folder",
+                )
+            } else {
+                (
+                    format!(
+                        "`{path}` is cited but is not listed in this page's `sources:`. Add it there with its sha256, or fix the citation."
+                    ),
+                    "citation-target-missing-sources",
+                )
+            };
+            Some(Problem::new(
+                "citation-target-missing",
+                message,
+                None,
+                key,
+                vec![("path", path.clone())],
+            ))
+        })
+    }
+}
+
+/// [`PageFacts::read`] and [`PageFacts::problems`] for a page judged once.
 pub fn check_page(
     raw: &str,
     known_sources: Option<&HashSet<String>>,
-    concepts: Option<&ConceptIndex>,
+    concepts: Option<&ConceptIndex<'_>>,
 ) -> PageCheck {
+    let facts = PageFacts::read(raw);
+    PageCheck {
+        problems: facts.problems(known_sources, concepts),
+        sources: facts.sources,
+        links: facts.links,
+    }
+}
+
+fn read_page(raw: &str) -> PageFacts {
     let document = Document::from_text(raw);
     let frontmatter = document.frontmatter();
     let body_range = document.body_range();
@@ -313,9 +395,8 @@ pub fn check_page(
             Vec::new(),
         ));
     }
-    if let Some(concepts) = concepts {
-        problems.extend(describes_problems(frontmatter, concepts));
-    }
+    let describes = frontmatter.list("describes").unwrap_or_default().to_vec();
+    let head = std::mem::take(&mut problems);
 
     let sections = read_sections(&body_lines, frontmatter_lines);
     problems.extend(section_order_problem(&sections));
@@ -361,43 +442,11 @@ pub fn check_page(
         }
     }
 
-    let mut seen_missing: HashSet<String> = HashSet::new();
-    for path in cited_sources(body) {
-        if seen_missing.contains(&path) {
-            continue;
-        }
-        let undeclared = !declared.contains(path.as_str());
-        let absent = known_sources.is_some_and(|known| !known.contains(&path));
-        if !undeclared && !absent {
-            continue;
-        }
-        seen_missing.insert(path.clone());
-        let (message, key) = if absent {
-            (
-                format!(
-                    "`{path}` is cited but is not in this folder. A citation a reader cannot open is not a citation."
-                ),
-                "citation-target-missing-folder",
-            )
-        } else {
-            (
-                format!(
-                    "`{path}` is cited but is not listed in this page's `sources:`. Add it there with its sha256, or fix the citation."
-                ),
-                "citation-target-missing-sources",
-            )
-        };
-        problems.push(Problem::new(
-            "citation-target-missing",
-            message,
-            None,
-            key,
-            vec![("path", path)],
-        ));
-    }
-
-    PageCheck {
-        problems,
+    PageFacts {
+        head,
+        describes,
+        tail: problems,
+        cited: distinct(&cited_sources(body)),
         sources: distinct(&declared_list),
         links: page_links(body, frontmatter_lines),
     }
