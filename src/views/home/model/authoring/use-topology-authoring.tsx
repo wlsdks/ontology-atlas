@@ -1,12 +1,12 @@
 import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
-import { descriptionEdit } from "@/entities/docs-vault";
 import { edgeAuthoredByFromNode, type MeaningEditRelation, meaningEditRelationForEdgeType, parseOntologyMeaningEditParam } from "@/entities/knowledge-graph";
 import { useAgentServer, VaultConflictError } from "@/entities/vault-session";
 import type { AcpTurnActivity } from "@/features/acp-session";
 import { type MeaningEditorPreview, type MeaningEditorRelationRow, type MeaningEditorWrite } from "@/features/ontology-meaning-editor";
-import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { readNoteText } from "@/shared/lib/vault-folder/native-vault/tauri-note-texts";
+import { editDescription } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
 import { editorSlug, type RelationRequest } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { useToast } from "@/shared/ui";
@@ -406,9 +406,10 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     }
     fh.getFile()
       .then((f) => f.text())
-      .then((raw) => {
+      .then(async (raw) => ({ raw, note: await readNoteText(raw) }))
+      .then(({ raw, note }) => {
         if (!cancelled) {
-          setNodeBody({ slug: target.vaultSlug, raw, body: parseFrontmatter(raw).body.trim() });
+          setNodeBody({ slug: target.vaultSlug, raw, body: note.body.trim() });
         }
       })
       .catch(() => {
@@ -485,7 +486,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       const name = next.trim();
       const edit = await readEditTarget();
       if (!edit || !name) return;
-      const { frontmatter } = parseFrontmatter(edit.raw);
+      const { frontmatter } = await readNoteText(edit.raw);
       const localeKey = `display_${activeLocale}`;
       const key = typeof frontmatter[localeKey] === "string" && frontmatter[localeKey] !== "" ? localeKey : "title";
       const previous = String(frontmatter[key] ?? "");
@@ -499,14 +500,11 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     async (next: string) => {
       const edit = await readEditTarget();
       if (!edit) return;
-      const change = descriptionEdit(edit.raw, next);
-      if (!change) return;
-      const message = t("conceptEdit.described", { name: edit.node.display ?? edit.node.title });
-      await ("content" in change
-        ? saveInPlace(edit, change.content, message)
-        : saveKeysInPlace(edit, { description: change.description }, {}, message));
+      const content = await editDescription(edit.raw, next);
+      if (content === edit.raw) return;
+      await saveInPlace(edit, content, t("conceptEdit.described", { name: edit.node.display ?? edit.node.title }));
     },
-    [readEditTarget, saveInPlace, saveKeysInPlace, t],
+    [readEditTarget, saveInPlace, t],
   );
   const deleteReferrers = useMemo(() => {
     const slug = nodeEditTarget?.vaultSlug;

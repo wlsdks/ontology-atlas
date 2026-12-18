@@ -1,34 +1,16 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
-import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import { readVaultMapSummary } from '@/shared/lib/vault-folder/map-summary';
+import { mapSummaryOf, type WrittenNote } from '@/tests/helpers/ontology-through-rust';
+
+import { readListedFolder, readRepositoryFolderFiles } from '../../../../../scripts/design/look/open-folder-program.mjs';
 
 import { segmentBetween, summaryScene } from './door-scene';
 import { boxesMeet, boxMeetsCircle, ISLAND_CORE_UNITS, islandScene, type IslandLayout } from './island-layout';
 
-/** The repository's own ontology, read as the app reads a folder: every Markdown file with its frontmatter. */
-function dogfoodDocs(root = join(process.cwd(), 'docs/ontology')): MapSummaryDoc[] {
-  const docs: MapSummaryDoc[] = [];
-  const walk = (folder: string) => {
-    for (const entry of readdirSync(folder, { withFileTypes: true })) {
-      const path = join(folder, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (entry.name.endsWith('.md')) {
-        const { frontmatter } = parseFrontmatter(readFileSync(path, 'utf8'));
-        const slug = relative(root, path).replace(/\.md$/, '');
-        docs.push({ slug, title: typeof frontmatter.title === 'string' ? frontmatter.title : undefined, frontmatter });
-      }
-    }
-  };
-  walk(root);
-  return docs;
-}
-
 /** A project with one domain per size, each holding that many capabilities and elements, related inside and across. */
-function syntheticDocs(sizes: readonly number[], options: { loose?: number; capabilityShare?: number; names?: readonly string[] } = {}): MapSummaryDoc[] {
-  const docs: MapSummaryDoc[] = [{ slug: 'project', title: 'Project', frontmatter: { kind: 'project' } }];
+function syntheticDocs(sizes: readonly number[], options: { loose?: number; capabilityShare?: number; names?: readonly string[] } = {}): WrittenNote[] {
+  const docs: WrittenNote[] = [{ slug: 'project', title: 'Project', frontmatter: { kind: 'project' } }];
   const share = options.capabilityShare ?? 0.32;
   sizes.forEach((size, d) => {
     docs.push({ slug: `domains/d${d}`, title: options.names?.[d] ?? `Domain ${d}`, frontmatter: { kind: 'domain' } });
@@ -55,18 +37,18 @@ const BOXES = [
 const HUB_HALF_PX = 18.75;
 
 const pictures = {
-  dogfood: () => readVaultMapSummary(summarizeVaultMap(dogfoodDocs()))!,
-  one: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([23])))!,
-  two: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([21, 14])))!,
-  nine: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([130, 96, 84, 70, 66, 58, 40, 34, 18])))!,
-  bare: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([], { loose: 26 })))!,
+  dogfood: readVaultMapSummary((await readListedFolder(readRepositoryFolderFiles('docs/ontology'))).mapSummary)!,
+  one: readVaultMapSummary(await mapSummaryOf(syntheticDocs([23])))!,
+  two: readVaultMapSummary(await mapSummaryOf(syntheticDocs([21, 14])))!,
+  nine: readVaultMapSummary(await mapSummaryOf(syntheticDocs([130, 96, 84, 70, 66, 58, 40, 34, 18])))!,
+  bare: readVaultMapSummary(await mapSummaryOf(syntheticDocs([], { loose: 26 })))!,
   /* A domain far bigger than the rest shrinks the pitch until pixel pads outweigh the gap between discs. */
-  giant: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([5000, 30, 20, 10])))!,
-  thousand: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([1000, 30, 20, 10])))!,
-  lopsided: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([5000, 4, 3, 2, 1])))!,
-  englishNames: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([40, 30, 25, 20, 18, 15, 12, 10, 8, 6, 5, 4], { names: ['Payments', 'Order management', 'Settlement and refunds', 'Members', 'Shipment tracking', 'Product catalog', 'Notifications', 'Search', 'Reviews and ratings', 'Coupons', 'Inventory', 'Customer support'] })))!,
-  koreanNames: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([130, 96, 84, 70, 66, 58, 40, 34, 18], { names: ['결제', '주문 관리', '정산과 환불', '회원', '배송 추적', '상품 카탈로그', '알림', '검색', '리뷰와 평점'] })))!,
-  capitals: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([60, 50, 40, 30, 20, 10], { names: ['MEMBERSHIP WORKFLOW', 'BILLING LEDGER', 'ACCESS CONTROL', 'DATA EXPORT', 'AUDIT TRAIL', 'WEBHOOKS'] })))!,
+  giant: readVaultMapSummary(await mapSummaryOf(syntheticDocs([5000, 30, 20, 10])))!,
+  thousand: readVaultMapSummary(await mapSummaryOf(syntheticDocs([1000, 30, 20, 10])))!,
+  lopsided: readVaultMapSummary(await mapSummaryOf(syntheticDocs([5000, 4, 3, 2, 1])))!,
+  englishNames: readVaultMapSummary(await mapSummaryOf(syntheticDocs([40, 30, 25, 20, 18, 15, 12, 10, 8, 6, 5, 4], { names: ['Payments', 'Order management', 'Settlement and refunds', 'Members', 'Shipment tracking', 'Product catalog', 'Notifications', 'Search', 'Reviews and ratings', 'Coupons', 'Inventory', 'Customer support'] })))!,
+  koreanNames: readVaultMapSummary(await mapSummaryOf(syntheticDocs([130, 96, 84, 70, 66, 58, 40, 34, 18], { names: ['결제', '주문 관리', '정산과 환불', '회원', '배송 추적', '상품 카탈로그', '알림', '검색', '리뷰와 평점'] })))!,
+  capitals: readVaultMapSummary(await mapSummaryOf(syntheticDocs([60, 50, 40, 30, 20, 10], { names: ['MEMBERSHIP WORKFLOW', 'BILLING LEDGER', 'ACCESS CONTROL', 'DATA EXPORT', 'AUDIT TRAIL', 'WEBHOOKS'] })))!,
 };
 
 function discsOf(layout: IslandLayout) {
@@ -75,7 +57,7 @@ function discsOf(layout: IslandLayout) {
 
 describe('islandScene', () => {
   it('draws the dogfood ontology as its four domains, every relation and spoke short', () => {
-    const picture = pictures.dogfood();
+    const picture = pictures.dogfood;
     for (const [width, height] of BOXES) {
       const scene = summaryScene(picture, width, height);
       expect(scene.islands!.islands.filter((island) => island.domain !== null)).toHaveLength(picture.counts.domain);
@@ -96,10 +78,10 @@ describe('islandScene', () => {
     }
   });
 
-  for (const [name, compose] of Object.entries(pictures)) {
+  for (const [name, picture] of Object.entries(pictures)) {
     for (const [width, height] of BOXES) {
       it(`keeps ${name}'s discs apart, each member on its own disc, inside a ${width} x ${height} box`, () => {
-        const layout = islandScene(compose(), width, height, HUB_HALF_PX);
+        const layout = islandScene(picture, width, height, HUB_HALF_PX);
         const discs = discsOf(layout);
         if (layout.hubNode >= 0) {
           for (const island of layout.islands) expect(Math.hypot(island.x - layout.hubX, island.y - layout.hubY), 'an island over the hub mark').toBeGreaterThan(island.radius + HUB_HALF_PX * layout.scale);
@@ -121,7 +103,7 @@ describe('islandScene', () => {
       });
 
       it(`sets ${name}'s names clear of each other, of other discs, of the hub and of the edge in a ${width} x ${height} box`, () => {
-        const layout = islandScene(compose(), width, height, HUB_HALF_PX);
+        const layout = islandScene(picture, width, height, HUB_HALF_PX);
         const hubHalf = HUB_HALF_PX * layout.scale;
         const hubBox = { left: layout.hubX - hubHalf, right: layout.hubX + hubHalf, top: layout.hubY - hubHalf, bottom: layout.hubY + hubHalf };
         // Every island keeps a name, shortened if it must be.
@@ -144,8 +126,8 @@ describe('islandScene', () => {
   }
 
   it("gives each domain a disc whose area beyond its core follows its total, within 15 %", () => {
-    for (const compose of [pictures.dogfood, pictures.two, pictures.nine]) {
-      const layout = islandScene(compose(), 928, 668, HUB_HALF_PX);
+    for (const picture of [pictures.dogfood, pictures.two, pictures.nine]) {
+      const layout = islandScene(picture, 928, 668, HUB_HALF_PX);
       const ratios = layout.islands.map((island) => (Math.PI * (island.units ** 2 - ISLAND_CORE_UNITS ** 2)) / island.total);
       const mean = ratios.reduce((sum, ratio) => sum + ratio, 0) / ratios.length;
       for (const ratio of ratios) expect(Math.abs(ratio / mean - 1)).toBeLessThanOrEqual(0.15);
@@ -153,7 +135,7 @@ describe('islandScene', () => {
   });
 
   it('draws members of every one of nine domains on a 600-concept folder, and stipples the rest', () => {
-    const layout = islandScene(pictures.nine(), 928, 668, HUB_HALF_PX);
+    const layout = islandScene(pictures.nine, 928, 668, HUB_HALF_PX);
     expect(layout.islands).toHaveLength(9);
     for (const island of layout.islands) {
       expect(island.members.length, island.label ?? '').toBeGreaterThanOrEqual(1);
@@ -162,34 +144,34 @@ describe('islandScene', () => {
   });
 
   it('joins every island to the hub only when every disc touches it, and drops the curves through the hub otherwise', () => {
-    const near = islandScene(pictures.dogfood(), 928, 668, HUB_HALF_PX);
+    const near = islandScene(pictures.dogfood, 928, 668, HUB_HALF_PX);
     expect(near.spokes).toBe(true);
-    const far = islandScene(pictures.nine(), 928, 668, HUB_HALF_PX);
+    const far = islandScene(pictures.nine, 928, 668, HUB_HALF_PX);
     expect(far.spokes).toBe(false);
     expect(far.bridges.every((bridge) => bridge.straight)).toBe(true);
     for (const bridge of far.bridges) expect(bridge.width).toBeLessThanOrEqual(4);
   });
 
   it('stands a folder with no domain on one hub disc, and draws members as dots only when marks would be too small', () => {
-    const bare = islandScene(pictures.bare(), 928, 668, HUB_HALF_PX);
+    const bare = islandScene(pictures.bare, 928, 668, HUB_HALF_PX);
     expect(bare.islands).toHaveLength(0);
     expect(bare.hubDisc.members).toHaveLength(26);
     expect(bare.dots).toBe(false);
-    const tiny = islandScene(pictures.nine(), 456, 488, HUB_HALF_PX);
+    const tiny = islandScene(pictures.nine, 456, 488, HUB_HALF_PX);
     expect(tiny.dots).toBe(tiny.pitch / 22 < 0.7);
   });
 
-  it('folds domains past the 24th into the hub disc', () => {
+  it('folds domains past the 24th into the hub disc', async () => {
     const sizes = Array.from({ length: 30 }, (_, index) => 2 + (index % 5));
-    const layout = islandScene(readVaultMapSummary(summarizeVaultMap(syntheticDocs(sizes)))!, 1816, 1208, HUB_HALF_PX);
+    const layout = islandScene(readVaultMapSummary(await mapSummaryOf(syntheticDocs(sizes)))!, 1816, 1208, HUB_HALF_PX);
     expect(layout.islands.length).toBeLessThanOrEqual(24);
     expect(layout.hubDisc.members.length).toBeGreaterThan(0);
   });
 
   it('stands the hub at the box centre whatever the islands, so swapping pictures never shows two hubs', () => {
-    for (const make of [pictures.dogfood, pictures.nine, pictures.bare]) {
+    for (const picture of [pictures.dogfood, pictures.nine, pictures.bare]) {
       for (const [width, height] of [[456, 488], [928, 668], [1816, 1208]]) {
-        const layout = islandScene(make(), width, height, HUB_HALF_PX);
+        const layout = islandScene(picture, width, height, HUB_HALF_PX);
         expect(layout.hubX).toBeCloseTo(width / 2, 6);
         expect(layout.hubY).toBeCloseTo(height / 2, 6);
       }
@@ -197,8 +179,8 @@ describe('islandScene', () => {
   });
 
   it('is the same layout for the same picture', () => {
-    const one = islandScene(pictures.dogfood(), 928, 668, HUB_HALF_PX);
-    const other = islandScene(pictures.dogfood(), 928, 668, HUB_HALF_PX);
+    const one = islandScene(pictures.dogfood, 928, 668, HUB_HALF_PX);
+    const other = islandScene(pictures.dogfood, 928, 668, HUB_HALF_PX);
     expect([...one.x]).toEqual([...other.x]);
     expect(one.names).toEqual(other.names);
   });

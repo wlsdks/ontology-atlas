@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import type { Basis, OrganizationFlow, ProcessFlow } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
+import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { Button, buttonVariants, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
@@ -49,7 +49,7 @@ export function FlowPage() {
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
-  const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
+  const organizationFolder = isOrganizationFolder(vault.manifest);
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const read = useFlowRead(organizationFolder && !vaultLoading ? rootPath : null, vault.manifest);
   const locale = useLocale();

@@ -1,9 +1,10 @@
 import { useCallback } from 'react';
 
-import { heldFolderOf, useOpenFolderManifest } from '@/entities/vault-session';
 import { codedFailure, failureCodeOf } from '@/shared/lib/failures/failure-code';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
+import { useOpenFolderManifest } from '../vault-provider/use-open-folder-manifest';
+import { heldFolderOf } from './held-open';
 
 /** How long a press waits for the page to take a revision Rust already holds; it takes one in milliseconds. */
 const CATCH_UP_MS = 2_000;

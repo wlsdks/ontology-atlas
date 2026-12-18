@@ -8,7 +8,7 @@ import { folderRoles } from '@/shared/lib/organization/folder-roles';
 import { useOrganizationSeat, writeOrganizationSeat } from '@/shared/lib/preferences/organization-seat-preference';
 import type { OrganizationRisk, OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { describeVaultShape } from '@/shared/lib/vault-folder/vault-shape';
+import { contentsOfFolder, isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
@@ -50,11 +50,10 @@ export function TodayPage() {
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
-  const shape = useMemo(() => describeVaultShape(vault.manifest?.docs ?? []), [vault.manifest]);
-  const organizationFolder = shape.organization && !shape.map;
+  const organizationFolder = isOrganizationFolder(vault.manifest);
   // A folder that holds only its template has nothing Today could say: it points to Organization,
   // where sources are read, instead of calling the day calm before anything was read.
-  const nothingRead = organizationFolder && !shape.organizationDocuments;
+  const nothingRead = organizationFolder && !contentsOfFolder(vault.manifest).shape.organizationDocuments;
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const readRoot = organizationFolder && !nothingRead && !vaultLoading ? rootPath : null;
   const seatSlug = useOrganizationSeat(readRoot);

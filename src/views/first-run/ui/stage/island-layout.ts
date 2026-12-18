@@ -1,4 +1,4 @@
-import type { MapSummaryKind, MapSummaryPicture } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import type { MapSummaryKind, MapSummaryPicture } from '@/shared/lib/vault-folder/map-summary';
 
 /**
  * A folder's last map as domain islands, pure and in pixels. Every first-ring domain owns a disc

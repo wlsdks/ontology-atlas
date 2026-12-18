@@ -8,9 +8,10 @@ vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
   useCommittedAddress: () => ({ pathname: route.pathname, searchString: "" }),
   useCommittedSearchText: () => undefined,
 }));
-const vault = vi.hoisted(() => ({ manifest: null as { docs: Array<{ slug: string; frontmatter: Record<string, unknown> }> } | null }));
+const vault = vi.hoisted(() => ({ manifest: null as object | null }));
 vi.mock("@/entities/vault-session", () => ({ useLocalVaultState: () => vault }));
 import enMessages from "../../../../messages/en.json";
+import { countedFolder } from "@/tests/helpers/ontology-through-rust";
 import { ShortcutSheet } from "./ShortcutSheet";
 
 const glossary = enMessages.searchWidgets.shortcuts.glossary;
@@ -243,16 +244,16 @@ describe("ShortcutSheet — destinations the open folder's rail shows", () => {
   const role = { slug: "organization/roles/claims-lead", frontmatter: { type: "role" } };
   const page = { slug: "wiki/plan", frontmatter: { title: "Plan" } };
 
-  it("never lists Organization for a codebase folder, even one holding an organization document", () => {
-    vault.manifest = { docs: [concept, role] };
+  it("never lists Organization for a codebase folder, even one holding an organization document", async () => {
+    vault.manifest = await countedFolder(concept, role);
     renderSheet();
     const navigation = rowsOf(sections.navigation);
     expect(navigation).not.toContain(`${rows.goTo_organization}: G O`);
     expect(navigation).toContain(`${rows.goTo_unknowns}: G Q`);
   });
 
-  it("lists only the organization rail's rows for an organization folder", () => {
-    vault.manifest = { docs: [role] };
+  it("lists only the organization rail's rows for an organization folder", async () => {
+    vault.manifest = await countedFolder(role);
     renderSheet();
     const goTo = rowsOf(sections.navigation).filter((row) => row.includes(": G "));
     expect(goTo).toEqual([
@@ -268,8 +269,8 @@ describe("ShortcutSheet — destinations the open folder's rail shows", () => {
     ]);
   });
 
-  it("leaves Unknowns off for a wiki without a map", () => {
-    vault.manifest = { docs: [page] };
+  it("leaves Unknowns off for a wiki without a map", async () => {
+    vault.manifest = await countedFolder(page);
     renderSheet();
     expect(rowsOf(sections.navigation)).not.toContain(`${rows.goTo_unknowns}: G Q`);
   });

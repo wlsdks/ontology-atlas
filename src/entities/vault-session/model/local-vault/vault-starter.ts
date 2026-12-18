@@ -1,6 +1,6 @@
 import { WIKI_DIR, WIKI_PAGE_TEMPLATE } from '@/shared/lib/library/wiki-page-schema';
 import { ORGANIZATION_TEMPLATE, ORGANIZATION_TEMPLATE_PATH } from '@/shared/lib/vault-folder/organization-template';
-import type { VaultShape } from '@/shared/lib/vault-folder/vault-shape';
+import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 import {
   materializeStarterFiles,
   vaultAgentGuideForLocale,
@@ -10,7 +10,7 @@ import {
 import { starterScaffold } from '../../lib/starter-scaffold';
 import { resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
 
-export const FULL_STARTER_SHAPE: VaultShape = { map: true, wiki: true, organization: false };
+export const FULL_STARTER_SHAPE: StarterShape = { map: true, wiki: true, organization: false };
 
 /**
  * A creation door's request (just start, create a new folder): write the starter the person
@@ -18,7 +18,7 @@ export const FULL_STARTER_SHAPE: VaultShape = { map: true, wiki: true, organizat
  */
 interface VaultStarterRequest {
   locale: string;
-  shape?: VaultShape;
+  shape?: StarterShape;
 }
 
 export interface VaultOpenOptions {
@@ -90,14 +90,14 @@ function starterGuideFiles(paths: readonly string[], starterLocale: string): { r
 }
 
 /**
- * Writes the starter for the chosen parts (`VaultShape`) into `root`, always creating the fixed
+ * Writes the starter for the chosen parts (`StarterShape`) into `root`, always creating the fixed
  * folder tree. It takes `root` as an argument because a creation door writes while the folder is
  * being opened. Existing files are skipped; the first failure is reported as an incomplete starter.
  */
 export async function writeVaultStarter(
   root: FileSystemDirectoryHandle,
   starterLocale: string,
-  shape: VaultShape,
+  shape: StarterShape,
   onFileWritten?: (path: string) => void,
 ): Promise<StarterWrite> {
   const scaffold = starterScaffold(shape);

@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { useLocalVault, useVaultCreateFlow } from '@/entities/vault-session';
 import { useBuildFromCode, type ProjectVaultLocation } from '@/features/first-run-starter';
 import { useFailureSentence, type FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
-import type { VaultShape } from '@/shared/lib/vault-folder/vault-shape';
+import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 import { useToast } from '@/shared/ui/toast/toast';
 
 import { useCodeProjectHandoff } from './use-code-project-handoff';
@@ -19,14 +19,14 @@ export type NewFolderPlacedKind = 'organization' | 'empty';
 /** Where a placed kind is made: `~/Ontology Atlas/<name>` with no picker, or a picked empty folder under its own name. */
 export type NewFolderPlace = 'home' | 'choose';
 
-const HOLDS_SHAPE: Record<NewFolderHolds, VaultShape> = {
+const HOLDS_SHAPE: Record<NewFolderHolds, StarterShape> = {
   map: { map: true, wiki: false, organization: false },
   wiki: { map: false, wiki: true, organization: false },
   both: { map: true, wiki: true, organization: false },
 };
-const ORGANIZATION_SHAPE: VaultShape = { map: false, wiki: false, organization: true };
+const ORGANIZATION_SHAPE: StarterShape = { map: false, wiki: false, organization: true };
 
-export function newFolderShape(kind: NewFolderPlacedKind, holds: NewFolderHolds): VaultShape {
+export function newFolderShape(kind: NewFolderPlacedKind, holds: NewFolderHolds): StarterShape {
   return kind === 'organization' ? ORGANIZATION_SHAPE : HOLDS_SHAPE[holds];
 }
 

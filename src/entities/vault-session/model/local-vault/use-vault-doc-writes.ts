@@ -1,11 +1,12 @@
 import { filesForClient, type AgentClientId } from '../../lib/agent-clients';
-import type { VaultShape } from '@/shared/lib/vault-folder/vault-shape';
+import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 import { useCallback, useRef, useState } from 'react';
 import { verifyHandlePermission } from '@/entities/local-fs-handle';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 import { getTauriInvoke, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import {
+  checkNoteText,
   createNodeFile,
   editBody,
   editFrontmatter,
@@ -27,8 +28,6 @@ import {
   VaultConflictError,
   assertExpectedMtime,
   assertExpectedText,
-  assertIdentityTransition,
-  assertNodeIdentityContent,
 } from './vault-identity-guards';
 import { resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
 import { FULL_STARTER_SHAPE, writeVaultStarter } from './vault-starter';
@@ -190,6 +189,26 @@ export function useVaultDocWrites(
     const rootPath = handle ? getTauriVaultRootPath(handle) : undefined;
     return rootPath && getTauriInvoke() ? rootPath : null;
   }, []);
+  /** The open folder's native path; the editor's key edits, body saves and new notes are made in Rust. */
+  const nativeRootOrRefuse = useCallback(
+    (handle: FileSystemDirectoryHandle | null): string => {
+      const rootPath = nativeRootOf(handle);
+      if (!rootPath) throw new Error('no-runtime: the editor saves only in the installed app');
+      return rootPath;
+    },
+    [nativeRootOf],
+  );
+  /** A whole text's identity against the note it replaces and every other note, decided in Rust. */
+  const checkIdentity = useCallback(
+    async (handle: FileSystemDirectoryHandle | null, slug: string, text: string, before: string | null) => {
+      try {
+        await checkNoteText(nativeRootOrRefuse(handle), slug, text, before);
+      } catch (error) {
+        throw editFailureOf(error, slug);
+      }
+    },
+    [nativeRootOrRefuse],
+  );
   /**
    * Runs a vault-edit command. Rust sends the revision that shows the save before it answers, and
    * names in it every note it wrote as the app's own, so nothing is marked here.
@@ -232,15 +251,14 @@ export function useVaultDocWrites(
       reportingConflict(() =>
         assertExpectedText(slug, options.expectedText, { text: raw, mtime: file.lastModified }),
       );
-      assertIdentityTransition(raw, content);
-      assertNodeIdentityContent(slug, content, live.manifest?.docs ?? []);
+      await checkIdentity(live.handle, slug, content, raw);
       const writable = await fh.createWritable();
       await writable.write(content);
       await closeSave(slug, writable);
       markSelfWrite(slug);
       await reloadIfOpen(live);
     },
-    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, guardExpectedMtime, reportingConflict, closeSave],
+    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, guardExpectedMtime, reportingConflict, checkIdentity, closeSave],
   );
 
   const createDoc = useCallback(
@@ -249,7 +267,7 @@ export function useVaultDocWrites(
       if (live.fileHandles.has(slug)) {
         throw new Error(`Document already exists: "${slug}"`);
       }
-      assertNodeIdentityContent(slug, content, live.manifest?.docs ?? []);
+      await checkIdentity(live.handle, slug, content, null);
       const resolved = await getParentAndName(live.handle, slug, true);
       if (!resolved) throw new Error('Vault is not open');
       try {
@@ -274,7 +292,7 @@ export function useVaultDocWrites(
       // reload only on the last write — same contract as `updateFrontmatter`.
       if (!options.skipRefresh) await reloadIfOpen(live);
     },
-    [openState, getParentAndName, reloadIfOpen, markSelfWrite],
+    [openState, getParentAndName, checkIdentity, reloadIfOpen, markSelfWrite],
   );
 
   /**
@@ -296,16 +314,6 @@ export function useVaultDocWrites(
       await reloadIfOpen(live);
     },
     [openState, getParentAndName, reloadIfOpen, guardExpectedMtime],
-  );
-
-  /** The open folder's native path; the editor's key edits, body saves and new notes are made in Rust. */
-  const nativeRootOrRefuse = useCallback(
-    (handle: FileSystemDirectoryHandle | null): string => {
-      const rootPath = nativeRootOf(handle);
-      if (!rootPath) throw new Error('no-runtime: the editor saves only in the installed app');
-      return rootPath;
-    },
-    [nativeRootOf],
   );
 
   /**
@@ -459,7 +467,7 @@ export function useVaultDocWrites(
    * required so no creation path falls back to English bodies. For an already open folder;
    * creation doors pass the starter to `open`/`openRecent` instead.
    */
-  const scaffoldOntology = useCallback(async (starterLocale: string, shape: VaultShape = FULL_STARTER_SHAPE) => {
+  const scaffoldOntology = useCallback(async (starterLocale: string, shape: StarterShape = FULL_STARTER_SHAPE) => {
     const live = openState();
     if (!live.handle) {
       throw new Error('Vault is not open');

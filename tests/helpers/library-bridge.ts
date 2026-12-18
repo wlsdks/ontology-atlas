@@ -16,7 +16,7 @@ import {
 
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
 import { createOpenVaultBridge } from './open-vault-bridge';
-import { encodeVaultTextFrames } from './vault-text-frames';
+import { askTextCommand, TEXT_COMMANDS } from './text-commands';
 
 type JsonRecord = Record<string, unknown>;
 type JsonRpcId = number | string;
@@ -422,8 +422,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         if (args.kind === 'directory') return path === '' || [...files.keys()].some((file) => file.startsWith(`${path}/`));
         return files.has(path);
       }
-      case 'vault_fingerprint':
-        return { entries: [...files].map(([relativePath, bytes]) => ({ relativePath, lastModified: mtimes.get(relativePath) ?? nextMtime, size: bytes.length })), truncated: false, prunedDirs: [] };
       case 'hash_vault_files':
         return Promise.all((args.relativePaths as string[]).map(async (relativePath) => {
           const bytes = files.get(relative(relativePath));
@@ -446,12 +444,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         if (body === undefined) throw new Error(`missing ${path}`);
         return { text: body, lastModified: mtimes.get(path) ?? nextMtime };
       }
-      case 'read_vault_text_files':
-        return encodeVaultTextFrames((args.relativePaths as string[]).map((relativePath) => {
-          const path = relative(relativePath);
-          const body = text(path);
-          return { relativePath, text: body ?? null, error: body === undefined ? `missing ${path}` : null, lastModified: body === undefined ? null : mtimes.get(path) ?? nextMtime };
-        }));
       case 'read_vault_text_tail': {
         const body = text(relative(args.relativePath));
         if (body === undefined) throw new Error('No such file or directory (os error 2)');
@@ -496,6 +488,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       case 'search_source_units': return openVault.searchSources(args, (path) => carried(relative(path)));
       case 'close_source_search': openVault.closeSourceSearch(args); return null;
       default:
+        if (TEXT_COMMANDS.includes(command)) return askTextCommand(command, args);
         if (openVault.answers(command)) return openVault.invoke(command, args);
         return options.fallback?.(command, args) ?? null;
     }
