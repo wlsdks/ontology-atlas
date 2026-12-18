@@ -7,7 +7,6 @@
 //! `HEAD`, which may move and come back; nothing read while any other part moved is kept.
 
 use std::collections::HashMap;
-use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -112,17 +111,16 @@ fn bytes_of_commit(date: &DatingCommit) -> usize {
 
 /// The dates of the wanted paths, in order, under one history.
 pub(super) struct DatesUnder {
-    /// What to send with the next ask; `None` when these dates may not be kept (no commit yet, or a
-    /// read that did not finish).
-    pub(super) history: Option<String>,
+    /// The history [`KeptDates::verdict`] takes; `None` when these dates may not be kept (no commit
+    /// yet, or a read that did not finish).
+    pub(super) history: Option<u64>,
     pub(super) dates: Vec<KeptDate>,
 }
 
-/// The kept dates of this run of the app, and the key its opaque stamps are made with.
+/// The kept dates of this run of the app.
 pub struct KeptDates {
     repositories: Mutex<Vec<KeptRepository>>,
     last_id: AtomicU64,
-    keys: RandomState,
     max_paths: usize,
     max_bytes: usize,
 }
@@ -138,29 +136,17 @@ impl KeptDates {
         Self {
             repositories: Mutex::default(),
             last_id: AtomicU64::new(0),
-            keys: RandomState::new(),
             max_paths,
             max_bytes,
         }
     }
 
-    /// Two equal answers mean the same version of the file; the page learns no time or size from it.
-    pub(super) fn opaque_stamp(&self, stamp: FileStamp) -> String {
-        format!("{:016x}", self.keys.hash_one(stamp))
-    }
-
-    /// Names this run too, so an id another run gave out is never taken for one of this run's.
-    fn name_of(&self, id: u64) -> String {
-        format!("{:016x}-{id}", self.keys.hash_one("history"))
-    }
-
     /// Dates `wanted` under the history as it is now, walking only for paths not dated under it.
-    /// `None` when that is not the history `known` names, or when it moved during the walk: the
-    /// caller then asks again for everything. `Err` only when `git` cannot start.
+    /// `None` when it moved during the walk: the caller then asks again for everything. `Err` only
+    /// when `git` cannot start.
     pub(super) fn dates_under(
         &self,
         repository: &Repository,
-        known: Option<&str>,
         wanted: &[WantedPath],
         walk: Walk<'_>,
     ) -> Result<Option<DatesUnder>, GitReadError> {
@@ -169,18 +155,12 @@ impl KeptDates {
             Err(GitReadError::Run(GitRunError::Spawn(cause))) => {
                 return Err(GitReadError::Run(GitRunError::Spawn(cause)));
             }
-            Err(_) if known.is_some() => return Ok(None),
             Err(_) => return without_history(repository, wanted, walk).map(Some),
         };
         let found = self.kept_under(repository.folder(), &state, wanted);
-        if let Some(known) = known
-            && found.history.as_deref() != Some(known)
-        {
-            return Ok(None);
-        }
         let missing: Vec<WantedPath> = wanted
             .iter()
-            .zip(&found.dates)
+            .zip(&found)
             .filter(|(_, date)| date.is_none())
             .map(|(path, _)| path.clone())
             .collect();
@@ -192,7 +172,6 @@ impl KeptDates {
         let id = self.keep(repository.folder(), &state, &missing, &walked);
         let mut fresh = walked.into_iter();
         let dates = found
-            .dates
             .into_iter()
             .map(|kept| match kept {
                 Some(date) => date,
@@ -200,23 +179,21 @@ impl KeptDates {
             })
             .collect();
         Ok(Some(DatesUnder {
-            history: finished.then(|| self.name_of(id)),
+            history: finished.then_some(id),
             dates,
         }))
     }
 
-    /// Whether the file of `pair` was found unchanged by reading it under the history called
-    /// `history`, when it had `stamp`.
+    /// Whether the file of `pair` was found unchanged by reading it under `history`,
+    /// when it had `stamp`.
     pub(super) fn verdict(
         &self,
-        history: &str,
+        history: u64,
         pair: &EvidencePair,
         stamp: FileStamp,
     ) -> Option<bool> {
         let repositories = self.locked();
-        let kept = repositories
-            .iter()
-            .find(|kept| self.name_of(kept.id) == history)?;
+        let kept = repositories.iter().find(|kept| kept.id == history)?;
         let (judged_at, is_unchanged) = kept.verdicts.get(pair)?;
         (*judged_at == stamp).then_some(*is_unchanged)
     }
@@ -225,14 +202,11 @@ impl KeptDates {
     /// bound the older ones are dropped, and read again when asked.
     pub(super) fn keep_verdicts(
         &self,
-        history: &str,
+        history: u64,
         verdicts: Vec<(EvidencePair, FileStamp, bool)>,
     ) {
         let mut repositories = self.locked();
-        let Some(kept) = repositories
-            .iter_mut()
-            .find(|kept| self.name_of(kept.id) == history)
-        else {
+        let Some(kept) = repositories.iter_mut().find(|kept| kept.id == history) else {
             return;
         };
         if kept.verdicts.len() + verdicts.len() > MAX_KEPT_VERDICTS {
@@ -252,18 +226,21 @@ impl KeptDates {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn kept_under(&self, root: &Path, state: &HistoryState, wanted: &[WantedPath]) -> Found {
+    /// What is kept of `wanted` under `state`; `None` for a path never read under it.
+    fn kept_under(
+        &self,
+        root: &Path,
+        state: &HistoryState,
+        wanted: &[WantedPath],
+    ) -> Vec<Option<KeptDate>> {
         let repositories = self.locked();
         let kept = repositories
             .iter()
             .find(|kept| kept.root == root && kept.state == *state);
-        Found {
-            history: kept.map(|kept| self.name_of(kept.id)),
-            dates: wanted
-                .iter()
-                .map(|path| kept?.dates(path.dating).get(&path.resolved).cloned())
-                .collect(),
-        }
+        wanted
+            .iter()
+            .map(|path| kept?.dates(path.dating).get(&path.resolved).cloned())
+            .collect()
     }
 
     /// Keeps what was read under `state` and drops what the same repository kept under another
@@ -315,12 +292,6 @@ impl KeptDates {
         repositories.push(current);
         id
     }
-}
-
-/// What is kept for a repository under its present history; `None` in `dates` was never read.
-struct Found {
-    history: Option<String>,
-    dates: Vec<Option<KeptDate>>,
 }
 
 /// A branch with no commit dates nothing without a walk. Any other history whose state could not be

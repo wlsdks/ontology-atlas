@@ -51,7 +51,6 @@ fn the_kept_paths_of_all_repositories_stay_under_both_bounds_and_every_path_is_s
         let under = kept
             .dates_under(
                 &Repository::at(&scratch.work),
-                None,
                 &many("src", count),
                 &one_commit_dates_all,
             )
@@ -66,7 +65,6 @@ fn the_kept_paths_of_all_repositories_stay_under_both_bounds_and_every_path_is_s
     narrow
         .dates_under(
             &Repository::at(&first.work),
-            None,
             &many(&long, 100),
             &one_commit_dates_all,
         )
@@ -85,23 +83,24 @@ fn a_fifth_repository_takes_the_place_of_the_one_asked_longest_ago() {
     let folders: Vec<Scratch> = (0..5)
         .map(|number| Scratch::new(&format!("kept-slots-{number}")))
         .collect();
-    let ask = |scratch: &Scratch, known: Option<&str>| {
+    let ask = |scratch: &Scratch| {
+        let walks = AtomicUsize::new(0);
         kept.dates_under(
             &Repository::at(&scratch.work),
-            known,
             &many("src", 1),
-            &one_commit_dates_all,
+            &|repository, from, wanted| {
+                walks.fetch_add(1, Ordering::SeqCst);
+                one_commit_dates_all(repository, from, wanted)
+            },
         )
         .unwrap()
-        .map(|under| under.history.unwrap())
+        .unwrap();
+        walks.into_inner()
     };
-    let ids: Vec<String> = folders
-        .iter()
-        .map(|scratch| ask(scratch, None).unwrap())
-        .collect();
+    assert!(folders.iter().all(|scratch| ask(scratch) == 1));
     assert_eq!(kept.locked().len(), MAX_KEPT_REPOSITORIES);
-    assert_eq!(ask(&folders[0], Some(&ids[0])), None, "the oldest is gone");
-    assert_eq!(ask(&folders[4], Some(&ids[4])).as_ref(), Some(&ids[4]));
+    assert_eq!(ask(&folders[4]), 0);
+    assert_eq!(ask(&folders[0]), 1, "the oldest was gone");
 }
 
 #[test]
@@ -112,25 +111,20 @@ fn a_large_ask_is_walked_512_at_a_time_on_at_most_four_threads_and_answered_in_o
     let walks = AtomicUsize::new(0);
     let wanted = many("src", 5_000);
     let under = KeptDates::default()
-        .dates_under(
-            &Repository::at(&scratch.work),
-            None,
-            &wanted,
-            &|_, _, chunk| {
-                assert!(chunk.len() <= MAX_DATED_PATHS);
-                walks.fetch_add(1, Ordering::SeqCst);
-                most.fetch_max(running.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
-                let dates = chunk
-                    .iter()
-                    .map(|path| {
-                        let number = path.key.trim_start_matches("src/").trim_end_matches(".ts");
-                        dated_by(number.parse().unwrap())
-                    })
-                    .collect();
-                running.fetch_sub(1, Ordering::SeqCst);
-                Ok(dates)
-            },
-        )
+        .dates_under(&Repository::at(&scratch.work), &wanted, &|_, _, chunk| {
+            assert!(chunk.len() <= MAX_DATED_PATHS);
+            walks.fetch_add(1, Ordering::SeqCst);
+            most.fetch_max(running.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+            let dates = chunk
+                .iter()
+                .map(|path| {
+                    let number = path.key.trim_start_matches("src/").trim_end_matches(".ts");
+                    dated_by(number.parse().unwrap())
+                })
+                .collect();
+            running.fetch_sub(1, Ordering::SeqCst);
+            Ok(dates)
+        })
         .unwrap()
         .unwrap();
     assert_eq!(walks.load(Ordering::SeqCst), 10);
@@ -146,7 +140,7 @@ fn a_walk_that_fails_leaves_its_paths_undated_and_the_answer_unkept() {
     let repository = Repository::at(&scratch.work);
     let kept = KeptDates::default();
     let failed = kept
-        .dates_under(&repository, None, &many("src", 2), &|_, _, _| {
+        .dates_under(&repository, &many("src", 2), &|_, _, _| {
             Err(GitReadError::Failed {
                 subcommand: "log".to_string(),
                 message: "stopped".to_string(),
@@ -156,7 +150,7 @@ fn a_walk_that_fails_leaves_its_paths_undated_and_the_answer_unkept() {
         .unwrap();
     assert!(failed.history.is_none() && failed.dates.iter().all(Option::is_none));
     let read = kept
-        .dates_under(&repository, None, &many("src", 2), &one_commit_dates_all)
+        .dates_under(&repository, &many("src", 2), &one_commit_dates_all)
         .unwrap()
         .unwrap();
     assert!(read.history.is_some() && read.dates.iter().all(Option::is_some));

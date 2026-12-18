@@ -8,17 +8,21 @@ use std::path::{Path, PathBuf};
 use confined_files::{FileStamp, now_nanoseconds};
 use folder_answers::evidence::GitFacts;
 use hardened_git::RepoPath;
-use source_scan::{DATING_WINDOW_COMMITS, MAX_EVIDENCE_PAIRS, WantedPath, date_paths};
+use source_scan::{
+    DATING_WINDOW_COMMITS, EvidenceRequest, MAX_EVIDENCE_PAIRS, WantedPath, date_paths,
+};
 use vault_validation::{EvidencePair, PathChange, is_same_code};
 
 use super::super::changes::get_porcelain_status;
 use super::super::kept_dates::{DatesUnder, KeptDates, Walk};
 use super::super::repo::vault_pathspec;
 use super::super::runner::{hardened_repository, validate_vault_dir};
-use super::text::{EvidenceTextRequest, read_text_pairs};
+use super::text::read_text_pairs;
 use super::{EvidencePlaces, MAX_ASKED_PATHS, PathLastChange, WorkingFiles, is_document};
 use crate::coded_error::coded;
 
+#[cfg(test)]
+mod kept_reads_tests;
 #[cfg(test)]
 mod tests;
 
@@ -29,8 +33,8 @@ const MAX_ATTEMPTS: usize = 4;
 pub(crate) struct FolderHistory {
     pub(crate) facts: GitFacts,
     repo_root: PathBuf,
-    /// The name `kept_dates` gave it; `None` when nothing read under it may be kept.
-    history: Option<String>,
+    /// What `kept_dates` knows it by; `None` when nothing read under it may be kept.
+    history: Option<u64>,
 }
 
 /// Dates `documents`, paths under the granted folder `root`, and `cited`, paths under its
@@ -60,14 +64,19 @@ fn folder_history_by(
     let places = EvidencePlaces::of(root)?;
     let documents = documents.iter().filter_map(|raw| places.document(raw));
     let cited = cited.iter().filter_map(|raw| EvidencePlaces::code(raw));
-    let wanted: Vec<WantedPath> = documents.chain(cited).take(MAX_ASKED_PATHS).collect();
+    let mut wanted: Vec<WantedPath> = documents.chain(cited).take(MAX_ASKED_PATHS).collect();
+    // One `git log` takes 512 paths in this order: neighbours share folders, so it opens a few of
+    // them in every commit and not nearly all.
+    wanted.sort_unstable_by(|a, b| {
+        (!is_document(a), a.resolved.as_str()).cmp(&(!is_document(b), b.resolved.as_str()))
+    });
     let repository = hardened_repository(&places.repo_root);
     for _ in 0..MAX_ATTEMPTS {
         // Status first: a commit in between leaves a note dated by its file, never by the commit
         // before.
         let uncommitted = uncommitted_documents(&places, root);
         let under = kept
-            .dates_under(&repository, None, &wanted, walk)
+            .dates_under(&repository, &wanted, walk)
             .map_err(|error| coded("git-not-runnable", error))?;
         if let Some(under) = under {
             return Ok(Some(places.history(&wanted, under, uncommitted)));
@@ -104,13 +113,21 @@ impl EvidencePlaces {
             ..GitFacts::default()
         };
         for (path, dated) in wanted.iter().zip(&under.dates) {
-            let change = self.last_change(path, dated.as_deref());
-            let side = if is_document(path) {
-                &mut facts.documents
+            if is_document(path) {
+                // The held folder has just read it, so the disk is not asked again.
+                let change = PathChange {
+                    exists: true,
+                    is_dir: false,
+                    last_changed_at: dated.as_ref().map(|commit| commit.committed_at.clone()),
+                    last_commit: dated
+                        .as_ref()
+                        .map(|commit| commit.commit.as_str().to_string()),
+                };
+                facts.documents.insert(path.key.clone(), change);
             } else {
-                &mut facts.cited
-            };
-            side.insert(path.key.clone(), change.into());
+                let change = self.last_change(path, dated.as_deref());
+                facts.cited.insert(path.key.clone(), change.into());
+            }
         }
         FolderHistory {
             facts,
@@ -140,16 +157,15 @@ impl FolderHistory {
         kept: &KeptDates,
         moved: Vec<EvidencePair>,
     ) -> HashSet<EvidencePair> {
-        let disk = WorkingFiles::of(&self.repo_root, kept);
+        let disk = WorkingFiles::of(&self.repo_root);
         let mut unchanged = HashSet::new();
         let mut unread: Vec<(EvidencePair, Option<FileStamp>)> = Vec::new();
         for pair in moved {
             // Stamped before the file is read: a write in between gives another stamp.
-            let stamp = RepoPath::new(&pair.1)
-                .and_then(|path| disk.file_stamp_at(&path, now_nanoseconds()));
+            let stamp =
+                RepoPath::new(&pair.1).and_then(|path| disk.stamp_at(&path, now_nanoseconds()));
             let known = self
                 .history
-                .as_deref()
                 .zip(stamp)
                 .and_then(|(history, stamp)| kept.verdict(history, &pair, stamp));
             match known {
@@ -162,12 +178,9 @@ impl FolderHistory {
         }
         let mut verdicts = Vec::new();
         for chunk in unread.chunks(MAX_EVIDENCE_PAIRS) {
-            let requests: Vec<EvidenceTextRequest> = chunk
+            let requests: Vec<EvidenceRequest<'_>> = chunk
                 .iter()
-                .map(|((commit, path), _)| EvidenceTextRequest {
-                    path: path.clone(),
-                    commit: commit.clone(),
-                })
+                .map(|((commit, path), _)| EvidenceRequest { path, commit })
                 .collect();
             for ((pair, stamp), reading) in chunk
                 .iter()
@@ -185,7 +198,7 @@ impl FolderHistory {
                 }
             }
         }
-        if let Some(history) = &self.history {
+        if let Some(history) = self.history {
             kept.keep_verdicts(history, verdicts);
         }
         unchanged
