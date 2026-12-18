@@ -140,3 +140,33 @@ export function editText(text: string, updates: Readonly<Record<string, Frontmat
 export function editorSlug(title: string, kind?: string): Promise<string> {
   return invokeOrRefuse()<string>('vault_edit_slug', { title, kind: kind ?? null });
 }
+
+/**
+ * `text` with its description set to `description`: the `description:` key when one is written,
+ * else the first paragraph, every other byte kept. `text` itself when nothing changes.
+ */
+export function editDescription(text: string, description: string): Promise<string> {
+  return invokeOrRefuse()<string>('vault_edit_description', { text, description });
+}
+
+/** `text` with the one line that says its evidence was checked at `commit`; `null` when it cannot take that line alone. */
+export function markEvidenceChecked(text: string, commit: string): Promise<string | null> {
+  return invokeOrRefuse()<string | null>('vault_edit_evidence_mark', { text, commit });
+}
+
+/** The text an agent's patch of the note `text` would leave; rejects where the write would be refused. */
+export function previewPatch(
+  text: string,
+  updates: Readonly<Record<string, FrontmatterUpdateValue>>,
+  body?: string,
+): Promise<string> {
+  return invokeOrRefuse()<string>('vault_edit_patch_preview', { text, updates: keyUpdatesOf(updates), body: body ?? null });
+}
+
+/**
+ * Resolves when `text` may be saved whole at `slug` over `before` (`null` for a new note); rejects
+ * a changed, malformed or claimed identity with the codes a key edit is refused by.
+ */
+export async function checkNoteText(rootPath: string, slug: string, text: string, before: string | null): Promise<void> {
+  await invokeOrRefuse()<null>('vault_edit_check_text', { rootPath, slug, text, before });
+}

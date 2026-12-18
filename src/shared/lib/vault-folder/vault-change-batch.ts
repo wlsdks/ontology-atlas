@@ -7,7 +7,7 @@ export interface VaultPathChange {
   path: string;
   /** `other`: a link, a special file, or anything under a linked folder; the walk skips all three. */
   kind: 'file' | 'directory' | 'missing' | 'other';
-  /** Files only: milliseconds since the epoch and bytes, as `vault_fingerprint` reports them. */
+  /** Files only: milliseconds since the epoch and bytes, as a stamped folder listing reports them. */
   lastModified?: number;
   size?: number;
   /** The system's number for the file, which moves with it on a rename; absent on Windows. */

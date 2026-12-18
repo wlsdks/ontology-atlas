@@ -657,6 +657,23 @@ async fn tell_held(folders: &HeldFolders, root_path: &str, slugs: &[String]) {
     folders.note_written(&root, &paths).await;
 }
 
+/// Whether `text` may be saved whole at `slug` over `before`, the text it was made from (null for a
+/// new note): refuses a changed, malformed or claimed identity, as a key edit would. Writes nothing.
+#[tauri::command]
+pub(crate) async fn vault_edit_check_text(
+    root_path: String,
+    slug: String,
+    text: String,
+    before: Option<String>,
+) -> Result<(), String> {
+    run_blocking(move || {
+        let before = before.as_deref().map(fields_of);
+        let vault = open_vault(&root_path)?;
+        check_identity(&vault, &slug, before.as_ref(), &fields_of(&text))
+    })
+    .await
+}
+
 /// The editor's key edit of a text a screen holds, not a file: an unsaved draft or a document a
 /// check read. Nothing is read or written; an identity change is refused as a save's would be.
 #[tauri::command(async)]

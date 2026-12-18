@@ -1,6 +1,6 @@
 //! The graph the notes state: a concept for each note that names its `kind` and for each name a
-//! relation uses that no note defines, and one relation per pair and type. The same rules as the
-//! WebView's `derive-ontology-from-vault.ts`; `ontology-graph` compiles what agents read.
+//! relation uses that no note defines, and one relation per pair and type. `ontology-graph` compiles
+//! what agents read.
 
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};

@@ -1,7 +1,7 @@
 //! A folder's last map, small enough to keep beside its recent-folder record: the kinds of some
 //! concepts, the tree that holds them, some relations, and the biggest domains with their names
 //! and totals. The first screen draws a folder nobody opened yet from it
-//! (`src/shared/lib/vault-folder/map-summary/map-summary.ts` reads it back).
+//! (`src/shared/lib/vault-folder/map-summary.ts` reads it back).
 
 #![expect(
     clippy::indexing_slicing,

@@ -1,5 +1,5 @@
 //! The folder Rust holds is the folder the WebView's TypeScript made of the same files:
-//! `tests/goldens/*.json.gz`, written by `scripts/open-folder/write-golden.mjs`.
+//! `tests/goldens/*.json.gz`, recorded from it before it was deleted.
 
 #![allow(
     clippy::disallowed_methods,
@@ -63,9 +63,18 @@ fn vault_of(golden: &Value) -> TestVault {
     vault
 }
 
+/// `lists` without the one field the recordings do not have: the note a project is written in.
+fn as_recorded(mut lists: Value) -> Value {
+    for project in lists["projects"].as_array_mut().unwrap() {
+        let source = project.as_object_mut().unwrap().remove("source");
+        assert!(source.is_some_and(|source| source.is_string()));
+    }
+    lists
+}
+
 fn assert_held_as_recorded(name: &str) {
     let golden = golden(name);
-    let found = vault_of(&golden).cold();
+    let found = as_recorded(vault_of(&golden).cold());
     if let Some(difference) = first_difference(&golden["held"], &found, name) {
         panic!("{difference}");
     }
@@ -118,7 +127,8 @@ fn every_edge_case_is_held_as_recorded() {
 #[test]
 fn two_thousand_generated_notes_are_held_as_recorded() {
     let golden = golden("generated-2000");
-    assert_digests(&golden["digests"], &vault_of(&golden).cold(), "generated");
+    let found = as_recorded(vault_of(&golden).cold());
+    assert_digests(&golden["digests"], &found, "generated");
 }
 
 #[test]
@@ -144,6 +154,7 @@ fn each_of_fifty_recorded_batches_leaves_the_folder_as_a_fresh_read_made_it() {
             paths.push(path);
         }
         opened.change(&paths);
-        assert_digests(after, &opened.webview.lists(), &format!("batch {at}"));
+        let found = as_recorded(opened.webview.lists());
+        assert_digests(after, &found, &format!("batch {at}"));
     }
 }

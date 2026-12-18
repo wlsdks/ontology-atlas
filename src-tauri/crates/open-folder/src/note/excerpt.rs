@@ -39,7 +39,7 @@ fn kept_lines(text: &str, is_kept: impl Fn(&str) -> bool) -> String {
 
 fn is_heading(line: &str) -> bool {
     let after = line.trim_start_matches('#');
-    after.len() < line.len() && after.starts_with(is_whitespace)
+    after.len() < line.len() && (after.is_empty() || after.starts_with(is_whitespace))
 }
 
 /// A line without the `-` or bullet that opens it. Its `#` stays: `path.tsx#Symbol` is content.
@@ -234,7 +234,6 @@ fn one_dot_between(text: &str) -> String {
 mod tests {
     use super::excerpt;
 
-    /// Recorded from `buildExcerpt` (`src/shared/lib/vault-document/parse-frontmatter.ts`).
     #[test]
     fn marks_go_and_words_stay() {
         for (paragraph, expected) in [
@@ -253,6 +252,7 @@ mod tests {
                 "# Title\n\nFirst **line**\nsecond.\n\n```ts\n# no\n```\n\n- one\n- two\n",
                 "First line second. one two",
             ),
+            ("One.\n\n##\n\nTwo.", "One. Two."),
             (
                 "| a | b |\n| --- | :-: |\n| c | d |\n",
                 "a \u{b7} b \u{b7} c \u{b7} d",

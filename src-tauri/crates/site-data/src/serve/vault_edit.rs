@@ -549,6 +549,26 @@ pub(super) fn text(asked: TextAsked) -> Result<String, String> {
     Ok(editor_edit_frontmatter(&asked.text, &changes))
 }
 
+/// What a `vault_edit_check_text` line carries; `files` are the folder's notes by path.
+#[derive(Debug, Deserialize)]
+pub(super) struct CheckTextAsked {
+    slug: String,
+    text: String,
+    before: Option<String>,
+    #[serde(default)]
+    files: BTreeMap<String, String>,
+}
+
+pub(super) fn check_text(asked: CheckTextAsked) -> Result<(), String> {
+    let before = asked.before.as_deref().map(fields_of);
+    check_identity(
+        &asked.slug,
+        before.as_ref(),
+        &fields_of(&asked.text),
+        &asked.files,
+    )
+}
+
 /// What a `vault_edit_description` line carries.
 #[derive(Debug, Deserialize)]
 pub(super) struct DescriptionAsked {

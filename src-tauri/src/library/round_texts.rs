@@ -11,3 +11,7 @@ pub(crate) fn read_round_texts(pages: Vec<(String, Option<String>)>) -> Vec<Roun
         .map(|(text, before)| round_text(text, before.as_deref()))
         .collect()
 }
+
+#[cfg(test)]
+#[path = "round_texts/bindings_tests.rs"]
+mod bindings_tests;

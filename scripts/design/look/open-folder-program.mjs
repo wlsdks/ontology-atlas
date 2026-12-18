@@ -98,6 +98,25 @@ export function readFolderFiles(root) {
   return files;
 }
 
+/**
+ * A folder of this repository as `readFolderFiles` reads it.
+ * @param {string} relative
+ */
+export function readRepositoryFolderFiles(relative) {
+  return readFolderFiles(path.join(import.meta.dirname, "../../..", relative));
+}
+
+/**
+ * What the recent-folder list keeps of a folder made of `files`, as `read_listed_folder` answers.
+ * @param {FolderFile[]} files
+ * @returns {Promise<{ contents: { docCount: number, conceptCount: number, folderKind: "code" | "fde" | null }, mapSummary: import("../../../src/shared/lib/open-vault/tree-facts-protocol").VaultMapSummary }>}
+ */
+export async function readListedFolder(files) {
+  const answered = await asked({ command: "read_listed_folder", files: files.map(sent) }, askServeProgram);
+  if ("error" in answered) throw new Error(String(answered.error));
+  return answered.ok;
+}
+
 /** Where a map request says its graph is (`src-tauri/crates/map-model/src/wire/mod.rs`): 0 for the folder held. */
 const GRAPH_SOURCE_AT = 5;
 const HELD_GRAPH = 0;

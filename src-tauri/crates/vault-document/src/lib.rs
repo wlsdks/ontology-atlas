@@ -76,7 +76,8 @@ pub use read_hints::{
     GrowthHint, Reference, evidence_zero_hits_hint, query_zero_rows_hint, slug_not_found_hint,
 };
 pub use recorded_unknowns::{
-    RecordedUnknownCounts, RecordedUnknowns, UnknownRow, recorded_unknown_counts, recorded_unknowns,
+    RecordedUnknownCounts, RecordedUnknowns, UnknownRow, recorded_unknown_counts,
+    recorded_unknowns, recorded_unknowns_in,
 };
 pub use reference_index::{MatchedBy, Names, ReferenceIndex, Resolution, nfc};
 pub use relations::{

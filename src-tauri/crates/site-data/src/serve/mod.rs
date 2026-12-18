@@ -14,6 +14,7 @@
 //! {"command":"widest_mapped_share","lines":[{"total":40,"offMap":15},null]}
 //! {"command":"read_project_source","files":{"shop.md":"LS0t…"},"projectSlug":"shop","scope":…,"inspection":…}
 //! {"command":"read_note_texts","texts":["---\ntitle: A\n---\nText"]}
+//! {"command":"recorded_unknowns_in_texts","notes":[["domains/shop","---\nkind: domain\n---\n"]]}
 //! {"command":"read_round_texts","pages":[["---\nstatus: draft\n---\n",null]]}
 //! {"command":"read_listed_folder","files":[{"relativePath":"shop.md","mtimeMs":1,"bytes":"LS0t…"}]}
 //! {"command":"scan_agent_files","files":{"AGENTS.md":"# Guide"},"refused":{},"excludedFolder":null}
@@ -187,6 +188,8 @@ enum Request {
     VaultEditSlug(vault_edit::SlugAsked),
     #[serde(rename = "vault_edit_text")]
     VaultEditText(vault_edit::TextAsked),
+    #[serde(rename = "vault_edit_check_text")]
+    VaultEditCheckText(vault_edit::CheckTextAsked),
     #[serde(rename = "vault_edit_description")]
     VaultEditDescription(vault_edit::DescriptionAsked),
     #[serde(rename = "vault_edit_evidence_mark")]
@@ -195,6 +198,8 @@ enum Request {
     VaultEditPatchPreview(vault_edit::PatchPreviewAsked),
     #[serde(rename = "read_note_texts")]
     NoteTexts { texts: Vec<String> },
+    #[serde(rename = "recorded_unknowns_in_texts")]
+    UnknownsInTexts { notes: Vec<(String, String)> },
     #[serde(rename = "read_round_texts")]
     RoundTexts {
         pages: Vec<(String, Option<String>)>,
@@ -355,10 +360,12 @@ fn answer_line(
         Ok(Request::VaultEditRename(asked)) => answered(vault_edit::rename(asked)),
         Ok(Request::VaultEditSlug(asked)) => answered(vault_edit::slug(asked)),
         Ok(Request::VaultEditText(asked)) => answered(vault_edit::text(asked)),
+        Ok(Request::VaultEditCheckText(asked)) => answered(vault_edit::check_text(asked)),
         Ok(Request::VaultEditDescription(asked)) => answered(vault_edit::description(asked)),
         Ok(Request::VaultEditEvidenceMark(asked)) => answered(vault_edit::evidence_mark(asked)),
         Ok(Request::VaultEditPatchPreview(asked)) => answered(vault_edit::patch_preview(asked)),
         Ok(Request::NoteTexts { texts }) => answered(held_texts::note_texts(&texts)),
+        Ok(Request::UnknownsInTexts { notes }) => answered(held_texts::unknowns(notes)),
         Ok(Request::RoundTexts { pages }) => answered(held_texts::round_texts(&pages)),
         Ok(Request::ListedFolder { files }) => answered(held_texts::listed_folder(&files)),
         Ok(Request::WikiJudgePageWrite(asked)) => answered(wiki_judgement::judge_page_write(asked)),

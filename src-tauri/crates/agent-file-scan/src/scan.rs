@@ -74,6 +74,21 @@ pub struct ScannedFile {
     pub text: String,
     /// The size on disk, which a config file's kept part is smaller than.
     pub bytes: u64,
+    /// What a skill says of itself in its `SKILL.md`'s frontmatter, which a tool reads first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub description: Option<String>,
+}
+
+/// The `description:` of a skill's entry file; `None` for any other file and for an empty one.
+fn skill_description(path: &str, text: &str) -> Option<String> {
+    if !path.ends_with("/SKILL.md") {
+        return None;
+    }
+    let document = vault_document::Document::from_text(text);
+    let description = document.frontmatter().get("description")?.as_text()?;
+    let trimmed = answer_format::whitespace::trim(description);
+    (!trimmed.is_empty()).then(|| trimmed.to_owned())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -176,7 +191,13 @@ impl<S: AgentFileSource> Reader<'_, S> {
 
     fn read_into(&mut self, path: String, files: &mut Vec<ScannedFile>) -> Result<(), Refusal> {
         if let Some(SourceText { text, bytes }) = self.read(&path)? {
-            files.push(ScannedFile { path, text, bytes });
+            let description = skill_description(&path, &text);
+            files.push(ScannedFile {
+                path,
+                text,
+                bytes,
+                description,
+            });
         }
         Ok(())
     }
