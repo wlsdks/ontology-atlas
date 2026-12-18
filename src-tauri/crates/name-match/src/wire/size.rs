@@ -39,7 +39,6 @@ pub(super) struct SnapshotSize {
     pub projects: Vec<RowSize>,
 }
 
-/// O(strings).
 /// What `snapshot` takes with `documents`, each document's size, in place of its own document
 /// lists.
 pub(super) fn size_with(snapshot: &GraphSnapshot, documents: Vec<RowSize>) -> SnapshotSize {
