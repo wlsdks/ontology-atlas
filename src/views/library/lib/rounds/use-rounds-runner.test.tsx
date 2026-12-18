@@ -971,7 +971,13 @@ describe('the clock, the lock and the folder', () => {
     await flush();
     await flush();
     act(() => result.current.runNow('s'));
-    await flush();
+    // The document is judged in Rust, in real time, before the pass can end.
+    await act(async () => {
+      while (lines().length === 0) {
+        await new Promise((resolve) => setImmediate(resolve));
+        await vi.advanceTimersByTimeAsync(0);
+      }
+    });
     await advance(6_000);
     expect((h.session as Session).start).not.toHaveBeenCalled();
     expect(lines()[0]).toMatchObject({ roundId: 's', outcome: 'failed', note: 'stopped', agentTurns: 0 });
