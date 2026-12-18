@@ -96,6 +96,9 @@ describe("`.claude/rules` path scoping contract", () => {
     }
   });
 
+  /** Installed and built files: no rule is about them, and walking them takes most of a minute on a busy machine. */
+  const BUILT = /(?:^|\/)(?:node_modules|target|\.git)$/;
+
   it("**every glob matches something today** — one with zero matches is a silently vanished rule", () => {
     const dead: string[] = [];
     for (const rule of rules) {
@@ -103,7 +106,7 @@ describe("`.claude/rules` path scoping contract", () => {
       for (const pattern of rule.paths) {
         let hits = 0;
         try {
-          hits = globSync(pattern).length;
+          hits = globSync(pattern, { exclude: (name) => BUILT.test(name) }).length;
         } catch {
           dead.push(`${rule.file}: ${pattern} (glob error)`);
           continue;
