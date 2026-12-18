@@ -9,11 +9,11 @@ export interface MapPose {
   y: number;
   /** Pixels per world unit. */
   scale: number;
-  /** Neural's grip angles in radians; 0 where the map has no dome. */
+  /** Neural's grip angles, and Hex's tilt as `pitch`, in radians; 0 where the map has neither. */
   yaw: number;
   pitch: number;
   /** What the map says the hand holds; `null` where the map does not say. */
-  holds: "node" | "pan" | "idle" | null;
+  holds: "node" | "pan" | "tilt" | "idle" | null;
   /** The concept in the hand while `holds` is `node`. */
   heldNode?: string | null;
   /** Drawn centre of each visible concept, canvas CSS pixels. */
@@ -46,12 +46,23 @@ export const readAtlasMapPose: PoseReader = () => {
   };
 };
 
-/** Hex, from the figures its canvas publishes with each drawn frame; offsets are whole pixels. */
+/**
+ * Hex, from the `?e2e=1` probe, measured from the canvas corner. `y` lies on the board itself, so a
+ * tilted board draws it shorter by the cosine of `pitch`.
+ */
 export const readHexBoardPose: PoseReader = () => {
-  const drawn = document.querySelector<HTMLCanvasElement>('[data-testid="hex-board-map"] canvas')?.dataset.frame;
+  const drawn = window.__atlasHexBoard?.frame();
   if (!drawn) return null;
-  const { offset, R: cellPx } = JSON.parse(drawn) as { offset: [number, number]; R: number };
-  return { x: -offset[0] / cellPx, y: -offset[1] / cellPx, scale: cellPx, yaw: 0, pitch: 0, holds: null, nodes: {} };
+  const { offset, cellPx, pitch, held, tiles } = drawn;
+  return { x: -offset[0] / cellPx, y: -offset[1] / cellPx, scale: cellPx, yaw: 0, pitch, holds: held, nodes: tiles };
+};
+
+/** `readHexBoardPose` without the tiles, for a board of thousands read on every frame. */
+export const readHexCameraPose: PoseReader = () => {
+  const drawn = window.__atlasHexBoard?.frame();
+  if (!drawn) return null;
+  const { offset, cellPx, pitch, held } = drawn;
+  return { x: -offset[0] / cellPx, y: -offset[1] / cellPx, scale: cellPx, yaw: 0, pitch, holds: held, nodes: {} };
 };
 
 /** How far one axis went, in the hand's units: pixels for x and y, log zoom for scale, radians for the dome. */
