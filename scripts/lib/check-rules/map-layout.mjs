@@ -7,6 +7,8 @@
  * no import edge leads from a crate to a test. CI's planner and `checks:changed` both read these.
  */
 export const LAYOUT_PROGRAM_CLIENT = 'scripts/design/look/layout-program.mjs';
+/** The other client of the same program: a Vitest file reaching it asks Rust to read a text or to hold a folder. */
+export const SOURCE_TEXT_CLIENT = 'scripts/design/look/source-text-program.mjs';
 export const LAYOUT_CRATES = Object.freeze([/^src-tauri\/crates\/(?:map-layout|map-model|site-data)\//]);
 export const LAYOUT_PROGRAM_SWEEP = `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${LAYOUT_PROGRAM_CLIENT}`;
 

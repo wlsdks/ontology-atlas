@@ -44,7 +44,7 @@ import {
   fullBrowserAfterMerge,
   validatePlan,
 } from './classify-change.mjs';
-import { LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP } from '../lib/check-rules/map-layout.mjs';
+import { LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP, SOURCE_TEXT_CLIENT } from '../lib/check-rules/map-layout.mjs';
 
 test('only a proven main push reuses every lane while retaining changed-path evidence', () => {
   const base = 'a'.repeat(40); const head = 'b'.repeat(40);
@@ -985,14 +985,20 @@ test('a change reaching a test that lays the map out through the program asks fo
   );
   assert.deepEqual(layoutProgramUse({ paths: crate, reached: [], layoutTests: new Set() }), { rerun: false, needed: false }, 'no test lays out yet');
 
-  // The planner agrees with the import graph of this checkout, whichever unit files reach the client
-  // today; a contract reaching it (through the faked runtime) never asks for the program.
+  // The planner agrees with the import graph of this checkout, whichever files reach the client today.
   const any = readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT]).unit.length > 0;
   const unit = buildImpactPlan({ files: crate }).lanes.unit;
   assert.equal(unit.needsLayoutProgram, any);
   assert.equal(unit.extraCommands.includes(LAYOUT_PROGRAM_SWEEP), any);
   assert.equal(buildImpactPlan({ files: [], forceFull: true }).lanes.unit.needsLayoutProgram, any);
-  assert.equal(buildImpactPlan({ files: ['README.md'] }).lanes.unit.needsLayoutProgram, false);
+  const reach = readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT, SOURCE_TEXT_CLIENT]);
+  for (const files of [['README.md'], ['src/views/download/model/macos-release.generated.ts'], ['docs/ontology/.generated/index.json']]) {
+    const planned = buildImpactPlan({ files }).lanes.unit;
+    assert.equal(planned.needsLayoutProgram, planned.contractFiles.some((file) => reach.contract.includes(file)), `${files}: a contract that starts the program gets it`);
+  }
+  const [textOnly] = reach.unit.filter((file) => !readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT]).unit.includes(file));
+  assert.ok(textOnly, 'a unit file reaches the program by its text client alone');
+  assert.equal(buildImpactPlan({ files: [textOnly] }).lanes.unit.needsLayoutProgram, true, textOnly);
   const idle = reuseTreeVerdict(buildImpactPlan({ files: crate }), { eventName: 'push', run: '7', head: 'a'.repeat(40), tree: 'b'.repeat(40) });
   assert.equal(idle.lanes.unit.needsLayoutProgram, false, 'a reused tree builds no layout program');
 });
@@ -1008,7 +1014,7 @@ test('each lane whose tests reach the layout program asks for it', () => {
 
   const full = lanesNeedingLayoutProgram(buildImpactPlan({ files: [], forceFull: true }));
   assert.deepEqual(full, { gates: true, unit: true, perf: true });
-  assert.deepEqual(lanesNeedingLayoutProgram(buildImpactPlan({ files: ['README.md'] })), { gates: false, unit: false, perf: false });
+  assert.deepEqual(lanesNeedingLayoutProgram(buildImpactPlan({ files: ['README.md'] })), { gates: false, unit: true, perf: false }, 'the standing contracts read notes through it');
   const measured = readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT]).perf;
   assert.ok(measured.length > 0);
   assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files: [measured[0]] })).perf, true);
