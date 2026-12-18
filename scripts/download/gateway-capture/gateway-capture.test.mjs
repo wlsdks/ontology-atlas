@@ -4,10 +4,10 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
 import { judgeEvidence, movedEvidencePairs, unchangedEvidencePairs } from '../../../src/shared/lib/git/evidence-verdict.mjs';
-import { FAKE_ORGANIZATION_ROOT, FAKE_SOURCE_ROOT, FAKE_STORE_ROOT, FAKE_VAULT_ROOT, MTIME, REPO, VAULT_DIR, sha256, shownRepository } from './capture-context.mjs';
+import { FAKE_ORGANIZATION_ROOT, FAKE_SOURCE_ROOT, FAKE_STORE_ROOT, FAKE_VAULT_ROOT, REPO, VAULT_DIR, sha256, shownRepository } from './capture-context.mjs';
 import { listDirectory, readText, realPath } from './fake-filesystem.mjs';
 import { organizationAnswers, organizationFolder } from './organization-folder.mjs';
-import { makeBridge, vaultTextFrames } from './native-bridge.mjs';
+import { makeBridge } from './native-bridge.mjs';
 import wireCases from '../../../tests/fixtures/map-wire-cases.json' with { type: 'json' };
 import { changeEntry, evidenceTextPairs, gitHistory, lastChange, relativeTime } from './repo-history.mjs';
 import { PAGES, wikiPage } from './sample-library.mjs';
@@ -87,35 +87,6 @@ describe('the map model and layouts', () => {
       const answer = await bridge('open_vault_layout', { base64: Buffer.from(wire.hex, 'hex').toString('base64') });
       assert.equal(withoutDuration(answer.binary), withoutDuration(Buffer.from(wire.reply.hex, 'hex')), wire.name);
     }
-  });
-});
-
-describe('vault text frames', () => {
-  const readU32 = (buffer, offset) => buffer.readUInt32LE(offset);
-
-  it('lays out a count, then per file a flag, its path and either a stamped text or an error', () => {
-    const frames = vaultTextFrames([
-      { relativePath: 'a.md', text: 'hi', error: null },
-      { relativePath: 'b.md', text: null, error: 'boom' },
-    ]);
-    assert.equal(readU32(frames, 0), 2);
-    let offset = 4;
-    assert.equal(frames[offset], 0);
-    offset += 1;
-    assert.equal(readU32(frames, offset), 4);
-    assert.equal(frames.subarray(offset + 4, offset + 8).toString('utf8'), 'a.md');
-    offset += 8;
-    assert.equal(frames.readDoubleLE(offset), MTIME);
-    offset += 8;
-    assert.equal(readU32(frames, offset), 2);
-    assert.equal(frames.subarray(offset + 4, offset + 6).toString('utf8'), 'hi');
-    offset += 6;
-    assert.equal(frames[offset], 1);
-    offset += 1;
-    assert.equal(frames.subarray(offset + 4, offset + 8).toString('utf8'), 'b.md');
-    offset += 8;
-    assert.equal(frames.subarray(offset + 4, offset + 8).toString('utf8'), 'boom');
-    assert.equal(offset + 8, frames.length);
   });
 });
 

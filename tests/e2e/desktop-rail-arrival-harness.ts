@@ -67,8 +67,8 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * in the same tab: changes are laid over the seed from this tab's sessionStorage, so the seed
  * never overwrites them. Tests write and read the same store: `writeDesktopFile`,
  * `readDesktopFile`, `readDesktopBytes`, `removeDesktopFile`, `renameDesktopFile`,
- * `listDesktopFiles`; a write after the page opened changes `vault_fingerprint` and sends the
- * app's `vault-changed` event, which is how the app notices an outside edit. The app's own writes
+ * `listDesktopFiles`; a write after the page opened sends the app's
+ * `vault-changed` event, which is how the app notices an outside edit. The app's own writes
  * (`write_vault_text_file`, `create_vault_text_file`, `remove_vault_entry`) send it too, after the
  * watcher's 500ms debounce, as the native watcher does. Every write gives the file a later
  * modification time, which every read then answers: the app rereads only a file whose time moved.
@@ -848,42 +848,6 @@ export async function installDesktopRailRuntime(
           }),
         );
 
-      /** `read_vault_text_files` answers framed bytes; see `src/shared/lib/vault-folder/vault-text-frames.ts`. */
-      const textFrames = (reads: { relativePath: string; text: string | null; error: string | null; lastModified: number }[]): ArrayBuffer => {
-        const utf8 = new TextEncoder();
-        const parts: Uint8Array[] = [];
-        const length = (value: number) => {
-          const bytes = new Uint8Array(4);
-          new DataView(bytes.buffer).setUint32(0, value, true);
-          parts.push(bytes);
-        };
-        const text = (value: string) => {
-          const bytes = utf8.encode(value);
-          length(bytes.length);
-          parts.push(bytes);
-        };
-        length(reads.length);
-        for (const read of reads) {
-          parts.push(Uint8Array.of(read.text === null ? 1 : 0));
-          text(read.relativePath);
-          if (read.text === null) {
-            text(read.error ?? "");
-            continue;
-          }
-          const stamp = new Uint8Array(8);
-          new DataView(stamp.buffer).setFloat64(0, read.lastModified, true);
-          parts.push(stamp);
-          text(read.text);
-        }
-        const frames = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
-        let offset = 0;
-        for (const part of parts) {
-          frames.set(part, offset);
-          offset += part.length;
-        }
-        return frames.buffer;
-      };
-
       const status = {
         ok: true,
         initialized: true,
@@ -914,8 +878,6 @@ export async function installDesktopRailRuntime(
           Object.entries(folder.files).filter(([path]) => path.endsWith(".md") && !path.split("/").some((part) => part.startsWith("."))),
         );
       const editNote = (command: string, args: Record<string, unknown>, target: Folder | null): Promise<unknown> => {
-        if (command === "vault_edit_slug") return askEdit({ command, title: args.title, kind: args.kind ?? null });
-        if (command === "vault_edit_text") return askEdit({ command, text: args.text, updates: args.updates });
         if (command === "vault_edit_new_file" && args.preview === true) {
           return askEdit({ command, node: args.node, uid: crypto.randomUUID() });
         }
@@ -981,6 +943,15 @@ export async function installDesktopRailRuntime(
         }
         // A question about the folder held, answered by the app's own Rust code.
         if (openFolder.answers(command) && !ArrayBuffer.isView(args) && "at" in args) return openFolder.invoke(command, args, () => Promise.resolve({})).then(slow);
+        if (openFolder.answersUnopened(command)) {
+          return openFolder
+            .invoke(command, args, async (rootPath) => {
+              const folder = servedAt(rootPath);
+              if (!folder) throw enoent(rootPath);
+              return folderFilesOf(folder);
+            })
+            .then(slow);
+        }
         switch (command) {
           case "open_vault_start":
           case "open_vault_resync":
@@ -1090,28 +1061,6 @@ export async function installDesktopRailRuntime(
             }
             if (!(path in target.files)) return Promise.reject(enoent(path));
             return afterHeldReads([path], () => slow({ text: target.files[path], lastModified: lastModifiedOf(target, path) }));
-          }
-          case "read_vault_text_files": {
-            if (!target) return gone();
-            const asked = (args.relativePaths as string[]) ?? [];
-            return afterHeldReads(asked.map(relative), () =>
-              slow(
-                textFrames(
-                  asked.map((relativePath) => {
-                    const path = relative(relativePath);
-                    const text = path in target.files ? target.files[path] : path in target.binaries ? decodeText(target.binaries[path]) : null;
-                    const lastModified = lastModifiedOf(target, path);
-                    if (text !== null) return { relativePath, text, error: null, lastModified };
-                    return {
-                      relativePath,
-                      text: null,
-                      error: path in target.binaries ? "stream did not contain valid UTF-8" : `missing ${path}`,
-                      lastModified,
-                    };
-                  }),
-                ),
-              ),
-            );
           }
           case "audit_read_prepare": {
             if (auditReads.size) return Promise.reject(new Error("audit-read-failed"));
@@ -1231,11 +1180,6 @@ export async function installDesktopRailRuntime(
             if (current !== (args.expectedContent ?? null)) return slow({ written: false, currentContent: current });
             files[key] = String(args.content);
             return slow({ written: true, currentContent: files[key] });
-          }
-          case "vault_fingerprint": {
-            if (!target) return gone();
-            const count = Object.keys(target.files).length + Object.keys(target.binaries).length;
-            return slow(revision === 0 ? `fixture-${count}` : `fixture-${count}-r${revision}`);
           }
           case "hash_vault_files": {
             if (!target) return gone();
@@ -1442,8 +1386,6 @@ export async function installDesktopRailRuntime(
           case "vault_edit_body":
           case "vault_edit_rename":
           case "vault_edit_new_file":
-          case "vault_edit_slug":
-          case "vault_edit_text":
             return editNote(command, args, target);
           default:
             return null;

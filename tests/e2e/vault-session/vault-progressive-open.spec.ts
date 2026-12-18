@@ -149,7 +149,7 @@ test("a 2,000-document vault draws its overview while it is still being read, an
   // Rust reads the notes (`open_vault_start`); the page reads none of them itself.
   expect(reads.filter((read) => read.command === "open_vault_start")).toHaveLength(1);
   expect(
-    reads.filter((read) => (read.command === "read_vault_text_files" || read.command === "read_vault_text_file") && read.note),
+    reads.filter((read) => read.command === "read_vault_text_file" && read.note),
     "the page read the notes itself",
   ).toEqual([]);
 });

@@ -3,10 +3,10 @@
 // organization folder, from the organization-documents crate's committed answers.
 import { existsSync, statSync } from "node:fs";
 
-import { askMapLayout, resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
+import { askMapLayout, readListedFolder, resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
 import { askAgentFileScan } from "../../design/look/agent-file-scan-program.mjs";
 import { answerProjectSource } from "../../design/look/project-source-program.mjs";
-import { askServeProgram } from "../../design/look/source-text-program.mjs";
+import { askServeProgram, TEXT_COMMANDS } from "../../design/look/source-text-program.mjs";
 import { ATLAS_REPOSITORY, MTIME, sha256, VAULT_PATH } from "./capture-context.mjs";
 import * as files from "./fake-filesystem.mjs";
 import {
@@ -48,8 +48,13 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
     if ("error" in answer) throw new Error(answer.error);
     return { openId: answer.ok.openId, messages: answer.ok.messages };
   };
+  const answerOf = (answered) => {
+    if ("error" in answered) throw new Error(answered.error);
+    return answered.ok;
+  };
   return async (command, input = {}) => {
     if (Object.hasOwn(answers, command)) return answers[command](input);
+    if (TEXT_COMMANDS.includes(command)) return answerOf(await askServeProgram({ ...input, command }));
     switch (command) {
       case "pick_vault_directory":
         return folder;
@@ -85,8 +90,6 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         overlay.set(rel, String(input.content ?? input.contents ?? input.text ?? ""));
         return null;
       }
-      case "vault_fingerprint":
-        return `capture-${overlay.size}`;
       case "hash_vault_files":
         return (input.relativePaths ?? []).map((relativePath) => {
           try {
@@ -130,11 +133,10 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         });
       case "read_map_analysis_record":
         return { kind: "absent" };
-      case "widest_mapped_share": {
-        const answered = await askServeProgram({ command, lines: input.lines });
-        if ("error" in answered) throw new Error(answered.error);
-        return answered.ok;
-      }
+      case "widest_mapped_share":
+        return answerOf(await askServeProgram({ command, lines: input.lines }));
+      case "read_listed_folder":
+        return readListedFolder(folderFiles(vaultRootOf(input)));
       case "git_diff":
         return {
           count: 0,
@@ -163,18 +165,6 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         if ("error" in answer) throw answer.error;
         return answer.ok.scan;
       }
-      case "read_vault_text_files":
-        return {
-          binary: vaultTextFrames(
-            (input.relativePaths ?? []).map((relativePath) => {
-              try {
-                return { relativePath, text: readText(vaultRootOf(input), relativePath), error: null };
-              } catch (error) {
-                return { relativePath, text: null, error: String(error.message ?? error) };
-              }
-            }),
-          ),
-        };
       case "read_vault_text_tail":
         return readText(vaultRootOf(input), input.relativePath).split("\n").slice(-input.maxLines).join("\n");
       case "git_change_briefing":
@@ -215,28 +205,4 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         throw new Error(`unstubbed native command: ${command}`);
     }
   };
-}
-
-/** The framing `read_vault_text_files` answers; `src/shared/lib/vault-folder/vault-text-frames.ts` decodes it. */
-export function vaultTextFrames(reads) {
-  const framed = (text) => {
-    const bytes = Buffer.from(text, "utf8");
-    const length = Buffer.alloc(4);
-    length.writeUInt32LE(bytes.length);
-    return [length, bytes];
-  };
-  const count = Buffer.alloc(4);
-  count.writeUInt32LE(reads.length);
-  const parts = [count];
-  for (const read of reads) {
-    parts.push(Buffer.of(read.text === null ? 1 : 0), ...framed(read.relativePath));
-    if (read.text === null) {
-      parts.push(...framed(read.error));
-      continue;
-    }
-    const stamp = Buffer.alloc(8);
-    stamp.writeDoubleLE(MTIME);
-    parts.push(stamp, ...framed(read.text));
-  }
-  return Buffer.concat(parts);
 }

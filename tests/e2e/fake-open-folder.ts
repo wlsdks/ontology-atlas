@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { serveOpenFolder, type FolderAnswer } from "../../scripts/design/look/open-folder-program.mjs";
+import { TEXT_COMMANDS } from "../../scripts/design/look/source-text-program.mjs";
 import { HELD_FOLDER_QUESTIONS } from "../helpers/held-folder-questions";
 import type { FolderMessage } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
@@ -13,6 +14,9 @@ import type { FolderMessage } from "../../src/shared/lib/open-vault/open-vault-p
  */
 export const OPEN_FOLDER_COMMANDS = ["open_vault_start", "open_vault_resync", "open_vault_check", ...HELD_FOLDER_QUESTIONS];
 
+/** Commands that need no open: those about a text the screen holds, and two that read the folder they name. */
+const UNOPENED_COMMANDS = [...TEXT_COMMANDS, "read_listed_folder", "vault_edit_check_text"];
+
 /** A file of the faked folder: its time and its text or bytes, or `null` once it is deleted. */
 export interface FakeFolderFile {
   mtimeMs: number;
@@ -21,6 +25,8 @@ export interface FakeFolderFile {
 
 export interface FakeOpenFolder {
   answers(command: string): boolean;
+  /** Whether a command needs no open folder: a text the screen holds, or a folder it names by path. */
+  answersUnopened(command: string): boolean;
   /**
    * `filesOf` gives every file of the folder the page asks to open, by path under it; files the page
    * sends whole (`files`, the bundled example) are opened as sent. `unread`, when
@@ -47,11 +53,11 @@ export interface FakeOpenFolderWindow {
 /** Gives every document of `page` `window.__fakeOpenFolder`, for a fake that routes the commands. */
 export async function serveFakeOpenFolder(page: Page): Promise<void> {
   await serveOpenFolder(page);
-  await page.addInitScript(installFakeOpenFolder, { commands: OPEN_FOLDER_COMMANDS, questions: HELD_FOLDER_QUESTIONS });
+  await page.addInitScript(installFakeOpenFolder, { commands: OPEN_FOLDER_COMMANDS, questions: HELD_FOLDER_QUESTIONS, unopened: UNOPENED_COMMANDS });
 }
 
 /** Runs in the page, so it uses nothing from this module. A command fails with a string, as the bridge delivers it. */
-function installFakeOpenFolder({ commands, questions }: { commands: string[]; questions: string[] }): void {
+function installFakeOpenFolder({ commands, questions, unopened }: { commands: string[]; questions: string[]; unopened: string[] }): void {
   interface SentFile {
     relativePath: string;
     mtimeMs: number;
@@ -152,8 +158,21 @@ function installFakeOpenFolder({ commands, questions }: { commands: string[]; qu
   };
 
   host.__fakeOpenFolder = {
-    answers: (command) => commands.includes(command),
+    answers: (command) => commands.includes(command) || unopened.includes(command),
+    answersUnopened: (command) => unopened.includes(command),
     async invoke(command, args, filesOf, unread) {
+      if (unopened.includes(command)) {
+        const asked = args as { rootPath?: string };
+        const line: Record<string, unknown> = { ...asked, command };
+        if (command === "read_listed_folder") line.files = sent(await filesOf(asked.rootPath!));
+        if (command === "vault_edit_check_text") {
+          const notes = Object.entries(await filesOf(asked.rootPath!)).filter(([path]) => path.endsWith(".md"));
+          line.files = Object.fromEntries(
+            notes.map(([path, { content }]) => [path, Array.isArray(content) ? new TextDecoder().decode(Uint8Array.from(content)) : content]),
+          );
+        }
+        return ok(await host.__askOpenFolder(line));
+      }
       if (command === "open_vault_start" && (args as { files?: SentFile[] }).files) {
         // Files sent whole, with no folder (the bundled example): read as Rust reads them.
         const { files, messages } = args as { files: SentFile[]; messages: NonNullable<typeof open>["channel"] };
