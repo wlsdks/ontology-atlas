@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';

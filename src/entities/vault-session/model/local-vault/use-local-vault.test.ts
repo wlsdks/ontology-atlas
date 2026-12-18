@@ -81,25 +81,6 @@ function emptyManifest() {
   };
 }
 
-function manifestWithDoc(slug: string, frontmatter: Record<string, unknown>): VaultManifest {
-  return {
-    ...emptyManifest(),
-    docs: [
-      {
-        slug,
-        path: `${slug}.md`,
-        title: String(frontmatter.title ?? slug),
-        description: '',
-        tags: [],
-        frontmatter,
-        updatedAt: '',
-        linksOut: [],
-        mtime: 1000,
-      },
-    ],
-  };
-}
-
 function makeBuildResult(overrides: Partial<FakeFolderRead> = {}): FakeFolderRead {
   return {
     manifest: emptyManifest() as VaultManifest,
