@@ -87,7 +87,7 @@ describe('Changes page pull requests', () => {
     press(screen.getByTestId('briefing-mixed'));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Commits and PRs together' })).toHaveFocus());
     expect(screen.getByText('Commit messages and PR descriptions matched to them. This is not the full PR list.')).toBeVisible();
-    press(screen.getByRole('button', { name: 'Read GitHub PR descriptions' }));
+    press(await screen.findByRole('button', { name: 'Read GitHub PR descriptions' }));
     press(screen.getByTestId('briefing-originals'));
     expect(await screen.findByRole('button', { name: /Keep map navigation readable/ })).toBeVisible();
     press(screen.getByRole('button', { name: 'Back to PRs' }));

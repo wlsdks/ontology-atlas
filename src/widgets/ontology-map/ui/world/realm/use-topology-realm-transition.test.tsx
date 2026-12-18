@@ -1,6 +1,8 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { INITIAL_REALM_TRANSITION_STATE } from "../../../model/realm/realm-transition";
+import type { DialModel } from "../../../dial/dial-shapes";
+import type { MapModelSource } from "../../../model/map-model";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { createWorldMotionFrameStage, type WorldMotionFrameStageSources } from "../../frame-loop/topology-world-motion-frame-stage";
 import { createRealmFrameStage, type RealmFrameStageSources } from "../../frame-loop/topology-realm-frame-stage";
@@ -61,6 +63,7 @@ function fixture(reducedMotion = false) {
     geomPreviousXRef: ref(null), geomPreviousYRef: ref(null), sepDisplacedIdsRef: ref(new Set()), previousPinnedNodeIdRef: ref(null),
     view3dRef: ref(false), domeRuntimeRef: ref(null), realmParallaxRef: ref(null), realmEnterButtonElementRef: ref(null),
     focusedSlugRef: ref(null), onEnterRealmRef: ref(undefined), realmEnterTargetRef: ref(null), getRealmCaption: () => null,
+    mapModelSource: vi.fn<MapModelSource>(),
   };
   const step = createWorldMotionFrameStage(sources as unknown as WorldMotionFrameStageSources);
   const paint = createRealmFrameStage(sources as unknown as RealmFrameStageSources);
@@ -118,6 +121,29 @@ describe("interruptible realm entry", () => {
     expect(f.sources.cameraTargetRef.current).toEqual({ tx: 91, ty: 82, tscale: 0.9 });
     f.step(2200);
     expect(f.nodes.map(n => ({ x: n.x, y: n.y }))).toEqual([{ x: 120, y: 40 }, { x: 600, y: 180 }]);
+  });
+
+  it("stays at the overview until the branch's own model is here, and never enters a branch closed before it", async () => {
+    const f = fixture();
+    f.hook.rerender({ root: null, mode: false });
+    f.step(1200);
+    mocks.build.mockClear();
+    const { promise, resolve } = Promise.withResolvers<DialModel>();
+    const world = { ...f.sources.worldRef.current, dial: { model: { about: { graph: { nodes: [], edges: [] } } } } } as unknown as TopologyWorld;
+    f.sources.worldRef.current = world;
+    f.sources.mapModelSource.mockReturnValue(promise);
+    f.hook.rerender({ root: "root", mode: false });
+    f.hook.rerender({ root: null, mode: false });
+    f.hook.rerender({ root: "root", mode: false });
+    expect(mocks.build).not.toHaveBeenCalled();
+    expect(f.sources.realmDataRef.current).toBeNull();
+
+    const model = { domains: [] } as unknown as DialModel;
+    resolve(model);
+    await vi.waitFor(() => expect(mocks.build).toHaveBeenCalledTimes(1));
+    expect(mocks.build.mock.calls[0]!.at(-1)).toBe(model);
+    expect(f.sources.mapModelSource).toHaveBeenCalledTimes(1);
+    expect(f.sources.realmTransitionRef.current.phase).toBe("entering");
   });
 
   it("does not flash an undrawn ward when a 3D entry is cancelled", () => {

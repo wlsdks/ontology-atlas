@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { MAX_VECTOR_PREFIX_BYTES, MAX_VECTOR_PREFIXES } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { changedPageSources, countDeskReadablePages, deskBriefEvidence, deskLeadTermRuns, deskPageBits, deskSearchPrefixes, deskSentenceWindow, DESK_SENTENCE_LIMIT, jevClaimEligibility, jevPayloadEligibility, newestDeskQuestions, questionDeskReportFileCurrent, questionTermRuns, recentDeskPages, type DeskClaim, type DeskLead } from './question-desk';
@@ -21,8 +21,9 @@ source_hash:
 ## Open questions
 - Does the batch ever fail?
 `;
-const doc = (slug: string, text = raw): VaultDoc => ({
-  slug, path: `${slug}.md`, title: slug, frontmatter: parseFrontmatter(text).frontmatter,
+const { frontmatter } = await noteTextThroughRust(raw);
+const doc = (slug: string): VaultDoc => ({
+  slug, path: `${slug}.md`, title: slug, frontmatter,
   tags: [], updatedAt: '', linksOut: [],
 });
 /** The claim Rust reads from `raw`'s Facts, as a question about refunds and stock finds it. */
@@ -361,15 +362,15 @@ describe('question desk evidence', () => {
 });
 
 describe('question desk home and lead order', () => {
-  const page = (slug: string, updatedAt: string, extra = ''): VaultDoc => ({
-    ...doc(slug, `---\ntitle: ${slug}\nsources: [sources/a.md, sources/b.md]\n${extra}---\n`), updatedAt,
+  const page = (slug: string, updatedAt: string, extra: VaultDoc['frontmatter'] = {}): VaultDoc => ({
+    ...doc(slug), frontmatter: { title: slug, sources: ['sources/a.md', 'sources/b.md'], ...extra }, updatedAt,
   });
 
   it('lists the five newest wiki pages, newest first, without saved questions or concept documents', () => {
     const docs = [
       page('wiki/a', '2026-11-01T00:00:00Z'), page('wiki/b', '2026-11-05T00:00:00Z'), page('wiki/c', '2026-11-03T00:00:00Z'),
       page('wiki/d', '2026-11-07T00:00:00Z'), page('wiki/e', '2026-11-02T00:00:00Z'), page('wiki/f', '2026-11-06T00:00:00Z'),
-      page('wiki/answers/kept', '2026-11-20T00:00:00Z'), page('wiki/concept', '2026-11-19T00:00:00Z', 'kind: capability\n'),
+      page('wiki/answers/kept', '2026-11-20T00:00:00Z'), page('wiki/concept', '2026-11-19T00:00:00Z', { kind: 'capability' }),
     ];
     const recent = recentDeskPages(docs, 5);
     expect(recent.map((row) => row.slug)).toEqual(['wiki/d', 'wiki/f', 'wiki/b', 'wiki/c', 'wiki/e']);
@@ -378,7 +379,7 @@ describe('question desk home and lead order', () => {
 
   it('carries a page summary so the home can show what each page is about', () => {
     const [withSummary, without] = recentDeskPages([
-      page('wiki/a', '2026-11-02T00:00:00Z', 'summary: "  Refunds close after seven days.  "\n'),
+      page('wiki/a', '2026-11-02T00:00:00Z', { summary: '  Refunds close after seven days.  ' }),
       page('wiki/b', '2026-11-01T00:00:00Z'),
     ], 2);
     expect(withSummary!.summary).toBe('Refunds close after seven days.');
@@ -401,8 +402,8 @@ describe('question desk home and lead order', () => {
 
   it('dates and orders recent pages by their recorded compiled_at, falling back to the listed day only when it is missing', () => {
     const docs = [
-      page('wiki/old-run', '2026-11-21T09:00:00Z', 'compiled_at: 2026-11-16T14:48:55Z\n'),
-      page('wiki/new-run', '2026-11-21T08:00:00Z', 'compiled_at: 2026-11-20T14:48:55Z\n'),
+      page('wiki/old-run', '2026-11-21T09:00:00Z', { compiled_at: '2026-11-16T14:48:55Z' }),
+      page('wiki/new-run', '2026-11-21T08:00:00Z', { compiled_at: '2026-11-20T14:48:55Z' }),
       page('wiki/unrecorded', '2026-11-18T00:00:00Z'),
     ];
     const recent = recentDeskPages(docs, 3);
@@ -414,8 +415,8 @@ describe('question desk home and lead order', () => {
 
   it('lists saved questions newest first by the day their page records', () => {
     const docs = [
-      page('wiki/answers/old', '2026-11-20T00:00:00Z', 'compiled_at: 2026-10-01T00:00:00Z\n'),
-      page('wiki/answers/new', '2026-11-01T00:00:00Z', 'compiled_at: 2026-11-05T00:00:00Z\n'),
+      page('wiki/answers/old', '2026-11-20T00:00:00Z', { compiled_at: '2026-10-01T00:00:00Z' }),
+      page('wiki/answers/new', '2026-11-01T00:00:00Z', { compiled_at: '2026-11-05T00:00:00Z' }),
       page('wiki/answers/listed', '2026-10-15T00:00:00Z'),
       page('wiki/plain', '2026-11-30T00:00:00Z'),
     ];

@@ -3,11 +3,11 @@
 // organization folder, from the organization-documents crate's committed answers.
 import { existsSync, statSync } from "node:fs";
 
-import { askLayoutProgram } from "../../design/look/layout-program.mjs";
-import { resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
+import { citedPaths } from "../../design/look/cited-paths.mjs";
+import { askHeldFolder, HELD_FOLDER_QUESTIONS, readListedFolder, resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
 import { askAgentFileScan } from "../../design/look/agent-file-scan-program.mjs";
 import { answerProjectSource } from "../../design/look/project-source-program.mjs";
-import { askServeProgram } from "../../design/look/source-text-program.mjs";
+import { askServeProgram, TEXT_COMMANDS } from "../../design/look/source-text-program.mjs";
 import { ATLAS_REPOSITORY, MTIME, sha256, VAULT_PATH } from "./capture-context.mjs";
 import * as files from "./fake-filesystem.mjs";
 import {
@@ -49,8 +49,37 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
     if ("error" in answer) throw new Error(answer.error);
     return { openId: answer.ok.openId, messages: answer.ok.messages };
   };
+  const answerOf = (answered) => {
+    if ("error" in answered) throw new Error(answered.error);
+    return answered.ok;
+  };
+  let history = null;
+  /** What Git would say of the folder's notes and the code they cite, read once from the repository shown. */
+  const historyFor = async (at) => {
+    if (history) return history;
+    const notes = folderFiles(folder).filter(({ relativePath }) => relativePath.endsWith(".md"));
+    const changes = (repoPaths, vaultPaths) =>
+      Object.fromEntries(lastChange(repoPaths, vaultPaths, { sourcesAsOf, repository }).map((row) => [row.path, row]));
+    const dates = {
+      documents: changes([], notes.map(({ relativePath }) => relativePath)),
+      cited: changes(citedPaths(notes.map(({ content }) => content)), []),
+    };
+    // The moved files, named before their texts are read; the texts tell which moved in comments alone.
+    const { notes: stale } = await askHeldFolder("open_vault_evidence_states", { at, question: { ask: "stale-notes" }, history: dates });
+    const moved = stale.flatMap((note) => note.moved.map((file) => ({ path: file.path, commit: note.commit })));
+    history = { ...dates, texts: evidenceTextPairs(moved, repository) };
+    return history;
+  };
   return async (command, input = {}) => {
     if (Object.hasOwn(answers, command)) return answers[command](input);
+    if (TEXT_COMMANDS.includes(command)) return answerOf(await askServeProgram({ ...input, command }));
+    if (HELD_FOLDER_QUESTIONS.includes(command)) {
+      // The app's own Rust code answers from the folder `site-data serve` holds; a map request and its reply are bytes.
+      const asksGit = command === "open_vault_evidence_states" || command === "open_vault_doc_dates";
+      const asked = asksGit ? { ...input, history: await historyFor(input.at) } : input;
+      const answer = await askHeldFolder(command, command === "open_vault_layout" ? Buffer.from(input.base64, "base64") : asked);
+      return answer instanceof Uint8Array ? { binary: Buffer.from(answer) } : answer;
+    }
     switch (command) {
       case "pick_vault_directory":
         return folder;
@@ -86,8 +115,6 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         overlay.set(rel, String(input.content ?? input.contents ?? input.text ?? ""));
         return null;
       }
-      case "vault_fingerprint":
-        return `capture-${overlay.size}`;
       case "hash_vault_files":
         return (input.relativePaths ?? []).map((relativePath) => {
           try {
@@ -131,11 +158,10 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         });
       case "read_map_analysis_record":
         return { kind: "absent" };
-      case "widest_mapped_share": {
-        const answered = await askServeProgram({ command, lines: input.lines });
-        if ("error" in answered) throw new Error(answered.error);
-        return answered.ok;
-      }
+      case "widest_mapped_share":
+        return answerOf(await askServeProgram({ command, lines: input.lines }));
+      case "read_listed_folder":
+        return readListedFolder(folderFiles(vaultRootOf(input)));
       case "git_diff":
         return {
           count: 0,
@@ -149,33 +175,11 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return commitDiff(input.hash, repository);
       case "git_document_diff":
         return { path: input.relativePath, diff: "", untracked: false, tooLarge: false };
-      case "git_dates_since": {
-        const dated = (repoPaths, vaultPaths) => lastChange(repoPaths, vaultPaths, { sourcesAsOf, repository });
-        const documents = dated([], input.vaultPaths).map((row) => ({ ...row, document: true, stamp: null }));
-        const code = dated(input.repoPaths, []).map((row) => ({ ...row, document: false, stamp: "capture" }));
-        return { history: "capture", reset: false, rows: [...documents, ...code] };
-      }
-      case "git_paths_last_change":
-        return lastChange(input.repoPaths, input.vaultPaths, { sourcesAsOf, repository });
-      case "git_evidence_text_pairs":
-        return evidenceTextPairs(input.pairs, repository);
       case "scan_agent_files": {
         const answer = await askAgentFileScan({ ...files.harnessTree(repository), excludedFolder: VAULT_PATH });
         if ("error" in answer) throw answer.error;
         return answer.ok.scan;
       }
-      case "read_vault_text_files":
-        return {
-          binary: vaultTextFrames(
-            (input.relativePaths ?? []).map((relativePath) => {
-              try {
-                return { relativePath, text: readText(vaultRootOf(input), relativePath), error: null };
-              } catch (error) {
-                return { relativePath, text: null, error: String(error.message ?? error) };
-              }
-            }),
-          ),
-        };
       case "read_vault_text_tail":
         return readText(vaultRootOf(input), input.relativePath).split("\n").slice(-input.maxLines).join("\n");
       case "git_change_briefing":
@@ -204,9 +208,7 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
       case "secret_status":
       case "connector_secret_status":
         return { provider: input.provider, stored: false, last4: null };
-      case "open_vault_layout":
-        // The Flat map is laid out by the app's own Rust code, here the program `site-data layout`.
-        return { binary: Buffer.from(await askLayoutProgram(Buffer.from(input.base64, "base64"))) };
+      case "open_vault_part_taken":
       case "start_vault_watch":
       case "ensure_vault_directory":
       case "log_webview_error":
@@ -216,28 +218,4 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         throw new Error(`unstubbed native command: ${command}`);
     }
   };
-}
-
-/** The framing `read_vault_text_files` answers; `src/shared/lib/vault-folder/vault-text-frames.ts` decodes it. */
-export function vaultTextFrames(reads) {
-  const framed = (text) => {
-    const bytes = Buffer.from(text, "utf8");
-    const length = Buffer.alloc(4);
-    length.writeUInt32LE(bytes.length);
-    return [length, bytes];
-  };
-  const count = Buffer.alloc(4);
-  count.writeUInt32LE(reads.length);
-  const parts = [count];
-  for (const read of reads) {
-    parts.push(Buffer.of(read.text === null ? 1 : 0), ...framed(read.relativePath));
-    if (read.text === null) {
-      parts.push(...framed(read.error));
-      continue;
-    }
-    const stamp = Buffer.alloc(8);
-    stamp.writeDoubleLE(MTIME);
-    parts.push(stamp, ...framed(read.text));
-  }
-  return Buffer.concat(parts);
 }

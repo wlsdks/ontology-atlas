@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { bundledServerLaunch } from '@/shared/config';
-import type { VaultShape } from '@/shared/lib/vault-folder/vault-shape';
+import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 
 vi.mock('./vault-sidecars', async (importActual) => ({
   ...(await importActual<typeof import('./vault-sidecars')>()),
@@ -35,7 +35,7 @@ function recordingFolder(files: Set<string>, folders: Set<string>, prefix = ''):
   } as unknown as FileSystemDirectoryHandle;
 }
 
-const SHAPES: Record<string, VaultShape> = {
+const SHAPES: Record<string, StarterShape> = {
   organization: { map: false, wiki: false, organization: true },
   map: { map: true, wiki: false, organization: false },
   wiki: { map: false, wiki: true, organization: false },

@@ -6,10 +6,12 @@ import {
   type BlockImportFile,
 } from './merge-plan';
 import { buildBlockManifest } from './block-manifest';
+import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 
 const OPTS = {
   resolution: 'skip' as const,
   blockName: 'Auth Block',
+  blockSlug: 'auth-block',
   sourceProject: 'ontology-atlas',
 };
 
@@ -28,15 +30,17 @@ function manifestFor(nodes: { uid: string; slug: string; kind: string; title: st
   });
 }
 
-function file(path: string, raw: string): BlockImportFile {
-  return { path, raw };
+/** A file of a picked block, read in Rust as the import panel has it read. */
+async function file(path: string, raw: string): Promise<BlockImportFile> {
+  const { frontmatter, firstHeading } = await noteTextThroughRust(raw);
+  return { path, raw, frontmatter, firstHeading };
 }
 
-const CAP = file(
+const CAP = await file(
   'capabilities/login.md',
   '---\nslug: capabilities/login\nkind: capability\ntitle: Login\n---\n\n# Login\n\nBody with [[capabilities/session]] ref.\n',
 );
-const SESSION = file(
+const SESSION = await file(
   'capabilities/session.md',
   '---\nslug: capabilities/session\nkind: capability\ntitle: Session\n---\n\n# Session\n',
 );
@@ -80,9 +84,9 @@ describe('planBlockImport — dry-run contract', () => {
     expect(plan.writes.map((w) => w.slug)).toEqual(['capabilities/session']);
   });
 
-  it('reports kindless files without planning a write', () => {
+  it('reports kindless files without planning a write', async () => {
     const plan = planBlockImport(
-      [file('notes/loose.md', '# Loose note\n')],
+      [await file('notes/loose.md', '# Loose note\n')],
       new Set(),
       OPTS,
     );
@@ -91,21 +95,21 @@ describe('planBlockImport — dry-run contract', () => {
     expect(plan.entries[0]?.status).toBe('kindless');
   });
 
-  it('detects conflicts inside the same batch (two files claiming one slug)', () => {
-    const dup = file('other/login.md', '---\nslug: capabilities/login\nkind: capability\ntitle: Dup\n---\nBody\n');
+  it('detects conflicts inside the same batch (two files claiming one slug)', async () => {
+    const dup = await file('other/login.md', '---\nslug: capabilities/login\nkind: capability\ntitle: Dup\n---\nBody\n');
     const plan = planBlockImport([CAP, dup], new Set(), OPTS);
     expect(plan.conflictCount).toBe(1);
     expect(plan.newCount).toBe(1);
   });
 
-  it('falls back to the file path (without .md) when frontmatter has no slug', () => {
-    const noSlug = file('domains/views.md', '---\nkind: domain\ntitle: Views\n---\nBody\n');
+  it('falls back to the file path (without .md) when frontmatter has no slug', async () => {
+    const noSlug = await file('domains/views.md', '---\nkind: domain\ntitle: Views\n---\nBody\n');
     const plan = planBlockImport([noSlug], new Set(), OPTS);
     expect(plan.writes[0]?.slug).toBe('domains/views');
   });
 
-  it('rejects a malformed source UID instead of importing a graph that cannot compile', () => {
-    const malformed = file(
+  it('rejects a malformed source UID instead of importing a graph that cannot compile', async () => {
+    const malformed = await file(
       'capabilities/login.md',
       '---\nuid: not-a-uuid\nslug: capabilities/login\nkind: capability\ntitle: Login\n---\n',
     );
@@ -115,12 +119,12 @@ describe('planBlockImport — dry-run contract', () => {
     );
   });
 
-  it('rejects two planned writes that claim the same permanent UID', () => {
-    const first = file(
+  it('rejects two planned writes that claim the same permanent UID', async () => {
+    const first = await file(
       'capabilities/login.md',
       `---\nuid: ${UIDS.login}\nslug: capabilities/login\nkind: capability\ntitle: Login\n---\n`,
     );
-    const second = file(
+    const second = await file(
       'capabilities/session.md',
       `---\nuid: ${UIDS.login}\nslug: capabilities/session\nkind: capability\ntitle: Session\n---\n`,
     );
@@ -130,8 +134,8 @@ describe('planBlockImport — dry-run contract', () => {
     );
   });
 
-  it('rejects a planned write whose UID is already claimed by the open vault', () => {
-    const copied = file(
+  it('rejects a planned write whose UID is already claimed by the open vault', async () => {
+    const copied = await file(
       'capabilities/session.md',
       `---\nuid: ${UIDS.login}\nslug: capabilities/session\nkind: capability\ntitle: Session\n---\n`,
     );
@@ -144,8 +148,8 @@ describe('planBlockImport — dry-run contract', () => {
     ).toThrow(/UID collision.*already exists in the open vault/i);
   });
 
-  it('rejects an absorbed UID claim that collides with the open vault', () => {
-    const copiedHistory = file(
+  it('rejects an absorbed UID claim that collides with the open vault', async () => {
+    const copiedHistory = await file(
       'capabilities/session.md',
       `---\nuid: ${UIDS.session}\nmerged_uids:\n  - ${UIDS.login}\nslug: capabilities/session\nkind: capability\ntitle: Session\n---\n`,
     );
@@ -158,8 +162,8 @@ describe('planBlockImport — dry-run contract', () => {
     ).toThrow(/UID collision.*already exists in the open vault/i);
   });
 
-  it('rejects malformed or non-canonical absorbed UID history', () => {
-    const malformedHistory = file(
+  it('rejects malformed or non-canonical absorbed UID history', async () => {
+    const malformedHistory = await file(
       'capabilities/session.md',
       `---\nuid: ${UIDS.session}\nmerged_uids:\n  - not-a-uuid\nslug: capabilities/session\nkind: capability\ntitle: Session\n---\n`,
     );
@@ -169,8 +173,8 @@ describe('planBlockImport — dry-run contract', () => {
     );
   });
 
-  it('validates absorbed UID history even when the Markdown file would be skipped', () => {
-    const malformedHistory = file(
+  it('validates absorbed UID history even when the Markdown file would be skipped', async () => {
+    const malformedHistory = await file(
       'capabilities/session.md',
       `---\nuid: ${UIDS.session}\nmerged_uids:\n  - not-a-uuid\nslug: capabilities/session\nkind: capability\ntitle: Session\n---\n`,
     );
@@ -180,8 +184,8 @@ describe('planBlockImport — dry-run contract', () => {
     ).toThrow(/merged_uids.*lowercase UUIDv4/i);
   });
 
-  it('rejects a v2 block when the manifest UID and Markdown UID disagree', () => {
-    const markdown = file(
+  it('rejects a v2 block when the manifest UID and Markdown UID disagree', async () => {
+    const markdown = await file(
       'capabilities/login.md',
       `---\nuid: ${UIDS.session}\nslug: capabilities/login\nkind: capability\ntitle: Login\n---\n`,
     );
@@ -196,8 +200,8 @@ describe('planBlockImport — dry-run contract', () => {
     ).toThrow(/manifest.*Markdown.*capabilities\/login.*UID/i);
   });
 
-  it('validates manifest identity even when a slug conflict would skip that Markdown file', () => {
-    const markdown = file(
+  it('validates manifest identity even when a slug conflict would skip that Markdown file', async () => {
+    const markdown = await file(
       'capabilities/login.md',
       `---\nuid: ${UIDS.session}\nslug: capabilities/login\nkind: capability\ntitle: Login\n---\n`,
     );
@@ -223,8 +227,8 @@ describe('planBlockImport — dry-run contract', () => {
     ).toThrow(/manifest.*capabilities\/login.*missing.*uid/i);
   });
 
-  it('rejects a v2 manifest that does not describe every ontology Markdown file', () => {
-    const markdown = file(
+  it('rejects a v2 manifest that does not describe every ontology Markdown file', async () => {
+    const markdown = await file(
       'capabilities/login.md',
       `---\nuid: ${UIDS.login}\nslug: capabilities/login\nkind: capability\ntitle: Login\n---\n`,
     );

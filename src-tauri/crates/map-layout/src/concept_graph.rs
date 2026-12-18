@@ -48,10 +48,21 @@ impl<'a> ConceptGraph<'a> {
         concepts: impl IntoIterator<Item = (&'a str, ConceptKind)>,
         relations: impl IntoIterator<Item = (&'a str, &'a str, Relation)>,
     ) -> Self {
+        let placed = concepts.into_iter().zip(0_u32..);
+        Self::placed(
+            placed.map(|((id, kind), place)| (id, kind, place)),
+            relations,
+        )
+    }
+
+    /// [`Self::new`] for concepts that state their place in the list a reply names them by.
+    pub fn placed(
+        concepts: impl IntoIterator<Item = (&'a str, ConceptKind, u32)>,
+        relations: impl IntoIterator<Item = (&'a str, &'a str, Relation)>,
+    ) -> Self {
         let mut concepts: Vec<Concept<'a>> = concepts
             .into_iter()
-            .zip(0_u32..)
-            .map(|((id, kind), source)| Concept { id, kind, source })
+            .map(|(id, kind, source)| Concept { id, kind, source })
             .collect();
         concepts.sort_by(|a, b| {
             by_id(a.id, b.id)

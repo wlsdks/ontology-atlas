@@ -10,7 +10,7 @@ import { askLayoutProgram, askLayoutProgramSync, serveLayoutProgram } from "./la
 /**
  * The client against a stand-in program, so this file needs no Rust build: what the real one
  * answers is proved by `src-tauri/crates/site-data/tests/`, and both together, byte for byte over
- * `tests/fixtures/flat-layout-wire-cases.json`, by `tests/e2e/desktop-runtime-layout.spec.ts`.
+ * `tests/fixtures/map-wire-cases.json`, by `tests/e2e/desktop-runtime-layout.spec.ts`.
  */
 
 const onWindows = process.platform === "win32" && "the stand-in is a script with a #! line";
@@ -20,20 +20,30 @@ const FAILS = 0xff;
 const MALFORMED = 0xfe;
 const CRASHES = 0xfd;
 
-/** Answers with the request's bytes reversed; marks each start in `started`, beside the program. */
+/**
+ * Answers with the request's bytes reversed. It reads as the real program does: the length, then that
+ * many bytes, never the end of its input, and exits 4 when that end comes first. Marks each start in
+ * `started`, beside the program.
+ */
 const STAND_IN = `#!${process.execPath}
 const fs = require("node:fs");
 const path = require("node:path");
 fs.appendFileSync(path.join(path.dirname(process.argv[1]), "started"), process.argv.slice(2).join(" ") + "\\n");
-const chunks = [];
-process.stdin.on("data", (chunk) => chunks.push(chunk)).on("end", () => {
-  const request = Buffer.concat(chunks);
-  const refuse = (reason) => { process.stderr.write("site-data: the layout request was refused: " + reason + "\\n"); process.exit(1); };
-  if (request[0] === ${FAILS}) refuse("no finite picture");
-  if (request[0] === ${MALFORMED}) refuse("malformed at byte 1: another wire version");
-  if (request[0] === ${CRASHES}) process.exit(3);
-  process.stdout.write(Buffer.from(request).reverse());
-});
+const read = (count) => {
+  const bytes = Buffer.alloc(count);
+  for (let at = 0; at < count; ) {
+    const got = fs.readSync(0, bytes, at, count - at);
+    if (got === 0) process.exit(4);
+    at += got;
+  }
+  return bytes;
+};
+const request = read(read(4).readUInt32LE());
+const refuse = (reason) => { process.stderr.write("site-data: the layout request was refused: " + reason + "\\n"); process.exit(1); };
+if (request[0] === ${FAILS}) refuse("no finite picture");
+if (request[0] === ${MALFORMED}) refuse("malformed at byte 1: another wire version");
+if (request[0] === ${CRASHES}) process.exit(3);
+process.stdout.write(Buffer.from(request).reverse());
 `;
 
 let root;

@@ -10,14 +10,13 @@ import {
 import {
   DEFAULT_DOCS_TREE_GROUP,
   DEFAULT_DOCS_TREE_SORT,
-  buildDocsTreeRecencyIndex,
-  sortDocsTreeNodes,
+  useDocumentsOrder,
   type DocsTreeGroup,
-  type DocsTreeOrder,
   type DocsTreeSort,
-} from '../lib/tree-order';
+  type OrderedDocuments,
+} from '../model/use-documents-order';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
-import { kindForContainmentKey } from '@/shared/lib/vault-document/containment-keys';
+import { CONTAINMENT_LISTS } from '@/shared/lib/open-vault/validation-protocol';
 import { normalizeForMatch } from '@/shared/lib/search-match/normalize-for-match';
 import { RowButton } from '@/shared/ui';
 
@@ -90,7 +89,7 @@ function DocKindGlyph({
 function FolderName({ name }: { name: string }) {
   const tFolder = useTranslations('docsVault.tree');
   const tKinds = useTranslations('kinds');
-  const kind = kindForContainmentKey(name);
+  const kind = CONTAINMENT_LISTS.find(({ list }) => list === name)?.kind;
   if (!kind) return <span className="min-w-0 flex-1 truncate">{name}</span>;
   const text = tFolder('kindFolder', { kind: tKinds(kind), folder: name });
   if (text === name) return <span className="min-w-0 flex-1 truncate" data-tree-kind-folder={kind}>{name}</span>;
@@ -170,7 +169,7 @@ function TreeNode({
   activeTagSlugs,
   visibleDocSlugs,
   docsBySlug,
-  order,
+  ordered,
 }: {
   node: VaultTreeNode;
   depth: number;
@@ -180,7 +179,7 @@ function TreeNode({
   activeTagSlugs?: Set<string>;
   visibleDocSlugs?: Set<string>;
   docsBySlug?: Map<string, VaultDoc>;
-  order: DocsTreeOrder;
+  ordered: OrderedDocuments;
 }) {
   const locale = useLocale();
   // Filters auto-expand matching paths so a match is never hidden in a collapsed folder.
@@ -241,7 +240,7 @@ function TreeNode({
       </RowButton>
       {(open || activeTagSlugs || search) && node.children ? (
         <div>
-          {sortDocsTreeNodes(node.children, order).map((child) => (
+          {ordered.childrenOf(node).map((child) => (
             <TreeNode
               key={child.path}
               node={child}
@@ -252,7 +251,7 @@ function TreeNode({
               activeTagSlugs={activeTagSlugs}
               visibleDocSlugs={visibleDocSlugs}
               docsBySlug={docsBySlug}
-              order={order}
+              ordered={ordered}
             />
           ))}
         </div>
@@ -275,8 +274,6 @@ export function DocsVaultTree({
   docsBySlug,
 }: Props) {
   const t = useTranslations('vaultWidgets.tree');
-  const locale = useLocale();
-  const children = useMemo(() => tree.children ?? [], [tree]);
   const tagSlugs = activeTag ? activeTagSlugs : undefined;
   const answeredQuery = search?.query;
   const keptSlugs = search?.keptSlugs;
@@ -284,29 +281,16 @@ export function DocsVaultTree({
     () => (answeredQuery !== undefined && keptSlugs ? { query: normalizeForMatch(answeredQuery), keptSlugs } : null),
     [answeredQuery, keptSlugs],
   );
-  // Modification times come from the manifest and are computed only for recency order.
-  const order = useMemo<DocsTreeOrder>(
-    () => ({
-      sort,
-      group,
-      shownName: (node) => shownDocName(node, docsBySlug, locale),
-      locale,
-      recency:
-        sort === 'recent' && docsBySlug
-          ? buildDocsTreeRecencyIndex(tree, docsBySlug)
-          : undefined,
-    }),
-    [docsBySlug, group, locale, sort, tree],
-  );
+  const ordered = useDocumentsOrder(tree, sort, group);
   return (
     <nav
       aria-label={t('navAria')}
       data-testid="docs-vault-tree"
       data-answered-query={search?.query}
-      aria-busy={searchBehind}
+      aria-busy={searchBehind || ordered === null}
       className="flex h-full flex-col gap-0.5 overflow-auto px-0.5 py-2"
     >
-      {sortDocsTreeNodes(children, order).map((child) => (
+      {ordered?.childrenOf(ordered.tree).map((child) => (
         <TreeNode
           key={child.path}
           node={child}
@@ -317,7 +301,7 @@ export function DocsVaultTree({
           activeTagSlugs={tagSlugs}
           visibleDocSlugs={visibleDocSlugs}
           docsBySlug={docsBySlug}
-          order={order}
+          ordered={ordered}
         />
       ))}
     </nav>

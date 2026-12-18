@@ -55,7 +55,7 @@ export function extractHeadings(body) {
   return out;
 }
 
-/** Kept in step with `readLeadParagraph` in src/shared/lib/vault-document/parse-frontmatter.ts by `definitionSectionCases`. */
+/** The app's rule is Rust's (`src-tauri/crates/open-folder/src/note/`); `definitionSectionCases` runs through both. */
 export function buildDefinitionPreview(body, frontmatter) {
   const titles = Object.entries(frontmatter)
     .filter(([key, value]) => (key === 'title' || key.startsWith('display_')) && typeof value === 'string')
@@ -92,7 +92,7 @@ export function buildDefinitionPreview(body, frontmatter) {
 
 const UNDERSCORE_EMPHASIS = /(?<![\p{L}\p{N}_])(_{1,2})(?=[^\s_])([^_\n]{0,400}[^\s_])\1(?![\p{L}\p{N}_])/gu;
 
-/** Kept in step with `dropInlineMarks` in src/shared/lib/vault-document/parse-frontmatter.ts by `excerptMarkCases`. */
+/** The app's rule is Rust's (`src-tauri/crates/open-folder/src/note/excerpt.rs`); `excerptMarkCases` runs through both. */
 function dropInlineMarks(text) {
   return text
     .split(/(`[^`\n]*`)/)
@@ -104,7 +104,7 @@ function dropInlineMarks(text) {
 }
 
 export function buildExcerpt(body) {
-  // Kept in sync with src/shared/lib/vault-document/parse-frontmatter.ts buildExcerpt. Strip
+  // Strip
   // markdown table separator/hr rows and turn cell pipes into middot separators
   // so a table body reads as prose instead of a wall of `|` pipes.
   const stripped = dropInlineMarks(body
@@ -124,9 +124,8 @@ export function buildExcerpt(body) {
   return stripped.slice(0, 320).replace(/[\uD800-\uDBFF]$/, ''); // never half a character, such as an emoji
 }
 
-// Normalises a wikilink target against the vault the document belongs to. Mirrors
-// `resolveWikilinkTargetSlug` in src/shared/lib/vault-document/parse-frontmatter.ts, physically
-// duplicated with no contract test: apply a fix in both.
+// Normalises a wikilink target against the vault the document belongs to. The reader's
+// own copy is `src/widgets/docs-vault/lib/viewer/wikilink-target.ts`: apply a fix in both.
 // Wikilinks inside the nested docs/ontology/ vault are relative to its root (`capabilities/x`), but
 // the merged `/docs` slug carries an `ontology/` prefix; without the correction backlinksDetail keys
 // diverge and backlinks go missing.

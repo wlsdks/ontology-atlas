@@ -14,3 +14,17 @@ elements: [elements/referral-code]
 # Referral Programme
 
 Pays an existing customer for bringing a new one, through coupons issued to both sides, which makes acquisition cost visible per person. Its classic failure is self-referral, and when to pay out, at sign-up or after first purchase, is a real trade-off.
+
+## Includes
+
+- Giving each member a code and linking the newcomer who uses it.
+- Sending a coupon to both once the condition is met.
+
+## Excludes
+
+- Welcome offers for people who came on their own, left to Coupon Issuing.
+- Rewards for the member's own repeat purchases, paid as Loyalty Points.
+
+## Uncertainty
+
+Two people at one address look like self-referral, and how to tell a family from a cheat is unclear.

@@ -21,6 +21,8 @@ answer-format = { path = "../answer-format" }
 confined-files = { path = "../confined-files" }
 name-match = { path = "../name-match" }
 ontology-graph = { path = "../ontology-graph" }
+# The seven types an organization document may have, for what the folder holds.
+organization-documents = { path = "../organization-documents" }
 # The paths a project's competency block names, as the server reads them.
 project-source = { path = "../project-source" }
 vault-document = { path = "../vault-document" }

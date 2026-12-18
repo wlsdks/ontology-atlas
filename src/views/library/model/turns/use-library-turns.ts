@@ -23,6 +23,7 @@ import {
   questionDeskReportFileCurrent,
   buildFixBrief,
   buildAnswerPage,
+  judgeAnswerPage,
   createWikiFile,
   deleteWikiFile,
   clearLibraryWork,
@@ -37,7 +38,7 @@ import { workRuns } from "@/features/work-run";
 import { useIsScreenOnShow } from "@/shared/lib/navigation/use-is-screen-on-show";
 import { useWikiWriteMode } from "@/shared/lib/preferences/library-preferences";
 import { nativeVaultFileHashes } from "@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint";
-import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { readNoteText } from "@/shared/lib/vault-folder/native-vault/tauri-note-texts";
 import { useSourceFailureReason } from "@/shared/lib/library/use-source-failure-reason";
 import type { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import type { useToast } from "@/shared/ui";
@@ -178,24 +179,23 @@ export function useLibraryTurns({
       now: new Date(),
       knownSources: model.sources.map((row) => row.path),
       pagesForSource: (path: string) =>
-        [...model.pairing.originalsByWiki.entries()]
-          .filter(([, originals]) => originals.some((original) => original.path === path))
-          .map(([slug]) => slug),
+        [...model.pagesBySlug.values()].filter((page) => page.sourcePaths.includes(path)).map(({ slug }) => slug),
     };
-    let page = buildAnswerPage(input);
-    if (page.problems.length > 0) {
-      const refusal = t("wiki.fileAnswerRejected", { code: page.problems[0]!.code });
-      setFileAnswerNote(refusal);
-      toast.show(refusal, "error");
-      return;
-    }
     // Lock the exact answer synchronously; two presses before a React commit still
     // create only one write. A later answer can be filed independently.
     filedAnswersRef.current.add(filed);
     setFilingAnswer(filed);
     let reservedSelfWrite: string | null = null;
     try {
-      const cited = parseFrontmatter(page.text).frontmatter.sources;
+      let page = await judgeAnswerPage(nativeVaultRootPath, buildAnswerPage(input), input.knownSources);
+      if (page.problems.length > 0) {
+        const refusal = t("wiki.fileAnswerRejected", { code: page.problems[0]!.code });
+        filedAnswersRef.current.delete(filed);
+        setFileAnswerNote(refusal);
+        toast.show(refusal, "error");
+        return;
+      }
+      const cited = (await readNoteText(page.text)).frontmatter.sources;
       const observedInput = {
         ...input,
         observations: nativeVaultRootPath && Array.isArray(cited)
@@ -248,7 +248,7 @@ export function useLibraryTurns({
     } finally {
       setFilingAnswer((current) => current === filed ? null : current);
     }
-  }, [agent.runtime, failureSentence, handle, lastAnswer, latestSelectedRef, markSelfWrite, model.pairing.originalsByWiki, model.sources, nativeVaultRootPath, setSelected, t, toast, unmarkSelfWrite]);
+  }, [agent.runtime, failureSentence, handle, lastAnswer, latestSelectedRef, markSelfWrite, model.pagesBySlug, model.sources, nativeVaultRootPath, setSelected, t, toast, unmarkSelfWrite]);
 
   const sourceFailureReason = useSourceFailureReason();
   const handleFileReport = useCallback(async () => {

@@ -3,7 +3,7 @@ import { ListChecks } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { controlClass } from "@/shared/ui/control-class";
 import { Link } from "@/shared/ui/routing/link";
-import type { ReviewQueueRow } from "@/entities/docs-vault";
+import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 
 export interface ReviewQueueSectionProps {
   rows: ReviewQueueRow[];

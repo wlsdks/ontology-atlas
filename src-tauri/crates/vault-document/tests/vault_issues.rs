@@ -9,7 +9,8 @@ use std::fs;
 
 use confined_files::VaultRoot;
 use vault_document::{
-    DocumentCache, DuplicateClaims, LoadedVault, ReferenceIndex, VaultIssues, count_vault_issues,
+    DocumentCache, DuplicateClaims, LoadedVault, ReferenceIndex, VaultIssueCounts, VaultIssues,
+    count_vault_issues,
 };
 
 const FIRST_UID: &str = "11111111-1111-4111-8111-111111111111";
@@ -123,6 +124,9 @@ fn an_organization_document_is_not_counted_for_its_missing_kind_and_a_loose_note
         "---\ntitle: A note\n---\nBody.\n",
     )
     .expect("note");
-    let (errors, warnings) = counted(&root);
-    assert_eq!((errors, warnings), (concept_alone.0, concept_alone.1 + 1));
+    let with_note = VaultIssueCounts {
+        warnings: concept_alone.warnings + 1,
+        ..concept_alone
+    };
+    assert_eq!(counted(&root), with_note);
 }

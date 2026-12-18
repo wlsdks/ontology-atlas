@@ -1,53 +1,9 @@
 {
-  "recordedFrom": "the script server (library/wiki-schema.mjs, wiki-folder.mjs, wiki-judgement.mjs) on 2026-11-28",
+  "recordedFrom": "the script server (library/wiki-schema.mjs, wiki-folder.mjs, wiki-judgement.mjs) on 2026-11-28; `generatedFolder` from the app's TypeScript judges on 2026-12-18, which gave that server's answers, over the pages the Library lists (those with no `kind:`)",
   "generatedFolder": {
-    "count": 600,
-    "folderVerdictsSha256": "4fb7d88c84289ab53d04f37279535f05e79cb37a2708b2c0b1c4a2160aedd3e7",
-    "pageVerdictsSha256": "af449259412334ac0db6dec0ac47a0cb3c8b5ca4c347bf0588759526cec54d86",
-    "judgedPagesSha256": "6460599910bfa1c92efcba99c35e0f6333ebde9cb5e989c5ed5d44af0c5406f7"
+    "libraryPages": 573,
+    "libraryFindingsSha256": "0318fdaa46d17fa6118f4007787baf985dfc9e04a554caa78af4b3c3b3058712"
   },
-  "fields": [
-    [
-      "title",
-      true
-    ],
-    [
-      "created_by",
-      true
-    ],
-    [
-      "compiled_at",
-      true
-    ],
-    [
-      "sources",
-      true
-    ],
-    [
-      "source_hash",
-      true
-    ],
-    [
-      "status",
-      true
-    ],
-    [
-      "summary",
-      true
-    ],
-    [
-      "sources_truncated",
-      false
-    ],
-    [
-      "describes",
-      false
-    ],
-    [
-      "relation_notes",
-      false
-    ]
-  ],
   "requiredFields": [
     "title",
     "created_by",

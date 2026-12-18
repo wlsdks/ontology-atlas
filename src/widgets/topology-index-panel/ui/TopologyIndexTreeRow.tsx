@@ -6,9 +6,6 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { DomainCensusRow, OntologyTreeNode } from "@/entities/knowledge-graph";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { HighlightedText } from "@/shared/ui";
-import {
-  computeDomainSubcounts,
-} from "../lib/domain-subcounts";
 import { ADD_KINDS_BY_GROUP, type IndexAddConcept, type IndexAddKind, TopologyIndexAddRow } from "./TopologyIndexAddRow";
 
 export type IndexAddLabels = Record<IndexAddKind, { action: string; field: string }>;
@@ -91,17 +88,8 @@ export function TopologyIndexTreeRow({
   const eyebrow = useLatinEyebrow("tracking-[var(--tracking-caps-08)]");
   const isDomain = node.kind === "domain";
   const censusRow = domainCensus?.get(node.id) ?? null;
-  const subcounts = isDomain
-    ? censusRow
-      ? {
-          descendantCount: censusRow.total,
-          capabilityCount: censusRow.capabilityCount,
-          elementCount: censusRow.elementCount,
-        }
-      : computeDomainSubcounts(entry)
-    : null;
   const projectCensus = node.kind === "project" && projectCount !== null;
-  const count = projectCensus ? projectCount : censusRow ? censusRow.total : isDomain && subcounts ? subcounts.descendantCount : hasChildren ? children.length : null;
+  const count = projectCensus ? projectCount : censusRow ? censusRow.total : hasChildren ? children.length : null;
   const {
     mounted: branchMounted,
     open: branchOpen,
@@ -194,7 +182,7 @@ export function TopologyIndexTreeRow({
               >{labels.freshTitle}</span>
             ) : null}
           </div>
-          {isDomain && subcounts ? (
+          {isDomain && censusRow ? (
             <div className="sr-only">
               <span
                 title={labels.subcountsTitle}
@@ -203,8 +191,8 @@ export function TopologyIndexTreeRow({
                 // Hangul apart.
                 className="shrink-0 text-label leading-label tabular-nums text-[color:var(--map-panel-text-secondary)]"
               >
-                {labels.capabilitiesShort} {subcounts.capabilityCount} · {labels.elementsShort}{" "}
-                {subcounts.elementCount}
+                {labels.capabilitiesShort} {censusRow.capabilityCount} · {labels.elementsShort}{" "}
+                {censusRow.elementCount}
               </span>
             </div>
           ) : null}

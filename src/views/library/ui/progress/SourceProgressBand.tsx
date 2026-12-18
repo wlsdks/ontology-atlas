@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { useTranslations } from "use-intl";
 
-import { deriveSourceProgress, type LibrarySourceRow } from "@/entities/docs-vault";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
 import { cn } from "@/shared/lib/cn";
+import type { SourceProgress } from "@/shared/lib/open-vault/library-protocol";
 import {
   drawnSourceShare,
   formatSourceShare,
@@ -14,7 +14,6 @@ import {
 } from "@/widgets/library-sources-overview";
 
 import { nextBatchEnd, showsProgressChart, stateBoundaries } from "../../model/progress/source-progress-shapes";
-import { useLocalNoon } from "../../model/progress/use-local-noon";
 import type { ContinueBatch, ContinueBlocked } from "../../model/sources/continue-batch";
 import type { SourceStateFilter } from "../../model/sources/use-source-filter";
 import { FirstText } from "./FirstText";
@@ -38,7 +37,7 @@ const lit = new Set<string>();
  * number, sentence count, bar and chart count up together, so no frame shows one number beside another.
  */
 export function SourceProgressBand({
-  sources,
+  progress,
   vaultScope,
   batch,
   blocked,
@@ -48,7 +47,8 @@ export function SourceProgressBand({
   locale,
   t,
 }: {
-  sources: LibrarySourceRow[];
+  /** Where the sources stand and how the pages grew, as Rust counts them for the reader's day. */
+  progress: SourceProgress;
   vaultScope: string;
   batch: ContinueBatch;
   /** Null when Continue can run. */
@@ -65,8 +65,6 @@ export function SourceProgressBand({
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
   const reduced = usePrefersReducedMotion();
-  const noon = useLocalNoon();
-  const progress = useMemo(() => deriveSourceProgress({ sources }, { now: noon }), [sources, noon]);
   const [intro] = useState(() => !counted.has(vaultScope) && !reduced);
   useEffect(() => {
     counted.add(vaultScope);

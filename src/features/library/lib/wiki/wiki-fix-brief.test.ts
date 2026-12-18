@@ -19,7 +19,7 @@ const build = (locale: "ko" | "en", findings: readonly WikiShapeFinding[] = [UNC
   });
 
 describe("buildWikiShapeFixBrief — a citation is found, never minted", () => {
-  /* `validateWikiPage` never resolves anchors, so this clause is the only guard against invented citations. */
+  /* The page check never resolves anchors, so this clause is the only guard against invented citations. */
   it.each(["ko", "en"] as const)("%s forbids inventing one and names the fallback", (locale) => {
     const brief = build(locale);
     if (locale === "ko") {

@@ -14,3 +14,17 @@ elements: []
 # Points Accrual
 
 Decides how many points an order earns and when they become spendable. Still a plan: the accrual moment is undecided, because paying out instantly means clawing points back on returns, while waiting out the return window means three weeks of "where are my points".
+
+## Includes
+
+- The rate per order and the day its points become spendable.
+- Which part of the bill earns: items, shipping, or the amount after discounts.
+
+## Excludes
+
+- The credit scheme already running, which is Loyalty Points.
+- Using what was earned, planned in Points Redemption.
+
+## Uncertainty
+
+Neither waiting time has been put to shoppers, so which one bothers them less is a guess.

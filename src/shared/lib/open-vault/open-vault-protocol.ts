@@ -219,6 +219,10 @@ census?: FolderCensus,
 /**
  * Replaces the one before it.
  */
+contents?: FolderContents,
+/**
+ * Replaces the one before it.
+ */
 walk?: WalkNotice,
 /**
  * The slugs of the notes whose new version here is a save of the app's own, so the page does
@@ -367,10 +371,76 @@ export type RelationType = "contains" | "depends_on" | "describes" | "related_to
 export type FolderCensus = { sourceConceptCount: number, sourceKindCounts: { [kind in string]: number }, };
 
 /**
+ * What a folder holds, as a row offering to open it and the rail beside it say: read from its
+ * notes at this revision and nothing else, since a stored choice could disagree with files a
+ * teammate pulled.
+ */
+export type FolderContents = {
+/**
+ * Every note, wiki pages among them.
+ */
+docCount: number,
+/**
+ * The notes the map draws: a project, domain, capability or element outside `wiki/`.
+ */
+conceptCount: number,
+/**
+ * `None` for an empty folder.
+ */
+folderKind: FolderKind | null, shape: FolderShape, };
+
+/**
+ * What a chooser calls the folder.
+ */
+export type FolderKind = "code" | "fde";
+
+/**
+ * What the rail, the landing and the settings ask of a folder. None of them means an empty
+ * folder, or none.
+ */
+export type FolderShape = {
+/**
+ * Any note with a `kind:` outside `wiki/`, `organization/` and `deliverables/`; the vault's
+ * own README is none.
+ */
+map: boolean,
+/**
+ * Any note under `wiki/`, `_template.md` included.
+ */
+wiki: boolean,
+/**
+ * Any note under `organization/`, `_template.md` included. With `map` it is a codebase
+ * folder still.
+ */
+organization: boolean,
+/**
+ * An organization document with one of the seven types: there is something to draw.
+ */
+organizationDocuments: boolean, };
+
+export type NoteText = { frontmatter: Record<string, FrontmatterValue>,
+/**
+ * What the reader could not honour of the frontmatter.
+ */
+diagnostics: Array<FrontmatterDiagnostic>,
+/**
+ * Everything after the frontmatter, with `\n` line ends.
+ */
+body: string,
+/**
+ * The first `# ` line outside fenced code.
+ */
+firstHeading: string | null, };
+
+/**
  * A project as its note states it. A field the frontmatter leaves out is absent, never a default.
  * Dates are milliseconds since 1970.
  */
-export type FolderProjectRow = { slug: string, name: string,
+export type FolderProjectRow = {
+/**
+ * The slug of its note.
+ */
+source: string, slug: string, name: string,
 /**
  * `display_<locale>` names.
  */

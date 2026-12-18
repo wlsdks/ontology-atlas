@@ -2,10 +2,10 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { FileText, Folder } from "lucide-react";
 
 import { cn } from "@/shared/lib/cn";
+import type { TableColumn, TableRow as SourceTableRow, TableSort } from "@/shared/lib/open-vault/library-protocol";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
-import type { SourceSort, SourceSortColumn, SourceTableRow } from "../model/table-rows";
 import { useRowMotion, type RowMotion } from "./use-row-motion";
 
 /** Row, header and `more` line heights in px; the windowing and the fit read them, so they stay fixed. */
@@ -26,7 +26,7 @@ export const TABLE_GRID =
 const ROW_ICON_STROKE = 2.5;
 
 export interface SourcesTableColumn {
-  column: SourceSortColumn;
+  column: TableColumn;
   label: string;
   align: "start" | "end";
   /** Hidden when the table is narrow. */
@@ -74,8 +74,8 @@ export function SourcesTable({
   rows: readonly SourceTableRow[];
   viewOf: (row: SourceTableRow) => SourcesTableRowView;
   columns: readonly SourcesTableColumn[];
-  sort: SourceSort;
-  onSort: (column: SourceSortColumn) => void;
+  sort: TableSort;
+  onSort: (column: TableColumn) => void;
   sortTitle: (label: string) => string;
   pickedKey: string | null;
   onPress: (row: SourceTableRow) => void;
@@ -114,7 +114,7 @@ export function SourcesTable({
               <div
                 key={column}
                 role="columnheader"
-                aria-sort={sorted ? sort.direction : "none"}
+                aria-sort={sorted ? (sort.descending ? "descending" : "ascending") : "none"}
                 className={cn("flex min-w-0 items-center px-2", align === "end" ? "justify-end" : "justify-start", wideOnly && "@max-[52rem]:hidden")}
               >
                 <button
@@ -136,7 +136,7 @@ export function SourcesTable({
                   {/* The order it is sorted in; an arrow here carries the direction. */}
                   {sorted ? (
                     <span aria-hidden className="w-3 flex-none text-center text-[color:var(--color-text-secondary)]">
-                      {sort.direction === "ascending" ? "↑" : "↓"}
+                      {sort.descending ? "↓" : "↑"}
                     </span>
                   ) : null}
                 </button>
@@ -238,7 +238,7 @@ function TableRow({
   picked: boolean;
   onPress: (row: SourceTableRow) => void;
 }) {
-  const waiting = view.row.group.waiting;
+  const waiting = view.row.waiting;
   const Icon = view.icon === "folder" ? Folder : FileText;
   const leaving = state === "leaving";
   return (

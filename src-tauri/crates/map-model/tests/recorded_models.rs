@@ -1,5 +1,6 @@
 //! The models the WebView's TypeScript made, held to the ones this crate makes.
-//! `tools/write-goldens.mjs` wrote both files under `tests/goldens/` from that TypeScript.
+//! The writer of both files under `tests/goldens/`, `src-tauri/crates/map-model/tools/write-goldens.mjs`,
+//! left with that TypeScript; it is in Git at 5cc9a19d70.
 
 mod support;
 

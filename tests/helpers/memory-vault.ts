@@ -133,11 +133,6 @@ export class MemoryVault {
     return { lastModified, size: new TextEncoder().encode(text).length, ...(this.reportsFileIds ? { fileId } : {}) };
   }
 
-  /** What the app's `vault_fingerprint` answers: every file's stamp, with no file read. */
-  stamps(): Map<string, { relativePath: string; lastModified: number; size: number; fileId?: number }> {
-    return new Map(this.paths().map((path) => [path, { relativePath: path, ...this.stamp(this.read(path)!) }]));
-  }
-
   /** What `vault::watch` reports for one path after the edit. */
   change(path: string): MemoryPathChange {
     const file = this.read(path);

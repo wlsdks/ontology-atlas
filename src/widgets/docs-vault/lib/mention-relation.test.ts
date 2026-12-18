@@ -1,18 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// Stands in for Rust's key edit (pinned by vault-edit's tests): a flow list on one line, replacing
-// the key's line or added before the closing fence.
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', () => ({
-  editText: async (text: string, updates: Record<string, string[]>) => {
-    let next = text;
-    for (const [key, list] of Object.entries(updates)) {
-      const line = `${key}: [${list.join(', ')}]`;
-      const existing = new RegExp(`^${key}:.*$`, 'm');
-      next = existing.test(next) ? next.replace(existing, line) : next.replace(/\n---\n/, `\n${line}\n---\n`);
-    }
-    return next;
-  },
-}));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
+  (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
 
 import {
   detectMentionTrigger,
@@ -135,7 +124,7 @@ describe('insertMentionRelation writes prose to the body and facts to frontmatte
   });
 
   /**
-   * The sort rule matches `non-canonical-graph-array` in `validate-vault-document.ts`, or our own
+   * The sort rule matches `non-canonical-graph-array` in `src-tauri/crates/vault-document/src/validation.rs`, or our own
    * check would warn.
    */
   it('merges into existing entries as a sorted set', async () => {

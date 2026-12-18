@@ -10,21 +10,6 @@ export function hasBrokenTextEncoding(value: string): boolean {
   return /[\u0080-\u009f\ufffd]/u.test(value);
 }
 
-export function readDisplayLocales(
-  frontmatter: Record<string, unknown> | null | undefined,
-): Record<string, string> | undefined {
-  if (!frontmatter) return undefined;
-  let out: Record<string, string> | undefined;
-  for (const [key, value] of Object.entries(frontmatter)) {
-    const match = /^display_([a-z]{2})$/.exec(key);
-    if (!match || typeof value !== "string") continue;
-    const trimmed = value.trim();
-    if (!trimmed || hasBrokenTextEncoding(trimmed)) continue;
-    (out ??= {})[match[1]] = trimmed;
-  }
-  return out;
-}
-
 /**
  * What to call this document in the current UI language: `display_<locale>` when present,
  * otherwise the fallback as given (usually the canonical title). A name that does not exist
@@ -36,7 +21,6 @@ export function resolveLocaleDisplayName(
   fallback: string,
 ): string {
   if (!locale || !frontmatter || !DISPLAY_LOCALE.test(locale)) return fallback;
-  // One key lookup, not `readDisplayLocales`: this runs per document on every manifest.
   const value = frontmatter[`display_${locale}`];
   if (typeof value !== "string") return fallback;
   const trimmed = value.trim();

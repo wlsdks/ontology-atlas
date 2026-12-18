@@ -1,7 +1,7 @@
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
-import type { FolderContents } from '@/shared/lib/vault-folder/map-summary/folder-contents';
-import { readVaultMapSummary } from '@/shared/lib/vault-folder/map-summary/map-summary';
-import type { FolderPictureRead } from './read-folder-picture';
+import type { ListedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
+import type { RecordedFolderContents } from '@/shared/lib/vault-folder/folder-contents';
+import { readVaultMapSummary } from '@/shared/lib/vault-folder/map-summary';
 
 export interface ListedFolderPictureRun {
   /** The listed folders as they are now: a removal or a picture written meanwhile is seen. */
@@ -14,8 +14,8 @@ export interface ListedFolderPictureRun {
   settled: Set<string>;
   stopped: () => boolean;
   waitForIdle: () => Promise<void>;
-  readFolder: (rootPath: string, options: { stopped: () => boolean }) => Promise<FolderPictureRead>;
-  record: (record: LocalFsHandleRecord, contents: FolderContents) => Promise<void>;
+  readFolder: (rootPath: string) => Promise<ListedFolder>;
+  record: (record: LocalFsHandleRecord, contents: RecordedFolderContents) => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -44,7 +44,7 @@ export function nextFolderToPicture(
 /**
  * Reads the listed folders that lack a picture, one at a time and each after the page is idle,
  * writing each folder's counts and picture as its read finishes. Returns as soon as `stopped()`
- * holds; a read cut short writes nothing and stays unsettled, so a later visit to the door tries it.
+ * holds; a read that ended after it writes nothing and stays unsettled, so a later visit to the door tries it.
  */
 export async function readListedFolderPictures(run: ListedFolderPictureRun): Promise<void> {
   for (;;) {
@@ -53,12 +53,12 @@ export async function readListedFolderPictures(run: ListedFolderPictureRun): Pro
     const next = nextFolderToPicture(run.listed(), { readable: run.readable, first: run.first(), settled: run.settled });
     const rootPath = next?.desktopRootPath;
     if (!next || !rootPath) return;
-    const read = await run.readFolder(rootPath, { stopped: run.stopped });
-    if (read.outcome === 'stopped' || run.stopped()) return;
+    const read = await run.readFolder(rootPath).catch(() => null);
+    if (run.stopped()) return;
     run.settled.add(rootPath);
-    if (read.outcome !== 'read') continue;
+    if (read?.outcome !== 'read') continue;
     try {
-      await run.record(next, read.contents);
+      await run.record(next, { ...read.contents, mapSummary: read.mapSummary });
       if (run.stopped()) return;
       await run.refresh();
     } catch {

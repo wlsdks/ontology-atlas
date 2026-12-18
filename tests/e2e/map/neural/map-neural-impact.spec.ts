@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { parseFrontmatter } from "../../../../src/shared/lib/vault-document/parse-frontmatter";
+import { parseFrontmatter } from "../../../../scripts/lib/frontmatter-codec.mjs";
 import { waitForMapStill, waitFrames } from "../../settle";
 import { idOf, openNeural, probe } from "./neural-dogfood";
 

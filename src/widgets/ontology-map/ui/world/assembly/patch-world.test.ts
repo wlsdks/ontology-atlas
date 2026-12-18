@@ -91,7 +91,6 @@ describe("a patched world", () => {
       "a domain's name": changed(graph, "domain", { label: "Another name" }),
       "the project's name": changed(graph, "project", { label: "Another name" }),
       "the hub": changed(graph, "capability", { isHub: true }),
-      "a count": changed(graph, "domain", { descendantCount: 9 }),
       "a concept added": { ...graph, nodes: [...graph.nodes, mapNode({ id: "new", kind: "element", label: "New" })] },
       "a concept removed": { ...graph, nodes: graph.nodes.slice(1) },
       "the order": { ...graph, nodes: [graph.nodes[1]!, graph.nodes[0]!, ...graph.nodes.slice(2)] },
@@ -101,6 +100,14 @@ describe("a patched world", () => {
     };
     for (const [what, next] of Object.entries(refused)) expect.soft(planWorldPatch(world, graph, next), what).toBeNull();
     expect(planWorldPatch(world, graph, changed(graph, "capability", { label: "Another name" }))).toEqual({ nodes: [expect.any(Number)], edges: [], renamed: true });
+  });
+
+  it("takes a new count, which is drawn and never laid out", async () => {
+    const graph = folder();
+    const next = changed(graph, "domain", { descendantCount: 9 });
+    const world = await build(graph);
+    applyWorldPatch(world, next, planWorldPatch(world, graph, next)!);
+    expect(contentOf(world)).toEqual(contentOf(await build(next)));
   });
 
   it("is refused a new name where the dial measures every name, and allowed a flag", () => {

@@ -1,110 +1,41 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useMemo } from 'react';
+
+import type { VaultManifest } from '@/entities/docs-vault';
 import { useLocalVaultState } from '@/entities/vault-session';
-import type { VaultDoc, VaultManifest } from '@/entities/docs-vault';
-import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
-import { gitDiff } from '@/shared/lib/git/tauri-git';
-import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { askGitDates, useGitHistoryMoves } from './kept-git-dates';
+import { docDatesOfOpenVault } from '@/shared/lib/open-vault/tauri-open-vault-evidence';
+import { sameEntries, useGitAnswer, useOpenFolderRoot, type GitQuestion } from './git-answers';
 
+const NO_DATES: ReadonlyMap<string, string> = new Map();
+
+/** When each note's file was written. */
 export function manifestToFreshnessIndex(manifest: VaultManifest): Map<string, string> {
-  const map = new Map<string, string>();
-  for (const doc of manifest.docs) {
-    map.set(doc.slug, doc.updatedAt);
-  }
-  return map;
+  return new Map(manifest.docs.map((doc) => [doc.slug, doc.updatedAt]));
 }
 
-const EMPTY_FRESHNESS_INDEX: Map<string, string> = new Map();
-
-export interface VaultDocGitState {
-  committedAt: ReadonlyMap<string, string | null>;
-  pending: ReadonlySet<string>;
-}
-
-/** A file date alone is not a change date, since a clone or checkout stamps every file. */
-export function resolveDocChangeDates(
-  docs: readonly Pick<VaultDoc, 'slug' | 'path' | 'updatedAt'>[],
-  git: VaultDocGitState,
-): Map<string, string> {
-  const dates = new Map<string, string>();
-  for (const doc of docs) {
-    const committed = git.pending.has(doc.path) ? null : (git.committedAt.get(doc.path) ?? null);
-    dates.set(doc.slug, committed ?? doc.updatedAt);
-  }
-  return dates;
-}
-
-/** Git names a path from the repository's root and the vault may sit anywhere inside it, so each changed path is matched to the longest document path it ends with, on whole segments. */
-export function pendingDocPaths(changedRepoPaths: readonly string[], docPaths: Iterable<string>): Set<string> {
-  const docs = new Set(docPaths);
-  const pending = new Set<string>();
-  for (const changed of changedRepoPaths) {
-    const segments = changed.split('/');
-    for (let start = 0; start < segments.length; start += 1) {
-      const tail = segments.slice(start).join('/');
-      if (docs.has(tail)) {
-        pending.add(tail);
-        break;
-      }
-    }
-  }
-  return pending;
-}
-
-function isNodeDocument(doc: VaultDoc): boolean {
-  return typeof doc.frontmatter.kind === 'string' && doc.frontmatter.kind.trim() !== '';
-}
-
-interface GitWalk {
-  root: string;
-  manifest: VaultManifest;
-  historyMoves: number;
-  git: VaultDocGitState | null;
+interface CommitDates {
+  /** Per note that has not changed since its last commit, when that was. */
+  committedAt: ReadonlyMap<string, string>;
+  /** The files' own dates the answer was made for. */
   fileDates: ReadonlyMap<string, string>;
 }
 
-let settledWalk: GitWalk | null = null;
-let pendingWalk: Pick<GitWalk, 'root' | 'manifest' | 'historyMoves'> | null = null;
-const walkListeners = new Set<() => void>();
-
-function subscribeWalk(listener: () => void): () => void {
-  walkListeners.add(listener);
-  return () => walkListeners.delete(listener);
-}
-const settledWalkSnapshot = () => settledWalk;
-const noWalkOnServer = () => null;
-
-function requestDocGitState(root: string, manifest: VaultManifest, historyMoves: number): void {
-  const answers = (walk: typeof pendingWalk) =>
-    walk?.root === root && walk.manifest === manifest && walk.historyMoves === historyMoves;
-  if (answers(settledWalk) || answers(pendingWalk)) return;
-  const asked = { root, manifest, historyMoves };
-  pendingWalk = asked;
-  const paths = manifest.docs.filter(isNodeDocument).map((doc) => doc.path);
-  const fileDates = new Map(manifest.docs.map((doc) => [doc.path, doc.updatedAt] as const));
-  void (async (): Promise<VaultDocGitState | null | 'still moving'> => {
-    try {
-      // Status first: a commit in between leaves a file dated by its file, never by the commit before.
-      const changes = await gitDiff(root, { includePatch: false });
-      if (!changes) return null;
-      const dates = await askGitDates(root, paths, []);
-      if (!dates) return 'still moving';
-      const committedAt = new Map(paths.map((path) => [path, dates.documents.get(path)?.lastChangedAt ?? null] as const));
-      return { committedAt, pending: pendingDocPaths(changes.files.map((file) => file.path), paths) };
-    } catch {
-      // Not a repository, or Git could not run here: the files' own dates are all there is.
-      return null;
+const COMMIT_DATES: GitQuestion<CommitDates> = {
+  key: 'doc-dates',
+  async ask(at, look, folder) {
+    const reply = await docDatesOfOpenVault(at, look);
+    if (reply.answer === 'history-moving') return 'moving';
+    const { docs } = folder.manifest;
+    const committedAt = new Map<string, string>();
+    for (const commit of reply.commits) {
+      for (const note of commit.notes) {
+        const slug = docs[note]?.slug;
+        if (slug !== undefined) committedAt.set(slug, commit.committedAt);
+      }
     }
-  })().then((git) => {
-    // A newer read of the folder asked meanwhile; its own answer is the one to keep.
-    if (pendingWalk !== asked) return;
-    pendingWalk = null;
-    // As in a rebase: the dates on screen stand until the history check asks again.
-    if (git === 'still moving') return;
-    settledWalk = { ...asked, git, fileDates };
-    for (const listener of walkListeners) listener();
-  });
-}
+    return { value: { committedAt, fileDates: manifestToFreshnessIndex(folder.manifest) } };
+  },
+  isSame: (shown, next) => sameEntries(shown.committedAt, next.committedAt) && sameEntries(shown.fileDates, next.fileDates),
+};
 
 export interface VaultDocDates {
   index: ReadonlyMap<string, string>;
@@ -112,37 +43,34 @@ export interface VaultDocDates {
   reading: boolean;
 }
 
+/**
+ * When each note last changed: its last commit, or its file's own date when it changed since, was
+ * never committed or Git cannot be read. A file date alone is not a change date, since a clone or
+ * checkout stamps every file.
+ */
 export function useVaultDocDates(): VaultDocDates {
-  const vault = useLocalVaultState('handle', 'manifest', 'status');
+  const vault = useLocalVaultState('manifest', 'status');
   const manifest = vault.status === 'loaded' ? vault.manifest : null;
-  const handle = selectOpenVaultHandle(vault.status, vault.handle);
-  const root = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
-
-  const walk = useSyncExternalStore(subscribeWalk, settledWalkSnapshot, noWalkOnServer);
-  const historyMoves = useGitHistoryMoves(root);
-  useEffect(() => {
-    if (root && manifest) requestDocGitState(root, manifest, historyMoves);
-  }, [root, manifest, historyMoves]);
+  const root = useOpenFolderRoot();
+  const { value: dates, status } = useGitAnswer(manifest && root ? COMMIT_DATES : null);
 
   return useMemo<VaultDocDates>(() => {
-    if (!manifest) return { index: EMPTY_FRESHNESS_INDEX, reading: false };
-    if (!root) return { index: manifestToFreshnessIndex(manifest), reading: false };
-    if (!walk || walk.root !== root) return { index: EMPTY_FRESHNESS_INDEX, reading: true };
-    // Git could not be read for this folder (no repository): its files' dates are all there is.
-    if (!walk.git) return { index: manifestToFreshnessIndex(manifest), reading: false };
-    if (walk.manifest === manifest) return { index: resolveDocChangeDates(manifest.docs, walk.git), reading: false };
-    const pending = new Set(walk.git.pending);
-    for (const doc of manifest.docs) if (walk.fileDates.get(doc.path) !== doc.updatedAt) pending.add(doc.path);
-    return { index: resolveDocChangeDates(manifest.docs, { committedAt: walk.git.committedAt, pending }), reading: false };
-  }, [manifest, root, walk]);
+    if (!manifest) return { index: NO_DATES, reading: false };
+    if (!root || status === 'unreadable') return { index: manifestToFreshnessIndex(manifest), reading: false };
+    if (!dates) return { index: NO_DATES, reading: true };
+    const index = new Map<string, string>();
+    for (const { slug, updatedAt } of manifest.docs) {
+      // A file saved since the answer is dated by its file until Git is heard again.
+      const committedAt = dates.fileDates.get(slug) === updatedAt ? dates.committedAt.get(slug) : undefined;
+      index.set(slug, committedAt ?? updatedAt);
+    }
+    return { index, reading: false };
+  }, [manifest, root, dates, status]);
 }
 
 /** The manifest's own file dates, for "was this file written since I opened it", which a commit must not answer. */
 export function useVaultDocFileDates(): ReadonlyMap<string, string> {
-  const vault = useLocalVaultState('handle', 'manifest', 'status');
-
-  return useMemo(() => {
-    if (vault.status !== 'loaded' || !vault.manifest) return EMPTY_FRESHNESS_INDEX;
-    return manifestToFreshnessIndex(vault.manifest);
-  }, [vault.status, vault.manifest]);
+  const vault = useLocalVaultState('manifest', 'status');
+  const manifest = vault.status === 'loaded' ? vault.manifest : null;
+  return useMemo(() => (manifest ? manifestToFreshnessIndex(manifest) : NO_DATES), [manifest]);
 }

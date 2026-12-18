@@ -2,10 +2,11 @@ import { useTranslations } from 'use-intl';
 import { useCallback, useRef, useState } from 'react';
 import {
   answerRefreshBrief, answerRevisionStore, buildAnswerRevision,
-  prepareAnswerRefresh, saveAnswerRevision, type AnswerRefreshSnapshot,
+  judgeAnswerPage, prepareAnswerRefresh, saveAnswerRevision, type AnswerPageResult, type AnswerRefreshSnapshot,
 } from '@/features/library';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { useFailureSentence, type FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
+import { readNoteTexts, type NoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 
 interface RefreshTurn {
   id: number;
@@ -13,10 +14,15 @@ interface RefreshTurn {
   writer: string;
 }
 
+/** The proposed page, and both pages as the folder reads them, so the comparison draws no text of its own reading. */
+interface AnswerProposal extends AnswerPageResult {
+  notes: { before: NoteText; after: NoteText };
+}
+
 interface RefreshState {
   phase: 'idle' | 'preparing' | 'running' | 'review' | 'saving';
   snapshot: AnswerRefreshSnapshot | null;
-  proposal: ReturnType<typeof buildAnswerRevision> | null;
+  proposal: AnswerProposal | null;
   /**
    * Not a string: a `FailureCopy` carries the translated sentence and keeps English where only a
    * developer looks, so a raw message cannot be shown.
@@ -73,13 +79,19 @@ export function useAnswerRefresh({ handle, sources, writer, vaultRoot, start }: 
       setState({ phase: 'idle', snapshot: turn.snapshot, proposal: null, error: copyOf(codedFailure('answer-turn-incomplete', outcome)) });
       return;
     }
-    try {
-      const proposal = buildAnswerRevision({ ...turn.snapshot, response, writer: turn.writer, now: new Date(), knownSources: turn.snapshot.sourcePaths });
-      setState({ phase: 'review', snapshot: turn.snapshot, proposal, error: null });
-    } catch (error) {
-      setState({ phase: 'idle', snapshot: turn.snapshot, proposal: null, error: copyOf(error) });
-    }
-  }, [copyOf]);
+    void (async () => {
+      const knownSources = turn.snapshot.sourcePaths;
+      let next: RefreshState;
+      try {
+        const draft = await buildAnswerRevision({ ...turn.snapshot, response, writer: turn.writer, now: new Date(), knownSources });
+        const [before, after] = await readNoteTexts([turn.snapshot.previousText, draft.text]);
+        next = { phase: 'review', snapshot: turn.snapshot, proposal: { ...await judgeAnswerPage(vaultRoot, draft, knownSources), notes: { before: before!, after: after! } }, error: null };
+      } catch (error) {
+        next = { phase: 'idle', snapshot: turn.snapshot, proposal: null, error: copyOf(error) };
+      }
+      if (generation.current === turn.id) setState(next);
+    })();
+  }, [copyOf, vaultRoot]);
 
   const save = useCallback(async () => {
     if (!handle || !state.snapshot || !state.proposal || state.proposal.problems.length || locked.current) return null;

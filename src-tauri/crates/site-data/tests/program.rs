@@ -1,6 +1,6 @@
-//! The built program against the case table both wire codecs read
-//! (`tests/fixtures/flat-layout-wire-cases.json`): `layout` answers each request with the table's
-//! reply and `layout --seeded` with its seeded reply; a malformed or oversized request and a wrong
+//! The built program against the case table both languages read
+//! (`tests/fixtures/map-wire-cases.json`): `layout` answers each request with the table's
+//! reply and `layout --seeded` with its seeded reply, a request about a held folder aside; a malformed or oversized request and a wrong
 //! command line are refused with their exit status; `serve` answers each line in order, a malformed
 //! one with an error.
 #![allow(
@@ -10,7 +10,7 @@
     reason = "a test file: a bad case should fail the test loudly"
 )]
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Command, Output, Stdio};
 
 use base64::engine::general_purpose::STANDARD;
@@ -18,7 +18,7 @@ use base64::Engine;
 use map_layout::wire::LAYOUT_REQUEST_BYTES_MAX;
 use serde_json::{json, Value};
 
-const TABLE: &str = include_str!("../../../../tests/fixtures/flat-layout-wire-cases.json");
+const TABLE: &str = include_str!("../../../../tests/fixtures/map-wire-cases.json");
 
 /// Bytes 6 to 9 of a reply: the layout's own duration, the one field that differs run to run.
 const DURATION: std::ops::Range<usize> = 6..10;
@@ -33,6 +33,27 @@ fn run(args: &[&str], input: &[u8]) -> Output {
         .unwrap();
     child.stdin.take().unwrap().write_all(input).unwrap();
     child.wait_with_output().unwrap()
+}
+
+/// A layout request as the program takes it: its length, then its bytes.
+fn framed(request: &[u8]) -> Vec<u8> {
+    let length = u32::try_from(request.len()).unwrap();
+    [&length.to_le_bytes(), request].concat()
+}
+
+/// A caller's side that stays open after `left`, as a stream whose end never reaches the program:
+/// a read past the last byte would wait forever, and fails here instead.
+struct NeverEnding<'a> {
+    left: &'a [u8],
+}
+
+impl Read for NeverEnding<'_> {
+    fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+        if self.left.is_empty() && !into.is_empty() {
+            return Err(std::io::Error::other("read past the request"));
+        }
+        self.left.read(into)
+    }
 }
 
 fn unhex(text: &str) -> Vec<u8> {
@@ -56,14 +77,20 @@ fn layout_answers_every_request_case_with_its_reply_and_seeded_with_its_seeded_r
     let table = table();
     let cases = table["requests"].as_array().unwrap();
     assert!(!cases.is_empty());
-    for case in cases {
+    let carried = cases
+        .iter()
+        .filter(|case| case["request"]["held"].is_null());
+    for case in carried {
         let name = case["name"].as_str().unwrap();
         let request = unhex(case["hex"].as_str().unwrap());
         for (args, which) in [
             (&["layout"][..], "reply"),
             (&["layout", "--seeded"][..], "seededReply"),
         ] {
-            let output = run(args, &request);
+            if case[which].is_null() {
+                continue;
+            }
+            let output = run(args, &framed(&request));
             assert!(
                 output.status.success(),
                 "{name} {args:?}: {}",
@@ -82,7 +109,7 @@ fn layout_answers_every_request_case_with_its_reply_and_seeded_with_its_seeded_r
 fn a_malformed_request_is_refused_with_status_one_and_a_reason() {
     let table = table();
     let case = &table["malformedRequests"][0];
-    let output = run(&["layout"], &unhex(case["hex"].as_str().unwrap()));
+    let output = run(&["layout"], &framed(&unhex(case["hex"].as_str().unwrap())));
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty());
     let reason = String::from_utf8_lossy(&output.stderr);
@@ -93,8 +120,33 @@ fn a_malformed_request_is_refused_with_status_one_and_a_reason() {
 }
 
 #[test]
+fn a_request_is_answered_without_waiting_for_the_end_of_its_stream() {
+    let table = table();
+    let request = framed(&unhex(table["requests"][0]["hex"].as_str().unwrap()));
+    for args in [&["layout"][..], &["layout", "--seeded"][..]] {
+        let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
+        let (mut reply, mut errors) = (Vec::new(), Vec::new());
+        let mut input = NeverEnding { left: &request };
+        let exit = site_data::run(&args, &mut input, &mut reply, &mut errors);
+        let said = String::from_utf8_lossy(&errors);
+        assert_eq!(exit, site_data::Exit::Answered, "{args:?}: {said}");
+        assert!(!reply.is_empty(), "{args:?}");
+    }
+}
+
+#[test]
+fn a_request_shorter_than_its_length_is_refused() {
+    let output = run(&["layout"], &framed(&[1, 2, 3])[..6]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let reason = String::from_utf8_lossy(&output.stderr);
+    assert!(reason.contains("could not read the request"), "{reason}");
+}
+
+#[test]
 fn a_request_past_the_size_cap_is_refused_unread() {
-    let output = run(&["layout"], &vec![1; LAYOUT_REQUEST_BYTES_MAX + 1]);
+    let length = u32::try_from(LAYOUT_REQUEST_BYTES_MAX + 1).unwrap();
+    let output = run(&["layout"], &length.to_le_bytes());
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty());
     assert!(

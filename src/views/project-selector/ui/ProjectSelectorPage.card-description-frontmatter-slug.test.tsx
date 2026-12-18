@@ -13,6 +13,7 @@ vi.mock("@/features/project-data-source", () => ({
     projects: [
       {
         slug: "ontology-atlas",
+        noteSlug: "ontology/project",
         name: "ontology-atlas",
         description: "정체성 (2026-07): agent-native, human-sovereign...",
         tags: [],

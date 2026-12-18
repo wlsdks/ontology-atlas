@@ -1,7 +1,7 @@
 import type { useTranslations } from "use-intl";
 import { FileText } from "lucide-react";
 
-import { formatSourceBytes, isBlankSource, sourceFolderOf, type LibrarySourceRow } from "@/entities/docs-vault";
+import { formatSourceBytes, sourceFolderOf, type LibrarySourceRow } from "@/entities/docs-vault";
 import { passageLabelText } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
 import { RowButton } from "@/shared/ui";
@@ -63,7 +63,7 @@ export function SourceRow({
         onFocus={onFocusRow}
         onClick={onOpen}
         // The full name first: a 280px column truncates, and the row's hover text is the only place the rest of the name exists.
-        title={`${row.name} · ${formatSourceBytes(row.bytes)}\n${isBlankSource(row) ? t("sources.blankHint") : t(`sources.state.${row.state}.hint`, {
+        title={`${row.name} · ${formatSourceBytes(row.bytes)}\n${row.isBlank ? t("sources.blankHint") : t(`sources.state.${row.state}.hint`, {
           pages: row.citedBy.join(", ") || t("sources.state.nobody"),
         })}`}
         hoverSurface="lift"

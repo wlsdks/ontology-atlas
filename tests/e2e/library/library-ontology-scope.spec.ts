@@ -4,7 +4,7 @@ import { MIXED_LIBRARY_VAULT } from '../fixtures/library-ontology-scope';
 
 /*
  * Which documents the map's Documents view holds (the five schema kinds, never a path or `describes:`) is
- * proven in `src/views/docs-vault/lib/docs-vault-collection.test.ts`; these walks keep the reader
+ * proven in `src-tauri/crates/folder-views/src/documents/collections.rs`; these walks keep the reader
  * switch, tabs and pins across scopes, and the return to the map.
  */
 

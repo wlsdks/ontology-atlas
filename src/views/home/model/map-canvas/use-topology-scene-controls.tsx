@@ -15,6 +15,7 @@ import { useTranslations } from "use-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { countProjectRelationsWithinGraph, resolveTopologyOverlayState, resolveTopologyRenderState } from "../../lib/map-canvas/topology-render-state";
 import { selectTopologyNodeRouteState } from "../route-state/url-state";
+import type { ConceptIndexView } from "../../lib/index-panel/concept-index-view";
 import { useTopologyIndexReadModel } from "../index-panel/use-topology-index-read-model";
 import { useTopologyPathLens } from "./use-topology-path-lens";
 
@@ -39,6 +40,7 @@ interface Options {
   toast: ReturnType<typeof useToast>;
   mapEntryTicket: number | null;
   localGraphRoot: string | null;
+  conceptIndex: ConceptIndexView | null;
   topologyGraphStats: { key: string; nodes: number; relations: number; } | null;
   projectsQuery: ReturnType<typeof useProjects>;
   activeCategory: string | null;
@@ -60,7 +62,7 @@ interface Options {
 }
 export function useTopologySceneControls({
   pathSourceSlug, pathTargetSlug, analysisMode, expandAllActive, setRouteState, setExpandAllActive,
-  setFitViewToken, toast, mapEntryTicket, localGraphRoot, topologyGraphStats,
+  setFitViewToken, toast, mapEntryTicket, localGraphRoot, conceptIndex, topologyGraphStats,
   projectsQuery, activeCategory, topologyVisibleCount, setTopologyGraphStats, topologyExplorationLenses,
   topologyVaultReadModel, topologyGraphProjection, topologyRouteControls, topologyPreferences,
   topologyAuthoring, topologyCanvasFocus
@@ -81,7 +83,7 @@ export function useTopologySceneControls({
     pathPacketCopied, copyPathPacket,
   } = useTopologyPathLens({
     sourceSlug: pathSourceSlug, targetSlug: pathTargetSlug, projectBySlug,
-    ontologyNodes: ontologyInsight?.nodes, ontologyEdges: ontologyInsight?.edges,
+    ontologyNodes: ontologyInsight?.nodes,
     mapNodes: ontologyMapGraph.nodes, mapEdges: ontologyMapGraph.edges,
     expandedParentSet, locale: activeLocale, t,
   });
@@ -156,11 +158,8 @@ export function useTopologySceneControls({
     }
   }, [vault, toast, t, activeLocale, starterRecovery]);
 
-  const {
-    topologyTotalNodes, topologyTotalRelations, indexTreeResult, indexDomainCount,
-    indexDomainCensus, realmLedgerModel, realmActive, realmCaption,
-  } = useTopologyIndexReadModel({
-    insight: ontologyInsight, resolvedRealmSlug, relationVocabulary, t,
+  const { realmLedgerModel, realmActive, realmCaption } = useTopologyIndexReadModel({
+    insight: ontologyInsight, index: conceptIndex, resolvedRealmSlug, relationVocabulary, t,
   });
   /**
    * The canvas composes no strings. `{count}` passes through verbatim because only the renderer
@@ -201,10 +200,10 @@ export function useTopologySceneControls({
     completeMapNavigation(mapEntryTicket);
   }, [mapEntryTicket]);
   const visibleTopologyNodeCount =
-    localGraphRoot === null ? topologyTotalNodes : localGraphProjects.length;
+    localGraphRoot === null ? conceptIndex?.conceptCount ?? 0 : localGraphProjects.length;
   const visibleTopologyRelationCount =
     localGraphRoot === null
-      ? topologyTotalRelations
+      ? conceptIndex?.relationCount ?? 0
       : countProjectRelationsWithinGraph(localGraphProjects);
   const visibleTopologyStatsKey = useMemo(
     () =>
@@ -228,8 +227,10 @@ export function useTopologySceneControls({
     const id = requestAnimationFrame(() => setMapMountTaskReady(true));
     return () => cancelAnimationFrame(id);
   }, []);
+  // Until Rust has counted the folder, the canvas draws it and nothing calls it empty.
+  const countsKnown = projectsQuery.loaded && (localGraphRoot !== null || conceptIndex !== null);
   const topologyRenderState = resolveTopologyRenderState({
-    dataReady: projectsQuery.loaded,
+    dataReady: countsKnown,
     totalNodes: currentTopologyGraphStats?.nodes ?? visibleTopologyNodeCount,
     totalRelations: currentTopologyGraphStats?.relations ?? visibleTopologyRelationCount,
   });
@@ -241,7 +242,7 @@ export function useTopologySceneControls({
   }, [mapEntryTicket, topologyRenderState.showImmediateEmptyState, topologyRenderState.renderCanvas]);
   const topologyFiltersActive = activeCategory !== null;
   const topologyOverlayState = resolveTopologyOverlayState({
-    dataReady: projectsQuery.loaded,
+    dataReady: countsKnown,
     totalNodes: currentTopologyGraphStats?.nodes ?? visibleTopologyNodeCount,
     totalRelations: currentTopologyGraphStats?.relations ?? visibleTopologyRelationCount,
     visibleNodes: topologyVisibleCount,
@@ -276,8 +277,8 @@ export function useTopologySceneControls({
   );
   return {
     drawerOpen, handleToggleExpandAll, pathChipLabel, pathChipOutcome, pathChipState, pathPacketCopied, copyPathPacket,
-    handleClearPath, indexTreeResult, realmActive, realmLedgerModel,
-    indexDomainCensus, topologyTotalNodes, topologyTotalRelations, indexDomainCount, topologyOverlayState,
+    handleClearPath, realmActive, realmLedgerModel,
+    topologyOverlayState,
     handleScaffoldStarter, starterScaffolding, starterRecoveryActive, starterScaffoldFailed, dismissStarterRecovery,
     emptyTopologyNodeCount, clearTopologyFilters,
     topologyRenderState, mapMountTaskReady, handleExpandRequest, handleMapFrameDrawn,

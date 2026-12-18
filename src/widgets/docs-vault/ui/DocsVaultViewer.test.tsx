@@ -12,6 +12,8 @@ vi.mock('@/shared/lib/render-timing/use-prefers-reduced-motion', () => ({
   usePrefersReducedMotion: () => motion.reduced,
 }));
 
+vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", async (importOriginal) =>
+  (await import("@/tests/helpers/text-commands")).textCommandRuntime(importOriginal));
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 const doc: VaultDoc = {
@@ -333,7 +335,7 @@ describe("DocsVaultViewer", () => {
 
 /**
  * A wikilink resolves here as everywhere else in the vault
- * (`extractOutLinkTargets`, `validateWikiFolder`).
+ * (`extractOutLinkTargets`, the wiki's folder check).
  */
 describe("DocsVaultViewer — a wikilink resolves against the document that wrote it", () => {
   const wikiDoc: VaultDoc = { ...doc, slug: "wiki/handover", path: "wiki/handover.md" };
@@ -501,13 +503,13 @@ describe("DocsVaultViewer in the Library reader", () => {
     );
     const { rerender } = render(page(1));
     await act(async () => deliver());
-    expect(screen.getByText("Old sentence.")).toBeInTheDocument();
+    expect(await screen.findByText("Old sentence.")).toBeInTheDocument();
 
     body = "New sentence.";
     rerender(page(2));
     expect(screen.getByText("Old sentence.")).toBeInTheDocument();
     await act(async () => deliver());
-    expect(screen.getByText("New sentence.")).toBeInTheDocument();
+    expect(await screen.findByText("New sentence.")).toBeInTheDocument();
     expect(screen.queryByText("Old sentence.")).toBeNull();
   });
 

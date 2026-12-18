@@ -203,6 +203,7 @@ pub struct WebView {
     rows: BTreeMap<&'static str, Vec<Value>>,
     keyed: BTreeMap<&'static str, BTreeMap<String, Vec<Value>>>,
     census: Value,
+    pub contents: Value,
     walk: Value,
     pub is_ready: bool,
     pub failed: Option<String>,
@@ -227,6 +228,7 @@ impl WebView {
             rows: LISTS.map(|name| (name, Vec::new())).into(),
             keyed: KEYED_LISTS.map(|name| (name, BTreeMap::new())).into(),
             census: Value::Null,
+            contents: Value::Null,
             walk: Value::Null,
             is_ready: false,
             failed: None,
@@ -319,6 +321,9 @@ impl WebView {
         for part in &parts {
             if let Some(census) = part.get("census") {
                 self.census = census.clone();
+            }
+            if let Some(contents) = part.get("contents") {
+                self.contents = contents.clone();
             }
             if let Some(walk) = part.get("walk") {
                 self.walk = walk.clone();

@@ -9,17 +9,20 @@ mod agent_brief;
 mod clusters;
 mod dependency_view;
 mod domain_matrix;
+mod folder_health;
 mod follow_up;
 mod graph_summary;
 mod growth_candidates;
 mod growth_plan;
 mod health;
+mod health_verdicts;
 mod ignored_references;
 mod maintenance_action;
 mod maintenance_plan;
 mod match_nodes;
 mod match_nodes_from_files;
 mod meaning_readiness;
+mod missing_domain_links;
 mod node_profile;
 mod outside_checks;
 mod proposed_action;
@@ -36,6 +39,8 @@ pub(in crate::query) use match_nodes::count_matching_nodes;
 pub use agent_brief::{
     AgentBriefAnswer, ProjectHoldings, ProjectMeaningAttachment, project_holdings,
 };
+pub use folder_health::{FolderHealth, MissingDomainLink, folder_health};
+pub use health_verdicts::HealthVerdict;
 pub use ignored_references::parse_patterns as parse_ignore_patterns;
 pub use match_nodes_from_files::{is_match_nodes, match_nodes};
 pub use selection_request::{

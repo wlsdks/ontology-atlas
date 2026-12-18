@@ -35,6 +35,7 @@ import {
 import { domeNudgeSlidePx } from "../../model/dome-view/camera/nudge-slide";
 import { stepOrbitRelease } from "../../model/dome-view/camera/orbit-release";
 import {
+  DOME_NODE_FIT_ALLOWANCE_PX,
   domeEgoWorldBounds,
   domeWorldBounds,
   projectDomeCoord,
@@ -93,7 +94,7 @@ export interface DomeFrameStageSources {
   lastActiveMsRef: SourceRef<number>;
   viewportRef: SourceRef<{ width: number; height: number; dpr: number; }>;
   beginCameraTween: (target: CameraTarget, durationOverrideMs?: number, ease?: "out", altitude?: CameraTweenAltitude) => void;
-  cameraTokens: (tokens: OntologyMapTokens) => OntologyMapTokens;
+  cameraTokens: (tokens: OntologyMapTokens) => OntologyMapTokens & { obstacleInsetLeft?: number; obstacleInsetRight?: number };
   domeFitTarget: (
     model: DomeModel,
     yaw: number,
@@ -117,6 +118,14 @@ function standingNudge(dome: DomeRuntime, current: CameraTarget): DomeRuntime["n
 function untouchedRestFit(dome: DomeRuntime, current: CameraTarget): DomeRuntime["restFit"] {
   const rest = dome.restFit;
   return rest !== null && sameTarget(standingNudge(dome, current)?.before ?? current, rest) ? rest : null;
+}
+
+/** Would the camera at `fit` put this cell, where the cloud stands now, under a side panel? */
+function fitHidesCell(dome: DomeRuntime, slug: string, fit: CameraTarget, width: number, panels: { left: number; right: number }): boolean {
+  const coord = dome.model.coords.get(slug);
+  if (coord === undefined) return false;
+  const x = (projectDomeCoord(dome.model, coord, dome.yaw, dome.pitch).wx - fit.tx) * fit.tscale + width / 2;
+  return x < panels.left + DOME_NODE_FIT_ALLOWANCE_PX || x > width - panels.right - DOME_NODE_FIT_ALLOWANCE_PX;
 }
 
 export function createDomeFrameStage(sources: DomeFrameStageSources) {
@@ -466,15 +475,21 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
             }
           } else if (request.nudge === true && request.slug !== null && vw > 0 && vh > 0 && rest !== null) {
             /*
-             * At the rest fit Neural lights dependencies across the whole cloud, so the click's move refits
-             * the cloud into the area the panels leave free. Zoomed or panned, the next branch only slides
-             * the selected cell clear. The click fits the cloud as it stands, or the clicked cell could end
-             * up under its own panel; a resize makes the fit it finds again, so a turn since then moves nothing.
+             * At the rest fit Neural lights dependencies across the whole cloud, so a click refits the cloud, as
+             * it stands, into the area the panels leave free. A resize repeats the fit it finds, so a turn since
+             * then moves nothing, unless that hides the cell; the pose it then takes stays for the next resize.
              */
             const current = cameraTargetRef.current;
             const standing = standingNudge(dome, current);
-            const { yaw, pitch } = request.resized === true ? (standing?.pose ?? rest) : dome;
-            const target = domeFitTarget(dome.model, yaw, pitch, vw, vh, tokens);
+            let { yaw, pitch } = request.resized === true ? (standing?.pose ?? rest) : dome;
+            let target = domeFitTarget(dome.model, yaw, pitch, vw, vh, tokens);
+            if (request.resized === true && target !== null) {
+              const { obstacleInsetLeft: left = 0, obstacleInsetRight: right = 0 } = cameraTokens(tokens);
+              if (fitHidesCell(dome, request.slug, target, vw, { left, right })) {
+                ({ yaw, pitch } = dome);
+                target = domeFitTarget(dome.model, yaw, pitch, vw, vh, tokens);
+              }
+            }
             if (target !== null && !sameTarget(current, target)) {
               dome.nudgeReturn = { before: standing?.before ?? { ...current }, landed: { ...target }, pose: { yaw, pitch } };
               dome.fitScale = Math.min(dome.fitScale ?? target.tscale, target.tscale);

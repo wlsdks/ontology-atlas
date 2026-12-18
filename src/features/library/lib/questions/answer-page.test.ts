@@ -1,73 +1,50 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createHash } from "node:crypto";
 
-import { buildLibraryModel } from "@/entities/docs-vault/lib/library/vault-library";
-import type { VaultDoc } from "@/entities/docs-vault/model/vault-manifest";
-import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { libraryRowsOf, sha256Of } from "@/tests/helpers/library-through-rust";
+import { pageProblemsThroughRust } from "@/tests/helpers/page-write-judge-through-rust";
+import { noteTextThroughRust } from "@/tests/helpers/text-commands";
 
-import { answerSlug, buildAnswerPage } from "./answer-page";
+import { answerSlug, buildAnswerPage, type AnswerPageInput } from "./answer-page";
 
-const NOW = new Date("2026-09-07T03:00:00Z");
+const NOW = new Date("2025-06-07T03:00:00Z");
 
-function asLibraryDoc(page: ReturnType<typeof buildAnswerPage>): VaultDoc {
-  const { frontmatter } = parseFrontmatter(page.text);
-  return {
-    slug: page.slug, path: page.path, title: String(frontmatter.title), frontmatter,
-    tags: [], updatedAt: NOW.toISOString(), linksOut: [],
-  };
+/** The page the app builds, with what Rust finds in it after its own problems. */
+async function filed(input: AnswerPageInput) {
+  const page = buildAnswerPage(input);
+  return { ...page, problems: [...page.problems, ...await pageProblemsThroughRust(page.path, page.text, input.knownSources)] };
 }
 
 describe("filed answers do not mint source-read provenance", () => {
   const path = "sources/room-capacity.md";
   const oldBytes = "Capacity: 24 participants.\n";
   const newBytes = "Capacity: 18 participants; supersedes 24.\n";
-  const hash = (bytes: string) => createHash("sha256").update(bytes).digest("hex");
+  const answer = `The room allows 24 participants. [[src:${path}#l1]]`;
 
   it.each([
     ["an unchanged source is not proof of a read", oldBytes],
     ["a revised source must not be rebound to an older answer", newBytes],
-  ])("%s", (_case, bytes) => {
-    // A passive measurement can arrive before or after the answer. Neither is a read receipt.
-    const input = {
-      question: "How many people can attend?",
-      answer: `The room allows 24 participants. [[src:${path}#l1]]`,
-      askedOn: null, writer: "agent:codex", now: NOW, knownSources: [path],
-      hashes: new Map([[path, hash(bytes)]]),
-    };
-    const page = buildAnswerPage(input);
-    expect(page.problems).toEqual([]);
-    expect(page.text).toContain(input.answer);
-    const doc = asLibraryDoc(page);
-    expect(doc.frontmatter.source_hash).toEqual({ [path]: "unmeasured" });
-    const model = buildLibraryModel({
-      docs: [doc],
-      sources: [{ path, name: "room-capacity.md", format: "md", bytes: bytes.length, mtime: NOW.getTime() }],
-      hashes: input.hashes,
+  ])("%s", async (_case, bytes) => {
+    const page = await filed({
+      question: "How many people can attend?", answer, askedOn: null, writer: "agent:codex", now: NOW, knownSources: [path],
     });
-    expect(model.pairing.writeUpsBySource.get(path)?.[0]?.freshness).toBe("behind");
-    expect(model.sources[0]?.state).toBe("stale");
-    expect(model.needsCompileCount).toBe(1);
+    expect(page.problems).toEqual([]);
+    expect(page.text).toContain(answer);
+    expect((await noteTextThroughRust(page.text)).frontmatter.source_hash).toEqual({ [path]: "unmeasured" });
+    const library = await libraryRowsOf({ [path]: bytes, [page.path]: page.text });
+    expect(library.sources[0]).toMatchObject({ state: "stale", writeUps: [{ slug: page.slug, freshness: "behind" }] });
+    expect(library.needsCompile).toBe(1);
   });
 
-  it("retains an outstanding source revision when an answer is filed beside an older wiki page", () => {
-    const page = buildAnswerPage({
-      question: "Can we announce the capacity?",
-      answer: `The room allows 24 participants. [[src:${path}#l1]]`,
-      askedOn: "wiki/room", writer: "agent:codex", now: NOW, knownSources: [path],
+  it("retains an outstanding source revision when an answer is filed beside an older wiki page", async () => {
+    const page = await filed({
+      question: "Can we announce the capacity?", answer, askedOn: "wiki/room", writer: "agent:codex", now: NOW, knownSources: [path],
     });
-    const answer = asLibraryDoc(page);
-    const original: VaultDoc = {
-      ...answer, slug: "wiki/room", path: "wiki/room.md",
-      frontmatter: { ...answer.frontmatter, source_hash: { [path]: hash(oldBytes) } },
-    };
-    const source = { path, name: "room-capacity.md", format: "md", bytes: newBytes.length, mtime: NOW.getTime() };
-    const hashes = new Map([[path, hash(newBytes)]]);
-    const before = buildLibraryModel({ docs: [original], sources: [source], hashes });
-    const after = buildLibraryModel({ docs: [original, answer], sources: [source], hashes });
-    expect(before.needsCompileCount).toBe(1);
-    expect(after.needsCompileCount).toBe(1);
-    expect(after.sources[0]?.state).toBe("stale");
-    expect(after.pairing.writeUpsBySource.get(path)?.every((row) => row.freshness === "behind")).toBe(true);
+    const original = page.text.replace(`${path}: unmeasured`, `${path}: ${sha256Of(oldBytes)}`);
+    const before = await libraryRowsOf({ [path]: newBytes, "wiki/room.md": original });
+    const after = await libraryRowsOf({ [path]: newBytes, "wiki/room.md": original, [page.path]: page.text });
+    expect([before.needsCompile, after.needsCompile]).toEqual([1, 1]);
+    expect(after.sources[0]!.state).toBe("stale");
+    expect(after.sources[0]!.writeUps!.map((row) => row.freshness)).toEqual(["behind", "behind"]);
   });
 });
 
@@ -80,8 +57,8 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     vi.unstubAllEnvs();
   });
 
-  it('normalizes text-file colon line citations and preserves both range endpoints', () => {
-    const page = buildAnswerPage({
+  it('normalizes text-file colon line citations and preserves both range endpoints', async () => {
+    const page = await filed({
       question: 'Can we announce the workshop?',
       answer: 'Approval is missing (`sources/plan.md:7`). The hold expires soon (sources/venue.txt:5-6).',
       askedOn: null, writer: 'agent:claude-code', now: NOW,
@@ -90,13 +67,13 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(page.problems).toEqual([]);
     expect(page.text).toContain('[[src:sources/plan.md#l7]]');
     expect(page.text).toContain('[[src:sources/venue.txt#l5]]–[[src:sources/venue.txt#l6]]');
-    expect(asLibraryDoc(page).frontmatter.source_hash).toEqual({
+    expect((await noteTextThroughRust(page.text)).frontmatter.source_hash).toEqual({
       'sources/plan.md': 'unmeasured', 'sources/venue.txt': 'unmeasured',
     });
   });
 
-  it.each(['sources/report.pdf:7', 'sources/report.docx:7', 'sources/plan.md:0', 'sources/plan.md:7:2', 'sources/plan.md:9-3', 'sources/plan.md:7.5', 'https://example.com/sources/plan.md:7', '[link](sources/plan.md:7)'])('does not infer a citation from %s', (citation) => {
-    const page = buildAnswerPage({
+  it.each(['sources/report.pdf:7', 'sources/report.docx:7', 'sources/plan.md:0', 'sources/plan.md:7:2', 'sources/plan.md:9-3', 'sources/plan.md:7.5', 'https://example.com/sources/plan.md:7', '[link](sources/plan.md:7)'])('does not infer a citation from %s', async (citation) => {
+    const page = await filed({
       question: 'Where is the approval?', answer: `Approval is recorded (${citation}).`,
       askedOn: null, writer: 'agent:claude-code', now: NOW,
       knownSources: ['sources/report.pdf', 'sources/report.docx', 'sources/plan.md'],
@@ -104,8 +81,8 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(page.problems[0]?.code).toBe('no-cited-fact');
   });
 
-  it("retains cited lines and source paths with unmeasured provenance, and keeps uncited lines separate", () => {
-    const page = buildAnswerPage({
+  it("retains cited lines and source paths with unmeasured provenance, and keeps uncited lines separate", async () => {
+    const page = await filed({
       question: "Why was the reopening moved?",
       answer: [
         "The change request moved the reopening to 2027-05-15 [[src:sources/change-request.docx#p1]].",
@@ -117,7 +94,7 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
       now: NOW,
       knownSources: ["sources/change-request.docx", "sources/site-survey.pdf"],
     });
-    expect(page.slug).toMatch(/^wiki\/answers\/2026-09-07-why-was-the-reopening-moved-[0-9a-f-]{36}$/);
+    expect(page.slug).toMatch(/^wiki\/answers\/2025-06-07-why-was-the-reopening-moved-[0-9a-f-]{36}$/);
     expect(page.text).toContain("sources:\n  - sources/change-request.docx\n  - sources/site-survey.pdf");
     expect(page.text).toContain("sources/site-survey.pdf: unmeasured");
     expect(page.text).toContain("## Facts\n\n- The change request moved");
@@ -125,8 +102,8 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(page.text).toContain("Asked while reading [[wiki/change-request]].");
   });
 
-  it("preserves explicit canonical sections, including cited uncertainty and human decisions", () => {
-    const page = buildAnswerPage({
+  it("preserves explicit canonical sections, including cited uncertainty and human decisions", async () => {
+    const page = await filed({
       question: "Can we announce the room capacity?",
       answer: [
         "## Summary",
@@ -150,7 +127,7 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
       knownSources: ["sources/room.md", "sources/plan.md"],
     });
     expect(page.problems).toEqual([]);
-    const body = parseFrontmatter(page.text).body;
+    const body = (await noteTextThroughRust(page.text)).body;
     const section = (title: string) => {
       const start = body.indexOf(`## ${title}`);
       const next = body.indexOf("\n## ", start + 1);
@@ -166,8 +143,8 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(page.text).toContain("sources:\n  - sources/room.md\n  - sources/plan.md");
   });
 
-  it("fills absent canonical sections while preserving the sections that were supplied", () => {
-    const page = buildAnswerPage({
+  it("fills absent canonical sections while preserving the sections that were supplied", async () => {
+    const page = await filed({
       question: "What is the current capacity?",
       answer: [
         "## Facts",
@@ -188,8 +165,8 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(page.text).toContain("## Not in sources\n\n");
   });
 
-  it("keeps cited preamble text in Summary instead of dropping or promoting it", () => {
-    const page = buildAnswerPage({
+  it("keeps cited preamble text in Summary instead of dropping or promoting it", async () => {
+    const page = await filed({
       question: "Can we announce the capacity?",
       answer: [
         "Background from the intake note: the owner has not approved the announcement. [[src:sources/intake.md#l1]]",
@@ -212,8 +189,8 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(page.text).toContain("sources:\n  - sources/intake.md\n  - sources/plan.md");
   });
 
-  it("keeps an unknown heading and its cited context in Summary", () => {
-    const page = buildAnswerPage({
+  it("keeps an unknown heading and its cited context in Summary", async () => {
+    const page = await filed({
       question: "What remains open?",
       answer: [
         "## Background",
@@ -236,8 +213,8 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(facts).not.toContain("The audit note records a prior owner statement");
   });
 
-  it("does not let a fenced literal Facts heading change the active section", () => {
-    const page = buildAnswerPage({
+  it("does not let a fenced literal Facts heading change the active section", async () => {
+    const page = await filed({
       question: "What remains open?",
       answer: [
         "## Summary",
@@ -264,8 +241,8 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(page.text).toContain("## Open questions\n\n- The real question remains unresolved.");
   });
 
-  it("keeps keyword-only decision and question prose on the unstructured fallback", () => {
-    const page = buildAnswerPage({
+  it("keeps keyword-only decision and question prose on the unstructured fallback", async () => {
+    const page = await filed({
       question: "Can we announce the capacity?",
       answer: [
         "Decision: wait for the owner. [[src:sources/plan.md#l2]]",
@@ -283,8 +260,8 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(page.text).toContain("## Decisions\n\n## Open questions\n\n## Not in sources");
   });
 
-  it("points at the pages that already write up a cited source, so the folder check has nothing to raise", () => {
-    const page = buildAnswerPage({
+  it("points at the pages that already write up a cited source, so the folder check has nothing to raise", async () => {
+    const page = await filed({
       question: "Why was the reopening moved?",
       answer: "Retaining the sashes adds eleven weeks [[src:sources/site-survey.pdf#p2]] [[src:sources/change-request.docx#p1]].",
       askedOn: "wiki/change-request",
@@ -296,11 +273,10 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     });
     expect(page.problems).toEqual([]);
     expect(page.text).toContain("Asked while reading [[wiki/change-request]]. See also [[wiki/site-survey]].");
-    expect(page.problems).toEqual([]);
   });
 
-  it("reads a citation written loosely, bare or in backticks, and files it in the wiki form", () => {
-    const page = buildAnswerPage({
+  it("reads a citation written loosely, bare or in backticks, and files it in the wiki form", async () => {
+    const page = await filed({
       question: "Where does this come from?",
       answer: [
         "The five facts all point at one place, `sources/change-request-CR3.docx#p1`, and the summary draws on it.",
@@ -320,8 +296,8 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(page.text).toContain("sources/contractor-quotes.csv: unmeasured");
   });
 
-  it("refuses an answer with no citation by name instead of planting a bullet the validator would reject", () => {
-    const page = buildAnswerPage({
+  it("refuses an answer with no citation by name instead of planting a bullet the validator would reject", async () => {
+    const page = await filed({
       question: "What is the budget?",
       answer: "The budget is 221,400.",
       askedOn: null,
@@ -340,17 +316,17 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
   });
 
   it("makes a stable slug from the question's first words and the day", () => {
-    expect(answerSlug("Is this figure final?!", NOW)).toBe("wiki/answers/2026-09-07-is-this-figure-final");
-    expect(answerSlug("이 숫자 맞아?", NOW)).toBe("wiki/answers/2026-09-07-이-숫자-맞아");
+    expect(answerSlug("Is this figure final?!", NOW)).toBe("wiki/answers/2025-06-07-is-this-figure-final");
+    expect(answerSlug("이 숫자 맞아?", NOW)).toBe("wiki/answers/2025-06-07-이-숫자-맞아");
   });
 
-  it('gives repeated questions fresh bounded destinations while keeping their full human title', () => {
+  it('gives repeated questions fresh bounded destinations while keeping their full human title', async () => {
     const question = '𐐀'.repeat(120);
     const input = { question, answer: 'A fact [[src:sources/plan.md#l1]].', askedOn: null, writer: 'agent:test', now: NOW, knownSources: ['sources/plan.md'] };
     const first = buildAnswerPage(input);
     const second = buildAnswerPage(input);
     expect(second.path).not.toBe(first.path);
     expect(new TextEncoder().encode(first.path.split('/').at(-1)!).length).toBeLessThan(200);
-    expect(parseFrontmatter(first.text).frontmatter.title).toBe(question);
+    expect((await noteTextThroughRust(first.text)).frontmatter.title).toBe(question);
   });
 });

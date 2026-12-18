@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { answerObservation, sourceCitationWords } from '@/features/library';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import type { NoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import {
   normalizeOriginalPaths,
@@ -28,8 +28,8 @@ const SHA256 = /^[a-f0-9]{64}$/i;
 const EMPTY_PATHS: ReadonlySet<string> = new Set<string>();
 
 /** Every recorded byte observation that is a hash, from one page's frontmatter. */
-function recordedObservations(text: string): Map<string, string> {
-  const raw = parseFrontmatter(text).frontmatter.answer_source_observations;
+function recordedObservations(frontmatter: NoteText['frontmatter']): Map<string, string> {
+  const raw = frontmatter.answer_source_observations;
   const out = new Map<string, string>();
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
     for (const [path, value] of Object.entries(raw as Record<string, unknown>)) {
@@ -143,7 +143,7 @@ function RevisionText({
       );
     },
     pre: ({ children }) => <pre className="my-3 overflow-x-auto whitespace-pre-wrap break-words text-body leading-body">{children}</pre>,
-  }}>{rewriteWikilinks(parseFrontmatter(text).body)}</ReactMarkdown>;
+  }}>{rewriteWikilinks(text)}</ReactMarkdown>;
 }
 
 /**
@@ -163,11 +163,13 @@ function ChangedOriginalMark({ path, label, decorative }: { path: string; label:
   );
 }
 
-export function AnswerRevisionComparison({ open, question, before, after, problems, error, saving, onClose, onSave, onOpenSource, knownOriginalPaths, t }: {
+export function AnswerRevisionComparison({ open, question, before, after, notes, problems, error, saving, onClose, onSave, onOpenSource, knownOriginalPaths, t }: {
   open: boolean;
   question: string;
   before: string;
   after: string;
+  /** Both pages as Rust reads them, answered with the proposal. */
+  notes: { before: NoteText; after: NoteText };
   problems: ReadonlyArray<WikiTemplateProblem>;
   /** Typed copy, not a raw string — see `RetainedAnswerContext` and the B2 note in `failure-code.ts`. */
   error: FailureCopy | null;
@@ -180,15 +182,15 @@ export function AnswerRevisionComparison({ open, question, before, after, proble
   knownOriginalPaths?: ReadonlySet<string>;
   t: ReturnType<typeof useTranslations<'library'>>;
 }) {
-  const originals = (raw: string) => {
-    const sources = parseFrontmatter(raw).frontmatter.sources;
+  const originals = (note: NoteText) => {
+    const sources = note.frontmatter.sources;
     return Array.isArray(sources) ? sources.filter((path): path is string => typeof path === 'string') : [];
   };
-  const oldSources = originals(before), newSources = originals(after);
+  const oldSources = originals(notes.before), newSources = originals(notes.after);
   const added = newSources.filter((path) => !oldSources.includes(path));
   const removed = oldSources.filter((path) => !newSources.includes(path));
-  const newLines = new Set(parseFrontmatter(after).body.split('\n').map((line) => line.trim()));
-  const removedLines = parseFrontmatter(before).body.split('\n').map((line) => line.trim())
+  const newLines = new Set(notes.after.body.split('\n').map((line) => line.trim()));
+  const removedLines = notes.before.body.split('\n').map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#') && !newLines.has(line));
 
   /*
@@ -196,12 +198,12 @@ export function AnswerRevisionComparison({ open, question, before, after, proble
    * page's, through `answerObservation`, so the dialog and the page behind it cannot disagree.
    */
   const observation = useMemo(
-    () => answerObservation(parseFrontmatter(before).frontmatter, knownOriginalPaths ?? EMPTY_PATHS, recordedObservations(after)),
-    [after, before, knownOriginalPaths],
+    () => answerObservation(notes.before.frontmatter, knownOriginalPaths ?? EMPTY_PATHS, recordedObservations(notes.after.frontmatter)),
+    [notes, knownOriginalPaths],
   );
   const proposedObservation = useMemo(
-    () => answerObservation(parseFrontmatter(after).frontmatter, knownOriginalPaths ?? EMPTY_PATHS, recordedObservations(after)),
-    [after, knownOriginalPaths],
+    () => answerObservation(notes.after.frontmatter, knownOriginalPaths ?? EMPTY_PATHS, recordedObservations(notes.after.frontmatter)),
+    [notes, knownOriginalPaths],
   );
   const changedPaths = useMemo(() => new Set(observation.changed), [observation]);
   const missingPaths = useMemo(
@@ -210,8 +212,8 @@ export function AnswerRevisionComparison({ open, question, before, after, proble
   );
   const changedLabel = t('answers.paths.changed');
 
-  const beforeSlices = useMemo(() => sectionSlices(before), [before]);
-  const afterSlices = useMemo(() => sectionSlices(after), [after]);
+  const beforeSlices = useMemo(() => sectionSlices(notes.before.body), [notes]);
+  const afterSlices = useMemo(() => sectionSlices(notes.after.body), [notes]);
   const structured = beforeSlices.structured || afterSlices.structured;
   const leadRow = Boolean(beforeSlices.lead) || Boolean(afterSlices.lead) || !structured;
   /*

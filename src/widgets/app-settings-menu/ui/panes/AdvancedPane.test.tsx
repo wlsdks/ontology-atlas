@@ -22,15 +22,15 @@ vi.mock('@/shared/lib/clipboard/copy-text', () => ({
   copyText: (text: string) => copyText(text),
 }));
 
-vi.mock('@/entities/vault-session', () => {
+vi.mock('@/entities/vault-session', async () => {
+  const { countedFolder } = await import('@/tests/helpers/ontology-through-rust');
+  const manifest = await countedFolder(
+    { slug: 'project', frontmatter: { kind: 'project', title: 'Private Name' } },
+    { slug: 'capabilities/search', frontmatter: { kind: 'capability' } },
+  );
   const readVault = () => ({
     status: 'loaded',
-    manifest: {
-      docs: [
-        { slug: 'project', frontmatter: { kind: 'project', title: 'Private Name' } },
-        { slug: 'capabilities/search', frontmatter: { kind: 'capability' } },
-      ],
-    },
+    manifest,
   });
   return {
     useLocalVault: readVault,

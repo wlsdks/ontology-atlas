@@ -2,16 +2,16 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use confined_files::{ScanRoots, SourceRoot, now_nanoseconds};
+use confined_files::{FileStamp, ScanRoots, SourceRoot};
 use hardened_git::{GitReadError, GitRunError, RepoPath};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use source_scan::{
     DATING_WINDOW_COMMITS, Dating, DatingCommit, WantedPath, date_paths, place_folder,
 };
 
+pub(crate) mod folder_history;
 pub(crate) mod text;
 
-use super::kept_dates::{KeptDates, Walk};
 use super::repo::require_repo_root;
 use super::runner::{hardened_repository, validate_vault_dir};
 use crate::coded_error::coded;
@@ -21,7 +21,7 @@ mod tests;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PathLastChange {
+pub(crate) struct PathLastChange {
     path: String,
     /// A moved file or folder reads `false`.
     exists: bool,
@@ -82,7 +82,7 @@ struct EvidencePlaces {
 }
 
 impl EvidencePlaces {
-    /// Under the vault grant, as every Git command of the page.
+    /// Under the vault grant, as every Git read of the page.
     fn of(vault_path: &str) -> Result<Self, String> {
         let vault_dir = validate_vault_dir(vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
@@ -126,8 +126,7 @@ impl EvidencePlaces {
 /// Date vault-relative documents and repository-relative paths under the vault grant. A document
 /// of a vault Git cannot name (a line break or a name that is not text) gets no row, as a name Git
 /// cannot be asked about gets none.
-#[tauri::command(async)]
-pub fn git_paths_last_change(
+pub(crate) fn git_paths_last_change(
     vault_path: String,
     repo_paths: Vec<String>,
     vault_paths: Vec<String>,
@@ -161,173 +160,33 @@ pub fn git_paths_last_change(
         .collect())
 }
 
-/// Paths one [`git_dates_since`] looks at, in the order asked; the rest get no row.
+/// Paths one read of a folder looks at, in the order asked; the rest stay undated.
 const MAX_ASKED_PATHS: usize = super::kept_dates::MAX_KEPT_PATHS;
-
-/// A cited code file the page holds a row for, and the stamp that row came with.
-#[derive(Debug, Deserialize)]
-pub struct SeenPath {
-    path: String,
-    stamp: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DatedRow {
-    #[serde(flatten)]
-    change: PathLastChange,
-    /// A concept document, not a cited path: one name can be both, with two dates.
-    document: bool,
-    /// For a cited path, what its version on disk is. `None` when it was written within two
-    /// seconds, so nothing compared with it now may be kept.
-    stamp: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DatesSince {
-    /// Sent back with the next ask; `None` when these rows may not be kept.
-    history: Option<String>,
-    /// History is not the one the page named, or moved while it was read: there are no rows, and
-    /// everything the page holds must be asked again.
-    reset: bool,
-    rows: Vec<DatedRow>,
-}
-
-/// The dates of `vault_paths` and `repo_paths`, read from Git only for paths not yet dated under
-/// the present history, and the rows of `seen_repo_paths` whose file on disk is another one now.
-#[tauri::command(async)]
-pub fn git_dates_since(
-    kept: tauri::State<'_, KeptDates>,
-    vault_path: String,
-    history: Option<String>,
-    vault_paths: Vec<String>,
-    repo_paths: Vec<String>,
-    seen_repo_paths: Vec<SeenPath>,
-) -> Result<DatesSince, String> {
-    let asked = DatesAsked {
-        vault_path,
-        history,
-        vault_paths,
-        repo_paths,
-        seen_repo_paths,
-    };
-    dates_since(&kept, &asked, &|repository, from, wanted| {
-        date_paths(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
-    })
-}
-
-struct DatesAsked {
-    vault_path: String,
-    history: Option<String>,
-    vault_paths: Vec<String>,
-    repo_paths: Vec<String>,
-    seen_repo_paths: Vec<SeenPath>,
-}
-
-fn dates_since(kept: &KeptDates, asked: &DatesAsked, walk: Walk<'_>) -> Result<DatesSince, String> {
-    let places = EvidencePlaces::of(&asked.vault_path)?;
-    let disk = WorkingFiles::of(&places.repo_root, kept);
-    let seen = asked.seen_repo_paths.iter().take(MAX_ASKED_PATHS);
-    let written_since = seen.filter_map(|seen| {
-        let path = EvidencePlaces::code(&seen.path)?;
-        let now = disk.stamp(&path.resolved);
-        (now.is_none() || now != seen.stamp).then_some(path)
-    });
-    let mut named: HashSet<(String, bool)> = HashSet::new();
-    let wanted: Vec<WantedPath> = asked
-        .vault_paths
-        .iter()
-        .filter_map(|raw| places.document(raw))
-        .chain(
-            asked
-                .repo_paths
-                .iter()
-                .filter_map(|raw| EvidencePlaces::code(raw)),
-        )
-        .chain(written_since)
-        .take(MAX_ASKED_PATHS)
-        .filter(|path| named.insert((path.key.clone(), is_document(path))))
-        .collect();
-
-    let under = kept
-        .dates_under(
-            &hardened_repository(&places.repo_root),
-            asked.history.as_deref(),
-            &wanted,
-            walk,
-        )
-        .map_err(|error| coded("git-not-runnable", error))?;
-    let Some(under) = under else {
-        return Ok(DatesSince {
-            history: None,
-            reset: true,
-            rows: Vec::new(),
-        });
-    };
-    let rows = wanted
-        .iter()
-        .zip(&under.dates)
-        .map(|(path, dated)| {
-            let document = is_document(path);
-            DatedRow {
-                // Stamped before the file is looked at: a write in between gives another stamp.
-                stamp: (!document).then(|| disk.stamp(&path.resolved)).flatten(),
-                change: places.last_change(path, dated.as_deref()),
-                document,
-            }
-        })
-        .collect();
-    Ok(DatesSince {
-        history: under.history,
-        reset: false,
-        rows,
-    })
-}
 
 fn is_document(path: &WantedPath) -> bool {
     path.dating == Dating::FirstCommitWithPresentBytes
 }
 
 /// The cited files as they are on disk, told apart by stamp and never opened.
-struct WorkingFiles<'a> {
-    repo_root: &'a Path,
-    files: Option<SourceRoot>,
-    kept: &'a KeptDates,
-}
+struct WorkingFiles(Option<SourceRoot>);
 
-impl<'a> WorkingFiles<'a> {
-    fn of(repo_root: &'a Path, kept: &'a KeptDates) -> Self {
-        let files = ScanRoots::new(repo_root.to_path_buf(), repo_root.to_path_buf())
-            .ok()
-            .and_then(|roots| roots.allow(repo_root, "repository").ok());
-        Self {
-            repo_root,
-            files,
-            kept,
-        }
+impl WorkingFiles {
+    fn of(repo_root: &Path) -> Self {
+        Self(
+            ScanRoots::new(repo_root.to_path_buf(), repo_root.to_path_buf())
+                .ok()
+                .and_then(|roots| roots.allow(repo_root, "repository").ok()),
+        )
     }
 
-    /// `gone`, `folder` and `link` are whole answers; a file's stamp is opaque, and `None` until the file is
-    /// two seconds old, because an equal stamp would prove nothing before that.
-    fn stamp(&self, path: &RepoPath) -> Option<String> {
-        self.stamp_at(path, now_nanoseconds())
-    }
-
-    fn stamp_at(&self, path: &RepoPath, taken_at: i128) -> Option<String> {
-        match entry_at(self.repo_root, path) {
-            RepoEntry::File => {
-                let parts: Vec<&str> = path.as_str().split('/').collect();
-                let stamp = self.files.as_ref()?.repository_file_stamp(&parts)?;
-                stamp
-                    .is_settled_at(taken_at)
-                    .then(|| self.kept.opaque_stamp(stamp))
-            }
-            RepoEntry::Folder => Some("folder".to_string()),
-            RepoEntry::Gone => Some("gone".to_string()),
-            RepoEntry::Link => Some("link".to_string()),
-            RepoEntry::Unread => None,
-        }
+    /// `None` for anything but a regular file, and until the file is two seconds old at `taken_at`,
+    /// because an equal stamp would prove nothing before that.
+    fn stamp_at(&self, path: &RepoPath, taken_at: i128) -> Option<FileStamp> {
+        let parts: Vec<&str> = path.as_str().split('/').collect();
+        self.0
+            .as_ref()?
+            .repository_file_stamp(&parts)
+            .filter(|stamp| stamp.is_settled_at(taken_at))
     }
 }
 

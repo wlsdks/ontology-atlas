@@ -238,7 +238,7 @@ describe("the source pane's outline section", () => {
 
 describe("the source pane on an empty file", () => {
   it("says there is nothing to write from and offers no page to write", () => {
-    const { queryByTestId, getByTestId } = renderPane(null, { row: { ...ROW, bytes: 0 } });
+    const { queryByTestId, getByTestId } = renderPane(null, { row: { ...ROW, bytes: 0, isBlank: true } });
     expect(getByTestId("library-source-blank").textContent).toBe(enMessages.library.sources.blankHint);
     expect(queryByTestId("library-source-compile")).toBeNull();
   });

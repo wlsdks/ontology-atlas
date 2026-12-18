@@ -44,8 +44,26 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 29] = [
+const FAMILY: [(&str, &[&str]); 30] = [
     ("analysis-archive-format", &[]),
+    (
+        "folder-answers",
+        &[
+            "answer-format",
+            "base64",
+            "confined-files",
+            "folder-views",
+            "icu_properties",
+            "meaning-findings",
+            "ontology-graph",
+            "open-folder",
+            "serde",
+            "ts-rs",
+            "vault-document",
+            "vault-validation",
+            "wiki-pages",
+        ],
+    ),
     (
         "folder-views",
         &["answer-format", "icu_normalizer", "vault-document"],
@@ -61,6 +79,7 @@ const FAMILY: [(&str, &[&str]); 29] = [
             "indexmap",
             "name-match",
             "ontology-graph",
+            "organization-documents",
             "project-source",
             "rayon",
             "serde",
@@ -73,7 +92,13 @@ const FAMILY: [(&str, &[&str]); 29] = [
     ),
     (
         "agent-file-scan",
-        &["answer-format", "regex", "serde", "serde_json"],
+        &[
+            "answer-format",
+            "regex",
+            "serde",
+            "serde_json",
+            "vault-document",
+        ],
     ),
     (
         "answer-format",
@@ -358,7 +383,10 @@ const FAMILY: [(&str, &[&str]); 29] = [
         ],
     ),
     ("map-layout", &["libm"]),
-    ("map-model", &["answer-format", "serde"]),
+    (
+        "map-model",
+        &["answer-format", "map-layout", "open-folder", "serde"],
+    ),
     (
         "map-analysis-record",
         &["answer-format", "serde", "serde_json"],
@@ -900,10 +928,21 @@ const DOMAINS: [&str; 15] = [
 /// The only edges from a rule crate to another rule crate. The list only shrinks: a new edge needs
 /// a line here and its reason in the pull request, and a line whose edge is gone fails until it is
 /// removed.
-const RULE_EDGES: [(&str, &str); 17] = [
-    // The folder Rust holds keeps its graph, the names its searches read and its projects' source
-    // paths by the rules the app and the MCP server share, so neither has a copy of them.
+const RULE_EDGES: [(&str, &str); 26] = [
+    // Every question a screen asks of the folder Rust holds joins that folder to the rule that
+    // answers it. The app and the faked runtime of the tests both ask here, so neither joins them
+    // itself.
+    ("folder-answers", "open-folder"),
+    ("folder-answers", "folder-views"),
+    ("folder-answers", "ontology-graph"),
+    ("folder-answers", "meaning-findings"),
+    ("folder-answers", "vault-validation"),
+    ("folder-answers", "wiki-pages"),
+    // The folder Rust holds keeps its graph, the names its searches read, its projects' source
+    // paths and which organization documents are drawn by the rules the app and the MCP server
+    // share, so neither has a copy of them.
     ("open-folder", "ontology-graph"),
+    ("open-folder", "organization-documents"),
     ("open-folder", "name-match"),
     ("open-folder", "project-source"),
     ("vault-validation", "build-depth"),
@@ -922,6 +961,10 @@ const RULE_EDGES: [(&str, &str); 17] = [
     // app's name matcher; both are pure, so the map's rules test with the folder's on every OS.
     ("organization-documents", "map-layout"),
     ("organization-documents", "name-match"),
+    // The map's model is made of the rows the folder Rust holds and is what every view is placed
+    // from, so one request reaches its picture without the graph crossing to the WebView and back.
+    ("map-model", "open-folder"),
+    ("map-model", "map-layout"),
 ];
 
 /// A workspace crate's stated kind and domain.

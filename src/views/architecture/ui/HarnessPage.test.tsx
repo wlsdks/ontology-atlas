@@ -147,6 +147,7 @@ function fakeReport(overrides: Partial<HarnessReport> = {}): HarnessReport {
     checkScriptCommands: new Map(),
     checkProgramsFile: null,
     contents: new Map(),
+    skillDescriptions: new Map(),
     checkScripts: new Array(57).fill('x'),
     topLevelFolders: [],
     skipped: [],

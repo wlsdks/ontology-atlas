@@ -1,29 +1,32 @@
 import { act, renderHook } from '@testing-library/react';
-import { waitFor } from '@/tests/helpers/wait-for';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentRef } from '@/entities/docs-vault';
 import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
-import { useAdoptDocumentText, useDocumentDetail } from './use-document-detail';
+import { heldVaultThroughRust } from '@/tests/helpers/held-vault-through-rust';
+import { waitFor } from '@/tests/helpers/wait-for';
+import { useDocumentDetail } from './use-document-detail';
 
-/** A file whose read resolves when the test says so, to observe what shows while it is pending. */
-function heldFile(text: string) {
-  let release: () => void = () => {};
-  const getFile = vi.fn(
-    () => new Promise<File>((resolve) => {
-      release = () => resolve(new File([text], 'doc.md'));
-    }),
-  );
-  return { handle: { getFile } as unknown as FileSystemFileHandle, getFile, release: () => release() };
-}
+const api = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
+  isTauri: () => true,
+  invoke: api.invoke,
+}));
 
-function folder(files: Record<string, FileSystemFileHandle>) {
-  return {
-    status: 'loaded',
-    isReloadingSameVault: false,
-    handle: {} as FileSystemDirectoryHandle,
-    fileHandles: new Map(Object.entries(files)),
-  } as unknown as FixedVault;
+/** Answers waiting for the test to let them through, oldest first, to observe what shows meanwhile. */
+let held: Array<() => void> = [];
+const release = () => act(async () => held.shift()!());
+
+/** Opens `files` and answers each question about them once the test releases it. */
+async function open(files: Record<string, string>) {
+  const folder = await heldVaultThroughRust(files);
+  api.invoke.mockImplementation(async (command: string, args: unknown) => {
+    const answer = await folder.invoke(command, args);
+    await new Promise<void>((resolve) => held.push(resolve));
+    return answer;
+  });
+  return folder;
 }
 
 function withFolder(get: () => FixedVault) {
@@ -32,125 +35,115 @@ function withFolder(get: () => FixedVault) {
   };
 }
 
-const docAt = (mtime: number): DocumentRef => ({ slug: 'a', path: 'a.md', mtime });
+/** The note as the folder now holds it, with the time its next read is asked at. */
+const refOf = (vault: FixedVault, slug = 'a'): DocumentRef => vault.manifest!.docs.find((doc) => doc.slug === slug)!;
+const firstHeading = (detail: ReturnType<typeof useDocumentDetail>) => detail?.headings[0]?.text;
+const asked = () => waitFor(() => expect(held).not.toHaveLength(0));
 
 describe('useDocumentDetail', () => {
-  it('is pending, never empty, until the file is read', async () => {
-    const file = heldFile('# A\n\n## Part\n\nfour words of body');
-    const vault = folder({ a: file.handle });
-    const { result } = renderHook(() => useDocumentDetail(docAt(1)), { wrapper: withFolder(() => vault) });
-    await waitFor(() => expect(file.getFile).toHaveBeenCalled());
+  beforeEach(() => {
+    held = [];
+    api.invoke.mockReset();
+  });
+
+  function show(vault: () => FixedVault, doc: () => DocumentRef | null) {
+    return renderHook(() => useDocumentDetail(doc()), { wrapper: withFolder(vault) });
+  }
+
+  it('is pending, never empty, until Rust has read the note', async () => {
+    const vault = (await open({ 'a.md': '# A\n\n## Part\n\nfour words of body' })).vault();
+    const { result } = show(() => vault, () => refOf(vault));
+    await asked();
     expect(result.current).toBeUndefined();
-    await act(async () => file.release());
+    await release();
     await waitFor(() => expect(result.current?.headings.map((heading) => heading.text)).toEqual(['A', 'Part']));
+    expect(result.current?.excerpt).toContain('four words of body');
   });
 
-  it('keeps the shown detail while a newer version of the same document is read', async () => {
-    const first = heldFile('# Before');
-    const vault = folder({ a: first.handle });
-    const { result, rerender } = renderHook(({ doc }) => useDocumentDetail(doc), {
-      initialProps: { doc: docAt(1) },
-      wrapper: withFolder(() => vault),
-    });
-    await waitFor(() => expect(first.getFile).toHaveBeenCalled());
-    await act(async () => first.release());
-    await waitFor(() => expect(result.current?.headings[0]?.text).toBe('Before'));
+  it('keeps the shown detail while a newer version of the same note is read', async () => {
+    const folder = await open({ 'a.md': '# Before' });
+    let vault = folder.vault();
+    const { result, rerender } = show(() => vault, () => refOf(vault));
+    await asked();
+    await release();
+    await waitFor(() => expect(firstHeading(result.current)).toBe('Before'));
 
-    const saved = heldFile('# After');
-    vault.fileHandles = new Map([['a', saved.handle]]);
-    rerender({ doc: docAt(2) });
-    await waitFor(() => expect(saved.getFile).toHaveBeenCalled());
-    expect(result.current?.headings[0]?.text).toBe('Before');
-    await act(async () => saved.release());
-    await waitFor(() => expect(result.current?.headings[0]?.text).toBe('After'));
+    await folder.save({ 'a.md': '# After' });
+    vault = folder.vault();
+    rerender();
+    await asked();
+    expect(firstHeading(result.current)).toBe('Before');
+    await release();
+    await waitFor(() => expect(firstHeading(result.current)).toBe('After'));
   });
 
-  it('keeps a cache-served detail on screen through a rebuild after going A, B, A', async () => {
-    const docA = docAt(1);
-    const docB: DocumentRef = { slug: 'b', path: 'b.md', mtime: 1 };
-    const fileA = heldFile('# Alpha');
-    const fileB = heldFile('# Beta');
-    const vault = folder({ a: fileA.handle, b: fileB.handle });
-    const { result, rerender } = renderHook(({ doc }) => useDocumentDetail(doc), {
-      initialProps: { doc: docA },
-      wrapper: withFolder(() => vault),
-    });
-    await waitFor(() => expect(fileA.getFile).toHaveBeenCalled());
-    await act(async () => fileA.release());
-    await waitFor(() => expect(result.current?.headings[0]?.text).toBe('Alpha'));
-    rerender({ doc: docB });
-    await waitFor(() => expect(fileB.getFile).toHaveBeenCalled());
-    await act(async () => fileB.release());
-    await waitFor(() => expect(result.current?.headings[0]?.text).toBe('Beta'));
-    rerender({ doc: docA });
-    expect(result.current?.headings[0]?.text).toBe('Alpha');
+  it('shows a note read before at once, without asking again, also after another note is saved', async () => {
+    const folder = await open({ 'a.md': '# Alpha', 'b.md': '# Beta', 'c.md': '# Third' });
+    let vault = folder.vault();
+    let slug = 'a';
+    const { result, rerender } = show(() => vault, () => refOf(vault, slug));
+    await asked();
+    await release();
+    await waitFor(() => expect(firstHeading(result.current)).toBe('Alpha'));
+    slug = 'b';
+    rerender();
+    await asked();
+    await release();
+    await waitFor(() => expect(firstHeading(result.current)).toBe('Beta'));
+    slug = 'a';
+    rerender();
+    expect(firstHeading(result.current)).toBe('Alpha');
 
-    const rebuiltA = heldFile('# Alpha');
-    vault.fileHandles = new Map([['a', rebuiltA.handle], ['b', fileB.handle]]);
-    rerender({ doc: docA });
-    expect(result.current?.headings[0]?.text).toBe('Alpha');
-    await act(async () => rebuiltA.release());
-    expect(result.current?.headings[0]?.text).toBe('Alpha');
+    await folder.save({ 'c.md': '# Third, again' });
+    vault = folder.vault();
+    const before = api.invoke.mock.calls.length;
+    rerender();
+    expect(firstHeading(result.current)).toBe('Alpha');
+    expect(api.invoke.mock.calls.length).toBe(before);
   });
 
   it('keeps the detail while the folder picker is open over the loaded folder', async () => {
-    const file = heldFile('# Kept');
-    const vault = folder({ a: file.handle });
-    const { result, rerender } = renderHook(() => useDocumentDetail(docAt(1)), { wrapper: withFolder(() => vault) });
-    await waitFor(() => expect(file.getFile).toHaveBeenCalled());
-    await act(async () => file.release());
-    await waitFor(() => expect(result.current?.headings[0]?.text).toBe('Kept'));
-    Object.assign(vault, { status: 'opening', manifest: { docs: [] } });
+    const vault = (await open({ 'a.md': '# Kept' })).vault();
+    const doc = refOf(vault);
+    const { result, rerender } = show(() => vault, () => doc);
+    await asked();
+    await release();
+    await waitFor(() => expect(firstHeading(result.current)).toBe('Kept'));
+    Object.assign(vault, { status: 'opening' });
     rerender();
-    expect(result.current?.headings[0]?.text).toBe('Kept');
+    expect(firstHeading(result.current)).toBe('Kept');
   });
 
   it('forgets the shown detail once no document is shown, holding nothing of its folder', async () => {
-    const first = heldFile('# First');
-    const vault = folder({ a: first.handle });
-    const { result, rerender } = renderHook(({ doc }) => useDocumentDetail(doc), {
-      initialProps: { doc: docAt(1) as DocumentRef | null },
-      wrapper: withFolder(() => vault),
-    });
-    await waitFor(() => expect(first.getFile).toHaveBeenCalled());
-    await act(async () => first.release());
-    await waitFor(() => expect(result.current?.headings[0]?.text).toBe('First'));
+    const folder = await open({ 'a.md': '# First' });
+    let vault = folder.vault();
+    let shown = true;
+    const { result, rerender } = show(() => vault, () => (shown ? refOf(vault) : null));
+    await asked();
+    await release();
+    await waitFor(() => expect(firstHeading(result.current)).toBe('First'));
 
-    rerender({ doc: null });
-    vault.fileHandles = new Map([['a', heldFile('# Second').handle]]);
-    rerender({ doc: docAt(2) });
+    shown = false;
+    rerender();
+    await folder.save({ 'a.md': '# Second' });
+    vault = folder.vault();
+    shown = true;
+    rerender();
     expect(result.current).toBeUndefined();
   });
 
   it('answers nothing from the earlier folder after a folder switch', async () => {
-    const earlier = heldFile('# Earlier');
-    let vault = folder({ a: earlier.handle });
-    const { result, rerender } = renderHook(() => useDocumentDetail(docAt(1)), { wrapper: withFolder(() => vault) });
-    await waitFor(() => expect(earlier.getFile).toHaveBeenCalled());
-    await act(async () => earlier.release());
-    await waitFor(() => expect(result.current?.headings[0]?.text).toBe('Earlier'));
+    let vault = (await open({ 'a.md': '# Earlier' })).vault();
+    const { result, rerender } = show(() => vault, () => refOf(vault));
+    await asked();
+    await release();
+    await waitFor(() => expect(firstHeading(result.current)).toBe('Earlier'));
 
-    const next = heldFile('# Next');
-    vault = folder({ a: next.handle });
+    vault = (await open({ 'a.md': '# Next' })).vault();
     rerender();
     expect(result.current).toBeUndefined();
-    await waitFor(() => expect(next.getFile).toHaveBeenCalled());
-    await act(async () => next.release());
-    await waitFor(() => expect(result.current?.headings[0]?.text).toBe('Next'));
-  });
-
-  it('derives from text the open document adopted, reading no file', async () => {
-    const file = heldFile('# Unused');
-    const vault = folder({ a: file.handle });
-    const { result } = renderHook(
-      () => {
-        const adopt = useAdoptDocumentText();
-        return { adopt, detail: useDocumentDetail(docAt(1)) };
-      },
-      { wrapper: withFolder(() => vault) },
-    );
-    act(() => result.current.adopt(docAt(1), Promise.resolve('# Adopted')));
-    await waitFor(() => expect(result.current.detail?.headings[0]?.text).toBe('Adopted'));
-    expect(file.getFile).not.toHaveBeenCalled();
+    await asked();
+    await release();
+    await waitFor(() => expect(firstHeading(result.current)).toBe('Next'));
   });
 });

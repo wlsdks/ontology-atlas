@@ -104,10 +104,10 @@
       "witness": "createMemoryRoundStore"
     },
     {
-      "key": "frontend:runtime:exports:src/features/vault-ontology/model/use-map-evidence-states.ts:resetSharedEvidenceWalk",
-      "reason": "Tests forget the shared evidence answers, walks in flight and pair verdicts between cases, state only this module holds; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "src/features/vault-ontology/model/use-map-evidence-states.test.ts",
-      "witness": "resetSharedEvidenceWalk"
+      "key": "frontend:runtime:exports:src/features/vault-ontology/model/git-answers.ts:resetGitAnswers",
+      "reason": "Tests forget the answers about Git that screens share between cases, state only this module holds; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "src/features/vault-ontology/model/use-map-evidence-states.test.tsx",
+      "witness": "resetGitAnswers"
     },
     {
       "key": "frontend:runtime:exports:src/shared/lib/navigation/route-view-transition.ts:hasPendingRouteViewTransition",
@@ -134,22 +134,10 @@
       "witness": "harnessListClass"
     },
     {
-      "key": "frontend:runtime:exports:src/shared/lib/library/wiki-folder.ts:validateWikiFolder",
-      "reason": "The TypeScript mirror of the wiki-pages crate's folder judgement, which docs/ONTOLOGY-ATLAS-SPEC.md names; the wiki report contract runs both against one folder; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "tests/contract/library/wiki-report.contract.test.ts",
-      "witness": "validateFolderTs"
-    },
-    {
       "key": "frontend:runtime:exports:src/shared/lib/llm-connection/llm-audit-log.ts:parseLlmAuditLog",
       "reason": "The reader half of the audit log parity: Rust's writer_matches_the_shared_reader_fixture and this contract read one fixture, so the writer and the screen's reader cannot drift; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "tests/contract/security/llm-audit-log.contract.test.ts",
       "witness": "parseLlmAuditLog"
-    },
-    {
-      "key": "frontend:runtime:exports:src/shared/lib/vault-document/validate-vault-document.ts:validateVaultDocument",
-      "reason": "docs/ONTOLOGY-ATLAS-SPEC.md names this the validator's reference implementation and runs its fixture matrix through it and the MCP server; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "tests/contract/vault-format/validate-vault-document.contract.test.ts",
-      "witness": "validateVaultDocument"
     },
     {
       "key": "frontend:runtime:exports:src/views/download/lib/release/release-facts.ts:RELEASE_VERSION",
@@ -688,12 +676,6 @@
       "reason": "The Windows Rust lint asks the system rustup whether the pinned toolchain has the Windows target, to name the install command instead of failing inside cargo.",
       "consumer": "scripts/ci/lint-rust-windows.mjs",
       "witness": "rustup"
-    },
-    {
-      "key": "frontend:runtime:exports:src/shared/lib/vault-document/meaning-findings.ts:hasDefinitionProse",
-      "reason": "The docs vault generator imports this module dynamically, so a build without `src/` still runs; the lane cannot see the call.",
-      "consumer": "scripts/docs-vault/generator/vault-scan.mjs",
-      "witness": "hasDefinitionProse"
     }
   ]
 }

@@ -1,14 +1,14 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { describe, expect, it } from "vitest";
 import { layOutHexBoard } from "../../../../../tests/helpers/view-layouts";
-import type { TreeInputEdge, TreeInputNode } from "../containment-tree";
 import type { HexBoardLayout } from "./hex-board-shapes";
 import { computeFocusPlan, NO_FOCUS } from "./hex-focus-plan";
 
-const contains = (source: string, target: string): TreeInputEdge => ({ source, target, kind: "contains", relationType: "contains" });
-const needs = (source: string, target: string): TreeInputEdge => ({ source, target, kind: "depends", relationType: "depends_on" });
+const contains = (source: string, target: string): MapRelation => ({ source, target, relationType: "contains" });
+const needs = (source: string, target: string): MapRelation => ({ source, target, relationType: "depends_on" });
 
 function board(): HexBoardLayout {
-  const nodes: TreeInputNode[] = [
+  const nodes: MapConcept[] = [
     { id: "project:p", label: "Project", kind: "project" },
     { id: "domain:d0", label: "Billing", kind: "domain" },
     { id: "domain:d1", label: "Search", kind: "domain" },
@@ -16,7 +16,7 @@ function board(): HexBoardLayout {
     ...["c3", "c4", "c5"].map((c) => ({ id: `capability:${c}`, label: c, kind: "capability" as const })),
     { id: "element:e0", label: "Ledger", kind: "element" },
   ];
-  const edges: TreeInputEdge[] = [
+  const edges: MapRelation[] = [
     contains("project:p", "domain:d0"),
     contains("project:p", "domain:d1"),
     ...["c0", "c1", "c2"].map((c) => contains("domain:d0", `capability:${c}`)),

@@ -34,7 +34,7 @@ import {
 import { revealTauriSourcesFolder } from '@/shared/lib/vault-folder/native-vault/tauri-library-sources';
 import { createTauriVaultTextFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
+import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
@@ -159,7 +159,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const { markSelfWrite, unmarkSelfWrite } = useLocalVaultActions();
   const folder = useVaultSessionIdentityScope();
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
-  const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
+  const organizationFolder = isOrganizationFolder(vault.manifest);
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   // A folder switching for another: the first opening keeps the open-a-folder stage, its button busy.
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');

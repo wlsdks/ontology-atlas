@@ -207,14 +207,6 @@ export async function installDesktopBridge(
             return true;
           case "ensure_vault_directory":
             return null;
-          case "vault_fingerprint":
-            return {
-              entries: Object.entries(files)
-                .filter(([path]) => path.endsWith(".md") || path.startsWith("sources/"))
-                .map(([path, body]) => ({ relativePath: path, lastModified: MTIME, size: encoder.encode(body).length })),
-              truncated: false,
-              prunedDirs: [],
-            };
           case "hash_vault_files":
             return (args.relativePaths as string[]).map((relativePath) => ({ relativePath, sha256: "a".repeat(64) }));
           case "acp_prepare_adapter":

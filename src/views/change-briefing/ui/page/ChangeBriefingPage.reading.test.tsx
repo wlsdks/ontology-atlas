@@ -1,4 +1,4 @@
-import { openMixed, prepareSummary, press, readDescriptions, refresh } from '@/tests/helpers/change-briefing-page-harness';
+import { openMixed, prepareSummary, press, pressButton, readDescriptions, refresh } from '@/tests/helpers/change-briefing-page-harness';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -105,7 +105,7 @@ describe('Changes page reading modes', () => {
 
   it('does not apply old-run citation badges to new originals with reused positional IDs', async () => {
     const page = await openMixed();
-    press(screen.getByRole('button', { name: 'Summarize commit messages only' }));
+    await pressButton('Summarize commit messages only');
     press(await screen.findByRole('button', { name: 'Create period summary' }));
     await screen.findByTestId('briefing-theme');
     page.setMode('fresh-period');

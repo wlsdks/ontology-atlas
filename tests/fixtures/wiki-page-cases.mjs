@@ -1,14 +1,9 @@
 /**
  * The wiki-page contract, as a table.
  *
- * One input, one expected set of problem codes, run through every implementation of the
- * contract (`src-tauri/crates/wiki-pages/src/page_check.rs` and `src/shared/lib/library/wiki-page-schema.ts`) by
- * `tests/contract/library/wiki-page-schema.contract.test.ts`. The MCP package is delivered
- * separately from the web bundle, so the two cannot be one physical module; this table
- * is the effective unification, the same pattern as `validate-vault-cases.mjs`.
- *
- * Message wording may differ between implementations. Codes may not — a screen, a CLI
- * exit code, and an agent's retry all branch on the code.
+ * One input, one expected set of problem codes, judged by `src-tauri/crates/wiki-pages` as
+ * `tests/contract/library/wiki-page-schema.contract.test.ts` asks it. A screen and an agent's
+ * retry branch on the code.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -56,8 +51,7 @@ const BODY = [
 ].join('\n');
 
 /**
- * Every document of the folder the `describes:` rows judge against, as `buildWikiNodeIndex` takes
- * them: concepts, a `slug:` alias, an NFC Hangul slug, a tail two concepts share, a tail a concept
+ * Every document of the folder the `describes:` rows judge against: concepts, a `slug:` alias, an NFC Hangul slug, a tail two concepts share, a tail a concept
  * shares with a wiki page, wiki pages and the vault README.
  */
 export const WIKI_PAGE_NODES = [
@@ -270,15 +264,6 @@ export const WIKI_PAGE_CASES = [
     expectedCodes: ['bad-truncation-record'],
   },
   {
-    name: 'describes on a draft is not checked when the caller passes no node list',
-    input: page(
-      FRONTMATTER.replace('status: draft', 'status: draft\ndescribes:\n  - capabilities/gone'),
-      BODY,
-    ),
-    expectedOk: true,
-    expectedCodes: [],
-  },
-  {
     name: 'a draft page names the concepts it is about, each with a reason',
     nodes: WIKI_PAGE_NODES,
     input: page(
@@ -436,8 +421,7 @@ export const WIKI_PAGE_KNOWN_SOURCES = [
 ];
 
 /**
- * Folder-level cases for `validateWikiFolder`: each is a whole folder, the expected codes
- * are listed per page path. Both implementations must return exactly these.
+ * Folder-level cases: each is a whole folder, the expected codes are listed per page path.
  */
 function folderPage(name, links = [], sources = ['sources/plan.pdf']) {
   const fm = [
@@ -520,7 +504,7 @@ export const WIKI_FOLDER_CASES = [
     expected: { 'wiki/a.md': [], 'wiki/b.md': [] },
   },
   /*
-   * `validateWikiFolder` is handed only the `wiki/` folder, so it cannot know whether a linked concept
+   * The folder check is handed only the `wiki/` folder, so it cannot know whether a linked concept
    * exists; a link into the rest of the vault must stay silent, not `dangling-wikilink`.
    */
   {

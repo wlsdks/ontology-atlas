@@ -8,7 +8,6 @@ import {
   type HookEventStep,
   type ScopeDeclaration,
 } from '@/entities/agent-files';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 
 /**
  * The Harness Setup page's model: every scanned artefact sorted by the step of the agent's loop it
@@ -217,13 +216,6 @@ function differingPairs(report: HarnessReport): Map<string, readonly [string, st
 
 const SKILL_ENTRY = '/SKILL.md';
 
-/** The frontmatter `description` of a skill's entry file, or undefined when it names none. */
-export function skillDescription(text: string | undefined): string | undefined {
-  if (text === undefined) return undefined;
-  const description = parseFrontmatter(text).frontmatter.description;
-  return typeof description === 'string' && description.trim() !== '' ? description.trim() : undefined;
-}
-
 function fileItem(
   record: AgentFileRecord,
   report: HarnessReport,
@@ -246,7 +238,7 @@ function fileItem(
     declaration: rule?.declaration || undefined,
     differsFrom: pair ? (record.path === pair[0] ? 'codex' : 'claude-code') : undefined,
     pairPaths: pair,
-    description: record.path.endsWith(SKILL_ENTRY) ? skillDescription(report.contents.get(record.path)) : undefined,
+    description: report.skillDescriptions.get(record.path),
   };
 }
 

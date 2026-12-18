@@ -119,7 +119,7 @@ test('sharding the unit lane splits the file sweeps and keeps whole-graph checks
 /* A ratio's result depends on which files share its runner, so this pins the shape, not the strings. */
 test('the measurement files never ride a unit runner, and run once in their own lane', () => {
   const plans = [
-    buildImpactPlan({ files: ['src/shared/lib/vault-document/validate-vault-document.ts'] }),
+    buildImpactPlan({ files: ['src/shared/lib/open-vault/validation-protocol.ts'] }),
     buildImpactPlan({ files: [], forceFull: true }),
   ];
   for (const plan of plans) {
@@ -143,7 +143,7 @@ test('the measurement files never ride a unit runner, and run once in their own 
 });
 
 test('the perf lane lets Vitest choose affected files, and runs all of them on a full plan', () => {
-  const affected = buildImpactPlan({ files: ['src/shared/lib/vault-document/validate-vault-document.ts'] });
+  const affected = buildImpactPlan({ files: ['src/shared/lib/open-vault/validation-protocol.ts'] });
   assert.deepEqual(commandsForLane({ lane: 'perf', plan: affected, base: 'abc123' }), [
     "pnpm test:perf --changed='abc123' --passWithNoTests",
   ]);
@@ -485,7 +485,7 @@ test('every Vitest sweep of the unit and perf lanes leaves the quarantined files
     full: buildImpactPlan({ files: [], forceFull: true }),
     affected: buildImpactPlan({ files: ['src/widgets/docs-vault/ui/DocsVaultEditor.tsx'] }),
     related: buildImpactPlan({ files: ['messages/en/library.json'] }),
-    perf: buildImpactPlan({ files: ['src/shared/lib/vault-document/validate-vault-document.ts'] }),
+    perf: buildImpactPlan({ files: ['src/shared/lib/open-vault/validation-protocol.ts'] }),
   };
   let sweeps = 0;
   for (const [name, plan] of Object.entries(plans)) {

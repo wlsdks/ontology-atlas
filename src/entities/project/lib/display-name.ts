@@ -19,17 +19,3 @@ export function projectHasDisplayName(
   const display = project.displayNames?.[locale]?.trim();
   return Boolean(display && display.length > 0);
 }
-
-/** Two lowercase letters after `display_`, as `buildStarterDisplaySync` matches. */
-export function readDisplayNames(
-  frontmatter: Record<string, unknown>,
-): Record<string, string> | undefined {
-  let out: Record<string, string> | undefined;
-  for (const [key, value] of Object.entries(frontmatter)) {
-    const match = /^display_([a-z]{2})$/.exec(key);
-    if (!match || typeof value !== 'string' || value.trim().length === 0) continue;
-    out ??= {};
-    out[match[1]] = value.trim();
-  }
-  return out;
-}

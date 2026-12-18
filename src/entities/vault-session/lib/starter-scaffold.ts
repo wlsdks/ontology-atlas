@@ -1,6 +1,6 @@
 import { WIKI_DIR } from '@/shared/lib/library/wiki-page-schema';
 import { ORGANIZATION_TEMPLATE_PATH } from '@/shared/lib/vault-folder/organization-template';
-import type { VaultShape } from '@/shared/lib/vault-folder/vault-shape';
+import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 
 import { STARTER_CONCEPT_PATHS, VAULT_AGENT_GUIDE_PATH, VAULT_CLAUDE_BRIDGE_PATH, VAULT_SKILL_NAMES, vaultSkillPath } from './ontology-starter';
 
@@ -29,7 +29,7 @@ export interface StarterScaffold {
  * An organization folder holds no code: no concept starter, agent guide, skills or connection,
  * even when it gains a wiki. Every shape gets `sources/`, so the folder says where files go.
  */
-export function starterScaffold(shape: VaultShape): StarterScaffold {
+export function starterScaffold(shape: StarterShape): StarterScaffold {
   const codebase = shape.map || (shape.wiki && !shape.organization);
   return {
     concepts: shape.map ? [...STARTER_CONCEPT_PATHS] : [],

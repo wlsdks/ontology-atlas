@@ -14,3 +14,17 @@ elements: [elements/campaign-page]
 # Campaign Planning
 
 Assembles a themed selection with its own page and its own story, rather than discounting items one by one. It draws products from the category tree and announces the opening through customer messaging, so its typical failure is timing, not selection.
+
+## Includes
+
+- Choosing a theme, its products, its page, and its opening and closing dates.
+- Holding the announcement until the page is ready.
+
+## Excludes
+
+- A price cut lasting hours, which is a Flash Sale.
+- Moving products around the category tree, which Category Management leaves as it is.
+
+## Uncertainty
+
+How far ahead a seasonal theme has to start is learned again every season.

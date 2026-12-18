@@ -1,5 +1,5 @@
 //! The placement a failed layout falls back to: every concept the settled layout places, in its
-//! order, at a finite starting place; and `wire::answer` reaches it only from a panic or a number
+//! order, at a finite starting place; and `wire::answer_flat` reaches it only from a panic or a number
 //! that is not finite, never from a stop.
 #![allow(
     clippy::indexing_slicing,
@@ -12,28 +12,16 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use map_layout::wire::{
-    answer, decode_reply, decode_request, encode_request, seeded_answer, Outcome, Reply, Request,
-    WireError,
+    answer_flat, decode_reply, seeded_answer, FlatRequest, Outcome, Reply, WireError,
 };
 use map_layout::{layout_flat_graph, seeded_flat_layout, FlatLayout};
 
 mod golden_input;
 
-use golden_input::{read_case, Case, CASES};
+use golden_input::{flat_request, read_case, Case, CASES};
 
 fn never() -> bool {
     false
-}
-
-fn request_of(case: &Case) -> Request {
-    Request {
-        number: 11,
-        tokens: case.tokens,
-        frame: case.frame.clone(),
-        model: case.model.clone(),
-        order: case.order.clone(),
-        pins: case.pins.clone(),
-    }
 }
 
 fn seeded(case: &Case) -> FlatLayout {
@@ -92,14 +80,14 @@ fn the_seeded_placement_keeps_the_settled_clusters_and_their_item_order() {
     assert_eq!(seeded.orphan_ids, settled.orphan_ids);
 }
 
-fn seeded_reply_of(bytes: &[u8]) -> Reply {
-    let (request, ids) = decode_request(bytes).unwrap();
-    let reply = decode_reply(&answer(bytes, 1, &never).unwrap(), &ids).unwrap();
+fn seeded_reply_of(request: &FlatRequest) -> Reply {
+    let answered = answer_flat(request, 1, &never).unwrap();
+    let reply = decode_reply(&answered, &request.ids).unwrap();
     let layout = seeded_flat_layout(
         &request.model,
         &request.order,
-        &request.tokens,
-        request.frame.as_ref(),
+        &request.settings.tokens,
+        request.settings.frame.as_ref(),
     );
     assert_eq!(reply.outcome, Outcome::Seeded);
     let expected = Reply::of_layout(request.number, Outcome::Seeded, reply.duration_us, &layout);
@@ -110,10 +98,9 @@ fn seeded_reply_of(bytes: &[u8]) -> Reply {
 #[test]
 fn a_layout_that_panics_is_answered_with_the_seeded_placement() {
     let case = read_case("repo-vault");
-    let bytes = encode_request(&request_of(&case));
-    let (request, ids) = decode_request(&bytes).unwrap();
+    let request = flat_request(&case, 11);
     let panics = || -> bool { panic!("a layout made to fail") };
-    let reply = decode_reply(&answer(&bytes, 6, &panics).unwrap(), &ids).unwrap();
+    let reply = decode_reply(&answer_flat(&request, 6, &panics).unwrap(), &request.ids).unwrap();
     let expected = Reply::of_layout(
         request.number,
         Outcome::Seeded,
@@ -128,24 +115,23 @@ fn a_layout_that_panics_is_answered_with_the_seeded_placement() {
 #[test]
 fn a_layout_that_gives_a_number_that_is_not_finite_is_answered_with_the_seeded_placement() {
     let case = read_case("repo-vault");
-    let mut request = request_of(&case);
+    let mut request = flat_request(&case, 11);
     assert!(
         !case.model.flows.is_empty() && !case.model.capability_dependencies.is_empty(),
         "the case needs partner domains and a dependency between domains"
     );
-    request.tokens.anchor_reach = 1e300;
-    let reply = seeded_reply_of(&encode_request(&request));
+    request.settings.tokens.anchor_reach = 1e300;
+    let reply = seeded_reply_of(&request);
     assert!(!reply.positions.is_empty());
 }
 
 /// The stop panics the first time a cluster's worker asks it, after the domains' checks on the
-/// caller's thread. The panic crosses back to `answer`, which replies seeded, and the other
+/// caller's thread. The panic crosses back to `answer_flat`, which replies seeded, and the other
 /// workers end at their next check instead of laying out the clusters left.
 #[test]
 fn a_panic_on_a_cluster_thread_is_answered_seeded_and_ends_the_other_workers() {
     let case = read_case("synth-2000");
-    let bytes = encode_request(&request_of(&case));
-    let (request, ids) = decode_request(&bytes).unwrap();
+    let request = flat_request(&case, 11);
     let caller = std::thread::current().id();
     let panicked = AtomicBool::new(false);
     let asked_after = AtomicUsize::new(0);
@@ -160,7 +146,7 @@ fn a_panic_on_a_cluster_thread_is_answered_seeded_and_ends_the_other_workers() {
         }
         false
     };
-    let reply = decode_reply(&answer(&bytes, 6, &asked).unwrap(), &ids).unwrap();
+    let reply = decode_reply(&answer_flat(&request, 6, &asked).unwrap(), &request.ids).unwrap();
     assert!(panicked.load(Ordering::SeqCst), "no worker asked");
     let expected = Reply::of_layout(
         request.number,
@@ -174,7 +160,7 @@ fn a_panic_on_a_cluster_thread_is_answered_seeded_and_ends_the_other_workers() {
         calls.fetch_add(1, Ordering::Relaxed);
         false
     };
-    answer(&bytes, 6, &counted).unwrap();
+    answer_flat(&request, 6, &counted).unwrap();
     let checks = calls.load(Ordering::Relaxed);
     let after = asked_after.load(Ordering::SeqCst);
     assert!(
@@ -186,9 +172,8 @@ fn a_panic_on_a_cluster_thread_is_answered_seeded_and_ends_the_other_workers() {
 #[test]
 fn the_seeded_answer_is_the_reply_a_failed_layout_gets() {
     let case = read_case("repo-vault");
-    let bytes = encode_request(&request_of(&case));
-    let (request, ids) = decode_request(&bytes).unwrap();
-    let reply = decode_reply(&seeded_answer(&bytes).unwrap(), &ids).unwrap();
+    let request = flat_request(&case, 11);
+    let reply = decode_reply(&seeded_answer(&request).unwrap(), &request.ids).unwrap();
     let expected = Reply::of_layout(
         request.number,
         Outcome::Seeded,
@@ -201,7 +186,7 @@ fn the_seeded_answer_is_the_reply_a_failed_layout_gets() {
 #[test]
 fn a_stopped_layout_is_answered_stopped_never_seeded() {
     let case = read_case("repo-vault");
-    let bytes = encode_request(&request_of(&case));
+    let request = flat_request(&case, 11);
     let stopped = || true;
-    assert_eq!(answer(&bytes, 1, &stopped), Err(WireError::Stopped));
+    assert_eq!(answer_flat(&request, 1, &stopped), Err(WireError::Stopped));
 }

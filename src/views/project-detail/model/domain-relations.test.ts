@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { buildProjectDomainComposition } from "./domain-composition";
+import type { DomainCompositionRow } from "./domain-composition";
 import { buildDomainRelations } from "./domain-relations";
 
 const node = (id: string, kind: string, title: string): KnowledgeGraphNode => ({
@@ -22,6 +22,19 @@ const edge = (from: string, to: string, type = "contains"): KnowledgeGraphEdge =
   lastApprovedAt: new Date(0),
   lastApprovedBy: "test",
 });
+
+/** The project's domains as its page lists them; relations are counted by their id and name alone. */
+const domainsOf = (nodes: readonly KnowledgeGraphNode[], ...ids: string[]): DomainCompositionRow[] =>
+  ids.map((id) => ({
+    id,
+    title: nodes.find((one) => one.id === id)!.title,
+    definition: null,
+    capabilityCount: 0,
+    elementCount: 0,
+    total: 0,
+    capabilities: [],
+    looseElements: [],
+  }));
 
 /** The e2e fixture's storefront: three domains, seven relations across them, three inside one. */
 function storefront() {
@@ -56,7 +69,7 @@ function storefront() {
 describe("buildDomainRelations", () => {
   it("counts the fixture's relations per domain pair, larger counts first, each pair's concepts named", () => {
     const { nodes, edges } = storefront();
-    const { domains } = buildProjectDomainComposition(nodes, edges, "shop");
+    const domains = domainsOf(nodes, "domain:orders", "domain:settlement", "domain:catalog");
     const relations = buildDomainRelations(nodes, edges, domains);
     expect(relations.total).toBe(7);
     expect(relations.pairs.map((pair) => `${pair.from.title}-${pair.to.title} ${pair.count}`)).toEqual([
@@ -80,7 +93,7 @@ describe("buildDomainRelations", () => {
       edge("capability:tax", "capability:cart", "uses"),
       edge("capability:ledger", "capability:history", "uses"),
     ];
-    const { domains } = buildProjectDomainComposition(nodes, more, "shop");
+    const domains = domainsOf(nodes, "domain:orders", "domain:settlement", "domain:catalog");
     const orders = buildDomainRelations(nodes, more, domains).pairs.find((pair) => pair.count === 6)!;
     // gateway→tax adds one; invoice→checkout repeats checkout–invoice; tax→cart and ledger→history are new.
     expect(orders.from.title).toBe("Orders");
@@ -95,7 +108,7 @@ describe("buildDomainRelations", () => {
 
   it("has nothing to pair with fewer than two domains", () => {
     const { nodes, edges } = storefront();
-    const { domains } = buildProjectDomainComposition(nodes, edges, "shop");
+    const domains = domainsOf(nodes, "domain:orders", "domain:settlement", "domain:catalog");
     expect(buildDomainRelations(nodes, edges, domains.slice(0, 1))).toEqual({ pairs: [], total: 0 });
   });
 });

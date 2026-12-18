@@ -112,6 +112,7 @@ test('app tests run affected Vitest and the test-source ratchets without waking 
   assert.deepEqual(plan.lanes.unit.contractFiles, [...new Set([
     'tests/contract/ci-gates/test-title-language.contract.test.ts',
     'tests/contract/ci-gates/unit-test-load-safety.contract.test.ts',
+    'tests/contract/ci-gates/vitest-shared-context.contract.test.ts',
     ...coreContractFiles(),
     ...ratchetContractFiles(),
   ])].sort());
@@ -502,7 +503,7 @@ test('knip runs before merge only when the analyzer itself changed', () => {
 });
 
 test('a contract the import graph reaches runs before merge; one it does not reach waits for main', () => {
-  const unit = buildImpactPlan({ files: ['src/shared/lib/vault-document/frontmatter-codec.mjs'] }).lanes.unit;
+  const unit = buildImpactPlan({ files: ['scripts/lib/frontmatter-codec.mjs'] }).lanes.unit;
   assert.ok(unit.contractFiles.includes('tests/contract/vault-format/parse-frontmatter.contract.test.ts'));
   const ui = buildImpactPlan({ files: ['src/views/download/ui/DownloadPage.tsx'] }).lanes.unit;
   assert.ok(!ui.contractFiles.includes('tests/contract/ci-gates/workflow-budgets.contract.test.ts'));
@@ -803,8 +804,8 @@ test('exhaustive architecture coverage is owned once across the three lanes', ()
  */
 test('the perf lane starts only for code a measurement could import, and on every full plan', () => {
   const mode = (options) => buildImpactPlan(options).lanes.perf.mode;
-  assert.equal(mode({ files: ['src/shared/lib/vault-document/validate-vault-document.ts'] }), 'affected');
-  assert.equal(mode({ files: ['src/shared/lib/library/wiki-page-schema.perf.test.ts'] }), 'affected');
+  assert.equal(mode({ files: ['src/shared/lib/open-vault/validation-protocol.ts'] }), 'affected');
+  assert.equal(mode({ files: ['src/widgets/ontology-map/model/dome-view/dome-view.perf.test.ts'] }), 'affected');
   // The import graph decides, wherever the imported code lives.
   assert.equal(mode({ files: ['tests/helpers/work-clock.ts'] }), 'affected');
   // No measurement imports the MCP launcher: the server answers over stdio, and a contract starts it.
@@ -814,12 +815,12 @@ test('the perf lane starts only for code a measurement could import, and on ever
   assert.equal(mode({ files: ['docs/DESIGN-SYSTEM.md'] }), 'skip');
   assert.equal(mode({ files: ['tests/contract/ci-gates/workflow-budgets.contract.test.ts'] }), 'skip');
   // A vanished module is in nobody's import graph, so `--changed` could not find its users.
-  assert.equal(mode({ files: [], deletedFiles: ['src/shared/lib/vault-document/validate-vault-document.ts'] }), 'full');
+  assert.equal(mode({ files: [], deletedFiles: ['src/shared/lib/open-vault/validation-protocol.ts'] }), 'full');
   // The Vitest configuration decides what the perf project is.
   assert.equal(mode({ files: ['vitest.config.ts'] }), 'full');
   assert.equal(mode({ files: [], forceFull: true }), 'full');
   // The plan survives the encode/validate round trip the workflow performs.
-  const plan = buildImpactPlan({ files: ['src/shared/lib/vault-document/validate-vault-document.ts'] });
+  const plan = buildImpactPlan({ files: ['src/shared/lib/open-vault/validation-protocol.ts'] });
   assert.equal(decodePlan(encodePlan(plan)).lanes.perf.mode, 'affected');
   assert.throws(
     () => decodePlan(encodePlan({ ...plan, lanes: { ...plan.lanes, perf: { mode: 'sometimes' } } })),

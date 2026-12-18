@@ -1,48 +1,37 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
-import { codeReaderTarget, type CodeReaderTarget, useCodeReader } from "@/widgets/code-reader";
-
-import type { ReadConceptBody } from "./use-node-datasheet-model";
+import { useFolderAnswer } from "@/features/vault-ontology";
+import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
+import { codeEntryOfOpenVault } from "@/shared/lib/open-vault/tauri-open-vault-validation";
+import type { CodeEntry } from "@/shared/lib/open-vault/validation-protocol";
+import { useCodeReader } from "@/widgets/code-reader";
 
 export interface CodeReaderConcept {
   slug: string;
-  frontmatter: Record<string, unknown>;
   /** When the concept's document was last written. */
   mtime: number | undefined;
 }
 
 /**
- * The code reader of the selected concept. Only where Atlas can read the connected code folder
- * (`vaultPath`, the app) is the concept's document read for the file and ranges it cites; the
- * reader stays open for one concept and closes when the selection moves.
+ * The code file the concept at `slug` starts in and the lines its document cites there; `null` until
+ * Rust answers, and for a document that names no code.
  */
-export function useConceptCodeReader(input: {
-  concept: CodeReaderConcept | null;
-  readBody: ReadConceptBody;
-  vaultPath: string | null;
-}) {
-  const { concept, readBody, vaultPath } = input;
-  const key = concept && vaultPath && readBody ? `${concept.slug}\0${concept.mtime ?? ""}` : null;
-  const [found, setFound] = useState<{ key: string; target: CodeReaderTarget | null } | null>(null);
+export function useCodeEntry(slug: string | null): CodeEntry | null {
+  const ask = useCallback((at: OpenVaultIdentity) => codeEntryOfOpenVault(at, slug!), [slug]);
+  return useFolderAnswer(slug === null ? null : `code entry ${slug}`, ask);
+}
+
+/**
+ * The code reader of the selected concept. Only where Atlas can read the connected code folder
+ * (`vaultPath`, the app) is the concept asked for the file and ranges it cites; the reader stays
+ * open for one concept and closes when the selection moves.
+ */
+export function useConceptCodeReader({ concept, vaultPath }: { concept: CodeReaderConcept | null; vaultPath: string | null }) {
   const [openSlug, setOpenSlug] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (key === null || !concept || !readBody) return;
-    let cancelled = false;
-    void readBody(concept.slug)
-      .catch(() => null)
-      .then((body) => {
-        if (!cancelled) setFound({ key, target: codeReaderTarget(concept.frontmatter.path, body ?? "") });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [key, concept, readBody]);
-
-  const target = found && found.key === key ? found.target : null;
-  const readerOpen = target !== null && concept !== null && openSlug === concept.slug;
-  const reader = useCodeReader({ vaultPath, target, open: readerOpen });
   const slug = concept?.slug ?? null;
+  const target = useCodeEntry(vaultPath === null ? null : slug);
+  const readerOpen = target !== null && slug !== null && openSlug === slug;
+  const reader = useCodeReader({ vaultPath, target, open: readerOpen });
   const toggle = useCallback(() => setOpenSlug((current) => (current !== null && current === slug ? null : slug)), [slug]);
   const close = useCallback(() => setOpenSlug(null), []);
 

@@ -15,7 +15,7 @@ The door's right pane. One picture fills it at every window size:
   `localStorage`, `atlas.door.example`).
 - **A recent folder:** its last map as domain islands, from the small picture
   its record keeps (`summaryScene` over `islandScene`,
-  `src/shared/lib/vault-folder/map-summary/`). Each domain owns a disc sized by
+  `src/shared/lib/vault-folder/map-summary.ts`). Each domain owns a disc sized by
   how many concepts it holds; its members fill it in a sunflower spiral and the
   concepts the picture did not keep are stippled. With no picture yet, one dot
   per concept from its last count (`placeholderScene`); with no concepts, the
@@ -24,7 +24,7 @@ The door's right pane. One picture fills it at every window size:
   The hub is joined to its islands by lines, and the light walks them, only
   when every island touches the hub's disc; a looser map draws its hub alone,
   with no halo. The folder's kind badge (Code or FDE) is the vault's own count
-  (`countVaultContents`: any folder with documents that is not an organization
+  (`VaultContents`: any folder with documents that is not an organization
   folder is Code), so a folder counted for the first time gains it then.
 - **A starter's Preview, its creation step or the Code explainer:** what that
   starter makes. Code lifts concepts out of files (`codeScene`), FDE fills the

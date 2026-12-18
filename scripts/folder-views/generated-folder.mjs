@@ -1,6 +1,6 @@
 /**
- * Folders drawn at random, the same on every run, for the lists `write-recorded-lists.mjs` records
- * and `time-lists.mjs` times: titles in four scripts that often collate alike, concepts with two
+ * Folders drawn at random, the same on every run, for the input
+ * `write-timing-input.mjs` writes: titles in four scripts that often collate alike, concepts with two
  * containers, nested domains, wiki pages with every kind of finding, and originals in folders whose
  * counts match.
  */
@@ -116,27 +116,5 @@ export function generatedSources(seed, count) {
       bytes: draws.chance(0.02) ? 0 : 100,
       ...(state === 'compiled' ? { compiledDay: draws.pick([-1, 20790, 20795, 20799, 20800, 20900]), reviewPages: draws.chance(0.1) ? ['wiki/a'] : [] } : {}),
     };
-  });
-}
-
-/** Small graphs where a concept has two containers, contains itself, closes a circle or names one that is not there. */
-export function drawnGraphs(seed, count) {
-  const draws = createDraws(seed);
-  return Array.from({ length: count }, () => {
-    const size = 1 + draws.below(12);
-    const nodes = Array.from({ length: size }, (_, at) => ({
-      id: `n${at}`,
-      title: draws.pick(NAMES.slice(0, 18)),
-      kind: draws.pick(['project', 'domain', 'domain', 'capability', 'capability', 'element', 'element', 'document', 'vault-readme', 'unknown']),
-      projectIds: draws.pick([[], ['store'], ['store', 'second']]),
-      evidenceIds: [],
-    }));
-    const end = () => (draws.chance(0.05) ? 'missing' : `n${draws.below(size)}`);
-    const edges = new Map();
-    for (let left = draws.below(size * 3); left > 0; left -= 1) {
-      const [from, to, type] = [end(), end(), draws.pick(['contains', 'contains', 'contains', 'belongs_to', 'depends_on', 'related_to', 'describes', 'uses'])];
-      edges.set(`${from}--${type}-->${to}`, { id: `${from}--${type}-->${to}`, from, to, type, projectIds: [], evidenceIds: [] });
-    }
-    return { nodes, edges: [...edges.values()] };
   });
 }

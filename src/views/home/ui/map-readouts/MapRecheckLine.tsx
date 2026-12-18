@@ -1,46 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { FolderCode, ListChecks } from "lucide-react";
-import { buildReviewQueue, type ReviewQueueRow, type VaultDoc } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { useMapEvidenceStates } from "@/features/vault-ontology";
-import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { useMapEvidenceStates, useReviewRows } from "@/features/vault-ontology";
 import { ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import { useProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
 import { recheckLineCounts, recheckLineState } from "./recheck-line-counts";
 
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
-
-function reviewMarksKey(docs: readonly VaultDoc[]): string {
-  const marks: string[] = [];
-  for (const doc of docs) {
-    const fm = doc.frontmatter ?? {};
-    if (fm.review_state === undefined) continue;
-    marks.push([doc.slug, doc.mtime ?? doc.updatedAt, fm.review_state, fm.reviewed_digest].map(String).join("\0"));
-  }
-  return marks.join("\u0001");
-}
-
-/** The folder's review queue by the rule Documents uses; null until the first read answers. */
-function useReviewRows(docs: readonly VaultDoc[], fileHandles: ReadonlyMap<string, FileSystemFileHandle>): ReviewQueueRow[] | null {
-  const key = useMemo(() => reviewMarksKey(docs), [docs]);
-  const [rows, setRows] = useState<ReviewQueueRow[] | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    const marked = docs.filter((doc) => doc.frontmatter?.review_state !== undefined);
-    void buildReviewQueue(marked, async (slug) => {
-      const raw = await fileHandles.get(slug)?.getFile().then((file) => file.text()).catch(() => null) ?? null;
-      return raw === null ? null : parseFrontmatter(raw).body;
-    }).then((next) => {
-      if (!cancelled) setRows(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [key, docs, fileHandles]);
-  return rows;
-}
 
 /**
  * The map's one line to Changes: how many concepts to recheck, or, while code was never compared,
@@ -48,9 +16,7 @@ function useReviewRows(docs: readonly VaultDoc[], fileHandles: ReadonlyMap<strin
  * folder held only in memory (the bundled example, `vaultHandle` null) is read only: it still counts
  * what is due and opens Changes, but has no code folder to connect.
  */
-export function MapRecheckLine({ docs, fileHandles, nodes, vaultHandle, onSelectNode }: {
-  docs: readonly VaultDoc[];
-  fileHandles: ReadonlyMap<string, FileSystemFileHandle>;
+export function MapRecheckLine({ nodes, vaultHandle, onSelectNode }: {
   nodes: readonly KnowledgeGraphNode[] | undefined;
   vaultHandle: FileSystemDirectoryHandle | null;
   onSelectNode: (nodeId: string) => void;
@@ -58,10 +24,10 @@ export function MapRecheckLine({ docs, fileHandles, nodes, vaultHandle, onSelect
   const t = useTranslations("topology.recheckLine");
   const navigate = useNavigate({ from: "/$locale" });
   const evidence = useMapEvidenceStates({ nodes, enabled: true });
-  const reviewRows = useReviewRows(docs, fileHandles);
+  const review = useReviewRows();
   const counts = useMemo(
-    () => (reviewRows === null ? null : recheckLineCounts(nodes ?? NO_NODES, reviewRows, evidence.stalePaths)),
-    [nodes, reviewRows, evidence.stalePaths],
+    () => (review.reading ? null : recheckLineCounts(nodes ?? NO_NODES, review.rows, evidence.stalePaths)),
+    [nodes, review, evidence.stalePaths],
   );
   const state = recheckLineState(counts, evidence.availability);
   if (state.kind === "hidden") return null;

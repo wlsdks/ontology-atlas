@@ -1,12 +1,12 @@
+import type { MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { describe, expect, it } from "vitest";
 import { layOutHexBoard } from "../../../../../tests/helpers/view-layouts";
-import type { TreeInputEdge } from "../containment-tree";
 import type { HexBoardLayout } from "./hex-board-shapes";
 import { dogfoodGraph, syntheticGraph } from "./hex-graphs.fixture";
 import { hexKey, HEX_NEIGHBORS } from "./hex-grid";
 
 const cellsOf = (layout: HexBoardLayout) => new Map(layout.tiles.map((t) => [t.id, [t.q, t.r] as const]));
-const contains = (source: string, target: string): TreeInputEdge => ({ source, target, kind: "contains", relationType: "contains" });
+const contains = (source: string, target: string): MapRelation => ({ source, target, relationType: "contains" });
 
 /** Which cell each concept gets is tested in Rust (`src-tauri/crates/map-layout/tests/hex_board.rs`). */
 describe("the board read from a reply", () => {

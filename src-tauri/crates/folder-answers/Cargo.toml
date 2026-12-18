@@ -1,0 +1,38 @@
+[package]
+name = "folder-answers"
+version = "0.1.0"
+description = "The questions a screen asks of the folder Rust holds: what a change reaches, its health, its findings, its Library and its tree"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "vault"
+
+[features]
+# The TypeScript copy of the answers; only the app's test build asks for it, so nothing that ships
+# links `ts-rs`.
+typescript = ["dep:ts-rs"]
+
+[dependencies]
+answer-format = { path = "../answer-format" }
+confined-files = { path = "../confined-files" }
+folder-views = { path = "../folder-views" }
+meaning-findings = { path = "../meaning-findings" }
+ontology-graph = { path = "../ontology-graph" }
+open-folder = { path = "../open-folder" }
+vault-document = { path = "../vault-document" }
+vault-validation = { path = "../vault-validation" }
+wiki-pages = { path = "../wiki-pages" }
+serde = { version = "1", features = ["derive"] }
+# The map summary is bytes in a JSON record; MIT OR Apache-2.0, already in the app's graph.
+base64 = "0.22"
+# Control and format characters leave a name in the map summary; already in the graph.
+icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+# MIT; the copy the app's own test build links.
+ts-rs = { version = "12.0.1", optional = true }
+
+[lints]
+workspace = true

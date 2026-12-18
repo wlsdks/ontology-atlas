@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { projectDisplayName, projectHasDisplayName, readDisplayNames } from './display-name';
+import { projectDisplayName, projectHasDisplayName } from './display-name';
 
 describe('projectDisplayName', () => {
   it('draws the locale display name when the document carries one', () => {
@@ -13,18 +13,5 @@ describe('projectDisplayName', () => {
     expect(projectDisplayName({ name: 'Online Store', displayNames: { ko: '  ' } }, 'ko')).toBe('Online Store');
     expect(projectDisplayName({ name: 'Online Store' }, 'ko')).toBe('Online Store');
     expect(projectHasDisplayName({ displayNames: { ko: ' ' } }, 'ko')).toBe(false);
-  });
-});
-
-describe('readDisplayNames', () => {
-  it('collects display_<xx> keys and nothing else', () => {
-    expect(
-      readDisplayNames({ display_ko: '주문', display_en: 'Orders', display: 'x', display_kor: 'no', title: 'Orders' }),
-    ).toEqual({ ko: '주문', en: 'Orders' });
-  });
-
-  it('returns undefined when no key is present, so the entity stays honest to the file', () => {
-    expect(readDisplayNames({ title: 'Orders' })).toBeUndefined();
-    expect(readDisplayNames({ display_ko: '' })).toBeUndefined();
   });
 });

@@ -8,7 +8,7 @@ import {
 import type React from "react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildOntologyTree } from "@/entities/knowledge-graph/lib/ontology-tree";
+import { treeFixture } from "@/tests/helpers/ontology-tree-fixture";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { conceptAnswers } from "../model/concept-answers.fixture";
@@ -137,7 +137,7 @@ function buildFixtureTree() {
     makeEdge("e3", "domain:onboarding", "capability:cli-entry"),
     makeEdge("e4", "capability:mcp-server", "element:agent-brief"),
   ];
-  return buildOntologyTree(nodes, edges);
+  return treeFixture(nodes, edges);
 }
 
 describe("TopologyIndexPanel", () => {
@@ -302,8 +302,19 @@ describe("TopologyIndexPanel", () => {
     expect(screen.queryByTestId("topology-index-footer")).not.toBeInTheDocument();
   });
 
+  it("stands with its reading line and no claim while the rows are still to come, then opens them", () => {
+    const props = { totalConcepts: 0, totalRelations: 0, domainCount: 0, changedSlugs: new Set<string>(), selectedId: null, onSelect: () => {}, onCollapse: () => {}, labels };
+    const { rerender } = render(<TopologyIndexPanel {...props} treeResult={null} noProjectsYet agentAvailable />);
+    expect(screen.getByTestId("topology-index-tree")).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByTestId("topology-index-census")).not.toBeInTheDocument();
+    expect(screen.queryByText(labels.emptyHint)).not.toBeInTheDocument();
+
+    rerender(<TopologyIndexPanel {...props} treeResult={buildFixtureTree()} />);
+    expect(screen.getAllByTestId("topology-index-row").length).toBeGreaterThan(1);
+  });
+
   it("opens newly loaded root rows so the INDEX does not stop at one project line", () => {
-    const empty = buildOntologyTree([], []);
+    const empty = treeFixture([], []);
     const { rerender } = render(
       <TopologyIndexPanel
         treeResult={empty}
@@ -1395,6 +1406,7 @@ describe('TopologyIndexPanel selection and disclosure', () => {
         totalConcepts={4}
         totalRelations={3}
         domainCount={1}
+        domainCensus={new Map([["domain:onboarding", { capabilityCount: 1, elementCount: 1, total: 2 }]])}
         changedSlugs={new Set()}
         selectedId={null}
         onSelect={() => {}}

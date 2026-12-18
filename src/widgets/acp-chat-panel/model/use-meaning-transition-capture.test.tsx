@@ -3,9 +3,9 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
-import { previewDocumentPatch } from '@/shared/lib/meaning-transition/document-patch';
 import { meaningTransitionTextDigest } from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 import { buildProposalBinding } from '@/entities/knowledge-graph';
+import { askTextCommand } from '@/tests/helpers/text-commands';
 
 import type { TaskMeaningDecision } from './use-task-meaning-review';
 import { useMeaningTransitionCapture } from './use-meaning-transition-capture';
@@ -32,7 +32,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', () => ({
   inspectTauriProjectSource: native.inspect,
   inspectTauriProjectSourceContinuity: native.continuity,
 }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async () => ({
+  getTauriInvoke: ((ask) => () => ask)((await import('@/tests/helpers/text-commands')).askTextCommand),
   getTauriVaultRootPath: (handle: { root: string }) => handle.root,
 }));
 
@@ -46,9 +47,7 @@ description: Old rule
 Refund body
 `;
 const patch = { description: 'New 한글 rule' };
-const preview = previewDocumentPatch({ rawBefore, frontmatterPatch: patch });
-if (preview.status !== 'available') throw new Error('fixture preview unavailable');
-const previewMarkdown = preview.markdown;
+const previewMarkdown = await askTextCommand<string>('vault_edit_patch_preview', { text: rawBefore, updates: [{ key: 'description', value: patch.description }], body: null });
 
 function bytes(value: string): ArrayBuffer {
   return new TextEncoder().encode(value).buffer as ArrayBuffer;

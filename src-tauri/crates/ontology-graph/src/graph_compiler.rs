@@ -31,7 +31,7 @@ use crate::identity_error::{IdentityError, IdentityFault};
 /// file.
 const CODE_FOLDERS: [&str; 6] = ["src/", "mcp/", "cli/", "app/", "tests/", "scripts/"];
 
-fn is_path_like(reference: &str) -> bool {
+pub(crate) fn is_path_like(reference: &str) -> bool {
     CODE_FOLDERS
         .iter()
         .any(|folder| reference.starts_with(folder))

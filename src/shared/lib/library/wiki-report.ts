@@ -57,7 +57,7 @@ export interface WikiReport {
 /** Reported and counted, never "this page is malformed". */
 export const WIKI_ADVISORY_CODES: readonly string[] = Object.freeze(['orphan-page', 'shared-source-unlinked']);
 
-/** Findings about the folder's shape rather than one page's text (judged in `wiki-folder.ts`). */
+/** Findings about the folder's shape rather than one page's text (judged in `src-tauri/crates/wiki-pages/src/folder_judgement.rs`). */
 const WIKI_FOLDER_CODES: readonly string[] = Object.freeze([
   'dangling-wikilink',
   'orphan-page',

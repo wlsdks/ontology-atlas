@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildCodexConfigToml } from '@/entities/vault-session/lib/agent-mcp-config';
 import { bundledServerLaunch } from '@/shared/config/mcp/mcp-server-launch';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 import type { LibraryBridge, LibraryRuntimeId } from '@/tests/helpers/library-bridge';
 
 const MCP_BINARY = '/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp';
@@ -98,6 +98,6 @@ describe('Library agent routes', () => {
     expect(nextPath).toMatch(/^wiki\/answers\//);
     expect(page.bridge.writes).toHaveLength(2);
     expect(page.bridge.text(ANSWER)).toBe(OLD_PAGE);
-    expect(parseFrontmatter(page.bridge.text(nextPath)!).frontmatter.answer_previous).toBe('wiki/answers/retention');
+    expect((await noteTextThroughRust(page.bridge.text(nextPath)!)).frontmatter.answer_previous).toBe('wiki/answers/retention');
   });
 });

@@ -21,6 +21,7 @@ import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "
 import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
 import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
 import { NAME_SEARCH_COMMANDS, serveFakeNameSearch, type FakeNameSearchWindow } from "./fake-name-search-commands";
+import { serveFakeSynthFolder, type FakeSynthFolderWindow } from "./fake-synth-folder";
 import { serveFakeOpenFolder, type FakeFolderFile, type FakeOpenFolderWindow } from "./fake-open-folder";
 import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
@@ -41,6 +42,8 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  *
  * - The folder picker is `pick_vault_directory`; `{ replaceFixture: true }` serves `extraFiles`
  *   instead of the default Storefront fixture folder.
+ * - An address with `?synth=<concepts>` is served a synthetic folder of that size
+ *   (`fake-synth-folder.ts`); the app itself knows no such address.
  * - Files change through `writeDesktopFile`, `removeDesktopFile` and `renameDesktopFile`, and are
  *   read back with `readDesktopFile`.
  * - The source file picker is `externalFiles` with `chooseSourceFiles` (`pick_source_files`, then
@@ -64,8 +67,8 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * in the same tab: changes are laid over the seed from this tab's sessionStorage, so the seed
  * never overwrites them. Tests write and read the same store: `writeDesktopFile`,
  * `readDesktopFile`, `readDesktopBytes`, `removeDesktopFile`, `renameDesktopFile`,
- * `listDesktopFiles`; a write after the page opened changes `vault_fingerprint` and sends the
- * app's `vault-changed` event, which is how the app notices an outside edit. The app's own writes
+ * `listDesktopFiles`; a write after the page opened sends the app's
+ * `vault-changed` event, which is how the app notices an outside edit. The app's own writes
  * (`write_vault_text_file`, `create_vault_text_file`, `remove_vault_entry`) send it too, after the
  * watcher's 500ms debounce, as the native watcher does. Every write gives the file a later
  * modification time, which every read then answers: the app rereads only a file whose time moved.
@@ -87,8 +90,8 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * program, or with one older than its sources, the test fails with the command that builds it.
  *
  * The map's layouts, Flat, hex board and tree: `open_vault_layout` is answered by the app's own Rust code too, as every
- * fake answers it (`fake-layout-command.ts`). A spec holds every layout
- * answer with `holdDesktopReads(page, [FLAT_LAYOUTS])` and makes them fail with
+ * fake answers it (`fake-layout-command.ts`). A spec holds every layout (the model a layout is
+ * made from still answers) with `holdDesktopReads(page, [FLAT_LAYOUTS])` and makes them fail with
  * `refuseDesktopLayouts`.
  *
  * The open folder: `open_vault_start`, `open_vault_resync` and `open_vault_check` are answered by the app's own Rust
@@ -181,8 +184,8 @@ index 1111111..2222222 100644
 `;
 
 /**
- * Put in `holdDesktopReads`' list to hold every `open_vault_layout` answer until
- * `releaseDesktopReads`, as a held path holds its reads. No vault-relative path looks like it.
+ * Put in `holdDesktopReads`' list to hold every layout `open_vault_layout` answers until
+ * `releaseDesktopReads`, as a held path holds its reads; a map model is never held. No vault-relative path looks like it.
  */
 export const FLAT_LAYOUTS = "<open_vault_layout>";
 
@@ -195,7 +198,7 @@ export const NAME_SEARCHES: readonly string[] = NAME_SEARCH_COMMANDS.map((comman
 /** The codes `open_vault_layout` refuses a request with (`OpenVaultError`). */
 export type LayoutRefusalCode = "cancelled" | "layout-malformed" | "layout-failed";
 
-/** When one path last changed, as the native `git_paths_last_change` walk answers it. */
+/** When one path last changed, as Git would say. */
 type ReadSourceText = (request: SourceTextRequest | { command: string; [field: string]: unknown }) => Promise<SourceTextAnswer>;
 
 export interface StubPathChange {
@@ -213,8 +216,9 @@ export interface DesktopRuntimeOptions {
   /** Serve only `extraFiles`, without the shared fixture vault underneath them. */
   replaceFixture?: boolean;
   /**
-   * Answers for `git_paths_last_change`, keyed by the path exactly as the app passes it. Without
-   * this the command stays unstubbed and rejects, as it always has.
+   * When each note (by its path under the folder) and each cited path last changed, as Git would say;
+   * a path left out was never committed and is not on the disk. Without this the folder is in no
+   * repository, and each note is dated by its file.
    */
   gitPathChanges?: Record<string, StubPathChange>;
   /** A longer history than the two default steps, for layouts that only break with a real list. */
@@ -338,6 +342,7 @@ export async function installDesktopRailRuntime(
   await serveFakeLayoutCommand(page);
   await serveFakeNameSearch(page);
   await serveFakeOpenFolder(page);
+  await serveFakeSynthFolder(page);
   const served = options.replaceFixture ? { ...extraFiles } : { ...FIXTURE_VAULT, ...extraFiles };
   const proposed = options.proposeSources ? documentsTheWalkProposes(served) : [];
   const externalFiles = {
@@ -408,6 +413,13 @@ export async function installDesktopRailRuntime(
         if (folderRoot === root) Object.assign(files, seed);
         else folders.set(folderRoot, { files: { ...seed }, binaries: {}, dirs: new Set(), stamps: new Map() });
       }
+      /** The default folder's files give way to the ones `?synth=` asks for, before any command is answered. */
+      let synthServed = (window as unknown as FakeSynthFolderWindow).__synthFolder?.then((synth) => {
+        for (const path of Object.keys(files)) delete files[path];
+        Object.assign(files, synth.files);
+        if (Object.keys(synth.changes).length > 0) input.gitPathChanges = synth.changes;
+        synthServed = null;
+      }) ?? null;
       const strictRoots = input.folders !== undefined;
       const persist = Boolean(input.writable) || strictRoots;
       const external = new Map<string, string | { bytes: number[] }>(Object.entries(input.externalFiles ?? {}));
@@ -465,8 +477,6 @@ export async function installDesktopRailRuntime(
       let sourceFolder: string | null | undefined =
         overlay.sourceFolder !== undefined ? overlay.sourceFolder : input.sourcePick?.folder;
       let sourceFiles: string[] | undefined = overlay.sourceFiles ?? input.sourcePick?.files;
-      /** Bumped by every change after load, so the folder's fingerprint moves when a file does. */
-      let revision = 0;
       /** The modification time of every file the page loaded with. */
       const mtime = Date.now();
       let lastStamp = mtime;
@@ -496,7 +506,6 @@ export async function installDesktopRailRuntime(
         const changes = overlayOf(folderRoot);
         changes.files[path] = text;
         changes.binaries[path] = null;
-        revision += 1;
         save();
       };
       const putBytes = (folderRoot: string, folder: Folder, path: string, bytes: number[]) => {
@@ -506,7 +515,6 @@ export async function installDesktopRailRuntime(
         const changes = overlayOf(folderRoot);
         changes.binaries[path] = bytes;
         changes.files[path] = null;
-        revision += 1;
         save();
       };
       const dropEntry = (folderRoot: string, folder: Folder, path: string) => {
@@ -516,7 +524,6 @@ export async function installDesktopRailRuntime(
         const changes = overlayOf(folderRoot);
         changes.files[path] = null;
         changes.binaries[path] = null;
-        revision += 1;
         save();
       };
       const dropDirectory = (folderRoot: string, folder: Folder, path: string) => {
@@ -529,14 +536,12 @@ export async function installDesktopRailRuntime(
             overlayOf(folderRoot).dirs[dir] = false;
           }
         }
-        revision += 1;
         save();
       };
       const addDirectory = (folderRoot: string, folder: Folder, path: string) => {
         if (!path || isDirectory(folder, path)) return;
         folder.dirs.add(path);
         overlayOf(folderRoot).dirs[path] = true;
-        revision += 1;
         save();
       };
       const decodeText = (bytes: number[]): string | null => {
@@ -681,6 +686,9 @@ export async function installDesktopRailRuntime(
         }
         return all;
       };
+      /** The status names a note from the repository's top; under the folder it is one of these. */
+      const uncommittedNotes = (): string[] =>
+        (status.changes as { path: string }[]).flatMap(({ path }) => path.split("/").map((_, at, parts) => parts.slice(at).join("/")));
       /** Rust's watcher hands a batch to the folder it holds before it tells the page. */
       const tellHeldFolder = async (folderRoot: string, changes: FolderChange[], rescan: boolean, own = false): Promise<void> => {
         const folder = servedAt(folderRoot);
@@ -717,7 +725,7 @@ export async function installDesktopRailRuntime(
       };
 
       /** Counts what the arriving screen asked the native side for, per command. */
-      const calls: { command: string; at: number; args?: { relativePath?: string } }[] = [];
+      const calls: { command: string; at: number; view?: number; asks?: string; args?: { relativePath?: string } }[] = [];
       (window as unknown as { __nativeCalls: typeof calls }).__nativeCalls = calls;
 
       const relative = (value: unknown): string =>
@@ -837,42 +845,6 @@ export async function installDesktopRailRuntime(
           }),
         );
 
-      /** `read_vault_text_files` answers framed bytes; see `src/shared/lib/vault-folder/vault-text-frames.ts`. */
-      const textFrames = (reads: { relativePath: string; text: string | null; error: string | null; lastModified: number }[]): ArrayBuffer => {
-        const utf8 = new TextEncoder();
-        const parts: Uint8Array[] = [];
-        const length = (value: number) => {
-          const bytes = new Uint8Array(4);
-          new DataView(bytes.buffer).setUint32(0, value, true);
-          parts.push(bytes);
-        };
-        const text = (value: string) => {
-          const bytes = utf8.encode(value);
-          length(bytes.length);
-          parts.push(bytes);
-        };
-        length(reads.length);
-        for (const read of reads) {
-          parts.push(Uint8Array.of(read.text === null ? 1 : 0));
-          text(read.relativePath);
-          if (read.text === null) {
-            text(read.error ?? "");
-            continue;
-          }
-          const stamp = new Uint8Array(8);
-          new DataView(stamp.buffer).setFloat64(0, read.lastModified, true);
-          parts.push(stamp);
-          text(read.text);
-        }
-        const frames = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
-        let offset = 0;
-        for (const part of parts) {
-          frames.set(part, offset);
-          offset += part.length;
-        }
-        return frames.buffer;
-      };
-
       const status = {
         ok: true,
         initialized: true,
@@ -903,8 +875,6 @@ export async function installDesktopRailRuntime(
           Object.entries(folder.files).filter(([path]) => path.endsWith(".md") && !path.split("/").some((part) => part.startsWith("."))),
         );
       const editNote = (command: string, args: Record<string, unknown>, target: Folder | null): Promise<unknown> => {
-        if (command === "vault_edit_slug") return askEdit({ command, title: args.title, kind: args.kind ?? null });
-        if (command === "vault_edit_text") return askEdit({ command, text: args.text, updates: args.updates });
         if (command === "vault_edit_new_file" && args.preview === true) {
           return askEdit({ command, node: args.node, uid: crypto.randomUUID() });
         }
@@ -968,6 +938,21 @@ export async function installDesktopRailRuntime(
         if (typeof args.rootPath === "string" && (input.ungrantedFolders ?? []).includes(args.rootPath)) {
           return Promise.reject(new Error("vault-root-not-granted"));
         }
+        // A question about the folder held, answered by the app's own Rust code.
+        if (openFolder.answers(command) && !ArrayBuffer.isView(args) && "at" in args) {
+          const changes = input.gitPathChanges;
+          const history = args.history ?? (changes && { documents: changes, cited: changes, uncommitted: uncommittedNotes() });
+          return openFolder.invoke(command, { ...args, history }, () => Promise.resolve({})).then(slow);
+        }
+        if (openFolder.answersUnopened(command)) {
+          return openFolder
+            .invoke(command, args, async (rootPath) => {
+              const folder = servedAt(rootPath);
+              if (!folder) throw enoent(rootPath);
+              return folderFilesOf(folder);
+            })
+            .then(slow);
+        }
         switch (command) {
           case "open_vault_start":
           case "open_vault_resync":
@@ -1012,13 +997,6 @@ export async function installDesktopRailRuntime(
           // A browser has no Git to ask, as a folder outside a repository answers.
           case "summary_freshness":
             return slow({ checked: false, verdicts: [], unavailable: [] });
-          case "git_dates_since": return input.gitPathChanges ? slow({ history: "fixture", reset: false, rows: ([["vaultPaths", true], ["repoPaths", false]] as const).flatMap(([paths, document]) => ((args[paths] as string[]) ?? []).map((path) => ({ path, ...(input.gitPathChanges?.[path] ?? { exists: false, isDir: false, lastChangedAt: null }), document, stamp: document ? null : "fixture" }))) }) : null;
-          case "git_paths_last_change": {
-            if (!input.gitPathChanges) return null;
-            const changes = input.gitPathChanges;
-            const asked = [...((args.repoPaths as string[]) ?? []), ...((args.vaultPaths as string[]) ?? [])];
-            return slow(asked.map((path) => ({ path, ...(changes[path] ?? { exists: false, isDir: false, lastChangedAt: null }) })));
-          }
           case "pick_vault_directory": {
             // The last answer stays until a test sets another, so a second press opens the same folder.
             const picked = vaultPicks.length > 1 ? (vaultPicks.shift() as string | null) : (vaultPicks[0] ?? null);
@@ -1077,28 +1055,6 @@ export async function installDesktopRailRuntime(
             }
             if (!(path in target.files)) return Promise.reject(enoent(path));
             return afterHeldReads([path], () => slow({ text: target.files[path], lastModified: lastModifiedOf(target, path) }));
-          }
-          case "read_vault_text_files": {
-            if (!target) return gone();
-            const asked = (args.relativePaths as string[]) ?? [];
-            return afterHeldReads(asked.map(relative), () =>
-              slow(
-                textFrames(
-                  asked.map((relativePath) => {
-                    const path = relative(relativePath);
-                    const text = path in target.files ? target.files[path] : path in target.binaries ? decodeText(target.binaries[path]) : null;
-                    const lastModified = lastModifiedOf(target, path);
-                    if (text !== null) return { relativePath, text, error: null, lastModified };
-                    return {
-                      relativePath,
-                      text: null,
-                      error: path in target.binaries ? "stream did not contain valid UTF-8" : `missing ${path}`,
-                      lastModified,
-                    };
-                  }),
-                ),
-              ),
-            );
           }
           case "audit_read_prepare": {
             if (auditReads.size) return Promise.reject(new Error("audit-read-failed"));
@@ -1218,11 +1174,6 @@ export async function installDesktopRailRuntime(
             if (current !== (args.expectedContent ?? null)) return slow({ written: false, currentContent: current });
             files[key] = String(args.content);
             return slow({ written: true, currentContent: files[key] });
-          }
-          case "vault_fingerprint": {
-            if (!target) return gone();
-            const count = Object.keys(target.files).length + Object.keys(target.binaries).length;
-            return slow(revision === 0 ? `fixture-${count}` : `fixture-${count}-r${revision}`);
           }
           case "hash_vault_files": {
             if (!target) return gone();
@@ -1429,8 +1380,6 @@ export async function installDesktopRailRuntime(
           case "vault_edit_body":
           case "vault_edit_rename":
           case "vault_edit_new_file":
-          case "vault_edit_slug":
-          case "vault_edit_text":
             return editNote(command, args, target);
           default:
             return null;
@@ -1452,11 +1401,18 @@ export async function installDesktopRailRuntime(
           return id;
         },
         invoke(command, args = {}) {
-          calls.push({ command, at: Math.round(performance.now()), args: { relativePath: (args as { relativePath?: unknown }).relativePath as string | undefined } });
-          const handled = nameSearch.answers(command) ? searchNames(command, args) : answer(command, args);
-          // An unknown command must reject rather than hang: a pending promise would be
-          // indistinguishable from a slow machine and would make every measurement below a lie.
-          return handled ?? Promise.reject(new Error(`unstubbed native command: ${command}`));
+          /** The view a map request asks for (`fake-layout-command.ts`): 4 Flat, 5 Hex, 6 the model both are drawn from. */
+          const view = command === "open_vault_layout" && ArrayBuffer.isView(args) ? new Uint8Array(args.buffer, args.byteOffset, 1)[0] : undefined;
+          /** Which question of a command that takes several (`open_vault_validation`'s `counts`). */
+          const { question, ask } = args as { question?: { ask?: string; list?: string }; ask?: { type?: string } };
+          calls.push({ command, at: Math.round(performance.now()), view, asks: question?.ask ?? question?.list ?? ask?.type, args: { relativePath: (args as { relativePath?: unknown }).relativePath as string | undefined } });
+          const handle = () => {
+            const handled = nameSearch.answers(command) ? searchNames(command, args) : answer(command, args);
+            // An unknown command must reject rather than hang: a pending promise would be
+            // indistinguishable from a slow machine and would make every measurement below a lie.
+            return handled ?? Promise.reject(new Error(`unstubbed native command: ${command}`));
+          };
+          return synthServed ? synthServed.then(handle) : handle();
         },
       };
       (
@@ -1720,7 +1676,7 @@ export async function refuseDesktopWrites(page: Page, patterns: readonly RegExp[
 }
 
 /**
- * Makes every later `open_vault_layout` answer fail with `code`, as the app's command fails, until
+ * Makes every later layout of `open_vault_layout` fail with `code`, as the app's command fails, until
  * a call with `null`; numbering, holds and latency stay as they are.
  */
 export async function refuseDesktopLayouts(page: Page, code: LayoutRefusalCode | null): Promise<void> {

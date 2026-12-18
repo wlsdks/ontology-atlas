@@ -14,13 +14,15 @@ import { chromium } from '@playwright/test';
 
 import { loadDesktopHarness, openFolderInApp, waitForAppScreen } from '../lib/desktop-app/open-folder-in-app.mjs';
 import { APP_FOLDER } from '../lib/web/built-folders.mjs';
-import { EDIT_KINDS, editOf, editTable, installEditProbe, parseEditArgs, summarizeSamples } from './lib/edit-walk.mjs';
+import { EDIT_KINDS, datedPathsOf, editOf, editTable, installEditProbe, parseEditArgs, summarizeSamples, traceLines } from './lib/edit-walk.mjs';
 import { scaleVaultFiles } from './lib/vaults.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** No event for this long ends a save. Every step of a save starts within a few frames of the last one. */
 const QUIET_MS = 1_500;
+/** What one frame has at 60 a second. */
+const FRAME_MS = 1000 / 60;
 const SETTLE_LIMIT_MS = 180_000;
 
 const options = parseEditArgs(process.argv.slice(2));
@@ -62,7 +64,7 @@ async function measure(browser, build, base, fileCount) {
   const quiet = () =>
     page.waitForFunction((quietMs) => window.__editProbe?.isQuiet(quietMs), QUIET_MS, { timeout: SETTLE_LIMIT_MS, polling: 100 });
   await openFolderInApp(page, files, { baseUrl: base });
-  await page.addInitScript(installEditProbe, { dayMs: DAY_MS, startedAt: Date.now() });
+  await page.addInitScript(installEditProbe, { dayMs: DAY_MS, startedAt: Date.now(), paths: datedPathsOf(files), frameMs: FRAME_MS });
   await page.goto(`${base}/en/topology/?guides=off`, { waitUntil: 'load' });
   await waitForAppScreen(page);
   await page.locator('canvas').first().waitFor({ state: 'attached' });
@@ -123,6 +125,9 @@ try {
 console.log(`\nOne saved file, median of ${options.runs} (least-most), shape \`${options.shape}\`, headless Chromium.`);
 console.log(`Load average ${loadBefore.toFixed(1)} before and ${loadavg()[0].toFixed(1)} after, on ${cpus().length} cores; times need a load well below that.\n`);
 console.log(editTable(results));
+if (options.trace) {
+  for (const { build, files, edit, samples } of results) console.log(`\nLast ${edit}, ${build}, ${files} files:\n${traceLines(samples.at(-1))}`);
+}
 if (options.out) writeFileSync(path.resolve(callerCwd, options.out), JSON.stringify(results, null, 2));
 
 if (options.all) {

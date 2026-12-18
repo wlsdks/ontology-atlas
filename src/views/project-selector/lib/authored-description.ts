@@ -1,6 +1,5 @@
 import type { VaultDoc } from "@/entities/docs-vault";
 import type { Project } from "@/entities/project";
-import { buildExcerpt } from "@/shared/lib/vault-document/parse-frontmatter";
 import { compactOntologyDescription } from "@/shared/lib/concept-display/ontology-description";
 
 /**
@@ -10,7 +9,7 @@ import { compactOntologyDescription } from "@/shared/lib/concept-display/ontolog
  */
 export function resolveAuthoredDescription(
   doc: VaultDoc | null | undefined,
-  project?: Pick<Project, "name" | "displayNames"> | null,
+  project?: Pick<Project, "name" | "displayNames" | "description"> | null,
 ): string | null {
   const raw = doc?.frontmatter?.description;
   if (typeof raw === "string" && raw.trim().length > 0) {
@@ -25,11 +24,12 @@ export function resolveAuthoredDescription(
  */
 function resolveBodyDefinition(
   doc: VaultDoc | null | undefined,
-  project?: Pick<Project, "name" | "displayNames"> | null,
+  project?: Pick<Project, "name" | "displayNames" | "description"> | null,
 ): string | null {
   if (!doc || !project) return null;
-  // One more than the excerpt's 320, for its ellipsis: a sentence cut there must keep that mark and be refused.
-  const sentence = compactOntologyDescription(buildExcerpt(doc.definitionPreview ?? '', 320), 321);
+  // With none written, the project's description is its body's opening, cut at 320 and an ellipsis: a sentence
+  // cut there must keep that mark and be refused.
+  const sentence = compactOntologyDescription(project.description, 321);
   // A sentence that does not end inside the preview is a cut, not a definition.
   if (!sentence || !/[.!?。！？]$/u.test(sentence)) return null;
   const names = [project.name, doc.title, ...Object.values(project.displayNames ?? {})]

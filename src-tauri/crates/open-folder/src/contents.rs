@@ -1,0 +1,129 @@
+//! What a folder holds, counted from its notes at each revision: O(notes), no text read.
+
+use std::sync::Arc;
+
+use organization_documents::DocumentType;
+use vault_document::schema::{MAP_KINDS, ORGANIZATION_DIR, kind_absent_by_contract};
+
+use crate::graph::kind_of;
+use crate::note::tail;
+use crate::rows::{DocumentRow, FolderContents, FolderKind, FolderShape};
+use crate::splices::position;
+
+const WIKI_DIR: &str = "wiki";
+/// The vault's own README names a kind and is no concept.
+const README_KIND: &str = "vault-readme";
+
+pub(crate) fn contents_of(notes: &[Arc<DocumentRow>]) -> FolderContents {
+    let mut shape = FolderShape::default();
+    let mut concepts = 0;
+    for note in notes {
+        let kind = kind_of(&note.frontmatter);
+        let is_wiki = is_under(&note.slug, WIKI_DIR);
+        if !is_wiki && kind.is_some_and(|kind| MAP_KINDS.contains(&kind)) {
+            concepts += 1;
+        }
+        shape.wiki |= is_wiki;
+        if is_under(&note.slug, ORGANIZATION_DIR) {
+            shape.organization = true;
+            shape.organization_documents |= is_drawn_organization_document(note);
+        }
+        shape.map |=
+            !kind_absent_by_contract(&note.slug) && kind.is_some_and(|kind| kind != README_KIND);
+    }
+    let folder_kind = if notes.is_empty() {
+        None
+    } else if shape.organization && !shape.map {
+        Some(FolderKind::Fde)
+    } else {
+        Some(FolderKind::Code)
+    };
+    FolderContents {
+        doc_count: position(notes.len()),
+        concept_count: concepts,
+        folder_kind,
+        shape,
+    }
+}
+
+fn is_under(slug: &str, folder: &str) -> bool {
+    slug.strip_prefix(folder)
+        .is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// One of the seven types, and not the folder's furniture: `_template.md`, `_log.md`.
+fn is_drawn_organization_document(note: &DocumentRow) -> bool {
+    !tail(&note.slug).starts_with('_')
+        && note
+            .frontmatter
+            .text("type")
+            .is_some_and(|name| DocumentType::parse(name).is_some())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::contents_of;
+    use crate::note::document_row;
+    use crate::rows::{FolderContents, FolderKind, FolderShape};
+
+    fn contents(notes: &[(&str, &str)]) -> FolderContents {
+        let rows: Vec<_> = notes
+            .iter()
+            .map(|(path, frontmatter)| {
+                let text = format!("---\n{frontmatter}\n---\n");
+                document_row(path, text.into_bytes(), 1).into()
+            })
+            .collect();
+        contents_of(&rows)
+    }
+
+    #[test]
+    fn each_place_and_kind_says_what_the_folder_is() {
+        let none = FolderShape::default();
+        let map = FolderShape { map: true, ..none };
+        let wiki = FolderShape { wiki: true, ..none };
+        let organization = FolderShape {
+            organization: true,
+            ..none
+        };
+        let drawn = FolderShape {
+            organization_documents: true,
+            ..organization
+        };
+        let cases: [(&str, &str, FolderShape); 13] = [
+            ("project.md", "kind: project", map),
+            ("notes/a.md", "kind: invented", map),
+            ("notes/a.md", "title: A", none),
+            ("notes/a.md", "kind: '  '", none),
+            ("README.md", "kind: vault-readme", none),
+            ("wiki/_template.md", "kind: domain", wiki),
+            ("wikis/a.md", "title: A", none),
+            ("deliverables/plan.md", "kind: capability", none),
+            ("organization/_template.md", "type: role", organization),
+            ("organization/roles/_log.md", "type: role", organization),
+            ("organization/roles/lead.md", "type: Role", organization),
+            ("organization/roles/lead.md", "type: role", drawn),
+            ("organization/roles/lead.md", "kind: domain", organization),
+        ];
+        for (path, frontmatter, shape) in cases {
+            let held = contents(&[(path, frontmatter)]);
+            assert_eq!(held.shape, shape, "{path} {frontmatter}");
+        }
+    }
+
+    #[test]
+    fn the_counts_are_the_maps_and_a_map_makes_a_code_folder() {
+        let held = contents(&[
+            ("organization/roles/lead.md", "type: role"),
+            ("wiki/pay.md", "kind: domain"),
+            ("domains/pay.md", "kind: domain"),
+            ("notes.md", "title: Notes"),
+            ("narrative.md", "kind: document"),
+        ]);
+        assert_eq!((held.doc_count, held.concept_count), (5, 1));
+        assert_eq!(held.folder_kind, Some(FolderKind::Code));
+        let organization = contents(&[("organization/_template.md", "title: T")]);
+        assert_eq!(organization.folder_kind, Some(FolderKind::Fde));
+        assert_eq!(contents(&[]).folder_kind, None);
+    }
+}

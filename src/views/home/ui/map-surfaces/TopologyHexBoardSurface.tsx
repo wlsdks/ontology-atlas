@@ -5,7 +5,7 @@ import { type MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation
 import { useHexRelief, writeHexRelief } from "@/shared/lib/preferences/map-view-preferences";
 import { OntologyHexBoardMap, type HexBoardLabels, type OntologyMapEdge, type OntologyMapNode } from "@/widgets/ontology-map";
 import { useHexPlacement } from "../../model/map-canvas/hex-board-placement-store";
-import { useMapEvidenceStates, useRecheckedConcepts, type MapEvidence, type MapEvidenceAvailability } from "@/features/vault-ontology";
+import { useMapEvidenceStates, useRecheckedConcepts, type MapEvidenceAvailability } from "@/features/vault-ontology";
 
 const HEX_SWATCH = "15,7 11.5,13 4.5,13 1,7 4.5,1 11.5,1";
 
@@ -21,7 +21,6 @@ export function TopologyHexBoardSurface({
   onArrangeFailed,
   reducedMotion,
   arrivedByMorph,
-  synthEvidence = null,
   navigationSpeed,
 }: {
   nodes: readonly OntologyMapNode[];
@@ -35,14 +34,12 @@ export function TopologyHexBoardSurface({
   onArrangeFailed?: () => void;
   reducedMotion: boolean;
   arrivedByMorph: boolean;
-  synthEvidence?: MapEvidence | null;
   navigationSpeed: MapNavigationSpeed;
 }) {
   const t = useTranslations("topology.hexBoard");
   const tr = useTranslations("mapRelief");
   const relief = useHexRelief();
-  const measuredEvidence = useMapEvidenceStates({ nodes: insightNodes, enabled: true });
-  const evidence = synthEvidence ?? measuredEvidence;
+  const evidence = useMapEvidenceStates({ nodes: insightNodes, enabled: true });
   const measured = evidence.availability === "measured";
   const { placement, onPlacement } = useHexPlacement(vaultKey);
   const staleFiles = useMemo(() => {

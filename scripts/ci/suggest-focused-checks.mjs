@@ -154,6 +154,12 @@ const PLAYWRIGHT_PREFIX = 'pnpm exec playwright test ';
 const PLAYWRIGHT_RUN = /\bplaywright test\b/;
 
 /**
+ * Node's own test files and the scripts that run them start the program through another script, which
+ * no import shows; a current program costs them nothing.
+ */
+const NODE_TEST_RUN = /\bnode --test\b|\bpnpm (?:agents:check|vault:validate|test:(?!run\b)[a-z0-9:-]+)/;
+
+/**
  * The module whose `siteDataRefusal` every caller of the `site-data` program asks first, so a
  * Vitest file runs the program exactly when its imports reach this module: one source of truth,
  * no list of files. Contracts only name it as text, so they never count.
@@ -194,7 +200,7 @@ export function vitestRunsSiteData(command, readReach) {
 /** Whether a check command runs the `site-data` program; the import graph is read at most once. */
 function siteDataRunner(cwd, testReach) {
   let reach;
-  return (command) => PLAYWRIGHT_RUN.test(command) || vitestRunsSiteData(command, () => (reach ??= testReach(cwd)));
+  return (command) => PLAYWRIGHT_RUN.test(command) || NODE_TEST_RUN.test(command) || vitestRunsSiteData(command, () => (reach ??= testReach(cwd)));
 }
 
 /**

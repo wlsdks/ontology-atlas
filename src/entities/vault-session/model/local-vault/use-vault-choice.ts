@@ -1,4 +1,3 @@
-import type { FolderContents } from '@/shared/lib/vault-folder/map-summary/folder-contents';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CURRENT_LOCAL_FS_HANDLE_ID,
@@ -10,6 +9,7 @@ import {
   touchLocalFsHandle,
   type LocalFsHandleRecord,
 } from '@/entities/local-fs-handle';
+import type { RecordedFolderContents } from '@/shared/lib/vault-folder/folder-contents';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import {
   pickTauriVaultDirectory,
@@ -33,7 +33,7 @@ import {
 import { launchFolderPreference, launchStopsAtChooser } from '@/shared/lib/preferences/launch-folder-preference';
 import { NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault-starter';
 import { emptyState, type VaultSessionCore } from './vault-state';
-import { readFolderPicture } from '../listed-folder-pictures/read-folder-picture';
+import { readListedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
 import { readListedFolderPictures, waitForPageIdle } from '../listed-folder-pictures/read-listed-folder-pictures';
 
 /** What the door hands the idle read of its listed folders. */
@@ -45,7 +45,7 @@ export interface ListedFolderPictureRequest {
   /** The path of the folder the stage shows, read first. */
   first: () => string | null;
   /** Writes a read folder's counts and picture beside its listed record. */
-  record: (record: LocalFsHandleRecord, contents: FolderContents) => Promise<void>;
+  record: (record: LocalFsHandleRecord, contents: RecordedFolderContents) => Promise<void>;
 }
 
 export function useVaultChoice({
@@ -102,7 +102,7 @@ export function useVaultChoice({
         settled: pictureAttemptsRef.current,
         stopped,
         waitForIdle: () => waitForPageIdle(signal),
-        readFolder: (rootPath, options) => readFolderPicture(rootPath, options),
+        readFolder: readListedFolder,
         record,
         refresh: async () => {
           if (!stopped()) await refreshRecentVaults();

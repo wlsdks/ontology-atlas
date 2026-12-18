@@ -11,6 +11,7 @@ It reads documents that `vault-document` already read; it never opens a file.
 | `compile_issue.rs` | `CompileIssue`: what compiling noticed and still compiled |
 | `identity_error.rs` | `IdentityError`: the faults in `uid:` that refuse the compile |
 | `graph_hash.rs` | `hash_graph`: the SHA-256 an agent compares to see the graph changed |
+| `note_graph.rs` | `NoteGraph`: the graph of the notes a window holds, named by the app's rule and never refused for a missing `uid:`; `folder_health` judges it |
 | `compile_answer.rs` | `compile_answer`: the summary, the pages and the lookup tables of `compile_ontology` |
 
 `src/query/` holds the operations of `query_ontology` that read the graph alone, one function per
@@ -32,6 +33,7 @@ from the whole graph.
 | `relation_set.rs` | `RelationSet`: the relation names a call may select, with their aliases |
 | `node_resolution.rs` | `resolve`: a slug or alias to a node, or the slugs near a name that is none |
 | `node_summary.rs` | `NodeIdentity`, `NodeSummary`: the node row every answer writes |
+| `graph_shape.rs` | `GraphShape`: what the health checks read of a graph, so one search answers for `CompiledGraph` and `NoteGraph` |
 | `node_mask.rs` | `NodeMask`: a set of nodes, one flag each |
 | `step.rs` | `Step`: the edge a walk takes and the node it leads to |
 | `containment_steps.rs` | `containment_steps`, `children`, `parents`, `has_children`, `has_parent`: what a node holds and what holds it, from its own edges |
@@ -57,6 +59,8 @@ from the whole graph.
 | `selection/match_nodes.rs`, `selection/match_nodes_from_files.rs` | `match_nodes`: the rows that pass a condition, by degree or slug, paged by `offset`, read from the files by one engine, so `{}` equals the union of `hasIncoming` true and false |
 | `selection/node_profile.rs`, `selection/domain_matrix.rs` | one node or one domain, and the domain-to-domain edge table |
 | `selection/similar_nodes.rs`, `selection/relation_recommendations.rs` | `similar_nodes` and `recommend_relations` (the domain links a capability or element lacks) |
+| `selection/missing_domain_links.rs` | `missing_domain_links`: the links a `domain:` field implies and the domain does not state, behind `recommend_relations` and both healths |
+| `selection/health_verdicts.rs`, `selection/folder_health.rs` | `HealthCounts::verdicts`: which count passes, warns, fails or informs, for `health` and for `folder_health`, the same six checks over the notes the app holds |
 | `selection/health.rs`, `selection/workspace_brief.rs` | `health`: the verdict and its checks; `workspace_brief`: the first page of a vault |
 | `selection/agent_brief.rs` | `agent_brief`: the readiness of one project, the nodes to start from and the calls to make first, from `workspace_brief`'s counts; `project_holdings`: what a project holds, which the tool layer compiles alone before asking |
 | `selection/growth_plan.rs`, `selection/growth_candidates.rs` | `growth_plan` and the groups it lists: external files, dangling references, unassigned nodes, empty domains |

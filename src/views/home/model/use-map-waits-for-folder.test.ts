@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   cancel: vi.fn(),
-  vault: { status: "loaded", manifest: null } as { status: string; manifest: { docs: unknown[] } | null },
-  arriving: null as { docs: unknown[] } | null,
+  vault: { status: "loaded", manifest: null } as { status: string; manifest: object | null },
+  arriving: null as object | null,
 }));
 
 vi.mock("@/entities/vault-session", () => ({
@@ -20,10 +20,19 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 });
 vi.mock("@/shared/lib/navigation/map-navigation-pending", () => ({ cancelMapNavigation: mocks.cancel }));
 
+import { countedFolder } from "@/tests/helpers/ontology-through-rust";
+
 import { useMapWaitsForFolder } from "./use-map-waits-for-folder";
 
 const wikiPage = { slug: "wiki/plan", frontmatter: { title: "Plan" } };
 const concept = { slug: "domains/reading", frontmatter: { kind: "domain" } };
+const role = { slug: "organization/roles/claims-lead", frontmatter: { type: "role" } };
+
+const NOTHING = await countedFolder();
+const PAGE = await countedFolder(wikiPage);
+const ORGANIZATION = await countedFolder(role, wikiPage);
+const MAP_AND_ROLE = await countedFolder(role, concept);
+const MAP_AND_PAGE = await countedFolder(wikiPage, concept);
 
 describe("useMapWaitsForFolder", () => {
   beforeEach(() => {
@@ -33,7 +42,7 @@ describe("useMapWaitsForFolder", () => {
   });
 
   it("sends a loaded folder of pages with no map to the Library and drops the map's pending entry", () => {
-    mocks.vault = { status: "loaded", manifest: { docs: [wikiPage] } };
+    mocks.vault = { status: "loaded", manifest: PAGE };
     const { result } = renderHook(() => useMapWaitsForFolder(7));
     expect(result.current).toBe(true);
     expect(mocks.replace).toHaveBeenCalledWith("/library/");
@@ -41,8 +50,7 @@ describe("useMapWaitsForFolder", () => {
   });
 
   it("sends a loaded organization folder with a document to Today, even with a wiki beside it", () => {
-    const role = { slug: "organization/roles/claims-lead", frontmatter: { type: "role" } };
-    mocks.vault = { status: "loaded", manifest: { docs: [role, wikiPage] } };
+    mocks.vault = { status: "loaded", manifest: ORGANIZATION };
     const { result } = renderHook(() => useMapWaitsForFolder(3));
     expect(result.current).toBe(true);
     expect(mocks.replace).toHaveBeenCalledWith("/today/");
@@ -50,16 +58,15 @@ describe("useMapWaitsForFolder", () => {
   });
 
   it("keeps the map for a codebase folder that also holds an organization document", () => {
-    const role = { slug: "organization/roles/claims-lead", frontmatter: { type: "role" } };
-    mocks.vault = { status: "loaded", manifest: { docs: [role, concept] } };
+    mocks.vault = { status: "loaded", manifest: MAP_AND_ROLE };
     const { result } = renderHook(() => useMapWaitsForFolder(null));
     expect(result.current).toBe(false);
     expect(mocks.replace).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["no part has brought anything yet", { docs: [] }],
-    ["only wiki pages have arrived", { docs: [wikiPage] }],
+    ["no part has brought anything yet", NOTHING],
+    ["only wiki pages have arrived", PAGE],
   ])("waits without leaving while a folder arrives and %s", (_condition, arriving) => {
     mocks.vault = { status: "loading", manifest: null };
     mocks.arriving = arriving;
@@ -70,15 +77,15 @@ describe("useMapWaitsForFolder", () => {
 
   it("draws the map as soon as an arriving part brings a concept", () => {
     mocks.vault = { status: "loading", manifest: null };
-    mocks.arriving = { docs: [wikiPage, concept] };
+    mocks.arriving = MAP_AND_PAGE;
     const { result } = renderHook(() => useMapWaitsForFolder(null));
     expect(result.current).toBe(false);
   });
 
   it.each([
-    ["holds a map beside its wiki", { status: "loaded", manifest: { docs: [wikiPage, concept] } }],
-    ["is still loading", { status: "loading", manifest: { docs: [wikiPage] } }],
-    ["is empty", { status: "loaded", manifest: { docs: [] } }],
+    ["holds a map beside its wiki", { status: "loaded", manifest: MAP_AND_PAGE }],
+    ["is still loading", { status: "loading", manifest: PAGE }],
+    ["is empty", { status: "loaded", manifest: NOTHING }],
   ])("keeps the map when the folder %s", (_condition, vault) => {
     mocks.vault = vault;
     const { result } = renderHook(() => useMapWaitsForFolder(null));

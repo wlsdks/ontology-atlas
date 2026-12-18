@@ -17,7 +17,7 @@ test.use({ contextOptions: { reducedMotion: "no-preference" } });
 /**
  * Flat, the hex board and the tree are arranged by the app's Rust layout (`open_vault_layout`,
  * answered here by the faked runtime with the same Rust code). A layout that gives no picture keeps the map last drawn
- * and offers Arrange again; a layout outdated by a newer graph is never drawn.
+ * and offers Arrange again; a save never restarts a running layout, and only the newest graph is drawn.
  */
 
 const DOMAINS = ["orders", "catalog", "billing"];
@@ -54,8 +54,18 @@ async function countDraws(page: Page): Promise<void> {
 }
 
 const draws = (page: Page) => page.evaluate(() => (window as unknown as { __layoutDraws: number }).__layoutDraws);
+/** The layouts asked; the model a layout is made from (view 6) is none. */
 const layoutsAsked = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.filter((call) => call.command === "open_vault_layout").length);
+  page.evaluate(() => (window as unknown as { __nativeCalls: { command: string; view?: number }[] }).__nativeCalls.filter((call) => call.command === "open_vault_layout" && call.view !== 6).length);
+/** The INDEX counts, which a save changes as soon as the page has taken it in. */
+const census = (page: Page) => page.getByTestId("topology-index-census").innerText();
+/** Enough frames for a build that asks at once to have asked. */
+const buildFrames = (page: Page) =>
+  page.evaluate(() => new Promise<void>((resolve) => {
+    let left = 60;
+    const step = () => (left-- > 0 ? requestAnimationFrame(step) : resolve());
+    step();
+  }));
 /** The concepts the map draws, by the end of their id. */
 const drawnNames = (page: Page) =>
   page.evaluate(() => (window.__atlasMap?.nodes() ?? []).filter((n) => n.kind === "capability").map((n) => n.id.replace(/^.*[:/]/, "")).sort());
@@ -119,7 +129,7 @@ test("a layout that gives no picture keeps the last map with its notice, and Arr
   await expect(notice).toHaveCount(0);
 });
 
-test("a layout outdated by a newer graph is never drawn: the held replies end in one draw of the newest", async ({ page }) => {
+test("a save while a layout runs restarts nothing: the layout ends and the newest graph is drawn once", async ({ page }) => {
   await openShopAndWaitForMap(page);
   await holdDesktopReads(page, [FLAT_LAYOUTS]);
   const asked = await layoutsAsked(page);
@@ -128,13 +138,17 @@ test("a layout outdated by a newer graph is never drawn: the held replies end in
   const first = await addCapability(page, "refunds");
   await expect.poll(() => layoutsAsked(page), "the first change asks its layout").toBeGreaterThan(asked);
   const askedForFirst = await layoutsAsked(page);
+  const counts = await census(page);
   const second = await addCapability(page, "returns");
-  await expect.poll(() => layoutsAsked(page), "the second change asks a newer one").toBeGreaterThan(askedForFirst);
+  await expect.poll(() => census(page), "the page has taken the second change in").not.toBe(counts);
+  await buildFrames(page);
+  expect(await layoutsAsked(page), "the second change waits for the running layout").toBe(askedForFirst);
   expect(await draws(page), "nothing is drawn while the layouts are held").toBe(drawn);
 
   await releaseDesktopReads(page);
   await expect.poll(() => drawnNames(page)).toEqual([...FIRST_CAPABILITIES, first, second].sort());
   expect(await draws(page), "one draw, of the newest graph").toBe(drawn + 1);
+  expect(await layoutsAsked(page), "both changes cost one layout more").toBe(askedForFirst + 1);
   await expect(page.getByTestId("map-arrange-failed"), "an outdated layout says nothing").toHaveCount(0);
 });
 
@@ -147,8 +161,11 @@ test("a change that arrives while the first layout is asked ends in one draw on 
   const drawn = await draws(page);
   expect(await drawnNames(page), "no capability is drawn before its layout").toEqual([]);
 
+  const counts = await census(page);
   const added = await addCapability(page, "refunds");
-  await expect.poll(() => layoutsAsked(page), "the change asks a newer layout").toBeGreaterThan(askedFirst);
+  await expect.poll(() => census(page), "the page has taken the change in").not.toBe(counts);
+  await buildFrames(page);
+  expect(await layoutsAsked(page), "the change waits for the first layout").toBe(askedFirst);
   await releaseDesktopReads(page);
   await expect.poll(() => drawnNames(page)).toEqual([...FIRST_CAPABILITIES, added].sort());
   expect(await draws(page), "one draw, of the newest graph").toBe(drawn + 1);

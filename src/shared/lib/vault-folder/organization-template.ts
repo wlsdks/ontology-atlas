@@ -1,7 +1,14 @@
 import organizationTemplate from '../../../../templates/organization/_template.md?raw';
 
-import { ORGANIZATION_DIR } from '../vault-document/parse-frontmatter';
 import { isNotFoundError } from './vault-sidecar';
+
+/** Where an organization folder keeps its documents; they never carry `kind:` and no code reader reads them. */
+const ORGANIZATION_DIR = 'organization';
+
+/** Whether a document lives in the organization folder, `_template.md` and `_log.md` included. */
+export function isOrganizationDocumentSlug(slug: string): boolean {
+  return slug.startsWith(`${ORGANIZATION_DIR}/`);
+}
 
 /**
  * The shape every organization document keeps, handed to each writer as `organization/_template.md`.

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bundledSamples } from '@/entities/docs-vault';
-import { summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import { mapSummaryOf } from '@/tests/helpers/ontology-through-rust';
 
 import { FirstRunPage } from './FirstRunPage';
 
@@ -683,7 +683,7 @@ describe('FirstRunPage', () => {
     });
 
     it('a folder whose map holds no concepts says so, with no last map dated', async () => {
-      mocks.vault.recentVaults = [{ ...folder('atlas'), mapSummary: summarizeVaultMap([]) }];
+      mocks.vault.recentVaults = [{ ...folder('atlas'), mapSummary: await mapSummaryOf([]) }];
 
       render(<FirstRunPage />);
 

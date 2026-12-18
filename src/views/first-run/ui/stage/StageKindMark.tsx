@@ -1,4 +1,4 @@
-import type { MapSummaryKind } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import type { MapSummaryKind } from '@/shared/lib/vault-folder/map-summary';
 import { hexagonPoints } from '@/shared/ui/marks/ontology-reading/reading-constellation';
 
 const LEGEND_BOX = 20;

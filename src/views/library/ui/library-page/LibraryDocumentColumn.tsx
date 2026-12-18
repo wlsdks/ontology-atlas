@@ -101,7 +101,7 @@ export function LibraryDocumentColumn({
   const landingCleanupRef = useRef<(() => void) | null>(null);
   /* A page that arrives clears the last one's landing itself; this covers leaving the reader. */
   useEffect(() => () => landingCleanupRef.current?.(), []);
-  const onBodyPainted = useCallback((body: string | null, citations: ReadonlyMap<string, number>) => {
+  const onBodyPainted = useCallback((body: { titled: boolean } | null, citations: ReadonlyMap<string, number>) => {
     painted.set(body === null ? null : citations);
     const scroller = articleScrollRef.current;
     if (body === null || !pageSlug || !scroller) return;
@@ -321,7 +321,7 @@ export function LibraryDocumentColumn({
           passage={citedPassage}
           outline={sourceOutlineState}
           canReveal={nativeVaultRootPath !== null}
-          writeUps={model.pairing.writeUpsBySource.get(selectedSource.path) ?? EMPTY_WRITE_UPS}
+          writeUps={selectedSource.writeUps ?? EMPTY_WRITE_UPS}
           onOpen={() => handleOpenSource(selectedSource)}
           onOpenPassage={(anchor) => setSourceCitation({ path: selectedSource.path, anchor })}
           onOpenWiki={(slug) => choose({ kind: "wiki", slug })}

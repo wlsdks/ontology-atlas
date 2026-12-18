@@ -208,7 +208,7 @@ The layout comes first because it is the longest wait and its proof (goldens) is
   and a request number, and replies with raw little-endian `f32` positions in snapshot order
   (8 bytes a node, 160 KB at 20,000). `open_vault_search` takes the revision, the query, the
   filters, a limit of at most 200 and a request number. Body search reads the derived index
-  (`search.sqlite`) and returns at most 200 snippets. `open_vault_document` takes a vault-relative
+  (`search.sqlite`) and returns at most 200 snippets. `read_vault_text_file` takes a vault-relative
   path, resolves it through `confined-files` against a granted root, and returns one note's text
   when a screen shows it; it refuses a path outside the root, a link leading out of it, and a note
   over 32 MiB. Errors are codes, as the MCP server's are.
@@ -302,6 +302,87 @@ The layout comes first because it is the longest wait and its proof (goldens) is
     verdict, and a change of line endings alone or of list style alone moves no clock. The same
     bounds apply (10,000 members, 2 MiB, 30 s), and a note not read is counted in the hint as not
     judged.
+12. **The index, the badges and the related notes arrive with the folder.** While a folder is read
+    for the first time they appear once, when the read ends, where TypeScript grew them note by
+    note. After a save the old list stays until the new answer comes, a few milliseconds behind the
+    map.
+13. **Lists follow the app's language.** Siblings and ties in the index and the documents tree are
+    ordered by the collator of the language the app shows, where TypeScript used the computer's;
+    equally connected capabilities are ordered by the name shown.
+    Domains that a change reaches equally often are ordered the same way.
+14. **A change's spread waits for its answer.** Until Rust has answered for the concept in focus,
+    the map lights no dependent, the path chip names the pair without an outcome, and full detail
+    leaves its part out; the signal then plays once. When Rust fails, the part stays out.
+15. **A very tangled folder may count its dependency loops differently** once the 500,000-state
+    budget is spent; the count is still marked as partial.
+16. **The app counts the problems an agent counts.** Settings and the map show the errors and
+    warnings `list_concepts` shows, so a missing definition, boundary or uncertainty and a
+    reference to nothing now count, and a node its parent contains no longer lacks a `domain:`.
+    `docs/ontology` stays at 0 and 0; a generated folder of 2,000 notes goes from 1,531 errors and
+    844 warnings to 1,531 and 4,168. Notes without `kind:` stay uncounted, where the agent's count
+    includes their references to nothing.
+17. **A document's panel shows every finding the count includes**, one row for each code with how
+    many there are. A missing list member is named as it is written, and a `domain:` written as a
+    list is not a gap.
+18. **The documents page waits for the folder's first lists**; when Rust fails, it shows every
+    document.
+19. **The map's counts and an opened branch wait for Rust's model.** The line that counts what the
+    map shows appears once Rust has answered, where it could first say zero; after a save the last
+    counts stay until the next answer. Opening one domain or capability in Flat makes a model of
+    that part: the overview stays drawn until it comes, and if Rust gives none the branch opens as
+    the tree of columns.
+20. **`?synth=N` is the tests' alone.** The address no longer draws a made-up map in the app: the
+    faked runtime of the browser specs opens a made folder of that size, so the specs drive the
+    same path a real folder takes. The "Performance test" line and its sentence are gone.
+21. **The agents' check tells a comment from code as the map did.** `validate_vault` had lost part
+    of the written rule (`2026-11-27-evidence-ignores-comment-edits.md`). Removing
+    `// @ts-nocheck`, or pointing a Go, Python or Java import at another module, now makes a concept
+    stale; an edit to a comment in YAML, CSS, shell or C no longer does.
+22. **A Rust file that was only wrapped again is unchanged on the map.** When rustfmt splits one
+    call over three lines, the concept that cites the file stays current, where the script's
+    line comparison called it stale.
+23. **More of what a note cites is found.** A code path written in `elements:`
+    (`elements: [src/pay/card.ts]`) counts as cited code, spaces around a `path:` are ignored, and
+    an element named by the `slug:` in its note is found.
+24. **Git's answers stay until the next one.** After a save the map keeps its stale marks, where
+    it went back to reading when the concepts changed. "Days ago", the recent lens, the Library's
+    recently changed strip and an open concept's change label count from each answer, where
+    TypeScript counted from when the screen opened; the strip appears a few milliseconds after the
+    list.
+25. **An uncommitted note is known by its whole path.** A change to `other/docs/a.md` no longer
+    marks the folder's own `a.md`, which TypeScript matched by the end of the name.
+26. **The Changes page shows its groups and summary once Rust has placed the files.** TypeScript
+    worked the concepts out in the same frame as the commits.
+27. **The Library's rows arrive when the first read ends.** While a folder is read for the first
+    time, the wiki column's rows and the Sources table's folders come once, where they filled in
+    file by file; the line that counts the pages still moves, and an original not measured yet
+    reads as being checked.
+28. **The newest page beside a saved answer is never another answer.** Pages under `wiki/answers/`
+    are left out, so a replaced version of an answer is no longer named as the newest page.
+29. **A problem names the file's own line in a page with Windows line ends**: line 19, for
+    example, where it read 16.
+30. **An answer the app cannot judge is refused** with `page-not-judged`, where it was filed
+    without a check.
+31. **Coming back to the Library draws the last answer at once**, and an original whose file did not
+    change is not hashed again.
+32. **A round checks the pages as the open folder holds them**, kept current by the watcher, where
+    it read each page from disk once more. Originals are still hashed afresh.
+33. **A surface that is closed asks nothing**, so the first opening of one draws its answer a moment
+    later: the agent dock's suggestions, the count of documents that cannot be read in a folded
+    INDEX, and a selected concept's recent-change lamp. One opened before shows what it last had
+    until the new answer arrives, except the lamp, which is unlit until then.
+34. **A folder's picture on the first screen hangs its concepts as the map does.** An element that a
+    capability lists is joined to that capability, where the picture joined it to its domain. A
+    folder keeps its old picture until it is opened again.
+35. **An agent's proposed change is previewed as it will be written.** Lines the change does not
+    touch keep the person's own quotes, comments and spacing; the preview used to write every line
+    again, so `display_en: "Product Options & SKUs"` could read as a change nobody proposed.
+36. **The first screen's example shows a whole unknown.** A sentence that runs onto a second line
+    is shown to its end, where it stopped at the end of the first.
+37. **A document's short text keeps the line under an empty heading.** A bare `##` hid the line
+    after it as well.
+38. **An imported block is named by its real heading.** A `# ` line inside a code block is no
+    longer taken for the name, and a note with Windows line ends gets its name too.
 
 Any other difference slice 3 or 4 finds is added here, by name, before its TypeScript copy goes.
 
@@ -368,7 +449,7 @@ string changes; the agent's notices keep their keys.
 - **Two edits at once.** One debounced batch is one revision. A search asked before it is answered
   again on the new revision; a running layout is not cancelled by it (The boundary,
   Cancellation). A write every 300 ms still lets the map draw (criterion 8).
-- **A path that leaves the folder.** `open_vault_document` refuses "../outside.md", `/etc/hosts`
+- **A path that leaves the folder.** `read_vault_text_file` refuses "../outside.md", `/etc/hosts`
   and a link `notes/x.md -> ../../secret.md` with a code, and reads nothing.
 - **Offline.** Nothing here uses the network. The agent loop's provider failure keeps its notice.
 - **Windows.** Every new crate is pure Rust with paths through `confined-files`; the Windows lane
@@ -535,8 +616,8 @@ of what remains is the three rounds of the 2026-12-17 revision.
    with a write every 300 ms, the 20,000-note map is drawn within 2 s of `ready`; a watcher batch
    past 10,000 paths arrives as `reset` and a new revision (new
    `tests/e2e/map/map-arrange-recovery.spec.ts`, `open_vault` cancellation tests).
-   `open_vault_document` refuses planted "../outside.md", `/etc/hosts` and a link
-   `notes/x.md -> ../../secret.md`, and a note over 32 MiB (`open_vault` path tests); a
+   `read_vault_text_file` refuses planted "../outside.md", `/etc/hosts` and a link
+   `notes/x.md -> ../../secret.md`, and a note over 32 MiB (`vault::read` tests); a
    `human_decides` note saves from the editor (`vault-edit` editor test). On the Windows beta, by
    hand: synth 2,000 opens, the map settles, a Hangul search answers.
 
@@ -656,8 +737,8 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   vault, the storefront sample in four locales, 2,000 generated files, a pinned rebuild), and the
   four `/sample` frames it wrote stay as Rust goldens. Departures from the plan above:
   (1) cancellation stays per window: a newer build (new graph, area, labels or pins) cancels the
-  older, as before; "a changed batch never cancels a running layout" waits for slice 3's
-  revisions; (2) `/sample`'s positions are not computed by `pnpm build:site` but written ahead of
+  older, as before; "a changed batch never cancels a running layout" waited for slice 3 (closed
+  2026-12-18, below); (2) `/sample`'s positions are not computed by `pnpm build:site` but written ahead of
   time by `pnpm sample:layout` (the `site-data` program, Pretendard widths) into one committed
   file per locale for a fixed list of window frames; a digest of their inputs fails a contract
   test when stale, and Rust's output is byte-identical on every system, so a committed answer
@@ -808,3 +889,66 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   (`site-data graph`) and its title measuring (`site-data measure`) leave this plan; the
   `/download` stage is the website's one map. The sections that still name `/sample` describe it
   as it stood.
+- 2026-12-18: there is no `open_vault_document`. `read_vault_text_file`, which the page already
+  reads every note with, is confined to the granted folder in the same way; it now also refuses a
+  note over 32 MiB, and criterion 8's planted paths are its tests. A second command would have read
+  the same file behind the queue of saves.
+- 2026-12-18: a screen's question reads the graph the page draws (`OpenFolder::concepts` and
+  `relations`), not `agent_graph()`. The agents' graph refuses a folder whose notes have no `uid`,
+  draws `domain:` the other way round and looks at every file again (about 240 ms at 20,000 notes).
+- 2026-12-18: the tree, the censuses, the related notes and the realm ledger come from
+  `open_vault_tree_facts` (declared changes 12 and 13). `vault-shape.ts` did not move with them:
+  some fifteen places read the shape at once, among them the rail and the not-found page, and an
+  answer on its way would show the wrong one. Rust will send the shape with the folder's counts
+  in round 3.
+- 2026-12-18: reach, the path lens, health and the changes since the baseline come from
+  `open_vault_reach`, `open_vault_health` and `open_vault_changes` (declared changes 13 to 15).
+  Health has one implementation, in `ontology-graph`, but the app and the server still ask it
+  differently: the server resolves longer name endings and NFC, skips elements a project already
+  contains, warns of loops past eight, and counts malformed lines in every document.
+- 2026-12-18: validation, the review lists, the line check and the concept gaps come from
+  `open_vault_validation` and `open_vault_line_cite` (declared changes 16 to 18). `site-data
+  findings`, which slice 4 planned, is gone: the generated manifest no longer records findings,
+  because nothing read them.
+- 2026-12-18: the map's model and both views' layouts are made from the folder Rust holds
+  (declared changes 19 and 20). `open_vault_layout` takes the open folder's number and revision
+  instead of the graph; while the folder is still being read it takes the rows streamed so far, and
+  one function (`map-model`) makes the model of either, so nothing changes on screen when the last
+  file is read.
+  `containment-tree.ts`, `order.ts`, `synth-vault.ts` and the model half of `dial-model.ts` are
+  deleted; `dial-model.ts` and `links.ts` stay for drawing only. The gap round 2 left is closed on
+  the page's side: a save never cancels a layout already asked; the saved graph's build waits for
+  its answer, whose positions pin every domain the save did not touch, and the map is drawn once
+  (`flat-graph/running-layout.ts`). A resize, a view change or Arrange again still outdates it. A
+  request whose revision the folder has passed is refused as `stale-revision` and asked again once
+  the page draws the same concepts at the newer one. A layout is kept by what its model says, not
+  by its revision, so a save that changes no relation and no title block asks for no layout. One
+  save reaches the map as several lists (the concept, then the changed marks and the counts Rust
+  answers); the build the first one started goes on and its world takes the newest marks as it
+  lands, so one revision costs one build.
+- 2026-12-18: evidence states, note dates, the recent lens and the capabilities a changed file
+  belongs to come from `open_vault_evidence_states` and `open_vault_doc_dates` (declared changes 21
+  to 26). Screens and windows share one read of Git per revision, made after the folder is let go,
+  so a save never waits for it. The three commands that dated paths for the page are gone.
+- 2026-12-18: the Library's sources, pages, progress, wiki column, Sources table and round check
+  come from `open_vault_library` (declared changes 27 to 32), as the rows that changed since the
+  answer the page holds. Four modules the ledger listed as moving stay, holding words and drawing
+  only: `wiki-page-schema.ts`, `wiki-page-facts.ts`, `wiki-index.ts` and `table-rows.ts`. The
+  recorder of the TypeScript lists is retired with the last of them; its recorded files still hold
+  `folder-views`.
+- 2026-12-18: a question takes only pointers in the folder's turn and is answered on its pool:
+  comparing the lists, reach and the tree facts did their work in the turn, where the layout of a
+  saved concept waited up to 19 ms for them at 20,000 notes. Screens that want one answer share one
+  question per revision, and a closed surface asks none (declared change 33). `site-data serve`
+  answers on the same pools, so `perf:edit` measures what the app does.
+- 2026-12-18: the page reads no note (declared changes 34 to 38). `parse-frontmatter.ts`,
+  `derive-ontology-from-vault.ts`, the project derivation, `vault-shape.ts` and the framed text
+  reader are deleted. The folder's shape travels with its counts (`RowsPart.contents`), so no
+  screen draws a shape that an answer would correct; a listed folder that is not open is read by
+  `read_listed_folder`, and a text in no file by `read_note_texts`. The containment lists and the
+  map's kinds are tables Rust generates, because a form needs them within a key press.
+  The old readers and Rust were compared on `docs/`, both storefront samples, `templates/` and a
+  generated folder of 3,000 notes, and on 1,705 altered copies of their notes.
+  `frontmatter-codec.mjs` is in `scripts/lib/`: the site generator runs on install, before any Rust
+  is built, so it keeps that reader instead of asking `site-data` (N5 is closed this way). Slice
+  6's eleven modules are the only open rows, and the ledger's contract names them.

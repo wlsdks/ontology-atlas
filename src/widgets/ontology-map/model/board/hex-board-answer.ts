@@ -1,11 +1,12 @@
 import { askHexLayout } from "@/shared/lib/open-vault/view-layout/view-layout-client";
 import type { HexLayoutReply, HexPlacementRecord, HexReplyTile } from "@/shared/lib/open-vault/view-layout/hex-layout-wire";
-import type { TreeInputEdge, TreeInputNode } from "../containment-tree";
+import type { DialModel } from "../../dial/dial-shapes";
+import type { MapNodes } from "../map-model";
 import type { HexBoard, HexTile } from "./hex-board-shapes";
 import { hexKey } from "./hex-grid";
 
 /** The board a reply describes, for the nodes it was asked with. O(concepts + lattice). */
-export function readHexBoard(nodes: readonly TreeInputNode[], reply: HexLayoutReply): HexBoard {
+export function readHexBoard(nodes: MapNodes, reply: HexLayoutReply): HexBoard {
   const idOf = (concept: number) => nodes[concept]!.id;
   const labels = new Map(nodes.map((node) => [node.id, node.label] as const));
   const domainIdOf = (tile: HexReplyTile) => (tile.domain < 0 ? null : idOf(reply.tiles[tile.domain]!.concept));
@@ -57,14 +58,13 @@ export function readHexBoard(nodes: readonly TreeInputNode[], reply: HexLayoutRe
 }
 
 /**
- * The board Rust lays out for a graph. `kept` is the placement to honour: a concept it holds keeps
+ * The board Rust lays out for the graph `model` was made of. `kept` is the placement to honour: a concept it holds keeps
  * its cell, a new one is appended, and `aspect`, the first room's width over height, is read only
  * when there is none. Rejects as `askHexLayout` does.
  */
 export async function askHexBoard(
-  nodes: readonly TreeInputNode[],
-  edges: readonly TreeInputEdge[],
+  { about }: DialModel,
   { aspect, kept }: { aspect: number; kept: HexPlacementRecord | null },
 ): Promise<HexBoard> {
-  return readHexBoard(nodes, await askHexLayout({ graph: { concepts: nodes, relations: edges }, aspect, kept }));
+  return readHexBoard(about.graph.nodes, await askHexLayout(about, { aspect, kept }));
 }

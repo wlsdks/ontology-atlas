@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "use-intl";
 
-import { buildLibraryModel, type VaultDoc, type VaultSourceFile } from "@/entities/docs-vault";
+import type { VaultSourceFile } from "@/entities/docs-vault";
 import {
   DEFAULT_RECHECK_LIMIT,
   type MapCheckRun,
@@ -27,8 +27,8 @@ import {
   servicePlaces,
   vaultPlace,
 } from "@/entities/library-round";
-import { useAgentServer, useLocalVault } from "@/entities/vault-session";
-import { isOrganizationFolder } from "@/shared/lib/vault-folder/vault-shape";
+import { heldFolderOf, useAgentServer, useLocalVault } from "@/entities/vault-session";
+import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import {
   type AcpTurnCompletion,
   type AcpTurnStart,
@@ -53,7 +53,7 @@ import {
   judgeRoundScope,
   planTick,
   readOrMissing,
-  runConsistencyPass,
+  readRoundTexts,
   scanPassFolders,
   settlePassPages,
   triggerFor,
@@ -72,7 +72,7 @@ import {
 } from "@/shared/lib/vault-folder/native-vault/tauri-vault-files";
 import { nativeVaultFileHashes } from "@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
-import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { readNoteText } from "@/shared/lib/vault-folder/native-vault/tauri-note-texts";
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import {
@@ -85,6 +85,7 @@ import {
 } from "@/shared/lib/git/tauri-recheck";
 
 import { summarizeAgentTurn } from "./agent-turn-summary";
+import { askRoundLibrary } from "./ask-round-library";
 import { runHeadlessTurn } from "./headless-turn";
 import { runMapCheckPass } from "./map-check-pass";
 import { unallowedRoundIds } from "./round-allowance";
@@ -109,9 +110,7 @@ import { useGuardedAcpRuntime } from "./use-guarded-acp-runtime";
 
 interface PassData {
   sources: readonly VaultSourceFile[];
-  docs: readonly VaultDoc[];
-  hashes: Map<string, string>;
-  pageTexts: Map<string, string>;
+  hashes: ReadonlyMap<string, string>;
   pages: PassPages;
   knownSources: Set<string>;
 }
@@ -128,9 +127,7 @@ const LEDGER_FILE = ".ontology-atlas/rounds-ledger.jsonl";
 
 const emptyPassData = (): PassData => ({
   sources: [],
-  docs: [],
   hashes: new Map<string, string>(),
-  pageTexts: new Map<string, string>(),
   pages: createPassPages([]),
   knownSources: new Set<string>(),
 });
@@ -140,7 +137,7 @@ type PassRequest = ScopeRequest & { title?: string | null; toolCallId?: string |
 type PassDecision = string | { reject: string };
 
 /** The scope's decision on one request, with `page` the app's verdict on its page write. */
-function decideInPass(active: ActivePass, request: PassRequest, rootPath: string, page: PageWriteVerdict | null): PassDecision {
+function decideInPass(active: ActivePass, request: PassRequest, rootPath: string, page: (PageWriteVerdict & { isDraft: boolean }) | null): PassDecision {
   const verdict = judgeRoundScope({
     request,
     round: {
@@ -162,6 +159,11 @@ function decideInPass(active: ActivePass, request: PassRequest, rootPath: string
     active.landings.expect(request.toolCallId, verdict.wrote.path);
   } else if (verdict.wrote) active.data.knownSources.add(verdict.wrote.path);
   return verdict.note;
+}
+
+/** A document a connector brought names the address it came from. */
+async function isFromService(text: string): Promise<boolean> {
+  return typeof (await readNoteText(text)).frontmatter.source_url === "string";
 }
 
 function newId(): string {
@@ -306,7 +308,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   const runtime = useGuardedAcpRuntime(rootPath);
   const runtimeId = runtime?.id ?? null;
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
-  const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
+  const organizationFolder = isOrganizationFolder(vault.manifest);
   const mcpServers = useMemo(() => {
     const registration =
       vaultSelfReadSlot(runtimeId) === "codex-config"
@@ -344,8 +346,9 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const decided = pageJudgementsRef.current.then(async (): Promise<PassDecision> => {
       const held = { page: active.data.pages.current(path), sources: [...active.data.knownSources] };
       const page = await judgePageWrite(rootPath, request, held);
+      const isDraft = page !== null && (await readRoundTexts([page]).catch(() => null))?.[0]?.problem === null;
       if (activeRef.current !== active || active.claim.stopped) return { reject: "no-round" };
-      return decideInPass(active, request, rootPath, page && !active.data.pages.conflict(page.path) ? page : null);
+      return decideInPass(active, request, rootPath, page && !active.data.pages.conflict(page.path) ? { ...page, isDraft } : null);
     });
     pageJudgementsRef.current = decided.catch(() => undefined);
     return decided;
@@ -432,15 +435,16 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const sources = manifest.sources ?? [];
     const hashes = (await nativeVaultFileHashes(rootPath, citedSourcePaths(docs))) ?? new Map<string, string>();
     const scan = await scanPassFolders(handle, (directory) => listTauriVaultLinks(rootPath, directory));
-    const nodes = docs.filter((doc) => typeof doc.frontmatter.kind === "string").map((doc) => doc.path);
-    const pageTexts = new Map<string, string>();
+    const read = scan.pages.flatMap((page) => (page.text === null ? [] : [{ path: page.path, text: page.text, before: null }]));
+    const kinds = await readRoundTexts(read);
+    const nodes = [
+      ...docs.filter((doc) => typeof doc.frontmatter.kind === "string").map((doc) => doc.path),
+      ...read.filter((_, at) => kinds[at]!.declaresKind).map((page) => page.path),
+    ];
     for (const page of scan.pages) {
-      if (page.text === null) continue;
-      const slug = page.path.slice(0, -3);
-      pageTexts.set(slug, page.text);
-      if (!isWikiFurnitureSlug(slug)) observePage(page.path);
+      if (page.text !== null && !isWikiFurnitureSlug(page.path.slice(0, -3))) observePage(page.path);
     }
-    return { sources, docs, hashes, pageTexts, pages: createPassPages({ ...scan, complete: true, nodes }), knownSources: new Set(sources.map((source) => source.path)) };
+    return { sources, hashes, pages: createPassPages({ ...scan, complete: true, nodes }), knownSources: new Set(sources.map((source) => source.path)) };
   }, [handle, manifestRef, rootPath]);
 
   /** Takes the one turn every pass waits for; the caller gives it back when its record is written. */
@@ -565,6 +569,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const startedAt = new Date();
     const claim = claimTurn(round, startedAt);
     const { passId, seatKey, mark, aborted } = claim;
+    /** Null once another folder is open: this pass judges and records the one it started in. */
+    const manifestOfPass = () => (isOpenFolder() ? manifestRef.current : null);
     // Each kind counts what its ledger line calls checked; an ontology review, the files its agent read.
     const seat = { key: seatKey, counts: round.kind === "ontology", settled: [] as string[] };
     seatRef.current = seat;
@@ -585,19 +591,19 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           workRuns.observeScheduledDocument(seatKey, source.path, false);
           try {
             const text = await readTauriVaultText(rootPath, source.path);
-            if (text && typeof parseFrontmatter(text).frontmatter.source_url === "string") fromService.add(source.path);
+            if (text && (await isFromService(text))) fromService.add(source.path);
           } catch {
             /* Unreadable here means "not proven to come from a service"; the check still judges it. */
           }
         }
       }
-      const check =
-        round.kind === "consistency"
-          ? runConsistencyPass({ ...data, paths: watched.paths, ownDocumentsOnly: watched.ownDocumentsOnly, fromService })
-          : null;
-      const model = isOntologyRoundKind(round.kind)
-        ? null
-        : buildLibraryModel({ sources: data.sources, docs: data.docs, hashes: data.hashes });
+      const library = round.kind === "consistency"
+        ? await askRoundLibrary(manifestOfPass, locale, {
+            scope: { paths: watched.paths, ownDocumentsOnly: watched.ownDocumentsOnly ?? false, fromService: [...fromService] },
+            hashes: data.hashes,
+          })
+        : null;
+      const check = library?.check ?? null;
       let written: string[] = [];
       let refused: string[] = [];
       let called: string[] = [];
@@ -634,13 +640,13 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         return { ...result, ...settled, agentTurns: 1 };
       };
 
-      if (round.kind === "consistency" && check) {
+      if (library && check) {
         const redraft = round.onStale !== "mark" && check.staleSources.length > 0;
         if (redraft && !(agentReady && runtimeId)) note = "no-agent";
         if (redraft && agentReady && runtimeId) {
           const brief = buildCompileBrief({
-            sources: model!.sources.filter((row) => check.staleSources.includes(row.path)),
-            existingPages: model!.wikiPages,
+            sources: library.sources,
+            existingPages: library.pages,
             locale,
             execution: "acp",
             writerId: `agent:${runtimeId}`,
@@ -661,7 +667,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             workRuns.observeScheduledDocument(seatKey, source.path, false);
             try {
               const text = await readTauriVaultText(rootPath, source.path);
-              if (text && typeof parseFrontmatter(text).frontmatter.source_url === "string") {
+              if (text && (await isFromService(text))) {
                 knownSources.push(source.path);
                 workRuns.observeScheduledDocument(seatKey, source.path, true);
               }
@@ -670,7 +676,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             }
           }
           refreshed = knownSources.length;
-          const roundSources = new Set(knownSources);
+          const refreshing = await askRoundLibrary(manifestOfPass, locale, { scope: null, hashes: data.hashes, sources: knownSources });
           const brief = buildServiceRoundBrief({
             places: services,
             vaultRoot: rootPath,
@@ -678,8 +684,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             vaultPaths: watched.paths,
             limit: round.limit,
             compileBrief: buildCompileBrief({
-              sources: model!.sources.filter((row) => roundSources.has(row.path)),
-              existingPages: model!.wikiPages,
+              sources: refreshing.sources,
+              existingPages: refreshing.pages,
               locale,
               execution: "acp",
               writerId: `agent:${runtimeId}`,
@@ -692,12 +698,12 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           ({ failed, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
         }
       } else if (round.kind === "recheck") {
-        const docs = manifestRef.current?.docs;
+        const docs = manifestOfPass()?.docs;
         if (!docs) throw new Error("no-manifest");
         recheck = await runRecheckPass({
           ports: {
             gitState: () => gitRecheckState(rootPath),
-            staleCandidates: () => readStaleCandidates(rootPath, docs),
+            staleCandidates: () => readStaleCandidates(() => heldFolderOf(manifestOfPass())?.identity ?? null),
             uncommitted: async (vaultPaths, repoPaths) => {
               const answer = await gitUncommittedPaths(rootPath, vaultPaths, repoPaths);
               // A path Git was not asked about counts as changed, so its concept is skipped.

@@ -8,10 +8,11 @@ import type { FootprintPreference } from "@/shared/lib/preferences/footprint-pre
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
 import type { RefObject } from "react";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import type { MapModelSource } from "../../model/map-model";
 import type { DialFrameSummary } from "../../dial/frame/frame";
 import type { DialEvidence, DialLabels, DialMemory } from "../../dial/dial-shapes";
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
-import type { NeuralImpact } from "../../model/dome-view/neural/neural-impact";
+import type { NeuralImpact } from "../../model/dome-view/neural/impact-spread";
 import type { SelectionSource } from "../../model/camera/flat-selection-camera";
 import { type TierRevealConfig, type ZoomTier } from "../../model/visibility/tier-visibility";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
@@ -202,8 +203,8 @@ export interface UseTopologyLoopArgs {
    */
   view3d?: boolean;
   /**
-   * Node id to evidence state from `shared/lib/git/evidence-states.ts`. Absent id is unknown; null means
-   * nothing was measured. It decides how much each node emits.
+   * Node id to evidence state, as Rust judged it (`useMapEvidenceStates`). Absent id is unknown; null
+   * means nothing was measured. It decides how much each node emits.
    */
   domeEvidence?: ReadonlyMap<string, "current" | "stale" | "unknown"> | null;
   /** The words Neural paints on its canvas. */
@@ -226,7 +227,7 @@ export interface UseTopologyLoopArgs {
   dialLabels?: DialLabels | null;
   evidenceStates?: ReadonlyMap<string, DialEvidence> | null;
   impactLens?: boolean;
-  /** The person's selection's impact, which Flat lights beyond the selection's own lines. */
+  /** The person's selection's impact, which Flat lights beyond the selection's own lines and Neural spreads through. */
   selectionImpact?: NeuralImpact | null;
   onFlatDialChange?: (state: FlatDialState) => void;
   flatRingMemory?: FlatRingMemoryStore | null;
@@ -235,6 +236,8 @@ export interface UseTopologyLoopArgs {
   placingTierRead?: boolean;
   /** Where the Flat map's positions come from: the app's Rust layout (`askRustForFlatLayout`). */
   flatLayoutSource: FlatLayoutSource;
+  /** Where the model it is drawn from comes from: Rust's answer about the folder (`askRustForMapModel`). */
+  mapModelSource: MapModelSource;
   /** A layout that gave no settled picture, and `null` once one did. */
   onArrangeFailureChange: (failure: ArrangeFailure | null) => void;
 }

@@ -20,6 +20,8 @@ regex = { version = "1", default-features = false, features = ["std", "perf", "u
 serde = { version = "1", features = ["derive"] }
 # An agent's config files are JSON; only their hook commands, server names and counts are kept.
 serde_json = "1.0.157"
+# A skill names itself in its frontmatter.
+vault-document = { path = "../vault-document" }
 
 [dev-dependencies]
 # Writes the TypeScript of this crate's answers (`src/bindings_tests.rs`); MIT, never in a build

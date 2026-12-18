@@ -1,9 +1,8 @@
+import { mapModelOf } from "@/tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
+import type { VaultOntologyDerivation } from "@/entities/docs-vault";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
@@ -21,6 +20,9 @@ import { dialOverviewFit, dialFocusFrame } from "./framing/dial-world-framing";
 import { recomputeWorldGeometry } from "./geometry/world-geometry";
 import type { OntologyMapEdge, OntologyMapNode } from "../OntologyMap";
 import { computeTopologyClusterState } from "./cluster/topology-cluster-state";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT_ONTOLOGY = await storefrontOntology();
 
 vi.mock("../../model/layout/layout", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../model/layout/layout")>();
@@ -170,7 +172,7 @@ describe("buildTopologyWorld with the Flat dial", () => {
     }
     edges.push(edge("d1c0", "d0c0", "depends_on"), edge("d2c3", "d0c1", "depends_on"), edge("d3c2", "d1c4", "depends_on"));
     const input = (memory: DialMemory | null): DialWorldInput => ({
-        labels: null, tokens: dialTokens, measureText: (text) => text.length * 6, rememberOrder: false, memory,
+        labels: null, tokens: dialTokens, measureText: (text) => text.length * 6, memory,
     });
     it("places every node at the scene's position and folds nothing", () => {
         const world = buildTopologyWorld(nodes, edges, fullTokens, "disc", input(null));
@@ -282,11 +284,9 @@ describe("the world with the Flat graph laid out by Rust", () => {
     async function open(shownBefore: Read | null, reads: readonly Read[], stored: DialMemory | null) {
         vi.resetModules();
         const { layOutTopologyWorld: layOut } = await import("./drained-world.fixture");
-        const { claimDialOrderFolder } = await import("../../dial/order");
         const { claimFlatGraphFolder, settleFlatGraph } = await import("../../flat-graph/scene");
         const { labelFontFamily } = await import("../../render/labels");
         if (shownBefore) await layOut(shownBefore.nodes, shownBefore.edges, mapTokens, "disc", input(null), null, programSource);
-        claimDialOrderFolder("folder");
         claimFlatGraphFolder("folder");
         let provisional: DialMemory | null = null;
         let world: TopologyWorld | null = null;
@@ -335,7 +335,7 @@ describe("the world with the Flat graph laid out by Rust", () => {
             throw error;
         };
         const sliced = (onDone: (built: TopologyWorld) => void, graph = folder, onError = fail) =>
-            runStepsSliced(world.buildTopologyWorldSteps(graph.nodes, graph.edges, mapTokens, "disc", input(null), null, asked), onDone, onError, options);
+            runStepsSliced(world.buildTopologyWorldSteps(graph.nodes, graph.edges, mapTokens, "disc", input(null), null, asked, mapModelOf), onDone, onError, options);
         /** Hands the browser turns until the layout was asked `count` times, the replies still unanswered. */
         const untilAsked = async (count: number) => {
             while (requests < count) {
@@ -402,7 +402,7 @@ describe("the world with the Flat graph laid out by Rust", () => {
 
     it("draws one folder as one picture however it was opened: after the bundled sample, streamed, or reopened", async () => {
         const oneShot = await open(null, [folder], null);
-        const afterSample = await open(readOf(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest)), [folder], null);
+        const afterSample = await open(readOf(STOREFRONT_ONTOLOGY), [folder], null);
         const streamed = await open(null, [partOf(4), partOf(2), folder], null);
         const reopened = await open(null, [folder], afterSample.memory);
         for (const [how, scene] of Object.entries({ afterSample, streamed, reopened })) {

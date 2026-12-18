@@ -1,5 +1,5 @@
-import { neuralSignalProgress, type NeuralGraph } from "../../../model/dome-view/neural/neural-cells";
-import { impactHopsByIndex, neuralImpact, neuralSpreadAt, neuralSpreadHopMs, type NeuralImpact } from "../../../model/dome-view/neural/neural-impact";
+import { neuralSignalProgress } from "../../../model/dome-view/neural/neural-cells";
+import { impactHopsByIndex, impactOfDependents, neuralSpreadAt, neuralSpreadHopMs, type NeuralImpact } from "../../../model/dome-view/neural/impact-spread";
 import type { NeuralTokens } from "../../../tokens/read-neural-tokens";
 
 /**
@@ -26,14 +26,21 @@ const signals: { selected: Signal; hovered: Signal; relation: Signal } = {
 };
 let activeSignal: Signal = signals.selected;
 
-/** A selection's impact and each node index's distance in it (−1 outside, 0 the focus), built once per selection. */
-let impactCache: { graph: NeuralGraph; nodes: readonly { id: string }[]; impact: NeuralImpact; hopOf: Int32Array } | null = null;
+/** A selection's impact and each node index's distance in it (−1 outside, 0 the focus), built once per impact. */
+let impactCache: { nodes: readonly { id: string }[]; impact: NeuralImpact; hopOf: Int32Array } | null = null;
 
-function selectionImpact(graph: NeuralGraph, nodes: readonly { id: string }[], indexOf: ReadonlyMap<string, number>, focusId: string) {
-  if (impactCache?.graph === graph && impactCache.nodes === nodes && impactCache.impact.focusId === focusId) return impactCache;
-  const impact = neuralImpact(graph, focusId);
-  impactCache = { graph, nodes, impact, hopOf: impactHopsByIndex(impact, indexOf, nodes.length) };
+function indexedImpact(impact: NeuralImpact, nodes: readonly { id: string }[], indexOf: ReadonlyMap<string, number>) {
+  if (impactCache?.nodes === nodes && impactCache.impact === impact) return impactCache;
+  impactCache = { nodes, impact, hopOf: impactHopsByIndex(impact, indexOf, nodes.length) };
   return impactCache;
+}
+
+/** Stands in for an impact Rust has not answered yet: it reaches nothing, so no dependent lights. */
+let unanswered = impactOfDependents("", []);
+
+function unansweredImpact(focusId: string): NeuralImpact {
+  if (unanswered.focusId !== focusId) unanswered = impactOfDependents(focusId, []);
+  return unanswered;
 }
 
 /** The last selection's impact and how far its spread had come, kept while it fades after release. */
@@ -91,13 +98,14 @@ export function impactStrength(t: NeuralTokens, distance: number): number {
 }
 
 interface SpreadInput {
-  graph: NeuralGraph;
   nodes: readonly { id: string }[];
   indexOf: ReadonlyMap<string, number>;
   focusId: string | null;
   focusedNodeId: string | null;
   hoveredNodeId: string | null;
   sets: { needs: ReadonlySet<string>; usedBy: ReadonlySet<string> } | null;
+  /** What a change to the person's selection reaches; null, or another focus's, until that is known. */
+  selectionImpact: NeuralImpact | null;
   /** The relations a person points at, which light instead of a concept. */
   litAxons: ReadonlySet<string> | null;
   now: number;
@@ -111,12 +119,15 @@ const spreadFrame = { impact: null as NeuralImpact | null, hopOf: null as Int32A
  * Where this frame's focus signal stands: the selection's impact and hop index, how many hops its
  * spread has travelled, and how far a direct signal has run. Only the selection itself spreads and a
  * hover lights its direct ends; a released selection keeps the picture it had at release while its
- * focus ramp fades out.
+ * focus ramp fades out. Until the selection's impact is known no dependent lights and the signal
+ * waits at its start, so the whole picture plays once, from the frame the impact arrives in.
  */
 export function neuralSpreadFrame(input: SpreadInput, t: NeuralTokens): Readonly<typeof spreadFrame> {
   const { focusId, sets, litAxons, hoveredNodeId, now, reducedMotion } = input;
-  const selection = sets !== null && litAxons === null && focusId !== null && focusId === input.focusedNodeId
-    ? selectionImpact(input.graph, input.nodes, input.indexOf, focusId) : null;
+  const isSelected = sets !== null && litAxons === null && focusId !== null && focusId === input.focusedNodeId;
+  const isAnswered = isSelected && input.selectionImpact?.focusId === focusId;
+  const selection = isSelected
+    ? indexedImpact(isAnswered ? input.selectionImpact! : unansweredImpact(focusId), input.nodes, input.indexOf) : null;
   const releasing = selection === null && sets !== null && litAxons === null && focusId !== null &&
     focusId !== hoveredNodeId && released.focusId === focusId;
   const impact = selection?.impact ?? (releasing ? released.impact : null);
@@ -132,6 +143,7 @@ export function neuralSpreadFrame(input: SpreadInput, t: NeuralTokens): Readonly
     signalSlot.hops = 1;
     signalSlot.hopMs = t.signalMs;
   }
+  if (isSelected && !isAnswered) signalSlot.startMs = now;
   // A selection's focus ramp may light it a frame after its key was set; its spread keeps that start.
   if (impact !== null && signalSlot.impact !== impact) {
     signalSlot.impact = impact;
@@ -154,7 +166,7 @@ export function neuralSpreadFrame(input: SpreadInput, t: NeuralTokens): Readonly
   lastLit.focusId = focusId;
   lastLit.selected = selection !== null;
   lastLit.sets = sets;
-  lastLit.impact = impact;
+  lastLit.impact = isSelected && !isAnswered ? null : impact;
   lastLit.spread = spread;
   lastLit.hops = impact?.hops ?? 0;
   lastLit.liftedCells = 0;

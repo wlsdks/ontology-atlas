@@ -2,7 +2,8 @@
 //! The installed app never runs it.
 //!
 //! ```text
-//! site-data layout            one layout request on stdin, its reply on stdout
+//! site-data layout            one layout request on stdin, after its length as four little-endian
+//!                             bytes, its reply on stdout; nothing past the request is waited for
 //! site-data layout --seeded   the same request answered with the seeded placement
 //! site-data serve             one JSON question per line on stdin, about a source's text or the open
 //!                             folder's names, one JSON answer per line on stdout, until stdin closes
@@ -42,7 +43,7 @@ const USAGE: &str = "usage: site-data layout [--seeded]\n       site-data serve\
 pub fn run(
     args: &[String],
     input: &mut dyn Read,
-    output: &mut dyn Write,
+    output: &mut (dyn Write + Send),
     errors: &mut dyn Write,
 ) -> Exit {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();

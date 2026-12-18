@@ -1,6 +1,6 @@
 // The manifest shape `scripts/docs-vault/build-docs-vault.mjs` emits.
 
-import type { NotMappedAreas } from '@/shared/lib/vault-document/not-mapped-areas';
+import type { FolderContents, NotMappedAreas } from '@/shared/lib/open-vault/open-vault-protocol';
 
 export interface VaultHeading {
   depth: number;
@@ -24,22 +24,19 @@ export interface VaultDoc {
   }>;
   /** The whole first paragraph (`readLeadParagraph`); a concept's summary on every surface. */
   definitionPreview?: string;
-  /** No `definitionPreview`, yet the body holds prose where a definition belongs (`hasDefinitionProse`). */
+  /** No `definitionPreview`, yet the body holds prose where a definition belongs. Absent in the bundled manifest. */
   definitionUnread?: boolean;
   /** Source paths from the project competency block; derived at load, never written back. */
   meaningEvidencePaths?: string[];
-  /**
-   * Meaning finding codes (`src/shared/lib/vault-document/meaning-findings.ts`). Absent: not a node. `null`: the
-   * rule was unavailable at build, so nothing was measured; never read it as clean.
-   */
-  meaningFindings?: string[] | null;
+  /** The codes of what a concept's body leaves unsaid. Absent: not a concept, or the bundled manifest. */
+  meaningFindings?: string[];
   /**
    * Whether a capability's body cites read lines (`path:L12`); kept instead of the body. Absent:
    * not a capability, or a manifest built without it (the bundled one), so nothing was measured.
    */
   citesReadLines?: boolean;
   /**
-   * A project's `Not mapped yet: N of M areas, R of T abilities.` line under `## Uncertainty` (`not-mapped-areas.ts`).
+   * A project's `Not mapped yet: N of M areas, R of T abilities.` line under `## Uncertainty` (`meaning-findings`).
    * Absent: not a project, no such line, or a manifest built without it (the bundled one).
    */
   notMappedAreas?: NotMappedAreas;
@@ -78,6 +75,8 @@ export interface VaultManifest {
   /** Source files passed over unread; present only when nonzero. */
   sourceFileCount?: number;
   docs: VaultDoc[];
+  /** What the folder holds, counted by Rust; the bundled manifests have none. */
+  contents?: FolderContents;
   /** `{ oldSlug: newSlug }` from `docs/.moved.json`, so old links still open; bundled manifest only. */
   aliases?: Record<string, string>;
   /** Raw sources, kept beside `docs` and never in it so nothing downstream treats one as a concept. */

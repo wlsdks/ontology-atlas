@@ -31,9 +31,10 @@ import {
 } from "../../camera/topology-overview-fit";
 import type { NodeDragState } from "../../input/topology-pointer-types";
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
-import { applyWorldPatch, carryNames, forgetDrawnNames, planWorldPatch } from "../assembly/patch-world";
+import { applyWorldPatch, carryNames, differsInMarksOnly, forgetDrawnNames, planWorldPatch } from "../assembly/patch-world";
 import type { RealmRuntimeData } from "../realm/topology-realm-runtime";
 import { readOntologyMapTokensOrNull } from "../../../tokens/topology-read-tokens";
+import { withOpenBranch } from "../realm/branch-model";
 import { buildTopologyWorldSteps, type TopologyWorld } from "../topology-world";
 import { dialOverviewFit } from "../framing/dial-world-framing";
 import { recomputeWorldGeometry } from "../geometry/world-geometry";
@@ -42,8 +43,10 @@ import { announceWorldSwap, isWorldBuilding, markWorldBuilding } from "./world-s
 import type { FlatRingMemoryStore } from "../../loop/topology-loop-contract";
 import { createMeasureText } from "../../../dial/fit";
 import { readDialTokens } from "../../../dial/tokens";
-import { claimDialOrderFolder } from "../../../dial/order";
+import type { MapModelSource } from "../../../model/map-model";
+import { createRunningLayouts } from "../../../flat-graph/running-layout";
 import { claimFlatGraphFolder, settleFlatGraph } from "../../../flat-graph/scene";
+import { heldMapGraph, holdMapGraph } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { readFlatGraphTokens } from "../../../flat-graph/tokens";
 import { labelFontFamily } from "../../../render/labels";
 import type { FlatGraphTokens } from "../../../flat-graph/flat-graph-shapes";
@@ -100,7 +103,10 @@ interface Dependencies {
   loadProgress: { read: number; total: number;
     } | null;
   placingTierRead: boolean;
+  /** The branch the person has open, whose own model a new world brings along. */
+  openBranchRootRef: RefObject<string | null>;
   flatLayoutSource: FlatLayoutSource;
+  mapModelSource: MapModelSource;
   onArrangeFailureChange: (failure: ArrangeFailure | null) => void;
 }
 
@@ -127,6 +133,36 @@ export interface ArrangeFailure {
   arrangeAgain: () => void;
 }
 
+/** What decides a world beside its lists. */
+interface BuildInputs {
+  structure: ExpandPreference["structure"];
+  labels: DialLabels | null;
+  arrangeAttempt: number;
+  source: string | null;
+  arriving: boolean;
+  placingTierRead: boolean;
+}
+
+/**
+ * The build the last graph started. One save reaches the map as several lists: the new concept, then
+ * what Rust answers about it (changed since the baseline, how much each domain holds). While the
+ * lists differ in those marks alone the build goes on, and its world takes the newest ones as it lands.
+ */
+interface RunningBuild {
+  inputs: BuildInputs;
+  built: Pick<Dependencies, "nodes" | "edges">;
+  newest: Pick<Dependencies, "nodes" | "edges">;
+  /** False once its world is drawn or it gave none. */
+  running: boolean;
+  cancel(): void;
+}
+
+function goesOn(build: RunningBuild, inputs: BuildInputs, lists: RunningBuild["newest"]): boolean {
+  return build.running && !inputs.arriving
+    && (Object.keys(inputs) as (keyof BuildInputs)[]).every((key) => build.inputs[key] === inputs[key])
+    && differsInMarksOnly(build.built, lists);
+}
+
 type GraphArea = (graph: FlatGraphTokens) => { width: number; height: number } | null;
 
 /** The drawn world and the inputs it was built from. */
@@ -146,7 +182,7 @@ interface DrawnWorld {
 function dialWorldInput(labels: DialLabels | null, memory: DialMemory | null, areaOf: GraphArea): DialWorldInput | null {
   try {
     const graph = readFlatGraphTokens();
-    return { graph, graphAreaPx: areaOf(graph), labels, tokens: readDialTokens(), measureText: createMeasureText(), rememberOrder: true, memory };
+    return { graph, graphAreaPx: areaOf(graph), labels, tokens: readDialTokens(), measureText: createMeasureText(), memory };
   } catch {
     return null;
   }
@@ -200,7 +236,9 @@ export function useTopologyWorldLifecycle({
   flatRingMemory,
   loadProgress,
   placingTierRead,
+  openBranchRootRef,
   flatLayoutSource,
+  mapModelSource,
   onArrangeFailureChange,
 }: Dependencies) {
   const arriving = arrivingDocuments > 0;
@@ -223,6 +261,7 @@ export function useTopologyWorldLifecycle({
   }, [simRef, worldRef]);
   const provisionalMemoryRef = useRef<DialMemory | null>(null);
   const drawnRef = useRef<DrawnWorld | null>(null);
+  const [runningLayouts] = useState(createRunningLayouts);
   /** Names were written into the drawn world and no face has finished loading since. */
   const namesAwaitFaceRef = useRef(false);
 
@@ -389,18 +428,34 @@ export function useTopologyWorldLifecycle({
   }, [claimSource, claimUnnamedFit]);
   const [, setBuildFailure] = useState<null>(null);
   const [arrangeAttempt, setArrangeAttempt] = useState(0);
-  const latest = useLatestRef({ nodes, edges, onGraphStatsChange, onVisibleCountChange, dataSourceKey, loadProgress, applySource, flatLayoutSource, onArrangeFailureChange });
+  const runningBuildRef = useRef<RunningBuild | null>(null);
+  /** Builds the folder moved past while they went on with newer lists; each is started again. */
+  const [movedPast, setMovedPast] = useState(0);
+  // Before the building effect, so a remounted map starts its own build.
+  useEffect(() => () => {
+    runningBuildRef.current?.cancel();
+    runningBuildRef.current = null;
+  }, []);
+  const latest = useLatestRef({ nodes, edges, onGraphStatsChange, onVisibleCountChange, dataSourceKey, loadProgress, applySource, flatLayoutSource, mapModelSource, onArrangeFailureChange });
   useEffect(() => {
     const live = latest.current;
+    const inputs: BuildInputs = { structure: expand.structure, labels: dialLabels, arrangeAttempt, source: dataSourceKey, arriving, placingTierRead };
+    const earlier = runningBuildRef.current;
+    if (earlier && goesOn(earlier, inputs, { nodes, edges })) {
+      earlier.newest = { nodes, edges };
+      // What it still asks Rust is asked about the folder as it is now: these are the same concepts.
+      const held = heldMapGraph(nodes);
+      if (held) holdMapGraph(earlier.built.nodes, held);
+      return undefined;
+    }
+    earlier?.cancel();
+    runningBuildRef.current = null;
     const tokens = readOntologyMapTokensOrNull();
-    if (!tokens) return;
+    if (!tokens) return undefined;
     containerRef.current?.setAttribute(
       "data-stage-pan-click-cancel-px",
       String(tokens.hysteresisPx));
-    if (dataSourceKey !== null) {
-      claimDialOrderFolder(dataSourceKey);
-      claimFlatGraphFolder(dataSourceKey);
-    }
+    if (dataSourceKey !== null) claimFlatGraphFolder(dataSourceKey);
     const ringMemory = dataSourceKey === null ? null : flatRingMemory;
     const stored = ringMemory?.current() ?? null;
     let placed = { state: "settled" as DialPlacementState, held: 0 };
@@ -477,12 +532,19 @@ export function useTopologyWorldLifecycle({
     };
     const swapIn = (world: TopologyWorld, fromHand: boolean) => {
       markWorldBuilding(worldRef, false);
+      build.running = false;
+      const marks = build.newest === build.built ? null : planWorldPatch(world, build.built, build.newest);
+      if (marks) applyWorldPatch(world, build.newest, marks);
+      // A world that cannot take the newest marks is drawn as what it was built from, and built again.
+      const drawnLists = marks ? build.newest : build.built;
+      if (drawnLists !== build.newest) setMovedPast((count) => count + 1);
       const glidingFromArrival = arrivalGlideRef.current && homingActiveRef.current;
       const leftByHand = fromHand || homingActiveRef.current;
       const firstPlacement = world.dial != null && placementStateRef.current === "reading" && placed.state !== "reading";
       placementStateRef.current = placed.state;
       if (world.dial) applyPlacement(world.dial);
-      drawnRef.current = { world, nodes, edges, structure: expand.structure, labels: dialLabels, arrangeAttempt, held: placed.held, outcome, unfitted: false };
+      drawnRef.current = { world, ...drawnLists, structure: expand.structure, labels: dialLabels, arrangeAttempt, held: placed.held, outcome, unfitted: false };
+      runningLayouts.drawn();
       const previousWorld = worldRef.current;
       // The open folder's world is rebuilt as its files change, an agent's writes among them; a camera
       // still on the old overview follows to the new one, or a grown map spills past the free map.
@@ -566,6 +628,22 @@ export function useTopologyWorldLifecycle({
       if (namedSince !== appliedKeyRef.current) latest.current.applySource(namedSince);
       announceWorldSwap(worldRef);
     };
+    let cancelSteps = () => {};
+    const built = { nodes, edges };
+    const build: RunningBuild = {
+      inputs,
+      built,
+      newest: built,
+      running: true,
+      cancel: () => {
+        build.running = false;
+        markWorldBuilding(worldRef, false);
+        cancelSteps();
+        cancelAnimationFrame(releaseWatch);
+        clearTimeout(simTask);
+      },
+    };
+    runningBuildRef.current = build;
     const inHand = () => nodeDragRef.current !== null || pointerMachineRef.current.pressedNodeId !== null;
     let releaseWatch = 0;
     /**
@@ -577,6 +655,7 @@ export function useTopologyWorldLifecycle({
       reportFailure(outcome === "seeded" ? { code: SEEDED_CODE, arrangeAgain } : null);
       if (outcome === "seeded" && worldRef.current !== null) {
         markWorldBuilding(worldRef, false);
+        build.running = false;
         nameDrawnWorld();
         return;
       }
@@ -598,13 +677,19 @@ export function useTopologyWorldLifecycle({
       };
       releaseWatch = requestAnimationFrame(look);
     };
-    // The previous world stays drawn until this build swaps in; a newer input cancels it first.
+    // The previous world stays drawn until this build swaps in; a newer graph cancels it first, but
+    // not the layout a save overtook, which the next build waits for (`flat-graph/running-layout.ts`).
     markWorldBuilding(worldRef, true);
     // A layout that gave no picture keeps the last drawn map; only a fault of the build itself reaches the error boundary.
     const fail = (error: unknown) => {
       markWorldBuilding(worldRef, false);
+      build.running = false;
       const code = failureCodeOf(error);
-      if (code === OUTDATED_CODE) return;
+      if (code === OUTDATED_CODE) {
+        // No later run of this effect answers for it when it went on with the lists that outdated it.
+        if (build.newest !== build.built) setMovedPast((count) => count + 1);
+        return;
+      }
       if (code !== null && LAYOUT_FAILURE_CODES.has(code)) {
         reportFailure({ code, arrangeAgain });
         nameDrawnWorld();
@@ -614,16 +699,17 @@ export function useTopologyWorldLifecycle({
         throw error;
       });
     };
-    const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialWorldInput(dialLabels, provisionalMemoryRef.current ?? stored, graphArea), placeDial, recordingSource);
-    const cancel = runStepsSliced(steps, land, fail);
-    return () => {
-      markWorldBuilding(worldRef, false);
-      cancel();
-      cancelAnimationFrame(releaseWatch);
-      clearTimeout(simTask);
-    };
+    const dialInput = dialWorldInput(dialLabels, provisionalMemoryRef.current ?? stored, graphArea);
+    // A part of a folder still being read never pins the next one, so its layout gives way at once.
+    if (dialInput && !arriving) {
+      dialInput.runningLayout = runningLayouts.of({ folder: dataSourceKey, area: dialInput.graphAreaPx ?? null, labels: dialLabels, structure: expand.structure, attempt: arrangeAttempt });
+    }
+    const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialInput, placeDial, recordingSource, live.mapModelSource);
+    cancelSteps = runStepsSliced(withOpenBranch(steps, () => openBranchRootRef.current, live.mapModelSource), land, fail);
+    // The next run of this effect cancels it, or lets it go on.
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Only graph and placement inputs and Arrange again rebuild the world; commands and progress have separate effects.
-    }, [nodes, edges, expand.structure, dialLabels, arriving, placingTierRead, arrangeAttempt]);
+    }, [nodes, edges, expand.structure, dialLabels, arriving, placingTierRead, arrangeAttempt, movedPast]);
     useEffect(() => {
         const dial = worldRef.current?.dial;
         if (!dial || placementStateRef.current === "settled")

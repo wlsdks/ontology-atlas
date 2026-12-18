@@ -20,3 +20,18 @@ The work starts on the operator's side: register the product, place it in a cate
 The most frequent argument here is "is this the same product?". A t-shirt in another colour is either an option of one product or a separate product, and the answer changes stock counts, reviews and search results alike. This store's rule: if it is sold and counted separately, it is a separate product.
 
 The boundary runs like this: this area says what a product is, the inventory area says how many are left, and marketing says why to buy it now. One thing to watch: a price belongs not to a product but to a product at a moment in time, because the order area needs what yesterday's buyer actually paid to calculate a refund correctly.
+
+## Includes
+
+- Everything shown before the purchase: a product's name and photos, its options, today's price, its place in the category tree.
+- Getting found: search, browsing by category, and the row of related products.
+- What earlier buyers wrote about an item, and the star rating counted from it.
+
+## Excludes
+
+- How many are left to sell, which Inventory answers.
+- Coupons, sales and campaigns that give a reason to buy now, made in Marketing & Promotions.
+
+## Uncertainty
+
+Where the "same product" rule puts a set sold as one item, such as a three-pack of t-shirts, has not been settled.

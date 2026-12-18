@@ -1,16 +1,11 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesDomainPairs,
-  type TreeInputEdge,
-  type TreeInputNode } from "../../model/containment-tree";
 import { easeOutCubic } from "../../model/camera/camera-easing";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
-import { buildDialModel, resolveDialAttention } from "../dial-model";
+import { resolveDialAttention } from "../dial-model";
 import {
   clearDialFrame,
   countCrossings,
@@ -29,7 +24,6 @@ import {
 import { layoutDial } from "../layout";
 import { pickDial, pickDialAction } from "../pick";
 import { emptyDialFrameMarks, type DialFrameMarks } from "./marks";
-import { circularDomainOrder } from "../order";
 import { resolveDialTokens } from "../tokens";
 import type { DialFrameInput, DialLabels, DialModel, DialOwnershipInput, Point } from "../dial-shapes";
 
@@ -68,9 +62,9 @@ function recordingContext(): CanvasRenderingContext2D {
     }) as unknown as CanvasRenderingContext2D;
 }
 function modelOf(links = true, capabilities = 4, elements = 0): DialModel {
-    const nodes: TreeInputNode[] = [{ id: "p", label: "Project", kind: "project" }];
-    const edges: TreeInputEdge[] = [];
-    const contains = (s: string, t: string) => edges.push({ source: s, target: t, kind: "contains", relationType: "contains" });
+    const nodes: MapConcept[] = [{ id: "p", label: "Project", kind: "project" }];
+    const edges: MapRelation[] = [];
+    const contains = (s: string, t: string) => edges.push({ source: s, target: t, relationType: "contains" });
     for (let d = 0; d < 5; d += 1) {
         nodes.push({ id: `d${d}`, label: `Domain ${d}`, kind: "domain" });
         contains("p", `d${d}`);
@@ -85,16 +79,14 @@ function modelOf(links = true, capabilities = 4, elements = 0): DialModel {
         }
     }
     for (let d = 0; d < 5 && links; d += 1)
-        edges.push({ source: `d${d}c0`, target: `d${(d + 1) % 5}c1`, kind: "depends", relationType: "depends_on" });
-    if (links) edges.push({ source: "d1c2", target: "d0c3", kind: "depends", relationType: "depends_on" }, { source: "d2c2", target: "d0c3", kind: "depends", relationType: "depends_on" });
-    const tree = readContainmentTree(nodes, edges);
-    const dependencies = rollDomainDependencies(tree, edges);
-    return buildDialModel({ tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, edges)) });
+        edges.push({ source: `d${d}c0`, target: `d${(d + 1) % 5}c1`, relationType: "depends_on" });
+    if (links) edges.push({ source: "d1c2", target: "d0c3", relationType: "depends_on" }, { source: "d2c2", target: "d0c3", relationType: "depends_on" });
+    return mapModelOf(nodes, edges);
 }
 const W = 1200;
 const H = 800;
 function frameInput(model: DialModel, over: Partial<DialFrameInput> = {}): DialFrameInput {
-    const scene = layoutDial(model, circularDomainOrder(model, null).order, TOKENS, null);
+    const scene = layoutDial(model, model.order, TOKENS, null);
     const e = scene.extent;
     const scale = Math.min(W / (e.maxX - e.minX), H / (e.maxY - e.minY)) * 0.8;
     const toScreen = (x: number, y: number): Point => ({ x: W / 2 + x * scale, y: H / 2 + y * scale });

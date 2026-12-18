@@ -2,14 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RecheckGitState } from '@/shared/lib/git/tauri-recheck';
 import { RECHECK_PAGE_ROUND, settleStillTrue, undoStillTrue, type SettleBridge } from './recheck-settle';
 
-// Stands in for Rust's key edit of the mark, which `src-tauri/src/vault/edit/tests.rs` pins.
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', () => ({
-  editText: async (text: string, updates: Record<string, string>) => {
-    const [[key, value]] = Object.entries(updates) as [[string, string]];
-    const existing = new RegExp(`^${key}:.*$`, 'm');
-    return existing.test(text) ? text.replace(existing, `${key}: ${value}`) : text.replace(/\n---\n/, `\n${key}: ${value}\n---\n`);
-  },
-}));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
+  (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
 
 const HEAD = 'a'.repeat(40);
 const PRESS = 'c'.repeat(40);

@@ -36,7 +36,7 @@ import { readHexPlacement } from "../../model/map-canvas/hex-board-placement-sto
 import { useMapEvidenceStates } from "@/features/vault-ontology";
 import { useMapLayoutMorph } from "../../model/map-canvas/use-map-layout-morph";
 import { TopologyNeuralLegend, useNeuralLabels } from "../map-readouts/TopologyNeuralLegend";
-import { neuralImpactOfMapEdges } from "@/widgets/ontology-map";
+import { useSelectionImpact } from "../../model/map-canvas/use-selection-impact";
 import { TopologyFlatKey } from "../map-readouts/TopologyScopeReadout";
 
 const TopologyHexBoardSurface = lazy(() => import("./TopologyHexBoardSurface").then((module) => ({ default: module.TopologyHexBoardSurface })));
@@ -59,7 +59,7 @@ export interface TopologyMapRendererProps {
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "expandedParentSet" | "handleToggleCluster" | "handleEnterRealm">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect">;
   mapRelationCaptions: ReadonlyMap<string, string> | null;
-  topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "ontologyMapGraph" | "canvasSelectedSlug" | "resolvedRealmSlug" | "synthEvidence">;
+  topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "ontologyMapGraph" | "mapModel" | "canvasSelectedSlug" | "resolvedRealmSlug">;
   topologyPreferences: Pick<
     ReturnType<typeof useTopologyPreferences>,
     | "t"
@@ -125,7 +125,7 @@ export function TopologyMapRenderer({
   topologyIndexPresentation, topologyCreateIntent, impactLensActive, selectionReframeToken, flatKeySlot = null,
 }: TopologyMapRendererProps) {
   const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, glyphSet, canvasBackground, neural, footprint, expand, navigationSpeed } = topologyPreferences;
-  const { ontologyMapGraph, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
+  const { ontologyMapGraph, mapModel, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
   const { deeplinkSourceReady, vaultIdentity, spotlightFitToken, selectedOntologyNode, ontologyInsight, vault } = topologyVaultReadModel;
   const arrivingDocuments = vault.partialTotal;
   const arriving = arrivingDocuments > 0;
@@ -149,8 +149,7 @@ export function TopologyMapRenderer({
   const { handleClose, handleSelect } = topologyNavigationActions;
   const { expandedParentSet, handleToggleCluster, handleEnterRealm } = topologyRouteControls;
   const { nodePanelMounted } = topologyInspectorState;
-  const measuredMapEvidence = useMapEvidenceStates({ nodes: ontologyInsight?.nodes, enabled: !hexBoard });
-  const mapEvidence = topologyGraphProjection.synthEvidence ?? measuredMapEvidence;
+  const mapEvidence = useMapEvidenceStates({ nodes: ontologyInsight?.nodes, enabled: !hexBoard });
   const evidenceStates = mapEvidence.availability === "measured" ? mapEvidence.states : null;
   const dialEvidence = mapEvidence.availability === "reading" ? null : mapEvidence.states;
   const neuralLabels = useNeuralLabels(mapEvidence.availability === "measured");
@@ -174,22 +173,16 @@ export function TopologyMapRenderer({
   const overviewFit = expandAllActive ? "full" : "spine";
   const frameRef = useRef<HTMLDivElement | null>(null);
   const { nodes, edges } = ontologyMapGraph;
-  const neuralIndirect = useMemo(
-    () => neural && canvasSelectedSlug !== null && neuralImpactOfMapEdges(edges, canvasSelectedSlug).hops > 1,
-    [neural, canvasSelectedSlug, edges],
-  );
-  // Flat lights what the person's selection reaches; an agent's focus and a hover never ask for it.
-  const flatSelectionImpact = useMemo(
-    () => (layoutView === "flat" && canvasSelectedSlug !== null ? neuralImpactOfMapEdges(edges, canvasSelectedSlug) : null),
-    [layoutView, canvasSelectedSlug, edges],
-  );
+  // Flat and Neural light what the person's selection reaches; an agent's focus and a hover never ask.
+  const selectionImpact = useSelectionImpact(layoutView === "hex" ? null : canvasSelectedSlug);
+  const neuralIndirect = neural && (selectionImpact?.hops ?? 0) > 1;
   const flatRingMemory = useFlatRingMemory(vaultIdentity);
   const morph = useMapLayoutMorph({
     view: layoutView,
     reducedMotion,
     conceptCount: nodes.length,
     vaultKey: vaultIdentity,
-    parentOf: () => containmentParents(nodes, edges),
+    parentOf: () => (mapModel ? containmentParents(mapModel) : new Map()),
     anchorId: canvasSelectedSlug ?? null,
     degreeOf: () => conceptDegrees(edges),
     targetFor: (to) => (host, signal) =>
@@ -257,7 +250,6 @@ export function TopologyMapRenderer({
                   onArrangeFailed={onArrangeFailed}
                   reducedMotion={reducedMotion}
                   arrivedByMorph={morph.arrivedByMorph}
-                  synthEvidence={topologyGraphProjection.synthEvidence}
                   navigationSpeed={navigationSpeed}
                 />
               </SilentSuspense>
@@ -271,7 +263,7 @@ export function TopologyMapRenderer({
             evidenceStates={dialEvidence}
             onFlatDialChange={handleFlatDialChange}
             impactLens={impactLensActive}
-            selectionImpact={flatSelectionImpact}
+            selectionImpact={selectionImpact}
             loadProgress={arriving ? loadProgress : null}
             placingTierRead={placingTierRead}
             relationCaptions={mapRelationCaptions}

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { describe, expect, it, vi } from 'vitest';
+import { pageProblemsThroughRust } from '@/tests/helpers/page-write-judge-through-rust';
+import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 import {
   answerObservation,
   buildAnswerRevision,
@@ -8,6 +9,9 @@ import {
   isRetainedAnswerPath,
   automaticWikiWriteAllowed,
 } from './answer-revision';
+
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
+  (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
 
 const source = 'sources/plan.md';
 const oldHash = 'a'.repeat(64);
@@ -63,10 +67,10 @@ describe('retained answer evidence', () => {
     expect(answerObservation(fm, new Set([source]), new Map([[source, oldHash]]))).toMatchObject({ state: 'unchanged', rewritten: [] });
   });
 
-  it('preserves cited uncertainty and human sections instead of classifying every citation as a fact', () => {
-    const result = buildAnswerRevision(input());
+  it('preserves cited uncertainty and human sections instead of classifying every citation as a fact', async () => {
+    const result = await buildAnswerRevision(input());
     expect(result.problems).toEqual([]);
-    const parsed = parseFrontmatter(result.text);
+    const parsed = await noteTextThroughRust(result.text);
     expect(parsed.body).toContain(body.trim());
     expect(parsed.frontmatter.source_hash).toEqual({ [source]: 'unmeasured' });
     expect(parsed.frontmatter.answer_source_observations).toEqual({ [source]: oldHash });
@@ -75,19 +79,22 @@ describe('retained answer evidence', () => {
     expect(result.slug).not.toBe(previous);
   });
 
-  it('refuses a response missing the wiki sections or citing a missing original', () => {
-    expect(buildAnswerRevision({ ...input(), response: 'September. [[src:sources/plan.md#l1]]' }).problems.length).toBeGreaterThan(0);
-    expect(buildAnswerRevision({ ...input(), knownSources: [] }).problems).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'citation-target-missing' })]));
+  it('refuses a response missing the wiki sections or citing a missing original', async () => {
+    const problemsOf = async (page: Awaited<ReturnType<typeof buildAnswerRevision>>, sources: string[]) =>
+      (await pageProblemsThroughRust(page.path, page.text, sources)).map((problem) => problem.code);
+    expect(await problemsOf(await buildAnswerRevision({ ...input(), response: 'September. [[src:sources/plan.md#l1]]' }), [source])).toContain('section-order');
+    expect(await problemsOf(await buildAnswerRevision({ ...input(), knownSources: [] }), [])).toContain('citation-target-missing');
+    expect(await problemsOf(await buildAnswerRevision(input()), [source])).toEqual([]);
   });
 
-  it('rebinds a copied navigation footer to the actual previous revision', () => {
+  it('rebinds a copied navigation footer to the actual previous revision', async () => {
     const latest = 'wiki/answers/latest';
-    const result = buildAnswerRevision({ ...input(), previousSlug: latest,
+    const result = await buildAnswerRevision({ ...input(), previousSlug: latest,
       response: `${body}\nPrevious retained answer: [[${previous}]].\n` });
     expect(result.problems).toEqual([]);
     expect(result.text.match(/Previous retained answer:/g)).toHaveLength(1);
     expect(result.text).toContain(`Previous retained answer: [[${latest}]].`);
-    expect(parseFrontmatter(result.text).body).toContain(body.trim());
+    expect((await noteTextThroughRust(result.text)).body).toContain(body.trim());
   });
 
   it('retains sibling revisions as alternatives rather than picking a timestamp winner', () => {

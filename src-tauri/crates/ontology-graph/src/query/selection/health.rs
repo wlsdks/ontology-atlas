@@ -8,9 +8,12 @@ use serde::Serialize;
 
 use super::clusters::{ComponentRow, connected_components, describe_components};
 use super::dependency_view::{self, OrderedRow, default_types};
+use super::health_verdicts::{
+    FAIL, HealthCounts, HealthVerdict, PASS, WARN, is_actionable, overall_status,
+};
 use super::outside_checks::OutsideChecks;
 use super::relation_recommendations::{Recommendation, recommend};
-use crate::compiled_graph::{CompiledGraph, NodeId};
+use crate::compiled_graph::CompiledGraph;
 use crate::query::operation_defaults::{
     HEALTH_COMPONENT_LIMIT, HEALTH_CYCLE_LIMIT, HEALTH_NODE_LIMIT, HEALTH_ORDER_LIMIT,
     HEALTH_RECOMMENDATION_LIMIT,
@@ -20,10 +23,6 @@ use crate::query::relation_set::RelationSet;
 use crate::query::request::QueryRequest;
 use crate::query::walks::dependency_cycles::CycleRow;
 use crate::query::walks::dependency_order::BlockedRow;
-
-/// Kinds that hold the graph together without being part of what it describes; a group made only
-/// of them is not an island worth reporting.
-const IGNORED_COMPONENT_KINDS: [&str; 1] = ["vault-readme"];
 
 #[derive(Serialize)]
 pub struct HealthCheck {
@@ -279,15 +278,46 @@ impl HealthQuestion {
     }
 }
 
-fn check(id: &'static str, status: &'static str, count: usize, message: &str) -> HealthCheck {
-    HealthCheck::new(id, status, count, message.to_string())
-}
-
-/// Whether every node of a group is of a kind the health check does not count.
-fn only_ignored_kinds(graph: &CompiledGraph, group: &[NodeId]) -> bool {
-    group
-        .iter()
-        .all(|id| IGNORED_COMPONENT_KINDS.contains(&graph.node(*id).kind()))
+/// What an agent reads beside a verdict. `subject` and `connected_subject` name the graph judged.
+fn message(
+    verdict: &HealthVerdict,
+    subject: &str,
+    connected_subject: &str,
+    ignored_components: usize,
+) -> String {
+    let fixed = match (verdict.id, verdict.status) {
+        ("vault_present", FAIL) => {
+            "This folder has no ontology nodes, so every other check below passed with nothing to count. Either the path is not a vault, or the vault is empty: check the folder you passed, or scaffold one with the first-run starter in the app."
+        }
+        ("vault_present", _) => "The folder contains ontology nodes.",
+        ("compile_issues", PASS) => "Compiled ontology artifact has no compiler issues.",
+        ("compile_issues", _) => {
+            "Compiled ontology artifact has compiler issues; compile_ontology({ nodesLimit: 1, edgesLimit: 1 }) returns every issue."
+        }
+        ("unresolved_edges", PASS) => "Every internal edge resolves to a known ontology node.",
+        ("unresolved_edges", _) => "Some internal edges do not resolve to a known ontology node.",
+        ("dependency_cycles", PASS) => "No directed dependency cycles were detected.",
+        ("dependency_cycles", WARN) => {
+            "The dependency order is not acyclic, but the cycle search ran out of budget before naming a cycle; cycles({ maxHops }) with a narrower scope names them."
+        }
+        ("dependency_cycles", _) => {
+            "Directed dependency cycles block a clean prerequisite-first graph order."
+        }
+        ("relation_recommendations", PASS) => {
+            "No safe domain-containment relation suggestions are pending."
+        }
+        ("relation_recommendations", _) => {
+            "Safe domain-containment relation suggestions are available."
+        }
+        (_, PASS) if ignored_components > 0 => {
+            return format!(
+                "{connected_subject} is connected; {ignored_components} root/reference component(s) were ignored."
+            );
+        }
+        (_, PASS) => return format!("{subject} is connected."),
+        (_, _) => return format!("{subject} has disconnected actionable islands."),
+    };
+    fixed.to_string()
 }
 
 pub fn health<'a>(
@@ -307,7 +337,7 @@ pub fn health<'a>(
     );
     let actionable = groups
         .iter()
-        .filter(|group| !only_ignored_kinds(graph, group))
+        .filter(|group| is_actionable(graph, group))
         .count();
     let ignored = groups.len() - actionable;
     let recommended = recommend(graph, None, question.recommendation_limit);
@@ -335,115 +365,28 @@ pub fn health<'a>(
         "The actionable ontology graph"
     };
 
-    let checks = vec![
-        if nodes == 0 {
-            check(
-                "vault_present",
-                "fail",
-                nodes,
-                "This folder has no ontology nodes, so every other check below passed with nothing to count. Either the path is not a vault, or the vault is empty: check the folder you passed, or scaffold one with the first-run starter in the app.",
-            )
-        } else {
-            check(
-                "vault_present",
-                "pass",
-                nodes,
-                "The folder contains ontology nodes.",
-            )
-        },
-        if issues == 0 {
-            check(
-                "compile_issues",
-                "pass",
-                issues,
-                "Compiled ontology artifact has no compiler issues.",
-            )
-        } else {
-            check(
-                "compile_issues",
-                "warn",
-                issues,
-                "Compiled ontology artifact has compiler issues; compile_ontology({ nodesLimit: 1, edgesLimit: 1 }) returns every issue.",
-            )
-        },
-        if counts.unresolved == 0 {
-            check(
-                "unresolved_edges",
-                "pass",
-                counts.unresolved,
-                "Every internal edge resolves to a known ontology node.",
-            )
-        } else {
-            check(
-                "unresolved_edges",
-                "warn",
-                counts.unresolved,
-                "Some internal edges do not resolve to a known ontology node.",
-            )
-        },
-        if cycles.total > 0 {
-            check(
-                "dependency_cycles",
-                "fail",
-                cycles.total,
-                "Directed dependency cycles block a clean prerequisite-first graph order.",
-            )
-        } else if order.acyclic {
-            check(
-                "dependency_cycles",
-                "pass",
-                cycles.total,
-                "No directed dependency cycles were detected.",
-            )
-        } else {
-            check(
-                "dependency_cycles",
-                "warn",
-                cycles.total,
-                "The dependency order is not acyclic, but the cycle search ran out of budget before naming a cycle; cycles({ maxHops }) with a narrower scope names them.",
-            )
-        },
-        if recommended.total == 0 {
-            check(
-                "relation_recommendations",
-                "pass",
-                recommended.total,
-                "No safe domain-containment relation suggestions are pending.",
-            )
-        } else {
-            check(
-                "relation_recommendations",
-                "warn",
-                recommended.total,
-                "Safe domain-containment relation suggestions are available.",
-            )
-        },
-        if actionable <= 1 {
-            let message = if ignored > 0 {
-                format!(
-                    "{connected_subject} is connected; {ignored} root/reference component(s) were ignored."
-                )
-            } else {
-                format!("{subject} is connected.")
-            };
-            HealthCheck::new("components", "pass", actionable, message)
-        } else {
-            HealthCheck::new(
-                "components",
-                "info",
-                actionable,
-                format!("{subject} has disconnected actionable islands."),
-            )
-        },
-    ];
-    let status = if checks
+    let verdicts = HealthCounts {
+        nodes,
+        issues,
+        unresolved_edges: counts.unresolved,
+        dependency_cycles: cycles.total,
+        dependencies_in_order: order.acyclic,
+        missing_domain_links: recommended.total,
+        actionable_components: actionable,
+    }
+    .verdicts();
+    let status = overall_status(verdicts.iter().map(|verdict| verdict.status));
+    let checks = verdicts
         .iter()
-        .any(|check| check.status == "fail" || check.status == "warn")
-    {
-        "needs_attention"
-    } else {
-        "healthy"
-    };
+        .map(|verdict| {
+            HealthCheck::new(
+                verdict.id,
+                verdict.status,
+                verdict.count,
+                message(verdict, subject, connected_subject, ignored),
+            )
+        })
+        .collect();
 
     Ok(HealthAnswer {
         operation: "health",

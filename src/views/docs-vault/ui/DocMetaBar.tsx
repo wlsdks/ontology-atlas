@@ -1,17 +1,14 @@
 import { useLocale, useTranslations } from "use-intl";
 import { CircleDashed, FileText, Network, UserRoundPen } from "lucide-react";
-import {
-  type ReviewQueueRow,
-  type VaultDoc,
-  isWikiPage,
-} from "@/entities/docs-vault";
+import { isWikiPage, type FolderProject, type VaultDoc } from "@/entities/docs-vault";
+import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 import { topologyAddressForDoc } from "../lib/doc-addresses/topology-address-for-doc";
 import { useDocumentDetail } from "@/features/document-detail";
 import { LOCALE_META, type LocaleMeta } from "@/i18n/locales";
 import { Link } from '@/shared/ui/routing/link';
 import { READING_TIME_MIN_WORDS, estimateReadingMinutes } from "./reading-minutes";
 import { controlClass } from '@/shared/ui/control-class';
-import { isOrganizationDocumentSlug } from '@/shared/lib/vault-folder/vault-shape';
+import { isOrganizationDocumentSlug } from '@/shared/lib/vault-folder/organization-template';
 
 const actionLinkClass = controlClass({
   shape: "chip",
@@ -23,10 +20,12 @@ const actionLinkClass = controlClass({
 
 export function DocMetaBar({
   doc,
+  projects,
   reviewRow,
   review,
 }: {
   doc: VaultDoc;
+  projects: readonly FolderProject[];
   reviewRow?: ReviewQueueRow;
   /**
    * Present only for a writable local folder. The lane the MCP server refuses an agent, not
@@ -54,7 +53,7 @@ export function DocMetaBar({
       : null;
   const formatDay = (value: Date) =>
     value.toLocaleDateString(numberLocale, { year: "numeric", month: "2-digit", day: "2-digit" });
-  const topologyHref = topologyAddressForDoc(doc);
+  const topologyHref = topologyAddressForDoc(doc, projects);
   const inGraph = topologyHref != null;
   // The explanation shows only for documents not on the map; for the rest the chip and link
   // already say it. A wiki page and an organization document get their own sentences: the generic

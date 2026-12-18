@@ -15,7 +15,7 @@ vi.mock('@/views/library', () => ({
 }));
 vi.mock('@/entities/vault-session', () => ({ useLocalVaultState: () => vault.current }));
 // Every document in this test's manifests is a wiki page.
-vi.mock('@/entities/docs-vault', () => ({ selectWikiPages: (docs: unknown[]) => docs }));
+vi.mock('@/entities/docs-vault', () => ({ countWikiPages: (docs: unknown[]) => docs.length }));
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const { navigateRecorder } = await import('@/tests/helpers/navigate-recorder');
   return { ...(await importOriginal<typeof import('@tanstack/react-router')>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: vi.fn() }) };

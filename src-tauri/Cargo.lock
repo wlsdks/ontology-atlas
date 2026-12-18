@@ -34,6 +34,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ts-rs",
+ "vault-document",
 ]
 
 [[package]]
@@ -1786,6 +1787,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
+name = "folder-answers"
+version = "0.1.0"
+dependencies = [
+ "answer-format",
+ "base64 0.22.1",
+ "confined-files",
+ "folder-views",
+ "icu_properties",
+ "meaning-findings",
+ "ontology-graph",
+ "open-folder",
+ "serde",
+ "ts-rs",
+ "vault-document",
+ "vault-validation",
+ "wiki-pages",
+]
+
+[[package]]
 name = "folder-views"
 version = "0.1.0"
 dependencies = [
@@ -3239,6 +3259,8 @@ version = "0.1.0"
 dependencies = [
  "answer-format",
  "flate2",
+ "map-layout",
+ "open-folder",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -3923,7 +3945,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "ontology-atlas"
-version = "2.17.3"
+version = "2.17.4"
 dependencies = [
  "agent-file-scan",
  "agent-undo",
@@ -3936,6 +3958,7 @@ dependencies = [
  "candle-transformers",
  "confined-files",
  "dirs",
+ "folder-answers",
  "futures-util",
  "hardened-git",
  "icu_normalizer",
@@ -3944,6 +3967,7 @@ dependencies = [
  "log",
  "map-analysis-record",
  "map-layout",
+ "map-model",
  "meaning-transition-record",
  "minisign-verify",
  "name-match",
@@ -4036,6 +4060,7 @@ dependencies = [
  "indexmap 2.14.0",
  "name-match",
  "ontology-graph",
+ "organization-documents",
  "project-source",
  "rayon",
  "serde",
@@ -5513,11 +5538,12 @@ name = "site-data"
 version = "0.1.0"
 dependencies = [
  "agent-file-scan",
- "answer-format",
  "base64 0.22.1",
  "confined-files",
+ "folder-answers",
  "map-analysis-record",
  "map-layout",
+ "map-model",
  "meaning-transition-record",
  "name-match",
  "open-folder",

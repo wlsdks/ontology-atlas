@@ -18,6 +18,8 @@ import { controlClass } from "@/shared/ui/control-class";
 import { CloseButton } from "@/shared/ui/controls/close-button";
 import { useLocalVaultActions, useLocalVaultState } from "@/entities/vault-session";
 import { parseBlockManifest, type BlockManifest } from "../model/block-manifest";
+import { readNoteTexts } from "@/shared/lib/vault-folder/native-vault/tauri-note-texts";
+import { editorSlug } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
 import { readBlockDirectory, type BlockDirectoryHandleLike } from "../model/block-fsa";
 import {
   planBlockImport,
@@ -28,6 +30,7 @@ import {
 interface PreviewSource {
   files: BlockImportFile[];
   blockName: string;
+  blockSlug: string;
   sourceProject: string;
   manifest?: BlockManifest;
 }
@@ -127,6 +130,7 @@ export function BlockImportModule({
         plan: planBlockImport(preview.files, existingSlugs, {
           resolution,
           blockName: preview.blockName,
+          blockSlug: preview.blockSlug,
           sourceProject: preview.sourceProject,
           manifest: preview.manifest,
           existingUidClaims,
@@ -171,13 +175,16 @@ export function BlockImportModule({
       if (manifestRaw && !blockManifest) {
         throw new Error("Invalid ontology block manifest");
       }
+      const blockName = blockManifest?.blockName?.trim() || directory.name;
+      const [notes, blockSlug] = await Promise.all([readNoteTexts(files.map((file) => file.raw)), editorSlug(blockName)]);
       setResolution("skip");
       setDialogError(false);
       dispatchImportUi({
         type: "open-preview",
         preview: {
-          files,
-          blockName: blockManifest?.blockName?.trim() || directory.name,
+          files: files.map((file, at) => ({ ...file, frontmatter: notes[at]!.frontmatter, firstHeading: notes[at]!.firstHeading })),
+          blockName,
+          blockSlug,
           sourceProject: blockManifest?.sourceProject?.trim() || directory.name,
           ...(blockManifest ? { manifest: blockManifest } : {}),
         },
@@ -318,6 +325,7 @@ export function BlockImportModule({
                   <p className="mt-1 truncate text-body text-[color:var(--color-text-secondary)]">
                     {t("blockLine", {
                       blockName: preview.blockName,
+          blockSlug: preview.blockSlug,
                       count: preview.files.length,
                     })}
                   </p>

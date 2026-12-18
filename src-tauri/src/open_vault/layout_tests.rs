@@ -1,9 +1,16 @@
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use map_layout::wire::{Outcome, Request, View, decode_reply, decode_request, encode_request};
+use map_layout::wire::{
+    FlatSettings, Outcome, Reply, View, answer_flat, decode_reply, write_settings,
+};
+use map_layout::{Pins, Point};
+use map_model::wire::{HeldGraph, write_carried, write_held};
+use map_model::{Concept, ConceptKind, MapRows, Relation, RelationType};
+use open_folder::{FolderEvent, FolderMessage, PathBatch};
 
 use super::{
     LAYOUT_DEADLINE, LAYOUT_REQUEST_BYTES_MAX, answer_layout, lay_out, request_head, stop_when,
@@ -13,6 +20,7 @@ use crate::open_vault::OpenVaults;
 use crate::open_vault::pool::{Pool, run_on};
 use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use crate::open_vault::search::{SearchRequest, search_snapshot};
+use crate::open_vault::session::HeldFolders;
 use crate::open_vault::snapshot::{GraphSnapshot, NodeKind, SnapshotMessage};
 
 /// The goldens `map-layout` keeps, with the digests of their positions' bits stored beside them,
@@ -20,20 +28,74 @@ use crate::open_vault::snapshot::{GraphSnapshot, NodeKind, SnapshotMessage};
 #[path = "../../crates/map-layout/tests/golden_input/mod.rs"]
 mod golden_input;
 
+const WAIT: Duration = Duration::from_secs(20);
+
 fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
     tauri::async_runtime::block_on(future)
 }
 
-fn request_bytes(name: &'static str, number: u32) -> Vec<u8> {
-    let case = golden_input::read_case(name);
-    encode_request(&Request {
-        number,
-        tokens: case.tokens,
-        frame: case.frame,
-        model: case.model,
-        order: case.order,
-        pins: case.pins,
-    })
+/// A folder of one project, four domains and `capabilities` capabilities, each needing the next.
+fn rows(capabilities: usize) -> MapRows {
+    let concept = |kind, name: String| Concept {
+        id: format!("{kind:?}:{name}").into(),
+        name: name.into(),
+        kind,
+    };
+    let domain = |at: usize| format!("{:?}:{}", ConceptKind::Domain, at % 4);
+    let capability = |at: usize| format!("{:?}:{at}", ConceptKind::Capability);
+    let relation = |from: String, to: String, relation_type| Relation {
+        from: from.into(),
+        to: to.into(),
+        relation_type,
+    };
+    let mut concepts = vec![concept(ConceptKind::Project, "shop".into())];
+    concepts.extend((0..4).map(|at| concept(ConceptKind::Domain, at.to_string())));
+    concepts.extend((0..capabilities).map(|at| concept(ConceptKind::Capability, at.to_string())));
+    let mut relations = Vec::new();
+    for at in 0..capabilities {
+        relations.push(relation(domain(at), capability(at), RelationType::Contains));
+        let next = capability((at + 1) % capabilities);
+        relations.push(relation(capability(at), next, RelationType::DependsOn));
+    }
+    MapRows {
+        concepts,
+        relations,
+    }
+}
+
+fn settings() -> FlatSettings {
+    FlatSettings {
+        tokens: golden_input::read_case("one-empty-domain").tokens,
+        frame: None,
+        pins: None,
+    }
+}
+
+/// A Flat request that carries its folder, and the table of its reply.
+fn flat_body(number: u32, rows: &MapRows, settings: &FlatSettings) -> (Vec<u8>, Vec<String>) {
+    let mut table: Vec<String> = rows.concepts.iter().map(|c| c.id.to_string()).collect();
+    let concepts = table.len();
+    let mut places: HashMap<String, u32> = table.iter().cloned().zip(0..).collect();
+    let mut part = map_layout::wire::bytes::Writer::default();
+    write_settings(&mut part, settings, &mut |id| {
+        let next = u32::try_from(table.len()).unwrap();
+        *places.entry(id.to_string()).or_insert_with(|| {
+            table.push(id.to_string());
+            next
+        })
+    });
+    let beside: Vec<&str> = table[concepts..].iter().map(String::as_str).collect();
+    let mut out = write_carried(View::Flat, number, rows, None, &beside);
+    out.bytes.extend_from_slice(&part.bytes);
+    (out.bytes, table)
+}
+
+fn body(number: u32) -> Vec<u8> {
+    flat_body(number, &rows(60), &settings()).0
+}
+
+fn reply_of(bytes: &[u8]) -> Reply {
+    decode_reply(bytes, &flat_body(1, &rows(60), &settings()).1).unwrap()
 }
 
 fn never() -> bool {
@@ -68,45 +130,67 @@ fn digest_f32(positions: &[(String, f32, f32)]) -> u64 {
 }
 
 #[test]
-fn a_body_too_large_of_another_version_or_too_short_is_refused_before_decoding() {
-    let mut body = vec![map_layout::wire::WIRE_VERSION, 7, 1, 0, 0];
-    assert_eq!(request_head(&body), Ok((RequestKind::Layout, 263)));
+fn a_body_too_large_of_another_format_or_too_short_is_refused_before_decoding() {
+    let layout = Ok((Some(RequestKind::Layout), 263));
+    let mut body = vec![View::Flat.tag(), 7, 1, 0, 0];
+    assert_eq!(request_head(&body), layout);
     body.resize(LAYOUT_REQUEST_BYTES_MAX, 0);
-    assert_eq!(request_head(&body), Ok((RequestKind::Layout, 263)));
+    assert_eq!(request_head(&body), layout);
     body.push(0);
     assert_eq!(request_head(&body), Err(OpenVaultError::LayoutMalformed));
-    assert_eq!(
-        request_head(&[4, 7, 0, 0, 0]),
-        Err(OpenVaultError::LayoutMalformed)
-    );
-    assert_eq!(
-        request_head(&[1, 7, 0, 0]),
-        Err(OpenVaultError::LayoutMalformed)
-    );
+    for other in [&[1, 7, 0, 0, 0][..], &[View::Flat.tag(), 7, 0, 0]] {
+        assert_eq!(request_head(other), Err(OpenVaultError::LayoutMalformed));
+    }
 }
 
-/// The cap leaves room for a folder much larger than the largest real request.
+/// The cap leaves room for a folder much larger than the largest real request, its graph carried
+/// and every concept pinned.
 #[test]
-fn the_largest_golden_request_fits_the_cap_many_times_over() {
-    let largest = request_bytes("synth-20000", 1).len();
+fn the_largest_folders_request_fits_the_cap_many_times_over() {
+    let case = golden_input::read_case("synth-20000");
+    let concept = |id: &String| Concept {
+        id: id.as_str().into(),
+        name: id.as_str().into(),
+        kind: ConceptKind::Element,
+    };
+    let concepts: Vec<Concept> = case.expected.ids.iter().map(concept).collect();
+    let relation = |at: usize| Relation {
+        from: concepts[at % concepts.len()].id.clone(),
+        to: concepts[0].id.clone(),
+        relation_type: RelationType::DependsOn,
+    };
+    let rows = MapRows {
+        relations: (0..2 * concepts.len()).map(relation).collect(),
+        concepts,
+    };
+    let at = |id: &String| (id.clone(), Point { x: 1.0, y: 1.0 });
+    let settings = FlatSettings {
+        tokens: case.tokens,
+        frame: case.frame,
+        pins: Some(Pins {
+            positions: case.expected.ids.iter().map(at).collect(),
+            seeds: HashMap::new(),
+            compact_titles: false,
+            fitted_at: None,
+        }),
+    };
+    let largest = flat_body(1, &rows, &settings).0.len();
     assert!(
-        largest * 16 < LAYOUT_REQUEST_BYTES_MAX,
+        largest * 6 < LAYOUT_REQUEST_BYTES_MAX,
         "{largest} bytes against a cap of {LAYOUT_REQUEST_BYTES_MAX}"
     );
 }
 
 #[test]
 fn malformed_bytes_reject_layout_malformed() {
-    let mut body = request_bytes("one-empty-domain", 1);
-    body.truncate(body.len() / 2);
-    assert_eq!(
-        block_on(lay_out(body, never)),
-        Err(OpenVaultError::LayoutMalformed)
-    );
-    assert_eq!(
-        block_on(lay_out(vec![1, 1, 0, 0, 0], never)),
-        Err(OpenVaultError::LayoutMalformed)
-    );
+    let mut cut = body(1);
+    cut.truncate(cut.len() / 2);
+    for malformed in [cut, vec![1, 1, 0, 0, 0]] {
+        assert_eq!(
+            block_on(lay_out(malformed, None, never)),
+            Err(OpenVaultError::LayoutMalformed)
+        );
+    }
 }
 
 /// Stored beside the golden by `map-layout`'s own test on Linux; this one runs on macOS and
@@ -123,9 +207,13 @@ fn the_synth_2000_golden_answers_with_the_digest_stored_beside_it() {
         compact.map(|titles| titles["domain:dom-0"].half_width_px.to_bits()),
         Some(44.800000000000004_f64.to_bits())
     );
-    let body = request_bytes("synth-2000", 3);
-    let (_, ids) = decode_request(&body).unwrap();
-    let reply = decode_reply(&block_on(lay_out(body, never)).unwrap(), &ids).unwrap();
+    let request = golden_input::flat_request(&case, 3);
+    let ids = request.ids.clone();
+    let answered = block_on(run_on(Pool::Layout, move || {
+        let reply = answer_flat(&request, Pool::Layout.threads(), &never);
+        reply.map_err(|_| OpenVaultError::LayoutFailed)
+    }));
+    let reply = decode_reply(&answered.unwrap(), &ids).unwrap();
     assert_eq!(reply.number, 3);
     assert_eq!(reply.outcome, Outcome::Settled);
     let placed: Vec<&str> = reply.positions.iter().map(|(id, ..)| id.as_str()).collect();
@@ -144,7 +232,7 @@ fn a_job_runs_on_a_layout_pool_thread() {
             .get_or_insert_with(|| std::thread::current().name().map(str::to_string));
         false
     };
-    block_on(lay_out(request_bytes("one-empty-domain", 1), stop)).unwrap();
+    block_on(lay_out(body(1), None, stop)).unwrap();
     let name = name.lock().unwrap().clone().flatten().unwrap_or_default();
     assert!(name.starts_with("open-vault-layout-"), "{name}");
 }
@@ -159,9 +247,7 @@ fn a_job_that_panics_answers_seeded_not_a_rejection() {
         }
         false
     };
-    let body = request_bytes("repo-vault", 1);
-    let (_, ids) = decode_request(&body).unwrap();
-    let reply = decode_reply(&block_on(lay_out(body, stop)).unwrap(), &ids).unwrap();
+    let reply = reply_of(&block_on(lay_out(body(1), None, stop)).unwrap());
     assert_eq!(reply.outcome, Outcome::Seeded);
 }
 
@@ -174,7 +260,7 @@ fn a_newer_number_makes_the_older_job_answer_cancelled() {
     let job = std::thread::spawn(move || {
         let deadline = Instant::now() + LAYOUT_DEADLINE;
         let stop = held(started, wait_release, stop_when(older, deadline));
-        block_on(lay_out(request_bytes("repo-vault", 1), stop))
+        block_on(lay_out(body(1), None, stop))
     });
     wait_started.recv().unwrap();
     vaults.begin_layout("main", RequestKind::Layout, 2).unwrap();
@@ -204,36 +290,161 @@ fn numbers_are_per_window_and_a_late_one_is_refused() {
     assert!(!main.is_cancelled() && !other.is_cancelled());
 }
 
-/// A hex board's request over one project and nothing else.
-fn bare_hex_request(number: u32) -> Vec<u8> {
-    let word = |value: u32| value.to_le_bytes();
-    let mut body = [
-        &[View::Hex.tag()][..],
-        &word(number),
-        &word(1),
-        &word(1),
-        b"p",
-    ]
-    .concat();
-    body.extend([&word(1)[..], &word(0), &[0], &word(0)].concat());
-    body.extend([&1.35_f64.to_le_bytes()[..], &[0]].concat());
-    body
+/// A hex board's request over the same folder.
+fn hex_body(number: u32) -> Vec<u8> {
+    let mut out = write_carried(View::Hex, number, &rows(6), None, &[]);
+    out.f64(1.35);
+    out.flag(false);
+    out.bytes
+}
+
+fn asked(
+    vaults: &OpenVaults,
+    folders: &HeldFolders,
+    body: &[u8],
+) -> Result<Vec<u8>, OpenVaultError> {
+    block_on(answer_layout(vaults, folders, "main", body, Instant::now()))
 }
 
 /// The views share the command and nothing else: a number one has used is free for the next, and
 /// the newest picture of one never stops another's.
 #[test]
 fn each_view_is_answered_and_numbered_by_itself() {
-    let vaults = OpenVaults::default();
+    let (vaults, folders) = (OpenVaults::default(), HeldFolders::default());
     let flat = vaults.begin_layout("main", RequestKind::Layout, 1).unwrap();
-    let body = bare_hex_request(1);
-    let reply = block_on(answer_layout(&vaults, "main", &body, Instant::now())).unwrap();
+    let body = hex_body(1);
+    let reply = asked(&vaults, &folders, &body).unwrap();
     assert_eq!(reply[..5], body[..5]);
     assert_eq!(
-        block_on(answer_layout(&vaults, "main", &body, Instant::now())),
+        asked(&vaults, &folders, &body),
         Err(OpenVaultError::Cancelled)
     );
     assert!(!flat.is_cancelled());
+}
+
+/// A model outdates no layout and is outdated by none, so the same number is answered twice.
+#[test]
+fn a_model_is_answered_whatever_its_number() {
+    let (vaults, folders) = (OpenVaults::default(), HeldFolders::default());
+    let flat = vaults.begin_layout("main", RequestKind::Layout, 5).unwrap();
+    let model = write_carried(View::Model, 1, &rows(6), None, &[]).bytes;
+    for _ in 0..2 {
+        assert_eq!(asked(&vaults, &folders, &model).unwrap()[..5], model[..5]);
+    }
+    assert!(!flat.is_cancelled());
+}
+
+/// A folder on disk held for `main` as open 7, and its messages.
+fn held_shop(folders: &HeldFolders) -> (tempfile::TempDir, Receiver<FolderMessage>) {
+    let dir = tempfile::tempdir().unwrap();
+    for (path, text) in [
+        ("shop.md", "---\nkind: project\ntitle: Shop\n---\n"),
+        ("orders.md", "---\nkind: domain\ntitle: Orders\n---\n"),
+        (
+            "pay.md",
+            "---\nkind: capability\ntitle: Pay\ndomain: orders\n---\n",
+        ),
+        (
+            "ship.md",
+            "---\nkind: capability\ntitle: Ship\ndomain: orders\ndepends_on: [pay]\n---\n",
+        ),
+    ] {
+        std::fs::write(dir.path().join(path), text).unwrap();
+    }
+    let root = confined_files::VaultRoot::open(&dir.path().canonicalize().unwrap()).unwrap();
+    let (sender, inbox) = channel();
+    let receiver = move |message: FolderMessage| {
+        let _ = sender.send(message);
+    };
+    let cancellation = Arc::new(open_folder::Cancellation::default());
+    folders
+        .start("main", root, 7, cancellation, Box::new(receiver))
+        .unwrap();
+    wait_for(&inbox, |event| matches!(event, FolderEvent::Ready));
+    (dir, inbox)
+}
+
+fn wait_for(inbox: &Receiver<FolderMessage>, is_last: impl Fn(&FolderEvent) -> bool) {
+    while !is_last(&inbox.recv_timeout(WAIT).expect("a message").event) {}
+}
+
+/// A Flat request about the folder the app holds, which names it and carries nothing of it.
+fn held_body(number: u32, open_id: u32, revision: u32, concepts: usize) -> Vec<u8> {
+    let held = HeldGraph {
+        open_id,
+        revision,
+        language: "en",
+    };
+    let mut out = write_held(View::Flat, number, held, concepts, None, &[]);
+    write_settings(&mut out, &settings(), &mut |id| panic!("{id} is named"));
+    out.bytes
+}
+
+/// The layout reads the folder the app holds, so the page sends no concept and no relation.
+#[test]
+fn a_held_folder_is_laid_out_from_the_apps_own_rows() {
+    let (vaults, folders) = (OpenVaults::default(), HeldFolders::default());
+    let (_dir, _inbox) = held_shop(&folders);
+    let reply = asked(&vaults, &folders, &held_body(1, 7, 1, 4)).unwrap();
+    let at = OpenVaultIdentity {
+        open_id: 7,
+        revision: 1,
+    };
+    let ids: Vec<String> = block_on(folders.ask("main", at, |folder| {
+        Ok(folder.concepts().iter().map(|c| c.id.to_string()).collect())
+    }))
+    .unwrap();
+    let reply = decode_reply(&reply, &ids).unwrap();
+    assert_eq!(reply.outcome, Outcome::Settled);
+    assert_eq!(reply.positions.len(), 4);
+    assert_eq!(reply.clusters[0].items.len(), 2);
+}
+
+/// A save moved the folder past the picture asked for: the page is told, and asks again about the
+/// folder it has by then, instead of drawing one revision's places over another's concepts.
+#[test]
+fn a_layout_of_a_folder_that_moved_on_is_refused_as_stale() {
+    let (vaults, folders) = (OpenVaults::default(), HeldFolders::default());
+    let (dir, inbox) = held_shop(&folders);
+    std::fs::write(dir.path().join("plan.md"), "---\nkind: domain\n---\n").unwrap();
+    let batch = PathBatch {
+        paths: vec!["plan.md".into()],
+        ..PathBatch::default()
+    };
+    folders.tell(&dir.path().canonicalize().unwrap(), &batch);
+    wait_for(&inbox, |event| matches!(event, FolderEvent::Changed(_)));
+    for (number, open_id, revision, code) in [
+        (1, 7, 1, OpenVaultError::StaleRevision),
+        (2, 6, 1, OpenVaultError::StaleOpen),
+    ] {
+        let body = held_body(number, open_id, revision, 4);
+        assert_eq!(asked(&vaults, &folders, &body), Err(code));
+    }
+    assert!(asked(&vaults, &folders, &held_body(3, 7, 2, 5)).is_ok());
+}
+
+/// The folder's queue hands its rows over and goes on: a save is read while the layout it
+/// overtakes still runs.
+#[test]
+fn a_question_of_the_folder_is_answered_while_its_layout_is_held() {
+    let folders = HeldFolders::default();
+    let (_dir, _inbox) = held_shop(&folders);
+    let body = held_body(1, 7, 1, 4);
+    let held_map = block_on(super::held_map(&folders, "main", &body)).unwrap();
+    let (started, wait_started) = channel();
+    let (release, wait_release) = channel();
+    let layout = std::thread::spawn(move || {
+        block_on(lay_out(body, held_map, held(started, wait_release, never)))
+    });
+    wait_started.recv().unwrap();
+    let at = OpenVaultIdentity {
+        open_id: 7,
+        revision: 1,
+    };
+    let concepts = block_on(folders.ask("main", at, |folder| Ok(folder.concepts().len())));
+    assert_eq!(concepts, Ok(4));
+    release.send(()).unwrap();
+    assert!(layout.join().unwrap().is_ok());
 }
 
 #[test]
@@ -273,28 +484,15 @@ fn a_new_open_does_not_cancel_a_layout() {
 /// before it starts, and one that just arrived, of the same window, is answered.
 #[test]
 fn a_request_that_arrived_a_deadline_ago_answers_cancelled() {
-    let vaults = OpenVaults::default();
-    let arrived = Instant::now()
+    let (vaults, folders) = (OpenVaults::default(), HeldFolders::default());
+    let late = Instant::now()
         .checked_sub(LAYOUT_DEADLINE)
         .expect("the clock reaches back one deadline");
     assert_eq!(
-        block_on(answer_layout(
-            &vaults,
-            "main",
-            &request_bytes("repo-vault", 1),
-            arrived
-        )),
+        block_on(answer_layout(&vaults, &folders, "main", &body(1), late)),
         Err(OpenVaultError::Cancelled)
     );
-    assert!(
-        block_on(answer_layout(
-            &vaults,
-            "main",
-            &request_bytes("repo-vault", 2),
-            Instant::now()
-        ))
-        .is_ok()
-    );
+    assert!(asked(&vaults, &folders, &body(2)).is_ok());
 }
 
 #[test]
@@ -303,7 +501,8 @@ fn a_layout_past_its_deadline_answers_cancelled_never_seeded() {
     let cancellation = vaults.begin_layout("main", RequestKind::Layout, 1).unwrap();
     assert_eq!(
         block_on(lay_out(
-            request_bytes("repo-vault", 1),
+            body(1),
+            None,
             stop_when(cancellation, Instant::now())
         )),
         Err(OpenVaultError::Cancelled)
@@ -324,7 +523,7 @@ fn a_deadline_reached_mid_layout_answers_cancelled() {
         asked.fetch_add(1, Ordering::SeqCst) >= 2 || until()
     };
     assert_eq!(
-        block_on(lay_out(request_bytes("synth-2000", 1), stop)),
+        block_on(lay_out(body(1), None, stop)),
         Err(OpenVaultError::Cancelled)
     );
 }
@@ -355,10 +554,7 @@ fn a_search_answers_while_a_layout_is_held() {
     let (started, wait_started) = channel();
     let (release, wait_release) = channel();
     let layout = std::thread::spawn(move || {
-        block_on(lay_out(
-            request_bytes("repo-vault", 1),
-            held(started, wait_release, never),
-        ))
+        block_on(lay_out(body(1), None, held(started, wait_release, never)))
     });
     wait_started.recv().unwrap();
     let stamp = RequestStamp {
@@ -400,6 +596,10 @@ fn a_layout_panic_keeps_its_message_out_of_the_logs() {
         Some("unnamed"),
         Some("crates\\map-layout\\src\\clustered.rs")
     ));
+    assert!(withholds_message(
+        None,
+        Some("crates/map-model/src/wire/mod.rs")
+    ));
     assert!(!withholds_message(
         Some("open-vault-search-0"),
         Some("src/open_vault/search.rs")
@@ -410,6 +610,7 @@ fn a_layout_panic_keeps_its_message_out_of_the_logs() {
 fn mock_window() -> tauri::WebviewWindow<tauri::test::MockRuntime> {
     let app = tauri::test::mock_builder()
         .manage(OpenVaults::default())
+        .manage(HeldFolders::default())
         .invoke_handler(tauri::generate_handler![super::open_vault_layout])
         .build(tauri::test::mock_context(tauri::test::noop_assets()))
         .unwrap();
@@ -447,19 +648,15 @@ fn invoke_layout(
 #[test]
 fn the_command_answers_raw_bytes_and_rejects_with_a_code() {
     let window = mock_window();
-    let body = request_bytes("repo-vault", 1);
-    let (_, ids) = decode_request(&body).unwrap();
-    let answered = invoke_layout(&window, body);
+    let answered = invoke_layout(&window, body(1));
     let Ok(tauri::ipc::InvokeResponseBody::Raw(reply)) = answered else {
         panic!("no raw reply: {:?}", answered.err());
     };
-    assert_eq!(
-        decode_reply(&reply, &ids).unwrap().outcome,
-        Outcome::Settled
-    );
+    assert_eq!(reply_of(&reply).outcome, Outcome::Settled);
     for (body, code) in [
-        (request_bytes("repo-vault", 1), "cancelled"),
+        (body(1), "cancelled"),
         (vec![1, 2, 0, 0, 0], "layout-malformed"),
+        (held_body(2, 7, 1, 4), "stale-open"),
     ] {
         match invoke_layout(&window, body) {
             Err(serde_json::Value::String(refused)) => assert_eq!(refused, code),

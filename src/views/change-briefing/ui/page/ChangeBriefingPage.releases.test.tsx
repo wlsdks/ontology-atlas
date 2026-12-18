@@ -11,7 +11,8 @@ const REST_WINDOW_MS = 60_000;
 async function openByRelease(history: ReleaseHistory, options: { holdWalks?: boolean } = {}) {
   const releases = releasesBridge(history, options);
   const page = await openChanges({ wrap: releases.wrap });
-  press(within(await screen.findByTestId('change-grouping')).getByRole('radio', { name: 'By release' }));
+  // Merged stays behind To recheck until the recheck list is read and found empty.
+  press(await screen.findByRole('radio', { name: 'By release' }));
   return { page, releases };
 }
 
@@ -30,19 +31,23 @@ describe('Changes page by release', () => {
     press(row('v1.1.0'));
     expect(row('v1.1.0')).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => expect(screen.getByTestId('release-heading')).toHaveTextContent('v1.1.0'));
-    const concept = await within(screen.getByTestId('release-concepts')).findByRole('link', { name: 'Checkout: 3 changes' });
+    const concept = await within(await screen.findByTestId('release-concepts')).findByRole('link', { name: 'Checkout: 3 changes' });
     expect(concept.getAttribute('href')).toMatch(/\/topology\/\?p=/);
   });
 
   it('a repository picked alone draws no concept strip and reads only its own tags', async () => {
     const { releases } = await openByRelease(SMALL_HISTORY);
     press(await screen.findByRole('button', { name: 'Change repository' }));
-    press(within(await screen.findByTestId('change-grouping')).getByRole('radio', { name: 'By release' }));
+    // The folder's own list stays until the repository's replaces it, so a row pressed before then is lost.
+    await waitFor(() => {
+      const byRelease = within(screen.getByTestId('change-grouping')).getByRole('radio', { name: 'By release' });
+      if (byRelease.getAttribute('aria-checked') !== 'true') press(byRelease);
+      expect(releases.probe.calls.some(call => call.command === 'git_source_releases')).toBe(true);
+    });
     press(await findRow('v1.1.0'));
     await waitFor(() => expect(screen.getByTestId('release-heading')).toHaveTextContent('v1.1.0'));
     expect(await screen.findByTestId('change-digest')).toBeVisible();
     expect(screen.queryByTestId('release-concepts')).toBeNull();
-    expect(releases.probe.calls.some(call => call.command === 'git_source_releases')).toBe(true);
   });
 
   it('names why there is no release to read in Commits & PRs, and never blames the folder', async () => {
@@ -67,6 +72,8 @@ describe('Changes page by release', () => {
     await waitFor(() => expect(screen.queryByText('Counting the changes in older releases…')).toBeNull());
     press(screen.getByRole('button', { name: `Show ${PAGE_ROWS} more` }));
     await waitFor(() => expect(options()).toHaveLength(PAGE_ROWS * 2 + 1));
+    // The last part to arrive: it waits for Rust to say which concepts cite the changed files.
+    await screen.findByTestId('change-digest');
 
     const before = releases.probe.calls.length;
     let mutations = 0;

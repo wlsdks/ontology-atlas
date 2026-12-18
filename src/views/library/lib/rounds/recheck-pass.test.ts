@@ -6,14 +6,8 @@ import type { RecheckCommitResult, RecheckGitState } from "@/shared/lib/git/taur
 
 import { buildRecheckPassEntry, refusedLastCommit, runRecheckPass, type RecheckPassPorts, type RecheckTurn } from "./recheck-pass";
 
-// Stands in for Rust's key edit of the mark, which `src-tauri/src/vault/edit/tests.rs` pins.
-vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-edit", () => ({
-  editText: async (text: string, updates: Record<string, string>) => {
-    const [[key, value]] = Object.entries(updates) as [[string, string]];
-    const existing = new RegExp(`^${key}:.*$`, "m");
-    return existing.test(text) ? text.replace(existing, `${key}: ${value}`) : text.replace(/\n---\n/, `\n${key}: ${value}\n---\n`);
-  },
-}));
+vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", async (importOriginal) =>
+  (await import("@/tests/helpers/text-commands")).textCommandRuntime(importOriginal));
 
 const HEAD = "a".repeat(40);
 const doc = (title: string) => `---\nkind: capability\ntitle: ${title}\nevidence:\n  - src/${title}.ts\n---\n\n${title} body.\n`;

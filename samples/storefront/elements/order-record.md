@@ -12,3 +12,15 @@ domain: domains/order
 # Order Record
 
 The confirmed agreement itself. Every later step (shipping, refunding, reviewing) points back at it. It is never deleted; even a cancelled order survives, carrying the fact of its cancellation.
+
+## Includes
+
+- Who ordered, what, where it goes, what was paid, and when it was confirmed.
+
+## Excludes
+
+- The trail of states it went through, written in the order status log.
+
+## Uncertainty
+
+How much of it must be blanked when the member closes the account is agreed only in outline.

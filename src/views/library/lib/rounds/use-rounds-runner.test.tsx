@@ -23,6 +23,7 @@ import {
 import { workRuns } from '@/features/work-run';
 import { forgetMachineApprovals, readMachineApprovals, recordApproval } from '@/shared/lib/connectors/machine-approvals';
 
+import { askRoundLibrary } from './ask-round-library';
 import { useRoundsRunner } from './use-rounds-runner';
 
 /**
@@ -59,7 +60,6 @@ const h = vi.hoisted(() => ({
   },
   agentServer: { launch: { command: '/Applications/Ontology Atlas.app/mcp', args: [] } },
   connectors: { connectors: [], allowedHere: () => false, isOnHere: () => false },
-  pages: [] as { slug: string }[],
   files: {} as Record<string, string>,
   onRead: null as null | ((path: string) => void),
 }));
@@ -78,10 +78,9 @@ vi.mock('@/entities/library-round', async (importOriginal) => ({
   openFinishedMapCheckFile: () => h.finishedCheck,
 }));
 vi.mock('@/shared/lib/automations/tauri-map-check', () => ({ mapCheckMayStart: h.mayStart, runMapCheck: h.check, stopMapCheck: h.stopCheck }));
-vi.mock('@/entities/docs-vault', () => ({
-  buildLibraryModel: vi.fn(() => ({ sources: [], wikiPages: [], notCompiledCount: 0 })),
-  isWikiPage: () => false,
-  selectWikiPages: () => h.pages,
+vi.mock('@/entities/docs-vault', () => ({ isWikiPage: () => false }));
+vi.mock('./ask-round-library', () => ({
+  askRoundLibrary: vi.fn(async () => ({ check: { checked: 0, stalePages: [], staleSources: [], offTemplate: [], notCompiled: 0 }, sources: [], pages: [] })),
 }));
 vi.mock('@/features/acp-session', async () => ({
   VAULT_MCP_SERVER_NAME: 'atlas-vault',
@@ -123,7 +122,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint', () => ({
   nativeVaultFileHashes: async () => new Map(),
 }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async () => ({
+  getTauriInvoke: ((ask) => () => ask)((await import('@/tests/helpers/text-commands')).askTextCommand),
   getTauriVaultRootPath: (handle: { root?: string }) => handle.root ?? '/vault',
 }));
 
@@ -978,6 +978,29 @@ describe('the clock, the lock and the folder', () => {
     h.files = {};
   });
 
+  it('gives a check whose folder was left no other folder to judge', async () => {
+    const check = at('c', { kind: 'consistency', onStale: 'mark' });
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [check] }));
+    allowHere(check);
+    const started = h.vault.manifest;
+    const judged: unknown[] = [];
+    const left = Promise.withResolvers<void>();
+    vi.mocked(askRoundLibrary).mockImplementationOnce(async (manifestNow) => {
+      judged.push(manifestNow());
+      await left.promise;
+      judged.push(manifestNow());
+      throw new Error('no-manifest');
+    });
+    const { rerender } = renderHook(() => useRoundsRunner(), { wrapper });
+    await settle();
+    await advance(2_100);
+    h.vault = { ...h.vault, manifest: { docs: [], sources: [{ path: 'sources/other.md' }] } };
+    await switchFolder(rerender);
+    left.resolve();
+    await settle();
+    expect(judged).toEqual([started, null]);
+  });
+
   it('stops an agent turn when its folder is left: the line stays there, and the next folder runs its own', async () => {
     const review = at('r');
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review] }));
@@ -1047,10 +1070,18 @@ describe('the clock, the lock and the folder', () => {
     await flush();
     await flush();
     act(() => result.current.runNow('s'));
-    await flush();
-    await flush();
-    const entry = [...workRuns.read().runs.values()].findLast((candidate) => candidate.kind === 'scheduled');
-    if (entry?.kind !== 'scheduled') throw new Error('the pass took no seat');
+    const seat = () => {
+      const held = [...workRuns.read().runs.values()].findLast((candidate) => candidate.kind === 'scheduled');
+      return held?.kind === 'scheduled' ? held : null;
+    };
+    // The documents are read in Rust, in real time, before the agent starts.
+    await act(async () => {
+      while (seat()?.run.step !== 'agent') {
+        await new Promise((resolve) => setImmediate(resolve));
+        await vi.advanceTimersByTimeAsync(0);
+      }
+    });
+    const entry = seat()!;
     // Read before each document: none counted yet, then the first, then both from a service.
     expect(counted).toEqual([0, 1, 2]);
     expect(entry.run).toMatchObject({ roundId: 's', checkedCount: 2, step: 'agent', phase: 'running' });

@@ -67,11 +67,6 @@ const homeFields = {
   [HOME_QUERY_KEYS.constellation]: anyText,
   [HOME_QUERY_KEYS.ask]: oneOf(HOME_ASK_INTENTS),
   [HOME_QUERY_KEYS.view]: oneOf([...HOME_MAP_VIEWS, "3d", "strata", "coupling", "territories", "structure"]),
-  // The keys that draw a synthetic vault for measurement (`synth-vault.ts`); they are not part of the address a person shares.
-  synth: anyText,
-  synthDeps: oneOf(["1"]),
-  synthShape: oneOf(["uniform", "layered"]),
-  synthEvidence: anyText,
 };
 
 export type HomeSearch = ScreenSearch<typeof homeFields>;

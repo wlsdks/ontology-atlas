@@ -33,7 +33,7 @@ export function graphFieldKeys(frontmatter: Record<string, unknown> | undefined)
   return [...GRAPH_KEYS.slice(0, titleAt), ...displayKeys, ...GRAPH_KEYS.slice(titleAt)];
 }
 
-export const DANGLING_CHECK_KEYS = [
+const REFERENCE_FIELDS = [
   "domain",
   "domains",
   "capabilities",
@@ -48,7 +48,7 @@ export const DANGLING_CHECK_KEYS = [
   "belongs_to",
 ] as const;
 
-export const REFERENCE_KEYS = new Set<string>(DANGLING_CHECK_KEYS);
+export const REFERENCE_KEYS = new Set<string>(REFERENCE_FIELDS);
 
 export function toRefTokens(value: unknown): { tokens: string[]; isArray: boolean } {
   if (Array.isArray(value)) {
@@ -83,7 +83,16 @@ export function formatValue(value: unknown, key?: string): string | null {
   return null;
 }
 
-
 export function isNodeReference(key: string, token: string): boolean {
   return key !== "elements" || !looksLikeCodePath(token);
+}
+
+/**
+ * Raw code paths from `elements:`, deduplicated. They are evidence, not node references, so they
+ * are not links; a misplaced vault ref is kept out by `looksLikeCodePath`.
+ */
+export function collectCodeLocations(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const entries = raw.filter((entry): entry is string => typeof entry === "string").map((entry) => entry.trim());
+  return [...new Set(entries.filter((entry) => entry !== "" && looksLikeCodePath(entry)))];
 }

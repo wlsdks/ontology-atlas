@@ -1,26 +1,17 @@
+import { layOutFlatGraph } from "../../../../tests/helpers/flat-layout";
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { VaultManifest } from "@/entities/docs-vault";
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import { isContainmentRelation } from "@/entities/knowledge-graph";
-import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
 
 import frozenVault from "../../../../tests/fixtures/map-vault/dogfood-graph.json";
 import witnessedVault from "../../../../tests/fixtures/map-vault/dogfood-graph-witnessed.json";
-import { askLayoutProgramSync } from "../../../../scripts/design/look/layout-program.mjs";
 
-import { buildDialModel } from "../dial/dial-model";
 import { clearDialFrame, describeLastDialFrame } from "../dial/frame/frame";
 import type { DialFrameInput, DialLabels, DialModel, DialScene, Point } from "../dial/dial-shapes";
-import { circularDomainOrder } from "../dial/order";
-import {
-  directRelations, readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesCapabilityPairs, rollRelatesDomainPairs,
-  type TreeInputEdge, type TreeInputNode,
-} from "../model/containment-tree";
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import { cachedGraphAttention } from "./attention";
 import { eachDrawnExitTag, paintFlatGraphFrame } from "./frame";
@@ -31,9 +22,11 @@ import { FLAT_MOTION } from "./motion";
 import { segmentCrossesBox } from "./names/lit-lines";
 import { stepScale, zoomStep } from "./names/zoom-step";
 import { domainStarIds } from "./open-star";
-import { fromFlatLayoutReply, toFlatLayoutRequest } from "./flat-layout-request";
 import { flatGraphScene } from "./scene";
 import { resolveFlatGraphTokens } from "./tokens";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT_ONTOLOGY = await storefrontOntology();
 
 const KINDS = new Set(["project", "domain", "capability", "element"]);
 const W = 1410;
@@ -46,16 +39,11 @@ const FRAME_MS = 1000 / 60;
  * vault with the dependencies no import witnesses dropped.
  */
 function vaultModel(graph: typeof frozenVault): DialModel {
-  const treeNodes: TreeInputNode[] = graph.nodes
-    .filter((n) => KINDS.has(n.kind)).map((n) => ({ id: n.id, label: n.title, kind: n.kind as TreeInputNode["kind"] }));
-  const treeEdges: TreeInputEdge[] = graph.edges
-    .map((e) => ({ source: e.from, target: e.to, kind: isContainmentRelation(e.type) ? "contains" : "depends", relationType: e.type }));
-  const tree = readContainmentTree(treeNodes, treeEdges);
-  const dependencies = rollDomainDependencies(tree, treeEdges);
-  return buildDialModel({
-    tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, treeEdges)),
-    elementIds: treeNodes.filter((n) => n.kind === "element").map((n) => n.id), relates: rollRelatesCapabilityPairs(tree, treeEdges), direct: directRelations(treeEdges),
-  });
+  const treeNodes: MapConcept[] = graph.nodes
+    .filter((n) => KINDS.has(n.kind)).map((n) => ({ id: n.id, label: n.title, kind: n.kind as MapConcept["kind"] }));
+  const treeEdges: MapRelation[] = graph.edges
+    .map((e) => ({ source: e.from, target: e.to, relationType: e.type }));
+  return mapModelOf(treeNodes, treeEdges);
 }
 
 function readCssValues(): Map<string, string> {
@@ -72,10 +60,8 @@ const TOKENS = resolveFlatGraphTokens((v) => CSS_VALUES.get(v) ?? "");
 
 /** The scene the map draws for `model`, laid out by the app's Rust code (`site-data layout`). */
 function placedScene(model: DialModel): DialScene {
-  const { order } = circularDomainOrder(model, null);
-  const request = toFlatLayoutRequest(model, order, TOKENS.layout, null, null, 1);
-  const { bytes, ids } = encodeFlatLayoutRequest(request);
-  return flatGraphScene(order, TOKENS.layout, fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids), request));
+  const { order } = model;
+  return flatGraphScene(order, TOKENS.layout, layOutFlatGraph(model, TOKENS.layout));
 }
 const LABELS: DialLabels = {
   units: (c, e) => `${c} capabilities · ${e} elements`, stale: (n) => `${n} stale`, orphans: (n) => `${n} unplaced`, more: (n) => `+${n}`,
@@ -140,34 +126,29 @@ function alsoOnWitnessedShape(cases: () => void): void {
 
 /** A synthetic map of `domains` domains of `capsPer` capabilities with one to `2 * elsPer` elements each and a web of needs. */
 function syntheticModel(domains: number, capsPer: number, elsPer: number): DialModel {
-  const nodes: TreeInputNode[] = [{ id: "project:p", label: "Project", kind: "project" }];
-  const edges: TreeInputEdge[] = [];
+  const nodes: MapConcept[] = [{ id: "project:p", label: "Project", kind: "project" }];
+  const edges: MapRelation[] = [];
   const caps: string[] = [];
   for (let d = 0; d < domains; d += 1) {
     const domainId = `domain:d${d}`;
     nodes.push({ id: domainId, label: `Domain number ${d}`, kind: "domain" });
-    edges.push({ source: "project:p", target: domainId, kind: "contains", relationType: "contains" });
+    edges.push({ source: "project:p", target: domainId, relationType: "contains" });
     for (let c = 0; c < capsPer; c += 1) {
       const capId = `capability:d${d}c${c}`;
       nodes.push({ id: capId, label: `Capability ${d} ${c} name`, kind: "capability" });
-      edges.push({ source: domainId, target: capId, kind: "contains", relationType: "contains" });
+      edges.push({ source: domainId, target: capId, relationType: "contains" });
       caps.push(capId);
       for (let e = 0; e < 1 + ((c * 7 + d * 3) % (2 * elsPer)); e += 1) {
         nodes.push({ id: `element:d${d}c${c}e${e}`, label: `Element ${d} ${c} ${e}`, kind: "element" });
-        edges.push({ source: capId, target: `element:d${d}c${c}e${e}`, kind: "contains", relationType: "contains" });
+        edges.push({ source: capId, target: `element:d${d}c${c}e${e}`, relationType: "contains" });
       }
     }
   }
   caps.forEach((id, i) => {
-    edges.push({ source: id, target: caps[(i * 37 + 11) % caps.length]!, kind: "depends", relationType: "depends_on" });
-    if (i % 3 === 0) edges.push({ source: id, target: caps[(i * 53 + 5) % caps.length]!, kind: "depends", relationType: "depends_on" });
+    edges.push({ source: id, target: caps[(i * 37 + 11) % caps.length]!, relationType: "depends_on" });
+    if (i % 3 === 0) edges.push({ source: id, target: caps[(i * 53 + 5) % caps.length]!, relationType: "depends_on" });
   });
-  const tree = readContainmentTree(nodes, edges);
-  const dependencies = rollDomainDependencies(tree, edges);
-  return buildDialModel({
-    tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, edges)),
-    elementIds: nodes.filter((n) => n.kind === "element").map((n) => n.id), relates: rollRelatesCapabilityPairs(tree, edges), direct: directRelations(edges),
-  });
+  return mapModelOf(nodes, edges);
 }
 
 type Mark = { x: number; y: number; r: number };
@@ -774,30 +755,25 @@ const HUB_DOMAINS = ["orders", "catalog", "payments", "shipping", "returns", "in
 
 function hubModel(): DialModel {
   const names = HUB_DOMAINS;
-  const nodes: TreeInputNode[] = [{ id: "project:p", label: "Atlas", kind: "project" }];
-  const edges: TreeInputEdge[] = [];
+  const nodes: MapConcept[] = [{ id: "project:p", label: "Atlas", kind: "project" }];
+  const edges: MapRelation[] = [];
   const cap = (d: number, c: number) => `capability:${names[d % names.length]}-${c}`;
   names.forEach((name, d) => {
     nodes.push({ id: `domain:${name}`, label: name, kind: "domain" });
-    edges.push({ source: "project:p", target: `domain:${name}`, kind: "contains", relationType: "contains" });
+    edges.push({ source: "project:p", target: `domain:${name}`, relationType: "contains" });
     for (let c = 0; c < 6; c += 1) {
       nodes.push({ id: cap(d, c), label: c === 0 ? `${name} hub` : `${name} step ${c} named at length`, kind: "capability" });
-      edges.push({ source: `domain:${name}`, target: cap(d, c), kind: "contains", relationType: "contains" });
+      edges.push({ source: `domain:${name}`, target: cap(d, c), relationType: "contains" });
       for (let e = 0; e < 3; e += 1) {
         nodes.push({ id: `element:${name}-${c}-${e}`, label: `${name}-${c}-${e}`, kind: "element" });
-        edges.push({ source: cap(d, c), target: `element:${name}-${c}-${e}`, kind: "contains", relationType: "contains" });
+        edges.push({ source: cap(d, c), target: `element:${name}-${c}-${e}`, relationType: "contains" });
       }
     }
     const needs = [cap(d, 1), cap(d, 2), cap(d, 3), cap(d + 1, 1), ...[1, 2].flatMap((c) => [0, 1, 2].map((e) => `element:${name}-${c}-${e}`))];
-    for (const to of needs) edges.push({ source: cap(d, 0), target: to, kind: "depends", relationType: "depends_on" });
-    for (const c of [4, 5]) edges.push({ source: cap(d, c), target: cap(d, 0), kind: "depends", relationType: "depends_on" });
+    for (const to of needs) edges.push({ source: cap(d, 0), target: to, relationType: "depends_on" });
+    for (const c of [4, 5]) edges.push({ source: cap(d, c), target: cap(d, 0), relationType: "depends_on" });
   });
-  const tree = readContainmentTree(nodes, edges);
-  const dependencies = rollDomainDependencies(tree, edges);
-  return buildDialModel({
-    tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, edges)),
-    elementIds: nodes.filter((n) => n.kind === "element").map((n) => n.id), relates: rollRelatesCapabilityPairs(tree, edges), direct: directRelations(edges),
-  });
+  return mapModelOf(nodes, edges);
 }
 
 it("names each far end of a selected capability inside its domain whenever a side of it is clear of names and of discs not its own, its text set wider", () => {
@@ -1399,7 +1375,7 @@ describe("a selection's ends and name", () => {
   const SLIM_PANELS = [{ minX: 0, minY: 24, maxX: 292, maxY: H }, { minX: 608, minY: 24, maxX: W, maxY: H }];
 
   it("ends both lines of a pair that depends both ways at an edge with room for one of their tags", () => {
-    const built = vaultModel(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as typeof frozenVault);
+    const built = vaultModel(STOREFRONT_ONTOLOGY as unknown as typeof frozenVault);
     const world = { model: built, scene: placedScene(built) };
     let shared = 0;
     for (const [id, zoom, x, y] of [["domain:catalog", 2.2, 450, 660], ["domain:order", 1.5, 360, 690], ["domain:order", 2.2, 360, 690]] as const) {
@@ -1489,7 +1465,7 @@ describe("a selection's ends and name", () => {
   });
 
   it.each([
-    ["the storefront", () => vaultModel(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as typeof frozenVault)],
+    ["the storefront", () => vaultModel(STOREFRONT_ONTOLOGY as unknown as typeof frozenVault)],
     ["the frozen vault", () => model],
   ])("names each end once at rest, by its own name or its tag in full, with a tag wherever its edge has a clear place and none on a name or an end: %s", (_, read) => {
     const built = read();
@@ -1575,19 +1551,14 @@ describe("the tag of an end off the free map, beside the selection's name", () =
     { id: "capability:user-b", label: "Support Escalation", x: 25, y: 600, needed: false },
   ];
   const world = (() => {
-    const nodes: TreeInputNode[] = [{ id: "project:p", label: "Project", kind: "project" }, { id: "domain:own", label: "Own", kind: "domain" }, { id: subject, label: "Refunds Settled Later", kind: "capability" }];
-    const edges: TreeInputEdge[] = [{ source: "project:p", target: "domain:own", kind: "contains", relationType: "contains" }, { source: "domain:own", target: subject, kind: "contains", relationType: "contains" }];
+    const nodes: MapConcept[] = [{ id: "project:p", label: "Project", kind: "project" }, { id: "domain:own", label: "Own", kind: "domain" }, { id: subject, label: "Refunds Settled Later", kind: "capability" }];
+    const edges: MapRelation[] = [{ source: "project:p", target: "domain:own", relationType: "contains" }, { source: "domain:own", target: subject, relationType: "contains" }];
     for (const { id, label, needed } of ENDS) {
       nodes.push({ id, label, kind: "capability" });
-      edges.push({ source: "domain:own", target: id, kind: "contains", relationType: "contains" });
-      edges.push({ source: needed ? subject : id, target: needed ? id : subject, kind: "depends", relationType: "depends_on" });
+      edges.push({ source: "domain:own", target: id, relationType: "contains" });
+      edges.push({ source: needed ? subject : id, target: needed ? id : subject, relationType: "depends_on" });
     }
-    const tree = readContainmentTree(nodes, edges);
-    const dependencies = rollDomainDependencies(tree, edges);
-    const built = buildDialModel({
-      tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, edges)),
-      elementIds: [], relates: rollRelatesCapabilityPairs(tree, edges), direct: directRelations(edges),
-    });
+    const built = mapModelOf(nodes, edges);
     return { model: built, scene: placedScene(built) };
   })();
   /** The map an open panel leaves at the app's smallest window: about 300 px wide. */
