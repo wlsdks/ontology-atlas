@@ -208,8 +208,9 @@ pub enum Currentness {
 
 /// The binding of an approval to the meaning it approved: 32 hex characters of a SHA-256 over every
 /// key that carries meaning (not the review marks, a display name or a canvas position) and the
-/// body. Computed over `JSON.stringify` of the pairs so a digest written by either server matches.
-fn review_digest(frontmatter: &Frontmatter, body: &str) -> String {
+/// body. Computed over `JSON.stringify` of the pairs, so every approval already written still binds.
+/// Only the app's Confirm asks for it; no MCP tool hands it out (`review.rs`).
+pub fn review_digest(frontmatter: &Frontmatter, body: &str) -> String {
     let ignored_prefixes = ["display", "canvasPosition"];
     let mut meaning: Vec<(&str, &Value)> = frontmatter
         .iter()
