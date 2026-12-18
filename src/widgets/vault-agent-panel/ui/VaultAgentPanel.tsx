@@ -6,7 +6,7 @@ import { useTranslations } from 'use-intl';
 import type { VaultManifest } from '@/entities/docs-vault';
 import type { KnowledgeProjectInsight } from '@/entities/knowledge-graph';
 import { buildFirstWords, type ScreenContextSnapshot } from '@/features/vault-agent';
-import { useVaultConceptFacts } from '@/features/vault-ontology';
+import { useVaultConceptGaps } from '@/features/vault-ontology';
 import { VAULT_AGENT_PANEL_ID } from '@/shared/config/agent/agent-panel';
 import { AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
 import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
@@ -114,7 +114,7 @@ export function VaultAgentPanel({
   const [transcriptScrolled, setTranscriptScrolled] = useState(false);
   const focusAfterStopRef = useRef(false);
 
-  const conceptFacts = useVaultConceptFacts();
+  const conceptGaps = useVaultConceptGaps();
   const panelRef = usePanelDismissal({ open, onClose });
   const connection = directConnection(provider, localEndpoint);
   const names = useMemo(() => conceptNamesOf(insight?.nodes ?? []), [insight]);
@@ -200,7 +200,7 @@ export function VaultAgentPanel({
   const firstWordsChips = useMemo(
     () =>
       buildFirstWords(
-        { nodes: insight?.nodes ?? [], docFacts: conceptFacts, focusedRef: screenContext.focusedSlug },
+        { nodes: insight?.nodes ?? [], conceptGaps, focusedRef: screenContext.focusedSlug },
         {
           missingDefinition: (title) => t('firstWords.missingDefinition', { title }),
           missingDomain: (title) => t('firstWords.missingDomain', { title }),
@@ -211,7 +211,7 @@ export function VaultAgentPanel({
           emptyVault: t('firstWords.emptyVault'),
         },
       ),
-    [insight, conceptFacts, screenContext.focusedSlug, t],
+    [insight, conceptGaps, screenContext.focusedSlug, t],
   );
 
   const destinationName =

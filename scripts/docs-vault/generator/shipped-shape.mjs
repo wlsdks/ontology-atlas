@@ -45,7 +45,7 @@ export function splitManifestHeadings(manifest) {
 /**
  * `{ oldSlug: newSlug }` for every document `docs/.moved.json` moved to a slug the
  * app still ships. A `?slug=` deep link, a pin or a recent entry saved before the
- * move keeps opening the document (`resolveDocsVaultSlugAlias`).
+ * move keeps opening the document.
  */
 export function movedSlugAliases(movedMap, shippedSlugs) {
   const aliases = {};

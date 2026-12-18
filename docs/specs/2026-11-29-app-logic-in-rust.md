@@ -315,12 +315,23 @@ The layout comes first because it is the longest wait and its proof (goldens) is
     leaves its part out; the signal then plays once. When Rust fails, the part stays out.
 15. **A very tangled folder may count its dependency loops differently** once the 500,000-state
     budget is spent; the count is still marked as partial.
-16. **The map's counts and an opened branch wait for Rust's model.** The line that counts what the
+16. **The app counts the problems an agent counts.** Settings and the map show the errors and
+    warnings `list_concepts` shows, so a missing definition, boundary or uncertainty and a
+    reference to nothing now count, and a node its parent contains no longer lacks a `domain:`.
+    `docs/ontology` stays at 0 and 0; a generated folder of 2,000 notes goes from 1,531 errors and
+    844 warnings to 1,531 and 4,168. Notes without `kind:` stay uncounted, where the agent's count
+    includes their references to nothing.
+17. **A document's panel shows every finding the count includes**, one row for each code with how
+    many there are. A missing list member is named as it is written, and a `domain:` written as a
+    list is not a gap.
+18. **The documents page waits for the folder's first lists**; when Rust fails, it shows every
+    document.
+19. **The map's counts and an opened branch wait for Rust's model.** The line that counts what the
     map shows appears once Rust has answered, where it could first say zero; after a save the last
     counts stay until the next answer. Opening one domain or capability in Flat makes a model of
     that part: the overview stays drawn until it comes, and if Rust gives none the branch opens as
     the tree of columns.
-17. **`?synth=N` is the tests' alone.** The address no longer draws a made-up map in the app: the
+20. **`?synth=N` is the tests' alone.** The address no longer draws a made-up map in the app: the
     faked runtime of the browser specs opens a made folder of that size, so the specs drive the
     same path a real folder takes. The "Performance test" line and its sentence are gone.
 
@@ -846,10 +857,15 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   Health has one implementation, in `ontology-graph`, but the app and the server still ask it
   differently: the server resolves longer name endings and NFC, skips elements a project already
   contains, warns of loops past eight, and counts malformed lines in every document.
-- 2026-12-18: the map's model and both views' layouts are made from the folder Rust holds.
-  `open_vault_layout` takes the open folder's number and revision instead of the graph; while the
-  folder is still being read it takes the rows streamed so far, and one function (`map-model`)
-  makes the model of either, so nothing changes on screen when the last file is read.
+- 2026-12-18: validation, the review lists, the line check and the concept gaps come from
+  `open_vault_validation` and `open_vault_line_cite` (declared changes 16 to 18). `site-data
+  findings`, which slice 4 planned, is gone: the generated manifest no longer records findings,
+  because nothing read them.
+- 2026-12-18: the map's model and both views' layouts are made from the folder Rust holds
+  (declared changes 19 and 20). `open_vault_layout` takes the open folder's number and revision
+  instead of the graph; while the folder is still being read it takes the rows streamed so far, and
+  one function (`map-model`) makes the model of either, so nothing changes on screen when the last
+  file is read.
   `containment-tree.ts`, `order.ts`, `synth-vault.ts` and the model half of `dial-model.ts` are
   deleted; `dial-model.ts` and `links.ts` stay for drawing only. The gap round 2 left is closed on
   the page's side: a save never cancels a layout already asked; the saved graph's build waits for

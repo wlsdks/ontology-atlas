@@ -47,6 +47,3 @@ export { extractProjectBody } from './lib/projects/resolve-project-body';
 export type { VaultOntologyDerivation } from './model/vault-ontology';
 export { docsVaultAddress } from './lib/doc-navigation/docs-vault-address';
 export { descriptionEdit } from './lib/authoring/lead-paragraph';
-export { vaultValidationSummary } from './lib/vault-validation-summary';
-export { buildReviewQueue, reviewCurrentness, reviewDigest } from './lib/review';
-export type { ReviewQueueRow } from './lib/review';

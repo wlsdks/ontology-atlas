@@ -25,7 +25,7 @@ contract_version: 2.1-rc
 ## Korean summary
 
 This document **elevates to a public specification** the vault markdown frontmatter schema that the `ontology-atlas` repository has already implemented and enforced. v2 is the first breaking revision requiring an immutable UUIDv4 `uid` for all `kind:` nodes — it documents exactly what `src-tauri/crates/vault-document/src/schema.rs` (canonical) ·
-`src/shared/lib/vault-document/validate-vault-document.ts` (validator) actually do.
+`src-tauri/crates/vault-document/src/validation.rs` (validator) actually do.
 
 Key points:
 
@@ -128,7 +128,7 @@ location, owner, team name, or size:
 | `document` | Is the thing itself a narrative or reference artifact whose product value is explaining, deciding, constraining, or operating another concept? | ADR, RFC, policy, runbook, design brief, or README that matters as a document | code artifact merely stored under `docs/`, process steps turned into nodes, or the generated vault README sentinel | “ADR: Local-first persistence” describing the local-vault domain. | “Authentication service” classified as a document because its README describes it. |
 
 The runtime also recognizes a sixth value, `vault-readme`, through
-`KNOWN_VAULT_KINDS` (`src/shared/lib/vault-document/validate-vault-document.ts`). It is a
+`KNOWN_KINDS` (`src-tauri/crates/vault-document/src/schema.rs`). It is a
 **reserved reader kind** for the Atlas-generated vault README, not a sixth
 authoring choice. Conformant writers MUST NOT set it on a hand- or agent-authored
 node.
@@ -523,12 +523,15 @@ file is not a recognizable graph node," and a larger **warning** set that
 means "this file is a graph node with a quality issue," so that a partially
 malformed vault degrades gracefully rather than refusing to load.
 
-Reference implementation: `src/shared/lib/vault-document/validate-vault-document.ts`
-(runtime + UI surface) and `src-tauri/crates/vault-document/src/validation.rs` (AI-agent / MCP surface),
-kept in lock-step by
-`tests/contract/vault-format/validate-vault-document.contract.test.ts`, which sends every case
-of one shared table to both: the first function directly, the second through the MCP server's
-`validate_vault` over stdio.
+Reference implementation: `src-tauri/crates/vault-document/src/validation.rs`, which the app
+(`src-tauri/crates/folder-answers/src/validation/`) and the MCP server both run.
+`tests/contract/vault-format/validate-vault-document.contract.test.ts` sends every case of one
+shared table to each: the app's question about one document of an open folder, and the MCP
+server's `validate_vault` over stdio.
+
+A person is told less in one respect: a note that claims to be no concept (no `kind:` and no
+relation key) lacks nothing a concept needs, so a screen reports only a line of it that could not
+be read. Every finding a screen counts for the folder is listed on its document.
 
 | code | severity | meaning |
 |---|---|---|
@@ -564,26 +567,21 @@ conformant v2 vault until the §8 migration runs. A conformant validator MUST
 treat a report as `ok: true` whenever its error count is zero, even with any
 number of warnings.
 
-`dangling-graph-reference` is listed in `src-tauri/crates/vault-document/src/vault_issues.rs`'s
-whole-vault validator (`validate_vault`) but is **not**
-detectable by the fast per-document validator in
-`src/shared/lib/vault-document/validate-vault-document.ts` — this is a scope
-difference, not drift: detecting a dangling reference requires scanning
-every other node's slug, which only a whole-vault pass can do. A per-file
-UI check (fast path, used while a human is editing a single file) cannot
-and does not claim to catch it. The contract above therefore gives the
-server's vault a note at every slug a case's relations name, and places a case
-whose slug the table leaves unstated inside its kind's folder, so that both
-validators judge the same document.
+`dangling-graph-reference` is a whole-vault check
+(`src-tauri/crates/vault-document/src/vault_issues.rs`): it needs every other node's slug. The app
+asks it of the folder it holds, also about the one document a person is reading, and names each
+reference there. The contract above gives the vault a note at every slug a case's relations name,
+and places a case whose slug the table leaves unstated inside its kind's folder, so that the
+table states the per-document rules alone.
 
 The last eight are advisories about a node's body, its address, and the code it
 stands on rather than about frontmatter shape, so **body scope** above means
 they read the Markdown after the frontmatter. The judgement lives in one place,
-the `src-tauri/crates/meaning-findings` crate, and reaches a reader through three channels: the
-`add_concepts` / `patch_concept` response, `query_ontology({operation:"maintenance_plan"})`,
-and `validate_vault`. `src/shared/lib/vault-document/meaning-findings.ts`
-is the renderer's port of the same rules, checked against the canonical module by
-`tests/contract/analysis/meaning-findings-parity.contract.test.ts`.
+the `src-tauri/crates/vault-document` and `meaning-findings` crates, and reaches a reader through
+four channels: the `add_concepts` / `patch_concept` response,
+`query_ontology({operation:"maintenance_plan"})`, `validate_vault`, and the app's document panel.
+`tests/contract/analysis/meaning-findings-parity.contract.test.ts` states the codes of sixteen
+bodies and holds the rules to the headings and starters recorded from the script server.
 
 Four of them carry a narrower scope than the other four, and for different
 reasons. `folder-only-evidence` must ask the filesystem whether a cited `path:`
@@ -602,10 +600,8 @@ and one document cannot see another. So it too is a whole-vault pass, it never
 goes silent, and it does queue in the maintenance plan as `retire_starter_example`.
 `slug-outside-kind-folder` is a fact about where a file sits
 rather than about its bytes, so a validator handed only text does not report it;
-a caller that knows the document's vault-relative slug passes it in. The app's
-frontmatter-only fast path answers that one alone, because a manifest keeps a
-flattened excerpt rather than the prose, and running a body check on an excerpt
-would answer a different question under the same code name.
+a caller that knows the document's vault-relative slug passes it in. The app and the
+count in `list_concepts` judge it by the `slug:` the document states.
 
 `starter-example-node` is the one code here that judges a node the product
 itself wrote. The starter scaffolds three examples — `domains/example-domain`,
@@ -744,14 +740,13 @@ transcription of already-tested behavior:
   kind and flat slugs. This is the direct test of §3 and §4
   (uniqueness/`requiredExtras` behavior) of this spec.
 - **`tests/contract/vault-format/vault-schema.contract.test.ts`** — cross-checks
-  that the app's own copies (containment keys, `KIND_EXPECTED_EXTRAS`) agree
+  that the app's own copy (containment keys) agrees
   with the server's schema and with the recorded containment golden.
 - **`tests/contract/vault-format/validate-vault-document.contract.test.ts`** — runs the
-  case table `tests/fixtures/validate-vault-cases.mjs` through both
-  `src/shared/lib/vault-document/validate-vault-document.ts` and the MCP server's
-  `validate_vault` answer, asking the server about a vault that holds the case's
-  document, and asserts they agree on each document's issue *codes* and on
-  whether it has an error (exact message phrasing is allowed to differ). This is the
+  case table `tests/fixtures/validate-vault-cases.mjs` through both the app's
+  question about one document and the MCP server's `validate_vault` answer, each
+  over a vault that holds the case's document, and asserts both give the issue
+  *codes* the table states and agree on whether it has an error (exact message phrasing is allowed to differ). This is the
   direct test of §6 of this spec.
 - **`tests/contract/vault-format/parse-frontmatter.contract.test.ts`** — a parser
   contract over both JavaScript readers in `src/shared/lib/vault-document` (the

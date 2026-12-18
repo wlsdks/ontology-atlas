@@ -53,19 +53,16 @@ await withTypeScript(async (modules) => {
   process.stdout.write(`${docs.length} notes, ${nodes.length} concepts, ${edges.length} relations, ${wiki.pages.length} wiki pages, ${sources.length} sources\n`);
 
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
-  const { structure, collection, shape } = modules;
+  const { structure, shape } = modules;
   inLanguage(LANGUAGE, () => {
     timed('nearest domain of every concept', () => {
       const holders = structure.buildContainmentParents(edges, nodeById);
       for (const node of nodes) structure.nearestDomainId(node, holders, nodeById);
     });
-    timed('folder contents and collections', () => {
+    timed('folder contents', () => {
       shape.countVaultContents(docs);
       shape.describeVaultShape(docs);
-      collection.filterDocsByCollection(docs, 'guides');
-      collection.filterDocsByCollection(docs, 'ontology');
     });
-    timed('tags of every note', () => Object.entries(collection.buildTagIndexForDocs(docs)));
   });
   const built = () => {
     const builder = new modules.wiki.WikiIndexBuilder(LANGUAGE);

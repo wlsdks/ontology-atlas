@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
-import { docsVaultAddress, type VaultDoc } from "@/entities/docs-vault";
+import { docsVaultAddress } from "@/entities/docs-vault";
 import { buildTopologyReturnMarker } from "@/entities/knowledge-graph";
 import { AgentActivityChip } from "@/features/agent-activity";
 import { buildConstellationAgentPrompt, useSavedConstellations } from "@/features/saved-constellations";
@@ -48,10 +48,8 @@ import { TopologyPathChip } from "./TopologyPathChip";
 import { TopologyRealmChip } from "./TopologyRealmChip";
 import { TopologyTrailChip } from "./TopologyTrailChip";
 
-
 /** The View menu lists this many saved concept sets; the rest wait behind Manage. */
 const VIEW_MENU_RECENT_SETS = 2;
-const NO_DOCS: readonly VaultDoc[] = [];
 /**
  * Where the toolbar is narrow (the app's smallest window with the concept list open), the search
  * label folds to its icon and shortcut, so the recheck line's count keeps its seat and the agent
@@ -355,8 +353,6 @@ export function TopologyCommandChrome({
               // The bundled example has no handle; the line still reads it, read only.
               vault.status === 'loaded' ? (
                 <MapRecheckLine
-                  docs={vault.manifest?.docs ?? NO_DOCS}
-                  fileHandles={vault.fileHandles}
                   nodes={ontologyInsight?.nodes}
                   vaultHandle={vault.handle ?? null}
                   onSelectNode={(nodeId) => handleSelect(nodeId)}

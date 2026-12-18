@@ -46,16 +46,16 @@ function emitSecretChange() {
 }
 
 /**
- * The first words' raw material — the same fact map the "To-do" queue reads.
+ * The first words' raw material — the same gaps the "To-do" queue reads.
  * The test has to set the folder state directly to measure the three cases (empty
  * folder, folder with a queue, node selected).
  */
-const conceptFacts = vi.hoisted(() => ({
-  map: new Map<string, { findings: readonly string[]; domainRef: string | null; mtime: number | null }>(),
+const conceptGaps = vi.hoisted(() => ({
+  gaps: { documents: new Set<string>(), definition: new Set<string>(), domain: new Set<string>() },
 }));
 
 vi.mock('@/features/vault-ontology', () => ({
-  useVaultConceptFacts: () => conceptFacts.map,
+  useVaultConceptGaps: () => conceptGaps.gaps,
 }));
 
 /** git history — the basis for continuity across sessions. The default is "not a git folder". */
@@ -181,15 +181,16 @@ const refundNode = {
 
 /** Payment Processing has no meaning and Refund has no domain: the two concepts in the queue. */
 function loadQueueFolder() {
-  conceptFacts.map = new Map([
-    ['capabilities/payment', { findings: ['definition-missing'], domainRef: 'billing', mtime: null }],
-    ['capabilities/refund', { findings: [], domainRef: null, mtime: null }],
-  ]);
+  conceptGaps.gaps = {
+    documents: new Set(['capabilities/payment', 'capabilities/refund']),
+    definition: new Set(['capabilities/payment']),
+    domain: new Set(['capabilities/refund']),
+  };
 }
 
 describe('VaultAgentPanel', () => {
   beforeEach(() => {
-    conceptFacts.map = new Map();
+    conceptGaps.gaps = { documents: new Set(), definition: new Set(), domain: new Set() };
     gitBridge.commits = [];
   });
 

@@ -1,9 +1,7 @@
 import { useMemo } from 'react';
 import { ontologyOfManifest, useOpenFolderManifest } from '@/entities/vault-session';
-import {
-  isAuthorableOntologyDocument,
-  resolveDocsVaultSlugAlias,
-} from '../lib/docs-vault-collection';
+import type { DocumentCollection } from '@/shared/lib/open-vault/validation-protocol';
+import { useDocumentLists } from './use-document-lists';
 
 /**
  * The open folder's documents as this reader scopes them, and the document its address names: the
@@ -13,31 +11,35 @@ import {
 export function useVaultManifest({
   querySlug,
   documentScope,
+  initialCollection,
 }: {
   querySlug: string | null;
   documentScope: 'all' | 'ontology';
+  initialCollection: DocumentCollection;
 }) {
   const manifest = useOpenFolderManifest();
-  const normalizedQuerySlug = useMemo(
-    () => resolveDocsVaultSlugAlias(querySlug, manifest.docs, manifest.aliases),
-    [manifest.aliases, manifest.docs, querySlug],
+  const { lists, settled, resolvedAddress: normalizedQuerySlug, addressSettled } = useDocumentLists({
+    docs: manifest.docs,
+    preferred: initialCollection,
+    address: querySlug || null,
+  });
+  const docsBySlug = useMemo(
+    () => new Map(manifest.docs.map((doc) => [doc.slug, doc])),
+    [manifest.docs],
   );
-  const legacyTargetDoc = useMemo(
-    () => normalizedQuerySlug
-      ? manifest.docs.find((doc) => doc.slug === normalizedQuerySlug) ?? null
-      : null,
-    [manifest.docs, normalizedQuerySlug],
-  );
+  const selectedSlug = normalizedQuerySlug;
+  const selectedDoc = selectedSlug ? (docsBySlug.get(selectedSlug) ?? null) : null;
+  // A document saved since the lists were made is not judged yet, so it stays where it was opened.
   const legacyDocumentMode = Boolean(
-    legacyTargetDoc && !isAuthorableOntologyDocument(legacyTargetDoc),
+    selectedDoc && lists.judged.has(selectedDoc.slug) && !lists.concepts.has(selectedDoc.slug),
   );
   const scopedDocs = useMemo(
-    () => legacyDocumentMode && legacyTargetDoc
-      ? [legacyTargetDoc]
+    () => legacyDocumentMode && selectedDoc
+      ? [selectedDoc]
       : documentScope === 'ontology'
-      ? manifest.docs.filter(isAuthorableOntologyDocument)
+      ? manifest.docs.filter((doc) => lists.concepts.has(doc.slug))
       : manifest.docs,
-    [documentScope, legacyDocumentMode, legacyTargetDoc, manifest.docs],
+    [documentScope, legacyDocumentMode, lists, manifest.docs, selectedDoc],
   );
   const scopedDocSlugs = useMemo(
     () => new Set(scopedDocs.map((doc) => doc.slug)),
@@ -48,15 +50,6 @@ export function useVaultManifest({
     [manifest],
   );
 
-  const docsBySlug = useMemo(() => {
-    const map = new Map<string, (typeof manifest.docs)[number]>();
-    for (const d of manifest.docs) map.set(d.slug, d);
-    return map;
-  }, [manifest]);
-  const selectedSlug = normalizedQuerySlug;
-  const selectedDoc = selectedSlug && scopedDocSlugs.has(selectedSlug)
-    ? (docsBySlug.get(selectedSlug) ?? null)
-    : null;
   const vaultSlugs = useMemo(
     () => new Set(manifest.docs.map((d) => d.slug)),
     [manifest],
@@ -79,6 +72,11 @@ export function useVaultManifest({
   }, [manifest]);
   return {
     manifest,
+    lists,
+    /** False until Rust named the lists of this folder; nothing is drawn or decided from them before. */
+    listsSettled: settled,
+    /** False while the document an address names is still asked for. */
+    addressSettled,
     normalizedQuerySlug,
     selectedSlug,
     legacyDocumentMode,

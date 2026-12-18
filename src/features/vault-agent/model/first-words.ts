@@ -1,8 +1,7 @@
 import {
-  detectMeaningGaps,
   resolveNodeAgentTarget,
   resolveNodeDocument,
-  type ConceptDocFacts,
+  type ConceptGaps,
   type KnowledgeGraphNode,
 } from '@/entities/knowledge-graph';
 import type { HOME_ASK_INTENTS } from '@/shared/lib/navigation/screen-searches';
@@ -78,6 +77,14 @@ export interface MovedEvidence {
   gone: boolean;
 }
 
+/** Meaning first, then membership, since membership depends on meaning. */
+function gapsOf(slug: string, gaps: ConceptGaps): Array<'missing-definition' | 'missing-domain'> {
+  return [
+    ...(gaps.definition.has(slug) ? ['missing-definition' as const] : []),
+    ...(gaps.domain.has(slug) ? ['missing-domain' as const] : []),
+  ];
+}
+
 /**
  * The screen slot's sentence, shared with node detail's "ask the agent"; null for a derived concept
  * without a document. `moved` is what the screen already says about the concept's code, so the
@@ -85,16 +92,15 @@ export interface MovedEvidence {
  */
 export function screenIntentFor(
   node: FirstWordsNode | null | undefined,
-  docFacts: ReadonlyMap<string, ConceptDocFacts>,
+  conceptGaps: ConceptGaps,
   moved: MovedEvidence | null = null,
 ): FirstWordsIntent | null {
   if (!node) return null;
   const { ownSlug } = resolveNodeDocument(node);
   if (!ownSlug) return null;
-  const doc = docFacts.get(ownSlug);
-  if (!doc) return null;
+  if (!conceptGaps.documents.has(ownSlug)) return null;
   const ref = resolveNodeAgentTarget(node).ref ?? ownSlug;
-  const gaps = detectMeaningGaps(node, doc);
+  const gaps = gapsOf(ownSlug, conceptGaps);
   const title = node.display ?? node.title;
   if (moved && gaps[0] !== 'missing-definition') {
     return { kind: moved.gone ? 'code-gone' : 'code-changed', ref, title, path: moved.path };
@@ -104,8 +110,8 @@ export function screenIntentFor(
 
 export interface BuildFirstWordsInput {
   nodes: readonly FirstWordsNode[];
-  /** Doc slug → frontmatter facts. The map `useVaultConceptFacts` builds. */
-  docFacts: ReadonlyMap<string, ConceptDocFacts>;
+  /** What `useVaultConceptGaps` reads of the open folder. */
+  conceptGaps: ConceptGaps;
   /** The handoff name from `resolveNodeAgentTarget`, the same one screen-context injection uses. */
   focusedRef: string | null;
 }
@@ -117,7 +123,7 @@ export function buildFirstWords(
   input: BuildFirstWordsInput,
   labels: FirstWordsLabels,
 ): FirstWordsChip[] {
-  const concepts = collectConcepts(input.nodes, input.docFacts);
+  const concepts = collectConcepts(input.nodes, input.conceptGaps);
 
   // An empty folder gets one chip that names no concept.
   if (concepts.length === 0) {
@@ -171,24 +177,23 @@ export function nodeIntent(
 interface ConceptFact {
   ref: string;
   title: string;
-  gaps: ReturnType<typeof detectMeaningGaps>;
+  gaps: ReturnType<typeof gapsOf>;
 }
 
 function collectConcepts(
   nodes: readonly FirstWordsNode[],
-  docFacts: ReadonlyMap<string, ConceptDocFacts>,
+  conceptGaps: ConceptGaps,
 ): ConceptFact[] {
   const concepts: ConceptFact[] = [];
   for (const node of nodes) {
     const { ownSlug } = resolveNodeDocument(node);
     if (!ownSlug) continue;
-    const doc = docFacts.get(ownSlug);
-    if (!doc) continue;
+    if (!conceptGaps.documents.has(ownSlug)) continue;
     const ref = resolveNodeAgentTarget(node).ref ?? ownSlug;
     concepts.push({
       ref,
       title: node.display ?? node.title,
-      gaps: detectMeaningGaps(node, doc),
+      gaps: gapsOf(ownSlug, conceptGaps),
     });
   }
   // By name, so the same folder always gives the same chip order.

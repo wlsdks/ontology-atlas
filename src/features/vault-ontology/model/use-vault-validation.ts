@@ -1,23 +1,14 @@
-import { useMemo } from 'react';
-import { useLocalVaultState } from '@/entities/vault-session';
-import { vaultValidationSummary } from '@/entities/docs-vault';
-import type { VaultValidationSummary } from '@/shared/lib/vault-document/validate-vault-document';
+import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';
+import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
+import type { ProblemCounts } from '@/shared/lib/open-vault/validation-protocol';
+import { useFolderAnswer } from './use-folder-answer';
 
-const EMPTY_SUMMARY: VaultValidationSummary = {
-  ok: true,
-  total: 0,
-  errorCount: 0,
-  warningCount: 0,
-  issuesBySlug: [],
-};
+const askCounts = (at: OpenVaultIdentity) => askValidation(at, { type: 'counts' });
 
-export function useVaultValidationSummary(): VaultValidationSummary {
-  const vault = useLocalVaultState('manifest', 'status');
-
-  return useMemo(() => {
-    if (vault.status === 'loaded' && vault.manifest) {
-      return vaultValidationSummary(vault.manifest);
-    }
-    return EMPTY_SUMMARY;
-  }, [vault.status, vault.manifest]);
+/**
+ * How many problems the open folder has, by the count an agent reads in `list_concepts`; `null`
+ * until Rust answers. One answer for the map's row, the Settings caption and the folder's condition.
+ */
+export function useVaultProblemCounts(): ProblemCounts | null {
+  return useFolderAnswer<ProblemCounts>('problem counts', askCounts);
 }
