@@ -5,17 +5,12 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { loadDesktopHarness } from "../../lib/desktop-app/open-folder-in-app.mjs";
+import { askServeProgram } from "./source-text-program.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const UNKNOWNS_FIXTURE = "tests/e2e/unknowns/unknowns-screen-harness.ts";
 const CHANGES_FIXTURE = "tests/e2e/projects/change-briefing-fixture.ts";
 const WORKSHOP_FIXTURE = "tests/e2e/work-status-bridge.ts";
-
-/** The headings `uncertainty_items` (vault-document) reads a concept's unknowns under. */
-const UNCERTAINTY_HEADINGS = new Set(["uncertainty", "open questions", "unknowns", "not checked", "confidence"]);
-const HUMAN_DECIDES = "human_decides";
-/** Folders the native walk leaves out: wiki pages keep their questions, sources are not concepts. */
-const UNWALKED_FOLDERS = ["wiki/", "sources/"];
 
 async function importFixture(relative) {
   await loadDesktopHarness();
@@ -67,67 +62,14 @@ async function beyondRuntime(scripts) {
   return scripts.filter(({ script }) => !runtime.has(String(script)));
 }
 
-/** `key: value` of a frontmatter line, unquoted; `null` when the line is absent. */
-function frontmatterText(frontmatter, key) {
-  const match = frontmatter.match(new RegExp(`^${key}:[ \\t]*(.*)$`, "m"));
-  if (!match) return null;
-  const value = match[1].trim();
-  return /^(["']).*\1$/.test(value) ? value.slice(1, -1) : value;
-}
-
-/** Backticked tokens that read as repository paths: relative, with a `/`, a folder or a named file. */
-function pathsNamed(statement) {
-  const tokens = statement.split("`").filter((_, index) => index % 2 === 1);
-  const paths = tokens
-    .map((token) => token.replace(/[:#]L\d+(?:-L\d+)?$/, ""))
-    .filter((token) => !/^[/.]|\s|:\/\//.test(token) && token.includes("/") && (token.endsWith("/") || /\.[a-z][a-z0-9]*$/i.test(token)));
-  return [...new Set(paths)];
-}
-
-/** The open items of the first uncertainty section of `lines`, each with its 1-based file line. */
-function uncertaintyItems(lines, firstLine) {
-  const start = lines.findIndex((line) => {
-    const heading = line.match(/^##\s+(.+?)\s*#*\s*$/);
-    return heading && UNCERTAINTY_HEADINGS.has(heading[1].toLowerCase());
-  });
-  if (start === -1) return [];
-  const items = [];
-  for (let index = start + 1; index < lines.length && !/^#{1,2}\s/.test(lines[index]); index += 1) {
-    const item = lines[index].match(/^(?:[-*+]|\d{1,9}[.)])\s+(.*)$/);
-    if (!item) continue;
-    const task = item[1].match(/^\[([ xX])\]\s+(.*)$/);
-    if (task && task[1] !== " ") continue;
-    const statement = (task ? task[2] : item[1]).trim();
-    if (!statement || /^not mapped yet:/i.test(statement)) continue;
-    const state = task ? "needsRun" : /[?？]$/.test(statement) ? "question" : "unread";
-    items.push({ line: firstLine + index, statement, state, paths: pathsNamed(statement) });
-  }
-  return items;
-}
-
-/**
- * What the folder's concept documents record as unknown, in the shape `recorded_unknowns` answers:
- * a reserved document's row first, then the open items of its uncertainty section. A plain reading
- * of the same rules as `vault-document`'s walk, enough for a look; the app's answer is the Rust one.
- */
-export function recordedUnknowns(files) {
-  const rows = [];
-  let documentsRead = 0;
-  for (const slugPath of Object.keys(files).sort()) {
-    if (UNWALKED_FOLDERS.some((folder) => slugPath.startsWith(folder))) continue;
-    const text = files[slugPath].replace(/\r\n?/g, "\n");
-    const head = text.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
-    if (!head || !frontmatterText(head[1], "kind")) continue;
-    documentsRead += 1;
-    const slug = slugPath.replace(/\.md$/, "");
-    if (frontmatterText(head[1], "review_state") === HUMAN_DECIDES) {
-      rows.push({ slug, line: null, statement: frontmatterText(head[1], "review_note") ?? "", state: "raised", paths: [] });
-    }
-    const bodyLines = text.slice(head[0].length).split("\n");
-    const linesBeforeBody = head[0].split("\n").length - (head[0].endsWith("\n") ? 1 : 0);
-    rows.push(...uncertaintyItems(bodyLines, linesBeforeBody + 1).map((item) => ({ slug, ...item })));
-  }
-  return { rows, documentsRead, documentsUnreadable: 0 };
+/** What the folder's concept documents record as unknown, as the app's `recorded_unknowns` answers. */
+export async function recordedUnknowns(files) {
+  const notes = Object.entries(files)
+    .filter(([path]) => path.endsWith(".md") && !path.startsWith("sources/"))
+    .map(([path, text]) => [path.replace(/\.md$/, ""), text]);
+  const answered = await askServeProgram({ command: "recorded_unknowns_in_texts", notes });
+  if ("error" in answered) throw new Error(answered.error);
+  return answered.ok;
 }
 
 /** Worktrees of a repository where agents work on the sample's own topics. */
@@ -180,7 +122,7 @@ export async function nativeStubScripts(files) {
     importFixture(CHANGES_FIXTURE),
     importFixture(WORKSHOP_FIXTURE),
   ]);
-  const unknowns = recordedUnknowns(files);
+  const unknowns = await recordedUnknowns(files);
   const unknownsScripts = (await beyondRuntime(await record((page) => openUnknowns(page, unknowns.rows)))).map(({ script, arg }) => ({
     script,
     // The fixture's counts are a spec's; the look reports what this folder holds.
