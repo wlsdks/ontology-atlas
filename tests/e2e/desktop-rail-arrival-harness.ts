@@ -666,6 +666,8 @@ export async function installDesktopRailRuntime(
        */
       const openFolder = (window as unknown as FakeOpenFolderWindow).__fakeOpenFolder;
       let opened: { root: string; paths: Set<string> } | null = null;
+      /** The folder served at `rootPath`; unless roots are strict, a path that is not served stands for the one that is. */
+      const servedAt = (rootPath: string): Folder | null => folders.get(rootPath) ?? (strictRoots ? null : (folders.get(root) ?? null));
       const isHidden = (path: string) => path.split("/").some((part) => part.startsWith("."));
       const folderFileOf = (folder: Folder, path: string): FakeFolderFile | null => {
         if (path in folder.files) return { mtimeMs: lastModifiedOf(folder, path), content: folder.files[path] };
@@ -681,7 +683,7 @@ export async function installDesktopRailRuntime(
       };
       /** Rust's watcher hands a batch to the folder it holds before it tells the page. */
       const tellHeldFolder = async (folderRoot: string, changes: FolderChange[], rescan: boolean, own = false): Promise<void> => {
-        const folder = folders.get(folderRoot);
+        const folder = servedAt(folderRoot);
         if (!opened || opened.root !== folderRoot || !folder) return;
         const paths = rescan ? [...new Set([...opened.paths, ...Object.keys(folderFilesOf(folder))])] : changes.map((change) => change.path);
         const batch: Record<string, FakeFolderFile> = {};
@@ -974,7 +976,7 @@ export async function installDesktopRailRuntime(
               command,
               args,
               async (rootPath) => {
-                const folder = folders.get(rootPath);
+                const folder = servedAt(rootPath);
                 if (!folder) throw enoent(rootPath);
                 const files = folderFilesOf(folder);
                 opened = { root: rootPath, paths: new Set(Object.keys(files)) };
