@@ -14,7 +14,8 @@ use super::reading::ReaderLanguage;
 #[serde(rename_all = "lowercase")]
 pub enum DocumentsGroup {
     Folders,
-    Documents,
+    /// As the page's address writes it.
+    Docs,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -48,7 +49,7 @@ pub(super) fn documents_order(
     let order = TreeOrder {
         group: match group {
             DocumentsGroup::Folders => TreeGroup::FoldersFirst,
-            DocumentsGroup::Documents => TreeGroup::NotesFirst,
+            DocumentsGroup::Docs => TreeGroup::NotesFirst,
         },
         sort: match sort {
             DocumentsSort::Name => TreeSort::Name,

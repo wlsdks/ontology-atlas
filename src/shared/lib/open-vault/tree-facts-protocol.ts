@@ -136,7 +136,7 @@ direct: Array<number>, };
 /**
  * Which rows of a folder come first.
  */
-export type DocumentsGroup = "folders" | "documents";
+export type DocumentsGroup = "folders" | "docs";
 
 export type DocumentsSort = "name" | "recent";
 

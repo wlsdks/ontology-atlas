@@ -13,6 +13,7 @@ export {
   type MapEvidenceAvailability,
   type StaleEvidencePath,
 } from './model/use-map-evidence-states';
+export { useFolderAnswer, useFolderAnswerState } from './model/use-folder-answer';
 export { useRelatedDocs, type RelatedDoc } from './model/use-related-docs';
 export { useRecheckedConcepts } from './model/use-rechecked-concepts';
 export { OntologyLiveBaselineInit } from './ui/OntologyLiveBaselineInit';

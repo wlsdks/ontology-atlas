@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildOntologyTree } from '@/entities/knowledge-graph/lib/ontology-tree';
+import { treeFixture } from '@/tests/helpers/ontology-tree-fixture';
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { RealmBlockExportAction } from './RealmBlockExportAction';
 
@@ -61,7 +61,7 @@ const nodes = [
   makeNode('capability:render', 'capability', 'Render'),
 ];
 const edges = [makeEdge('project:atlas', 'domain:views'), makeEdge('domain:views', 'capability:render')];
-const subtree = buildOntologyTree(nodes, edges).roots[0].children[0];
+const subtree = treeFixture(nodes, edges).roots[0].children[0];
 const census = { elementCount: 0, capabilityCount: 1, depth: 1 };
 const UIDS = {
   project: '01890f3e-7b5d-4c0a-8f14-123456789abc',

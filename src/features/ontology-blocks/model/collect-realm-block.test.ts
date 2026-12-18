@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildOntologyTree } from '@/entities/knowledge-graph/lib/ontology-tree';
+import { treeFixture } from '@/tests/helpers/ontology-tree-fixture';
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { collectSubtreeNodeIds, selectRealmBlockDocs } from './collect-realm-block';
@@ -51,7 +51,7 @@ const edges = [
   makeEdge('capability:render', 'element:canvas'),
 ];
 // realm = the domain:views subtree (the project root excluded).
-const subtree = buildOntologyTree(nodes, edges).roots[0].children[0];
+const subtree = treeFixture(nodes, edges).roots[0].children[0];
 const UIDS = {
   project: '01890f3e-7b5d-4c0a-8f14-123456789abc',
   views: '11890f3e-7b5d-4c0a-8f14-123456789abc',

@@ -34,7 +34,7 @@ function timed(name, run) {
 await withTypeScript(async (modules) => {
   const files = generatedNotes(2026, count);
   const held = await heldFolder(modules, files);
-  const { docs, tree } = held.manifest;
+  const { docs } = held.manifest;
   const insight = held.insights[LANGUAGE];
   const { nodes, edges } = insight;
   const wikiFacts = generatedWikiFacts(11, files.map(([name]) => name.slice(0, -3)).filter((slug) => slug.startsWith('wiki/')));
@@ -53,23 +53,11 @@ await withTypeScript(async (modules) => {
   process.stdout.write(`${docs.length} notes, ${nodes.length} concepts, ${edges.length} relations, ${wiki.pages.length} wiki pages, ${sources.length} sources\n`);
 
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
-  const domain = nodes.find((node) => node.kind === 'domain');
-  const { tree: index, census, mapCensus, structure, metrics, realm, treeOrder, collection, shape } = modules;
+  const { structure, collection, shape } = modules;
   inLanguage(LANGUAGE, () => {
-    timed('index tree', () => index.flattenTree(index.buildOntologyTree(nodes, edges).roots));
-    timed('domain census', () => census.computeDomainCensusRows(nodes, edges));
-    timed('map census', () => mapCensus.computeCanonicalCensus(nodes, edges));
-    timed('degrees', () => structure.computeDegreeCentrality(nodes, edges));
     timed('nearest domain of every concept', () => {
       const holders = structure.buildContainmentParents(edges, nodeById);
       for (const node of nodes) structure.nearestDomainId(node, holders, nodeById);
-    });
-    timed('metrics of one project', () => metrics.buildProjectOntologyMetrics(nodes, edges, 'store'));
-    const { roots } = index.buildOntologyTree(nodes, edges);
-    timed('ledger of one domain', () => {
-      const subtree = realm.findRealmSubtree(roots, domain.id);
-      realm.computeRealmCensus(subtree);
-      realm.computeRealmBoundary({ edges, memberIds: realm.collectRealmMemberIds(subtree), nodeById });
     });
     timed('folder contents and collections', () => {
       shape.countVaultContents(docs);
@@ -78,17 +66,6 @@ await withTypeScript(async (modules) => {
       collection.filterDocsByCollection(docs, 'ontology');
     });
     timed('tags of every note', () => Object.entries(collection.buildTagIndexForDocs(docs)));
-    const docsBySlug = new Map(docs.map((doc) => [doc.slug, doc]));
-    const shownName = (node) => modules.display.resolveLocaleDisplayName(node.slug ? docsBySlug.get(node.slug)?.frontmatter : undefined, LANGUAGE, node.title ?? node.name);
-    timed('documents tree, newest first', () => {
-      const recency = treeOrder.buildDocsTreeRecencyIndex(tree, docsBySlug);
-      const visit = (node) => {
-        if (!node.children) return;
-        treeOrder.sortDocsTreeNodes(node.children, { sort: 'recent', group: 'folders', locale: LANGUAGE, shownName, recency });
-        node.children.forEach(visit);
-      };
-      visit(tree);
-    });
   });
   const built = () => {
     const builder = new modules.wiki.WikiIndexBuilder(LANGUAGE);

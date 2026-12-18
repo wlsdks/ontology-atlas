@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import type { VaultDoc } from '@/entities/docs-vault';
-import { heldFolderOf, useOpenFolderManifest, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useOpenFolderManifest } from '@/entities/vault-session';
+import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import { relatedNotesOfOpenVault } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
 import type { RelatedNote, RelatedNoteReason } from '@/shared/lib/open-vault/tree-facts-protocol';
-import { useHeldAnswer } from '@/shared/lib/open-vault/use-held-answer';
+import { useFolderAnswer } from './use-folder-answer';
 
 export interface RelatedDoc {
   doc: VaultDoc;
@@ -35,15 +36,14 @@ export function useRelatedDocs(
   limit: number,
 ): readonly RelatedDoc[] {
   const manifest = useOpenFolderManifest();
-  const identity = heldFolderOf(manifest)?.identity ?? null;
-  const scope = useVaultSessionIdentityScope();
   const input = project ? JSON.stringify([[project.slug, ...(project.aliases ?? [])], project.name ?? null, limit]) : null;
-  const ask = useMemo(() => {
-    if (input === null || identity === null) return null;
-    const [names, title, most] = JSON.parse(input) as [string[], string | null, number];
-    return () => relatedNotesOfOpenVault(identity, { names, title, limit: most });
-  }, [input, identity]);
-  const { held } = useHeldAnswer({ input, scope, ask });
-  const notes = held?.status === 'answered' && held.input === input ? held.value : null;
+  const ask = useCallback(
+    (at: OpenVaultIdentity) => {
+      const [names, title, most] = JSON.parse(input!) as [string[], string | null, number];
+      return relatedNotesOfOpenVault(at, { names, title, limit: most });
+    },
+    [input],
+  );
+  const notes = useFolderAnswer(input, ask);
   return useMemo(() => (notes ? docsOf(notes, manifest.docs) : NONE), [notes, manifest]);
 }

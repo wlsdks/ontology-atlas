@@ -4,11 +4,15 @@ export interface OntologyTreeNode {
   node: KnowledgeGraphNode;
   depth: number;
   children: OntologyTreeNode[];
-  /** A node repeated in a `contains` chain is skipped and recorded in `warnings`. */
 }
 
 export interface OntologyTreeBuildResult {
   roots: OntologyTreeNode[];
-  orphans: KnowledgeGraphNode[];
-  warnings: string[];
+}
+
+/** What one domain or project holds, through any number of steps: the count every surface shows. */
+export interface DomainCensusRow {
+  capabilityCount: number;
+  elementCount: number;
+  total: number;
 }

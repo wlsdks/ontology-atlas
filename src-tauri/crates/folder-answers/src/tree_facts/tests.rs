@@ -151,6 +151,79 @@ fn a_project_s_capabilities_and_elements_come_most_connected_first() {
     assert!(project("gone").composition.is_empty());
 }
 
+/// `refund` sits under another capability, `gateway` under an element, and `shared` is named by
+/// the domain after a capability claimed it.
+const NESTED: [(&str, &str); 9] = [
+    (
+        "project.md",
+        "---\nkind: project\nslug: shop\ntitle: Shop\ndomains: [domains/idle, domains/pay]\n---\n",
+    ),
+    ("domains/idle.md", "---\nkind: domain\ntitle: Idle\n---\n"),
+    (
+        "domains/pay.md",
+        "---\nkind: domain\ntitle: Pay\ncapabilities: [capabilities/settle]\nelements: [elements/shared]\n---\n",
+    ),
+    (
+        "capabilities/settle.md",
+        "---\nkind: capability\ntitle: Settle\ncapabilities: [capabilities/refund]\n---\n",
+    ),
+    (
+        "capabilities/refund.md",
+        "---\nkind: capability\ntitle: Refund\nelements: [elements/ledger, elements/card, elements/shared]\n---\n",
+    ),
+    (
+        "elements/card.md",
+        "---\nkind: element\ntitle: Card\nelements: [elements/gateway]\n---\n",
+    ),
+    (
+        "elements/gateway.md",
+        "---\nkind: element\ntitle: Gateway\n---\n",
+    ),
+    (
+        "elements/ledger.md",
+        "---\nkind: element\ntitle: Ledger\n---\n",
+    ),
+    (
+        "elements/shared.md",
+        "---\nkind: element\ntitle: Shared\n---\n",
+    ),
+];
+
+#[test]
+fn an_element_counts_once_with_its_nearest_capability_so_the_cells_add_up_to_the_domain() {
+    let (folder, _) = held(&NESTED);
+    let question = TreeFactsQuestion::Project {
+        language: ReaderLanguage::En,
+        slug: "shop".to_string(),
+    };
+    let TreeFactsReply::Project { project } = tree_facts(&folder, question) else {
+        panic!("another list was answered");
+    };
+    let [pay, idle] = &project.composition[..] else {
+        panic!("two domains, the fullest first");
+    };
+    assert_eq!(
+        titles(&folder, &[pay.concept, idle.concept]),
+        ["Pay", "Idle"]
+    );
+    let held: Vec<_> = pay
+        .held
+        .iter()
+        .map(|one| {
+            let name = titles(&folder, &[one.concept]).concat();
+            (name, one.elements, one.own_elements)
+        })
+        .collect();
+    assert_eq!(held, [("Refund".into(), 4, 4), ("Settle".into(), 4, 0)]);
+    assert_eq!(
+        titles(&folder, &pay.held[0].direct),
+        ["Card", "Shared", "Ledger"]
+    );
+    assert!(pay.loose.is_empty());
+    let cells: u32 = pay.held.iter().map(|one| 1 + one.own_elements).sum();
+    assert_eq!(cells, pay.capabilities + pay.elements);
+}
+
 const PAPERS: [(&str, &str); 6] = [
     ("b.md", "---\ntitle: Zebra\n---\n"),
     (
@@ -204,7 +277,7 @@ fn rows_come_by_the_name_shown_or_the_newest_note_and_only_moved_folders_are_nam
         HashMap::from([("".into(), vec![0, 1, 3, 2])])
     );
     assert_eq!(
-        by_name(ReaderLanguage::Ko, DocumentsGroup::Documents),
+        by_name(ReaderLanguage::Ko, DocumentsGroup::Docs),
         HashMap::from([("".into(), vec![1, 3, 2, 0]), ("guide".into(), vec![1, 0])])
     );
     assert_eq!(

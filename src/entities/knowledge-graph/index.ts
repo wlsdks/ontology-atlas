@@ -66,22 +66,17 @@ export {
   DOGFOOD_MCP_WALK_CHECK_COUNT,
   selectRecentVaultDocs,
   DOGFOOD_MCP_WALK_COMMAND,
-  computeDomainCensusRows,
-  domainCensusById,
   buildContainmentParents,
   nearestDomainId,
   buildOntologyReachability,
   computeOntologyDependents,
   IMPACT_RELATION_TYPES,
   isWithinRecentWindow,
-  buildOntologyTree,
   computeOntologyChangeset,
   prepareGraphSignatures,
   filterTreeExcludeKind,
   useChangeBaseline,
-  computeDegreeCentrality,
   formatAgentPostChangeSyncPacket,
-  flattenTree,
   filterTreeByNodeIds,
   filterTreeByMatches,
   countMatchedTreeNodes,
@@ -94,8 +89,7 @@ export type {
   DomainCensusRow,
   OntologyTreeBuildResult,
 } from "./lib/ontology-tree";
-export { computeCanonicalCensus, isCanonicalConcept, isMapConcept } from "./lib/ontology-tree/census/canonical-census";
-export { buildProjectOntologyMetrics } from "./lib/project-ontology-metrics";
+export { isCanonicalConcept, isMapConcept } from "./lib/ontology-tree/drawn-kinds";
 export { buildConnections, groupConnectionsByRole } from "./lib/ontology-tree/connections";
 export type { ConnectionSourceEdge, ConnectionSourceNode, DatasheetConnection } from "./lib/ontology-tree/connections";
 export { isDirectionalRelation } from "./lib/ontology-tree/relations";

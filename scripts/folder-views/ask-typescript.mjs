@@ -20,14 +20,7 @@ const FILES = {
   stream: '/src/entities/vault-session/model/held-folder/folder-stream.ts',
   mirror: '/src/entities/vault-session/model/held-folder/folder-mirror.ts',
   insight: '/src/features/vault-ontology/model/use-ontology-insight.ts',
-  tree: '/src/entities/knowledge-graph/lib/ontology-tree/build-tree.ts',
-  census: '/src/entities/knowledge-graph/lib/ontology-tree/census/domain-census.ts',
-  mapCensus: '/src/entities/knowledge-graph/lib/ontology-tree/census/canonical-census.ts',
   structure: '/src/entities/knowledge-graph/lib/ontology-tree/graph-structure.ts',
-  metrics: '/src/entities/knowledge-graph/lib/project-ontology-metrics.ts',
-  realm: '/src/views/home/lib/index-panel/realm-ledger.ts',
-  display: '/src/shared/lib/locale-text/locale-display-name.ts',
-  treeOrder: '/src/widgets/docs-vault/lib/tree-order.ts',
   collection: '/src/views/docs-vault/lib/docs-vault-collection.ts',
   shape: '/src/shared/lib/vault-folder/vault-shape.ts',
   wikiFacts: '/src/entities/docs-vault/lib/library/wiki-page-facts.ts',
@@ -133,77 +126,14 @@ export function treeInput({ docs, tree }) {
   return folders;
 }
 
-function indexTree(modules, { nodes, edges }) {
-  const at = positions(nodes, (node) => node.id);
-  return modules.tree.flattenTree(modules.tree.buildOntologyTree(nodes, edges).roots).map(({ node, depth }) => [at.get(node.id), depth]);
-}
-
-/** One domain or project's ledger: its counts, every relation that leaves it, and the first crossings. */
-function realmOf(modules, { edges }, roots, nodeById, at, relationAt, id) {
-  const { findRealmSubtree, computeRealmCensus, computeRealmBoundary, collectRealmMemberIds } = modules.realm;
-  const subtree = findRealmSubtree(roots, id);
-  if (!subtree) return [at.get(id), null];
-  const census = computeRealmCensus(subtree);
-  const boundary = computeRealmBoundary({ edges, memberIds: collectRealmMemberIds(subtree), nodeById });
-  return [at.get(id), [census.elementCount, census.capabilityCount, census.domainCount, census.descendantCount, census.depth, boundary.total],
-    boundary.crossings.slice(0, 12).map((row) => [relationAt.get(row.edgeId), at.get(row.outsideId), at.get(row.jumpRealmId)])];
-}
-
-export function graphAnswers(modules, insight, realmLimit = Infinity) {
-  const { nodes, edges } = insight;
+export function graphAnswers(modules, { nodes, edges }) {
   const at = positions(nodes, (node) => node.id);
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const holders = modules.structure.buildContainmentParents(edges, nodeById);
-  const degrees = modules.structure.computeDegreeCentrality(nodes, edges);
-  const census = modules.mapCensus.computeCanonicalCensus(nodes, edges);
-  const projects = [...new Set(nodes.flatMap((node) => node.projectIds))];
-  const { roots } = modules.tree.buildOntologyTree(nodes, edges);
-  const relationAt = positions(edges, (edge) => edge.id);
   return {
-    mapCensus: [census.conceptCount, census.relationCount],
     containers: nodes.map((node) => at.get(holders.get(node.id)) ?? -1),
     nearestDomains: nodes.map((node) => at.get(modules.structure.nearestDomainId(node, holders, nodeById)) ?? -1),
-    degrees: nodes.map((node) => degrees.get(node.id)),
-    capabilitiesUnder: modules.census.computeDomainCensusRows(nodes, edges, ['domain', 'project', 'capability'], { collectCapabilityIds: true })
-      .map((row) => [at.get(row.id), row.capabilityIds.map((id) => at.get(id))])
-      .filter(([, ids]) => ids.length > 0)
-      .sort(([a], [b]) => a - b),
-    projects: [...projects, 'nobody'].map((slug) => {
-      const metrics = modules.metrics.buildProjectOntologyMetrics(nodes, edges, slug);
-      return [slug, metrics.domains, metrics.capabilities, metrics.elements, metrics.documents, metrics.relations];
-    }),
-    realms: nodes.filter((node) => node.kind === 'domain' || node.kind === 'project').slice(0, realmLimit)
-      .map((node) => realmOf(modules, insight, roots, nodeById, at, relationAt, node.id)),
   };
-}
-
-/** The lists whose order follows the reader's language. */
-export function orderedGraphAnswers(modules, insight) {
-  const at = positions(insight.nodes, (node) => node.id);
-  return {
-    index: indexTree(modules, insight),
-    census: modules.census.computeDomainCensusRows(insight.nodes, insight.edges).map((row) => [at.get(row.id), row.capabilityCount, row.elementCount]),
-  };
-}
-
-const TREE_ORDERS = ['name', 'recent'].flatMap((sort) => ['folders', 'docs'].map((group) => ({ sort, group })));
-
-/** Every folder's entries in the order a sidebar shows them, as positions in the manifest's own order. */
-export function treeOrders(modules, { docs, tree }, language) {
-  const docsBySlug = new Map(docs.map((doc) => [doc.slug, doc]));
-  const named = (node) => modules.display.resolveLocaleDisplayName(node.slug ? docsBySlug.get(node.slug)?.frontmatter : undefined, language, node.title ?? node.name);
-  const recency = modules.treeOrder.buildDocsTreeRecencyIndex(tree, docsBySlug);
-  return TREE_ORDERS.map(({ sort, group }) => {
-    const lists = [];
-    const visit = (node) => {
-      if (!node.children) return;
-      const at = new Map(node.children.map((child, index) => [child, index]));
-      lists.push(modules.treeOrder.sortDocsTreeNodes(node.children, { sort, group, locale: language, shownName: named, recency: sort === 'recent' ? recency : undefined }).map((child) => at.get(child)));
-      node.children.forEach(visit);
-    };
-    visit(tree);
-    return lists;
-  });
 }
 
 export function documentAnswers(modules, { manifest }) {

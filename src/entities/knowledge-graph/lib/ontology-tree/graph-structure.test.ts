@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "../../model";
 import {
   buildContainmentParents,
-  computeDegreeCentrality,
   nearestDomainId,
 } from "./graph-structure";
 
@@ -28,36 +27,6 @@ const edge = (id: string, from: string, to: string): KnowledgeGraphEdge => ({
   evidenceIds: [],
   lastApprovedAt: new Date("2026-04-27T00:00:00Z"),
   lastApprovedBy: "test",
-});
-
-describe("computeDegreeCentrality", () => {
-  it("includes every input node, including degree 0", () => {
-    const degrees = computeDegreeCentrality([node("a"), node("b"), node("c")], []);
-    expect(degrees.get("a")).toBe(0);
-    expect(degrees.get("b")).toBe(0);
-    expect(degrees.get("c")).toBe(0);
-  });
-
-  it("sums outgoing and incoming edges", () => {
-    const degrees = computeDegreeCentrality(
-      [node("a"), node("b"), node("c")],
-      [edge("e1", "a", "b"), edge("e2", "c", "a")],
-    );
-    expect(degrees.get("a")).toBe(2); // out + in
-    expect(degrees.get("b")).toBe(1);
-    expect(degrees.get("c")).toBe(1);
-  });
-
-  it("counts a self-loop once", () => {
-    const degrees = computeDegreeCentrality([node("a")], [edge("loop", "a", "a")]);
-    expect(degrees.get("a")).toBe(1);
-  });
-
-  it("ignores edges to missing nodes", () => {
-    const degrees = computeDegreeCentrality([node("a")], [edge("e", "a", "ghost")]);
-    expect(degrees.get("a")).toBe(1);
-    expect(degrees.has("ghost")).toBe(false);
-  });
 });
 
 describe("nearestDomainId", () => {

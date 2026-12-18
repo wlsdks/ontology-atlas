@@ -5,7 +5,7 @@ import { deriveOntologyFromVault, type VaultDoc, type VaultManifest } from "@/en
 import { derivationToInsight } from "@/features/vault-ontology/model/use-ontology-insight";
 import { useTopologyGraphProjection } from "../use-topology-graph-projection";
 const empty = new Set<string>();
-const base = { projects: [], localGraphRoot: null, insight: { nodes: [], edges: [] } as unknown as KnowledgeProjectInsight, spotlightOn: false, recentNodeIds: empty, changedSlugs: empty, dustySlugs: empty,
+const base = { projects: [], localGraphRoot: null, insight: { nodes: [], edges: [] } as unknown as KnowledgeProjectInsight, census: null, spotlightOn: false, recentNodeIds: empty, changedSlugs: empty, dustySlugs: empty,
   selectedProject: null, selectedOntologyNodeId: null, selectedSlug: "synth-cap-0", deeplinkSourceReady: true, projectsLoaded: true, realmSlug: "synth-domain-0", search: {} };
 describe("synthetic map interaction projection", () => {
   it("resolves selected members and scope against the explicitly requested synthetic graph", () => {
@@ -84,6 +84,18 @@ describe("the map graph across saves of one folder", () => {
     const before = graph();
     save(docs, ["domain:d2"]);
     expect(graph().nodes.filter((node, i) => node !== before.nodes[i]).map((node) => [node.id, node.stale])).toEqual([["domain:d2", true]]);
+  });
+
+  it("a domain's badge waits for Rust's count, then changes that one node object", () => {
+    const insight = insightOf(folder());
+    const props = { ...base, selectedSlug: null, realmSlug: null, insight };
+    const { result, rerender } = renderHook(useTopologyGraphProjection, { initialProps: { ...props, census: null as Parameters<typeof useTopologyGraphProjection>[0]["census"] } });
+    const before = result.current.ontologyMapGraph;
+    expect(before.nodes.find((node) => node.id === "domain:d1")!.descendantCount).toBe(0);
+    rerender({ ...props, census: new Map([["domain:d1", { capabilityCount: CAPABILITIES, elementCount: 0, total: CAPABILITIES }]]) });
+    const after = result.current.ontologyMapGraph;
+    expect(after.nodes.filter((node, at) => node !== before.nodes[at]).map((node) => [node.id, node.descendantCount])).toEqual([["domain:d1", CAPABILITIES]]);
+    expect(after.edges).toBe(before.edges);
   });
 
   it("another folder with the same concepts hands over its own lists", () => {

@@ -16,11 +16,14 @@ import { useTranslations } from "use-intl";
 import { filterTreeExcludeKind } from "@/entities/knowledge-graph";
 import { useVaultLoadProgress } from "@/entities/vault-session";
 import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-context";
+import type { ConceptIndexView } from "../../lib/index-panel/concept-index-view";
 import { focusWhenReady } from "../../lib/keyboard/topology-focus-return";
 import { TopologyIndexPanel, TopologyIndexTab, TopologyRealmLedger } from "@/widgets/topology-index-panel";
 
 
 interface TopologyIndexSlotProps {
+  /** `null` until Rust has listed the folder's concepts. */
+  conceptIndex: ConceptIndexView | null;
   indexSlotFrames: readonly { state: import("@/widgets/topology-index-panel/lib/index-panel-state").IndexPanelState; exiting: boolean; }[];
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   recentWindow: import("../../model/route-state/url-state").HomeRouteState["recentWindow"];
@@ -42,21 +45,16 @@ interface TopologyIndexSlotProps {
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedSlug">;
   topologySceneControls: Pick<
     ReturnType<typeof useTopologySceneControls>,
-    | "indexTreeResult"
     | "starterRecoveryActive"
     | "realmActive"
     | "realmLedgerModel"
-    | "indexDomainCensus"
-    | "topologyTotalNodes"
-    | "topologyTotalRelations"
-    | "indexDomainCount"
   >;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "selectedRelationActive">;
   topologyCreateIntent: Pick<ReturnType<typeof useTopologyCreateIntent>, "topologyCreateNodeBlockingActive">;
 }
 
 export function TopologyIndexSlot({
-  indexSlotFrames, setRouteState, recentWindow, topologyCanvasFocus,
+  conceptIndex, indexSlotFrames, setRouteState, recentWindow, topologyCanvasFocus,
   topologySceneControls, topologyGraphProjection, topologyVaultReadModel, topologyNavigationActions,
   topologyRouteControls, topologyPreferences, topologyAuthoring,
   topologySourceReadiness, acpRuntimeController, topologyAgentOrchestration, topologyCreateIntent
@@ -65,8 +63,7 @@ export function TopologyIndexSlot({
 
   const { selectedRelationActive } = topologyCanvasFocus;
   const {
-    indexTreeResult, starterRecoveryActive, realmActive, realmLedgerModel, indexDomainCensus,
-    topologyTotalNodes, topologyTotalRelations, indexDomainCount
+    starterRecoveryActive, realmActive, realmLedgerModel
   } = topologySceneControls;
   const { canvasSelectedSlug } = topologyGraphProjection;
   const { changedSlugs, recentChanges, spotlightOn, brokenDocCount, vault } = topologyVaultReadModel;
@@ -83,7 +80,7 @@ export function TopologyIndexSlot({
   useEffect(() => { select(canvasSelectedSlug); }, [canvasSelectedSlug, select]);
 
   return (<>
-    {topologyTotalNodes > 0 && !selectedRelationActive && !topologyCreateNodeBlockingActive && !starterRecoveryActive
+    {conceptIndex?.conceptCount !== 0 && !selectedRelationActive && !topologyCreateNodeBlockingActive && !starterRecoveryActive
       ? indexSlotFrames.map((frame) => (
         <div
           // Keyed so collapse and expand take turns in the slot with the shared `.map-overlay-in`
@@ -115,7 +112,7 @@ export function TopologyIndexSlot({
                 : undefined,
           }}
         >
-          {frame.state === "expanded" && indexTreeResult ? (
+          {frame.state === "expanded" ? (
             <IndexRealmSwap realmActive={realmActive}>
               {realmActive && realmLedgerModel ? (
                 <TopologyRealmLedger
@@ -130,7 +127,7 @@ export function TopologyIndexSlot({
                   onSelect={(id) => handleSelect(id)}
                   onExit={handleExitRealm}
                   onJumpRealm={handleEnterRealm}
-                  domainCensus={indexDomainCensus}
+                  domainCensus={conceptIndex?.census ?? null}
                   labels={{
                     label: t("realm.ledger.heading"),
                     elementsShort: t("index.elementsShort"),
@@ -156,15 +153,15 @@ export function TopologyIndexSlot({
                   searchQuery={query}
                   onSearchQueryChange={search}
                   // Plain mode drops element rows for display only; ledger and counts
-                  // use `indexTreeResult`.
+                  // use `conceptIndex`.
                   treeResult={
-                    audiencePlain
-                      ? { ...indexTreeResult, roots: filterTreeExcludeKind(indexTreeResult.roots, "element") }
-                      : indexTreeResult
+                    conceptIndex && audiencePlain
+                      ? { roots: filterTreeExcludeKind(conceptIndex.roots, "element") }
+                      : conceptIndex
                   }
-                  totalConcepts={topologyTotalNodes}
-                  totalRelations={topologyTotalRelations}
-                  domainCount={indexDomainCount}
+                  totalConcepts={conceptIndex?.conceptCount ?? 0}
+                  totalRelations={conceptIndex?.relationCount ?? 0}
+                  domainCount={conceptIndex?.domainCount ?? 0}
                   changedSlugs={changedSlugs}
                   selectedId={canvasSelectedSlug}
                   onSelect={(id) => handleSelect(id, { keepIndexOpen: true })}
@@ -178,7 +175,7 @@ export function TopologyIndexSlot({
                   vaultLoaded={canCreateNode}
                   onCreateConcept={canCreateNode ? () => setRouteState((current) => ({ ...current, createNodeIntent: true })) : undefined}
                   onAddInGroup={canCreateNode ? addConceptInGroup : undefined}
-                  domainCensus={indexDomainCensus}
+                  domainCensus={conceptIndex?.census ?? null}
                   recentChanges={{
                     ids: recentChanges.recentNodeIds,
                     agentAttributedNodeId: agentAttributedRecentNodeId,
@@ -229,7 +226,7 @@ export function TopologyIndexSlot({
                     // singles nothing out, so the tab says so instead of repeating the total.
                     segmentRecent: recentChanges.reading
                       ? t("controls.spotlightLabel")
-                      : recentChanges.recentNodeIds.size > 0 && recentChanges.recentNodeIds.size >= topologyTotalNodes
+                      : conceptIndex && recentChanges.recentNodeIds.size > 0 && recentChanges.recentNodeIds.size >= conceptIndex.conceptCount
                         ? t("index.segmentRecentAll", { days: recentChanges.windowDays })
                         : t("index.segmentRecent", {
                             count: recentChanges.recentNodeIds.size,

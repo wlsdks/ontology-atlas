@@ -1,6 +1,6 @@
 /**
  * Writes what a save changed into the world already drawn, when the change moves nothing: a
- * capability's or element's name, a concept's flags, a relation's evidence. Positions, camera,
+ * capability's or element's name, a concept's flags and count, a relation's evidence. Positions, camera,
  * selection and a node in the hand stay as they are, since the world object stays.
  *
  * The world built from the same graph must be equal to the patched one (`patch-world.test.ts`), so
@@ -24,7 +24,7 @@ export interface WorldPatch {
   renamed: boolean;
 }
 
-const NODE_FIELDS_PATCHED: ReadonlySet<string> = new Set<keyof OntologyMapNode>(["label", "createdBy", "recentlyUpdated", "stale"]);
+const NODE_FIELDS_PATCHED: ReadonlySet<string> = new Set<keyof OntologyMapNode>(["label", "createdBy", "recentlyUpdated", "stale", "descendantCount"]);
 const EDGE_FIELDS_PATCHED: ReadonlySet<string> = new Set<keyof OntologyMapEdge>(["evidenceCount", "declaredBySlug", "relationQuality"]);
 
 /** Whether `a` and `b` agree on every field outside `patched`. O(fields). */
@@ -99,6 +99,7 @@ export function applyWorldPatch(world: TopologyWorld, next: MapGraph, patch: Wor
     node.createdBy = from.createdBy;
     node.fresh = from.recentlyUpdated;
     node.stale = from.stale ?? false;
+    node.count = from.descendantCount;
   }
   for (const at of patch.edges) {
     const from = next.edges[at]!;

@@ -26,6 +26,7 @@ for a language whose tables `answer-format` has. The crate holds no tables.
 
 - `tests/recorded_lists.rs`: equal to the app's TypeScript over recorded folders, in Korean,
   English, Japanese and Chinese. `node scripts/folder-views/write-recorded-lists.mjs` writes the
-  answers and `--check` says whether the TypeScript still gives them.
+  answers and `--check` says whether the TypeScript still gives them. The answers of a list whose
+  TypeScript is gone stay as it last gave them.
 - `tests/edit_batches.rs`: equal to the list made whole after each of 200 random batches of changes.
 - Times: `scripts/folder-views/time-lists.mjs` names the two commands.
