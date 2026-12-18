@@ -182,9 +182,10 @@ organization-documents = { path = "crates/organization-documents" }
 raw-source-text = { path = "crates/raw-source-text" }
 # The automation file and its judge behind `list_automations` (`src/automations.rs`).
 automation-flow = { path = "crates/automation-flow" }
-# The Flat map's layout over the open folder's snapshot (`src/open_vault/layout.rs`); a workspace
-# crate whose only dependency, libm, is already in the lock.
+# The map's views over the folder Rust holds (`src/open_vault/layout.rs`): the model each is drawn
+# from and where it puts its concepts. Both are workspace crates.
 map-layout = { path = "crates/map-layout" }
+map-model = { path = "crates/map-model" }
 # Which branches open in worktrees collide, behind Harness Conflicts (`src/harness_conflicts.rs`).
 worktree-conflicts = { path = "crates/worktree-conflicts" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.

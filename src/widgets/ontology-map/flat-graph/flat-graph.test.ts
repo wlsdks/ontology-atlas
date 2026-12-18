@@ -1,3 +1,8 @@
+import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
+import { fromFlatLayoutReply } from "./flat-layout-request";
+import { layOutFlatGraph } from "../../../../tests/helpers/flat-layout";
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -6,27 +11,12 @@ import { describe, expect, it } from "vitest";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import { buildConnections, groupConnectionsByRole, isContainmentRelation } from "@/entities/knowledge-graph";
-import { decodeFlatLayoutReply, encodeFlatLayoutRequest, type FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
+import { buildConnections, groupConnectionsByRole } from "@/entities/knowledge-graph";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
-import { askLayoutProgramSync } from "../../../../scripts/design/look/layout-program.mjs";
-import {
-  readContainmentTree,
-  directRelations,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesCapabilityPairs,
-  rollRelatesDomainPairs,
-  type TreeInputEdge,
-  type TreeInputNode,
-} from "../model/containment-tree";
 import { readDomainUsage } from "../model/domain-usage";
-import { buildDialModel } from "../dial/dial-model";
-import { circularDomainOrder } from "../dial/order";
 import type { DialLabels, DialModel, DialScene } from "../dial/dial-shapes";
 import { cachedGraphAttention, inkUnder, resolveGraphAttention } from "./attention";
-import { fromFlatLayoutReply, toFlatLayoutRequest } from "./flat-layout-request";
 import { arcPathInto, capabilityDiscRadiusPx, crowdShare, emptyArcPath, graphDiscRadiusPx, litLineTrimsInto, ORPHAN_ROOM, zoomGrowth } from "./marks";
 import { capabilityLinePaths, lineClearancePx, openedElements } from "./open";
 import { admittedNames, nameBlockClear, nameBlockDraws, nameBlockEnd, selectedDiscRadius } from "./names";
@@ -46,14 +36,13 @@ const KINDS = new Set(["project", "domain", "capability", "element"]);
 type Node = { id: string; kind: string; title?: string };
 type Edge = { from: string; to: string; type: string };
 
-function treeInputOf(nodes: readonly Node[], edges: readonly Edge[]): { treeNodes: TreeInputNode[]; treeEdges: TreeInputEdge[] } {
-  const treeNodes: TreeInputNode[] = nodes
+function treeInputOf(nodes: readonly Node[], edges: readonly Edge[]): { treeNodes: MapConcept[]; treeEdges: MapRelation[] } {
+  const treeNodes: MapConcept[] = nodes
     .filter((n) => KINDS.has(n.kind))
-    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] }));
-  const treeEdges: TreeInputEdge[] = edges.map((e) => ({
+    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as MapConcept["kind"] }));
+  const treeEdges: MapRelation[] = edges.map((e) => ({
     source: e.from,
     target: e.to,
-    kind: isContainmentRelation(e.type) ? "contains" : "depends",
     relationType: e.type,
   }));
   return { treeNodes, treeEdges };
@@ -61,13 +50,7 @@ function treeInputOf(nodes: readonly Node[], edges: readonly Edge[]): { treeNode
 
 function modelOf(nodes: readonly Node[], edges: readonly Edge[]): DialModel {
   const { treeNodes, treeEdges } = treeInputOf(nodes, edges);
-  const tree = readContainmentTree(treeNodes, treeEdges);
-  const dependencies = rollDomainDependencies(tree, treeEdges);
-  const flows = rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, treeEdges));
-  const elementIds = treeNodes.filter((n) => n.kind === "element").map((n) => n.id);
-  return buildDialModel({
-    tree, dependencies, flows, elementIds, relates: rollRelatesCapabilityPairs(tree, treeEdges), direct: directRelations(treeEdges),
-  });
+  return mapModelOf(treeNodes, treeEdges);
 }
 
 /** The repository's own vault, frozen so these verdicts move with the map's code only, and the bundled storefront sample. */
@@ -97,20 +80,18 @@ const VAULTS = [
 const TITLES = new Map([DOGFOOD, STOREFRONT].flatMap((d) => (d.nodes as Node[]).flatMap((n) => (n.title ? [[n.id, n.title] as const] : []))));
 
 /** The layout the map draws, from the app's Rust code (`site-data layout`). */
-function placedLayout(model: DialModel, order: readonly string[], tokens: FlatGraphLayoutTokens, pins: RememberedPins | null, frame: FlatGraphFrame | null = null): FittedLayout {
-  const request = toFlatLayoutRequest(model, order, tokens, pins, frame, 1);
-  const { bytes, ids } = encodeFlatLayoutRequest(request);
-  return fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids), request);
+function placedLayout(model: DialModel, tokens: FlatGraphLayoutTokens, pins: RememberedPins | null, frame: FlatGraphFrame | null = null): FittedLayout {
+  return layOutFlatGraph(model, tokens, pins, frame);
 }
 
 /** The scene the map draws, its domains in the content's own circular order. */
 function placedScene(model: DialModel, tokens: FlatGraphLayoutTokens, pins: RememberedPins | null, frame: FlatGraphFrame | null = null): DialScene {
-  const { order } = circularDomainOrder(model, null);
-  return flatGraphScene(order, tokens, placedLayout(model, order, tokens, pins, frame));
+  const { order } = model;
+  return flatGraphScene(order, tokens, placedLayout(model, tokens, pins, frame));
 }
 
 function layoutOf(model: DialModel): FlatGraphLayout {
-  return placedLayout(model, circularDomainOrder(model, null).order, TOKENS.layout, null);
+  return placedLayout(model, TOKENS.layout, null);
 }
 
 const LABELS: DialLabels = {
@@ -175,20 +156,19 @@ describe.each(VAULTS)("names and captions on the laid out map: %s", (_, model) =
   const layout = layoutOf(model);
 
   it("rests every caption but the focused domain's when the name rows alone show a larger picture, and keeps that choice through a pinned rebuild", () => {
-    const order = circularDomainOrder(model, null).order;
     const input = { model, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif" };
     const frame = (area: { width: number; height: number }): FlatGraphFrame => ({
       areaPx: area, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: 0,
     });
     const captions = (l: FlatGraphLayout, scale: number, focusId: string | null) => namesAt(model, l, scale, focusId).names.filter((n) => n.role === "units").map((n) => n.id);
-    const roomy = placedLayout(model, order, TOKENS.layout, null, frame({ width: 6000, height: 4000 }));
+    const roomy = placedLayout(model, TOKENS.layout, null, frame({ width: 6000, height: 4000 }));
     expect(roomy.compactTitles).toBe(false);
     expect(captions(roomy, 1, null).length).toBe(model.domains.length);
 
     const widthOf = (l: FlatGraphLayout) => l.extent.maxX - l.extent.minX;
     const fits = [{ width: 1100, height: 650 }, { width: 900, height: 540 }, { width: 760, height: 460 }].map((area) => {
       const tight = frame(area);
-      return { tight, compact: placedLayout(model, order, TOKENS.layout, null, tight), full: placedLayout(model, order, TOKENS.layout, null, { ...tight, compactTitles: undefined }) };
+      return { tight, compact: placedLayout(model, TOKENS.layout, null, tight), full: placedLayout(model, TOKENS.layout, null, { ...tight, compactTitles: undefined }) };
     });
     const won = fits.find((f) => f.compact.compactTitles && widthOf(f.compact) < widthOf(f.full));
     expect(won, "some laptop-sized area rests the captions for a larger picture").toBeDefined();
@@ -202,7 +182,7 @@ describe.each(VAULTS)("names and captions on the laid out map: %s", (_, model) =
 
     claimFlatGraphFolder("captions-rest");
     settleFlatGraph(model, compact, "settled", "sans-serif");
-    const rebuilt = placedLayout(model, order, TOKENS.layout, flatGraphPins(model, "sans-serif"), tight);
+    const rebuilt = placedLayout(model, TOKENS.layout, flatGraphPins(model, "sans-serif"), tight);
     claimFlatGraphFolder("captions-rest-done");
     expect(rebuilt.compactTitles, "a pinned rebuild keeps the captions resting").toBe(true);
     expect(captions(rebuilt, scale, null)).toEqual([]);
@@ -263,7 +243,7 @@ describe.each(VAULTS)("names and captions on the laid out map: %s", (_, model) =
     const input = { model, tokens: t, labels: LABELS, measureText: measureWide, fontFamily: `sans-serif ${wide}` };
     const over: string[] = [];
     for (const area of [{ width: 1216, height: 760 }, { width: 1856, height: 1040 }]) {
-      const fitted = placedLayout(model, circularDomainOrder(model, null).order, TOKENS.layout, null, {
+      const fitted = placedLayout(model, TOKENS.layout, null, {
         areaPx: area, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: t.capDiscMaxPx, hubPx: hubBlockReachPx({ model, tokens: t }),
       });
       const e = fitted.extent;
@@ -459,7 +439,7 @@ describe("attention and discs", () => {
       [...domains.map((d) => ({ from: "p", to: d, type: "contains" })), ...capabilities.map((id) => ({ from: id.split("-")[0]!, to: id, type: "contains" }))],
     );
     const input = { model: dense, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif" };
-    const layout = placedLayout(dense, circularDomainOrder(dense, null).order, TOKENS.layout, null, {
+    const layout = placedLayout(dense, TOKENS.layout, null, {
       areaPx: { width: 1000, height: 640 }, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: 0,
     });
     const perOctave = TOKENS.paint.zoomStepsPerOctave;
@@ -918,11 +898,10 @@ describe("domain reach", () => {
 
   it("counts exactly the partner domains the detail panel lists, on every bundled vault", () => {
     for (const d of [DOGFOOD, STOREFRONT]) {
-      const { treeNodes, treeEdges } = treeInputOf(d.nodes as Node[], d.edges as Edge[]);
       const vault = modelOf(d.nodes as Node[], d.edges as Edge[]);
       let partnered = 0;
       for (const id of vault.domainById.keys()) {
-        const panel = readDomainUsage(treeNodes, treeEdges, id)!;
+        const panel = readDomainUsage(vault, id)!;
         const att = resolveGraphAttention(vault, id, true);
         expect(att.reach, id).toEqual({ needs: panel.needs.length, neededBy: panel.usedBy.length });
         const weights = (kind: "needs" | "neededBy") => att.lines.filter((l) => l.kind === kind).map((l) => `${l.from === id ? l.to : l.from}x${l.weight}`).sort();
@@ -1225,7 +1204,7 @@ describe("resting capability names in a small window", () => {
     const unnamed: string[] = [];
     for (let width = 560; width <= 1500; width += 40) {
       const area = { width, height: Math.round(width * 0.62) };
-      const fitted = placedLayout(store, circularDomainOrder(store, null).order, TOKENS.layout, null, {
+      const fitted = placedLayout(store, TOKENS.layout, null, {
         areaPx: area, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: t.capDiscMaxPx, hubPx: hubBlockReachPx({ model: store, tokens: t }),
       });
       const e = fitted.extent;
@@ -1254,7 +1233,6 @@ describe("resting capability names on the storefront's overview", () => {
     frames: Record<string, Omit<FlatLayoutReply, "requestNumber" | "outcome" | "durationUs" | "positions"> & { positions: [string, number, number][] }>;
   }).frames;
   const model = vaultModel(STOREFRONT);
-  const request = toFlatLayoutRequest(model, circularDomainOrder(model, null).order, TOKENS.layout, null, null, 1);
 
   /**
    * A window's answer as the overview's camera fits it, and the resting admission input at a zoom, its
@@ -1262,7 +1240,7 @@ describe("resting capability names on the storefront's overview", () => {
    */
   function overviewOf(window: string) {
     const answer = frames[window]!;
-    const layout = fromFlatLayoutReply({ ...answer, requestNumber: 1, outcome: "settled", durationUs: 0, positions: new Map(answer.positions.map(([id, x, y]) => [id, { x, y }])) }, request);
+    const layout = fromFlatLayoutReply({ ...answer, requestNumber: 1, outcome: "settled", durationUs: 0, positions: new Map(answer.positions.map(([id, x, y]) => [id, { x, y }])) }, model);
     const t = TOKENS.paint;
     const e = layout.extent;
     const { areaWidthPx, areaHeightPx } = answer.fittedAt!;

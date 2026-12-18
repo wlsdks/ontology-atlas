@@ -6,6 +6,8 @@ import type { OntologyMapEdge, OntologyMapNode } from "../../OntologyMap";
 import { buildRealmRuntimeData, realmCameraTarget, realmVisibleBounds } from "./topology-realm-runtime";
 import { DENSITY_GATE_THRESHOLD } from "../../../model/layout/density-gate";
 import { computeRealmLayout, extractRealmSubtree } from "../../../model/realm/realm";
+import { mapModelOf } from "@/tests/helpers/map-model";
+import { branchOf } from "./branch-model";
 import type { LayoutRings } from "../../../model/layout/layout";
 
 const tokens = {
@@ -237,10 +239,12 @@ describe("buildRealmRuntimeData: realm boundary and framing based on visible mem
 describe('Flat scoped branches', () => {
   const dialInput = {
     tokens: { pitch: 34, spiralC: 0.61, spiralK0: 4.5, elementRoom: 0.42, elementHole: 0.13, angularGap: 0.9, ringGap: 2.1, hubClearance: 78, orphanPitch: 0.5, nameMaxPx: 164, labelScale: 1, chipMinPx: 8, ledgerGapPx: 16 },
-    labels: null, measureText: (text: string) => text.length * 8, memory: null, rememberOrder: false,
+    labels: null, measureText: (text: string) => text.length * 8, memory: null,
   } as unknown as import('../../../dial/dial-shapes').DialWorldInput;
   it('keeps domain and member kinds in a scoped branch scene instead of promoting their depth', () => {
-    const data = buildRealmRuntimeData(buildFixtureWorld(), 'd', tokens, new Set(['d']), dialInput)!;
+    const world = buildFixtureWorld();
+    const branch = mapModelOf(world.nodes, world.edges.map((e) => ({ source: e.sourceId, target: e.targetId, relationType: e.relationType })), [...branchOf(world, 'd').memberIds]);
+    const data = buildRealmRuntimeData(world, 'd', tokens, new Set(['d']), dialInput, branch)!;
     expect(data.flat).toBe(true);
     expect(data.dial?.scene.branches).toBe(true);
     expect(data.dial?.model.projectId).toBeNull();

@@ -8,6 +8,7 @@ import type { FootprintPreference } from "@/shared/lib/preferences/footprint-pre
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
 import type { RefObject } from "react";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import type { MapModelSource } from "../../model/map-model";
 import type { DialFrameSummary } from "../../dial/frame/frame";
 import type { DialEvidence, DialLabels, DialMemory } from "../../dial/dial-shapes";
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
@@ -235,6 +236,8 @@ export interface UseTopologyLoopArgs {
   placingTierRead?: boolean;
   /** Where the Flat map's positions come from: the app's Rust layout (`askRustForFlatLayout`). */
   flatLayoutSource: FlatLayoutSource;
+  /** Where the model it is drawn from comes from: Rust's answer about the folder (`askRustForMapModel`). */
+  mapModelSource: MapModelSource;
   /** A layout that gave no settled picture, and `null` once one did. */
   onArrangeFailureChange: (failure: ArrangeFailure | null) => void;
 }

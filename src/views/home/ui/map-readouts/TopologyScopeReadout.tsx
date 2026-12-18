@@ -9,20 +9,20 @@ import { useDrawnDomainLines, usePublishDrawnDomainLines } from "./drawn-domain-
 /**
  * The map's scope line. The whole map states how its parts lean on each other, the folder's
  * dependencies and those between domains, rather than how many concepts it holds; a scoped realm
- * and the synthetic fixture keep their concept counts. `readCensus` runs only for the whole map's
- * line, so a scope or fixture that never shows the figures never rolls them up.
+ * keeps its concept counts. `readCensus` runs only for the whole map's line, so a scope that never
+ * shows the figures never rolls them up; while it has none the line waits, rather than state a zero.
  */
-export function TopologyScopeReadout({ total, members, synthetic, readCensus }: {
+export function TopologyScopeReadout({ total, members, readCensus }: {
   total: number | null;
   members: number | null;
-  synthetic: boolean;
-  readCensus: () => DependencyCensus;
+  readCensus: () => DependencyCensus | null;
 }) {
   const t = useTranslations("firstRunStarter.readout");
   const lines = useDrawnDomainLines();
-  if (total === null || total <= 0 || (!synthetic && (members === null || members <= 0 || members > total))) return null;
-  const whole = !synthetic && members === total;
+  if (total === null || total <= 0 || members === null || members <= 0 || members > total) return null;
+  const whole = members === total;
   const census = whole ? readCensus() : null;
+  if (whole && census === null) return null;
   // Every number in one sentence: the lines the key draws are the widest of the domain pairs, said only while some are left out.
   const wholeLine = !census || census.dependencies === 0
     ? t("scopeNoDependencies")
@@ -33,14 +33,13 @@ export function TopologyScopeReadout({ total, members, synthetic, readCensus }: 
     <div
       data-testid="topology-scope-readout"
       data-total-concepts={total}
-      data-scope-concepts={synthetic ? total : members}
-      data-synthetic={synthetic ? "true" : "false"}
+      data-scope-concepts={members}
       data-dependencies={census?.dependencies}
       data-between-domains={census?.betweenDomains}
       data-scope-line=""
       className="pointer-events-none whitespace-nowrap text-label tabular-nums text-[color:var(--color-text-tertiary)]"
     >
-      {synthetic ? t("synthetic", { count: total }) : whole ? wholeLine : t("scopePartial", { shown: members!, total })}
+      {whole ? wholeLine : t("scopePartial", { shown: members, total })}
     </div>
   );
 }

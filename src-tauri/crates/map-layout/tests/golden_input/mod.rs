@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 
+use map_layout::wire::{FlatRequest, FlatSettings};
 use map_layout::{
     AreaPx, Capability, CapabilityDependency, DialModel, Domain, DomainFlow, FittedScales, Frame,
     LayoutTokens, Pins, Point, Title,
@@ -127,6 +128,15 @@ pub struct GoldenExpected {
 #[serde(rename_all = "camelCase")]
 struct GoldenInput {
     written_at: String,
+    #[serde(flatten)]
+    asked: GoldenAsked,
+    expected: GoldenExpected,
+}
+
+/// Everything one layout is asked with, as the TypeScript writer recorded it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoldenAsked {
     project_id: Option<String>,
     domains: Vec<GoldenDomain>,
     capabilities: Vec<GoldenCapability>,
@@ -137,7 +147,15 @@ struct GoldenInput {
     tokens: GoldenTokens,
     frame: Option<GoldenFrame>,
     pins: Option<GoldenPins>,
-    expected: GoldenExpected,
+}
+
+/// [`GoldenAsked`] in the crate's input types.
+pub struct Asked {
+    pub model: DialModel,
+    pub order: Vec<String>,
+    pub tokens: LayoutTokens,
+    pub frame: Option<Frame>,
+    pub pins: Option<Pins>,
 }
 
 pub struct Case {
@@ -242,9 +260,7 @@ fn titles(rows: Vec<(String, f64, f64, f64)>) -> HashMap<String, Title> {
         .collect()
 }
 
-pub fn read_case(name: &'static str) -> Case {
-    let files = golden_files(name);
-    let input: GoldenInput = serde_json::from_str(files.input).unwrap();
+pub fn asked_of(input: GoldenAsked) -> Asked {
     let t = input.tokens;
     let model = DialModel {
         project_id: input.project_id,
@@ -320,18 +336,60 @@ pub fn read_case(name: &'static str) -> Case {
         compact_titles: p.compact_titles,
         fitted_at: p.fitted_at.map(FittedScales::from),
     });
-    Case {
-        name,
-        written_at: input.written_at,
+    Asked {
         model,
         order: input.order,
         tokens,
         frame,
         pins,
+    }
+}
+
+pub fn read_case(name: &'static str) -> Case {
+    let files = golden_files(name);
+    let input: GoldenInput = serde_json::from_str(files.input).unwrap();
+    let asked = asked_of(input.asked);
+    Case {
+        name,
+        written_at: input.written_at,
+        model: asked.model,
+        order: asked.order,
+        tokens: asked.tokens,
+        frame: asked.frame,
+        pins: asked.pins,
         expected: input.expected,
         golden: read_points(files.golden),
         floor: read_points(files.floor),
         digest_f64: digest_line(files.digest, "f64"),
         digest_f32: digest_line(files.digest, "f32"),
+    }
+}
+
+/// The case as the crate's caller asks it: its model already made, and every id it names once as
+/// the table of its reply.
+pub fn flat_request(case: &Case, number: u32) -> FlatRequest {
+    let model = &case.model;
+    let mut named: Vec<&String> = model.project_id.iter().collect();
+    for domain in &model.domains {
+        named.push(&domain.id);
+        named.extend(&domain.direct_element_ids);
+    }
+    for capability in &model.capabilities {
+        named.push(&capability.id);
+        named.extend(&capability.element_ids);
+    }
+    named.extend(&model.orphan_ids);
+    let mut seen = std::collections::HashSet::new();
+    named.retain(|id| seen.insert(id.as_str()));
+    FlatRequest {
+        number,
+        model: model.clone(),
+        order: case.order.clone(),
+        settings: FlatSettings {
+            tokens: case.tokens,
+            frame: case.frame.clone(),
+            pins: case.pins.clone(),
+        },
+        ids: named.into_iter().cloned().collect(),
     }
 }

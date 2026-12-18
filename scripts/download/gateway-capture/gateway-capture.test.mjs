@@ -8,7 +8,7 @@ import { FAKE_ORGANIZATION_ROOT, FAKE_SOURCE_ROOT, FAKE_STORE_ROOT, FAKE_VAULT_R
 import { listDirectory, readText, realPath } from './fake-filesystem.mjs';
 import { organizationAnswers, organizationFolder } from './organization-folder.mjs';
 import { makeBridge, vaultTextFrames } from './native-bridge.mjs';
-import wireCases from '../../../tests/fixtures/flat-layout-wire-cases.json' with { type: 'json' };
+import wireCases from '../../../tests/fixtures/map-wire-cases.json' with { type: 'json' };
 import { changeEntry, evidenceTextPairs, gitHistory, lastChange, relativeTime } from './repo-history.mjs';
 import { PAGES, wikiPage } from './sample-library.mjs';
 import { STORE_CODE_FIRST } from './store-code.mjs';
@@ -72,8 +72,8 @@ describe('git history shaping', () => {
   });
 });
 
-describe('the Flat map layout', () => {
-  /** Bytes 6 to 9 of a reply hold the layout's duration on this computer (`flat-layout-wire.ts`). */
+describe('the map model and layouts', () => {
+  /** Bytes 6 to 9 of a reply hold its duration on this computer (`map-wire.ts`). */
   const withoutDuration = (bytes) => {
     const copy = Buffer.from(bytes);
     copy.fill(0, 6, 10);
@@ -82,7 +82,8 @@ describe('the Flat map layout', () => {
 
   it('answers open_vault_layout with the reply the app gives, laid out by the app\'s Rust code', async () => {
     const bridge = makeBridge(new Map(), new Set());
-    for (const wire of wireCases.requests) {
+    // A request about a folder held needs one open; these carry their graph.
+    for (const wire of wireCases.requests.filter(({ request }) => request.held === null)) {
       const answer = await bridge('open_vault_layout', { base64: Buffer.from(wire.hex, 'hex').toString('base64') });
       assert.equal(withoutDuration(answer.binary), withoutDuration(Buffer.from(wire.reply.hex, 'hex')), wire.name);
     }

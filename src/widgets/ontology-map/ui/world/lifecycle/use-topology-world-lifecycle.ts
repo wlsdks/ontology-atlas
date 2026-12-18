@@ -34,6 +34,7 @@ import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointe
 import { applyWorldPatch, carryNames, forgetDrawnNames, planWorldPatch } from "../assembly/patch-world";
 import type { RealmRuntimeData } from "../realm/topology-realm-runtime";
 import { readOntologyMapTokensOrNull } from "../../../tokens/topology-read-tokens";
+import { withOpenBranch } from "../realm/branch-model";
 import { buildTopologyWorldSteps, type TopologyWorld } from "../topology-world";
 import { dialOverviewFit } from "../framing/dial-world-framing";
 import { recomputeWorldGeometry } from "../geometry/world-geometry";
@@ -42,7 +43,7 @@ import { announceWorldSwap, isWorldBuilding, markWorldBuilding } from "./world-s
 import type { FlatRingMemoryStore } from "../../loop/topology-loop-contract";
 import { createMeasureText } from "../../../dial/fit";
 import { readDialTokens } from "../../../dial/tokens";
-import { claimDialOrderFolder } from "../../../dial/order";
+import type { MapModelSource } from "../../../model/map-model";
 import { createRunningLayouts } from "../../../flat-graph/running-layout";
 import { claimFlatGraphFolder, settleFlatGraph } from "../../../flat-graph/scene";
 import { readFlatGraphTokens } from "../../../flat-graph/tokens";
@@ -101,7 +102,10 @@ interface Dependencies {
   loadProgress: { read: number; total: number;
     } | null;
   placingTierRead: boolean;
+  /** The branch the person has open, whose own model a new world brings along. */
+  openBranchRootRef: RefObject<string | null>;
   flatLayoutSource: FlatLayoutSource;
+  mapModelSource: MapModelSource;
   onArrangeFailureChange: (failure: ArrangeFailure | null) => void;
 }
 
@@ -147,7 +151,7 @@ interface DrawnWorld {
 function dialWorldInput(labels: DialLabels | null, memory: DialMemory | null, areaOf: GraphArea): DialWorldInput | null {
   try {
     const graph = readFlatGraphTokens();
-    return { graph, graphAreaPx: areaOf(graph), labels, tokens: readDialTokens(), measureText: createMeasureText(), rememberOrder: true, memory };
+    return { graph, graphAreaPx: areaOf(graph), labels, tokens: readDialTokens(), measureText: createMeasureText(), memory };
   } catch {
     return null;
   }
@@ -201,7 +205,9 @@ export function useTopologyWorldLifecycle({
   flatRingMemory,
   loadProgress,
   placingTierRead,
+  openBranchRootRef,
   flatLayoutSource,
+  mapModelSource,
   onArrangeFailureChange,
 }: Dependencies) {
   const arriving = arrivingDocuments > 0;
@@ -389,7 +395,7 @@ export function useTopologyWorldLifecycle({
   }, [claimSource, claimUnnamedFit]);
   const [, setBuildFailure] = useState<null>(null);
   const [arrangeAttempt, setArrangeAttempt] = useState(0);
-  const latest = useLatestRef({ nodes, edges, onGraphStatsChange, onVisibleCountChange, dataSourceKey, loadProgress, applySource, flatLayoutSource, onArrangeFailureChange });
+  const latest = useLatestRef({ nodes, edges, onGraphStatsChange, onVisibleCountChange, dataSourceKey, loadProgress, applySource, flatLayoutSource, mapModelSource, onArrangeFailureChange });
   useEffect(() => {
     const live = latest.current;
     const tokens = readOntologyMapTokensOrNull();
@@ -397,10 +403,7 @@ export function useTopologyWorldLifecycle({
     containerRef.current?.setAttribute(
       "data-stage-pan-click-cancel-px",
       String(tokens.hysteresisPx));
-    if (dataSourceKey !== null) {
-      claimDialOrderFolder(dataSourceKey);
-      claimFlatGraphFolder(dataSourceKey);
-    }
+    if (dataSourceKey !== null) claimFlatGraphFolder(dataSourceKey);
     const ringMemory = dataSourceKey === null ? null : flatRingMemory;
     const stored = ringMemory?.current() ?? null;
     let placed = { state: "settled" as DialPlacementState, held: 0 };
@@ -621,8 +624,8 @@ export function useTopologyWorldLifecycle({
     if (dialInput && !arriving) {
       dialInput.runningLayout = runningLayouts.of({ folder: dataSourceKey, area: dialInput.graphAreaPx ?? null, labels: dialLabels, structure: expand.structure, attempt: arrangeAttempt });
     }
-    const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialInput, placeDial, recordingSource);
-    const cancel = runStepsSliced(steps, land, fail);
+    const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialInput, placeDial, recordingSource, live.mapModelSource);
+    const cancel = runStepsSliced(withOpenBranch(steps, () => openBranchRootRef.current, live.mapModelSource), land, fail);
     return () => {
       markWorldBuilding(worldRef, false);
       cancel();

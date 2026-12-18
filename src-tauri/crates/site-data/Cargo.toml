@@ -19,8 +19,9 @@ name = "site_data"
 path = "src/lib.rs"
 
 [dependencies]
-# Every layout request is answered by `map_layout::wire`, the code the app's own command calls.
+# Every map request is answered by `map_model::wire`, the code the app's own command calls.
 map-layout = { path = "../map-layout" }
+map-model = { path = "../map-model" }
 # `serve` answers a source's text with the reply the app's own commands give, and the hash it carries.
 raw-source-text = { path = "../raw-source-text" }
 confined-files = { path = "../confined-files" }

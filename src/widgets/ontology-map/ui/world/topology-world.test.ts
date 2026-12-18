@@ -1,3 +1,4 @@
+import { mapModelOf } from "@/tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
@@ -170,7 +171,7 @@ describe("buildTopologyWorld with the Flat dial", () => {
     }
     edges.push(edge("d1c0", "d0c0", "depends_on"), edge("d2c3", "d0c1", "depends_on"), edge("d3c2", "d1c4", "depends_on"));
     const input = (memory: DialMemory | null): DialWorldInput => ({
-        labels: null, tokens: dialTokens, measureText: (text) => text.length * 6, rememberOrder: false, memory,
+        labels: null, tokens: dialTokens, measureText: (text) => text.length * 6, memory,
     });
     it("places every node at the scene's position and folds nothing", () => {
         const world = buildTopologyWorld(nodes, edges, fullTokens, "disc", input(null));
@@ -282,11 +283,9 @@ describe("the world with the Flat graph laid out by Rust", () => {
     async function open(shownBefore: Read | null, reads: readonly Read[], stored: DialMemory | null) {
         vi.resetModules();
         const { layOutTopologyWorld: layOut } = await import("./drained-world.fixture");
-        const { claimDialOrderFolder } = await import("../../dial/order");
         const { claimFlatGraphFolder, settleFlatGraph } = await import("../../flat-graph/scene");
         const { labelFontFamily } = await import("../../render/labels");
         if (shownBefore) await layOut(shownBefore.nodes, shownBefore.edges, mapTokens, "disc", input(null), null, programSource);
-        claimDialOrderFolder("folder");
         claimFlatGraphFolder("folder");
         let provisional: DialMemory | null = null;
         let world: TopologyWorld | null = null;
@@ -335,7 +334,7 @@ describe("the world with the Flat graph laid out by Rust", () => {
             throw error;
         };
         const sliced = (onDone: (built: TopologyWorld) => void, graph = folder, onError = fail) =>
-            runStepsSliced(world.buildTopologyWorldSteps(graph.nodes, graph.edges, mapTokens, "disc", input(null), null, asked), onDone, onError, options);
+            runStepsSliced(world.buildTopologyWorldSteps(graph.nodes, graph.edges, mapTokens, "disc", input(null), null, asked, mapModelOf), onDone, onError, options);
         /** Hands the browser turns until the layout was asked `count` times, the replies still unanswered. */
         const untilAsked = async (count: number) => {
             while (requests < count) {

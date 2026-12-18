@@ -1,6 +1,6 @@
-//! Times the hex board on a generated graph, through the wire as the app asks:
+//! Times the hex board on a generated graph, with its reply's bytes:
 //! `cargo run --release -p map-layout --example view_timing -- <concepts> [runs]`. Prints the median
-//! time of each part, the answer's whole time, and the bytes of both messages.
+//! time of each part, the answer's whole time and its bytes.
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -13,7 +13,7 @@ use std::time::Instant;
 
 use map_layout::concept_graph::{ConceptGraph, ConceptKind, Relation};
 use map_layout::hex::{lay_out_board, Lattice};
-use map_layout::wire::{answer, View};
+use map_layout::wire::{answer_hex, HexSettings};
 
 struct Generated {
     ids: Vec<String>,
@@ -70,41 +70,6 @@ fn generated(concepts: usize) -> Generated {
     graph
 }
 
-/// The request the WebView writes for the graph's hex board, without a kept record.
-fn request(graph: &Generated) -> Vec<u8> {
-    let mut out = vec![View::Hex.tag()];
-    let word = |out: &mut Vec<u8>, value: usize| out.extend((value as u32).to_le_bytes());
-    word(&mut out, 1);
-    word(&mut out, graph.ids.len());
-    for id in &graph.ids {
-        word(&mut out, id.len());
-        out.extend(id.as_bytes());
-    }
-    word(&mut out, graph.kinds.len());
-    for (i, kind) in graph.kinds.iter().enumerate() {
-        word(&mut out, i);
-        out.push(match kind {
-            ConceptKind::Project => 0,
-            ConceptKind::Domain => 1,
-            ConceptKind::Capability => 2,
-            ConceptKind::Element => 3,
-        });
-    }
-    word(&mut out, graph.relations.len());
-    for (from, to, relation) in &graph.relations {
-        word(&mut out, *from);
-        word(&mut out, *to);
-        out.push(match relation {
-            Relation::Contains => 0,
-            Relation::BelongsTo => 1,
-            Relation::DependsOn => 2,
-        });
-    }
-    out.extend(1.6_f64.to_le_bytes());
-    out.push(0);
-    out
-}
-
 fn median<T>(runs: usize, mut work: impl FnMut() -> T) -> (f64, T) {
     let mut times = Vec::with_capacity(runs);
     let mut last = None;
@@ -150,11 +115,12 @@ fn main() {
         lattice.nodes.len(),
         lattice.edges.len()
     );
-    let body = request(&source);
-    let (ms, reply) = median(runs, || answer(&body, 1, &never).unwrap());
-    println!(
-        "  hex answer {ms:.2} ms: {} bytes asked, {} bytes answered",
-        body.len(),
-        reply.len()
-    );
+    let settings = HexSettings {
+        aspect: 1.6,
+        kept: None,
+    };
+    let (ms, reply) = median(runs, || {
+        answer_hex(1, &graph, &settings, &source.ids, &never).unwrap()
+    });
+    println!("  hex answer {ms:.2} ms: {} bytes answered", reply.len());
 }

@@ -1,3 +1,5 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "@/tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -5,32 +7,21 @@ import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
-import { isContainmentRelation } from "@/entities/knowledge-graph";
-import {
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesDomainPairs,
-  type DomainDependency,
-  type TreeInputEdge,
-  type TreeInputNode,
-} from "@/widgets/ontology-map/model/containment-tree";
-import { buildDialModel, resolveDialAttention } from "@/widgets/ontology-map/dial/dial-model";
-import { type FlowMarksInput } from "@/widgets/ontology-map/dial/flow-marks";
-import { buildDialMarks, emptyDialFrameMarks } from "@/widgets/ontology-map/dial/frame/marks";
-import { countCrossings, namesCrossed, sampleStrips } from "@/widgets/ontology-map/dial/frame/frame";
-import { applyBranchMemberAction } from "@/widgets/ontology-map/dial/branches/member-disclosure";
-import { createMeasureText } from "@/widgets/ontology-map/dial/fit";
-import { resolveDialDisclosure } from "@/widgets/ontology-map/dial/frame/disclosure";
-import { resolveDialInks } from "@/widgets/ontology-map/dial/ink";
-import { layoutDial } from "@/widgets/ontology-map/dial/layout";
-import { aggregateLinks, domainOfEnd, type DialLink } from "@/widgets/ontology-map/dial/links";
-import { circularDomainOrder } from "@/widgets/ontology-map/dial/order";
-import { resolveDialTokens } from "@/widgets/ontology-map/dial/tokens";
-import type { DialMemory, DialModel, DialScene, DialTokens } from "@/widgets/ontology-map/dial/dial-shapes";
-import type { OntologyMapTokens } from "@/widgets/ontology-map/tokens/read-map-tokens";
+import { resolveDialAttention } from "../dial-model";
+import { type FlowMarksInput } from "../flow-marks";
+import { buildDialMarks, emptyDialFrameMarks } from "../frame/marks";
+import { countCrossings, namesCrossed, sampleStrips } from "../frame/frame";
+import { applyBranchMemberAction } from "../branches/member-disclosure";
+import { createMeasureText } from "../fit";
+import { resolveDialDisclosure } from "../frame/disclosure";
+import { resolveDialInks } from "../ink";
+import { layoutDial } from "../layout";
+import { aggregateLinks, domainOfEnd, type DialLink } from "../links";
+import { resolveDialTokens } from "../tokens";
+import type { DialMemory, DialModel, DialScene, DialTokens } from "../dial-shapes";
+import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 
-import { synthesizeVaultGraph } from "./synth-vault";
+import { synthesizeVaultGraph } from "@/tests/helpers/synth-vault";
 
 const KINDS = new Set(["project", "domain", "capability", "element"]);
 const css = readFileSync("app/styles/map-dial-tokens.css", "utf8");
@@ -40,29 +31,27 @@ type RingLayout = (model: DialModel, order: readonly string[], tokens: DialToken
 const layoutReady = layoutDial.length >= 4;
 
 function load(nodes: readonly { id: string; kind: string; title?: string }[], edges: readonly { from: string; to: string; type: string }[]) {
-  const treeNodes: TreeInputNode[] = nodes
+  const treeNodes: MapConcept[] = nodes
     .filter((n) => KINDS.has(n.kind))
-    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] }));
-  const treeEdges: TreeInputEdge[] = edges.map((e) => ({
+    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as MapConcept["kind"] }));
+  const treeEdges: MapRelation[] = edges.map((e) => ({
     source: e.from,
     target: e.to,
-    kind: isContainmentRelation(e.type) ? "contains" : "depends",
     relationType: e.type,
   }));
-  const tree = readContainmentTree(treeNodes, treeEdges);
-  const dependencies = rollDomainDependencies(tree, treeEdges);
-  const flows = rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, treeEdges));
-  const elementIds = treeNodes.filter((n) => n.kind === "element").map((n) => n.id);
-  return { model: buildDialModel({ tree, dependencies, flows, elementIds }), dependencies };
+  return { model: mapModelOf(treeNodes, treeEdges) };
 }
 
 function vault(d: VaultOntologyDerivation) {
   return load(d.nodes, d.edges);
 }
 
-function matrixRows(dependencies: readonly DomainDependency[]): Map<string, number> {
+function matrixRows(model: DialModel): Map<string, number> {
   const out = new Map<string, number>();
-  for (const d of dependencies) if (d.fromDomain !== d.toDomain) out.set(`${d.fromDomain}>${d.toDomain}`, (out.get(`${d.fromDomain}>${d.toDomain}`) ?? 0) + 1);
+  for (const flow of model.flows) {
+    if (flow.ab > 0) out.set(`${flow.a}>${flow.b}`, flow.ab);
+    if (flow.ba > 0) out.set(`${flow.b}>${flow.a}`, flow.ba);
+  }
   return out;
 }
 
@@ -92,8 +81,8 @@ const VAULTS = {
 describe("links conserve domain_matrix rows", () => {
   for (const [name, make] of Object.entries(VAULTS)) {
     it(`${name}: at rest, with each domain entered, and with an attended capability`, () => {
-      const { model, dependencies } = make();
-      const rows = matrixRows(dependencies);
+      const { model } = make();
+      const rows = matrixRows(model);
       expect(rows.size).toBeGreaterThan(0);
       const rest = resolveDialAttention(model, null, null);
       expect(perDirectedPair(model, aggregateLinks(model, new Set(), rest))).toEqual(rows);
@@ -121,7 +110,7 @@ const MAP = {
 } as unknown as OntologyMapTokens;
 
 function overview(model: DialModel, focus: string | null = null, pose?: { x: number; y: number; scale: number }) {
-  const scene = (layoutDial as unknown as RingLayout)(model, circularDomainOrder(model, null).order, TOKENS, null);
+  const scene = (layoutDial as unknown as RingLayout)(model, model.order, TOKENS, null);
   if (pose && focus) applyBranchMemberAction(scene, { type: "branch-members", domainId: focus, direction: "more" }, 0);
   const W = pose ? 976 : 1512;
   const H = pose ? 720 : 982;

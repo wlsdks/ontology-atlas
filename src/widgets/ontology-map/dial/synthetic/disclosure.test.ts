@@ -1,3 +1,5 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "@/tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -5,27 +7,17 @@ import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import type { VaultManifest } from "@/entities/docs-vault";
-import { isContainmentRelation } from "@/entities/knowledge-graph";
-import {
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesDomainPairs,
-  type TreeInputEdge,
-  type TreeInputNode,
-} from "@/widgets/ontology-map/model/containment-tree";
-import { buildDialModel, resolveDialAttention } from "@/widgets/ontology-map/dial/dial-model";
-import { resolveDialDisclosure } from "@/widgets/ontology-map/dial/frame/disclosure";
-import { createMeasureText, dialOverviewPad } from "@/widgets/ontology-map/dial/fit";
-import { resolveDialInks } from "@/widgets/ontology-map/dial/ink";
-import { layoutDial } from "@/widgets/ontology-map/dial/layout";
-import { buildDialMarks, emptyDialFrameMarks } from "@/widgets/ontology-map/dial/frame/marks";
-import { circularDomainOrder } from "@/widgets/ontology-map/dial/order";
-import { resolveDialTokens } from "@/widgets/ontology-map/dial/tokens";
-import type { Box, DialLabels, DialModel, Point } from "@/widgets/ontology-map/dial/dial-shapes";
-import type { OntologyMapTokens } from "@/widgets/ontology-map/tokens/read-map-tokens";
+import { resolveDialAttention } from "../dial-model";
+import { resolveDialDisclosure } from "../frame/disclosure";
+import { createMeasureText, dialOverviewPad } from "../fit";
+import { resolveDialInks } from "../ink";
+import { layoutDial } from "../layout";
+import { buildDialMarks, emptyDialFrameMarks } from "../frame/marks";
+import { resolveDialTokens } from "../tokens";
+import type { Box, DialLabels, DialModel, Point } from "../dial-shapes";
+import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 
-import { synthesizeVaultGraph } from "./synth-vault";
+import { synthesizeVaultGraph } from "@/tests/helpers/synth-vault";
 
 const KINDS = new Set(["project", "domain", "capability", "element"]);
 const css = readFileSync("app/styles/map-dial-tokens.css", "utf8");
@@ -54,20 +46,15 @@ type Graph = { nodes: readonly { id: string; kind: string; title?: string }[]; e
 type Vault = { model: DialModel; labelOf: Map<string, string> };
 
 function load({ nodes, edges }: Graph): Vault {
-  const treeNodes: TreeInputNode[] = nodes
+  const treeNodes: MapConcept[] = nodes
     .filter((n) => KINDS.has(n.kind))
-    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] }));
-  const treeEdges: TreeInputEdge[] = edges.map((e) => ({
+    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as MapConcept["kind"] }));
+  const treeEdges: MapRelation[] = edges.map((e) => ({
     source: e.from,
     target: e.to,
-    kind: isContainmentRelation(e.type) ? "contains" : "depends",
     relationType: e.type,
   }));
-  const tree = readContainmentTree(treeNodes, treeEdges);
-  const dependencies = rollDomainDependencies(tree, treeEdges);
-  const flows = rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, treeEdges));
-  const elementIds = treeNodes.filter((n) => n.kind === "element").map((n) => n.id);
-  return { model: buildDialModel({ tree, dependencies, flows, elementIds }), labelOf: new Map(treeNodes.map((n) => [n.id, n.label])) };
+  return { model: mapModelOf(treeNodes, treeEdges), labelOf: new Map(treeNodes.map((n) => [n.id, n.label])) };
 }
 
 const cache = new Map<string, Vault>();
@@ -89,7 +76,7 @@ interface Count { restCounted: number; shown: number; previewBudget: number; for
 function measure(name: string, width: number, zoom: number): Count {
   const { model, labelOf } = vault(name);
   const H = HEIGHT[width]!;
-  const scene = layoutDial(model, circularDomainOrder(model, null).order, TOKENS, null);
+  const scene = layoutDial(model, model.order, TOKENS, null);
   const text = createMeasureText();
   const free: Box = { minX: 8 + INDEX_PX, minY: 70, maxX: width - 64, maxY: H - 36 };
   const pad = dialOverviewPad(scene, model, LABELS, text, TOKENS);

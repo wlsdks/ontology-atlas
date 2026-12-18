@@ -1,25 +1,16 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "@/tests/helpers/map-model";
 import { describe, expect, it } from "vitest";
 
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
-import { isContainmentRelation } from "@/entities/knowledge-graph";
-import { buildDialModel } from "@/widgets/ontology-map/dial/dial-model";
-import { layoutDial } from "@/widgets/ontology-map/dial/layout";
-import { circularDomainOrder } from "@/widgets/ontology-map/dial/order";
-import { capabilityTierRead, createDialPlacement } from "@/widgets/ontology-map/dial/placement";
-import type { DialMemory, DialModel, DialScene } from "@/widgets/ontology-map/dial/dial-shapes";
-import {
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesDomainPairs,
-  type TreeInputEdge,
-  type TreeInputNode,
-} from "@/widgets/ontology-map/model/containment-tree";
+import { layoutDial } from "../layout";
+import { capabilityTierRead, createDialPlacement } from "../placement";
+import type { DialMemory, DialModel, DialScene } from "../dial-shapes";
 
-import { synthesizeVaultGraph } from "./synth-vault";
+import { synthesizeVaultGraph } from "@/tests/helpers/synth-vault";
 
 const tokens = {
   pitch: 34,
@@ -38,24 +29,19 @@ type Node = { id: string; kind: string; title?: string };
 type Edge = { from: string; to: string; type: string };
 
 function modelOf(nodes: readonly Node[], edges: readonly Edge[]): DialModel {
-  const treeNodes: TreeInputNode[] = nodes
+  const treeNodes: MapConcept[] = nodes
     .filter((n) => KINDS.has(n.kind))
-    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] }));
-  const treeEdges: TreeInputEdge[] = edges.map((e) => ({
+    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as MapConcept["kind"] }));
+  const treeEdges: MapRelation[] = edges.map((e) => ({
     source: e.from,
     target: e.to,
-    kind: isContainmentRelation(e.type) ? "contains" : "depends",
     relationType: e.type,
   }));
-  const tree = readContainmentTree(treeNodes, treeEdges);
-  const dependencies = rollDomainDependencies(tree, treeEdges);
-  const flows = rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, treeEdges));
-  const elementIds = treeNodes.filter((n) => n.kind === "element").map((n) => n.id);
-  return buildDialModel({ tree, dependencies, flows, elementIds });
+  return mapModelOf(treeNodes, treeEdges);
 }
 
 function lay(model: DialModel, memory: DialMemory | null): DialScene {
-  return layoutDial(model, circularDomainOrder(model, memory?.order ?? null).order, tokens, memory);
+  return layoutDial(model, memory?.order ?? model.order, tokens, memory);
 }
 
 function vault(d: VaultOntologyDerivation) {

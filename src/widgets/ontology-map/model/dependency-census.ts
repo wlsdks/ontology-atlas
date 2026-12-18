@@ -1,10 +1,4 @@
-import {
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  type TreeInputEdge,
-  type TreeInputNode,
-} from "./containment-tree";
+import type { DialModel } from "../dial/dial-shapes";
 
 /** The folder's `depends_on` relations as the map's corner states them. */
 export interface DependencyCensus {
@@ -16,37 +10,27 @@ export interface DependencyCensus {
   directedPairs: number;
 }
 
-const MAP_KINDS: ReadonlySet<string> = new Set(["project", "domain", "capability", "element"]);
-
-const censusByEdges = new WeakMap<readonly TreeInputEdge[], { nodes: readonly unknown[]; census: DependencyCensus }>();
+const censusByModel = new WeakMap<DialModel, DependencyCensus>();
 
 /**
- * Counts the folder's dependencies with the roll-up the Flat map draws from, so the corner's figures
- * and the resting lines agree. Kept per edge list, so a render reads it without a second pass. O(N + E).
+ * The folder's dependencies with the flows the Flat map draws, so the corner's figures and the
+ * resting lines agree. Kept per model, so a render reads it without a second pass. O(E).
  */
-export function readDependencyCensus(
-  nodes: readonly { id: string; label: string; kind: string }[],
-  edges: readonly TreeInputEdge[],
-): DependencyCensus {
-  const hit = censusByEdges.get(edges);
-  if (hit && hit.nodes === nodes) return hit.census;
-  const treeNodes: TreeInputNode[] = [];
-  for (const n of nodes) if (MAP_KINDS.has(n.kind)) treeNodes.push({ id: n.id, label: n.label, kind: n.kind as TreeInputNode["kind"] });
-  const onMap = new Set(treeNodes.map((n) => n.id));
+export function readDependencyCensus(model: DialModel): DependencyCensus {
+  const hit = censusByModel.get(model);
+  if (hit) return hit;
+  const { graph, places } = model.about;
   const seen = new Set<string>();
-  for (const e of edges) {
-    if (e.kind === "contains" || e.relationType !== "depends_on" || !onMap.has(e.source) || !onMap.has(e.target)) continue;
-    seen.add(`${e.source}\0${e.target}`);
+  for (const e of graph.edges) {
+    if (e.relationType === "depends_on" && places.has(e.source) && places.has(e.target)) seen.add(`${e.source}\0${e.target}`);
   }
-  const tree = readContainmentTree(treeNodes, edges);
-  const flows = rollDirectedDomainFlows(rollDomainDependencies(tree, edges), []);
   let betweenDomains = 0;
   let directedPairs = 0;
-  for (const f of flows) {
+  for (const f of model.flows) {
     betweenDomains += f.total;
     directedPairs += (f.ab > 0 ? 1 : 0) + (f.ba > 0 ? 1 : 0);
   }
   const census = { dependencies: seen.size, betweenDomains, directedPairs };
-  censusByEdges.set(edges, { nodes, census });
+  censusByModel.set(model, census);
   return census;
 }

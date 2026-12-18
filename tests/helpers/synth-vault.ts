@@ -1,8 +1,8 @@
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
 
 /**
- * Deterministic synthetic graph for the hidden `?synth=N` parameter, to see layout at sizes the
- * sample never reaches. No `Math.random`: the same N derives the same graph, and it never touches
+ * Deterministic synthetic graph, to see layout at sizes the sample never reaches: unit tests draw it
+ * and the faked runtime opens it as a folder for `?synth=N` (`synth-folder.ts`). No `Math.random`: the same N derives the same graph, and it never touches
  * the user's vault. The shape mirrors a measured vault (median 3 children per parent, one hub near
  * 92), or performance numbers measure a vault that does not exist: capabilities scale with n
  * (`CAPABILITY_SHARE`) and elements follow a power law. `round(sqrt(n) / 3)` domains, 20%

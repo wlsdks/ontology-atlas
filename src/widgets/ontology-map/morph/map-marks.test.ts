@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MODEL_VIEW } from "@/shared/lib/open-vault/view-layout/map-wire";
 import { askLayoutProgram } from "../../../../scripts/design/look/layout-program.mjs";
 import { resolveDialTokens } from "../dial/tokens";
 import { resolveFlatGraphTokens } from "../flat-graph/tokens";
@@ -19,7 +20,7 @@ const mapTokens = {
   safeInsetTop: 0, safeInsetBottom: 0, safeInsetLeft: 0, safeInsetRight: 0,
 } as unknown as OntologyMapTokens;
 
-/** The app's `open_vault_layout`, answered by its own Rust code through `site-data layout`. */
+/** The app's `open_vault_layout`, answered by its own Rust code through `site-data layout`; the model a layout is asked about comes of itself. */
 const layOut = vi.fn((bytes: Uint8Array): Promise<Uint8Array> => askLayoutProgram(bytes));
 
 vi.mock("../tokens/topology-read-tokens", () => ({ readOntologyMapTokensOrNull: () => mapTokens }));
@@ -30,7 +31,7 @@ vi.mock("../dial/tokens", async (load) => ({ ...(await load<typeof import("../di
 vi.mock("../flat-graph/tokens", async (load) => ({ ...(await load<typeof import("../flat-graph/tokens")>()), readFlatGraphTokens: () => graphTokens }));
 vi.mock("@/shared/lib/open-vault/tauri-open-vault", async (load) => ({
   ...(await load<typeof import("@/shared/lib/open-vault/tauri-open-vault")>()),
-  requestOpenVaultLayout: (bytes: Uint8Array) => layOut(bytes),
+  requestOpenVaultLayout: (bytes: Uint8Array) => (bytes[0] === MODEL_VIEW ? askLayoutProgram(bytes) : layOut(bytes)),
 }));
 
 const mapNode = (id: string, kind: OntologyMapNode["kind"]): OntologyMapNode => ({
@@ -155,8 +156,9 @@ describe("predicted marks of the hex board", () => {
     const target = (await predictHex())!;
     const { readHexRoom, hexRestCamera } = await import("./hex-marks");
     const { askHexBoard } = await import("../model/board/hex-board-answer");
+    const { askRustForMapModel } = await import("../model/map-model");
     const room = readHexRoom(host, 1200, 800);
-    const { layout } = await askHexBoard(nodes, edges, { aspect: room.width / room.height, kept: null });
+    const { layout } = await askHexBoard(await askRustForMapModel(nodes, edges), { aspect: room.width / room.height, kept: null });
     expect(layOut, "the board shares the prediction's layout").toHaveBeenCalledTimes(1);
     const cam = hexRestCamera(layout, room);
     expect(target.ground).toBe("#777");

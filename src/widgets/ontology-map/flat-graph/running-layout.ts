@@ -1,7 +1,11 @@
+import { sameFlatPicture, type FlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-client";
+import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
+
 /**
  * The Flat layout one map has asked for and not drawn yet. A save that arrives meanwhile does not
  * restart it: the saved graph's build waits for its answer, whose positions then pin every domain the
- * save did not touch, so the map is drawn once, on the newest graph. Anything else that changes the
+ * save did not touch, so the map is drawn once, on the newest graph. A build that changed nothing the
+ * layout reads (a badge, a date) takes that answer as its own. Anything else that changes the
  * picture (the area, the labels, Arrange again, another folder) asks at once and outdates it.
  */
 
@@ -20,8 +24,10 @@ export interface RunningLayout {
    * remembered, or has failed; `null` when there is none to wait for.
    */
   ended(): Promise<void> | null;
+  /** The answer of the layout waited for when `request` asks for the same picture, else `null`. */
+  answered(request: FlatLayoutRequest): FlatLayoutReply | null;
   /** This build's request is out; `remember` keeps the positions of its answer as the next pins. */
-  asked<Reply>(answer: Promise<Reply>, remember: (reply: Reply) => void): void;
+  asked(request: FlatLayoutRequest, answer: Promise<FlatLayoutReply>, remember: (reply: FlatLayoutReply) => void): void;
 }
 
 export interface RunningLayouts {
@@ -35,14 +41,36 @@ function samePicture(a: LayoutPicture, b: LayoutPicture): boolean {
     && a.labels === b.labels && a.structure === b.structure && a.attempt === b.attempt;
 }
 
+interface Running {
+  picture: LayoutPicture;
+  request: FlatLayoutRequest;
+  /** Its settled answer, once a build has waited for it. */
+  reply: FlatLayoutReply | null;
+  remembered(): Promise<void>;
+}
+
 export function createRunningLayouts(): RunningLayouts {
-  let running: { picture: LayoutPicture; remembered: () => Promise<void> } | null = null;
+  let running: Running | null = null;
+  const runningFor = (picture: LayoutPicture) => (running && samePicture(running.picture, picture) ? running : null);
   return {
     of: (picture) => ({
-      ended: () => (running && samePicture(running.picture, picture) ? running.remembered() : null),
-      asked: (answer, remember) => {
+      ended: () => runningFor(picture)?.remembered() ?? null,
+      answered: (request) => {
+        const overtaken = runningFor(picture);
+        return overtaken?.reply && sameFlatPicture(overtaken.request, request) ? overtaken.reply : null;
+      },
+      asked: (request, answer, remember) => {
         // Positions are remembered only for a build that waits: a drawn map remembers its own.
-        running = { picture, remembered: () => answer.then(remember).catch(() => undefined) };
+        const asked: Running = {
+          picture,
+          request,
+          reply: null,
+          remembered: () => answer.then((reply) => {
+            remember(reply);
+            if (reply.outcome === "settled") asked.reply = reply;
+          }).catch(() => undefined),
+        };
+        running = asked;
       },
     }),
     drawn: () => {

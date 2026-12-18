@@ -27,7 +27,9 @@ import { closedNodes, HexFocusRoutes } from "../model/board/routes/hex-routes";
 import { buildBoardScene, isSlabBand, reliefLiftPx } from "../board/board-scene";
 import { drawBoard } from "../board/board-paint";
 import type { PaintedFace } from "../board/board-geometry";
-import { declaredDependents } from "../board/relief-metric";
+import { declaredDependents, NO_DEPENDENTS } from "../board/relief-metric";
+import type { DialModel } from "../dial/dial-shapes";
+import { askRustForMapModel } from "../model/map-model";
 import { pickReliefTile } from "../board/relief-pick";
 import { draggedPitch, ReliefPose, restingPitch } from "../board/relief-pose";
 import { reliefRiseAt, RELIEF_PITCH_REST, type ReliefView } from "../board/relief-projection";
@@ -167,10 +169,11 @@ export function OntologyHexBoardMap({
   const [aspect, setAspect] = useState<number | null>(null);
   const askLayout = useMemo(() => {
     if (aspect == null) return null;
-    return async (): Promise<HexBoard & { nodes: typeof nodes; edges: typeof edges }> => {
-      const board = await askHexBoard(nodes, edges, { aspect, kept: placementRef.current });
+    return async (): Promise<HexBoard & { model: DialModel; nodes: typeof nodes }> => {
+      const model = await askRustForMapModel(nodes, edges);
+      const board = await askHexBoard(model, { aspect, kept: placementRef.current });
       placementRef.current = board.layout.record;
-      return { ...board, nodes, edges };
+      return { ...board, model, nodes };
     };
   }, [nodes, edges, aspect]);
   const { laid, failure } = useHeldLayout(askLayout, onArrangeFailed);
@@ -178,7 +181,6 @@ export function OntologyHexBoardMap({
   const lattice = laid?.lattice ?? null;
   // What is drawn reads the graph its layout was asked with, which a newer one may already follow.
   const drawnNodes = laid?.nodes ?? nodes;
-  const drawnEdges = laid?.edges ?? edges;
   useEffect(() => {
     if (layout) onPlacement?.(layout.record);
   }, [layout, onPlacement]);
@@ -230,7 +232,7 @@ export function OntologyHexBoardMap({
       .join(" ");
   }, [layout, namesFrom, measure]);
 
-  const metric = useMemo(() => declaredDependents(drawnNodes, drawnEdges), [drawnNodes, drawnEdges]);
+  const metric = useMemo(() => (laid ? declaredDependents(laid.model) : NO_DEPENDENTS), [laid]);
   const scene = useMemo(() => (layout ? buildBoardScene(layout, metric) : null), [layout, metric]);
   const liftPx = useCallback(
     (t: { id: string; domainId: string | null }, R: number): number => {

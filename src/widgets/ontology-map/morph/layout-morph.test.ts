@@ -1,3 +1,4 @@
+import { mapModelOf } from "@/tests/helpers/map-model";
 import { describe, expect, it } from "vitest";
 
 import type { MapLayoutMark, MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
@@ -176,8 +177,8 @@ describe("containmentParents", () => {
       { id: "domain:b", label: "B", kind: "domain" as const },
       { id: "capability:c", label: "C", kind: "capability" as const }
         ];
-    const contains = (source: string, target: string) => ({ source, target, kind: "contains" as const, relationType: "contains" });
-    const parents = containmentParents(nodes, [contains("domain:b", "capability:c"), contains("domain:a", "capability:c")]);
+    const contains = (source: string, target: string) => ({ source, target, relationType: "contains" });
+    const parents = containmentParents(mapModelOf(nodes, [contains("domain:b", "capability:c"), contains("domain:a", "capability:c")]));
     expect(parents.get("capability:c")).toBe("domain:a");
     expect(parents.get("domain:a")).toBe("project:p");
     expect(parents.has("project:p")).toBe(false);

@@ -1,23 +1,16 @@
+import { layOutFlatGraph } from "../../../../../tests/helpers/flat-layout";
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, it } from "vitest";
 
-import { isContainmentRelation } from "@/entities/knowledge-graph";
-import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
-import { askLayoutProgramSync } from "../../../../../scripts/design/look/layout-program.mjs";
-import { buildDialModel } from "../../dial/dial-model";
-import { circularDomainOrder } from "../../dial/order";
 import type { DialLabels, DialModel } from "../../dial/dial-shapes";
-import {
-  directRelations, readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesCapabilityPairs, rollRelatesDomainPairs,
-  type TreeInputEdge, type TreeInputNode,
-} from "../../model/containment-tree";
 import { cachedGraphAttention } from "../attention";
 import type { FlatGraphLayout } from "../flat-graph-shapes";
-import { fromFlatLayoutReply, toFlatLayoutRequest } from "../flat-layout-request";
 import { admittedNames } from "../names";
 import { domainStarIds } from "../open-star";
 import { resolveFlatGraphTokens } from "../tokens";
@@ -28,16 +21,11 @@ const KINDS = new Set(["project", "domain", "capability", "element"]);
 
 function dogfoodModel(): DialModel {
   const d = frozenVaultDerivation();
-  const treeNodes: TreeInputNode[] = (d.nodes as { id: string; kind: string; title?: string }[])
-    .filter((n) => KINDS.has(n.kind)).map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] }));
-  const treeEdges: TreeInputEdge[] = (d.edges as { from: string; to: string; type: string }[])
-    .map((e) => ({ source: e.from, target: e.to, kind: isContainmentRelation(e.type) ? "contains" : "depends", relationType: e.type }));
-  const tree = readContainmentTree(treeNodes, treeEdges);
-  const dependencies = rollDomainDependencies(tree, treeEdges);
-  return buildDialModel({
-    tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, treeEdges)),
-    elementIds: treeNodes.filter((n) => n.kind === "element").map((n) => n.id), relates: rollRelatesCapabilityPairs(tree, treeEdges), direct: directRelations(treeEdges),
-  });
+  const treeNodes: MapConcept[] = (d.nodes as { id: string; kind: string; title?: string }[])
+    .filter((n) => KINDS.has(n.kind)).map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as MapConcept["kind"] }));
+  const treeEdges: MapRelation[] = (d.edges as { from: string; to: string; type: string }[])
+    .map((e) => ({ source: e.from, target: e.to, relationType: e.type }));
+  return mapModelOf(treeNodes, treeEdges);
 }
 
 function cssValues(): Map<string, string> {
@@ -58,9 +46,7 @@ const measure = (text: string, font: string) => text.length * (Number(/(\d+(?:\.
 const model = dogfoodModel();
 /** Laid out by the app's Rust code (`site-data layout`), as the map is. */
 const layout: FlatGraphLayout = (() => {
-  const request = toFlatLayoutRequest(model, circularDomainOrder(model, null).order, TOKENS.layout, null, null, 1);
-  const { bytes, ids } = encodeFlatLayoutRequest(request);
-  return fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids), request);
+  return layOutFlatGraph(model, TOKENS.layout);
 })();
 /** The zoom that fits the whole graph in a 1410x840 map. */
 const FIT = Math.min(1410 / (layout.extent.maxX - layout.extent.minX), 840 / (layout.extent.maxY - layout.extent.minY));

@@ -1,18 +1,18 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { describe, expect, it } from "vitest";
 import { layOutHexBoard } from "../../../../../tests/helpers/view-layouts";
-import type { TreeInputEdge, TreeInputNode } from "../containment-tree";
 import type { HexBoardLayout } from "./hex-board-shapes";
 import { pickFlatTile, placeHexTooltip } from "./hex-hover";
 
 function board(): HexBoardLayout {
-  const nodes: TreeInputNode[] = [
+  const nodes: MapConcept[] = [
     { id: "project:p", label: "Project", kind: "project" },
     { id: "domain:d0", label: "Billing", kind: "domain" },
     ...[0, 1, 2, 3].map((i) => ({ id: `capability:c${i}`, label: `c${i}`, kind: "capability" as const })),
   ];
-  const edges: TreeInputEdge[] = [
-    { source: "project:p", target: "domain:d0", kind: "contains", relationType: "contains" },
-    ...[0, 1, 2, 3].map((i) => ({ source: "domain:d0", target: `capability:c${i}`, kind: "contains" as const, relationType: "contains" })),
+  const edges: MapRelation[] = [
+    { source: "project:p", target: "domain:d0", relationType: "contains" },
+    ...[0, 1, 2, 3].map((i) => ({ source: "domain:d0", target: `capability:c${i}`, relationType: "contains" })),
   ];
   return layOutHexBoard(nodes, edges).layout;
 }

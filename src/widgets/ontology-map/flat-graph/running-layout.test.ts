@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
-import type { FlatLayoutReply, FlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
+import type { FlatLayoutRequest, FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
 import { flatDialInput, flatMapTokens, layoutProgramSource } from "@/tests/helpers/flat-world-inputs";
+import { mapModelOf } from "@/tests/helpers/map-model";
 
 import type { OntologyMapEdge, OntologyMapNode } from "../ui/OntologyMap";
 import { runStepsSliced } from "../ui/world/lifecycle/run-steps-sliced";
@@ -52,8 +53,10 @@ function map(folderName: string) {
   };
   const build = (graph: ReturnType<typeof folder>, picture = PICTURE) => {
     const input = { ...flatDialInput(null), runningLayout: layouts.of(picture) };
+    // Made before the build starts, so the first slice reaches the layout.
+    const model = mapModelOf(graph.nodes, graph.edges);
     const { promise, resolve, reject } = Promise.withResolvers<TopologyWorld>();
-    const cancel = runStepsSliced(buildTopologyWorldSteps(graph.nodes, graph.edges, flatMapTokens, "disc", input, null, source), resolve, reject);
+    const cancel = runStepsSliced(buildTopologyWorldSteps(graph.nodes, graph.edges, flatMapTokens, "disc", input, null, source, () => model), resolve, reject);
     return { world: promise, cancel };
   };
   return { asked, build, layouts };
@@ -82,6 +85,18 @@ describe("a save while the map is being laid out", () => {
     const world = await newest.world;
     expect(world.nodeById.has("a4")).toBe(true);
     for (const id of ["b", "b0", "c", "c3"]) expect({ x: world.nodeById.get(id)!.x, y: world.nodeById.get(id)!.y }, id).toEqual(reply.positions.get(id));
+  });
+
+  it("gives the running layout's answer to a build that changed nothing a layout reads", async () => {
+    const { asked, build } = map("running-layout-renamed");
+    const { nodes, edges } = folder(false);
+    build({ nodes, edges }).cancel();
+    const renamed = build({ nodes: nodes.map((n) => (n.id === "a0" ? { ...n, label: "Refunds" } : n)), edges });
+    const reply = await asked[0]!.answer();
+    const world = await renamed.world;
+    expect(world.dial!.model.capabilityById.get("a0")!.label).toBe("Refunds");
+    expect({ x: world.nodeById.get("a0")!.x, y: world.nodeById.get("a0")!.y }).toEqual(reply.positions.get("a0"));
+    expect(asked, "one layout for both").toHaveLength(1);
   });
 
   it("asks at once for another area, and for another folder", async () => {

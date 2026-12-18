@@ -1,27 +1,17 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../tests/helpers/map-model";
 import { describe, expect, it } from "vitest";
 
-import {
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesCapabilityPairs,
-  rollRelatesDomainPairs,
-  type TreeInputEdge,
-  type TreeInputNode,
-} from "../model/containment-tree";
-import { buildDialModel, dialConceptTotal, dialEvidenceView, resolveDialAttention } from "./dial-model";
+import { dialConceptTotal, dialEvidenceView, resolveDialAttention } from "./dial-model";
 import type { DialEvidence } from "./dial-shapes";
 
-const node = (id: string, kind: TreeInputNode["kind"]): TreeInputNode => ({ id, label: id.toUpperCase(), kind });
-const contains = (source: string, target: string): TreeInputEdge => ({ source, target, kind: "contains", relationType: "contains" });
-const depends = (source: string, target: string): TreeInputEdge => ({ source, target, kind: "depends", relationType: "depends_on" });
-const relates = (source: string, target: string): TreeInputEdge => ({ source, target, kind: "depends", relationType: "related_to" });
+const node = (id: string, kind: MapConcept["kind"]): MapConcept => ({ id, label: id.toUpperCase(), kind });
+const contains = (source: string, target: string): MapRelation => ({ source, target, relationType: "contains" });
+const depends = (source: string, target: string): MapRelation => ({ source, target, relationType: "depends_on" });
+const relates = (source: string, target: string): MapRelation => ({ source, target, relationType: "related_to" });
 
-function modelOf(nodes: TreeInputNode[], edges: TreeInputEdge[]) {
-  const tree = readContainmentTree(nodes, edges);
-  const dependencies = rollDomainDependencies(tree, edges);
-  const flows = rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, edges));
-  return buildDialModel({ tree, dependencies, flows, elementIds: nodes.filter((n) => n.kind === "element").map((n) => n.id), relates: rollRelatesCapabilityPairs(tree, edges) });
+function modelOf(nodes: MapConcept[], edges: MapRelation[]) {
+  return mapModelOf(nodes, edges);
 }
 
 const fixture = () =>
@@ -54,7 +44,7 @@ const fixture = () =>
   );
 
 
-describe("buildDialModel", () => {
+describe("the map's model", () => {
   it("totals every concept it holds, orphans and the project included", () => {
     expect(dialConceptTotal(fixture())).toBe(10);
   });

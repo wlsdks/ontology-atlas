@@ -1,5 +1,7 @@
 //! Reads the recorded graphs: rows as `[id, name, kind]` and `[from, to, type]`.
 
+#![allow(dead_code, reason = "each test file reads part of what was recorded")]
+
 use std::io::Read;
 
 use map_model::{Concept, ConceptKind, MapGraph, Relation, RelationType, Splice};

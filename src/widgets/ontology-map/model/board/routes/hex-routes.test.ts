@@ -1,7 +1,7 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { layOutHexBoard } from "../../../../../../tests/helpers/view-layouts";
-import type { TreeInputEdge, TreeInputNode } from "../../containment-tree";
 import { layCanals } from "../hex-canals.fixture";
 import type { HexBoard, HexBoardLayout } from "../hex-board-shapes";
 import { dogfoodGraph, syntheticGraph } from "../hex-graphs.fixture";
@@ -9,19 +9,19 @@ import { hexHalfWidthAt, SQRT3 } from "../hex-grid";
 import { closedNodes, HexFocusRoutes, HexRouteRun, HexRouter, type HexRouteJob } from "./hex-routes";
 
 function board(capabilityCount: number, domainCount: number): HexBoard {
-  const nodes: TreeInputNode[] = [{ id: "project:p", label: "Project", kind: "project" }];
-  const edges: TreeInputEdge[] = [];
+  const nodes: MapConcept[] = [{ id: "project:p", label: "Project", kind: "project" }];
+  const edges: MapRelation[] = [];
   for (let d = 0; d < domainCount; d++) {
     nodes.push({ id: `domain:d${d}`, label: `Domain ${d}`, kind: "domain" });
-    edges.push({ source: "project:p", target: `domain:d${d}`, kind: "contains", relationType: "contains" });
+    edges.push({ source: "project:p", target: `domain:d${d}`, relationType: "contains" });
   }
   for (let c = 0; c < capabilityCount; c++) {
     const id = `capability:c${c}`;
     nodes.push({ id, label: `Capability ${c}`, kind: "capability" });
-    edges.push({ source: `domain:d${c % domainCount}`, target: id, kind: "contains", relationType: "contains" });
+    edges.push({ source: `domain:d${c % domainCount}`, target: id, relationType: "contains" });
     for (const hop of [7, 31, 113]) {
       if (c < hop) continue;
-      edges.push({ source: id, target: `capability:c${(c * hop) % c}`, kind: "depends", relationType: "depends_on" });
+      edges.push({ source: id, target: `capability:c${(c * hop) % c}`, relationType: "depends_on" });
     }
   }
   return layOutHexBoard(nodes, edges);
@@ -68,23 +68,23 @@ function seeded(seed: number) {
 
 function seededBoard(caps: number, doms: number, seed: number, hub: boolean): HexBoard {
   const r = seeded(seed);
-  const nodes: TreeInputNode[] = [{ id: "project:p", label: "P", kind: "project" }];
-  const edges: TreeInputEdge[] = [];
+  const nodes: MapConcept[] = [{ id: "project:p", label: "P", kind: "project" }];
+  const edges: MapRelation[] = [];
   for (let d = 0; d < doms; d++) {
     nodes.push({ id: `domain:d${d}`, label: `D${d}`, kind: "domain" });
-    edges.push({ source: "project:p", target: `domain:d${d}`, kind: "contains", relationType: "contains" });
+    edges.push({ source: "project:p", target: `domain:d${d}`, relationType: "contains" });
   }
   for (let c = 0; c < caps; c++) {
     nodes.push({ id: `capability:c${c}`, label: `C${c}`, kind: "capability" });
-    edges.push({ source: `domain:d${Math.floor(r() * doms)}`, target: `capability:c${c}`, kind: "contains", relationType: "contains" });
+    edges.push({ source: `domain:d${Math.floor(r() * doms)}`, target: `capability:c${c}`, relationType: "contains" });
   }
   for (let c = 0; c < caps; c++) {
     const k = Math.floor(r() * 4);
     for (let j = 0; j < k; j++) {
       const t = Math.floor(r() * caps);
-      if (t !== c) edges.push({ source: `capability:c${c}`, target: `capability:c${t}`, kind: "depends", relationType: "depends_on" });
+      if (t !== c) edges.push({ source: `capability:c${c}`, target: `capability:c${t}`, relationType: "depends_on" });
     }
-    if (hub && c > 0) edges.push({ source: `capability:c${c}`, target: "capability:c0", kind: "depends", relationType: "depends_on" });
+    if (hub && c > 0) edges.push({ source: `capability:c${c}`, target: "capability:c0", relationType: "depends_on" });
   }
   return layOutHexBoard(nodes, edges);
 }

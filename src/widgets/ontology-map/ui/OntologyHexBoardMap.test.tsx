@@ -18,6 +18,7 @@ const layOut = vi.hoisted(() => vi.fn<(body: Uint8Array) => Promise<Uint8Array>>
 vi.mock("@/shared/lib/open-vault/tauri-open-vault", () => ({ requestOpenVaultLayout: layOut }));
 
 import { askLayoutProgramSync } from "../../../../scripts/design/look/layout-program.mjs";
+import { MODEL_VIEW } from "@/shared/lib/open-vault/view-layout/map-wire";
 import { settleLayouts } from "../../../../tests/helpers/settle-layouts";
 import { layOutHexBoard } from "../../../../tests/helpers/view-layouts";
 import messages from "../../../../messages/en.json";
@@ -125,6 +126,7 @@ describe("the board's footer before its first layout", () => {
     let answer = () => {};
     layOut.mockImplementation((body) => {
       const reply = askLayoutProgramSync(body);
+      if (body[0] === MODEL_VIEW) return Promise.resolve(reply);
       return new Promise((resolve) => {
         answer = () => resolve(reply);
       });
@@ -170,6 +172,7 @@ describe("the board while its layout is asked elsewhere", () => {
     let answer = () => {};
     layOut.mockImplementation((body) => {
       const reply = askLayoutProgramSync(body);
+      if (body[0] === MODEL_VIEW) return Promise.resolve(reply);
       return new Promise((resolve) => {
         answer = () => resolve(reply);
       });

@@ -11,6 +11,7 @@ import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { computeOverviewCameraTarget, overviewEntryArea } from "../../camera/target/fit-targets";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import type { FlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-client";
 import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
 import { useTopologyWorldLifecycle, type ArrangeFailure } from "./use-topology-world-lifecycle";
 import { isWorldBuilding } from "./world-swap";
@@ -117,6 +118,7 @@ function fixedRefs(worldRef: { current: TopologyWorld | null }) {
     homeSpringsRef: ref(new Map()), homingActiveRef: ref(false), homeTargetOverrideRef: ref(null), previousPinnedNodeIdRef: ref(null),
     assembleOnOpen: true, arrivingDocuments: 0, fittedDataSourceKeyRef: ref(null), pendingFlatCameraRef: ref(null),
     dialLabels: null, loadProgress: null, placingTierRead: false,
+    openBranchRootRef: ref(null), mapModelSource: () => Promise.reject("unused"),
     flatLayoutSource: () => Promise.resolve({ outcome: "settled" } as FlatLayoutReply), onArrangeFailureChange: () => {},
   };
 }
@@ -237,7 +239,7 @@ describe("useTopologyWorldLifecycle when a save arrives while the map is laid ou
     }, { initialProps: { nodes: graphs[0]!, arrivingDocuments: 0 } });
     const turnOf = (build: number) => (builds.dialInputs[build] as Turn).runningLayout;
     turn();
-    turnOf(0)!.asked(new Promise(() => {}), () => {});
+    turnOf(0)!.asked({} as FlatLayoutRequest, new Promise(() => {}), () => {});
 
     hook.rerender({ nodes: graphs[1]!, arrivingDocuments: 0 });
     turn();
