@@ -14,6 +14,8 @@ export interface MapPose {
   pitch: number;
   /** What the map says the hand holds; `null` where the map does not say. */
   holds: "node" | "pan" | "idle" | null;
+  /** The concept in the hand while `holds` is `node`. */
+  heldNode?: string | null;
   /** Drawn centre of each visible concept, canvas CSS pixels. */
   nodes: Readonly<Record<string, readonly [number, number]>>;
 }
@@ -31,13 +33,15 @@ export const readAtlasMapPose: PoseReader = () => {
   const camera = probe?.camera();
   if (!probe || !camera) return null;
   const dome = probe.dome?.() ?? null;
+  const held = probe.interaction?.();
   return {
     x: camera.x,
     y: camera.y,
     scale: camera.scale,
     yaw: dome?.yaw ?? 0,
     pitch: dome?.pitch ?? 0,
-    holds: probe.interaction?.().kind ?? null,
+    holds: held?.kind ?? null,
+    heldNode: held?.nodeId ?? null,
     nodes: Object.fromEntries(probe.nodes().filter((node) => !node.hidden).map((node) => [node.id, [node.x, node.y] as const])),
   };
 };

@@ -17,6 +17,9 @@ const STILL_FRAMES = 8;
 /** Four seconds: more than twice the longest coast measured (80 frames), so only a map that never rests reaches it. */
 const GIVE_UP_FRAMES = 250;
 
+/** A hang detector for `drawUntil`, in real time: the answer it waits for is not on the page's clock. */
+const ANSWER_LIMIT_MS = 15_000;
+
 /** A step smaller than this draws the same picture: a twentieth of a pixel, at the map's outer edge for angles and zoom. */
 export const REST_STEP: Readonly<Record<MapAxis, number>> = { x: 0.05, y: 0.05, scale: 1e-4, yaw: 1e-4, pitch: 1e-4 };
 
@@ -29,11 +32,16 @@ export interface GestureRecording {
   settledAfterFrames: number | null;
 }
 
+/** Reads what the pose does not hold, such as the names drawn, after each drawn frame. */
+export type EachFrame = () => Promise<void>;
+
 export interface GestureStage {
   page: Page;
-  play: (trace: GestureTrace) => Promise<GestureRecording>;
+  play: (trace: GestureTrace, eachFrame?: EachFrame) => Promise<GestureRecording>;
   /** Records the frames that follow something other than a pointer or wheel trace, such as a key or a pinch. */
   record: (act: () => Promise<unknown>) => Promise<GestureRecording>;
+  /** Draws and records frames until `done`, for an answer that arrives in real time, such as a saved file, while the hand rests. */
+  drawUntil: (what: string, done: () => Promise<boolean>) => Promise<GestureRecording>;
   /** One event outside a recording, then one frame: for hovering a point to read what it offers. */
   hover: (x: number, y: number) => Promise<void>;
 }
@@ -59,13 +67,14 @@ export async function takeMapStage(page: Page, readPose: PoseReader): Promise<Ge
     while (frames.length < LEAD_FRAMES) frames.push(await nextFrame());
     return frames;
   };
-  const settle = async (frames: GestureFrame[]): Promise<GestureRecording> => {
+  const settle = async (frames: GestureFrame[], eachFrame?: EachFrame): Promise<GestureRecording> => {
     const handsOffIndex = frames.length;
     let stillFrames = 0;
     while (stillFrames < STILL_FRAMES && frames.length - handsOffIndex < GIVE_UP_FRAMES) {
       const before = frames.at(-1)!;
       const after = await nextFrame();
       frames.push(after);
+      await eachFrame?.();
       stillFrames = isRest(before.pose, after.pose) ? stillFrames + 1 : 0;
     }
     return { frames, handsOffIndex, settledAfterFrames: stillFrames < STILL_FRAMES ? null : frames.length - handsOffIndex - STILL_FRAMES };
@@ -73,7 +82,7 @@ export async function takeMapStage(page: Page, readPose: PoseReader): Promise<Ge
 
   return {
     page,
-    play: async (trace) => {
+    play: async (trace, eachFrame) => {
       const frames = await lead();
       let elapsedMs = 0;
       let nextEvent = 0;
@@ -90,8 +99,18 @@ export async function takeMapStage(page: Page, readPose: PoseReader): Promise<Ge
         await page.clock.runFor(frameEndMs - elapsedMs);
         elapsedMs = frameEndMs;
         frames.push(await readFrame(page, readPose));
+        await eachFrame?.();
       }
-      return settle(frames);
+      return settle(frames, eachFrame);
+    },
+    drawUntil: async (what, done) => {
+      const frames = await lead();
+      const giveUpAt = Date.now() + ANSWER_LIMIT_MS;
+      while (!(await done())) {
+        if (Date.now() > giveUpAt) throw new Error(`${frames.length} frames were drawn and still not: ${what}`);
+        frames.push(await nextFrame());
+      }
+      return { frames, handsOffIndex: frames.length, settledAfterFrames: 0 };
     },
     record: async (act) => {
       const frames = await lead();
@@ -104,6 +123,13 @@ export async function takeMapStage(page: Page, readPose: PoseReader): Promise<Ge
       await nextFrame();
     },
   };
+}
+
+/** Recordings made one after another, as the one gesture they are. */
+export function joinRecordings(parts: readonly GestureRecording[]): GestureRecording {
+  const last = parts.at(-1)!;
+  const before = parts.slice(0, -1).reduce((sum, part) => sum + part.frames.length, 0);
+  return { ...last, frames: parts.flatMap((part) => part.frames), handsOffIndex: before + last.handsOffIndex };
 }
 
 function isRest(before: MapPose, after: MapPose): boolean {
