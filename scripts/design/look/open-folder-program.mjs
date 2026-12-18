@@ -39,7 +39,7 @@ export const HELD_FOLDER_QUESTIONS = [
 ];
 
 /** Refusals the app never gives: the fake itself is wrong, so the test must fail with them. */
-const isFakeFault = (error) => error.startsWith("request-malformed") || error === "file-malformed" || error === "write-failed";
+const isFakeFault = (error) => error.startsWith("request-malformed") || error === "serve-panicked" || error === "file-malformed" || error === "write-failed";
 
 const sent = ({ relativePath, mtimeMs, content }) => ({
   relativePath,
@@ -160,11 +160,14 @@ const served = new WeakSet();
 
 /**
  * Gives every document of `page` `window.__askOpenFolder(question)`, which a faked runtime answers
- * the open folder's commands with (`tests/e2e/fake-open-folder.ts`). A second call does nothing.
+ * the open folder's commands with (`tests/e2e/fake-open-folder.ts`). Both travel as
+ * one JSON text, as the app's bridge sends them: Playwright checks every entry of an object it
+ * carries, and the changes question's baseline of 20,000 concepts held all other answers for 180 ms.
+ * A second call does nothing.
  * @param {Pick<import("@playwright/test").Page, "exposeFunction">} page
  */
 export async function serveOpenFolder(page) {
   if (served.has(page)) return;
   served.add(page);
-  await page.exposeFunction("__askOpenFolder", (question) => asked(question, askServeProgram));
+  await page.exposeFunction("__askOpenFolder", async (question) => JSON.stringify(await asked(JSON.parse(question), askServeProgram)));
 }

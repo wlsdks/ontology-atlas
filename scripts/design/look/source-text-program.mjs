@@ -27,7 +27,9 @@ export function startSourceTextProgram(root) {
   const refusal = siteDataRefusal(root);
   if (refusal) throw new Error(`The faked app reads sources and searches names with the app's Rust code, and ${refusal}`);
   const child = spawn(siteDataProgramPath(root), ["serve"], { stdio: ["pipe", "pipe", "inherit"] });
-  const waiting = [];
+  /** By the number its line starts with: an answer is written when it is ready, not in turn. */
+  const waiting = new Map();
+  let asked = 0;
   let ended = null;
   let partial = [];
 
@@ -36,7 +38,8 @@ export function startSourceTextProgram(root) {
   child.stdout.unref();
   const end = (reason) => {
     ended ??= new Error(`site-data serve ${reason}`);
-    for (const { reject } of waiting.splice(0)) reject(ended);
+    for (const { reject } of waiting.values()) reject(ended);
+    waiting.clear();
     child.stdout.unref();
   };
   child.on("error", (error) => end(`could not run: ${error.message}`));
@@ -49,15 +52,20 @@ export function startSourceTextProgram(root) {
     const [rest, ...lines] = chunk.split("\n");
     partial.push(rest);
     for (const next of lines) {
-      waiting.shift()?.resolve(JSON.parse(partial.join("")));
+      const answer = partial.join("");
+      const numbered = answer.indexOf(" ");
+      const number = Number(answer.slice(0, numbered));
+      waiting.get(number)?.resolve(JSON.parse(answer.slice(numbered + 1)));
+      waiting.delete(number);
       partial = [next];
     }
-    if (waiting.length === 0) child.stdout.unref();
+    if (waiting.size === 0) child.stdout.unref();
   });
 
   return {
     /**
-     * One question, written as its line; `content`, when it has any, travels as base64 `bytes`.
+     * One question, written as its line. Questions take the folder in the order they are asked and
+     * are answered as each is ready, as the app's commands are; `content`, when it has any, travels as base64 `bytes`.
      * @param {SourceTextRequest | { command: string, [field: string]: unknown }} request
      * @returns {Promise<SourceTextAnswer>}
      */
@@ -66,8 +74,9 @@ export function startSourceTextProgram(root) {
       const line = content === undefined ? request : { ...request, bytes: Buffer.from(content).toString("base64") };
       child.stdout.ref();
       return new Promise((resolve, reject) => {
-        waiting.push({ resolve, reject });
-        child.stdin.write(`${JSON.stringify(line)}\n`);
+        asked += 1;
+        waiting.set(asked, { resolve, reject });
+        child.stdin.write(`${asked} ${JSON.stringify(line)}\n`);
       });
     },
     /** Resolves once the program has ended. */

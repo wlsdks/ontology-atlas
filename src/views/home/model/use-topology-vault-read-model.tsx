@@ -3,7 +3,7 @@ import type { useTopologyRouteControls } from "./route-state/use-topology-route-
 
 import { useArrivingVaultIdentityScope, useLocalVault, useSummaryFreshness, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { useProjects } from "@/features/project-data-source";
-import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useChangesSinceBaseline, useOntologyInsight, useOpenVaultRevisionState, useRecentNotes, useVaultConceptGaps, useVaultDocDates, useVaultDocFileDates, useVaultProblemCounts } from "@/features/vault-ontology";
+import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useChangesSinceBaseline, useOntologyInsight, useOpenVaultRevisionState, useRecentNotes, useVaultConceptGaps, useVaultDocDates, useVaultDocFileDates } from "@/features/vault-ontology";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { createKeeper, keepEqualSet } from "@/shared/lib/identity/keep-if-equal";
 import { useToast } from "@/shared/ui";
@@ -37,7 +37,6 @@ export function useTopologyVaultReadModel({
 
   const vault = useLocalVault("acpWorkReceipts", "agentActivityStatus", "agentConfigStatus", "example", "fileHandles", "handle", "isReloadingSameVault", "manifest", "mapAnalysisRecord", "openedInsidePickedFolder", "partialTotal", "restoreAttempted", "selfEditTimestamps", "status");
   const tAgent = useTranslations("vaultAgentPanel");
-  const vaultConceptGaps = useVaultConceptGaps();
   const arrivingInsight = useArrivingOntologyInsight();
   const { insight: settledInsight } = useOntologyInsight();
   const ontologyInsight = arrivingInsight ?? settledInsight;
@@ -49,7 +48,6 @@ export function useTopologyVaultReadModel({
     [revision, language],
   );
   const { index: docFreshnessIndex, reading: docDatesReading } = useVaultDocDates();
-  const recentNotes = useRecentNotes('commit');
   // File dates, not commits, answer whether the document on screen changed since it opened
   // (conflict baseline).
   const docFileDateIndex = useVaultDocFileDates();
@@ -107,15 +105,14 @@ export function useTopologyVaultReadModel({
     () => keepDusty(deriveDustySlugs(ontologyInsight?.nodes ?? [], docFreshnessIndex, updatedAgoNowMs)),
     [keepDusty, ontologyInsight, docFreshnessIndex, updatedAgoNowMs],
   );
-  // A broken `kind` drops a node and a bad frontmatter line loses a field, so the map shows a
-  // validation row.
-  // It reads the same count as settings so the two agree; errors only, since warnings are advice.
-  const brokenDocCount = useVaultProblemCounts()?.documentsWithErrors ?? 0;
   const selectedOntologyNode = useMemo(() => {
     if (!selectedSlug || selectedProject) return null;
     if (!ontologyInsight) return null;
     return resolveTopologySelectedOntologyNode(selectedSlug, ontologyInsight.nodes);
   }, [selectedSlug, selectedProject, ontologyInsight]);
+  // Only the selected concept's panel and its Ask button read these two.
+  const recentNotes = useRecentNotes('commit', selectedOntologyNode !== null);
+  const vaultConceptGaps = useVaultConceptGaps(selectedOntologyNode !== null);
   // The one place `?p=` resolves, so the one place that reports a miss, once per distinct
   // slug. `resolveDeeplinkMissDecision` decides when: a bare slug waits for projects, but
   // only `DEEPLINK_MISS_GRACE_MS`.
@@ -219,7 +216,7 @@ export function useTopologyVaultReadModel({
     vault, selectedOntologyNode, ontologyInsight, heldGraph, setNeedsVaultReason, recentChanges, recentNotes, docFreshnessIndex,
     docFileDateIndex, docDatesReading, updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity,
     gitVaultPath, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
-    brokenDocCount, spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,
+    spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,
     needsVaultReason, summaryFreshness, summaryHistoryUnavailable
   } as const;
 }

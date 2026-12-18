@@ -32,8 +32,7 @@
 //! meaning-transition record (`meaning_transition.rs`) and a turn's baseline (`task_baseline.rs`)
 //! each answer their own commands' lines.
 //!
-//! The questions about the folder a window holds (`graph_answers.rs`, `validation.rs`, `library.rs`,
-//! `evidence.rs`, `tree_facts.rs`) carry `at`, the open and revision they are asked
+//! The questions about the folder a window holds (`held_questions.rs`, `evidence.rs`) carry `at`, the open and revision they are asked
 //! on, and read the held folder itself. `open_vault_layout` (`layout.rs`) carries its request's
 //! bytes beside it.
 //!
@@ -41,18 +40,30 @@
 //! is answered `absent` by the caller. Its bytes are the whole file, read at this program's clock;
 //! the faked runtime's records stay under the app's tail bound.
 //!
-//! One answer per line, in order: `{"ok":<reply>}` with the reply the command gives a screen, or
+//! A line may start with a number and a space: `7 {"command":…}`. Its answer starts with the same
+//! number and is written when it is ready, as the app's commands answer: the line takes its turn,
+//! and the work after it runs beside the others (`after_turn.rs`). Lines without one are answered
+//! one by one, each before the next is read.
+//!
+//! One answer per line, in order unless numbered: `{"ok":<reply>}` with the reply the command gives a screen, or
 //! `{"error":"<code>: <detail>"}` with the text the command fails with. A line that is no request is
 //! answered `request-malformed`, and the next line is read.
 
 use std::io::{self, BufRead, Write};
+use std::sync::mpsc;
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use folder_answers::graph;
+use folder_answers::library::HeldNotes;
+use folder_answers::tree_facts;
+use folder_answers::validation::{self, FolderAsked};
+use folder_answers::FolderRows;
 use map_analysis_record::{widest_share, MapAnalysisShare};
 use raw_source_text::{read_source_outline, read_source_passage, read_whole_source};
 use serde::{Deserialize, Serialize};
 
+use self::after_turn::{Pool, Pools, Reply, Written};
 use self::agent_files::{answer_scan, ScanAsked};
 use self::document_rank::{rank_documents, RankDocumentsRequest};
 use self::open_folder::{HeldAt, HeldFolders};
@@ -66,20 +77,18 @@ use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
 };
 
+mod after_turn;
 mod agent_files;
 mod document_rank;
 mod evidence;
-mod graph_answers;
+mod held_questions;
 mod layout;
-mod library;
 mod meaning_transition;
 mod open_folder;
 mod project_source;
 mod question_desk;
 mod source_text;
 mod task_baseline;
-mod tree_facts;
-mod validation;
 mod vault_edit;
 mod wiki_judgement;
 
@@ -145,6 +154,13 @@ enum Request {
     },
     #[serde(rename = "open_vault_resync", rename_all = "camelCase")]
     OpenResync { open_id: u32 },
+    /// What Git says of the open from now on, for questions that carry no history of their own: a
+    /// large folder's is sent once. The app has no such command.
+    #[serde(rename = "open_vault_history", rename_all = "camelCase")]
+    OpenHistory {
+        open_id: u32,
+        history: evidence::SentHistory,
+    },
     #[serde(rename = "read_project_source_bindings")]
     ProjectSourceBindings { files: SentFiles },
     #[serde(rename = "read_project_source")]
@@ -203,37 +219,33 @@ enum Request {
     OpenVaultReach {
         at: HeldAt,
         #[serde(flatten)]
-        asked: graph_answers::ReachAsked,
+        asked: held_questions::ReachAsked,
     },
     #[serde(rename = "open_vault_health")]
-    OpenVaultHealth {
-        at: HeldAt,
-        #[serde(flatten)]
-        asked: graph_answers::HealthAsked,
-    },
+    OpenVaultHealth { at: HeldAt },
     #[serde(rename = "open_vault_changes")]
     OpenVaultChanges {
         at: HeldAt,
         #[serde(flatten)]
-        asked: graph_answers::ChangesAsked,
+        asked: held_questions::ChangesAsked,
     },
     #[serde(rename = "open_vault_validation")]
     OpenVaultValidation {
         at: HeldAt,
         #[serde(flatten)]
-        asked: validation::ValidationAsked,
+        asked: held_questions::ValidationAsked,
     },
     #[serde(rename = "open_vault_line_cite")]
     OpenVaultLineCite {
         at: HeldAt,
         #[serde(flatten)]
-        asked: validation::LineCiteAsked,
+        asked: held_questions::LineCiteAsked,
     },
     #[serde(rename = "open_vault_library")]
     OpenVaultLibrary {
         at: HeldAt,
         #[serde(flatten)]
-        asked: library::LibraryAsked,
+        asked: held_questions::LibraryAsked,
     },
     #[serde(rename = "open_vault_evidence_states")]
     OpenVaultEvidenceStates {
@@ -251,7 +263,7 @@ enum Request {
     OpenVaultTreeFacts {
         at: HeldAt,
         #[serde(flatten)]
-        asked: tree_facts::TreeFactsAsked,
+        asked: held_questions::TreeFactsAsked,
     },
 }
 
@@ -262,40 +274,91 @@ enum Answer<T> {
     Error(String),
 }
 
-/// Answers every line of `input` until it ends. O(the line's bytes) a line, then the read's own cost.
-pub(crate) fn answer_lines(input: &mut dyn BufRead, output: &mut dyn Write) -> io::Result<()> {
+/// Answers every line of `input` until it ends, the last before it returns. O(the line's bytes) a
+/// line, then the read's own cost.
+pub(crate) fn answer_lines(
+    input: &mut dyn BufRead,
+    output: &mut (dyn Write + Send),
+) -> io::Result<()> {
+    let (answers, written) = mpsc::channel::<(Option<u64>, Vec<u8>)>();
+    std::thread::scope(|scope| {
+        let writing = scope.spawn(move || write_answers(&written, output));
+        let read = read_lines(input, answers);
+        match writing.join() {
+            Ok(wrote) => wrote.and(read),
+            Err(panic) => std::panic::resume_unwind(panic),
+        }
+    })
+}
+
+/// Ends once every line read was answered: each answer still on its way holds a sender.
+fn write_answers(
+    answers: &mpsc::Receiver<(Option<u64>, Vec<u8>)>,
+    output: &mut (dyn Write + Send),
+) -> io::Result<()> {
+    for (number, answer) in answers {
+        if let Some(number) = number {
+            write!(output, "{number} ")?;
+        }
+        output.write_all(&answer)?;
+        output.write_all(b"\n")?;
+        output.flush()?;
+    }
+    Ok(())
+}
+
+fn read_lines(
+    input: &mut dyn BufRead,
+    answers: mpsc::Sender<(Option<u64>, Vec<u8>)>,
+) -> io::Result<()> {
     let mut line = Vec::new();
     let mut snapshots = HeldSnapshots::default();
     let mut folders = HeldFolders::default();
+    let pools = Pools::start();
     while input.read_until(b'\n', &mut line)? > 0 {
-        let mut answer = answer_line(&line, &mut snapshots, &mut folders)?;
-        answer.push(b'\n');
-        output.write_all(&answer)?;
-        output.flush()?;
+        let (number, request) = numbered(&line);
+        let answers = answers.clone();
+        let tell = move |written: Written| {
+            let answer = written.unwrap_or_else(|error| unwritable(&error));
+            // The writer ends early only when the caller is gone.
+            let _ = answers.send((number, answer));
+        };
+        match answer_line(request, &mut snapshots, &mut folders) {
+            Reply::After(pool, work) if number.is_some() => pools.run(pool, work, tell),
+            reply => tell(reply.written()),
+        }
         line.clear();
     }
     Ok(())
 }
 
-fn answer_line(
-    line: &[u8],
-    snapshots: &mut HeldSnapshots,
-    folders: &mut HeldFolders,
-) -> serde_json::Result<Vec<u8>> {
+/// The number a line starts with, and the request after it.
+fn numbered(line: &[u8]) -> (Option<u64>, &[u8]) {
+    let mut parts = line.splitn(2, |&byte| byte == b' ');
+    let number = parts
+        .next()
+        .and_then(|digits| std::str::from_utf8(digits).ok()?.parse().ok());
+    match (number, parts.next()) {
+        (Some(number), Some(request)) => (Some(number), request),
+        _ => (None, line),
+    }
+}
+
+fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFolders) -> Reply {
     match serde_json::from_slice(line) {
-        Ok(Request::Units(file)) => answer_read(&file, read_whole_source),
-        Ok(Request::Passage { file, anchor }) => answer_read(&file, |bytes, extension| {
-            read_source_passage(bytes, extension, &anchor)
-        }),
-        Ok(Request::Outline(file)) => answer_read(&file, read_source_outline),
-        Ok(Request::SourceSearch { file, needle }) => answer_search(&file, &needle),
-        Ok(Request::MapAnalysisRecord { bytes }) => answer_map_analysis_record(&bytes),
-        Ok(Request::WidestMappedShare { lines }) => {
-            serde_json::to_vec(&Answer::Ok(widest_share(&lines)))
+        Ok(Request::Units(file)) => Reply::Now(answer_read(&file, read_whole_source)),
+        Ok(Request::Passage { file, anchor }) => {
+            Reply::Now(answer_read(&file, |bytes, extension| {
+                read_source_passage(bytes, extension, &anchor)
+            }))
         }
+        Ok(Request::Outline(file)) => Reply::Now(answer_read(&file, read_source_outline)),
+        Ok(Request::SourceSearch { file, needle }) => Reply::Now(answer_search(&file, &needle)),
+        Ok(Request::MapAnalysisRecord { bytes }) => Reply::Now(answer_map_analysis_record(&bytes)),
+        Ok(Request::WidestMappedShare { lines }) => answered::<_, &str>(Ok(widest_share(&lines))),
         Ok(Request::Snapshot { bytes, base }) => match STANDARD.decode(bytes) {
             Ok(body) => answered(snapshots.hold(&body, base)),
-            Err(error) => malformed(&error),
+            Err(error) => Reply::Now(malformed(&error)),
         },
         Ok(Request::Search { snapshot, request }) => answered(snapshots.search(snapshot, request)),
         Ok(Request::NameFilter { snapshot, request }) => answered(
@@ -316,6 +379,9 @@ fn answer_line(
             own,
         }) => answered(folders.changed(open_id, &files, own, snapshots)),
         Ok(Request::OpenResync { open_id }) => answered(folders.resync(open_id, snapshots)),
+        Ok(Request::OpenHistory { open_id, history }) => {
+            answered(folders.keep_history(open_id, history))
+        }
         Ok(Request::ProjectSourceBindings { files }) => answered(answer_bindings(&files)),
         Ok(Request::ProjectSource(asked)) => answered(answer_reading(asked)),
         Ok(Request::ProposeProjectSource(asked)) => answered(answer_proposal(asked)),
@@ -344,48 +410,93 @@ fn answer_line(
         Ok(Request::MeaningTransitionVerify(asked)) => answered(meaning_transition::verify(asked)),
         Ok(Request::MeaningTransitionParse(asked)) => answered(meaning_transition::parse(asked)),
         Ok(Request::AcpTaskBaselineCapture(asked)) => answered(task_baseline::capture(asked)),
-        Ok(Request::OpenVaultLayout { at, asked }) => {
-            answered(folders.ask(at, |folder| layout::layout(folder, &asked)))
-        }
+        Ok(Request::OpenVaultLayout { at, asked }) => Reply::after(
+            Pool::Layout,
+            folders.ask(at, |folder| layout::taken(folder, &asked)),
+            |taken| taken.answer(),
+        ),
         Ok(Request::OpenVaultReach { at, asked }) => {
-            answered(folders.ask(at, |folder| graph_answers::reach(folder, asked)))
+            rows_then(folders, at, move |rows| graph::reach(rows, &asked.question))
         }
-        Ok(Request::OpenVaultHealth { at, asked }) => {
-            answered(folders.ask(at, |folder| graph_answers::health(folder, asked)))
-        }
-        Ok(Request::OpenVaultChanges { at, asked }) => {
-            answered(folders.ask(at, |folder| graph_answers::changes(folder, asked)))
-        }
-        Ok(Request::OpenVaultValidation { at, asked }) => {
-            answered(folders.ask(at, |folder| validation::validation(folder, asked)))
-        }
-        Ok(Request::OpenVaultLineCite { at, asked }) => {
-            answered(folders.ask(at, |folder| validation::line_cite(folder, asked)))
-        }
-        Ok(Request::OpenVaultLibrary { at, asked }) => {
-            answered(folders.ask(at, |folder| library::library(folder, asked)))
-        }
-        Ok(Request::OpenVaultEvidenceStates { at, asked }) => {
-            answered(folders.ask(at, |folder| evidence::evidence_states(folder, asked)))
-        }
-        Ok(Request::OpenVaultDocDates { at, asked }) => {
-            answered(folders.ask(at, |folder| evidence::doc_dates(folder, asked)))
-        }
-        Ok(Request::OpenVaultTreeFacts { at, asked }) => {
-            answered(folders.ask(at, |folder| tree_facts::tree_facts(folder, asked)))
-        }
-        Err(error) => malformed(&error),
+        Ok(Request::OpenVaultHealth { at }) => Reply::after(
+            Pool::Read,
+            folders.ask(at, |folder| Ok(folder.notes().to_vec())),
+            |notes| Ok::<_, &str>(graph::health(&notes)),
+        ),
+        Ok(Request::OpenVaultChanges { at, asked }) => rows_then(folders, at, move |rows| {
+            graph::changes(rows, asked.question)
+        }),
+        Ok(Request::OpenVaultValidation { at, asked }) => Reply::after(
+            Pool::Search,
+            folders.ask(at, |folder| Ok(validation::ask(folder, asked.ask))),
+            FolderAsked::answer,
+        ),
+        Ok(Request::OpenVaultLineCite { at, asked }) => Reply::after(
+            Pool::Search,
+            folders.ask(at, |folder| validation::ask_code_entry(folder, &asked.slug)),
+            |taken| Ok::<_, &str>(taken.answer()),
+        ),
+        Ok(Request::OpenVaultLibrary { at, asked }) => Reply::after(
+            Pool::Read,
+            folders.ask(at, |folder| Ok(HeldNotes::of(folder))),
+            |held| held_questions::library(held, asked),
+        ),
+        Ok(Request::OpenVaultEvidenceStates { at, asked }) => Reply::after(
+            Pool::Blocking,
+            folders.ask_with_history(at, asked.history, asked.uncommitted),
+            move |(rows, git)| {
+                Ok::<_, &str>(evidence::evidence_states(
+                    &rows,
+                    git.as_ref(),
+                    &asked.question,
+                ))
+            },
+        ),
+        Ok(Request::OpenVaultDocDates { at, asked }) => Reply::after(
+            Pool::Blocking,
+            folders.ask_with_history(at, asked.history, asked.uncommitted),
+            move |(rows, git)| {
+                Ok::<_, &str>(evidence::doc_dates(&rows, git.as_ref(), &asked.question))
+            },
+        ),
+        Ok(Request::OpenVaultTreeFacts { at, asked }) => rows_then(folders, at, move |rows| {
+            tree_facts::tree_facts(rows, asked.question)
+        }),
+        Err(error) => Reply::Now(malformed(&error)),
     }
 }
 
+/// The rows of the folder held at `at`, taken in turn, and `work` on them where the app does it.
+fn rows_then<R: Serialize>(
+    folders: &mut HeldFolders,
+    at: HeldAt,
+    work: impl FnOnce(&FolderRows) -> R + Send + 'static,
+) -> Reply {
+    let taken = folders.ask(at, |folder| Ok(FolderRows::of(folder)));
+    Reply::after(Pool::Read, taken, |rows| Ok::<_, &str>(work(&rows)))
+}
+
 /// A command's reply, or the text it fails with.
-fn answered<T: Serialize, E: ToString>(reply: Result<T, E>) -> serde_json::Result<Vec<u8>> {
+fn answered<T: Serialize, E: ToString>(reply: Result<T, E>) -> Reply {
+    Reply::Now(written(reply))
+}
+
+fn written<T: Serialize, E: ToString>(reply: Result<T, E>) -> Written {
     serde_json::to_vec(&match reply {
         Ok(reply) => Answer::Ok(reply),
         Err(error) => Answer::Error(error.to_string()),
     })
 }
 
-fn malformed(error: &dyn std::fmt::Display) -> serde_json::Result<Vec<u8>> {
-    serde_json::to_vec(&Answer::<()>::Error(format!("{MALFORMED}: {error}")))
+fn malformed(error: &dyn std::fmt::Display) -> Written {
+    written::<(), _>(Err(format!("{MALFORMED}: {error}")))
+}
+
+/// The answer where a reply is no JSON, which the caller reads as a fault of this program.
+fn unwritable(error: &serde_json::Error) -> Vec<u8> {
+    format!(
+        "{{\"error\":\"{MALFORMED}: the reply is no JSON at line {}\"}}",
+        error.line()
+    )
+    .into_bytes()
 }

@@ -8,7 +8,8 @@ const askCounts = (at: OpenVaultIdentity) => askValidation(at, { type: 'counts' 
 /**
  * How many problems the open folder has, by the count an agent reads in `list_concepts`; `null`
  * until Rust answers. One answer for the map's row, the Settings caption and the folder's condition.
+ * Nothing is asked while `isShown` is false.
  */
-export function useVaultProblemCounts(): ProblemCounts | null {
-  return useFolderAnswer<ProblemCounts>('problem counts', askCounts);
+export function useVaultProblemCounts(isShown = true): ProblemCounts | null {
+  return useFolderAnswer<ProblemCounts>('problem counts', askCounts, isShown);
 }

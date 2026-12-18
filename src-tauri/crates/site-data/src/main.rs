@@ -37,7 +37,8 @@ fn asked(words: &[&str]) -> Asked {
 
 fn run(args: &[String]) -> Exit {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
-    let mut output = std::io::stdout().lock();
+    // Not its lock, which would stay on this thread: `serve` writes from another.
+    let mut output = std::io::stdout();
     let mut errors = std::io::stderr().lock();
     let answered = match asked(&words) {
         Asked::Elsewhere => {

@@ -10,7 +10,7 @@ use raw_source_text::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::{answered, malformed, Answer};
+use super::{malformed, written, Answer};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -53,7 +53,7 @@ pub(super) fn answer_search(file: &SentFile, needle: &str) -> serde_json::Result
         Ok(bytes) => bytes,
         Err(error) => return malformed(&error),
     };
-    answered(
+    written(
         SearchableUnits::read(&file.relative_path, &bytes).map(|units| {
             units
                 .find(&UnitNeedle::new(needle))

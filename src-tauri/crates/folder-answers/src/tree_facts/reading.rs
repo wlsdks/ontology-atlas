@@ -3,10 +3,11 @@
 
 use std::sync::Arc;
 
+use crate::FolderRows;
 use answer_format::collation::{self, chinese, japanese, korean};
 use answer_format::whitespace::trim;
 use folder_views::{Concept, ConceptGraph, ConceptKind, NameOrder, Relation, RelationKind};
-use open_folder::{ConceptRow, DocumentRow, OpenFolder, RelationType};
+use open_folder::{ConceptRow, DocumentRow, RelationType};
 use serde::Deserialize;
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
@@ -73,7 +74,7 @@ impl ReaderLanguage {
 
 /// The page's graph under the names of one language; positions are those of `folder.concepts()` and
 /// `folder.relations()`. O(concepts + relations).
-pub(super) fn concept_graph(folder: &OpenFolder, language: ReaderLanguage) -> ConceptGraph {
+pub(super) fn concept_graph(folder: &FolderRows, language: ReaderLanguage) -> ConceptGraph {
     let concepts = folder.concepts().iter().map(|concept| Concept {
         id: &concept.id,
         kind: ConceptKind::of(&concept.kind),

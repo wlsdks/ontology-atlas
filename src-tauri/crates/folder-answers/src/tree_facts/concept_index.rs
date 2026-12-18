@@ -1,10 +1,10 @@
 use folder_views::{ConceptKind, IndexTree, domain_census, map_census};
-use open_folder::OpenFolder;
 use serde::Serialize;
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 
 use super::reading::{ReaderLanguage, concept_graph};
+use crate::FolderRows;
 
 /// No ledger lists more relations leaving its realm than this.
 pub const REALM_CROSSINGS_MAX: u32 = 50;
@@ -67,7 +67,7 @@ pub struct RealmCrossing {
 
 /// O(concepts + relations), and one sort per list of siblings: built fresh, since even at 20,000
 /// notes it costs less than keeping it between saves would be worth.
-pub(super) fn concept_index(folder: &OpenFolder, language: ReaderLanguage) -> ConceptIndex {
+pub(super) fn concept_index(folder: &FolderRows, language: ReaderLanguage) -> ConceptIndex {
     let graph = concept_graph(folder, language);
     let (concepts, depths) = IndexTree::new(&graph, language.names())
         .rows(&graph)
@@ -96,7 +96,7 @@ pub(super) fn concept_index(folder: &OpenFolder, language: ReaderLanguage) -> Co
 
 /// `None` when the index lists no concept `id`.
 pub(super) fn realm(
-    folder: &OpenFolder,
+    folder: &FolderRows,
     language: ReaderLanguage,
     id: &str,
     crossings: u32,

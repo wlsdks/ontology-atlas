@@ -15,6 +15,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { filterTreeExcludeKind } from "@/entities/knowledge-graph";
 import { useVaultLoadProgress } from "@/entities/vault-session";
+import { useVaultProblemCounts } from "@/features/vault-ontology";
 import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-context";
 import type { ConceptIndexView } from "../../lib/index-panel/concept-index-view";
 import { focusWhenReady } from "../../lib/keyboard/topology-focus-return";
@@ -39,7 +40,6 @@ interface TopologyIndexSlotProps {
     | "changedSlugs"
     | "recentChanges"
     | "spotlightOn"
-    | "brokenDocCount"
     | "vault"
   >;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedSlug">;
@@ -66,7 +66,7 @@ export function TopologyIndexSlot({
     starterRecoveryActive, realmActive, realmLedgerModel
   } = topologySceneControls;
   const { canvasSelectedSlug } = topologyGraphProjection;
-  const { changedSlugs, recentChanges, spotlightOn, brokenDocCount, vault } = topologyVaultReadModel;
+  const { changedSlugs, recentChanges, spotlightOn, vault } = topologyVaultReadModel;
   const { handleSelect } = topologyNavigationActions;
   const { handleExitRealm, handleEnterRealm, handleIndexCollapse } = topologyRouteControls;
   const { t, audiencePlain, setAudiencePlain, kindCountsTitle } = topologyPreferences;
@@ -78,6 +78,11 @@ export function TopologyIndexSlot({
   const tConceptIndex = useTranslations("conceptIndex");
   const { query, search, select } = useMapReadingContext(vault.handle);
   useEffect(() => { select(canvasSelectedSlug); }, [canvasSelectedSlug, select]);
+
+  // A broken `kind` drops a node and a bad frontmatter line loses a field, so the open panel says so.
+  // It reads the same count as settings so the two agree; errors only, since warnings are advice.
+  const problems = useVaultProblemCounts(indexSlotFrames.some((frame) => frame.state === "expanded"));
+  const brokenDocCount = problems?.documentsWithErrors ?? 0;
 
   return (<>
     {conceptIndex?.conceptCount !== 0 && !selectedRelationActive && !topologyCreateNodeBlockingActive && !starterRecoveryActive

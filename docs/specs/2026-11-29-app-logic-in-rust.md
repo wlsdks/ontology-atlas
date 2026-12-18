@@ -367,6 +367,10 @@ The layout comes first because it is the longest wait and its proof (goldens) is
     change is not hashed again.
 35. **A round checks the pages as the open folder holds them**, kept current by the watcher, where
     it read each page from disk once more. Originals are still hashed afresh.
+36. **A surface that is closed asks nothing**, so the first opening of one draws its answer a moment
+    later: the agent dock's suggestions, the count of documents that cannot be read in a folded
+    INDEX, and a selected concept's recent-change lamp. One opened before shows what it last had
+    until the new answer arrives, except the lamp, which is unlit until then.
 
 Any other difference slice 3 or 4 finds is added here, by name, before its TypeScript copy goes.
 
@@ -906,7 +910,10 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   (`flat-graph/running-layout.ts`). A resize, a view change or Arrange again still outdates it. A
   request whose revision the folder has passed is refused as `stale-revision` and asked again once
   the page draws the same concepts at the newer one. A layout is kept by what its model says, not
-  by its revision, so a save that changes no relation and no title block asks for no layout.
+  by its revision, so a save that changes no relation and no title block asks for no layout. One
+  save reaches the map as several lists (the concept, then the changed marks and the counts Rust
+  answers); the build the first one started goes on and its world takes the newest marks as it
+  lands, so one revision costs one build.
 - 2026-12-18: evidence states, note dates, the recent lens and the capabilities a changed file
   belongs to come from `open_vault_evidence_states` and `open_vault_doc_dates` (declared changes 21
   to 26). Screens and windows share one read of Git per revision, made after the folder is let go,
@@ -917,3 +924,8 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   only: `wiki-page-schema.ts`, `wiki-page-facts.ts`, `wiki-index.ts` and `table-rows.ts`. The
   recorder of the TypeScript lists is retired with the last of them; its recorded files still hold
   `folder-views`.
+- 2026-12-18: a question takes only pointers in the folder's turn and is answered on its pool:
+  comparing the lists, reach and the tree facts did their work in the turn, where the layout of a
+  saved concept waited up to 19 ms for them at 20,000 notes. Screens that want one answer share one
+  question per revision, and a closed surface asks none (declared change 36). `site-data serve`
+  answers on the same pools, so `perf:edit` measures what the app does.

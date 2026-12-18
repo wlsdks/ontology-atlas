@@ -43,7 +43,7 @@ const USAGE: &str = "usage: site-data layout [--seeded]\n       site-data serve\
 pub fn run(
     args: &[String],
     input: &mut dyn Read,
-    output: &mut dyn Write,
+    output: &mut (dyn Write + Send),
     errors: &mut dyn Write,
 ) -> Exit {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();

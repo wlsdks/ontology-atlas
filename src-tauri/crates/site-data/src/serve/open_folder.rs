@@ -15,15 +15,17 @@
 //! the messages make, which the name commands ask by (`name_search.rs`), as the app's searches read
 //! the names its held folder tells; it is absent when no revision was made.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 
+use folder_answers::evidence::EvidenceRows;
 use name_match::wire::PreparedSnapshot;
 use open_folder::{
     Cancellation, FolderMessage, OpenFolder, PathBatch, Receiver, SentFile, SentFolder,
 };
 use serde::{Deserialize, Serialize};
 
+use super::evidence::{GitNow, SentHistory};
 use crate::name_search::HeldSnapshots;
 
 /// More than the folders one test's pages have open together.
@@ -55,6 +57,7 @@ struct Held {
     folder: OpenFolder,
     /// Removed when the open is let go.
     sent: SentFolder,
+    history: Option<Arc<SentHistory>>,
 }
 
 /// The last [`OPENS_HELD`] opens, the newest last.
@@ -76,6 +79,7 @@ impl HeldFolders {
         let mut held = Held {
             folder: OpenFolder::new(sent.root().clone(), self.last_open_id),
             sent,
+            history: None,
         };
         let open_id = self.last_open_id;
         let told = told(open_id, names, |receiver| {
@@ -136,6 +140,33 @@ impl HeldFolders {
             return Err(STALE_REVISION);
         }
         question(&mut held.folder)
+    }
+
+    /// What Git says of the open, for every question after it that carries no history.
+    pub(super) fn keep_history(
+        &mut self,
+        open_id: u32,
+        history: SentHistory,
+    ) -> Result<(), &'static str> {
+        self.held_as(open_id)?.history = Some(Arc::new(history));
+        Ok(())
+    }
+
+    /// The rows the evidence questions read, and the history they are answered by: the line's own,
+    /// else the open's.
+    pub(super) fn ask_with_history(
+        &mut self,
+        at: HeldAt,
+        history: Option<SentHistory>,
+        uncommitted: Option<HashSet<String>>,
+    ) -> Result<(EvidenceRows, Option<GitNow>), &'static str> {
+        let rows = self.ask(at, |folder| Ok(EvidenceRows::of(folder)))?;
+        let held = self.held_as(at.open_id)?.history.clone();
+        let git = history.map(Arc::new).or(held).map(|history| GitNow {
+            history,
+            uncommitted,
+        });
+        Ok((rows, git))
     }
 
     fn held_as(&mut self, open_id: u32) -> Result<&mut Held, &'static str> {

@@ -12,8 +12,9 @@ const NONE: ReadonlySet<string> = new Set();
 /**
  * What a person can fill in across the open folder. The documents are known at once; what each
  * leaves unsaid is empty until Rust answers, which says "nothing reported", never "checked and clean".
+ * Nothing is asked while `isShown` is false.
  */
-export function useVaultConceptGaps(): ConceptGaps {
+export function useVaultConceptGaps(isShown = true): ConceptGaps {
   const { docs } = useOpenFolderManifest();
   const ask = useCallback(
     async (at: OpenVaultIdentity) => {
@@ -22,7 +23,7 @@ export function useVaultConceptGaps(): ConceptGaps {
     },
     [docs],
   );
-  const gaps = useFolderAnswer('concept gaps', ask);
+  const gaps = useFolderAnswer('concept gaps', ask, isShown);
   const documents = useMemo(() => new Set(docs.map((doc) => doc.slug)), [docs]);
   return useMemo(
     () => ({ documents, definition: gaps?.definition ?? NONE, domain: gaps?.domain ?? NONE }),

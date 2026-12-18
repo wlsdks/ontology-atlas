@@ -9,13 +9,14 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use folder_views::RelationKind;
-use open_folder::{ConceptRow, OpenFolder, RelationRow};
+use open_folder::{ConceptRow, RelationRow};
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 
 use super::places::{Step, Steps, places_of};
 use super::reach::relation_name;
+use crate::FolderRows;
 
 /// Joins the fields of a signature and of a relation in the first form; no id, title or relation
 /// name holds it.
@@ -91,7 +92,7 @@ pub struct GraphChanges {
 }
 
 /// O(concepts and relations), and the sort of each concept's own relations.
-pub fn changes(folder: &OpenFolder, question: ChangesQuestion) -> ChangesAnswer {
+pub fn changes(folder: &FolderRows, question: ChangesQuestion) -> ChangesAnswer {
     let (concepts, relations) = (folder.concepts(), folder.relations());
     match question {
         ChangesQuestion::Mark { taken_at } => ChangesAnswer::Mark {

@@ -1,12 +1,13 @@
 use std::collections::{BTreeMap, HashSet};
 
 use folder_views::{DocumentTree, TreeEntry, TreeEntryKind, TreeGroup, TreeOrder, TreeSort};
-use open_folder::{DocumentRow, OpenFolder};
+use open_folder::DocumentRow;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 
 use super::reading::ReaderLanguage;
+use crate::FolderRows;
 
 /// Which rows of a folder come first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -40,7 +41,7 @@ pub struct FolderOrder {
 
 /// Every folder the order moves a row of, by path. O(notes · depth), and two sorts of each folder.
 pub(super) fn documents_order(
-    folder: &OpenFolder,
+    folder: &FolderRows,
     language: ReaderLanguage,
     group: DocumentsGroup,
     sort: DocumentsSort,
@@ -91,7 +92,7 @@ struct TreeRows<'a> {
 
 /// The documents tree by the path of each folder. A note beside a folder of its name stands for
 /// both, so that folder has rows and no row of its own.
-fn folders(folder: &OpenFolder) -> BTreeMap<&str, TreeRows<'_>> {
+fn folders(folder: &FolderRows) -> BTreeMap<&str, TreeRows<'_>> {
     let notes = folder.notes();
     let slugs: HashSet<&str> = notes.iter().map(|note| &*note.slug).collect();
     let mut folders: BTreeMap<&str, TreeRows<'_>> = BTreeMap::new();
@@ -126,7 +127,7 @@ fn tail(path: &str) -> &str {
 
 /// Every folder's rows by path, for the test that they are the ones the page was sent.
 #[cfg(test)]
-pub(super) fn own_order(folder: &OpenFolder) -> std::collections::HashMap<String, Vec<String>> {
+pub(super) fn own_order(folder: &FolderRows) -> std::collections::HashMap<String, Vec<String>> {
     let rows = folders(folder).into_iter();
     rows.map(|(path, rows)| {
         let notes = rows.notes.iter().map(|note| note.slug.to_string());
