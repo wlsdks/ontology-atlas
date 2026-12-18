@@ -172,9 +172,26 @@ export function useDocWriteActions({
     },
     [manifest, locale],
   );
-  // Rename, kind change and folder move share this move. Everything naming the old address
-  // follows it, and the new name is "not known yet" until the manifest has it, so the
-  // missing-document banner does not fire.
+  /**
+   * Runs a write that takes `slugs` off the folder or puts them on it. The folder shows the write
+   * before its answer comes, so the names are the app's own from the start: the missing-document
+   * banner never reads one as lost. A refused write changed no name.
+   */
+  const writeTouching = useCallback(
+    async <T,>(slugs: readonly string[], write: () => Promise<T>): Promise<T> => {
+      appTouchedSlugsRef.current = new Set(slugs);
+      try {
+        const written = await write();
+        appTouchedSlugsRef.current = new Set(slugs);
+        return written;
+      } catch (error) {
+        appTouchedSlugsRef.current = new Set();
+        throw error;
+      }
+    },
+    [appTouchedSlugsRef],
+  );
+  // Rename, kind change and folder move share this move. Everything naming the old address follows it.
   const moveDoc = useCallback(
     async (
       fromSlug: string,
@@ -184,8 +201,9 @@ export function useDocWriteActions({
       if (manifest.docs.some((d) => d.slug === toSlug)) {
         throw codedFailure('already-exists', `${toSlug}.md`);
       }
-      const report = await localVault.renameDoc(fromSlug, toSlug, { rewriteBacklinks: true, ...options });
-      appTouchedSlugsRef.current = new Set([fromSlug, toSlug]);
+      const report = await writeTouching([fromSlug, toSlug], () =>
+        localVault.renameDoc(fromSlug, toSlug, { rewriteBacklinks: true, ...options }),
+      );
       writeAddress({ slug: toSlug });
       setRecentSlugs((list) => {
         const mapped = list.map((s) => (s === fromSlug ? toSlug : s));
@@ -199,7 +217,7 @@ export function useDocWriteActions({
       });
       return report;
     },
-    [manifest, localVault, recentKey, stored, writeAddress, setPinnedSlugs, setRecentSlugs, appTouchedSlugsRef],
+    [manifest, localVault, recentKey, stored, writeAddress, setPinnedSlugs, setRecentSlugs, writeTouching],
   );
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteDocTarget | null>(null);
@@ -218,9 +236,8 @@ export function useDocWriteActions({
     if (!deleteTarget) return;
     const slug = deleteTarget.slug;
     const expectedMtime = manifest.docs.find((d) => d.slug === slug)?.mtime;
-    await localVault.deleteDoc(slug, { expectedMtime });
+    await writeTouching([slug], () => localVault.deleteDoc(slug, { expectedMtime }));
     setDeleteTarget(null);
-    appTouchedSlugsRef.current = new Set([slug]);
     writeAddress({ slug: null });
     setRecentSlugs((list) => list.filter((s) => s !== slug));
     setPinnedSlugs((list) => {
@@ -230,7 +247,7 @@ export function useDocWriteActions({
       }
       return next;
     });
-  }, [deleteTarget, manifest, localVault, recentKey, stored, writeAddress, setPinnedSlugs, setRecentSlugs, appTouchedSlugsRef]);
+  }, [deleteTarget, manifest, localVault, recentKey, stored, writeAddress, setPinnedSlugs, setRecentSlugs, writeTouching]);
 
   const [renameTarget, setRenameTarget] = useState<RenameDocTarget | null>(null);
   const handleRenameCurrent = useCallback(() => {
