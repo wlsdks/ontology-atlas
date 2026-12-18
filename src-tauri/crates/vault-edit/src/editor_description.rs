@@ -53,7 +53,14 @@ fn with_lead_paragraph(document: &Document, next: &str, titles: &[&str]) -> Opti
             lines.drain(start..end + blanks);
         }
     } else if end > start {
-        lines.splice(start..end, [next]);
+        // The file's last line has no line end to keep the `\r` of.
+        let is_last_line = end == lines.len();
+        let line = if is_last_line {
+            next.trim_end_matches('\r')
+        } else {
+            next
+        };
+        lines.splice(start..end, [line]);
     } else {
         let mut added = vec![next];
         if start
@@ -152,6 +159,15 @@ mod tests {
                 "New."
             ),
             "---\r\ntitle: A\r\n---\r\n# A\r\n\r\nNew.\r\n\r\n## Includes\r\n"
+        );
+    }
+
+    #[test]
+    fn a_windows_note_that_ends_without_a_line_end_gains_no_carriage_return() {
+        let head = "---\r\ntitle: A\r\n---\r\n# A\r\n\r\n";
+        assert_eq!(
+            editor_describe(&format!("{head}Old."), "New."),
+            format!("{head}New.")
         );
     }
 }
