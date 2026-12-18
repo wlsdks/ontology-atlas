@@ -7,7 +7,7 @@ held `OpenFolder`, joins it to the rule crate that decides, and gives back the r
 | File | Answers |
 |---|---|
 | `src/graph.rs` | What a change reaches, the folder's health, what changed since a baseline |
-| `src/validation.rs` | What the validator and the meaning findings say |
+| `src/validation/` | How many problems the folder has, what is wrong with one document, its lists, what is unsaid, what waits for a person, what is not mapped, and where a concept starts in code |
 | `src/library.rs` | The sources, the wiki pages and what each compiled |
 | `src/evidence.rs` | What the dates and hashes Git gave say of each concept |
 | `src/tree_facts.rs` | The tree, the census and the folder's shape |
