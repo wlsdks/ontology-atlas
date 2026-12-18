@@ -37,8 +37,10 @@ let nextOpenId = 1;
 
 /**
  * `HeldOpen` without Rust: `start` reads the folder through `heldOpens.read`, and `tell` hands the
- * open the folder as the watcher would after a change. `nextRevision` reads the folder again and
- * tells it when its manifest is another object, which is what the watcher would have sent.
+ * open the folder as the watcher, or a save made in Rust, would after a change. `pastRevision`
+ * answers at once when a later revision is held; else it reads the folder again and tells it when
+ * its manifest is another object, which is what the watcher would have sent; else it waits its
+ * whole time out, as the real one does when no revision comes.
  */
 export class FakeHeldOpen {
   readonly source: HeldSource;
@@ -49,6 +51,7 @@ export class FakeHeldOpen {
   closed = false;
   private readonly listener: HeldOpenListener;
   private latest: HeldFolderState | null = null;
+  private waiting: Array<() => void> = [];
 
   constructor(source: HeldSource & { root?: FileSystemDirectoryHandle; rootPath?: string }, listener: HeldOpenListener) {
     this.source = source;
@@ -72,19 +75,29 @@ export class FakeHeldOpen {
     return this.latest;
   }
 
-  async nextRevision(): Promise<void> {
-    if (this.closed) return;
+  async pastRevision(before: HeldFolderState['identity'], timeoutMs: number): Promise<void> {
+    const isPast = () => this.closed || (this.latest?.identity?.revision ?? 0) > (before?.revision ?? 0);
+    if (isPast()) return;
     const read = await this.readFolder();
     if (!this.closed && read.manifest !== this.latest?.manifest) this.settle(read);
+    if (isPast()) return;
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, timeoutMs);
+      this.waiting.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
   }
 
   close(): void {
     this.closed = true;
+    this.wake();
   }
 
-  /** The watcher's next revision. */
-  tell(read: FakeFolderRead): void {
-    this.settle(read);
+  /** The next revision; `ownWrites` are the notes a save made in Rust wrote. */
+  tell(read: FakeFolderRead, ownWrites: readonly string[] = []): void {
+    this.settle(read, ownWrites);
   }
 
   progress(progress: { read: number; total: number }): void {
@@ -100,10 +113,17 @@ export class FakeHeldOpen {
     this.listener.failed(error);
   }
 
-  private settle(read: FakeFolderRead): void {
+  private wake(): void {
+    const waiting = this.waiting;
+    this.waiting = [];
+    for (const resolve of waiting) resolve();
+  }
+
+  private settle(read: FakeFolderRead, ownWrites: readonly string[] = []): void {
     const revision = (this.latest?.identity?.revision ?? 0) + 1;
     this.latest = this.stateOf(read, { openId: this.openId, revision });
-    this.listener.settled(this.latest);
+    this.listener.settled(this.latest, ownWrites);
+    this.wake();
   }
 
   private stateOf(read: FakeFolderRead, identity: HeldFolderState['identity']): HeldFolderState {

@@ -16,6 +16,7 @@ const BATCH_MAX_PATHS: usize = 10_000;
 pub(super) fn join(waiting: &mut PathBatch, next: PathBatch) {
     waiting.rescan |= next.rescan;
     waiting.paths.extend(next.paths);
+    waiting.own_writes.extend(next.own_writes);
     if waiting.rescan || waiting.paths.len() > BATCH_MAX_PATHS {
         waiting.rescan = true;
         waiting.paths.clear();
@@ -34,6 +35,7 @@ impl HeldFolders {
                 .map(|change| change.path.clone())
                 .collect(),
             rescan: batch.rescan,
+            ..PathBatch::default()
         };
         self.tell(root, &changed);
     }

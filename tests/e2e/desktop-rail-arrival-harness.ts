@@ -91,7 +91,7 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * answer with `holdDesktopReads(page, [FLAT_LAYOUTS])` and makes them fail with
  * `refuseDesktopLayouts`.
  *
- * The open folder: `open_vault_start` and `open_vault_resync` are answered by the app's own Rust
+ * The open folder: `open_vault_start`, `open_vault_resync` and `open_vault_check` are answered by the app's own Rust
  * code (`fake-open-folder.ts`) from the served folder's files, and every change the watcher reports
  * is handed to that folder first, as Rust's watcher does. A held path holds the whole open, since
  * Rust reads every note before its first rows.
@@ -680,7 +680,7 @@ export async function installDesktopRailRuntime(
         return all;
       };
       /** Rust's watcher hands a batch to the folder it holds before it tells the page. */
-      const tellHeldFolder = (folderRoot: string, changes: FolderChange[], rescan: boolean) => {
+      const tellHeldFolder = async (folderRoot: string, changes: FolderChange[], rescan: boolean, own = false): Promise<void> => {
         const folder = folders.get(folderRoot);
         if (!opened || opened.root !== folderRoot || !folder) return;
         const paths = rescan ? [...new Set([...opened.paths, ...Object.keys(folderFilesOf(folder))])] : changes.map((change) => change.path);
@@ -692,11 +692,11 @@ export async function installDesktopRailRuntime(
           if (file) opened.paths.add(path);
           else opened.paths.delete(path);
         }
-        if (Object.keys(batch).length > 0) void openFolder.saved(batch);
+        if (Object.keys(batch).length > 0) await openFolder.saved(batch, own);
       };
       /** What the native watcher reports when a file changes outside the app. */
       const reportChange = (folderRoot: string, changes: FolderChange[], rescan = false) => {
-        tellHeldFolder(folderRoot, changes, rescan);
+        void tellHeldFolder(folderRoot, changes, rescan);
         emitEvent("vault-changed", { root: folderRoot, changes: rescan ? [] : changes, rescan });
       };
       /**
@@ -707,6 +707,11 @@ export async function installDesktopRailRuntime(
       const WATCH_DEBOUNCE_MS = 500;
       const echoAppWrite = (folderRoot: string, changes: FolderChange[], rescan = false) => {
         setTimeout(() => reportChange(folderRoot, changes, rescan), WATCH_DEBOUNCE_MS);
+      };
+      /** An editor command tells the held folder its saves before it answers (`tell_held`, `src-tauri/src/vault/edit.rs`). */
+      const tellOwnSave = (folderRoot: string, changes: FolderChange[]): Promise<void> => {
+        echoAppWrite(folderRoot, changes);
+        return tellHeldFolder(folderRoot, changes, false, true);
       };
 
       /** Counts what the arriving screen asked the native side for, per command. */
@@ -905,14 +910,14 @@ export async function installDesktopRailRuntime(
         if (!target) return Promise.reject(enoent(String(args.rootPath)));
         const folderRoot = folderRootOf(args);
         if (command === "vault_edit_new_file") {
-          return askEdit({ command, node: args.node, uid: crypto.randomUUID() }).then((made) => {
+          return askEdit({ command, node: args.node, uid: crypto.randomUUID() }).then(async (made) => {
             const { slug, text } = made as { slug: string; text: string };
             const path = `${slug}.md`;
             if (hasEntry(target, path)) throw new Error(`already-exists: Document already exists: "${slug}"`);
             const refused = refusedWrite(path);
             if (refused) return refused;
             putText(folderRoot, target, path, text);
-            echoAppWrite(folderRoot, [fileChange(target, path)]);
+            await tellOwnSave(folderRoot, [fileChange(target, path)]);
             return made;
           });
         }
@@ -927,7 +932,7 @@ export async function installDesktopRailRuntime(
             : command === "vault_edit_rename"
               ? { command, oldSlug: slug, newSlug: args.newSlug, ...note, taken: hasEntry(target, `${String(args.newSlug)}.md`), updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: notesOf(target), preview: args.preview === true }
               : { command, slug, ...note, updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: args.moveReferrers === true ? notesOf(target) : {}, relation: args.relation ?? null, heading: args.heading ?? null, preview: args.preview === true };
-        return askEdit(line).then((answered) => {
+        return askEdit(line).then(async (answered) => {
           const saved = answered as EditSaved;
           const own = command === "vault_edit_rename" ? `${String(args.newSlug)}.md` : path;
           const refused = refusedWrite(own);
@@ -948,7 +953,7 @@ export async function installDesktopRailRuntime(
             dropEntry(folderRoot, target, `${saved.removed}.md`);
             changes.push({ path: `${saved.removed}.md`, kind: "missing" });
           }
-          if (changes.length > 0) echoAppWrite(folderRoot, changes);
+          if (changes.length > 0) await tellOwnSave(folderRoot, changes);
           return saved.reply;
         });
       };
@@ -964,6 +969,7 @@ export async function installDesktopRailRuntime(
         switch (command) {
           case "open_vault_start":
           case "open_vault_resync":
+          case "open_vault_check":
             return openFolder.invoke(
               command,
               args,

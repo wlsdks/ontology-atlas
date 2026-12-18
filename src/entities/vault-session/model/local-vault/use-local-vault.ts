@@ -2,6 +2,7 @@ import { startTransition, useCallback, useEffect, useRef, useState } from 'react
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { readFolderContents } from '@/shared/lib/vault-folder/map-summary/folder-contents';
 import type { VaultManifest } from '@/entities/docs-vault';
+import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import { recordLocalFsHandleContents, verifyHandlePermission } from '@/entities/local-fs-handle';
 import type { VaultChangeBatch } from '@/shared/lib/vault-folder/vault-change-batch';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -41,8 +42,9 @@ const AUTO_REFRESH_DEBOUNCE_MS = 2000;
 const SAFETY_POLL: PollCadenceConfig = { burstMs: 60_000, idleMs: 60_000, burstWindowMs: 0 };
 const HEARTBEAT_STALE_MARGIN_MS = 1000;
 /**
- * How long a re-read of the open folder waits for Rust's next revision: the watcher's 500 ms
- * debounce plus the read. A write that changed no row brings none, and the wait ends here.
+ * How long a re-read of the open folder waits for Rust's next revision when a write went around
+ * Rust: the watcher's 500 ms debounce plus the read. A write that changed no row brings none, and
+ * the wait ends here.
  */
 const NEXT_REVISION_WAIT_MS = 1500;
 
@@ -81,6 +83,9 @@ export function useLocalVaultInternal() {
 
   const windowOpenRef = useRef<WindowOpen | null>(null);
   const stampCheckRef = useRef<StampCheck | null>(null);
+  const heldIdentity = useCallback(() => windowOpenRef.current?.open.held()?.identity ?? null, []);
+  /** `useVaultDocWrites`' own, which is made after the open that calls it. */
+  const markSelfWriteRef = useRef<(slug: string) => void>(() => undefined);
   const vaultReadSessionRef = useRef<{ handle: FileSystemDirectoryHandle | null }>({ handle: null });
   const loadSequenceRef = useRef(0);
   const pickerSequenceRef = useRef(0);
@@ -155,7 +160,7 @@ export function useLocalVaultInternal() {
         arrivalStore.set(held.manifest);
         setState((s) => withArrivedPart(s, Math.max(total, 1)));
       },
-      settled: (held) => {
+      settled: (held, ownWrites) => {
         if (first) {
           const settle = first;
           first = null;
@@ -163,6 +168,8 @@ export function useLocalVaultInternal() {
           return;
         }
         if (windowOpenRef.current?.open !== open) return;
+        // With the revision that shows them, so the notice of outside changes never sees one unmarked.
+        for (const slug of ownWrites) markSelfWriteRef.current(slug);
         setState((s) => s.handle !== handle || s.manifestHandle !== handle ? s : {
           ...s,
           manifest: held.manifest,
@@ -235,7 +242,7 @@ export function useLocalVaultInternal() {
 
   const load = useCallback(async (
     handle: FileSystemDirectoryHandle,
-    options: VaultOpenOptions = {},
+    options: VaultOpenOptions & { before?: OpenVaultIdentity | null } = {},
   ): Promise<Omit<VaultOpenResult, 'opened'> | null> => {
     const session = vaultReadSessionRef.current;
     if (!mountedRef.current || session.handle !== handle) return null;
@@ -248,11 +255,12 @@ export function useLocalVaultInternal() {
     const held = windowOpenRef.current;
     const live = stateRef.current;
     /*
-     * Re-reading the folder Rust holds is not opening it: Rust's watcher tells what changed, so
-     * this waits for that revision and the screen keeps its frame meanwhile.
+     * Re-reading the folder Rust holds is not opening it: Rust tells what changed, so this waits
+     * for that revision, which a save made in Rust sent before it answered, and the screen keeps
+     * its frame meanwhile.
      */
     if (held && held.handle === handle && held.open.held() && live.manifestHandle === handle && !options.starter) {
-      await held.open.nextRevision(NEXT_REVISION_WAIT_MS);
+      await held.open.pastRevision(options.before === undefined ? heldIdentity() : options.before, NEXT_REVISION_WAIT_MS);
       if (!isCurrent()) return null;
       const sidecars = await readVaultSidecarStatuses(handle);
       if (!isCurrent()) return null;
@@ -352,7 +360,7 @@ export function useLocalVaultInternal() {
       setState(failedState(handle, error));
       return null;
     }
-  }, [closeWindowOpen, failedState, loadProgressStore, readFolder, stateRef, writeFolderContents]);
+  }, [closeWindowOpen, failedState, heldIdentity, loadProgressStore, readFolder, stateRef, writeFolderContents]);
 
   const loadRef = useRef(load);
   useEffect(() => {
@@ -380,7 +388,7 @@ export function useLocalVaultInternal() {
     const last = stampCheckRef.current;
     let missed = false;
     if (digest !== null && last !== null && digest !== last.digest && last.revision === revisionOf()) {
-      if (held) await held.open.nextRevision(NEXT_REVISION_WAIT_MS);
+      if (held) await held.open.pastRevision(heldIdentity(), NEXT_REVISION_WAIT_MS);
       if (!isCurrent()) return false;
       missed = last.revision === revisionOf();
     }
@@ -411,7 +419,7 @@ export function useLocalVaultInternal() {
       return same ? s : { ...s, ...sidecars, lastLoadedAt: Date.now() };
     });
     return false;
-  }, [closeWindowOpen]);
+  }, [closeWindowOpen, heldIdentity]);
 
   const refresh = useCallback(async () => {
     const handle = stateRef.current.handle;
@@ -559,6 +567,7 @@ export function useLocalVaultInternal() {
     pickerSequenceRef,
     mountedRef,
     beginVaultReadSession,
+    heldIdentity,
     load,
   };
   const {
@@ -579,6 +588,9 @@ export function useLocalVaultInternal() {
     updateFrontmatter,
     reclassifyDoc,
   } = useVaultDocWrites(core, state.handle);
+  useEffect(() => {
+    markSelfWriteRef.current = markSelfWrite;
+  }, [markSelfWrite]);
   const {
     restoreAttempted,
     storedVaultRecord,

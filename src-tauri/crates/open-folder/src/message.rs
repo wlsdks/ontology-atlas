@@ -121,6 +121,11 @@ pub struct RowChanges {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub walk: Option<Arc<WalkNotice>>,
+    /// The slugs of the notes whose new version here is a save of the app's own, so the page does
+    /// not announce it as someone else's.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "typescript", ts(optional, as = "Option<_>"))]
+    pub own_writes: Vec<Arc<str>>,
 }
 
 /// A run of a list that gives way: `removed` rows from `position` on leave and `rows` take their

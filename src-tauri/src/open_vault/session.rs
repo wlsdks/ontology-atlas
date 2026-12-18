@@ -328,15 +328,16 @@ impl HeldFolders {
 
     /// Reads again the files the app itself just wrote under the canonical folder `root`
     /// (vault-relative, `/`-separated), in every window that holds it, and returns once each has
-    /// sent the revision they make; a save then waits on no watcher. The watcher's later batch for
-    /// the same bytes finds every row as held and sends nothing. A window whose open ends first
-    /// stops the wait for it.
+    /// sent the revision they make, which names them as the app's own; a save then waits on no
+    /// watcher. The watcher's later batch for the same bytes finds every row as held and sends
+    /// nothing. A window whose open ends first stops the wait for it.
     pub(crate) async fn note_written(&self, root: &Path, paths: &[String]) {
         let mut answers = Vec::new();
         for session in self.holding(root) {
             let (done, answer) = oneshot::channel();
             let batch = PathBatch {
                 paths: paths.to_vec(),
+                own_writes: paths.to_vec(),
                 rescan: false,
             };
             session.ask(Job::Apply(batch, vec![done]));
@@ -484,11 +485,12 @@ fn granted_root(root_path: &str) -> Result<VaultRoot, OpenVaultError> {
 /// `files` (the bundled example), held in memory and read the same way. Answers with the open's
 /// identity at once and sends the folder over `messages`, which may carry the first of them before
 /// the answer arrives. The window's folder before it is let go; opens count in the order they were
-/// asked for, so one that took longer than a later one is refused as `stale-open`. A folder on disk is watched before
-/// it is read, so a file saved during the read comes as the first batch after it. Exactly one of
-/// `root_path` and `files` is given; otherwise, or for a sent path that leaves the folder, the open
-/// is refused as `read-failed`. With `keep_rows` (the page's switch for the derived index) a folder
-/// on disk keeps its rows in `rows.sqlite`, so a reopen reads only the notes that changed.
+/// asked for, so one that took longer than a later one is refused as `stale-open`. A folder on disk
+/// is watched before it is read, so a file saved during the read comes as the first batch after it.
+/// Exactly one of `root_path` and `files` is given; otherwise, or for a sent path that leaves the
+/// folder, the open is refused as `read-failed`. With `keep_rows` (the page's switch for the
+/// derived index) a folder on disk keeps its rows in `rows.sqlite`, so a reopen reads only the
+/// notes that changed.
 #[expect(
     clippy::too_many_arguments,
     reason = "a command's arguments are the fields the page names"

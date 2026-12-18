@@ -126,6 +126,16 @@ fn a_batch_moves_one_revision_and_a_resync_sends_the_folder_again() {
     };
     assert_eq!(events(&answers[1]), ["changed"]);
     assert_eq!(revisions(&answers[1]), [2]);
+    assert!(answers[1]["ok"]["messages"][0].get("ownWrites").is_none());
+    let own = serve(&[
+        start(),
+        json!({ "command": "open_vault_changed", "openId": 1, "own": true,
+                "files": [file("domains/orders.md", Some(retitled))] }),
+    ]);
+    assert_eq!(
+        own[1]["ok"]["messages"][0]["ownWrites"],
+        json!(["domains/orders"])
+    );
     assert_eq!(events(&answers[2]), ["changed"]);
     assert_eq!(revisions(&answers[2]), [3]);
     assert!(events(&answers[3]).is_empty(), "nothing changed");

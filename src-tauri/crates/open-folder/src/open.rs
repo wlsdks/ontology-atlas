@@ -211,26 +211,51 @@ impl OpenFolder {
         cancellation: &Cancellation,
         receiver: &mut dyn Receiver,
     ) {
+        self.apply_batch(batch, batch.rescan, cancellation, receiver);
+    }
+
+    fn apply_batch(
+        &mut self,
+        batch: &PathBatch,
+        is_told_whole: bool,
+        cancellation: &Cancellation,
+        receiver: &mut dyn Receiver,
+    ) {
         let Some(folder) = &mut self.held else {
             return;
         };
+        let before: Vec<(&String, Option<i64>)> = batch
+            .own_writes
+            .iter()
+            .map(|path| (path, folder.held_version(path).map(|(_, mtime)| mtime)))
+            .collect();
         match folder.apply(batch, &|| cancellation.is_cancelled()) {
             Ok(None) => {}
-            Ok(Some(changes)) => {
+            Ok(Some(mut changes)) => {
+                // Only a version this revision brings: a mark for one already told would hide the
+                // next change someone else makes to that note.
+                let own_writes: Vec<Arc<str>> = before
+                    .into_iter()
+                    .filter_map(|(path, before)| {
+                        let (slug, mtime) = folder.held_version(path)?;
+                        (before != Some(mtime)).then_some(slug)
+                    })
+                    .collect();
                 self.revision = self.revision.wrapping_add(1);
                 self.names = self
                     .names
                     .as_ref()
                     .map(|names| names.after(&changes, &folder.rows));
                 let changed = row_count(&changes);
-                let is_too_large = batch.rescan
+                let is_too_large = is_told_whole
                     || changed > CHANGED_ROWS_ALWAYS_TOLD
                         && changed * RESET_SHARE > folder.rows.row_count();
                 self.tell_names(receiver);
                 if is_too_large {
-                    self.send_whole(cancellation, receiver);
+                    self.send_whole(own_writes, cancellation, receiver);
                     return;
                 }
+                changes.own_writes = own_writes;
                 for part in parts_of(changes) {
                     if cancellation.is_cancelled() {
                         return;
@@ -248,7 +273,7 @@ impl OpenFolder {
         self.revision = self.revision.wrapping_add(1);
         if self.held.is_some() {
             self.tell_names(receiver);
-            self.send_whole(cancellation, receiver);
+            self.send_whole(Vec::new(), cancellation, receiver);
         } else {
             self.send(FolderEvent::Reset, receiver);
             self.open(cancellation, receiver);
@@ -274,13 +299,19 @@ impl OpenFolder {
         });
     }
 
-    fn send_whole(&self, cancellation: &Cancellation, receiver: &mut dyn Receiver) {
-        let rows = self
+    fn send_whole(
+        &self,
+        own_writes: Vec<Arc<str>>,
+        cancellation: &Cancellation,
+        receiver: &mut dyn Receiver,
+    ) {
+        let mut rows = self
             .held
             .as_ref()
             .map_or_else(RowChanges::default, |folder| {
                 folder.rows.changes_from(&HeldRows::default())
             });
+        rows.own_writes = own_writes;
         self.send(FolderEvent::Reset, receiver);
         for part in parts_of(rows) {
             if cancellation.is_cancelled() {

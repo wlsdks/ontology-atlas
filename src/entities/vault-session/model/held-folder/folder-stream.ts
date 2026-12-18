@@ -20,8 +20,11 @@ export interface FolderStreamListener {
    * `settled` will show while Rust readies the folder's names. Optional.
    */
   whole?(lists: HeldLists): void;
-  /** The folder at `identity`, whole: after a read, a change, or a folder sent again. */
-  settled(lists: HeldLists, identity: OpenVaultIdentity): void;
+  /**
+   * The folder at `identity`, whole: after a read, a change, or a folder sent again. `ownWrites`
+   * are the slugs whose new version is a save of the app's own.
+   */
+  settled(lists: HeldLists, identity: OpenVaultIdentity, ownWrites: readonly string[]): void;
   failed(error: FolderFailure): void;
 }
 
@@ -38,6 +41,8 @@ export class FolderStream {
   private building: HeldLists = EMPTY_HELD_LISTS;
   private revision = 0;
   private parts: RowsPart[] = [];
+  /** Kept through a resync: the folder sent again holds those versions too. */
+  private ownWrites: string[] = [];
   private openId: number | null = null;
   /** The last progress of the read counted every note: the rows still to come are the whole folder. */
   private readAll = false;
@@ -110,7 +115,7 @@ export class FolderStream {
         this.phase = 'held';
         this.revision = message.revision;
         this.lists = this.building;
-        this.listener.settled(this.lists, { openId: message.openId, revision: message.revision });
+        this.settle(message);
         return;
       case 'changed': {
         if (this.phase !== 'held' || this.resyncing) return;
@@ -120,7 +125,7 @@ export class FolderStream {
         const whole = this.collect(message);
         if (!whole) return;
         this.lists = appliedParts(this.lists, whole);
-        this.listener.settled(this.lists, { openId: message.openId, revision: message.revision });
+        this.settle(message);
         return;
       }
       case 'failed':
@@ -130,10 +135,17 @@ export class FolderStream {
     }
   }
 
+  private settle({ openId, revision }: FolderMessage): void {
+    const ownWrites = this.ownWrites;
+    this.ownWrites = [];
+    this.listener.settled(this.lists, { openId, revision }, ownWrites);
+  }
+
   /** The parts of one set once its last arrived, in order; `null` before. */
   private collect(part: RowsPart): RowsPart[] | null {
     if (part.part !== this.parts.length + 1 || part.parts < part.part) throw new HeldListsGap(`part ${part.part} of ${part.parts}`);
     this.parts.push(part);
+    if (part.ownWrites) this.ownWrites.push(...part.ownWrites);
     if (part.part < part.parts) return null;
     const whole = this.parts;
     this.parts = [];

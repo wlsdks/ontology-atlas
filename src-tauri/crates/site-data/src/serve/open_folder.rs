@@ -9,7 +9,8 @@
 //! {"command":"open_vault_resync","openId":1}
 //! ```
 //!
-//! A file whose `bytes` is `null` was deleted. Each answer is
+//! A file whose `bytes` is `null` was deleted, and a batch with `"own":true` is a save of the app's
+//! own. Each answer is
 //! `{"openId":…,"messages":[…],"snapshot":…}`: `snapshot` numbers the names of the newest revision
 //! the messages make, which the name commands ask by (`name_search.rs`), as the app's searches read
 //! the names its held folder tells; it is absent when no revision was made.
@@ -82,15 +83,18 @@ impl HeldFolders {
         &mut self,
         open_id: u32,
         files: &[SentFile],
+        is_own: bool,
         names: &mut HeldSnapshots,
     ) -> Result<Told, &'static str> {
         let held = self.held_as(open_id)?;
         held.sent.write(files).map_err(code)?;
+        let paths: Vec<String> = files
+            .iter()
+            .map(|file| file.relative_path.clone())
+            .collect();
         let batch = PathBatch {
-            paths: files
-                .iter()
-                .map(|file| file.relative_path.clone())
-                .collect(),
+            own_writes: if is_own { paths.clone() } else { Vec::new() },
+            paths,
             rescan: false,
         };
         Ok(told(open_id, names, |receiver| {

@@ -410,6 +410,12 @@ impl Folder {
         next
     }
 
+    /// The slug and modification time of the note held at `path`.
+    pub fn held_version(&self, path: &str) -> Option<(Arc<str>, i64)> {
+        let note = self.rows.notes.get(self.position_of(path)?)?;
+        Some((note.slug.clone(), note.mtime))
+    }
+
     fn insertion_point(&self, slug: &str) -> usize {
         self.rows
             .notes

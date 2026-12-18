@@ -115,6 +115,7 @@ impl Opened {
         self.apply(&PathBatch {
             paths: Vec::new(),
             rescan: true,
+            ..PathBatch::default()
         })
     }
 
@@ -153,6 +154,7 @@ pub fn batch(paths: &[&str]) -> PathBatch {
     PathBatch {
         paths: paths.iter().map(ToString::to_string).collect(),
         rescan: false,
+        ..PathBatch::default()
     }
 }
 

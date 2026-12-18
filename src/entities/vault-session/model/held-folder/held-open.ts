@@ -52,7 +52,8 @@ export function folderOnDisk(root: FileSystemDirectoryHandle, rootPath: string):
 export interface HeldOpenListener {
   progress(progress: { read: number; total: number }): void;
   arriving(held: HeldFolderState): void;
-  settled(held: HeldFolderState): void;
+  /** `ownWrites` are the slugs whose new version is a save of the app's own. */
+  settled(held: HeldFolderState, ownWrites: readonly string[]): void;
   failed(error: FolderFailure): void;
 }
 
@@ -112,12 +113,12 @@ export class HeldOpen {
         whole: (lists) => {
           this.made = this.stateOf(lists, null);
         },
-        settled: (lists, identity) => {
+        settled: (lists, identity, ownWrites) => {
           const made = this.made;
           this.made = null;
           const held = made?.lists === lists ? this.named(made, identity) : this.stateOf(lists, identity);
           this.latest = held;
-          listener.settled(held);
+          listener.settled(held, ownWrites);
           const waiting = this.waiting;
           this.waiting = [];
           for (const resolve of waiting) resolve();
@@ -142,8 +143,13 @@ export class HeldOpen {
     return this.latest;
   }
 
-  /** Resolves at the next whole revision, or after `timeoutMs` when none comes. */
-  nextRevision(timeoutMs: number): Promise<void> {
+  /**
+   * Resolves once a revision after `before` is held, at once when it already is, or after
+   * `timeoutMs` when none comes. `null` is before the first.
+   */
+  pastRevision(before: OpenVaultIdentity | null, timeoutMs: number): Promise<void> {
+    const now = this.latest?.identity;
+    if (now && (!before || now.openId !== before.openId || now.revision > before.revision)) return Promise.resolve();
     return new Promise((resolve) => {
       const timer = setTimeout(done, timeoutMs);
       function done() {

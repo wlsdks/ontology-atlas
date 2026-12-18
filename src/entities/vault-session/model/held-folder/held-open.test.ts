@@ -42,4 +42,26 @@ describe('one open folder', () => {
     expect(heldFolderOf(held!.manifest)).toBe(held);
     expect(open.held()).toBe(held);
   });
+
+  it('waits for a revision past the one named, and not at all when it is already held', async () => {
+    const { open, tell } = opened();
+    await open.start();
+    tell({ openId: OPEN, revision: 1, type: 'rows', part: 1, parts: 1, documents: [{ position: 0, removed: 0, rows: [doc('a')] }] });
+    tell({ openId: OPEN, revision: 1, type: 'ready' });
+    const before = open.held()!.identity;
+    const change = (revision: number): FolderMessage => ({ openId: OPEN, revision, type: 'changed', part: 1, parts: 1, saved: [[0, revision]] });
+    tell(change(2));
+    const never = 60_000;
+    await open.pastRevision(before, never);
+
+    let isPast = false;
+    const waiting = open.pastRevision(open.held()!.identity, never).then(() => {
+      isPast = true;
+    });
+    await Promise.resolve();
+    expect(isPast).toBe(false);
+    tell(change(3));
+    await waiting;
+  });
+
 });

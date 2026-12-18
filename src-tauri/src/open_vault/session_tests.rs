@@ -83,12 +83,14 @@ fn a_batch_joined_to_one_waiting_keeps_both_and_past_the_cap_reads_the_folder_ag
     let mut waiting = PathBatch {
         paths: vec!["a.md".into()],
         rescan: false,
+        ..PathBatch::default()
     };
     join(
         &mut waiting,
         PathBatch {
             paths: vec!["b.md".into()],
             rescan: false,
+            ..PathBatch::default()
         },
     );
     assert_eq!(waiting.paths, ["a.md", "b.md"]);
@@ -99,6 +101,7 @@ fn a_batch_joined_to_one_waiting_keeps_both_and_past_the_cap_reads_the_folder_ag
         PathBatch {
             paths: (0..10_000).map(|at| format!("n{at}.md")).collect(),
             rescan: false,
+            ..PathBatch::default()
         },
     );
     assert!(waiting.rescan && waiting.paths.is_empty());
@@ -106,12 +109,14 @@ fn a_batch_joined_to_one_waiting_keeps_both_and_past_the_cap_reads_the_folder_ag
     let mut rescanned = PathBatch {
         paths: Vec::new(),
         rescan: true,
+        ..PathBatch::default()
     };
     join(
         &mut rescanned,
         PathBatch {
             paths: vec!["c.md".into()],
             rescan: false,
+            ..PathBatch::default()
         },
     );
     assert!(rescanned.rescan && rescanned.paths.is_empty());
@@ -145,6 +150,7 @@ fn an_open_sends_its_rows_then_ready_and_a_save_after_it_moves_one_revision() {
         &PathBatch {
             paths: vec!["domains/d1.md".into()],
             rescan: false,
+            ..PathBatch::default()
         },
     );
     let changed = until(&inbox, is_changed);
@@ -186,6 +192,7 @@ fn a_batch_told_while_the_open_still_runs_comes_after_ready_under_the_next_revis
         &PathBatch {
             paths: vec!["domains/d0.md".into()],
             rescan: false,
+            ..PathBatch::default()
         },
     );
     assert!(is_silent(&inbox), "the batch waits for the open");
@@ -225,6 +232,7 @@ fn a_window_that_opens_another_folder_or_goes_hears_nothing_more_of_the_one_befo
     let batch = PathBatch {
         paths: vec!["domains/d0.md".into()],
         rescan: false,
+        ..PathBatch::default()
     };
     fs::write(
         first.path().join("domains/d0.md"),
@@ -266,6 +274,7 @@ fn a_save_reaches_every_window_that_holds_its_folder_and_no_other() {
         &PathBatch {
             paths: vec!["domains/d0.md".into()],
             rescan: false,
+            ..PathBatch::default()
         },
     );
     assert_eq!(until(&one, is_changed).last().map(|m| m.open_id), Some(1));
@@ -323,6 +332,7 @@ fn a_question_is_answered_from_the_revision_it_names_and_refused_for_any_other()
         &PathBatch {
             paths: vec!["domains/d2.md".into()],
             rescan: false,
+            ..PathBatch::default()
         },
     );
     // Asked after the batch, it is answered after it: the revision it names has gone.
@@ -401,12 +411,14 @@ fn a_written_file_moves_the_revision_at_once_and_its_echo_sends_nothing() {
         .expect("the revision was sent before the save returned");
     assert!(is_changed(&changed.event), "{changed:?}");
     assert_eq!((changed.open_id, changed.revision), (6, 2));
+    assert_eq!(own_writes(&changed.event), ["domains/d1"]);
 
     folders.tell(
         &root,
         &PathBatch {
             paths,
             rescan: false,
+            ..PathBatch::default()
         },
     );
     assert!(is_silent(&inbox), "the watcher's echo changed nothing");
@@ -665,4 +677,57 @@ fn an_older_open_that_took_longer_never_replaces_a_newer_one() {
     );
     assert_eq!(late, Err(OpenVaultError::StaleOpen));
     assert!(graph_held(&folders, "main", identity(newer, 1)).is_ok());
+}
+
+/// The notes a change names as the app's own saves.
+fn own_writes(event: &FolderEvent) -> Vec<String> {
+    match event {
+        FolderEvent::Changed(part) => part
+            .rows
+            .own_writes
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        _ => panic!("a change, not {event:?}"),
+    }
+}
+
+fn retitle(dir: &Path, note: usize, title: &str) {
+    let text = format!(
+        "---\nuid: 00000000-0000-4000-8000-{note:012}\nkind: domain\ntitle: {title}\n---\n"
+    );
+    fs::write(dir.join(format!("domains/d{note}.md")), text).unwrap();
+}
+
+/// A save the watcher told first, then noted as the app's own with another note's change: the
+/// revision names no own write, since a mark for it would hide the next change from outside.
+#[test]
+fn a_revision_names_as_own_only_the_saves_it_brings() {
+    let dir = folder(3);
+    let folders = HeldFolders::default();
+    let inbox = start(&folders, "main", dir.path(), 1);
+    until(&inbox, is_ready);
+    let root = dir.path().canonicalize().unwrap();
+    let told = |note: usize| PathBatch {
+        paths: vec![format!("domains/d{note}.md")],
+        ..PathBatch::default()
+    };
+
+    retitle(dir.path(), 0, "Saved here");
+    folders.tell(&root, &told(0));
+    let first = until(&inbox, is_changed);
+    assert!(own_writes(&first[0].event).is_empty());
+
+    retitle(dir.path(), 1, "Saved elsewhere");
+    let mut both = told(1);
+    join(
+        &mut both,
+        PathBatch {
+            own_writes: told(0).paths,
+            ..told(0)
+        },
+    );
+    folders.tell(&root, &both);
+    let second = until(&inbox, is_changed);
+    assert!(own_writes(&second[0].event).is_empty(), "{second:?}");
 }

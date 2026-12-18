@@ -3,6 +3,7 @@ import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-re
 import type { AgentActivityEntry } from '@/shared/lib/agent-activity/agent-activity-log';
 import { ABSENT_MAP_ANALYSIS_RECORD, type MapAnalysisRecordState } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import type { VaultManifest } from '@/entities/docs-vault';
+import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import { emptyAgentActivityStatus, type AgentActivityStatus } from '../agent-activity-status';
 import type { AgentConfigStatus } from './vault-sidecars';
 import type { VaultOpenOptions, VaultOpenResult } from './vault-starter';
@@ -101,8 +102,14 @@ export interface VaultSessionCore {
   pickerSequenceRef: RefObject<number>;
   mountedRef: RefObject<boolean>;
   beginVaultReadSession: (handle: FileSystemDirectoryHandle | null) => { handle: FileSystemDirectoryHandle | null };
+  /** The revision the window holds now; read before a write, it is what the write moves past. */
+  heldIdentity: () => OpenVaultIdentity | null;
+  /**
+   * Opens `handle`, or waits for the folder already held to move past `options.before` (the
+   * revision held now when left out).
+   */
   load: (
     handle: FileSystemDirectoryHandle,
-    options?: VaultOpenOptions,
+    options?: VaultOpenOptions & { before?: OpenVaultIdentity | null },
   ) => Promise<Omit<VaultOpenResult, 'opened'> | null>;
 }

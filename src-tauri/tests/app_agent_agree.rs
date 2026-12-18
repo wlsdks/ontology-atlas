@@ -288,6 +288,7 @@ fn agree_after_fifty_batches(sample: &Path, seed: u32) {
             &PathBatch {
                 paths,
                 rescan: false,
+                ..PathBatch::default()
             },
             &Cancellation::default(),
             &mut |_: FolderMessage| {},

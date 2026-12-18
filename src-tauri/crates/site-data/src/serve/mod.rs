@@ -128,6 +128,9 @@ enum Request {
     OpenChanged {
         open_id: u32,
         files: Vec<::open_folder::SentFile>,
+        /// A save of the app's own, as its editor commands tell it.
+        #[serde(default)]
+        own: bool,
     },
     #[serde(rename = "open_vault_resync", rename_all = "camelCase")]
     OpenResync { open_id: u32 },
@@ -236,9 +239,11 @@ fn answer_line(
             answered(snapshots.rank_projects(snapshot, request))
         }
         Ok(Request::OpenStart { files }) => answered(folders.start(&files, snapshots)),
-        Ok(Request::OpenChanged { open_id, files }) => {
-            answered(folders.changed(open_id, &files, snapshots))
-        }
+        Ok(Request::OpenChanged {
+            open_id,
+            files,
+            own,
+        }) => answered(folders.changed(open_id, &files, own, snapshots)),
         Ok(Request::OpenResync { open_id }) => answered(folders.resync(open_id, snapshots)),
         Ok(Request::ProjectSourceBindings { files }) => answered(answer_bindings(&files)),
         Ok(Request::ProjectSource(asked)) => answered(answer_reading(asked)),

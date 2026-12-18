@@ -4,13 +4,13 @@ import { serveOpenFolder, type FolderAnswer } from "../../scripts/design/look/op
 import type { FolderMessage } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
 /**
- * `open_vault_start` and `open_vault_resync` for a faked app runtime, and the watcher's batches,
- * answered by the app's own Rust code through `site-data serve`
+ * `open_vault_start`, `open_vault_resync` and `open_vault_check` for a faked app runtime, and the
+ * watcher's batches, answered by the app's own Rust code through `site-data serve`
  * (`scripts/design/look/open-folder-program.mjs`). What the app keeps per window is kept here per
  * document, as `src-tauri/src/open_vault/session.rs` keeps it: the open the window holds, whose
  * channel hears its messages. A reload forgets it. Nothing here makes a row.
  */
-export const OPEN_FOLDER_COMMANDS = ["open_vault_start", "open_vault_resync"] as const;
+export const OPEN_FOLDER_COMMANDS = ["open_vault_start", "open_vault_resync", "open_vault_check"] as const;
 
 /** A file of the faked folder: its time and its text or bytes, or `null` once it is deleted. */
 export interface FakeFolderFile {
@@ -32,8 +32,11 @@ export interface FakeOpenFolder {
     filesOf: (rootPath: string) => Promise<Record<string, FakeFolderFile>>,
     unread?: (paths: string[]) => Promise<void> | null,
   ): Promise<unknown>;
-  /** What the faked watcher saw: each path with its file now. The open's channel hears the change. */
-  saved(files: Record<string, FakeFolderFile>): Promise<void>;
+  /**
+   * What the faked watcher saw: each path with its file now. The open's channel hears the change,
+   * which names the notes as the app's own saves when `own`, as an editor command tells it.
+   */
+  saved(files: Record<string, FakeFolderFile>, own?: boolean): Promise<void>;
 }
 
 export interface FakeOpenFolderWindow {
@@ -60,9 +63,17 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
   };
   /**
    * The window's open: the program's number for it, the channel that hears it, and how far the
-   * program's revisions run ahead of the page's (an open read in two steps took one more).
+   * program's revisions run ahead of the page's (an open read in two steps took one more). `files`
+   * are the ones it was handed last, which a check compares the folder with.
    */
-  let open: { openId: number; channel: { onmessage(message: FolderMessage): void }; shift: number } | null = null;
+  let open: {
+    openId: number;
+    channel: { onmessage(message: FolderMessage): void };
+    shift: number;
+    revision: number;
+    files: Record<string, FakeFolderFile>;
+    filesOfFolder: (() => Promise<Record<string, FakeFolderFile>>) | null;
+  } | null = null;
   /** Every call of one open runs in turn, as the app's read pool runs them. */
   let queue: Promise<unknown> = Promise.resolve();
 
@@ -93,6 +104,7 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
     // Rust hands a revision's names to the searches before the message that moves the page to it.
     const revision = Math.max(0, ...shifted.map((message) => message.revision));
     if (snapshot !== undefined) host.__fakeNameSearch?.held(heard.openId, revision, snapshot);
+    heard.revision = Math.max(heard.revision, revision);
     for (const message of shifted) {
       // A window that opened another folder since hears nothing more of this one.
       if (open !== heard) return;
@@ -124,6 +136,19 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
     await tell(heard, [progress(anyFirst, total), ...rows, { ...anyFirst, type: "ready" } as Message], after.snapshot);
   };
 
+  const isSameFile = (a: FakeFolderFile | undefined, b: FakeFolderFile) =>
+    a !== undefined && a.mtimeMs === b.mtimeMs && JSON.stringify(a.content) === JSON.stringify(b.content);
+  const change = async (heard: NonNullable<typeof open>, files: Record<string, FakeFolderFile>, own: boolean) => {
+    const answered = await ok(
+      await host.__askOpenFolder({ command: "open_vault_changed", openId: heard.openId, files: sent(files), own }),
+    );
+    for (const [path, file] of Object.entries(files)) {
+      if (file.content === null) delete heard.files[path];
+      else heard.files[path] = file;
+    }
+    await tell(heard, answered.messages, answered.snapshot);
+  };
+
   host.__fakeOpenFolder = {
     answers: (command) => commands.includes(command),
     async invoke(command, args, filesOf, unread) {
@@ -132,7 +157,7 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
         const { files, messages } = args as { files: SentFile[]; messages: NonNullable<typeof open>["channel"] };
         return inTurn(async () => {
           const opened = await ok(await host.__askOpenFolder({ command, files }));
-          open = { openId: opened.openId, channel: messages, shift: 0 };
+          open = { openId: opened.openId, channel: messages, shift: 0, revision: 1, files: {}, filesOfFolder: null };
           await tell(open, opened.messages, opened.snapshot);
           return { openId: opened.openId, revision: 1 };
         });
@@ -147,7 +172,14 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
           Object.fromEntries(Object.entries(folder).filter(([path]) => unreadPaths.has(path) === isUnread));
         return inTurn(async () => {
           const opened = await ok(await host.__askOpenFolder({ command, files: sent(rest ? pick(false) : folder) }));
-          open = { openId: opened.openId, channel: messages, shift: 0 };
+          open = {
+            openId: opened.openId,
+            channel: messages,
+            shift: 0,
+            revision: 1,
+            files: { ...folder },
+            filesOfFolder: () => filesOf(rootPath),
+          };
           if (rest) await tellInTwoReads(open, opened.messages, rest, pick(true), paths.length);
           else await tell(open, opened.messages, opened.snapshot);
           return { openId: opened.openId, revision: 1 };
@@ -156,29 +188,38 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
       const { openId } = args as { openId: number };
       if (open?.openId !== openId) return Promise.reject("stale-open");
       const heard = open;
+      if (command === "open_vault_check") {
+        return inTurn(async () => {
+          // A folder out of reach for now is left as held.
+          const now = await heard.filesOfFolder?.().catch(() => null);
+          if (now) {
+            const moved: Record<string, FakeFolderFile> = {};
+            for (const [path, file] of Object.entries(now)) if (!isSameFile(heard.files[path], file)) moved[path] = file;
+            for (const path of Object.keys(heard.files)) if (!(path in now)) moved[path] = { mtimeMs: 0, content: null };
+            if (Object.keys(moved).length > 0) await change(heard, moved, false);
+          }
+          return heard.revision;
+        });
+      }
       return inTurn(async () => {
         const answered = await ok(await host.__askOpenFolder({ command, openId }));
         await tell(heard, answered.messages, answered.snapshot);
       });
     },
-    saved(files) {
+    saved(files, own = false) {
       const heard = open;
       if (!heard) return Promise.resolve();
-      return inTurn(async () => {
-        const answered = await ok(
-          await host.__askOpenFolder({ command: "open_vault_changed", openId: heard.openId, files: sent(files) }),
-        );
-        await tell(heard, answered.messages, answered.snapshot);
-      });
+      return inTurn(() => change(heard, files, own));
     },
   };
 }
 
 /**
  * For a fake that answers the folder's file commands (`list_vault_directory`,
- * `read_vault_binary_file` or `read_vault_text_file`) but not the open: `open_vault_start` and `open_vault_resync` read the
- * folder through the fake's own answers and hand it to the app's Rust code. A change the fake's
- * `vault-changed` reports reopens the folder, since the page finds the folder's stamps moved.
+ * `read_vault_binary_file` or `read_vault_text_file`) but not the open: `open_vault_start`,
+ * `open_vault_resync` and `open_vault_check` read the folder through the fake's own answers and
+ * hand it to the app's Rust code. A change the fake's `vault-changed` reports as a rescan is found
+ * by the check the page then asks for.
  */
 export async function serveOpenFolderFromReads(page: Page): Promise<void> {
   await serveFakeOpenFolder(page);
@@ -190,7 +231,7 @@ function wrapOpenAroundReads(): void {
   type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
   type Internals = { invoke: Invoke; __openFromReads?: true };
   const host = window as unknown as FakeOpenFolderWindow & { __TAURI_INTERNALS__?: Internals };
-  const commands: readonly string[] = ["open_vault_start", "open_vault_resync"];
+  const commands: readonly string[] = ["open_vault_start", "open_vault_resync", "open_vault_check"];
 
   const wrap = (internals: Internals | undefined) => {
     if (!internals || internals.__openFromReads) return;

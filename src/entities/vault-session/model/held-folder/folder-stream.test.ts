@@ -20,7 +20,7 @@ const changed = (revision: number, part: Partial<RowsPart> = {}): FolderMessage 
 const ready = (revision: number): FolderMessage => ({ openId: OPEN, revision, type: 'ready' });
 
 function stream() {
-  const settled: Array<{ slugs: string[]; revision: number }> = [];
+  const settled: Array<{ slugs: string[]; revision: number; ownWrites?: readonly string[] }> = [];
   const arriving: string[][] = [];
   const whole: string[][] = [];
   const resync = vi.fn();
@@ -31,7 +31,8 @@ function stream() {
       progress: () => undefined,
       arriving: (lists) => arriving.push(slugsOf(lists)),
       whole: (lists) => whole.push(slugsOf(lists)),
-      settled: (lists, identity) => settled.push({ slugs: slugsOf(lists), revision: identity.revision }),
+      settled: (lists, identity, ownWrites) =>
+        settled.push({ slugs: slugsOf(lists), revision: identity.revision, ...(ownWrites.length > 0 && { ownWrites }) }),
       failed,
     },
     resync,
@@ -48,6 +49,22 @@ function opened() {
 }
 
 describe('following one open folder', () => {
+  it('names the app\'s own saves once, with the revision that brings them, also after a resync', () => {
+    const { folder, settled } = opened();
+    const edited = { documents: [{ position: 0, removed: 1, rows: [doc('a', 2)] }] };
+    folder.take(changed(2, { part: 1, parts: 2, ...edited }));
+    folder.take(changed(2, { part: 2, parts: 2, ownWrites: ['a'] }));
+    folder.take(changed(3, edited));
+    expect(settled.slice(1).map((told) => told.ownWrites)).toEqual([['a'], undefined]);
+
+    // Revision 4 is missed; 5 names a save, and the folder sent again holds it.
+    folder.take(changed(5, { ownWrites: ['b'] }));
+    folder.take({ openId: OPEN, revision: 6, type: 'reset' });
+    folder.take(rows(6, { documents: [{ position: 0, removed: 0, rows: [doc('a', 2), doc('b', 2)] }], ownWrites: ['b'] }));
+    folder.take(ready(6));
+    expect(settled.at(-1)).toEqual({ slugs: ['a', 'b'], revision: 6, ownWrites: ['b'] });
+  });
+
   it('shows rows of a first read as they arrive, then the whole folder once', () => {
     const { folder, arriving, settled } = stream();
     folder.take(rows(1, { documents: [{ position: 0, removed: 0, rows: [doc('a')] }] }));
