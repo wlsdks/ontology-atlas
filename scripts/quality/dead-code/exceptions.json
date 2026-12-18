@@ -68,6 +68,12 @@
       "witness": "axe-core"
     },
     {
+      "key": "frontend:runtime:devDependencies:package.json:fast-check",
+      "reason": "The gesture kit draws its random drag paths with fast-check; Playwright helpers are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "tests/e2e/gesture-kit/random-paths.ts",
+      "witness": "fast-check"
+    },
+    {
       "key": "frontend:runtime:exports:src/features/library/index.ts:retainedAnswerHeads",
       "reason": "The questions list test builds real answer heads through the reducer instead of hand-made ones; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "src/views/library/ui/questions/LibraryQuestions.test.tsx",

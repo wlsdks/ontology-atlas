@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
+import { askLayoutProgram } from "./layout-program.mjs";
 import { askServeProgram } from "./source-text-program.mjs";
 
 /**
@@ -95,6 +96,30 @@ export function readFolderFiles(root) {
   };
   walk("");
   return files;
+}
+
+/** Where a map request says its graph is (`src-tauri/crates/map-model/src/wire/mod.rs`): 0 for the folder held. */
+const GRAPH_SOURCE_AT = 5;
+const HELD_GRAPH = 0;
+
+/**
+ * The reply bytes the app's `open_vault_layout` gives for `body`: about the folder `startOpenFolder`
+ * opened when the body names one, else about the graph it carries. Throws the command's code for a
+ * request it refuses.
+ * @param {Uint8Array} body
+ * @returns {Promise<Uint8Array>}
+ */
+export async function askMapLayout(body) {
+  if (body[GRAPH_SOURCE_AT] !== HELD_GRAPH || body.byteLength < GRAPH_SOURCE_AT + 9) {
+    return askLayoutProgram(body).catch((error) => {
+      throw error.code ?? error;
+    });
+  }
+  const read = new DataView(body.buffer, body.byteOffset, body.byteLength);
+  const at = { openId: read.getUint32(GRAPH_SOURCE_AT + 1, true), revision: read.getUint32(GRAPH_SOURCE_AT + 5, true) };
+  const answered = await askServeProgram({ command: "open_vault_layout", at, body: Buffer.from(body).toString("base64") });
+  if ("error" in answered) throw answered.error;
+  return new Uint8Array(Buffer.from(answered.ok, "base64"));
 }
 
 const served = new WeakSet();

@@ -1,16 +1,10 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import {
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesDomainPairs,
-  type TreeInputEdge,
-  type TreeInputNode,
-} from "../model/containment-tree";
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
-import { buildDialModel, resolveDialAttention } from "./dial-model";
+import { resolveDialAttention } from "./dial-model";
 import { stubText } from "./far-counts";
 import { buildFlowMarks, focusFlowWidth, rampedFocusWidth, rampedRestWidth, restFlowWidth, type FlowMarksInput } from "./flow-marks";
 import { flowHeadSize } from "./flow/arrow-size";
@@ -35,21 +29,19 @@ const RING = 300;
 const CAP_OFFSET = 40;
 
 function modelOf(deps: [string, string][], relates: [string, string][] = []): DialModel {
-  const nodes: TreeInputNode[] = [{ id: "p", label: "P", kind: "project" }];
-  const edges: TreeInputEdge[] = [];
+  const nodes: MapConcept[] = [{ id: "p", label: "P", kind: "project" }];
+  const edges: MapRelation[] = [];
   for (let d = 0; d < DOMAINS; d += 1) {
     nodes.push({ id: `d${d}`, label: `Domain ${d}`, kind: "domain" });
-    edges.push({ source: "p", target: `d${d}`, kind: "contains", relationType: "contains" });
+    edges.push({ source: "p", target: `d${d}`, relationType: "contains" });
     for (let c = 0; c < 2; c += 1) {
       nodes.push({ id: `d${d}c${c}`, label: `Cap ${d}.${c}`, kind: "capability" });
-      edges.push({ source: `d${d}`, target: `d${d}c${c}`, kind: "contains", relationType: "contains" });
+      edges.push({ source: `d${d}`, target: `d${d}c${c}`, relationType: "contains" });
     }
   }
-  for (const [s, t] of deps) edges.push({ source: s, target: t, kind: "depends", relationType: "depends_on" });
-  for (const [s, t] of relates) edges.push({ source: s, target: t, kind: "depends", relationType: "related_to" });
-  const tree = readContainmentTree(nodes, edges);
-  const dependencies = rollDomainDependencies(tree, edges);
-  return buildDialModel({ tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, edges)) });
+  for (const [s, t] of deps) edges.push({ source: s, target: t, relationType: "depends_on" });
+  for (const [s, t] of relates) edges.push({ source: s, target: t, relationType: "related_to" });
+  return mapModelOf(nodes, edges);
 }
 
 function sceneOf(model: DialModel): DialScene {

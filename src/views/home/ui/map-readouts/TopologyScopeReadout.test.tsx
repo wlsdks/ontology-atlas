@@ -10,9 +10,9 @@ import { TopologyFlatKey, TopologyScopeReadout } from "./TopologyScopeReadout";
 const LEANING: DependencyCensus = { dependencies: 57, betweenDomains: 13, directedPairs: 5 };
 const NONE: DependencyCensus = { dependencies: 0, betweenDomains: 0, directedPairs: 0 };
 
-const view = (total: number | null, members: number | null, synthetic = false, locale = "en", census = LEANING) => (
+const view = (total: number | null, members: number | null, locale = "en", census: DependencyCensus | null = LEANING) => (
   <IntlProvider locale={locale} messages={locale === "ko" ? ko : en}>
-    <TopologyScopeReadout total={total} members={members} synthetic={synthetic} readCensus={() => census} />
+    <TopologyScopeReadout total={total} members={members} readCensus={() => census} />
   </IntlProvider>
 );
 
@@ -37,29 +37,34 @@ describe("map scope readout", () => {
   });
 
   it("says one dependency in the singular", () => {
-    render(view(4, 4, false, "en", { dependencies: 1, betweenDomains: 1, directedPairs: 1 }));
+    render(view(4, 4, "en", { dependencies: 1, betweenDomains: 1, directedPairs: 1 }));
     expect(screen.getByTestId("topology-scope-readout")).toHaveTextContent("Whole map · 1 dependency, 1 between domains");
   });
 
   it.each([["en", "Whole map · no dependency recorded yet"], ["ko", "전체 지도 · 아직 기록된 의존 없음"]] as const)(
     "says in %s that a folder with no dependency has none recorded yet", (locale, text) => {
-      render(view(12, 12, false, locale, NONE));
+      render(view(12, 12, locale, NONE));
       expect(screen.getByTestId("topology-scope-readout")).toHaveTextContent(text);
     },
   );
 
-  it.each([[125, 24, false], [10000, 10000, true]] as const)(
-    "rolls up no dependencies for total=%s, members=%s, synthetic=%s, which never show them", (total, members, synthetic) => {
-      const readCensus = vi.fn(() => LEANING);
-      render(
-        <IntlProvider locale="en" messages={en}>
-          <TopologyScopeReadout total={total} members={members} synthetic={synthetic} readCensus={readCensus} />
-        </IntlProvider>,
-      );
-      expect(screen.getByTestId("topology-scope-readout")).toBeInTheDocument();
-      expect(readCensus).not.toHaveBeenCalled();
-    },
-  );
+  it("rolls up no dependencies for a scoped realm, which never shows them", () => {
+    const readCensus = vi.fn(() => LEANING);
+    render(
+      <IntlProvider locale="en" messages={en}>
+        <TopologyScopeReadout total={125} members={24} readCensus={readCensus} />
+      </IntlProvider>,
+    );
+    expect(screen.getByTestId("topology-scope-readout")).toBeInTheDocument();
+    expect(readCensus).not.toHaveBeenCalled();
+  });
+
+  it("waits for the folder's model rather than state that nothing depends on anything", () => {
+    const { rerender } = render(view(84, 84, "en", null));
+    expect(screen.queryByTestId("topology-scope-readout")).not.toBeInTheDocument();
+    rerender(view(84, 84));
+    expect(screen.getByTestId("topology-scope-readout")).toHaveAttribute("data-dependencies", "57");
+  });
 
   it("keeps a scoped realm's concept count", () => {
     render(view(125, 24));
@@ -74,15 +79,6 @@ describe("map scope readout", () => {
       expect(screen.queryByTestId("topology-scope-readout")).not.toBeInTheDocument();
     },
   );
-
-  it.each(["en", "ko"])("identifies a synthetic fixture in %s without changing its count", locale => {
-    render(view(10000, 10000, true, locale));
-    const line = screen.getByTestId("topology-scope-readout");
-    expect(line).toHaveAttribute("data-synthetic", "true");
-    expect(line).toHaveAttribute("data-total-concepts", "10000");
-    expect(line.textContent).toContain("10,000");
-    expect(line).toHaveClass("pointer-events-none");
-  });
 });
 
 describe("map key at rest", () => {
@@ -104,7 +100,7 @@ describe("map key at rest", () => {
       render(
         <IntlProvider locale={locale} messages={locale === "ko" ? ko : en}>
           <TopologyFlatKey evidence={evidence} selected={false} lineKinds={FLAT_LINE_BITS.rest} links={{ shown: 8, total: 22 }} />
-          <TopologyScopeReadout total={84} members={84} synthetic={false} readCensus={() => LEANING} />
+          <TopologyScopeReadout total={84} members={84} readCensus={() => LEANING} />
         </IntlProvider>,
       );
       expect(lineEntry()).toHaveTextContent(locale === "ko" ? /^의존 · 굵을수록 의존이 많음$/ : /^Depends on · wider means more dependencies$/);

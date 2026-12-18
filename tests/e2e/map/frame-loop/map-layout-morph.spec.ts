@@ -287,9 +287,9 @@ async function inTravel(page: Page): Promise<void> {
         return live?.phase === "travel" && live.progress > 0.1;
     }, undefined, { polling: "raf" });
 }
-/** Every `open_vault_layout` the page sent, counted by the faked runtime. */
+/** Every layout the page asked, counted by the faked runtime; the model a layout is made from (view 6) is none. */
 const layoutsAsked = (page: Page) =>
-    page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.filter((call) => call.command === "open_vault_layout").length);
+    page.evaluate(() => (window as unknown as { __nativeCalls: { command: string; view?: number }[] }).__nativeCalls.filter((call) => call.command === "open_vault_layout" && call.view !== 6).length);
 /**
  * On screen at another view, with the menu ready for a pick into `to`, whose layout nobody has asked for:
  * the menu is opened past a look at Hex, so a file changes after it.

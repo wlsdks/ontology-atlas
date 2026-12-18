@@ -1,23 +1,23 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { describe, expect, it } from "vitest";
 import { layOutHexBoard } from "../../../../../tests/helpers/view-layouts";
-import type { TreeInputEdge, TreeInputNode } from "../containment-tree";
 import { hexRestCamera, type MapChrome } from "../../morph/hex-marks";
 import { HEX_MAX_RADIUS, HEX_MIN_RADIUS } from "./face/hex-bands";
 import type { HexBoardLayout } from "./hex-board-shapes";
 import { clampHexCamera, focusShift, regionFitCamera, restCameraAboveFooter, routeFrameOf, sameHexCamera } from "./hex-camera";
 
 function board(): HexBoardLayout {
-  const nodes: TreeInputNode[] = [
+  const nodes: MapConcept[] = [
     { id: "project:p", label: "Project", kind: "project" },
     { id: "domain:d0", label: "Billing", kind: "domain" },
     { id: "domain:d1", label: "Search", kind: "domain" },
     ...[0, 1, 2, 3, 4, 5].map((i) => ({ id: `capability:c${i}`, label: `c${i}`, kind: "capability" as const })),
   ];
-  const edges: TreeInputEdge[] = [
-    { source: "project:p", target: "domain:d0", kind: "contains", relationType: "contains" },
-    { source: "project:p", target: "domain:d1", kind: "contains", relationType: "contains" },
-    ...[0, 1, 2].map((i) => ({ source: "domain:d0", target: `capability:c${i}`, kind: "contains" as const, relationType: "contains" })),
-    ...[3, 4, 5].map((i) => ({ source: "domain:d1", target: `capability:c${i}`, kind: "contains" as const, relationType: "contains" })),
+  const edges: MapRelation[] = [
+    { source: "project:p", target: "domain:d0", relationType: "contains" },
+    { source: "project:p", target: "domain:d1", relationType: "contains" },
+    ...[0, 1, 2].map((i) => ({ source: "domain:d0", target: `capability:c${i}`, relationType: "contains" })),
+    ...[3, 4, 5].map((i) => ({ source: "domain:d1", target: `capability:c${i}`, relationType: "contains" })),
   ];
   return layOutHexBoard(nodes, edges).layout;
 }

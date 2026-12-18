@@ -40,6 +40,8 @@ export interface AtlasMapProbe {
    * an interpolating position at an arbitrary wall-clock moment.
    */
   cameraTarget?: () => { x: number; y: number; scale: number } | null;
+  /** The box the last frame held the camera's centre in, in `camera()` units: past it a drag springs back. */
+  panLimits?: () => { minX: number; minY: number; maxX: number; maxY: number } | null;
   /** The ego bounds the last focus dive framed, canvas CSS px, and where it aimed their centre before the leash clamp. */
   focusFrame?: () => { left: number; right: number; top: number; bottom: number; aimX: number; aimY: number } | null;
   interaction?: () => { kind: "node" | "pan" | "idle"; nodeId: string | null };
@@ -74,8 +76,28 @@ export interface AtlasMapProbe {
   hover: () => string | null;
 }
 
+/** The ellipse a press turns Neural from, canvas CSS px: `__atlasMap.dome().grip`. */
+export interface NeuralGrip {
+  x: number;
+  y: number;
+  halfWidth: number;
+  halfHeight: number;
+}
+
+export interface HexBoardProbe {
+  /** The last painted frame, in fractions of a canvas CSS px; `held` is what the hand holds now. */
+  frame: () => {
+    offset: [number, number];
+    cellPx: number;
+    pitch: number;
+    held: "pan" | "tilt" | "idle";
+    tiles: Record<string, [number, number]>;
+  } | null;
+}
+
 declare global {
   interface Window {
     __atlasMap?: AtlasMapProbe;
+    __atlasHexBoard?: HexBoardProbe;
   }
 }

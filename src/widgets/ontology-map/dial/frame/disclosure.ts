@@ -1,4 +1,3 @@
-import { ownLinkCount } from "../links";
 import type { Box, DialAttention, DialItem, DialModel, DialScene, DialTokens, Point } from "../dial-shapes";
 
 export interface DialCamera {
@@ -42,7 +41,6 @@ interface ScaleRamps {
 }
 
 const rampCache = new WeakMap<DialScene, ScaleRamps>();
-const ownLinkCache = new WeakMap<DialModel, Map<string, number>>();
 
 function rampsOf(scene: DialScene, scale: number, tokens: DialTokens): ScaleRamps {
   const hit = rampCache.get(scene);
@@ -62,14 +60,6 @@ function rampsOf(scene: DialScene, scale: number, tokens: DialTokens): ScaleRamp
   };
   rampCache.set(scene, ramps);
   return ramps;
-}
-
-function ownLinks(model: DialModel, domainId: string): number {
-  let byDomain = ownLinkCache.get(model);
-  if (!byDomain) ownLinkCache.set(model, (byDomain = new Map()));
-  let n = byDomain.get(domainId);
-  if (n === undefined) byDomain.set(domainId, (n = ownLinkCount(model, domainId)));
-  return n;
 }
 
 function enteredOf(scene: DialScene, camera: DialCamera, free: Box, attention: DialAttention, capsDrawn: boolean): string | null {
@@ -103,7 +93,7 @@ export function resolveDialDisclosure(
 ): DialDisclosure {
   const ramps = rampsOf(scene, camera.scale, tokens);
   const entered = enteredOf(scene, camera, freeRect, attention, ramps.capAlpha > CAPS_DRAWN_ALPHA);
-  const resolved = (!scene.branches || attention.capabilityId !== null) && entered !== null && ramps.pitchPx >= tokens.resolve && ownLinks(model, entered) <= tokens.resolveBudget;
+  const resolved = (!scene.branches || attention.capabilityId !== null) && entered !== null && ramps.pitchPx >= tokens.resolve && (model.ownLinks.get(entered) ?? 0) <= tokens.resolveBudget;
   return {
     pitchPx: ramps.pitchPx,
     capAlpha: ramps.capAlpha,

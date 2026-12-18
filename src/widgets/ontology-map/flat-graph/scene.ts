@@ -71,9 +71,8 @@ function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: stri
 }
 
 /**
- * The scene the painter draws from a placed layout, its domains in `order`: the circular order the
- * layout was asked with (`circularDomainOrder(model, null)`), never a remembered one, which would
- * seed the picture. O(positions + items).
+ * The scene the painter draws from a placed layout, its domains in `order`: the model's circular
+ * order, which Rust places by, never a remembered one, which would seed the picture. O(positions + items).
  */
 export function flatGraphScene(order: readonly string[], tokens: FlatGraphLayoutTokens, graph: FittedLayout): DialScene {
   const itemById = new Map<string, DialItem>();

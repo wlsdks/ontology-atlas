@@ -225,6 +225,8 @@ export interface LibraryWorkHarnessSnapshot {
   files: Record<string, string>;
   writes: Array<{ relativePath: string; content: string; mtime: number }>;
   calls: Array<{ method: string; params?: unknown }>;
+  /** The files Rust read for the open folder, in order; the page asked for none of them. */
+  rustReads: string[];
   events: Array<{ event: string; payload: unknown }>;
   scenario: LibraryWorkScenario;
 }
@@ -342,6 +344,7 @@ export async function installLibraryWorkHarness(
       const callbacks = new Map<number, EventCallback>();
       const listeners = new Map<string, Set<number>>();
       const calls: Array<{ method: string; params?: unknown }> = [];
+      const rustReads: string[] = [];
       const events: Array<{ event: string; payload: unknown }> = [];
       const writes: Array<{ relativePath: string; content: string; mtime: number }> = [];
       let callbackId = 1;
@@ -535,6 +538,7 @@ export async function installLibraryWorkHarness(
       };
       const invoke = (command: string, args: JsonRecord = {}): Promise<unknown> => {
         if (!args.readByRust) calls.push({ method: command, params: args });
+        else if (typeof args.relativePath === "string" && command !== "list_vault_directory") rustReads.push(args.relativePath);
         if (command === "plugin:event|listen") { const id = Number(args.handler); const event = String(args.event); if (!callbacks.has(id)) return Promise.reject(new Error("missing event callback")); const set = listeners.get(event) ?? new Set<number>(); set.add(id); listeners.set(event, set); return Promise.resolve(id); }
         if (command === "plugin:event|unlisten") { const event = String(args.event); listeners.get(event)?.delete(Number(args.eventId)); callbacks.delete(Number(args.eventId)); return Promise.resolve(); }
         if (command === "acp_prepare_adapter") return Promise.resolve("ready");
@@ -658,7 +662,7 @@ export async function installLibraryWorkHarness(
           if (progress.emitted < progress.total) window.setTimeout(tick, Math.max(0, startedAt + (progress.emitted * 1000) / perSecond - performance.now()));
         };
         window.setTimeout(tick, 0);
-      }, vectorStream: () => ({ ...vectorStreamProgress }), setVectorFound: (found: VectorFound) => { currentFound = found; }, snapshot: () => ({ files: { ...files }, writes: [...writes], calls: [...calls], events: [...events], scenario: initialScenario }) };
+      }, vectorStream: () => ({ ...vectorStreamProgress }), setVectorFound: (found: VectorFound) => { currentFound = found; }, snapshot: () => ({ files: { ...files }, writes: [...writes], calls: [...calls], rustReads: [...rustReads], events: [...events], scenario: initialScenario }) };
     },
     { initialFiles: options.files ?? VAULT_FILES, initialScenario: scenario, vaultRoot: VAULT_ROOT, runtimes, modes, currentModeId, architecturePage: ARCHITECTURE_PAGE, permissionFile: options.permissionFile, permissionText: options.permissionText, permissionInput: options.permissionInput, permissionKind: options.permissionKind ?? 'wiki', writeMode: options.writeMode ?? 'ask', filePermission: options.filePermission ?? false, askBeforeEveryWrite: options.askBeforeEveryWrite ?? true, mcpBinary: LIBRARY_WORK_MCP_BINARY, localTurn: options.localTurn, storedKeys: [...(options.storedKeys ?? [])], pastSessions: options.pastSessions ?? [], listsConversations: options.listsConversations ?? false, slashCommands: options.slashCommands ?? [], startError: options.startError, vectors: { probe: options.vectors?.probe ?? { ...LIBRARY_VECTOR_PROBE, runner: null }, status: options.vectors?.status ?? LIBRARY_VECTOR_SCRIPT.notSetUp, found: options.vectors?.found ?? { ...LIBRARY_VECTOR_FOUND, state: "notReady", hits: [], staleDropped: 0, filesReady: 0, filesTotal: 0 }, refuse: [...(options.vectors?.refuse ?? [])], probeDelayMs: options.vectors?.probeDelayMs ?? 0, foundByQuestion: options.vectors?.foundByQuestion ?? {}, searchDelayMs: options.vectors?.searchDelayMs ?? 0, modelReady: options.vectors?.modelReady ?? ((options.vectors?.probe?.builtin.onDisk ?? false) || ((options.vectors?.status?.filesDone ?? 0) > 0 && options.vectors?.status?.failure !== "modelGone")) } },
   );

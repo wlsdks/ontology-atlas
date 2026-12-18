@@ -1,16 +1,10 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import {
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesDomainPairs,
-  type TreeInputEdge,
-  type TreeInputNode,
-} from "../model/containment-tree";
-import { buildDialModel, resolveDialAttention } from "./dial-model";
-import { aggregateLinks, domainOfEnd, ownLinkCount, restBudget, type CrossingGuard, type DialLink } from "./links";
+import { resolveDialAttention } from "./dial-model";
+import { aggregateLinks, domainOfEnd, restBudget, type CrossingGuard, type DialLink } from "./links";
 import { resolveDialTokens } from "./tokens";
 import type { DialModel } from "./dial-shapes";
 
@@ -18,21 +12,19 @@ const css = readFileSync("app/styles/map-dial-tokens.css", "utf8");
 const TOKENS = resolveDialTokens((v) => (v === "--map-panel-text-primary" ? "#ececf0" : css.match(new RegExp(`${v}:\\s*([^;]+);`))?.[1] ?? ""));
 
 function modelOf(domains: number, caps: number, deps: [string, string][], relates: [string, string][] = []): DialModel {
-  const nodes: TreeInputNode[] = [{ id: "p", label: "P", kind: "project" }];
-  const edges: TreeInputEdge[] = [];
+  const nodes: MapConcept[] = [{ id: "p", label: "P", kind: "project" }];
+  const edges: MapRelation[] = [];
   for (let d = 0; d < domains; d += 1) {
     nodes.push({ id: `d${d}`, label: `Domain ${d}`, kind: "domain" });
-    edges.push({ source: "p", target: `d${d}`, kind: "contains", relationType: "contains" });
+    edges.push({ source: "p", target: `d${d}`, relationType: "contains" });
     for (let c = 0; c < caps; c += 1) {
       nodes.push({ id: `d${d}c${c}`, label: `Cap ${d}.${c}`, kind: "capability" });
-      edges.push({ source: `d${d}`, target: `d${d}c${c}`, kind: "contains", relationType: "contains" });
+      edges.push({ source: `d${d}`, target: `d${d}c${c}`, relationType: "contains" });
     }
   }
-  for (const [s, t] of deps) edges.push({ source: s, target: t, kind: "depends", relationType: "depends_on" });
-  for (const [s, t] of relates) edges.push({ source: s, target: t, kind: "depends", relationType: "related_to" });
-  const tree = readContainmentTree(nodes, edges);
-  const dependencies = rollDomainDependencies(tree, edges);
-  return buildDialModel({ tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, edges)) });
+  for (const [s, t] of deps) edges.push({ source: s, target: t, relationType: "depends_on" });
+  for (const [s, t] of relates) edges.push({ source: s, target: t, relationType: "related_to" });
+  return mapModelOf(nodes, edges);
 }
 
 function byDomainPair(model: DialModel, links: readonly DialLink[]): Map<string, number> {
@@ -102,11 +94,11 @@ describe("aggregateLinks", () => {
   });
 });
 
-describe("ownLinkCount", () => {
+describe("a domain's own links", () => {
   it("counts the domain's own capability-level links", () => {
     const many: [string, string][] = [];
     for (let c = 0; c < 30; c += 1) many.push([`d0c${c}`, `d1c${c}`]);
-    expect(ownLinkCount(modelOf(2, 30, many), "d0")).toBe(30);
+    expect(modelOf(2, 30, many).ownLinks.get("d0")).toBe(30);
   });
 });
 

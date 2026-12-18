@@ -59,7 +59,7 @@ export interface TopologyMapRendererProps {
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "expandedParentSet" | "handleToggleCluster" | "handleEnterRealm">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect">;
   mapRelationCaptions: ReadonlyMap<string, string> | null;
-  topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "ontologyMapGraph" | "canvasSelectedSlug" | "resolvedRealmSlug" | "synthEvidence">;
+  topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "ontologyMapGraph" | "mapModel" | "canvasSelectedSlug" | "resolvedRealmSlug">;
   topologyPreferences: Pick<
     ReturnType<typeof useTopologyPreferences>,
     | "t"
@@ -125,7 +125,7 @@ export function TopologyMapRenderer({
   topologyIndexPresentation, topologyCreateIntent, impactLensActive, selectionReframeToken, flatKeySlot = null,
 }: TopologyMapRendererProps) {
   const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, glyphSet, canvasBackground, neural, footprint, expand, navigationSpeed } = topologyPreferences;
-  const { ontologyMapGraph, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
+  const { ontologyMapGraph, mapModel, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
   const { deeplinkSourceReady, vaultIdentity, spotlightFitToken, selectedOntologyNode, ontologyInsight, vault } = topologyVaultReadModel;
   const arrivingDocuments = vault.partialTotal;
   const arriving = arrivingDocuments > 0;
@@ -149,8 +149,7 @@ export function TopologyMapRenderer({
   const { handleClose, handleSelect } = topologyNavigationActions;
   const { expandedParentSet, handleToggleCluster, handleEnterRealm } = topologyRouteControls;
   const { nodePanelMounted } = topologyInspectorState;
-  const measuredMapEvidence = useMapEvidenceStates({ nodes: ontologyInsight?.nodes, enabled: !hexBoard });
-  const mapEvidence = topologyGraphProjection.synthEvidence ?? measuredMapEvidence;
+  const mapEvidence = useMapEvidenceStates({ nodes: ontologyInsight?.nodes, enabled: !hexBoard });
   const evidenceStates = mapEvidence.availability === "measured" ? mapEvidence.states : null;
   const dialEvidence = mapEvidence.availability === "reading" ? null : mapEvidence.states;
   const neuralLabels = useNeuralLabels(mapEvidence.availability === "measured");
@@ -183,7 +182,7 @@ export function TopologyMapRenderer({
     reducedMotion,
     conceptCount: nodes.length,
     vaultKey: vaultIdentity,
-    parentOf: () => containmentParents(nodes, edges),
+    parentOf: () => (mapModel ? containmentParents(mapModel) : new Map()),
     anchorId: canvasSelectedSlug ?? null,
     degreeOf: () => conceptDegrees(edges),
     targetFor: (to) => (host, signal) =>
@@ -251,7 +250,6 @@ export function TopologyMapRenderer({
                   onArrangeFailed={onArrangeFailed}
                   reducedMotion={reducedMotion}
                   arrivedByMorph={morph.arrivedByMorph}
-                  synthEvidence={topologyGraphProjection.synthEvidence}
                   navigationSpeed={navigationSpeed}
                 />
               </SilentSuspense>

@@ -1,16 +1,12 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { buildDialModel } from "../dial/dial-model";
 import { clearDialFrame } from "../dial/frame/frame";
 import type { DialFrameInput, DialLabels, DialModel, Point } from "../dial/dial-shapes";
-import { circularDomainOrder } from "../dial/order";
-import {
-  directRelations, readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesCapabilityPairs, rollRelatesDomainPairs,
-  type TreeInputEdge, type TreeInputNode,
-} from "../model/containment-tree";
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import { paintFlatGraphFrame } from "./frame";
 import { domainStarIds } from "./open-star";
@@ -115,39 +111,34 @@ function silentContext(): CanvasRenderingContext2D {
 
 /** `domains` domains of `capsPer` capabilities with one to `2 * elsPer` elements each, and a web of needs. */
 function syntheticModel(domains: number, capsPer: number, elsPer: number): DialModel {
-  const nodes: TreeInputNode[] = [{ id: "project:p", label: "Project", kind: "project" }];
-  const edges: TreeInputEdge[] = [];
+  const nodes: MapConcept[] = [{ id: "project:p", label: "Project", kind: "project" }];
+  const edges: MapRelation[] = [];
   const caps: string[] = [];
   for (let d = 0; d < domains; d += 1) {
     const domainId = `domain:d${d}`;
     nodes.push({ id: domainId, label: `Domain number ${d}`, kind: "domain" });
-    edges.push({ source: "project:p", target: domainId, kind: "contains", relationType: "contains" });
+    edges.push({ source: "project:p", target: domainId, relationType: "contains" });
     for (let c = 0; c < capsPer; c += 1) {
       const capId = `capability:d${d}c${c}`;
       nodes.push({ id: capId, label: `Capability ${d} ${c} name`, kind: "capability" });
-      edges.push({ source: domainId, target: capId, kind: "contains", relationType: "contains" });
+      edges.push({ source: domainId, target: capId, relationType: "contains" });
       caps.push(capId);
       for (let e = 0; e < 1 + ((c * 7 + d * 3) % (2 * elsPer)); e += 1) {
         nodes.push({ id: `element:d${d}c${c}e${e}`, label: `Element ${d} ${c} ${e}`, kind: "element" });
-        edges.push({ source: capId, target: `element:d${d}c${c}e${e}`, kind: "contains", relationType: "contains" });
+        edges.push({ source: capId, target: `element:d${d}c${c}e${e}`, relationType: "contains" });
       }
     }
   }
   caps.forEach((id, i) => {
-    edges.push({ source: id, target: caps[(i * 37 + 11) % caps.length]!, kind: "depends", relationType: "depends_on" });
-    if (i % 3 === 0) edges.push({ source: id, target: caps[(i * 53 + 5) % caps.length]!, kind: "depends", relationType: "depends_on" });
+    edges.push({ source: id, target: caps[(i * 37 + 11) % caps.length]!, relationType: "depends_on" });
+    if (i % 3 === 0) edges.push({ source: id, target: caps[(i * 53 + 5) % caps.length]!, relationType: "depends_on" });
   });
-  const tree = readContainmentTree(nodes, edges);
-  const dependencies = rollDomainDependencies(tree, edges);
-  return buildDialModel({
-    tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, edges)),
-    elementIds: nodes.filter((n) => n.kind === "element").map((n) => n.id), relates: rollRelatesCapabilityPairs(tree, edges), direct: directRelations(edges),
-  });
+  return mapModelOf(nodes, edges);
 }
 
 /** A camera on `centreId` in the free map `free`, at a zoom ratio of the scale that fits the map there, panned by `pan` px. */
 function cameraOn(model: DialModel, centreId: string, free: Free) {
-  const scene = flatGraphScene(circularDomainOrder(model, null).order, TOKENS.layout, handPlacedLayout(model));
+  const scene = flatGraphScene(model.order, TOKENS.layout, handPlacedLayout(model));
   const graph = scene.graph!;
   const e = graph.extent;
   const fit = Math.min((free.maxX - free.minX) / (e.maxX - e.minX), (free.maxY - free.minY) / (e.maxY - e.minY));

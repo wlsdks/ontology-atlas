@@ -1,9 +1,9 @@
-//! One hex board request and its reply. The TypeScript side is
+//! The hex board's own part of a request, and its reply. The TypeScript side is
 //! `src/shared/lib/open-vault/view-layout/hex-layout-wire.ts`.
 //!
-//! Request, after the shared part (`graph.rs`): `f64` width over height of the first room; a flag,
-//! and with it the record an earlier reply gave: `u32` region radius, then seeds and cells, each a
-//! `u32` count and per entry a `u32` string and `i32` q, r.
+//! Request, after the graph: `f64` width over height of the first room; a flag, and with it the
+//! record an earlier reply gave: `u32` region radius, then seeds and cells, each a `u32` count and
+//! per entry an id and `i32` q, r.
 //!
 //! Reply, after the shared head: a flag, 1 when the board re-seeded; `f64` min x, min y, max x,
 //! max y; `u32` tile count, each a `u32` concept, `u8` kind (0 project, 1 domain, 2 capability),
@@ -11,41 +11,49 @@
 //! count and element concepts; `u32` region count, each `u32` domain tile, first capability tile,
 //! capability count and element count; `u32` dependency count, each two tiles; `u32` canal count,
 //! each two domain tiles, `u32` count and a two-way flag; the next record, in the request's shape
-//! and over its strings; then the lattice: `u32` nodes and `u32` edges; columns `f64` x, `f64` y,
+//! and over its ids; then the lattice: `u32` nodes and `u32` edges; columns `f64` x, `f64` y,
 //! `u32` first and `u32` second tile a node opens or [`NONE`], `u32` one end and `u32` other end of
 //! each edge, `f64` cost; `u8` node kinds (0 corner, 1 centre, 2 terminal); and for each tile a
 //! `u32` count and its terminals.
 
 use std::collections::HashMap;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::Instant;
 
 use super::bytes::{Reader, Writer};
-use super::graph::{begin_reply, read_graph, source, string_of, GraphRequest, NONE};
-use super::{View, WireError};
+use super::{begin_reply, refuse_too_many, View, WireError, NONE};
+use crate::concept_graph::{ConceptGraph, ConceptKind};
 use crate::hex::{lay_out_board, BoardRecord, Cell, HexBoard, Lattice, LatticeNodeKind, TileKind};
 use crate::stop::Stopped;
 
+/// How a board is laid out, whatever its graph; the record names ids of the request's table.
+#[derive(Clone, Debug)]
+pub struct HexSettings<'a> {
+    pub aspect: f64,
+    pub kept: Option<BoardRecord<'a>>,
+}
+
 fn read_places<'a>(
-    read: &mut Reader<'a>,
-    strings: &[&'a str],
+    read: &mut Reader<'_>,
+    table: &'a [String],
 ) -> Result<Vec<(&'a str, Cell)>, WireError> {
     let count = read.count(4 + 2 * 4)?;
     let mut places = Vec::with_capacity(count);
     for _ in 0..count {
-        let id = string_of(read, strings)?;
-        places.push((id, Cell::new(read.i32()?, read.i32()?)));
+        let place = read.index(table.len())?;
+        let id = table
+            .get(place)
+            .ok_or_else(|| read.refuse("an id is outside the string table"))?;
+        places.push((id.as_str(), Cell::new(read.i32()?, read.i32()?)));
     }
     Ok(places)
 }
 
-/// The reply to one request. O(bytes) beside the layout and the lattice.
-pub(super) fn answer(request_bytes: &[u8], stopped: Stopped<'_>) -> Result<Vec<u8>, WireError> {
-    let mut read = Reader::new(request_bytes);
-    let GraphRequest {
-        number,
-        strings,
-        graph,
-    } = read_graph(&mut read, View::Hex)?;
+/// Reads the board's part to the end of the request. O(bytes).
+pub fn read_hex_settings<'a>(
+    read: &mut Reader<'_>,
+    table: &'a [String],
+) -> Result<HexSettings<'a>, WireError> {
     let aspect = read.f64()?;
     if aspect <= 0.0 {
         return Err(read.refuse("a room without a width"));
@@ -53,24 +61,45 @@ pub(super) fn answer(request_bytes: &[u8], stopped: Stopped<'_>) -> Result<Vec<u
     let kept = if read.flag()? {
         Some(BoardRecord {
             reg: read.u32()?,
-            seeds: read_places(&mut read, &strings)?,
-            cells: read_places(&mut read, &strings)?,
+            seeds: read_places(read, table)?,
+            cells: read_places(read, table)?,
         })
     } else {
         None
     };
     read.end()?;
-    let started = Instant::now();
-    let board = lay_out_board(&graph, kept.as_ref(), aspect, stopped).ok_or(WireError::Stopped)?;
-    if stopped() {
-        return Err(WireError::Stopped);
-    }
-    let lattice = Lattice::of(&board.tiles);
-    let mut out = begin_reply(View::Hex, number, started);
-    write_board(&mut out, &board, |concept| source(&graph, concept));
-    write_record(&mut out, &board.record, &strings);
-    write_lattice(&mut out, &lattice);
-    Ok(out.bytes)
+    Ok(HexSettings { aspect, kept })
+}
+
+/// The board of `graph`, its reply over `table`, in which each concept has the place `graph` states
+/// as its source. A board that panics is `Failed`: it has no simpler picture to fall back on, and
+/// the view keeps the one it has drawn.
+pub fn answer_hex(
+    number: u32,
+    graph: &ConceptGraph<'_>,
+    settings: &HexSettings<'_>,
+    table: &[String],
+    stopped: Stopped<'_>,
+) -> Result<Vec<u8>, WireError> {
+    let concepts = graph.concepts().iter();
+    refuse_too_many(concepts.filter(|c| c.kind == ConceptKind::Domain).count())?;
+    catch_unwind(AssertUnwindSafe(|| {
+        let started = Instant::now();
+        let board = lay_out_board(graph, settings.kept.as_ref(), settings.aspect, stopped)
+            .ok_or(WireError::Stopped)?;
+        if stopped() {
+            return Err(WireError::Stopped);
+        }
+        let lattice = Lattice::of(&board.tiles);
+        let mut out = begin_reply(View::Hex, number, started);
+        write_board(&mut out, &board, |concept| {
+            graph.concept(concept).map_or(NONE, |c| c.source)
+        });
+        write_record(&mut out, &board.record, table);
+        write_lattice(&mut out, &lattice);
+        Ok(out.bytes)
+    }))
+    .unwrap_or(Err(WireError::Failed))
 }
 
 fn write_board(out: &mut Writer, board: &HexBoard<'_>, source: impl Fn(usize) -> u32) {
@@ -123,8 +152,8 @@ fn write_board(out: &mut Writer, board: &HexBoard<'_>, source: impl Fn(usize) ->
     }
 }
 
-fn write_record(out: &mut Writer, record: &BoardRecord<'_>, strings: &[&str]) {
-    let at: HashMap<&str, u32> = strings.iter().copied().zip(0_u32..).collect();
+fn write_record(out: &mut Writer, record: &BoardRecord<'_>, table: &[String]) {
+    let at: HashMap<&str, u32> = table.iter().map(String::as_str).zip(0_u32..).collect();
     out.u32(record.reg);
     for places in [&record.seeds, &record.cells] {
         out.count(places.len());

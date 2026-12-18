@@ -16,8 +16,7 @@
     "scopeDependencies": "完整地图 · {dependencies, number} 个依赖，其中领域之间 {between, number} 个 · 在 {pairs, number} 对领域中画出最粗的 {shown, number} 对",
     "scopeDependenciesTotals": "完整地图 · {dependencies, number} 个依赖，其中领域之间 {between, number} 个",
     "scopeNoDependencies": "完整地图 · 尚未记录依赖",
-    "scopePartial": "当前范围 · {shown, number} / 共 {total, number} 个概念",
-    "synthetic": "性能测试用合成数据 · {count, number} 个概念"
+    "scopePartial": "当前范围 · {shown, number} / 共 {total, number} 个概念"
   },
   "plainModeCta": "切换到常规视图",
   "reopenLabel": "重新打开起步指南",

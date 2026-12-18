@@ -1,12 +1,13 @@
+import { mapModelOf } from "../../../../tests/helpers/map-model";
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { describe, expect, it } from "vitest";
-import type { TreeInputEdge, TreeInputNode } from "../model/containment-tree";
 import { declaredDependents } from "./relief-metric";
 
-const node = (id: string, kind: TreeInputNode["kind"]): TreeInputNode => ({ id, label: id, kind });
-const contains = (source: string, target: string): TreeInputEdge => ({ source, target, kind: "contains", relationType: "contains" });
-const depends = (source: string, target: string, relationType = "depends_on"): TreeInputEdge => ({ source, target, kind: "depends", relationType });
+const node = (id: string, kind: MapConcept["kind"]): MapConcept => ({ id, label: id, kind });
+const contains = (source: string, target: string): MapRelation => ({ source, target, relationType: "contains" });
+const depends = (source: string, target: string, relationType = "depends_on"): MapRelation => ({ source, target, relationType });
 
-function board(extra: TreeInputEdge[]) {
+function board(extra: MapRelation[]) {
   const nodes = [
     node("p", "project"),
     node("d1", "domain"),
@@ -31,7 +32,7 @@ function board(extra: TreeInputEdge[]) {
     contains("d2", "e4"),
     ...extra,
   ];
-  return declaredDependents(nodes, edges);
+  return declaredDependents(mapModelOf(nodes, edges));
 }
 
 describe("declaredDependents", () => {

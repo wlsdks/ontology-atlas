@@ -10,7 +10,7 @@ import { askLayoutProgram, askLayoutProgramSync, serveLayoutProgram } from "./la
 /**
  * The client against a stand-in program, so this file needs no Rust build: what the real one
  * answers is proved by `src-tauri/crates/site-data/tests/`, and both together, byte for byte over
- * `tests/fixtures/flat-layout-wire-cases.json`, by `tests/e2e/desktop-runtime-layout.spec.ts`.
+ * `tests/fixtures/map-wire-cases.json`, by `tests/e2e/desktop-runtime-layout.spec.ts`.
  */
 
 const onWindows = process.platform === "win32" && "the stand-in is a script with a #! line";

@@ -1,7 +1,7 @@
 import type { MeasureText } from "../../dial/label-marks";
 import type { Box, DialLabels, DialModel } from "../../dial/dial-shapes";
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
-import { domainPartners } from "../../model/containment-tree";
+import { domainPartners } from "../../dial/domain-partners";
 import type { FlatGraphTitle } from "../flat-graph-shapes";
 import type { NameInput, NamePiece, PlacedName } from "./placed-name";
 

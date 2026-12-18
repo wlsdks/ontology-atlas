@@ -1,6 +1,7 @@
+import { mapModelOf } from "../../../../tests/helpers/map-model";
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { layOutHexBoard } from "../../../../tests/helpers/view-layouts";
-import type { TreeInputEdge, TreeInputNode } from "../model/containment-tree";
 import { hexGutter } from "../model/board/face/hex-bands";
 import { HEX_TYPE, type HexTextRole } from "../model/board/face/hex-tile-text";
 import type { HexBoardLayout } from "../model/board/hex-board-shapes";
@@ -110,14 +111,14 @@ function measure(text: string, role: HexTextRole): number {
 }
 
 function board(): HexBoardLayout {
-  const nodes: TreeInputNode[] = [{ id: "p", label: "Atlas", kind: "project" }];
-  const edges: TreeInputEdge[] = [];
+  const nodes: MapConcept[] = [{ id: "p", label: "Atlas", kind: "project" }];
+  const edges: MapRelation[] = [];
   for (const d of ["a", "b", "c"]) {
     nodes.push({ id: d, label: `Domain ${d}`, kind: "domain" });
-    edges.push({ source: "p", target: d, kind: "contains", relationType: "contains" });
+    edges.push({ source: "p", target: d, relationType: "contains" });
     for (let i = 0; i < 4; i += 1) {
       nodes.push({ id: `${d}${i}`, label: `Cap ${d}${i}`, kind: "capability" });
-      edges.push({ source: d, target: `${d}${i}`, kind: "contains", relationType: "contains" });
+      edges.push({ source: d, target: `${d}${i}`, relationType: "contains" });
     }
   }
   return layOutHexBoard(nodes, edges, { aspect: 1.6 }).layout;
@@ -328,13 +329,13 @@ describe("drawBoard and unknown evidence", () => {
 });
 
 describe("drawBoard in relief", () => {
-  const nodes: TreeInputNode[] = layout.tiles.map((t) => ({ id: t.id, label: t.name, kind: t.kind }));
-  const edges: TreeInputEdge[] = [
-    ...layout.tiles.filter((t) => t.domainId && t.kind === "capability").map((t) => ({ source: t.domainId!, target: t.id, kind: "contains" as const, relationType: "contains" })),
-    { source: "b0", target: "a0", kind: "depends", relationType: "depends_on" },
-    { source: "c0", target: "a0", kind: "depends", relationType: "dependencies" },
+  const nodes: MapConcept[] = layout.tiles.map((t) => ({ id: t.id, label: t.name, kind: t.kind }));
+  const edges: MapRelation[] = [
+    ...layout.tiles.filter((t) => t.domainId && t.kind === "capability").map((t) => ({ source: t.domainId!, target: t.id, relationType: "contains" })),
+    { source: "b0", target: "a0", relationType: "depends_on" },
+    { source: "c0", target: "a0", relationType: "dependencies" },
   ];
-  const scene = buildBoardScene(layout, declaredDependents(nodes, edges));
+  const scene = buildBoardScene(layout, declaredDependents(mapModelOf(nodes, edges)));
 
   it("draws the same calls at pitch 0 with heights as without them", () => {
     const flat = recorder();

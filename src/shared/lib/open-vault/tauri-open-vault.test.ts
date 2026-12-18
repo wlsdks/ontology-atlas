@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { installInvoke as installInvokeCalls, resetTauriApiMock } from '../../../../tests/helpers/tauri-invoke-calls';
-import cases from '../../../../tests/fixtures/flat-layout-wire-cases.json';
+import cases from '../../../../tests/fixtures/map-wire-cases.json';
 
 const tauriApiMock = vi.hoisted(() => ({
   runtimeAvailable: false,
@@ -41,7 +41,7 @@ afterEach(() => resetTauriApiMock(tauriApiMock));
 const bytesOf = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
 
 describe('requestOpenVaultLayout', () => {
-  const [placed] = cases.requests.filter((entry) => entry.ids.length > 0);
+  const [placed] = cases.requests.filter((entry) => entry.request.view === 'flat' && entry.ids.length > 0);
 
   it('sends the request bytes as the raw body and resolves with the reply bytes', async () => {
     const body = bytesOf(placed.hex);

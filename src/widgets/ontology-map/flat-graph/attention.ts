@@ -1,5 +1,6 @@
 import type { DialModel } from "../dial/dial-shapes";
-import { domainPartners, type CapabilityRelation } from "../model/containment-tree";
+import type { MapStatedRelation } from "@/shared/lib/open-vault/view-layout/map-model-client";
+import { domainPartners } from "../dial/domain-partners";
 import { isNeuralDependency } from "../model/dome-view/neural/neural-cells";
 import { isOutwardHop, type NeuralImpact } from "../model/dome-view/neural/impact-spread";
 import type { FlatGraphPaintTokens } from "./flat-graph-shapes";
@@ -77,7 +78,7 @@ function domainMembers(model: DialModel, domainId: string, into: Set<string>): v
  * dependency outranks `is_a` toward the same concept, and either outranks a symmetric relation.
  * O(relations).
  */
-export function conceptLines(relations: readonly CapabilityRelation[], conceptId: string): GraphLine[] {
+export function conceptLines(relations: readonly MapStatedRelation[], conceptId: string): GraphLine[] {
   const lines: GraphLine[] = [];
   const seen = new Set<string>();
   const add = (from: string, to: string, kind: GraphLineKind) => {

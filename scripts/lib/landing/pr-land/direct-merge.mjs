@@ -10,7 +10,7 @@ import {
   runIdsFromChecks,
   trainCiStep,
 } from '../landing-train.mjs';
-import { otherCheckState, requiredCheckState, runInFlight, runStillGoing } from './check-state.mjs';
+import { otherCheckState, requiredCheckState, runInFlight, runStillGoing, withUnfinishedRuns } from './check-state.mjs';
 import { FAST_LEASE_MINUTES, FAST_LOCK_REF } from './landing-lock.mjs';
 import { hasQueueLabel, readLockState } from './landing-state.mjs';
 import { awaitRelease, readReleaseHold } from './release-hold.mjs';
@@ -80,8 +80,11 @@ function proveSharedTests({ deps, head, main, prFiles, mainFiles, proofs }) {
 export function evaluateFastPath({ pr, deps, requiredContexts, allowFailing = [], proofs = null, runTests = true }) {
   const rollup = pr.statusCheckRollup ?? [];
   const checks = requiredCheckState({ rollup, requiredContexts });
-  const other = otherCheckState({ rollup, requiredContexts, allowFailing });
   const sha = pr.headRefOid;
+  const listed = otherCheckState({ rollup, requiredContexts, allowFailing });
+  const other = checks.state === 'green'
+    ? withUnfinishedRuns({ other: listed, allowFailing, listRuns: () => deps.gh.listWorkflowRuns(sha) })
+    : listed;
   let mergeClean = null;
   let containsMain = null;
   let prFiles = null;
@@ -313,7 +316,10 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
       const reran = rerunHead === current.headRefOid && verdict === 'its failed jobs were rerun once already';
       return { state: 'red', failed: step.failed, pr: current, reran, why: reran ? null : verdict };
     }
-    else if (step.action === 'green') return { state: 'green', pr: current };
+    else if (step.action === 'green'
+      && withUnfinishedRuns({ other, allowFailing: args.allowFailing, listRuns: () => gh.listWorkflowRuns(head) }).state !== 'running') {
+      return { state: 'green', pr: current };
+    }
   }
   return { state: 'stopped', reason: `its CI gave no verdict within ${args.timeoutMinutes} minutes`, pr: current };
 }
