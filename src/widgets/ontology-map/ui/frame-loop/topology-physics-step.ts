@@ -11,7 +11,7 @@ import { settleTierAssembly, tierAssemblyAppear } from "../../morph/tier-assembl
 import { selectEgoContainsComets, updateParticles, type ParticleEdge } from "../../render/edge-fireflies";
 import { computeZoomRatio, DEFAULT_TIER_REVEAL, isSpineOnlyZoom, type TierRevealConfig } from "../../model/visibility/tier-visibility";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
-import { computeUnfocusedPanBounds, focusPanBounds, type FocusLeashPx } from "../camera/target/pan-leash";
+import { computeUnfocusedPanBounds, focusPanBounds, leashReleasedTarget, panBoundsHolding, type FocusLeashPx } from "../camera/target/pan-leash";
 import { computeEffectiveCameraScaleMax, computeEffectiveCameraScaleMin, drawsFlatGraph } from "../camera/target/zoom-range";
 import type { TopologyWorld } from "../world/topology-world";
 
@@ -62,6 +62,12 @@ export interface PhysicsStepInput {
    * scale each frame so a zoom-in tightens it. Null keeps the token alone.
    */
   focusLeashPx?: FocusLeashPx | null;
+  /**
+   * 3D only: the target the last frame held (`DomeRuntime.restingTarget`), null before the first. A turn
+   * moves the pan box with the cloud, so in 3D a target is leashed once, when the hand lets go of it.
+   * Omitted, the box pulls on every frame.
+   */
+  restingTarget?: CameraTarget | null;
   /**
    * Overrides the camera minimum zoom (`DomeRuntime.fitScale`): the dome fit can sit below the 2D
    * minimum, which would make the fit target unreachable.
@@ -140,6 +146,8 @@ export interface PhysicsStepResult {
   zoomRatio: number;
   /** The box this frame held the camera's centre in, world units; a drag may leave it and springs back. */
   panBounds: PanBounds;
+  /** In 3D, the target as this frame leashed it, the next frame's `restingTarget`. */
+  target: CameraTarget;
 }
 
 function clampTargetToPanBounds(target: CameraTarget, panBounds: PanBounds): { tx: number; ty: number } {
@@ -169,6 +177,7 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
     altitudeScale = null,
     focusLeashPx = null,
     scaleMinOverride = null,
+    restingTarget,
     reducedMotion,
     ambientFactor,
     userDrivenCamera = false,
@@ -203,7 +212,7 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
   // overrides' JSDoc above). The dome always draws every tier, so the override
   // replaces the spine-only special case too.
   const focusAnchor = focusNode ? (focusAnchorOverride ?? { x: focusNode.x, y: focusNode.y }) : null;
-  const panBounds = focusAnchor
+  const panBox = focusAnchor
     ? focusPanBounds(focusAnchor, focusLeashPx, camera.scale.value, tokens.cameraFocusPanMargin)
     : computeUnfocusedPanBounds(
         worldBoundsOverride ?? (isSpineOnlyZoom(preStepZoomRatio, tierReveal) ? world.spineBounds : world.bounds),
@@ -221,10 +230,14 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
     // 3D dome — if the dome's fit zoom sits below the 2D minimum, drop that far (`DomeRuntime.fitScale`).
     scaleMinOverride ?? Infinity,
   );
+  const restsIn3d = restingTarget !== undefined && !isDragging;
+  const justReleased = restsIn3d && !freezeCamera && userDrivenCamera && target !== restingTarget;
+  const releasedTarget = justReleased ? leashReleasedTarget(target, restingTarget, panBox) : target;
+  const panBounds = restsIn3d ? panBoundsHolding(panBox, releasedTarget) : panBox;
   // The spring aims inside the same box the elastic clamp holds; aimed past it, the two would hold
   // the camera still-moving at a stalemate outside the box for as long as the target stood there.
   const tscale = Math.min(effectiveScaleMax, Math.max(effectiveScaleMin, target.tscale));
-  const heldTarget = isDragging ? { ...target, tscale } : { ...target, ...clampTargetToPanBounds(target, panBounds), tscale };
+  const heldTarget = isDragging ? { ...target, tscale } : { ...releasedTarget, ...clampTargetToPanBounds(releasedTarget, panBounds), tscale };
   const nextCamera: CameraAxes = freezeCamera
     ? { x: { ...camera.x }, y: { ...camera.y }, scale: { ...camera.scale } }
     : stepCamera({
@@ -323,7 +336,7 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
 
   advanceTopologyComets(world, world.edges, dt, reducedMotion, focusedNodeId, tokens, ambientFactor);
 
-  return { camera: nextCamera, farT, zoomRatio, panBounds };
+  return { camera: nextCamera, farT, zoomRatio, panBounds, target: releasedTarget };
 }
 
 export function advanceTopologyComets(

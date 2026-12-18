@@ -95,7 +95,9 @@ For verifying deep link landing, camera dive, and FitView. There was an actual d
 ```
 
 The box the last frame held the camera's centre in, in `camera()` units, on the Flat map and in
-Neural. A drag may leave it; the map springs back to it when the hand lets go.
+Neural. A drag may leave it; the map springs back to it when the hand lets go. In
+Neural a turn moves the box with the cloud, and at rest the box always holds the
+place the camera stands, so letting go of a turn moves nothing.
 
 ### `dome().grip` — Where a press turns Neural
 

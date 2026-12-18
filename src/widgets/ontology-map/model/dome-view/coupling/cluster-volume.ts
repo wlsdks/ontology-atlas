@@ -1,4 +1,5 @@
 import { DOME_FIT_RADIUS, DOME_FOCAL } from '../camera/projection';
+import { turnFitScale, turnSweep, type TurnFitRoom, type ViewBox } from '../camera/turn-fit';
 
 /** A cluster's radius in cloud units: room for its heart plus the square root of its members. */
 const CLUSTER_RADIUS_BASE = 12;
@@ -23,8 +24,8 @@ const TITLE_BAND_CAP = 1.5;
 /** The lens a pack is drawn with and the one its normalisation implies settle in this many passes. */
 const LENS_PASSES = 3;
 /**
- * The fit frames a whole turn, so a wide pack buys nothing; at 1.7 four titled clusters fall
- * into one flat row, and rounder than 1.4 the title band no longer settles clear at 30 clusters.
+ * A little wider than tall, as the free area is: at 1.7 four titled clusters fall into one flat
+ * row, and rounder than 1.4 the title band no longer settles clear at 30 clusters.
  */
 const PACK_ASPECT_WIDE = 1.4;
 /**
@@ -38,12 +39,25 @@ const QUARTER_SAMPLES = 32;
 /** Three or more clusters in a box this many times as wide as tall stand in one row; two side by side stay under it. */
 const FLAT_PACK_ASPECT = 2.8;
 const FLAT_PACK_MIN_CLUSTERS = 3;
-/** Past this many clusters neither shape occurred (sampled to 500), and further settles of 200 would spend the time budget. */
-const REPACK_MAX_CLUSTERS = 16;
+/**
+ * Past this many clusters neither shape occurred (sampled to 500), and the further settles a whole turn
+ * asks for would spend the time budget at 200.
+ */
+const REPACK_MAX_CLUSTERS = 40;
 /** Candidate positions round each placed cluster. */
 const PACK_DIRECTIONS = 24;
 /** Depth spans this share of the pack's drawn height: deep enough that turning shows parallax, shallow enough that far clusters stay legible. */
 const CLUSTER_DEPTH_SHARE = 0.8;
+/**
+ * The fit holds a whole turn on the canvas, so a wide or deep pack is drawn smaller at rest. One
+ * drawn below this share of what its rest pose alone would allow is packed again.
+ */
+const TURN_KEPT_SHARE = 0.9;
+/** The packs tried then, the deeper first: the same pack shallower, or a little rounder, since packing is discrete. */
+const TURN_DEPTH_SHARES = [0.4, 0.2];
+const TURN_ASPECTS = [PACK_ASPECT_WIDE, 1.2];
+/** The room a 1512 by 900 window leaves with INDEX folded, px: the widest the fit meets, where a turn costs the most. */
+const TURN_ROOM: TurnFitRoom = { centreX: 0, centreY: 48, halfW: 697, halfH: 319, canvasHalfW: 712, canvasHalfH: 438 };
 const DEPTH_LEVELS = 7;
 const MIDDLE_LEVEL = (DEPTH_LEVELS - 1) / 2;
 /** Neighbours this many levels apart already read as near and far, so the rest of the levels get used. */
@@ -243,6 +257,24 @@ function packDiscs(shapes: readonly Footprint[], order: readonly number[], gap: 
 }
 
 /**
+ * Two titled clusters side by side with the loose group (`order[0]`) in the notch under them: between
+ * them it would hold them apart, and the wider they stand the smaller a whole turn lets them draw. O(1).
+ */
+function packPairOverLoose(shapes: readonly Footprint[], order: readonly number[], gap: number, band: number): { x: Float64Array; y: Float64Array } {
+  const [loose, a, b] = order;
+  const apart = touchingDistance(1, 0, shapes[b], shapes[a], gap, band);
+  const fromA = shapes[a].r + shapes[loose].r + gap;
+  const fromB = shapes[b].r + shapes[loose].r + gap;
+  const along = (apart * apart + fromA * fromA - fromB * fromB) / (2 * apart);
+  const x = new Float64Array(shapes.length);
+  const y = new Float64Array(shapes.length);
+  x[b] = apart;
+  x[loose] = along;
+  y[loose] = -Math.sqrt(Math.max(0, fromA * fromA - along * along)) * (1 + CLEAR_EPSILON);
+  return { x, y };
+}
+
+/**
  * Depth levels in placement order: each takes a level at least `DEPTH_APART_ENOUGH` from its screen
  * neighbours' (else the farthest), then the least used, then the one keeping the depths' sum nearest zero, then the nearer. O(k²).
  */
@@ -334,9 +366,35 @@ function packReadsPoorly({ shapes, x, y }: Pack): { poorly: boolean; barestQuart
 
 interface Arranged {
   points: Point3[];
+  /** Each centre as the rest pose draws it, y up, and its lens scale. */
+  drawn: { x: number; y: number; scale: number }[];
   height: number;
   focal: number;
   pack: Pack;
+}
+
+/**
+ * The zooms a pack could be drawn at in `TURN_ROOM`: filling the free area at rest, and with a whole
+ * turn held on the canvas too. The fit holds concepts' centres, so a lone concept takes no room. O(k).
+ */
+function packZooms({ points, drawn, focal }: Arranged, radii: readonly number[], pitch: number): { rest: number; held: number } {
+  const rest: ViewBox = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  const turn: ViewBox = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  points.forEach((p, i) => {
+    const reach = radii[i] > clusterRadius(1) ? radii[i] : 0;
+    const { x, y, scale } = drawn[i];
+    rest.minX = Math.min(rest.minX, x - reach * scale);
+    rest.maxX = Math.max(rest.maxX, x + reach * scale);
+    rest.minY = Math.min(rest.minY, -y - reach * scale);
+    rest.maxY = Math.max(rest.maxY, -y + reach * scale);
+    const swept = turnSweep(Math.hypot(p.x, p.z), p.y, Math.cos(pitch), Math.sin(pitch), focal);
+    const side = swept.side + reach * swept.sideScale;
+    turn.minX = Math.min(turn.minX, -side);
+    turn.maxX = Math.max(turn.maxX, side);
+    turn.minY = Math.min(turn.minY, -swept.up - reach * swept.farScale);
+    turn.maxY = Math.max(turn.maxY, swept.down + reach * swept.nearScale);
+  });
+  return { rest: turnFitScale(rest, rest, TURN_ROOM), held: turnFitScale(rest, turn, TURN_ROOM) };
 }
 
 /**
@@ -360,33 +418,35 @@ function arrange(
   const titleHalf = (CLUSTER_TITLE_ASPECT * band) / 2;
   const farShrink = Number.isFinite(focal) ? focal / (focal + depthHalf) : 1;
   const shapes = radii.map((r, i) => ({ r: reach[i], w: i === loose ? 0 : Math.max(reach[i], titleHalf), base: r * farShrink }));
-  const { x, y } = packDiscs(shapes, order, gap, band, aspect);
+  const { x, y } = radii.length === 3 && loose !== null ? packPairOverLoose(shapes, order, gap, band) : packDiscs(shapes, order, gap, band, aspect);
   const level = depthLevels(reach, order, x, y, gap, loose);
   const depth = Array.from(level, (l) => depthHalf * (l / MIDDLE_LEVEL - 1));
-  let drawn = backProject(radii, x, y, depth, focal, restYaw, pitch);
-  for (let pass = 0; pass < LENS_PASSES; pass += 1) drawn = backProject(radii, x, y, depth, drawn.focal, restYaw, pitch);
+  let drawn = backProject(radii, loose, x, y, depth, focal, restYaw, pitch);
+  for (let pass = 0; pass < LENS_PASSES; pass += 1) drawn = backProject(radii, loose, x, y, depth, drawn.focal, restYaw, pitch);
   return { ...drawn, pack: { shapes, x, y } };
 }
 
 /**
  * World points drawn at pack `(x, y)` and camera depth `depth` through the rest pose with `focal`,
- * the drawn box centred, and the focal their own normalisation implies. O(k).
+ * the titled clusters' drawn box centred on the spin axis, and the focal their own normalisation implies. O(k).
  */
 function backProject(
   radii: readonly number[],
+  loose: number | null,
   x: Float64Array,
   y: Float64Array,
   depth: readonly number[],
   focal: number,
   restYaw: number,
   pitch: number,
-): { points: Point3[]; height: number; focal: number } {
+): { points: Point3[]; drawn: Arranged['drawn']; height: number; focal: number } {
   const scale = depth.map((z) => (Number.isFinite(focal) ? focal / (focal + z) : 1));
   let left = Infinity;
   let right = -Infinity;
   let bottom = Infinity;
   let top = -Infinity;
   radii.forEach((r, i) => {
+    if (i === loose) return;
     left = Math.min(left, x[i] - r * scale[i]);
     right = Math.max(right, x[i] + r * scale[i]);
     bottom = Math.min(bottom, y[i] - r * scale[i]);
@@ -405,13 +465,36 @@ function backProject(
     farthest = Math.max(farthest, Math.hypot(point.x, point.y, point.z) + r);
     return point;
   });
-  return { points, height: top - bottom, focal: (DOME_FOCAL * farthest) / DOME_FIT_RADIUS };
+  const drawn = radii.map((_, i) => ({ x: x[i] - midX, y: y[i] - midY, scale: scale[i] }));
+  return { points, drawn, height: top - bottom, focal: (DOME_FOCAL * farthest) / DOME_FIT_RADIUS };
+}
+
+/**
+ * `placed`, or when a whole turn costs it more than `TURN_KEPT_SHARE` allows, the first pack tried
+ * that gives the size back, else the one drawn largest.
+ */
+function keptThroughATurn(placed: Arranged, radii: readonly number[], pitch: number, settle: (aspect: number, depthShare: number) => Arranged): Arranged {
+  const zooms = packZooms(placed, radii, pitch);
+  const wanted = zooms.rest * TURN_KEPT_SHARE;
+  let best = placed;
+  let bestHeld = zooms.held;
+  for (const depthShare of TURN_DEPTH_SHARES) {
+    for (const aspect of TURN_ASPECTS) {
+      if (bestHeld >= wanted) return best;
+      const repacked = settle(aspect, depthShare);
+      const { held } = packZooms(repacked, radii, pitch);
+      if (held <= bestHeld || packReadsPoorly(repacked.pack).poorly) continue;
+      best = repacked;
+      bestHeld = held;
+    }
+  }
+  return best;
 }
 
 /**
  * Cluster centres filling a volume: packed `gap` apart in the rest pose with room for a title each, at depth levels that
- * differ between screen neighbours, a loose group of `centreRadius` at the centre. A small pack that reads poorly is packed
- * again rounder. O(k² · PACK_DIRECTIONS) per pass; one settle of 200 clusters took 18-21 ms on an M-series Mac, budget 50 ms.
+ * differ between screen neighbours, a loose group of `centreRadius` at the centre. A small pack that reads poorly is packed again
+ * rounder, one a turn would shrink shallower. O(k² · PACK_DIRECTIONS) per pass; 200 clusters took 18-21 ms on an M-series Mac, budget 50 ms.
  */
 export function clusterVolumeAnchors(
   radii: readonly number[],
@@ -426,12 +509,12 @@ export function clusterVolumeAnchors(
   const bySize = radii.map((_, i) => i).sort((a, b) => radii[b] - radii[a] || a - b);
   const order = loose === null ? bySize : [loose, ...bySize];
   const bandCap = TITLE_BAND_CAP * Math.max(...radii);
-  const settle = (aspect: number): Arranged => {
+  const settle = (aspect: number, depthShare = CLUSTER_DEPTH_SHARE): Arranged => {
     let settled = arrange(all, order, loose, restYaw, pitch, gap, 0, 0, Infinity, aspect);
     let band = 0;
     for (let pass = 0; pass < SETTLE_PASSES_MAX; pass += 1) {
       band = Math.min(Math.max(band, CLUSTER_TITLE_SHARE * settled.height), bandCap);
-      settled = arrange(all, order, loose, restYaw, pitch, gap, band, (CLUSTER_DEPTH_SHARE * settled.height) / 2, settled.focal, aspect);
+      settled = arrange(all, order, loose, restYaw, pitch, gap, band, (depthShare * settled.height) / 2, settled.focal, aspect);
       if (pass >= SETTLE_PASSES - 1 && (CLUSTER_TITLE_SHARE * settled.height <= band || band === bandCap)) break;
     }
     return settled;
@@ -446,6 +529,7 @@ export function clusterVolumeAnchors(
       placed = repacked;
       barest = read;
     }
+    placed = keptThroughATurn(placed, all, pitch, settle);
   }
   const anchors = placed.points.slice(0, radii.length);
   return { anchors, centre: loose === null ? { x: 0, y: 0, z: 0 } : placed.points[loose] };

@@ -336,8 +336,14 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   panned, the view keeps its zoom and pose and only slides until the selected cell
   clears the panel. A turn never moves the camera: the zoom and the place stay
   exactly where they were while the cloud turns, after the hand lets go and at the
-  next drag. The fit frames the pose it was made at, so a turned cloud can reach a
-  little past the free area; Fit Map frames it again. A name that would run under a panel takes its cell's other side, and
+  next drag. So the fit leaves room for the whole turn: the rest pose stays in the
+  free area, and however far round the cloud is turned every concept's centre stays
+  on the canvas. A pack of up to 40 domains that a turn would shrink by more than a
+  tenth is packed shallower for it, and two domains stand side by side with the
+  project's group under them. With a concept selected, a pan ends where that concept
+  would leave the free area. That is judged once, when the hand lets go, so on a
+  zoomed or panned map a turn can carry the concept off the canvas and the map still
+  stays; Fit Map frames it again. A name that would run under a panel takes its cell's other side, and
   is moved inside the free area only when neither side fits. Reduced motion moves
   it at once. A hovered, selected or path
   dependency is lit the same way with both ends named, and the pointer presses

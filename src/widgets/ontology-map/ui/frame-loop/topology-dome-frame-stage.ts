@@ -45,7 +45,6 @@ import {
   DOME_FLY_MS,
   restDomeAtFit,
   settleDomeRuntimeOffscreen,
-  type DomeFitTarget,
   type DomeRuntime,
 } from "../../model/dome-view/runtime";
 import type { DomeModel } from "../../model/dome-view/dome-shapes";
@@ -102,7 +101,7 @@ export interface DomeFrameStageSources {
     width: number,
     height: number,
     tokens: OntologyMapTokens,
-  ) => DomeFitTarget | null;
+  ) => CameraTarget | null;
 }
 
 /** Is the camera, or the view a selection move left from, still the whole-cloud fit, at whatever angle the cloud was turned to? */

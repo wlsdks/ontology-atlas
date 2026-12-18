@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { computeUnfocusedPanBounds, focusLeashPx, focusLeashWorld, focusPanBounds, focusTargetLeashPx, FOCUS_LEASH_EDGE_PAD_PX } from "./pan-leash";
+import {
+  computeUnfocusedPanBounds,
+  domeFocusLeash,
+  FOCUS_LEASH_EDGE_PAD_PX,
+  focusLeashPx,
+  focusLeashWorld,
+  focusPanBounds,
+  focusTargetLeashPx,
+  leashReleasedTarget,
+} from "./pan-leash";
 
 describe("focusPanBounds", () => {
   it("is the screen leash in world units around the anchor on each axis", () => {
@@ -10,6 +19,36 @@ describe("focusPanBounds", () => {
   it("never tightens below the token margin, and falls back to it with no leash", () => {
     expect(focusPanBounds({ x: 0, y: 0 }, { x: 20, y: 20 }, 4, 50)).toEqual({ minX: -50, maxX: 50, minY: -50, maxY: 50 });
     expect(focusPanBounds({ x: 0, y: 0 }, null, 1, 30)).toEqual({ minX: -30, maxX: 30, minY: -30, maxY: 30 });
+  });
+});
+
+describe("domeFocusLeash", () => {
+  it("lets the camera go until the node stands at the edge pad of the free area, on every side", () => {
+    const [width, height, scale] = [1000, 800, 0.5];
+    const insets = { left: 200, right: 0, top: 160, bottom: 40 };
+    const place = { x: 30, y: -70 };
+    const { anchor, leashPx } = domeFocusLeash(place, width, height, insets, scale);
+    const { minX, maxX, minY, maxY } = focusPanBounds(anchor, leashPx, scale, 0);
+    expect((place.x - maxX) * scale + width / 2, "left").toBeCloseTo(insets.left + FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect((place.x - minX) * scale + width / 2, "right").toBeCloseTo(width - FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect((place.y - maxY) * scale + height / 2, "top").toBeCloseTo(insets.top + FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect((place.y - minY) * scale + height / 2, "bottom").toBeCloseTo(height - insets.bottom - FOCUS_LEASH_EDGE_PAD_PX, 6);
+  });
+});
+
+describe("leashReleasedTarget", () => {
+  const bounds = { minX: -100, maxX: 100, minY: -50, maxY: 50 };
+
+  it("keeps a target inside the bounds as it is, and brings one outside to their edge", () => {
+    const inside = { tx: 40, ty: -20, tscale: 1 };
+    expect(leashReleasedTarget(inside, null, bounds)).toBe(inside);
+    expect(leashReleasedTarget({ tx: 400, ty: -90, tscale: 2 }, null, bounds)).toEqual({ tx: 100, ty: -50, tscale: 2 });
+  });
+
+  it("never brings the camera back past where it already stood", () => {
+    const stood = { tx: 300, ty: 0, tscale: 1 };
+    expect(leashReleasedTarget({ tx: 280, ty: 0, tscale: 1 }, stood, bounds), "nearer than it stood").toEqual({ tx: 280, ty: 0, tscale: 1 });
+    expect(leashReleasedTarget({ tx: 340, ty: 0, tscale: 1 }, stood, bounds), "farther than it stood").toEqual(stood);
   });
 });
 

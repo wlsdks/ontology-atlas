@@ -122,3 +122,42 @@ describe("stepTopologyPhysics — the focus leash is sized to the screen", () =>
     expect(camera.x.value).toBeLessThan(400);
   });
 });
+
+describe("stepTopologyPhysics — in 3D a target is leashed when the hand lets go, never again", () => {
+  /** The cloud turned, so the focused node is drawn far from a camera that kept its place. */
+  const carriedOff = { focusAnchorOverride: { x: 900, y: 0 }, focusLeashPx: { x: 200, y: 200 } };
+
+  it.each([
+    ["a hand put it there", true, false],
+    ["a fit put it there", false, false],
+    ["a fit put it there, under reduced motion", false, true],
+  ])("a turn that carries the focused node off leaves the camera still when %s", (_, userDrivenCamera, reducedMotion) => {
+    const resting = { tx: 0, ty: 0, tscale: 1 };
+    let step = input(0, { ...carriedOff, target: resting, restingTarget: resting, userDrivenCamera, reducedMotion });
+    for (let frame = 0; frame < 60; frame += 1) {
+      const after = stepTopologyPhysics(step);
+      expect(after.camera.x.value, `frame ${frame}`).toBe(0);
+      expect(after.target).toBe(resting);
+      step = { ...step, camera: after.camera, target: after.target, restingTarget: after.target };
+    }
+  });
+
+  it("a target a fit sets outside the leash is where the camera comes to rest", () => {
+    const fit = { tx: -500, ty: 0, tscale: 1 };
+    let step = input(0, { ...carriedOff, target: fit, restingTarget: { tx: 0, ty: 0, tscale: 1 }, userDrivenCamera: false });
+    for (let frame = 0; frame < 240; frame += 1) {
+      const after = stepTopologyPhysics(step);
+      step = { ...step, camera: after.camera, target: after.target, restingTarget: after.target };
+    }
+    expect(step.camera.x.value).toBeCloseTo(-500, 1);
+  });
+
+  it("a pan past the leash springs back to it once let go", () => {
+    let step = input(400, { focusLeashPx: { x: 200, y: 200 }, restingTarget: { tx: 0, ty: 0, tscale: 1 }, userDrivenCamera: true });
+    for (let frame = 0; frame < 240; frame += 1) {
+      const after = stepTopologyPhysics(step);
+      step = { ...step, camera: after.camera, target: after.target, restingTarget: after.target };
+    }
+    expect(step.camera.x.value).toBeCloseTo(200, 1);
+  });
+});

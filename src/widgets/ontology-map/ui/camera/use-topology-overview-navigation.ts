@@ -4,7 +4,7 @@ import {
 } from "react";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { DOME_PITCH_DEFAULT, DOME_POSE_MS, DOME_YAW_DEFAULT, domeNearestYawTurn } from "../../model/dome-view/camera/orbit";
-import { restDomeAtFit, type DomeFitTarget, type DomeRuntime } from "../../model/dome-view/runtime";
+import { restDomeAtFit, type DomeRuntime } from "../../model/dome-view/runtime";
 import type { DomeModel } from "../../model/dome-view/dome-shapes";
 import {
   type RealmTransitionState
@@ -35,7 +35,7 @@ interface Dependencies {
   cameraAngularFreqRef: RefObject<number | null>;
   beginCameraTween: (target: CameraTarget, durationOverrideMs?: number) => void;
   domeRuntimeRef: RefObject<DomeRuntime | null>;
-  domeFitTarget: (model: DomeModel, yaw: number, pitch: number, width: number, height: number, tokens: OntologyMapTokens) => DomeFitTarget | null;
+  domeFitTarget: (model: DomeModel, yaw: number, pitch: number, width: number, height: number, tokens: OntologyMapTokens) => CameraTarget | null;
   lastActiveMsRef: RefObject<number>;
   overviewFitRef: RefObject<"full" | "spine">;
   spotlightIdsRef: RefObject<ReadonlySet<string> | null>;
