@@ -1,117 +1,45 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
-import { waitForDomeEntered, waitForMapStill, waitFrames } from "../../settle";
+import { waitForDomeEntered } from "../../settle";
+import {
+  coastOnlySlows,
+  conceptsRideTheCamera,
+  everyValueFinite,
+  followsHand,
+  holdsStill,
+  noJumpAtBoundary,
+  noJumpAtRelease,
+  settlesWithin,
+  stepsWithinInput,
+  stillWithoutInput,
+} from "../../gesture-kit/frame-invariants";
+import { LONG_FRAME_MS, steadiestPlay } from "../../gesture-kit/frame-timing";
+import { takeMapStage, type GestureRecording, type GestureStage } from "../../gesture-kit/gesture-stage";
+import { dragTrace, FLICK, MOUSE_60, PRESS_HOLD_RELEASE, TRACKPAD_120 } from "../../gesture-kit/gesture-trace";
+import { panGains, turnGains } from "../../gesture-kit/hand-gains";
+import { readAtlasMapPose } from "../../gesture-kit/map-pose";
+import { findRim, findZone, zoneAt } from "../../gesture-kit/press-points";
+import { checkRandomPaths } from "../../gesture-kit/random-paths";
+import { changeOver, partsReachTheWhole, returnsToStart, stepCountsAgree } from "../../gesture-kit/run-relations";
 
 /**
- * Rotation and panning look the same on screen, so read `__atlasMap` (`?e2e=1`): rotation changes
- * `dome().yaw` and leaves the camera, panning does the reverse. Both places are measured.
+ * Over the dome a drag turns it; on the black ground outside a drag pans the map. Turning and
+ * panning look alike on screen, so both axes are read from the probe on every drawn frame.
  */
 
-/** This frame's camera and dome attitude — both axes read at once. */
-async function readPose(page: import("@playwright/test").Page) {
-  return page.evaluate(() => {
-    const m = (
-      window as unknown as {
-        __atlasMap?: {
-          camera: () => { x: number; y: number; scale: number } | null;
-          dome: () => { yaw: number; pitch: number } | null;
-        };
-      }
-    ).__atlasMap;
-    const camera = m?.camera() ?? null;
-    const dome = m?.dome() ?? null;
-    return camera && dome ? { camX: camera.x, camY: camera.y, yaw: dome.yaw, pitch: dome.pitch } : null;
-  });
-}
+const CANVAS = '[data-testid="ontology-map-canvas"]';
 
-/**
- * The rectangle the dome occupies on screen (canvas coordinates), derived from the
- * drawn nodes. Writing "roughly here is inside" as a constant makes the test
- * silently click the wrong place the day the layout changes.
- */
-async function domeScreenBox(page: import("@playwright/test").Page) {
-  return page.evaluate(() => {
-    const m = (
-      window as unknown as {
-        __atlasMap?: { nodes: () => Array<{ hidden: boolean; x: number; y: number; radius: number }> };
-      }
-    ).__atlasMap;
-    const box = document.querySelector('[data-testid="ontology-map-canvas"]')?.getBoundingClientRect();
-    const nodes = (m?.nodes() ?? []).filter((n) => !n.hidden);
-    if (!box || nodes.length === 0) return null;
-    const xs = nodes.map((n) => n.x);
-    const ys = nodes.map((n) => n.y);
-    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-    /*
-     * The inside point is the bbox centre moved to the nearest empty spot: a pointerdown on a node is a
-     * node drag, not an orbit. Spiral out until nothing is within its disc plus a margin.
-     */
-    const clear = (x: number, y: number) => nodes.every((n) => Math.hypot(n.x - x, n.y - y) > n.radius + 10);
-    let insideX = cx;
-    let insideY = cy;
-    search: for (let ring = 0; ring < 40; ring += 1) {
-      for (let a = 0; a < 12; a += 1) {
-        const x = cx + Math.cos((a / 12) * Math.PI * 2) * ring * 6;
-        const y = cy + Math.sin((a / 12) * Math.PI * 2) * ring * 6;
-        if (clear(x, y)) {
-          insideX = x;
-          insideY = y;
-          break search;
-        }
-      }
-    }
-    return {
-      left: box.left,
-      top: box.top,
-      minX: Math.min(...xs),
-      maxX: Math.max(...xs),
-      minY: Math.min(...ys),
-      maxY: Math.max(...ys),
-      insideX,
-      insideY,
-    };
-  });
-}
+/** `ORBIT_SPREAD_MAX_FRAMES`: the dome spreads one report over at most four frames. */
+const TURN_SPREAD_FRAMES = 4;
 
-/**
- * A point on the bare canvas well outside the grip ellipse (the one inscribed in the drawn
- * nodes' bbox): chrome panels cover parts of the canvas and would take the pointer instead.
- */
-async function outsidePoint(page: import("@playwright/test").Page) {
-  return page.evaluate(() => {
-    const m = (
-      window as unknown as { __atlasMap?: { nodes: () => Array<{ hidden: boolean; x: number; y: number }> } }
-    ).__atlasMap;
-    const canvas = document.querySelector('[data-testid="ontology-map-canvas"]');
-    const rect = canvas?.getBoundingClientRect();
-    const nodes = (m?.nodes() ?? []).filter((n) => !n.hidden);
-    if (!canvas || !rect || nodes.length === 0) return null;
-    const xs = nodes.map((n) => n.x);
-    const ys = nodes.map((n) => n.y);
-    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-    const halfW = (Math.max(...xs) - Math.min(...xs)) / 2;
-    const halfH = (Math.max(...ys) - Math.min(...ys)) / 2;
-    for (let y = 24; y < rect.height - 24; y += 16) {
-      for (let x = 24; x < rect.width - 24; x += 16) {
-        const nx = (x - cx) / (halfW * 1.3);
-        const ny = (y - cy) / (halfH * 1.3);
-        if (nx * nx + ny * ny <= 1) continue;
-        if (nodes.some((n) => Math.hypot(n.x - x, n.y - y) < 40)) continue;
-        // Room for the pan drag's 112 x 72 px path on bare canvas.
-        const path = [0, 0.5, 1].map((t) => document.elementFromPoint(rect.left + x + 112 * t, rect.top + y + 72 * t));
-        if (path.every((el) => el === canvas)) return { x: rect.left + x, y: rect.top + y };
-      }
-    }
-    return null;
-  });
-}
+/** A coast of 180 ms time constant falls from the fastest throw to rest in 7 to 8 of them, about 85 frames. */
+const COAST_FRAMES = 100;
 
-test("Neural: dragging inside the dome rotates it, and dragging the black area outside pans the map", async ({ page }) => {
-  test.setTimeout(120_000);
+const NEURAL_TURN = { yaw: turnGains().yaw } as const;
+
+async function openNeural(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1512, height: 900 });
   await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
   await page.addInitScript(() => {
@@ -121,145 +49,138 @@ test("Neural: dragging inside the dome rotates it, and dragging the black area o
   });
   await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
   await page.evaluate(() => document.fonts.ready);
-  // Measure after assembly and the entry sweep both finish — while the sweep is
-  // alive the drawn attitude keeps moving and cannot be told apart from what the
-  // drag changed. Both have clocks the dome advances itself, so the dome is asked
-  // whether it has arrived rather than told how long that takes here.
   await waitForDomeEntered(page);
+}
 
-  const box = await domeScreenBox(page);
-  expect(box, "no 3D node could be read, so the instrument is spinning idle").not.toBeNull();
+async function neuralStage(page: Page): Promise<GestureStage> {
+  await page.clock.install();
+  await openNeural(page);
+  return takeMapStage(page, readAtlasMapPose);
+}
 
-  const outside = await outsidePoint(page);
-  expect(outside, "the dome fills the bare canvas so there is no outside, and the test cannot hold").not.toBeNull();
-  const { x: outsideX, y: outsideY } = outside!;
+/** One short pan outside the dome: the camera leaves its fit, so a turn no longer carries the zoom with it. */
+async function leaveTheFit(stage: GestureStage): Promise<void> {
+  const ground = await findZone(stage, CANVAS, "move");
+  const pan = await stage.play(dragTrace(ground, [{ x: -60, y: 40 }], PRESS_HOLD_RELEASE));
+  expect(followsHand(pan, panGains()), "the pan that leaves the fit").toEqual([]);
+}
 
-  /* ── ① Drag outside the dome = camera pan ──────────────────────────────── */
-  // Read the drag baseline after the pointer arrives.
-  await page.mouse.move(outsideX, outsideY);
-  await waitForMapStill(page, { what: "dome" });
-  const before1 = await readPose(page);
-  expect(before1).not.toBeNull();
-  await page.mouse.move(outsideX, outsideY);
-  await page.mouse.down();
-  for (let i = 1; i <= 8; i += 1) {
-    await page.mouse.move(outsideX + i * 14, outsideY + i * 9);
-    // One drawn frame between moves: a drag is delivered in frames, and 16 ms is
-    // this machine's guess at one.
-    await waitFrames(page, 1);
+function turnProblems(turn: GestureRecording): string[] {
+  return [
+    ...everyValueFinite(turn),
+    ...followsHand(turn, NEURAL_TURN, { spreadFrames: TURN_SPREAD_FRAMES }),
+    ...stepsWithinInput(turn, turnGains(), { spreadFrames: TURN_SPREAD_FRAMES }),
+    ...stillWithoutInput(turn, { easeFrames: TURN_SPREAD_FRAMES }),
+    ...holdsStill(turn, ["x", "y", "scale"]),
+    ...noJumpAtRelease(turn, NEURAL_TURN),
+    ...coastOnlySlows(turn, NEURAL_TURN),
+    ...settlesWithin(turn, COAST_FRAMES),
+  ];
+}
+
+function panProblems(pan: GestureRecording): string[] {
+  return [
+    ...everyValueFinite(pan),
+    ...followsHand(pan, panGains()),
+    ...stepsWithinInput(pan, panGains()),
+    ...stillWithoutInput(pan),
+    ...holdsStill(pan, ["scale", "yaw", "pitch"]),
+    ...conceptsRideTheCamera(pan),
+    ...noJumpAtRelease(pan, panGains()),
+    ...coastOnlySlows(pan, panGains()),
+    ...settlesWithin(pan, COAST_FRAMES),
+  ];
+}
+
+test("Neural: dragging outside the dome pans the map with the hand on every frame and never turns it", async ({ page }) => {
+  test.setTimeout(120_000);
+  const stage = await neuralStage(page);
+  for (const [name, profile] of Object.entries({ TRACKPAD_120, MOUSE_60, FLICK, PRESS_HOLD_RELEASE })) {
+    const pan = await stage.play(dragTrace(await findZone(stage, CANVAS, "move"), [{ x: 112, y: 72 }], profile));
+    expect(panProblems(pan), name).toEqual([]);
+    expect(Math.hypot(changeOver(pan, "x"), changeOver(pan, "y")), `${name}: the map went at least as far as the hand`).toBeGreaterThan(130);
+    const back = await stage.play(dragTrace(await findZone(stage, CANVAS, "move"), [{ x: -112, y: -72 }], profile));
+    expect(panProblems(back), `${name} back`).toEqual([]);
   }
-  await page.mouse.up();
-  // The release hands the pan to its inertia; read where it comes to rest.
-  await waitForMapStill(page, { what: "camera" });
-  const after1 = await readPose(page);
-  expect(after1).not.toBeNull();
+});
 
-  expect(
-    Math.hypot(after1!.camX - before1!.camX, after1!.camY - before1!.camY),
-    "dragging outside the dome did not move the map, the defect this test exists for",
-  ).toBeGreaterThan(20);
-  expect(
-    Math.abs(after1!.yaw - before1!.yaw),
-    "dragging outside the dome rotated it; outside must pan",
-  ).toBeLessThan(0.02);
-
-  /* ── ② Drag inside the dome = orbit rotation ───────────────────────────── */
-  /*
-   * **Re-measure the dome's position.** ① moved the map, so an "inside" coordinate
-   * computed before it may now be outside — which is exactly why the first version
-   * went red with "it did not rotate". A textbook own goal: the test forgetting the
-   * state it created itself.
-   */
-  const box2 = await domeScreenBox(page);
-  expect(box2, "the dome left the screen after the pan, so the movement in step 1 is too large").not.toBeNull();
-  const b2 = box2!;
-  const insideX2 = b2.left + b2.insideX;
-  const insideY2 = b2.top + b2.insideY;
-  const before2 = await readPose(page);
-  await page.mouse.move(insideX2, insideY2);
-  await page.mouse.down();
-  for (let i = 1; i <= 8; i += 1) {
-    await page.mouse.move(insideX2 + i * 14, insideY2);
-    await waitFrames(page, 1);
+test("Neural: dragging over the dome turns it with the hand on every frame and never moves the map", async ({ page }) => {
+  test.setTimeout(120_000);
+  const stage = await neuralStage(page);
+  await leaveTheFit(stage);
+  for (const [name, profile] of Object.entries({ TRACKPAD_120, MOUSE_60, FLICK, PRESS_HOLD_RELEASE })) {
+    const grip = await findZone(stage, CANVAS, "grab");
+    const turn = await stage.play(dragTrace(grip, [{ x: 112, y: 0 }], profile));
+    expect(turnProblems(turn), name).toEqual([]);
+    expect(changeOver(turn, "yaw"), `${name}: 112 px is at least 0.8 rad`).toBeGreaterThan(0.8);
   }
-  await page.mouse.up();
-  /*
-   * The orbit keeps closing its remaining gap after velocity reaches zero
-   * (`yawSnap`), and Neural never turns by itself, so the pose really does come to
-   * rest. The camera lands separately: the pan bounds follow the turning cloud's
-   * drawn box, so a camera ① left near their edge is pulled while the dome turns and
-   * springs back to its unchanged target after the dome rests. Read both landings.
-   */
-  await waitForMapStill(page, { what: "dome" });
-  await waitForMapStill(page, { what: "camera" });
-  const after2 = await readPose(page);
+});
 
-  expect(
-    Math.abs(after2!.yaw - before2!.yaw),
-    "dragging inside the dome did not rotate it; inside must rotate",
-  ).toBeGreaterThan(0.1);
-  expect(
-    Math.hypot(after2!.camX - before2!.camX, after2!.camY - before2!.camY),
-    "dragging inside the dome moved the map along; inside must only rotate",
-  ).toBeLessThan(1);
+test("Neural: a drag keeps what it grabbed when the pointer crosses the dome's edge", async ({ page }) => {
+  test.setTimeout(120_000);
+  const stage = await neuralStage(page);
+  await leaveTheFit(stage);
+  const rim = await findRim(stage, CANVAS, 20);
+  // Four margins, so the pointer ends as far past the edge as it began before it and then some.
+  const outward = { x: (rim.outside.x - rim.inside.x) * 2, y: (rim.outside.y - rim.inside.y) * 2 };
+  const turn = await stage.play(dragTrace(rim.inside, [outward], PRESS_HOLD_RELEASE));
+  expect([...turnProblems(turn), ...noJumpAtBoundary(turn, NEURAL_TURN, rim.isInside)], "from the dome outwards").toEqual([]);
+  await stage.play(dragTrace(rim.inside, [{ x: -outward.x, y: -outward.y }], PRESS_HOLD_RELEASE));
+  const pan = await stage.play(dragTrace(rim.outside, [{ x: -outward.x, y: -outward.y }], PRESS_HOLD_RELEASE));
+  expect([...panProblems(pan), ...noJumpAtBoundary(pan, panGains(), rim.isInside)], "from the ground inwards").toEqual([]);
+});
+
+test("Neural: a turn undoes, splits and repeats in any number of steps to the same pose", async ({ page }) => {
+  test.setTimeout(120_000);
+  const stage = await neuralStage(page);
+  await leaveTheFit(stage);
+  // A turn carries cells under any fixed point, so every press looks for bare dome again.
+  const drag = async (x: number, steps?: number) => stage.play(dragTrace(await findZone(stage, CANVAS, "grab"), [{ x, y: 0 }], PRESS_HOLD_RELEASE, steps));
+
+  const whole = await drag(160);
+  const reverse = await drag(-160);
+  expect(returnsToStart([whole, reverse], ["yaw", "pitch"])).toEqual([]);
+  const parts = [await drag(80), await drag(80)];
+  expect(partsReachTheWhole(whole, parts, ["yaw", "pitch"])).toEqual([]);
+  await drag(-160);
+  const bySteps = new Map<number, GestureRecording>();
+  for (const steps of [4, 8, 32]) {
+    bySteps.set(steps, await drag(160, steps));
+    await drag(-160);
+  }
+  expect(stepCountsAgree(bySteps, ["yaw", "pitch"])).toEqual([]);
+});
+
+test("Neural: no random path over the dome makes it jump, drift or keep turning", async ({ page }) => {
+  test.setTimeout(180_000);
+  const stage = await neuralStage(page);
+  await leaveTheFit(stage);
+  await checkRandomPaths({
+    name: "Neural turn",
+    seed: 20261218,
+    reachPx: 160,
+    problemsOf: async (offsets) => turnProblems(await stage.play(dragTrace(await findZone(stage, CANVAS, "grab"), offsets, TRACKPAD_120, 10))),
+  });
+});
+
+test("Neural: turning the dome at a hand's real speed draws no frame longer than 50 ms", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openNeural(page);
+  const box = (await page.locator(CANVAS).boundingBox())!;
+  const timing = await steadiestPlay(
+    page,
+    "Neural turn",
+    dragTrace({ x: box.x + box.width / 2, y: box.y + box.height / 2 }, [{ x: 200, y: 0 }, { x: 0, y: 0 }], TRACKPAD_120, 60),
+  );
+  expect(timing.longestMs, "every play of the gesture held a frame on screen for longer than 50 ms").toBeLessThanOrEqual(LONG_FRAME_MS);
 });
 
 test("Neural: the cursor names two zones (grab over the dome, move outside)", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1512, height: 900 });
-  await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
-  await page.addInitScript(() => {
-    window.localStorage.setItem("atlas.appearance.view3d", "on");
-    window.localStorage.setItem("atlas.appearance.map-arrangement", "coupling");
-  });
-  await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
-  await page.evaluate(() => document.fonts.ready);
-  await waitForDomeEntered(page);
-
-  const box = await domeScreenBox(page);
-  expect(box, "no 3D node could be read, so the instrument is spinning idle").not.toBeNull();
-  const cursor = () =>
-    page.evaluate(() => {
-      const el = document.querySelector('[data-testid="ontology-map-canvas"]') as HTMLElement | null;
-      return el ? getComputedStyle(el).cursor : null;
-    });
-
-  /*
-   * A rule with no cursor is discoverable only by dragging — the "drag-only
-   * discovery" this repository forbids. So the cursor is part of the contract.
-   */
-  const outside = await outsidePoint(page);
-  expect(outside, "the dome fills the bare canvas so there is no outside, and the test cannot hold").not.toBeNull();
-  await page.mouse.move(outside!.x, outside!.y);
-  await expect.poll(cursor, { message: "there is no indication outside the dome that it can be moved" }).toBe("move");
-
-  // Pick empty space between the rings, avoiding node discs — over a node the node's
-  // cursor wins (a separate contract; measuring it here blurs what is being
-  // measured).
-  const gap = await page.evaluate(() => {
-    const m = (
-      window as unknown as { __atlasMap?: { nodes: () => Array<{ hidden: boolean; x: number; y: number }> } }
-    ).__atlasMap;
-    const el = document.querySelector('[data-testid="ontology-map-canvas"]');
-    const rect = el?.getBoundingClientRect();
-    const nodes = (m?.nodes() ?? []).filter((n) => !n.hidden);
-    if (!rect || nodes.length === 0) return null;
-    const cx = (Math.min(...nodes.map((n) => n.x)) + Math.max(...nodes.map((n) => n.x))) / 2;
-    const cy = (Math.min(...nodes.map((n) => n.y)) + Math.max(...nodes.map((n) => n.y))) / 2;
-    // The first point within half the distance to the farthest node that is at least
-    // 24px from every node.
-    for (let r = 0; r < 160; r += 8) {
-      for (let a = 0; a < 360; a += 15) {
-        const x = cx + Math.cos((a * Math.PI) / 180) * r;
-        const y = cy + Math.sin((a * Math.PI) / 180) * r;
-        if (nodes.every((n) => Math.hypot(n.x - x, n.y - y) > 24)) {
-          return { px: rect.left + x, py: rect.top + y };
-        }
-      }
-    }
-    return null;
-  });
-  expect(gap, "found no empty spot inside the dome that avoids the nodes").not.toBeNull();
-  await page.mouse.move(gap!.px, gap!.py);
-  await expect.poll(cursor, { message: "there is no indication over the dome that it can be grabbed and rotated" }).toBe("grab");
+  const stage = await neuralStage(page);
+  // A rule with no cursor is discoverable only by dragging, the drag-only discovery this repository forbids.
+  const overTheDome = await findZone(stage, CANVAS, "grab");
+  const onTheGround = await findZone(stage, CANVAS, "move");
+  expect(await zoneAt(stage, CANVAS, overTheDome), "over the dome the cursor offers to grab").toBe("grab");
+  expect(await zoneAt(stage, CANVAS, onTheGround), "outside the dome the cursor offers to move").toBe("move");
 });
