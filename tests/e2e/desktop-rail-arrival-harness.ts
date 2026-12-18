@@ -477,8 +477,6 @@ export async function installDesktopRailRuntime(
       let sourceFolder: string | null | undefined =
         overlay.sourceFolder !== undefined ? overlay.sourceFolder : input.sourcePick?.folder;
       let sourceFiles: string[] | undefined = overlay.sourceFiles ?? input.sourcePick?.files;
-      /** Bumped by every change after load, so the folder's fingerprint moves when a file does. */
-      let revision = 0;
       /** The modification time of every file the page loaded with. */
       const mtime = Date.now();
       let lastStamp = mtime;
@@ -508,7 +506,6 @@ export async function installDesktopRailRuntime(
         const changes = overlayOf(folderRoot);
         changes.files[path] = text;
         changes.binaries[path] = null;
-        revision += 1;
         save();
       };
       const putBytes = (folderRoot: string, folder: Folder, path: string, bytes: number[]) => {
@@ -518,7 +515,6 @@ export async function installDesktopRailRuntime(
         const changes = overlayOf(folderRoot);
         changes.binaries[path] = bytes;
         changes.files[path] = null;
-        revision += 1;
         save();
       };
       const dropEntry = (folderRoot: string, folder: Folder, path: string) => {
@@ -528,7 +524,6 @@ export async function installDesktopRailRuntime(
         const changes = overlayOf(folderRoot);
         changes.files[path] = null;
         changes.binaries[path] = null;
-        revision += 1;
         save();
       };
       const dropDirectory = (folderRoot: string, folder: Folder, path: string) => {
@@ -541,14 +536,12 @@ export async function installDesktopRailRuntime(
             overlayOf(folderRoot).dirs[dir] = false;
           }
         }
-        revision += 1;
         save();
       };
       const addDirectory = (folderRoot: string, folder: Folder, path: string) => {
         if (!path || isDirectory(folder, path)) return;
         folder.dirs.add(path);
         overlayOf(folderRoot).dirs[path] = true;
-        revision += 1;
         save();
       };
       const decodeText = (bytes: number[]): string | null => {
