@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { libraryPagesOf } from '@/tests/helpers/library-through-rust';
+import { libraryRowsOf } from '@/tests/helpers/library-through-rust';
 import { judgePageWriteThroughRust } from '@/tests/helpers/page-write-judge-through-rust';
 import GOLDEN from '../../fixtures/wiki-validation-golden.json';
 import {
@@ -88,7 +88,7 @@ describe('the wiki page contract', () => {
 describe('the wiki folder contract', () => {
   const folderProblems = async (pages: ReadonlyArray<{ path: string; raw: string }>) => {
     const sources = new Set(pages.flatMap((page) => citedIn(page.raw)));
-    const judged = await libraryPagesOf({
+    const { pages: judged } = await libraryRowsOf({
       ...Object.fromEntries(pages.map((page) => [page.path, page.raw])),
       ...Object.fromEntries([...sources].map((path) => [path, 'A source.\n'])),
     });
@@ -120,7 +120,7 @@ describe('the wiki folder contract', () => {
 
   it('gives a generated folder of every page and folder code the recorded findings, in the recorded order', async () => {
     const generated = generatedWikiFolder();
-    const judged = await libraryPagesOf({
+    const { pages: judged } = await libraryRowsOf({
       ...nodeFiles(generated.nodes.filter((node: FolderNode) => !node.slug.startsWith('wiki/'))),
       ...Object.fromEntries(generated.pages.map((page) => [page.path, page.raw])),
       ...Object.fromEntries(generated.knownSources.map((path: string) => [path, 'A source.\n'])),

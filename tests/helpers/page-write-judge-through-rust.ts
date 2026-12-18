@@ -23,3 +23,11 @@ export function judgePageWriteThroughRust(files: () => Record<string, string>) {
     return 'ok' in answer ? (answer.ok as PageWriteVerdict | null) : null;
   };
 }
+
+/** What Rust finds in `text` written whole to `path`, in a folder holding only `sources`. */
+export async function pageProblemsThroughRust(path: string, text: string, sources: readonly string[]): Promise<PageWriteVerdict['problems']> {
+  const judge = judgePageWriteThroughRust(() => Object.fromEntries(sources.map((source) => [source, ''])));
+  const verdict = await judge('/vault', { filePath: `/vault/${path}`, toolKind: null, rawInput: { content: text } });
+  if (!verdict) throw new Error(`Rust gave no verdict on ${path}`);
+  return verdict.problems;
+}

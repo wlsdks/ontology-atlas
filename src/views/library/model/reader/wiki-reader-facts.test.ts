@@ -30,7 +30,7 @@ describe("the Wiki reader's facts", () => {
   });
 
   it("finds the pages linking here and the concepts named, never the page itself or a concept linking in", () => {
-    const { linkedFrom, concepts } = pageNeighbours("wiki/returns", docs, readerLinkTargets(docs, "en"));
+    const { linkedFrom, concepts } = pageNeighbours("wiki/returns", docs, readerLinkTargets(docs, "en"), ["domains/payments"]);
     expect(linkedFrom.map((link) => link.slug)).toEqual(["wiki/settlement"]);
     expect(concepts.map((link) => [link.slug, link.kind])).toEqual([
       ["domains/payments", "domain"],

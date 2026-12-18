@@ -11,7 +11,7 @@ import type { VaultManifest } from '@/entities/docs-vault';
 import { spliced } from '@/entities/vault-session';
 import { HeldOpen, type HeldFolderState } from '@/entities/vault-session/model/held-folder/held-open';
 import { useLibraryModel, type LibraryUiModel } from '@/features/library';
-import type { LibraryPage, LibraryQuestion } from '@/shared/lib/open-vault/library-protocol';
+import type { LibraryPage, LibraryQuestion, LibrarySource, MeasuredSource } from '@/shared/lib/open-vault/library-protocol';
 import type { FolderMessage, OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import type { LibraryAnswer } from '@/shared/lib/open-vault/tauri-open-vault-library';
 
@@ -123,17 +123,25 @@ export async function openLibraryFolder(
   };
 }
 
-/** Every page of `files` as Rust answers it, once each is judged; needs no document, so a Node test can ask. */
-export async function libraryPagesOf(files: Readonly<Record<string, string>>): Promise<readonly LibraryPage[]> {
+/**
+ * Every source and page of `files` as Rust answers them, once each page is judged and each source
+ * measured; needs no document, so a Node test can ask.
+ */
+export async function libraryRowsOf(files: Readonly<Record<string, string>>) {
   const folder = await openLibraryFolder(files);
+  const mtimes = new Map((folder.manifest().sources ?? []).map((file) => [file.path, file.mtime] as const));
+  let sources: readonly LibrarySource[] = [];
   let pages: readonly LibraryPage[] = [];
+  let measured: MeasuredSource[] = [];
   let base: number | null = null;
   for (;;) {
-    const reply = await folder.ask({ asks: 'rows', base, measured: [] });
+    const reply = await folder.ask({ asks: 'rows', base, measured });
     if (reply.answers !== 'rows') throw new Error('Rust forgot an answer it had just given');
+    sources = spliced(sources, reply.sources);
     pages = spliced(pages, reply.pages);
     base = reply.answer;
-    if (!reply.isReadingPages) return pages;
+    measured = reply.unmeasured.map((path) => ({ path, mtime: mtimes.get(path)!, sha256: sha256Of(files[path]!) }));
+    if (!reply.isReadingPages && measured.length === 0) return { sources, pages, needsCompile: reply.needsCompile, progress: reply.progress };
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { judgePageWriteThroughRust } from "@/tests/helpers/page-write-judge-through-rust";
+import { pageProblemsThroughRust } from "@/tests/helpers/page-write-judge-through-rust";
 import { buildHumanPage, humanPageSlug } from "./human-page";
 
 describe("buildHumanPage", () => {
@@ -9,9 +9,7 @@ describe("buildHumanPage", () => {
     expect(page.slug).toBe("wiki/meeting-notes-lighting");
     expect(page.text).toContain("created_by: human");
     expect(page.text).toContain("sources: []");
-    const judge = judgePageWriteThroughRust(() => ({}));
-    const verdict = await judge("/vault", { filePath: `/vault/${page.slug}.md`, toolKind: null, rawInput: { content: page.text } });
-    expect(verdict).toMatchObject({ ok: true, problems: [] });
+    expect(await pageProblemsThroughRust(`${page.slug}.md`, page.text, [])).toEqual([]);
   });
 
   it("keeps letters of any script in the slug", () => {
