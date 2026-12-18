@@ -14,3 +14,17 @@ elements: [elements/login-session]
 # Login
 
 Proves, for this visit only, that the person at the keyboard owns the identity created at sign-up. It answers who this person is; what they may see is each feature's own decision.
+
+## Includes
+
+- Checking the member's proof of identity and opening a login session.
+- Ending that session on request or when its time runs out.
+
+## Excludes
+
+- Creating the account, which happens once, in Sign-up.
+- Guests checking an order by its number and a contact; Order Lookup lets them in without an account.
+
+## Uncertainty
+
+How many failed attempts should lock an account, and for how long, is still being weighed.

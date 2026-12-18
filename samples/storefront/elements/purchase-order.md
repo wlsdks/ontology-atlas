@@ -12,3 +12,15 @@ domain: domains/inventory
 # Purchase Order
 
 What the store asked a supplier for, which is what an arriving shipment gets checked against. The gap between asked and arrived becomes the basis for claims and returns to the supplier.
+
+## Includes
+
+- The supplier, the SKUs and quantities asked for, and the date they are due.
+
+## Excludes
+
+- The number that really arrived, booked into the stock ledger.
+
+## Uncertainty
+
+Orders are sometimes changed by phone, and whether every such change reaches this paper is doubtful.

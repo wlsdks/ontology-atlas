@@ -812,9 +812,10 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   `tests/contract/vault-format/vault-walk-rules.contract.test.ts` holds the page's folder
   skips to them.
 - The wiki page contract is `docs/ONTOLOGY-ATLAS-SPEC.md` §11. Its machine half is
-  `src-tauri/crates/wiki-pages` (executed by MCP `validate_wiki`), mirrored for the
-  renderer by `src/shared/lib/library/wiki-page-schema.ts` and held together by
-  `tests/contract/library/wiki-page-schema.contract.test.ts`.
+  `src-tauri/crates/wiki-pages`, which both the app and MCP `validate_wiki` run;
+  `src/shared/lib/library/wiki-page-schema.ts` keeps the section names and the page
+  template the screens print. `tests/contract/library/wiki-page-schema.contract.test.ts`
+  holds the three together.
 - `tests/contract/library/library-never-enters-the-graph.contract.test.ts` runs one fixture
   folder through both walkers and the derivation, so neither file kind can become a node
   by accident.
@@ -910,7 +911,9 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   These observations are separate from source-read provenance. The record and
   concurrency limits are defined in [Retained answers](contracts/retained-answers.md).
 
-- `vault-library.ts` keeps source coverage separate from per-page freshness.
+- `src-tauri/crates/folder-answers/src/library/` answers the Library from the folder
+  Rust holds (`open_vault_library`); `use-library-model.ts` keeps the last answer until
+  the next one lands. It keeps source coverage separate from per-page freshness.
   `reviewPages` names stale or unmeasured ordinary Wiki pages even when another write-up
   covers current bytes; reserved answer histories use their separate refresh workflow; Compile target selection and the waiting caption share that
   work. The local Compile reader bounds reads to permitted inventoried wiki paths,

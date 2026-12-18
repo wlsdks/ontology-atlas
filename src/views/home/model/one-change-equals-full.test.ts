@@ -1,7 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import type { FolderMirror } from '@/entities/vault-session/model/held-folder/folder-mirror';
-import { computeAdaptiveRecentChanges } from '@/entities/knowledge-graph';
 import { derivationToInsight } from '@/features/vault-ontology/model/use-ontology-insight';
 import { manifestToFreshnessIndex } from '@/features/vault-ontology/model/use-vault-doc-freshness';
 import type { ChangeBaseline } from '@/shared/lib/open-vault/graph-protocol';
@@ -39,7 +38,6 @@ function derivedFrom({ manifest, ontology: graph, projects }: FolderMirror, chan
     projects,
     fileDates,
     dusty,
-    recent: computeAdaptiveRecentChanges(screenGraph.nodes, fileDates, nowMs),
     map: buildOntologyMapGraph(screenGraph.nodes, screenGraph.edges, {
       changedSlugs,
       dustySlugs: dusty,

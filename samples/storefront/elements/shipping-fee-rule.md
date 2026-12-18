@@ -12,3 +12,15 @@ domain: domains/fulfillment
 # Shipping Fee Rule
 
 The stated conditions that produce a delivery charge: free over an amount, extra for remote areas. When the rule is wrong, different shoppers get charged different fees, and that inquiry always arrives.
+
+## Includes
+
+- The base fee, the amount that makes delivery free, and the surcharge by area.
+
+## Excludes
+
+- The fee one order was charged, copied into its order record.
+
+## Uncertainty
+
+What an oversized box, such as a floor lamp, should cost is missing from the conditions.

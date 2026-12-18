@@ -68,17 +68,16 @@ vi.mock('@/shared/lib/library/source-text-client', () => ({
 }));
 
 import type { LibraryPageFacts } from '@/features/library';
-import { libraryPageFacts } from '@/features/library/model/library-page-facts';
 import type { QuestionDeskReportRequest } from '../../model/turns/library-turn-requests';
 import type { QuestionDeskRequest } from '@/shared/lib/open-vault/open-vault-protocol';
 import { askDeskThroughRust } from '@/tests/helpers/question-desk-through-rust';
 import { LibraryQuestionDesk, type QuestionDeskReportDraft } from './LibraryQuestionDesk';
 
-/** One facts object per page text, as the Library keeps one per page version. */
+/** Each page text is its own version, with its own time. */
 const factsByText = new Map<string, LibraryPageFacts>();
 function factsOf(raw: string): LibraryPageFacts {
-  let facts = factsByText.get(raw);
-  if (!facts) factsByText.set(raw, (facts = libraryPageFacts(raw)));
+  const facts = factsByText.get(raw) ?? { mtime: factsByText.size + 1 };
+  factsByText.set(raw, facts);
   return facts;
 }
 

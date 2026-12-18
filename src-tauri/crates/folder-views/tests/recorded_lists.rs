@@ -377,7 +377,7 @@ fn the_wiki_index_is_the_recorded_one() {
 fn table_row(row: &SourceTableRow<'_>) -> Value {
     let end = |group: Option<&&folder_views::SourceGroup>| {
         let named = group.filter(|_| row.is_alike());
-        named.map_or_else(String::new, |group| group.key_text())
+        named.map_or_else(String::new, |group| group.key.text())
     };
     let members = if row.is_alike() { row.groups.len() } else { 0 };
     json!([
@@ -433,7 +433,7 @@ fn the_sources_table_is_the_recorded_one_in_every_order() {
                 .groups(grouping)
                 .map(|group| {
                     let latest = or_none(group.latest_day(today));
-                    let key = group.key_text();
+                    let key = group.key.text();
                     let name = group.key.name();
                     (
                         key,
@@ -458,7 +458,7 @@ fn the_sources_table_is_the_recorded_one_in_every_order() {
                         is_descending,
                     };
                     let is_being_written =
-                        |group: &folder_views::SourceGroup| writing.contains(&group.key_text());
+                        |group: &folder_views::SourceGroup| writing.contains(&group.key.text());
                     let rows = source_table(&held, grouping, is_being_written, sort, today);
                     tables.push(rows.iter().map(table_row).collect::<Vec<_>>());
                 }

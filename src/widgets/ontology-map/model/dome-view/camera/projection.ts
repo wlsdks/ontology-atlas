@@ -34,24 +34,28 @@ export const DOME_NODE_FIT_ALLOWANCE_PX = 12;
  */
 export const DOME_GRIP_MARGIN = 1.08;
 
+type DrawnBounds = { minX: number; minY: number; maxX: number; maxY: number } | null;
+
 /**
- * The `bounds` argument is `DomeRuntime.drawnBounds`. With none (2D, or before assembly) it is false,
- * so the default pan wins.
+ * The grip's ellipse in world units. `bounds` is `DomeRuntime.drawnBounds`; with none (2D, or before
+ * assembly) there is no grip, so the default pan wins.
  */
-export function isInsideDomeGrip(
-  bounds: { minX: number; minY: number; maxX: number; maxY: number } | null,
-  worldX: number,
-  worldY: number,
+export function domeGripEllipse(
+  bounds: DrawnBounds,
   margin = DOME_GRIP_MARGIN,
-): boolean {
-  if (bounds === null) return false;
+): { cx: number; cy: number; halfW: number; halfH: number } | null {
+  if (bounds === null) return null;
   const halfW = ((bounds.maxX - bounds.minX) / 2) * margin;
   const halfH = ((bounds.maxY - bounds.minY) / 2) * margin;
-  if (halfW <= 0 || halfH <= 0) return false;
-  const cx = (bounds.minX + bounds.maxX) / 2;
-  const cy = (bounds.minY + bounds.maxY) / 2;
-  const nx = (worldX - cx) / halfW;
-  const ny = (worldY - cy) / halfH;
+  if (halfW <= 0 || halfH <= 0) return null;
+  return { cx: (bounds.minX + bounds.maxX) / 2, cy: (bounds.minY + bounds.maxY) / 2, halfW, halfH };
+}
+
+export function isInsideDomeGrip(bounds: DrawnBounds, worldX: number, worldY: number, margin = DOME_GRIP_MARGIN): boolean {
+  const grip = domeGripEllipse(bounds, margin);
+  if (grip === null) return false;
+  const nx = (worldX - grip.cx) / grip.halfW;
+  const ny = (worldY - grip.cy) / grip.halfH;
   return nx * nx + ny * ny <= 1;
 }
 

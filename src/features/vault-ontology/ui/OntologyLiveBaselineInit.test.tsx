@@ -27,9 +27,9 @@ function Reader() {
   drawn.push(useChangesSinceBaseline());
   return null;
 }
-const page = (folder: HeldVaultThroughRust) => (
+const page = (folder: HeldVaultThroughRust, example = false) => (
   <IntlProvider locale="en" messages={{}}>
-    <FixedLocalVault vault={folder.vault()}><OntologyLiveBaselineInit /><Reader /></FixedLocalVault>
+    <FixedLocalVault vault={{ ...folder.vault(), example }}><OntologyLiveBaselineInit /><Reader /></FixedLocalVault>
   </IntlProvider>
 );
 const storedKeys = () => Object.keys(window.localStorage).filter((key) => key.startsWith('demo:change-baseline'));
@@ -62,6 +62,15 @@ describe('the folder measured against the baseline the page keeps', () => {
     rerender(page(folder));
     await waitFor(() => expect(drawn.at(-1)).toMatchObject({ addedConcepts: 1, changedConcepts: 1, touched: ['capability:c', 'capability:b'] }));
     expect(getChangeBaseline()).toBe(marked);
+  });
+
+  it('asks for no baseline and stores none while the example is open', async () => {
+    const folder = await open();
+    render(page(folder, true));
+    await waitFor(() => expect(drawn.at(-1)).toMatchObject({ total: 0 }));
+    await act(() => Promise.allSettled(api.invoke.mock.results.map(({ value }) => value)));
+    expect(getChangeBaseline()).toBeNull();
+    expect(storedKeys()).toEqual([]);
   });
 
   it('restores the baseline of the last run instead of marking again', async () => {

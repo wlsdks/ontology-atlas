@@ -12,3 +12,15 @@ domain: domains/payment
 # Payment Gateway
 
 The outside company that actually moves money; the store talks to one interface and it talks to the banks. It is also the boundary line for failures: an outage beyond it cannot be fixed from the store's side.
+
+## Includes
+
+- One connection for holding, settling and reversing money with banks and card companies.
+
+## Excludes
+
+- The store's own account of those answers, kept as payment transactions.
+
+## Uncertainty
+
+No second provider has been tried, so how long sales would stop in an outage is not known.

@@ -35,6 +35,7 @@ import {
 import { domeNudgeSlidePx } from "../../model/dome-view/camera/nudge-slide";
 import { stepOrbitRelease } from "../../model/dome-view/camera/orbit-release";
 import {
+  DOME_NODE_FIT_ALLOWANCE_PX,
   domeEgoWorldBounds,
   domeWorldBounds,
   projectDomeCoord,
@@ -45,10 +46,8 @@ import {
   DOME_FLY_MS,
   restDomeAtFit,
   settleDomeRuntimeOffscreen,
-  type DomeFitTarget,
   type DomeRuntime,
 } from "../../model/dome-view/runtime";
-import { followTurnWithZoom } from "../../model/dome-view/camera/turn-follow";
 import type { DomeModel } from "../../model/dome-view/dome-shapes";
 import type { RealmTransitionState } from "../../model/realm/realm-transition";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
@@ -95,7 +94,7 @@ export interface DomeFrameStageSources {
   lastActiveMsRef: SourceRef<number>;
   viewportRef: SourceRef<{ width: number; height: number; dpr: number; }>;
   beginCameraTween: (target: CameraTarget, durationOverrideMs?: number, ease?: "out", altitude?: CameraTweenAltitude) => void;
-  cameraTokens: (tokens: OntologyMapTokens) => OntologyMapTokens;
+  cameraTokens: (tokens: OntologyMapTokens) => OntologyMapTokens & { obstacleInsetLeft?: number; obstacleInsetRight?: number };
   domeFitTarget: (
     model: DomeModel,
     yaw: number,
@@ -103,25 +102,30 @@ export interface DomeFrameStageSources {
     width: number,
     height: number,
     tokens: OntologyMapTokens,
-  ) => DomeFitTarget | null;
+  ) => CameraTarget | null;
 }
 
-const REST_POSE_EPSILON = 1e-3;
+function sameTarget(a: CameraTarget, b: CameraTarget): boolean {
+  return Math.abs(a.tx - b.tx) < 0.01 && Math.abs(a.ty - b.ty) < 0.01 && Math.abs(a.tscale - b.tscale) < 1e-4;
+}
 
-/** Is the camera, or the view a selection move left from, still the whole-cloud fit at its pose? */
-function cameraAtRestFit(
-  dome: DomeRuntime,
-  current: CameraTarget,
-  sameTarget: (a: CameraTarget, b: CameraTarget) => boolean,
-): boolean {
+/** The click's own move, while the camera still stands where it landed. */
+function standingNudge(dome: DomeRuntime, current: CameraTarget): DomeRuntime["nudgeReturn"] {
+  return dome.nudgeReturn !== null && sameTarget(current, dome.nudgeReturn.landed) ? dome.nudgeReturn : null;
+}
+
+/** The whole-cloud fit, while the camera, or the view a click's move left from, is still on it. */
+function untouchedRestFit(dome: DomeRuntime, current: CameraTarget): DomeRuntime["restFit"] {
   const rest = dome.restFit;
-  if (rest === null) return false;
-  // Turned from a fit with the zoom still following it, the camera is that fit at this yaw.
-  const follow = dome.turnFollow;
-  if (follow?.followed && sameTarget(current, follow.followed)) return true;
-  if (Math.abs(rest.yaw - dome.yaw) > REST_POSE_EPSILON || Math.abs(rest.pitch - dome.pitch) > REST_POSE_EPSILON) return false;
-  const view = dome.nudgeReturn !== null && sameTarget(current, dome.nudgeReturn.landed) ? dome.nudgeReturn.before : current;
-  return sameTarget(view, rest.target);
+  return rest !== null && sameTarget(standingNudge(dome, current)?.before ?? current, rest) ? rest : null;
+}
+
+/** Would the camera at `fit` put this cell, where the cloud stands now, under a side panel? */
+function fitHidesCell(dome: DomeRuntime, slug: string, fit: CameraTarget, width: number, panels: { left: number; right: number }): boolean {
+  const coord = dome.model.coords.get(slug);
+  if (coord === undefined) return false;
+  const x = (projectDomeCoord(dome.model, coord, dome.yaw, dome.pitch).wx - fit.tx) * fit.tscale + width / 2;
+  return x < panels.left + DOME_NODE_FIT_ALLOWANCE_PX || x > width - panels.right - DOME_NODE_FIT_ALLOWANCE_PX;
 }
 
 export function createDomeFrameStage(sources: DomeFrameStageSources) {
@@ -152,24 +156,6 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
     cameraTokens,
     domeFitTarget,
   } = sources;
-
-  /*
-   * Neural's zoom follows the turn while the camera holds its fit (`followTurnWithZoom`), set on camera
-   * and target together so it has no motion of its own and rests when the turn does.
-   */
-  const followTurn = (dome: DomeRuntime) => {
-    if (dome.turnFollow === null || dome.poseTween !== null || dome.flight !== null) return;
-    const next = followTurnWithZoom(dome.turnFollow, cameraTargetRef.current, dome.yaw);
-    if (next === null) return;
-    cameraTargetRef.current = next;
-    const cam = cameraRef.current;
-    cam.x.value = next.tx;
-    cam.y.value = next.ty;
-    cam.scale.value = next.tscale;
-    cam.x.velocity = 0;
-    cam.y.velocity = 0;
-    cam.scale.velocity = 0;
-  };
   let orbitCadence: OrbitCadence | null = null;
 
   return function runDomeFrameStage(
@@ -296,7 +282,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
             // If the fit scale is below the 2D floor, lower the floor to it.
             // Otherwise target ≠ value persists and the wheel anchor computes
             // against a zoom that does not exist (see the `fitScale` JSDoc).
-            restDomeAtFit(dome, target);
+            restDomeAtFit(dome, target, dome.yaw, dome.pitch);
             userDrivenCameraRef.current = false;
             dampingRef.current = tokens.cameraDampingDefault;
             cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
@@ -385,14 +371,12 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
           const { width, height } = viewportRef.current;
           if (width > 0 && height > 0) {
             if (pending.slug === null) {
-              // Deselect: leave the pose alone (respect the user's
-              // viewpoint) and return only the camera to the whole-dome frame
-              // at the current pose — the equivalent of the 2D overview
-              // return.
-              const target = domeFitTarget(dome.model, dome.yaw, dome.pitch, width, height, tokens);
+              // A resize with nothing selected. The fit is made again for its own pose, so a turn since then moves nothing.
+              const { yaw, pitch } = untouchedRestFit(dome, cameraTargetRef.current) ?? dome;
+              const target = domeFitTarget(dome.model, yaw, pitch, width, height, tokens);
               if (target !== null) {
                 cameraTargetRef.current = target;
-                restDomeAtFit(dome, target);
+                restDomeAtFit(dome, target, yaw, pitch);
                 userDrivenCameraRef.current = false;
                 dampingRef.current = tokens.cameraDampingDefault;
                 cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
@@ -468,14 +452,20 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
           const request = dome.flyRequest;
           dome.flyRequest = null;
           const { width: vw, height: vh } = viewportRef.current;
-          const sameTarget = (a: CameraTarget, b: CameraTarget) =>
-            Math.abs(a.tx - b.tx) < 0.01 && Math.abs(a.ty - b.ty) < 0.01 && Math.abs(a.tscale - b.tscale) < 1e-4;
-          if (request.unnudge === true) {
-            // The selection cleared: undo the click's nudge if the view is still where it put it.
+          const rest = untouchedRestFit(dome, cameraTargetRef.current);
+          if (request.unnudge === true || request.panelClosed === true) {
+            const current = cameraTargetRef.current;
             const back = dome.nudgeReturn;
-            dome.nudgeReturn = null;
-            if (back !== null && dome.flight === null && sameTarget(cameraTargetRef.current, back.landed)) {
-              const target = { ...back.before };
+            let target: CameraTarget | null = null;
+            if (request.unnudge === true) {
+              // The selection cleared: undo the click's nudge if the view is still where it put it.
+              dome.nudgeReturn = null;
+              if (back !== null && dome.flight === null && sameTarget(current, back.landed)) target = { ...back.before };
+            } else if (rest !== null && dome.flight === null && vw > 0 && vh > 0) {
+              target = domeFitTarget(dome.model, rest.yaw, rest.pitch, vw, vh, tokens);
+              if (target !== null) restDomeAtFit(dome, target, rest.yaw, rest.pitch);
+            }
+            if (target !== null && !sameTarget(current, target)) {
               cameraTargetRef.current = target;
               userDrivenCameraRef.current = false;
               dampingRef.current = tokens.cameraDampingDefault;
@@ -483,21 +473,25 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
               beginCameraTween(target);
               lastActiveMsRef.current = now;
             }
-          } else if (request.nudge === true && request.slug !== null && vw > 0 && vh > 0 && cameraAtRestFit(dome, cameraTargetRef.current, sameTarget)) {
+          } else if (request.nudge === true && request.slug !== null && vw > 0 && vh > 0 && rest !== null) {
             /*
-             * At the rest fit Neural lights dependencies across the whole cloud, so the click's move refits
-             * the cloud into the area the panels leave free; the same move back when they close. Zoomed or
-             * turned, the next branch only slides the selected cell clear.
+             * At the rest fit Neural lights dependencies across the whole cloud, so a click refits the cloud, as
+             * it stands, into the area the panels leave free. A resize repeats the fit it finds, so a turn since
+             * then moves nothing, unless that hides the cell; the pose it then takes stays for the next resize.
              */
-            const target = domeFitTarget(dome.model, dome.yaw, dome.pitch, vw, vh, tokens);
-            if (target !== null && !sameTarget(cameraTargetRef.current, target)) {
-              const current = cameraTargetRef.current;
-              const before =
-                dome.nudgeReturn !== null && sameTarget(current, dome.nudgeReturn.landed)
-                  ? dome.nudgeReturn.before
-                  : { ...current };
-              dome.nudgeReturn = { before, landed: { ...target } };
-              dome.turnFollow = { target, yaw: dome.yaw, followed: null };
+            const current = cameraTargetRef.current;
+            const standing = standingNudge(dome, current);
+            let { yaw, pitch } = request.resized === true ? (standing?.pose ?? rest) : dome;
+            let target = domeFitTarget(dome.model, yaw, pitch, vw, vh, tokens);
+            if (request.resized === true && target !== null) {
+              const { obstacleInsetLeft: left = 0, obstacleInsetRight: right = 0 } = cameraTokens(tokens);
+              if (fitHidesCell(dome, request.slug, target, vw, { left, right })) {
+                ({ yaw, pitch } = dome);
+                target = domeFitTarget(dome.model, yaw, pitch, vw, vh, tokens);
+              }
+            }
+            if (target !== null && !sameTarget(current, target)) {
+              dome.nudgeReturn = { before: standing?.before ?? { ...current }, landed: { ...target }, pose: { yaw, pitch } };
               dome.fitScale = Math.min(dome.fitScale ?? target.tscale, target.tscale);
               cameraTargetRef.current = target;
               userDrivenCameraRef.current = false;
@@ -525,10 +519,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
               if (Math.abs(shift) > 0.5) {
                 const target = { tx: current.tx + shift / current.tscale, ty: current.ty, tscale: current.tscale };
                 // Chained nudges keep the first view as the one a deselect returns to.
-                const before =
-                  dome.nudgeReturn !== null && sameTarget(current, dome.nudgeReturn.landed)
-                    ? dome.nudgeReturn.before
-                    : { ...current };
+                const before = standingNudge(dome, current)?.before ?? { ...current };
                 dome.nudgeReturn = { before, landed: { ...target } };
                 cameraTargetRef.current = target;
                 userDrivenCameraRef.current = false;
@@ -571,7 +562,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
               } else {
                 const target = domeFitTarget(dome.model, dome.yaw, dome.pitch, vw, vh, tokens);
                 if (target !== null) {
-                  restDomeAtFit(dome, target);
+                  restDomeAtFit(dome, target, dome.yaw, dome.pitch);
                   flyCamera(target);
                 }
               }
@@ -603,9 +594,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
                     // A nudge before the flight is the click's, not the reader's: return past it.
                     returnCamera:
                       dome.flight?.returnCamera ??
-                      (dome.nudgeReturn !== null && sameTarget(cameraTargetRef.current, dome.nudgeReturn.landed)
-                        ? { ...dome.nudgeReturn.before }
-                        : { ...cameraTargetRef.current }),
+                      { ...(standingNudge(dome, cameraTargetRef.current)?.before ?? cameraTargetRef.current) },
                   };
                   dome.nudgeReturn = null;
                   flyPose(targetYaw, targetPitch);
@@ -651,7 +640,6 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
           orbitCadence = null;
         }
         if (!dome.orbiting && dome.poseTween === null) stepOrbitRelease(dome, dtMs);
-        followTurn(dome);
         // Tier torsion decay (spring-back) — the hero's elastic torsion.
         const lagDecay = Math.pow(DOME_TIER_LAG_DECAY_PER_MS, dtMs);
         dome.lag.domain = Math.abs(dome.lag.domain) < 1e-5 ? 0 : dome.lag.domain * lagDecay;

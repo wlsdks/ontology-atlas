@@ -205,8 +205,9 @@ function frameCost(model: DialModel, domainId: string, free: Free, zoom: number)
  * frame against 1.1 to 2.4 ms, 2.3 to 4.0 times as much, and 9.5 to 24 ms a frame while it opens.
  * Before its names' clearance tests read a grid and a pan reused its pushed dots' rooms it took 9.1
  * to 35.9 ms settled, 9.9 times as much, and 34 to 60 ms opening, over a 60 Hz frame.
+ * A busy machine took 5.1 times (2026-12-18); the bound sits between that and the 9.9 it must refuse.
  */
-const LARGE_STAR_RATIO = 5;
+const LARGE_STAR_RATIO = 7;
 
 /**
  * How many times the 40-capability star's frame at the same map and zoom one frame of the

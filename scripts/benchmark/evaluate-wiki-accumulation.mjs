@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
 import { accumulationCases, distractors, negativeRetrieval } from '../../tests/fixtures/wiki-accumulation-cases.mjs';
+import { readFolderFiles, startOpenFolder } from '../design/look/open-folder-program.mjs';
+import { askServeProgram } from '../design/look/source-text-program.mjs';
 import { evaluateAccumulation, summarizeAccumulation } from '../lib/benchmark/wiki-accumulation-eval.mjs';
 
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
@@ -101,6 +103,26 @@ async function withScriptedRunner(script, drive) {
   }
 }
 
+/** The Library's rows of `folder`, as the app's own Rust answers them once each source is measured. */
+async function libraryOf(folder, sources, spliced) {
+  const files = readFolderFiles(folder);
+  const opened = await startOpenFolder(files);
+  if ('error' in opened) throw new Error(`The folder did not open: ${opened.error}`);
+  const at = { openId: opened.ok.openId, revision: opened.ok.messages.at(-1).revision };
+  const measured = files.filter((file) => file.relativePath in sources)
+    .map(({ relativePath, mtimeMs }) => ({ path: relativePath, mtime: mtimeMs, sha256: sha(sources[relativePath]) }));
+  const reader = { nowMs: Date.now(), zone: [{ fromMs: 0, minutes: 0 }], language: 'en' };
+  let rows = { sources: [], pages: [] };
+  for (let base = null; ;) {
+    const answered = await askServeProgram({ command: 'open_vault_library', at, reader, question: { asks: 'rows', base, measured: base === null ? measured : [] } });
+    if ('error' in answered) throw new Error(`The Library did not answer: ${answered.error}`);
+    const { answer, sources: movedSources, pages: movedPages, isReadingPages } = answered.ok;
+    rows = { sources: spliced(rows.sources, movedSources), pages: spliced(rows.pages, movedPages) };
+    if (!isReadingPages) return rows;
+    base = answer;
+  }
+}
+
 /** Reads every source, then the saved page to its end, then proposes the oracle's revision. */
 function oracleScript(fixture) {
   return (round, replies) => {
@@ -118,14 +140,11 @@ try {
   const load = (name) => server.ssrLoadModule(`/src/${name}.ts`);
   const { buildCompileConsentCard } = await load('features/vault-agent/model/compile/compile-consent-card');
   const { applyProposal } = await load('features/vault-agent/model/proposals/proposal-applier');
-  const { parseFrontmatter } = await load('shared/lib/vault-document/parse-frontmatter');
-  const { buildLibraryModel } = await load('entities/docs-vault/lib/library/vault-library');
+  const { spliced } = await load('entities/vault-session/model/held-folder/held-lists');
   const { buildCompileBrief } = await load('features/library/lib/wiki/compile/compile-brief');
   for (const fixture of selected) {
     const began = Date.now();
     const pages = [...distractors, fixture.existing];
-    const docs = pages.map(({ slug, title, raw }) => ({ slug, title, path: `${slug}.md`, frontmatter: parseFrontmatter(raw).frontmatter,
-      tags: [], headings: [], excerpt: '', linksOut: [], updatedAt: '', wordCount: 0 }));
     const sourceEntries = Object.entries(fixture.sources).map(([sourcePath, text]) => ({ path: sourcePath, name: path.basename(sourcePath), format: 'md', bytes: Buffer.byteLength(text), mtime: 100 }));
     const folder = await realpath(await mkdtemp(path.join(tmpdir(), 'atlas-wiki-fixture-')));
     const fileOf = (relative) => path.join(folder, relative);
@@ -148,9 +167,9 @@ try {
       retrieval = target.relatedPages ?? retrieval;
       negative = unrelated.relatedPages ?? negative;
       if (model) {
-        const library = buildLibraryModel({ docs, sources: sourceEntries, hashes: new Map(Object.entries(fixture.sources).map(([sourcePath, text]) => [sourcePath, sha(text)])) });
+        const library = await libraryOf(folder, fixture.sources, spliced);
         const brief = buildCompileBrief({ sources: library.sources.filter((source) => source.path === fixture.target),
-          existingPages: library.wikiPages, locale: fixture.locale, writerId: `model:${model}`, vaultRoot: '/fixture', now: new Date('2026-09-10T00:00:00Z') });
+          existingPages: library.pages, locale: fixture.locale, writerId: `model:${model}`, vaultRoot: '/fixture', now: new Date('2026-09-10T00:00:00Z') });
         ran = await compileTurn(turnOf(baseUrl.href, { brief }));
       } else {
         ran = await withScriptedRunner(oracleScript(fixture), (address) => compileTurn(turnOf(address, { brief: 'fixture' })));

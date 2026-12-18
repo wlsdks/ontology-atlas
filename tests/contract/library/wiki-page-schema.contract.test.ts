@@ -2,213 +2,138 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
+import { libraryRowsOf } from '@/tests/helpers/library-through-rust';
+import { judgePageWriteThroughRust } from '@/tests/helpers/page-write-judge-through-rust';
 import GOLDEN from '../../fixtures/wiki-validation-golden.json';
 import {
   WIKI_FOLDER_CASES,
   WIKI_PAGE_CASES,
   WIKI_PAGE_KNOWN_SOURCES,
+  WIKI_PAGE_NODES,
   generatedWikiFolder,
 } from '../../fixtures/wiki-page-cases.mjs';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 import {
-  WIKI_CITATION_PATTERN as PATTERN_TS,
-  WIKI_FIELDS as FIELDS_TS,
-  WIKI_PAGE_TEMPLATE as TEMPLATE_TS,
-  WIKI_REQUIRED_FIELDS as REQUIRED_TS,
-  WIKI_SECTION_ORDER as SECTIONS_TS,
-  buildWikiNodeIndex,
-  validateWikiPage as validateTs,
+  WIKI_CITATION_PATTERN,
+  WIKI_PAGE_TEMPLATE,
+  WIKI_SECTION_ORDER,
 } from '@/shared/lib/library/wiki-page-schema';
-import {
-  validateWikiFolder as validateFolderTs,
-  wikiFolderJudgement as folderJudgementTs,
-  wikiPageFacts as wikiPageFactsTs,
-  wikiPageProblems,
-} from '@/shared/lib/library/wiki-folder';
-import { WIKI_ADVISORY_CODES } from '@/shared/lib/library/wiki-report';
+import { isWikiFolderCode } from '@/shared/lib/library/wiki-report';
 
 /**
- * One format however many things write a page: the app's validators give the codes and words the
+ * One format however many things write a page: the app's Rust gives the codes and words the
  * `validate_wiki` tool gave when `tests/fixtures/wiki-validation-golden.json` was recorded from it;
- * the Docs sidebar and agent retries branch on the code. The template is compared character for
- * character because it is prompt material.
+ * the Docs sidebar and agent retries branch on the code. A page is judged as a write to it is, a
+ * folder as the Library shows it.
  */
 
-const sha256 = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const distinct = (codes: readonly string[]) => [...new Set(codes)].sort();
+type FolderNode = { slug: string; kind?: string; alias?: string };
+type Finding = { code: string; message: string; line?: number; detail?: { values?: Record<string, string> } };
+
+const ROOT = '/vault';
+const sortedCodes = (problems: readonly Finding[]) => problems.map((problem) => problem.code).sort();
+
+/** The documents a `describes:` entry is judged against, as files. */
+function nodeFiles(nodes: readonly FolderNode[]): Record<string, string> {
+  return Object.fromEntries(nodes.map(({ slug, kind, alias }) => [
+    `${slug}.md`,
+    ['---', ...(kind ? [`kind: ${kind}`] : []), ...(alias ? [`slug: ${alias}`] : []), `title: ${slug}`, '---', ''].join('\n'),
+  ]));
+}
+
+async function judgePage(text: string, { nodes = [], sources = [] }: { nodes?: readonly FolderNode[]; sources?: readonly string[] } = {}) {
+  const folder = { ...nodeFiles(nodes), ...Object.fromEntries(sources.map((path) => [path, ''])) };
+  const verdict = await judgePageWriteThroughRust(() => folder)(ROOT, { filePath: `${ROOT}/wiki/judged.md`, toolKind: null, rawInput: { content: text } });
+  if (!verdict) throw new Error('Rust gave no verdict');
+  return verdict;
+}
+
+/** Every source `text` cites, so only a case about a missing file misses one. */
+const citedIn = (text: string) => [...text.matchAll(/\[\[src:(sources\/[^\][#\n]+)#/g)].map((match) => match[1]!);
 
 describe('the wiki page contract', () => {
   for (const testCase of WIKI_PAGE_CASES) {
-    it(testCase.name, () => {
-      const result = validateTs(testCase.input, testCase.nodes ? { nodes: testCase.nodes } : {});
-      expect(result.problems.map((p) => p.code).sort()).toEqual([...testCase.expectedCodes].sort());
-      expect(result.ok).toBe(testCase.expectedOk);
+    it(testCase.name, async () => {
+      const verdict = await judgePage(testCase.input, { nodes: testCase.nodes ?? WIKI_PAGE_NODES, sources: citedIn(testCase.input) });
+      expect(sortedCodes(verdict.problems)).toEqual([...testCase.expectedCodes].sort());
+      expect(verdict.ok).toBe(testCase.expectedOk);
     });
   }
 
-  it('reports a citation naming a file that is not in the folder', () => {
-    const complete = WIKI_PAGE_CASES.find((c) => c.expectedOk)!;
-    const result = validateTs(complete.input, { knownSources: new Set<string>() });
-    expect(result.problems.map((p) => p.code)).toContain('citation-target-missing');
+  it('reports a citation naming a file that is not in the folder, and accepts the page once it is', async () => {
+    const complete = WIKI_PAGE_CASES.find((testCase) => testCase.expectedOk)!;
+    expect(sortedCodes((await judgePage(complete.input)).problems)).toContain('citation-target-missing');
+    expect((await judgePage(complete.input, { sources: WIKI_PAGE_KNOWN_SOURCES })).ok).toBe(true);
   });
 
-  it('accepts the same page once the cited files exist', () => {
-    const complete = WIKI_PAGE_CASES.find((c) => c.expectedOk)!;
-    expect(validateTs(complete.input, { knownSources: new Set(WIKI_PAGE_KNOWN_SOURCES) }).ok).toBe(true);
-  });
-
-  it('accepts its own template, which is what every writer is handed', () => {
-    expect(validateTs(TEMPLATE_TS).ok).toBe(true);
-  });
-
-  it('returns the recorded verdict on every describes row, word for word', () => {
-    for (const testCase of WIKI_PAGE_CASES.filter((c) => c.nodes)) {
-      const recorded = (GOLDEN.describesRows as Record<string, unknown>)[testCase.name];
+  it('returns the recorded verdict on every describes row, word for word', async () => {
+    for (const testCase of WIKI_PAGE_CASES.filter((candidate) => candidate.nodes)) {
+      const recorded = (GOLDEN.describesRows as Record<string, { problems: Finding[] }>)[testCase.name];
       expect(recorded, testCase.name).toBeDefined();
-      expect(JSON.stringify(validateTs(testCase.input, { nodes: testCase.nodes }))).toBe(JSON.stringify(recorded));
+      const verdict = await judgePage(testCase.input, { nodes: testCase.nodes, sources: citedIn(testCase.input) });
+      expect(verdict.problems, testCase.name).toEqual(recorded!.problems);
     }
   });
 
-  it('names the recorded fields in the recorded order, the sections in order, and one citation syntax', () => {
-    expect(FIELDS_TS.map((field) => [field.key, field.required])).toEqual(GOLDEN.fields);
-    expect([...REQUIRED_TS]).toEqual(GOLDEN.requiredFields);
-    expect([...SECTIONS_TS]).toEqual(GOLDEN.sectionOrder);
-    expect(PATTERN_TS).toBe(GOLDEN.citationPattern);
-  });
-
-  /**
-   * The template is not decoration: it is the frontmatter a page must carry and the
-   * sections it must have. A field added to the contract without reaching the template
-   * would be a rule nobody writing a page has been told.
-   */
-  it('the template contains every required field and every section', () => {
-    for (const key of REQUIRED_TS) expect(TEMPLATE_TS).toContain(`${key}:`);
-    for (const section of SECTIONS_TS) expect(TEMPLATE_TS).toContain(`## ${section}`);
-    expect(TEMPLATE_TS).not.toContain('kind:');
+  it('accepts the template every writer is handed, which names the recorded fields and sections', async () => {
+    expect((await judgePage(WIKI_PAGE_TEMPLATE, { sources: ['sources/<file>'] })).problems).toEqual([]);
+    for (const key of GOLDEN.requiredFields) expect(WIKI_PAGE_TEMPLATE).toContain(`${key}:`);
+    for (const section of WIKI_SECTION_ORDER) expect(WIKI_PAGE_TEMPLATE).toContain(`## ${section}`);
+    expect(WIKI_PAGE_TEMPLATE).not.toContain('kind:');
+    expect([...WIKI_SECTION_ORDER]).toEqual(GOLDEN.sectionOrder);
+    expect(WIKI_CITATION_PATTERN).toBe(GOLDEN.citationPattern);
   });
 });
 
-/**
- * The folder half: three facts only the whole folder can tell are judged on the same cases, since
- * the page validator alone stays green.
- */
+/** The three facts only the whole folder can tell, judged as the Library reads the folder. */
 describe('the wiki folder contract', () => {
+  const folderProblems = async (pages: ReadonlyArray<{ path: string; raw: string }>) => {
+    const sources = new Set(pages.flatMap((page) => citedIn(page.raw)));
+    const { pages: judged } = await libraryRowsOf({
+      ...Object.fromEntries(pages.map((page) => [page.path, page.raw])),
+      ...Object.fromEntries([...sources].map((path) => [path, 'A source.\n'])),
+    });
+    return judged.map((page) => ({
+      path: `${page.slug}.md`,
+      problems: page.verdict!.problems.filter((problem) => isWikiFolderCode(problem.code)),
+    }));
+  };
+
   for (const testCase of WIKI_FOLDER_CASES) {
-    it(testCase.name, () => {
-      const result = validateFolderTs(testCase.pages);
-      const got = Object.fromEntries(
-        result.map((entry) => [entry.path, entry.problems.map((p) => p.code).sort()]),
+    it(testCase.name, async () => {
+      const result = await folderProblems(testCase.pages);
+      expect(Object.fromEntries(result.map((entry) => [entry.path, sortedCodes(entry.problems)]))).toEqual(
+        Object.fromEntries(Object.entries(testCase.expected).map(([path, codes]) => [path, [...(codes as string[])].sort()])),
       );
-      const want = Object.fromEntries(
-        Object.entries(testCase.expected).map(([path, codes]) => [path, [...codes].sort()]),
-      );
-      expect(got).toEqual(want);
-      if (!testCase.partners) return;
-      const partners = Object.fromEntries(
-        result.map((entry) => [
+      // The fixture lists partners in its own page order; the folder lists them in path order.
+      if (testCase.partners) {
+        expect(Object.fromEntries(result.map((entry) => [
           entry.path,
-          entry.problems
-            .filter((p) => p.code === 'shared-source-unlinked')
-            .map((p) => p.detail?.values?.other),
-        ]),
-      );
-      expect(partners).toEqual(testCase.partners);
+          new Set(entry.problems.filter((problem) => problem.code === 'shared-source-unlinked').map((problem) => problem.detail?.values?.other)),
+        ]))).toEqual(Object.fromEntries(Object.entries(testCase.partners).map(([path, partners]) => [path, new Set(partners as Array<string | undefined>)])));
+      }
+      const recorded = (GOLDEN.folderCases as unknown as Record<string, Array<{ path: string; problems: Finding[] }>>)[testCase.name];
+      const worded = (entries: ReadonlyArray<{ path: string; problems: readonly Finding[] }>) =>
+        Object.fromEntries(entries.map((entry) => [entry.path, entry.problems.map((problem) => JSON.stringify(problem)).sort()]));
+      expect(worded(result)).toEqual(worded(recorded!));
     });
   }
 
-  it('returns the recorded verdicts on every case, byte for byte', () => {
-    for (const testCase of WIKI_FOLDER_CASES) {
-      const recorded = (GOLDEN.folderCases as Record<string, unknown>)[testCase.name];
-      expect(recorded, testCase.name).toBeDefined();
-      expect(JSON.stringify(validateFolderTs(testCase.pages))).toBe(JSON.stringify(recorded));
-    }
-  });
-});
-
-/**
- * `validate_wiki` judges from page facts kept per file version, so it must answer what judging every
- * page's text answers.
- */
-describe('wiki page facts — judging from facts equals judging from text', () => {
-  const generated = generatedWikiFolder();
-  const optionSets = [
-    {},
-    { knownSources: new Set(generated.knownSources) },
-    { nodes: generated.nodes },
-    { knownSources: new Set(generated.knownSources), nodes: generated.nodes },
-  ];
-
-  it('the generated folder exercises every folder code and most page codes', () => {
-    const codes = new Set<string>(validateFolderTs(generated.pages).flatMap((entry) => entry.problems.map((p) => p.code)));
-    for (const page of generated.pages) {
-      for (const p of validateTs(page.raw, { knownSources: new Set(generated.knownSources), nodes: generated.nodes }).problems) codes.add(p.code);
-    }
-    expect([...codes].sort()).toEqual([
+  it('gives a generated folder of every page and folder code the recorded findings, in the recorded order', async () => {
+    const generated = generatedWikiFolder();
+    const { pages: judged } = await libraryRowsOf({
+      ...nodeFiles(generated.nodes.filter((node: FolderNode) => !node.slug.startsWith('wiki/'))),
+      ...Object.fromEntries(generated.pages.map((page) => [page.path, page.raw])),
+      ...Object.fromEntries(generated.knownSources.map((path: string) => [path, 'A source.\n'])),
+    });
+    const findings = judged.map((page) => ({ path: `${page.slug}.md`, problems: page.verdict!.problems }));
+    // A page with a `kind:` is a concept filed in the wrong folder, so the Library does not judge it.
+    expect([...new Set(findings.flatMap((page) => page.problems.map((problem) => problem.code)))].sort()).toEqual([
       'bad-citation', 'bad-describes', 'bad-truncation-record', 'citation-target-missing', 'dangling-wikilink',
-      'describes-target-missing', 'kind-present', 'missing-field:compiled_at', 'missing-field:created_by',
+      'describes-target-missing', 'missing-field:compiled_at', 'missing-field:created_by',
       'missing-field:source_hash', 'missing-field:sources', 'missing-field:status', 'missing-field:summary',
       'missing-field:title', 'orphan-page', 'section-order', 'shared-source-unlinked', 'uncited-fact',
     ]);
-  });
-
-  it('the folder verdicts of the generated folder are the recorded ones', () => {
-    expect(generated.pages.length).toBe(GOLDEN.generatedFolder.count);
-    expect(sha256(validateFolderTs(generated.pages))).toBe(GOLDEN.generatedFolder.folderVerdictsSha256);
-  });
-
-  it("each page's verdicts, with and without the folder, are the recorded ones", () => {
-    const withOptions = [{}, optionSets[3]];
-    expect(sha256(generated.pages.map((page) => withOptions.map((options) => validateTs(page.raw, options))))).toBe(
-      GOLDEN.generatedFolder.pageVerdictsSha256,
-    );
-  });
-
-  it("a page's facts rebuild the problems its text reports, whatever the options", () => {
-    const pages = [...WIKI_PAGE_CASES.map((testCase) => testCase.input), ...generated.pages.map((page) => page.raw)];
-    for (const raw of pages) {
-      const facts = wikiPageFactsTs(raw);
-      for (const options of optionSets) {
-        const expected = validateTs(raw, options).problems;
-        expect(JSON.stringify(wikiPageProblems(facts, options))).toBe(JSON.stringify(expected));
-      }
-    }
-  });
-
-  it('the folder judgement asked page by page equals the folder verdicts on the generated folder', () => {
-    const judgement = folderJudgementTs(
-      generated.pages.map((page) => ({ path: page.path, facts: wikiPageFactsTs(page.raw) })),
-    );
-    const verdicts = validateFolderTs(generated.pages);
-    verdicts.forEach((verdict, index) => {
-      expect(JSON.stringify(judgement.problemsOf(index))).toBe(JSON.stringify(verdict.problems));
-      expect(distinct(judgement.codesOf(index))).toEqual(distinct(verdict.problems.map((p) => p.code)));
-    });
-  });
-
-  it('judging every page text with its folder problems gives the pages `validate_wiki` returned for the folder', () => {
-    const knownSources = new Set(generated.knownSources);
-    // The index the server built from the folder on disk: the concepts and every page, a page by
-    // its own `kind:` and `slug:`.
-    const nodes = buildWikiNodeIndex([
-      ...generated.nodes.filter((node) => !node.slug.startsWith('wiki/')),
-      ...generated.pages.map((page) => {
-        const { frontmatter } = parseFrontmatter(page.raw);
-        return { slug: page.path.slice(0, -'.md'.length), kind: frontmatter.kind, alias: frontmatter.slug };
-      }),
-      { slug: 'wiki/_template' },
-    ]);
-    // The server reads the folder in path order, and which partners a page names depends on it.
-    const inPathOrder = [...generated.pages].sort((left, right) => (left.path < right.path ? -1 : 1));
-    const folder = new Map(validateFolderTs(inPathOrder).map((entry) => [entry.path, entry.problems]));
-    const judged = inPathOrder
-      .map((page) => {
-        const problems = [
-          ...validateTs(page.raw, { knownSources, nodes }).problems,
-          ...(folder.get(page.path) ?? []),
-        ];
-        return { path: page.path, ok: problems.length === 0, problems };
-      });
-    expect(sha256(judged)).toBe(GOLDEN.generatedFolder.judgedPagesSha256);
-    expect(judged.some((page) => page.problems.some((p) => !WIKI_ADVISORY_CODES.includes(p.code)))).toBe(true);
+    expect(findings).toHaveLength(GOLDEN.generatedFolder.libraryPages);
+    expect(createHash('sha256').update(JSON.stringify(findings)).digest('hex')).toBe(GOLDEN.generatedFolder.libraryFindingsSha256);
   });
 });

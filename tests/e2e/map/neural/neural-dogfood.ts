@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { parseFrontmatter } from "../../../../src/shared/lib/vault-document/parse-frontmatter";
-import { judgeEvidence } from "../../../../src/shared/lib/git/evidence-verdict.mjs";
+import { codeMovedAfter } from "../../code-moved-after";
 import { installDesktopRailRuntime, type StubPathChange } from "../../desktop-rail-arrival-harness";
 import { waitForDomeEntered } from "../../settle";
 
@@ -84,11 +84,8 @@ export function dogfoodVault(): { files: Record<string, string>; changes: Record
       const p = pathBySlug.get(e);
       if (p) paths.add(p);
     }
-    const verdict = judgeEvidence({
-      docChangedAt: changes[docKey]!.lastChangedAt,
-      entries: [...paths].map((p) => ({ path: p, change: repoChange(p) })),
-    }).verdict;
-    if (["project", "domain", "capability", "element"].includes(doc.kind) && (verdict === "stale" || verdict === "missing")) {
+    const isStale = codeMovedAfter(changes[docKey]!.lastChangedAt, [...paths].map(repoChange));
+    if (["project", "domain", "capability", "element"].includes(doc.kind) && isStale) {
       stale.add(idOf(doc.kind, doc.slug));
     }
   }
@@ -137,8 +134,9 @@ export async function openNeural(page: Page, width = 1512) {
   await page.getByTestId("first-run-open").click();
   await page.getByTestId("topology-view-3d").click();
   await page.getByTestId("topology-view-3d-choice-neural").click();
-  // The starter's own Neural may already be drawn; the claims are about this vault.
-  await expect.poll(() => probe(page, (p) => p.nodes().some((n) => n.id === "capability:mcp-tool-server")), { timeout: 60_000 }).toBe(true);
+  // The starter's own Neural may already be drawn, and the map remounts as the folder opens, so the
+  // probe may be missing for a moment; the claims are about this vault.
+  await expect.poll(() => probe(page, (p) => p?.nodes().some((n) => n.id === "capability:mcp-tool-server")), { timeout: 60_000 }).toBe(true);
   await waitForDomeEntered(page, 60_000);
   const legend = page.getByTestId("topology-neural-legend");
   await expect(legend).toHaveAttribute("data-evidence-availability", "measured", { timeout: 30_000 });

@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { computeUnfocusedPanBounds, focusLeashPx, focusLeashWorld, focusPanBounds, focusTargetLeashPx, FOCUS_LEASH_EDGE_PAD_PX } from "./pan-leash";
+import {
+  computeUnfocusedPanBounds,
+  domeCloudPanBounds,
+  domeFocusPanBounds,
+  FOCUS_LEASH_EDGE_PAD_PX,
+  focusLeashPx,
+  focusLeashWorld,
+  focusPanBounds,
+  focusTargetLeashPx,
+  leashReleasedTarget, placeShowingAConcept,
+} from "./pan-leash";
 
 describe("focusPanBounds", () => {
   it("is the screen leash in world units around the anchor on each axis", () => {
@@ -10,6 +20,95 @@ describe("focusPanBounds", () => {
   it("never tightens below the token margin, and falls back to it with no leash", () => {
     expect(focusPanBounds({ x: 0, y: 0 }, { x: 20, y: 20 }, 4, 50)).toEqual({ minX: -50, maxX: 50, minY: -50, maxY: 50 });
     expect(focusPanBounds({ x: 0, y: 0 }, null, 1, 30)).toEqual({ minX: -30, maxX: 30, minY: -30, maxY: 30 });
+  });
+});
+
+describe("domeFocusPanBounds", () => {
+  const [width, height] = [1000, 800];
+  const insets = { left: 200, right: 0, top: 160, bottom: 40 };
+  const place = { x: 30, y: -70 };
+  /** Where the node stands on screen with the camera at each edge of the bounds. */
+  const nodeAtTheLimits = (scale: number, margin: number, free = insets) => {
+    const { minX, maxX, minY, maxY } = domeFocusPanBounds(place, width, height, free, scale, margin);
+    const screen = (world: number, camera: number, size: number) => (world - camera) * scale + size / 2;
+    return { left: screen(place.x, maxX, width), right: screen(place.x, minX, width), top: screen(place.y, maxY, height), bottom: screen(place.y, minY, height) };
+  };
+
+  it("holds the node within the token margin of the canvas centre while the free area reaches farther", () => {
+    const at = nodeAtTheLimits(0.5, 180);
+    expect(at.left).toBeCloseTo(width / 2 - 90, 6);
+    expect(at.right).toBeCloseTo(width / 2 + 90, 6);
+    expect(at.top).toBeCloseTo(height / 2 - 90, 6);
+    expect(at.bottom).toBeCloseTo(height / 2 + 90, 6);
+  });
+
+  it("holds the node at the edge pad of the free area on every side when the margin reaches past it", () => {
+    const at = nodeAtTheLimits(3, 180);
+    expect(at.left).toBeCloseTo(insets.left + FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect(at.right).toBeCloseTo(width - FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect(at.top).toBeCloseTo(insets.top + FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect(at.bottom).toBeCloseTo(height - insets.bottom - FOCUS_LEASH_EDGE_PAD_PX, 6);
+  });
+
+  it("keeps the node in the free area, at the edge nearest the centre, when a panel covers the centre", () => {
+    const at = nodeAtTheLimits(0.5, 180, { left: 0, right: 700, top: 160, bottom: 40 });
+    expect(at.left).toBeCloseTo(width - 700 - FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect(at.right).toBeCloseTo(width - 700 - FOCUS_LEASH_EDGE_PAD_PX, 6);
+  });
+});
+
+describe("domeCloudPanBounds", () => {
+  const cloud = { minX: -300, maxX: 300, minY: -200, maxY: 200 };
+
+  it("is the usual slack past the cloud while that leaves the edge pad of it in view", () => {
+    expect(domeCloudPanBounds(cloud, 1448, 900, 1)).toEqual({ minX: -620, maxX: 620, minY: -520, maxY: 520 });
+  });
+
+  it.each([
+    ["a closer zoom", 1448, 900, 3],
+    ["a smaller canvas", 600, 400, 1],
+  ])("leaves the edge pad of the cloud in view on every side under %s", (_, width, height, scale) => {
+    const { minX, maxX, minY, maxY } = domeCloudPanBounds(cloud, width, height, scale);
+    expect((cloud.maxX - maxX) * scale + width / 2, "left").toBeCloseTo(FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect((cloud.minX - minX) * scale + width / 2, "right").toBeCloseTo(width - FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect((cloud.maxY - maxY) * scale + height / 2, "top").toBeCloseTo(FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect((cloud.minY - minY) * scale + height / 2, "bottom").toBeCloseTo(height - FOCUS_LEASH_EDGE_PAD_PX, 6);
+  });
+});
+
+describe("placeShowingAConcept", () => {
+  const canvas = (...places: { x: number; y: number }[]) => ({ width: 1000, height: 800, places });
+
+  it("brings in the concept that needs the least move", () => {
+    expect(placeShowingAConcept({ x: 0, y: 0 }, canvas({ x: -2000, y: 0 }, { x: 0, y: -450 }, { x: 600, y: 600 }), 1)).toEqual({ x: 0, y: -170 });
+  });
+
+  it("reads the canvas through the zoom", () => {
+    const at = { x: 0, y: 0 };
+    const place = { x: 400, y: 0 };
+    expect(placeShowingAConcept(at, canvas(place), 1)).toBe(at);
+    expect(placeShowingAConcept(at, canvas(place), 2)).toEqual({ x: 400 - (500 - FOCUS_LEASH_EDGE_PAD_PX) / 2, y: 0 });
+  });
+
+  it("stays where it is when nothing is drawn", () => {
+    const at = { x: 7, y: 8 };
+    expect(placeShowingAConcept(at, canvas(), 1)).toBe(at);
+  });
+});
+
+describe("leashReleasedTarget", () => {
+  const bounds = { minX: -100, maxX: 100, minY: -50, maxY: 50 };
+
+  it("keeps a target inside the bounds as it is, and brings one outside to their edge", () => {
+    const inside = { tx: 40, ty: -20, tscale: 1 };
+    expect(leashReleasedTarget(inside, null, bounds)).toBe(inside);
+    expect(leashReleasedTarget({ tx: 400, ty: -90, tscale: 2 }, null, bounds)).toEqual({ tx: 100, ty: -50, tscale: 2 });
+  });
+
+  it("never brings the camera back past where it already stood", () => {
+    const stood = { tx: 300, ty: 0, tscale: 1 };
+    expect(leashReleasedTarget({ tx: 280, ty: 0, tscale: 1 }, stood, bounds), "nearer than it stood").toEqual({ tx: 280, ty: 0, tscale: 1 });
+    expect(leashReleasedTarget({ tx: 340, ty: 0, tscale: 1 }, stood, bounds), "farther than it stood").toEqual(stood);
   });
 });
 

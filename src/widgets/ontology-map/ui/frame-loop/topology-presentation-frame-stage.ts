@@ -421,7 +421,7 @@ export function createPresentationFrameStage({ domeRuntimeRef,
             domeLight: domeLightFor(tokens),
             neuralLabels: neuralLabelsRef.current,
             neuralSurface,
-            domeFitScale: domeRuntimeRef.current?.restFit?.target.tscale ?? domeRuntimeRef.current?.fitScale ?? null,
+            domeFitScale: domeRuntimeRef.current?.restFit?.tscale ?? domeRuntimeRef.current?.fitScale ?? null,
             paintAnimatedBackground: animatedBgRef.current
                 ? (target, w, h) => animatedBgRef.current?.paint(target, w, h)
                 : null,

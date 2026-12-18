@@ -2,8 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { liveInstances } from "../../heap-census";
 import { openMapOnApp } from "../open-map-on-app";
-import { waitForDomeEntered, waitForMapStill, waitFrames } from "../../settle";
+import { waitForDomeEntered, waitForMapStill } from "../../settle";
+import { neuralTurnProblems } from "../../gesture-kit/gesture-checks";
+import { takeMapStage } from "../../gesture-kit/gesture-stage";
+import { dragTrace, TRACKPAD_120 } from "../../gesture-kit/gesture-trace";
+import { readAtlasMapPose } from "../../gesture-kit/map-pose";
+import { findZone } from "../../gesture-kit/press-points";
 import { dogfoodVault, probe } from "./neural-dogfood";
+
+const CANVAS = '[data-testid="ontology-map-canvas"]';
 
 /**
  * Which painter draws Neural, pinned by URL: three.js under `?neuralgl=force`, canvas 2D under
@@ -202,7 +209,8 @@ async function openDogfoodNeural(page: Page): Promise<ReturnType<typeof dogfoodV
   await page.getByTestId("first-run-open").click();
   await page.getByTestId("topology-view-3d").click();
   await page.getByTestId("topology-view-3d-choice-neural").click();
-  await expect.poll(() => probe(page, (p) => p.nodes().some((n) => n.id === "capability:mcp-tool-server")), { timeout: 60_000 }).toBe(true);
+  // The map remounts as the folder opens, so the probe may be missing for a moment.
+  await expect.poll(() => probe(page, (p) => p?.nodes().some((n) => n.id === "capability:mcp-tool-server")), { timeout: 60_000 }).toBe(true);
   await waitForDomeEntered(page, 60_000);
   await expect(page.getByTestId("topology-neural-legend")).toHaveAttribute("data-evidence-availability", "measured", { timeout: 30_000 });
   await expect.poll(() => painter(page)).toBe("webgl");
@@ -214,21 +222,15 @@ async function openDogfoodNeural(page: Page): Promise<ReturnType<typeof dogfoodV
 
 /** How many fixed turns the overlap search may take before the pose counts as missing. */
 const TURN_STEPS = 12;
-const TURN_MOVES = 8;
-const TURN_MOVE_PX = 12;
+const TURN_PX = 96;
 
-/** Turns the dome by one fixed drag across the middle of the canvas and waits for it to rest. */
+/** Turns the dome by one fixed drag from bare ground inside it, then gives the clock back. */
 async function turnDome(page: Page): Promise<void> {
-  const box = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  for (let move = 1; move <= TURN_MOVES; move += 1) {
-    await page.mouse.move(x + move * TURN_MOVE_PX, y);
-    await waitFrames(page, 1);
-  }
-  await page.mouse.up();
+  const stage = await takeMapStage(page, readAtlasMapPose);
+  const turn = await stage.play(dragTrace(await findZone(stage, CANVAS, "grab"), [{ x: TURN_PX, y: 0 }], TRACKPAD_120, 12));
+  expect(neuralTurnProblems(turn)).toEqual([]);
+  await page.clock.resume();
+  const box = (await page.locator(CANVAS).boundingBox())!;
   await page.mouse.move(box.x + box.width - 8, box.y + box.height / 2);
   await waitForMapStill(page, { what: "dome" });
 }
@@ -291,11 +293,13 @@ test.describe("the WebGL painter against the canvas painter on the same frame", 
   });
 
   test("where a nearer cell covers a farther one, the overlap shows the nearer cell's ink", async ({ page }) => {
+    await page.clock.install();
     const { stale } = await openDogfoodNeural(page);
     let overlaps = await staleOverlaps(page, stale);
     for (let step = 0; overlaps.length === 0 && step < TURN_STEPS; step += 1) {
       await turnDome(page);
-      overlaps = await staleOverlaps(page, stale);    }
+      overlaps = await staleOverlaps(page, stale);
+    }
     expect(overlaps.length, "some pose of the dogfood vault draws a stale and a current cell overlapping").toBeGreaterThan(0);
     const gl = (await glPixels(page, overlaps)).map(isAmber);
     await fallBackToCanvas(page);

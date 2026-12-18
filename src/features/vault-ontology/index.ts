@@ -8,6 +8,7 @@ export { useVaultDocDates, useVaultDocFileDates } from './model/use-vault-doc-fr
 export { useVaultConceptGaps } from './model/use-vault-concept-gaps';
 export { useReviewRows, useReviewStanding, type ReviewRows } from './model/use-review-rows';
 export { useAdaptiveRecentChanges } from './model/use-recent-changes';
+export { useRecentNotes } from './model/use-recent-notes';
 export {
   useMapEvidenceStates,
   type MapEvidence,
@@ -15,6 +16,7 @@ export {
   type StaleEvidencePath,
 } from './model/use-map-evidence-states';
 export { useFolderAnswer, useFolderAnswerState } from './model/use-folder-answer';
+export { useCitingCapabilities } from './model/use-citing-capabilities';
 export { useAskOpenFolder } from './model/use-ask-open-folder';
 export { useRelatedDocs, type RelatedDoc } from './model/use-related-docs';
 export { useRecheckedConcepts } from './model/use-rechecked-concepts';

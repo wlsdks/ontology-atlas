@@ -21,6 +21,17 @@ On the map this area has the opposite shape: four things it does, ten things it 
 
 The most common incident is overselling: two shoppers buying the last item at almost the same moment. It is guaranteed whenever reservation lags behind tracking, so of the four steps, reservation has to be exact first. The boundary: how a sold-out product is shown on screen belongs to the catalog area, physically taking goods off the shelf belongs to fulfillment, and this area guards only the truth of the numbers.
 
+## Includes
+
+- Knowing what came in, what is set aside for orders, and what can still be sold.
+- Explaining every change in those numbers, corrections after a shelf check included.
+- Telling waiting customers that an item is back.
+
+## Excludes
+
+- Splitting a product into colours and sizes, done in Product Catalog before the first unit is counted.
+- Walking to the shelf and packing the box, the work of Fulfillment & Delivery.
+
 ## Open questions
 
 - How long a reserved item stays held when payment never completes.

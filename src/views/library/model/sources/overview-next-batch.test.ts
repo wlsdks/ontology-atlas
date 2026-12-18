@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
+import { sourceRow } from "@/tests/helpers/library-model-literal";
 
 import { overviewNextBatch } from "./overview-next-batch";
 
-function row(i: number, state: LibrarySourceRow["state"] = "not-compiled"): LibrarySourceRow {
-  return { path: `sources/f-${i}.md`, name: `f-${i}.md`, format: "md", bytes: 1, mtime: 0, state, citedBy: [] };
-}
-
-const sources = Array.from({ length: 30 }, (_, i) => row(i));
+const sources = Array.from({ length: 30 }, (_, i) => sourceRow(`sources/f-${i}.md`));
 const batch = (next: readonly LibrarySourceRow[], running: readonly LibrarySourceRow[], rest: number) => ({
   next, running: new Set(running.map((source) => source.path)), rest, returned: 0, start: () => {},
 });
@@ -26,7 +23,7 @@ describe("overviewNextBatch", () => {
   });
 
   it("drops a file once its page lands, and the next one joins at the bottom", () => {
-    const landed = sources.map((source, i) => (i === 0 ? { ...source, state: "compiled" as const } : source));
+    const landed = sources.map((source, i) => (i === 0 ? sourceRow(source.path, "compiled") : source));
     const shown = overviewNextBatch(landed, batch(landed.slice(10, 20), landed.slice(0, 10), 20));
     expect(shown.next[0]!.path).toBe("sources/f-1.md");
     expect(shown.next.at(-1)!.path).toBe("sources/f-10.md");

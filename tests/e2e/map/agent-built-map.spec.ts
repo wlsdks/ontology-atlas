@@ -109,9 +109,9 @@ async function startFirstMap(page: Page): Promise<LibraryWorkHarness> {
   return harness;
 }
 
+/** How often Rust has read the file for the open folder: the page hears a write after such a read. */
 async function readsOf(harness: LibraryWorkHarness, page: Page, path: string): Promise<number> {
-  const { calls } = await harness.snapshot(page);
-  return calls.filter((call) => call.method === "read_vault_text_file" && String((call.params as { relativePath?: unknown })?.relativePath ?? "").endsWith(path)).length;
+  return (await harness.snapshot(page)).rustReads.filter((read) => read === path).length;
 }
 
 /**

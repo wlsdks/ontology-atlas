@@ -877,15 +877,20 @@ describe("layout morph moves nodes instead of cutting", () => {
 });
 
 describe("dome-view rest fit", () => {
-  it("records the whole-cloud fit at the current pose, as a copy that later camera writes cannot change", () => {
+  it("records the whole-cloud fit and its pose as a copy that later camera writes cannot change", () => {
     const runtime = createDomeRuntime(buildDomeModel(NODES));
     const target = { tx: 10, ty: -20, tscale: 0.8 };
-    restDomeAtFit(runtime, target);
+    restDomeAtFit(runtime, target, 0.5, 0.3);
     expect(runtime.fitScale).toBe(0.8);
-    expect(runtime.restFit).toEqual({ target, yaw: runtime.yaw, pitch: runtime.pitch });
-    expect(runtime.restFit!.target).not.toBe(target);
-    expect(runtime.turnFollow).toEqual({ target, yaw: runtime.yaw, followed: null });
-    expect(runtime.turnFollow!.target).toBe(runtime.restFit!.target);
+    target.tx = 99;
+    expect(runtime.restFit).toEqual({ tx: 10, ty: -20, tscale: 0.8, yaw: 0.5, pitch: 0.3 });
+  });
+
+  it("leaves no earlier nudge to undo: a deselect after a new fit stays on it", () => {
+    const runtime = createDomeRuntime(buildDomeModel(NODES));
+    runtime.nudgeReturn = { before: { tx: 0, ty: 0, tscale: 1 }, landed: { tx: 10, ty: -20, tscale: 0.8 } };
+    restDomeAtFit(runtime, { tx: 10, ty: -20, tscale: 0.8 }, 0.5, 0.3);
+    expect(runtime.nudgeReturn).toBeNull();
   });
 });
 

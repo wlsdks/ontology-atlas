@@ -2,7 +2,7 @@ import { useTranslations } from 'use-intl';
 import { useCallback, useRef, useState } from 'react';
 import {
   answerRefreshBrief, answerRevisionStore, buildAnswerRevision,
-  prepareAnswerRefresh, saveAnswerRevision, type AnswerRefreshSnapshot,
+  judgeAnswerPage, prepareAnswerRefresh, saveAnswerRevision, type AnswerRefreshSnapshot,
 } from '@/features/library';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { useFailureSentence, type FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
@@ -73,13 +73,18 @@ export function useAnswerRefresh({ handle, sources, writer, vaultRoot, start }: 
       setState({ phase: 'idle', snapshot: turn.snapshot, proposal: null, error: copyOf(codedFailure('answer-turn-incomplete', outcome)) });
       return;
     }
-    try {
-      const proposal = buildAnswerRevision({ ...turn.snapshot, response, writer: turn.writer, now: new Date(), knownSources: turn.snapshot.sourcePaths });
-      setState({ phase: 'review', snapshot: turn.snapshot, proposal, error: null });
-    } catch (error) {
-      setState({ phase: 'idle', snapshot: turn.snapshot, proposal: null, error: copyOf(error) });
-    }
-  }, [copyOf]);
+    void (async () => {
+      const knownSources = turn.snapshot.sourcePaths;
+      let next: RefreshState;
+      try {
+        const draft = buildAnswerRevision({ ...turn.snapshot, response, writer: turn.writer, now: new Date(), knownSources });
+        next = { phase: 'review', snapshot: turn.snapshot, proposal: await judgeAnswerPage(vaultRoot, draft, knownSources), error: null };
+      } catch (error) {
+        next = { phase: 'idle', snapshot: turn.snapshot, proposal: null, error: copyOf(error) };
+      }
+      if (generation.current === turn.id) setState(next);
+    })();
+  }, [copyOf, vaultRoot]);
 
   const save = useCallback(async () => {
     if (!handle || !state.snapshot || !state.proposal || state.proposal.problems.length || locked.current) return null;

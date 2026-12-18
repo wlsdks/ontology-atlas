@@ -79,7 +79,7 @@ describe('Changes page saved PR descriptions', () => {
         ? { status: 'partial', repository: 'owner/repo', unchecked: 1, uncheckedCommits: ['d'.repeat(40)], unlinked: 1, descriptions: [] }
         : invoke(command, args),
     });
-    press(screen.getByRole('button', { name: 'Read GitHub PR descriptions' }));
+    press(await screen.findByRole('button', { name: 'Read GitHub PR descriptions' }));
     expect(await screen.findByText('PR lookup did not finish')).toBeVisible();
     expect(screen.getByText(/This PR could not be matched to the selected commits\./)).toBeVisible();
   });

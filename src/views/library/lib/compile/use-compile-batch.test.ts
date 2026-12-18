@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 
+import { sourceRow } from "@/tests/helpers/library-model-literal";
 import { useCompileBatch, type UseCompileBatchArgs } from "./use-compile-batch";
 
 function row(index: number, state: LibrarySourceRow["state"] = "not-compiled"): LibrarySourceRow {
   const path = `sources/doc-${String(index).padStart(2, "0")}.md`;
-  return { path, name: path.slice(8), format: "md", bytes: 1, mtime: 1, state, citedBy: [] };
+  return sourceRow(path, state);
 }
 
 /** Criterion 5: 37 waiting sources, in list order. */
@@ -15,7 +16,7 @@ const WAITING = Array.from({ length: 37 }, (_, index) => row(index));
 const paths = (rows: readonly LibrarySourceRow[]) => rows.map((source) => source.path);
 
 function withPages(sources: readonly LibrarySourceRow[], done: ReadonlySet<string>): LibrarySourceRow[] {
-  return sources.map((source) => (done.has(source.path) ? { ...source, state: "compiled" } : source));
+  return sources.map((source) => (done.has(source.path) ? sourceRow(source.path, "compiled") : source));
 }
 
 function setup(folderKey: string, initial: Partial<UseCompileBatchArgs> = {}) {

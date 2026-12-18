@@ -17,7 +17,7 @@ import {
   trainCiStep,
   trainTitle,
 } from '../landing-train.mjs';
-import { otherCheckState, requiredCheckState, runInFlight, runStillGoing } from './check-state.mjs';
+import { otherCheckState, requiredCheckState, runInFlight, runStillGoing, withUnfinishedRuns } from './check-state.mjs';
 import { impactPlanOf, takeFastLock } from './direct-merge.mjs';
 import { FAST_LOCK_REF } from './landing-lock.mjs';
 import { mainBrowserNotes } from './main-health.mjs';
@@ -129,6 +129,8 @@ export function pollTrain({ train, deps, requiredContexts, args }) {
   const checks = requiredCheckState({ rollup, requiredContexts });
   const other = otherCheckState({ rollup, requiredContexts, allowFailing: args.allowFailing });
   const step = trainCiStep({ checks, other, inFlight: runInFlight(trainPr), emptyRollupObservations: train.empty, refires: train.refires });
+  if (step.action === 'green'
+    && withUnfinishedRuns({ other, allowFailing: args.allowFailing, listRuns: () => gh.listWorkflowRuns(trainPr.headRefOid ?? train.head) }).state === 'running') return;
 
   if (step.action !== 'red') {
     const lanes = lanesThatCannotReport({ train, trainPr, rollup, checks, step, deps });

@@ -14,7 +14,8 @@ interface JevSelection {
   claim: DeskClaim;
   citation: DeskCitation;
   payload: string;
-  page: LibraryPageFacts;
+  /** The version of the page, by its file's time. */
+  pageMtime: number;
   sourceMtime: number;
   sourceHash: string;
   vaultScope: string;
@@ -25,7 +26,8 @@ interface LocatedJevFinding {
   pageSlug: string;
   claimText: string;
   citation: DeskCitation;
-  page: LibraryPageFacts;
+  /** The version of the page, by its file's time. */
+  pageMtime: number;
   sourceMtime: number;
   sourceHash: string;
 }
@@ -73,12 +75,12 @@ export function useDeskJev({ pageFacts, sources, hashes, vaultRoot, vaultScope }
     setPreparing(true);
     setNote(null);
     const listed = sources.find((source) => source.path === citation.path);
-    const page = pageFacts.get(claim.pageSlug);
+    const page = pageFacts.get(claim.pageSlug)?.mtime;
     const stillCurrent = () => id === requestId.current
       && liveScope.current === vaultScope
-      && livePageFacts.current.get(claim.pageSlug) === page;
+      && livePageFacts.current.get(claim.pageSlug)?.mtime === page;
     try {
-      if (!listed || !vaultRoot || !page) { setNote(t('jev.missing')); return; }
+      if (!listed || !vaultRoot || page === undefined) { setNote(t('jev.missing')); return; }
       let status: Awaited<ReturnType<typeof jevSecretStatus>>;
       try { status = await jevSecretStatus(); }
       catch { if (stillCurrent()) setNote(t('jev.unavailable')); return; }
@@ -93,7 +95,7 @@ export function useDeskJev({ pageFacts, sources, hashes, vaultRoot, vaultScope }
       const payload = buildJevPayload(claimText, evidence);
       const payloadState = jevPayloadEligibility(claimText, evidence, payload);
       if (payloadState !== 'ready') { setNote(t(`jev.${payloadState}`)); return; }
-      setSelection({ claim, citation, payload, page, sourceMtime: passage.mtimeMs, sourceHash: passage.sha256, vaultScope });
+      setSelection({ claim, citation, payload, pageMtime: page, sourceMtime: passage.mtimeMs, sourceHash: passage.sha256, vaultScope });
     } catch (error) { if (stillCurrent()) setNote(failureReason(error) ?? t('jev.missing')); }
     finally { if (id === requestId.current) setPreparing(false); }
   };
@@ -110,19 +112,19 @@ export function useDeskJev({ pageFacts, sources, hashes, vaultRoot, vaultScope }
       const unchanged = await sourceUnchanged();
       // The desk left while the file was being read: nothing is sent for it.
       if (requestId.current !== id) return;
-      if (!unchanged || liveScope.current !== selected.vaultScope || pageFacts.get(selected.claim.pageSlug) !== selected.page || livePageFacts.current.get(selected.claim.pageSlug) !== selected.page) {
+      if (!unchanged || liveScope.current !== selected.vaultScope || pageFacts.get(selected.claim.pageSlug)?.mtime !== selected.pageMtime || livePageFacts.current.get(selected.claim.pageSlug)?.mtime !== selected.pageMtime) {
         setSelection(null);
         setNote(t('jev.obsolete'));
         return;
       }
       const judgment = await jevJudge(vaultRoot, selected.payload);
-      if (requestId.current !== id || liveScope.current !== selected.vaultScope || livePageFacts.current.get(selected.claim.pageSlug) !== selected.page) return;
+      if (requestId.current !== id || liveScope.current !== selected.vaultScope || livePageFacts.current.get(selected.claim.pageSlug)?.mtime !== selected.pageMtime) return;
       const stillUnchanged = await sourceUnchanged();
       if (requestId.current !== id) return;
       if (!stillUnchanged) { setNote(t('jev.obsolete')); setSelection(null); return; }
       if (judgment) setFinding({
         judgment, pageSlug: selected.claim.pageSlug, claimText: selected.claim.text,
-        citation: selected.citation, page: selected.page,
+        citation: selected.citation, pageMtime: selected.pageMtime,
         sourceMtime: selected.sourceMtime, sourceHash: selected.sourceHash,
       });
       setSelection(null);
@@ -134,7 +136,7 @@ export function useDeskJev({ pageFacts, sources, hashes, vaultRoot, vaultScope }
   const findingFor = (claim: DeskClaim, citation: DeskCitation) => finding
     && finding.pageSlug === claim.pageSlug && finding.claimText === claim.text
     && finding.citation.path === citation.path && finding.citation.anchor === citation.anchor
-    && finding.page === pageFacts.get(claim.pageSlug)
+    && finding.pageMtime === pageFacts.get(claim.pageSlug)?.mtime
     && finding.sourceMtime === sources.find((source) => source.path === citation.path)?.mtime
     && (!hashes.has(citation.path) || hashes.get(citation.path) === finding.sourceHash)
     ? finding.judgment : null;

@@ -32,7 +32,7 @@ import type { DialModel } from "../dial/dial-shapes";
 import { askRustForMapModel } from "../model/map-model";
 import { pickReliefTile } from "../board/relief-pick";
 import { draggedPitch, ReliefPose, restingPitch } from "../board/relief-pose";
-import { reliefRiseAt, RELIEF_PITCH_REST, type ReliefView } from "../board/relief-projection";
+import { projectReliefPoint, reliefRiseAt, RELIEF_PITCH_REST, type ReliefView } from "../board/relief-projection";
 import {
   hexArrivalDuration,
   type HexDrawRoute,
@@ -157,6 +157,8 @@ export function OntologyHexBoardMap({
   const dragRef = useRef<{ x: number; y: number; cam: Camera; moved: boolean; id: number } | null>(null);
   const facesRef = useRef<{ armed: boolean; last: PaintedFace[] }>({ armed: false, last: [] });
   const framesRef = useRef(0);
+  /** The camera and view of the last painted frame, kept only once the `e2e` probe is attached. */
+  const drawnRef = useRef<{ armed: boolean; last: { cam: Camera; view: ReliefView } | null }>({ armed: false, last: null });
   const viewOf = useCallback((): ReliefView => ({ pitch: pose.pitch, pivotY: pivotRef.current }), [pose]);
 
   /* ── layout ─────────────────────────────────────────────────────────── */
@@ -464,6 +466,7 @@ export function OntologyHexBoardMap({
         },
       );
       if (record) facesRef.current.last = record;
+      if (drawnRef.current.armed) drawnRef.current.last = { cam, view: viewOf() };
       textBoxesRef.current = textBoxes;
       canvas.dataset.frame = JSON.stringify({ ...stats, namesFrom, staleOnly });
       // Every drawn route in canvas px, once the frame is still, so a check can hold each one
@@ -481,7 +484,7 @@ export function OntologyHexBoardMap({
       if (hoverRef.current) placeTipRef.current(hoverRef.current);
       return again;
     },
-    [size, layout, scene, lattice, blocked, selectedId, hoverId, focus, staleOnly, regionsOnly, trust, checkFirst, staleFiles, staleByDomain, domainMeta, labels.projectMeta, plateSub, namesFrom, measure, reducedMotion, arrivedByMorph, arrivalKey, band, drawnR, writeMirror, clampCamera, pose],
+    [size, layout, scene, lattice, blocked, selectedId, hoverId, focus, staleOnly, regionsOnly, trust, checkFirst, staleFiles, staleByDomain, domainMeta, labels.projectMeta, plateSub, namesFrom, measure, reducedMotion, arrivedByMorph, arrivalKey, band, drawnR, writeMirror, clampCamera, pose, viewOf],
   );
 
   const paintRef = useRef(paint);
@@ -950,6 +953,29 @@ export function OntologyHexBoardMap({
       delete w.__atlasHexRelief;
     };
   }, [pose, reducedMotion, requestDraw]);
+
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("e2e")) return;
+    const w = window as unknown as { __atlasHexBoard?: unknown };
+    drawnRef.current.armed = true;
+    requestDraw();
+    w.__atlasHexBoard = {
+      frame: () => {
+        const drawn = drawnRef.current.last;
+        if (!drawn || !layout) return null;
+        const { cam, view } = drawn;
+        const held = dragRef.current?.moved ? "pan" : tiltRef.current ? "tilt" : "idle";
+        const tiles = layout.tiles.map((t) => {
+          const { x, y } = projectReliefPoint(cam.ox + t.x * cam.R, cam.oy + t.y * cam.R, liftPx(t, cam.R), view);
+          return [t.id, [x, y]] as const;
+        });
+        return { offset: [cam.ox, cam.oy], cellPx: cam.R, pitch: view.pitch, held, tiles: Object.fromEntries(tiles) };
+      },
+    };
+    return () => {
+      delete w.__atlasHexBoard;
+    };
+  }, [layout, liftPx, requestDraw]);
 
   const toggleStale = () => {
     setStaleOnly((on) => {

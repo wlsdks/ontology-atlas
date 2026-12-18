@@ -1,4 +1,4 @@
-import { sourceNeedsCompile, type LibrarySourceRow } from "@/entities/docs-vault";
+import type { LibrarySourceRow } from "@/entities/docs-vault";
 import { PANEL_LIST_ROWS, type SourcesNextBatch } from "@/widgets/library-sources-overview";
 
 import type { ContinueBatch } from "./continue-batch";
@@ -9,7 +9,7 @@ import type { ContinueBatch } from "./continue-batch";
  */
 export function overviewNextBatch(sources: readonly LibrarySourceRow[], batch: ContinueBatch): SourcesNextBatch {
   if (batch.running.size === 0) return batch;
-  const writing = sources.filter((row) => batch.running.has(row.path) && sourceNeedsCompile(row));
+  const writing = sources.filter((row) => batch.running.has(row.path) && row.needsCompile);
   const next = [...writing, ...batch.next].slice(0, PANEL_LIST_ROWS);
   return { next, running: batch.running, rest: Math.max(0, writing.length + batch.rest - next.length) };
 }

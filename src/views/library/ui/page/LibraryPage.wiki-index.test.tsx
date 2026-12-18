@@ -56,7 +56,7 @@ describe("the Wiki column is the wiki's index", () => {
     page.bridge.writeFiles({});
     await waitFor(() => expect(screen.getByTestId('library-page')).toHaveAttribute('data-library-state', 'nothing-open'));
     await waitFor(() => expect([...document.querySelectorAll('[data-sonner-toast]')].filter((toast) => toast.textContent?.includes('Saved answer 0 is no longer in wiki/'))).toHaveLength(1));
-    expect(screen.queryByTestId('library-wiki-wiki/answers/answer-0')).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId('library-wiki-wiki/answers/answer-0')).toBeNull());
   });
 
   it('shows five a group past 200 pages, one group alone on Show all, and the index again on Escape', async () => {

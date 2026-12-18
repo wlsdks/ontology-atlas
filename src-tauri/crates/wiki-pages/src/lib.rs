@@ -8,9 +8,9 @@ mod page_write;
 mod problem;
 mod wiki_template;
 
-pub use concept_index::{ConceptEntry, ConceptIndex};
+pub use concept_index::{ConceptEntry, ConceptIndex, Named};
 pub use folder_judgement::{FolderPage, judge_folder};
-pub use page_check::{PageCheck, check_page};
+pub use page_check::{PageCheck, PageFacts, check_page, recorded_path};
 pub use page_links::page_links;
 pub use page_write::{
     ConceptRecord, PageFolder, PageNow, PageWriteVerdict, ToolWrite, judge_page_write,

@@ -1,0 +1,571 @@
+use std::collections::BTreeMap;
+
+use confined_files::{MemoryFileIn, MemoryFolder, sha256_hex};
+use open_folder::{Cancellation, OpenFolder};
+
+use super::*;
+
+const EMPTY: SourcesByState = SourcesByState {
+    not_compiled: 0,
+    compiled: 0,
+    partial: 0,
+    stale: 0,
+    checking: 0,
+    unreadable: 0,
+};
+
+/// A folder in memory, held, with the library its questions are answered from.
+struct Opened {
+    libraries: Libraries,
+    files: BTreeMap<String, (i64, String)>,
+    folder: OpenFolder,
+    _files: Arc<MemoryFolder>,
+}
+
+impl Opened {
+    fn new(files: &[(&str, &str)]) -> Self {
+        let files: BTreeMap<_, _> = files
+            .iter()
+            .map(|&(path, text)| (path.to_string(), (1, text.to_string())))
+            .collect();
+        let (folder, memory) = open(&files);
+        Self {
+            libraries: Libraries::new(),
+            files,
+            folder,
+            _files: memory,
+        }
+    }
+
+    fn ask(&self, question: LibraryQuestion) -> LibraryReply {
+        let held = HeldNotes::of(&self.folder);
+        self.libraries.answer(held, &seoul(), question).unwrap()
+    }
+
+    fn rows(&self, base: Option<u32>, measured: Vec<MeasuredSource>) -> LibraryRows {
+        match self.ask(LibraryQuestion::Rows { base, measured }) {
+            LibraryReply::Rows(rows) => rows,
+            other => panic!("rows, not {other:?}"),
+        }
+    }
+
+    /// The hash of each source as it is, or `null` for one under `refused`.
+    fn measured(&self, refused: &[&str]) -> Vec<MeasuredSource> {
+        let files = self.files.iter();
+        files
+            .filter(|(path, _)| path.starts_with("sources/"))
+            .map(|(path, (mtime, text))| MeasuredSource {
+                path: path.clone(),
+                mtime: *mtime,
+                sha256: (!refused.contains(&path.as_str())).then(|| sha256_hex(text.as_bytes())),
+            })
+            .collect()
+    }
+
+    /// Every row, once everything is measured and read.
+    fn settled(&self) -> LibraryRows {
+        let first = self.rows(None, self.measured(&[]));
+        let second = self.rows(Some(first.answer), Vec::new());
+        assert!(!second.is_reading_pages);
+        self.rows(None, self.measured(&[]))
+    }
+}
+
+fn open(files: &BTreeMap<String, (i64, String)>) -> (OpenFolder, Arc<MemoryFolder>) {
+    let memory = files
+        .iter()
+        .map(|(path, (modified_ms, text))| MemoryFileIn {
+            relative: path.clone(),
+            modified_ms: *modified_ms,
+            bytes: Some(text.as_bytes().to_vec()),
+        });
+    let memory = MemoryFolder::new(memory.collect()).unwrap();
+    let mut folder = OpenFolder::new(memory.root(), 1);
+    folder.open(&Cancellation::default(), &mut |_| {});
+    (folder, memory)
+}
+
+/// 2026-11-19 21:00 in Seoul.
+fn seoul() -> LibraryReader {
+    LibraryReader {
+        now_ms: answer_format::iso_time::parse_iso("2026-11-19T12:00:00Z").unwrap(),
+        zone: vec![ZoneOffset {
+            from_ms: 0,
+            minutes: 540,
+        }],
+        language: "en".to_string(),
+    }
+}
+
+/// A page that cites `sources/<name>.md`, whose text is `name`, as `frontmatter` goes on to say.
+fn citing(name: &str, frontmatter: &str) -> String {
+    let hash = sha256_hex(name.as_bytes());
+    format!(
+        "---\ntitle: {name}\nsources:\n  - sources/{name}.md\nsource_hash:\n  sources/{name}.md: {hash}\n{frontmatter}---\n\nText.\n"
+    )
+}
+
+fn all<Row>(splices: &[Splice<Row>]) -> Vec<&Row> {
+    let rows = splices.iter().flat_map(|splice| &splice.rows);
+    rows.map(|row| &**row).collect()
+}
+
+fn source<'a>(rows: &'a LibraryRows, path: &str) -> &'a LibrarySource {
+    all(&rows.sources)
+        .into_iter()
+        .find(|row| &*row.path == path)
+        .unwrap()
+}
+
+fn names(paths: &[Arc<str>]) -> Vec<&str> {
+    paths.iter().map(|path| &**path).collect()
+}
+
+#[test]
+fn a_source_is_compiled_only_by_a_page_that_read_all_of_it_as_it_is_now() {
+    let old = citing("plan", "").replace(&sha256_hex(b"plan"), &"f".repeat(64));
+    let half = "sources_truncated: [sources/plan.md]\n";
+    let unhashed = "---\nsources: sources/plan.md\n---\n";
+    let judged = |pages: &[&str]| {
+        let slugs = ["wiki/a.md", "wiki/b.md"];
+        let mut files = vec![("sources/plan.md", "plan")];
+        files.extend(slugs.into_iter().zip(pages.iter().copied()));
+        let folder = Opened::new(&files);
+        source(&folder.settled(), "sources/plan.md").state
+    };
+    assert_eq!(judged(&[]), SourceCompileState::NotCompiled);
+    assert_eq!(judged(&[unhashed]), SourceCompileState::Stale);
+    assert_eq!(judged(&[&old]), SourceCompileState::Stale);
+    assert_eq!(
+        judged(&[&citing("plan", half)]),
+        SourceCompileState::Partial
+    );
+    assert_eq!(
+        judged(&[&citing("plan", half), &old]),
+        SourceCompileState::Partial
+    );
+    assert_eq!(
+        judged(&[&citing("plan", half), &citing("plan", "")]),
+        SourceCompileState::Compiled
+    );
+}
+
+#[test]
+fn a_source_nobody_measured_is_being_checked_and_one_that_refuses_is_unreadable() {
+    let (plan, terms) = (citing("plan", ""), citing("terms", ""));
+    let folder = Opened::new(&[
+        ("sources/plan.md", "plan"),
+        ("sources/terms.md", "terms"),
+        ("sources/spare.md", "spare"),
+        ("wiki/plan.md", &plan),
+        ("wiki/terms.md", &terms),
+    ]);
+    let first = folder.rows(None, Vec::new());
+    let state = |rows: &LibraryRows, path| source(rows, path).state;
+    assert_eq!(
+        state(&first, "sources/plan.md"),
+        SourceCompileState::Checking
+    );
+    assert_eq!(
+        names(&first.unmeasured),
+        ["sources/plan.md", "sources/terms.md"]
+    );
+    assert_eq!(first.needs_compile, 1);
+
+    let measured = folder.measured(&["sources/terms.md"]);
+    let second = folder.rows(Some(first.answer), measured);
+    assert_eq!(
+        state(&second, "sources/plan.md"),
+        SourceCompileState::Compiled
+    );
+    assert_eq!(
+        state(&second, "sources/terms.md"),
+        SourceCompileState::Unreadable
+    );
+    assert!(second.unmeasured.is_empty());
+    // The source nobody cites said the same before.
+    assert_eq!(all(&second.sources).len(), 2);
+}
+
+#[test]
+fn a_measurement_of_an_older_version_of_a_file_says_nothing() {
+    let plan = citing("plan", "");
+    let folder = Opened::new(&[("sources/plan.md", "plan"), ("wiki/plan.md", &plan)]);
+    let mut measured = folder.measured(&[]);
+    measured[0].mtime -= 1;
+    let rows = folder.rows(None, measured);
+    assert_eq!(
+        source(&rows, "sources/plan.md").state,
+        SourceCompileState::Checking
+    );
+}
+
+#[test]
+fn a_source_names_each_page_written_from_it_and_those_to_write_again() {
+    let current = citing("plan", "compiled_at: 2026-11-18T23:30:00Z\n");
+    let old = citing("plan", "").replace(&sha256_hex(b"plan"), "unmeasured");
+    let folder = Opened::new(&[
+        ("sources/plan.md", "plan"),
+        ("wiki/plan.md", &current),
+        ("wiki/older.md", &old),
+        ("wiki/answers/kept.md", &old),
+        (
+            "wiki/filed.md",
+            "---\nkind: domain\nsources: [sources/plan.md]\n---\n",
+        ),
+    ]);
+    let rows = folder.settled();
+    let plan = source(&rows, "sources/plan.md");
+    assert_eq!(plan.state, SourceCompileState::Compiled);
+    assert_eq!(
+        names(&plan.cited_by),
+        ["wiki/answers/kept", "wiki/older", "wiki/plan"]
+    );
+    assert_eq!(names(&plan.review_pages), ["wiki/older"]);
+    assert!(plan.needs_compile);
+    let freshness = plan.write_ups.iter().map(|page| page.freshness);
+    assert_eq!(
+        freshness.collect::<Vec<_>>(),
+        [
+            WriteUpFreshness::Behind,
+            WriteUpFreshness::Behind,
+            WriteUpFreshness::Current
+        ]
+    );
+    // 23:30 UTC on the 18th is the 19th in Seoul.
+    assert_eq!(rows.progress.today, 1);
+}
+
+#[test]
+fn a_page_finds_its_source_in_whatever_form_either_path_is_written() {
+    let decomposed = "\u{1112}\u{116c}\u{110b}\u{1174}";
+    let hash = sha256_hex(b"minutes");
+    let page = format!(
+        "---\nsources: sources/{decomposed}.md\nsource_hash:\n  sources/{decomposed}.md: {}\n---\n",
+        hash.to_uppercase()
+    );
+    let folder = Opened::new(&[("sources/회의.md", "minutes"), ("wiki/minutes.md", &page)]);
+    let rows = folder.settled();
+    assert_eq!(
+        source(&rows, "sources/회의.md").state,
+        SourceCompileState::Compiled
+    );
+    assert_eq!(
+        names(&all(&rows.pages)[0].source_paths),
+        ["sources/회의.md"]
+    );
+}
+
+#[test]
+fn an_empty_file_waits_for_no_page_until_one_was_written_from_it() {
+    let plan = citing("plan", "");
+    let folder = Opened::new(&[
+        ("sources/blank.md", ""),
+        ("sources/plan.md", ""),
+        ("wiki/plan.md", &plan),
+    ]);
+    let rows = folder.settled();
+    assert!(source(&rows, "sources/blank.md").is_blank);
+    assert_eq!(
+        source(&rows, "sources/plan.md").state,
+        SourceCompileState::Stale
+    );
+    assert_eq!((rows.needs_compile, rows.progress.blank), (1, 1));
+}
+
+#[test]
+fn progress_counts_compiled_sources_on_the_day_their_page_records() {
+    let pages = [
+        ("a", "compiled_at: 2026-11-17T01:00:00Z\n"),
+        ("b", "compiled_at: 2026-11-18T01:00:00Z\n"),
+        ("c", "compiled_at: 2026-11-18T23:30:00Z\n"),
+        ("d", "compiled_at: 2026-11-19\n"),
+        ("later", "compiled_at: 2026-11-21T00:00:00Z\n"),
+        ("undated", "compiled_at: build 12\n"),
+        ("half", "sources_truncated: [sources/half.md]\n"),
+    ];
+    let files: Vec<[(String, String); 2]> = pages
+        .iter()
+        .map(|(name, says)| {
+            [
+                (format!("sources/{name}.md"), (*name).to_string()),
+                (format!("wiki/{name}.md"), citing(name, says)),
+            ]
+        })
+        .collect();
+    let files: Vec<(&str, &str)> = files
+        .iter()
+        .flatten()
+        .map(|(path, text)| (path.as_str(), text.as_str()))
+        .collect();
+    let progress = Opened::new(&files).settled().progress;
+    let counted = SourcesByState {
+        compiled: 6,
+        partial: 1,
+        ..EMPTY
+    };
+    assert_eq!(progress.by_state, counted);
+    assert_eq!((progress.total, progress.percent), (7, 85));
+    assert_eq!((progress.today, progress.undated), (2, 2));
+    let points = progress
+        .series
+        .iter()
+        .map(|point| (&*point.start, point.count));
+    assert_eq!(
+        points.collect::<Vec<_>>(),
+        [("2026-11-17", 1), ("2026-11-18", 2), ("2026-11-19", 4)]
+    );
+}
+
+/// Progress over one source compiled on `first` and one compiled today.
+fn progress_since(first: &str) -> SourceProgress {
+    let reader = seoul();
+    let row = |day| LibrarySource {
+        path: "sources/a.md".into(),
+        state: SourceCompileState::Compiled,
+        folder: "root".into(),
+        is_blank: false,
+        needs_compile: false,
+        cited_by: Vec::new(),
+        review_pages: Vec::new(),
+        compiled_day: reader.recorded_day(day),
+        write_ups: Vec::new(),
+    };
+    progress::source_progress(&[row(first), row("2026-11-19")], &reader)
+}
+
+#[test]
+fn the_line_is_drawn_by_days_then_weeks_then_months_and_never_past_its_points() {
+    let ends = |progress: &SourceProgress, at: usize| {
+        let point = &progress.series[at];
+        (point.start.clone(), point.end.clone(), point.count)
+    };
+    let of = |start: &str, end: &str, count| (start.to_string(), end.to_string(), count);
+
+    assert_eq!(progress_since("2026-08-22").unit, SourceProgressUnit::Day);
+    // 2026-05-03 is a Sunday: the first point is that one day, then whole weeks from Monday.
+    let weeks = progress_since("2026-05-03");
+    assert_eq!(
+        (weeks.unit, weeks.series.len()),
+        (SourceProgressUnit::Week, 30)
+    );
+    assert_eq!(ends(&weeks, 0), of("2026-05-03", "2026-05-03", 1));
+    assert_eq!(ends(&weeks, 29), of("2026-11-16", "2026-11-19", 2));
+    let months = progress_since("2000-01-03");
+    assert_eq!((months.unit, months.step), (SourceProgressUnit::Month, 3));
+    assert_eq!(ends(&months, 0), of("2000-01-03", "2000-03-31", 1));
+    assert!(months.series.len() <= 120);
+    assert_eq!(months.series.last().unwrap().count, 2);
+}
+
+#[test]
+fn pages_are_read_after_the_first_answer_and_judged_against_the_folder() {
+    let page = "---\ntitle: Plan\ndescribes: [domains/pay, domains/gone]\n---\n\nText.\n";
+    let folder = Opened::new(&[
+        ("domains/pay.md", "---\nkind: domain\n---\n"),
+        ("wiki/plan.md", page),
+        ("wiki/answers/kept.md", "---\ntitle: Kept\n---\n"),
+        ("wiki/_log.md", "# Log\n"),
+    ]);
+    let first = folder.rows(None, Vec::new());
+    assert!(first.is_reading_pages);
+    assert!(all(&first.pages).iter().all(|page| page.verdict.is_none()));
+
+    let second = folder.rows(Some(first.answer), Vec::new());
+    assert!(!second.is_reading_pages);
+    let pages = all(&second.pages);
+    let [kept, plan] = pages.as_slice() else {
+        panic!("the two pages, not {pages:?}");
+    };
+    assert_eq!(names(&plan.describes), ["domains/pay"]);
+    let verdict = plan.verdict.as_ref().unwrap();
+    let codes: Vec<&str> = verdict
+        .problems
+        .iter()
+        .map(|problem| &*problem.code)
+        .collect();
+    assert!(!verdict.ok && codes.contains(&"describes-target-missing"));
+    let text = &folder.files["wiki/answers/kept.md"].1;
+    assert_eq!(
+        kept.answer_hash.as_deref(),
+        Some(&*sha256_hex(text.as_bytes()))
+    );
+
+    let third = folder.rows(Some(second.answer), Vec::new());
+    assert!(third.pages.is_empty() && third.sources.is_empty());
+}
+
+#[test]
+fn an_answer_is_told_again_whole_when_the_one_held_is_not_the_last() {
+    let folder = Opened::new(&[("sources/a.md", "a")]);
+    let first = folder.rows(None, Vec::new());
+    let again = LibraryQuestion::Rows {
+        base: Some(first.answer + 1),
+        measured: Vec::new(),
+    };
+    assert_eq!(folder.ask(again), LibraryReply::BaseForgotten);
+    assert_eq!(all(&folder.rows(None, Vec::new()).sources).len(), 1);
+}
+
+#[test]
+fn the_newest_page_is_by_its_own_date_and_then_by_slug() {
+    let dated = |day: &str| format!("---\ncompiled_at: {day}\n---\n");
+    let (old, new) = (dated("2026-11-01"), dated("2026-11-02"));
+    let folder = Opened::new(&[
+        ("wiki/b.md", &old),
+        ("wiki/a.md", &old),
+        ("wiki/answers/q.md", &new),
+        ("wiki/_log.md", &dated("2026-12-01")),
+    ]);
+    let rows = folder.rows(None, Vec::new());
+    assert_eq!(rows.newest_page.as_deref(), Some("wiki/answers/q"));
+    assert_eq!(rows.newest_written_up.as_deref(), Some("wiki/a"));
+}
+
+#[test]
+fn the_column_lists_a_page_behind_its_source_under_what_needs_a_look() {
+    let stale = citing("plan", "").replace(&sha256_hex(b"plan"), &"f".repeat(64));
+    let folder = Opened::new(&[
+        ("sources/plan.md", "plan"),
+        ("wiki/plan.md", &stale),
+        ("wiki/notes/one.md", "---\ntitle: One\n---\n"),
+    ]);
+    folder.rows(None, folder.measured(&[]));
+    let asked = LibraryQuestion::WikiColumn {
+        findings: vec![CheckFinding {
+            code: CheckFindingCode::Superseded,
+            pages: vec!["notes/one".to_string()],
+        }],
+        whole: Some("folder:notes".to_string()),
+        named: vec!["wiki/plan".to_string(), "wiki/gone".to_string()],
+    };
+    let LibraryReply::WikiColumn(column) = folder.ask(asked) else {
+        panic!("the column");
+    };
+    let groups: Vec<_> = column
+        .groups
+        .iter()
+        .map(|group| (group.key.as_str(), group.count))
+        .collect();
+    assert_eq!(groups, [("attention", 2), ("folder:notes", 1), ("one", 1)]);
+    assert_eq!(
+        column.whole.unwrap().rows[0].reasons,
+        [WikiRowReason::Superseded]
+    );
+    let [plan] = column.named.as_slice() else {
+        panic!("the one page there is");
+    };
+    assert_eq!((&*plan.slug, plan.home.as_str()), ("wiki/plan", "one"));
+    assert_eq!(plan.reasons, [WikiRowReason::Stale]);
+}
+
+fn table(writing: &[&str], pick: Option<TablePick>) -> TableAsked {
+    TableAsked {
+        grouping: None,
+        has_read_all: true,
+        writing: writing.iter().map(|path| path.to_string()).collect(),
+        sort: TableSort {
+            column: TableColumn::Waiting,
+            descending: true,
+        },
+        pick,
+        waiting_named: 2,
+    }
+}
+
+#[test]
+fn the_table_folds_alike_folders_and_says_what_a_pick_of_them_stands_for() {
+    let paths: Vec<String> = (1..=6)
+        .map(|at| format!("sources/batch-{at}/a.md"))
+        .collect();
+    let files: Vec<(&str, &str)> = paths.iter().map(|path| (path.as_str(), "text")).collect();
+    let folder = Opened::new(&files);
+    let drawn = |asked| match folder.ask(LibraryQuestion::SourcesTable(asked)) {
+        LibraryReply::SourcesTable(table) => table,
+        other => panic!("the table, not {other:?}"),
+    };
+    let asked = table(&["sources/batch-2/a.md"], None);
+    let reply = drawn(asked.clone());
+    assert_eq!((reply.folders, reply.rows.len()), (6, 2));
+    assert_eq!(reply.writing, ["folder:batch-2"]);
+    let alike = reply.rows.iter().find(|row| row.alike.is_some()).unwrap();
+    let LibraryReply::FoldersAlike { keys } = folder.ask(LibraryQuestion::FoldersAlike {
+        key: alike.key.clone(),
+        table: asked,
+    }) else {
+        panic!("the folders");
+    };
+    assert_eq!(keys.len(), 5);
+
+    let pick = TablePick {
+        grouping: TableGrouping::Folder,
+        keys,
+    };
+    let picked = drawn(table(&[], Some(pick))).picked.unwrap();
+    assert!(picked.row.is_some() && !picked.is_gone);
+    assert_eq!(
+        names(&picked.waiting),
+        ["sources/batch-1/a.md", "sources/batch-3/a.md"]
+    );
+    let gone = TablePick {
+        grouping: TableGrouping::Folder,
+        keys: vec!["folder:gone".to_string()],
+    };
+    assert!(drawn(table(&[], Some(gone))).picked.unwrap().is_gone);
+}
+
+#[test]
+fn a_round_judges_the_pages_it_watches_from_its_own_hashes() {
+    let (plan, terms) = (citing("plan", ""), citing("terms", ""));
+    let folder = Opened::new(&[
+        ("sources/plan.md", "plan"),
+        ("sources/terms.md", "terms"),
+        ("sources/spare.md", "spare"),
+        ("wiki/plan.md", &plan),
+        ("wiki/legal/terms.md", &terms),
+        ("wiki/_log.md", "# Log\n"),
+    ]);
+    // What the Library holds says both are compiled; the pass measured other bytes.
+    folder.rows(None, folder.measured(&[]));
+    let round = |scope: RoundScope| {
+        let mut measured = folder.measured(&[]);
+        for file in &mut measured {
+            file.sha256 = Some("f".repeat(64));
+        }
+        let asked = LibraryQuestion::Round {
+            scope: Some(scope),
+            measured,
+            sources: vec!["sources/spare.md".to_string()],
+        };
+        match folder.ask(asked) {
+            LibraryReply::Round { check, sources, .. } => (check.unwrap(), sources.len()),
+            other => panic!("the round, not {other:?}"),
+        }
+    };
+    let whole = RoundScope {
+        paths: Vec::new(),
+        own_documents_only: false,
+        from_service: Vec::new(),
+    };
+    let (check, rows) = round(whole.clone());
+    assert_eq!((check.checked, check.not_compiled, rows), (2, 1, 3));
+    assert_eq!(
+        names(&check.stale_sources),
+        ["sources/plan.md", "sources/terms.md"]
+    );
+    assert_eq!(
+        names(&check.off_template),
+        ["wiki/legal/terms", "wiki/plan"]
+    );
+    let (check, _) = round(RoundScope {
+        paths: vec!["wiki/legal".to_string()],
+        ..whole.clone()
+    });
+    assert_eq!((check.checked, check.stale_pages.len()), (1, 0));
+    let (check, _) = round(RoundScope {
+        own_documents_only: true,
+        from_service: vec!["sources/terms.md".to_string()],
+        ..whole
+    });
+    assert_eq!(names(&check.stale_pages), ["wiki/plan"]);
+}

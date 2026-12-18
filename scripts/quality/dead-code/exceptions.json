@@ -68,6 +68,12 @@
       "witness": "axe-core"
     },
     {
+      "key": "frontend:runtime:devDependencies:package.json:fast-check",
+      "reason": "The gesture kit draws its random drag paths with fast-check; Playwright helpers are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "tests/e2e/gesture-kit/random-paths.ts",
+      "witness": "fast-check"
+    },
+    {
       "key": "frontend:runtime:exports:src/features/library/index.ts:retainedAnswerHeads",
       "reason": "The questions list test builds real answer heads through the reducer instead of hand-made ones; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "src/views/library/ui/questions/LibraryQuestions.test.tsx",
@@ -98,10 +104,10 @@
       "witness": "createMemoryRoundStore"
     },
     {
-      "key": "frontend:runtime:exports:src/features/vault-ontology/model/use-map-evidence-states.ts:resetSharedEvidenceWalk",
-      "reason": "Tests forget the shared evidence answers, walks in flight and pair verdicts between cases, state only this module holds; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "src/features/vault-ontology/model/use-map-evidence-states.test.ts",
-      "witness": "resetSharedEvidenceWalk"
+      "key": "frontend:runtime:exports:src/features/vault-ontology/model/git-answers.ts:resetGitAnswers",
+      "reason": "Tests forget the answers about Git that screens share between cases, state only this module holds; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "src/features/vault-ontology/model/use-map-evidence-states.test.tsx",
+      "witness": "resetGitAnswers"
     },
     {
       "key": "frontend:runtime:exports:src/shared/lib/navigation/route-view-transition.ts:hasPendingRouteViewTransition",
@@ -126,12 +132,6 @@
       "reason": "The TypeScript half of the harness read-scope parity: it classifies tests/fixtures/harness-read-scope-cases.json, the table Rust's the_shared_read_scope_table_holds reads too; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "tests/contract/desktop/harness-read-scope.contract.test.ts",
       "witness": "harnessListClass"
-    },
-    {
-      "key": "frontend:runtime:exports:src/shared/lib/library/wiki-folder.ts:validateWikiFolder",
-      "reason": "The TypeScript mirror of the wiki-pages crate's folder judgement, which docs/ONTOLOGY-ATLAS-SPEC.md names; the wiki report contract runs both against one folder; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "tests/contract/library/wiki-report.contract.test.ts",
-      "witness": "validateFolderTs"
     },
     {
       "key": "frontend:runtime:exports:src/shared/lib/llm-connection/llm-audit-log.ts:parseLlmAuditLog",

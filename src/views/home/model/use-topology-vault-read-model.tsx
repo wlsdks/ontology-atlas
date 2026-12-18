@@ -3,7 +3,7 @@ import type { useTopologyRouteControls } from "./route-state/use-topology-route-
 
 import { useArrivingVaultIdentityScope, useLocalVault, useSummaryFreshness, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { useProjects } from "@/features/project-data-source";
-import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useChangesSinceBaseline, useOntologyInsight, useOpenVaultRevisionState, useVaultConceptGaps, useVaultDocDates, useVaultDocFileDates, useVaultProblemCounts } from "@/features/vault-ontology";
+import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useChangesSinceBaseline, useOntologyInsight, useOpenVaultRevisionState, useRecentNotes, useVaultConceptGaps, useVaultDocDates, useVaultDocFileDates, useVaultProblemCounts } from "@/features/vault-ontology";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { createKeeper, keepEqualSet } from "@/shared/lib/identity/keep-if-equal";
 import { useToast } from "@/shared/ui";
@@ -49,6 +49,7 @@ export function useTopologyVaultReadModel({
     [revision, language],
   );
   const { index: docFreshnessIndex, reading: docDatesReading } = useVaultDocDates();
+  const recentNotes = useRecentNotes('commit');
   // File dates, not commits, answer whether the document on screen changed since it opened
   // (conflict baseline).
   const docFileDateIndex = useVaultDocFileDates();
@@ -215,7 +216,7 @@ export function useTopologyVaultReadModel({
   const handoffSource: "loaded-vault" | "read-only-sample" =
     vault.status === "loaded" ? "loaded-vault" : "read-only-sample";
   return {
-    vault, selectedOntologyNode, ontologyInsight, heldGraph, setNeedsVaultReason, recentChanges, docFreshnessIndex,
+    vault, selectedOntologyNode, ontologyInsight, heldGraph, setNeedsVaultReason, recentChanges, recentNotes, docFreshnessIndex,
     docFileDateIndex, docDatesReading, updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity,
     gitVaultPath, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
     brokenDocCount, spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,

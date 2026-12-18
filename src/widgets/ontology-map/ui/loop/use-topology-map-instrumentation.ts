@@ -1,9 +1,10 @@
 import { useEffect } from "react";
 
-import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import type { CameraAxes, CameraTarget, PanBounds } from "@/shared/lib/map-canvas/camera/camera";
 import { measureCanvasInsets } from "../../interaction/free-area";
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import type { ClusterChip } from "../../model/layout/density-gate";
+import { domeGripEllipse } from "../../model/dome-view/camera/projection";
 import { projectDomeEdgeControl } from "../../model/dome-view/dome-edge";
 import { isNeuralDependency } from "../../model/dome-view/neural/neural-cells";
 import { lastNeuralLit } from "../frame-draw/neural/neural-spread";
@@ -83,6 +84,7 @@ export interface TopologyMapInstrumentationSources {
     visitedTrailRef: SourceRef<readonly string[]>;
     trailLensRampRef: SourceRef<number>;
     drawnFarTRef: SourceRef<number>;
+    drawnPanBoundsRef: SourceRef<PanBounds | null>;
   };
 }
 
@@ -133,6 +135,7 @@ export function useTopologyMapInstrumentation({
     visitedTrailRef,
     trailLensRampRef,
     drawnFarTRef,
+    drawnPanBoundsRef,
   } = lens;
 
   /**
@@ -220,7 +223,7 @@ export function useTopologyMapInstrumentation({
               n.magnitudeScale *
               camera.scale.value *
               (neuralDome !== null && domeFrame !== null
-                ? neuralRadiusScale(world, n, dOff.s, camera.scale.value, neuralDome.restFit?.target.tscale ?? neuralDome.fitScale)
+                ? neuralRadiusScale(world, n, dOff.s, camera.scale.value, neuralDome.restFit?.tscale ?? neuralDome.fitScale)
                 : dOff.s)
               : 0,
           };
@@ -316,6 +319,8 @@ export function useTopologyMapInstrumentation({
                 const target = cameraTargetRef.current;
                 return { x: target.tx, y: target.ty, scale: target.tscale };
             },
+            /** The box the last frame held the camera's centre in, in `camera()` units: past it a drag springs back. */
+            panLimits: () => drawnPanBoundsRef.current,
             focusFrame: () => {
                 const frame = lastFocusFrame();
                 const camera = cameraRef.current;
@@ -358,7 +363,17 @@ export function useTopologyMapInstrumentation({
                 const d = domeRuntimeRef.current;
                 if (d === null)
                     return null;
+                const camera = cameraRef.current;
+                const { width, height } = viewportRef.current;
+                const grip = domeGripEllipse(d.drawnBounds);
                 return {
+                    /** The ellipse a press turns the dome from, canvas CSS px; a press outside it pans. null: no dome to grip. */
+                    grip: grip === null ? null : {
+                        x: (grip.cx - camera.x.value) * camera.scale.value + width / 2,
+                        y: (grip.cy - camera.y.value) * camera.scale.value + height / 2,
+                        halfWidth: grip.halfW * camera.scale.value,
+                        halfHeight: grip.halfH * camera.scale.value,
+                    },
                     yaw: d.yaw,
                     pitch: d.pitch,
                     /*
@@ -498,6 +513,7 @@ export function useTopologyMapInstrumentation({
         domeRuntimeRef,
         drawnFarTRef,
         drawnHoveredNodeIdRef,
+        drawnPanBoundsRef,
         focusedSlugRef,
         handlersRef,
         heatRef,

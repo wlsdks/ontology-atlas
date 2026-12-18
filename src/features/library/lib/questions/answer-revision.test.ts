@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pageProblemsThroughRust } from '@/tests/helpers/page-write-judge-through-rust';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 import {
   answerObservation,
@@ -75,9 +76,12 @@ describe('retained answer evidence', () => {
     expect(result.slug).not.toBe(previous);
   });
 
-  it('refuses a response missing the wiki sections or citing a missing original', () => {
-    expect(buildAnswerRevision({ ...input(), response: 'September. [[src:sources/plan.md#l1]]' }).problems.length).toBeGreaterThan(0);
-    expect(buildAnswerRevision({ ...input(), knownSources: [] }).problems).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'citation-target-missing' })]));
+  it('refuses a response missing the wiki sections or citing a missing original', async () => {
+    const problemsOf = async (page: ReturnType<typeof buildAnswerRevision>, sources: string[]) =>
+      (await pageProblemsThroughRust(page.path, page.text, sources)).map((problem) => problem.code);
+    expect(await problemsOf(buildAnswerRevision({ ...input(), response: 'September. [[src:sources/plan.md#l1]]' }), [source])).toContain('section-order');
+    expect(await problemsOf(buildAnswerRevision({ ...input(), knownSources: [] }), [])).toContain('citation-target-missing');
+    expect(await problemsOf(buildAnswerRevision(input()), [source])).toEqual([]);
   });
 
   it('rebinds a copied navigation footer to the actual previous revision', () => {

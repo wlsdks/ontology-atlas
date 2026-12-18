@@ -12,3 +12,15 @@ domain: domains/payment
 # TossPay Integration
 
 The wallet integration for TossPay: its own approval screen, its own contract, its own settlement cycle. The difference shows up on reconciliation day, wallet by wallet.
+
+## Includes
+
+- Requesting an approval and reading the settlement report that follows.
+
+## Excludes
+
+- The shared rule for when an approved amount settles, kept in Payment Authorization.
+
+## Uncertainty
+
+Whether its report and the store's own records close on the same day still has to be confirmed.

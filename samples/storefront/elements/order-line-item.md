@@ -13,3 +13,15 @@ dependencies: [elements/sku]
 # Order Line Item
 
 One SKU inside one order, with the price it was actually bought at rather than today's price. Without this frozen price, changing today's price would silently rewrite last month's receipts.
+
+## Includes
+
+- The SKU, the quantity, the price paid, and the share of the discount it carried.
+
+## Excludes
+
+- Today's price for the same thing, the last line of the price history.
+
+## Uncertainty
+
+Splitting a fixed-amount coupon across items leaves a few odd won over, and where they go needs a rule.

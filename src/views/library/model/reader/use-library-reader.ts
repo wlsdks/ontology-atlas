@@ -34,9 +34,12 @@ export function useLibraryReader({
     if (opened?.kind !== "wiki") return null;
     return manifest?.docs.find((doc) => doc.slug === opened.slug) ?? null;
   }, [manifest, opened]);
-  const selectedOriginals: readonly LibraryOriginalLink[] = selectedWikiDoc
-    ? model.pairing.originalsByWiki.get(selectedWikiDoc.slug) ?? EMPTY_ORIGINALS
-    : EMPTY_ORIGINALS;
+  const selectedPage = selectedWikiDoc ? model.pagesBySlug.get(selectedWikiDoc.slug) : undefined;
+  const selectedOriginals = useMemo<readonly LibraryOriginalLink[]>(() => {
+    if (!selectedPage || selectedPage.sourcePaths.length === 0) return EMPTY_ORIGINALS;
+    const states = new Map(model.sources.map((row) => [row.path, row.state] as const));
+    return selectedPage.sourcePaths.map((path) => ({ path, name: path.split("/").pop() || path, state: states.get(path) ?? null }));
+  }, [model.sources, selectedPage]);
   const selectedSource = useMemo(() => {
     if (opened?.kind !== "source") return null;
     return model.sources.find((row) => row.path === opened.path) ?? null;
@@ -145,6 +148,7 @@ export function useLibraryReader({
   );
   const facts = useWikiReaderFacts({
     docs: manifest?.docs ?? EMPTY_ORIGINALS, locale, page: selectedWikiDoc, originals: selectedOriginals,
+    describes: selectedPage?.describes ?? EMPTY_ORIGINALS,
     hashes: model.hashes,
   });
   const latestAdopt = useLatestRef(useAdoptDocumentText());

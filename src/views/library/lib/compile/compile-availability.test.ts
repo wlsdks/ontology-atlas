@@ -35,6 +35,7 @@ function source(path: string, format: string): LibrarySourceRow {
     bytes: 1024,
     mtime: 1,
     state: "not-compiled",
+    needsCompile: true,
     citedBy: [],
   };
 }

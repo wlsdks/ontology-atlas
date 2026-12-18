@@ -14,3 +14,17 @@ elements: [elements/shipping-fee-rule]
 # Shipping Fee Policy
 
 Decides who pays to move the parcel and how much, before the shopper ever sees a total. The free-shipping threshold is as much advertising as logistics, and it comes back to life whenever a partial cancellation drops an order below the line.
+
+## Includes
+
+- Applying the free-shipping threshold and the surcharge for remote areas.
+- Working the fee out again when an order's amount changes.
+
+## Excludes
+
+- Who pays to send goods back, which follows from the reason given in Return Request.
+- Free-shipping coupons, handed out by Coupon Issuing.
+
+## Uncertainty
+
+Whether the present threshold makes shoppers add one more item or simply leave is not known.

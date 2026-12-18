@@ -12,3 +12,15 @@ domain: domains/order
 # Cart Session
 
 The shopper's in-progress selection, kept per person and outliving a browser tab. It is the 'maybe' list; the checkout draft is where 'yes' starts taking shape.
+
+## Includes
+
+- The SKUs, their quantities, and the time of the last change.
+
+## Excludes
+
+- A fixed price: the amount shown is worked out again at every visit.
+
+## Uncertainty
+
+How long an untouched one should be kept has no agreed limit.

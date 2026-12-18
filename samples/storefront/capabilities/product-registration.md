@@ -14,3 +14,17 @@ elements: [elements/product-image-store, elements/product-record]
 # Product Registration
 
 Creates a sellable product: name, description, photos, and a place in the category tree. Price, options, and stock are each taken up by their own capabilities afterwards, so registration itself stays light.
+
+## Includes
+
+- Writing the product record and uploading the original photos.
+- Choosing the branch of the category tree where the product hangs.
+
+## Excludes
+
+- Cutting it into colours and sizes, the next step, in Product Options & SKUs.
+- Entering a first quantity; units appear only through Goods Receiving.
+
+## Uncertainty
+
+Two operators can register the same item twice, and no agreed check catches it yet.

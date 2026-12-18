@@ -7,7 +7,7 @@ mod project_page;
 mod reading;
 mod related_notes;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use open_folder::OpenFolder;
 use serde::{Deserialize, Serialize};

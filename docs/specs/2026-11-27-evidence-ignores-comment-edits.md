@@ -145,3 +145,10 @@ can only move a concept from stale to current, never hide a newly moved file.
   another module is the named accepted miss. Interpolations holding quotes fall back to exact
   lines. Hidden and credential-named paths are never read. Every moved pair is read, in sorted
   chunks of 256. Measured 78 → 59.
+- 2026-12-18: the map and `validate_vault` run one implementation,
+  `src-tauri/crates/source-scan/src/comparable_code.rs`; the script copy the map used is deleted.
+  The server's Rust version had dropped part of this rule (instruction comments such as
+  `// @ts-nocheck` did not count, and a comment in YAML, CSS, C or shell always did), so
+  `validate_vault` and the map could disagree; it follows "Behaviour" again. A language with a
+  grammar is read from its syntax tree, so a run of space there never counts: a line `rustfmt`
+  only wrapped is not a change.

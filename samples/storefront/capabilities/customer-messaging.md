@@ -13,3 +13,17 @@ elements: [elements/email-sender, elements/kakao-alimtalk, elements/push-sender,
 # Customer Messaging
 
 Actually delivers one sentence to a person's hand, choosing among KakaoTalk notification, SMS, email, and app push, and falling through to the next channel when one fails. It never decides what to say; the features that write the message only hand it over for delivery.
+
+## Includes
+
+- Sending one message through the channel that fits, then the next one if it fails.
+- Keeping advertising away from people who did not agree to it.
+
+## Excludes
+
+- Wording the message, up to the capability that has something to say.
+- Picking the order changes worth reporting, which Order Status Notification does.
+
+## Uncertainty
+
+"Sent" does not mean "read", and only some channels report the difference.

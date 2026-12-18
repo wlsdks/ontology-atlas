@@ -1,5 +1,4 @@
 import type { VaultDoc } from '@/entities/docs-vault';
-import { buildEvidenceConcepts } from '@/shared/lib/git/evidence-states';
 
 export type BriefingPeriod = 'day' | 'week' | 'month' | 'year' | 'custom';
 export interface BriefingRange { start: string; end: string; startEpoch: number; endEpoch: number }
@@ -47,30 +46,6 @@ export function periodLabel(period: BriefingPeriod, range: BriefingRange, locale
 export interface BriefingCommit { hash: string; subject: string; message?: string; messageComplete?: boolean; paths: string[] }
 export interface CapabilityGroup { id: string; title: string; paths: string[]; commits: BriefingCommit[] }
 
-/** Each anchor id under every normalised evidence path it names. O(anchors × evidence paths). */
-function anchorsByEvidencePath(anchors: readonly { id: string; evidencePaths: readonly string[] }[]): Map<string, string[]> {
-  const byPath = new Map<string, string[]>();
-  for (const anchor of anchors) {
-    for (const raw of anchor.evidencePaths) {
-      const clean = raw.replace(/^\.\//, '').replace(/\/$/, '');
-      if (!clean) continue;
-      const ids = byPath.get(clean) ?? [];
-      if (ids.at(-1) !== anchor.id) ids.push(anchor.id);
-      byPath.set(clean, ids);
-    }
-  }
-  return byPath;
-}
-
-/** The anchors whose evidence is `path` or one of its folders. O(path length). */
-function anchorsOfPath(path: string, byPath: ReadonlyMap<string, readonly string[]>): string[] {
-  const found = new Set(byPath.get(path));
-  for (let slash = path.indexOf('/'); slash !== -1; slash = path.indexOf('/', slash + 1)) {
-    for (const id of byPath.get(path.slice(0, slash)) ?? []) found.add(id);
-  }
-  return [...found];
-}
-
 /** Each group's commits, in commit order: the commits touching any of its paths. O(commits × paths). */
 function attachCommits(groups: Iterable<CapabilityGroup>, commits: readonly BriefingCommit[]): void {
   const groupsByPath = new Map<string, CapabilityGroup[]>();
@@ -88,24 +63,23 @@ function attachCommits(groups: Iterable<CapabilityGroup>, commits: readonly Brie
   }
 }
 
-/** Current anchors group evidence; a path may belong to more than one capability. O(docs + commits × paths × path length). */
-export function groupBriefing(commits: readonly BriefingCommit[], docs: readonly VaultDoc[], locale: string, project?: string) {
-  const owner = project ? docs.find(doc => doc.slug === project) : null;
-  const contained = Array.isArray(owner?.frontmatter.contains) ? owner.frontmatter.contains : [];
-  const slugsOfKind = (kind: string) => new Set(docs.filter(doc => doc.frontmatter.kind === kind).map(doc => doc.slug));
-  const domainSlugs = slugsOfKind('domain');
-  const capabilitySlugs = slugsOfKind('capability');
-  const domains = new Set([...(Array.isArray(owner?.frontmatter.domains) ? owner.frontmatter.domains : []), ...contained.filter(slug => domainSlugs.has(slug))]);
-  const direct = new Set([...(Array.isArray(owner?.frontmatter.capabilities) ? owner.frontmatter.capabilities : []), ...contained.filter(slug => capabilitySlugs.has(slug))]);
-  const capabilities = docs.filter(doc => doc.frontmatter.kind === 'capability' && (!project || domains.has(doc.frontmatter.domain) || direct.has(doc.slug)));
-  const anchors = buildEvidenceConcepts(docs, capabilities.map(doc => ({ id: doc.slug, docSlug: doc.slug })));
-  const byPath = anchorsByEvidencePath(anchors);
-  const bySlug = new Map(capabilities.map(doc => [doc.slug, doc]));
+/** Every path the commits changed, once, in the order first changed. */
+export function changedPaths(commits: readonly BriefingCommit[]): string[] {
+  return [...new Set(commits.flatMap(commit => commit.paths))];
+}
+
+/**
+ * The commits by the capabilities they touched. `capabilitiesOf` names, by slug, the notes that cite
+ * each changed path (`useCitingCapabilities`); a path may belong to more than one, and one that
+ * belongs to none is unmapped. O(docs + commits × paths).
+ */
+export function groupBriefing(commits: readonly BriefingCommit[], docs: readonly VaultDoc[], locale: string, capabilitiesOf: ReadonlyMap<string, readonly string[]>) {
+  const bySlug = new Map(docs.map(doc => [doc.slug, doc]));
   const groups = new Map<string, CapabilityGroup>();
-  const allPaths = [...new Set(commits.flatMap(commit => commit.paths))];
+  const allPaths = changedPaths(commits);
   let unmapped = 0;
   for (const path of allPaths) {
-    const matches = anchorsOfPath(path, byPath);
+    const matches = (capabilitiesOf.get(path) ?? []).filter(slug => bySlug.has(slug));
     if (!matches.length) { matches.push('unmapped'); unmapped++; }
     for (const id of matches) {
       const doc = bySlug.get(id);

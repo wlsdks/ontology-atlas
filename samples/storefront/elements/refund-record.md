@@ -12,3 +12,15 @@ domain: domains/payment
 # Refund Record
 
 How much went back to whom, by which method, against which original payment. The return record is the story of the goods; this is the story of the money.
+
+## Includes
+
+- The amount, the method, the original payment, and the day the money left.
+
+## Excludes
+
+- The condition of the goods that came back, written in the return record.
+
+## Uncertainty
+
+While a bank takes days to confirm, whether to call the refund done or on its way is undecided.
