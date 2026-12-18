@@ -1,0 +1,111 @@
+import type { Page } from "@playwright/test";
+
+import { countWheels, installFrameRecorder, readFrame, waitForWheel, type GestureFrame } from "./frame-recorder";
+import { openGestureInput } from "./gesture-input";
+import type { GestureTrace } from "./gesture-trace";
+import { axisChange, MAP_AXES, type MapAxis, type MapPose, type PoseReader } from "./map-pose";
+
+/** Playwright's page clock runs animation frames 16 ms apart. */
+export const FRAME_MS = 16;
+
+/** Frames recorded before the first event, where nothing may move. */
+const LEAD_FRAMES = 3;
+
+/** Matches `waitForMapStill`: a value that stays for eight frames has stopped, not paused at a turn. */
+const STILL_FRAMES = 8;
+
+/** Four seconds: more than twice the longest coast measured (80 frames), so only a map that never rests reaches it. */
+const GIVE_UP_FRAMES = 250;
+
+/** A step smaller than this draws the same picture: a twentieth of a pixel, at the map's outer edge for angles and zoom. */
+export const REST_STEP: Readonly<Record<MapAxis, number>> = { x: 0.05, y: 0.05, scale: 1e-4, yaw: 1e-4, pitch: 1e-4 };
+
+/** One gesture, frame by frame. `frames[0]` is the still map before it. */
+export interface GestureRecording {
+  frames: readonly GestureFrame[];
+  /** Index of the first frame after the last event; the map is on its own from here. */
+  handsOffIndex: number;
+  /** Frames the map kept moving on its own, or `null` if it never came to rest. */
+  settledAfterFrames: number | null;
+}
+
+export interface GestureStage {
+  page: Page;
+  play: (trace: GestureTrace) => Promise<GestureRecording>;
+  /** Records the frames that follow something other than a pointer or wheel trace, such as a key or a pinch. */
+  record: (act: () => Promise<unknown>) => Promise<GestureRecording>;
+  /** One event outside a recording, then one frame: for hovering a point to read what it offers. */
+  hover: (x: number, y: number) => Promise<void>;
+}
+
+/**
+ * Stops the page's clock and hands it to the stage, so every frame is drawn on request and a run
+ * repeats to the last digit. Call `page.clock.install()` before the first `goto` and arrive at a
+ * still map first. Waits that count animation frames (`settle.ts`) see no motion from here on.
+ */
+export async function takeMapStage(page: Page, readPose: PoseReader): Promise<GestureStage> {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  const now = await page.evaluate(() => performance.now());
+  await page.clock.runFor(FRAME_MS - (now % FRAME_MS));
+  await installFrameRecorder(page);
+  const input = await openGestureInput(page);
+
+  const nextFrame = async () => {
+    await page.clock.runFor(FRAME_MS);
+    return readFrame(page, readPose);
+  };
+  const lead = async () => {
+    const frames = [await readFrame(page, readPose)];
+    while (frames.length < LEAD_FRAMES) frames.push(await nextFrame());
+    return frames;
+  };
+  const settle = async (frames: GestureFrame[]): Promise<GestureRecording> => {
+    const handsOffIndex = frames.length;
+    let stillFrames = 0;
+    while (stillFrames < STILL_FRAMES && frames.length - handsOffIndex < GIVE_UP_FRAMES) {
+      const before = frames.at(-1)!;
+      const after = await nextFrame();
+      frames.push(after);
+      stillFrames = isRest(before.pose, after.pose) ? stillFrames + 1 : 0;
+    }
+    return { frames, handsOffIndex, settledAfterFrames: stillFrames < STILL_FRAMES ? null : frames.length - handsOffIndex - STILL_FRAMES };
+  };
+
+  return {
+    page,
+    play: async (trace) => {
+      const frames = await lead();
+      let elapsedMs = 0;
+      let nextEvent = 0;
+      while (nextEvent < trace.length) {
+        const frameEndMs = elapsedMs + FRAME_MS;
+        for (; nextEvent < trace.length && trace[nextEvent]!.atMs < frameEndMs; nextEvent += 1) {
+          const event = trace[nextEvent]!;
+          if (event.atMs > elapsedMs) await page.clock.runFor(event.atMs - elapsedMs);
+          elapsedMs = Math.max(elapsedMs, event.atMs);
+          const wheels = event.kind === "wheel" ? await countWheels(page) : 0;
+          await input.send(event);
+          if (event.kind === "wheel") await waitForWheel(page, wheels + 1);
+        }
+        await page.clock.runFor(frameEndMs - elapsedMs);
+        elapsedMs = frameEndMs;
+        frames.push(await readFrame(page, readPose));
+      }
+      return settle(frames);
+    },
+    record: async (act) => {
+      const frames = await lead();
+      await act();
+      frames.push(await nextFrame());
+      return settle(frames);
+    },
+    hover: async (x, y) => {
+      await input.send({ atMs: 0, kind: "move", x, y });
+      await nextFrame();
+    },
+  };
+}
+
+function isRest(before: MapPose, after: MapPose): boolean {
+  return MAP_AXES.every((axis) => Math.abs(axisChange(before, after, axis)) <= REST_STEP[axis]);
+}
