@@ -18,4 +18,17 @@ export const rules = [
       /^src\/widgets\/ontology-map\/ui\/detail-panel\/[\w-]+\.tsx?$/,
     ],
   },
+  {
+    order: 820,
+    command: 'pnpm exec playwright test tests/e2e/map/map-arrange-recovery.spec.ts',
+    reason: 'how the map asks for its layout, keeps the last one, or recovers from a refused one changed',
+    matches: [
+      /^src\/shared\/lib\/open-vault\/(?:flat-layout-client|view-layout\/[\w-]+)\.ts$/,
+      /^src\/widgets\/ontology-map\/flat-graph\/(?:flat-layout-request|running-layout|scene)\.ts$/,
+      /^src\/widgets\/ontology-map\/model\/(?:map-model|board\/hex-board-answer)\.ts$/,
+      /^src\/widgets\/ontology-map\/ui\/world\/(?:lifecycle|assembly)\/(?!.*\.test\.)[\w-]+\.ts$/,
+      /^src-tauri\/src\/open_vault\/layout\.rs$/,
+      /^tests\/e2e\/fake-layout-command\.ts$/,
+    ],
+  },
 ];
