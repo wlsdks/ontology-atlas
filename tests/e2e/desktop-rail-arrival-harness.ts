@@ -968,6 +968,8 @@ export async function installDesktopRailRuntime(
         if (typeof args.rootPath === "string" && (input.ungrantedFolders ?? []).includes(args.rootPath)) {
           return Promise.reject(new Error("vault-root-not-granted"));
         }
+        // A question about the folder held, answered by the app's own Rust code.
+        if (openFolder.answers(command) && "at" in args) return openFolder.invoke(command, args, () => Promise.resolve({})).then(slow);
         switch (command) {
           case "open_vault_start":
           case "open_vault_resync":

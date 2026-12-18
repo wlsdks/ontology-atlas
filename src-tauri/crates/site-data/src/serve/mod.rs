@@ -32,6 +32,10 @@
 //! meaning-transition record (`meaning_transition.rs`) and a turn's baseline (`task_baseline.rs`)
 //! each answer their own commands' lines.
 //!
+//! The questions about the folder a window holds (`graph_answers.rs`, `validation.rs`, `library.rs`,
+//! `evidence.rs`, `tree_facts.rs`, `document.rs`) carry `at`, the open and revision they are asked
+//! on, and read the held folder itself.
+//!
 //! The record's request carries no path: the app reads one fixed file, and a faked folder without it
 //! is answered `absent` by the caller. Its bytes are the whole file, read at this program's clock;
 //! the faked runtime's records stay under the app's tail bound.
@@ -50,7 +54,7 @@ use serde::{Deserialize, Serialize};
 
 use self::agent_files::{answer_scan, ScanAsked};
 use self::document_rank::{rank_documents, RankDocumentsRequest};
-use self::open_folder::HeldFolders;
+use self::open_folder::{HeldAt, HeldFolders};
 use self::project_source::{
     answer_bindings, answer_measurement, answer_proposal, answer_reading, MeasureAsked,
     ProjectAsked, SentFiles,
@@ -62,13 +66,19 @@ use crate::name_search::{
 };
 
 mod agent_files;
+mod document;
 mod document_rank;
+mod evidence;
+mod graph_answers;
+mod library;
 mod meaning_transition;
 mod open_folder;
 mod project_source;
 mod question_desk;
 mod source_text;
 mod task_baseline;
+mod tree_facts;
+mod validation;
 mod vault_edit;
 mod wiki_judgement;
 
@@ -182,6 +192,66 @@ enum Request {
     MeaningTransitionParse(meaning_transition::ParseAsked),
     #[serde(rename = "acp_task_baseline_capture")]
     AcpTaskBaselineCapture(task_baseline::CaptureAsked),
+    #[serde(rename = "open_vault_reach")]
+    OpenVaultReach {
+        at: HeldAt,
+        #[serde(flatten)]
+        asked: graph_answers::ReachAsked,
+    },
+    #[serde(rename = "open_vault_health")]
+    OpenVaultHealth {
+        at: HeldAt,
+        #[serde(flatten)]
+        asked: graph_answers::HealthAsked,
+    },
+    #[serde(rename = "open_vault_changes")]
+    OpenVaultChanges {
+        at: HeldAt,
+        #[serde(flatten)]
+        asked: graph_answers::ChangesAsked,
+    },
+    #[serde(rename = "open_vault_validation")]
+    OpenVaultValidation {
+        at: HeldAt,
+        #[serde(flatten)]
+        asked: validation::ValidationAsked,
+    },
+    #[serde(rename = "open_vault_line_cite")]
+    OpenVaultLineCite {
+        at: HeldAt,
+        #[serde(flatten)]
+        asked: validation::LineCiteAsked,
+    },
+    #[serde(rename = "open_vault_library")]
+    OpenVaultLibrary {
+        at: HeldAt,
+        #[serde(flatten)]
+        asked: library::LibraryAsked,
+    },
+    #[serde(rename = "open_vault_evidence_states")]
+    OpenVaultEvidenceStates {
+        at: HeldAt,
+        #[serde(flatten)]
+        asked: evidence::EvidenceStatesAsked,
+    },
+    #[serde(rename = "open_vault_doc_dates")]
+    OpenVaultDocDates {
+        at: HeldAt,
+        #[serde(flatten)]
+        asked: evidence::DocDatesAsked,
+    },
+    #[serde(rename = "open_vault_tree_facts")]
+    OpenVaultTreeFacts {
+        at: HeldAt,
+        #[serde(flatten)]
+        asked: tree_facts::TreeFactsAsked,
+    },
+    #[serde(rename = "open_vault_document")]
+    OpenVaultDocument {
+        at: HeldAt,
+        #[serde(flatten)]
+        asked: document::DocumentAsked,
+    },
 }
 
 #[derive(Debug, Serialize)]
@@ -273,6 +343,36 @@ fn answer_line(
         Ok(Request::MeaningTransitionVerify(asked)) => answered(meaning_transition::verify(asked)),
         Ok(Request::MeaningTransitionParse(asked)) => answered(meaning_transition::parse(asked)),
         Ok(Request::AcpTaskBaselineCapture(asked)) => answered(task_baseline::capture(asked)),
+        Ok(Request::OpenVaultReach { at, asked }) => {
+            answered(folders.ask(at, |folder| graph_answers::reach(folder, asked)))
+        }
+        Ok(Request::OpenVaultHealth { at, asked }) => {
+            answered(folders.ask(at, |folder| graph_answers::health(folder, asked)))
+        }
+        Ok(Request::OpenVaultChanges { at, asked }) => {
+            answered(folders.ask(at, |folder| graph_answers::changes(folder, asked)))
+        }
+        Ok(Request::OpenVaultValidation { at, asked }) => {
+            answered(folders.ask(at, |folder| validation::validation(folder, asked)))
+        }
+        Ok(Request::OpenVaultLineCite { at, asked }) => {
+            answered(folders.ask(at, |folder| validation::line_cite(folder, asked)))
+        }
+        Ok(Request::OpenVaultLibrary { at, asked }) => {
+            answered(folders.ask(at, |folder| library::library(folder, asked)))
+        }
+        Ok(Request::OpenVaultEvidenceStates { at, asked }) => {
+            answered(folders.ask(at, |folder| evidence::evidence_states(folder, asked)))
+        }
+        Ok(Request::OpenVaultDocDates { at, asked }) => {
+            answered(folders.ask(at, |folder| evidence::doc_dates(folder, asked)))
+        }
+        Ok(Request::OpenVaultTreeFacts { at, asked }) => {
+            answered(folders.ask(at, |folder| tree_facts::tree_facts(folder, asked)))
+        }
+        Ok(Request::OpenVaultDocument { at, asked }) => {
+            answered(folders.ask(at, |folder| document::document(folder, asked)))
+        }
         Err(error) => malformed(&error),
     }
 }

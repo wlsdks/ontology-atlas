@@ -1,16 +1,16 @@
 import type { Page } from "@playwright/test";
 
-import { serveOpenFolder, type FolderAnswer } from "../../scripts/design/look/open-folder-program.mjs";
+import { HELD_FOLDER_QUESTIONS, serveOpenFolder, type FolderAnswer } from "../../scripts/design/look/open-folder-program.mjs";
 import type { FolderMessage } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
 /**
- * `open_vault_start`, `open_vault_resync` and `open_vault_check` for a faked app runtime, and the
- * watcher's batches, answered by the app's own Rust code through `site-data serve`
+ * `open_vault_start`, `open_vault_resync`, `open_vault_check` and every question about the folder
+ * held, for a faked app runtime, and the watcher's batches, answered by the app's own Rust code through `site-data serve`
  * (`scripts/design/look/open-folder-program.mjs`). What the app keeps per window is kept here per
  * document, as `src-tauri/src/open_vault/session.rs` keeps it: the open the window holds, whose
  * channel hears its messages. A reload forgets it. Nothing here makes a row.
  */
-export const OPEN_FOLDER_COMMANDS = ["open_vault_start", "open_vault_resync", "open_vault_check"] as const;
+export const OPEN_FOLDER_COMMANDS = ["open_vault_start", "open_vault_resync", "open_vault_check", ...HELD_FOLDER_QUESTIONS];
 
 /** A file of the faked folder: its time and its text or bytes, or `null` once it is deleted. */
 export interface FakeFolderFile {
@@ -46,11 +46,11 @@ export interface FakeOpenFolderWindow {
 /** Gives every document of `page` `window.__fakeOpenFolder`, for a fake that routes the commands. */
 export async function serveFakeOpenFolder(page: Page): Promise<void> {
   await serveOpenFolder(page);
-  await page.addInitScript(installFakeOpenFolder, { commands: [...OPEN_FOLDER_COMMANDS] });
+  await page.addInitScript(installFakeOpenFolder, { commands: OPEN_FOLDER_COMMANDS, questions: HELD_FOLDER_QUESTIONS });
 }
 
 /** Runs in the page, so it uses nothing from this module. A command fails with a string, as the bridge delivers it. */
-function installFakeOpenFolder({ commands }: { commands: string[] }): void {
+function installFakeOpenFolder({ commands, questions }: { commands: string[]; questions: string[] }): void {
   interface SentFile {
     relativePath: string;
     mtimeMs: number;
@@ -185,6 +185,13 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
           return { openId: opened.openId, revision: 1 };
         });
       }
+      if (questions.includes(command)) {
+        const { at } = args as { at: { openId: number; revision: number } };
+        return inTurn(async () => {
+          if (open?.openId !== at.openId) throw "stale-open";
+          return ok(await host.__askOpenFolder({ ...(args as object), command, at: { ...at, revision: at.revision + open.shift } }));
+        });
+      }
       const { openId } = args as { openId: number };
       if (open?.openId !== openId) return Promise.reject("stale-open");
       const heard = open;
@@ -232,7 +239,6 @@ function wrapOpenAroundReads(): void {
   type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
   type Internals = { invoke: Invoke; __openFromReads?: true };
   const host = window as unknown as FakeOpenFolderWindow & { __TAURI_INTERNALS__?: Internals };
-  const commands: readonly string[] = ["open_vault_start", "open_vault_resync", "open_vault_check"];
 
   const wrap = (internals: Internals | undefined) => {
     if (!internals || internals.__openFromReads) return;
@@ -271,7 +277,7 @@ function wrapOpenAroundReads(): void {
     };
     const fakeInvoke = internals.invoke;
     internals.invoke = (command, args = {}) =>
-      commands.includes(command) ? host.__fakeOpenFolder.invoke(command, args, filesOf) : fakeInvoke.call(internals, command, args);
+      host.__fakeOpenFolder.answers(command) ? host.__fakeOpenFolder.invoke(command, args, filesOf) : fakeInvoke.call(internals, command, args);
   };
 
   let current = host.__TAURI_INTERNALS__;

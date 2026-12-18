@@ -1786,6 +1786,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
+name = "folder-answers"
+version = "0.1.0"
+dependencies = [
+ "answer-format",
+ "confined-files",
+ "folder-views",
+ "meaning-findings",
+ "ontology-graph",
+ "open-folder",
+ "serde",
+ "ts-rs",
+ "vault-document",
+ "vault-validation",
+ "wiki-pages",
+]
+
+[[package]]
 name = "folder-views"
 version = "0.1.0"
 dependencies = [
@@ -3936,6 +3953,7 @@ dependencies = [
  "candle-transformers",
  "confined-files",
  "dirs",
+ "folder-answers",
  "futures-util",
  "hardened-git",
  "icu_normalizer",
@@ -5516,6 +5534,7 @@ dependencies = [
  "answer-format",
  "base64 0.22.1",
  "confined-files",
+ "folder-answers",
  "map-analysis-record",
  "map-layout",
  "meaning-transition-record",

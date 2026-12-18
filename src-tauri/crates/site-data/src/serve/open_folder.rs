@@ -22,7 +22,7 @@ use name_match::wire::PreparedSnapshot;
 use open_folder::{
     Cancellation, FolderMessage, OpenFolder, PathBatch, Receiver, SentFile, SentFolder,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::name_search::HeldSnapshots;
 
@@ -31,6 +31,17 @@ const OPENS_HELD: usize = 8;
 
 /// The open was never made here, or has been let go: the app's `stale-open`.
 const STALE_OPEN: &str = "stale-open";
+/// The folder moved past the revision asked about: the app's `stale-revision`.
+const STALE_REVISION: &str = "stale-revision";
+
+/// The open and revision a question is asked on, as the page stamps it.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct HeldAt {
+    open_id: u32,
+    revision: u32,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Told {
@@ -112,6 +123,19 @@ impl HeldFolders {
         Ok(told(open_id, names, |receiver| {
             held.folder.resync(&Cancellation::default(), receiver);
         }))
+    }
+
+    /// Answers `question` from the folder held at `at`, as the app's `HeldFolders::ask` does.
+    pub(super) fn ask<T>(
+        &mut self,
+        at: HeldAt,
+        question: impl FnOnce(&mut OpenFolder) -> Result<T, &'static str>,
+    ) -> Result<T, &'static str> {
+        let held = self.held_as(at.open_id)?;
+        if held.folder.revision() != at.revision {
+            return Err(STALE_REVISION);
+        }
+        question(&mut held.folder)
     }
 
     fn held_as(&mut self, open_id: u32) -> Result<&mut Held, &'static str> {

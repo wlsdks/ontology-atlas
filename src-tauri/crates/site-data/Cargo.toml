@@ -30,6 +30,8 @@ map-analysis-record = { path = "../map-analysis-record" }
 name-match = { path = "../name-match" }
 # `serve` holds a faked runtime's open folder with the crate the app holds one with.
 open-folder = { path = "../open-folder" }
+# `serve` answers the questions about a held folder by the code the app's own commands call.
+folder-answers = { path = "../folder-answers" }
 # `serve` answers a project's connected code by the code the app's own commands call.
 project-source = { path = "../project-source" }
 # `serve` answers the Harness tab's scan by the code the app's own command calls.

@@ -7,7 +7,7 @@
  */
 import { SEARCH_LIMIT_MAX, type FolderMessage } from '@/shared/lib/open-vault/open-vault-protocol';
 
-import { changeOpenFolder, resyncOpenFolder, startOpenFolder } from '../../scripts/design/look/open-folder-program.mjs';
+import { HELD_FOLDER_QUESTIONS, changeOpenFolder, resyncOpenFolder, startOpenFolder } from '../../scripts/design/look/open-folder-program.mjs';
 import { answerNameSearch } from '../../scripts/design/look/search-program.mjs';
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
 
@@ -20,6 +20,7 @@ const SEARCHES = new Set([
   'open_vault_question_desk',
 ]);
 const FOLDER_COMMANDS = new Set(['open_vault_start', 'open_vault_check', 'open_vault_resync', 'open_vault_part_taken']);
+const QUESTIONS = new Set(HELD_FOLDER_QUESTIONS);
 const QUERY_BYTES_MAX = 4096;
 
 type MessageChannelEnd = { onmessage(message: FolderMessage): void };
@@ -121,6 +122,14 @@ export function createOpenVaultBridge(folderFiles: () => Iterable<[string, Carri
     return inTurn(async () => tell(okOf(await resyncOpenFolder(open!.openId))));
   };
 
+  /** A question about the folder held, asked in turn behind every change told before it. */
+  const askHeld = (command: string, args: unknown) =>
+    inTurn(async () => {
+      const answered = await askServeProgram({ ...(args as object), command });
+      if ('error' in answered) throw answered.error;
+      return answered.ok;
+    });
+
   const search = async (command: string, args: unknown) => {
     const { request } = args as { request: Stamped };
     if (command !== 'open_vault_search' && new TextEncoder().encode(request.query ?? request.title ?? request.question ?? '').length > QUERY_BYTES_MAX) throw 'search-malformed';
@@ -165,8 +174,11 @@ export function createOpenVaultBridge(folderFiles: () => Iterable<[string, Carri
 
   return {
     /** Whether `command` is one of the open folder's commands. */
-    answers: (command: string) => FOLDER_COMMANDS.has(command) || SEARCHES.has(command),
-    invoke: (command: string, args: unknown) => (FOLDER_COMMANDS.has(command) ? folderCommand(command, args) : search(command, args)),
+    answers: (command: string) => FOLDER_COMMANDS.has(command) || SEARCHES.has(command) || QUESTIONS.has(command),
+    invoke(command: string, args: unknown) {
+      if (QUESTIONS.has(command)) return askHeld(command, args);
+      return FOLDER_COMMANDS.has(command) ? folderCommand(command, args) : search(command, args);
+    },
     /** The watcher's batch: the open's channel hears what changed before this resolves. */
     tellChanges,
     searchSources,
