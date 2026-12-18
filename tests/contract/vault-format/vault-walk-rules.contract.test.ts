@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { VAULT_SOURCES_DIR } from '@/shared/lib/vault-folder/vault-sources-dir';
-import { isPrunedDirName, vaultWalkSkipsFolder } from '@/shared/lib/vault-folder/walk-skips';
+import { vaultWalkSkipsFolder } from '@/shared/lib/vault-folder/walk-skips';
 
 /**
  * The walk is Rust's (`confined-files`): the app, the agent's program and undo list one set of
@@ -32,7 +32,7 @@ describe('vault walk rules: the folders the WebView offers are the folders the w
     const skipped = native.get('VAULT_SKIPPED_FOLDERS');
     expect(Array.isArray(skipped) && skipped.length > 0, 'VAULT_SKIPPED_FOLDERS is a non-empty list in confined-files').toBe(true);
     const names = skipped as string[];
-    expect(names.filter((name) => !isPrunedDirName(name) || !vaultWalkSkipsFolder(name))).toEqual([]);
+    expect(names.filter((name) => !vaultWalkSkipsFolder(name))).toEqual([]);
     const kept = ['notes', 'docs', 'src', 'target', 'vendor', 'coverage', 'sources'].filter((name) => !names.includes(name));
     expect(kept.filter((name) => vaultWalkSkipsFolder(name))).toEqual([]);
     expect(vaultWalkSkipsFolder('.git')).toBe(true);

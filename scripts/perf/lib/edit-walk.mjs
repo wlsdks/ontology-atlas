@@ -217,7 +217,7 @@ export function figuresOf(sample) {
   };
 }
 
-export function summaryOf(values) {
+function summaryOf(values) {
   const sorted = [...values].sort((a, b) => a - b);
   return { median: sorted[sorted.length >> 1], least: sorted[0], most: sorted[sorted.length - 1] };
 }

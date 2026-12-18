@@ -22,7 +22,7 @@ const SECTION_BYTE_CAP = 1_800;
 /**
  * **`## Competency answers` is exempt — it is parsed, not authored.**
  *
- * `src/shared/lib/project-source/project-meaning-evidence.ts` matches this heading exactly, and
+ * `src-tauri/crates/project-source/src/competency_evidence.rs` matches this heading exactly, and
  * MCP `finalize_project_meaning` owns its contents. Its size follows the number
  * of qualified domains and capabilities, so capping it would cap the graph.
  */

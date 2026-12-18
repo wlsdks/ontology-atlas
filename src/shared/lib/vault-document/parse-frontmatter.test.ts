@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { excerptMarkCases } from '../../../../tests/fixtures/excerpt-mark-cases.mjs';
 import { definitionSectionCases } from '../../../../tests/fixtures/definition-section-cases.mjs';
-import { buildDefinitionPreview, buildExcerpt, extractOutLinkTargets, firstHeading, parseFrontmatter } from './parse-frontmatter';
+import { buildExcerpt, firstHeading, parseFrontmatter, readLeadParagraph, recordedTitles, resolveWikilinkTargetSlug } from './parse-frontmatter';
 
 describe('parseFrontmatter — basics', () => {
   it('returns empty frontmatter when no leading ---', () => {
@@ -195,69 +195,15 @@ describe('buildExcerpt — markdown is flattened to readable prose', () => {
   });
 });
 
-describe('extractOutLinkTargets — wikilinks inside the nested ontology/ vault', () => {
-  // `docs/ontology/` is the nested MCP vault this project dogfoods. Wikilinks inside it
-  // (`[[capabilities/x]]`) use slugs relative to that vault root, while the real document slug
-  // carries an `ontology/` prefix; without the prefix, backlinks from these documents never match.
-  it('a wikilink inside an ontology/ document is normalized with the ontology/ prefix', () => {
-    const body = '같은 캔버스 엔진 얘기는 [[capabilities/topology-canvas-render]] 참고.';
-    expect(extractOutLinkTargets(body, 'ontology/elements/sigma-graphology')).toEqual([
-      'ontology/capabilities/topology-canvas-render',
-    ]);
-  });
-
-  it('a wikilink that already has the ontology/ prefix does not get it twice', () => {
-    expect(extractOutLinkTargets('전체 문맥은 [[ontology/project]] 문서 참고.', 'ontology/domains/views')).toEqual(['ontology/project']);
-  });
-
-  it('a wikilink in a document outside ontology/ (top level) stays relative to the vault root', () => {
-    expect(extractOutLinkTargets('자세한 기능은 [[FEATURES]] 참고.', 'CHANGELOG')).toEqual(['FEATURES']);
-  });
-
-  it('a standard markdown relative link resolves against the linking document folder', () => {
-    const body = '관련 element 는 [여기](../domains/ai-agent-partner.md) 참고.';
-    expect(extractOutLinkTargets(body, 'ontology/capabilities/mcp-server')).toEqual(['ontology/domains/ai-agent-partner']);
-  });
-});
-
-/**
- * The renderer and the folder check must fold a bare `[[slug]]` inside `wiki/` into the same name
- * (`docs/ONTOLOGY-ATLAS-SPEC.md` section 11.4).
- */
-describe('extractOutLinkTargets — a bare wikilink inside wiki/ names a page in wiki/', () => {
-  it('a bare slug inside a wiki/ document resolves to a page under wiki/', () => {
-    expect(extractOutLinkTargets('분기 계획은 [[budget]] 문서를 참고.', 'wiki/quarter-plan')).toEqual(['wiki/budget']);
-  });
-
-  it('a target with a slash is relative to the vault root, so wiki/ is not prepended', () => {
-    const body = '이 글은 [[capabilities/checkout]] 과 [[wiki/budget]] 을 가리킨다.';
-    expect(extractOutLinkTargets(body, 'wiki/quarter-plan')).toEqual(['capabilities/checkout', 'wiki/budget']);
-  });
-
-  it('a bare slug in a document outside wiki/ still points at the vault root, as before', () => {
-    expect(extractOutLinkTargets('[[budget]] 참고.', 'capabilities/checkout')).toEqual(['budget']);
-  });
-
-  it('gives the same answer as the folder check: both resolvers build the same target', () => {
-    // The folder half normalises with `wiki-page-schema.ts`; if that boundary and this
-    // one ever part again, one of these two assertions moves and the other does not.
-    expect(extractOutLinkTargets('[[budget]] [[wiki/budget]]', 'wiki/a')).toEqual(['wiki/budget']);
-  });
-});
-
-describe('extractOutLinkTargets — what is not a link to a document', () => {
-  it('skips [[src:sources/…#anchor]] citations and keeps the page links beside it', () => {
-    const body = '- fact [[src:sources/plan.pdf#p2]] and see [[wiki/other]] and [[src:sources/a.csv#r3|row]]';
-    expect(extractOutLinkTargets(body, 'wiki/me')).toEqual(['wiki/other']);
-  });
-
-  it('skips web, anchor-only, non-Markdown and self links, and lists a target once in first-link order', () => {
-    const body = '[w](https://x.test/a.md) [h](#top) [i](pic.png) [me](me.md) [b](b.md) [[a]] [again](./b.md#part) [[a|A]]';
-    expect(extractOutLinkTargets(body, 'notes/me')).toEqual(['notes/b', 'a']);
-  });
-
-  it('keeps a Windows backslash as part of the name: only a slash separates folders in a vault path', () => {
-    expect(extractOutLinkTargets('[w](..\\domains\\x.md) [[notes\\win]]', 'notes/me')).toEqual(['notes/..\\domains\\x', 'notes\\win']);
+describe('resolveWikilinkTargetSlug', () => {
+  it.each([
+    ['a bare name inside the nested ontology/ vault', 'capabilities/render', 'ontology/elements/engine', 'ontology/capabilities/render'],
+    ['a name that already has the ontology/ prefix', 'ontology/project', 'ontology/domains/views', 'ontology/project'],
+    ['a bare name inside wiki/', 'budget', 'wiki/quarter-plan', 'wiki/budget'],
+    ['a name with a slash inside wiki/', 'capabilities/checkout', 'wiki/quarter-plan', 'capabilities/checkout'],
+    ['a name in any other folder', 'budget', 'capabilities/checkout', 'budget'],
+  ])('names the document %s links to', (_, target, from, expected) => {
+    expect(resolveWikilinkTargetSlug(target, from)).toBe(expected);
   });
 });
 
@@ -313,25 +259,28 @@ describe('parseFrontmatter — malformed-quoted-scalar', () => {
 });
 
 
+const definitionOf = (body: string, frontmatter: Record<string, unknown>) =>
+  readLeadParagraph(body, recordedTitles(frontmatter)).text || undefined;
+
 describe('complete opening definition previews', () => {
   it.each(['\n', '\r\n'])('preserves opening content with line separator %j and a long remainder', (separator) => {
     const body = ['```', '# shell comment', '```', '# Title', '', 'Definition.', '', ...Array(10_000).fill('Later content.')].join(separator);
     expect(firstHeading(body)).toBe(separator === '\n' ? 'Title' : null);
     const prose = ['# Title', '', 'Definition.', 'with a qualification.', '', ...Array(10_000).fill('Later content.')].join(separator);
-    expect(buildDefinitionPreview(prose, { title: 'Title' })).toBe('Definition. with a qualification.');
-    expect(buildDefinitionPreview(prose.replace('with a qualification.', '| qualification |'), { title: 'Title' })).toBeUndefined();
+    expect(definitionOf(prose, { title: 'Title' })).toBe('Definition. with a qualification.');
+    expect(definitionOf(prose.replace('with a qualification.', '| qualification |'), { title: 'Title' })).toBeUndefined();
   });
   it('preserves final and consecutive carriage returns', () => {
-    expect(buildDefinitionPreview('# Title\r\r\n\r\nDefinition.\r', { title: 'Title' })).toBe('Definition.');
-    expect(buildDefinitionPreview('Definition.\r\n', {})).toBe('Definition.');
+    expect(definitionOf('# Title\r\r\n\r\nDefinition.\r', { title: 'Title' })).toBe('Definition.');
+    expect(definitionOf('Definition.\r\n', {})).toBe('Definition.');
     expect(firstHeading('```\n# hidden\n```\n')).toBeNull();
   });
   it('preserves multiline qualifications and inline references under a recorded title', () => {
-    expect(buildDefinitionPreview('\n# 재시도\n\n다시 읽지만 [[report|보고서]]는\n저장하지 않는다. See `path.ts#retry` and [policy](./policy).\n\n## Excludes\nPersisting a report.', { title: 'Retry', display_ko: '재시도' })).toBe('다시 읽지만 [[report|보고서]]는 저장하지 않는다. See `path.ts#retry` and [policy](./policy).');
+    expect(definitionOf('\n# 재시도\n\n다시 읽지만 [[report|보고서]]는\n저장하지 않는다. See `path.ts#retry` and [policy](./policy).\n\n## Excludes\nPersisting a report.', { title: 'Retry', display_ko: '재시도' })).toBe('다시 읽지만 [[report|보고서]]는 저장하지 않는다. See `path.ts#retry` and [policy](./policy).');
   });
   it('keeps a long paragraph whole, late qualification included', () => {
     const long = 'A retry is allowed. '.repeat(40) + 'But this is uncertain.';
-    expect(buildDefinitionPreview(long, {})).toBe(long);
+    expect(definitionOf(long, {})).toBe(long);
   });
   it.each([
     '# Excludes\nPersisting a report.',
@@ -347,25 +296,25 @@ describe('complete opening definition previews', () => {
     '# Retry\n\n# Retry\nRetries.',
     '',
   ])('does not promote block content into a definition: %s', (body) => {
-    expect(buildDefinitionPreview(body, { title: 'Retry' })).toBeUndefined();
+    expect(definitionOf(body, { title: 'Retry' })).toBeUndefined();
   });
   it.each(['## Excludes', '- Excluded', '> Quoted', '```'])('ends prose at the next block: %s', (block) => {
-    expect(buildDefinitionPreview(`Retries but never persists.\n${block}\nPersisting a report.`, {})).toBe('Retries but never persists.');
+    expect(definitionOf(`Retries but never persists.\n${block}\nPersisting a report.`, {})).toBe('Retries but never persists.');
   });
   it('does not treat an inferred first heading as authored title authority', () => {
-    expect(buildDefinitionPreview('# Excludes\nPersisting a report.', {})).toBeUndefined();
+    expect(definitionOf('# Excludes\nPersisting a report.', {})).toBeUndefined();
   });
 });
 
 
 describe('ambiguous definition continuations', () => {
   it.each(definitionSectionCases)('reads $name without dropping its qualification', ({ body, expected }) => {
-    expect(buildDefinitionPreview(body, { title: 'Retry' })).toBe(expected);
+    expect(definitionOf(body, { title: 'Retry' })).toBe(expected);
   });
   it('keeps indented continuation text even when its first character resembles a block', () => {
-    expect(buildDefinitionPreview('Retry dispatch may write reports\n    # only with explicit approval.', {})).toBe('Retry dispatch may write reports # only with explicit approval.');
+    expect(definitionOf('Retry dispatch may write reports\n    # only with explicit approval.', {})).toBe('Retry dispatch may write reports # only with explicit approval.');
   });
   it.each(['| only with approval |', '<em>only with approval</em>', '![only with approval](policy.png)', '[approval]: policy.md'])('abstains instead of returning an unqualified prefix: %s', (continuation) => {
-    expect(buildDefinitionPreview(`Retry dispatch may write reports\n${continuation}`, {})).toBeUndefined();
+    expect(definitionOf(`Retry dispatch may write reports\n${continuation}`, {})).toBeUndefined();
   });
 });
