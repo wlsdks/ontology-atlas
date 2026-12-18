@@ -104,7 +104,7 @@ async function withScriptedRunner(script, drive) {
 }
 
 /** The Library's rows of `folder`, as the app's own Rust answers them once each source is measured. */
-async function libraryOf(folder, sources) {
+async function libraryOf(folder, sources, spliced) {
   const files = readFolderFiles(folder);
   const opened = await startOpenFolder(files);
   if ('error' in opened) throw new Error(`The folder did not open: ${opened.error}`);
@@ -112,12 +112,14 @@ async function libraryOf(folder, sources) {
   const measured = files.filter((file) => file.relativePath in sources)
     .map(({ relativePath, mtimeMs }) => ({ path: relativePath, mtime: mtimeMs, sha256: sha(sources[relativePath]) }));
   const reader = { nowMs: Date.now(), zone: [{ fromMs: 0, minutes: 0 }], language: 'en' };
-  // Asked from nothing each time, so each answer is the whole list; the pages read so far stay read.
-  for (;;) {
-    const answered = await askServeProgram({ command: 'open_vault_library', at, reader, question: { asks: 'rows', base: null, measured } });
+  let rows = { sources: [], pages: [] };
+  for (let base = null; ;) {
+    const answered = await askServeProgram({ command: 'open_vault_library', at, reader, question: { asks: 'rows', base, measured: base === null ? measured : [] } });
     if ('error' in answered) throw new Error(`The Library did not answer: ${answered.error}`);
-    const { sources: rows, pages, isReadingPages } = answered.ok;
-    if (!isReadingPages) return { sources: rows.flatMap((part) => part.rows), pages: pages.flatMap((part) => part.rows) };
+    const { answer, sources: movedSources, pages: movedPages, isReadingPages } = answered.ok;
+    rows = { sources: spliced(rows.sources, movedSources), pages: spliced(rows.pages, movedPages) };
+    if (!isReadingPages) return rows;
+    base = answer;
   }
 }
 
@@ -138,6 +140,7 @@ try {
   const load = (name) => server.ssrLoadModule(`/src/${name}.ts`);
   const { buildCompileConsentCard } = await load('features/vault-agent/model/compile/compile-consent-card');
   const { applyProposal } = await load('features/vault-agent/model/proposals/proposal-applier');
+  const { spliced } = await load('entities/vault-session/model/held-folder/held-lists');
   const { buildCompileBrief } = await load('features/library/lib/wiki/compile/compile-brief');
   for (const fixture of selected) {
     const began = Date.now();
@@ -164,7 +167,7 @@ try {
       retrieval = target.relatedPages ?? retrieval;
       negative = unrelated.relatedPages ?? negative;
       if (model) {
-        const library = await libraryOf(folder, fixture.sources);
+        const library = await libraryOf(folder, fixture.sources, spliced);
         const brief = buildCompileBrief({ sources: library.sources.filter((source) => source.path === fixture.target),
           existingPages: library.pages, locale: fixture.locale, writerId: `model:${model}`, vaultRoot: '/fixture', now: new Date('2026-09-10T00:00:00Z') });
         ran = await compileTurn(turnOf(baseUrl.href, { brief }));

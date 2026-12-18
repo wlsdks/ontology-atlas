@@ -333,8 +333,8 @@ The layout comes first because it is the longest wait and its proof (goldens) is
     reads as being checked.
 31. **The newest page beside a saved answer is never another answer.** Pages under `wiki/answers/`
     are left out, so a replaced version of an answer is no longer named as the newest page.
-32. **A problem names the file's own line in a page with Windows line ends**: line 19 where it read
-    16, because each line end in the frontmatter counted once too few.
+32. **A problem names the file's own line in a page with Windows line ends**: line 19, for
+    example, where it read 16.
 33. **An answer the app cannot judge is refused** with `page-not-judged`, where it was filed
     without a check.
 34. **Coming back to the Library draws the last answer at once**, and an original whose file did not
