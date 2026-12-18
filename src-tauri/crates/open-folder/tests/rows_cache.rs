@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 
 use confined_files::VaultRoot;
 use open_folder::{
-    Cancellation, FolderEvent, FolderMessage, KeptValue, Looked, OpenFolder, ROW_MAKERS,
+    Cancellation, FolderEvent, FolderMessage, Kept, KeptValue, Looked, OpenFolder, ROW_MAKERS,
     ROWS_NAMESPACE, RowStore, producer_name,
 };
 use support::TestVault;
@@ -58,10 +58,13 @@ impl Store {
 }
 
 impl RowStore for Store {
-    fn kept(&self) -> Vec<(String, Looked)> {
+    fn kept(&self) -> Kept {
         let paths: Vec<String> = self.kept.lock().unwrap().keys().cloned().collect();
         let looked = self.look_up(&paths);
-        paths.into_iter().zip(looked).collect()
+        Kept {
+            rows: paths.into_iter().zip(looked).collect(),
+            deletions: Some(0),
+        }
     }
 
     fn look_up(&self, paths: &[String]) -> Vec<Looked> {
@@ -81,7 +84,7 @@ impl RowStore for Store {
             .collect()
     }
 
-    fn keep(&self, values: Vec<KeptValue>, retain: Option<Vec<String>>) {
+    fn keep(&self, values: Vec<KeptValue>, retain: Option<Vec<String>>, _: i64) {
         let mut kept = self.kept.lock().unwrap();
         if let Some(retain) = retain {
             kept.retain(|path, _| retain.contains(path));

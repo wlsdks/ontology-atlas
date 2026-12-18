@@ -528,3 +528,40 @@ fn a_reopen_takes_the_rows_the_index_kept_and_holds_what_a_read_holds() {
     assert_eq!(hits(), 4, "the open kept every note's row");
     assert_eq!(notes_kept(&dir, 2), read);
 }
+
+/// Every row of the second open is kept already, so it only names the notes still listed; the
+/// index is deleted as it reports ready, before that.
+#[test]
+fn an_index_deleted_during_an_open_stays_deleted() {
+    let dir = crate::test_folder::TestFolder::indexed("deleted-during-open");
+    let written = folder(4);
+    fs::rename(written.path().join("domains"), dir.join("domains")).unwrap();
+    for note in 0..4 {
+        fs::File::options()
+            .write(true)
+            .open(dir.join(format!("domains/d{note}.md")))
+            .and_then(|file| {
+                file.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(1_750_000_000))
+            })
+            .unwrap();
+    }
+    notes_kept(&dir, 1);
+    assert!(vault_index::rows::rows_bytes(&dir).unwrap() > 0);
+
+    let folders = HeldFolders::default();
+    let root = dir.to_path_buf();
+    folders.start_keeping_rows(
+        "main",
+        root_of(&dir),
+        2,
+        Arc::new(Cancellation::default()),
+        Box::new(move |message: FolderMessage| {
+            if is_ready(&message.event) {
+                vault_index::delete(Some(&root)).unwrap();
+            }
+        }),
+    );
+    // Asked behind the open, it is answered once the open kept what it keeps.
+    graph_held(&folders, "main", identity(2, 1)).unwrap();
+    assert_eq!(vault_index::rows::rows_bytes(&dir).unwrap(), 0);
+}

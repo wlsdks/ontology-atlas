@@ -47,16 +47,27 @@ pub struct KeptValue {
     pub value: String,
 }
 
+/// Every row a store holds, and when it was asked.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Kept {
+    pub rows: Vec<(String, Looked)>,
+    /// How often the store had been deleted by then; a read hands it back with what it keeps, so
+    /// a delete during the read is not undone by it. `None` when the store cannot say: the read
+    /// then keeps nothing.
+    pub deletions: Option<i64>,
+}
+
 /// Where a folder's rows are kept between opens: the app's `rows.sqlite`, under [`ROWS_NAMESPACE`].
 /// A store that fails answers every path as a miss and keeps nothing.
 pub trait RowStore: Send + Sync {
     /// Every path the store holds a row of, each answered as [`Self::look_up`] would; a path it
     /// holds nothing of is left out. Needs no paths, so it runs while the folder is listed.
-    fn kept(&self) -> Vec<(String, Looked)>;
+    fn kept(&self) -> Kept;
     /// One answer per path, in order; fewer answers count as misses.
     fn look_up(&self, paths: &[String]) -> Vec<Looked>;
     /// Keeps `values`; with `retain` (every note of a complete walk) it drops the rows of others.
-    fn keep(&self, values: Vec<KeptValue>, retain: Option<Vec<String>>);
+    /// Writes nothing when the store was deleted since `deletions` ([`Kept`]) was read.
+    fn keep(&self, values: Vec<KeptValue>, retain: Option<Vec<String>>, deletions: i64);
 }
 
 /// What a lookup found, by note path.
@@ -66,12 +77,17 @@ pub(crate) struct KeptRows {
     tokens: HashMap<Arc<str>, String>,
     /// Every path the store answered, kept or not.
     answered: HashSet<Arc<str>>,
+    /// [`Kept::deletions`] of the lookup.
+    deletions: Option<i64>,
 }
 
 impl KeptRows {
     /// What `store` holds, with each kept value parsed, in parallel. O(rows kept).
     pub fn of_store(store: &dyn RowStore) -> Self {
-        let kept = store.kept();
+        let Kept {
+            rows: kept,
+            deletions,
+        } = store.kept();
         let hits = kept
             .par_iter()
             .filter_map(|(path, looked)| {
@@ -100,7 +116,12 @@ impl KeptRows {
             hits,
             tokens,
             answered,
+            deletions,
         }
+    }
+
+    pub fn deletions(&self) -> Option<i64> {
+        self.deletions
     }
 
     /// Asks `store` about the listed notes it held no row of, for the tokens their rows are kept

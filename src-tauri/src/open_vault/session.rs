@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use confined_files::VaultRoot;
 use name_match::wire::PreparedSnapshot;
 use open_folder::{
-    Cancellation, FolderEvent, FolderMessage, KeptValue, Looked, OpenFolder, PathBatch,
+    Cancellation, FolderEvent, FolderMessage, Kept, KeptValue, Looked, OpenFolder, PathBatch,
     ROWS_NAMESPACE, Receiver, RowStore, SentFile, SentFolder,
 };
 use tauri::Manager;
@@ -501,13 +501,17 @@ struct IndexRows {
 }
 
 impl RowStore for IndexRows {
-    fn kept(&self) -> Vec<(String, Looked)> {
+    fn kept(&self) -> Kept {
         match vault_index::rows::lookup_namespace(&self.root, ROWS_NAMESPACE) {
-            Ok(kept) => kept
-                .into_iter()
-                .map(|(path, found)| (path, looked(found)))
-                .collect(),
-            Err(_) => Vec::new(),
+            Ok(kept) => Kept {
+                rows: kept
+                    .rows
+                    .into_iter()
+                    .map(|(path, found)| (path, looked(found)))
+                    .collect(),
+                deletions: Some(kept.deletions),
+            },
+            Err(_) => Kept::default(),
         }
     }
 
@@ -518,7 +522,7 @@ impl RowStore for IndexRows {
         }
     }
 
-    fn keep(&self, values: Vec<KeptValue>, retain: Option<Vec<String>>) {
+    fn keep(&self, values: Vec<KeptValue>, retain: Option<Vec<String>>, deletions: i64) {
         let rows: Vec<NewRow> = values
             .into_iter()
             .map(|value| NewRow {
@@ -528,7 +532,14 @@ impl RowStore for IndexRows {
                 value: value.value,
             })
             .collect();
-        if vault_index::rows::put(&self.root, ROWS_NAMESPACE, &rows, retain.as_deref()).is_err() {
+        let put = vault_index::rows::put_since(
+            &self.root,
+            ROWS_NAMESPACE,
+            &rows,
+            retain.as_deref(),
+            deletions,
+        );
+        if put.is_err() {
             log::warn!("the open folder's rows were not kept; the next open reads every note");
         }
     }

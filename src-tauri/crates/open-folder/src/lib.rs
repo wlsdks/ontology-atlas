@@ -41,5 +41,5 @@ pub use rows::{
 };
 #[cfg(feature = "typescript")]
 pub use rows::{FrontmatterDiagnostic, FrontmatterValue};
-pub use rows_cache::{KeptValue, Looked, ROWS_NAMESPACE, RowStore};
+pub use rows_cache::{Kept, KeptValue, Looked, ROWS_NAMESPACE, RowStore};
 pub use sent::{SentError, SentFile, SentFolder};

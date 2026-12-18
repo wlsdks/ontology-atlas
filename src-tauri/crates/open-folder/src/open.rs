@@ -164,13 +164,13 @@ impl OpenFolder {
                 }
                 receiver.names(revision, &names.prepared);
                 receiver.message(message(FolderEvent::Ready));
-                if let Some(store) = &store {
+                if let (Some(store), Some(deletions)) = (&store, kept.deletions()) {
                     // After ready, so a reopen's page is not kept waiting for what it keeps; a
                     // part at a time, so the values of a whole folder are never in memory at once.
                     for notes in folder.rows.notes.chunks(KEPT_TOGETHER) {
                         let to_keep = kept.values_of(notes);
                         if !to_keep.is_empty() {
-                            store.keep(to_keep, None);
+                            store.keep(to_keep, None, deletions);
                         }
                     }
                     let notice = &folder.rows.notice;
@@ -182,7 +182,7 @@ impl OpenFolder {
                             .map(|row| row.path.to_string())
                             .chain(notice.unread_notes.iter().cloned())
                             .collect();
-                        store.keep(Vec::new(), Some(retain));
+                        store.keep(Vec::new(), Some(retain), deletions);
                     }
                 }
                 self.names = Some(names);

@@ -173,26 +173,38 @@ pub fn lookup(root: &Path, namespace: &str, paths: &[String]) -> Result<(Vec<Fou
     Ok((found, counts))
 }
 
+/// What a namespace held when it was looked up whole.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NamespaceRows {
+    pub rows: Vec<(String, Found)>,
+    /// How many index deletions this process had made by then, for [`put_since`].
+    pub deletions: i64,
+}
+
 /// Every row `namespace` holds, read in one pass of its key range, answered as [`lookup`] would
 /// answer its path: a hit while the file still has the stamp the row was made from, else a miss
 /// with the token a `put` needs (`""` for a file that is gone or not admitted). Paths with no row
 /// are not answered; ask [`lookup`] for them. Needs no list of paths, so a caller can run it while
 /// it walks the folder. A missing, older, newer or damaged file answers nothing.
 /// O(rows) stats and inflates, spread over the stat workers.
-pub fn lookup_namespace(root: &Path, namespace: &str) -> Result<Vec<(String, Found)>> {
+pub fn lookup_namespace(root: &Path, namespace: &str) -> Result<NamespaceRows> {
     let root = canonical_vault_root(root)?;
     producer_of(namespace)?;
     let seen_at = now_ns();
     let dir = index_dir(&root)?;
     let deletions = deletions(&dir);
+    let nothing = NamespaceRows {
+        rows: Vec::new(),
+        deletions,
+    };
     let stored = match open_store_reader(&dir, &ROWS) {
         Ok(Some(conn)) => match stored_rows(&conn, namespace) {
             Ok(stored) => stored,
-            Err(error) if is_damage(&error) => return Ok(Vec::new()),
+            Err(error) if is_damage(&error) => return Ok(nothing),
             Err(error) => return Err(error.into()),
         },
-        Ok(None) => return Ok(Vec::new()),
-        Err(error) if is_damage(&error) => return Ok(Vec::new()),
+        Ok(None) => return Ok(nothing),
+        Err(error) if is_damage(&error) => return Ok(nothing),
         Err(error) => return Err(error.into()),
     };
     let paths: Vec<String> = stored.iter().map(|row| row.path.clone()).collect();
@@ -228,7 +240,7 @@ pub fn lookup_namespace(root: &Path, namespace: &str) -> Result<Vec<(String, Fou
     while pairs.peek().is_some() {
         chunks.push(pairs.by_ref().take(chunk).collect());
     }
-    Ok(std::thread::scope(|scope| {
+    let rows = std::thread::scope(|scope| {
         let handles: Vec<_> = chunks
             .into_iter()
             .map(|chunk| scope.spawn(|| chunk.into_iter().map(answer).collect::<Vec<_>>()))
@@ -237,7 +249,8 @@ pub fn lookup_namespace(root: &Path, namespace: &str) -> Result<Vec<(String, Fou
             .into_iter()
             .flat_map(|handle| handle.join().unwrap_or_default())
             .collect()
-    }))
+    });
+    Ok(NamespaceRows { rows, deletions })
 }
 
 struct StoredRow {
@@ -457,6 +470,28 @@ pub fn put(
     rows: &[NewRow],
     retain: Option<&[String]>,
 ) -> Result<PutReport> {
+    put_checked(root, namespace, rows, retain, None)
+}
+
+/// [`put`] that writes nothing, `retain` alone included, once the index was deleted or switched
+/// off after `deletions` ([`NamespaceRows`]) was read: a `retain` carries no row token to tell.
+pub fn put_since(
+    root: &Path,
+    namespace: &str,
+    rows: &[NewRow],
+    retain: Option<&[String]>,
+    deletions: i64,
+) -> Result<PutReport> {
+    put_checked(root, namespace, rows, retain, Some(deletions))
+}
+
+fn put_checked(
+    root: &Path,
+    namespace: &str,
+    rows: &[NewRow],
+    retain: Option<&[String]>,
+    since: Option<i64>,
+) -> Result<PutReport> {
     let root = canonical_vault_root(root)?;
     producer_of(namespace)?;
     let paths: Vec<String> = rows.iter().map(|row| row.path.clone()).collect();
@@ -479,8 +514,10 @@ pub fn put(
     // Every version was seen by one lookup; a Delete or switch-off since then refuses the batch.
     let dir = index_dir(&root)?;
     let current = deletions(&dir);
-    let seen_before_a_delete =
-        |accepted: &[(&NewRow, Seen)]| accepted.iter().any(|(_, seen)| seen.deletions != current);
+    let seen_before_a_delete = |accepted: &[(&NewRow, Seen)]| {
+        since.is_some_and(|since| since != current)
+            || accepted.iter().any(|(_, seen)| seen.deletions != current)
+    };
     let refused = PutReport {
         skipped: rows.len(),
         ..PutReport::default()

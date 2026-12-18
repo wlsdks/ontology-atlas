@@ -504,8 +504,29 @@ fn a_delete_during_a_row_batch_leaves_no_rows_behind() {
 fn namespace_answers(root: &Path, namespace: &str) -> BTreeMap<String, Found> {
     rows::lookup_namespace(root, namespace)
         .unwrap()
+        .rows
         .into_iter()
         .collect()
+}
+
+/// A reopen that took every row keeps no new one and only names the files still listed, with no
+/// row token to say a Delete came since.
+#[test]
+fn a_retain_alone_after_a_delete_does_not_bring_the_index_back() {
+    let vault = TempVault::new("rows-retain-delete");
+    let root = vault.root.clone();
+    let files = write_corpus(&root, 10, 19);
+    backdate_all(&root, &files);
+    open_and_keep(&root, NS, &files);
+    let held = rows::lookup_namespace(&root, NS).unwrap();
+    assert_eq!(held.rows.len(), files.len());
+    vault_index::delete(Some(&root)).unwrap();
+    rows::put_since(&root, NS, &[], Some(&files), held.deletions).unwrap();
+    assert!(!index_dir(&root).unwrap().exists(), "the delete stays done");
+
+    let after = rows::lookup_namespace(&root, NS).unwrap();
+    rows::put_since(&root, NS, &[], Some(&files), after.deletions).unwrap();
+    assert!(index_dir(&root).unwrap().exists(), "a later open keeps");
 }
 
 #[test]
