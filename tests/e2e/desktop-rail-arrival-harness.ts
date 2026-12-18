@@ -215,7 +215,7 @@ export interface DesktopRuntimeOptions {
   /**
    * When each note (by its path under the folder) and each cited path last changed, as Git would say;
    * a path left out was never committed and is not on the disk. Without this the folder is in no
-   * repository, and no note is dated.
+   * repository, and each note is dated by its file.
    */
   gitPathChanges?: Record<string, StubPathChange>;
   /** A longer history than the two default steps, for layouts that only break with a real list. */
@@ -976,8 +976,6 @@ export async function installDesktopRailRuntime(
         if (openFolder.answers(command) && "at" in args) {
           const changes = input.gitPathChanges;
           const history = args.history ?? (changes && { documents: changes, cited: changes, uncommitted: uncommittedNotes() });
-          // A spec that makes up no dates leaves every note undated, as while a rebase moves history.
-          if (command === "open_vault_doc_dates" && !history) return slow({ answer: "history-moving" });
           return openFolder.invoke(command, { ...args, history }, () => Promise.resolve({})).then(slow);
         }
         switch (command) {
