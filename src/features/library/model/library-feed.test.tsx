@@ -49,14 +49,13 @@ describe('hashing the sources Rust names', () => {
 
   it('holds back chunks that finish within one interval, so the screens are not redrawn per chunk', async () => {
     const folder = await openLibraryFolder(citedSources(600));
-    const feed = new LibraryFeed();
-    feed.look(lookAt(folder));
-    await waitFor(() => expect(checking(feed)).toBe(600));
     vi.spyOn(performance, 'now').mockReturnValue(0);
+    const feed = new LibraryFeed();
     const told: Array<number | undefined> = [];
     feed.subscribe(() => told.push(checking(feed)));
+    feed.look(lookAt(folder));
     await waitFor(() => expect(checking(feed)).toBe(0));
-    expect(new Set(told)).toEqual(new Set(told.includes(600) ? [600, 0] : [0]));
+    expect(new Set(told.filter((count) => count !== undefined))).toEqual(new Set([600, 0]));
   });
 
   it('stops after the chunk that is out once the screen left, and goes on when it looks again', async () => {

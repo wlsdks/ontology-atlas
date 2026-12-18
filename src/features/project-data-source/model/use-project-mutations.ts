@@ -1,19 +1,17 @@
 import { useCallback, useMemo } from 'react';
 import { useDataSourceMode } from '@/entities/vault-session';
-import { useLocalVault } from '@/entities/vault-session';
+import { projectNoteOfManifest, useLocalVault } from '@/entities/vault-session';
 import {
-  borrowedDescription,
   buildStarterDisplaySync,
-  descriptionEdit,
-  findProjectVaultDoc,
   projectStartKeys,
   projectToFrontmatter,
+  type FolderProject,
   type VaultDoc,
   writtenDescription,
 } from '@/entities/docs-vault';
 import type { ProjectInput } from '@/entities/project';
 import type { DataSourceMode } from '@/shared/lib/vault-folder/data-source-mode';
-import { keyUpdatesOf, type NewNodeRequest } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
+import { editDescription, keyUpdatesOf, type NewNodeRequest } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 
 /** A project the person creates, made in Rust at the address the form chose. */
 function newProjectRequest(input: ProjectInput): NewNodeRequest {
@@ -63,8 +61,11 @@ export class ProjectNoFolderError extends Error {
 }
 
 /** A form opened on the borrowed body opening and left alone: writing it would invent a description. */
-function leavesBorrowedDescription(doc: VaultDoc, next: string | null | undefined): boolean {
-  return writtenDescription(doc) === null && next?.trim() === borrowedDescription(doc).trim();
+function leavesBorrowedDescription(
+  { doc, project }: { doc: VaultDoc; project: FolderProject },
+  next: string | null | undefined,
+): boolean {
+  return writtenDescription(doc) === null && next?.trim() === project.description.trim();
 }
 
 export function useProjectMutations(): ProjectMutations {
@@ -74,9 +75,8 @@ export function useProjectMutations(): ProjectMutations {
   const createProject = useCallback(
     async (input: ProjectInput) => {
       if (mode === 'no-folder') throw new ProjectNoFolderError();
-      const existing = vault.manifest
-        ? findProjectVaultDoc(vault.manifest, input.slug)
-        : null;
+      const found = projectNoteOfManifest(vault.manifest, input.slug);
+      const existing = found?.doc;
       const slug = `projects/${input.slug}`;
       if (existing || vault.fileHandles.has(slug)) {
         throw new Error(`Project slug already exists: "${input.slug}"`);
@@ -89,9 +89,8 @@ export function useProjectMutations(): ProjectMutations {
   const updateProject = useCallback(
     async (input: ProjectInput) => {
       if (mode === 'no-folder') throw new ProjectNoFolderError();
-      const existing = vault.manifest
-        ? findProjectVaultDoc(vault.manifest, input.slug)
-        : null;
+      const found = projectNoteOfManifest(vault.manifest, input.slug);
+      const existing = found?.doc;
       const slug = existing?.slug ?? `projects/${input.slug}`;
       if (!existing && !vault.fileHandles.has(slug)) {
         await vault.createNodeDoc(newProjectRequest(input));
@@ -101,7 +100,7 @@ export function useProjectMutations(): ProjectMutations {
       // A full-form rename also refreshes a still-default display_<locale>.
       if (existing) {
         Object.assign(fm, buildStarterDisplaySync(existing.frontmatter, input.name));
-        if (leavesBorrowedDescription(existing, input.description)) delete fm.description;
+        if (leavesBorrowedDescription(found!, input.description)) delete fm.description;
       }
       // Keep the existing title-only key shape so no duplicate title/name pair appears.
       if (
@@ -123,9 +122,8 @@ export function useProjectMutations(): ProjectMutations {
   const patchProject = useCallback(
     async (slug: string, patch: ProjectFrontmatterPatch) => {
       if (mode === 'no-folder') throw new ProjectNoFolderError();
-      const existing = vault.manifest
-        ? findProjectVaultDoc(vault.manifest, slug)
-        : null;
+      const found = projectNoteOfManifest(vault.manifest, slug);
+      const existing = found?.doc;
       if (!existing) {
         throw new Error(`Project not found: "${slug}"`);
       }
@@ -148,7 +146,7 @@ export function useProjectMutations(): ProjectMutations {
       if (patch.displayName !== undefined) {
         updates[`display_${patch.displayName.locale}`] = patch.displayName.value;
       }
-      if (patch.description !== undefined && !leavesBorrowedDescription(existing, patch.description)) {
+      if (patch.description !== undefined && !leavesBorrowedDescription(found!, patch.description)) {
         updates.description = patch.description;
       }
       if (patch.owner !== undefined) {
@@ -168,17 +166,14 @@ export function useProjectMutations(): ProjectMutations {
   const describeProject = useCallback(
     async (slug: string, next: string) => {
       if (mode === 'no-folder') throw new ProjectNoFolderError();
-      const existing = vault.manifest ? findProjectVaultDoc(vault.manifest, slug) : null;
+      const found = projectNoteOfManifest(vault.manifest, slug);
+      const existing = found?.doc;
       const handle = existing ? vault.fileHandles.get(existing.slug) : undefined;
       if (!existing || !handle) throw new Error(`Project not found: "${slug}"`);
       const raw = await (await handle.getFile()).text();
-      const change = descriptionEdit(raw, next);
+      const content = await editDescription(raw, next);
       // The person saw the manifest's version; the text is what `content` was made from.
-      if (change && 'content' in change) {
-        await vault.saveDoc(existing.slug, change.content, { expectedMtime: existing.mtime, expectedText: raw });
-      } else if (change) {
-        await vault.updateFrontmatter(existing.slug, { description: change.description }, { expectedMtime: existing.mtime });
-      }
+      if (content !== raw) await vault.saveDoc(existing.slug, content, { expectedMtime: existing.mtime, expectedText: raw });
     },
     [mode, vault],
   );
@@ -186,9 +181,8 @@ export function useProjectMutations(): ProjectMutations {
   const deleteProject = useCallback(
     async (slug: string) => {
       if (mode === 'no-folder') throw new ProjectNoFolderError();
-      const existing = vault.manifest
-        ? findProjectVaultDoc(vault.manifest, slug)
-        : null;
+      const found = projectNoteOfManifest(vault.manifest, slug);
+      const existing = found?.doc;
       const path = existing?.slug ?? `projects/${slug}`;
       if (!vault.fileHandles.has(path)) return;
       await vault.deleteDoc(path);

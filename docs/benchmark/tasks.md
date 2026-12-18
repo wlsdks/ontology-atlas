@@ -146,10 +146,10 @@ the D-only axes in [`rubric.md`](rubric.md).
 ### C1 — Function exports
 
 **Prompt:**
-> List all functions exported from `src/shared/lib/vault-document/containment-keys.ts`.
+> List all functions exported from `src/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns.ts`.
 
 **Correct answer:**
-- Verifiable by reading the file. Currently exports `containmentKeyFor`, `containmentKeyForKind`, `kindForContainmentKey` (verify at measurement time).
+- Verifiable by reading the file. Currently exports `nativeRecordedUnknowns`, `recordedUnknownsInTexts`, `nativeRecordedUnknownCounts` (verify at measurement time).
 - This is a pure-grep task — no graph reasoning needed.
 
 **Score axis emphasis:** correctness, tool-call efficiency (should be 1-2 reads). MCP-on should not over-use ontology tools here.

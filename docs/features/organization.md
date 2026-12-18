@@ -23,7 +23,8 @@ engineer sends.
 
 ## Which folder is which
 
-The folder's own files decide, never a setting (`describeVaultShape`):
+The folder's own files decide, never a setting (`VaultShape`, from
+`src-tauri/crates/open-folder/src/contents.rs`):
 
 - Any concept document makes a folder a codebase folder. Its rail is
   unchanged, whatever else it holds, and never shows Organization.

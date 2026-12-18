@@ -7,6 +7,8 @@
 pub mod evidence;
 pub mod graph;
 pub mod library;
+pub mod listed_folder;
+pub mod note_texts;
 pub mod tree_facts;
 pub mod validation;
 

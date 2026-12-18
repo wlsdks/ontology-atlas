@@ -34,6 +34,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ts-rs",
+ "vault-document",
 ]
 
 [[package]]
@@ -1790,8 +1791,10 @@ name = "folder-answers"
 version = "0.1.0"
 dependencies = [
  "answer-format",
+ "base64 0.22.1",
  "confined-files",
  "folder-views",
+ "icu_properties",
  "meaning-findings",
  "ontology-graph",
  "open-folder",
@@ -4057,6 +4060,7 @@ dependencies = [
  "indexmap 2.14.0",
  "name-match",
  "ontology-graph",
+ "organization-documents",
  "project-source",
  "rayon",
  "serde",

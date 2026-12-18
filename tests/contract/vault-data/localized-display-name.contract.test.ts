@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { hasBrokenTextEncoding } from "@/shared/lib/locale-text/locale-display-name";
-import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { parseFrontmatter } from "../../../scripts/lib/frontmatter-codec.mjs";
 
 const ROOT = join(process.cwd(), "docs", "ontology");
 

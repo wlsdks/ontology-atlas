@@ -353,24 +353,36 @@ The layout comes first because it is the longest wait and its proof (goldens) is
     marks the folder's own `a.md`, which TypeScript matched by the end of the name.
 26. **The Changes page shows its groups and summary once Rust has placed the files.** TypeScript
     worked the concepts out in the same frame as the commits.
-30. **The Library's rows arrive when the first read ends.** While a folder is read for the first
+27. **The Library's rows arrive when the first read ends.** While a folder is read for the first
     time, the wiki column's rows and the Sources table's folders come once, where they filled in
     file by file; the line that counts the pages still moves, and an original not measured yet
     reads as being checked.
-31. **The newest page beside a saved answer is never another answer.** Pages under `wiki/answers/`
+28. **The newest page beside a saved answer is never another answer.** Pages under `wiki/answers/`
     are left out, so a replaced version of an answer is no longer named as the newest page.
-32. **A problem names the file's own line in a page with Windows line ends**: line 19, for
+29. **A problem names the file's own line in a page with Windows line ends**: line 19, for
     example, where it read 16.
-33. **An answer the app cannot judge is refused** with `page-not-judged`, where it was filed
+30. **An answer the app cannot judge is refused** with `page-not-judged`, where it was filed
     without a check.
-34. **Coming back to the Library draws the last answer at once**, and an original whose file did not
+31. **Coming back to the Library draws the last answer at once**, and an original whose file did not
     change is not hashed again.
-35. **A round checks the pages as the open folder holds them**, kept current by the watcher, where
+32. **A round checks the pages as the open folder holds them**, kept current by the watcher, where
     it read each page from disk once more. Originals are still hashed afresh.
-36. **A surface that is closed asks nothing**, so the first opening of one draws its answer a moment
+33. **A surface that is closed asks nothing**, so the first opening of one draws its answer a moment
     later: the agent dock's suggestions, the count of documents that cannot be read in a folded
     INDEX, and a selected concept's recent-change lamp. One opened before shows what it last had
     until the new answer arrives, except the lamp, which is unlit until then.
+34. **A folder's picture on the first screen hangs its concepts as the map does.** An element that a
+    capability lists is joined to that capability, where the picture joined it to its domain. A
+    folder keeps its old picture until it is opened again.
+35. **An agent's proposed change is previewed as it will be written.** Lines the change does not
+    touch keep the person's own quotes, comments and spacing; the preview used to write every line
+    again, so `display_en: "Product Options & SKUs"` could read as a change nobody proposed.
+36. **The first screen's example shows a whole unknown.** A sentence that runs onto a second line
+    is shown to its end, where it stopped at the end of the first.
+37. **A document's short text keeps the line under an empty heading.** A bare `##` hid the line
+    after it as well.
+38. **An imported block is named by its real heading.** A `# ` line inside a code block is no
+    longer taken for the name, and a note with Windows line ends gets its name too.
 
 Any other difference slice 3 or 4 finds is added here, by name, before its TypeScript copy goes.
 
@@ -919,7 +931,7 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   to 26). Screens and windows share one read of Git per revision, made after the folder is let go,
   so a save never waits for it. The three commands that dated paths for the page are gone.
 - 2026-12-18: the Library's sources, pages, progress, wiki column, Sources table and round check
-  come from `open_vault_library` (declared changes 30 to 35), as the rows that changed since the
+  come from `open_vault_library` (declared changes 27 to 32), as the rows that changed since the
   answer the page holds. Four modules the ledger listed as moving stay, holding words and drawing
   only: `wiki-page-schema.ts`, `wiki-page-facts.ts`, `wiki-index.ts` and `table-rows.ts`. The
   recorder of the TypeScript lists is retired with the last of them; its recorded files still hold
@@ -927,5 +939,16 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
 - 2026-12-18: a question takes only pointers in the folder's turn and is answered on its pool:
   comparing the lists, reach and the tree facts did their work in the turn, where the layout of a
   saved concept waited up to 19 ms for them at 20,000 notes. Screens that want one answer share one
-  question per revision, and a closed surface asks none (declared change 36). `site-data serve`
+  question per revision, and a closed surface asks none (declared change 33). `site-data serve`
   answers on the same pools, so `perf:edit` measures what the app does.
+- 2026-12-18: the page reads no note (declared changes 34 to 38). `parse-frontmatter.ts`,
+  `derive-ontology-from-vault.ts`, the project derivation, `vault-shape.ts` and the framed text
+  reader are deleted. The folder's shape travels with its counts (`RowsPart.contents`), so no
+  screen draws a shape that an answer would correct; a listed folder that is not open is read by
+  `read_listed_folder`, and a text in no file by `read_note_texts`. The containment lists and the
+  map's kinds are tables Rust generates, because a form needs them within a key press.
+  The old readers and Rust were compared on `docs/`, both storefront samples, `templates/` and a
+  generated folder of 3,000 notes, and on 1,705 altered copies of their notes.
+  `frontmatter-codec.mjs` is in `scripts/lib/`: the site generator runs on install, before any Rust
+  is built, so it keeps that reader instead of asking `site-data` (N5 is closed this way). Slice
+  6's eleven modules are the only open rows, and the ledger's contract names them.

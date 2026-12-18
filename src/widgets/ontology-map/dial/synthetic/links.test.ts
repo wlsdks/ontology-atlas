@@ -4,9 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
+import type { VaultOntologyDerivation } from "@/entities/docs-vault";
 import { resolveDialAttention } from "../dial-model";
 import { type FlowMarksInput } from "../flow-marks";
 import { buildDialMarks, emptyDialFrameMarks } from "../frame/marks";
@@ -22,6 +20,9 @@ import type { DialMemory, DialModel, DialScene, DialTokens } from "../dial-shape
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 
 import { synthesizeVaultGraph } from "@/tests/helpers/synth-vault";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT_ONTOLOGY = await storefrontOntology();
 
 const KINDS = new Set(["project", "domain", "capability", "element"]);
 const css = readFileSync("app/styles/map-dial-tokens.css", "utf8");
@@ -70,7 +71,7 @@ function perDirectedPair(model: DialModel, links: readonly DialLink[]): Map<stri
 }
 
 const VAULTS = {
-  storefront: () => vault(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest)),
+  storefront: () => vault(STOREFRONT_ONTOLOGY),
   dogfood: () => vault(frozenVaultDerivation()),
   "layered 10,000": () => {
     const g = synthesizeVaultGraph(10000, { shape: "layered", dependencies: true });

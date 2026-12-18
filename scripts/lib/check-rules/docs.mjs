@@ -33,7 +33,7 @@ export const rules = [
       /^\.githooks\/post-(?:checkout|merge)$/,
       /^scripts\/lib\/records\/(?:record-ledgers|po-pilot-records)\.(?:mjs|test\.mjs)$/,
       // The frontmatter reader the build and the materialization fixtures copy.
-      /^src\/shared\/lib\/vault-document\/frontmatter-codec\.mjs$/,
+      /^scripts\/lib\/frontmatter-codec\.mjs$/,
     ],
   },
   {

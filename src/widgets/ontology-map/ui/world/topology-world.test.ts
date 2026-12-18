@@ -2,9 +2,7 @@ import { mapModelOf } from "@/tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
+import type { VaultOntologyDerivation } from "@/entities/docs-vault";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
@@ -22,6 +20,9 @@ import { dialOverviewFit, dialFocusFrame } from "./framing/dial-world-framing";
 import { recomputeWorldGeometry } from "./geometry/world-geometry";
 import type { OntologyMapEdge, OntologyMapNode } from "../OntologyMap";
 import { computeTopologyClusterState } from "./cluster/topology-cluster-state";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT_ONTOLOGY = await storefrontOntology();
 
 vi.mock("../../model/layout/layout", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../model/layout/layout")>();
@@ -401,7 +402,7 @@ describe("the world with the Flat graph laid out by Rust", () => {
 
     it("draws one folder as one picture however it was opened: after the bundled sample, streamed, or reopened", async () => {
         const oneShot = await open(null, [folder], null);
-        const afterSample = await open(readOf(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest)), [folder], null);
+        const afterSample = await open(readOf(STOREFRONT_ONTOLOGY), [folder], null);
         const streamed = await open(null, [partOf(4), partOf(2), folder], null);
         const reopened = await open(null, [folder], afterSample.memory);
         for (const [how, scene] of Object.entries({ afterSample, streamed, reopened })) {

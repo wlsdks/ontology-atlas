@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { meaningTransitionTextDigest } from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 import { buildProposalBinding } from '@/entities/knowledge-graph';
+import { askTextCommand } from '@/tests/helpers/text-commands';
 
 import {
   createMeaningTransitionCoordinator,
@@ -10,6 +11,8 @@ import {
   type MeaningTransitionReadback,
 } from './meaning-transition-coordinator';
 
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
+  (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
 vi.mock('@tauri-apps/api/core', async () => {
   const { invokeMeaningTransitionThroughRust } = await import('@/tests/helpers/meaning-transition-through-rust');
   return { invoke: invokeMeaningTransitionThroughRust, isTauri: () => true };
@@ -84,9 +87,8 @@ function harness(readback?: MeaningTransitionReadback) {
 describe('meaning transition decision coordinator', () => {
   it('archives the action immediately and completes only from an exact allowed writer receipt and two matching readbacks', async () => {
     const input = await fixture();
-    const expected = (await import('@/shared/lib/meaning-transition/document-patch')).previewDocumentPatch({ rawBefore, frontmatterPatch: input.patch.frontmatter });
-    if (expected.status !== 'available') throw new Error('preview expected');
-    const { coordinator, archive, read } = harness({ status: 'available', content: expected.markdown, mtime: 10, contextId: 'vault-3' });
+    const expected = await askTextCommand<string>('vault_edit_patch_preview', { text: rawBefore, updates: [{ key: 'description', value: 'New rule' }], body: null });
+    const { coordinator, archive, read } = harness({ status: 'available', content: expected, mtime: 10, contextId: 'vault-3' });
     const decision = await coordinator.recordDecision(input);
     expect(decision.status).toBe('archived');
     if (decision.status !== 'archived') return;
@@ -189,9 +191,8 @@ describe('meaning transition decision coordinator', () => {
 
   it('deduplicates concurrent decisions and retries terminal publication with identical sealed bytes', async () => {
     const input = await fixture();
-    const expected = (await import('@/shared/lib/meaning-transition/document-patch')).previewDocumentPatch({ rawBefore, frontmatterPatch: input.patch.frontmatter });
-    if (expected.status !== 'available') throw new Error('preview expected');
-    const { coordinator, archive, read } = harness({ status: 'available', content: expected.markdown, mtime: 10, contextId: 'vault-3' });
+    const expected = await askTextCommand<string>('vault_edit_patch_preview', { text: rawBefore, updates: [{ key: 'description', value: 'New rule' }], body: null });
+    const { coordinator, archive, read } = harness({ status: 'available', content: expected, mtime: 10, contextId: 'vault-3' });
     const [left, right] = await Promise.all([coordinator.recordDecision(input), coordinator.recordDecision(input)]);
     expect(left).toBe(right);
     expect(archive).toHaveBeenCalledTimes(1);
@@ -207,15 +208,14 @@ describe('meaning transition decision coordinator', () => {
 
   it('takes a fresh Git observation for the terminal snapshot', async () => {
     const input = await fixture();
-    const expected = (await import('@/shared/lib/meaning-transition/document-patch')).previewDocumentPatch({ rawBefore, frontmatterPatch: input.patch.frontmatter });
-    if (expected.status !== 'available') throw new Error('preview expected');
+    const expected = await askTextCommand<string>('vault_edit_patch_preview', { text: rawBefore, updates: [{ key: 'description', value: 'New rule' }], body: null });
     let index = 0;
     const archive = vi.fn().mockResolvedValue(undefined);
     const observeGit = vi.fn()
       .mockResolvedValueOnce({ source: { status: 'observed', repositoryId: 'source', revision: 'a', dirty: false }, vault: { status: 'unavailable', reason: 'vault unknown' } })
       .mockResolvedValueOnce({ source: { status: 'observed', repositoryId: 'source', revision: 'b', dirty: true }, vault: { status: 'unavailable', reason: 'vault unknown' } });
     const coordinator = createMeaningTransitionCoordinator({ archive, observeGit,
-      readback: async () => ({ status: 'available', content: expected.markdown, mtime: 10, contextId: 'vault-3' }),
+      readback: async () => ({ status: 'available', content: expected, mtime: 10, contextId: 'vault-3' }),
       now: () => `2026-09-14T08:0${index}:00.000Z`, newId: () => ids[index++]! });
     const decisionResult = await coordinator.recordDecision(input);
     if (decisionResult.status !== 'archived') throw new Error('decision expected');

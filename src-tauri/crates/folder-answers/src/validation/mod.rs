@@ -8,6 +8,7 @@
 mod code_entry;
 mod document_lists;
 mod document_problems;
+mod note_details;
 mod note_text;
 mod position_set;
 mod problem_counts;
@@ -24,6 +25,7 @@ pub use document_lists::{DocumentCollection, DocumentLists, ListCounts, MeaningG
 pub use document_problems::{
     DocumentDraft, DocumentIssue, DocumentProblems, IssueSeverity, MisfiledReference,
 };
+pub use note_details::{NoteDetails, NoteHeading};
 pub use position_set::PositionSet;
 pub use problem_counts::ProblemCounts;
 pub use reviews::{ReviewQueueReason, ReviewQueueRow, ReviewStanding};
@@ -69,6 +71,8 @@ pub enum ValidationQuestion {
     ReviewDigest { slug: String },
     /// Each note's line on what is not on the map yet, read from its file now.
     NotMapped { slugs: Vec<String> },
+    /// What each note's page and cards show of its body, read from its file now.
+    NoteDetails { slugs: Vec<String> },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -83,10 +87,22 @@ pub enum ValidationAnswer {
     Document(DocumentProblems),
     Lists(DocumentLists),
     Gaps(MeaningGaps),
-    Reviews { rows: Vec<ReviewQueueRow> },
-    Review { standing: ReviewStanding },
-    ReviewDigest { digest: String },
-    NotMapped { notes: Vec<NotMappedNote> },
+    Reviews {
+        rows: Vec<ReviewQueueRow>,
+    },
+    Review {
+        standing: ReviewStanding,
+    },
+    ReviewDigest {
+        digest: String,
+    },
+    NotMapped {
+        notes: Vec<NotMappedNote>,
+    },
+    /// In the order asked; `null` for a note that could not be read.
+    NoteDetails {
+        notes: Vec<Option<NoteDetails>>,
+    },
 }
 
 /// What one note says is not on the map yet.
@@ -156,6 +172,12 @@ impl FolderAsked {
                 notes: slugs
                     .into_iter()
                     .map(|slug| not_mapped_note(slug, &reader))
+                    .collect(),
+            },
+            ValidationQuestion::NoteDetails { slugs } => ValidationAnswer::NoteDetails {
+                notes: slugs
+                    .iter()
+                    .map(|slug| note_details::note_details(slug, &reader))
                     .collect(),
             },
         })

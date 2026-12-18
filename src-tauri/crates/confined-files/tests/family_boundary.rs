@@ -50,8 +50,10 @@ const FAMILY: [(&str, &[&str]); 30] = [
         "folder-answers",
         &[
             "answer-format",
+            "base64",
             "confined-files",
             "folder-views",
+            "icu_properties",
             "meaning-findings",
             "ontology-graph",
             "open-folder",
@@ -77,6 +79,7 @@ const FAMILY: [(&str, &[&str]); 30] = [
             "indexmap",
             "name-match",
             "ontology-graph",
+            "organization-documents",
             "project-source",
             "rayon",
             "serde",
@@ -89,7 +92,13 @@ const FAMILY: [(&str, &[&str]); 30] = [
     ),
     (
         "agent-file-scan",
-        &["answer-format", "regex", "serde", "serde_json"],
+        &[
+            "answer-format",
+            "regex",
+            "serde",
+            "serde_json",
+            "vault-document",
+        ],
     ),
     (
         "answer-format",
@@ -919,7 +928,7 @@ const DOMAINS: [&str; 15] = [
 /// The only edges from a rule crate to another rule crate. The list only shrinks: a new edge needs
 /// a line here and its reason in the pull request, and a line whose edge is gone fails until it is
 /// removed.
-const RULE_EDGES: [(&str, &str); 25] = [
+const RULE_EDGES: [(&str, &str); 26] = [
     // Every question a screen asks of the folder Rust holds joins that folder to the rule that
     // answers it. The app and the faked runtime of the tests both ask here, so neither joins them
     // itself.
@@ -929,9 +938,11 @@ const RULE_EDGES: [(&str, &str); 25] = [
     ("folder-answers", "meaning-findings"),
     ("folder-answers", "vault-validation"),
     ("folder-answers", "wiki-pages"),
-    // The folder Rust holds keeps its graph, the names its searches read and its projects' source
-    // paths by the rules the app and the MCP server share, so neither has a copy of them.
+    // The folder Rust holds keeps its graph, the names its searches read, its projects' source
+    // paths and which organization documents are drawn by the rules the app and the MCP server
+    // share, so neither has a copy of them.
     ("open-folder", "ontology-graph"),
+    ("open-folder", "organization-documents"),
     ("open-folder", "name-match"),
     ("open-folder", "project-source"),
     ("vault-validation", "build-depth"),

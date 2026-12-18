@@ -1,5 +1,5 @@
 import { IMPACT_RELATION_TYPES } from '@/shared/lib/open-vault/tauri-open-vault-graph';
-import { containmentKeyFor } from '@/shared/lib/vault-document/containment-keys';
+import { CONTAINMENT_LISTS } from '@/shared/lib/open-vault/validation-protocol';
 
 import type { MeaningEditRelation } from './ontology-node-address';
 
@@ -36,7 +36,9 @@ export function relationTargetAllowed(
   if (relation === 'isA') {
     return targetKind === sourceKind && ['domain', 'capability', 'element'].includes(sourceKind);
   }
-  if (relation === 'contains') return containmentKeyFor(sourceKind, targetKind) !== null;
+  if (relation === 'contains') {
+    return CONTAINMENT_LISTS.some(({ kind, holders }) => kind === targetKind && (holders as readonly string[]).includes(sourceKind));
+  }
   return true;
 }
 

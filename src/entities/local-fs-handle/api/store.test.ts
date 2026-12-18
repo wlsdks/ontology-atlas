@@ -34,9 +34,9 @@ import {
 } from './store';
 import type { LocalFsHandleRecord } from '../model/local-fs-handle-record';
 import { idbGet, idbSet } from '@/shared/lib/vault-folder/idb-kv';
-import { summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import { mapSummaryOf } from '@/tests/helpers/ontology-through-rust';
 
-const SUMMARY = summarizeVaultMap([{ slug: 'project', frontmatter: { kind: 'project' } }]);
+const SUMMARY = await mapSummaryOf([{ slug: 'project', frontmatter: { kind: 'project' } }]);
 
 function fakeHandle(name: string): FileSystemDirectoryHandle {
   return { kind: 'directory', name } as unknown as FileSystemDirectoryHandle;
@@ -379,7 +379,7 @@ describe('a folder written again before its read keeps what its last read found'
     await putLocalFsHandle(desktopFolder('/Users/dana/atlas', 1));
     await recordLocalFsHandleContents({ docCount: 40, conceptCount: 12, folderKind: 'code', mapSummary: SUMMARY });
     await putLocalFsHandle(desktopFolder('/Users/dana/atlas', 2));
-    const fresh = summarizeVaultMap([{ slug: 'org', frontmatter: { kind: 'project' } }, { slug: 'sales', frontmatter: { kind: 'domain', domain: 'org' } }]);
+    const fresh = await mapSummaryOf([{ slug: 'org', frontmatter: { kind: 'project' } }, { slug: 'sales', frontmatter: { kind: 'domain', domain: 'org' } }]);
 
     await recordLocalFsHandleContents({ docCount: 2, conceptCount: 2, folderKind: null, mapSummary: fresh });
 

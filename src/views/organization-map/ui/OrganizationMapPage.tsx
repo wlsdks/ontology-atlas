@@ -7,7 +7,7 @@ import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session'
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
+import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import type { Basis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, controlClass, FeatureStage, useToast, WaitStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -72,7 +72,7 @@ export function OrganizationMapPage() {
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
-  const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
+  const organizationFolder = isOrganizationFolder(vault.manifest);
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const navigate = useNavigate({ from: '/$locale' });
   const read = useOrganizationMapRead(organizationFolder && !vaultLoading ? rootPath : null, vault.manifest);

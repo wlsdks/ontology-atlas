@@ -361,12 +361,12 @@ describe('focused check suggestions', () => {
 
   it('suggests cross-package contracts for parser and validator-table drift', () => {
     const result = suggestFocusedChecks([
-      'src/shared/lib/vault-document/parse-frontmatter.ts',
+      'src/shared/lib/vault-document/heading-anchor.ts',
       'tests/fixtures/validate-vault-cases.mjs',
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec eslint --max-warnings 0 src/shared/lib/vault-document/parse-frontmatter.ts',
+      'pnpm exec eslint --max-warnings 0 src/shared/lib/vault-document/heading-anchor.ts',
       'pnpm test:contracts',
       'pnpm typecheck',
     ]);

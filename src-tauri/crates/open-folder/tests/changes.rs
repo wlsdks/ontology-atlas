@@ -41,6 +41,11 @@ fn shop() -> TestVault {
 }
 
 fn assert_as_a_fresh_read(opened: &Opened, vault: &TestVault, step: &str) {
+    assert_eq!(
+        opened.webview.contents,
+        vault.open(1).webview.contents,
+        "{step}"
+    );
     if let Some(difference) = first_difference(&vault.cold(), &opened.webview.lists(), step) {
         panic!("{difference}");
     }

@@ -14,8 +14,8 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::rows::{
-    ConceptRow, DocumentRow, FolderCensus, ProjectRow, RelationRow, SourceFileRow, TreeRow,
-    WalkNotice,
+    ConceptRow, DocumentRow, FolderCensus, FolderContents, ProjectRow, RelationRow, SourceFileRow,
+    TreeRow, WalkNotice,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -117,6 +117,10 @@ pub struct RowChanges {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub census: Option<Arc<FolderCensus>>,
+    /// Replaces the one before it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub contents: Option<FolderContents>,
     /// Replaces the one before it.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript", ts(optional))]

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deriveOntologyFromVault, type VaultManifest } from '@/entities/docs-vault';
+import { folderOfDocs } from '@/tests/helpers/ontology-through-rust';
 
 import { conceptDomains } from './concept-domains';
 
@@ -10,14 +10,13 @@ const doc = (slug: string, frontmatter: Record<string, unknown>) => ({
   frontmatter,
   body: '',
 });
-const domainsOf = (docs: ReturnType<typeof doc>[]) =>
-  conceptDomains(deriveOntologyFromVault({ docs } as unknown as VaultManifest));
-const slugsByDomain = (docs: ReturnType<typeof doc>[]) =>
-  Object.fromEntries([...domainsOf(docs).domainOf].map(([slug, domain]) => [slug, domain.slug]));
+const domainsOf = async (docs: ReturnType<typeof doc>[]) => conceptDomains((await folderOfDocs(docs)).ontology);
+const slugsByDomain = async (docs: ReturnType<typeof doc>[]) =>
+  Object.fromEntries([...(await domainsOf(docs)).domainOf].map(([slug, domain]) => [slug, domain.slug]));
 
 describe('conceptDomains', () => {
-  it('resolves references as the map does: bare names, folder refs and a title-case domain', () => {
-    expect(slugsByDomain([
+  it('resolves references as the map does: bare names, folder refs and a title-case domain', async () => {
+    expect(await slugsByDomain([
       doc('domains/billing', { kind: 'domain', capabilities: ['refunds'] }),
       doc('domains/shop', { kind: 'domain', capabilities: ['capabilities/cart'] }),
       doc('capabilities/refunds', { kind: 'capability' }),
@@ -34,8 +33,8 @@ describe('conceptDomains', () => {
     });
   });
 
-  it('puts an element under its capability domain, and a concept three levels down under the same', () => {
-    expect(slugsByDomain([
+  it('puts an element under its capability domain, and a concept three levels down under the same', async () => {
+    expect(await slugsByDomain([
       doc('domains/billing', { kind: 'domain', capabilities: ['refunds'] }),
       doc('capabilities/refunds', { kind: 'capability', elements: ['refund-form'] }),
       doc('elements/refund-form', { kind: 'element', contains: ['elements/amount-field'] }),
@@ -46,16 +45,16 @@ describe('conceptDomains', () => {
     });
   });
 
-  it('gives a capability two domains list to the one whose id sorts first, as the map draws it', () => {
-    expect(slugsByDomain([
+  it('gives a capability two domains list to the one whose id sorts first, as the map draws it', async () => {
+    expect((await slugsByDomain([
       doc('domains/shop', { kind: 'domain', capabilities: ['refunds'] }),
       doc('domains/billing', { kind: 'domain', capabilities: ['refunds'] }),
       doc('capabilities/refunds', { kind: 'capability' }),
-    ])['capabilities/refunds']).toBe('domains/billing');
+    ]))['capabilities/refunds']).toBe('domains/billing');
   });
 
-  it('orders the domains by id and keeps a domain only named, with no document of its own', () => {
-    const { order, domainOf } = domainsOf([
+  it('orders the domains by id and keeps a domain only named, with no document of its own', async () => {
+    const { order, domainOf } = await domainsOf([
       doc('domains/shop', { kind: 'domain' }),
       doc('capabilities/ledger', { kind: 'capability', domain: 'Accounting' }),
     ]);
@@ -66,8 +65,8 @@ describe('conceptDomains', () => {
     expect(domainOf.get('capabilities/ledger')?.title).toBe('Accounting');
   });
 
-  it('ends a containment cycle with no domain', () => {
-    expect(slugsByDomain([
+  it('ends a containment cycle with no domain', async () => {
+    expect(await slugsByDomain([
       doc('elements/a', { kind: 'element', contains: ['elements/b'] }),
       doc('elements/b', { kind: 'element', contains: ['elements/a'] }),
     ])).toEqual({});

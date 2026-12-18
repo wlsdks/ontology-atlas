@@ -749,9 +749,9 @@ transcription of already-tested behavior:
   *codes* the table states and agree on whether it has an error (exact message phrasing is allowed to differ). This is the
   direct test of §6 of this spec.
 - **`tests/contract/vault-format/parse-frontmatter.contract.test.ts`** — a parser
-  contract over both JavaScript readers in `src/shared/lib/vault-document` (the
-  screens' `parse-frontmatter.ts`, and `frontmatter-codec.mjs`, which the scripts read
-  with too); the Rust reader in `src-tauri/crates/vault-document/src/frontmatter/`
+  contract over the reader the repository's scripts use
+  (`scripts/lib/frontmatter-codec.mjs`); the Rust reader, which the app and the MCP
+  server share (`src-tauri/crates/vault-document/src/frontmatter/`),
   runs the same fixture in `tests/frontmatter_cases.rs`. Together they cover
   the underlying YAML-frontmatter-in-Markdown parsing this spec assumes in
   §2–§5.

@@ -38,6 +38,13 @@ export async function nativeRecordedUnknowns(rootPath: string): Promise<Recorded
   return invoke<RecordedUnknowns>('recorded_unknowns', { rootPath });
 }
 
+/** `nativeRecordedUnknowns` of `notes` the page holds as text, each beside its slug. */
+export async function recordedUnknownsInTexts(notes: ReadonlyArray<readonly [string, string]>): Promise<RecordedUnknowns | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<RecordedUnknowns>('recorded_unknowns_in_texts', { notes });
+}
+
 /** How many of each figure the folder records, from the same walk without the rows' text. */
 export async function nativeRecordedUnknownCounts(rootPath: string): Promise<RecordedUnknownCounts | null> {
   const invoke = getTauriInvoke();

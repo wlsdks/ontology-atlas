@@ -29,6 +29,9 @@ vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', asyn
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauriMocks);
 
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
+  (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
+
 vi.mock('use-intl', () => ({
   useLocale: () => 'en',
   useTranslations: () => {

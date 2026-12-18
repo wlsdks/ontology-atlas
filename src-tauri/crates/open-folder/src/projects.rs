@@ -64,6 +64,7 @@ fn project_row(note: &DocumentRow) -> Option<ProjectRow> {
     };
     let text = |key| frontmatter.text(key).map(Arc::from);
     Some(ProjectRow {
+        source: note.slug.clone(),
         slug: slug.into(),
         name: name.into(),
         display_names: (!display_names.is_empty()).then_some(display_names),

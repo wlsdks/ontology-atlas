@@ -46,16 +46,16 @@ Every module of `src/` is named here once.
 
 ## The dialect
 
-The reader is the vault's frontmatter dialect, shared with the app's reader
-(`src/shared/lib/vault-document/parse-frontmatter.ts`) and the JavaScript server, not YAML 1.2. The
-shared cases are `tests/fixtures/frontmatter-cases.json`, run by the TypeScript contract test and
-by `tests/frontmatter_cases.rs`.
+The reader is the vault's frontmatter dialect, not YAML 1.2. The app, the MCP server and the checks
+read notes with it; the repository's scripts keep a second reader (`scripts/lib/frontmatter-codec.mjs`)
+because some run before any Rust is built. The shared cases are `tests/fixtures/frontmatter-cases.json`,
+run by the scripts' contract test and by `tests/frontmatter_cases.rs`.
 
 It differs from YAML 1.2 in these places, on purpose, because files written by people and by the
 writers rely on them:
 
 - `''` inside single quotes stays two characters; YAML makes it one quote. This is a defect in the
-  dialect, not a feature, and is listed under Later in the specification for a fix in all three
+  dialect, not a feature, and is listed under Later in the specification for a fix in both
   readers at once.
 - A literal block (`|`) loses its final line break; YAML keeps it.
 - A blank line in a folded block (`>`) stays a blank line; YAML folds it to one line break.

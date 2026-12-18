@@ -1,4 +1,4 @@
-import type { VaultMapSummary } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import type { VaultMapSummary } from '@/shared/lib/open-vault/tree-facts-protocol';
 
 /** A persisted directory handle with metadata; on Tauri a shim is rebuilt from `desktopRootPath`. */
 

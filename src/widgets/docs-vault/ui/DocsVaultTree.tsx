@@ -16,7 +16,7 @@ import {
   type OrderedDocuments,
 } from '../model/use-documents-order';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
-import { kindForContainmentKey } from '@/shared/lib/vault-document/containment-keys';
+import { CONTAINMENT_LISTS } from '@/shared/lib/open-vault/validation-protocol';
 import { normalizeForMatch } from '@/shared/lib/search-match/normalize-for-match';
 import { RowButton } from '@/shared/ui';
 
@@ -89,7 +89,7 @@ function DocKindGlyph({
 function FolderName({ name }: { name: string }) {
   const tFolder = useTranslations('docsVault.tree');
   const tKinds = useTranslations('kinds');
-  const kind = kindForContainmentKey(name);
+  const kind = CONTAINMENT_LISTS.find(({ list }) => list === name)?.kind;
   if (!kind) return <span className="min-w-0 flex-1 truncate">{name}</span>;
   const text = tFolder('kindFolder', { kind: tKinds(kind), folder: name });
   if (text === name) return <span className="min-w-0 flex-1 truncate" data-tree-kind-folder={kind}>{name}</span>;

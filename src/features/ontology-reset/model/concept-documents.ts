@@ -1,5 +1,5 @@
 import { WIKI_DIR, WIKI_SOURCES_DIR } from '@/shared/lib/library/wiki-page-schema';
-import { MAP_CONCEPT_KINDS } from '@/shared/lib/vault-folder/vault-shape';
+import { MAP_CONCEPT_KINDS } from '@/shared/lib/open-vault/validation-protocol';
 
 export interface ResetCandidateDoc {
   path: string;
@@ -21,7 +21,7 @@ function isKeptPath(path: string): boolean {
 function isConceptKind(kind: unknown): boolean {
   if (typeof kind !== 'string') return false;
   const trimmed = kind.trim();
-  return MAP_CONCEPT_KINDS.has(trimmed) || trimmed === NARRATIVE_CONCEPT_KIND;
+  return (MAP_CONCEPT_KINDS as readonly string[]).includes(trimmed) || trimmed === NARRATIVE_CONCEPT_KIND;
 }
 
 export function conceptDocumentPaths(docs: ReadonlyArray<ResetCandidateDoc>): string[] {

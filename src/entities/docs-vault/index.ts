@@ -10,8 +10,8 @@ export type {
 export { resolveStaticVaultSource } from './lib/bundled-vault/static-vault-source';
 export { bundledSamples } from './lib/bundled-vault/load-static-vault-source';
 export { loadGatewayChangelog } from './lib/bundled-vault/load-gateway-changelog';
-export { deriveDocumentDetail, type DocumentRef, type VaultDocDetail } from './store/document-detail';
-export { createDocumentStore, type DocumentStore } from './store/document-store';
+export type { DocumentRef, VaultDocDetail } from './store/document-detail';
+export { createDocumentStore, type DocumentStore, type ReadDocumentDetails } from './store/document-store';
 export {
   pinnedDocsStorageKey,
   recentDocsStorageKey,
@@ -30,16 +30,7 @@ export {
   buildStarterDisplaySync,
   isStarterProjectDescription,
 } from './lib/projects/project-frontmatter';
-export { deriveOntologyFromVault } from './lib/derive-ontology-from-vault';
-export { borrowedDescription, deriveProjectsFromVault, writtenDescription } from './lib/projects/derive-projects-from-vault';
+export { noteOfProject, writtenDescription } from './lib/projects/project-note';
 export { projectOfRow, type FolderProject } from './lib/projects/project-of-row';
-export {
-  computeProjectSlug,
-  findProjectVaultDoc,
-  findProjectDocInList,
-  resolveSoleProjectSlug,
-} from './lib/projects/project-slug';
-export { extractProjectBody } from './lib/projects/resolve-project-body';
 export type { VaultOntologyDerivation } from './model/vault-ontology';
 export { docsVaultAddress } from './lib/doc-navigation/docs-vault-address';
-export { descriptionEdit } from './lib/authoring/lead-paragraph';

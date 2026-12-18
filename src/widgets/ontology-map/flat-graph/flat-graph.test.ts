@@ -8,9 +8,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
+import type { VaultOntologyDerivation } from "@/entities/docs-vault";
 import { buildConnections, groupConnectionsByRole } from "@/entities/knowledge-graph";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
@@ -31,6 +29,9 @@ import { claimFlatGraphFolder, flatGraphPins, flatGraphScene, settleFlatGraph } 
 import { resolveFlatGraphTokens } from "./tokens";
 import type { FittedLayout, FlatGraphFrame, FlatGraphLayout, FlatGraphLayoutTokens, RememberedPins } from "./flat-graph-shapes";
 import { computeEffectiveCameraScaleMin } from "../ui/camera/target/zoom-range";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT = await storefrontOntology();
 
 const KINDS = new Set(["project", "domain", "capability", "element"]);
 type Node = { id: string; kind: string; title?: string };
@@ -55,7 +56,7 @@ function modelOf(nodes: readonly Node[], edges: readonly Edge[]): DialModel {
 
 /** The repository's own vault, frozen so these verdicts move with the map's code only, and the bundled storefront sample. */
 const DOGFOOD = frozenVaultDerivation();
-const STOREFRONT = deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest);
+
 
 function vaultModel(d: VaultOntologyDerivation): DialModel {
   return modelOf(d.nodes as Node[], d.edges as Edge[]);
@@ -618,7 +619,7 @@ describe("a selected capability's fan", () => {
 });
 
 describe("session memory", () => {
-  const derived = deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest);
+  const derived = STOREFRONT;
   const nodes = derived.nodes as Node[];
   const edges = derived.edges as Edge[];
 

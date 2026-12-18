@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { VaultConflictError, useLocalVaultActions } from '@/entities/vault-session';
-import { useAskOpenFolder } from '@/features/vault-ontology';
+import { useAskOpenFolder } from '@/entities/vault-session';
 import { useToast } from '@/shared/ui';
 import { useReviewQueue } from '../lib/use-review-queue';
 import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';

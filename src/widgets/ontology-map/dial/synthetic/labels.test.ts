@@ -4,9 +4,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import type { VaultManifest } from "@/entities/docs-vault";
 import { resolveDialAttention } from "../dial-model";
 import { createMeasureText, dialOverviewPad } from "../fit";
 import { namesCrossed, sampleStrips } from "../frame/frame";
@@ -19,6 +16,9 @@ import type { Box, DialLabels, DialModel, Point } from "../dial-shapes";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 
 import { synthesizeVaultGraph } from "@/tests/helpers/synth-vault";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT_ONTOLOGY = await storefrontOntology();
 
 const KINDS = new Set(["project", "domain", "capability", "element"]);
 const css = readFileSync("app/styles/map-dial-tokens.css", "utf8");
@@ -58,7 +58,7 @@ function load({ nodes, edges }: Graph): { model: DialModel; labelOf: Map<string,
 }
 
 const VAULTS = {
-  storefront: () => load(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as Graph),
+  storefront: () => load(STOREFRONT_ONTOLOGY as unknown as Graph),
   dogfood: () => load(frozenVaultDerivation() as unknown as Graph),
   "synth 10,000": () => load(synthesizeVaultGraph(10000)),
   "layered 10,000": () => load(synthesizeVaultGraph(10000, { shape: "layered", dependencies: true })),

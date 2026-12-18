@@ -1,5 +1,5 @@
 import { generateNodeUid, inspectMergedUids, nodeUidIssue } from "../lib/vault/node-uid.mjs";
-import { parseFrontmatter } from "../../src/shared/lib/vault-document/frontmatter-codec.mjs";
+import { parseFrontmatter } from "../lib/frontmatter-codec.mjs";
 
 export const id = "2026-08-02-add-node-uids";
 export const description =

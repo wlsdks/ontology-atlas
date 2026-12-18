@@ -121,7 +121,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint', () => ({
   nativeVaultFileHashes: async () => new Map(),
 }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async () => ({
+  getTauriInvoke: ((ask) => () => ask)((await import('@/tests/helpers/text-commands')).askTextCommand),
   getTauriVaultRootPath: (handle: { root?: string }) => handle.root ?? '/vault',
 }));
 
@@ -1045,10 +1046,18 @@ describe('the clock, the lock and the folder', () => {
     await flush();
     await flush();
     act(() => result.current.runNow('s'));
-    await flush();
-    await flush();
-    const entry = [...workRuns.read().runs.values()].findLast((candidate) => candidate.kind === 'scheduled');
-    if (entry?.kind !== 'scheduled') throw new Error('the pass took no seat');
+    const seat = () => {
+      const held = [...workRuns.read().runs.values()].findLast((candidate) => candidate.kind === 'scheduled');
+      return held?.kind === 'scheduled' ? held : null;
+    };
+    // The documents are read in Rust, in real time, before the agent starts.
+    await act(async () => {
+      while (seat()?.run.step !== 'agent') {
+        await new Promise((resolve) => setImmediate(resolve));
+        await vi.advanceTimersByTimeAsync(0);
+      }
+    });
+    const entry = seat()!;
     // Read before each document: none counted yet, then the first, then both from a service.
     expect(counted).toEqual([0, 1, 2]);
     expect(entry.run).toMatchObject({ roundId: 's', checkedCount: 2, step: 'agent', phase: 'running' });

@@ -6,12 +6,14 @@ import type { OpenVaultIdentity } from './open-vault-protocol';
 import type {
   ConceptIndex,
   FolderOrder,
+  ListedFolder,
   ProjectFacts,
   ReaderLanguage,
   RealmFacts,
   RelatedNote,
   TreeFactsQuestion,
   TreeFactsReply,
+  VaultMapSummary,
 } from './tree-facts-protocol';
 
 /** The only caller of `open_vault_tree_facts` (`src-tauri/src/open_vault/tree_facts.rs`). */
@@ -60,4 +62,18 @@ export async function projectOfOpenVault(at: OpenVaultIdentity, locale: string, 
 /** The folders of the documents tree whose rows the asked order moves. */
 export async function documentsOrderOfOpenVault(at: OpenVaultIdentity, locale: string, order: Asked<'documents'>): Promise<FolderOrder[]> {
   return (await askTreeFacts(at, { list: 'documents', language: readerLanguage(locale), ...order })).folders;
+}
+
+/** The folder's map as its row on the first screen keeps it. */
+export async function mapSummaryOfOpenVault(at: OpenVaultIdentity): Promise<VaultMapSummary> {
+  return (await askTreeFacts(at, { list: 'map-summary' })).summary;
+}
+
+/**
+ * What a folder no window has open holds, for its row on the first screen. Rejects with
+ * `vault-root-not-granted` for a folder the person gave no access to, or `folder-unreadable`.
+ */
+export function readListedFolder(rootPath: string): Promise<ListedFolder> {
+  if (!isTauri()) return Promise.reject(codedFailure('no-runtime'));
+  return invoke('read_listed_folder', { rootPath });
 }

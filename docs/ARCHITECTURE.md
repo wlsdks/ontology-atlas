@@ -206,16 +206,19 @@ The rule for new work: Rust takes every computation whose cost grows with the
 vault (reading and parsing notes, the graph, layout, search, validation),
 every rule the app and an agent must agree on, and every file access.
 TypeScript keeps rendering (canvas 2D, the WebGL2 light layer, three.js
-Neural), interaction, UI state, routing and copy. Today the app still parses
-and builds the graph in the WebView; name search has moved. Every screen that
+Neural), interaction, UI state, routing and copy. The page reads no
+note: Rust holds the open folder (`open-folder`) and answers the screens'
+questions about it (`folder-answers`), each at the revision the page draws. A
+text that is in no file yet, such as a draft, goes to `read_note_texts`;
+`no-vault-parsing.contract.test.ts` refuses a second reader under `src/`. Every screen that
 searches the open folder by name (the `⌘K` palette's concept and project rows,
 a project page's palette, the map INDEX and realm ledger, the documents tree,
 and the near-title check before a create) asks Rust and draws only its answer,
 holding the last answer's rows until the next arrives (`use-held-answer.ts`).
 The WebView keeps one copy of the Hangul rule for the two callers that are not
 folder-sized: the mark inside a row already on screen and the settings list.
-`docs/specs/2026-11-29-app-logic-in-rust.md` moves the rest, slice by slice,
-to the crates the MCP server uses and to two new ones, `map-layout` and
+`docs/specs/2026-11-29-app-logic-in-rust.md` moves what is left, the Neural
+and tree layouts, to the crates the MCP server uses and to two new ones, `map-layout` and
 `name-match`, behind one typed command surface (`src-tauri/src/open_vault/`),
 and deletes each TypeScript copy as it moves (decision
 `docs/records/decisions/2026-11-29-app-logic-in-rust-70acd733-6536-4bc6-9547-7b13aa167f38.md`).
@@ -679,9 +682,8 @@ waiting in a backlog.
 **What "the same data" actually guarantees.** The folder on disk is the single
 source of truth. The app opens it through an absolute path, and MCP agents read
 the same folder through the filesystem. They cannot end up reading the same
-file differently, because one fixture runs through every parser (the screens',
-the codec the document-patch preview and the scripts share, and the server's
-Rust reader) and the schema is written in exactly one place,
+file differently, because one Rust reader (`vault-document`) reads every note for both, and the
+repository's scripts, the one other reader, run through the same fixture; the schema is written in exactly one place,
 `src-tauri/crates/vault-document/src/schema.rs`. Anything that has to pass
 between programs is written **inside the vault** as plain text —
 `.ontology-atlas/activity.jsonl`, `map-analysis.jsonl` (the MCP server's
@@ -1305,7 +1307,7 @@ Overview and Wiki, then after a gap Agents, Harness and Git (`RAIL_ORDER`,
 (`navRail.hints`). Agents carries
 three body tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;
-which list shows comes from the open folder's files (`describeVaultShape`;
+which list shows comes from the open folder's files (`VaultShape`, sent with the folder's counts;
 `railDestinationsForVaultShape` for the rail, `destinationsForVaultShape` for the `G` keys,
 the shortcut sheet and the bottom bar), never a setting. That codebase rail has no
 Automations or Work status tile: both pages open by address and by `g u` and `g w`, with no

@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
-import { readFolderContents } from '@/shared/lib/vault-folder/map-summary/folder-contents';
-import { summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
-import type { FolderPictureRead } from './read-folder-picture';
+import type { ListedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
+import { mapSummaryOf } from '@/tests/helpers/ontology-through-rust';
+import { readListedFolder } from '../../../../../scripts/design/look/open-folder-program.mjs';
 import { readListedFolderPictures, type ListedFolderPictureRun } from './read-listed-folder-pictures';
 
-const WORK = { nativeCalls: 1, documents: 0, bytes: 0 };
-const CONTENTS = readFolderContents([{ slug: 'project', frontmatter: { kind: 'project' } }]);
+const READ = (await readListedFolder([{ relativePath: 'project.md', mtimeMs: 1, content: '---\nkind: project\n---\n' }])) as ListedFolder;
 
 function folder(path: string, lastAccessedAt: number, extra: Partial<LocalFsHandleRecord> = {}): LocalFsHandleRecord {
   const name = path.split('/').pop() ?? path;
@@ -24,9 +23,9 @@ function runOver(listed: LocalFsHandleRecord[], overrides: Partial<ListedFolderP
     settled: new Set(),
     stopped: () => false,
     waitForIdle: async () => {},
-    readFolder: async (rootPath): Promise<FolderPictureRead> => {
+    readFolder: async (rootPath): Promise<ListedFolder> => {
       read.push(rootPath);
-      return { outcome: 'read', contents: CONTENTS, work: WORK };
+      return READ;
     },
     record: async (record, contents) => {
       written.push(record.desktopRootPath!);
@@ -46,10 +45,10 @@ describe('readListedFolderPictures', () => {
     let most = 0;
     const { run, read, written } = runOver(listed, { first: () => '/c' });
     const readOne = run.readFolder;
-    run.readFolder = async (rootPath, options) => {
+    run.readFolder = async (rootPath) => {
       inFlight += 1;
       most = Math.max(most, inFlight);
-      const answer = await readOne(rootPath, options);
+      const answer = await readOne(rootPath);
       inFlight -= 1;
       return answer;
     };
@@ -62,7 +61,7 @@ describe('readListedFolderPictures', () => {
   });
 
   it('skips a folder that already has a picture and one whose row is not readable', async () => {
-    const pictured = folder('/pictured', 3, { mapSummary: summarizeVaultMap([{ slug: 'p', frontmatter: { kind: 'project' } }]) });
+    const pictured = folder('/pictured', 3, { mapSummary: await mapSummaryOf([{ slug: 'p', frontmatter: { kind: 'project' } }]) });
     const { run, read } = runOver([pictured, folder('/ungranted', 2), folder('/plain', 1)], {
       readable: (record) => record.desktopRootPath !== '/ungranted',
     });
@@ -97,7 +96,7 @@ describe('readListedFolderPictures', () => {
       settled,
       readFolder: async (rootPath) => {
         read.push(rootPath);
-        return { outcome: 'over-cap', work: WORK };
+        return { outcome: 'over-cap' };
       },
     });
 
@@ -116,7 +115,7 @@ describe('readListedFolderPictures', () => {
       readFolder: async (rootPath) => {
         read.push(rootPath);
         acted = true;
-        return { outcome: 'read', contents: CONTENTS, work: WORK };
+        return READ;
       },
     });
 

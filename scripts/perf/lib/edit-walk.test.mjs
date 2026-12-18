@@ -72,7 +72,7 @@ describe('figuresOf', () => {
   });
 
   it('adds up every Git command and no other', () => {
-    const figures = figuresOf(sample({ calls: { git_diff: 2, git_status: 1, read_vault_text_files: 1 } }));
+    const figures = figuresOf(sample({ calls: { git_diff: 2, git_status: 1, read_vault_text_file: 1 } }));
     assert.equal(figures['git_* calls'], 3);
     assert.equal(figures['all native calls'], 4);
   });

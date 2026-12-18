@@ -1,4 +1,4 @@
-import { markEvidenceChecked } from '@/features/library-rounds';
+import { markEvidenceChecked } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import type { RecheckCommitResult, RecheckDocumentWrite, RecheckGitState, RecheckUndoResult } from '@/shared/lib/git/tauri-recheck';
 
 /**

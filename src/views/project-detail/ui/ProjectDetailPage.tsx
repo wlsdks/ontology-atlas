@@ -39,7 +39,7 @@ import {
   useVaultDocs,
   useVaultManifest,
 } from "@/features/project-data-source";
-import { docsVaultAddress, countWikiPages, findProjectDocInList } from "@/entities/docs-vault";
+import { docsVaultAddress, countWikiPages, noteOfProject, type FolderProject } from "@/entities/docs-vault";
 import { VaultConflictError, useLocalVaultState } from "@/entities/vault-session";
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
@@ -85,7 +85,7 @@ const SearchPalette = lazy(() => import("@/widgets/search-palette").then((m) => 
 
 interface Props {
   slug: string;
-  initialProject?: Project | null;
+  initialProject?: FolderProject | null;
   initialRelated?: Project[];
 }
 
@@ -207,7 +207,7 @@ export function ProjectDetailPage({
   const failureSentence = useFailureSentence();
   const navigate = useNavigate({ from: '/$locale' });
   const { show: showToast } = useToast();
-  const [project, setProject] = useState<Project | null>(
+  const [project, setProject] = useState<FolderProject | null>(
     initialProject,
   );
   const [related, setRelated] = useState<Project[]>(
@@ -337,8 +337,8 @@ export function ProjectDetailPage({
   );
 
   // After the guards, so the Git walk and the review reads run only for a found project.
-  function renderProject(project: Project, { evidence, recentChanges, review, conceptGaps }: ProjectNowFacts) {
-    const projectDoc = findProjectDocInList(vaultDocs, project.slug);
+  function renderProject(project: FolderProject, { evidence, recentChanges, review, conceptGaps }: ProjectNowFacts) {
+    const projectDoc = noteOfProject(project, vaultDocs);
     const composition = holdings?.composition ?? NO_DOMAINS;
     const domainsOverlap =
       holdings !== null && composition.reduce((sum, row) => sum + row.total, 0) > holdings.capabilities + holdings.elements;

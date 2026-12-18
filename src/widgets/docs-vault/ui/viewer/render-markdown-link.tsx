@@ -10,7 +10,7 @@ import {
   resolveSourceCitation,
 } from '@/shared/lib/library/source-citation';
 import { sourceCitationWords } from '@/features/library';
-import { resolveWikilinkTargetSlug } from '@/shared/lib/vault-document/parse-frontmatter';
+import { resolveWikilinkTargetSlug } from '../../lib/viewer/wikilink-target';
 import { resolveDocLink } from '../../lib/resolve-doc-link';
 import { MissingWikilink } from './MissingWikilink';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';

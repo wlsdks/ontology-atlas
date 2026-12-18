@@ -1,5 +1,7 @@
 import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
-import { deriveOntologyFromVault, resolveStaticVaultSource } from "@/entities/docs-vault";
+import { repositoryOntology } from "@/tests/helpers/ontology-through-rust";
+
+const REPOSITORY_ONTOLOGY = await repositoryOntology();
 
 export interface BoardGraph {
   nodes: MapConcept[];
@@ -8,7 +10,7 @@ export interface BoardGraph {
 
 /** The repository's own folder. */
 export function dogfoodGraph(): BoardGraph {
-  const derivation = deriveOntologyFromVault(resolveStaticVaultSource("dogfood").manifest);
+  const derivation = REPOSITORY_ONTOLOGY;
   const kinds = new Set(["project", "domain", "capability", "element"]);
   const nodes = derivation.nodes
     .filter((n) => kinds.has(n.kind))

@@ -1,6 +1,5 @@
 import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { describe, expect, it } from "vitest";
-import { deriveOntologyFromVault, resolveStaticVaultSource } from "@/entities/docs-vault";
 import { layOutHexBoard } from "../../../../tests/helpers/view-layouts";
 import { HEX_TYPE, type HexTextRole } from "../model/board/face/hex-tile-text";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
@@ -8,6 +7,9 @@ import { drawBoard } from "../board/board-paint";
 import { buildBoardScene } from "../board/board-scene";
 import type { TileTrust } from "../model/board/trust-board";
 import type { HexDrawState } from "./hex-board";
+import { repositoryOntology } from "@/tests/helpers/ontology-through-rust";
+
+const REPOSITORY_ONTOLOGY = await repositoryOntology();
 
 /** A 2D context that records the text it is asked to draw and answers every other call. */
 function recordingContext() {
@@ -79,7 +81,7 @@ function measure(text: string, role: HexTextRole): number {
 }
 
 function dogfood() {
-  const derivation = deriveOntologyFromVault(resolveStaticVaultSource("dogfood").manifest);
+  const derivation = REPOSITORY_ONTOLOGY;
   const kinds = new Set(["project", "domain", "capability", "element"]);
   const nodes: MapConcept[] = derivation.nodes
     .filter((n) => kinds.has(n.kind))

@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import { readVaultMapSummary } from '@/shared/lib/vault-folder/map-summary';
+import { mapSummaryOf, type WrittenNote } from '@/tests/helpers/ontology-through-rust';
 
 import { folderPreviewRows, type NewFolderHolds } from '@/widgets/new-folder';
 
@@ -39,14 +40,16 @@ function previewRows(kind: 'organization' | 'empty', folderName: string, holds: 
   }));
 }
 
-function shopSummary() {
-  const docs: MapSummaryDoc[] = [{ slug: 'project', frontmatter: { kind: 'project', domains: ['domains/a', 'domains/b'] } }];
+async function shopPicture() {
+  const docs: WrittenNote[] = [{ slug: 'project', frontmatter: { kind: 'project', domains: ['domains/a', 'domains/b'] } }];
   for (const domain of ['a', 'b']) {
     docs.push({ slug: `domains/${domain}`, title: `Domain ${domain}`, frontmatter: { kind: 'domain', capabilities: [`capabilities/${domain}1`, `capabilities/${domain}2`] } });
     for (const capability of [`${domain}1`, `${domain}2`]) docs.push({ slug: `capabilities/${capability}`, frontmatter: { kind: 'capability' } });
   }
-  return readVaultMapSummary(summarizeVaultMap(docs))!;
+  return readVaultMapSummary(await mapSummaryOf(docs))!;
 }
+
+const SHOP = await shopPicture();
 
 const SCENES: Record<string, (width: number, height: number) => ScenePicture> = {
   ...Object.fromEntries(
@@ -57,7 +60,7 @@ const SCENES: Record<string, (width: number, height: number) => ScenePicture> = 
       }),
     ),
   ),
-  summary: (width, height) => summaryScene(shopSummary(), width, height),
+  summary: (width, height) => summaryScene(SHOP, width, height),
   placeholder: (width, height) => placeholderScene(85, width, height),
   vacant: (width, height) => vacantScene(width, height),
   unreached: (width, height) => unreachedScene('Could not reach this folder', width, height),
@@ -303,13 +306,13 @@ describe('the door stage pictures', () => {
     expect(marks('/Users/dana/shop')).not.toEqual(marks('/Users/dana/claims'));
   });
 
-  it('blooms a large map by spiral band, a few animations per island, and a small one member by member', () => {
-    const large: MapSummaryDoc[] = [{ slug: 'project', frontmatter: { kind: 'project' } }];
+  it('blooms a large map by spiral band, a few animations per island, and a small one member by member', async () => {
+    const large: WrittenNote[] = [{ slug: 'project', frontmatter: { kind: 'project' } }];
     [130, 96, 84, 70, 66, 58, 40, 34, 18].forEach((size, d) => {
       large.push({ slug: `domains/d${d}`, title: `Domain ${d}`, frontmatter: { kind: 'domain' } });
       for (let m = 0; m < size; m += 1) large.push({ slug: `capabilities/d${d}-${m}`, frontmatter: { kind: 'capability', domain: `domains/d${d}` } });
     });
-    const scene = summaryScene(readVaultMapSummary(summarizeVaultMap(large))!, 928, 668);
+    const scene = summaryScene(readVaultMapSummary(await mapSummaryOf(large))!, 928, 668);
     const islands = scene.islands!.islands;
     expect(islands.reduce((sum, island) => sum + island.members.length, 0)).toBeGreaterThan(80);
     for (const island of islands) {
@@ -317,21 +320,21 @@ describe('the door stage pictures', () => {
       expect(island.bands!.flatMap((band) => band.members)).toEqual(island.members);
     }
     expect(islands.reduce((sum, island) => sum + island.bands!.length, 0)).toBeLessThanOrEqual(80);
-    expect(summaryScene(shopSummary(), 928, 668).islands!.islands.every((island) => island.bands === null)).toBe(true);
+    expect(summaryScene(SHOP, 928, 668).islands!.islands.every((island) => island.bands === null)).toBe(true);
   });
 
-  it('draws a folder map with no concepts, one concept, no project, or only relations without failing', () => {
-    const summary = (docs: MapSummaryDoc[]) => readVaultMapSummary(summarizeVaultMap(docs))!;
-    const empty = summary([]);
+  it('draws a folder map with no concepts, one concept, no project, or only relations without failing', async () => {
+    const summary = async (docs: WrittenNote[]) => readVaultMapSummary(await mapSummaryOf(docs))!;
+    const empty = await summary([]);
     expect(summaryScene(empty, 536, 512).nodes).toEqual([]);
     expect(summaryScene(empty, 536, 512).tour).toEqual([]);
     expect(Number.isFinite(summaryScene(empty, 536, 512).end)).toBe(true);
 
-    const single = summaryScene(summary([{ slug: 'project', frontmatter: { kind: 'project' } }]), 536, 512);
+    const single = summaryScene(await summary([{ slug: 'project', frontmatter: { kind: 'project' } }]), 536, 512);
     expect(single.nodes).toHaveLength(1);
     expect(single.tour).toEqual([]);
 
-    const hubless = summaryScene(summary([
+    const hubless = summaryScene(await summary([
       { slug: 'domains/a', frontmatter: { kind: 'domain', capabilities: ['capabilities/a1'] } },
       { slug: 'capabilities/a1', frontmatter: { kind: 'capability' } },
     ]), 536, 512);
@@ -340,9 +343,9 @@ describe('the door stage pictures', () => {
     // No hub, no spokes: the light has no drawn relation to walk.
     expect(hubless.tour).toEqual([]);
 
-    const relationsOnly = summaryScene({ ...shopSummary(), treeEdgeCount: 0 }, 536, 512);
+    const relationsOnly = summaryScene({ ...SHOP, treeEdgeCount: 0 }, 536, 512);
     expect(relationsOnly.edges.every((edge) => edge.tier === 'main')).toBe(true);
-    expect(relationsOnly.nodes).toHaveLength(shopSummary().nodes.length);
+    expect(relationsOnly.nodes).toHaveLength(SHOP.nodes.length);
   });
 
   it('draws a folder with no concepts as its hub and three vacant places, and one not reached as a dashed hub in a dashed disc', () => {

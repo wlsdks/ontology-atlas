@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
-import type { VaultShape } from '@/shared/lib/vault-folder/vault-shape';
+import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 import type { VaultOpenOptions, VaultOpenResult } from '../local-vault/vault-starter';
 
 export interface VaultCreateFlowVault {
@@ -32,7 +32,7 @@ export function useVaultCreateFlow(
   const [actionError, setActionError] = useState<string | null>(null);
   const { starterFailed } = report;
 
-  const handleCreate = useCallback(async (chosen: VaultShape | null = null) => {
+  const handleCreate = useCallback(async (chosen: StarterShape | null = null) => {
     setActionError(null);
     setCreating(true);
     try {

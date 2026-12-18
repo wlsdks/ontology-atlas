@@ -35,4 +35,4 @@ export {
 export { topologyFocusAddress, topologyProjectAddress, topologyProjectNodeAddress } from "./lib/topology-address";
 export { ProjectCard } from "./ui/ProjectCard";
 export { ProjectMetaGrid } from "./ui/ProjectMetaGrid";
-export { projectDisplayName, projectHasDisplayName, readDisplayNames } from "./lib/display-name";
+export { projectDisplayName, projectHasDisplayName } from "./lib/display-name";

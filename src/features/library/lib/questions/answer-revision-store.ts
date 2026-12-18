@@ -1,5 +1,5 @@
 import { codedFailure } from '@/shared/lib/failures/failure-code';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { nativeVaultFileHashes } from '@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { answerPageProblems, type AnswerPageResult } from './answer-page';
@@ -57,7 +57,7 @@ export async function prepareAnswerRefresh(
 ): Promise<AnswerRefreshSnapshot> {
   if (!isRetainedAnswerPath(previousSlug)) throw codedFailure('answer-path-invalid', previousSlug);
   const previousText = await store.read(previousSlug);
-  const { frontmatter } = parseFrontmatter(previousText);
+  const { frontmatter } = await readNoteText(previousText);
   const thread = typeof frontmatter.answer_thread === 'string' ? frontmatter.answer_thread : previousSlug;
   /* The page checks the same predicate, but reads the manifest; this reads the file on disk now. */
   if (answerHistoryUnreadable(previousSlug, frontmatter)) {
@@ -91,7 +91,7 @@ export async function saveAnswerRevision(
   snapshot: AnswerRefreshSnapshot,
   page: AnswerPageResult,
 ): Promise<{ state: 'saved' | 'saved-needs-review'; slug: string }> {
-  const { frontmatter } = parseFrontmatter(page.text);
+  const { frontmatter } = await readNoteText(page.text);
   if (!isRetainedAnswerPath(page.slug) || page.slug === snapshot.previousSlug || page.path !== `${page.slug}.md`
     || page.problems.length || frontmatter.answer_previous !== snapshot.previousSlug || frontmatter.answer_thread !== snapshot.thread
     || frontmatter.answer_previous_hash !== snapshot.previousHash

@@ -46,6 +46,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record', asyn
   widestMappedShare: (await import('@/tests/helpers/mapped-share-program')).askWidestMappedShare,
 }));
 
+const ASK = (ask: (at: unknown) => Promise<unknown>) => ask({ openId: 1, revision: 1 });
 const GRANTED = { root: { rootPath: '/vault' }, fileHandles: new Map() };
 
 vi.mock('@/entities/vault-session', async (original) => {
@@ -62,6 +63,7 @@ vi.mock('@/entities/vault-session', async (original) => {
   return {
     ...(await original<typeof import('@/entities/vault-session')>()),
     useGrantedVaultFiles: () => GRANTED,
+    useAskOpenFolder: () => ASK,
     heldFolderOf: () => ({ identity: { openId: 1, revision: 1 } }),
     useOpenFolderManifest: () => readVault().manifest,
     useLocalVault: readVault,

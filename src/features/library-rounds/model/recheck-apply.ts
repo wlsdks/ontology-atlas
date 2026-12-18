@@ -1,6 +1,5 @@
 import type { RecheckConcept } from '@/entities/library-round';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
-import { editText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
+import { markEvidenceChecked } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 
 /**
  * What Atlas does with a recheck agent's reply. The agent holds no write tool; this decides what
@@ -8,7 +7,6 @@ import { editText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edi
  * nothing else. The document always comes from the run's own list, never from the reply.
  */
 
-export const EVIDENCE_CHECKED_KEY = 'evidence_checked';
 const REASON_MAX_CHARS = 400;
 
 /** A concept the run sent: its document as read and what changed in each cited file. */
@@ -57,46 +55,6 @@ export function parseRecheckReply(reply: string | null): RecheckAnswer[] | null 
     if (!item || typeof item.slug !== 'string' || !VERDICTS.includes(item.verdict as RecheckVerdict)) return [];
     return [{ slug: item.slug.trim(), verdict: item.verdict as RecheckVerdict, reason: cut(item.reason), passage: cut(item.passage) }];
   });
-}
-
-/** The frontmatter block with its closing fence line, and everything after it, byte for byte. */
-function splitAtFence(text: string): { head: string; rest: string } | null {
-  const match = /^﻿?---\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/.exec(text);
-  return match ? { head: match[0], rest: text.slice(match[0].length) } : null;
-}
-
-/** The text's lines, endings kept, without any `evidence_checked:` line. */
-function linesWithoutMark(text: string): string[] {
-  return (text.match(/[^\n]*\n|[^\n]+$/g) ?? []).filter((line) => !line.startsWith(`${EVIDENCE_CHECKED_KEY}:`));
-}
-
-/** Equal frontmatter apart from the mark. */
-function sameExceptMark(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  keys.delete(EVIDENCE_CHECKED_KEY);
-  for (const key of keys) {
-    if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) return false;
-  }
-  return true;
-}
-
-/**
- * `text` with `evidence_checked: <commit>`, written by Rust's key edit. The body after the
- * closing fence is carried over as it was, and the result must differ from `text` by that one line
- * alone and parse to the same frontmatter; anything else is `null` and the document stays as it is.
- */
-export async function markEvidenceChecked(text: string, commit: string): Promise<string | null> {
-  const before = splitAtFence(text);
-  if (!before) return null;
-  const patched = splitAtFence(await editText(text, { [EVIDENCE_CHECKED_KEY]: commit }));
-  if (!patched) return null;
-  const after = patched.head + before.rest;
-  const was = parseFrontmatter(text);
-  const now = parseFrontmatter(after);
-  if (now.frontmatter[EVIDENCE_CHECKED_KEY] !== commit || !sameExceptMark(now.frontmatter, was.frontmatter)) return null;
-  const kept = linesWithoutMark(text);
-  const left = linesWithoutMark(after);
-  return kept.length === left.length && kept.every((line, index) => line === left[index]) ? after : null;
 }
 
 export interface RecheckApplied {

@@ -90,6 +90,21 @@ export function startSourceTextProgram(root) {
   };
 }
 
+/**
+ * The commands about a text a screen holds, which read and write no file: a faked runtime hands each to
+ * the program with its arguments as sent.
+ */
+export const TEXT_COMMANDS = [
+  "vault_edit_text",
+  "vault_edit_slug",
+  "vault_edit_description",
+  "vault_edit_evidence_mark",
+  "vault_edit_patch_preview",
+  "read_note_texts",
+  "read_round_texts",
+  "recorded_unknowns_in_texts",
+];
+
 let program = null;
 
 /**

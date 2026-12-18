@@ -3,9 +3,6 @@ import { mapModelOf } from "../../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import type { VaultManifest } from "@/entities/docs-vault";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { resolveDialAttention } from "@/widgets/ontology-map/dial/dial-model";
 import { createMeasureText, dialOverviewPad } from "@/widgets/ontology-map/dial/fit";
@@ -18,6 +15,9 @@ import { applyBranchMemberAction } from "./member-disclosure";
 import { resolveDialTokens } from "@/widgets/ontology-map/dial/tokens";
 import type { Box, DialLabels, DialModel, Point } from "@/widgets/ontology-map/dial/dial-shapes";
 import type { OntologyMapTokens } from "@/widgets/ontology-map/tokens/read-map-tokens";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT_ONTOLOGY = await storefrontOntology();
 
 
 
@@ -116,7 +116,7 @@ function denseGraph(domains: number): Graph {
 
 const cases = [
   { name: "dogfood", graph: () => frozenVaultDerivation() as unknown as Graph, domains: 4, crossings: 2, names: 0 },
-  { name: "storefront", graph: () => deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as Graph, domains: 9, crossings: 10, names: 3 },
+  { name: "storefront", graph: () => STOREFRONT_ONTOLOGY as unknown as Graph, domains: 9, crossings: 10, names: 3 },
   { name: "dense 15", graph: () => denseGraph(15), domains: 15, crossings: 40, names: 2 },
   { name: "dense 33", graph: () => denseGraph(33), domains: 33, crossings: 15, names: 3 },
 ];
@@ -153,7 +153,7 @@ describe("production branch flow congestion", () => {
   });
 
   for (const recorded of RECOVERY_POSES) it(`${recorded.vault} ${recorded.width} ${recorded.domain}: recovers omitted selected pairs with actual painted stubs`, () => {
-    const derivation = recorded.vault === "storefront" ? deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) : frozenVaultDerivation();
+    const derivation = recorded.vault === "storefront" ? STOREFRONT_ONTOLOGY : frozenVaultDerivation();
     const vault = load(derivation as unknown as Graph);
     const painted = frame(vault, { width: recorded.width, indexOpen: false, focusDomain: recorded.domain, pose: recorded.pose });
     for (const key of recorded.missing) {
@@ -168,7 +168,7 @@ describe("production branch flow congestion", () => {
     expanded: { x: -82.91981316980947, y: -667.5189903964313, scale: 0.2178308749198914, more: true },
     collapsed: { x: -209.03695838123065, y: -631.5185208319245, scale: 0.42760168910026564, more: false },
   })) it(`keeps every painted caption clear of relation lines in the actual Orders 1040 ${state} pose`, () => {
-    const vault = load(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as Graph);
+    const vault = load(STOREFRONT_ONTOLOGY as unknown as Graph);
     const painted = frame(vault, { width: 976, indexOpen: false, focusDomain: "domain:order", pose: { ...pose, height: 720, free: { minX: 0, minY: 112, maxX: 600, maxY: 648 } } });
     const crossed = namesCrossed(painted.lines, painted.texts);
     console.info(`[orders-1040-${state}] ${JSON.stringify(crossed)}`);

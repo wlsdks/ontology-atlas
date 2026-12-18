@@ -80,8 +80,25 @@ enum DocumentUnknowns<T> {
 /// The unknowns of every concept document of the vault at `root`. A file that cannot be read is
 /// counted, never a failure of the call.
 pub fn recorded_unknowns(root: &VaultRoot) -> RecordedUnknowns {
+    gathered(walk_concepts(root, document_unknowns))
+}
+
+/// `recorded_unknowns` of notes a caller holds as text, each beside its slug: the bundled example,
+/// which has no folder to walk.
+pub fn recorded_unknowns_in(notes: Vec<(String, String)>) -> RecordedUnknowns {
+    gathered(
+        notes
+            .into_iter()
+            .filter(|(slug, _)| !slug.starts_with(WIKI_FOLDER))
+            .map(|(slug, text)| document_unknowns(&slug, text.into_bytes())),
+    )
+}
+
+fn gathered(
+    documents: impl IntoIterator<Item = DocumentUnknowns<Vec<UnknownRow>>>,
+) -> RecordedUnknowns {
     let mut recorded = RecordedUnknowns::default();
-    for document in walk_concepts(root, document_unknowns) {
+    for document in documents {
         match document {
             DocumentUnknowns::Concept(rows) => {
                 recorded.documents_read += 1;

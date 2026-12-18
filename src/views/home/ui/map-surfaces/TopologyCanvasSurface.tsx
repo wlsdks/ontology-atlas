@@ -30,6 +30,7 @@ import type { MapAnalysisChipModel } from "../../lib/map-analysis/map-analysis-c
 import { resolveMapScopeCount } from "../../lib/map-scope/resolve-count";
 import { TopologyMapRenderer, type TopologyMapRendererProps } from "./TopologyMapRenderer";
 import { TopologyNoMatchesState } from "../map-overlays/TopologyNoMatchesState";
+import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { useOrganizationOffer } from "../../model/use-organization-offer";
 const VaultStartSteps = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.VaultStartSteps })));
 const TopologyEmptyState = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.TopologyEmptyState })));
@@ -122,7 +123,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   } = topologyVaultReadModel;
   const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent } = topologyAgentOrchestration;
   const [flatKeySlot, setFlatKeySlot] = useState<HTMLDivElement | null>(null);
-  const organizationOffer = useOrganizationOffer(vault.manifest?.docs ?? null);
+  const organizationOffer = useOrganizationOffer(vault.manifest ? contentsOfFolder(vault.manifest).shape : null);
   const { t, neural } = topologyPreferences;
   const { canvasSelectedSlug, localGraphProjects, ontologyMapGraph, mapModel, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose, handleSelect } = topologyNavigationActions;

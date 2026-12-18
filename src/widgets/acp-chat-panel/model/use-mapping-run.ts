@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
-import { useGrantedVaultFiles, useLocalVaultState } from '@/entities/vault-session';
-import { useAskOpenFolder } from '@/features/vault-ontology';
+import { useAskOpenFolder, useGrantedVaultFiles, useLocalVaultState } from '@/entities/vault-session';
 import {
   folderMappingRun,
   isMappingActive,

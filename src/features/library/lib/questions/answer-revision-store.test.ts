@@ -3,6 +3,9 @@ import { pageProblemsThroughRust } from '@/tests/helpers/page-write-judge-throug
 import { prepareAnswerRefresh, saveAnswerRevision, type AnswerRevisionStore } from './answer-revision-store';
 import { buildAnswerRevision } from './answer-revision';
 
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
+  (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
+
 const slug = 'wiki/answers/original';
 const path = 'sources/plan.md';
 const hash = 'a'.repeat(64);
@@ -21,7 +24,7 @@ function store() {
 }
 async function draft(io: AnswerRevisionStore) {
   const snapshot = await prepareAnswerRefresh(io, slug, [path]);
-  const page = buildAnswerRevision({ ...snapshot, response: body, writer: 'agent:test', now: new Date(), knownSources: [path] });
+  const page = await buildAnswerRevision({ ...snapshot, response: body, writer: 'agent:test', now: new Date(), knownSources: [path] });
   return { snapshot, page };
 }
 

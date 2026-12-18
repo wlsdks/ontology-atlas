@@ -28,7 +28,7 @@ import {
   vaultPlace,
 } from "@/entities/library-round";
 import { heldFolderOf, useAgentServer, useLocalVault } from "@/entities/vault-session";
-import { isOrganizationFolder } from "@/shared/lib/vault-folder/vault-shape";
+import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import {
   type AcpTurnCompletion,
   type AcpTurnStart,
@@ -53,6 +53,7 @@ import {
   judgeRoundScope,
   planTick,
   readOrMissing,
+  readRoundTexts,
   scanPassFolders,
   settlePassPages,
   triggerFor,
@@ -71,7 +72,7 @@ import {
 } from "@/shared/lib/vault-folder/native-vault/tauri-vault-files";
 import { nativeVaultFileHashes } from "@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
-import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { readNoteText } from "@/shared/lib/vault-folder/native-vault/tauri-note-texts";
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import {
@@ -136,7 +137,7 @@ type PassRequest = ScopeRequest & { title?: string | null; toolCallId?: string |
 type PassDecision = string | { reject: string };
 
 /** The scope's decision on one request, with `page` the app's verdict on its page write. */
-function decideInPass(active: ActivePass, request: PassRequest, rootPath: string, page: PageWriteVerdict | null): PassDecision {
+function decideInPass(active: ActivePass, request: PassRequest, rootPath: string, page: (PageWriteVerdict & { isDraft: boolean }) | null): PassDecision {
   const verdict = judgeRoundScope({
     request,
     round: {
@@ -158,6 +159,11 @@ function decideInPass(active: ActivePass, request: PassRequest, rootPath: string
     active.landings.expect(request.toolCallId, verdict.wrote.path);
   } else if (verdict.wrote) active.data.knownSources.add(verdict.wrote.path);
   return verdict.note;
+}
+
+/** A document a connector brought names the address it came from. */
+async function isFromService(text: string): Promise<boolean> {
+  return typeof (await readNoteText(text)).frontmatter.source_url === "string";
 }
 
 function newId(): string {
@@ -302,7 +308,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   const runtime = useGuardedAcpRuntime(rootPath);
   const runtimeId = runtime?.id ?? null;
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
-  const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
+  const organizationFolder = isOrganizationFolder(vault.manifest);
   const mcpServers = useMemo(() => {
     const registration =
       vaultSelfReadSlot(runtimeId) === "codex-config"
@@ -340,8 +346,9 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const decided = pageJudgementsRef.current.then(async (): Promise<PassDecision> => {
       const held = { page: active.data.pages.current(path), sources: [...active.data.knownSources] };
       const page = await judgePageWrite(rootPath, request, held);
+      const isDraft = page !== null && (await readRoundTexts([page]).catch(() => null))?.[0]?.problem === null;
       if (activeRef.current !== active || active.claim.stopped) return { reject: "no-round" };
-      return decideInPass(active, request, rootPath, page && !active.data.pages.conflict(page.path) ? page : null);
+      return decideInPass(active, request, rootPath, page && !active.data.pages.conflict(page.path) ? { ...page, isDraft } : null);
     });
     pageJudgementsRef.current = decided.catch(() => undefined);
     return decided;
@@ -428,7 +435,12 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const sources = manifest.sources ?? [];
     const hashes = (await nativeVaultFileHashes(rootPath, citedSourcePaths(docs))) ?? new Map<string, string>();
     const scan = await scanPassFolders(handle, (directory) => listTauriVaultLinks(rootPath, directory));
-    const nodes = docs.filter((doc) => typeof doc.frontmatter.kind === "string").map((doc) => doc.path);
+    const read = scan.pages.flatMap((page) => (page.text === null ? [] : [{ path: page.path, text: page.text, before: null }]));
+    const kinds = await readRoundTexts(read);
+    const nodes = [
+      ...docs.filter((doc) => typeof doc.frontmatter.kind === "string").map((doc) => doc.path),
+      ...read.filter((_, at) => kinds[at]!.declaresKind).map((page) => page.path),
+    ];
     for (const page of scan.pages) {
       if (page.text !== null && !isWikiFurnitureSlug(page.path.slice(0, -3))) observePage(page.path);
     }
@@ -577,7 +589,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           workRuns.observeScheduledDocument(seatKey, source.path, false);
           try {
             const text = await readTauriVaultText(rootPath, source.path);
-            if (text && typeof parseFrontmatter(text).frontmatter.source_url === "string") fromService.add(source.path);
+            if (text && (await isFromService(text))) fromService.add(source.path);
           } catch {
             /* Unreadable here means "not proven to come from a service"; the check still judges it. */
           }
@@ -653,7 +665,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             workRuns.observeScheduledDocument(seatKey, source.path, false);
             try {
               const text = await readTauriVaultText(rootPath, source.path);
-              if (text && typeof parseFrontmatter(text).frontmatter.source_url === "string") {
+              if (text && (await isFromService(text))) {
                 knownSources.push(source.path);
                 workRuns.observeScheduledDocument(seatKey, source.path, true);
               }

@@ -2,14 +2,15 @@ import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layou
 import { mapModelOf } from "../../../../tests/helpers/map-model";
 import { describe, expect, it } from "vitest";
 
-import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
+import type { VaultOntologyDerivation } from "@/entities/docs-vault";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
 import { layoutDial, layoutPackedDial } from "./layout";
 import { ladderStep } from "./rings";
 import type { DialMemory, DialModel, DialScene } from "./dial-shapes";
+import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
+
+const STOREFRONT_ONTOLOGY = await storefrontOntology();
 
 const tokens = {
   pitch: 34,
@@ -111,7 +112,7 @@ function minItemDistance(scene: DialScene) {
   return min;
 }
 
-const storefront = vaultGraph(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest));
+const storefront = vaultGraph(STOREFRONT_ONTOLOGY);
 const dogfood = vaultGraph(frozenVaultDerivation());
 const fixtures = {
   storefront,

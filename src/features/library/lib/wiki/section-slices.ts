@@ -2,7 +2,6 @@
  * One wiki body sliced at the contract's five headings; shared so two screens read the same page the
  * same way.
  */
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 import { WIKI_SECTION_ORDER } from '@/shared/lib/library/wiki-page-schema';
 
 export interface SectionSlices {
@@ -19,13 +18,13 @@ export interface SectionSlices {
  * rewording. Unlike `buildAnswerPage`'s parser it does not normalise citations. Only `## <exact
  * section name>` outside a fence switches sections; repeated sections append.
  */
-export function sectionSlices(text: string): SectionSlices {
+export function sectionSlices(body: string): SectionSlices {
   const buffers = new Map<string, string[]>();
   const lead: string[] = [];
   let current: string[] | null = null;
   let inFence = false;
   let structured = false;
-  for (const raw of parseFrontmatter(text).body.split('\n')) {
+  for (const raw of body.split('\n')) {
     const line = raw.trim();
     const fence = /^(```|~~~)/.test(line);
     if (!inFence && !fence) {

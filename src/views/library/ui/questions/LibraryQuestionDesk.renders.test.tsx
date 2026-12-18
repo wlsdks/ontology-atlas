@@ -4,7 +4,7 @@ import { Profiler, type ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../messages/en.json';
 import type { LibrarySourceRow, VaultDoc } from '@/entities/docs-vault';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 import { OFF_VECTOR_STATUS, type VectorStatus, type VectorStatusEvent } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault-vector-source';
 
@@ -63,7 +63,7 @@ import { LibraryQuestionDesk } from './LibraryQuestionDesk';
 const ROOT = '/fixture';
 const raw = '---\ntitle: Refund overview\n---\n## Facts\n- Refunds restore stock.\n';
 const doc: VaultDoc = {
-  slug: 'wiki/refund', path: 'wiki/refund.md', title: 'Refund overview', frontmatter: parseFrontmatter(raw).frontmatter,
+  slug: 'wiki/refund', path: 'wiki/refund.md', title: 'Refund overview', frontmatter: (await noteTextThroughRust(raw)).frontmatter,
   tags: [], updatedAt: '', linksOut: [],
 };
 const source: LibrarySourceRow = { path: 'sources/refund.md', name: 'refund.md', format: 'md', bytes: 10, mtime: 1, state: 'compiled', citedBy: [] };

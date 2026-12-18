@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import ReactMarkdown from 'react-markdown';
 import { describe, expect, it } from 'vitest';
-import { extractHeadings } from '@/shared/lib/vault-document/parse-frontmatter';
+import { noteDetailOf } from '@/tests/helpers/ontology-through-rust';
 import { remarkHeadingAnchors } from './remark-heading-anchors';
 
 const BODY = ['## Setup', '## Setup', '## 検索', '## Café', '## Use `pnpm` — **fast**'].join('\n\n');
@@ -12,8 +12,8 @@ function renderedIds(markdown: string): string[] {
 }
 
 describe('remarkHeadingAnchors', () => {
-  it('gives every heading the id its outline entry links to, repeats and every script included', () => {
-    const outline = extractHeadings(BODY).map((heading) => heading.slug);
+  it('gives every heading the id its outline entry links to, repeats and every script included', async () => {
+    const outline = (await noteDetailOf(BODY)).headings.map((heading) => heading.slug);
     expect(outline).toEqual(['setup', 'setup-1', '検索', 'café', 'use-pnpm-fast']);
     expect(renderedIds(BODY)).toEqual(outline);
   });

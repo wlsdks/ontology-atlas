@@ -635,7 +635,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
 
       {answerRefresh.snapshot && answerRefresh.proposal ? <AnswerRevisionComparison
         open={answerComparisonOpen} question={answerRefresh.snapshot.question}
-        before={answerRefresh.snapshot.previousText} after={answerRefresh.proposal.text}
+        before={answerRefresh.snapshot.previousText} after={answerRefresh.proposal.text} notes={answerRefresh.proposal.notes}
         knownOriginalPaths={knownOriginalPaths}
         problems={answerRefresh.proposal.problems} error={answerRefresh.error}
         saving={answerRefresh.phase === 'saving'} onClose={() => setAnswerComparisonOpen(false)}

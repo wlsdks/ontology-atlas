@@ -1,4 +1,3 @@
-import { decodeVaultTextFrames, type NativeVaultTextRead } from '../vault-text-frames';
 import { getTauriInvoke } from './tauri-vault-runtime';
 
 export interface TauriVaultEntry {
@@ -84,33 +83,9 @@ export async function readTauriVaultTextTail(
   return invoke<string>('read_vault_text_tail', { rootPath, relativePath, maxLines });
 }
 
-/** Keeps the mtime `readTauriVaultText` drops, without a second round trip; `null` without the bridge. */
-export async function readTauriVaultTextFile(
-  rootPath: string,
-  relativePath: string,
-): Promise<{ text: string; lastModified: number } | null> {
-  const invoke = getTauriInvoke();
-  if (!invoke) return null;
-  const file = await invoke<TauriTextFile>('read_vault_text_file', { rootPath, relativePath });
-  return { text: file.text, lastModified: file.lastModified };
-}
-
 /** `read_vault_binary_file` answers a little-endian u64 mtime, then the file's bytes. */
 export function unstampTauriVaultBytes(stamped: ArrayBuffer): { bytes: Uint8Array<ArrayBuffer>; lastModified: number } {
   return { bytes: new Uint8Array(stamped, 8), lastModified: Number(new DataView(stamped).getBigInt64(0, true)) };
-}
-
-export async function readTauriVaultTextFiles(
-  rootPath: string,
-  relativePaths: readonly string[],
-): Promise<NativeVaultTextRead[] | null> {
-  const invoke = getTauriInvoke();
-  if (!invoke) return null;
-  const frames = await invoke<ArrayBuffer>('read_vault_text_files', {
-    rootPath,
-    relativePaths: [...relativePaths],
-  });
-  return decodeVaultTextFrames(frames);
 }
 
 export async function listTauriDirectoryNames(rootPath: string): Promise<string[]> {

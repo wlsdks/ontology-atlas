@@ -1,5 +1,6 @@
 // Generated from `src-tauri/crates/folder-answers/src/tree_facts.rs` by ts-rs; do not edit.
 // Regenerate with `TREE_FACTS_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml tree_facts::bindings`.
+import type { FolderContents } from './open-vault-protocol';
 
 /**
  * The list a screen asks of the open folder.
@@ -20,12 +21,12 @@ names: Array<string>, title: string | null,
 /**
  * At most `RELATED_NOTES_MAX` are answered.
  */
-limit: number, };
+limit: number, } | { "list": "map-summary" };
 
 /**
  * The list asked for, under its name.
  */
-export type TreeFactsReply = { "list": "concept-index", index: ConceptIndex, } | { "list": "realm", realm: RealmFacts | null, } | { "list": "project", project: ProjectFacts, } | { "list": "documents", folders: Array<FolderOrder>, } | { "list": "related-notes", notes: Array<RelatedNote>, };
+export type TreeFactsReply = { "list": "concept-index", index: ConceptIndex, } | { "list": "realm", realm: RealmFacts | null, } | { "list": "project", project: ProjectFacts, } | { "list": "documents", folders: Array<FolderOrder>, } | { "list": "related-notes", notes: Array<RelatedNote>, } | { "list": "map-summary", summary: VaultMapSummary, };
 
 /**
  * The language the screen is read in: which name a row shows, and the alphabet that orders them.
@@ -164,3 +165,30 @@ reasons: Array<RelatedNoteReason>, };
  * Why a note is about the project, by the name its row shows.
  */
 export type RelatedNoteReason = "frontmatter.projects" | "wikilink" | "project-url" | "title" | "summary" | "tag";
+
+export type VaultMapSummary = { format: 2,
+/**
+ * Every concept of the folder, drawn or not.
+ */
+counts: MapKindCounts,
+/**
+ * One byte a concept, its kind's place in `MAP_CONCEPT_KINDS`, as base64.
+ */
+nodes: string,
+/**
+ * Two bytes a line, the places of its ends in `nodes`, as base64; the first `tree` lines are
+ * the containment tree, the holder first.
+ */
+edges: string, tree: number,
+/**
+ * The name of each domain of the first ring, by its place in `nodes`.
+ */
+labels: Array<[number, string]>,
+/**
+ * How many concepts each of them holds in the folder, drawn or not.
+ */
+held: Array<[number, number]>, };
+
+export type MapKindCounts = { project: number, domain: number, capability: number, element: number, };
+
+export type ListedFolder = { "outcome": "read", contents: FolderContents, mapSummary: VaultMapSummary, } | { "outcome": "over-cap" };

@@ -121,18 +121,6 @@ export async function installLocalCompileHarness(
         return value.startsWith(`${rootPath}/`) ? value.slice(rootPath.length + 1) : value;
       };
 
-      const fingerprint = () => ({
-        entries: Object.entries(files)
-          .filter(([path]) => path.endsWith(".md") || path.startsWith("sources/"))
-          .map(([relativePath, text]) => ({
-            relativePath,
-            lastModified: mtimes[relativePath] ?? nextMtime,
-            size: encoder.encode(text).length,
-          })),
-        truncated: false,
-        prunedDirs: [],
-      });
-
       const digest = async (text: string): Promise<string> => {
         const hash = await crypto.subtle.digest("SHA-256", encoder.encode(text));
         return [...new Uint8Array(hash)]
@@ -200,7 +188,6 @@ export async function installLocalCompileHarness(
             stamped.set(body, 8);
             return Promise.resolve(stamped.buffer);
           }
-          if (command === "vault_fingerprint") return Promise.resolve(fingerprint());
           if (command === "hash_vault_files") {
             const paths = Array.isArray(args.relativePaths) ? args.relativePaths : [];
             return Promise.all(

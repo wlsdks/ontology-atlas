@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { VaultManifest } from '@/entities/docs-vault';
+import { heldVaultThroughRust } from '@/tests/helpers/held-vault-through-rust';
 
 const mocks = vi.hoisted(() => ({
   locale: 'en',
@@ -25,44 +26,24 @@ vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', asyn
 
 import { useOntologyInsight } from './use-ontology-insight';
 
-function manifest(): VaultManifest {
-  return {
-    version: '1',
-    generatedAt: '2026-09-27T00:00:00.000Z',
-    docs: [
-      {
-        path: 'domains/payment.md',
-        slug: 'domains/payment',
-        title: '결제',
-        tags: [],
-        frontmatter: { kind: 'domain', title: '결제', display_en: 'Payments' },
-        headings: [],
-        excerpt: '',
-        wordCount: 0,
-        updatedAt: '2026-09-27T00:00:00.000Z',
-        linksOut: [],
-      },
-    ],
-    backlinksDetail: {},
-    tags: {},
-    tree: { name: 'root', path: '', type: 'dir', children: [] },
-  } as unknown as VaultManifest;
-}
+/** The manifest of a folder Rust opened, made anew each time as a reload does. */
+const manifest = async () =>
+  (await heldVaultThroughRust({ 'domains/payment.md': '---\nkind: domain\ntitle: 결제\ndisplay_en: Payments\n---\n' })).vault().manifest!;
 
 const display = (insight: ReturnType<typeof useOntologyInsight>['insight']) =>
   insight?.nodes.find((node) => node.id === 'domain:payment')?.display;
 
 describe('useOntologyInsight on a local vault', () => {
-  it('gives every consumer of one vault and locale the same insight', () => {
+  it('gives every consumer of one vault and locale the same insight', async () => {
     mocks.locale = 'en';
-    mocks.vault.manifest = manifest();
+    mocks.vault.manifest = await manifest();
     const first = renderHook(() => useOntologyInsight());
     const second = renderHook(() => useOntologyInsight());
     expect(second.result.current.insight).toBe(first.result.current.insight);
   });
 
-  it('maps each locale on its own', () => {
-    mocks.vault.manifest = manifest();
+  it('maps each locale on its own', async () => {
+    mocks.vault.manifest = await manifest();
     mocks.locale = 'en';
     const en = renderHook(() => useOntologyInsight()).result.current.insight;
     mocks.locale = 'ko';
@@ -72,11 +53,11 @@ describe('useOntologyInsight on a local vault', () => {
     expect(display(ko)).toBe('결제');
   });
 
-  it('maps a reloaded vault anew', () => {
+  it('maps a reloaded vault anew', async () => {
     mocks.locale = 'en';
-    mocks.vault.manifest = manifest();
+    mocks.vault.manifest = await manifest();
     const before = renderHook(() => useOntologyInsight()).result.current.insight;
-    mocks.vault.manifest = manifest();
+    mocks.vault.manifest = await manifest();
     const after = renderHook(() => useOntologyInsight()).result.current.insight;
     expect(after).not.toBe(before);
     expect(display(after)).toBe('Payments');

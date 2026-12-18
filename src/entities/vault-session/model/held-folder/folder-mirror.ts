@@ -178,6 +178,7 @@ export function mirrorOf(lists: HeldLists, rootName: string, memory: MirrorMemor
     before.lists.backlinks === lists.backlinks &&
     before.lists.tags === lists.tags &&
     before.lists.walk === lists.walk &&
+    before.lists.contents === lists.contents &&
     before.manifest.tree === tree;
   const { walk } = lists;
   const manifest: VaultManifest = sameManifest
@@ -188,6 +189,7 @@ export function mirrorOf(lists: HeldLists, rootName: string, memory: MirrorMemor
         ...(walk.walkTruncated ? { walkTruncated: true } : {}),
         ...(walk.prunedDirs.length ? { prunedDirs: walk.prunedDirs } : {}),
         ...(walk.skippedNoteDirs.length ? { skippedNoteDirs: walk.skippedNoteDirs } : {}),
+        ...(lists.contents ? { contents: lists.contents } : {}),
         docs: documentsOf(lists.documents),
         ...(lists.sources.length ? { sources: lists.sources as VaultManifest['sources'] } : {}),
         backlinkSources: lists.backlinks as Record<string, string[]>,

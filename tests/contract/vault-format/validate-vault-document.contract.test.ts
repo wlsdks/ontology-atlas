@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { VALIDATE_CASES } from '../../fixtures/validate-vault-cases.mjs';
 import { KIND_FOLDERS } from '@/shared/lib/open-vault/validation-protocol';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { parseFrontmatter } from '../../../scripts/lib/frontmatter-codec.mjs';
 import { heldJudgement } from '@/tests/helpers/held-judgement';
 import { callServerTool } from '../server-session/call-server-tool';
 

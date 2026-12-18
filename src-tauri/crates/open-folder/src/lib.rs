@@ -5,6 +5,7 @@
 mod agent_graph;
 mod changed_paths;
 mod concept_name;
+mod contents;
 mod dates;
 mod files;
 mod folder;
@@ -31,13 +32,14 @@ pub use changed_paths::PathBatch;
 pub use message::{
     FolderEvent, FolderFailure, FolderMessage, KeyedSplice, RowChanges, RowsPart, SavedTime, Splice,
 };
-// The site's vault generator (`site-data findings`) reads each note by the rule the app reads it by.
+// A note read for one answer, its saved text or a draft, is read by the rules its row is made by.
 pub use note::{document_row, excerpt};
 pub use open::{Cancellation, OpenFolder, Receiver};
 pub use producer::{ROW_MAKERS, producer_name};
 pub use rows::{
-    ConceptRow, DocumentRow, FolderCensus, MapPosition, NotMappedAreas, ProjectRow,
-    ProjectTimeline, RelationRow, RelationType, SourceFileRow, TreeRow, TreeRowType, WalkNotice,
+    ConceptRow, DocumentRow, FolderCensus, FolderContents, FolderKind, FolderShape, MapPosition,
+    NotMappedAreas, ProjectRow, ProjectTimeline, RelationRow, RelationType, SourceFileRow, TreeRow,
+    TreeRowType, WalkNotice,
 };
 #[cfg(feature = "typescript")]
 pub use rows::{FrontmatterDiagnostic, FrontmatterValue};

@@ -5,16 +5,16 @@ import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { useVaultSessionIdentityScope } from "@/entities/vault-session";
 
 import { readSelectedProject, recordSelectedProject, resolveSelectedProjectSlug, subscribeSelectedProject } from "./selected-project";
-import { useVaultDocs } from "./use-vault-docs";
+import { useProjects } from "./use-projects";
 
 const NO_SELECTION = () => null;
 
 export function useSelectedProjectSlug(): string | null {
   const scope = useVaultSessionIdentityScope();
-  const docs = useVaultDocs();
+  const { projects } = useProjects();
   const read = useCallback(() => readSelectedProject(scope), [scope]);
   const recorded = useSyncExternalStore(subscribeSelectedProject, read, NO_SELECTION);
-  return useMemo(() => resolveSelectedProjectSlug(recorded, docs), [recorded, docs]);
+  return useMemo(() => resolveSelectedProjectSlug(recorded, projects), [recorded, projects]);
 }
 
 /**

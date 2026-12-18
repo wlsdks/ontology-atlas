@@ -15,7 +15,9 @@ use crate::held_rows::HeldRows;
 use crate::message::{FolderEvent, FolderFailure, FolderMessage, RowChanges};
 use crate::names::Names;
 use crate::parts::{parts_of, row_count};
-use crate::rows::{ConceptRow, DocumentRow, ProjectRow, RelationRow, SourceFileRow};
+use crate::rows::{
+    ConceptRow, DocumentRow, FolderContents, ProjectRow, RelationRow, SourceFileRow,
+};
 use crate::rows_cache::RowStore;
 use crate::splices::position;
 
@@ -147,6 +149,11 @@ impl OpenFolder {
         self.held
             .as_ref()
             .map_or(&[], |folder| folder.rows.images.as_slice())
+    }
+
+    /// What the folder holds, counted; `None` before the first read.
+    pub fn contents(&self) -> Option<&FolderContents> {
+        self.held.as_ref().map(|folder| &folder.rows.contents)
     }
 
     /// The graph an agent is answered from, of exactly the revision held. It refuses a folder whose

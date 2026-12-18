@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { parseFrontmatter } from '../../../src/shared/lib/vault-document/parse-frontmatter';
+import { parseFrontmatter } from '../../../scripts/lib/frontmatter-codec.mjs';
 import { installDesktopRailRuntime, readDesktopFile } from '../desktop-rail-arrival-harness';
 
 const concept = (path: string, kind: string, slug: string, title: string, extra: string[] = []) => [

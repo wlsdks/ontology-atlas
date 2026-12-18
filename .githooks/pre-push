@@ -141,7 +141,7 @@ TS='\.tsx?$|\.mjs$|tsconfig.*\.json$'
 APP='^src/|^app/'
 
 # Unit tests read the generated docs vault; derived output is never staged.
-if touched '^docs/|^samples/storefront(\.[a-z]{2})?/|^scripts/(docs-vault/build-docs-vault|lib/records/(record-ledgers|po-pilot-records))|^src/shared/lib/vault-document/frontmatter-codec\.mjs'; then
+if touched '^docs/|^samples/storefront(\.[a-z]{2})?/|^scripts/(docs-vault/build-docs-vault|lib/records/(record-ledgers|po-pilot-records))|^scripts/lib/frontmatter-codec\.mjs'; then
   pnpm docs-vault:build || exit 1
 fi
 

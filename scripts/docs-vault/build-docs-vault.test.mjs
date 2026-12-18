@@ -89,10 +89,8 @@ describe('build-docs-vault script helpers', () => {
 });
 
 describe('resolveWikilinkTargetSlug / extractOutLinksWithContext — nested ontology/ vault', () => {
-  // persona QA (fix/persona-findings ③) — mirror of the shared TS test in
-  // src/shared/lib/vault-document/parse-frontmatter.test.ts. This .mjs copy is the one that
-  // actually builds the static dogfood manifest (`docs-vault:build`), so it
-  // needs its own regression guard against the same drift.
+  // The website's generator runs before any Rust is built, so it keeps its own copy of the rule
+  // the app reads notes with (`src-tauri/crates/open-folder/src/note/`).
   it('normalizes wikilinks inside ontology/ documents by adding the ontology/ prefix', () => {
     assert.equal(
       resolveWikilinkTargetSlug('capabilities/topology-canvas-render', 'ontology/elements/sigma-graphology'),

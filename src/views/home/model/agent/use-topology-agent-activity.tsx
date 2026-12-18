@@ -7,7 +7,7 @@ import { connectorAcpServers, runtimeOwnsWriteGate, vaultMcpServers, vaultSelfRe
 import { type AgentLiveWorkInput } from "@/features/agent-activity";
 import { folderMappingRun, isMappingActive, mappingAnalysisId, workRuns } from "@/features/work-run";
 import { useVaultConnectors } from "@/features/mcp-connectors";
-import { isOrganizationFolder } from "@/shared/lib/vault-folder/vault-shape";
+import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { createVaultAcpWorkReceiptStore, type AcpWorkReceipt, type AcpWorkReceiptStore } from "@/shared/lib/meaning-transition/acp-work-receipt";
 import { useCallback, useMemo, useRef } from "react";
 import { acpHeartbeatAgentName, buildAcpTurnHeartbeat, createVaultAcpHeartbeatStore, type AcpHeartbeatStore } from "../../lib/agent/acp-agent-heartbeat";
@@ -31,7 +31,7 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
   // (`vault-mcp-server.ts`).
   const vaultConnectors = useVaultConnectors(vault.handle);
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
-  const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
+  const organizationFolder = isOrganizationFolder(vault.manifest);
   const acpMcpServers = useMemo(() => {
     const registration =
       vaultSelfReadSlot(acpRuntimeId) === 'codex-config'

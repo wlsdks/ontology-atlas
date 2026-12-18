@@ -24,7 +24,7 @@ import {
   typeFitsFolder,
 } from '../lib/docs/doc-types.mjs';
 import { collectMarkdownLinks, collectProseDocRefs, isExternalTarget } from '../lib/docs/doc-links.mjs';
-import { parseFrontmatter } from '../../src/shared/lib/vault-document/frontmatter-codec.mjs';
+import { parseFrontmatter } from '../lib/frontmatter-codec.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 

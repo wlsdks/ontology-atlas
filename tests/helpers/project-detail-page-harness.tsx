@@ -216,6 +216,7 @@ export function projectDoc(slug: string, projectSlug: string) {
 export function baseProject() {
   return {
     slug: SLUG,
+    noteSlug: "project",
     name: "ontology-atlas",
     description: "A local-first ontology workbench",
     tags: [],

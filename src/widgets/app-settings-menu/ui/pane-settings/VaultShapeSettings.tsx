@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { Check } from 'lucide-react';
 
-import { describeVaultShape, type VaultShape } from '@/shared/lib/vault-folder/vault-shape';
+import { contentsOfFolder, type StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Chip } from '@/shared/ui/controls/controls';
@@ -19,11 +19,11 @@ export function VaultShapeSettings() {
   const { scaffoldOntology } = useLocalVaultActions();
   const [busy, setBusy] = useState<'map' | 'wiki' | null>(null);
   if (localVault.status !== 'loaded' || !localVault.manifest) return null;
-  const shape = describeVaultShape(localVault.manifest.docs);
+  const shape = contentsOfFolder(localVault.manifest).shape;
   // A map would turn an organization folder into a codebase folder; its wiki writes nothing made for code.
   const organizationFolder = shape.organization && !shape.map;
   const start = async (part: 'map' | 'wiki') => {
-    const chosen: VaultShape = { map: part === 'map', wiki: part === 'wiki', organization: organizationFolder };
+    const chosen: StarterShape = { map: part === 'map', wiki: part === 'wiki', organization: organizationFolder };
     setBusy(part);
     try {
       await scaffoldOntology(locale, chosen);
