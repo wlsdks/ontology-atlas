@@ -553,7 +553,6 @@ pub fn run() {
             open_vault::evidence::open_vault_evidence_states,
             open_vault::evidence::open_vault_doc_dates,
             open_vault::tree_facts::open_vault_tree_facts,
-            open_vault::document::open_vault_document,
             app_shell::app_log::log_webview_error,
             secrets::secret_set,
             secrets::secret_status,

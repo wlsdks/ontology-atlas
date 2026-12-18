@@ -208,7 +208,7 @@ The layout comes first because it is the longest wait and its proof (goldens) is
   and a request number, and replies with raw little-endian `f32` positions in snapshot order
   (8 bytes a node, 160 KB at 20,000). `open_vault_search` takes the revision, the query, the
   filters, a limit of at most 200 and a request number. Body search reads the derived index
-  (`search.sqlite`) and returns at most 200 snippets. `open_vault_document` takes a vault-relative
+  (`search.sqlite`) and returns at most 200 snippets. `read_vault_text_file` takes a vault-relative
   path, resolves it through `confined-files` against a granted root, and returns one note's text
   when a screen shows it; it refuses a path outside the root, a link leading out of it, and a note
   over 32 MiB. Errors are codes, as the MCP server's are.
@@ -368,7 +368,7 @@ string changes; the agent's notices keep their keys.
 - **Two edits at once.** One debounced batch is one revision. A search asked before it is answered
   again on the new revision; a running layout is not cancelled by it (The boundary,
   Cancellation). A write every 300 ms still lets the map draw (criterion 8).
-- **A path that leaves the folder.** `open_vault_document` refuses "../outside.md", `/etc/hosts`
+- **A path that leaves the folder.** `read_vault_text_file` refuses "../outside.md", `/etc/hosts`
   and a link `notes/x.md -> ../../secret.md` with a code, and reads nothing.
 - **Offline.** Nothing here uses the network. The agent loop's provider failure keeps its notice.
 - **Windows.** Every new crate is pure Rust with paths through `confined-files`; the Windows lane
@@ -535,8 +535,8 @@ of what remains is the three rounds of the 2026-12-17 revision.
    with a write every 300 ms, the 20,000-note map is drawn within 2 s of `ready`; a watcher batch
    past 10,000 paths arrives as `reset` and a new revision (new
    `tests/e2e/map/map-arrange-recovery.spec.ts`, `open_vault` cancellation tests).
-   `open_vault_document` refuses planted "../outside.md", `/etc/hosts` and a link
-   `notes/x.md -> ../../secret.md`, and a note over 32 MiB (`open_vault` path tests); a
+   `read_vault_text_file` refuses planted "../outside.md", `/etc/hosts` and a link
+   `notes/x.md -> ../../secret.md`, and a note over 32 MiB (`vault::read` tests); a
    `human_decides` note saves from the editor (`vault-edit` editor test). On the Windows beta, by
    hand: synth 2,000 opens, the map settles, a Hangul search answers.
 
@@ -808,3 +808,10 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   (`site-data graph`) and its title measuring (`site-data measure`) leave this plan; the
   `/download` stage is the website's one map. The sections that still name `/sample` describe it
   as it stood.
+- 2026-12-18: there is no `open_vault_document`. `read_vault_text_file`, which the page already
+  reads every note with, is confined to the granted folder in the same way; it now also refuses a
+  note over 32 MiB, and criterion 8's planted paths are its tests. A second command would have read
+  the same file behind the queue of saves.
+- 2026-12-18: a screen's question reads the graph the page draws (`OpenFolder::concepts` and
+  `relations`), not `agent_graph()`. The agents' graph refuses a folder whose notes have no `uid`,
+  draws `domain:` the other way round and looks at every file again (about 240 ms at 20,000 notes).

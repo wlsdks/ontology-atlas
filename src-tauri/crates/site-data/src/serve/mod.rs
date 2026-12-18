@@ -33,7 +33,7 @@
 //! each answer their own commands' lines.
 //!
 //! The questions about the folder a window holds (`graph_answers.rs`, `validation.rs`, `library.rs`,
-//! `evidence.rs`, `tree_facts.rs`, `document.rs`) carry `at`, the open and revision they are asked
+//! `evidence.rs`, `tree_facts.rs`) carry `at`, the open and revision they are asked
 //! on, and read the held folder itself.
 //!
 //! The record's request carries no path: the app reads one fixed file, and a faked folder without it
@@ -66,7 +66,6 @@ use crate::name_search::{
 };
 
 mod agent_files;
-mod document;
 mod document_rank;
 mod evidence;
 mod graph_answers;
@@ -246,12 +245,6 @@ enum Request {
         #[serde(flatten)]
         asked: tree_facts::TreeFactsAsked,
     },
-    #[serde(rename = "open_vault_document")]
-    OpenVaultDocument {
-        at: HeldAt,
-        #[serde(flatten)]
-        asked: document::DocumentAsked,
-    },
 }
 
 #[derive(Debug, Serialize)]
@@ -369,9 +362,6 @@ fn answer_line(
         }
         Ok(Request::OpenVaultTreeFacts { at, asked }) => {
             answered(folders.ask(at, |folder| tree_facts::tree_facts(folder, asked)))
-        }
-        Ok(Request::OpenVaultDocument { at, asked }) => {
-            answered(folders.ask(at, |folder| document::document(folder, asked)))
         }
         Err(error) => malformed(&error),
     }
