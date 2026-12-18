@@ -10,6 +10,9 @@
 //! {"command":"vault_edit_rename","oldSlug":"elements/a","newSlug":"elements/b","text":"…","modifiedMs":…,"taken":false,"updates":[],"moveReferrers":true,"files":{…}}
 //! {"command":"vault_edit_slug","title":"Pay: by card","kind":"capability"}
 //! {"command":"vault_edit_text","text":"…","updates":[…]}
+//! {"command":"vault_edit_description","text":"…","description":"Returns money."}
+//! {"command":"vault_edit_evidence_mark","text":"…","commit":"0f1e…"}
+//! {"command":"vault_edit_patch_preview","text":"…","updates":[…],"body":null}
 //! ```
 //!
 //! `files` maps each note's path (`domains/b.md`) to its text and holds the edited note too. A
@@ -23,9 +26,10 @@ use serde::{Deserialize, Serialize};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
 use vault_edit::{
     check_node_identity, editor_alongside, editor_check_identity, editor_check_patch,
-    editor_edit_frontmatter, editor_identity_error, editor_kind_change, editor_moved_self,
-    editor_new_node, editor_new_slug, editor_plan_redirect, editor_replace_body, editor_slug,
-    EditorAlongside, EditorNewNode, EditorRelation, KeyChange, NodeFields, Setting,
+    editor_describe, editor_edit_frontmatter, editor_identity_error, editor_kind_change,
+    editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect, editor_replace_body,
+    editor_slug, mark_evidence_checked, preview_patch, EditorAlongside, EditorNewNode,
+    EditorRelation, FieldPatch, KeyChange, NodeFields, PreviewRefusal, Setting,
 };
 
 /// The files of a line could not be laid out to be read.
@@ -543,6 +547,53 @@ pub(super) fn text(asked: TextAsked) -> Result<String, String> {
     editor_check_patch(&fields_of(&asked.text), &changes)
         .map_err(|refusal| editor_identity_error(&refusal))?;
     Ok(editor_edit_frontmatter(&asked.text, &changes))
+}
+
+/// What a `vault_edit_description` line carries.
+#[derive(Debug, Deserialize)]
+pub(super) struct DescriptionAsked {
+    text: String,
+    description: String,
+}
+
+pub(super) fn description(asked: DescriptionAsked) -> Result<String, String> {
+    Ok(editor_describe(&asked.text, &asked.description))
+}
+
+/// What a `vault_edit_evidence_mark` line carries.
+#[derive(Debug, Deserialize)]
+pub(super) struct EvidenceMarkAsked {
+    text: String,
+    commit: String,
+}
+
+pub(super) fn evidence_mark(asked: EvidenceMarkAsked) -> Result<Option<String>, String> {
+    Ok(mark_evidence_checked(&asked.text, &asked.commit))
+}
+
+/// What a `vault_edit_patch_preview` line carries.
+#[derive(Debug, Deserialize)]
+pub(super) struct PatchPreviewAsked {
+    text: String,
+    updates: Vec<KeyUpdate>,
+    body: Option<String>,
+}
+
+pub(super) fn patch_preview(asked: PatchPreviewAsked) -> Result<String, String> {
+    let patch: FieldPatch = changes_of(&asked.updates)
+        .into_iter()
+        .map(|change| match change {
+            KeyChange::Set { key, value } => (key, value),
+            KeyChange::Remove { key } => (key, Setting::Null),
+        })
+        .collect();
+    preview_patch(&asked.text, &patch, asked.body.as_deref()).map_err(|refusal| {
+        let code = match refusal {
+            PreviewRefusal::UidMissing | PreviewRefusal::Identity(_) => "identity-uid",
+            PreviewRefusal::Edit(_) => "edit-refused",
+        };
+        format!("{code}: {refusal}")
+    })
 }
 
 #[cfg(test)]

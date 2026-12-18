@@ -7,11 +7,11 @@ use std::path::Path;
 use folder_answers::validation::{
     CodeEntry, CodeRange, DocumentCollection, DocumentDraft, DocumentIssue, DocumentLists,
     DocumentProblems, IssueSeverity, ListCounts, MeaningGaps, MisfiledReference, NotMappedNote,
-    PositionSet, ProblemCounts, ReviewQueueReason, ReviewQueueRow, ReviewStanding,
-    ValidationAnswer, ValidationQuestion,
+    NoteDetails, NoteHeading, PositionSet, ProblemCounts, ReviewQueueReason, ReviewQueueRow,
+    ReviewStanding, ValidationAnswer, ValidationQuestion,
 };
 use ts_rs::{Config, TS};
-use vault_document::schema::folder_for_kind;
+use vault_document::schema::{CONTAINMENT_LISTS, MAP_KINDS, folder_for_kind};
 
 const BINDINGS: &str = "src/shared/lib/open-vault/validation-protocol.ts";
 const WRITE_ENV: &str = "VALIDATION_WRITE_BINDINGS";
@@ -42,6 +42,39 @@ fn kind_folders() -> String {
     )
 }
 
+/// The kinds the map draws, for a screen that names or colours one.
+fn map_kinds() -> String {
+    let kinds: Vec<String> = MAP_KINDS.iter().map(|kind| format!("'{kind}'")).collect();
+    format!(
+        "/** The kinds the map draws, in the order its records count them. */\nexport const MAP_CONCEPT_KINDS = [{}] as const;\n",
+        kinds.join(", ")
+    )
+}
+
+/// The lists a holder names its parts in, for a form that shows the key while a person types.
+fn containment_lists() -> String {
+    let rows: Vec<String> = CONTAINMENT_LISTS
+        .iter()
+        .map(|list| {
+            let holders: Vec<String> = list
+                .holders
+                .iter()
+                .map(|holder| format!("'{holder}'"))
+                .collect();
+            format!(
+                "  {{ list: '{}', kind: '{}', holders: [{}] }},\n",
+                list.list,
+                list.kind,
+                holders.join(", ")
+            )
+        })
+        .collect();
+    format!(
+        "/** Each list a holder names its parts in: the kind the list holds and the kinds that keep it. */\nexport const CONTAINMENT_LISTS = [\n{}] as const;\n",
+        rows.concat()
+    )
+}
+
 fn generated_bindings() -> String {
     let config = Config::new();
     [
@@ -65,9 +98,13 @@ fn generated_bindings() -> String {
         declaration::<ReviewQueueReason>(&config),
         declaration::<ReviewStanding>(&config),
         declaration::<NotMappedNote>(&config),
+        declaration::<NoteDetails>(&config),
+        declaration::<NoteHeading>(&config),
         declaration::<CodeEntry>(&config),
         declaration::<CodeRange>(&config),
         kind_folders(),
+        map_kinds(),
+        containment_lists(),
     ]
     .join("\n")
     .lines()

@@ -4,10 +4,11 @@
 
 use std::path::Path;
 
+use folder_answers::listed_folder::ListedFolder;
 use folder_answers::tree_facts::{
     CapabilityFacts, ConceptHolding, ConceptIndex, DocumentsGroup, DocumentsSort, DomainFacts,
-    FolderOrder, MapCounts, ProjectFacts, ReaderLanguage, RealmCrossing, RealmFacts, RelatedNote,
-    RelatedNoteReason, TreeFactsQuestion, TreeFactsReply,
+    FolderOrder, MapCounts, MapKindCounts, ProjectFacts, ReaderLanguage, RealmCrossing, RealmFacts,
+    RelatedNote, RelatedNoteReason, TreeFactsQuestion, TreeFactsReply, VaultMapSummary,
 };
 use ts_rs::{Config, TS};
 
@@ -26,7 +27,7 @@ fn generated_bindings() -> String {
     let config = Config::new();
     [
         format!(
-            "// Generated from `src-tauri/crates/folder-answers/src/tree_facts.rs` by ts-rs; do not edit.\n// Regenerate with `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml tree_facts::bindings`.\n"
+            "// Generated from `src-tauri/crates/folder-answers/src/tree_facts.rs` by ts-rs; do not edit.\n// Regenerate with `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml tree_facts::bindings`.\nimport type {{ FolderContents }} from './open-vault-protocol';\n"
         ),
         declaration::<TreeFactsQuestion>(&config),
         declaration::<TreeFactsReply>(&config),
@@ -44,6 +45,9 @@ fn generated_bindings() -> String {
         declaration::<FolderOrder>(&config),
         declaration::<RelatedNote>(&config),
         declaration::<RelatedNoteReason>(&config),
+        declaration::<VaultMapSummary>(&config),
+        declaration::<MapKindCounts>(&config),
+        declaration::<ListedFolder>(&config),
     ]
     .join("\n")
     .lines()

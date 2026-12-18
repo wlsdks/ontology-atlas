@@ -17,6 +17,7 @@ pub(crate) mod evidence;
 pub(crate) mod graph_answers;
 pub(crate) mod layout;
 pub(crate) mod library;
+pub(crate) mod listed_folder;
 pub(crate) mod parts_in_flight;
 pub(crate) mod pool;
 pub(crate) mod protocol;

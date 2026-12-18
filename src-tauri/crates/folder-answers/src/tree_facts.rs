@@ -3,6 +3,7 @@
 
 mod concept_index;
 mod documents_tree;
+mod map_summary;
 mod project_page;
 mod reading;
 mod related_notes;
@@ -18,6 +19,8 @@ pub use concept_index::{
     ConceptHolding, ConceptIndex, MapCounts, REALM_CROSSINGS_MAX, RealmCrossing, RealmFacts,
 };
 pub use documents_tree::{DocumentsGroup, DocumentsSort, FolderOrder};
+pub(crate) use map_summary::map_summary;
+pub use map_summary::{MapKindCounts, VaultMapSummary};
 pub use project_page::{CapabilityFacts, DomainFacts, ProjectFacts};
 pub use reading::ReaderLanguage;
 pub use related_notes::{RELATED_NOTES_MAX, RelatedNote, RelatedNoteReason};
@@ -61,6 +64,8 @@ pub enum TreeFactsQuestion {
         /// At most `RELATED_NOTES_MAX` are answered.
         limit: u32,
     },
+    /// The folder's map as the first screen draws it before anyone opens the folder.
+    MapSummary,
 }
 
 /// The list asked for, under its name.
@@ -84,6 +89,9 @@ pub enum TreeFactsReply {
     },
     RelatedNotes {
         notes: Vec<RelatedNote>,
+    },
+    MapSummary {
+        summary: VaultMapSummary,
     },
 }
 
@@ -116,6 +124,9 @@ pub fn tree_facts(folder: &OpenFolder, question: TreeFactsQuestion) -> TreeFacts
             limit,
         } => TreeFactsReply::RelatedNotes {
             notes: related_notes::related_notes(folder.notes(), names, title, limit),
+        },
+        TreeFactsQuestion::MapSummary => TreeFactsReply::MapSummary {
+            summary: map_summary(folder),
         },
     }
 }

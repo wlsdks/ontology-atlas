@@ -2,17 +2,15 @@
 
 mod competency;
 mod excerpt;
-mod lead_paragraph;
 mod links;
 mod not_mapped;
 mod prose;
-mod title;
 
 use std::sync::Arc;
 
 use answer_format::whitespace::{is_whitespace, trim};
 use vault_document::schema::folder_for_kind;
-use vault_document::{Document, body_findings};
+use vault_document::{Document, body_findings, first_heading, lead_paragraph, recorded_titles};
 
 use crate::rows::DocumentRow;
 
@@ -32,13 +30,15 @@ pub fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
 
     let title: Arc<str> = match frontmatter.text("title").filter(|title| !title.is_empty()) {
         Some(title) => title.into(),
-        None => title::first_heading(&body)
+        None => first_heading(&body)
             .filter(|heading| !heading.is_empty())
             .unwrap_or_else(|| tail(&slug))
             .into(),
     };
     let kind = trim(frontmatter.text("kind").unwrap_or_default());
-    let definition_preview = lead_paragraph::text(&body, &title::recorded(frontmatter));
+    let definition_preview = lead_paragraph(&body, &recorded_titles(frontmatter))
+        .map(|paragraph| paragraph.text)
+        .filter(|text| !text.is_empty());
     let is_unread =
         !kind.is_empty() && definition_preview.is_none() && prose::holds_a_definition(&body);
 

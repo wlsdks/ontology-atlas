@@ -1,8 +1,11 @@
+//! The names a note goes by: its frontmatter's, and the heading its body opens with.
+
 use answer_format::whitespace::{is_line_terminator, is_whitespace, trim};
-use vault_document::frontmatter::{Frontmatter, Value};
+
+use crate::frontmatter::{Frontmatter, Value};
 
 /// The text of the first `# ` line outside fenced code: a `# comment` in a snippet is no title.
-pub(super) fn first_heading(body: &str) -> Option<&str> {
+pub fn first_heading(body: &str) -> Option<&str> {
     let mut in_code = false;
     for line in body.split('\n') {
         if line.starts_with("```") {
@@ -15,7 +18,7 @@ pub(super) fn first_heading(body: &str) -> Option<&str> {
 }
 
 /// What follows the `#` of a title line, after at least one space. `None` when it is no title.
-pub(super) fn heading_text(after_mark: &str) -> Option<&str> {
+pub(crate) fn heading_text(after_mark: &str) -> Option<&str> {
     if !after_mark.starts_with(is_whitespace) {
         return None;
     }
@@ -31,7 +34,7 @@ pub(super) fn heading_text(after_mark: &str) -> Option<&str> {
 }
 
 /// Every name the frontmatter gives the note; a first heading that repeats one is its title.
-pub(super) fn recorded(frontmatter: &Frontmatter) -> Vec<&str> {
+pub fn recorded_titles(frontmatter: &Frontmatter) -> Vec<&str> {
     frontmatter
         .iter()
         .filter(|(key, _)| key.as_str() == "title" || key.as_str().starts_with("display_"))

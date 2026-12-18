@@ -25,6 +25,7 @@ pub(crate) fn parts_of(changes: RowChanges) -> Vec<RowsPart> {
         backlinks,
         tags,
         census,
+        contents,
         walk,
         own_writes,
     } = changes;
@@ -40,6 +41,7 @@ pub(crate) fn parts_of(changes: RowChanges) -> Vec<RowsPart> {
     parts.add(backlinks, Weight::Relation, |part| &mut part.backlinks);
     parts.add(tags, Weight::Relation, |part| &mut part.tags);
     parts.last.census = census;
+    parts.last.contents = contents;
     parts.last.walk = walk;
     parts.last.own_writes = own_writes;
     parts.full.push(parts.last);

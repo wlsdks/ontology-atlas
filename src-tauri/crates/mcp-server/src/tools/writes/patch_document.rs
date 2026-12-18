@@ -4,9 +4,9 @@
 use confined_files::{ConfinedPath, PlanEntry, WritablePath};
 use vault_document::Document;
 use vault_edit::{
-    EditRefusal, FieldPatch, KeyChange, NodeFields, Setting, SourceDocument, SourceRefusal,
-    TakenText, check_identity_patch, check_node_identity, fill_missing_uid, patch_frontmatter,
-    patched, replace_body, stored_setting,
+    EditRefusal, FieldPatch, NodeFields, SourceDocument, SourceRefusal, TakenText,
+    check_identity_patch, check_node_identity, fill_missing_uid, key_changes, patch_frontmatter,
+    patched, replace_body,
 };
 
 use super::expected_mtime::modified_ms;
@@ -65,21 +65,6 @@ pub fn edit_refusal(refusal: EditRefusal) -> ToolError {
 /// [`edit_refusal`] for a change of one entry of a key, naming the file whose lines stand in its way.
 pub fn entry_refusal(slug: &str, refusal: &EditRefusal) -> ToolError {
     ToolError::failed(format!("\"{slug}\" was not changed: {refusal}"))
-}
-
-/// The changes a patch makes to the lines of a file: `null` removes a key, anything else sets it.
-fn key_changes(patch: &FieldPatch, minted_uid: Option<&str>) -> Vec<KeyChange> {
-    let mut changes: Vec<KeyChange> = patch
-        .iter()
-        .map(|(key, value)| match value {
-            Setting::Null => KeyChange::remove(key.clone()),
-            other => KeyChange::set(key.clone(), stored_setting(key, other.clone())),
-        })
-        .collect();
-    if let Some(uid) = minted_uid {
-        changes.push(KeyChange::set("uid", Setting::text(uid)));
-    }
-    changes
 }
 
 /// A change to one document that is checked and made into the text it will have, but not yet

@@ -14,10 +14,11 @@ mod tests;
 use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
 use vault_edit::{
-    EditorAlongside, EditorNewNodeRefusal, KeyChange, NodeFields, check_node_identity,
-    editor_alongside, editor_check_identity, editor_check_patch, editor_edit_frontmatter,
-    editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug,
-    editor_plan_redirect, editor_replace_body, editor_slug,
+    EditorAlongside, EditorNewNodeRefusal, FieldPatch, KeyChange, NodeFields, PreviewRefusal,
+    Setting, check_node_identity, editor_alongside, editor_check_identity, editor_check_patch,
+    editor_describe, editor_edit_frontmatter, editor_identity_error, editor_kind_change,
+    editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect, editor_replace_body,
+    editor_slug, mark_evidence_checked, preview_patch,
 };
 
 use self::protocol::{
@@ -663,6 +664,44 @@ pub(crate) fn vault_edit_text(text: String, updates: Vec<KeyUpdate>) -> Result<S
     let changes: Vec<KeyChange> = updates.iter().map(KeyUpdate::change).collect();
     check_patch(&fields_of(&text), &changes)?;
     Ok(editor_edit_frontmatter(&text, &changes))
+}
+
+/// A text a screen holds with its description edited: its `description:` key when one is written,
+/// else its first paragraph. The text as it was when nothing changes.
+#[tauri::command(async)]
+pub(crate) fn vault_edit_description(text: String, description: String) -> String {
+    editor_describe(&text, &description)
+}
+
+/// A text a screen holds with the one line that says its evidence was checked at `commit`; null when
+/// the note cannot take that line alone.
+#[tauri::command(async)]
+pub(crate) fn vault_edit_evidence_mark(text: String, commit: String) -> Option<String> {
+    mark_evidence_checked(&text, &commit)
+}
+
+/// The text an agent's patch of a note would leave, made by the edits that write it. Fails with the
+/// writer's reason where the write would.
+#[tauri::command(async)]
+pub(crate) fn vault_edit_patch_preview(
+    text: String,
+    updates: Vec<KeyUpdate>,
+    body: Option<String>,
+) -> Result<String, String> {
+    let patch: FieldPatch = updates
+        .iter()
+        .map(|update| match update.change() {
+            KeyChange::Set { key, value } => (key, value),
+            KeyChange::Remove { key } => (key, Setting::Null),
+        })
+        .collect();
+    preview_patch(&text, &patch, body.as_deref()).map_err(|refusal| {
+        let code = match refusal {
+            PreviewRefusal::UidMissing | PreviewRefusal::Identity(_) => EditErrorCode::IdentityUid,
+            PreviewRefusal::Edit(_) => EditErrorCode::EditRefused,
+        };
+        code.with(refusal)
+    })
 }
 
 /// The editor's slug of a title. With `kind`, the address a new node of that kind gets

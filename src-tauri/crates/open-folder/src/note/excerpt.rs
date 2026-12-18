@@ -1,4 +1,4 @@
-//! A paragraph as a list shows it: without Markdown's marks, cut at a word.
+//! Markdown as a list shows it: without its marks, on one line, cut at a word.
 
 use answer_format::utf16;
 use answer_format::whitespace::{collapse_whitespace, is_whitespace, trim};
@@ -10,24 +10,44 @@ const EXCERPT_MIN: usize = EXCERPT_MAX * 6 / 10;
 /// Longest text between two underscores that still reads as emphasis.
 const EMPHASIS_MAX: usize = 401;
 
-/// `paragraph`, one line of Markdown (`lead_paragraph::text`), as plain text of at most
-/// `EXCERPT_MAX` units and an ellipsis. O(paragraph).
-pub fn excerpt(paragraph: &str) -> String {
-    let text = without_fences(paragraph);
+/// `markdown`, a paragraph or a whole body, as plain text of at most `EXCERPT_MAX` units and an
+/// ellipsis; code blocks, headings and images are left out. O(markdown).
+pub fn excerpt(markdown: &str) -> String {
+    let text = without_fences(markdown);
+    let text = kept_lines(&text, |line| !is_heading(line));
     let text = without_links(&text);
-    if is_table_rule(&text) {
-        return String::new();
-    }
+    let text = kept_lines(&text, |line| !is_table_rule(line));
     let text = cells_apart(&text);
-    let text = text
-        .trim_start_matches(is_whitespace)
-        .strip_prefix(['-', '\u{2022}'])
-        .filter(|rest| rest.starts_with(is_whitespace))
-        .map_or(text.as_str(), |rest| rest.trim_start_matches(is_whitespace));
-    let text = collapse_whitespace(&without_marks(text));
+    let lines: Vec<String> = text
+        .split('\n')
+        .map(|line| without_marks(without_item_mark(line)))
+        .collect();
+    let text = collapse_whitespace(&lines.join("\n"));
     let text = one_dot_between(&text);
     let is_edge = |character| is_whitespace(character) || character == '\u{b7}';
     cut(trim(text.trim_matches(is_edge)))
+}
+
+/// `text` with each line `is_kept` refuses left empty.
+fn kept_lines(text: &str, is_kept: impl Fn(&str) -> bool) -> String {
+    let lines: Vec<&str> = text
+        .split('\n')
+        .map(|line| if is_kept(line) { line } else { "" })
+        .collect();
+    lines.join("\n")
+}
+
+fn is_heading(line: &str) -> bool {
+    let after = line.trim_start_matches('#');
+    after.len() < line.len() && after.starts_with(is_whitespace)
+}
+
+/// A line without the `-` or bullet that opens it. Its `#` stays: `path.tsx#Symbol` is content.
+fn without_item_mark(line: &str) -> &str {
+    line.trim_start_matches(is_whitespace)
+        .strip_prefix(['-', '\u{2022}'])
+        .filter(|rest| rest.starts_with(is_whitespace))
+        .map_or(line, |rest| rest.trim_start_matches(is_whitespace))
 }
 
 fn cut(text: &str) -> String {
@@ -229,6 +249,14 @@ mod tests {
             ("> \u{2022} quoted `code > x`", "\u{2022} quoted code > x"),
             ("```a``` after", "after"),
             ("path.tsx#Symbol", "path.tsx#Symbol"),
+            (
+                "# Title\n\nFirst **line**\nsecond.\n\n```ts\n# no\n```\n\n- one\n- two\n",
+                "First line second. one two",
+            ),
+            (
+                "| a | b |\n| --- | :-: |\n| c | d |\n",
+                "a \u{b7} b \u{b7} c \u{b7} d",
+            ),
         ] {
             assert_eq!(excerpt(paragraph), expected, "{paragraph}");
         }

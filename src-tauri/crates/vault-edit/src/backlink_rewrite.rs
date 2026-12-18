@@ -12,7 +12,7 @@ use std::sync::LazyLock;
 use confined_files::{ModifiedTime, unwritable_slug_reason};
 use icu_normalizer::ComposingNormalizerBorrowed;
 use regex::{Captures, Regex};
-use vault_document::schema::GRAPH_ARRAY_KEYS;
+use vault_document::schema::{CONTAINMENT_LISTS, GRAPH_ARRAY_KEYS, containment_list};
 use vault_document::{Document, LoadedDocument};
 
 use crate::document_edit::EditRefusal;
@@ -21,19 +21,6 @@ use crate::node_fields::NodeFields;
 use crate::setting::Setting;
 use crate::source_document::{SourceDocument, SourceRefusal};
 use crate::value_edit::{Emptied, Kept, edit_list, edit_notes, edit_text};
-
-/// The list a node of `holder_kind` keeps a `child_kind` node in, or `None` when it keeps none.
-pub fn containment_key_for(holder_kind: &str, child_kind: &str) -> Option<&'static str> {
-    let (key, holders): (&'static str, &[&str]) = match child_kind {
-        "domain" => ("domains", &["project"]),
-        "capability" => ("capabilities", &["project", "domain"]),
-        "element" => ("elements", &["project", "domain", "capability"]),
-        _ => return None,
-    };
-    holders.contains(&holder_kind).then_some(key)
-}
-
-const CONTAINMENT_KEYS: [&str; 3] = ["domains", "capabilities", "elements"];
 
 /// What to redirect, and how.
 pub struct Redirect<'a> {
@@ -322,9 +309,9 @@ fn move_between_lists(
     kept: &mut Vec<KeptEntry>,
     moved: &mut Vec<MovedEntry>,
 ) -> Result<(), EditRefusal> {
-    let destination = containment_key_for(holder_kind, target_kind);
+    let destination = containment_list(holder_kind, target_kind);
     let names_target = |value: &str| names.moved(value).is_some();
-    for key in CONTAINMENT_KEYS {
+    for key in CONTAINMENT_LISTS.map(|row| row.list) {
         let Some(Setting::List(_)) = original.get(key) else {
             continue;
         };

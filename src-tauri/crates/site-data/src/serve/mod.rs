@@ -13,6 +13,9 @@
 //! {"command":"read_map_analysis_record","bytes":…}
 //! {"command":"widest_mapped_share","lines":[{"total":40,"offMap":15},null]}
 //! {"command":"read_project_source","files":{"shop.md":"LS0t…"},"projectSlug":"shop","scope":…,"inspection":…}
+//! {"command":"read_note_texts","texts":["---\ntitle: A\n---\nText"]}
+//! {"command":"read_round_texts","pages":[["---\nstatus: draft\n---\n",null]]}
+//! {"command":"read_listed_folder","files":[{"relativePath":"shop.md","mtimeMs":1,"bytes":"LS0t…"}]}
 //! {"command":"scan_agent_files","files":{"AGENTS.md":"# Guide"},"refused":{},"excludedFolder":null}
 //! ```
 //!
@@ -70,6 +73,7 @@ mod agent_files;
 mod document_rank;
 mod evidence;
 mod graph_answers;
+mod held_texts;
 mod layout;
 mod library;
 mod meaning_transition;
@@ -183,6 +187,20 @@ enum Request {
     VaultEditSlug(vault_edit::SlugAsked),
     #[serde(rename = "vault_edit_text")]
     VaultEditText(vault_edit::TextAsked),
+    #[serde(rename = "vault_edit_description")]
+    VaultEditDescription(vault_edit::DescriptionAsked),
+    #[serde(rename = "vault_edit_evidence_mark")]
+    VaultEditEvidenceMark(vault_edit::EvidenceMarkAsked),
+    #[serde(rename = "vault_edit_patch_preview")]
+    VaultEditPatchPreview(vault_edit::PatchPreviewAsked),
+    #[serde(rename = "read_note_texts")]
+    NoteTexts { texts: Vec<String> },
+    #[serde(rename = "read_round_texts")]
+    RoundTexts {
+        pages: Vec<(String, Option<String>)>,
+    },
+    #[serde(rename = "read_listed_folder")]
+    ListedFolder { files: Vec<::open_folder::SentFile> },
     #[serde(rename = "wiki_judge_page_write")]
     WikiJudgePageWrite(wiki_judgement::JudgePageWriteAsked),
     #[serde(rename = "meaning_transition_prepare")]
@@ -337,6 +355,12 @@ fn answer_line(
         Ok(Request::VaultEditRename(asked)) => answered(vault_edit::rename(asked)),
         Ok(Request::VaultEditSlug(asked)) => answered(vault_edit::slug(asked)),
         Ok(Request::VaultEditText(asked)) => answered(vault_edit::text(asked)),
+        Ok(Request::VaultEditDescription(asked)) => answered(vault_edit::description(asked)),
+        Ok(Request::VaultEditEvidenceMark(asked)) => answered(vault_edit::evidence_mark(asked)),
+        Ok(Request::VaultEditPatchPreview(asked)) => answered(vault_edit::patch_preview(asked)),
+        Ok(Request::NoteTexts { texts }) => answered(held_texts::note_texts(&texts)),
+        Ok(Request::RoundTexts { pages }) => answered(held_texts::round_texts(&pages)),
+        Ok(Request::ListedFolder { files }) => answered(held_texts::listed_folder(&files)),
         Ok(Request::WikiJudgePageWrite(asked)) => answered(wiki_judgement::judge_page_write(asked)),
         Ok(Request::MeaningTransitionPrepare(asked)) => {
             answered(meaning_transition::prepare(asked))

@@ -1,28 +1,44 @@
-//! The first paragraph of a body, the definition every surface shows. The same lines as
-//! `readLeadParagraph` in `src/shared/lib/vault-document/parse-frontmatter.ts`, which the panel's
-//! editor replaces.
+//! The first paragraph of a body: the definition every surface shows, and the lines the concept
+//! panel's editor replaces.
+
+use std::ops::Range;
 
 use answer_format::whitespace::{collapse_whitespace, is_whitespace, trim};
 
-use super::title::heading_text;
+use crate::title_heading::heading_text;
 
-/// The whole first paragraph as one line, after the title heading (one of `titles`) and an
-/// optional `## Definition`. `None` when there is none, or when a block that is no sentence (a
-/// table, HTML, an indented snippet) sits there. O(lines up to its end).
-pub(super) fn text(body: &str, titles: &[&str]) -> Option<String> {
-    let mut lines = lines(body).peekable();
-    let is_blank = |line: &&str| trim(line).is_empty();
+/// The first paragraph and where it sits, in lines of the body.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeadParagraph {
+    /// The whole paragraph as one line; empty when there is none.
+    pub text: String,
+    /// Its lines, or the empty range at the line a new paragraph would go in at.
+    pub lines: Range<usize>,
+}
+
+/// The first paragraph after the title heading (one of `titles`) and an optional `## Definition`.
+/// `None` when a block that is no sentence (a table, HTML, an indented snippet) sits there.
+/// O(lines up to its end).
+pub fn lead_paragraph(body: &str, titles: &[&str]) -> Option<LeadParagraph> {
+    let mut lines = lines(body).enumerate().peekable();
+    let is_blank = |(_, line): &(usize, &str)| trim(line).is_empty();
 
     while lines.next_if(is_blank).is_some() {}
-    if lines.next_if(|line| is_title(line, titles)).is_some() {
+    if lines.next_if(|(_, line)| is_title(line, titles)).is_some() {
         while lines.next_if(is_blank).is_some() {}
     }
-    if lines.next_if(|line| is_definition_heading(line)).is_some() {
+    if lines
+        .next_if(|(_, line)| is_definition_heading(line))
+        .is_some()
+    {
         while lines.next_if(is_blank).is_some() {}
     }
 
+    let start = lines
+        .peek()
+        .map_or_else(|| body.matches('\n').count() + 1, |&(at, _)| at);
     let mut paragraph: Vec<&str> = Vec::new();
-    for line in lines {
+    for (_, line) in lines {
         let trimmed = trim(line);
         if trimmed.is_empty() {
             break;
@@ -45,8 +61,10 @@ pub(super) fn text(body: &str, titles: &[&str]) -> Option<String> {
         }
         paragraph.push(trimmed);
     }
-    let text = collapse_whitespace(&paragraph.join(" "));
-    (!text.is_empty()).then_some(text)
+    Some(LeadParagraph {
+        text: collapse_whitespace(&paragraph.join(" ")),
+        lines: start..start + paragraph.len(),
+    })
 }
 
 /// The lines, each without the carriage return an unusual line end leaves; the last keeps its own.

@@ -17,6 +17,44 @@ pub const KNOWN_KINDS: [&str; 6] = [
     "vault-readme",
 ];
 
+/// The kinds the map draws; every "N concepts" count uses them.
+pub const MAP_KINDS: [&str; 4] = ["project", "domain", "capability", "element"];
+
+/// A list named for the kind it holds, and the kinds that may keep it (spec section 5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct ContainmentList {
+    pub list: &'static str,
+    pub kind: &'static str,
+    pub holders: &'static [&'static str],
+}
+
+/// Every list named for a kind, in the order a node's lists are read.
+pub const CONTAINMENT_LISTS: [ContainmentList; 3] = [
+    ContainmentList {
+        list: "domains",
+        kind: "domain",
+        holders: &["project"],
+    },
+    ContainmentList {
+        list: "capabilities",
+        kind: "capability",
+        holders: &["project", "domain"],
+    },
+    ContainmentList {
+        list: "elements",
+        kind: "element",
+        holders: &["project", "domain", "capability"],
+    },
+];
+
+/// The list a node of `holder_kind` keeps a `child_kind` node in, or `None` when it keeps none.
+pub fn containment_list(holder_kind: &str, child_kind: &str) -> Option<&'static str> {
+    CONTAINMENT_LISTS
+        .iter()
+        .find(|row| row.kind == child_kind && row.holders.contains(&holder_kind))
+        .map(|row| row.list)
+}
+
 /// The list keys that draw edges, most specific first, then the alias `depends_on` of
 /// `dependencies`. Every reader of relations, the reader of a block and the `has(...)` filter share
 /// this one list.

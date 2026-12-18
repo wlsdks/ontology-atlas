@@ -4,11 +4,12 @@
 
 use std::path::Path;
 
+use folder_answers::note_texts::NoteText;
 use open_folder::{
-    ConceptRow, DocumentRow, FolderCensus, FolderFailure, FolderMessage, FrontmatterDiagnostic,
-    FrontmatterValue, KeyedSplice, MapPosition, NotMappedAreas, ProjectRow as FolderProjectRow,
-    ProjectTimeline, RelationRow, RelationType, RowsPart, SavedTime, SourceFileRow, Splice,
-    TreeRow, TreeRowType, WalkNotice,
+    ConceptRow, DocumentRow, FolderCensus, FolderContents, FolderFailure, FolderKind,
+    FolderMessage, FolderShape, FrontmatterDiagnostic, FrontmatterValue, KeyedSplice, MapPosition,
+    NotMappedAreas, ProjectRow as FolderProjectRow, ProjectTimeline, RelationRow, RelationType,
+    RowsPart, SavedTime, SourceFileRow, Splice, TreeRow, TreeRowType, WalkNotice,
 };
 use ts_rs::{Config, TS};
 
@@ -93,6 +94,10 @@ fn generated_bindings() -> String {
         declaration::<RelationRow>(&config),
         declaration::<RelationType>(&config),
         declaration::<FolderCensus>(&config),
+        declaration::<FolderContents>(&config),
+        declaration::<FolderKind>(&config),
+        declaration::<FolderShape>(&config),
+        declaration::<NoteText>(&config),
         declaration::<FolderProjectRow>(&config),
         declaration::<ProjectTimeline>(&config),
         declaration::<MapPosition>(&config),

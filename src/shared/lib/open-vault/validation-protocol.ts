@@ -9,9 +9,9 @@ export type ValidationQuestion = { "type": "counts" } | { "type": "document", sl
 /**
  * An address no document has as its slug.
  */
-address?: string | null, } | { "type": "gaps" } | { "type": "reviews" } | { "type": "review", slug: string, } | { "type": "reviewDigest", slug: string, } | { "type": "notMapped", slugs: Array<string>, };
+address?: string | null, } | { "type": "gaps" } | { "type": "reviews" } | { "type": "review", slug: string, } | { "type": "reviewDigest", slug: string, } | { "type": "notMapped", slugs: Array<string>, } | { "type": "noteDetails", slugs: Array<string>, };
 
-export type ValidationAnswer = { "type": "counts" } & ProblemCounts | { "type": "document" } & DocumentProblems | { "type": "lists" } & DocumentLists | { "type": "gaps" } & MeaningGaps | { "type": "reviews", rows: Array<ReviewQueueRow>, } | { "type": "review", standing: ReviewStanding, } | { "type": "reviewDigest", digest: string, } | { "type": "notMapped", notes: Array<NotMappedNote>, };
+export type ValidationAnswer = { "type": "counts" } & ProblemCounts | { "type": "document" } & DocumentProblems | { "type": "lists" } & DocumentLists | { "type": "gaps" } & MeaningGaps | { "type": "reviews", rows: Array<ReviewQueueRow>, } | { "type": "review", standing: ReviewStanding, } | { "type": "reviewDigest", digest: string, } | { "type": "notMapped", notes: Array<NotMappedNote>, } | { "type": "noteDetails", notes: Array<NoteDetails | null>, };
 
 export type ProblemCounts = { errors: number, warnings: number,
 /**
@@ -117,6 +117,25 @@ export type NotMappedNote = { slug: string,
  */
 read: boolean, areas: NotMappedAreas | null, };
 
+export type NoteDetails = { headings: Array<NoteHeading>,
+/**
+ * The body's first words as plain text, cut at a word.
+ */
+excerpt: string, wordCount: number, };
+
+/**
+ * One heading of a note and the anchor its page gives it.
+ */
+export type NoteHeading = {
+/**
+ * 1 to 6.
+ */
+depth: number, text: string,
+/**
+ * The same id the viewer gives the heading (`src/shared/lib/vault-document/heading-anchor.ts`).
+ */
+slug: string, };
+
 export type CodeEntry = {
 /**
  * `/`-separated, in NFC, relative to the code folder.
@@ -138,3 +157,13 @@ export const KIND_FOLDERS: Readonly<Record<string, string>> = {
   capability: 'capabilities',
   element: 'elements',
 };
+
+/** The kinds the map draws, in the order its records count them. */
+export const MAP_CONCEPT_KINDS = ['project', 'domain', 'capability', 'element'] as const;
+
+/** Each list a holder names its parts in: the kind the list holds and the kinds that keep it. */
+export const CONTAINMENT_LISTS = [
+  { list: 'domains', kind: 'domain', holders: ['project'] },
+  { list: 'capabilities', kind: 'capability', holders: ['project', 'domain'] },
+  { list: 'elements', kind: 'element', holders: ['project', 'domain', 'capability'] },
+] as const;
