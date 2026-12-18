@@ -53,7 +53,12 @@ const WINDOWS = [
 /** Where the flat map stands a node only sets the cloud's world size, so any spread will do. */
 const spread = (index: number) => ({ x: Math.cos(index * 2.4) * 300, y: Math.sin(index * 2.4) * 300 });
 
-function domainsOf(count: number, members: number): DomeModel {
+interface Cloud {
+  nodes: DomeInputNode[];
+  model: DomeModel;
+}
+
+function domainsOf(count: number, members: number): Cloud {
   const nodes: DomeInputNode[] = [{ id: "p", kind: "project", ...spread(0), parentId: null }];
   const edges: { sourceId: string; targetId: string }[] = [];
   for (let d = 0; d < count; d += 1) {
@@ -66,29 +71,49 @@ function domainsOf(count: number, members: number): DomeModel {
       if (m > 0) edges.push({ sourceId: `d${d}m${m}`, targetId: `d${d}m${count === 1 ? m - 1 : Math.floor(m / 2)}` });
     }
   }
-  return buildDomeModel(nodes, edges);
+  return { nodes, model: buildDomeModel(nodes, edges) };
 }
 
-function vaultOf({ nodes, edges }: VaultOntologyDerivation): DomeModel {
+function vaultOf({ nodes, edges }: VaultOntologyDerivation): Cloud {
   const concepts = nodes.filter((node) => ["project", "domain", "capability", "element"].includes(node.kind));
   const parentOf = new Map(edges.filter((edge) => isContainmentRelation(edge.type)).map((edge) => [edge.to, edge.from]));
-  return buildDomeModel(
-    concepts.map(({ id, kind }, index) => ({ id, kind: kind as DomeInputNode["kind"], ...spread(index), parentId: parentOf.get(id) ?? null })),
-    edges.map(({ from, to }) => ({ sourceId: from, targetId: to })),
-  );
+  const inputs = concepts.map(({ id, kind }, index) => ({ id, kind: kind as DomeInputNode["kind"], ...spread(index), parentId: parentOf.get(id) ?? null }));
+  return { nodes: inputs, model: buildDomeModel(inputs, edges.map(({ from, to }) => ({ sourceId: from, targetId: to }))) };
 }
 
-const SHAPES: { shape: string; build: () => DomeModel }[] = [
-  { shape: "the storefront sample", build: () => vaultOf(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest)) },
-  { shape: "this repository's vault", build: () => vaultOf(frozenVaultDerivation()) },
-  { shape: "one domain, a chain of 12", build: () => domainsOf(1, 12) },
-  { shape: "2 domains of 6", build: () => domainsOf(2, 6) },
-  { shape: "6 domains of 5", build: () => domainsOf(6, 5) },
-  { shape: "12 domains of 5", build: () => domainsOf(12, 5) },
+/** How far a concept sits from its domain in the cloud, root mean square, in world units: what a reader sees of a map's size. */
+function conceptReach({ nodes, model }: Cloud): number {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const squares: number[] = [];
+  for (const node of nodes) {
+    let above = byId.get(node.parentId ?? "");
+    while (above !== undefined && above.kind !== "domain") above = byId.get(above.parentId ?? "");
+    if (above === undefined) continue;
+    const [at, domain] = [model.coords.get(node.id)!, model.coords.get(above.id)!];
+    squares.push((at.px - domain.px) ** 2 + (at.py - domain.py) ** 2 + (at.pz - domain.pz) ** 2);
+  }
+  return Math.sqrt(squares.reduce((sum, square) => sum + square, 0) / squares.length) * model.unit;
+}
+
+/**
+ * `fillsTheWidthPx`: the concept reach at the resting zoom, in px for each of `WINDOWS`, with the pack
+ * and the fit that filled the free width and let a turn run off the canvas. Recorded, so a smaller pack shows.
+ */
+const SHAPES: { shape: string; build: () => Cloud; fillsTheWidthPx: readonly [number, number, number, number] }[] = [
+  { shape: "the storefront sample", build: () => vaultOf(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest)), fillsTheWidthPx: [74.8, 74.8, 52.2, 52.2] },
+  { shape: "this repository's vault", build: () => vaultOf(frozenVaultDerivation()), fillsTheWidthPx: [116.5, 116.5, 81.3, 81.3] },
+  { shape: "one domain, a chain of 12", build: () => domainsOf(1, 12), fillsTheWidthPx: [188.9, 188.9, 131.8, 131.8] },
+  { shape: "2 domains of 6", build: () => domainsOf(2, 6), fillsTheWidthPx: [233.9, 180.7, 156.4, 103.1] },
+  { shape: "6 domains of 5", build: () => domainsOf(6, 5), fillsTheWidthPx: [78.0, 78.0, 54.4, 54.4] },
+  { shape: "12 domains of 5", build: () => domainsOf(12, 5), fillsTheWidthPx: [73.3, 66.6, 51.2, 38.0] },
+  { shape: "24 domains of 5", build: () => domainsOf(24, 5), fillsTheWidthPx: [32.3, 32.3, 22.6, 22.6] },
+  { shape: "41 domains of 5", build: () => domainsOf(41, 5), fillsTheWidthPx: [26.2, 26.2, 18.3, 17.9] },
+  { shape: "90 domains of 5", build: () => domainsOf(90, 5), fillsTheWidthPx: [18.5, 18.5, 12.9, 12.9] },
 ];
 
-describe.each(SHAPES)("Neural's whole-cloud fit of $shape", ({ build }) => {
-  const model = build();
+describe.each(SHAPES)("Neural's whole-cloud fit of $shape", ({ build, fillsTheWidthPx }) => {
+  const cloud = build();
+  const { model } = cloud;
   const rest = domeWorldBounds(model, DOME_YAW_DEFAULT, DOME_PITCH_DEFAULT)!;
   const turn = domeTurnBounds(model, DOME_PITCH_DEFAULT)!;
 
@@ -106,9 +131,11 @@ describe.each(SHAPES)("Neural's whole-cloud fit of $shape", ({ build }) => {
     expect(offCanvas).toEqual([]);
   });
 
-  it.each(WINDOWS)("draws the resting map at 0.85 or more of what its rest pose alone would fill ($canvas)", ({ width, height, insets }) => {
-    const held = computeDomeFitCameraTarget(rest, turn, width, height, insets, DOME_NODE_FIT_ALLOWANCE_PX, TOKENS);
-    const alone = computeDomeFitCameraTarget(rest, rest, width, height, insets, DOME_NODE_FIT_ALLOWANCE_PX, TOKENS);
-    expect(held.tscale / alone.tscale).toBeGreaterThanOrEqual(0.85);
-  });
+  it.each(WINDOWS.map((window, index) => ({ ...window, recordedPx: fillsTheWidthPx[index]! })))(
+    "draws the resting map at 0.9 or more of the $recordedPx px recorded ($canvas)",
+    ({ width, height, insets, recordedPx }) => {
+      const { tscale } = computeDomeFitCameraTarget(rest, turn, width, height, insets, DOME_NODE_FIT_ALLOWANCE_PX, TOKENS);
+      expect((conceptReach(cloud) * tscale) / recordedPx).toBeGreaterThanOrEqual(0.9);
+    },
+  );
 });

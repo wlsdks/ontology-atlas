@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   computeUnfocusedPanBounds,
-  domeFocusLeash,
+  domeCloudPanBounds,
+  domeFocusPanBounds,
   FOCUS_LEASH_EDGE_PAD_PX,
   focusLeashPx,
   focusLeashWorld,
@@ -22,17 +23,59 @@ describe("focusPanBounds", () => {
   });
 });
 
-describe("domeFocusLeash", () => {
-  it("lets the camera go until the node stands at the edge pad of the free area, on every side", () => {
-    const [width, height, scale] = [1000, 800, 0.5];
-    const insets = { left: 200, right: 0, top: 160, bottom: 40 };
-    const place = { x: 30, y: -70 };
-    const { anchor, leashPx } = domeFocusLeash(place, width, height, insets, scale);
-    const { minX, maxX, minY, maxY } = focusPanBounds(anchor, leashPx, scale, 0);
-    expect((place.x - maxX) * scale + width / 2, "left").toBeCloseTo(insets.left + FOCUS_LEASH_EDGE_PAD_PX, 6);
-    expect((place.x - minX) * scale + width / 2, "right").toBeCloseTo(width - FOCUS_LEASH_EDGE_PAD_PX, 6);
-    expect((place.y - maxY) * scale + height / 2, "top").toBeCloseTo(insets.top + FOCUS_LEASH_EDGE_PAD_PX, 6);
-    expect((place.y - minY) * scale + height / 2, "bottom").toBeCloseTo(height - insets.bottom - FOCUS_LEASH_EDGE_PAD_PX, 6);
+describe("domeFocusPanBounds", () => {
+  const [width, height] = [1000, 800];
+  const insets = { left: 200, right: 0, top: 160, bottom: 40 };
+  const place = { x: 30, y: -70 };
+  /** Where the node stands on screen with the camera at each edge of the bounds. */
+  const nodeAtTheLimits = (scale: number, margin: number | null, free = insets) => {
+    const { minX, maxX, minY, maxY } = domeFocusPanBounds(place, width, height, free, scale, margin);
+    const screen = (world: number, camera: number, size: number) => (world - camera) * scale + size / 2;
+    return { left: screen(place.x, maxX, width), right: screen(place.x, minX, width), top: screen(place.y, maxY, height), bottom: screen(place.y, minY, height) };
+  };
+
+  it("holds the node within the token margin of the canvas centre while the free area reaches farther", () => {
+    const at = nodeAtTheLimits(0.5, 180);
+    expect(at.left).toBeCloseTo(width / 2 - 90, 6);
+    expect(at.right).toBeCloseTo(width / 2 + 90, 6);
+    expect(at.top).toBeCloseTo(height / 2 - 90, 6);
+    expect(at.bottom).toBeCloseTo(height / 2 + 90, 6);
+  });
+
+  it.each([
+    ["the margin reaches past it", 3, 180],
+    ["no margin is asked for", 0.5, null],
+  ])("holds the node at the edge pad of the free area on every side when %s", (_, scale, margin) => {
+    const at = nodeAtTheLimits(scale, margin);
+    expect(at.left).toBeCloseTo(insets.left + FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect(at.right).toBeCloseTo(width - FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect(at.top).toBeCloseTo(insets.top + FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect(at.bottom).toBeCloseTo(height - insets.bottom - FOCUS_LEASH_EDGE_PAD_PX, 6);
+  });
+
+  it("keeps the node in the free area, at the edge nearest the centre, when a panel covers the centre", () => {
+    const at = nodeAtTheLimits(0.5, 180, { left: 0, right: 700, top: 160, bottom: 40 });
+    expect(at.left).toBeCloseTo(width - 700 - FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect(at.right).toBeCloseTo(width - 700 - FOCUS_LEASH_EDGE_PAD_PX, 6);
+  });
+});
+
+describe("domeCloudPanBounds", () => {
+  const cloud = { minX: -300, maxX: 300, minY: -200, maxY: 200 };
+
+  it("is the usual slack past the cloud while that leaves the edge pad of it in view", () => {
+    expect(domeCloudPanBounds(cloud, 1448, 900, 1)).toEqual({ minX: -620, maxX: 620, minY: -520, maxY: 520 });
+  });
+
+  it.each([
+    ["a closer zoom", 1448, 900, 3],
+    ["a smaller canvas", 600, 400, 1],
+  ])("leaves the edge pad of the cloud in view on every side under %s", (_, width, height, scale) => {
+    const { minX, maxX, minY, maxY } = domeCloudPanBounds(cloud, width, height, scale);
+    expect((cloud.maxX - maxX) * scale + width / 2, "left").toBeCloseTo(FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect((cloud.minX - minX) * scale + width / 2, "right").toBeCloseTo(width - FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect((cloud.maxY - maxY) * scale + height / 2, "top").toBeCloseTo(FOCUS_LEASH_EDGE_PAD_PX, 6);
+    expect((cloud.minY - minY) * scale + height / 2, "bottom").toBeCloseTo(height - FOCUS_LEASH_EDGE_PAD_PX, 6);
   });
 });
 

@@ -123,9 +123,17 @@ describe("stepTopologyPhysics — the focus leash is sized to the screen", () =>
   });
 });
 
-describe("stepTopologyPhysics — in 3D a target is leashed when the hand lets go, never again", () => {
+describe("stepTopologyPhysics — in 3D a target is leashed when the hand lets go or the canvas changes size", () => {
   /** The cloud turned, so the focused node is drawn far from a camera that kept its place. */
-  const carriedOff = { focusAnchorOverride: { x: 900, y: 0 }, focusLeashPx: { x: 200, y: 200 } };
+  const carriedOff = { focusBoundsOverride: { minX: 700, maxX: 1100, minY: -200, maxY: 200 } };
+  const rest = (step: PhysicsStepInput): number => {
+    let next = step;
+    for (let frame = 0; frame < 240; frame += 1) {
+      const after = stepTopologyPhysics(next);
+      next = { ...next, camera: after.camera, target: after.target, restingTarget: after.target };
+    }
+    return next.camera.x.value;
+  };
 
   it.each([
     ["a hand put it there", true, false],
@@ -144,20 +152,17 @@ describe("stepTopologyPhysics — in 3D a target is leashed when the hand lets g
 
   it("a target a fit sets outside the leash is where the camera comes to rest", () => {
     const fit = { tx: -500, ty: 0, tscale: 1 };
-    let step = input(0, { ...carriedOff, target: fit, restingTarget: { tx: 0, ty: 0, tscale: 1 }, userDrivenCamera: false });
-    for (let frame = 0; frame < 240; frame += 1) {
-      const after = stepTopologyPhysics(step);
-      step = { ...step, camera: after.camera, target: after.target, restingTarget: after.target };
-    }
-    expect(step.camera.x.value).toBeCloseTo(-500, 1);
+    expect(rest(input(0, { ...carriedOff, target: fit, restingTarget: { tx: 0, ty: 0, tscale: 1 }, userDrivenCamera: false }))).toBeCloseTo(-500, 1);
   });
 
   it("a pan past the leash springs back to it once let go", () => {
-    let step = input(400, { focusLeashPx: { x: 200, y: 200 }, restingTarget: { tx: 0, ty: 0, tscale: 1 }, userDrivenCamera: true });
-    for (let frame = 0; frame < 240; frame += 1) {
-      const after = stepTopologyPhysics(step);
-      step = { ...step, camera: after.camera, target: after.target, restingTarget: after.target };
-    }
-    expect(step.camera.x.value).toBeCloseTo(200, 1);
+    expect(rest(input(400, { focusLeashPx: { x: 200, y: 200 }, restingTarget: { tx: 0, ty: 0, tscale: 1 }, userDrivenCamera: true }))).toBeCloseTo(200, 1);
+  });
+
+  it("a canvas that changed size leashes again a target a hand set, and leaves a fit's alone", () => {
+    const target = { tx: 0, ty: 0, tscale: 1 };
+    const resized = { ...carriedOff, target, restingTarget: null };
+    expect(rest(input(0, { ...resized, userDrivenCamera: true }))).toBeCloseTo(700, 1);
+    expect(rest(input(0, { ...resized, userDrivenCamera: false }))).toBe(0);
   });
 });

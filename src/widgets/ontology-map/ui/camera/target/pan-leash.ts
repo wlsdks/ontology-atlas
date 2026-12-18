@@ -78,17 +78,40 @@ export function focusPanBounds(
 
 /**
  * The focus leash in 3D: the place the cloud draws the node at stays in the area the panels leave free,
- * less the edge pad, so the leash hangs round the camera that puts the node at that area's centre.
+ * less the edge pad, and within `tokenMargin` of the canvas centre, or as near to it as that area
+ * reaches. Null keeps only the first. O(1).
  */
-export function domeFocusLeash(
+export function domeFocusPanBounds(
   place: { x: number; y: number },
   viewportWidth: number,
   viewportHeight: number,
   insets: { left: number; right: number; top: number; bottom: number },
   scale: number,
-): { anchor: { x: number; y: number }; leashPx: FocusLeashPx } {
+  tokenMargin: number | null,
+): PanBounds {
   const centred = centerForInsets(place.x, place.y, insets, scale);
-  return { anchor: { x: centred.tx, y: centred.ty }, leashPx: focusLeashPx(viewportWidth, viewportHeight, insets) };
+  const free = focusPanBounds({ x: centred.tx, y: centred.ty }, focusLeashPx(viewportWidth, viewportHeight, insets), scale, 0);
+  if (tokenMargin === null) return free;
+  const near = focusPanBounds(place, null, scale, tokenMargin);
+  const least = clampPointToPanBounds(near.minX, near.minY, free);
+  const most = clampPointToPanBounds(near.maxX, near.maxY, free);
+  return { minX: least.x, minY: least.y, maxX: most.x, maxY: most.y };
+}
+
+/**
+ * The pan box in 3D with nothing focused: the usual slack past the drawn cloud, cut where a closer zoom
+ * or a smaller canvas would leave less than the edge pad of the cloud in view. O(1).
+ */
+export function domeCloudPanBounds(cloud: PanBounds, viewportWidth: number, viewportHeight: number, scale: number): PanBounds {
+  const slack = computePanBounds(cloud);
+  const reachX = Math.max(0, viewportWidth / 2 - FOCUS_LEASH_EDGE_PAD_PX) / scale;
+  const reachY = Math.max(0, viewportHeight / 2 - FOCUS_LEASH_EDGE_PAD_PX) / scale;
+  return {
+    minX: Math.max(slack.minX, cloud.minX - reachX),
+    minY: Math.max(slack.minY, cloud.minY - reachY),
+    maxX: Math.min(slack.maxX, cloud.maxX + reachX),
+    maxY: Math.min(slack.maxY, cloud.maxY + reachY),
+  };
 }
 
 /** `bounds` grown just enough to hold the camera at `target`. */

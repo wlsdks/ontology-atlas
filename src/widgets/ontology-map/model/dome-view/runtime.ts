@@ -52,10 +52,14 @@ export function beginDomeMorph(runtime: DomeRuntime, next: DomeModel, nowMs: num
       : null;
 }
 
-/** Records `target` as the whole-cloud fit; turning the cloud afterwards leaves the camera on it. */
-export function restDomeAtFit(runtime: DomeRuntime, target: CameraPose): void {
+/**
+ * Records `target` as the whole-cloud fit at this pose; turning the cloud afterwards leaves the camera
+ * on it. It is a view of its own, so no earlier nudge is left to undo.
+ */
+export function restDomeAtFit(runtime: DomeRuntime, target: CameraPose, yaw: number, pitch: number): void {
   runtime.fitScale = target.tscale;
-  runtime.restFit = { ...target };
+  runtime.restFit = { ...target, yaw, pitch };
+  runtime.nudgeReturn = null;
 }
 
 /**
@@ -140,9 +144,10 @@ export interface DomeRuntime {
   /**
    * A pending fly-to: a slug flies to that node, null flies back; consumed by the next dome
    * frame. `nudge` is the one camera move a click may make: slide sideways just enough that
-   * the inspector it opened does not cover the selected node.
+   * the inspector it opened does not cover the selected node. `panelClosed` gives the whole-cloud
+   * fit its width back and moves no other view.
    */
-  flyRequest: { slug: string | null; nudge?: true; unnudge?: true } | null;
+  flyRequest: { slug: string | null; nudge?: true; unnudge?: true; panelClosed?: true } | null;
   /**
    * A deselect slides back to `before` only while the target still equals `landed`, so a
    * view the reader moved since is never taken; without the return a nudge could leave the
@@ -170,11 +175,11 @@ export interface DomeRuntime {
    */
   fitScale: number | null;
   /**
-   * The whole-cloud fit a fit control or the entry last chose. Neural's
-   * zoom growth measures from its scale, and a click refits the cloud only while the camera still sits
-   * on it. A panel's refit never changes it. null = no fit yet.
+   * The whole-cloud fit a fit control or the entry last chose, and the pose it was made for. Neural's
+   * zoom growth measures from its scale, and a panel refits the cloud only while the camera still sits
+   * on it. An open panel's refit never changes it. null = no fit yet.
    */
-  restFit: CameraPose | null;
+  restFit: (CameraPose & { yaw: number; pitch: number }) | null;
   /**
    * The camera target the last frame held, once the hand let go of it. It was leashed then, against
    * where the cloud stood, so a turn that carries the focused concept off never moves the camera.

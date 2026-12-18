@@ -40,10 +40,10 @@ const QUARTER_SAMPLES = 32;
 const FLAT_PACK_ASPECT = 2.8;
 const FLAT_PACK_MIN_CLUSTERS = 3;
 /**
- * Past this many clusters neither shape occurred (sampled to 500), and the further settles a whole turn
- * asks for would spend the time budget at 200.
+ * Past this many clusters the first pack stands: trying others for its shape or for a whole turn took
+ * 40 ms at worst for 100 uneven clusters on an M-series Mac, budget 50 ms.
  */
-const REPACK_MAX_CLUSTERS = 40;
+const REPACK_MAX_CLUSTERS = 100;
 /** Candidate positions round each placed cluster. */
 const PACK_DIRECTIONS = 24;
 /** Depth spans this share of the pack's drawn height: deep enough that turning shows parallax, shallow enough that far clusters stay legible. */
@@ -494,7 +494,7 @@ function keptThroughATurn(placed: Arranged, radii: readonly number[], pitch: num
 /**
  * Cluster centres filling a volume: packed `gap` apart in the rest pose with room for a title each, at depth levels that
  * differ between screen neighbours, a loose group of `centreRadius` at the centre. A small pack that reads poorly is packed again
- * rounder, one a turn would shrink shallower. O(k² · PACK_DIRECTIONS) per pass; 200 clusters took 18-21 ms on an M-series Mac, budget 50 ms.
+ * rounder, one a turn would shrink shallower. O(k² · PACK_DIRECTIONS) per pass; a first pack of 200 clusters took 28-33 ms on an M-series Mac, budget 50 ms.
  */
 export function clusterVolumeAnchors(
   radii: readonly number[],

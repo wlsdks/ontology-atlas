@@ -8,10 +8,10 @@ import { waitForDomeEntered, waitForMapStill } from "../../settle";
 import { followsHand, holdsStill, noJumpAtBoundary } from "../../gesture-kit/frame-invariants";
 import { LONG_FRAME_MS, steadiestPlay } from "../../gesture-kit/frame-timing";
 import { neuralTurnProblems, panProblems } from "../../gesture-kit/gesture-checks";
-import { joinRecordings, takeMapStage, type GestureRecording, type GestureStage } from "../../gesture-kit/gesture-stage";
+import { joinRecordings, REST_STEP, takeMapStage, type GestureRecording, type GestureStage } from "../../gesture-kit/gesture-stage";
 import { dragTrace, FLICK, MOUSE_60, PRESS_HOLD_RELEASE, TRACKPAD_120, type HandProfile } from "../../gesture-kit/gesture-trace";
 import { panGains, turnGains } from "../../gesture-kit/hand-gains";
-import { readAtlasMapPose } from "../../gesture-kit/map-pose";
+import { axisChange, MAP_AXES, readAtlasMapPose } from "../../gesture-kit/map-pose";
 import { findRim, findZone, zoneAt } from "../../gesture-kit/press-points";
 import { checkRandomPaths } from "../../gesture-kit/random-paths";
 import { changeOver, partsReachTheWhole, returnsToStart, stepCountsAgree } from "../../gesture-kit/run-relations";
@@ -58,6 +58,10 @@ async function leaveTheFit(stage: GestureStage): Promise<void> {
 async function selectedStage(page: Page, zoomSteps = 0): Promise<GestureStage> {
   await page.clock.install();
   await openNeural(page, syntheticVault(30, 6));
+  return selectConcept(page, zoomSteps);
+}
+
+async function selectConcept(page: Page, zoomSteps = 0): Promise<GestureStage> {
   const cell = await page.evaluate((selector) => {
     const canvas = document.querySelector(selector)!;
     const box = canvas.getBoundingClientRect();
@@ -85,14 +89,37 @@ async function turnOnceRound(stage: GestureStage): Promise<GestureRecording> {
   return round;
 }
 
-/** The concepts any drawn frame put off the canvas. */
-async function conceptsOffCanvas(page: Page, { frames }: GestureRecording): Promise<string[]> {
+/** The concepts each drawn frame put off the canvas at its present size. */
+async function offCanvasByFrame(page: Page, { frames }: GestureRecording): Promise<string[][]> {
   const { width, height } = (await page.locator(CANVAS).boundingBox())!;
-  const off = new Set<string>();
-  for (const { pose } of frames) {
-    for (const [id, [x, y]] of Object.entries(pose.nodes)) if (!(x >= 0 && x <= width && y >= 0 && y <= height)) off.add(id);
-  }
-  return [...off];
+  return frames.map(({ pose }) => Object.entries(pose.nodes).filter(([, [x, y]]) => !(x >= 0 && x <= width && y >= 0 && y <= height)).map(([id]) => id));
+}
+
+/** The fewest concepts any drawn frame held on the canvas. */
+async function fewestInView(page: Page, recording: GestureRecording): Promise<number> {
+  const off = await offCanvasByFrame(page, recording);
+  return Math.min(...recording.frames.map(({ pose }, index) => Object.keys(pose.nodes).length - off[index]!.length));
+}
+
+/** Escape with the concept still selected, until the panel has left the page and the map rests. */
+async function closePanel(stage: GestureStage): Promise<GestureRecording> {
+  const panel = stage.page.getByTestId("map-detail-panel");
+  const pressed = await stage.record(() => stage.page.keyboard.press("Escape"));
+  const leaving = await stage.drawUntil("the panel leaves the page", async () => (await panel.count()) === 0);
+  return joinRecordings([pressed, leaving, await stage.record(async () => {})]);
+}
+
+/** Pans the map left until it goes no farther. */
+async function panLeftToTheLimit(stage: GestureStage): Promise<void> {
+  for (let pan = 0; pan < 4; pan += 1) await stage.play(dragTrace(await findZone(stage, CANVAS, "move"), [{ x: -300, y: 0 }], PRESS_HOLD_RELEASE));
+}
+
+/** From the first frame drawn at the window's new size until the map rests. */
+async function resizeWindow(stage: GestureStage, size: { width: number; height: number }): Promise<GestureRecording> {
+  await stage.page.setViewportSize(size);
+  await stage.drawUntil("the canvas takes the window's new size", () =>
+    stage.page.locator(CANVAS).evaluate((canvas: HTMLCanvasElement) => canvas.width === Math.round(canvas.clientWidth * devicePixelRatio) && canvas.height === Math.round(canvas.clientHeight * devicePixelRatio)));
+  return stage.record(async () => {});
 }
 
 test("Neural: dragging outside the dome pans the map with the hand on every frame and never turns it", async ({ page }) => {
@@ -139,7 +166,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       const stage = await selectedStage(page);
       const round = await turnOnceRound(stage);
       expect(holdsStill(round, ["x", "y", "scale"])).toEqual([]);
-      expect(await conceptsOffCanvas(page, round)).toEqual([]);
+      expect([...new Set((await offCanvasByFrame(page, round)).flat())]).toEqual([]);
     });
 
     test("Neural: zoomed in and panned, letting go of the pan or of a turn never moves the map", async ({ page }) => {
@@ -149,8 +176,54 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       expect(panProblems(pan), "the pan").toEqual([]);
       expect(holdsStill(await turnOnceRound(stage), ["x", "y", "scale"]), "the turns after it").toEqual([]);
     });
+
+    test("Neural: zoomed in and turned, closing the panel leaves the map where it stands", async ({ page }) => {
+      test.setTimeout(120_000);
+      const stage = await selectedStage(page, 2);
+      await turnOnceRound(stage);
+      await stage.play(dragTrace(await findZone(stage, CANVAS, "grab"), [{ x: 360, y: 0 }], PRESS_HOLD_RELEASE));
+      expect(holdsStill(await closePanel(stage), MAP_AXES)).toEqual([]);
+    });
+
+    test("Neural: turned at the fit, closing the panel returns the camera to the fit the map opened with", async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.clock.install();
+      await openNeural(page, syntheticVault(30, 6));
+      const opened = (await page.evaluate(readAtlasMapPose))!;
+      const stage = await selectConcept(page);
+      await stage.play(dragTrace(await findZone(stage, CANVAS, "grab"), [{ x: 360, y: 0 }], PRESS_HOLD_RELEASE));
+      const { pose } = (await closePanel(stage)).frames.at(-1)!;
+      for (const axis of ["x", "y", "scale"] as const) expect(Math.abs(axisChange(opened, pose, axis)), axis).toBeLessThan(REST_STEP[axis]);
+    });
+
+    test("Neural: panned to its limit with a concept selected, the map shows concepts on every frame after the window shrinks", async ({ page }) => {
+      test.setTimeout(120_000);
+      const stage = await selectedStage(page, 2);
+      await closePanel(stage);
+      // Folded, INDEX leaves the whole canvas free, and the concept may go as far left as the map lets it.
+      await page.getByTestId("topology-index-fold").click();
+      await panLeftToTheLimit(stage);
+      expect(await fewestInView(page, await resizeWindow(stage, { width: 1040, height: 720 }))).toBeGreaterThan(0);
+    });
   });
 }
+
+test("Neural: zoomed in and panned to its limit with nothing selected, the map keeps concepts in view when the window shrinks", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.clock.install();
+  await openNeural(page, syntheticVault(8, 4));
+  const stage = await takeMapStage(page, readAtlasMapPose);
+  await page.getByTestId("topology-index-fold").click();
+  // Twice, since a cloud zoomed in all at once leaves no ground to pan from.
+  for (const x of [756, 300]) {
+    await page.mouse.move(x, 450);
+    for (let step = 0; step < 2; step += 1) await stage.record(() => page.mouse.wheel(0, -120));
+    await panLeftToTheLimit(stage);
+  }
+  expect(await fewestInView(page, await stage.record(async () => {})), "at the limit").toBeGreaterThan(0);
+  await resizeWindow(stage, { width: 1040, height: 720 });
+  expect(await fewestInView(page, await stage.record(async () => {})), "at rest in the smaller window").toBeGreaterThan(0);
+});
 
 test("Neural: a drag keeps what it grabbed when the pointer crosses the dome's edge", async ({ page }) => {
   test.setTimeout(120_000);

@@ -120,7 +120,7 @@ export function useTopologyOverviewNavigation({
       const target = domeFitTarget(dome.model, targetYaw, DOME_PITCH_DEFAULT, width, height, tokens);
       if (target !== null) {
         cameraTargetRef.current = target;
-        restDomeAtFit(dome, target);
+        restDomeAtFit(dome, target, targetYaw, DOME_PITCH_DEFAULT);
         userDrivenCameraRef.current = false;
         dampingRef.current = tokens.cameraDampingDefault;
         cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;

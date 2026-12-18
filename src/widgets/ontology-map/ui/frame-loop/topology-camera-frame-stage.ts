@@ -23,7 +23,7 @@ import {
 import { lastDialFrame } from "../../dial/frame/frame";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { PanelInsets } from "../../interaction/free-area";
-import { domeFocusLeash, type FocusLeashPx } from "../camera/target/pan-leash";
+import { domeCloudPanBounds, domeFocusPanBounds, type FocusLeashPx } from "../camera/target/pan-leash";
 import { stepTopologyPhysics } from "./topology-physics-step";
 import type { RealmRuntimeData } from "../world/realm/topology-realm-runtime";
 import type { TopologyWorld } from "../world/topology-world";
@@ -154,6 +154,9 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     zoomRatio: 1,
   };
   const focusRampDt = createFocusRampClock();
+  /** The canvas size the resting 3D target was last leashed at. */
+  let leashedWidth = 0;
+  let leashedHeight = 0;
 
   return function runCameraFrameStage(
     now: number,
@@ -252,12 +255,14 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     const dome = domeRuntimeRef.current;
     const drawnDome = dome !== null && dome.rampClock > 0 ? dome : null;
     const focusPlace = focusedNodeId === null ? null : domeNodePlace(drawnDome, world.nodeById.get(focusedNodeId));
-    const domeFocus = focusPlace === null ? null : domeFocusLeash(focusPlace, width, height, {
+    const canvasResized = width !== leashedWidth || height !== leashedHeight;
+    // A resize is not the hand's pan, so it moves the map only as far as keeps the concept in the free area.
+    const domeFocusBounds = focusPlace === null ? null : domeFocusPanBounds(focusPlace, width, height, {
       left: panelInsetsRef.current?.left ?? 0,
       right: panelInsetsRef.current?.right ?? 0,
       top: tokens.domeFitInsetTop,
       bottom: tokens.domeFitInsetBottom,
-    }, cameraRef.current.scale.value);
+    }, cameraRef.current.scale.value, canvasResized ? null : tokens.cameraFocusPanMargin);
     const isDragging = pointerMachineRef.current.phase === "dragging";
     const { camera, farT, zoomRatio, panBounds, target } = stepTopologyPhysics({
       world,
@@ -281,11 +286,11 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
       panelEmphasisNodeId,
       isDragging,
       // In 3D, anchor the pan leash to the drawn dome bounds and focused node, not the 2D `world.bounds`.
-      worldBoundsOverride: drawnDome?.drawnBounds ?? null,
-      focusAnchorOverride: domeFocus?.anchor ?? null,
+      cloudBoundsOverride: drawnDome?.drawnBounds ? domeCloudPanBounds(drawnDome.drawnBounds, width, height, cameraRef.current.scale.value) : null,
+      focusBoundsOverride: domeFocusBounds,
       scaleMinOverride: drawnDome?.fitScale ?? null,
-      restingTarget: drawnDome?.restingTarget,
-      focusLeashPx: domeFocus?.leashPx ?? focusLeashPxRef.current,
+      restingTarget: canvasResized && drawnDome !== null ? null : drawnDome?.restingTarget,
+      focusLeashPx: focusLeashPxRef.current,
       reducedMotion: reducedMotionRef.current,
       userDrivenCamera: userDrivenCameraRef.current,
       freezeCamera,
@@ -308,6 +313,8 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     if (drawnDome !== null && !isDragging && !freezeCamera) {
       cameraTargetRef.current = target;
       drawnDome.restingTarget = target;
+      leashedWidth = width;
+      leashedHeight = height;
     }
     cameraRef.current = camera;
 

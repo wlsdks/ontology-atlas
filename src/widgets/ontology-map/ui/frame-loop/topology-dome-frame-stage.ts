@@ -270,7 +270,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
             // If the fit scale is below the 2D floor, lower the floor to it.
             // Otherwise target ≠ value persists and the wheel anchor computes
             // against a zoom that does not exist (see the `fitScale` JSDoc).
-            restDomeAtFit(dome, target);
+            restDomeAtFit(dome, target, dome.yaw, dome.pitch);
             userDrivenCameraRef.current = false;
             dampingRef.current = tokens.cameraDampingDefault;
             cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
@@ -366,7 +366,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
               const target = domeFitTarget(dome.model, dome.yaw, dome.pitch, width, height, tokens);
               if (target !== null) {
                 cameraTargetRef.current = target;
-                restDomeAtFit(dome, target);
+                restDomeAtFit(dome, target, dome.yaw, dome.pitch);
                 userDrivenCameraRef.current = false;
                 dampingRef.current = tokens.cameraDampingDefault;
                 cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
@@ -444,12 +444,21 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
           const { width: vw, height: vh } = viewportRef.current;
           const sameTarget = (a: CameraTarget, b: CameraTarget) =>
             Math.abs(a.tx - b.tx) < 0.01 && Math.abs(a.ty - b.ty) < 0.01 && Math.abs(a.tscale - b.tscale) < 1e-4;
-          if (request.unnudge === true) {
-            // The selection cleared: undo the click's nudge if the view is still where it put it.
+          if (request.unnudge === true || request.panelClosed === true) {
+            const current = cameraTargetRef.current;
             const back = dome.nudgeReturn;
-            dome.nudgeReturn = null;
-            if (back !== null && dome.flight === null && sameTarget(cameraTargetRef.current, back.landed)) {
-              const target = { ...back.before };
+            const rest = dome.restFit;
+            let target: CameraTarget | null = null;
+            if (request.unnudge === true) {
+              // The selection cleared: undo the click's nudge if the view is still where it put it.
+              dome.nudgeReturn = null;
+              if (back !== null && dome.flight === null && sameTarget(current, back.landed)) target = { ...back.before };
+            } else if (rest !== null && dome.flight === null && vw > 0 && vh > 0 && cameraAtRestFit(dome, current, sameTarget)) {
+              // The pose that fit was made for, not the one the cloud was turned to, so the same canvas gives the same fit.
+              target = domeFitTarget(dome.model, rest.yaw, rest.pitch, vw, vh, tokens);
+              if (target !== null) restDomeAtFit(dome, target, rest.yaw, rest.pitch);
+            }
+            if (target !== null && !sameTarget(current, target)) {
               cameraTargetRef.current = target;
               userDrivenCameraRef.current = false;
               dampingRef.current = tokens.cameraDampingDefault;
@@ -460,8 +469,8 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
           } else if (request.nudge === true && request.slug !== null && vw > 0 && vh > 0 && cameraAtRestFit(dome, cameraTargetRef.current, sameTarget)) {
             /*
              * At the rest fit Neural lights dependencies across the whole cloud, so the click's move refits
-             * the cloud into the area the panels leave free; the same move back when they close. Zoomed or
-             * panned, the next branch only slides the selected cell clear.
+             * the cloud into the area the panels leave free. Zoomed or panned, the next branch only slides
+             * the selected cell clear.
              */
             const target = domeFitTarget(dome.model, dome.yaw, dome.pitch, vw, vh, tokens);
             if (target !== null && !sameTarget(cameraTargetRef.current, target)) {
@@ -544,7 +553,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
               } else {
                 const target = domeFitTarget(dome.model, dome.yaw, dome.pitch, vw, vh, tokens);
                 if (target !== null) {
-                  restDomeAtFit(dome, target);
+                  restDomeAtFit(dome, target, dome.yaw, dome.pitch);
                   flyCamera(target);
                 }
               }

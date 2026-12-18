@@ -46,26 +46,24 @@ export interface PhysicsStepInput {
   /** True while the pointer is actively dragging — suppresses the elastic pan-bounds clamp (see `shared/lib/map-canvas/camera/camera.ts`). */
   isDragging: boolean;
   /**
-   * World bbox of the nodes actually drawn. The dome has its own projection, so anchoring the pan leash
-   * to 2D `world.bounds` drags the camera off. Null/omitted uses the 2D bounds.
+   * 3D dome view: the pan box round the cloud as drawn while nothing is focused (`domeCloudPanBounds`).
+   * The dome has its own projection, so the 2D `world.bounds` would drag the camera off. Null/omitted uses those.
    */
-  worldBoundsOverride?: { minX: number; minY: number; maxX: number; maxY: number } | null;
+  cloudBoundsOverride?: PanBounds | null;
   /**
-   * 3D dome view — where the focused node is **drawn** (world). The focus pan leash
-   * binds the camera to the node's 2D coordinates (`node.x/y`), but in the dome that
-   * node is drawn a frame offset away, so the leash ends up guarding empty space.
-   * null/omitted: the leash uses `node.x/y`.
+   * 3D dome view: the focus leash round the place the focused node is drawn at (`domeFocusPanBounds`),
+   * a frame offset from `node.x/y`. null/omitted: the leash hangs round `node.x/y`.
    */
-  focusAnchorOverride?: { x: number; y: number } | null;
+  focusBoundsOverride?: PanBounds | null;
   /**
    * The focus leash in screen pixels (`focusLeashPx`), converted with the live
    * scale each frame so a zoom-in tightens it. Null keeps the token alone.
    */
   focusLeashPx?: FocusLeashPx | null;
   /**
-   * 3D only: the target the last frame held (`DomeRuntime.restingTarget`), null before the first. A turn
-   * moves the pan box with the cloud, so in 3D a target is leashed once, when the hand lets go of it.
-   * Omitted, the box pulls on every frame.
+   * 3D only: the target the last frame held (`DomeRuntime.restingTarget`), null before the first and when
+   * the canvas changed size. A turn moves the pan box with the cloud, so in 3D a target a hand set is
+   * leashed only when it changes or this is null. Omitted, the box pulls on every frame.
    */
   restingTarget?: CameraTarget | null;
   /**
@@ -172,8 +170,8 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
     hoveredNodeId,
     panelEmphasisNodeId,
     isDragging,
-    worldBoundsOverride = null,
-    focusAnchorOverride = null,
+    cloudBoundsOverride = null,
+    focusBoundsOverride = null,
     altitudeScale = null,
     focusLeashPx = null,
     scaleMinOverride = null,
@@ -208,14 +206,12 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
   // Unfocused clamp uses the visible tier's bounds: at spine-only zoom the full-graph bounds include
   // empty de-pileup space and would strand the camera. Uses the pre-step scale.
   const preStepZoomRatio = computeZoomRatio(camera.scale.value, overviewScale * tokens.overviewEntryRatio);
-  // 3D dome — the leash anchor follows where the node is «drawn» (see the two
-  // overrides' JSDoc above). The dome always draws every tier, so the override
-  // replaces the spine-only special case too.
-  const focusAnchor = focusNode ? (focusAnchorOverride ?? { x: focusNode.x, y: focusNode.y }) : null;
-  const panBox = focusAnchor
-    ? focusPanBounds(focusAnchor, focusLeashPx, camera.scale.value, tokens.cameraFocusPanMargin)
-    : computeUnfocusedPanBounds(
-        worldBoundsOverride ?? (isSpineOnlyZoom(preStepZoomRatio, tierReveal) ? world.spineBounds : world.bounds),
+  // 3D dome — the leash follows where the node is «drawn» (see the two overrides' JSDoc above).
+  // The dome always draws every tier, so the override replaces the spine-only special case too.
+  const panBox = focusNode
+    ? focusBoundsOverride ?? focusPanBounds(focusNode, focusLeashPx, camera.scale.value, tokens.cameraFocusPanMargin)
+    : cloudBoundsOverride ?? computeUnfocusedPanBounds(
+        isSpineOnlyZoom(preStepZoomRatio, tierReveal) ? world.spineBounds : world.bounds,
         camera.scale.value,
         tokens,
       );
