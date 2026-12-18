@@ -43,12 +43,6 @@ export function GatewayEntryFallback({ locale }: { locale: string }) {
         >
           {t('downloadSectionLabel')}
         </a>
-        <a
-          className={controlClass({ shape: 'link', size: 'lg', className: 'touch-hit-expand' })}
-          href={`/${locale}/sample/`}
-        >
-          {t('sampleCta')}
-        </a>
       </p>
       </div>
     </main>

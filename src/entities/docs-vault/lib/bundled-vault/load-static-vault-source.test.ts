@@ -1,34 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  loadStaticVaultSource,
-  peekStaticVaultSource,
-  resetStaticVaultSourcesForTests,
-  staticVaultSourceState,
-  subscribeStaticVaultSource,
-} from './load-static-vault-source';
+import { loadStaticVaultSource, resetStaticVaultSourcesForTests } from './load-static-vault-source';
 
 describe('loadStaticVaultSource', () => {
   beforeEach(() => resetStaticVaultSourcesForTests());
 
-  it('holds nothing until the sample map asks, then hands out one stable value', async () => {
-    expect(peekStaticVaultSource('storefront')).toBeNull();
-    expect(staticVaultSourceState('storefront')).toBe('idle');
+  it('hands out one stable value once the sample has arrived', async () => {
     const first = await loadStaticVaultSource('storefront');
     expect(first?.manifest.docs.length).toBeGreaterThan(10);
-    expect(peekStaticVaultSource('storefront')).toBe(first);
-    expect(staticVaultSourceState('storefront')).toBe('ready');
     expect(await loadStaticVaultSource('storefront')).toBe(first);
   });
 
-  it('starts one import for concurrent callers and tells subscribers once', async () => {
-    const onChange = vi.fn();
-    const stop = subscribeStaticVaultSource(onChange);
+  it('starts one import for concurrent callers', async () => {
     const pending = [loadStaticVaultSource('storefront'), loadStaticVaultSource('storefront')];
-    expect(staticVaultSourceState('storefront')).toBe('loading');
     const [a, b] = await Promise.all(pending);
-    stop();
     expect(a).toBe(b);
-    expect(onChange).toHaveBeenCalledTimes(1);
     expect(a?.source).toBe('storefront');
   });
 
@@ -40,7 +25,7 @@ describe('loadStaticVaultSource', () => {
     ]);
     expect(japanese).toBe(english);
     expect(korean).not.toBe(english);
-    expect(peekStaticVaultSource('storefront', 'ko')).toBe(korean);
+    expect(await loadStaticVaultSource('storefront', 'ko')).toBe(korean);
     const project = (source: typeof english) => source?.manifest.docs.find((doc) => doc.slug === 'storefront');
     expect(project(english)?.description).not.toMatch(/\p{Script=Hangul}/u);
     expect(project(korean)?.description).toMatch(/\p{Script=Hangul}/u);
@@ -66,8 +51,6 @@ describe('a sample that cannot be downloaded', () => {
     const settled = await loader.loadStaticVaultSource('storefront');
     expect(settled).toBeNull();
     expect(attempts).toBe(2);
-    expect(loader.staticVaultSourceState('storefront')).toBe('failed');
-    expect(loader.peekStaticVaultSource('storefront')).toBeNull();
     // A failed sample is not asked for again on its own.
     expect(await loader.loadStaticVaultSource('storefront')).toBeNull();
     expect(attempts).toBe(2);

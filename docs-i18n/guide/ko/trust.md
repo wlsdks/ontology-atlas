@@ -117,8 +117,8 @@ Atlas MCP 서버는 계속 떠 있는 서비스가 아니에요. 코딩 에이�
 - **Linux x64**: `.deb`, `.rpm`, AppImage는 Atlas의 업데이트 키로 서명하고, 앱은
   업데이트를 설치하기 전에 이 서명을 확인해요. 릴리스 전에 지원하는 시스템마다
   패키지를 설치하고 실행해 봐요.
-- **Intel Mac**: 앱이 없어요. 샘플 지도를 보거나, 소스에서 MCP 서버를
-  실행하세요([코딩 에이전트 연결하기](/guide/connect-agent)).
+- **Intel Mac**: 앱이 없어요. 소스에서 MCP 서버를 실행하세요
+  ([코딩 에이전트 연결하기](/guide/connect-agent)).
 
 [릴리스 페이지](https://github.com/wlsdks/ontology-atlas/releases)의 설치 파일과
 MCP 번들(`.mcpb`) 옆에는 `.sha256` 파일이 있어요. 내려받은 파일의 체크섬과 비교해 보세요.

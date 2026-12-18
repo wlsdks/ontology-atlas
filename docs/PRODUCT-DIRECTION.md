@@ -92,7 +92,7 @@ current value emphasis and workflow priorities where wording differs.
 > This product is not a "system *for* agents." It is **a single layer of meaning that humans and AI agents read and edit together**, with agents being formal users just like humans. Here, *meaning layer* refers to the markdown folder where each part of the product's identity, responsibility, and proof are recorded.
 > Agents maintain this folder in its latest state and are also the ones who read it most (MCP), while humans make the final judgment on what the correct meaning is — what humans see is ordinary markdown and git diffs, and the original files are on their own disks. These two categories and locations differ. One is a repository only machines read (vector DB · auto extraction), which loses in automation scale competition. The other is a wiki only humans use, which quickly becomes outdated.
 > **Marketing copy starts from the friction experienced while using agents, but the product's core remains "a set used together by both."** Every screen must satisfy two things: can agents use it directly (typed facts · redirect text), and can humans read and judge it (plain language · visible priority)?
-> The first screen is also split. The public website has an introduction page (the place to bring people in) and a read-only sample map, and the installed app has a first-run screen that opens folders immediately like Obsidian (no marketing copy).
+> The first screen is also split. The public website has an introduction page (the place to bring people in), and the installed app has a first-run screen that opens folders immediately like Obsidian (no marketing copy).
 
 > **[Current Canonical] This document handles product direction, and `docs/DECISIONS.md` handles decision rationale.**
 > Earlier product plans are history in Git; they do not indicate current state or execution order.
@@ -575,7 +575,7 @@ evidence for goal completion, not a substitute for publishing signed/notarized
 release assets.
 The hosted landing page biases toward the installer selected from generated
 release facts and product explanation; a visitor for whom
-installation is not the path sees the sample map or runs the MCP server from source.
+installation is not the path runs the MCP server from source.
 
 ### Option A — npm package + CLI (historical, retired)
 
@@ -630,7 +630,7 @@ and other agents.
 
 The hosted website is the product introduction and download entry point. It
 opens no folder and is not a workbench. The installed app + MCP carry the real
-local-first product promise; the website adds only a read-only sample map.
+local-first product promise; the website draws no map of its own.
 
 ---
 

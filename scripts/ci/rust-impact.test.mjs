@@ -350,7 +350,6 @@ test('this workspace: literals and member folders the crates read are found', ()
   assert.ok(of(APP_PACKAGE).reads.includes('app/styles/tokens.css'));
   assert.ok(of(APP_PACKAGE).deps.includes('mcp-server'), 'the app includes the MCP surface registry');
   assert.ok(of(APP_PACKAGE).deps.includes('organization-documents'), 'the app reads its fixture folder');
-  assert.ok(of('site-data').reads.includes('pnpm-lock.yaml'), 'site-data measures a font from node_modules');
   assert.deepEqual(new Set(read.packages.map((entry) => entry.name)), new Set(Object.values(rustTestCrates(path.join(root, 'src-tauri'))).flat()));
 });
 

@@ -19,8 +19,8 @@
  * plant fixtures in a temporary folder do not make a crate platform-bound. The root package is the
  * Tauri app and always runs on macOS and Windows.
  *
- * A crate whose files climb out of the crate into the checkout's `../node_modules/` (site-data
- * measures the font the site ships) needs `pnpm install` before its tests; a `node_modules` folder
+ * A crate whose files climb out of the crate into the checkout's `../node_modules/` needs
+ * `pnpm install` before its tests; a `node_modules` folder
  * a test plants in a vault is not such a read. Of the three jobs only the Windows one installs, so such a
  * crate is in the `installed` set, which that job runs after the platform set; the macOS job stays
  * as long as it is and the Linux job needs no install.

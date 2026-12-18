@@ -6,7 +6,6 @@
   "keywords": "本体，知识图谱，代码知识图谱，代码库，MCP，Claude Code，Codex，编码智能体，软件架构",
   "pages": {
     "topology": "地图",
-    "sample": "示例地图",
     "docs": "地图 · 文档",
     "projects": "概览",
     "ontology": "本体",
@@ -18,7 +17,6 @@
     "home": "编码智能体说做完之后：按功能看该复查什么，就在你仓库里的 Markdown 地图上。智能体画的地图提交之后，凡是代码又有新提交的部分，Atlas 都会标出来。",
     "download": "下载 Ontology Atlas，用代码知识图谱与智能体共享代码库上下文，查看已记录的语义、依据和未知项。macOS 应用已签名，Linux x64 提供三种安装包，Windows 测试版未签名，没有 Atlas 后端。",
     "topology": "把项目的领域、能力、元素及其依赖画成一张地图。每个文件顶部的信息块就是地图，文件保留在你自己的磁盘上。",
-    "sample": "一张只读地图，画出示例网店代码的领域、能力、元素及其之间的关系。在应用中，Ontology Atlas 会用同样的方式画出你自己的代码。",
     "docs": "直接阅读和编辑 Markdown 文件夹。改动文件顶部的信息块，地图随之更新。",
     "projects": "这张地图上的所有项目和枢纽，以及各自包含的领域和能力。",
     "guide": "从 Markdown 文件夹开始，连接你的编码智能体，学习如何在 Ontology Atlas 中查看已记录的语义、依据和未知项。",
@@ -39,7 +37,7 @@
   "guideDescriptions": {
     "whatIsAnOntology": "什么是本体：由概念、类型、关系和约定的含义组成；它与分类体系、模式（schema）和知识图谱有何区别，以及代码库的本体是什么样子。",
     "atlasCompared": "将 Ontology Atlas 与代码图谱、仓库 Wiki、Obsidian 和 Notion、CLAUDE.md 与 AGENTS.md 以及图数据库进行比较，并说明各自适合在什么时候使用。",
-    "firstFiveMinutes": "Ontology Atlas 快速上手：下载应用，打开或创建本体文件夹，并连接 Claude Code 或 Codex。浏览器中只能查看示例地图。",
+    "firstFiveMinutes": "Ontology Atlas 快速上手：下载应用，打开或创建本体文件夹，并连接 Claude Code 或 Codex。",
     "readingTheMap": "读懂 Ontology Atlas 的地图：领域、能力和元素，关系连线，概念面板，以及过时或未知的代码依据。",
     "vaultStructure": "Atlas 本体文件夹：每个概念一个 Markdown 文件，顶部信息块中的字段（uid、slug、kind、title、显示名称、关系），以及文件夹布局。",
     "whatBecomesANode": "如何为代码库本体选择概念：什么时候是领域、能力、元素或文档，以及一句话测试。",

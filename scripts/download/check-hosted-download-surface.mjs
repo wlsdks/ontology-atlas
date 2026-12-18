@@ -284,10 +284,10 @@ export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEO
     koDownloadCopy.leaves?.rows?.map?.where,
   ]);
   // A deploy can sit on either side of the release-facts commit: published offers the real file,
-  // pending offers the sample map.
+  // pending offers the source.
   assertIncludesOneOf(overviewText, overviewPath, [
     koDownloadCopy.primaryCtaPublished,
-    koDownloadCopy.sampleCta,
+    koDownloadCopy.githubCta,
   ]);
 
   // The title and the lead render in both release states, so an empty files page fails.

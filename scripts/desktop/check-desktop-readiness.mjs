@@ -557,14 +557,14 @@ if (
   // gate go red on every copy change.
   hostedDownloadSurfaceScript.includes('readFileSync(path.join(REPO_ROOT, "messages", "ko", "download.json")') &&
   // The Overview tab holds the landing copy. In either release-facts state the visitor gets something
-  // to decide on (a file, or the browser map), and the verifier treats both as one deployment contract.
+  // to decide on (a file, or the source on GitHub), and the verifier treats both as one deployment contract.
   // The hero trust line carries the Apple check; the no-backend fact is `leaves.rows.map.where`.
   hostedDownloadSurfaceScript.includes("assertIncludes(overviewText, overviewPath") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.trustLine") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.leaves?.rows?.map?.where") &&
   hostedDownloadSurfaceScript.includes("assertIncludesOneOf(overviewText, overviewPath") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.primaryCtaPublished") &&
-  hostedDownloadSurfaceScript.includes("koDownloadCopy.sampleCta") &&
+  hostedDownloadSurfaceScript.includes("koDownloadCopy.githubCta") &&
   // The Download tab is the files page: its title and the stable Releases link.
   hostedDownloadSurfaceScript.includes("assertIncludes(downloadText, downloadPath, [koDownloadCopy.files?.title") &&
   hostedDownloadSurfaceScript.includes("assertIncludes(download.body, downloadPath, [releasesUrl])") &&

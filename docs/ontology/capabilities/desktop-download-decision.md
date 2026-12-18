@@ -21,7 +21,7 @@ Each system has one row, in the same order whatever computer the visitor uses (`
 
 - The macOS DMG, the Windows x64 installer, and the Linux deb, rpm and AppImage, with sizes and SHA-256 hashes generated from the GitHub release.
 - The command that checks a downloaded file against its hash, per system.
-- A sample map and the MCP source guide for a device the app does not run on.
+- The MCP source guide for a device the app does not run on.
 
 ## Excludes
 

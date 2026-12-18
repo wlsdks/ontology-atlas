@@ -18,7 +18,7 @@ wins over this page.
 The app is a Tauri shell around the same Vite bundle the website ships
 (`src-tauri/tauri.conf.json` runs `pnpm build` before packaging and embeds
 `src-tauri/target/desktop-frontend`, the app folder that build writes without
-the website-only pages and media, `/sample` among them). It reads and writes the user's chosen Markdown
+the website-only pages and media, `/download` among them). It reads and writes the user's chosen Markdown
 vault through a native bridge in `src-tauri/src/vault/`; it is not a backend,
 sync layer, or second store. `ontology-atlas` stays the repository, CLI, MCP,
 and release-asset name. The surface contract, bridge convention, and routing

@@ -17,7 +17,6 @@ const INLINE_LINK_CLASS =
 export function AppOnlyPage({ locale, linuxShipped = false }: { locale: string; linuxShipped?: boolean }) {
   const t = useTranslations('appOnly');
   const downloadHref = `/${locale}/download/`;
-  const sampleHref = `/${locale}/sample/`;
   const guideHref = `/${locale}/guide/connect-agent/`;
 
   return (
@@ -51,22 +50,10 @@ export function AppOnlyPage({ locale, linuxShipped = false }: { locale: string; 
           >
             {t('download')}
           </a>
-          <a
-            href={sampleHref}
-            data-testid="app-only-sample"
-            className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'touch-hit-expand')}
-          >
-            {t('sample')}
-          </a>
         </div>
         <p className="mt-8 text-balance text-body leading-prose text-[color:var(--color-text-tertiary)]">
           {t.rich('otherComputers', {
             linux: linuxShipped ? 'shipped' : 'none',
-            sample: (chunks) => (
-              <a href={sampleHref} data-testid="app-only-other-sample" className={INLINE_LINK_CLASS}>
-                {chunks}
-              </a>
-            ),
             guide: (chunks) => (
               <a href={guideHref} data-testid="app-only-other-guide" className={INLINE_LINK_CLASS}>
                 {chunks}

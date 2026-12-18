@@ -5,7 +5,7 @@ export type {
   VaultTreeNode,
 } from './model/vault-manifest';
 // The bundled samples are built by `scripts/docs-vault/build-docs-vault.mjs` from `docs/ontology/`
-// and `samples/storefront/`. `/sample` reads the store through the loader; only build-time callers
+// and `samples/storefront/`. The app's door reads the store through the loader; only build-time callers
 // and the public pages take the synchronous resolver, whose static JSON imports a screen must not reach.
 export { resolveStaticVaultSource } from './lib/bundled-vault/static-vault-source';
 export { bundledSamples } from './lib/bundled-vault/load-static-vault-source';

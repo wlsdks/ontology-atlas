@@ -633,7 +633,6 @@
     "jsdom:src/views/project-selector/ui/ProjectSelectorPage.card-description.test.tsx": 2.239,
     "jsdom:src/views/project-selector/ui/ProjectSelectorPage.test.tsx": 3.237,
     "jsdom:src/views/root-entry/ui/RootEntryPage.test.tsx": 2.151,
-    "jsdom:src/views/sample-map/ui/SampleMapStage.test.tsx": 2.566,
     "jsdom:src/views/terminal-state/ui/standalone-locale.test.tsx": 1.362,
     "jsdom:src/views/terminal-state/ui/TerminalState.test.tsx": 2.804,
     "jsdom:src/views/unknowns/model/use-recorded-unknowns.test.ts": 1.143,

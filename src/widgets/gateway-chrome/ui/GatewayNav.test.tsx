@@ -43,7 +43,7 @@ function tabNames(view: ReturnType<typeof renderAt>): string[] {
 
 describe("GatewayNav", () => {
   it("carries the brand and the four site tabs on every site page", () => {
-    for (const path of ["/overview", "/download", "/guide", "/changelog", "/sample"]) {
+    for (const path of ["/overview", "/download", "/guide", "/changelog", "/no-such-page"]) {
       const view = renderAt(path);
       expect(screen.getByTestId("gateway-brand-mark")).toBeInTheDocument();
       expect(screen.getByText("Ontology Atlas")).toBeInTheDocument();
@@ -64,8 +64,8 @@ describe("GatewayNav", () => {
       expect(marked.map((link) => link.textContent)).toEqual([current]);
       view.unmount();
     }
-    const sample = renderAt("/sample");
-    expect(sample.getByTestId("site-tabs-bar").querySelector('[aria-current="page"]')).toBeNull();
+    const missing = renderAt("/no-such-page");
+    expect(missing.getByTestId("site-tabs-bar").querySelector('[aria-current="page"]')).toBeNull();
   });
 
   it("shows only Guide and Changelog in the installed app", () => {

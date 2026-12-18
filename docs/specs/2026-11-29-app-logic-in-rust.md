@@ -27,9 +27,8 @@ and the two copies already disagree. After this change:
 - The map looks as it does today: same seeds, same constants, same algorithm, proven against the
   TypeScript layout before that layout is deleted. It settles within 1 s at 20,000 files, off the
   main thread. A search keystroke answers within 5 ms at p95.
-- The website keeps its two maps (`/sample` and the `/download` stage). The same Rust code turns
-  them into JSON when the site is built, so the site carries no layout code and needs no
-  WebAssembly.
+- The website keeps its one map, the `/download` stage. The same Rust code turns it into JSON
+  when the site is built, so the site carries no layout code and needs no WebAssembly.
 - A shared slice 0, merged first, then six slices ordered by what the person gets back, each
   deleting its TypeScript copy. They meet on one integration branch and reach `main` in one merge.
 - This spec merges after the walk-rule record `c523326c-af45-45e9-a731-679e9971c8f9` reaches
@@ -805,3 +804,7 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   agents' code does (N2, N3); the baseline hashes skipped dotfiles as the agents' undo does (N4).
   `vault:validate` runs the Rust validator through `site-data validate` (N5); the site generator
   keeps its TypeScript import until the last slice.
+- 2026-12-18: the website's `/sample` page is removed, so its map, its graph build
+  (`site-data graph`) and its title measuring (`site-data measure`) leave this plan; the
+  `/download` stage is the website's one map. The sections that still name `/sample` describe it
+  as it stood.

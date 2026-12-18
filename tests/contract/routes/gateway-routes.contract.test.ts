@@ -11,7 +11,7 @@ const repoRoot = resolve(__dirname, '../../..');
  * wrong layout renders wrong chrome that no type or lint check catches, so route directories are
  * compared against this list.
  */
-const GATEWAY_ROUTES = ['overview', 'download', 'guide', 'changelog', 'sample'] as const;
+const GATEWAY_ROUTES = ['overview', 'download', 'guide', 'changelog'] as const;
 
 describe('gateway route registration', () => {
   const routes = readRouteAddresses(repoRoot);

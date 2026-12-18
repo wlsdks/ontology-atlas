@@ -55,11 +55,11 @@ Atlas는 이런 질문의 답을 코드 옆에 둬요.
   있어요.
 - **Windows x64 베타**: 서명되지 않은 베타예요. 폴더와 MCP 기능은 macOS 앱과
   같아요.
-- **웹사이트**: ontologyatlas.com은 Atlas를 소개하고 읽기 전용 샘플 지도를
-  보여 줘요. 폴더를 열지 않고, 에이전트를 등록하지 않고, 키를 저장하지 않아요.
+- **웹사이트**: ontologyatlas.com은 Atlas를 소개하고 앱을 내려받게 해 줘요.
+  폴더를 열지 않고, 에이전트를 등록하지 않고, 키를 저장하지 않아요.
 - **Linux x64**: `.deb`, `.rpm`, AppImage로 받을 수 있어요. 폴더와 MCP 기능은
   macOS 앱과 같아요.
-- **Intel Mac**: 앱이 없어요. 샘플 지도를 보거나, 소스 체크아웃에서 MCP 서버를 실행하세요
+- **Intel Mac**: 앱이 없어요. 소스 체크아웃에서 MCP 서버를 실행하세요
   ([코딩 에이전트 연결하기](/guide/connect-agent)).
 
 계정도, Atlas 서버도, 텔레메트리도 없어요. 폴더는 내 디스크에 평범한
@@ -84,8 +84,8 @@ Atlas는 이런 질문의 답을 코드 옆에 둬요.
    코드베이스에서의 뜻으로 나눠 설명해요.
 2. [코드 그래프·위키·노트 앱·CLAUDE.md와 Atlas 비교](/guide/atlas-compared):
    그 도구들에 없고 Atlas에 있는 것, 그리고 그 도구들이 더 나은 경우.
-3. [시작하기](/guide/first-five-minutes): 앱을 내려받거나 샘플 지도를 먼저 본
-   다음, 온톨로지 폴더를 열거나 만들어요.
+3. [시작하기](/guide/first-five-minutes): 앱을 내려받은 다음, 온톨로지 폴더를
+   열거나 만들어요.
 4. [MCP로 코딩 에이전트 연결하기](/guide/connect-agent): Claude Code, Codex,
    Cursor가 MCP로 지도를 읽게 해요.
 5. [내 코드로 첫 지도 만들기](/guide/from-your-repo).

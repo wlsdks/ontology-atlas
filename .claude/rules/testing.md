@@ -136,7 +136,7 @@ folder the same way, through `scripts/lib/desktop-app/open-folder-in-app.mjs`.
 |---|---|
 | Shared map, docs, library and project screens | A browser spec on the faked app runtime covers the shared bundle; recheck the installed app only when font rendering, scrolling or window chrome changed |
 | Desktop-only keychain, Git, updater and absolute-path abilities | Installed-app evidence only |
-| The website itself: gateway, `/sample`, the app-only page | `tests/e2e/web-surface-smoke.spec.ts` |
+| The website itself: the gateway and the download | `tests/e2e/web-surface-smoke.spec.ts` |
 
 A desktop bridge change (`src/shared/lib/**/tauri-*.ts`, `src-tauri/**`) still runs
 web smoke.

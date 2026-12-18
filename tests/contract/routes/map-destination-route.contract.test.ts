@@ -19,17 +19,12 @@ const MAP_ROUTE = "/topology";
  * `"undefined"` and passed green). A testid is the control's identity and is
  * independent of the copy.
  */
-const MAP_DESTINED = [
-  {
-    testid: "gateway-hero-web-cta",
-    route: "/sample",
-    why: "link under the example that opens the sample map; a browser has no map of its own to open",
-  },
+const MAP_DESTINED: readonly { testid: string; route: string; why: string }[] = [
   /**
    * Removing a row does not weaken the gate: it guards that a control promising the map goes to the
    * map. Reviving a removed control means restoring its row here.
    */
-] as const;
+];
 
 /**
  * Collects the gateway chrome's sources by sweeping `src/` for files carrying the marker, so the
@@ -60,7 +55,7 @@ function collectSources(): string {
 
 /**
  * The screen an address names, as a path without the language and the trailing slash: a typed `to`
- * names the route below `/$locale` (`/$locale/sample/`), a text `href` the path (`/sample`).
+ * names the route below `/$locale` (`/$locale/download/`), a text `href` the path (`/download`).
  */
 function screenOf(address: string): string {
   return address.replace(/^\/\$locale(?=\/)/, "").replace(/(.)\/$/, "$1");
@@ -119,11 +114,11 @@ describe("destination of links that promise the map", () => {
     const probe = `
       <Link href="/" data-testid="probe-root">홈</Link>
       <Link data-testid="probe-map" href="/topology">지도</Link>
-      <Link to="/$locale/sample/" data-testid="probe-typed">지도</Link>
+      <Link to="/$locale/download/" data-testid="probe-typed">지도</Link>
     `;
     expect(hrefForTestid(probe, "probe-root")).toEqual(["/"]);
     expect(hrefForTestid(probe, "probe-map")).toEqual(["/topology"]);
-    expect(hrefForTestid(probe, "probe-typed")).toEqual(["/sample"]);
+    expect(hrefForTestid(probe, "probe-typed")).toEqual(["/download"]);
     expect(hrefForTestid(probe, "probe-absent")).toEqual([]);
   });
 });

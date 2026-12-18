@@ -24,15 +24,16 @@ to it.
   ACP agents and external MCP agents, and reviews their work. It is the only
   place a folder is opened.
 - **Website:** introduces Atlas and hands over the app: the gateway (`/` and
-  `/download`), the guide, the changelog, and `/sample`, a read-only map of a
-  sample project. It opens, reads and remembers no folder and never installs an
-  agent. Every app address opened in a plain browser shows one page, "Ontology
-  Atlas runs in the installed app", with links to the download and the sample.
+  `/download`), the guide and the changelog. It draws no map of its own, opens,
+  reads and remembers no folder and never installs an agent. Every app address
+  opened in a plain browser shows one page, "Ontology Atlas runs in the
+  installed app", with links to the download and to running the MCP server
+  from source.
 
 ## One build, thin bridges
 
 Tauri loads the app folder, the Vite bundle without the website's `/download`
-and `/sample` pages and its media (`frontendDist`, checked by
+page and its media (`frontendDist`, checked by
 `scripts/desktop/check-app-folder.mjs`); the website
 is the same bundle plus its prerendered pages, so the installed app and the
 website run one bundle. A bridge calls the native ability
@@ -110,16 +111,17 @@ available path unavailable is equally false.
 
 An address that is not public answers with the app-only page (`appOnly.*`
 messages, `data-testid="app-only-page"`): it says the screen lives in the
-installed app, links the download and the sample map, and names the computers
-that have an app. It never offers a folder in the browser, and a CSS rule keyed on
+installed app, links the download and the MCP server run from source, and names
+the computers that have an app. It never offers a folder in the browser, and a CSS rule keyed on
 `data-shell="desktop"` keeps it from ever painting inside the app.
 
 ## Web smoke
 
 `tests/e2e/web-surface-smoke.spec.ts` is the website's only standing signal:
-the gateway renders a real map with facts and two live next actions, `/sample`
-draws the sample map and "Get the app" opens `/download`, and every app route
-shows the app-only page with working links and no rail. It runs in every
+the overview renders its call to action, draws no map of its own and leads to
+`/download`, which names the MCP server run from source. That every app route
+shows the app-only page with working links and no rail is
+`tests/e2e/gateway/app-address-in-a-browser.spec.ts`. It runs in every
 whole browser run, so before every stable release; a planned dispatch runs it
 for any runtime change, including `src-tauri/**`.
 

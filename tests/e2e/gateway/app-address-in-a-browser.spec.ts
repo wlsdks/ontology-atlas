@@ -12,7 +12,7 @@ import { readOldStore, seedOldStore } from "../old-browser-folder-store";
 /** One address per kind of screen: the map, a document room, a form and a settings-bearing route. */
 const APP_ADDRESSES = ["/ko/topology/", "/ko/library/", "/ko/project/new/", "/ko/agents/?tab=models", "/en/work-status/"] as const;
 
-const WEBSITE_ROUTES = /^\/(?:overview|download|guide|changelog|sample)(?:\/|$)/;
+const WEBSITE_ROUTES = /^\/(?:overview|download|guide|changelog)(?:\/|$)/;
 
 /** Every page of the route list that is a screen of the app: not the website's, not the entry, not dynamic. */
 const APP_ROUTES = architectureRoutes(process.cwd()).filter(
@@ -99,12 +99,11 @@ test.describe("an app address in a plain browser", () => {
     await expect(page.getByTestId("harness-improve-notice")).toHaveCount(0);
   });
 
-  test("offers the download and the sample map, and the sample map opens", async ({ page }) => {
+  test("offers the download and the MCP server from source, and no map", async ({ page }) => {
     await page.goto("/ko/topology/");
     await expect(page.getByTestId("app-only-download")).toHaveAttribute("href", /\/download\/?$/);
-    await page.getByTestId("app-only-sample").click();
-    await expect(page).toHaveURL(/\/ko\/sample\/?$/);
-    await expect(page.getByTestId("ontology-map-canvas")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("app-only-other-guide")).toHaveAttribute("href", /\/guide\/connect-agent\/?$/);
+    await expect(page.getByTestId("ontology-map-canvas")).toHaveCount(0);
   });
 
   test("`/ko/` goes to the overview page from the document head, with no app address fetched on the way", async ({ page }) => {

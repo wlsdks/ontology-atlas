@@ -64,13 +64,7 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
 
             {visitor === 'handheld' ? (
               <p data-testid="download-handheld" className="mt-6 max-w-[var(--measure-prose)] break-keep text-title leading-title text-[color:var(--color-text-primary)] [text-wrap:pretty]">
-                {t.rich('handheld', {
-                  sample: (chunks) => (
-                    <Link to="/$locale/sample/" className={INLINE_LINK_CLASS}>
-                      {chunks}
-                    </Link>
-                  ),
-                })}
+                {t('handheld')}
               </p>
             ) : null}
 

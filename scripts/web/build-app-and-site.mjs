@@ -17,7 +17,7 @@ import { APP_FOLDER, APP_MANIFEST, SITE_FOLDER } from '../lib/web/built-folders.
 const SKIP_TYPECHECK = 'ATLAS_BUILD_SKIP_TYPECHECK';
 /**
  * The committed files Vite's router plugin writes: the tree of every route, and the installed app's tree without the
- * website's download and sample pages (`vite.config.ts`). `.gitattributes` pins their line endings.
+ * website's pages (`vite.config.ts`). `.gitattributes` pins their line endings.
  */
 export const ROUTE_TREES = Object.freeze(['src/app/route-tree.gen.ts', 'src/app/app-route-tree.gen.ts']);
 

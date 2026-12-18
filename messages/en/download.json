@@ -9,7 +9,6 @@
   "trustLineHandheld": "Free and open source (MIT) · No sign-up · Nothing to install",
   "trustLineLinux": "Free and open source (MIT) · No sign-up · Checksummed and signed with the update key, not notarized",
   "heroWindowsCta": "Windows x64 beta",
-  "sampleCta": "See a sample map",
   "githubCta": "View the source on GitHub",
   "windowsUnsignedShort": "unsigned",
   "hero": {
@@ -24,8 +23,7 @@
     "moreFiles": "{count} more",
     "features": "{count, plural, one {# feature} other {# features}} to check",
     "caption": "Example: the code of a small online store.",
-    "mapAlt": "The store drawn as an Atlas map. Three features whose code this commit changed are ringed amber: Refund Processing, Partial Cancellation and Coupon Redemption.",
-    "openSample": "Open the sample map"
+    "mapAlt": "The store drawn as an Atlas map. Three features whose code this commit changed are ringed amber: Refund Processing, Partial Cancellation and Coupon Redemption."
   },
   "open": {
     "title": "Open a marked feature to see which file changed.",
@@ -81,10 +79,10 @@
     "windowsSigningNote": "SignPath Foundation has set up free code signing for this project, and a signing run with a test certificate has passed. The release certificate is not issued yet, so this installer is still unsigned. See the <policy>code signing policy</policy>.",
     "linuxAppImageNote": "The AppImage runs without installing. It needs libfuse2 (libfuse2t64 on Ubuntu 24.04), adds no menu entry, and carries its own WebKitGTK, which is updated only with an Atlas release.",
     "linuxUpdateNote": "When a newer version is out, the app offers it. The AppImage replaces its own file; for a .deb or .rpm the app downloads the package and shows the one command that installs it.",
-    "notInRelease": "{tag} has no {platform} file. Until one ships, <sample>see a sample map</sample> or <guide>run the MCP server from the source code</guide>; that needs Git, Node.js 24, pnpm and Rust.",
-    "handheld": "Atlas is an app for a computer, so it does not run on this device. Here you can <sample>see a sample map</sample>; the files below are for your computer.",
+    "notInRelease": "{tag} has no {platform} file. Until one ships, <guide>run the MCP server from the source code</guide>; that needs Git, Node.js 24, pnpm and Rust.",
+    "handheld": "Atlas is an app for a computer, so it does not run on this device. The files below are for your computer.",
     "otherDevicesTitle": "Other devices",
-    "otherDevices": "There is no app for an Intel Mac, a phone or a tablet. Each of them can <sample>see a sample map</sample> in the browser, and an Intel Mac can <guide>run the MCP server from the source code</guide> to connect a coding agent; that needs Git, Node.js 24, pnpm and Rust.",
+    "otherDevices": "There is no app for an Intel Mac, a phone or a tablet. An Intel Mac can <guide>run the MCP server from the source code</guide> to connect a coding agent; that needs Git, Node.js 24, pnpm and Rust.",
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Could not copy. Select the command and copy it by hand.",
