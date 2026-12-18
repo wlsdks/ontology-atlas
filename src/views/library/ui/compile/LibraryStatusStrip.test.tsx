@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import ko from "../../../../../messages/ko.json";
 import type { LibraryUiModel } from "@/features/library";
+import { libraryModel, sourceRow } from "@/tests/helpers/library-model-literal";
 import { LibraryStatusStrip } from "./LibraryStatusStrip";
 
 /**
@@ -22,21 +23,16 @@ const verdict = (codes: readonly string[]): Verdict =>
     problems: codes.map((code) => ({ code, message: code })),
   }) as unknown as Verdict;
 
-/** Only the fields the strip reads; a fuller fixture would be unverifiable against it. */
 const model = (
   verdicts: Record<string, readonly string[]>,
   counts: Partial<Pick<LibraryUiModel, "needsCompileCount" | "notCompiledCount" | "staleCount" | "partialCount">> = {},
 ): LibraryUiModel =>
-  ({
-    sources: [{ state: "compiled" }],
-    wikiPages: Object.keys(verdicts).map((slug) => ({ slug })),
-    needsCompileCount: 0,
-    notCompiledCount: 0,
-    partialCount: 0,
-    staleCount: 0,
-    ...counts,
+  libraryModel({
+    sources: [sourceRow("sources/done.md", "compiled")],
+    wikiPages: Object.keys(verdicts).map((slug) => ({ slug, title: slug, sourcePaths: [], createdBy: null, compiledAt: null })),
     verdicts: new Map(Object.entries(verdicts).map(([slug, codes]) => [slug, verdict(codes)])),
-  }) as unknown as LibraryUiModel;
+    ...counts,
+  });
 
 function Harness({ value }: { value: LibraryUiModel }) {
   const t = useTranslations("library");
@@ -151,11 +147,8 @@ describe("LibraryStatusStrip — the next step names its file", () => {
   const withSources = (indexShowsSourceStates: boolean) => {
     const value = {
       ...model({ "wiki/a": [] }, { needsCompileCount: 2, notCompiledCount: 2 }),
-      sources: [
-        { path: "sources/chargeback-runbook.md", state: "not-compiled" },
-        { path: "sources/fee-schedule.csv", state: "not-compiled" },
-      ],
-    } as unknown as LibraryUiModel;
+      sources: [sourceRow("sources/chargeback-runbook.md"), sourceRow("sources/fee-schedule.csv")],
+    };
     function Strip() {
       const t = useTranslations("library");
       return <LibraryStatusStrip model={value} indexShowsSourceStates={indexShowsSourceStates} t={t} />;
@@ -189,8 +182,8 @@ describe("LibraryStatusStrip — the next file is the home's press", () => {
   it("draws the clause as a button that runs the same press, and keeps the rest as text", () => {
     const value = {
       ...model({ "wiki/a": ["section-order"] }, { needsCompileCount: 1, notCompiledCount: 1 }),
-      sources: [{ path: "sources/chargeback-runbook.md", state: "not-compiled" }],
-    } as unknown as LibraryUiModel;
+      sources: [sourceRow("sources/chargeback-runbook.md")],
+    };
     const onCompileNext = vi.fn();
     function Strip() {
       const t = useTranslations("library");
@@ -215,14 +208,14 @@ describe("LibraryStatusStrip — the next file is the home's press", () => {
 describe("LibraryStatusStrip — the named file is said once", () => {
   const withNotCompiled = (notCompiled: number) => {
     const sources = [
-      { path: "sources/new-uncompiled-notes.md", state: "not-compiled" },
-      ...Array.from({ length: notCompiled - 1 }, (_, i) => ({ path: `sources/other-${i}.md`, state: "not-compiled" })),
-      { path: "sources/done.md", state: "compiled" },
+      sourceRow("sources/new-uncompiled-notes.md"),
+      ...Array.from({ length: notCompiled - 1 }, (_, i) => sourceRow(`sources/other-${i}.md`)),
+      sourceRow("sources/done.md", "compiled"),
     ];
     const value = {
       ...model({ "wiki/a": [] }, { needsCompileCount: notCompiled, notCompiledCount: notCompiled }),
       sources,
-    } as unknown as LibraryUiModel;
+    };
     render(
       <IntlProvider locale="ko" messages={ko}>
         <Harness value={value} />
@@ -246,7 +239,7 @@ describe("LibraryStatusStrip — a file that cannot be read", () => {
   it("says how many cannot be read instead of calling every source written up", () => {
     render(
       <IntlProvider locale="ko" messages={ko}>
-        <Harness value={{ ...model({ "wiki/a": [] }), sources: [{ state: "compiled" }, { state: "unreadable" }] } as unknown as LibraryUiModel} />
+        <Harness value={libraryModel({ sources: [sourceRow("sources/done.md", "compiled"), sourceRow("sources/locked.md", "unreadable")] })} />
       </IntlProvider>,
     );
     const text = screen.getByTestId("library-status-strip").textContent ?? "";
@@ -259,7 +252,7 @@ describe("LibraryStatusStrip — an empty source beside written ones", () => {
   it("says nothing is left to write instead of calling every source written up", () => {
     render(
       <IntlProvider locale="ko" messages={ko}>
-        <Harness value={{ ...model({ "wiki/a": [] }), sources: [{ state: "compiled" }, { state: "not-compiled", bytes: 0 }] } as unknown as LibraryUiModel} />
+        <Harness value={libraryModel({ sources: [sourceRow("sources/done.md", "compiled"), sourceRow("sources/empty.md", "not-compiled", { bytes: 0, isBlank: true, needsCompile: undefined })] })} />
       </IntlProvider>,
     );
     expect(screen.getByTestId("library-status-strip").textContent).toBe(ko.library.progress.allDone);

@@ -1,5 +1,4 @@
 import { isWikiPage, type VaultDoc } from "@/entities/docs-vault";
-import { buildWikiNodeIndex } from "@/shared/lib/library/wiki-page-schema";
 import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-display-name";
 
 /** What a link in the reader says instead of its slug: the target's title and, for a concept, its kind. */
@@ -73,12 +72,14 @@ const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCo
 
 /**
  * Where the open page sits, from the listing alone: the pages whose links point here and the
- * concepts it names (`describes:` and body links to a document with `kind:`). Nothing is read.
+ * concepts it names (`describes:`, which Rust resolves, and body links to a document with `kind:`).
+ * Nothing is read.
  */
 export function pageNeighbours(
   slug: string,
   docs: readonly VaultDoc[],
   targets: ReadonlyMap<string, ReaderLinkTarget>,
+  describes: readonly string[],
 ): Pick<PageFoot, "linkedFrom" | "concepts"> {
   const linkedFrom: FootLink[] = [];
   let self: VaultDoc | undefined;
@@ -94,15 +95,7 @@ export function pageNeighbours(
     const found = targets.get(target.normalize("NFC"));
     if (found?.kind && target !== slug) concepts.set(target, { slug: target, title: found.title, kind: found.kind });
   };
-  const describes = self?.frontmatter?.describes;
-  if (Array.isArray(describes)) {
-    const index = buildWikiNodeIndex(docs.map((doc) => ({ slug: doc.slug, kind: doc.frontmatter?.kind, alias: doc.frontmatter?.slug })));
-    for (const entry of describes) {
-      if (typeof entry !== "string") continue;
-      const resolved = index.resolve(entry);
-      if (typeof resolved === "object" && resolved.node) take(resolved.slug);
-    }
-  }
+  for (const target of describes) take(target);
   for (const target of self?.linksOut ?? []) take(target);
   return { linkedFrom: linkedFrom.sort(byTitle), concepts: [...concepts.values()].sort(byTitle) };
 }

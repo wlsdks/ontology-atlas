@@ -2,30 +2,23 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { useLocale, useTranslations } from "use-intl";
 
 import { VAULT_SOURCES_DIR, type LibrarySourceRow, type LibraryWikiPage } from "@/entities/docs-vault";
+import { useLibraryAnswer, type LibraryUiModel } from "@/features/library";
+import type { LibraryQuestion, TableColumn, TableGrouping, TableRow, TableSort } from "@/shared/lib/open-vault/library-protocol";
+import { askOpenVaultLibrary } from "@/shared/lib/open-vault/tauri-open-vault-library";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
 import { SegmentedControl } from "@/shared/ui/fields/segmented-control";
 
-import { FoldCursor } from "../model/fold-cursor";
 import { selectRecentPages } from "../model/recent-pages";
 import { drawnSourceShare, formatSourceShare, sourceShare } from "../model/share";
 import { SOURCE_STATE_ORDER } from "../model/source-states";
-import { automaticGrouping, type SourceGroup, type SourceGrouping } from "../model/source-group-index";
-import { pickedRowOf, pickedWaitingSources, type SourcePick } from "../model/source-pick";
-import {
-  DEFAULT_SOURCE_SORT,
-  nextSourceSort,
-  rowLatestDay,
-  type SourceSort,
-  type SourceSortColumn,
-  type SourceTableRow,
-} from "../model/table-rows";
+import type { SourcePick } from "../model/source-pick";
+import { DEFAULT_SOURCE_SORT, nextSourceSort } from "../model/table-rows";
 import { NextPanel, PANEL_LIST_ROWS } from "./NextPanel";
 import { RecentlyWritten } from "./RecentlyWritten";
 import { SourceStateBar } from "./SourceStateBar";
 import { SourcesTable, type SourcesTableColumn, type SourcesTableRowView } from "./SourcesTable";
 import { useHeldRowOrder } from "./use-held-row-order";
 import { usePickClearing } from "./use-pick-clearing";
-import { useSourceGroups } from "./use-source-groups";
 import { useTableFit } from "./use-table-fit";
 
 /** What the band's write button sends next and what is in flight (`ContinueBatch` on the page). */
@@ -53,20 +46,21 @@ function localToday(): number {
   return Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / DAY_MS);
 }
 
-const NO_KEYS: ReadonlySet<string> = new Set();
+const NO_ROWS: readonly TableRow[] = [];
 
 /** Folders whose bars already filled from empty this session; a later visit draws them at once. */
 const arrived = new Set<string>();
 
 /**
  * Library, Sources home under the band: where the pile stands by folder or file type, the pages
- * written last, and what the write button sends next. It reads facts only (source rows, page titles,
- * sources and dates, the batch), never page text. Rows arrive as the first files are counted and fill
+ * written last, and what the write button sends next. Rust counts, folds and orders the rows
+ * (`src-tauri/crates/folder-answers/src/library/sources_table.rs`); this draws them. Rows arrive as the first files are counted and fill
  * in place; they hold their order while a batch runs and re-sort, gliding, when it ends or a header
  * is pressed.
  */
 export function SourcesOverview({
   scope,
+  asked,
   sources,
   pages,
   batch,
@@ -79,6 +73,8 @@ export function SourcesOverview({
 }: {
   /** The open folder; the bars fill from empty only on its first arrival this session. */
   scope: string;
+  /** The answer `sources` are of, which the table is asked beside. */
+  asked: LibraryUiModel["asked"];
   sources: readonly LibrarySourceRow[];
   pages: readonly LibraryWikiPage[];
   batch: SourcesNextBatch;
@@ -96,7 +92,6 @@ export function SourcesOverview({
   const reduced = usePrefersReducedMotion();
   const today = useSyncExternalStore(subscribeToDay, localToday, localToday);
   const grouped = useMemo(() => new Intl.NumberFormat(locale), [locale]);
-  const { index, revision, applied, appliedOnce } = useSourceGroups(sources);
   const [arrivalOpen, setArrivalOpen] = useState(() => !arrived.has(scope));
   useEffect(() => {
     arrived.add(scope);
@@ -104,37 +99,33 @@ export function SourcesOverview({
     return () => clearTimeout(id);
   }, [scope]);
 
-  const shape = index.shape;
-  const automatic = automaticGrouping(shape, readingCount);
-  const [chosen, setChosen] = useState<SourceGrouping | null>(null);
-  const grouping = chosen ?? automatic;
-  const [sort, setSort] = useState<SourceSort>(DEFAULT_SOURCE_SORT);
-
-  const runningKey = [...batch.running].sort().join("\n");
-  const writingKeys = useMemo(() => {
-    const keys = new Set<string>();
-    for (const path of runningKey === "" ? [] : runningKey.split("\n")) {
-      const key = index.keyOf(path, grouping);
-      if (key) keys.add(key);
-    }
-    return keys;
-    // `revision` re-reads the keys once the running paths are counted.
-  }, [index, grouping, runningKey, revision]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const [folds] = useState(() => ({ folder: new FoldCursor(), type: new FoldCursor() }));
-  const fold = folds[grouping];
-  const rows = useMemo(
-    () => fold.rows(index, grouping, grouping === "folder" ? writingKeys : NO_KEYS),
-    // `revision` names a published count; the fold reads only the groups the index logged since its last read.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fold, index, grouping, writingKeys, revision],
-  );
-  const latestOf = useCallback((group: SourceGroup) => index.latestDay(group, today), [index, today]);
-
+  const [chosen, setChosen] = useState<TableGrouping | null>(null);
+  const [sort, setSort] = useState<TableSort>(DEFAULT_SOURCE_SORT);
   const running = batch.running.size > 0;
+  const runningKey = [...batch.running].sort().join("\n");
+  const question = useMemo<Extract<LibraryQuestion, { asks: "sources-table" }>>(
+    () => ({
+      asks: "sources-table",
+      grouping: chosen,
+      hasReadAll: readingCount === null,
+      writing: runningKey === "" ? [] : runningKey.split("\n"),
+      sort,
+      pick: pick && { grouping: pick.grouping, keys: pick.keys },
+      waitingNamed: PANEL_LIST_ROWS,
+    }),
+    // A page dated today is the newest only on its day, so the day asks again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [chosen, pick, readingCount === null, runningKey, sort, today],
+  );
+  const { held, isCurrent } = useLibraryAnswer(asked, question);
+  const table = held?.reply ?? null;
+  const grouping = table?.grouping ?? chosen ?? "folder";
+  const rows = table?.rows ?? NO_ROWS;
+  const writingKeys = useMemo(() => new Set(table?.writing), [table]);
+
   // Rows are still arriving while the folder is read or its first count is not complete.
-  const arriving = readingCount !== null || !appliedOnce;
-  const { ordered, resort } = useHeldRowOrder({ rows, sort, grouping, latestOf, applied, arriving, running, revision });
+  const arriving = readingCount !== null || table === null;
+  const ordered = useHeldRowOrder({ rows, sort: held?.question.sort ?? sort, grouping, isCurrent, arriving, running });
 
   const shareText = useCallback(
     (withPage: number, total: number) => (drawn: number, settled: boolean) => {
@@ -148,8 +139,8 @@ export function SourcesOverview({
     [t, today],
   );
   const splitTitle = useCallback(
-    (group: SourceGroup) =>
-      SOURCE_STATE_ORDER.map((state, i) => ({ state, count: group.byState[i] ?? 0 }))
+    (row: TableRow) =>
+      SOURCE_STATE_ORDER.map((state, i) => ({ state, count: row.byState[i] ?? 0 }))
         .filter(({ count }) => count > 0)
         .map(({ state, count }) => `${t(`sources.state.${state}.label`)} ${grouped.format(count)}`)
         .join(" · "),
@@ -157,46 +148,43 @@ export function SourcesOverview({
   );
 
   const nameOf = useCallback(
-    (row: SourceTableRow): { name: string; fullName: string; sub: string | null } => {
-      const { group, members } = row;
-      if (members && row.range) {
-        const range = t("sourcesHome.alike.range", { first: row.range.first.name, last: row.range.last.name });
-        return { name: t("sourcesHome.alike.row", { count: members.length }), fullName: range, sub: range };
+    (row: TableRow): { name: string; fullName: string; sub: string | null } => {
+      if (row.alike) {
+        const range = t("sourcesHome.alike.range", { first: row.alike.first, last: row.alike.last });
+        return { name: t("sourcesHome.alike.row", { count: row.alike.count }), fullName: range, sub: range };
       }
-      if (group.kind === "root") return { name: VAULT_SOURCES_DIR, fullName: t("sourcesHome.topLevel"), sub: null };
-      if (group.kind === "type") {
-        const name = group.name ? group.name.toUpperCase() : t("sources.noFormat");
+      if (row.kind === "root") return { name: VAULT_SOURCES_DIR, fullName: t("sourcesHome.topLevel"), sub: null };
+      if (row.kind === "type") {
+        const name = row.name ? row.name.toUpperCase() : t("sources.noFormat");
         return { name, fullName: name, sub: null };
       }
-      return { name: group.name, fullName: group.name, sub: null };
+      return { name: row.name, fullName: row.name, sub: null };
     },
     [t],
   );
 
   // Called only for the rows the table mounts.
-  const viewOf = (row: SourceTableRow): SourcesTableRowView => {
-    const { group } = row;
+  const viewOf = (row: TableRow): SourcesTableRowView => {
     const label = nameOf(row);
-    const latest = rowLatestDay(row, latestOf);
-    const withPage = group.byState[0] ?? 0;
+    const withPage = row.byState[0];
     return {
       row,
       ...label,
-      icon: group.kind === "type" ? "file" : "folder",
-      writing: !row.members && writingKeys.has(group.key),
+      icon: row.kind === "type" ? "file" : "folder",
+      writing: !row.alike && writingKeys.has(row.key),
       writingTitle: t("sourcesHome.writing"),
-      aria: t("sourcesHome.rowAria", { name: label.fullName === label.name ? label.name : `${label.name} ${label.fullName}`, total: group.total, withPage, waiting: group.waiting }),
-      total: grouped.format(group.total),
-      waiting: grouped.format(group.waiting),
-      latest: latest >= 0 ? dayText(latest) : withPage > 0 ? t("sourcesHome.day.undated") : t("sourcesHome.day.none"),
+      aria: t("sourcesHome.rowAria", { name: label.fullName === label.name ? label.name : `${label.name} ${label.fullName}`, total: row.total, withPage, waiting: row.waiting }),
+      total: grouped.format(row.total),
+      waiting: grouped.format(row.waiting),
+      latest: row.latestDay !== null ? dayText(row.latestDay) : withPage > 0 ? t("sourcesHome.day.undated") : t("sourcesHome.day.none"),
       bar: (
         <SourceStateBar
-          byState={group.byState}
-          total={group.total}
+          byState={row.byState}
+          total={row.total}
           reduced={reduced}
           fromZero={!reduced && arrivalOpen}
-          title={splitTitle(group)}
-          shareText={shareText(withPage, group.total)}
+          title={splitTitle(row)}
+          shareText={shareText(withPage, row.total)}
         />
       ),
     };
@@ -210,23 +198,37 @@ export function SourcesOverview({
     { column: "latest", label: t("sourcesHome.column.latest"), align: "end", wideOnly: true },
   ];
 
-  const picked = pickedRowOf(fold.folds, pick, grouping);
+  // A pick's row and files stand only once the answer is about that pick.
+  const pickAnswer = held?.question.pick && held.question.pick.keys === pick?.keys ? table?.picked ?? null : null;
+  const picked = pickAnswer?.row ? rows.find((row) => row.key === pickAnswer.row) ?? null : null;
   const press = useCallback(
-    (row: SourceTableRow) => {
-      const keys = row.members ? row.members.map((member) => member.key) : [row.key];
-      const same = picked !== null && picked.key === row.key;
+    (row: TableRow) => {
+      if (picked?.key === row.key) {
+        onPick(null);
+        return;
+      }
       // An alike row is named by the range of folders it holds, which is what the pick narrows to.
       const label = nameOf(row);
-      onPick(same ? null : { grouping, keys, name: row.members ? label.fullName : label.name });
+      const pickOf = (keys: string[]) => onPick({ grouping, keys, name: row.alike ? label.fullName : label.name });
+      if (!row.alike) {
+        pickOf([row.key]);
+        return;
+      }
+      if (!asked || !held) return;
+      const { asks: _asks, ...drawn } = held.question;
+      void askOpenVaultLibrary(asked.at, asked.language, { asks: "folders-alike", key: row.key, table: drawn }).then(
+        ({ keys }) => { if (keys.length > 0) pickOf(keys); },
+        // The folder moved under the press; the row redraws and takes the next one.
+        () => undefined,
+      );
     },
-    [grouping, nameOf, onPick, picked],
+    [asked, grouping, held, nameOf, onPick, picked],
   );
 
   const gone = usePickClearing({
     pick,
     onPick,
-    counted: applied && readingCount === null,
-    hasGroup: (key) => index.get(key) !== undefined,
+    isGone: isCurrent && readingCount === null && (pickAnswer?.isGone ?? false),
   });
 
   const { columnRef, toolbarRef, tailRef, availablePx } = useTableFit();
@@ -234,21 +236,19 @@ export function SourcesOverview({
   const recent = useMemo(() => selectRecentPages(pages, today), [pages, today]);
   const action = t("progress.continue", { count: Math.max(1, batch.next.length) });
 
-  const totalWaiting = rows.reduce((sum, row) => sum + row.group.waiting, 0);
-  const folderCount = shape.folders;
-  const alikeRow = ordered.find((row) => row.members);
+  const totalWaiting = rows.reduce((sum, row) => sum + row.waiting, 0);
+  const alike = ordered.find((row) => row.alike)?.alike;
   const meta =
-    grouping === "type"
-      ? t("sourcesHome.metaType", { groups: shape.types, sources: sources.length })
-      : alikeRow?.members
-        ? t("sourcesHome.alike.meta", { folders: folderCount, count: alikeRow.members.length })
-        : t("sourcesHome.meta", { folders: folderCount, sources: sources.length });
+    table === null
+      ? null
+      : grouping === "type"
+        ? t("sourcesHome.metaType", { groups: table.types, sources: sources.length })
+        : alike
+          ? t("sourcesHome.alike.meta", { folders: table.folders, count: alike.count })
+          : t("sourcesHome.meta", { folders: table.folders, sources: sources.length });
 
-  const pickedFiles = useMemo(
-    () => pickedWaitingSources(sources, (path, by) => index.keyOf(path, by), pick, PANEL_LIST_ROWS),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [index, pick, sources, revision],
-  );
+  const sourceByPath = useMemo(() => new Map(sources.map((row) => [row.path, row] as const)), [sources]);
+  const pickedFiles = (pickAnswer?.waiting ?? []).flatMap((path) => sourceByPath.get(path) ?? []);
 
   const panel = picked ? (
     <NextPanel
@@ -257,22 +257,22 @@ export function SourcesOverview({
         <div className="mt-2 flex flex-col gap-2">
           <p className="truncate text-body-lg font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{nameOf(picked).name}</p>
           <SourceStateBar
-            byState={picked.group.byState}
-            total={picked.group.total}
+            byState={picked.byState}
+            total={picked.total}
             reduced={reduced}
             fromZero={false}
-            title={splitTitle(picked.group)}
-            shareText={shareText(picked.group.byState[0] ?? 0, picked.group.total)}
+            title={splitTitle(picked)}
+            shareText={shareText(picked.byState[0] ?? 0, picked.total)}
             className="text-body"
           />
         </div>
       }
-      lead={picked.group.waiting === 0 ? t("sourcesHome.panel.nextEmpty") : splitTitle(picked.group)}
+      lead={picked.waiting === 0 ? t("sourcesHome.panel.nextEmpty") : splitTitle(picked)}
       privacy={null}
       files={pickedFiles}
       running={batch.running}
       reserveRows={0}
-      foot={(picked.group.byState[4] ?? 0) > 0 ? t("sourcesHome.panel.unreadable", { count: picked.group.byState[4] ?? 0 }) : null}
+      foot={(picked.byState[4] ?? 0) > 0 ? t("sourcesHome.panel.unreadable", { count: picked.byState[4] ?? 0 }) : null}
       clear={{ label: t("sourcesHome.panel.clear"), onClear: () => onPick(null) }}
       onOpenSource={onOpenSource}
       t={t}
@@ -313,10 +313,8 @@ export function SourcesOverview({
         <div ref={toolbarRef} className="flex flex-none items-center gap-3.5 pb-3">
           <SegmentedControl
             ariaLabel={t("sourcesHome.groupBy.label")}
-            value={grouping}
-            onChange={(next) => {
-              setChosen(next);
-            }}
+            value={chosen ?? grouping}
+            onChange={setChosen}
             options={[
               { value: "folder", label: t("sourcesHome.groupBy.folder"), testId: "sources-group-folder" },
               { value: "type", label: t("sourcesHome.groupBy.type"), testId: "sources-group-type" },
@@ -334,11 +332,7 @@ export function SourcesOverview({
           viewOf={viewOf}
           columns={columns}
           sort={sort}
-          onSort={(column: SourceSortColumn) => {
-            const next = nextSourceSort(sort, column);
-            setSort(next);
-            resort(next);
-          }}
+          onSort={(column: TableColumn) => setSort(nextSourceSort(sort, column))}
           sortTitle={(column) => t("sourcesHome.sortBy", { column })}
           pickedKey={picked?.key ?? null}
           onPress={press}
@@ -353,7 +347,7 @@ export function SourcesOverview({
           <RecentlyWritten
             recent={recent}
             dayText={dayText}
-            sourceExists={(path) => index.keyOf(path, "folder") !== undefined}
+            sourceExists={(path) => sourceByPath.has(path)}
             onOpenPage={onOpenPage}
             firstStep={action}
             needsAgent={needsAgent}

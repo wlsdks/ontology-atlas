@@ -8,18 +8,20 @@ import { changedSinceWritten, pageNeighbours, readerLinkTargets, recordedSourceH
  * and concepts around it, and which of its sources changed after it was written. Opening a page
  * reads no other page.
  */
-export function useWikiReaderFacts({ docs, locale, page, originals, hashes }: {
+export function useWikiReaderFacts({ docs, locale, page, describes, originals, hashes }: {
   docs: readonly VaultDoc[];
   locale: string;
   page: VaultDoc | null;
+  /** The concepts the page's `describes:` names that exist, by slug. */
+  describes: readonly string[];
   originals: readonly LibraryOriginalLink[];
   /** The sha256 of each source's bytes as last measured, by path. */
   hashes: ReadonlyMap<string, string>;
 }) {
   const linkTargets = useMemo(() => readerLinkTargets(docs, locale), [docs, locale]);
   const neighbours = useMemo(
-    () => (page ? pageNeighbours(page.slug, docs, linkTargets) : null),
-    [docs, linkTargets, page],
+    () => (page ? pageNeighbours(page.slug, docs, linkTargets, describes) : null),
+    [describes, docs, linkTargets, page],
   );
   const recorded = useMemo(() => recordedSourceHashes(page?.frontmatter ?? {}), [page]);
   const recordedHash = useCallback((path: string) => recorded.get(path.normalize("NFC")) ?? null, [recorded]);

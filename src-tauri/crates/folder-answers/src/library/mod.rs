@@ -142,6 +142,7 @@ pub enum LibraryReply {
     Round {
         check: Option<RoundCheck>,
         sources: Vec<Arc<LibrarySource>>,
+        /// The pages a draft may revise; empty after a check that found nothing to write again.
         pages: Vec<Arc<LibraryPage>>,
     },
 }
@@ -494,7 +495,13 @@ impl Library {
                 .map(|path| &**path),
         );
         let sources = rows.iter().filter(|row| wanted.contains(&*row.path));
-        let pages = parts.pages.iter().filter(|page| !page.is_furniture);
+        let needs_pages = check
+            .as_ref()
+            .is_none_or(|check| !check.stale_sources.is_empty());
+        let pages = parts
+            .pages
+            .iter()
+            .filter(|page| needs_pages && !page.is_furniture);
         LibraryReply::Round {
             sources: sources.cloned().collect(),
             pages: pages.cloned().collect(),

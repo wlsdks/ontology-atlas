@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { useTranslations } from "use-intl";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
-import { sourceGroupKey, type SourcePick } from "@/widgets/library-sources-overview";
+import type { SourcePick } from "@/widgets/library-sources-overview";
 
 /**
  * The folder or file type a row picked on the Sources home narrows the index list to. A pick belongs
@@ -23,7 +23,7 @@ export function useSourcePick({ workVaultScope, t }: {
     const keys = new Set(sourcePick.keys);
     return {
       label: sourcePick.grouping === "folder" ? t("sourcesHome.listFolder", { folder: sourcePick.name }) : t("sourcesHome.listType", { type: sourcePick.name }),
-      includes: (row: LibrarySourceRow) => keys.has(sourceGroupKey(row, sourcePick.grouping)),
+      includes: (row: LibrarySourceRow) => keys.has(sourcePick.grouping === "type" ? `type:${row.format}` : row.folder ?? ""),
       onClear: () => setSourcePick(null),
     };
   }, [setSourcePick, sourcePick, t]);

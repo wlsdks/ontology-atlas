@@ -123,7 +123,11 @@ ownDocumentsOnly: boolean,
  */
 fromService: Array<string>, };
 
-export type LibraryReply = { "answers": "rows" } & LibraryRows | { "answers": "base-forgotten" } | { "answers": "wiki-column" } & WikiColumn | { "answers": "sources-table" } & SourcesTable | { "answers": "folders-alike", keys: Array<string>, } | { "answers": "round", check: RoundCheck | null, sources: Array<LibrarySource>, pages: Array<LibraryPage>, };
+export type LibraryReply = { "answers": "rows" } & LibraryRows | { "answers": "base-forgotten" } | { "answers": "wiki-column" } & WikiColumn | { "answers": "sources-table" } & SourcesTable | { "answers": "folders-alike", keys: Array<string>, } | { "answers": "round", check: RoundCheck | null, sources: Array<LibrarySource>,
+/**
+ * The pages a draft may revise; empty after a check that found nothing to write again.
+ */
+pages: Array<LibraryPage>, };
 
 export type LibraryRows = {
 /**
