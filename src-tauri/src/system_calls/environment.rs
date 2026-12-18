@@ -15,6 +15,13 @@ pub(crate) fn set_before_any_thread(key: &str, value: impl AsRef<OsStr>) {
     unsafe { std::env::set_var(key, value) };
 }
 
+/// Takes `key` out for the rest of the process and the programs it starts. Only `run()` in
+/// `lib.rs` calls it, beside [`set_before_any_thread`] and under its rule.
+pub(crate) fn remove_before_any_thread(key: &str) {
+    // SAFETY: as in `set_before_any_thread`: the process has one thread here.
+    unsafe { std::env::remove_var(key) };
+}
+
 /// Names the folder `vault_index` keeps its indexes in for this test process, which the crate
 /// reads only from the environment, so there is no parameter to pass it through.
 #[cfg(test)]
