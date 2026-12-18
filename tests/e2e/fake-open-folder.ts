@@ -218,7 +218,8 @@ function installFakeOpenFolder({ commands }: { commands: string[] }): void {
  * For a fake that answers the folder's file commands (`list_vault_directory`,
  * `read_vault_binary_file` or `read_vault_text_file`) but not the open: `open_vault_start`,
  * `open_vault_resync` and `open_vault_check` read the folder through the fake's own answers and
- * hand it to the app's Rust code. A change the fake's `vault-changed` reports as a rescan is found
+ * hand it to the app's Rust code; those reads carry `readByRust`, for a fake that records what the
+ * page asks. A change the fake's `vault-changed` reports as a rescan is found
  * by the check the page then asks for.
  */
 export async function serveOpenFolderFromReads(page: Page): Promise<void> {
@@ -238,7 +239,7 @@ function wrapOpenAroundReads(): void {
     internals.__openFromReads = true;
     const inner = internals.invoke.bind(internals);
     const walk = async (rootPath: string, relativePath: string): Promise<string[]> => {
-      const entries = (await inner("list_vault_directory", { rootPath, relativePath }).catch(() => [])) as Array<{ name: string; kind: string }>;
+      const entries = (await inner("list_vault_directory", { rootPath, relativePath, readByRust: true }).catch(() => [])) as Array<{ name: string; kind: string }>;
       const found = await Promise.all(
         (Array.isArray(entries) ? entries : [])
           .filter((entry) => !entry.name.startsWith(".") && entry.name !== "node_modules")
@@ -254,13 +255,13 @@ function wrapOpenAroundReads(): void {
       await Promise.all(
         (await walk(rootPath, "")).map(async (path) => {
           // The binary read's shape: the modified time as a little-endian u64, then the file.
-          const stamped = await inner("read_vault_binary_file", { rootPath, relativePath: path }).catch(() => null);
+          const stamped = await inner("read_vault_binary_file", { rootPath, relativePath: path, readByRust: true }).catch(() => null);
           if (stamped instanceof ArrayBuffer && stamped.byteLength >= 8) {
             const mtimeMs = Number(new DataView(stamped).getBigUint64(0, true));
             files[path] = { mtimeMs, content: [...new Uint8Array(stamped, 8)] };
             return;
           }
-          const file = (await inner("read_vault_text_file", { rootPath, relativePath: path }).catch(() => null)) as
+          const file = (await inner("read_vault_text_file", { rootPath, relativePath: path, readByRust: true }).catch(() => null)) as
             | { text: string; lastModified?: number }
             | null;
           if (file && typeof file.text === "string") files[path] = { mtimeMs: file.lastModified ?? 0, content: file.text };
