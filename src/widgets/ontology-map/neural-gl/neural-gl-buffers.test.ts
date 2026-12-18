@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DomeNodeFrame } from "../model/dome-view/runtime";
 import type { NeuralTokens } from "../tokens/read-neural-tokens";
+import { impactOfDependents } from "../model/dome-view/neural/impact-spread";
 import { buildNeuralFrame, type NeuralFrameInputs } from "../ui/frame-draw/neural/neural-frame";
 import type { TopologyWorld, WorldEdge, WorldNode } from "../ui/world/topology-world";
 import {
@@ -66,7 +67,7 @@ function inputs(overrides: Partial<NeuralFrameInputs> = {}): NeuralFrameInputs {
   };
 }
 
-const selected = () => inputs({ colorFocusedNodeId: "a", focusedNodeId: "a", focusRampById: new Map([["a", 1]]) });
+const selected = () => inputs({ colorFocusedNodeId: "a", focusedNodeId: "a", focusRampById: new Map([["a", 1]]), dial: { selectionImpact: impactOfDependents("a", [["b", "e"], ["c"]]) } });
 
 describe("fillNeuralGlBuffers", () => {
   it("draws each drawn cell once, far to near, on the frame's own disc", () => {
