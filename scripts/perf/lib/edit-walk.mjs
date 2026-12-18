@@ -70,8 +70,14 @@ export function editOf(files, kind, run) {
   return { path, text: linked };
 }
 
-/** The native commands that read Git, and the paths one history walk answers (`MAX_EVIDENCE_PATHS`). */
+/** The paths one history walk answers. A build whose page still asked Git for paths is measured by it. */
 const GIT_WALK_PATHS = 512;
+
+/** The folder's notes and the code they cite, which the probe makes up dates for. */
+export function datedPathsOf(files) {
+  const cited = Object.values(files).map((text) => /^path: (.*)$/m.exec(text)?.[1]);
+  return { documents: Object.keys(files), cited: [...new Set(cited.filter(Boolean))] };
+}
 
 /**
  * Runs in the page before its scripts, after the faked runtime: answers what that runtime leaves
@@ -79,7 +85,7 @@ const GIT_WALK_PATHS = 512;
  * carries, every map build and swap, every long task and the gaps between frames.
  * `window.__editProbe.save(root, path, text)` starts a fresh count and changes one file.
  */
-export function installEditProbe({ dayMs, startedAt }) {
+export function installEditProbe({ dayMs, startedAt, paths }) {
   const internals = window.__TAURI_INTERNALS__;
   if (!internals) return;
   const fake = internals.invoke.bind(internals);
@@ -113,6 +119,11 @@ export function installEditProbe({ dayMs, startedAt }) {
     ...(args.repoPaths ?? []).map((path) => dated(path, true)),
     ...(args.vaultPaths ?? []).map((path) => dated(path, false)),
   ];
+  const changesOf = (list, isCode) => Object.fromEntries(list.map((path) => [path, dated(path, isCode)]));
+  const changes = { documents: changesOf(paths.documents, false), cited: changesOf(paths.cited, true) };
+  /** A build that asks Rust about the folder it holds has this history handed to the program that answers. */
+  const isAboutHistory = (command) => command === 'open_vault_evidence_states' || command === 'open_vault_doc_dates';
+  // What a build before that asked of Git itself; kept for `--before`.
   const answers = {
     git_paths_last_change: datedAll,
     git_dates_since: (args) => ({ history: 'measured', reset: false, rows: datedAll(args).map((row) => ({ ...row, document: row.path.endsWith('.md'), stamp: 'measured' })) }),
@@ -145,7 +156,7 @@ export function installEditProbe({ dayMs, startedAt }) {
     pending += 1;
     const answered = command in answers
       ? new Promise((resolve) => setTimeout(() => resolve(answers[command](args)), 0))
-      : fake(command, args, options);
+      : fake(command, isAboutHistory(command) ? { ...args, history: { ...changes, uncommitted: [...edited] } } : args, options);
     return answered.catch((error) => {
       into.rejected[command] = (into.rejected[command] ?? 0) + 1;
       throw error;
@@ -208,7 +219,7 @@ export function figuresOf(sample) {
     'layout requests to Rust': sample.calls.open_vault_layout ?? 0,
     'map model requests to Rust': sample.calls['open_vault_layout model'] ?? 0,
     'git_* calls': matching(sample.calls, (name) => name.startsWith('git_')),
-    'paths Git is asked to date': sample.gitPaths,
+    'paths the page asks Git to date': sample.gitPaths,
     'history walks asked for':
       (sample.calls.git_paths_last_change ?? 0) + Math.ceil((sample.calls.git_dates_since ? sample.gitPaths : 0) / GIT_WALK_PATHS),
     'all native calls': total(sample.calls),

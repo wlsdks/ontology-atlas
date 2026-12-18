@@ -86,10 +86,9 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
     const state: Stub["__mapCheck"] = { answer: null, failure: null, hold: false, inGit, refuseResult: false, holdResult: false, release: () => waiting.splice(0).forEach((resolve) => resolve()), commits: [] };
     stub.__mapCheck = state;
     const held = () => new Promise<void>((resolve) => waiting.push(resolve));
-    const dated = (path: string, document: boolean) => ({
-      path, document, exists: true, isDir: false, lastCommit: commit, stamp: document ? null : "1",
-      lastChangedAt: path === stalePath ? "2026-12-10T09:00:00.000Z" : "2026-11-01T09:00:00.000Z",
-    });
+    const dated = (lastChangedAt: string) => ({ exists: true, isDir: false, lastCommit: commit, lastChangedAt });
+    const moved = { [stalePath]: dated("2026-12-10T09:00:00.000Z") };
+    const history = { documents: moved, cited: moved, others: dated("2026-11-01T09:00:00.000Z") };
     const base = stub.__TAURI_INTERNALS__.invoke;
     stub.__TAURI_INTERNALS__.invoke = async (command, args = {}) => {
       switch (command) {
@@ -110,9 +109,10 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
           for (const document of pressed) stub.__roundsStubFiles[document.path] = document.before;
           return { outcome: "undone", commit: "f".repeat(40), undone: pressed.map((document) => document.path), skipped: [], detail: null };
         }
-        case "git_dates_since":
-          if (!state.inGit) throw new Error("not a repository");
-          return { history: "h1", reset: false, rows: args.history === "h1" ? [] : [...(args.vaultPaths as string[]).map((path) => dated(path, true)), ...(args.repoPaths as string[]).map((path) => dated(path, false))] };
+        case "open_vault_evidence_states":
+        case "open_vault_doc_dates":
+          // The folder is in no repository unless the fixture says what its history holds.
+          return base(command, state.inGit ? { ...args, history } : args);
         case "map_check_may_start":
           return computerFree;
         case "stop_map_check":

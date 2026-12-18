@@ -3,7 +3,8 @@
 // organization folder, from the organization-documents crate's committed answers.
 import { existsSync, statSync } from "node:fs";
 
-import { askMapLayout, resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
+import { citedPaths } from "../../design/look/cited-paths.mjs";
+import { askHeldFolder, HELD_FOLDER_QUESTIONS, resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
 import { askAgentFileScan } from "../../design/look/agent-file-scan-program.mjs";
 import { answerProjectSource } from "../../design/look/project-source-program.mjs";
 import { askServeProgram } from "../../design/look/source-text-program.mjs";
@@ -48,8 +49,32 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
     if ("error" in answer) throw new Error(answer.error);
     return { openId: answer.ok.openId, messages: answer.ok.messages };
   };
+  let history = null;
+  /** What Git would say of the folder's notes and the code they cite, read once from the repository shown. */
+  const historyFor = async (at) => {
+    if (history) return history;
+    const notes = folderFiles(folder).filter(({ relativePath }) => relativePath.endsWith(".md"));
+    const changes = (repoPaths, vaultPaths) =>
+      Object.fromEntries(lastChange(repoPaths, vaultPaths, { sourcesAsOf, repository }).map((row) => [row.path, row]));
+    const dates = {
+      documents: changes([], notes.map(({ relativePath }) => relativePath)),
+      cited: changes(citedPaths(notes.map(({ content }) => content)), []),
+    };
+    // The moved files, named before their texts are read; the texts tell which moved in comments alone.
+    const { notes: stale } = await askHeldFolder("open_vault_evidence_states", { at, question: { ask: "stale-notes" }, history: dates });
+    const moved = stale.flatMap((note) => note.moved.map((file) => ({ path: file.path, commit: note.commit })));
+    history = { ...dates, texts: evidenceTextPairs(moved, repository) };
+    return history;
+  };
   return async (command, input = {}) => {
     if (Object.hasOwn(answers, command)) return answers[command](input);
+    if (HELD_FOLDER_QUESTIONS.includes(command)) {
+      // The app's own Rust code answers from the folder `site-data serve` holds; a map request and its reply are bytes.
+      const asksGit = command === "open_vault_evidence_states" || command === "open_vault_doc_dates";
+      const asked = asksGit ? { ...input, history: await historyFor(input.at) } : input;
+      const answer = await askHeldFolder(command, command === "open_vault_layout" ? Buffer.from(input.base64, "base64") : asked);
+      return answer instanceof Uint8Array ? { binary: Buffer.from(answer) } : answer;
+    }
     switch (command) {
       case "pick_vault_directory":
         return folder;
@@ -148,16 +173,6 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return commitDiff(input.hash, repository);
       case "git_document_diff":
         return { path: input.relativePath, diff: "", untracked: false, tooLarge: false };
-      case "git_dates_since": {
-        const dated = (repoPaths, vaultPaths) => lastChange(repoPaths, vaultPaths, { sourcesAsOf, repository });
-        const documents = dated([], input.vaultPaths).map((row) => ({ ...row, document: true, stamp: null }));
-        const code = dated(input.repoPaths, []).map((row) => ({ ...row, document: false, stamp: "capture" }));
-        return { history: "capture", reset: false, rows: [...documents, ...code] };
-      }
-      case "git_paths_last_change":
-        return lastChange(input.repoPaths, input.vaultPaths, { sourcesAsOf, repository });
-      case "git_evidence_text_pairs":
-        return evidenceTextPairs(input.pairs, repository);
       case "scan_agent_files": {
         const answer = await askAgentFileScan({ ...files.harnessTree(repository), excludedFolder: VAULT_PATH });
         if ("error" in answer) throw answer.error;
@@ -203,9 +218,7 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
       case "secret_status":
       case "connector_secret_status":
         return { provider: input.provider, stored: false, last4: null };
-      case "open_vault_layout":
-        // The map's model and layouts are the app's own Rust code's, of the folder `site-data serve` holds.
-        return { binary: Buffer.from(await askMapLayout(Buffer.from(input.base64, "base64"))) };
+      case "open_vault_part_taken":
       case "start_vault_watch":
       case "ensure_vault_directory":
       case "log_webview_error":

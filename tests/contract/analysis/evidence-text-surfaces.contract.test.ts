@@ -1,62 +1,23 @@
-// @vitest-environment jsdom
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { renderHook } from "@testing-library/react";
-import { waitFor } from "@/tests/helpers/wait-for";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { useMapEvidenceStates } from "@/features/vault-ontology/model/use-map-evidence-states";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { heldFolderOf } from "@/entities/vault-session/model/held-folder/held-open";
+import { heldVaultThroughRust } from "@/tests/helpers/held-vault-through-rust";
+import { verdictsOf } from "@/tests/helpers/made-up-git-history";
 import WALK from "../../fixtures/evidence-surfaces-bridge-golden.json";
 import { callServerTool } from "../server-session/call-server-tool";
 
 /**
- * What the git bridge reported for this repository, recorded from the script server's walk and
- * reader on 2026-11-28: the dated rows by path, and each file's text before and after the change.
- * Commits are echoed from the request, because a hash depends on how the machine stores symlinks.
- */
-type RecordedChange = { path: string } & Record<string, unknown>;
-const RECORDED_CHANGES = WALK.changes as RecordedChange[];
-const RECORDED_READINGS = WALK.readings as { path: string; before: string | null; after: string | null }[];
-
-/**
- * One repository, two surfaces: the map's hook (its desktop Git bridge answered with the dates and
- * texts recorded from the script server) and `validate_vault` (asked of the running server over
- * stdio) must call the same concepts stale. The fixture holds one of each kind of commit the
- * comparison rule decides.
+ * One repository, two surfaces: the map (Rust, asked as the map asks it, of the folder held) and
+ * `validate_vault` (asked of the running server over stdio) must call the same concepts stale. The
+ * fixture holds one of each kind of commit the comparison rule decides. The server reads this
+ * repository itself; the map is given the dates and texts recorded from it on 2026-11-28, where
+ * every commit has one name, because a hash depends on how the machine stores symlinks.
  */
 
-const repo = vi.hoisted(() => ({ root: "", vault: "", docs: [] as { slug: string; frontmatter: Record<string, unknown> }[] }));
-
-vi.mock("@/entities/vault-session", () => {
-  const readVault = () => ({ status: "ready", handle: { name: "vault" }, manifest: { docs: repo.docs }, lastLoadedAt: 1 });
-  return {
-    useDataSourceMode: () => "local",
-    useLocalVault: readVault,
-    useLocalVaultState: readVault,
-    useLocalVaultActions: readVault,
-  };
-});
-vi.mock("@/shared/lib/vault-folder/select-open-vault-handle", () => ({
-  selectOpenVaultHandle: (_status: string, handle: unknown) => handle,
-}));
-vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", () => ({
-  getTauriVaultRootPath: () => repo.vault,
-}));
-vi.mock("@/shared/lib/git/tauri-git", () => ({
-  gitDatesSince: async (_vaultPath: string, { repoPaths, vaultPaths }: { repoPaths: string[]; vaultPaths: string[] }) => {
-    const rows = [{ paths: vaultPaths, document: true }, { paths: repoPaths, document: false }].flatMap(({ paths, document }) =>
-      RECORDED_CHANGES.filter((change) => paths.includes(change.path)).map((change) => ({ ...change, document, stamp: "recorded" })),
-    );
-    return { history: "recorded", reset: false, rows };
-  },
-  gitEvidenceTextPairs: async (_vaultPath: string, pairs: { path: string; commit: string }[]) =>
-    pairs.map((pair) => {
-      const reading = RECORDED_READINGS.find((candidate) => candidate.path === pair.path);
-      return { path: pair.path, commit: pair.commit, before: reading?.before ?? null, after: reading?.after ?? null };
-    }),
-}));
+const repo = { root: "", vault: "", notes: {} as Record<string, string> };
 
 let clock = Date.parse("2026-11-01T00:00:00Z");
 function commit(message: string) {
@@ -92,12 +53,12 @@ beforeAll(() => {
   execFileSync("git", ["-C", repo.root, "config", "commit.gpgsign", "false"]);
   writeFileSync(join(repo.root, ".env.local"), "export const n = 1;\n");
   for (const [path, [before]] of Object.entries(FILES)) writeFileSync(join(repo.root, path), before);
-  repo.docs = Object.keys(FILES).map((path) => {
+  for (const path of Object.keys(FILES)) {
     const name = path.replace(/^.*\/|\.\w+$/g, "");
-    const slug = `capabilities/${name}`;
-    writeFileSync(join(repo.vault, `${slug}.md`), `---\nkind: capability\nslug: ${slug}\ntitle: ${name}\npath: ${path}\n---\n\nCites ${path}.\n`);
-    return { slug, frontmatter: { kind: "capability", path } };
-  });
+    const note = `capabilities/${name}.md`;
+    repo.notes[note] = `---\nkind: capability\nslug: capabilities/${name}\ntitle: ${name}\npath: ${path}\n---\n\nCites ${path}.\n`;
+    writeFileSync(join(repo.vault, note), repo.notes[note]);
+  }
   execFileSync("git", ["-C", repo.root, "add", "-f", ".env.local"]);
   commit("record every concept");
   for (const [path, [, after]] of Object.entries(FILES)) {
@@ -126,18 +87,13 @@ it("the map and validate_vault call the same concepts current and stale", async 
   const drift = (answer.value as { evidenceDrift: EvidenceDrift }).evidenceDrift;
   expect(drift.checked).toBe(true);
 
-  const nodes: KnowledgeGraphNode[] = repo.docs.map((doc) => ({
-    id: doc.slug,
-    title: doc.slug,
-    kind: "capability",
-    projectIds: ["shop"],
-    evidenceIds: [doc.slug],
-    lastApprovedAt: new Date(0),
-    lastApprovedBy: "test",
-  }));
-  const map = renderHook(() => useMapEvidenceStates({ nodes, enabled: true }));
-  await waitFor(() => expect(map.result.current.availability).toBe("measured"));
-  const mapStale = [...map.result.current.states].filter(([, state]) => state === "stale").map(([id]) => id).sort();
+  const folder = await heldVaultThroughRust(repo.notes);
+  const changes = Object.fromEntries(WALK.changes.map((change) => [change.path, change]));
+  const texts = WALK.readings.map((reading) => ({ ...reading, commit: WALK.changes[0]!.lastCommit }));
+  const verdicts = await verdictsOf(folder, heldFolderOf(folder.vault().manifest)!, { documents: changes, cited: changes, texts });
+  const named = (wanted: (verdict: string) => boolean) =>
+    [...verdicts].flatMap(([id, verdict]) => (wanted(verdict) ? [id.replace("capability:", "capabilities/")] : [])).sort();
+  const mapStale = named((verdict) => verdict !== "current");
   const serverStale = [...drift.stale, ...drift.missing].map((row) => row.slug).sort();
 
   expect(mapStale).toEqual(serverStale);
@@ -149,7 +105,6 @@ it("the map and validate_vault call the same concepts current and stale", async 
     "capabilities/secrets",
     "capabilities/space",
   ]);
-  const mapCurrent = [...map.result.current.states].filter(([, state]) => state === "current").length;
-  expect(mapCurrent).toBe(drift.counts.current);
+  expect(named((verdict) => verdict === "current")).toHaveLength(drift.counts.current);
   expect(drift.counts.stale + drift.counts.missing).toBe(mapStale.length);
 });

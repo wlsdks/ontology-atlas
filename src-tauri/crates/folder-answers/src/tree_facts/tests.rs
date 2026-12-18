@@ -9,7 +9,7 @@ use super::{
 };
 
 /// The folder held, and every message its first read sent.
-pub(super) fn held(files: &[(&str, &str)]) -> (OpenFolder, Vec<FolderMessage>) {
+pub(crate) fn held(files: &[(&str, &str)]) -> (OpenFolder, Vec<FolderMessage>) {
     let files = files
         .iter()
         .zip(1..)

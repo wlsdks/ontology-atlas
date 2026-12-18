@@ -19,6 +19,25 @@ import { askServeProgram } from "./source-text-program.mjs";
  * @typedef {{ ok: FolderTold } | { error: string }} FolderAnswer
  */
 
+/**
+ * The questions about the folder a window holds, asked as `{ at: { openId, revision }, … }`
+ * (`src-tauri/src/open_vault/`). Every faked runtime forwards all of them to the program, so a new
+ * one needs a name here and no other change to a fake. A page sends `open_vault_layout` as raw
+ * bytes, which a fake in the browser asks through `fake-layout-command.ts`.
+ */
+export const HELD_FOLDER_QUESTIONS = [
+  "open_vault_reach",
+  "open_vault_health",
+  "open_vault_changes",
+  "open_vault_validation",
+  "open_vault_line_cite",
+  "open_vault_library",
+  "open_vault_evidence_states",
+  "open_vault_doc_dates",
+  "open_vault_tree_facts",
+  "open_vault_layout",
+];
+
 /** Refusals the app never gives: the fake itself is wrong, so the test must fail with them. */
 const isFakeFault = (error) => error.startsWith("request-malformed") || error === "file-malformed" || error === "write-failed";
 
@@ -109,7 +128,7 @@ const HELD_GRAPH = 0;
  * @param {Uint8Array} body
  * @returns {Promise<Uint8Array>}
  */
-export async function askMapLayout(body) {
+async function askMapLayout(body) {
   if (body[GRAPH_SOURCE_AT] !== HELD_GRAPH || body.byteLength < GRAPH_SOURCE_AT + 9) {
     return askLayoutProgram(body).catch((error) => {
       throw error.code ?? error;
@@ -120,6 +139,21 @@ export async function askMapLayout(body) {
   const answered = await askServeProgram({ command: "open_vault_layout", at, body: Buffer.from(body).toString("base64") });
   if ("error" in answered) throw answered.error;
   return new Uint8Array(Buffer.from(answered.ok, "base64"));
+}
+
+/**
+ * The app's reply to one of `HELD_FOLDER_QUESTIONS`, for a runtime faked in Node: the map's reply
+ * bytes for `open_vault_layout`, whose `args` are the request's bytes. Throws the code the command
+ * fails with.
+ * @param {string} command
+ * @param {Uint8Array | Record<string, unknown>} args
+ * @returns {Promise<unknown>}
+ */
+export async function askHeldFolder(command, args) {
+  if (args instanceof Uint8Array) return askMapLayout(args);
+  const answered = await asked({ ...args, command }, askServeProgram);
+  if ("error" in answered) throw answered.error;
+  return answered.ok;
 }
 
 const served = new WeakSet();

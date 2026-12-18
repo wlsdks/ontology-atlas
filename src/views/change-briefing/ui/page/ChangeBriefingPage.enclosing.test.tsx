@@ -58,7 +58,8 @@ describe('Changes page on a folder inside a project', () => {
 
   it('starts Git in an untracked project on a press, then waits for its first commit', async () => {
     const runtime = await open({ root: null, untrackedProject: PROJECT });
-    const stage = await waitFor(() => document.querySelector<HTMLElement>('[data-briefing-state="untracked-project"]')!);
+    const stage = await screen.findByTestId('briefing-stage');
+    await waitFor(() => expect(stage).toHaveAttribute('data-briefing-state', 'untracked-project'));
     const start = within(stage).getByRole('button', { name: 'Start Git in storefront' });
     fireEvent.focus(window);
     expect(runtime.calls.filter(call => call.command === 'git_init_project')).toEqual([]);
