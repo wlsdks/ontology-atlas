@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocale } from 'use-intl';
 
-import { useLocalVaultState, useVaultIdentityScope } from '@/entities/vault-session';
+import { heldFolderOf, useLocalVaultState, useVaultIdentityScope } from '@/entities/vault-session';
 import {
   forgetLegacyUnscopedReadAt,
   readReadAt,
   writeReadAt,
 } from './read-at-storage';
-import { computeVaultHealth } from '@/entities/knowledge-graph';
+import type { FolderHealthAnswer } from '@/shared/lib/open-vault/graph-protocol';
+import { healthOfOpenVault } from '@/shared/lib/open-vault/tauri-open-vault-graph';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import {
   AGENT_TASK_VISIBLE_WINDOW_MS,
@@ -46,8 +47,8 @@ import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-re
 
 /**
  * One derivation for "what is happening in my folder": the status chip and the bell read the same one, or one says "working" while the other is silent.
- * Sources: `activity.jsonl` (start and end of work, survives a refresh), the manifest snapshot (domains and bridges, so a `(batch)` write is not missed) and `computeVaultHealth` (dangling references and cycles).
- * Health compiles every document, so it runs only at work boundaries (once every few minutes), never per poll; the first piece of work only establishes the baseline and raises no problem notification.
+ * Sources: `activity.jsonl` (start and end of work, survives a refresh), the manifest snapshot (domains and bridges, so a `(batch)` write is not missed) and the folder's health in Rust (dangling references and cycles).
+ * Health reads every document, so it is asked only at work boundaries (once every few minutes), never per poll; the first piece of work only establishes the baseline and raises no problem notification.
  */
 
 const TICK_MS = 30_000;
@@ -69,6 +70,11 @@ function subscribeReadAt(onChange: () => void): () => void {
 }
 
 const readAtServerSnapshot = () => 0;
+
+function problemCountsOf({ checks, dependencyCyclesPartial }: FolderHealthAnswer): VaultProblemCounts {
+  const count = (id: FolderHealthAnswer['checks'][number]['id']) => checks.find((check) => check.id === id)?.count ?? 0;
+  return { unresolvedEdges: count('unresolved_edges'), dependencyCycles: count('dependency_cycles'), dependencyCyclesPartial };
+}
 
 export interface AgentActivityFeed {
   showStatus: boolean;
@@ -127,6 +133,7 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
   const settledEndAt = last && last.done ? last.endAt : null;
 
   const docs = status === 'loaded' ? manifest?.docs : undefined;
+  const identity = status === 'loaded' ? (heldFolderOf(manifest)?.identity ?? null) : null;
   const snapshot = useMemo(
     () => (docs ? snapshotVaultShape(docs, locale) : null),
     [docs, locale],
@@ -136,6 +143,7 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
   const taskStartSnapshotRef = useRef<VaultShapeSnapshot | null>(null);
   const healthBaselineRef = useRef<VaultProblemCounts | null>(null);
   const reportedSessionRef = useRef<string | null>(null);
+  const measuredSessionRef = useRef<string | null>(null);
 
   // While work is running it **freezes the snapshot from just before** — the current manifest already
   // holds part of that work's result and cannot serve as the comparison basis.
@@ -154,10 +162,6 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
     if (reportedSessionRef.current === settledId) return;
     reportedSessionRef.current = settledId;
     taskStartSnapshotRef.current = null;
-
-    const health = computeVaultHealth(docs).summary;
-    const baseline = healthBaselineRef.current;
-    healthBaselineRef.current = health;
 
     const produced: AgentNotification[] = [];
     if (before) {
@@ -185,12 +189,6 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
         });
       }
     }
-    // "It got sicker" is stated **only when the count rose.** Scolding an already-unhealthy vault at
-    // the end of every piece of work is nagging, not notification.
-    const problems = baseline ? risenVaultProblems(baseline, health) : null;
-    if (problems) {
-      produced.push({ id: `${settledId}:problem`, kind: 'vault-problem', at: settledEndAt, node: null, problems });
-    }
     if (produced.length > 0) {
       // This effect is precisely "external system (the vault on disk) → React state" synchronization.
       // The observation point is a poll, so the render path cannot know it, and it is not a derived
@@ -200,6 +198,29 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
       setLiveEvents((current) => mergeNotifications(produced, current));
     }
   }, [settledId, settledEndAt, snapshot, docs]);
+
+  // Measured once per finished work, at the first revision that stands until Rust answers about it.
+  useEffect(() => {
+    if (!settledId || settledEndAt === null || identity === null) return;
+    if (measuredSessionRef.current === settledId) return;
+    let current = true;
+    healthOfOpenVault(identity).then((answer) => {
+      if (!current) return;
+      measuredSessionRef.current = settledId;
+      const baseline = healthBaselineRef.current;
+      const health = problemCountsOf(answer);
+      healthBaselineRef.current = health;
+      // "It got sicker" is stated **only when the count rose.** Scolding an already-unhealthy vault at
+      // the end of every piece of work is nagging, not notification.
+      const problems = baseline ? risenVaultProblems(baseline, health) : null;
+      if (!problems) return;
+      setLiveEvents((events) =>
+        mergeNotifications([{ id: `${settledId}:problem`, kind: 'vault-problem', at: settledEndAt, node: null, problems }], events));
+    }, () => undefined);
+    return () => {
+      current = false;
+    };
+  }, [settledId, settledEndAt, identity]);
 
   const lastAt = work.updatedAt;
   const fresh = lastAt !== null && nowMs - lastAt <= AGENT_TASK_VISIBLE_WINDOW_MS;

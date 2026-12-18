@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { neuralGraphOf } from "../../../model/dome-view/neural/neural-cells";
-import { neuralImpact } from "../../../model/dome-view/neural/neural-impact";
+import { impactOfDependents } from "../../../model/dome-view/neural/impact-spread";
 import type { DomeNodeFrame } from "../../../model/dome-view/runtime";
 import type { NeuralTokens } from "../../../tokens/read-neural-tokens";
 import type { TopologyWorld, WorldEdge, WorldNode } from "../../world/topology-world";
+import { isNeuralSignalTravelling } from "./neural-spread";
 import { lastDrawnNodeCount, lastLitStateCounts } from "../frame-state";
 import { buildNeuralFrame, type NeuralFrameInputs } from "./neural-frame";
 
@@ -66,14 +66,34 @@ describe("buildNeuralFrame", () => {
     expect(depths).toEqual([...depths].sort((a, b) => b - a));
   });
 
+  const selectedA = (overrides: Partial<NeuralFrameInputs> = {}) =>
+    fixture({ colorFocusedNodeId: "a", focusedNodeId: "a", focusRampById: new Map([["a", 1]]), ...overrides });
+  const reaches = (focusId: string, ...hops: string[][]) => ({ selectionImpact: impactOfDependents(focusId, hops) });
+
   it("gives a selected concept's cells and lit axons the hops of its impact", () => {
-    const input = fixture({ colorFocusedNodeId: "a", focusedNodeId: "a", focusRampById: new Map([["a", 1]]) });
+    const input = selectedA({ dial: reaches("a", ["b", "e"], ["c"]) });
     const f = buildNeuralFrame(input, CAMERA);
-    const impact = neuralImpact(neuralGraphOf(input.world.nodes, input.world.edges), "a");
-    const expected = ids(input).map((id) => (id === "a" ? 0 : impact.distance.get(id) ?? -1));
-    expect([...f.cellHop.subarray(0, f.cellCount)]).toEqual(expected);
+    expect(ids(input).map((id, i) => [id, f.cellHop[i]])).toEqual([["domain", -1], ["a", 0], ["b", 1], ["c", 2], ["e", 1]]);
     const litHops = Array.from({ length: f.litCount }, (_, k) => [input.world.edges[f.litEdge[k]].sourceId, f.litHop[k]]);
     expect(litHops.sort()).toEqual([["b", 1], ["c", 2], ["e", 1]]);
+  });
+
+  it("lights no dependent until the selection's own impact is known, then spreads from its start", () => {
+    const running = { reducedMotion: false };
+    const litDependents = (input: NeuralFrameInputs) => {
+      const f = buildNeuralFrame(input, CAMERA);
+      return { lit: ids(input).filter((_, i) => f.cellLit[i] === 1), hops: Math.max(...f.cellHop.subarray(0, f.cellCount)), axons: f.litCount, spread: f.spread };
+    };
+    const dark = { lit: ["a"], hops: 0, axons: 0, spread: 0 };
+    expect(litDependents(selectedA({ ...running, now: 10_000 }))).toEqual(dark);
+    // The selection before this one, whose answer the page still holds.
+    expect(litDependents(selectedA({ ...running, now: 10_300, dial: reaches("b", ["c"]) }))).toEqual(dark);
+    expect(isNeuralSignalTravelling(10_300, false)).toBe(true);
+    const answered = { ...running, dial: reaches("a", ["b", "e"], ["c"]) };
+    expect(litDependents(selectedA({ ...answered, now: 10_310 })).spread).toBeCloseTo(10 / TOKENS.signalMs, 6);
+    // A save's newer answer about the same concept replays nothing.
+    expect(litDependents(selectedA({ ...answered, now: 12_000 })).spread).toBe(2);
+    expect(litDependents(selectedA({ ...running, dial: reaches("a", ["b", "e"], ["c"]), now: 12_010 })).spread).toBe(2);
   });
 
   it("lights only a hovered concept's direct ends", () => {

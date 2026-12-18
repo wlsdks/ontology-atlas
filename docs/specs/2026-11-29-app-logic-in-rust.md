@@ -309,6 +309,13 @@ The layout comes first because it is the longest wait and its proof (goldens) is
 13. **Lists follow the app's language.** Siblings and ties in the index and the documents tree are
     ordered by the collator of the language the app shows, where TypeScript used the computer's;
     equally connected capabilities are ordered by the name shown.
+    Domains that a change reaches equally often are ordered the same way.
+14. **A change's spread waits for its answer.** Until Rust has answered for the concept in focus,
+    the map lights no dependent, the path chip names the pair without an outcome, and full detail
+    leaves its part out; the signal then plays once. When Rust fails, the part stays out. A
+    `?synth=` graph, which no folder holds, draws no spread.
+15. **A very tangled folder may count its dependency loops differently** once the 500,000-state
+    budget is spent; the count is still marked as partial.
 
 Any other difference slice 3 or 4 finds is added here, by name, before its TypeScript copy goes.
 
@@ -827,3 +834,8 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   some fifteen places read the shape at once, among them the rail and the not-found page, and an
   answer on its way would show the wrong one. Rust will send the shape with the folder's counts
   in round 3.
+- 2026-12-18: reach, the path lens, health and the changes since the baseline come from
+  `open_vault_reach`, `open_vault_health` and `open_vault_changes` (declared changes 13 to 15).
+  Health has one implementation, in `ontology-graph`, but the app and the server still ask it
+  differently: the server resolves longer name endings and NFC, skips elements a project already
+  contains, warns of loops past eight, and counts malformed lines in every document.

@@ -231,7 +231,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const vaultStatus = vault.status;
   const openVault = vault.open;
   // `AppNavRail` lives in the layout, so this page registers its settings node
-  // through `useNavRailSettingsSlot`. The memo sits after `vault` and `ontologyChangeset`, which
+  // through `useNavRailSettingsSlot`. The memo sits after `vault` and `changedSlugs`, which
   // the history tile reads.
   const navRailSettingsSlot = useMemo(
     () => (

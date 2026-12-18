@@ -9,12 +9,14 @@
 //! path it is extending, which `maxHops` caps at twenty, and the whole search spends a budget of
 //! expanded states that it reports when it runs out. A state costs no more than the path is long
 //! plus the states it opens, whatever the degree of its node, so the budget bounds the work.
+//! A caller that only counts may leave out the steps that cannot close in time ([`CycleBounds`]).
 
 use answer_format::collation::compare_text;
 use serde::Serialize;
 
 use crate::compiled_graph::{CompiledGraph, EdgeId, NodeId};
 use crate::query::edge_rows::CompiledEdge;
+use crate::query::graph_shape::GraphShape;
 use crate::query::node_mask::NodeMask;
 use crate::query::node_summary::{NodeSummary, summaries};
 use crate::query::operation_defaults::{CYCLES_LIMIT, CYCLES_MAX_HOPS, CYCLES_SEARCH_BUDGET};
@@ -35,7 +37,7 @@ pub struct DependencyCycle {
 }
 
 /// The cycle rotated to start at its lowest slug, closed by repeating that slug.
-fn normalized(graph: &CompiledGraph, nodes: &[NodeId], edges: &[EdgeId]) -> DependencyCycle {
+fn normalized(graph: &impl GraphShape, nodes: &[NodeId], edges: &[EdgeId]) -> DependencyCycle {
     let mut start = 0;
     for (index, node) in nodes.iter().enumerate().skip(1) {
         let lowest = nodes.get(start).copied().unwrap_or(*node);
@@ -47,10 +49,7 @@ fn normalized(graph: &CompiledGraph, nodes: &[NodeId], edges: &[EdgeId]) -> Depe
     rotated.extend_from_slice(nodes.get(..start).unwrap_or_default());
     let mut rotated_edges: Vec<EdgeId> = edges.get(start..).unwrap_or_default().to_vec();
     rotated_edges.extend_from_slice(edges.get(..start).unwrap_or_default());
-    let slugs: Vec<&str> = rotated
-        .iter()
-        .map(|node| graph.node(*node).slug())
-        .collect();
+    let slugs: Vec<&str> = rotated.iter().map(|node| graph.slug_of(*node)).collect();
     let key = slugs.join("->");
     let mut closed = rotated;
     if let Some(first) = closed.first().copied() {
@@ -58,7 +57,7 @@ fn normalized(graph: &CompiledGraph, nodes: &[NodeId], edges: &[EdgeId]) -> Depe
     }
     let sort_key = closed
         .iter()
-        .map(|node| graph.node(*node).slug())
+        .map(|node| graph.slug_of(*node))
         .collect::<Vec<_>>()
         .join("\0");
     DependencyCycle {
@@ -72,8 +71,73 @@ fn normalized(graph: &CompiledGraph, nodes: &[NodeId], edges: &[EdgeId]) -> Depe
 /// A step of the search: the node an edge leads to, and the edge.
 type Step = (NodeId, EdgeId);
 
-struct CycleSearch<'a> {
-    graph: &'a CompiledGraph,
+/// How far each node is from the start of the search it is in, against the edges: a step whose way
+/// back would pass the longest cycle asked for closes nothing.
+struct WayBack {
+    predecessors: Vec<Vec<NodeId>>,
+    /// Steps back to the current start, 0 where there is no way back within the bound.
+    steps: Vec<usize>,
+    reached: Vec<NodeId>,
+}
+
+impl WayBack {
+    fn new(successors: &[Vec<Step>]) -> Self {
+        let mut predecessors = vec![Vec::new(); successors.len()];
+        for (from, steps) in successors.iter().enumerate() {
+            for (to, _) in steps {
+                if let Some(list) = predecessors.get_mut(to.index()) {
+                    list.push(NodeId::from_index(from));
+                }
+            }
+        }
+        Self {
+            predecessors,
+            steps: vec![0; successors.len()],
+            reached: Vec::new(),
+        }
+    }
+
+    /// Measures the way back to `start` through the nodes above it, at most `max_depth` steps.
+    fn measure(&mut self, start: NodeId, max_depth: usize) {
+        for node in self.reached.drain(..) {
+            if let Some(steps) = self.steps.get_mut(node.index()) {
+                *steps = 0;
+            }
+        }
+        let mut frontier = vec![start];
+        for depth in 1..=max_depth {
+            let mut next = Vec::new();
+            for node in frontier {
+                for &previous in self.predecessors.get(node.index()).into_iter().flatten() {
+                    if previous <= start {
+                        continue;
+                    }
+                    if let Some(steps) = self.steps.get_mut(previous.index())
+                        && *steps == 0
+                    {
+                        *steps = depth;
+                        next.push(previous);
+                    }
+                }
+            }
+            if next.is_empty() {
+                break;
+            }
+            self.reached.extend_from_slice(&next);
+            frontier = next;
+        }
+    }
+
+    /// Whether a path of `length` nodes that goes on to `node` can still close within `max_depth`.
+    fn closes(&self, node: NodeId, length: usize, max_depth: usize) -> bool {
+        self.steps
+            .get(node.index())
+            .is_some_and(|&steps| steps > 0 && length + steps <= max_depth)
+    }
+}
+
+struct CycleSearch<'a, G> {
+    graph: &'a G,
     /// Each node's steps that stay in its component, one per node they lead to, ordered by that
     /// node, so the steps a start may take are found by a binary search.
     successors: &'a [Vec<Step>],
@@ -82,6 +146,7 @@ struct CycleSearch<'a> {
     search_budget: usize,
     path: Vec<NodeId>,
     on_path: NodeMask,
+    way_back: Option<WayBack>,
     edge_path: Vec<EdgeId>,
     shortest: Vec<DependencyCycle>,
     longest_kept: usize,
@@ -90,7 +155,7 @@ struct CycleSearch<'a> {
     truncated: bool,
 }
 
-impl CycleSearch<'_> {
+impl<G: GraphShape> CycleSearch<'_, G> {
     fn expand(&mut self, start: NodeId, current: NodeId) {
         if self.expanded >= self.search_budget {
             self.truncated = true;
@@ -115,7 +180,7 @@ impl CycleSearch<'_> {
         }
         if self.path.len() < self.max_depth {
             for &(to, edge_id) in ahead {
-                if self.on_path.contains(to) {
+                if self.on_path.contains(to) || !self.can_close(to) {
                     continue;
                 }
                 self.edge_path.push(edge_id);
@@ -130,9 +195,15 @@ impl CycleSearch<'_> {
         self.path.pop();
     }
 
+    fn can_close(&self, next: NodeId) -> bool {
+        self.way_back
+            .as_ref()
+            .is_none_or(|way_back| way_back.closes(next, self.path.len(), self.max_depth))
+    }
+
     fn record(&mut self, closing: EdgeId) {
         self.total += 1;
-        if self.path.len() > self.longest_kept {
+        if self.limit == 0 || self.path.len() > self.longest_kept {
             return;
         }
         let mut edges = self.edge_path.clone();
@@ -257,17 +328,17 @@ pub struct CycleFacts {
 /// Each node's steps along the edges `types` allows that stay inside its strongly connected
 /// component, the first edge to each node only, ordered by the node they lead to. A node on no
 /// cycle has none.
-fn cyclic_steps(graph: &CompiledGraph, types: Option<&RelationSet>) -> Vec<Vec<Step>> {
+fn cyclic_steps(graph: &impl GraphShape, types: Option<&RelationSet>) -> Vec<Vec<Step>> {
     let mut steps: Vec<Vec<Step>> = graph
-        .node_ids()
+        .all_nodes()
         .map(|node| {
             let mut node_steps: Vec<Step> = graph
-                .outgoing(node)
+                .leaving(node)
                 .iter()
                 .filter_map(|&edge_id| {
-                    let edge = graph.edge(edge_id);
-                    let to = edge.to()?;
-                    allowed(types, edge.via).then_some((to, edge_id))
+                    let link = graph.link(edge_id);
+                    let to = link.to?;
+                    allowed(types, link.via).then_some((to, edge_id))
                 })
                 .collect();
             // A stable sort keeps the first edge to each node ahead of the rest, which dedup drops.
@@ -284,18 +355,35 @@ fn cyclic_steps(graph: &CompiledGraph, types: Option<&RelationSet>) -> Vec<Vec<S
     steps
 }
 
-/// The cycles of the edges `types` allows, at most `max_depth` edges long, keeping the shortest
-/// `limit`, within a budget of `search_budget` expanded states.
-pub fn find_cycles(
-    graph: &CompiledGraph,
+/// How far a search for cycles goes.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct CycleBounds {
+    /// The longest cycle looked for, in edges.
+    pub max_depth: usize,
+    /// How many cycles are kept; none is kept at 0, and all are counted.
+    pub limit: usize,
+    /// How many states the search may expand.
+    pub search_budget: usize,
+    /// Whether a step that cannot close within `max_depth` is left out before it is expanded. It
+    /// finds the same cycles for fewer states, so `cycles`, which reports its states, leaves it off.
+    pub only_closing_steps: bool,
+}
+
+/// The cycles of the edges `types` allows, within `bounds`, keeping the shortest.
+pub(crate) fn find_cycles(
+    graph: &impl GraphShape,
     types: Option<&RelationSet>,
-    max_depth: usize,
-    limit: usize,
-    search_budget: usize,
+    bounds: CycleBounds,
 ) -> CycleFacts {
+    let CycleBounds {
+        max_depth,
+        limit,
+        search_budget,
+        only_closing_steps,
+    } = bounds;
     let successors = cyclic_steps(graph, types);
     let starts: Vec<NodeId> = graph
-        .node_ids()
+        .all_nodes()
         .filter(|node| {
             successors
                 .get(node.index())
@@ -311,6 +399,7 @@ pub fn find_cycles(
         search_budget,
         path: Vec::new(),
         on_path: NodeMask::empty(graph),
+        way_back: (only_closing_steps && !starts.is_empty()).then(|| WayBack::new(&successors)),
         edge_path: Vec::new(),
         shortest: Vec::new(),
         longest_kept: usize::MAX,
@@ -321,6 +410,9 @@ pub fn find_cycles(
     for start in starts {
         if max_depth == 0 || search.truncated {
             break;
+        }
+        if let Some(way_back) = &mut search.way_back {
+            way_back.measure(start, max_depth);
         }
         search.expand(start, start);
     }
@@ -345,7 +437,13 @@ pub fn cycles<'a>(
     let types = RelationSet::dependencies_unless_named(request.types.as_deref())?;
     let search_budget = request.search_budget(CYCLES_SEARCH_BUDGET);
 
-    let search = find_cycles(graph, types.as_ref(), max_depth, limit, search_budget);
+    let bounds = CycleBounds {
+        max_depth,
+        limit,
+        search_budget,
+        only_closing_steps: false,
+    };
+    let search = find_cycles(graph, types.as_ref(), bounds);
 
     let complete = !search.truncated && search.total <= limit;
     let relation_types = types.as_ref().map(RelationSet::sorted_names);

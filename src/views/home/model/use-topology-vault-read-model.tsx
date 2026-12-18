@@ -1,10 +1,9 @@
 import type { useTopologyPreferences } from "./use-topology-preferences";
 import type { useTopologyRouteControls } from "./route-state/use-topology-route-controls";
 
-import { computeOntologyChangeset, useChangeBaseline } from "@/entities/knowledge-graph";
 import { useArrivingVaultIdentityScope, useLocalVault, useSummaryFreshness, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { useProjects } from "@/features/project-data-source";
-import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useOntologyInsight, useVaultConceptFacts, useVaultDocDates, useVaultDocFileDates, useVaultValidationSummary } from "@/features/vault-ontology";
+import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useChangesSinceBaseline, useOntologyInsight, useVaultConceptFacts, useVaultDocDates, useVaultDocFileDates, useVaultValidationSummary } from "@/features/vault-ontology";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { createKeeper, keepEqualSet } from "@/shared/lib/identity/keep-if-equal";
 import { useToast } from "@/shared/ui";
@@ -91,16 +90,11 @@ export function useTopologyVaultReadModel({
   const [updatedAgoNowMs] = useState(() => Date.now());
   // A pinned baseline makes nodes changed since it pulse, matching the change panel during a
   // review.
-  const changeBaseline = useChangeBaseline();
-  const ontologyChangeset = useMemo(
-    () =>
-      computeOntologyChangeset(changeBaseline, ontologyInsight?.nodes ?? [], ontologyInsight?.edges ?? []),
-    [changeBaseline, ontologyInsight],
-  );
+  const ontologyChanges = useChangesSinceBaseline();
   // Git answers after every save with new dates; a set naming the same concepts stays the same set.
   const [keepChanged] = useState(() => createKeeper<ReadonlySet<string>>(keepEqualSet));
   const [keepDusty] = useState(() => createKeeper<ReadonlySet<string>>(keepEqualSet));
-  const changedSlugs = useMemo(() => keepChanged(ontologyChangeset.touchedNodeIds), [keepChanged, ontologyChangeset]);
+  const changedSlugs = useMemo(() => keepChanged(new Set(ontologyChanges?.touched)), [keepChanged, ontologyChanges]);
   const dustySlugs = useMemo(
     () => keepDusty(deriveDustySlugs(ontologyInsight?.nodes ?? [], docFreshnessIndex, updatedAgoNowMs)),
     [keepDusty, ontologyInsight, docFreshnessIndex, updatedAgoNowMs],
@@ -225,7 +219,7 @@ export function useTopologyVaultReadModel({
     vault, selectedOntologyNode, ontologyInsight, setNeedsVaultReason, recentChanges, docFreshnessIndex,
     docFileDateIndex, docDatesReading, updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity,
     gitVaultPath, tAgent, vaultConceptFacts, handleToggleSpotlight, spotlightNeedsVault,
-    ontologyChangeset, brokenDocCount, spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,
+    brokenDocCount, spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,
     needsVaultReason, summaryFreshness, summaryHistoryUnavailable
   } as const;
 }

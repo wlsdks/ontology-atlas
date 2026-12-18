@@ -1,15 +1,10 @@
 import {
-  buildOntologyReachability,
-  computeOntologyDependents,
-  IMPACT_RELATION_TYPES,
+  classifyRelationQuality,
   resolveNodeDocument,
   type KnowledgeGraphEdge,
   type KnowledgeGraphNode,
+  type RelationQualityBreakdown,
 } from "@/entities/knowledge-graph";
-import {
-  classifyTopologyRelationQuality,
-  type TopologyRelationQualityBreakdown,
-} from "../topology-analysis";
 
 export interface TopologyOntologyDrawerRelation {
   edge: KnowledgeGraphEdge;
@@ -22,11 +17,6 @@ export type TopologyRelationProvenance =
   | "source_backed"
   | "authored"
   | "needs_review";
-
-interface TopologyOntologyDrawerReach {
-  dependents: number;
-  dependencies: number;
-}
 
 export interface TopologyOntologyDrawerModel {
   sourceSlug: string | null;
@@ -41,9 +31,8 @@ export interface TopologyOntologyDrawerModel {
   outgoingCount: number;
   relationCounts: Array<{ type: string; count: number }>;
   provenanceCounts: Array<{ provenance: TopologyRelationProvenance; count: number }>;
-  relationQuality: TopologyRelationQualityBreakdown;
+  relationQuality: RelationQualityBreakdown;
   previewRelations: TopologyOntologyDrawerRelation[];
-  reach: TopologyOntologyDrawerReach;
 }
 
 export function buildTopologyOntologyDrawerModel(
@@ -57,7 +46,7 @@ export function buildTopologyOntologyDrawerModel(
   const outgoing = edges.filter((edge) => edge.from === node.id);
   const relationTypeCounts = new Map<string, number>();
   const provenanceCounts = new Map<TopologyRelationProvenance, number>();
-  const relationQuality: TopologyRelationQualityBreakdown = {
+  const relationQuality: RelationQualityBreakdown = {
     strong: 0,
     supported: 0,
     weak: 0,
@@ -68,7 +57,7 @@ export function buildTopologyOntologyDrawerModel(
     relationTypeCounts.set(edge.type, (relationTypeCounts.get(edge.type) ?? 0) + 1);
     const provenance = classifyTopologyRelationProvenance(edge);
     provenanceCounts.set(provenance, (provenanceCounts.get(provenance) ?? 0) + 1);
-    relationQuality[classifyTopologyRelationQuality(edge)] += 1;
+    relationQuality[classifyRelationQuality(edge)] += 1;
   }
 
   const previewRelations: TopologyOntologyDrawerRelation[] = [
@@ -85,21 +74,6 @@ export function buildTopologyOntologyDrawerModel(
       provenance: classifyTopologyRelationProvenance(edge),
     })),
   ].slice(0, Math.max(0, previewLimit));
-
-  // Reuses the reachability engine (BFS, O(V + E)); depth = node count reaches the full closure
-  // through cycles.
-  // limit 1 because `summary.reachableNodes` is the total regardless. Only `depends_on` counts as
-  // impact.
-  const fullDepth = Math.max(nodes.length, 1);
-  const reach: TopologyOntologyDrawerReach = {
-    dependents: computeOntologyDependents(node.id, nodes, edges),
-    dependencies: buildOntologyReachability(node.id, nodes, edges, {
-      direction: "outgoing",
-      depth: fullDepth,
-      limit: 1,
-      types: IMPACT_RELATION_TYPES,
-    }).summary.reachableNodes,
-  };
 
   // The owner is found among incoming edges. Domain and project nodes report null:
   // incoming cross-relations would misattribute them to another domain.
@@ -136,7 +110,6 @@ export function buildTopologyOntologyDrawerModel(
       ),
     relationQuality,
     previewRelations,
-    reach,
   };
 }
 

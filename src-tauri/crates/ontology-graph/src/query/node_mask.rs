@@ -2,13 +2,14 @@
 //! costs one read however large the set.
 
 use crate::compiled_graph::{CompiledGraph, NodeId};
+use crate::query::graph_shape::GraphShape;
 
 pub struct NodeMask(Vec<bool>);
 
 impl NodeMask {
     /// A set of the nodes of `graph` that holds none.
-    pub fn empty(graph: &CompiledGraph) -> Self {
-        Self(vec![false; graph.nodes().len()])
+    pub(crate) fn empty(graph: &impl GraphShape) -> Self {
+        Self(vec![false; graph.node_count()])
     }
 
     pub fn of(graph: &CompiledGraph, nodes: impl IntoIterator<Item = NodeId>) -> Self {
