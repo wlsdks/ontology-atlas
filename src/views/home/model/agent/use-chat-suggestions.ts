@@ -15,7 +15,7 @@ export function useChatSuggestions(
   const vault = useLocalVaultState('manifest');
 
   // The manifest's presence, not `status`, so rows do not vanish during the re-read after a save
-  // (as in `use-vault-concept-facts`).
+  // (as in `use-vault-concept-gaps`).
   const manifest = vault.manifest ?? null;
 
   return useMemo(

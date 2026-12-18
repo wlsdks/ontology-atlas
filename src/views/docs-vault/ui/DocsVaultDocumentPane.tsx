@@ -254,10 +254,6 @@ export function DocsVaultDocumentPane({
                     kindChangeReferrers={kindChangeReferrers}
                     onNavigate={handleSelect}
                     resolveRef={(token) => refSlugResolver.get(token) ?? null}
-                    kindOf={(slug) => {
-                      const kind = docsBySlug.get(slug)?.frontmatter?.kind;
-                      return typeof kind === "string" ? kind.trim() : null;
-                    }}
                     agentActivityStatus={localVault.agentActivityStatus}
                     selfEditTimestamps={localVault.selfEditTimestamps}
                   />

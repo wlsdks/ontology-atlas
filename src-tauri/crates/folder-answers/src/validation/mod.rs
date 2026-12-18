@@ -1,0 +1,187 @@
+//! What the validator, the meaning findings and the review marks say of the folder Rust holds, and
+//! which documents each of a screen's lists shows. Every question is answered from the rows the
+//! folder already holds, beside the few notes an answer names, read again from the folder.
+//!
+//! [`ask`] takes what an answer needs from the held folder, which costs a pointer per note;
+//! [`FolderAsked::answer`] does the work and needs the folder no more, so a save never waits for it.
+
+mod code_entry;
+mod document_lists;
+mod document_problems;
+mod note_text;
+mod position_set;
+mod problem_counts;
+mod reviews;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use open_folder::{DocumentRow, NotMappedAreas, OpenFolder, document_row};
+use serde::{Deserialize, Serialize};
+
+pub use code_entry::{CodeEntry, CodeEntryAsked, CodeRange, ask_code_entry};
+pub use document_lists::{DocumentCollection, DocumentLists, ListCounts, MeaningGaps};
+pub use document_problems::{
+    DocumentDraft, DocumentIssue, DocumentProblems, IssueSeverity, MisfiledReference,
+};
+pub use position_set::PositionSet;
+pub use problem_counts::ProblemCounts;
+pub use reviews::{ReviewQueueReason, ReviewQueueRow, ReviewStanding};
+
+use note_text::NoteReader;
+
+/// A note an answer needs could not be read from the folder.
+pub const NOTE_UNREAD: &str = "note-unread";
+/// The folder holds no note of the slug asked about.
+pub const NOTE_UNKNOWN: &str = "note-unknown";
+
+/// One question about what is wrong with, or unsaid in, the open folder.
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ValidationQuestion {
+    /// How many problems the folder has.
+    Counts,
+    /// The problems of one document's frontmatter, as it stands or as an edit would save it.
+    Document {
+        slug: String,
+        #[cfg_attr(feature = "typescript", ts(optional = nullable))]
+        draft: Option<DocumentDraft>,
+    },
+    /// Which documents each list shows, and the document an address names.
+    Lists {
+        preferred: DocumentCollection,
+        /// An address no document has as its slug.
+        #[cfg_attr(feature = "typescript", ts(optional = nullable))]
+        address: Option<String>,
+    },
+    /// Which concepts have no definition, or no domain where their kind needs one.
+    Gaps,
+    /// The documents a person is asked to decide or to look at again.
+    Reviews,
+    /// How one document's approval stands.
+    Review { slug: String },
+    /// What an approval of the document as it stands in its file is bound to.
+    ReviewDigest { slug: String },
+    /// Each note's line on what is not on the map yet, read from its file now.
+    NotMapped { slugs: Vec<String> },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ValidationAnswer {
+    Counts(ProblemCounts),
+    Document(DocumentProblems),
+    Lists(DocumentLists),
+    Gaps(MeaningGaps),
+    Reviews { rows: Vec<ReviewQueueRow> },
+    Review { standing: ReviewStanding },
+    ReviewDigest { digest: String },
+    NotMapped { notes: Vec<NotMappedNote> },
+}
+
+/// What one note says is not on the map yet.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct NotMappedNote {
+    pub slug: String,
+    /// False when the note could not be read, which says nothing about what is left.
+    pub read: bool,
+    #[cfg_attr(feature = "typescript", ts(type = "NotMappedAreas | null"))]
+    pub areas: Option<NotMappedAreas>,
+}
+
+/// A question with what its answer needs of the folder.
+#[derive(Debug)]
+pub struct FolderAsked {
+    root: PathBuf,
+    notes: Vec<Arc<DocumentRow>>,
+    question: ValidationQuestion,
+}
+
+/// Takes what the answer to `question` needs of `folder`. O(notes), one pointer each.
+pub fn ask(folder: &OpenFolder, question: ValidationQuestion) -> FolderAsked {
+    FolderAsked {
+        root: folder.root_path().to_path_buf(),
+        notes: folder.notes().to_vec(),
+        question,
+    }
+}
+
+impl FolderAsked {
+    /// The answer, or the code of why there is none. O(notes) plus the notes read: the approved
+    /// ones for `Reviews`, the ones named for the questions that name some.
+    pub fn answer(self) -> Result<ValidationAnswer, &'static str> {
+        let Self {
+            root,
+            notes,
+            question,
+        } = self;
+        let reader = NoteReader::of(&root);
+        Ok(match question {
+            ValidationQuestion::Counts => {
+                ValidationAnswer::Counts(problem_counts::problem_counts(&notes))
+            }
+            ValidationQuestion::Document { slug, draft } => {
+                let note = note_of(&notes, &slug)?;
+                let problems = document_problems::document_problems(&notes, note, draft.as_ref());
+                ValidationAnswer::Document(problems)
+            }
+            ValidationQuestion::Lists { preferred, address } => ValidationAnswer::Lists(
+                document_lists::document_lists(&notes, preferred, address.as_deref()),
+            ),
+            ValidationQuestion::Gaps => {
+                ValidationAnswer::Gaps(document_lists::meaning_gaps(&notes))
+            }
+            ValidationQuestion::Reviews => ValidationAnswer::Reviews {
+                rows: reviews::review_queue(&notes, &reader),
+            },
+            ValidationQuestion::Review { slug } => ValidationAnswer::Review {
+                standing: reviews::review_standing(note_of(&notes, &slug)?, &reader),
+            },
+            ValidationQuestion::ReviewDigest { slug } => ValidationAnswer::ReviewDigest {
+                digest: reviews::digest_now(note_of(&notes, &slug)?, &reader).ok_or(NOTE_UNREAD)?,
+            },
+            ValidationQuestion::NotMapped { slugs } => ValidationAnswer::NotMapped {
+                notes: slugs
+                    .into_iter()
+                    .map(|slug| not_mapped_note(slug, &reader))
+                    .collect(),
+            },
+        })
+    }
+}
+
+fn note_of<'n>(notes: &'n [Arc<DocumentRow>], slug: &str) -> Result<&'n DocumentRow, &'static str> {
+    notes
+        .iter()
+        .find(|note| &*note.slug == slug)
+        .map(Arc::as_ref)
+        .ok_or(NOTE_UNKNOWN)
+}
+
+/// Read by the rule every row is made by, so a fresh read and the next row cannot disagree.
+fn not_mapped_note(slug: String, reader: &NoteReader) -> NotMappedNote {
+    let path = format!("{slug}.md");
+    let row = reader
+        .bytes(&path)
+        .map(|bytes| document_row(&path, bytes, 0));
+    NotMappedNote {
+        read: row.is_some(),
+        areas: row.and_then(|row| row.not_mapped_areas),
+        slug,
+    }
+}
+
+#[cfg(test)]
+mod tests;

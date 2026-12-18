@@ -135,7 +135,7 @@ describe('insertMentionRelation writes prose to the body and facts to frontmatte
   });
 
   /**
-   * The sort rule matches `non-canonical-graph-array` in `validate-vault-document.ts`, or our own
+   * The sort rule matches `non-canonical-graph-array` in `src-tauri/crates/vault-document/src/validation.rs`, or our own
    * check would warn.
    */
   it('merges into existing entries as a sorted set', async () => {

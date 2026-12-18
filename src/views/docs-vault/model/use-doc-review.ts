@@ -1,29 +1,26 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { VaultConflictError, useLocalVaultActions } from '@/entities/vault-session';
+import { useAskOpenFolder } from '@/features/vault-ontology';
 import { useToast } from '@/shared/ui';
 import { useReviewQueue } from '../lib/use-review-queue';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
-import { reviewDigest, type VaultManifest } from '@/entities/docs-vault';
+import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';
+import type { VaultManifest } from '@/entities/docs-vault';
 
 export function useDocReview({
   scopedDocs,
-  getDocContent,
   selectedSlug,
   selectedDoc,
 }: {
   scopedDocs: VaultManifest['docs'];
-  getDocContent: ((slug: string) => Promise<string>) | undefined;
   selectedSlug: string | null;
   selectedDoc: VaultManifest['docs'][number] | null;
 }) {
   const { updateFrontmatter } = useLocalVaultActions();
+  const askOpenFolder = useAskOpenFolder();
   const t = useTranslations('docsVault');
   const toast = useToast();
-  const reviewQueue = useReviewQueue({
-    docs: scopedDocs,
-    getDocContent,
-  });
+  const reviewQueue = useReviewQueue(scopedDocs);
   const selectedReviewRow = useMemo(
     () => reviewQueue.find((row) => row.slug === selectedSlug),
     [reviewQueue, selectedSlug],
@@ -31,12 +28,12 @@ export function useDocReview({
   const [reviewBusy, setReviewBusy] = useState(false);
   /**
    * A person's own write, through the conflict-guarded `updateFrontmatter`; the MCP server
-   * refuses it so that a click proves a person. The digest is of the file as it is now,
-   * so any later edit reads as changed.
+   * refuses it, so the mark says that no Atlas tool wrote it. The digest is of the file as it is
+   * now, so any later edit reads as changed.
    */
   const handleReviewWrite = useCallback(
     async (intent: 'confirm' | 'release') => {
-      if (!selectedDoc || !getDocContent) return;
+      if (!selectedDoc) return;
       setReviewBusy(true);
       try {
         const patch: Record<string, string | null> =
@@ -52,10 +49,9 @@ export function useDocReview({
             : {
                 review_state: 'confirmed',
                 reviewed_at: new Date().toLocaleDateString('sv-SE'),
-                reviewed_digest: await reviewDigest(
-                  selectedDoc.frontmatter,
-                  parseFrontmatter(await getDocContent(selectedDoc.slug)).body,
-                ),
+                reviewed_digest: (
+                  await askOpenFolder((at) => askValidation(at, { type: 'reviewDigest', slug: selectedDoc.slug }))
+                ).digest,
                 review_note: null,
               };
         await updateFrontmatter(selectedDoc.slug, patch, {
@@ -72,7 +68,7 @@ export function useDocReview({
         setReviewBusy(false);
       }
     },
-    [selectedDoc, getDocContent, updateFrontmatter, toast, t],
+    [askOpenFolder, selectedDoc, updateFrontmatter, toast, t],
   );
   return { reviewQueue, selectedReviewRow, reviewBusy, handleReviewWrite };
 }

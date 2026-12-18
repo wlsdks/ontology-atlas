@@ -1,13 +1,13 @@
-import { folderForKind } from "@/shared/lib/vault-document/meaning-findings";
+import { KIND_FOLDERS } from "@/shared/lib/open-vault/validation-protocol";
 
 /**
  * Where a document belongs for its kind, the address `slug-outside-kind-folder` asks for.
- * The rule is the validator's (`folderForKind` in `meaning-findings.ts`, mirrored from the MCP
- * schema): projects and documents live at the root and never move. The file keeps its name.
+ * The folders are the validator's own (`KIND_FOLDERS`, generated from its schema): projects and
+ * documents live at the root and never move. The file keeps its name.
  */
-const KIND_FOLDER_NAMES: ReadonlySet<string> = new Set(
-  ["domain", "capability", "element"].map((kind) => folderForKind(kind).replace(/\/$/, "")),
-);
+const KIND_FOLDER_NAMES: ReadonlySet<string> = new Set(Object.values(KIND_FOLDERS));
+
+const folderOf = (kind: string): string | null => (Object.hasOwn(KIND_FOLDERS, kind) ? KIND_FOLDERS[kind]! : null);
 
 function splitSlug(slug: string): { dir: string[]; tail: string } {
   const segments = slug.split("/").filter(Boolean);
@@ -15,7 +15,7 @@ function splitSlug(slug: string): { dir: string[]; tail: string } {
 }
 
 export function kindFolderAddress(slug: string, kind: string): string | null {
-  const folderName = folderForKind(kind).replace(/\/$/, "");
+  const folderName = folderOf(kind);
   if (!folderName) return null;
   const { dir, tail } = splitSlug(slug);
   if (!tail) return null;
@@ -33,7 +33,7 @@ export function reclassifyMoveTarget(
   toKind: string | null | undefined,
 ): string | null {
   if (!toKind || !fromKind || toKind === fromKind) return null;
-  const fromFolder = folderForKind(fromKind).replace(/\/$/, "");
+  const fromFolder = folderOf(fromKind);
   const { dir } = splitSlug(slug);
   if (!fromFolder || dir[dir.length - 1] !== fromFolder) return null;
   return kindFolderAddress(slug, toKind);

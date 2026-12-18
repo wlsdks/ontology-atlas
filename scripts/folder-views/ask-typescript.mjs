@@ -21,7 +21,6 @@ const FILES = {
   mirror: '/src/entities/vault-session/model/held-folder/folder-mirror.ts',
   insight: '/src/features/vault-ontology/model/use-ontology-insight.ts',
   structure: '/src/entities/knowledge-graph/lib/ontology-tree/graph-structure.ts',
-  collection: '/src/views/docs-vault/lib/docs-vault-collection.ts',
   shape: '/src/shared/lib/vault-folder/vault-shape.ts',
   wikiFacts: '/src/entities/docs-vault/lib/library/wiki-page-facts.ts',
   wiki: '/src/views/library/lib/wiki/wiki-index.ts',
@@ -138,15 +137,9 @@ export function graphAnswers(modules, { nodes, edges }) {
 
 export function documentAnswers(modules, { manifest }) {
   const { docs } = manifest;
-  const c = modules.collection;
-  const at = positions(docs, (doc) => doc.slug);
   const contents = modules.shape.countVaultContents(docs);
   const shape = modules.shape.describeVaultShape(docs);
   return {
-    collections: docs.map((doc) => (c.resolveDocsVaultCollection(doc) === 'ontology' ? 1 : 0) + (c.isAuthorableOntologyDocument(doc) ? 2 : 0) + (c.isArchitectureProfile(doc) ? 4 : 0)),
-    firstReadable: at.get(c.firstReadableSlug(docs)) ?? -1,
-    initial: ['guides', 'ontology'].map((preferred) => c.resolveInitialDocsCollection(docs, preferred)),
-    tags: ['all', 'guides', 'ontology'].map((name) => Object.entries(c.buildTagIndexForDocs(c.filterDocsByCollection(docs, name))).map(([tag, slugs]) => [tag, slugs.map((slug) => at.get(slug))])),
     contents: [contents.docCount, contents.conceptCount, contents.folderKind, shape.map, shape.wiki, shape.organization, shape.organizationDocuments],
   };
 }

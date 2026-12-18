@@ -19,6 +19,7 @@ const reachAsked = vi.fn((_input: string | null) => ({ value: null, waiting: _in
 const questions = () => [...new Set(reachAsked.mock.calls.map(([input]) => input))];
 const codeLocationsSpy = vi.fn(() => [] as string[]);
 
+vi.mock("./use-concept-code-reader", () => ({ useCodeEntry: () => null }));
 vi.mock("@/widgets/full-detail", () => ({
   buildFullDetailGroups: (...args: unknown[]) => groupsSpy(...(args as [])),
 }));
