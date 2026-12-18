@@ -23,6 +23,7 @@ import {
 import { workRuns } from '@/features/work-run';
 import { forgetMachineApprovals, readMachineApprovals, recordApproval } from '@/shared/lib/connectors/machine-approvals';
 
+import { askRoundLibrary } from './ask-round-library';
 import { useRoundsRunner } from './use-rounds-runner';
 
 /**
@@ -975,6 +976,29 @@ describe('the clock, the lock and the folder', () => {
     expect((h.session as Session).start).not.toHaveBeenCalled();
     expect(lines()[0]).toMatchObject({ roundId: 's', outcome: 'failed', note: 'stopped', agentTurns: 0 });
     h.files = {};
+  });
+
+  it('gives a check whose folder was left no other folder to judge', async () => {
+    const check = at('c', { kind: 'consistency', onStale: 'mark' });
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [check] }));
+    allowHere(check);
+    const started = h.vault.manifest;
+    const judged: unknown[] = [];
+    const left = Promise.withResolvers<void>();
+    vi.mocked(askRoundLibrary).mockImplementationOnce(async (manifestNow) => {
+      judged.push(manifestNow());
+      await left.promise;
+      judged.push(manifestNow());
+      throw new Error('no-manifest');
+    });
+    const { rerender } = renderHook(() => useRoundsRunner(), { wrapper });
+    await settle();
+    await advance(2_100);
+    h.vault = { ...h.vault, manifest: { docs: [], sources: [{ path: 'sources/other.md' }] } };
+    await switchFolder(rerender);
+    left.resolve();
+    await settle();
+    expect(judged).toEqual([started, null]);
   });
 
   it('stops an agent turn when its folder is left: the line stays there, and the next folder runs its own', async () => {

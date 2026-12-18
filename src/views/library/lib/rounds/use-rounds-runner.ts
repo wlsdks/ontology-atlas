@@ -569,6 +569,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const startedAt = new Date();
     const claim = claimTurn(round, startedAt);
     const { passId, seatKey, mark, aborted } = claim;
+    /** Null once another folder is open: this pass judges and records the one it started in. */
+    const manifestOfPass = () => (isOpenFolder() ? manifestRef.current : null);
     // Each kind counts what its ledger line calls checked; an ontology review, the files its agent read.
     const seat = { key: seatKey, counts: round.kind === "ontology", settled: [] as string[] };
     seatRef.current = seat;
@@ -596,7 +598,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         }
       }
       const library = round.kind === "consistency"
-        ? await askRoundLibrary(() => manifestRef.current, locale, {
+        ? await askRoundLibrary(manifestOfPass, locale, {
             scope: { paths: watched.paths, ownDocumentsOnly: watched.ownDocumentsOnly ?? false, fromService: [...fromService] },
             hashes: data.hashes,
           })
@@ -674,7 +676,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             }
           }
           refreshed = knownSources.length;
-          const refreshing = await askRoundLibrary(() => manifestRef.current, locale, { scope: null, hashes: data.hashes, sources: knownSources });
+          const refreshing = await askRoundLibrary(manifestOfPass, locale, { scope: null, hashes: data.hashes, sources: knownSources });
           const brief = buildServiceRoundBrief({
             places: services,
             vaultRoot: rootPath,
@@ -696,12 +698,12 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           ({ failed, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
         }
       } else if (round.kind === "recheck") {
-        const docs = manifestRef.current?.docs;
+        const docs = manifestOfPass()?.docs;
         if (!docs) throw new Error("no-manifest");
         recheck = await runRecheckPass({
           ports: {
             gitState: () => gitRecheckState(rootPath),
-            staleCandidates: () => readStaleCandidates(() => heldFolderOf(manifestRef.current)?.identity ?? null),
+            staleCandidates: () => readStaleCandidates(() => heldFolderOf(manifestOfPass())?.identity ?? null),
             uncommitted: async (vaultPaths, repoPaths) => {
               const answer = await gitUncommittedPaths(rootPath, vaultPaths, repoPaths);
               // A path Git was not asked about counts as changed, so its concept is skipped.
