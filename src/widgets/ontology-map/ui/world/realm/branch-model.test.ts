@@ -7,7 +7,7 @@ import { mapModelOf } from "@/tests/helpers/map-model";
 import type { DialModel } from "../../../dial/dial-shapes";
 import type { MapModelSource } from "../../../model/map-model";
 import type { OntologyMapEdge, OntologyMapNode } from "../../OntologyMap";
-import { carryNames } from "../assembly/patch-world";
+import { applyWorldPatch, carryNames, planWorldPatch } from "../assembly/patch-world";
 import { buildTopologyWorld } from "../drained-world.fixture";
 import { runStepsSliced } from "../lifecycle/run-steps-sliced";
 import type { TopologyWorld } from "../topology-world";
@@ -52,19 +52,34 @@ describe("branchModel", () => {
     expect(await settled(worldOf(), "a", () => Promise.reject("layout-failed"))).toBeNull();
   });
 
-  it("never answers for a world the folder moved past: the branch comes with the next world", async () => {
-    const past = worldOf();
-    const heard = vi.fn();
-    const asked = branchModel(past, "a", () => Promise.reject(codedFailure("outdated"))) as { answer: Promise<void> };
-    void asked.answer.then(heard);
+  const outdated: MapModelSource = () => Promise.reject(codedFailure("outdated"));
 
-    const next = worldOf();
-    const steps = withOpenBranch(function* () { return next; }(), () => "a", later);
-    const { promise, resolve, reject } = Promise.withResolvers<TopologyWorld>();
-    runStepsSliced(steps, resolve, reject);
-    expect(await promise).toBe(next);
+  it("asks again once the drawn world took a save's marks, and not before", async () => {
+    const world = worldOf();
+    const source = vi.fn(later).mockImplementationOnce(outdated);
+    const asked = branchModel(world, "a", source) as { answer: Promise<string>; changed: Promise<void> };
+    expect(await asked.answer).toBe("outdated");
+    expect(branchModel(world, "a", source), "the same lists would be refused again").toBe(asked);
+
+    const drawn = { nodes: NODES, edges: EDGES };
+    const next = { nodes: NODES.map((was) => (was.id === "a1" ? { ...was, recentlyUpdated: true } : was)), edges: EDGES };
+    applyWorldPatch(world, next, planWorldPatch(world, drawn, next)!);
+    await asked.changed;
+    expect((await settled(world, "a", source))!.domains.map((domain) => domain.id)).toEqual(["a"]);
+    expect(source.mock.calls.map(([nodes]) => nodes)).toEqual([NODES, next.nodes]);
+  });
+
+  it("ends a build whose open branch the folder moved past, as an outdated layout does", async () => {
+    const steps = (source: MapModelSource) => {
+      const { promise, resolve, reject } = Promise.withResolvers<TopologyWorld>();
+      const next = worldOf();
+      runStepsSliced(withOpenBranch(function* () { return next; }(), () => "a", source), resolve, reject);
+      return promise.then((world) => ({ world, next }));
+    };
+    await expect(steps(outdated)).rejects.toMatchObject({ code: "outdated" });
+    const { world, next } = await steps(later);
+    expect(world).toBe(next);
     expect(branchModel(next, "a", later)).toMatchObject({ model: { projectId: null } });
-    expect(heard).not.toHaveBeenCalled();
   });
 
   it("takes the names the drawn world takes", async () => {

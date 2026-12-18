@@ -10,7 +10,7 @@ import type { DialModel, DialWorld } from "../../../dial/dial-shapes";
 import { forgetMeasuredNames } from "../../../flat-graph/frame/plan";
 import { forgetAdmittedNames } from "../../../flat-graph/names";
 import type { OntologyMapEdge, OntologyMapNode } from "../../OntologyMap";
-import { keptBranchModels } from "../realm/branch-model";
+import { keptBranchModels, tellWorldPatched } from "../realm/branch-model";
 import type { TopologyWorld } from "../topology-world";
 
 interface MapGraph {
@@ -132,6 +132,7 @@ export function applyWorldPatch(world: TopologyWorld, next: MapGraph, patch: Wor
     edge.declaredBySlug = from.declaredBySlug ?? null;
   }
   if (patch.renamed) forgetDrawnNames(world);
+  tellWorldPatched(world);
 }
 
 /**

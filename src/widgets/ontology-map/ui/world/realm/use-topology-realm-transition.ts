@@ -124,7 +124,7 @@ export function useTopologyRealmTransition({
       const branch = realmRootId !== null && world && !view3d ? branchModel(world, realmRootId, mapModelSource) : null;
       if (branch && "answer" in branch) {
         previousRealmRootIdRef.current = realmRootId;
-        void branch.answer.then(() => followRef.current?.());
+        void branch.changed.then(() => followRef.current?.());
         return;
       }
       if (realmRootId === null && realmDataRef.current === null) {
