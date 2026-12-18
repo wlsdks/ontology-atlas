@@ -15,6 +15,16 @@ elements: []
 
 Decides whether the returned goods justify giving money back, and how much, before any money moves. Judgement must come before money because money, once out, is hard to recall; small amounts flow through automatically so human eyes go to the odd patterns.
 
+## Includes
+
+- Comparing the stated reason with the goods that came back.
+- Setting the amount, with any deduction for wear or shipping.
+
+## Excludes
+
+- Moving the money, left to Refund Processing.
+- Fetching the goods, finished earlier by Return Pickup.
+
 ## Open questions
 
 - Does a partial refund give back the points earned on the refunded items?

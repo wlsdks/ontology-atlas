@@ -20,3 +20,18 @@ The flow: once an order is confirmed, a picking list is made in the warehouse, t
 Delivery is the one area this store does not control. The carriers decide when they collect and where they stop, so most of the work here is telling the truth about what we do not know. Status codes from CJ Logistics, Hanjin and Korea Post differ by company and by meaning, so the store rewrites them in its own words: shipped, on the way, delivered. The most common incident lives in that gap: a waybill has been issued, the screen says "shipped", and the parcel has not actually left the warehouse.
 
 The boundary shows at returns. Whether to accept a return is the support area's call, giving the money back is the payment area's job, and this area is responsible only for the movement of goods. A return is also not a delivery played backwards: whether to refund before the goods come back must be decided first, together with the payment area.
+
+## Includes
+
+- Picking, packing, and handing parcels to a carrier.
+- The shipping charge, the waybill, and the parcel's progress as shoppers see it.
+- Collecting returned goods from the shopper's door.
+
+## Excludes
+
+- Accepting or refusing a return, judged by Customer Support.
+- The stock figures: Inventory keeps the numbers while this area moves the boxes.
+
+## Uncertainty
+
+How long a parcel waits between its waybill and the carrier's first scan has not been measured, and in that gap the screen is wrong.

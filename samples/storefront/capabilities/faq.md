@@ -13,3 +13,17 @@ elements: [elements/faq-article]
 # FAQ
 
 Answers in advance the questions that would otherwise arrive one by one as tickets, which makes it the cheapest support there is. Only questions that repeat belong here; anything about a specific order belongs in a one-to-one inquiry.
+
+## Includes
+
+- Writing, ordering and retiring the answers to questions that repeat.
+- Letting shoppers look through them before writing to a person.
+
+## Excludes
+
+- Where one parcel is right now, shown by Order Lookup.
+- Sizes and materials of an item, written on its Product Detail Page.
+
+## Uncertainty
+
+Which articles are read and still followed by an inquiry is not measured.

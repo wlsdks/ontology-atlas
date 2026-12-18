@@ -12,3 +12,15 @@ domain: domains/customer
 # Customer Account
 
 The identity record itself: who this person is to the store, and the consents they have given. The consents recorded here decide who may legally receive a marketing message.
+
+## Includes
+
+- Name, contact details, and each consent with the day it was given or withdrawn.
+
+## Excludes
+
+- Whether the person is logged in right now, which the login session tells.
+
+## Uncertainty
+
+Consents collected under older wording may have to be asked for again; that comparison is still to be done.

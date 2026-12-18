@@ -19,3 +19,18 @@ The flow: plan a campaign, issue coupons, make sure those coupons can actually b
 Discounts stack. A coupon, a flash sale and a tier discount can all land on one order at once, and the order in which they apply changes the final amount. This store applies percentage discounts first and fixed-amount discounts last; the other way round, the same coupon would be worth more on an expensive order.
 
 Discounts must also be reversible. When a partial cancellation arrives, how to split the coupon that was applied to that order is the most frequent incident here, and the rule decided in this area flows straight into both payment and orders. That is also where the boundary sits: making the reasons and the discount rules is this area's job, while actually computing and charging the final amount belongs to orders and payment.
+
+## Includes
+
+- Coupons, flash sales, campaigns, referrals, and the points paid for a purchase.
+- The rules on which discounts combine, and in what order.
+- Carrying messages by text, KakaoTalk notification, email and push.
+
+## Excludes
+
+- The everyday price, set in Product Catalog.
+- Who has agreed to be written to: Customers keeps the consents.
+
+## Uncertainty
+
+A shopper who used a coupon might have come back without it, and the store cannot yet tell those two apart.

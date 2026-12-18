@@ -12,3 +12,15 @@ domain: domains/customer
 # Tier Rule
 
 The stated thresholds that move a customer between grades, and how long a grade survives without spending. Because benefits hang on it, it cannot be changed quietly; the change itself must leave a record.
+
+## Includes
+
+- The spending threshold of each grade, the period counted, and how long a grade lasts without purchases.
+
+## Excludes
+
+- One member's current grade, shown by Membership Tier.
+
+## Uncertainty
+
+The thresholds were set before a full year of sales existed, so how many members each grade will hold is an estimate.

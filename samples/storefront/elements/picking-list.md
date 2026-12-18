@@ -12,3 +12,15 @@ domain: domains/fulfillment
 # Picking List
 
 The walking order for one warehouse round: which shelf, how many, into which box. Its accuracy is only as good as the shelf locations it was built from.
+
+## Includes
+
+- Shelf, SKU, quantity and box number for every stop of the round.
+
+## Excludes
+
+- The promise of those units to an order, made earlier by a stock hold.
+
+## Uncertainty
+
+Whether the printed route is really the shortest has only been judged by eye.
