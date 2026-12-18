@@ -565,3 +565,49 @@ fn an_index_deleted_during_an_open_stays_deleted() {
     graph_held(&folders, "main", identity(2, 1)).unwrap();
     assert_eq!(vault_index::rows::rows_bytes(&dir).unwrap(), 0);
 }
+
+#[test]
+fn a_message_of_an_open_let_go_is_not_sent_even_after_a_wait_for_its_page() {
+    use super::parts_in_flight::PartsInFlight;
+    use super::session::send_paced;
+
+    let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = Arc::clone(&sent);
+    let page = tauri::ipc::Channel::new(move |_| {
+        counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    });
+    let rows = || FolderMessage {
+        open_id: 1,
+        revision: 1,
+        event: FolderEvent::Rows(open_folder::RowsPart {
+            part: 1,
+            parts: 1,
+            rows: open_folder::RowChanges::default(),
+        }),
+    };
+    let (flight, cancellation) = (PartsInFlight::default(), Arc::new(Cancellation::default()));
+    for _ in 0..2 {
+        send_paced(&page, &flight, &cancellation, rows());
+    }
+    assert_eq!(sent.load(std::sync::atomic::Ordering::SeqCst), 2);
+    // The third waits for the page, and the open is let go meanwhile.
+    let letting_go = Arc::clone(&cancellation);
+    let window = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        letting_go.cancel();
+    });
+    send_paced(&page, &flight, &cancellation, rows());
+    window.join().unwrap();
+    send_paced(
+        &page,
+        &flight,
+        &cancellation,
+        FolderMessage {
+            open_id: 1,
+            revision: 1,
+            event: FolderEvent::Ready,
+        },
+    );
+    assert_eq!(sent.load(std::sync::atomic::Ordering::SeqCst), 2);
+}

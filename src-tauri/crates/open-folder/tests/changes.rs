@@ -584,3 +584,50 @@ fn the_names_a_search_reads_are_told_for_every_revision_and_are_a_fresh_reads() 
         }
     }
 }
+
+/// A folder of several parts, let go while its page takes the first: nothing follows, neither a
+/// part nor the names nor `ready`.
+#[test]
+fn an_open_let_go_at_a_part_sends_no_other() {
+    let files: Vec<(String, String)> = (0..2_000)
+        .map(|at| {
+            (
+                format!("domains/d{at}.md"),
+                format!("---\nkind: domain\ntitle: Domain {at}\n---\n\nIt holds {at}.\n"),
+            )
+        })
+        .collect();
+    let files: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(path, text)| (path.as_str(), text.as_str()))
+        .collect();
+    let vault = TestVault::with(&files);
+    let mut folder = OpenFolder::new(VaultRoot::open(&vault.root).unwrap(), 1);
+    let cancellation = Cancellation::default();
+    let mut sent = Vec::new();
+    folder.open(&cancellation, &mut |message: FolderMessage| {
+        if let FolderEvent::Rows(part) = &message.event {
+            assert!(part.parts > 1, "the folder comes in parts");
+            cancellation.cancel();
+        }
+        sent.push(message);
+    });
+    let after = sent
+        .iter()
+        .skip_while(|message| !matches!(message.event, FolderEvent::Rows(_)))
+        .count();
+    assert_eq!(after, 1, "only the part being taken was sent");
+    assert!(folder.notes().is_empty(), "a folder let go is not held");
+
+    let mut folder = OpenFolder::new(VaultRoot::open(&vault.root).unwrap(), 2);
+    folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
+    let cancellation = Cancellation::default();
+    let mut parts = 0;
+    folder.resync(&cancellation, &mut |message: FolderMessage| {
+        if matches!(message.event, FolderEvent::Rows(_)) {
+            parts += 1;
+            cancellation.cancel();
+        }
+    });
+    assert_eq!(parts, 1, "a folder sent again stops too");
+}

@@ -376,19 +376,35 @@ struct Page {
     flight: Arc<PartsInFlight>,
 }
 
+/// Sends `message` once its page has room for it, and nothing of an open let go, also when that
+/// happened while a part waited for room.
+pub(super) fn send_paced(
+    channel: &Channel<FolderMessage>,
+    flight: &PartsInFlight,
+    cancellation: &Cancellation,
+    message: FolderMessage,
+) {
+    if cancellation.is_cancelled() {
+        return;
+    }
+    if matches!(
+        message.event,
+        FolderEvent::Rows(_) | FolderEvent::Changed(_)
+    ) {
+        flight.before_send(&|| cancellation.is_cancelled());
+        if cancellation.is_cancelled() {
+            return;
+        }
+    }
+    if channel.send(message).is_err() {
+        // Nobody hears this open any more.
+        cancellation.cancel();
+    }
+}
+
 impl Receiver for Page {
     fn message(&mut self, message: FolderMessage) {
-        if matches!(
-            message.event,
-            FolderEvent::Rows(_) | FolderEvent::Changed(_)
-        ) {
-            self.flight
-                .before_send(&|| self.cancellation.is_cancelled());
-        }
-        if self.channel.send(message).is_err() {
-            // Nobody hears this open any more.
-            self.cancellation.cancel();
-        }
+        send_paced(&self.channel, &self.flight, &self.cancellation, message);
     }
 
     fn names(&mut self, revision: u32, names: &Arc<PreparedSnapshot>) {

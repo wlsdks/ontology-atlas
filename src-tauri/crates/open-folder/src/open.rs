@@ -149,6 +149,9 @@ impl OpenFolder {
                 }
                 Reading::Rows(changes) => {
                     for part in parts_of(*changes) {
+                        if cancellation.is_cancelled() {
+                            return;
+                        }
                         receiver.message(message(FolderEvent::Rows(part)));
                     }
                 }
@@ -160,7 +163,14 @@ impl OpenFolder {
                 // the rows the page has yet to take are never held at once.
                 let names = Names::of(&folder.rows);
                 for part in parts_of(*last) {
+                    if cancellation.is_cancelled() {
+                        break;
+                    }
                     receiver.message(message(FolderEvent::Rows(part)));
+                }
+                if cancellation.is_cancelled() {
+                    self.fail(FolderError::Cancelled, receiver);
+                    return;
                 }
                 receiver.names(revision, &names.prepared);
                 receiver.message(message(FolderEvent::Ready));
@@ -218,10 +228,13 @@ impl OpenFolder {
                         && changed * RESET_SHARE > folder.rows.row_count();
                 self.tell_names(receiver);
                 if is_too_large {
-                    self.send_whole(receiver);
+                    self.send_whole(cancellation, receiver);
                     return;
                 }
                 for part in parts_of(changes) {
+                    if cancellation.is_cancelled() {
+                        return;
+                    }
                     self.send(FolderEvent::Changed(part), receiver);
                 }
             }
@@ -235,7 +248,7 @@ impl OpenFolder {
         self.revision = self.revision.wrapping_add(1);
         if self.held.is_some() {
             self.tell_names(receiver);
-            self.send_whole(receiver);
+            self.send_whole(cancellation, receiver);
         } else {
             self.send(FolderEvent::Reset, receiver);
             self.open(cancellation, receiver);
@@ -261,7 +274,7 @@ impl OpenFolder {
         });
     }
 
-    fn send_whole(&self, receiver: &mut dyn Receiver) {
+    fn send_whole(&self, cancellation: &Cancellation, receiver: &mut dyn Receiver) {
         let rows = self
             .held
             .as_ref()
@@ -270,6 +283,9 @@ impl OpenFolder {
             });
         self.send(FolderEvent::Reset, receiver);
         for part in parts_of(rows) {
+            if cancellation.is_cancelled() {
+                return;
+            }
             self.send(FolderEvent::Rows(part), receiver);
         }
         self.send(FolderEvent::Ready, receiver);
