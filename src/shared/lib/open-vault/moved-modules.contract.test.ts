@@ -7,10 +7,9 @@ import movedModules from './moved-modules.json';
 
 /**
  * The TypeScript modules whose work moves to Rust or duplicates a Rust crate
- * (`docs/specs/2026-11-29-app-logic-in-rust.md`, "Inventory and slices"). A ratchet: a module
- * still listed as present may be deleted, and the slice that deletes it marks it `deleted`; a
- * module marked `deleted` may not come back. A module that turns out to be view work is re-filed as
- * `stays` with the reason, so the move is done when every row is deleted or says why it is not.
+ * (`docs/specs/2026-11-29-app-logic-in-rust.md`, "Inventory and slices"). Every row is `deleted`, and
+ * may not come back, or `stays` with the reason it is the WebView's own work; only the modules
+ * named in `OPEN` still wait, and the change that moves one drops it from there.
  */
 
 interface MovedModule {
@@ -21,6 +20,25 @@ interface MovedModule {
   /** Why a `stays` module is the WebView's own work. */
   reason?: string;
 }
+
+/** The modules whose slice has not landed: slice 6's layouts, and slice 4's reading of Git evidence. */
+const OPEN = [
+  'src/entities/knowledge-graph/lib/ontology-tree/changes/recent-changes.ts',
+  'src/features/vault-ontology/model/use-map-evidence-states.ts',
+  'src/features/vault-ontology/model/use-vault-doc-freshness.ts',
+  'src/shared/lib/git/evidence-states.ts',
+  'src/widgets/ontology-map/dial/branches/layout.ts',
+  'src/widgets/ontology-map/dial/layout.ts',
+  'src/widgets/ontology-map/model/dome-view/coupling/cloud-spatial-index.ts',
+  'src/widgets/ontology-map/model/dome-view/coupling/cluster-volume.ts',
+  'src/widgets/ontology-map/model/dome-view/coupling/coupling-cloud.ts',
+  'src/widgets/ontology-map/model/dome-view/coupling/coupling-groups.ts',
+  'src/widgets/ontology-map/model/dome-view/dome-seed.ts',
+  'src/widgets/ontology-map/model/dome-view/model-build.ts',
+  'src/widgets/ontology-map/model/dome-view/neural/neural-cells.ts',
+  'src/widgets/ontology-map/model/layout/force-layout.ts',
+  'src/widgets/ontology-map/model/layout/layout.ts',
+];
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..', '..');
 const modules = movedModules.modules as MovedModule[];
@@ -45,6 +63,11 @@ describe('modules moving to Rust', () => {
   it('marks a module deleted in the change that deletes it', () => {
     const goneButListed = modules.filter((module) => !module.deleted && !onDisk(module)).map((module) => module.path);
     expect(goneButListed, 'set `deleted: true` for these in moved-modules.json').toEqual([]);
+  });
+
+  it('leaves open only the modules it names', () => {
+    const open = modules.filter((module) => module.verdict !== 'stays' && !module.deleted).map((module) => module.path);
+    expect(open.sort()).toEqual([...OPEN].sort());
   });
 
   it('never brings a deleted module back', () => {
