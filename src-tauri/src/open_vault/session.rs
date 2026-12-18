@@ -34,6 +34,8 @@ enum Job {
     Open,
     /// The paths to read again, and who waits until they are applied (a write of the app's own).
     Apply(PathBatch, Vec<oneshot::Sender<()>>),
+    /// Every file is compared with the version held, and the asker told the revision after it.
+    Check(oneshot::Sender<u32>),
     Resync,
     #[cfg_attr(
         not(test),
@@ -60,6 +62,18 @@ impl Told {
             question(folder);
             return;
         }
+        if let Job::Check(done) = job {
+            let checked = catch_unwind(AssertUnwindSafe(|| {
+                folder.check(cancellation, &mut **receiver);
+            }));
+            if checked.is_err() {
+                log::error!("an open folder stopped unexpectedly");
+                folder.give_up(&mut **receiver);
+                return;
+            }
+            let _ = done.send(folder.revision());
+            return;
+        }
         let waiting = match &mut job {
             Job::Apply(_, waiting) => std::mem::take(waiting),
             _ => Vec::new(),
@@ -68,7 +82,7 @@ impl Told {
             Job::Open => folder.open(cancellation, &mut **receiver),
             Job::Apply(batch, _) => folder.apply(&batch, cancellation, &mut **receiver),
             Job::Resync => folder.resync(cancellation, &mut **receiver),
-            Job::Ask(_) => {}
+            Job::Check(_) | Job::Ask(_) => {}
         }));
         if ran.is_err() {
             log::error!("an open folder stopped unexpectedly");
@@ -274,6 +288,15 @@ impl HeldFolders {
     pub(super) fn resync(&self, window: &str, open_id: u32) -> Result<(), OpenVaultError> {
         self.session(window, open_id)?.ask(Job::Resync);
         Ok(())
+    }
+
+    /// Compares the window's open folder with the disk, for a change its watcher never told, and
+    /// answers with the revision held after it; what it finds is sent before the answer.
+    pub(super) async fn check(&self, window: &str, open_id: u32) -> Result<u32, OpenVaultError> {
+        let (done, checked) = oneshot::channel();
+        self.session(window, open_id)?.ask(Job::Check(done));
+        // A check dropped unasked belongs to an open that was let go.
+        checked.await.map_err(|_| OpenVaultError::StaleOpen)
     }
 
     /// Answers `question` from the folder `window` holds at `stamp`, in turn behind every batch
@@ -622,4 +645,15 @@ pub(crate) fn open_vault_resync(
     open_id: u32,
 ) -> Result<(), String> {
     Ok(folders.resync(webview.label(), open_id)?)
+}
+
+/// Compares the open folder with the disk and sends what its watcher never told; answers with the
+/// revision held after it. The page asks once a minute and when its window comes back.
+#[tauri::command]
+pub(crate) async fn open_vault_check(
+    webview: tauri::Webview,
+    folders: tauri::State<'_, HeldFolders>,
+    open_id: u32,
+) -> Result<u32, String> {
+    Ok(folders.check(webview.label(), open_id).await?)
 }

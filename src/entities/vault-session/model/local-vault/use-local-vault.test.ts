@@ -55,8 +55,6 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (impor
 }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
   (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
-vi.mock('@/entities/vault-session/model/held-folder/folder-stamps', async (importOriginal) =>
-  (await import('@/tests/helpers/fake-held-open')).fakedFolderStampsModule(importOriginal));
 
 import { heldOpens, type FakeFolderRead } from '@/tests/helpers/fake-held-open';
 import { useLocalVaultInternal } from './use-local-vault';
@@ -405,7 +403,7 @@ describe('useLocalVaultInternal: refresh() against the folder Rust holds', () =>
     return hook.result;
   }
 
-  it('keeps the open while the folder\'s stamps are unchanged, comparing only them', async () => {
+  it('has Rust compare the folder each time and reads nothing again', async () => {
     const result = await loadedHook();
 
     await act(async () => {
@@ -413,29 +411,27 @@ describe('useLocalVaultInternal: refresh() against the folder Rust holds', () =>
       await result.current.refresh();
     });
 
-    expect(heldOpens.digest).toHaveBeenCalledTimes(2);
+    expect(heldOpens.check).toHaveBeenCalledTimes(2);
     expect(heldOpens.opens).toHaveLength(1);
     expect(heldOpens.read).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the folder again when its stamps changed and Rust told no revision', async () => {
+  it('shows what the first check found before refresh returns', async () => {
     const result = await loadedHook();
-    await act(async () => {
-      await result.current.refresh();
-    });
-    heldOpens.digest.mockResolvedValue('stamps-2');
+    const missed = makeBuildResult();
+    heldOpens.check.mockImplementationOnce(async (open) => open.tell(missed));
 
     await act(async () => {
       await result.current.refresh();
     });
 
-    await waitFor(() => expect(heldOpens.opens).toHaveLength(2));
-    await waitFor(() => expect(result.current.status).toBe('loaded'));
+    expect(result.current.manifest).toBe(missed.manifest);
+    expect(heldOpens.opens).toHaveLength(1);
   });
 
-  it('keeps the open when the stamps cannot be read', async () => {
+  it('keeps the open when the check fails', async () => {
     const result = await loadedHook();
-    heldOpens.digest.mockRejectedValue(new Error('fs error'));
+    heldOpens.check.mockRejectedValue('stale-open');
 
     await act(async () => {
       await result.current.refresh();
@@ -448,7 +444,7 @@ describe('useLocalVaultInternal: refresh() against the folder Rust holds', () =>
 });
 
 describe('useLocalVaultInternal: checking on returning to the tab', () => {
-  it('compares the folder\'s stamps when the window regains focus', async () => {
+  it('has Rust compare the folder when the window regains focus', async () => {
     fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(fakeRootHandle('my-vault')));
     fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
     heldOpens.read.mockResolvedValue(makeBuildResult());
@@ -459,7 +455,7 @@ describe('useLocalVaultInternal: checking on returning to the tab', () => {
       window.dispatchEvent(new Event('focus'));
     });
 
-    await waitFor(() => expect(heldOpens.digest).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(heldOpens.check).toHaveBeenCalledTimes(1));
   });
 });
 

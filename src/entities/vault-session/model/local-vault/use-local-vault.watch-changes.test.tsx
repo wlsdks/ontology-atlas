@@ -43,8 +43,6 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record', () =
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
   (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
-vi.mock('@/entities/vault-session/model/held-folder/folder-stamps', async (importOriginal) =>
-  (await import('@/tests/helpers/fake-held-open')).fakedFolderStampsModule(importOriginal));
 
 import { heldOpens } from '@/tests/helpers/fake-held-open';
 import { SIDECAR_PATHS, VAULT_SIDECARS } from './sidecar-paths';
@@ -84,7 +82,7 @@ async function openVault() {
   const hook = renderHook(() => useLocalVaultInternal());
   await vi.waitFor(() => expect(hook.result.current.status).toBe('loaded'));
   heldOpens.read.mockClear();
-  heldOpens.digest.mockClear();
+  heldOpens.check.mockClear();
   return hook;
 }
 
@@ -108,7 +106,7 @@ describe('following the folder Rust holds', () => {
 
     expect(hook.result.current.manifest).toBe(next.manifest);
     expect(heldOpens.read).not.toHaveBeenCalled();
-    expect(heldOpens.digest).not.toHaveBeenCalled();
+    expect(heldOpens.check).not.toHaveBeenCalled();
   });
 
   it('leaves the notes of a watcher batch to Rust: the page reads nothing for them', async () => {
@@ -119,7 +117,7 @@ describe('following the folder Rust holds', () => {
 
     expect(hook.result.current.manifest).toBe(before);
     expect(heldOpens.read).not.toHaveBeenCalled();
-    expect(heldOpens.digest).not.toHaveBeenCalled();
+    expect(heldOpens.check).not.toHaveBeenCalled();
   });
 
   it('rewrites the folder\'s map picture when a change moves a concept without changing the count, and only then', async () => {
@@ -147,45 +145,29 @@ describe('following the folder Rust holds', () => {
     expect(written()).toBe(afterOpen + 1);
   });
 
-  it('checks the folder\'s stamps on a rescan and keeps the open while they match', async () => {
+  it('has Rust compare the folder on a rescan, and keeps the open and the screen when nothing moved', async () => {
     const hook = await openVault();
-    await act(() => hook.result.current.applyVaultChangeBatch({ root: null, rescan: true, changes: [] }, hook.result.current.handle!));
+    const before = hook.result.current;
     await act(() => hook.result.current.applyVaultChangeBatch({ root: null, rescan: true, changes: [] }, hook.result.current.handle!));
 
-    expect(heldOpens.digest).toHaveBeenCalledTimes(2);
+    expect(heldOpens.check).toHaveBeenCalledTimes(1);
     expect(heldOpens.opens).toHaveLength(1);
+    expect(hook.result.current).toBe(before);
   });
 
-  it('opens the folder again when its stamps changed and Rust told no revision for it', async () => {
+  it('shows a change a check found beside a revision Rust told in the same minute', async () => {
     const hook = await openVault();
-    const rescan = () => hook.result.current.applyVaultChangeBatch({ root: null, rescan: true, changes: [] }, hook.result.current.handle!);
-    await act(rescan);
-    const missed = snapshot(['notes/missed']);
-    heldOpens.digest.mockResolvedValue('stamps-2');
-    heldOpens.read.mockResolvedValue(missed);
+    const own = snapshot(['notes/own']);
+    act(() => openOf().tell(own, ['notes/own']));
+    const missed = snapshot(['notes/own', 'notes/missed']);
+    heldOpens.check.mockImplementationOnce(async (open) => open.tell(missed));
 
-    // The open itself answers the wait with the same manifest, so no revision came.
-    heldOpens.read.mockResolvedValueOnce({ manifest: hook.result.current.manifest! });
-    await act(rescan);
+    await act(async () => {
+      expect(await hook.result.current.syncWithDisk()).toBe(true);
+    });
 
-    await vi.waitFor(() => expect(hook.result.current.manifest).toBe(missed.manifest));
-    expect(heldOpens.opens).toHaveLength(2);
-    expect(heldOpens.opens[0]!.closed).toBe(true);
-    expect(hook.result.current.status).toBe('loaded');
-  });
-
-  it('keeps the open when the stamps changed and Rust told the revision', async () => {
-    const hook = await openVault();
-    const rescan = () => hook.result.current.applyVaultChangeBatch({ root: null, rescan: true, changes: [] }, hook.result.current.handle!);
-    await act(rescan);
-    const told = snapshot(['notes/a']);
-    act(() => openOf().tell(told));
-    heldOpens.digest.mockResolvedValue('stamps-2');
-
-    await act(rescan);
-
-    expect(heldOpens.opens).toHaveLength(1);
-    expect(hook.result.current.manifest).toBe(told.manifest);
+    expect(hook.result.current.manifest).toBe(missed.manifest);
+    expect([...hook.result.current.consumeSelfWrittenSlugs(new Set(['notes/own', 'notes/missed']))]).toEqual(['notes/own']);
   });
 
   it('drops a revision told for the folder the app has since left', async () => {

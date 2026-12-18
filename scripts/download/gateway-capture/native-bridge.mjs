@@ -69,6 +69,9 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return told(await startOpenFolder(folderFiles(vaultRootOf(input))));
       case "open_vault_resync":
         return told(await resyncOpenFolder(input.openId));
+      // The capture's folder never changes, so a check finds it at its first revision.
+      case "open_vault_check":
+        return 1;
       case "list_vault_directory":
         return listDirectory(vaultRootOf(input), input.relativePath);
       case "read_vault_text_file":

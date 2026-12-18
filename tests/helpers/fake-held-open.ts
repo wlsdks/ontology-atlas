@@ -15,20 +15,20 @@ export interface FakeFolderRead {
 
 /**
  * Steers every faked open of a test file. `read` answers each read of the folder, as Rust's open
- * would; `digest` is the folder's stamps a safety check reads.
+ * would; `check` is Rust's comparison with the disk, which tells the open what it finds.
  */
 export const heldOpens = {
   /** `open` lets a read report progress or rows still arriving before it resolves. */
   read: vi.fn<(root: FileSystemDirectoryHandle, rootPath: string, open: FakeHeldOpen) => Promise<FakeFolderRead>>(),
   /** Answers an open of files sent whole, which have no folder (the bundled example). */
   readSent: vi.fn<(source: HeldSource) => Promise<FakeFolderRead>>(),
-  digest: vi.fn<(rootPath: string) => Promise<string | null>>(async () => 'stamps-1'),
+  check: vi.fn<(open: FakeHeldOpen) => Promise<void>>(async () => undefined),
   opens: [] as FakeHeldOpen[],
   reset() {
     heldOpens.read.mockReset();
     heldOpens.readSent.mockReset();
-    heldOpens.digest.mockReset();
-    heldOpens.digest.mockImplementation(async () => 'stamps-1');
+    heldOpens.check.mockReset();
+    heldOpens.check.mockImplementation(async () => undefined);
     heldOpens.opens.length = 0;
   },
 };
@@ -90,6 +90,10 @@ export class FakeHeldOpen {
     });
   }
 
+  check(): Promise<void> {
+    return heldOpens.check(this);
+  }
+
   close(): void {
     this.closed = true;
     this.wake();
@@ -140,11 +144,7 @@ export class FakeHeldOpen {
   }
 }
 
-/** The held-folder modules with `HeldOpen` and the stamp read faked, for `vi.mock`. */
+/** The held-folder module with `HeldOpen` faked, for `vi.mock`. */
 export async function fakedHeldOpenModule(importOriginal: () => Promise<unknown>) {
   return { ...(await importOriginal() as object), HeldOpen: FakeHeldOpen };
-}
-
-export async function fakedFolderStampsModule(importOriginal: () => Promise<unknown>) {
-  return { ...(await importOriginal() as object), folderStampDigest: (rootPath: string) => heldOpens.digest(rootPath) };
 }

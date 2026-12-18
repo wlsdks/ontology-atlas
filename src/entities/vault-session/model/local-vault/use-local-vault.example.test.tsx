@@ -31,8 +31,6 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => taur
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
   (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
-vi.mock('@/entities/vault-session/model/held-folder/folder-stamps', async (importOriginal) =>
-  (await import('@/tests/helpers/fake-held-open')).fakedFolderStampsModule(importOriginal));
 
 import { ExampleReadOnlyError, exampleFiles } from './example-vault';
 import { heldOpens } from '@/tests/helpers/fake-held-open';

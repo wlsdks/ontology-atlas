@@ -44,8 +44,6 @@ vi.mock('@/entities/local-fs-handle', () => ({
 }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
   (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
-vi.mock('@/entities/vault-session/model/held-folder/folder-stamps', async (importOriginal) =>
-  (await import('@/tests/helpers/fake-held-open')).fakedFolderStampsModule(importOriginal));
 const forgetVaultIndex = vi.hoisted(() => vi.fn(async (_rootPath: string) => {}));
 vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({ forgetVaultIndex }));
 
@@ -169,7 +167,7 @@ describe('obsolete vault reads', () => {
     hook.unmount();
   });
 
-  it.each(['refresh', 'syncWithDisk'] as const)('ignores an obsolete stamp check from %s before it reopens the previous folder', async (method) => {
+  it.each(['refresh', 'syncWithDisk'] as const)('ignores an obsolete check from %s that answers after another folder opened', async (method) => {
     const a = record('A');
     const b = record('B');
     const hook = renderHook(() => useLocalVaultInternal());
@@ -177,12 +175,12 @@ describe('obsolete vault reads', () => {
     await act(async () => { await hook.result.current.openRecent(a); });
     const started = deferred<void>();
     await act(async () => { await hook.result.current[method](); });
-    const delayed = deferred<string>();
-    heldOpens.digest.mockImplementationOnce(() => { started.resolve(); return delayed.promise; });
+    const delayed = deferred<void>();
+    heldOpens.check.mockImplementationOnce(() => { started.resolve(); return delayed.promise; });
     let pending!: Promise<void | boolean>;
     await act(async () => { pending = hook.result.current[method](); await started.promise; });
     await act(async () => { await hook.result.current.openRecent(b); });
-    await act(async () => { delayed.resolve('changed'); await pending; });
+    await act(async () => { delayed.resolve(); await pending; });
     expect(hook.result.current.handle).toBe(b.handle);
     expect(heldOpens.opens.map((open) => open.root)).toEqual([a.handle, b.handle]);
     hook.unmount();

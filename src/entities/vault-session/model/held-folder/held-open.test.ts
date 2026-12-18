@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { DocumentRow, FolderMessage } from '@/shared/lib/open-vault/open-vault-protocol';
 import { heldFolderOf, HeldOpen, type HeldFolderState, type HeldSource } from './held-open';
@@ -22,6 +22,21 @@ function opened() {
   const open = new HeldOpen(source, { progress: () => undefined, arriving, settled: (held) => settled.push(held), failed: () => undefined });
   return { open, settled, arriving, tell: (message: FolderMessage) => tell(message) };
 }
+
+/** The app runtime with `check` as its `open_vault_check`. */
+function answerChecks(check: () => Promise<number>) {
+  const invoke = vi.fn(async (command: string) => {
+    if (command !== 'open_vault_check') throw new Error(`unexpected command: ${command}`);
+    return check();
+  });
+  vi.stubGlobal('isTauri', true);
+  vi.stubGlobal('window', { __TAURI_INTERNALS__: { invoke } });
+  return invoke;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('one open folder', () => {
   it('settles a folder read whole before its rows arrive, named by the revision Rust gave it', async () => {
@@ -64,4 +79,19 @@ describe('one open folder', () => {
     await waiting;
   });
 
+  it('holds what a check found before the check ends, though it arrives after the answer', async () => {
+    const { open, tell } = opened();
+    await open.start();
+    tell({ openId: OPEN, revision: 1, type: 'ready' });
+    const invoke = answerChecks(async () => 1);
+    await open.check(60_000);
+    expect(invoke.mock.lastCall).toEqual(['open_vault_check', { openId: OPEN }, undefined]);
+
+    answerChecks(async () => {
+      setTimeout(() => tell({ openId: OPEN, revision: 2, type: 'changed', part: 1, parts: 1 }), 0);
+      return 2;
+    });
+    await open.check(60_000);
+    expect(open.held()!.identity!.revision).toBe(2);
+  });
 });

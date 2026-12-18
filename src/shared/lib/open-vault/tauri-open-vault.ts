@@ -86,6 +86,15 @@ export async function resyncOpenVault(openId: number): Promise<void> {
 }
 
 /**
+ * Asks Rust to compare the open folder with the disk for a change its watcher never told. Rust
+ * sends what it finds before this resolves with the revision it holds.
+ */
+export async function checkOpenVault(openId: number): Promise<number> {
+  if (!isTauri()) throw codedFailure('no-runtime');
+  return invoke<number>('open_vault_check', { openId });
+}
+
+/**
  * One keystroke's name search on the revision `request.stamp` names. Rejects with an
  * `OpenVaultError` code; `cancelled` means a newer search of this window will answer instead.
  */

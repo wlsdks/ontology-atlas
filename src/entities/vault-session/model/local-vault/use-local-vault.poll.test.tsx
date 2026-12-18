@@ -29,8 +29,6 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => taur
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
   (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
-vi.mock('@/entities/vault-session/model/held-folder/folder-stamps', async (importOriginal) =>
-  (await import('@/tests/helpers/fake-held-open')).fakedFolderStampsModule(importOriginal));
 
 import { heldOpens } from '@/tests/helpers/fake-held-open';
 import { useLocalVaultInternal } from './use-local-vault';
@@ -71,7 +69,7 @@ async function openVault() {
   store.getLocalFsHandle.mockResolvedValue(savedVault('/Users/dana/vault'));
   const hook = renderHook(() => useLocalVaultInternal());
   await vi.waitFor(() => expect(hook.result.current.status).toBe('loaded'));
-  heldOpens.digest.mockClear();
+  heldOpens.check.mockClear();
   return hook;
 }
 
@@ -97,7 +95,15 @@ describe('keeping an open vault current', () => {
   it('checks an idle app folder once a minute, since its watcher reports changes at once', async () => {
     await openVault();
     await idleMinutes(10);
-    expect(heldOpens.digest).toHaveBeenCalledTimes(10);
+    expect(heldOpens.check).toHaveBeenCalledTimes(10);
+  });
+
+  it('shows an edit of the first minute, which no watcher told, at the first check', async () => {
+    const hook = await openVault();
+    const edited = builtVault();
+    heldOpens.check.mockImplementationOnce(async (open) => open.tell(edited));
+    await idleMinutes(1);
+    expect(hook.result.current.manifest).toBe(edited.manifest);
   });
 
   it('marks a quiet agent heartbeat stale when it passes five minutes, between two checks', async () => {
@@ -132,7 +138,7 @@ describe('keeping an open vault current', () => {
       window.dispatchEvent(new Event('focus'));
     });
 
-    await vi.waitFor(() => expect(heldOpens.digest).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(heldOpens.check).toHaveBeenCalledTimes(1));
     expect(heldOpens.opens).toHaveLength(1);
   });
 });

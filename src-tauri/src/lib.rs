@@ -535,6 +535,7 @@ pub fn run() {
             vault::watch::start_vault_watch,
             open_vault::session::open_vault_start,
             open_vault::session::open_vault_resync,
+            open_vault::session::open_vault_check,
             open_vault::parts_in_flight::open_vault_part_taken,
             open_vault::layout::open_vault_layout,
             open_vault::search::open_vault_search,

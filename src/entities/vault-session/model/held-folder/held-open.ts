@@ -1,7 +1,7 @@
 import type { VaultDoc, VaultManifest } from '@/entities/docs-vault';
 import { tauriVaultFileHandleAt } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import type { FolderFailure, FolderMessage, OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
-import { resyncOpenVault, startOpenVault } from '@/shared/lib/open-vault/tauri-open-vault';
+import { checkOpenVault, resyncOpenVault, startOpenVault } from '@/shared/lib/open-vault/tauri-open-vault';
 import { createMirrorMemory, mirrorOf, type FolderMirror } from './folder-mirror';
 import { FolderStream } from './folder-stream';
 import type { HeldLists } from './held-lists';
@@ -158,6 +158,17 @@ export class HeldOpen {
       }
       this.waiting.push(done);
     });
+  }
+
+  /**
+   * Has Rust compare the folder with the disk and resolves once this holds what it found, or after
+   * `timeoutMs`. Rejects when Rust let this open go.
+   */
+  async check(timeoutMs: number): Promise<void> {
+    const openId = this.latest?.identity?.openId;
+    if (openId === undefined) return;
+    const revision = await checkOpenVault(openId);
+    await this.pastRevision({ openId, revision: revision - 1 }, timeoutMs);
   }
 
   close(): void {

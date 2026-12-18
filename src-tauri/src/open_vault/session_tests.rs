@@ -731,3 +731,40 @@ fn a_revision_names_as_own_only_the_saves_it_brings() {
     let second = until(&inbox, is_changed);
     assert!(own_writes(&second[0].event).is_empty(), "{second:?}");
 }
+
+/// No watcher told these: one edit made right after the open, and one in the same minute as a
+/// save of the app's own. Each check sends the one change; a check of a folder as held is silent.
+#[test]
+fn a_check_sends_the_changes_the_watcher_never_told() {
+    let dir = folder(3);
+    let folders = HeldFolders::default();
+    let inbox = start(&folders, "main", dir.path(), 1);
+    until(&inbox, is_ready);
+    let check = || tauri::async_runtime::block_on(folders.check("main", 1));
+
+    retitle(dir.path(), 2, "Edited at once");
+    assert_eq!(check(), Ok(2));
+    let changed = inbox.try_recv().expect("sent before the check answered");
+    assert!(is_changed(&changed.event), "{changed:?}");
+    assert!(own_writes(&changed.event).is_empty());
+
+    retitle(dir.path(), 0, "Saved here");
+    let root = dir.path().canonicalize().unwrap();
+    tauri::async_runtime::block_on(folders.note_written(&root, &["domains/d0.md".into()]));
+    assert_eq!(own_writes(&inbox.try_recv().unwrap().event), ["domains/d0"]);
+    retitle(dir.path(), 1, "Edited beside the save");
+    assert_eq!(check(), Ok(4));
+    let changed = inbox.try_recv().expect("the edit beside the save");
+    assert!(
+        serde_json::to_string(&changed)
+            .unwrap()
+            .contains("Edited beside the save")
+    );
+
+    assert_eq!(check(), Ok(4));
+    assert!(is_silent(&inbox), "nothing changed since");
+    assert_eq!(
+        tauri::async_runtime::block_on(folders.check("main", 7)),
+        Err(OpenVaultError::StaleOpen)
+    );
+}

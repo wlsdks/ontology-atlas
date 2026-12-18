@@ -33,7 +33,7 @@ import { emptyState, withArrivedPart, type State, type VaultSessionCore } from '
 import { useVaultChoice } from './use-vault-choice';
 import { useVaultDocWrites } from './use-vault-doc-writes';
 import { folderOnDisk, HeldOpen, type HeldFolderState } from '../held-folder/held-open';
-import { dotPathsOf, folderStampDigest } from '../held-folder/folder-stamps';
+import { dotPathsOf } from '../held-folder/dot-paths';
 
 /** Throttle: every quick trip to an IDE and back would otherwise flash the UI. */
 const AUTO_REFRESH_DEBOUNCE_MS = 2000;
@@ -57,12 +57,6 @@ interface WindowOpen {
   abandon(): void;
 }
 
-/** The folder's stamps as the last check saw them, and the open and revision held then. */
-interface StampCheck {
-  digest: string;
-  revision: string | null;
-}
-
 /** @internal — mount through `LocalVaultProvider`, read through `useLocalVaultState` and `useLocalVaultActions`; one instance keeps IDB rehydration, the open Rust holds and sidecar reads from running per consumer. */
 export function useLocalVaultInternal() {
   // Start 'idle' on both server and client, so hydration matches.
@@ -82,7 +76,6 @@ export function useLocalVaultInternal() {
   }, []);
 
   const windowOpenRef = useRef<WindowOpen | null>(null);
-  const stampCheckRef = useRef<StampCheck | null>(null);
   const heldIdentity = useCallback(() => windowOpenRef.current?.open.held()?.identity ?? null, []);
   /** `useVaultDocWrites`' own, which is made after the open that calls it. */
   const markSelfWriteRef = useRef<(slug: string) => void>(() => undefined);
@@ -101,7 +94,6 @@ export function useLocalVaultInternal() {
     windowOpenRef.current = null;
     current?.open.close();
     current?.abandon();
-    stampCheckRef.current = null;
   }, []);
   const beginVaultReadSession = useCallback((handle: FileSystemDirectoryHandle | null) => {
     const session = { handle };
@@ -362,43 +354,20 @@ export function useLocalVaultInternal() {
     }
   }, [closeWindowOpen, failedState, heldIdentity, loadProgressStore, readFolder, stateRef, writeFolderContents]);
 
-  const loadRef = useRef(load);
-  useEffect(() => {
-    loadRef.current = load;
-  }, [load]);
-
   const loadedHandle = state.status === 'loaded' ? state.handle : null;
   /**
-   * Reads the sidecars again and asks whether the folder changed in a way Rust's watcher never
-   * told: the folder's stamps differ from the last check's while no revision came since, even
-   * after the watcher's debounce. Only then is the folder opened again. `true` when it is.
+   * Reads the sidecars again and has Rust compare the folder with the disk, file by file against
+   * the versions it holds since the open, for a change its watcher never told. `true` when one came.
    */
   const checkWithDisk = useCallback(async (handle: FileSystemDirectoryHandle): Promise<boolean> => {
     const session = vaultReadSessionRef.current;
     const isCurrent = () => mountedRef.current && vaultReadSessionRef.current === session && session.handle === handle;
     if (!isCurrent()) return false;
+    const before = heldIdentity();
     const held = windowOpenRef.current;
-    const revisionOf = () => {
-      const identity = held?.handle === handle ? held.open.held()?.identity : null;
-      return identity ? `${identity.openId}:${identity.revision}` : null;
-    };
-    const rootPath = getTauriVaultRootPath(handle);
-    const digest = rootPath ? await folderStampDigest(rootPath).catch(() => null) : null;
+    if (held?.handle === handle) await held.open.check(NEXT_REVISION_WAIT_MS).catch(() => undefined);
     if (!isCurrent()) return false;
-    const last = stampCheckRef.current;
-    let missed = false;
-    if (digest !== null && last !== null && digest !== last.digest && last.revision === revisionOf()) {
-      if (held) await held.open.pastRevision(heldIdentity(), NEXT_REVISION_WAIT_MS);
-      if (!isCurrent()) return false;
-      missed = last.revision === revisionOf();
-    }
-    if (missed) {
-      // Opened again from nothing; not awaited: the poll's cadence counts only its own check.
-      closeWindowOpen();
-      void loadRef.current(handle);
-      return true;
-    }
-    stampCheckRef.current = digest === null ? null : { digest, revision: revisionOf() };
+    const changed = heldIdentity()?.revision !== before?.revision;
     const sidecars = await readVaultSidecarStatuses(handle);
     if (!isCurrent()) return false;
     // State changes only when a sidecar did, or every check re-renders the whole app.
@@ -418,8 +387,8 @@ export function useLocalVaultInternal() {
         structurallyEqualStatus(comparableMapAnalysisRecord(s.mapAnalysisRecord), comparableMapAnalysisRecord(sidecars.mapAnalysisRecord));
       return same ? s : { ...s, ...sidecars, lastLoadedAt: Date.now() };
     });
-    return false;
-  }, [closeWindowOpen, heldIdentity]);
+    return changed;
+  }, [heldIdentity]);
 
   const refresh = useCallback(async () => {
     const handle = stateRef.current.handle;

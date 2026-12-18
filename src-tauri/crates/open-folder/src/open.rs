@@ -214,6 +214,20 @@ impl OpenFolder {
         self.apply_batch(batch, batch.rescan, cancellation, receiver);
     }
 
+    /// Compares every file with the version held and sends what no batch told, as [`Self::apply`]
+    /// sends a batch; nothing when the folder is as held. A folder out of reach for now is left as
+    /// held. O(files) stamps and the bytes of the notes that changed.
+    pub fn check(&mut self, cancellation: &Cancellation, receiver: &mut dyn Receiver) {
+        if VaultRoot::open(self.root.path()).is_err() {
+            return;
+        }
+        let every_file = PathBatch {
+            rescan: true,
+            ..PathBatch::default()
+        };
+        self.apply_batch(&every_file, false, cancellation, receiver);
+    }
+
     fn apply_batch(
         &mut self,
         batch: &PathBatch,
