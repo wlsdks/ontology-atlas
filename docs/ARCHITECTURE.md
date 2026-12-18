@@ -408,37 +408,12 @@ so the app and another process can read at the same time. Settings › Privacy �
 data shows the size, deletes the index and can turn it off.
 
 Beside it, `rows.sqlite` holds per file and per producer what a program
-computed from that file, so a reopen reads and derives only the files that
-changed. The app's producer keeps what `buildMdEntry` derives, the document's
-spine (`md-entry.ts`): parsed frontmatter, diagnostics, title, the slugs of the
-pages it links to, its first paragraph when short (the definition preview) and,
-for a concept, its finding codes; headings, excerpt and word count are read from the
-file when a surface shows them, and the rest of the body is not kept. Values are
-DEFLATE-compressed JSON. The producer's name, `app-entry/<hash>`, is a hash of
-`md-entry.ts`, every module it
-loads and the versions of the packages they import, made at build time
-(`scripts/lib/row-producer.mjs`), so a build whose parser or derive code
-changed never reads an older build's rows; the dev server has no name and keeps
-no rows. On open the
-full build sends its walked Markdown paths in read order
-(`vault_index_rows_get`); Rust stats each file and hands back a value only while
-the file's stamp equals the row's and the file was modified more than two
-seconds before that version was first seen. The build reads and derives the
-rest with the same code as before and writes those rows back behind itself
-(`vault_index_rows_put`), where each is refused unless its file still has the
-stamp the lookup saw and was older than two seconds then, so no row pairs a
-value with a later version of its file. A file whose stamp does not count
-(on FAT, exFAT, a network or unknown file system, or another volume mounted
-inside the vault, as above) gets no row and is read from disk, since there a same-size rewrite whose modified time was
-put back would look unchanged. A batch takes the writer lock
-the search build and Delete take, and carries how many deletions of that
-folder (or of every folder) the app had made when its lookup ran; after a
-Delete or switch-off it writes nothing and never recreates the folder. Another
-producer version, a missing,
-older, newer or damaged file, and the switch turned off all leave the build
-reading every file. Settings lists these fields beside the switch with the
-search words; Delete, turning the switch off and the folder sweep remove both
-files together. Searching is one rule shared by indexing and queries: words of
+computed from that file (`vault-index::rows`, `vault_index_rows_get` and
+`_put`). The page no longer reads or writes it: the folder is opened in Rust
+(`open-folder`), which reads and parses the notes itself, in parallel, and
+streams the page its rows; the open folder keeps each note's row under
+`open-folder/<hash>` and reads only changed notes. Delete, turning the switch
+off and the folder sweep remove the file with the index. Searching is one rule shared by indexing and queries: words of
 alphabetic scripts stay whole and lowercased, and Hangul, kana and CJK runs
 become overlapping pairs, so a Korean term is found inside a word that carries
 a particle. The palette reads only the hit files to show their matching lines.
@@ -824,12 +799,12 @@ graph. The separation is a property of the **walk**, not a filter applied later.
 | Wiki page | `wiki/**.md` | yes, like any Markdown | no — `deriveDocNode` requires `kind:` |
 | Ontology node | anywhere, with `kind:` | yes | yes |
 
-- `build-local-manifest.ts` emits raw sources as `manifest.sources`, a **sibling of
-  `docs`**, so nothing downstream can mistake one for a concept. `walk_vault_stamps` in
-  `src-tauri/src/vault/walk.rs` mirrors the rule, and
-  `tests/contract/vault-format/vault-walk-rules.contract.test.ts` holds the two together — a
-  fingerprint that counted a different file set would make the app rebuild constantly or
-  miss a dropped document.
+- Rust's open (`src-tauri/crates/open-folder`) sends raw sources as their own list, which
+  the page's mirror makes `manifest.sources`, a **sibling of `docs`**, so nothing downstream
+  can mistake one for a concept. `walk_vault_stamps` in `src-tauri/src/vault/walk.rs` follows
+  the same walk rules, and
+  `tests/contract/vault-format/vault-walk-rules.contract.test.ts` holds the page's folder
+  skips to them.
 - The wiki page contract is `docs/ONTOLOGY-ATLAS-SPEC.md` §11. Its machine half is
   `src-tauri/crates/wiki-pages` (executed by MCP `validate_wiki`), mirrored for the
   renderer by `src/shared/lib/library/wiki-page-schema.ts` and held together by

@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildMdEntry, createMetadataStringPool } from '@/entities/docs-vault/lib/local-manifest/md-entry';
 import { readFolderContents } from '@/shared/lib/vault-folder/map-summary/folder-contents';
 import {
   FOLDER_PICTURE_MAX_BYTES,
@@ -43,10 +42,12 @@ describe('readFolderPicture', () => {
     expect(read.outcome).toBe('read');
     // `sources/` is listed by the walk but never read, an image is never read.
     expect(calls.paths.toSorted()).toEqual(['domains/checkout.md', 'notes/plain.md', 'project.md']);
-    const intern = createMetadataStringPool();
-    const fullRead = (['project.md', 'domains/checkout.md', 'notes/plain.md'] as const).map(
-      (relativePath) => buildMdEntry({ relativePath, kind: 'md', handle: {} as FileSystemFileHandle }, files[relativePath], 1, intern).doc!,
-    );
+    // What the app's reader makes of the same three notes: the frontmatter title, else the first heading.
+    const fullRead = [
+      { slug: 'project', title: 'Shop', frontmatter: { kind: 'project', title: 'Shop' } },
+      { slug: 'domains/checkout', title: 'Checkout', frontmatter: { kind: 'domain', domain: 'project' } },
+      { slug: 'notes/plain', title: 'plain', frontmatter: {} },
+    ];
     expect(read.outcome === 'read' && read.contents).toEqual(readFolderContents(fullRead));
     expect(read.outcome === 'read' && read.contents.conceptCount).toBe(2);
   });

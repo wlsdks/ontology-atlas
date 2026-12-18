@@ -63,7 +63,8 @@ pub(crate) const SEARCH: Store = Store {
 };
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 const WAL_SIZE_LIMIT_BYTES: i64 = 32 * 1024 * 1024;
-const WRITER_CACHE_KIB: i64 = 16 * 1024;
+/// A full pass over 20,000 notes writes as fast with 4 MiB as with 16, and holds 16 MiB less.
+const WRITER_CACHE_KIB: i64 = 4 * 1024;
 
 pub(crate) const META_VAULT_PATH: &str = "vault_path";
 pub(crate) const META_LAST_USED_MS: &str = "last_used_ms";

@@ -381,6 +381,35 @@ fn a_large_folder_comes_in_small_messages_and_a_rewritten_one_comes_whole() {
     assert_as_a_fresh_read(&opened, &vault, "rewritten");
 }
 
+/// A watcher batch past its cap names no path: the page gets `reset` and the folder again under one
+/// new revision, and a rescan that finds nothing changed sends nothing.
+#[test]
+fn a_rescan_comes_as_reset_then_the_folder_under_one_new_revision() {
+    let vault = shop();
+    let mut opened = vault.open(3);
+    assert!(opened.rescan().is_empty());
+    assert_eq!(opened.folder.revision(), 1);
+
+    vault.write(
+        "capabilities/refund.md",
+        "---\nkind: capability\ntitle: Refund\n---\n",
+        SAVED_AT,
+    );
+    vault.remove("notes/plain.md");
+    opened.rescan();
+    let types = opened.types();
+    assert_eq!(types.first().map(String::as_str), Some("reset"));
+    assert_eq!(types.last().map(String::as_str), Some("ready"));
+    assert!(
+        opened
+            .messages
+            .iter()
+            .all(|message| (message.open_id, message.revision) == (3, 2))
+    );
+    assert_eq!(opened.folder.revision(), 2);
+    assert_as_a_fresh_read(&opened, &vault, "after a rescan");
+}
+
 /// A xorshift draw, so a failure names the same steps every time.
 struct Draws(u64);
 
@@ -554,4 +583,51 @@ fn the_names_a_search_reads_are_told_for_every_revision_and_are_a_fresh_reads() 
             );
         }
     }
+}
+
+/// A folder of several parts, let go while its page takes the first: nothing follows, neither a
+/// part nor the names nor `ready`.
+#[test]
+fn an_open_let_go_at_a_part_sends_no_other() {
+    let files: Vec<(String, String)> = (0..2_000)
+        .map(|at| {
+            (
+                format!("domains/d{at}.md"),
+                format!("---\nkind: domain\ntitle: Domain {at}\n---\n\nIt holds {at}.\n"),
+            )
+        })
+        .collect();
+    let files: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(path, text)| (path.as_str(), text.as_str()))
+        .collect();
+    let vault = TestVault::with(&files);
+    let mut folder = OpenFolder::new(VaultRoot::open(&vault.root).unwrap(), 1);
+    let cancellation = Cancellation::default();
+    let mut sent = Vec::new();
+    folder.open(&cancellation, &mut |message: FolderMessage| {
+        if let FolderEvent::Rows(part) = &message.event {
+            assert!(part.parts > 1, "the folder comes in parts");
+            cancellation.cancel();
+        }
+        sent.push(message);
+    });
+    let after = sent
+        .iter()
+        .skip_while(|message| !matches!(message.event, FolderEvent::Rows(_)))
+        .count();
+    assert_eq!(after, 1, "only the part being taken was sent");
+    assert!(folder.notes().is_empty(), "a folder let go is not held");
+
+    let mut folder = OpenFolder::new(VaultRoot::open(&vault.root).unwrap(), 2);
+    folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
+    let cancellation = Cancellation::default();
+    let mut parts = 0;
+    folder.resync(&cancellation, &mut |message: FolderMessage| {
+        if matches!(message.event, FolderEvent::Rows(_)) {
+            parts += 1;
+            cancellation.cancel();
+        }
+    });
+    assert_eq!(parts, 1, "a folder sent again stops too");
 }

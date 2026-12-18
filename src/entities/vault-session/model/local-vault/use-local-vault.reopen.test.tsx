@@ -45,12 +45,6 @@ const store = vi.hoisted(() => ({
   ),
 }));
 
-const docsVault = vi.hoisted(() => ({
-  buildLocalManifestWithEntries: vi.fn(),
-  rebuildLocalManifestIncremental: vi.fn(),
-  computeLocalVaultFingerprint: vi.fn(async () => 'fp'),
-}));
-
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauri);
@@ -61,8 +55,10 @@ vi.mock('@/entities/local-fs-handle', () => ({
   ...store,
 }));
 
-vi.mock('@/entities/docs-vault', () => docsVault);
+vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
 
+import { heldOpens, type FakeFolderRead } from '@/tests/helpers/fake-held-open';
 import { useLocalVaultInternal } from './use-local-vault';
 
 function desktopRecord(): LocalFsHandleRecord {
@@ -89,22 +85,16 @@ function projectRootRecord(): LocalFsHandleRecord {
   };
 }
 
-function successfulBuild() {
+function successfulBuild(): FakeFolderRead {
   return {
-    build: {
-      manifest: {
-        version: '1',
-        generatedAt: '',
-        docs: [],
-        backlinksDetail: {},
-        tags: {},
-        tree: { name: 'root', path: '', type: 'dir' as const },
-      },
-      fileHandles: new Map(),
-      imageHandles: new Map(),
-      fingerprint: 'fp-atlas',
-    },
-    entries: [],
+    manifest: {
+      version: '1',
+      generatedAt: '',
+      docs: [],
+      backlinkSources: {},
+      tags: {},
+      tree: { name: 'root', path: '', type: 'dir' as const },
+    } as never,
   };
 }
 
@@ -123,6 +113,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+  heldOpens.reset();
 });
 
 describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
@@ -130,7 +121,7 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     tauri.listTauriDirectoryNames.mockImplementation(async (rootPath: string) =>
       rootPath.endsWith('/atlas') ? ['project.md'] : [],
     );
-    docsVault.buildLocalManifestWithEntries.mockResolvedValue(successfulBuild());
+    heldOpens.read.mockResolvedValue(successfulBuild());
     const hook = await mountHook();
 
     await act(async () => {
@@ -138,9 +129,10 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     });
 
     expect(hook.result.current.status).toBe('loaded');
-    expect(docsVault.buildLocalManifestWithEntries).toHaveBeenCalledWith(
+    expect(heldOpens.read).toHaveBeenCalledWith(
       expect.objectContaining({ rootPath: '/Users/dana/work/project/atlas' }),
-      expect.objectContaining({ onPartial: expect.any(Function) }),
+      '/Users/dana/work/project/atlas',
+      expect.anything(),
     );
     expect(store.putLocalFsHandle).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -156,14 +148,15 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     tauri.listTauriDirectoryNames.mockImplementation(async (rootPath: string) =>
       rootPath.endsWith('/atlas') ? ['project.md'] : [],
     );
-    docsVault.buildLocalManifestWithEntries.mockResolvedValue(successfulBuild());
+    heldOpens.read.mockResolvedValue(successfulBuild());
 
     const hook = renderHook(() => useLocalVaultInternal());
 
     await waitFor(() => expect(hook.result.current.status).toBe('loaded'));
-    expect(docsVault.buildLocalManifestWithEntries).toHaveBeenCalledWith(
+    expect(heldOpens.read).toHaveBeenCalledWith(
       expect.objectContaining({ rootPath: '/Users/dana/work/project/atlas' }),
-      expect.objectContaining({ onPartial: expect.any(Function) }),
+      '/Users/dana/work/project/atlas',
+      expect.anything(),
     );
     expect(store.putLocalFsHandle).toHaveBeenCalledWith(
       expect.objectContaining({ desktopRootPath: '/Users/dana/work/project/atlas' }),
@@ -184,7 +177,7 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
 
     expect(hook.result.current.status).toBe('permission-needed');
     expect(hook.result.current.errorMessage).toBeNull();
-    expect(docsVault.buildLocalManifestWithEntries).not.toHaveBeenCalled();
+    expect(heldOpens.read).not.toHaveBeenCalled();
   });
 
   it('classifies a vanished saved folder as path-missing and never attempts a manifest build', async () => {
@@ -198,7 +191,7 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     expect(hook.result.current.status).toBe('error');
     expect(hook.result.current.errorCode).toBe('path-missing');
     // With the folder gone it never reaches load (the build) — no raw io error.
-    expect(docsVault.buildLocalManifestWithEntries).not.toHaveBeenCalled();
+    expect(heldOpens.read).not.toHaveBeenCalled();
     expect(store.putLocalFsHandle).not.toHaveBeenCalled();
   });
 
@@ -214,12 +207,12 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
 
     expect(hook.result.current.status).toBe('error');
     expect(hook.result.current.errorCode).toBe('grant-needed');
-    expect(docsVault.buildLocalManifestWithEntries).not.toHaveBeenCalled();
+    expect(heldOpens.read).not.toHaveBeenCalled();
   });
 
   it('keeps the cause as errorMessage when the folder exists but the build rejects with a string (Tauri Err(String))', async () => {
     tauri.tauriVaultPathExists.mockResolvedValue(true);
-    docsVault.buildLocalManifestWithEntries.mockRejectedValue(
+    heldOpens.read.mockRejectedValue(
       'No such file or directory (os error 2)',
     );
     const hook = await mountHook();
@@ -316,7 +309,7 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
   it('stamps the last-used time when the app start reopens a reachable folder', async () => {
     store.getLocalFsHandle.mockResolvedValue(desktopRecord());
     store.verifyHandlePermission.mockResolvedValue('granted');
-    docsVault.buildLocalManifestWithEntries.mockResolvedValue(successfulBuild());
+    heldOpens.read.mockResolvedValue(successfulBuild());
 
     const hook = renderHook(() => useLocalVaultInternal());
 

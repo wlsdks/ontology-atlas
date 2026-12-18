@@ -42,14 +42,3 @@ export function searchFigures(samples) {
     unanswered: samples.length - answered.length,
   };
 }
-
-/** The sends of one page: how many, the largest body, and the longest frame gap across any of them. */
-export function snapshotFigures(snapshots) {
-  if (!snapshots || snapshots.length === 0) return null;
-  return {
-    sends: snapshots.length,
-    bytes: Math.max(...snapshots.map((sent) => sent.bytes ?? 0)),
-    ms: Math.max(...snapshots.map((sent) => sent.ms ?? 0)),
-    longestGapMs: Math.max(...snapshots.map((sent) => sent.longestGapMs)),
-  };
-}

@@ -180,6 +180,7 @@ fn measure(root: &Path) -> Result<(), Box<dyn Error>> {
         let batch = PathBatch {
             paths: vec![path.into()],
             rescan: false,
+            ..PathBatch::default()
         };
         folder.apply(
             &batch,

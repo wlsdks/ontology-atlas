@@ -11,8 +11,9 @@ import { askServeProgram } from "./source-text-program.mjs";
  * A file of the folder as the program takes it: its path under the folder, its modification time and
  * its bytes; `content: null` in a batch for a file that was deleted.
  * @typedef {{ relativePath: string, mtimeMs: number, content: string | Uint8Array | null }} FolderFile
- * The app's `FolderMessage` lines for one call, and the open they belong to.
- * @typedef {{ openId: number, messages: Array<{ openId: number, revision: number, type: string }> }} FolderTold
+ * The app's `FolderMessage` lines for one call, the open they belong to, and the number the program
+ * holds the newest revision's names under (absent when the call made no revision).
+ * @typedef {{ openId: number, messages: Array<{ openId: number, revision: number, type: string }>, snapshot?: number }} FolderTold
  * `ok` is what the program told, `error` the code the app's command fails with.
  * @typedef {{ ok: FolderTold } | { error: string }} FolderAnswer
  */

@@ -167,11 +167,15 @@ pub(super) mod stat_count {
     }
 }
 
-/// One `lstat` of a listed file, relative to its open folder on Unix and free on Windows.
+/// One `lstat` of a listed file, relative to its open folder on Unix and free on Windows; `None`
+/// for a file held in memory, which this walk of a granted folder never meets.
 pub(super) fn listed_metadata(file: &confined_files::WalkedFile<'_>) -> Option<fs::Metadata> {
     #[cfg(test)]
     stat_count::add();
-    file.entry.metadata().ok()
+    match &file.entry {
+        confined_files::WalkedEntry::Disk(entry) => entry.metadata().ok(),
+        confined_files::WalkedEntry::Held(_) => None,
+    }
 }
 
 /// The file's number on its volume, which a rename carries along: it tells two files apart that share

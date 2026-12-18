@@ -40,49 +40,6 @@ export type OpenVaultError = "snapshot-malformed" | "stale-open" | "stale-revisi
  */
 export type NodeKind = "project" | "domain" | "capability" | "element" | "document" | "vault-readme" | "other" | "unknown";
 
-/**
- * One project as the ranking reads it.
- */
-export type ProjectCard = { slug: string, name: string, nameEn?: string,
-/**
- * Every `display_<locale>` value.
- */
-displayNames: Array<string>, description?: string, tags: Array<string>, stack: Array<string>, category?: string,
-/**
- * Milliseconds since the epoch; ties go to the later one. Absent for a date that is not
- * one, which counts as the oldest.
- */
-updatedAtMs?: number, isHub: boolean, };
-
-/**
- * The names of one revision. Every concept array has one entry per concept, every document
- * array one per document, `projects` one per project the palettes list.
- */
-export type GraphSnapshot = { nodeIds: Array<string>, nodeKinds: Array<NodeKind>,
-/**
- * Every name search matches, the title first.
- */
-nodeNames: Array<Array<string>>, nodeSummaries: Array<string>,
-/**
- * Positions in the project ids.
- */
-nodeProjects: Array<Array<number>>, projectIds: Array<string>, documentKinds: Array<NodeKind>, documentSlugs: Array<string>, documentPaths: Array<string>,
-/**
- * The title first, then every `display_<locale>` value.
- */
-documentNames: Array<Array<string>>,
-/**
- * The description, else the definition's first sentence, else empty.
- */
-documentSummaries: Array<string>, documentTags: Array<Array<string>>, projects: Array<ProjectCard>, };
-
-export const SNAPSHOT_FORMAT_VERSION = 4;
-
-/** The first byte of a change, which no whole snapshot starts with. */
-export const SNAPSHOT_CHANGE_VERSION = 132;
-
-export const SNAPSHOT_BYTES_MAX = 33554432;
-
 /** A kind's byte in a snapshot is its position here. */
 export const NODE_KINDS: readonly NodeKind[] = ["project", "domain", "capability", "element", "document", "vault-readme", "other", "unknown"];
 
@@ -262,7 +219,12 @@ census?: FolderCensus,
 /**
  * Replaces the one before it.
  */
-walk?: WalkNotice, };
+walk?: WalkNotice,
+/**
+ * The slugs of the notes whose new version here is a save of the app's own, so the page does
+ * not announce it as someone else's.
+ */
+ownWrites?: Array<string>, };
 
 /**
  * A run of a list that gives way: `removed` rows from `position` on leave and `rows` take their

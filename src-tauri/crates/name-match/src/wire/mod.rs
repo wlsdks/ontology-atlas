@@ -24,7 +24,7 @@ use crate::document_rank::{DocumentBody, DocumentMatch};
 use crate::ontology_search::{OntologyIndex, SearchFilter, SearchNode, SearchPage};
 use crate::project_search::{ProjectIndex, ProjectPage};
 use crate::similar_title::{DEFAULT_MIN_SCORE, SimilarNodeMatch, closest_name_until};
-use size::{SnapshotSize, size_of};
+use size::{SnapshotSize, document_size, size_with};
 
 /// One revision's names, every name normalised once: O(total name bytes) to build, in memory
 /// within a fixed multiple of the body (`tests/prepared_memory.rs`). A change makes the next
@@ -92,6 +92,35 @@ pub enum Answer {
 
 impl PreparedSnapshot {
     pub fn new(snapshot: &GraphSnapshot) -> Self {
+        let documents = (0..snapshot.document_count()).map(|position| {
+            let kind = snapshot.document_kinds.get(position).copied();
+            let document = SearchDocument {
+                slug: text_at(&snapshot.document_slugs, position),
+                path: text_at(&snapshot.document_paths, position),
+                names: snapshot
+                    .document_names
+                    .get(position)
+                    .cloned()
+                    .unwrap_or_default(),
+                summary: text_at(&snapshot.document_summaries, position),
+                tags: snapshot
+                    .document_tags
+                    .get(position)
+                    .cloned()
+                    .unwrap_or_default(),
+            };
+            (kind.unwrap_or(NodeKind::Other), document)
+        });
+        Self::with_documents(snapshot, documents)
+    }
+
+    /// [`Self::new`] of `snapshot` with `documents` in place of its document lists, which it does
+    /// not read: each document is prepared as it comes, so a caller that makes them from rows it
+    /// holds never holds a copy of every one.
+    pub fn with_documents(
+        snapshot: &GraphSnapshot,
+        documents: impl IntoIterator<Item = (NodeKind, SearchDocument)>,
+    ) -> Self {
         let project_ids: Vec<Arc<str>> = snapshot
             .project_ids
             .iter()
@@ -99,28 +128,20 @@ impl PreparedSnapshot {
             .collect();
         let concepts =
             (0..snapshot.node_count()).map(|position| concept(snapshot, &project_ids, position));
-        let documents = (0..snapshot.document_count()).map(|position| SearchDocument {
-            slug: text_at(&snapshot.document_slugs, position),
-            path: text_at(&snapshot.document_paths, position),
-            names: snapshot
-                .document_names
-                .get(position)
-                .cloned()
-                .unwrap_or_default(),
-            summary: text_at(&snapshot.document_summaries, position),
-            tags: snapshot
-                .document_tags
-                .get(position)
-                .cloned()
-                .unwrap_or_default(),
-        });
+        let mut document_kinds = Vec::new();
+        let mut document_sizes = Vec::new();
+        let documents = DocumentIndex::new(documents.into_iter().map(|(kind, document)| {
+            document_kinds.push(kind);
+            document_sizes.push(document_size(&document));
+            document
+        }));
         Self {
             concepts: OntologyIndex::new(concepts),
-            documents: DocumentIndex::new(documents),
-            document_kinds: snapshot.document_kinds.clone(),
+            documents,
+            document_kinds,
             projects: ProjectIndex::new(snapshot.projects.iter().cloned()),
             project_ids,
-            size: size_of(snapshot),
+            size: size_with(snapshot, document_sizes),
         }
     }
 

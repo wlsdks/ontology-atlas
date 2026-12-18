@@ -16,7 +16,6 @@ import {
 } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 
-import { rowProducerHash } from '../row-producer.mjs';
 import { isGeneratorStep, parseStep } from './check-steps.mjs';
 
 const MAX_PASS_RECORDS = 2000;
@@ -216,7 +215,7 @@ export function stepInputs(command, { root = process.cwd(), scripts = scriptsOf(
         const config = boundedClosure(VITEST_ROOTS.filter((file) => isFile(root, file)), { root, checkEscapes: false });
         const extra = VITEST_DIRECTORIES.flatMap((directory) => listDirectory(root, directory));
         if (config.bounded) {
-          return { cache: true, scope: 'files', files: [...new Set([...own.files, ...config.files, ...extra])].sort(), rowProducer: isFile(root, 'vitest.config.ts') };
+          return { cache: true, scope: 'files', files: [...new Set([...own.files, ...config.files, ...extra])].sort() };
         }
       }
     }
@@ -286,11 +285,6 @@ export function stepKey(command, inputs, {
     hash.update(`tree\0${tree}\0generated\0${generated ?? generatedFingerprint(root)}\0`);
   } else {
     for (const path of inputs.files) hash.update(`${path}\0${fileDigest(root, path)}\0`);
-    if (inputs.rowProducer) {
-      let producer;
-      try { producer = rowProducerHash(root); } catch { return null; }
-      hash.update(`row-producer\0${producer}\0`);
-    }
   }
   return hash.digest('hex');
 }

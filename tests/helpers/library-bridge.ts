@@ -15,7 +15,7 @@ import {
 } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
-import { createOpenVaultNames } from './open-vault-names';
+import { createOpenVaultBridge } from './open-vault-bridge';
 import { encodeVaultTextFrames } from './vault-text-frames';
 
 type JsonRecord = Record<string, unknown>;
@@ -180,10 +180,12 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     mtimes.set(path, nextMtime);
     writes.push({ path, content });
   };
-  /** The watcher's report: the page's folder reads the disk again. */
+  /** The watcher's report: the open folder hears the change first, then the page, as in the app. */
   const changed = () => {
-    for (const handler of changeHandlers) handler();
-    emit('vault-changed', {});
+    void openVault.tellChanges().then(() => {
+      for (const handler of changeHandlers) handler();
+      emit('vault-changed', {});
+    });
   };
   const write = (path: string, content: string) => {
     store(path, content);
@@ -325,7 +327,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     const bytes = files.get(path);
     return bytes === undefined ? undefined : { mtimeMs: mtimes.get(path) ?? nextMtime, bytes };
   };
-  const names = createOpenVaultNames(() => [...files.keys()].map((path) => [path, carried(path)!] as [string, { mtimeMs: number; bytes: Uint8Array }]));
+  const openVault = createOpenVaultBridge(() => [...files.keys()].map((path) => [path, carried(path)!] as [string, { mtimeMs: number; bytes: Uint8Array }]));
 
   const sha256 = async (bytes: Uint8Array) => {
     const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
@@ -491,10 +493,10 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         changed();
         return copied;
       }
-      case 'search_source_units': return names.searchSources(args, (path) => carried(relative(path)));
-      case 'close_source_search': names.closeSourceSearch(args); return null;
+      case 'search_source_units': return openVault.searchSources(args, (path) => carried(relative(path)));
+      case 'close_source_search': openVault.closeSourceSearch(args); return null;
       default:
-        if (names.answers(command)) return names.invoke(command, args);
+        if (openVault.answers(command)) return openVault.invoke(command, args);
         return options.fallback?.(command, args) ?? null;
     }
   };
@@ -509,7 +511,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     files,
     mtimes,
     text,
-    /** Runs `handler` on every write the folder's watcher would report. */
+    /** Runs `handler` on every write the folder's watcher would report, once the open folder holds it. */
     onChange(handler: () => void) {
       changeHandlers.add(handler);
       return () => {

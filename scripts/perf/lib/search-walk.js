@@ -1,6 +1,6 @@
 // The page probe's name-search part (the perf build puts it before `page-probe.js` in the same script).
 // It times each keystroke typed into the palette from its input event to the rows drawn for it, the
-// bridge round trip alone, and the longest frame gap while a snapshot of the folder is sent. It reads
+// bridge round trip alone. It reads
 // the app from outside, its bridge through `fetch` and its list through a MutationObserver, so it needs
 // nothing of the app's own and measures any build whose palette asks `open_vault_search`.
 // WebKit rounds `performance.now()` to 1 ms, so every time here is a whole number of milliseconds.
@@ -9,16 +9,13 @@
   const now = () => performance.now();
   const SEARCH = 'open_vault_search';
   const RANK_PROJECTS = 'open_vault_rank_projects';
-  const SNAPSHOT = 'open_vault_snapshot';
   const FIELD = '[role="dialog"] [role="combobox"]';
   const LIST = '[role="dialog"] [role="listbox"]';
   /** Past this with no answer, a keystroke counts as unanswered. */
   const ANSWER_CAP_MS = 2000;
   /** An answer that changes the list commits within these; later commits are not this answer's. */
   const COMMIT_FRAMES = 3;
-  const SNAPSHOT_KEEP = 200;
 
-  const snapshots = [];
   let calls = [];
   let walking = false;
   let samples = null;
@@ -46,28 +43,10 @@
     );
   window.fetch = (input, init) => {
     const command = commandOf(input);
-    if (command === SNAPSHOT) {
-      const sent = { start: now(), end: null, ok: null, bytes: init?.body?.byteLength ?? null, longestGap: 0 };
-      snapshots.push(sent);
-      if (snapshots.length > SNAPSHOT_KEEP) snapshots.shift();
-      return timed(sent, input, init);
-    }
     if (!walking || (command !== SEARCH && command !== RANK_PROJECTS)) return rawFetch(input, init);
     const call = { command, query: command === SEARCH ? JSON.parse(init.body).request.query : null, start: now(), end: null, ok: null };
     calls.push(call);
     return timed(call, input, init);
-  };
-
-  /**
-   * One gap between two frames, from the probe's frame loop. A send's encoding runs in the task that
-   * calls `fetch`, so the gap holding that call holds the encoding too.
-   */
-  const frame = (from, to) => {
-    for (let at = snapshots.length - 1; at >= 0; at -= 1) {
-      const sent = snapshots[at];
-      if (sent.end !== null && sent.end < from) break;
-      if (sent.start <= to) sent.longestGap = Math.max(sent.longestGap, to - from);
-    }
   };
 
   /** The bridge calls `query` caused, once every one has been answered; null until then. */
@@ -129,16 +108,7 @@
     }
   }
 
-  const read = () => ({
-    samples,
-    snapshots: snapshots.map((sent) => ({
-      at: Math.round(sent.start),
-      ms: sent.end === null ? null : Math.round(sent.end - sent.start),
-      ok: sent.ok,
-      bytes: sent.bytes,
-      longestGapMs: Math.round(sent.longestGap),
-    })),
-  });
+  const read = () => ({ samples });
 
-  window.__perfSearch = { frame, walk, read };
+  window.__perfSearch = { walk, read };
 })();

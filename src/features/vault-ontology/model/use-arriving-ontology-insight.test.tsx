@@ -30,6 +30,15 @@ vi.mock('@/entities/vault-session/model/vault-provider/local-vault-context', asy
   useLocalVaultActions: () => mocks.vault,
 }));
 
+// The rows Rust sent of an arriving folder: here its concepts, read as a whole folder's would be.
+vi.mock('@/entities/vault-session', async (importOriginal) => {
+  const { deriveOntologyFromVault } = await import('@/entities/docs-vault');
+  return {
+    ...(await importOriginal<typeof import('@/entities/vault-session')>()),
+    heldFolderOf: (held: VaultManifest | null) => (held ? { ontology: deriveOntologyFromVault(held) } : null),
+  };
+});
+
 import { useArrivingOntologyInsight, useOntologyInsight } from './use-ontology-insight';
 import { useVaultConceptFacts } from './use-vault-concept-facts';
 import { useVaultOntology } from './use-vault-ontology';

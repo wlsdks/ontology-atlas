@@ -1,7 +1,8 @@
 //! The open folder's name commands for `serve`, answered by the code the app's commands call
-//! (`name_match::wire`). A snapshot's bytes come in once and are
-//! prepared; every later question names the one it asks by the number this program gave it, and a
-//! change names by `base` the one it changes, which stays.
+//! (`name_match::wire`). The names a held folder tells for each revision are held under a number
+//! (`open_folder.rs` answers it as `snapshot`), as are a snapshot's bytes sent once and prepared;
+//! every later question names the one it asks by that number, and a change names by `base` the one
+//! it changes, which stays.
 //!
 //! ```text
 //! {"command":"open_vault_snapshot","bytes":<base64>}          -> {"ok":{"snapshot":1,"openId":0}}
@@ -17,6 +18,7 @@
 //! request numbers and its size limits, is the caller's.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::Arc;
 
 use name_match::wire::{
     answer, change_head, decode_snapshot, encode_name_filter_reply, Answer, Ask, NameList,
@@ -37,7 +39,7 @@ const SEARCH_FAILED: &str = "search-failed";
 /// The last [`SNAPSHOTS_HELD`] snapshots sent, the newest last.
 #[derive(Default)]
 pub(crate) struct HeldSnapshots {
-    held: VecDeque<(u32, PreparedSnapshot)>,
+    held: VecDeque<(u32, Arc<PreparedSnapshot>)>,
     last: u32,
 }
 
@@ -181,22 +183,28 @@ impl HeldSnapshots {
                 (message.open_id, PreparedSnapshot::new(&message.snapshot))
             }
         };
+        Ok(HeldSnapshot {
+            snapshot: self.keep(Arc::new(prepared)),
+            open_id,
+        })
+    }
+
+    /// Holds the names a held folder told for one of its revisions, as the app's searches read
+    /// them (`accept_held`), and gives the number later questions ask them by. O(1).
+    pub(crate) fn keep(&mut self, prepared: Arc<PreparedSnapshot>) -> u32 {
         self.last = self.last.wrapping_add(1);
         self.held.push_back((self.last, prepared));
         if self.held.len() > SNAPSHOTS_HELD {
             self.held.pop_front();
         }
-        Ok(HeldSnapshot {
-            snapshot: self.last,
-            open_id,
-        })
+        self.last
     }
 
     pub(crate) fn held_as(&self, snapshot: u32) -> Result<&PreparedSnapshot, &'static str> {
         self.held
             .iter()
             .find(|(number, _)| *number == snapshot)
-            .map(|(_, prepared)| prepared)
+            .map(|(_, prepared)| &**prepared)
             .ok_or(NOT_HELD)
     }
 

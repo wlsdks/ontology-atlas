@@ -107,10 +107,22 @@ impl Opened {
 
     /// Sends the batch; the WebView takes every message.
     pub fn change(&mut self, paths: &[&str]) -> &[FolderMessage] {
+        self.apply(&batch(paths))
+    }
+
+    /// Sends a batch whose paths are not the whole story, as a watcher past its cap does.
+    pub fn rescan(&mut self) -> &[FolderMessage] {
+        self.apply(&PathBatch {
+            paths: Vec::new(),
+            rescan: true,
+            ..PathBatch::default()
+        })
+    }
+
+    fn apply(&mut self, batch: &PathBatch) -> &[FolderMessage] {
         self.messages.clear();
-        let batch = batch(paths);
         self.folder.apply(
-            &batch,
+            batch,
             &Cancellation::default(),
             &mut |message: FolderMessage| {
                 self.messages.push(message);
@@ -142,6 +154,7 @@ pub fn batch(paths: &[&str]) -> PathBatch {
     PathBatch {
         paths: paths.iter().map(ToString::to_string).collect(),
         rescan: false,
+        ..PathBatch::default()
     }
 }
 

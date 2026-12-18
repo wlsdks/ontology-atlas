@@ -5,11 +5,9 @@ import { join, relative } from "node:path";
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import { buildLocalManifest } from "@/entities/docs-vault/lib/local-manifest/build-local-manifest.fixture";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 import { decodeFlatLayoutReply, encodeFlatLayoutRequest, type FlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
-import { MemoryVault } from "@/tests/helpers/memory-vault";
+import { heldFolderThroughRust } from "@/tests/helpers/held-folder-through-rust";
 
 import { askLayoutProgramSync } from "../../../../../../scripts/design/look/layout-program.mjs";
 import { generateScaleVault } from "../../../../../../scripts/perf/gen-scale-vault.mjs";
@@ -84,8 +82,7 @@ async function generatedModel(files: number): Promise<DialModel> {
       }
     };
     walk(folder);
-    const { manifest } = await buildLocalManifest(new MemoryVault(texts).root("vault"));
-    const derivation = deriveOntologyFromVault(manifest);
+    const derivation = (await heldFolderThroughRust(texts)).mirror.ontology;
     const treeNodes: TreeInputNode[] = derivation.nodes.filter((n) => DIAL_KINDS.has(n.kind)).map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] }));
     const treeEdges: TreeInputEdge[] = derivation.edges.map((e) => ({ source: e.from, target: e.to, kind: isContainmentRelation(e.type) ? "contains" : "depends", relationType: e.type }));
     const tree = readContainmentTree(treeNodes, treeEdges);
