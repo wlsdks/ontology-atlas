@@ -31,13 +31,14 @@ vi.mock('use-intl', () => {
   return { useLocale: () => 'en', useTranslations: () => Object.assign(t, { rich: t }) };
 });
 
-/** The project note as the agent leaves it on disk, read at each request's end. */
-const projectNote = () => (vault.uncovered === null
-  ? 'A launch.\n'
-  : `A launch.\n\n## Uncertainty\n\n- Not mapped yet: 3 of 9 areas, ${vault.uncovered} of 120 abilities.\n`);
+const notMappedAreas = () => (vault.uncovered === null ? null : { remaining: 3, total: 9, abilitiesUncovered: vault.uncovered, abilitiesTotal: 120 });
 
-vi.mock('@/shared/lib/vault-folder/vault-text-reader', () => ({
-  createVaultTextReader: () => async (docs: readonly unknown[]) => docs.map(() => (vault.unreadable ? null : projectNote())),
+/** The project note's line as the agent leaves it on disk, read at each request's end. */
+vi.mock('@/shared/lib/open-vault/tauri-open-vault-validation', () => ({
+  askValidation: async (_at: unknown, { slugs }: { slugs: string[] }) => ({
+    type: 'notMapped',
+    notes: slugs.map((slug) => ({ slug, read: !vault.unreadable, areas: vault.unreadable ? null : notMappedAreas() })),
+  }),
 }));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record', async (original) => ({
@@ -54,13 +55,15 @@ vi.mock('@/entities/vault-session', async (original) => {
         slug: 'project',
         path: 'project.md',
         frontmatter: { kind: 'project' },
-        ...(vault.uncovered === null ? {} : { notMappedAreas: { remaining: 3, total: 9, abilitiesUncovered: vault.uncovered, abilitiesTotal: 120 } }),
+        ...(vault.uncovered === null ? {} : { notMappedAreas: notMappedAreas()! }),
       }],
     },
   });
   return {
     ...(await original<typeof import('@/entities/vault-session')>()),
     useGrantedVaultFiles: () => GRANTED,
+    heldFolderOf: () => ({ identity: { openId: 1, revision: 1 } }),
+    useOpenFolderManifest: () => readVault().manifest,
     useLocalVault: readVault,
     useLocalVaultState: readVault,
     useLocalVaultActions: readVault,

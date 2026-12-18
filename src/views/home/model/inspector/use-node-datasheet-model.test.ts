@@ -1,5 +1,4 @@
 import { renderHook } from "@testing-library/react";
-import { waitFor } from "@/tests/helpers/wait-for";
 import { describe, expect, it } from "vitest";
 import { textOfAddress, type AppAddress } from "@/shared/lib/navigation/app-address";
 import type { AgentActivityStatus } from "@/entities/vault-session";
@@ -11,11 +10,9 @@ import {
   rollRelatesDomainPairs,
 } from "@/widgets/ontology-map/model/containment-tree";
 import { buildOntologyMapGraph } from "../../lib/map-canvas/map-adapter";
-import { reviewDigest } from "@/entities/docs-vault";
 import {
+  composeConceptReview,
   NO_CONCEPT_REVIEW,
-  type ReadConceptBody,
-  useConceptReview,
   useNodeDatasheetModel,
 } from "./use-node-datasheet-model";
 
@@ -538,44 +535,25 @@ describe("useNodeDatasheetModel header facts", () => {
   });
 });
 
-describe("useConceptReview", () => {
-  const body = "Walks a shopper through checkout.";
-  const confirmedFor = async (text: string) => {
-    const base = { kind: "capability", title: "Checkout" };
-    return { ...base, review_state: "confirmed", reviewed_at: "2026-10-02", reviewed_digest: await reviewDigest(base, text) };
-  };
-  const review = (frontmatter: Record<string, unknown>, readBody: ReadConceptBody) => {
-    const target = { slug: "capabilities/checkout", frontmatter };
-    return renderHook(() => useConceptReview(target, readBody));
-  };
+describe("composeConceptReview", () => {
+  const confirmed = { kind: "capability", title: "Checkout", review_state: "confirmed", reviewed_at: "2026-10-02" };
 
   it("reads a question raised for a person at once, with its note word for word", () => {
     const note = "The reserve ratio differs per contract. Finance decides.";
-    const { result } = review({ kind: "capability", review_state: "human_decides", review_note: note }, null);
-    expect(result.current).toEqual({ ...NO_CONCEPT_REVIEW, raised: { note } });
+    const raised = { kind: "capability", review_state: "human_decides", review_note: note };
+    expect(composeConceptReview(raised, null)).toEqual({ ...NO_CONCEPT_REVIEW, raised: { note } });
   });
 
-  it("dates a confirmation that still matches the file, and only then", async () => {
-    const { result } = review(await confirmedFor(body), async () => body);
-    expect(result.current.reviewedOn).toBeNull();
-    await waitFor(() => expect(result.current.reviewedOn).toBe("2026-10-02"));
-    expect(result.current.changedSinceReview).toBe(false);
+  it("dates a confirmation that still holds, and only then", () => {
+    expect(composeConceptReview(confirmed, null).reviewedOn).toBeNull();
+    expect(composeConceptReview(confirmed, "current")).toEqual({ ...NO_CONCEPT_REVIEW, reviewedOn: "2026-10-02" });
+    expect(composeConceptReview(confirmed, "changed-since-review")).toEqual({ ...NO_CONCEPT_REVIEW, changedSinceReview: true });
+    expect(composeConceptReview(confirmed, "unreadable")).toEqual({ ...NO_CONCEPT_REVIEW, unverifiable: true });
   });
 
-  it("names a confirmation the file outgrew", async () => {
-    const { result } = review(await confirmedFor(body), async () => `${body} It also books a slot.`);
-    await waitFor(() => expect(result.current.changedSinceReview).toBe(true));
-    expect(result.current.reviewedOn).toBeNull();
-  });
-
-  it("says the file could not be read rather than calling it current", async () => {
-    const { result } = review(await confirmedFor(body), async () => null);
-    await waitFor(() => expect(result.current.unverifiable).toBe(true));
-    expect(result.current.reviewedOn).toBeNull();
-  });
-
-  it("claims nothing where no file can be read, or where the concept has no mark", async () => {
-    expect(review(await confirmedFor(body), null).result.current).toEqual(NO_CONCEPT_REVIEW);
-    expect(review({ kind: "capability" }, async () => body).result.current).toEqual(NO_CONCEPT_REVIEW);
+  it("claims nothing of an approval without a binding, or where the concept has no mark", () => {
+    expect(composeConceptReview(confirmed, "unknown")).toEqual(NO_CONCEPT_REVIEW);
+    expect(composeConceptReview({ kind: "capability" }, null)).toEqual(NO_CONCEPT_REVIEW);
+    expect(composeConceptReview(null, null)).toEqual(NO_CONCEPT_REVIEW);
   });
 });

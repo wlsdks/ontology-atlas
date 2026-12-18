@@ -1,55 +1,26 @@
 import { describe, expect, it } from "vitest";
 
-import { citeTrust, codeReaderTarget, readerPlacement, type ReaderRoom, refusalState, SAME_WRITE_SLACK_MS, windowAround, windowJoining } from "./code-reader-model";
-
-describe("codeReaderTarget", () => {
-  it("opens the declared file with the ranges cited in it only", () => {
-    expect(
-      codeReaderTarget("src/billing/invoice.ts", "Rounds per line (`src/billing/invoice.ts:L40-L52`); taxes in src/billing/tax.ts:L3."),
-    ).toEqual({ path: "src/billing/invoice.ts", ranges: [{ path: "src/billing/invoice.ts", startLine: 40, endLine: 52 }] });
-  });
-
-  it("opens the first cited file inside a declared folder", () => {
-    expect(codeReaderTarget("src/billing/", "See src/billing/invoice.ts:L4.")?.path).toBe("src/billing/invoice.ts");
-  });
-
-  it("opens the first cited file when the document declares no path", () => {
-    expect(codeReaderTarget(undefined, "src/a.ts:L2 then src/b.ts:L9")?.path).toBe("src/a.ts");
-  });
-
-  it("reads a Windows separator and a decomposed Hangul name as the same file", () => {
-    const decomposed = "문서/결제.ts".normalize("NFD");
-    expect(codeReaderTarget(".\\문서\\결제.ts", `${decomposed}:L1`)).toEqual({
-      path: "문서/결제.ts",
-      ranges: [{ path: "문서/결제.ts", startLine: 1, endLine: 1 }],
-    });
-  });
-
-  it("is null for a document that names no code", () => {
-    expect(codeReaderTarget(undefined, "Turns a cart into an invoice.")).toBeNull();
-    expect(codeReaderTarget(["", 3], "")).toBeNull();
-  });
-});
+import { citeTrust, readerPlacement, type ReaderRoom, refusalState, SAME_WRITE_SLACK_MS, windowAround, windowJoining } from "./code-reader-model";
 
 describe("windowAround", () => {
   it("starts above the range so its surroundings are in view", () => {
-    expect(windowAround({ path: "a.ts", startLine: 40, endLine: 52 })).toEqual({ firstLine: 28, lineCount: 120 });
+    expect(windowAround({ startLine: 40, endLine: 52 })).toEqual({ firstLine: 28, lineCount: 120 });
   });
 
   it("starts at the top for a range near it, and reads the top without a range", () => {
-    expect(windowAround({ path: "a.ts", startLine: 3, endLine: 3 }).firstLine).toBe(1);
+    expect(windowAround({ startLine: 3, endLine: 3 }).firstLine).toBe(1);
     expect(windowAround(null)).toEqual({ firstLine: 1, lineCount: 120 });
   });
 
   it("holds a long range whole within the read bound", () => {
-    const window = windowAround({ path: "a.ts", startLine: 100, endLine: 398 });
+    const window = windowAround({ startLine: 100, endLine: 398 });
     expect(window.firstLine + window.lineCount - 1).toBeGreaterThanOrEqual(398);
     expect(window.lineCount).toBeLessThanOrEqual(400);
   });
 });
 
 describe("citeTrust", () => {
-  const range = { path: "a.ts", startLine: 10, endLine: 20 };
+  const range = { startLine: 10, endLine: 20 };
   const written = Date.UTC(2026, 10, 1);
 
   it.each([
@@ -117,10 +88,10 @@ describe("readerPlacement", () => {
 
 describe("windowJoining", () => {
   it("reads one window spanning the shown lines and a nearby range with its lead-in", () => {
-    expect(windowJoining({ firstLine: 28, lineCount: 120 }, { path: "a.ts", startLine: 7, endLine: 7 })).toEqual({ firstLine: 1, lineCount: 147 });
+    expect(windowJoining({ firstLine: 28, lineCount: 120 }, { startLine: 7, endLine: 7 })).toEqual({ firstLine: 1, lineCount: 147 });
   });
 
   it("gives up when the two together pass the window's line bound", () => {
-    expect(windowJoining({ firstLine: 28, lineCount: 120 }, { path: "a.ts", startLine: 900, endLine: 910 })).toBeNull();
+    expect(windowJoining({ firstLine: 28, lineCount: 120 }, { startLine: 900, endLine: 910 })).toBeNull();
   });
 });

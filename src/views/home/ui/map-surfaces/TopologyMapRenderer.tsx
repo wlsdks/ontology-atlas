@@ -36,7 +36,7 @@ import { readHexPlacement } from "../../model/map-canvas/hex-board-placement-sto
 import { useMapEvidenceStates } from "@/features/vault-ontology";
 import { useMapLayoutMorph } from "../../model/map-canvas/use-map-layout-morph";
 import { TopologyNeuralLegend, useNeuralLabels } from "../map-readouts/TopologyNeuralLegend";
-import { neuralImpactOfMapEdges } from "@/widgets/ontology-map";
+import { useSelectionImpact } from "../../model/map-canvas/use-selection-impact";
 import { TopologyFlatKey } from "../map-readouts/TopologyScopeReadout";
 
 const TopologyHexBoardSurface = lazy(() => import("./TopologyHexBoardSurface").then((module) => ({ default: module.TopologyHexBoardSurface })));
@@ -174,15 +174,9 @@ export function TopologyMapRenderer({
   const overviewFit = expandAllActive ? "full" : "spine";
   const frameRef = useRef<HTMLDivElement | null>(null);
   const { nodes, edges } = ontologyMapGraph;
-  const neuralIndirect = useMemo(
-    () => neural && canvasSelectedSlug !== null && neuralImpactOfMapEdges(edges, canvasSelectedSlug).hops > 1,
-    [neural, canvasSelectedSlug, edges],
-  );
-  // Flat lights what the person's selection reaches; an agent's focus and a hover never ask for it.
-  const flatSelectionImpact = useMemo(
-    () => (layoutView === "flat" && canvasSelectedSlug !== null ? neuralImpactOfMapEdges(edges, canvasSelectedSlug) : null),
-    [layoutView, canvasSelectedSlug, edges],
-  );
+  // Flat and Neural light what the person's selection reaches; an agent's focus and a hover never ask.
+  const selectionImpact = useSelectionImpact(layoutView === "hex" ? null : canvasSelectedSlug);
+  const neuralIndirect = neural && (selectionImpact?.hops ?? 0) > 1;
   const flatRingMemory = useFlatRingMemory(vaultIdentity);
   const morph = useMapLayoutMorph({
     view: layoutView,
@@ -271,7 +265,7 @@ export function TopologyMapRenderer({
             evidenceStates={dialEvidence}
             onFlatDialChange={handleFlatDialChange}
             impactLens={impactLensActive}
-            selectionImpact={flatSelectionImpact}
+            selectionImpact={selectionImpact}
             loadProgress={arriving ? loadProgress : null}
             placingTierRead={placingTierRead}
             relationCaptions={mapRelationCaptions}

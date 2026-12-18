@@ -11,7 +11,7 @@ import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-clien
 import type { DialFrameSummary } from "../../dial/frame/frame";
 import type { DialEvidence, DialLabels, DialMemory } from "../../dial/dial-shapes";
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
-import type { NeuralImpact } from "../../model/dome-view/neural/neural-impact";
+import type { NeuralImpact } from "../../model/dome-view/neural/impact-spread";
 import type { SelectionSource } from "../../model/camera/flat-selection-camera";
 import { type TierRevealConfig, type ZoomTier } from "../../model/visibility/tier-visibility";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
@@ -226,7 +226,7 @@ export interface UseTopologyLoopArgs {
   dialLabels?: DialLabels | null;
   evidenceStates?: ReadonlyMap<string, DialEvidence> | null;
   impactLens?: boolean;
-  /** The person's selection's impact, which Flat lights beyond the selection's own lines. */
+  /** The person's selection's impact, which Flat lights beyond the selection's own lines and Neural spreads through. */
   selectionImpact?: NeuralImpact | null;
   onFlatDialChange?: (state: FlatDialState) => void;
   flatRingMemory?: FlatRingMemoryStore | null;

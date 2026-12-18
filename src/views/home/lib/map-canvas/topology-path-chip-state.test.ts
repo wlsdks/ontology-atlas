@@ -29,6 +29,12 @@ describe("resolveTopologyPathChipState", () => {
     ).toEqual({ kind: "resolved", sourceTitle: "결제", targetTitle: "주문", hops: 2 });
   });
 
+  it("claims neither a path nor none before the answer", () => {
+    const state = resolveTopologyPathChipState({ sourceSlug: "capability:a", targetSlug: "domain:b", sourceTitle: "결제", targetTitle: "주문", hopCount: undefined });
+    expect(state).toEqual({ kind: "unanswered", sourceTitle: "결제", targetTitle: "주문" });
+    expect(canCopyTopologyPathPacket(state)).toBe(false);
+  });
+
   it("says no path when both exist without a path, which is a true claim", () => {
     expect(
       resolveTopologyPathChipState({

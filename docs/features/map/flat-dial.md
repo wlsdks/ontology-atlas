@@ -217,7 +217,7 @@ direction. A capability's elements' relations are not rolled up into it.
 
 A selected capability, element or orphan also shows its impact: what a change
 to it reaches, by the same breadth-first walk over `depends_on` that MCP
-`impact` answers (`neuralImpactOfMapEdges`). Its own lines and lit set stay as
+`impact` answers (`open_vault_reach`). Its own lines and lit set stay as
 they are. Every concept that depends on it through others, at distance 2 or
 more, lifts from the sink toward full ink: `--map-graph-impact-near` of the
 way at distance 2, `--map-graph-impact-mid` at 3 and `--map-graph-impact-far`

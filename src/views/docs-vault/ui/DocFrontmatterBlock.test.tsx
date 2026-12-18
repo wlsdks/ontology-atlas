@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../messages/en.json";
 import koMessages from "../../../../messages/ko.json";
 import type { VaultDoc } from "@/entities/docs-vault";
 import type { AgentActivityStatus } from "@/entities/vault-session";
+import type { DocumentProblems } from "@/shared/lib/open-vault/validation-protocol";
 import type { NewNodeRequest } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
 import { DocFrontmatterBlock } from "./DocFrontmatterBlock";
 
@@ -16,6 +17,23 @@ vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-edit", async (import
     text: `---\nkind: ${node.kind}\n${node.domain ? `domain: ${node.domain}\n` : ""}title: ${node.title}\n---\n`,
   }),
 }));
+
+/** What Rust finds in the document drawn (`tests/contract/vault-format` proves the findings themselves). */
+const judged = vi.hoisted(() => ({ problems: null as DocumentProblems | null, ask: vi.fn() }));
+vi.mock("@/features/vault-ontology", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/vault-ontology")>()),
+  useDocumentProblems: (...asked: unknown[]) => {
+    judged.ask(...asked);
+    return judged.problems;
+  },
+}));
+const found = (problems: Partial<DocumentProblems>) => {
+  judged.problems = { issues: [], dangling: [], misfiled: [], ...problems };
+};
+beforeEach(() => {
+  judged.problems = null;
+  judged.ask.mockClear();
+});
 
 const doc: VaultDoc = {
   slug: "capabilities/cli-developer-entry",
@@ -243,34 +261,47 @@ describe("DocFrontmatterBlock", () => {
   });
 
   it("flags a reference the folder has no document for, on the referrer's own page", () => {
-    const referrer: VaultDoc = {
-      ...doc,
-      frontmatter: {
-        ...doc.frontmatter,
-        dependencies: ["capabilities/mcp-server", "capabilities/qa-probe-delete-me"],
-      },
-    };
-    const resolveRef = (token: string) =>
-      token === "developer-experience" || token === "mcp-server" || token === "capabilities/mcp-server"
-        ? token
-        : null;
-    render(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={referrer} onNavigate={vi.fn()} resolveRef={resolveRef} />
-      </IntlProvider>,
-    );
+    found({ dangling: ["capabilities/qa-probe-delete-me"] });
+    renderBlock("ko", { frontmatter: { ...doc.frontmatter, dependencies: ["capabilities/mcp-server", "capabilities/qa-probe-delete-me"] } });
     const row = screen
       .getAllByTestId("doc-frontmatter-issue")
       .find((element) => element.getAttribute("data-issue-code") === "dangling-graph-reference");
-    expect(row).toBeDefined();
     expect(row).toHaveAttribute("data-severity", "warning");
     expect(row).toHaveTextContent("capabilities/qa-probe-delete-me");
     expect(row?.textContent).not.toContain("capabilities/mcp-server");
   });
 
-  it("accuses nothing when there is no folder to resolve against", () => {
+  it("accuses nothing until the folder is judged", () => {
     renderBlock();
     expect(screen.queryByTestId("doc-frontmatter-validator-warnings")).not.toBeInTheDocument();
+  });
+
+  it("asks what a kind change would be told once typing settles, and about the saved document again once it is undone", async () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <IntlProvider locale="ko" messages={koMessages}>
+          <DocFrontmatterBlock doc={doc} canEdit onPatch={vi.fn()} />
+        </IntlProvider>,
+      );
+      act(() => void vi.advanceTimersByTime(400));
+      expect(judged.ask).toHaveBeenLastCalledWith(doc.slug, null);
+      fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
+      fireEvent.click(screen.getByText("kind / domain / title / 이름 수정"));
+      fireEvent.click(screen.getByTestId("doc-frontmatter-kind-select"));
+      fireEvent.click(screen.getByRole("option", { name: "요소" }));
+      expect(judged.ask).toHaveBeenLastCalledWith(doc.slug, null);
+      act(() => void vi.advanceTimersByTime(400));
+      expect(judged.ask).toHaveBeenLastCalledWith(doc.slug, {
+        kind: "element", domain: "developer-experience", movesTo: "elements/cli-developer-entry",
+      });
+      fireEvent.click(screen.getByTestId("doc-frontmatter-kind-select"));
+      fireEvent.click(screen.getByRole("option", { name: "역량" }));
+      act(() => void vi.advanceTimersByTime(400));
+      expect(judged.ask).toHaveBeenLastCalledWith(doc.slug, null);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says before Save that a kind change files the document under its new kind", async () => {
@@ -294,41 +325,13 @@ describe("DocFrontmatterBlock", () => {
 
   // A misfiled entry resolves, so only this check can see it.
   it("flags an entry listed under a list for another kind, which the dangling warning cannot see", () => {
-    const domain: VaultDoc = {
-      ...doc,
-      slug: "domains/human-workbench",
-      frontmatter: {
-        kind: "domain",
-        slug: "domains/human-workbench",
-        title: "Human workbench",
-        uid: "0f0e5f1a-6c53-4a1b-9c2f-2f0f7b6a1d34",
-        capabilities: ["capabilities/agent-work-visibility", "elements/companion-memories"],
-        elements: ["elements/map-camera", "src/widgets/map/camera.ts"],
-      },
-    };
-    const kinds: Record<string, string> = {
-      "capabilities/agent-work-visibility": "capability",
-      "elements/companion-memories": "element",
-      "elements/map-camera": "element",
-    };
-    render(
-      <IntlProvider locale="en" messages={enMessages}>
-        <DocFrontmatterBlock
-          doc={domain}
-          onNavigate={vi.fn()}
-          resolveRef={(token) => (token in kinds ? token : null)}
-          kindOf={(slug) => kinds[slug] ?? null}
-        />
-      </IntlProvider>,
-    );
+    found({ misfiled: [{ token: "elements/companion-memories", key: "capabilities", kind: "element" }] });
+    renderBlock("en");
     const rows = screen.getAllByTestId("doc-frontmatter-issue");
-    const row = rows.find((element) => element.getAttribute("data-issue-code") === "kind-list-mismatch");
-    expect(row).toBeDefined();
-    expect(row).toHaveAttribute("data-severity", "warning");
-    expect(row).toHaveTextContent("elements/companion-memories (Element, in capabilities)");
-    expect(row?.textContent).not.toContain("agent-work-visibility");
-    expect(row?.textContent).not.toContain("map-camera");
-    expect(rows.some((element) => element.getAttribute("data-issue-code") === "dangling-graph-reference")).toBe(false);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveAttribute("data-issue-code", "kind-list-mismatch");
+    expect(rows[0]).toHaveAttribute("data-severity", "warning");
+    expect(rows[0]).toHaveTextContent("elements/companion-memories (Element, in capabilities)");
   });
 
   it("names, before Save, each document whose list a kind change moves or leaves", async () => {
@@ -377,6 +380,7 @@ describe("DocFrontmatterBlock", () => {
 
   it("offers the move the folder warning asks for", () => {
     const onMoveToKindFolder = vi.fn();
+    found({ issues: [{ code: "slug-outside-kind-folder", severity: "warning" }] });
     const misfiled: VaultDoc = {
       ...doc,
       frontmatter: { ...doc.frontmatter, kind: "element" },
@@ -408,6 +412,7 @@ describe("DocFrontmatterBlock", () => {
 
   // Fails if a filter that hides errors returns.
   it("surfaces validator ERRORS beside the file, not only warnings", () => {
+    found({ issues: [{ code: "missing-uid", severity: "error" }] });
     const noUidDoc: VaultDoc = {
       ...doc,
       frontmatter: { kind: "capability", slug: doc.slug, title: doc.title, domain: "x" },
@@ -424,6 +429,7 @@ describe("DocFrontmatterBlock", () => {
 
   // A kind-less node candidate gets a compact diagnostic; a plain guide document shows nothing.
   it("renders a compact diagnostic for a kind-less node candidate, and nothing for a plain doc", () => {
+    found({ issues: [{ code: "missing-kind", severity: "warning" }] });
     const kindless: VaultDoc = {
       ...doc,
       frontmatter: { slug: doc.slug, title: doc.title, domain: "developer-experience" },
@@ -440,6 +446,17 @@ describe("DocFrontmatterBlock", () => {
     expect(screen.getAllByTestId("doc-frontmatter-issue").length).toBeGreaterThan(0);
     unmount();
 
+    // What it names is counted against it too, so a document with nothing else wrong still says so.
+    found({ dangling: ["capabilities/gone"] });
+    const referring = render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <DocFrontmatterBlock doc={kindless} />
+      </IntlProvider>,
+    );
+    expect(screen.getByTestId("doc-frontmatter-issue")).toHaveTextContent("capabilities/gone");
+    referring.unmount();
+
+    found({});
     const plainDoc: VaultDoc = { ...doc, frontmatter: { title: doc.title } };
     render(
       <IntlProvider locale="ko" messages={koMessages}>
@@ -450,6 +467,7 @@ describe("DocFrontmatterBlock", () => {
   });
 
   it("surfaces a plain-language validator warning for a capability missing domain — no raw code exposed", () => {
+    found({ issues: [{ code: "missing-expected-field", severity: "warning" }] });
     const noDomainDoc: VaultDoc = {
       ...doc,
       frontmatter: { kind: "capability", slug: doc.slug, title: doc.title },
@@ -715,15 +733,16 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
   });
 });
 
-// `parseFrontmatter` diagnostics must reach the person editing the document.
+// A line the reader could not read must reach the person editing the document.
 describe("DocFrontmatterBlock unreadable parser lines", () => {
   it("explains unreadable lines and unclosed quotes in plain words", () => {
-    renderBlock("ko", {
-      diagnostics: [
-        { code: "malformed-frontmatter-line", line: 3, message: "raw parser text" },
-        { code: "malformed-quoted-scalar", line: 5, message: "raw parser text" },
+    found({
+      issues: [
+        { code: "malformed-frontmatter-line", severity: "error" },
+        { code: "malformed-quoted-scalar", severity: "error" },
       ],
     });
+    renderBlock("ko");
 
     const rows = screen.getAllByTestId("doc-frontmatter-issue");
     const text = rows.map((row) => row.textContent ?? "").join("\n");
@@ -735,7 +754,40 @@ describe("DocFrontmatterBlock unreadable parser lines", () => {
     for (const row of rows) expect(row).toHaveAttribute("data-severity", "error");
   });
 
-  it("renders no issue rows for a doc without diagnostics", () => {
+  it("gives every finding a document can have its own sentence", () => {
+    const codes = [
+      "missing-kind", "empty-kind", "unknown-kind", "missing-expected-field", "missing-uid", "invalid-uid", "duplicate-uid",
+      "invalid-merged-uids", "non-canonical-merged-uids", "non-canonical-graph-array", "slug-outside-kind-folder", "duplicate-slug",
+      "orphaned-relation-note", "swallowed-relation-note", "definition-missing", "boundary-missing", "epistemic-exclusion", "uncertainty-missing",
+    ];
+    for (const locale of ["en", "ko"] as const) {
+      found({ issues: codes.map((code) => ({ code, severity: "warning" as const })) });
+      const { unmount } = renderBlock(locale);
+      const rows = screen.getAllByTestId("doc-frontmatter-issue");
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) for (const code of codes) expect(row.textContent, locale).not.toContain(code);
+      unmount();
+    }
+  });
+
+  it("says one sentence once and how many findings it stands for", () => {
+    found({
+      issues: [
+        { code: "boundary-missing", severity: "warning" },
+        { code: "boundary-missing", severity: "warning" },
+        { code: "uncertainty-missing", severity: "warning" },
+      ],
+    });
+    renderBlock("en");
+    const rows = screen.getAllByTestId("doc-frontmatter-issue");
+    expect(rows.map((row) => [row.dataset.issueCode, /×\d+/.exec(row.textContent ?? "")?.[0]])).toEqual([
+      ["boundary-missing", "×2"],
+      ["uncertainty-missing", undefined],
+    ]);
+  });
+
+  it("renders no issue rows for a document with nothing wrong", () => {
+    found({});
     renderBlock("ko");
     expect(screen.queryByTestId("doc-frontmatter-issue")).not.toBeInTheDocument();
   });

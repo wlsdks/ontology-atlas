@@ -140,12 +140,6 @@
       "witness": "parseLlmAuditLog"
     },
     {
-      "key": "frontend:runtime:exports:src/shared/lib/vault-document/validate-vault-document.ts:validateVaultDocument",
-      "reason": "docs/ONTOLOGY-ATLAS-SPEC.md names this the validator's reference implementation and runs its fixture matrix through it and the MCP server; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "tests/contract/vault-format/validate-vault-document.contract.test.ts",
-      "witness": "validateVaultDocument"
-    },
-    {
       "key": "frontend:runtime:exports:src/views/download/lib/release/release-facts.ts:RELEASE_VERSION",
       "reason": "The release tag check reads this declaration as text to prove the version still derives from package.json; tests read the value.",
       "consumer": "scripts/desktop-release/check-macos-release-tag.mjs",
@@ -682,12 +676,6 @@
       "reason": "The Windows Rust lint asks the system rustup whether the pinned toolchain has the Windows target, to name the install command instead of failing inside cargo.",
       "consumer": "scripts/ci/lint-rust-windows.mjs",
       "witness": "rustup"
-    },
-    {
-      "key": "frontend:runtime:exports:src/shared/lib/vault-document/meaning-findings.ts:hasDefinitionProse",
-      "reason": "The docs vault generator imports this module dynamically, so a build without `src/` still runs; the lane cannot see the call.",
-      "consumer": "scripts/docs-vault/generator/vault-scan.mjs",
-      "witness": "hasDefinitionProse"
     }
   ]
 }

@@ -1,7 +1,7 @@
 import type { DialModel } from "../dial/dial-shapes";
 import { domainPartners, type CapabilityRelation } from "../model/containment-tree";
 import { isNeuralDependency } from "../model/dome-view/neural/neural-cells";
-import { isOutwardHop, type NeuralImpact } from "../model/dome-view/neural/neural-impact";
+import { isOutwardHop, type NeuralImpact } from "../model/dome-view/neural/impact-spread";
 import type { FlatGraphPaintTokens } from "./flat-graph-shapes";
 
 /** How a lit line reads: what the focus needs, what needs it, a symmetric relation, a broader concept. */
@@ -241,8 +241,8 @@ const walkedCache = new WeakMap<readonly ImpactEdge[], ReadonlySet<string>>();
 
 /**
  * The relations a selection's impact walks, as `source>target` keys: the `depends_on` edges
- * `neuralImpactOfMapEdges` follows (`isNeuralDependency`), so a hop line is only ever a relation MCP
- * `impact` reports. Built once per edge list. O(edges).
+ * the impact follows (`isNeuralDependency`), so a hop line is only ever a relation MCP `impact`
+ * reports. Built once per edge list. O(edges).
  */
 export function impactWalkedRelations(edges: readonly ImpactEdge[]): ReadonlySet<string> {
   let walked = walkedCache.get(edges);

@@ -1,7 +1,7 @@
 import type { CopyFeedbackState } from "@/shared/lib/clipboard/use-copy-feedback";
 import { RefreshCw } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import type { OntologyChangeset } from "@/entities/knowledge-graph";
+import type { GraphChanges } from "@/shared/lib/open-vault/graph-protocol";
 import { gitHostPlatformFrom, gitInstallGuide } from "@/shared/lib/git/git-install-guide";
 import { Button, controlClass } from "@/shared/ui";
 import { BrandPortrait } from "@/shared/ui/marks/moru/brand-portrait";
@@ -26,7 +26,7 @@ export interface DesktopBodyProps extends GitWorkbenchProps {
   initCopyState: CopyFeedbackState;
   onInit: () => void;
   onCopyInitCommand: () => void;
-  sessionChangeset: OntologyChangeset | null;
+  sessionChangeset: GraphChanges | null;
 }
 
 export function DesktopBody(props: DesktopBodyProps) {

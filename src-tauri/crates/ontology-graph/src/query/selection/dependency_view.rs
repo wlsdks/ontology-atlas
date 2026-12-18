@@ -9,7 +9,7 @@ use crate::compiled_graph::CompiledGraph;
 use crate::query::operation_defaults::{CYCLES_MAX_HOPS, CYCLES_SEARCH_BUDGET};
 use crate::query::query_error::QueryError;
 use crate::query::relation_set::RelationSet;
-use crate::query::walks::dependency_cycles::{CycleRow, find_cycles};
+use crate::query::walks::dependency_cycles::{CycleBounds, CycleRow, find_cycles};
 use crate::query::walks::dependency_order::{BlockedRow, order_dependencies};
 
 /// The relations the dependency walks read unless the call names others.
@@ -37,9 +37,12 @@ pub fn cycles<'a>(
     let found = find_cycles(
         graph,
         relations.as_ref(),
-        max_hops.unwrap_or(CYCLES_MAX_HOPS),
-        limit,
-        CYCLES_SEARCH_BUDGET,
+        CycleBounds {
+            max_depth: max_hops.unwrap_or(CYCLES_MAX_HOPS),
+            limit,
+            search_budget: CYCLES_SEARCH_BUDGET,
+            only_closing_steps: false,
+        },
     );
     let cycles: Vec<CycleRow<'a>> = found
         .cycles

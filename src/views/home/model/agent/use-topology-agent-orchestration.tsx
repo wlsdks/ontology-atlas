@@ -82,7 +82,7 @@ interface Options {
     | "spotlightOn"
     | "gitVaultPath"
     | "tAgent"
-    | "vaultConceptFacts"
+    | "vaultConceptGaps"
     | "vault"
   >;
 }
@@ -91,11 +91,11 @@ export function useTopologyAgentOrchestration({
   agentDockDefaultOpen, topologyVaultReadModel, topologyGraphProjection, acpRuntimeController,
   homeWorkbenchController, topologyAuthoring, topologyPreferences, topologyIndexPresentation, codeReaderRoom
 }: Options) {
-  const { selectedOntologyNode, spotlightOn, gitVaultPath, tAgent, vaultConceptFacts, vault } = topologyVaultReadModel;
+  const { selectedOntologyNode, spotlightOn, gitVaultPath, tAgent, vaultConceptGaps, vault } = topologyVaultReadModel;
   const { realmTitle, ontologyMapGraph } = topologyGraphProjection;
   const visibleNodeCount = ontologyMapGraph.nodes.length;
   const vaultHandle = vault.handle;
-  const vaultConceptFactsRef = useLatestRef(vaultConceptFacts);
+  const vaultConceptGapsRef = useLatestRef(vaultConceptGaps);
   const {
     acpRuntime, acpRuntimes, chooseAcpRuntime, cancelAcpSessionStart, setChatMounted, setAgentOpeningRequest, chatWidth,
     requestedAcpRuntimeRef, setAcpRuntimeId, pendingAgentChatPromptRef, setPendingAgentChatRuntimeId,
@@ -219,14 +219,14 @@ export function useTopologyAgentOrchestration({
   );
 
   const askAgentAboutSelectedNode = useCallback((moved: MovedEvidence | null) => {
-    const intent = screenIntentFor(selectedOntologyNode, vaultConceptFactsRef.current, moved);
+    const intent = screenIntentFor(selectedOntologyNode, vaultConceptGapsRef.current, moved);
     if (!intent) return;
     setVaultAgentPrefill({
       text: sentenceForIntent(intent, firstWordsLabels),
       nonce: Date.now(),
     });
     openVaultAgent();
-  }, [selectedOntologyNode, vaultConceptFactsRef, setVaultAgentPrefill, firstWordsLabels, openVaultAgent]);
+  }, [selectedOntologyNode, vaultConceptGapsRef, setVaultAgentPrefill, firstWordsLabels, openVaultAgent]);
 
   const BUSINESS_FLOW_PREFILL_NONCE = 0;
   const businessFlowRequest = useMemo(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ReviewQueueRow } from "@/entities/docs-vault";
+import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 import { recheckLineCounts, recheckLineState } from "./recheck-line-counts";
 
 const nodes = [

@@ -13,6 +13,7 @@ use serde::Serialize;
 
 use crate::compiled_graph::{CompiledGraph, NodeId};
 use crate::query::edge_rows::PathEdge;
+use crate::query::graph_shape::GraphShape;
 use crate::query::name_counts::{domain_counts, kind_counts};
 use crate::query::node_summary::{NodeSummary, summaries};
 use crate::query::operation_defaults::{CLUSTER_GROUP_LIMIT, CLUSTER_NODE_LIMIT, ITERATIONS};
@@ -22,20 +23,20 @@ use crate::query::request::QueryRequest;
 
 /// The nodes each node shares an allowed resolved edge with, each once, in code unit order.
 pub(crate) fn undirected_adjacency(
-    graph: &CompiledGraph,
+    graph: &impl GraphShape,
     types: Option<&RelationSet>,
 ) -> Vec<Vec<NodeId>> {
-    let mut adjacency: Vec<Vec<NodeId>> = vec![Vec::new(); graph.nodes().len()];
-    for edge in graph.edges() {
-        let Some(to) = edge.to() else { continue };
-        if !allowed(types, edge.via) {
+    let mut adjacency: Vec<Vec<NodeId>> = vec![Vec::new(); graph.node_count()];
+    for link in graph.links() {
+        let Some(to) = link.to else { continue };
+        if !allowed(types, link.via) {
             continue;
         }
-        if let Some(list) = adjacency.get_mut(edge.from.index()) {
+        if let Some(list) = adjacency.get_mut(link.from.index()) {
             list.push(to);
         }
         if let Some(list) = adjacency.get_mut(to.index()) {
-            list.push(edge.from);
+            list.push(link.from);
         }
     }
     for list in &mut adjacency {
@@ -48,13 +49,13 @@ pub(crate) fn undirected_adjacency(
 
 /// The connected groups, the largest first, each with its nodes in code unit order.
 pub(crate) fn connected_components(
-    graph: &CompiledGraph,
+    graph: &impl GraphShape,
     types: Option<&RelationSet>,
 ) -> Vec<Vec<NodeId>> {
     let adjacency = undirected_adjacency(graph, types);
-    let mut visited = vec![false; graph.nodes().len()];
+    let mut visited = vec![false; graph.node_count()];
     let mut groups: Vec<Vec<NodeId>> = Vec::new();
-    for start in graph.node_ids() {
+    for start in graph.all_nodes() {
         if visited.get(start.index()).copied().unwrap_or(true) {
             continue;
         }

@@ -803,7 +803,7 @@ test('exhaustive architecture coverage is owned once across the three lanes', ()
  */
 test('the perf lane starts only for code a measurement could import, and on every full plan', () => {
   const mode = (options) => buildImpactPlan(options).lanes.perf.mode;
-  assert.equal(mode({ files: ['src/shared/lib/vault-document/validate-vault-document.ts'] }), 'affected');
+  assert.equal(mode({ files: ['src/shared/lib/vault-document/parse-frontmatter.ts'] }), 'affected');
   assert.equal(mode({ files: ['src/shared/lib/library/wiki-page-schema.perf.test.ts'] }), 'affected');
   // The import graph decides, wherever the imported code lives.
   assert.equal(mode({ files: ['tests/helpers/work-clock.ts'] }), 'affected');
@@ -814,12 +814,12 @@ test('the perf lane starts only for code a measurement could import, and on ever
   assert.equal(mode({ files: ['docs/DESIGN-SYSTEM.md'] }), 'skip');
   assert.equal(mode({ files: ['tests/contract/ci-gates/workflow-budgets.contract.test.ts'] }), 'skip');
   // A vanished module is in nobody's import graph, so `--changed` could not find its users.
-  assert.equal(mode({ files: [], deletedFiles: ['src/shared/lib/vault-document/validate-vault-document.ts'] }), 'full');
+  assert.equal(mode({ files: [], deletedFiles: ['src/shared/lib/vault-document/parse-frontmatter.ts'] }), 'full');
   // The Vitest configuration decides what the perf project is.
   assert.equal(mode({ files: ['vitest.config.ts'] }), 'full');
   assert.equal(mode({ files: [], forceFull: true }), 'full');
   // The plan survives the encode/validate round trip the workflow performs.
-  const plan = buildImpactPlan({ files: ['src/shared/lib/vault-document/validate-vault-document.ts'] });
+  const plan = buildImpactPlan({ files: ['src/shared/lib/vault-document/parse-frontmatter.ts'] });
   assert.equal(decodePlan(encodePlan(plan)).lanes.perf.mode, 'affected');
   assert.throws(
     () => decodePlan(encodePlan({ ...plan, lanes: { ...plan.lanes, perf: { mode: 'sometimes' } } })),

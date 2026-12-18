@@ -4,18 +4,18 @@ import { useLocale, useTranslations } from "use-intl";
 import { isWikiPage, type VaultDoc } from "@/entities/docs-vault";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { VaultConflictError, type AgentActivityStatus } from "@/entities/vault-session";
+import { useDocumentProblems } from "@/features/vault-ontology";
 import { computeEditAge } from "@/shared/lib/edit-provenance/edit-age";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { useFailureSentence, type FailureCopy } from "@/shared/lib/failures/use-failure-sentence";
 import { useHeldAnswer } from "@/shared/lib/open-vault/use-held-answer";
+import type { DocumentDraft, DocumentProblems } from "@/shared/lib/open-vault/validation-protocol";
 import { previewNodeFile } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
 import { CloseButton, Dialog, LastEditSubjectRow, MtimeConflictBadge } from "@/shared/ui";
 import { kindFolderAddress, reclassifyMoveTarget } from "../lib/doc-actions/kind-folder-move";
 import { hasDocMtimeConflict, resolveDocLastEditSubject } from "../lib/doc-actions/resolve-doc-edit-subject";
-import { graphFieldKeys, REFERENCE_KEYS, toRefTokens, formatValue } from "../lib/doc-frontmatter/fields";
+import { collectCodeLocations, graphFieldKeys, REFERENCE_KEYS, toRefTokens, formatValue } from "../lib/doc-frontmatter/fields";
 import { buildFrontmatterPatch, isEditableKind, nameLocalesFor } from "../lib/doc-frontmatter/quick-patch";
-import { collectCodeLocations, collectDanglingRefs, collectMisfiledRefs } from "../lib/doc-frontmatter/reference-checks";
-import { validationIssuesFor } from "../lib/doc-frontmatter/validation-issues";
 import type { DocFrontmatterPatch } from "../model/use-doc-write-actions";
 import { CodeLocationsList } from "./doc-frontmatter/CodeLocationsList";
 import { FrontmatterExample } from "./doc-frontmatter/FrontmatterExample";
@@ -24,7 +24,8 @@ import { QuickPatchSection, type KindChangeReferrerRow } from "./doc-frontmatter
 import { ValidationIssueRows } from "./doc-frontmatter/ValidationIssueRows";
 
 const EMPTY_SELF_EDIT_TIMESTAMPS: ReadonlyMap<string, number> = new Map();
-
+/** Before Rust answers: nothing is reported yet, which is not a clean document. */
+const NO_PROBLEMS: DocumentProblems = { issues: [], dangling: [], misfiled: [] };
 
 export interface DocFrontmatterBlockProps {
   doc: VaultDoc;
@@ -37,7 +38,6 @@ export interface DocFrontmatterBlockProps {
   onNavigate?: (slug: string) => void;
   /** Null means the reference is not in the vault and is not a link. */
   resolveRef?: (token: string) => string | null;
-  kindOf?: (slug: string) => string | null;
   agentActivityStatus?: AgentActivityStatus | null;
   selfEditTimestamps?: ReadonlyMap<string, number>;
 }
@@ -51,7 +51,6 @@ export function DocFrontmatterBlock({
   kindChangeReferrers,
   onNavigate,
   resolveRef,
-  kindOf,
   agentActivityStatus = null,
   selfEditTimestamps,
 }: DocFrontmatterBlockProps) {
@@ -122,25 +121,16 @@ export function DocFrontmatterBlock({
 
   const activeKind = editing ? draftKind : currentKind ?? "";
   const activeDomain = editing ? draftDomain : currentDomain;
-  const [debouncedValidation, setDebouncedValidation] = useState({
-    kind: activeKind,
-    domain: activeDomain,
-    moveTarget: null as string | null,
-  });
+  const isDrafting = activeKind !== (currentKind ?? "") || activeDomain !== currentDomain;
+  const [settledDraft, setSettledDraft] = useState<DocumentDraft | null>(null);
   useEffect(() => {
     const handle = window.setTimeout(() => {
-      setDebouncedValidation({ kind: activeKind, domain: activeDomain, moveTarget });
+      setSettledDraft(isDrafting ? { kind: activeKind, domain: activeDomain, movesTo: moveTarget } : null);
     }, 400);
     return () => window.clearTimeout(handle);
-  }, [activeKind, activeDomain, moveTarget]);
+  }, [isDrafting, activeKind, activeDomain, moveTarget]);
 
-  const validationIssues = useMemo(
-    () => validationIssuesFor(
-      { frontmatter: doc.frontmatter, diagnostics: doc.diagnostics, slug: doc.slug },
-      debouncedValidation,
-    ),
-    [doc.frontmatter, doc.diagnostics, doc.slug, debouncedValidation],
-  );
+  const problems = useDocumentProblems(doc.slug, settledDraft) ?? NO_PROBLEMS;
 
   const [exampleOpen, setExampleOpen] = useState(false);
   const { state: exampleCopyState, copy: copyExample } = useCopyFeedback();
@@ -186,18 +176,14 @@ export function DocFrontmatterBlock({
   const definitionLede = formatValue(doc.frontmatter?.definition);
 
   const kindValue = currentKind;
-  // Only with a resolver that knows the folder; sample and server vaults are never accused.
-  const danglingRefs = kindValue && resolveRef ? collectDanglingRefs(doc.frontmatter, resolveRef) : [];
-  const danglingSet = new Set(danglingRefs);
-  const misfiledRefs =
-    kindValue && resolveRef && kindOf ? collectMisfiledRefs(doc.frontmatter, resolveRef, kindOf) : [];
+  const danglingSet = new Set(problems.dangling);
   const kindFolderTarget =
     kindValue && canEdit && onMoveToKindFolder ? kindFolderAddress(doc.slug, kindValue) : null;
 
   const diagnosticOnly = !kindValue;
   // A wiki page has no `kind:` by contract (`validateWikiPage` flags one), so no diagnosis.
   if (isWikiPage(doc)) return null;
-  if (diagnosticOnly && validationIssues.length === 0) return null;
+  if (diagnosticOnly && problems.issues.length + problems.dangling.length === 0) return null;
   if (!diagnosticOnly && fields.length === 0 && codeLocations.length === 0 && !definitionLede) {
     return null;
   }
@@ -242,9 +228,7 @@ export function DocFrontmatterBlock({
 
   const issueRows = (
     <ValidationIssueRows
-      validationIssues={validationIssues}
-      danglingRefs={danglingRefs}
-      misfiledRefs={misfiledRefs}
+      problems={problems}
       kindFolderTarget={kindFolderTarget}
       editing={editing}
       onMoveToKindFolder={onMoveToKindFolder}

@@ -1,5 +1,5 @@
 import { ABILITIES_ONE_REQUEST_REACHES, estimateRequests, type MappingRequestResult } from '@/shared/lib/vault-document/mapping-estimate';
-import type { NotMappedAreas } from '@/shared/lib/vault-document/not-mapped-areas';
+import type { NotMappedAreas } from '@/shared/lib/open-vault/open-vault-protocol';
 import type { MappedShare } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 
 import type { TurnRunLine, TurnWorkReport } from './turn-run';

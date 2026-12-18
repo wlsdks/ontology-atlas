@@ -1,29 +1,31 @@
-//! The faked runtime's answer to `open_vault/validation.rs`, from the folder it holds. Registered
-//! ahead of the build; every line is answered `not-built` until it is.
+//! The faked runtime's answer to `open_vault/validation.rs`, from the folder it holds.
 
+use folder_answers::validation::{self, CodeEntry, ValidationAnswer, ValidationQuestion};
 use open_folder::OpenFolder;
 use serde::Deserialize;
 
-const NOT_BUILT: &str = "not-built";
-
 /// What a `open_vault_validation` line carries beside `at`.
 #[derive(Debug, Deserialize)]
-pub(super) struct ValidationAsked {}
+pub(super) struct ValidationAsked {
+    ask: ValidationQuestion,
+}
 
 pub(super) fn validation(
-    _folder: &mut OpenFolder,
-    _asked: ValidationAsked,
-) -> Result<(), &'static str> {
-    Err(NOT_BUILT)
+    folder: &mut OpenFolder,
+    asked: ValidationAsked,
+) -> Result<ValidationAnswer, &'static str> {
+    validation::ask(folder, asked.ask).answer()
 }
 
 /// What a `open_vault_line_cite` line carries beside `at`.
 #[derive(Debug, Deserialize)]
-pub(super) struct LineCiteAsked {}
+pub(super) struct LineCiteAsked {
+    slug: String,
+}
 
 pub(super) fn line_cite(
-    _folder: &mut OpenFolder,
-    _asked: LineCiteAsked,
-) -> Result<(), &'static str> {
-    Err(NOT_BUILT)
+    folder: &mut OpenFolder,
+    asked: LineCiteAsked,
+) -> Result<Option<CodeEntry>, &'static str> {
+    Ok(validation::ask_code_entry(folder, &asked.slug)?.answer())
 }
