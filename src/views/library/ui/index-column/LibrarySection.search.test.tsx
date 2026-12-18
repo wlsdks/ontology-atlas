@@ -306,7 +306,7 @@ describe("the index search reads the sources", () => {
      */
     /* `sourcePaths` because the wiki half draws its shelf before a query is typed, and
        the shelf reads each page's freshness from them. */
-    const pages = [{ slug: "alpha", title: "Alpha", createdBy: "agent:claude", sourcePaths: [] }];
+    const pages = [{ slug: "alpha", title: "Alpha", createdBy: "agent:claude", compiledAt: null, sourcePaths: [] }];
     const reading = renderWith({ files: pending(), wikiPages: pages, segment: "wiki" });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "T+2" } });
     await waitFor(() => {

@@ -14,7 +14,7 @@ import { aggregateWikiFindings, type WikiReport } from "@/shared/lib/library/wik
 import { isRetainedAnswerPath, retainedAnswerHeads, type RetainedAnswerHead } from "../lib/questions/answer-revision";
 import { parseWikiLog, type WikiLogEntry } from "../lib/wiki/wiki-log";
 import { libraryFeedOf, type LibraryAnswered } from "./library-feed";
-import type { WikiVerdictLike } from "./merge-wiki-verdict";
+import type { WikiVerdictLike } from "./wiki-verdict";
 
 /**
  * The library for one open folder. Rust holds the folder and answers what became of each source and

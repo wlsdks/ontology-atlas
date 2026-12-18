@@ -111,7 +111,7 @@ describe('the wiki folder contract', () => {
           new Set(entry.problems.filter((problem) => problem.code === 'shared-source-unlinked').map((problem) => problem.detail?.values?.other)),
         ]))).toEqual(Object.fromEntries(Object.entries(testCase.partners).map(([path, partners]) => [path, new Set(partners as Array<string | undefined>)])));
       }
-      const recorded = (GOLDEN.folderCases as Record<string, Array<{ path: string; problems: Finding[] }>>)[testCase.name];
+      const recorded = (GOLDEN.folderCases as unknown as Record<string, Array<{ path: string; problems: Finding[] }>>)[testCase.name];
       const worded = (entries: ReadonlyArray<{ path: string; problems: readonly Finding[] }>) =>
         Object.fromEntries(entries.map((entry) => [entry.path, entry.problems.map((problem) => JSON.stringify(problem)).sort()]));
       expect(worded(result)).toEqual(worded(recorded!));

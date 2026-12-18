@@ -22,23 +22,6 @@ export interface WikiVerdictLike {
  */
 export { isWikiFolderCode };
 
-/** Page problems first, folder problems after; `ok` ignores the advisory folder codes. */
-export function mergeWikiVerdict(
-  page: WikiVerdictLike,
-  folderProblems: ReadonlyArray<WikiProblemLike>,
-): WikiVerdictLike {
-  const own = page.problems.filter((problem) => !isWikiFolderCode(problem.code));
-  const problems = [...own, ...folderProblems];
-  const blocking = problems.filter((problem) => !isWikiAdvisoryCode(problem.code));
-  return {
-    ok: blocking.length === 0,
-    firstProblem: problems[0]?.code ?? null,
-    firstProblemMessage: problems[0]?.message ?? null,
-    problemCount: problems.length,
-    problems,
-  };
-}
-
 /** Pages whose own shape misses the contract, counted once for every surface; folder findings are not counted. */
 export function libraryOffTemplateCount(
   verdicts: ReadonlyMap<string, WikiVerdictLike>,

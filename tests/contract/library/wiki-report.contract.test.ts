@@ -9,12 +9,11 @@ import {
   WIKI_REPORT_FOLDER,
   WIKI_REPORT_SOURCES,
 } from '../../fixtures/wiki-report-folder.mjs';
-import { validateWikiPage as validatePageTs } from '@/shared/lib/library/wiki-page-schema';
-import { validateWikiFolder as validateFolderTs } from '@/shared/lib/library/wiki-folder';
+import { libraryRowsOf } from '@/tests/helpers/library-through-rust';
 import { aggregateWikiFindings as aggregateBridged } from '@/shared/lib/library/wiki-report';
 
 /**
- * One folder, one enumeration: the app's validators must give the codes, page lists, group
+ * One folder, one enumeration: the app must give the codes, page lists, group
  * order and advisory split `validate_wiki` gives. The expected set is stated whole in
  * `tests/fixtures/wiki-report-folder.mjs` so the check fails closed.
  */
@@ -26,37 +25,24 @@ function rows(pages: ReadonlyArray<{ page: string; problems: ReadonlyArray<{ cod
     .sort();
 }
 
-/** One page's problems merged with its folder problems, the way every surface does it. */
-function judge(
-  validatePage: (raw: string, options?: { knownSources?: Iterable<string> }) => {
-    problems: Array<{ code: string; message: string; line?: number }>;
-  },
-  validateFolder: (
-    pages: Array<{ path: string; raw: string }>,
-  ) => Array<{ path: string; problems: Array<{ code: string; message: string; line?: number }> }>,
-): Array<{ page: string; problems: Array<{ code: string; message: string; line?: number }> }> {
-  const folder = new Map(
-    validateFolder(WIKI_REPORT_FOLDER.map((page) => ({ path: page.path, raw: page.raw }))).map(
-      (entry) => [entry.path, entry.problems] as const,
-    ),
-  );
-  return WIKI_REPORT_FOLDER.map((page) => ({
-    page: page.path,
-    problems: [
-      ...validatePage(page.raw, { knownSources: WIKI_REPORT_SOURCES }).problems,
-      ...(folder.get(page.path) ?? []),
-    ],
-  }));
+/** The folder's pages as the Library judges them, in the fixture's order. */
+async function judged() {
+  const { pages } = await libraryRowsOf({
+    ...Object.fromEntries(WIKI_REPORT_FOLDER.map((page) => [page.path, page.raw])),
+    ...Object.fromEntries(WIKI_REPORT_SOURCES.map((path: string) => [path, 'A source.\n'])),
+  });
+  const problems = new Map(pages.map((page) => [`${page.slug}.md`, page.verdict!.problems]));
+  return WIKI_REPORT_FOLDER.map((page) => ({ page: page.path, problems: problems.get(page.path)! }));
 }
 
 describe('the structural check — the app enumerates the folder the server does', () => {
-  it('the app’s TypeScript twin agrees', () => {
-    expect(rows(judge(validatePageTs, validateFolderTs))).toEqual([...WIKI_REPORT_EXPECTED]);
+  it('finds exactly the stated findings', async () => {
+    expect(rows((await judged()))).toEqual([...WIKI_REPORT_EXPECTED]);
   });
 
-  it('the aggregator groups the app’s verdicts exactly as the report draws them', () => {
+  it('the aggregator groups the app’s verdicts exactly as the report draws them', async () => {
     const report = aggregateBridged({
-      pages: judge(validatePageTs, validateFolderTs).map((entry) => ({
+      pages: (await judged()).map((entry) => ({
         path: entry.page,
         problems: entry.problems,
       })),
@@ -75,8 +61,8 @@ describe('the structural check — the app enumerates the folder the server does
     expect(report.fitPageCount).toBe(WIKI_REPORT_EXPECTED_FIT_PAGES);
   });
 
-  it('groups and rows are ordered deterministically, whatever order the pages arrive in', () => {
-    const forward = judge(validatePageTs, validateFolderTs).map((entry) => ({
+  it('groups and rows are ordered deterministically, whatever order the pages arrive in', async () => {
+    const forward = (await judged()).map((entry) => ({
       path: entry.page,
       problems: entry.problems,
     }));
@@ -86,8 +72,8 @@ describe('the structural check — the app enumerates the folder the server does
     );
   });
 
-  it('names the sources of a shared-source finding in the order the server words them', () => {
-    const sentences = judge(validatePageTs, validateFolderTs)
+  it('names the sources of a shared-source finding in the order the server words them', async () => {
+    const sentences = (await judged())
       .flatMap((entry) => entry.problems)
       .filter((problem) => problem.code === 'shared-source-unlinked')
       .map((problem) => problem.message)

@@ -653,7 +653,7 @@ export function buildExcerpt(body: string, max = 320): string {
   return `${safe.replace(/[\s·,.:;]+$/g, '')}…`;
 }
 
-/** Here, not in `wiki-page-schema.ts`, which imports this module: the dependency runs one way. */
+/** Vault folder holding wiki pages, where a bare `[[slug]]` names its neighbour. */
 export const WIKI_DIR = 'wiki';
 
 /** Where an organization folder keeps its documents; they never carry `kind:` and no code reader reads them. */
@@ -662,7 +662,7 @@ export const ORGANIZATION_DIR = 'organization';
 /**
  * Normalises a wikilink target. Slugs inside the nested `docs/ontology/` vault get an `ontology/`
  * prefix to match the merged tree; a bare slug inside `wiki/` names a page in `wiki/`. Keep in
- * step with `normalizeWikiLinkTarget` in `wiki-page-schema.ts`.
+ * step with `src-tauri/crates/wiki-pages/src/page_links.rs`.
  */
 export function resolveWikilinkTargetSlug(targetSlug: string, fromSlug: string): string {
   if (fromSlug.startsWith('ontology/') && !targetSlug.startsWith('ontology/')) {

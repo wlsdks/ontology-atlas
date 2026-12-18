@@ -81,4 +81,4 @@ export {
   isWikiFolderCode,
   libraryDanglingLinkCount,
   libraryOffTemplateCount,
-} from "./model/merge-wiki-verdict";
+} from "./model/wiki-verdict";

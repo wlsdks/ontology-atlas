@@ -156,7 +156,7 @@ export async function libraryRowsOf(files: Readonly<Record<string, string>>) {
   let measured: MeasuredSource[] = [];
   let base: number | null = null;
   for (;;) {
-    const reply = await folder.ask({ asks: 'rows', base, measured });
+    const reply: LibraryAnswer<'rows'> = await folder.ask({ asks: 'rows', base, measured });
     if (reply.answers !== 'rows') throw new Error('Rust forgot an answer it had just given');
     sources = spliced(sources, reply.sources);
     pages = spliced(pages, reply.pages);
