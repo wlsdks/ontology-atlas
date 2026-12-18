@@ -302,6 +302,20 @@ The layout comes first because it is the longest wait and its proof (goldens) is
     verdict, and a change of line endings alone or of list style alone moves no clock. The same
     bounds apply (10,000 members, 2 MiB, 30 s), and a note not read is counted in the hint as not
     judged.
+12. **The index, the badges and the related notes arrive with the folder.** While a folder is read
+    for the first time they appear once, when the read ends, where TypeScript grew them note by
+    note. After a save the old list stays until the new answer comes, a few milliseconds behind the
+    map.
+13. **Lists follow the app's language.** Siblings and ties in the index and the documents tree are
+    ordered by the collator of the language the app shows, where TypeScript used the computer's;
+    equally connected capabilities are ordered by the name shown.
+    Domains that a change reaches equally often are ordered the same way.
+14. **A change's spread waits for its answer.** Until Rust has answered for the concept in focus,
+    the map lights no dependent, the path chip names the pair without an outcome, and full detail
+    leaves its part out; the signal then plays once. When Rust fails, the part stays out. A
+    `?synth=` graph, which no folder holds, draws no spread.
+15. **A very tangled folder may count its dependency loops differently** once the 500,000-state
+    budget is spent; the count is still marked as partial.
 
 Any other difference slice 3 or 4 finds is added here, by name, before its TypeScript copy goes.
 
@@ -815,3 +829,13 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
 - 2026-12-18: a screen's question reads the graph the page draws (`OpenFolder::concepts` and
   `relations`), not `agent_graph()`. The agents' graph refuses a folder whose notes have no `uid`,
   draws `domain:` the other way round and looks at every file again (about 240 ms at 20,000 notes).
+- 2026-12-18: the tree, the censuses, the related notes and the realm ledger come from
+  `open_vault_tree_facts` (declared changes 12 and 13). `vault-shape.ts` did not move with them:
+  some fifteen places read the shape at once, among them the rail and the not-found page, and an
+  answer on its way would show the wrong one. Rust will send the shape with the folder's counts
+  in round 3.
+- 2026-12-18: reach, the path lens, health and the changes since the baseline come from
+  `open_vault_reach`, `open_vault_health` and `open_vault_changes` (declared changes 13 to 15).
+  Health has one implementation, in `ontology-graph`, but the app and the server still ask it
+  differently: the server resolves longer name endings and NFC, skips elements a project already
+  contains, warns of loops past eight, and counts malformed lines in every document.

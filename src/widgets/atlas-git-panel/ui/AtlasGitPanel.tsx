@@ -5,10 +5,10 @@ import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { useNativeErrorLookup } from "@/shared/lib/desktop-shell/use-native-error-lookup";
 import {
   isCanonicalConcept,
-  type OntologyChangeset,
   type KnowledgeGraphEdge,
   type KnowledgeGraphNode,
 } from "@/entities/knowledge-graph";
+import type { GraphChanges } from "@/shared/lib/open-vault/graph-protocol";
 import { buildConceptEgo, matchNodeId } from "../model/build-concept-ego";
 import { useFollowVaultChanges } from "../model/use-follow-vault-changes";
 import { useGitInit } from "../model/use-git-init";
@@ -42,7 +42,8 @@ const GIT_BODY_GUTTER_X = PAGE_HEADER_FRAMES.page;
 export interface AtlasGitPanelProps {
   /** Absolute path of the open folder; null or undefined shows the no-folder stage. */
   vaultPath?: string | null;
-  sessionChangeset?: OntologyChangeset | null;
+  /** What changed since this session's baseline; null until that is known. */
+  sessionChangeset?: GraphChanges | null;
   /**
    * The vault graph, used to map a step's files onto concepts. Passed in rather than read through
    * `useOntologyInsight`, so tests of this widget need no provider.

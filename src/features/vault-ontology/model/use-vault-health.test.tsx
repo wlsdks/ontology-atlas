@@ -1,80 +1,59 @@
-import { renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { render, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { VaultDoc, VaultManifest } from '@/entities/docs-vault';
+import type { FolderHealthAnswer } from '@/shared/lib/open-vault/graph-protocol';
+import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
+import { heldVaultThroughRust } from '@/tests/helpers/held-vault-through-rust';
 
-const mocks = vi.hoisted(() => ({
-  vault: {
-    status: 'loaded',
-    manifest: null as VaultManifest | null,
-    isReloadingSameVault: false,
-  },
-}));
-
-vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/entities/vault-session/model/vault-provider/LocalVaultProvider')>()),
-  useLocalVault: () => mocks.vault,
-  useLocalVaultState: () => mocks.vault,
-  useLocalVaultActions: () => mocks.vault,
+const api = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
+  isTauri: () => true,
+  invoke: api.invoke,
 }));
 
 import { useVaultHealth } from './use-vault-health';
 
-function doc(slug: string, frontmatter: Record<string, unknown>): VaultDoc {
-  return {
-    path: `${slug}.md`,
-    slug,
-    title: slug,
-    tags: [],
-    frontmatter: { slug, title: slug, ...frontmatter },
-    updatedAt: '2026-08-30T00:00:00.000Z',
-    linksOut: [],
-  };
+const FILES = {
+  'domains/core.md': '---\nkind: domain\ncapabilities: [capabilities/one]\n---\n',
+  'capabilities/one.md': '---\nkind: capability\ndomain: domains/core\n---\n',
+};
+
+let drawn: (FolderHealthAnswer | null)[] = [];
+function Reader() {
+  drawn.push(useVaultHealth());
+  return null;
 }
+const page = (vault: FixedVault) => <FixedLocalVault vault={vault}><Reader /></FixedLocalVault>;
+const concepts = (health: FolderHealthAnswer | null | undefined) => health?.checks.find((check) => check.id === 'vault_present')?.count ?? null;
 
-function matureManifest(): VaultManifest {
-  return {
-    version: '1',
-    generatedAt: '2026-08-30T00:00:00.000Z',
-    docs: [
-      doc('project', { kind: 'project', domains: ['domains/core'] }),
-      doc('domains/core', {
-        kind: 'domain',
-        capabilities: [
-          'capabilities/one',
-          'capabilities/two',
-          'capabilities/three',
-          'capabilities/four',
-        ],
-      }),
-      ...['one', 'two', 'three', 'four'].map((name) =>
-        doc(`capabilities/${name}`, {
-          kind: 'capability',
-          domain: 'domains/core',
-          path: `src/${name}`,
-        }),
-      ),
-    ],
-    backlinkSources: {},
-    tags: {},
-    tree: { name: 'root', path: '', type: 'dir', children: [] },
-  };
-}
+describe('useVaultHealth', () => {
+  beforeEach(() => {
+    drawn = [];
+    api.invoke.mockReset();
+  });
 
-describe('useVaultHealth same-vault refresh continuity', () => {
-  it('keeps current health while the same vault reloads, but never leaks it into another vault', () => {
-    const manifest = matureManifest();
-    mocks.vault = { status: 'loaded', manifest, isReloadingSameVault: false };
-    const { result, rerender } = renderHook(() => useVaultHealth());
-    expect(result.current.summary.nodes).toBe(6);
-    const loadedHealth = result.current;
+  it('is unknown, never an empty folder, until Rust answers, and keeps its answer through a save', async () => {
+    const folder = await heldVaultThroughRust(FILES);
+    api.invoke.mockImplementation((command: string, args: unknown) => folder.invoke(command, args));
+    const { rerender } = render(page(folder.vault()));
+    expect(drawn.every((health) => health === null)).toBe(true);
+    await waitFor(() => expect(concepts(drawn.at(-1))).toBe(2));
 
-    mocks.vault = { status: 'loading', manifest, isReloadingSameVault: true };
-    rerender();
-    expect(result.current).toBe(loadedHealth);
+    const first = drawn.length;
+    await folder.save({ 'capabilities/two.md': '---\nkind: capability\n---\n' });
+    rerender(page(folder.vault()));
+    await waitFor(() => expect(concepts(drawn.at(-1))).toBe(3));
+    expect(new Set(drawn.slice(first).map(concepts))).toEqual(new Set([2, 3]));
+    expect(drawn.at(-1)!.islands).toEqual([['capabilities/two']]);
+  });
 
-    mocks.vault = { status: 'loading', manifest, isReloadingSameVault: false };
-    rerender();
-    expect(result.current.summary.nodes).toBe(0);
+  it('never shows one folder the health of another', async () => {
+    const folder = await heldVaultThroughRust(FILES);
+    api.invoke.mockImplementation((command: string, args: unknown) => folder.invoke(command, args));
+    const { rerender } = render(page(folder.vault()));
+    await waitFor(() => expect(concepts(drawn.at(-1))).toBe(2));
+    rerender(page({ status: 'loading', isReloadingSameVault: false, handle: null, manifest: null }));
+    expect(drawn.at(-1)).toBeNull();
   });
 });

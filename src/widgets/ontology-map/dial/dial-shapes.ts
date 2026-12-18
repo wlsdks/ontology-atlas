@@ -1,5 +1,5 @@
 import type { CapabilityRelation, DirectedDomainFlow } from "../model/containment-tree";
-import type { NeuralImpact } from "../model/dome-view/neural/neural-impact";
+import type { NeuralImpact } from "../model/dome-view/neural/impact-spread";
 
 export type DialKind = "project" | "domain" | "capability" | "element";
 export type DialEvidence = "current" | "stale" | "unknown";

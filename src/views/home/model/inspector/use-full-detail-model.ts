@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
+import { useLocale } from "use-intl";
 import {
   deriveCodeLocations,
   resolveNodeAgentTarget,
@@ -6,10 +7,13 @@ import {
   type KnowledgeGraphNode,
 } from "@/entities/knowledge-graph";
 import { docsVaultAddress } from "@/entities/docs-vault";
-import { buildFullDetailGroups, buildFullDetailReachModel, type FullDetailGroups } from "@/widgets/full-detail";
+import { useFolderAnswerState } from "@/features/vault-ontology";
+import { buildFullDetailGroups, type FullDetailGroups } from "@/widgets/full-detail";
 import type { DomainUsage } from "@/widgets/ontology-map";
 import { codeReaderTarget } from "@/widgets/code-reader";
 import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
+import { outwardReachInOpenVault } from "@/shared/lib/open-vault/tauri-open-vault-graph";
 import type { TopologyNodeFocusModel } from "../../lib/inspector/topology-node-focus";
 import type { NodeDatasheetDerivation } from "./use-node-datasheet-model";
 
@@ -40,13 +44,16 @@ export function useFullDetailModel({
 }: UseFullDetailModelArgs) {
   const activeNodeId = open && nodeFocus && selectedOntologyNode && insight
     ? selectedOntologyNode.id : null;
-  const graphFacts = useMemo(() => {
-    if (activeNodeId === null || !insight) return null;
-    return {
-      reach: buildFullDetailReachModel(activeNodeId, insight.nodes, insight.edges),
-      codeLocations: deriveCodeLocations(activeNodeId, insight.nodes, insight.edges),
-    };
-  }, [activeNodeId, insight]);
+  const locale = useLocale();
+  const askReach = useCallback(
+    (at: OpenVaultIdentity) => outwardReachInOpenVault(at, activeNodeId ?? "", locale),
+    [activeNodeId, locale],
+  );
+  const { value: reached, waiting: reachWaiting } = useFolderAnswerState(activeNodeId === null ? null : `outward ${locale} ${activeNodeId}`, askReach);
+  const codeLocations = useMemo(
+    () => (activeNodeId === null || !insight ? null : deriveCodeLocations(activeNodeId, insight.nodes, insight.edges)),
+    [activeNodeId, insight],
+  );
   const directGroups = useMemo(() => {
     if (activeNodeId === null || !insight) return null;
     return buildFullDetailGroups(activeNodeId, insight.nodes, insight.edges, changedSlugs);
@@ -59,7 +66,7 @@ export function useFullDetailModel({
 
   return useMemo(() => {
     if (!open) return null;
-    if (!nodeFocus || !selectedOntologyNode || !insight || !graphFacts || !groups) return null;
+    if (!nodeFocus || !selectedOntologyNode || !insight || !codeLocations || !groups) return null;
     const slug = nodeFocus.sourceSlug ?? selectedOntologyNode.id;
     const loadedBody = nodeBody && nodeBody.slug === slug ? nodeBody.body : null;
     const bodyMarkdown = loadedBody ?? selectedOntologyNode.summary ?? null;
@@ -108,8 +115,8 @@ export function useFullDetailModel({
           datasheet?.nodeId === selectedOntologyNode.id ? datasheet.mtimeConflict : false,
       },
       groups,
-      reach: graphFacts.reach,
-      codeLocations: graphFacts.codeLocations,
+      reach: { value: reached, waiting: reachWaiting },
+      codeLocations,
       codePath,
       bodyMarkdown,
       explanationEdit,
@@ -121,7 +128,9 @@ export function useFullDetailModel({
     nodeFocus,
     selectedOntologyNode,
     insight,
-    graphFacts,
+    reached,
+    reachWaiting,
+    codeLocations,
     groups,
     changedSlugs,
     nodeBody,

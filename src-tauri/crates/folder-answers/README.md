@@ -6,7 +6,7 @@ held `OpenFolder`, joins it to the rule crate that decides, and gives back the r
 
 | File | Answers |
 |---|---|
-| `src/graph.rs` | What a change reaches, the folder's health, what changed since a baseline |
+| `src/graph/` | `reach.rs`: who depends on a concept, how far its relations go and the shortest way between two; `health.rs`: the six checks over the held notes; `changes.rs`: the baseline the page stores and what changed since it |
 | `src/validation.rs` | What the validator and the meaning findings say |
 | `src/library.rs` | The sources, the wiki pages and what each compiled |
 | `src/evidence.rs` | What the dates and hashes Git gave say of each concept |

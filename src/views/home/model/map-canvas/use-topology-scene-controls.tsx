@@ -83,7 +83,7 @@ export function useTopologySceneControls({
     pathPacketCopied, copyPathPacket,
   } = useTopologyPathLens({
     sourceSlug: pathSourceSlug, targetSlug: pathTargetSlug, projectBySlug,
-    ontologyNodes: ontologyInsight?.nodes, ontologyEdges: ontologyInsight?.edges,
+    ontologyNodes: ontologyInsight?.nodes,
     mapNodes: ontologyMapGraph.nodes, mapEdges: ontologyMapGraph.edges,
     expandedParentSet, locale: activeLocale, t,
   });
