@@ -113,6 +113,17 @@ export function otherCheckState({ rollup = [], requiredContexts = [], allowFaili
 }
 
 /**
+ * `other` with every unfinished workflow run of the head read as running. Right after a rerun the
+ * rollup lists none of its requeued jobs, so it reads clear while the run says `queued`.
+ * `listRuns` is asked only when `other` is clear and `--allow-failing` accepts no lane still going.
+ */
+export function withUnfinishedRuns({ other, allowFailing = [], listRuns }) {
+  if (other.state !== 'clear' || allowFailing.length > 0) return other;
+  const running = (listRuns() ?? []).filter((run) => run.status !== 'completed').map((run) => run.name);
+  return running.length > 0 ? { ...other, state: 'running', running } : other;
+}
+
+/**
  * The required contexts' result against the protection's own list. `SKIPPED` is not green: a
  * draft's jobs report skipped, which branch protection counts as satisfied, so a lander inheriting
  * that would merge an untested tree. `missing` and `pending` both wait.

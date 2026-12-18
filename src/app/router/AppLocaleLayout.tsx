@@ -7,7 +7,7 @@ import { AppAddressFaces } from '@/app-providers/providers/AppAddressFaces';
 import { AppShell } from '@/app-providers/providers/AppShell';
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { TaxonomyProvider } from '@/features/taxonomy';
-import { OntologyLiveBaselineInit, OpenVaultRevisionSender } from '@/features/vault-ontology';
+import { OntologyLiveBaselineInit } from '@/features/vault-ontology';
 import { useWorkbenchMessages, type MessageCatalog } from '@/i18n/workbench-catalog';
 import type { AppLocale } from '@/i18n/locales';
 import { LINUX_SHIPPED } from '@/shared/config/site/release-platforms.generated';
@@ -56,7 +56,6 @@ export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
               <LocalizedToastProvider>
                 <TooltipProvider delayDuration={300}>
                   <OntologyLiveBaselineInit />
-                  <OpenVaultRevisionSender />
                   <AcpChatPanelKeeper />
                   <AppShell>
                     <Outlet />

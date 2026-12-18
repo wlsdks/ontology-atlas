@@ -499,3 +499,73 @@ fn a_delete_during_a_row_batch_leaves_no_rows_behind() {
     );
     assert_eq!(open(&root, NS, &files).from_rows, files.len());
 }
+
+/// What one pass over the namespace answers, keyed by path.
+fn namespace_answers(root: &Path, namespace: &str) -> BTreeMap<String, Found> {
+    rows::lookup_namespace(root, namespace)
+        .unwrap()
+        .rows
+        .into_iter()
+        .collect()
+}
+
+/// A reopen that took every row keeps no new one and only names the files still listed, with no
+/// row token to say a Delete came since.
+#[test]
+fn a_retain_alone_after_a_delete_does_not_bring_the_index_back() {
+    let vault = TempVault::new("rows-retain-delete");
+    let root = vault.root.clone();
+    let files = write_corpus(&root, 10, 19);
+    backdate_all(&root, &files);
+    open_and_keep(&root, NS, &files);
+    let held = rows::lookup_namespace(&root, NS).unwrap();
+    assert_eq!(held.rows.len(), files.len());
+    vault_index::delete(Some(&root)).unwrap();
+    rows::put_since(&root, NS, &[], Some(&files), held.deletions).unwrap();
+    assert!(!index_dir(&root).unwrap().exists(), "the delete stays done");
+
+    let after = rows::lookup_namespace(&root, NS).unwrap();
+    rows::put_since(&root, NS, &[], Some(&files), after.deletions).unwrap();
+    assert!(index_dir(&root).unwrap().exists(), "a later open keeps");
+}
+
+#[test]
+fn a_pass_over_the_namespace_answers_each_kept_path_as_a_lookup_does() {
+    let vault = TempVault::new("rows-namespace");
+    let root = vault.root.clone();
+    assert!(namespace_answers(&root, NS).is_empty(), "no rows file yet");
+    let files = write_corpus(&root, 40, 5);
+    backdate_all(&root, &files);
+    open_and_keep(&root, NS, &files);
+    open_and_keep(&root, "other-entry/1", &files);
+
+    std::fs::write(root.join(&files[0]), "an edit").unwrap();
+    backdate(&root, &files[0], Duration::from_secs(30));
+    std::fs::remove_file(root.join(&files[1])).unwrap();
+
+    let answers = namespace_answers(&root, NS);
+    assert_eq!(
+        answers.len(),
+        files.len(),
+        "every kept path, of this namespace only"
+    );
+    let (found, _) = rows::lookup(&root, NS, &files).unwrap();
+    for (path, found) in files.iter().zip(found) {
+        let answer = &answers[path];
+        match (answer, &found) {
+            (Found::Hit(a), Found::Hit(b)) => assert_eq!(a, b, "{path}"),
+            // A token carries when the version was seen, so only its stamp part must agree.
+            (Found::Miss(a), Found::Miss(b)) => {
+                assert_eq!(a.rsplitn(3, ':').nth(2), b.rsplitn(3, ':').nth(2), "{path}")
+            }
+            _ => panic!("{path}: {answer:?} against {found:?}"),
+        }
+    }
+    assert!(matches!(&answers[&files[0]], Found::Miss(token) if !token.is_empty()));
+    assert_eq!(
+        answers[&files[1]],
+        Found::Miss(String::new()),
+        "a gone file"
+    );
+    assert!(matches!(&answers[&files[2]], Found::Hit(_)));
+}

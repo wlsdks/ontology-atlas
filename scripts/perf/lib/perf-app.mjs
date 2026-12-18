@@ -92,7 +92,17 @@ export function ensurePerfApp({ reportDir, rebuild = false }) {
   const executable = execFileSync(MACOS_TOOL.plistBuddy, ['-c', 'Print :CFBundleExecutable', join(BUNDLE, 'Contents', 'Info.plist')], { encoding: 'utf8' }).trim();
   const identifier = execFileSync(MACOS_TOOL.plistBuddy, ['-c', 'Print :CFBundleIdentifier', join(BUNDLE, 'Contents', 'Info.plist')], { encoding: 'utf8' }).trim();
   if (identifier !== PERF_APP_IDENTIFIER) throw new Error(`the perf bundle says ${identifier}; refusing to launch something that could be the installed app`);
-  return { bundle: BUNDLE, executable: join(BUNDLE, 'Contents', 'MacOS', executable), identifier };
+  return { bundle: BUNDLE, executable: join(BUNDLE, 'Contents', 'MacOS', executable), identifier, environment: launchEnvironment(join(BUNDLE, 'Contents', 'Info.plist')) };
+}
+
+/**
+ * The variables LaunchServices sets for the bundle (`LSEnvironment`). The harness starts the
+ * executable directly, which LaunchServices never sees, so it sets them itself to run the app as
+ * a person's launch does.
+ */
+function launchEnvironment(infoPlist) {
+  const listed = spawnSync(MACOS_TOOL.plutil, ['-extract', 'LSEnvironment', 'json', '-o', '-', infoPlist], { encoding: 'utf8' });
+  return listed.status === 0 ? JSON.parse(listed.stdout) : {};
 }
 
 /** Forgets the perf bundle in LaunchServices, so its URL scheme and name leave no trace. */

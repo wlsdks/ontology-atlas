@@ -17,8 +17,10 @@
 // animation frames. The app runs out of sight, so a person can keep working: its window is fully
 // transparent and passes clicks through, and it has no Dock or menu bar icon and never takes the
 // focus. macOS still counts the window as visible, so WebKit draws at the display's rate, which the
-// probe counts and the run prints. After a minute without a change WebKit draws it at half that rate,
-// so a run that measures frames in a walk passes `--idle=0`. `--visible` shows the window; only then
+// probe counts and the run prints; the app also turns WebKit's occlusion check off, so a covered
+// window or a locked screen leaves the page visible and its marks recorded. After a minute without
+// a change WebKit draws it at half that rate, so a run that measures frames in a walk passes
+// `--idle=0`. `--visible` shows the window; only then
 // may `--shots` capture it every 20 s. CPU time of each process is read ten times a second; the map's
 // `layoutRequested` and `layoutDrawn` marks (world-swap.ts) bound the layout's time and CPU, and
 // after `settled` the probe holds an idle window (60 s, `--idle`) in which it runs nothing itself. A
@@ -35,7 +37,7 @@ import { childrenOf, footprintCategories, footprints, MACOS_TOOL, processName, v
 import { ensurePerfApp, OUT_OF_SIGHT_ENV, PERF_APP_IDENTIFIER, runsOutOfSight, unregisterPerfApp } from './lib/perf-app.mjs';
 import { captureWindow } from '../lib/verify-macos/visual-evidence.mjs';
 import { parseOnscreenWindows, readOnscreenWindows } from '../lib/verify-macos/window-accessibility.mjs';
-import { searchFigures, snapshotFigures, typedQueries } from './lib/search-figures.mjs';
+import { searchFigures, typedQueries } from './lib/search-figures.mjs';
 import { capSeconds, cleanVaults, listVaultFiles, parseOpenArgs, PERF_WORK, prepareFolderVault, prepareVault } from './lib/vaults.mjs';
 
 if (process.platform !== 'darwin') {
@@ -63,8 +65,10 @@ mkdirSync(RUNS, { recursive: true });
 if (options.clean) cleanVaults();
 mkdirSync(REPORTS, { recursive: true });
 const app = ensurePerfApp({ reportDir: realpathSync(REPORTS), rebuild: Boolean(options.extra.build) });
-if (screenLocked()) console.log('The screen is locked: WebKit hides the page, so the map, frames and walks cannot be measured; footprint and census times still are.');
+// Out of sight the app turns WebKit's occlusion check off, so only a shown window's page hides.
+if (VISIBLE && screenLocked()) console.log('The screen is locked: WebKit hides the page, so the map, frames and walks cannot be measured; footprint and census times still are.');
 console.log(`app-open perf · ${cpus().length} cores · load ${loadavg().map((n) => n.toFixed(1)).join(' ')} · ${app.bundle}`);
+for (const [name, value] of Object.entries(app.environment)) console.log(`launch environment from the bundle's LSEnvironment: ${name}=${value}`);
 
 const reports = new Map();
 /** Reads every page report the probe wrote into the report folder. */
@@ -163,6 +167,7 @@ async function launch(vault, { walks, idleS, capMs, label, composition }) {
     cwd: join(app.bundle, 'Contents', 'MacOS'),
     env: {
       ...process.env,
+      ...app.environment,
       HOME,
       ONTOLOGY_ATLAS_VERIFY_WEBVIEW: '1',
       ONTOLOGY_ATLAS_VERIFY_VAULT: vault.dir,
@@ -260,6 +265,17 @@ function steadyMb(run, pids, from, to) {
     const values = pids.map((pid) => s.byPid[pid]?.mb).filter((v) => typeof v === 'number');
     return values.length ? values.reduce((a, b) => a + b, 0) : null;
   }));
+}
+
+/** The largest footprint of `pids` together in one sample, so it is a total the app really reached. */
+function totalPeakMb(run, pids) {
+  let peak = null;
+  for (const s of run.samples) {
+    const values = pids.map((pid) => s.byPid[pid]?.mb).filter((v) => typeof v === 'number');
+    const total = values.length ? values.reduce((a, b) => a + b, 0) : null;
+    if (total !== null && (peak === null || total > peak)) peak = total;
+  }
+  return peak;
 }
 
 /** The kernel's peak is for a process's life, so `until` (epoch ms) reads the peak reached by then. */
@@ -364,6 +380,7 @@ async function measure(vault) {
       'app-webview-peak': { value: peakMb(first, wc), note: webContentDied },
       'app-webview-library-added': libraryMb !== null && webSteady !== null ? libraryMb - webSteady : null,
       'app-main-steady': mainSteady,
+      'app-steady-sum': settleEnd ? steadyMb(first, [mainPid, ...wc], settleEnd - 10000, settleEnd) : null,
       'app-main-peak': mainPid ? peakMb(first, [mainPid]) : null,
       'first-concepts-app-reopen': seconds(reopen, 'firstConcepts'),
       'loaded-app-reopen': seconds(reopen, 'loaded'),
@@ -401,6 +418,11 @@ async function measure(vault) {
   }
   console.log(`- first open: first concepts ${fmt(seconds(first, 'firstConcepts'), 's')}, loaded ${fmt(seconds(first, 'loaded'), 's')} from the page's start; the page started ${firstPage ? ((firstPage.timeOrigin - first.launchedAt) / 1000).toFixed(1) : 'n/a'} s after launch (the verifier seeds the folder and reloads)`);
   console.log(`- reopen: first concepts ${fmt(seconds(reopen, 'firstConcepts'), 's')}, loaded ${fmt(seconds(reopen, 'loaded'), 's')}; WebView steady ${fmt(steadyMb(reopen, reopen.webContent, (at(reopen, 'settled') ?? 0) - 10000, at(reopen, 'settled') ?? 0), 'MB')}, peak ${fmt(peakMb(reopen, reopen.webContent), 'MB')}`);
+  for (const [name, run] of [['first open', first], ['reopen', reopen]]) {
+    const both = [run.pid, ...run.webContent];
+    const settled = at(run, 'settled');
+    console.log(`- ${name}, app and WebView together in one sample: peak ${fmt(totalPeakMb(run, both), 'MB')}, steady ${fmt(settled ? steadyMb(run, both, settled - 10000, settled) : null, 'MB')}`);
+  }
   const rate = firstPage?.frameRate;
   const perSecond = (value) => (value === undefined ? 'n/a' : `${value} a second`);
   console.log(`- animation frames: ${perSecond(rate?.settled)} on the settled map${options.walks.length ? `, ${perSecond(rate?.beforeWalks)} just before the walks` : ''}${VISIBLE ? '' : '; the window is out of sight'}`);
@@ -419,10 +441,6 @@ async function measure(vault) {
   if (typed) {
     const spread = ({ p50, p95, max }) => `p50 ${fmt(p50, 'ms')}, p95 ${fmt(p95, 'ms')}, largest ${fmt(max, 'ms')}`;
     console.log(`- name search, ${typed.keystrokes} keystrokes: to the rows ${spread(typed.rows)}; the bridge round trip alone ${spread(typed.invoke)}; ${typed.unchanged} answer(s) left the list as it was, ${typed.unanswered} never came (WebKit's clock rounds to 1 ms)`);
-  }
-  for (const [name, run] of [['first open', first], ['reopen', reopen]]) {
-    const sent = snapshotFigures(run.page?.search?.snapshots);
-    if (sent) console.log(`- ${name}: ${sent.sends} folder snapshot(s) sent to Rust, the largest ${(sent.bytes / 1048576).toFixed(2)} MB, answered within ${sent.ms} ms; the longest frame gap across a send ${sent.longestGapMs} ms`);
   }
   if (at(first, 'libraryNav') !== null) console.log(`- WebView peak before the Library walk ${fmt(peakMb(first, wc, at(first, 'libraryNav')), 'MB')}, by the end of it ${fmt(peakMb(first, wc), 'MB')}`);
   if (libraryMb !== null) console.log(`- WebView with the Library open ${libraryMb.toFixed(0)} MB`);

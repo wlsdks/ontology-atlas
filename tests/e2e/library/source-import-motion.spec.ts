@@ -77,11 +77,11 @@ test('a source poll cannot publish an unfinished copy or move its working contro
   await run(page, '__finishPicker');
   await page.waitForFunction(() => (window as unknown as { __writing?: boolean }).__writing === true);
   const before = await button.boundingBox();
-  // The listings the app asked the native side for, from the fake's own record of every call.
-  const listings = () => page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.filter((call) => call.command === 'list_vault_directory').length);
-  const walk = await listings();
+  // The comparisons with the disk the app asked for, from the fake's own record of every call.
+  const checks = () => page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.filter((call) => call.command === 'open_vault_check').length);
+  const checksBefore = await checks();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect.poll(listings).toBeGreaterThan(walk);
+  await expect.poll(checks).toBeGreaterThan(checksBefore);
   const samples = await page.evaluate(() => new Promise<Array<{ box: Pick<DOMRect, 'x' | 'y' | 'width' | 'height'> | null; text: string }>>(resolve => {
     const frames: Array<{ box: Pick<DOMRect, 'x' | 'y' | 'width' | 'height'> | null; text: string }> = [];
     const tick = () => {

@@ -26,6 +26,7 @@ pub(crate) fn parts_of(changes: RowChanges) -> Vec<RowsPart> {
         tags,
         census,
         walk,
+        own_writes,
     } = changes;
     let mut parts = Parts::default();
     parts.add(documents, Weight::Row, |part| &mut part.documents);
@@ -40,6 +41,7 @@ pub(crate) fn parts_of(changes: RowChanges) -> Vec<RowsPart> {
     parts.add(tags, Weight::Relation, |part| &mut part.tags);
     parts.last.census = census;
     parts.last.walk = walk;
+    parts.last.own_writes = own_writes;
     parts.full.push(parts.last);
     let count = position(parts.full.len());
     (1..)

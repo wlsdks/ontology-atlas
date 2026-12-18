@@ -2,7 +2,6 @@ import { defineConfig, mergeConfig } from 'vitest/config';
 import { parseCLI } from 'vitest/node';
 
 import { DurationShardSequencer, VitestTimingsReporter } from './scripts/ci/vitest-shard-sequencer.mjs';
-import { rowProducerHash } from './scripts/lib/row-producer.mjs';
 import viteConfig from './vite.config.ts';
 
 // Only these contract files render components; source/parser guards need no DOM.
@@ -18,7 +17,6 @@ const domContracts = [
  */
 const domUnitFiles = [
   'src/app/library-workspace/panel-arrival.test.ts',
-  'src/entities/docs-vault/lib/local-manifest/build-local-manifest.rows.test.ts',
   'src/entities/knowledge-graph/lib/ontology-tree/changes/change-baseline-store.test.ts',
   'src/entities/local-fs-handle/api/store.test.ts',
   'src/entities/vault-session/model/local-vault/use-local-vault.test.ts',
@@ -184,11 +182,8 @@ const domUnitFiles = [
   'src/widgets/ontology-map/neural-gl/neural-gl-stage.test.ts',
   'src/widgets/ontology-map/render/labels.test.ts',
   'src/widgets/ontology-map/tokens/read-map-tokens.test.ts',
-  'src/widgets/ontology-map/tokens/read-tree-tokens.test.ts',
-  'src/widgets/ontology-map/tree-view/tree-paint.test.ts',
   'src/widgets/ontology-map/ui/input/topology-pointer-handlers.branch-members.test.ts',
   'src/widgets/ontology-map/ui/input/topology-pointer-handlers.navigation-speed.test.ts',
-  'src/widgets/ontology-map/ui/tree-view/use-tree-frame.test.ts',
   'src/widgets/project-drawer/lib/drawer-interaction.test.ts',
   'src/widgets/vault-agent-panel/model/panel-dismissal.test.ts',
   'src/widgets/vault-agent-panel/model/use-vault-agent.test.ts',
@@ -205,18 +200,12 @@ const isolatedUnitFiles = [
   'src/app/routes/-site/changelog-loader.test.ts',
   'src/app/routes/-site/sitemap-entries.test.ts',
   'src/entities/docs-vault/lib/bundled-vault/load-static-vault-source.test.ts',
-  'src/entities/docs-vault/lib/local-manifest/apply-vault-changes.ceiling.test.ts',
-  'src/entities/docs-vault/lib/local-manifest/apply-vault-changes.native.test.ts',
-  'src/entities/docs-vault/lib/local-manifest/build-local-manifest.native-mtime.test.ts',
-  'src/entities/docs-vault/lib/local-manifest/build-local-manifest.order.test.ts',
-  'src/entities/docs-vault/lib/local-manifest/build-local-manifest.progressive.test.ts',
-  'src/entities/docs-vault/lib/local-manifest/read-vault-files.test.ts',
-  'src/entities/docs-vault/lib/local-manifest/vault-entry-rows.test.ts',
   'src/entities/harness-conflicts/model/use-harness-conflicts.test.ts',
   'src/entities/harness-improve/model/use-harness-improve.test.ts',
   'src/entities/library-round/model/round-record.test.ts',
   'src/entities/meaning-transition/lib/meaning-transition-coordinator.test.ts',
   'src/entities/meaning-transition/lib/meaning-transition-store.test.ts',
+  'src/entities/vault-session/model/held-folder/held-open.test.ts',
   'src/entities/vault-session/model/local-vault/vault-starter-scaffold.test.ts',
   'src/entities/vault-session/model/local-vault/vault-starter.test.ts',
   'src/entities/vault-session/model/use-summary-freshness.test.ts',
@@ -237,7 +226,6 @@ const isolatedUnitFiles = [
   'src/features/library/lib/wiki/write-wiki-file.test.ts',
   'src/features/mcp-connectors/model/connector-secrets.test.ts',
   'src/features/vault-agent/model/compile/run-compile-turn.test.ts',
-  'src/features/vault-ontology/model/open-vault-revision.test.ts',
   'src/features/vault-vectors/model/use-vector-search.test.ts',
   'src/features/work-run/model/meaning-run-store.test.ts',
   'src/shared/lib/agent-chat/tauri-acp.test.ts',
@@ -342,8 +330,6 @@ process.env.TZ = 'UTC';
 
 // The Vite config supplies the transform, the path aliases and the build's variables, so a test reads the code as the build does.
 export default defineConfig((env) => mergeConfig(viteConfig(env), {
-  // Only a build names the code that made the derived index's rows; the unit tests assert on that name.
-  define: { 'import.meta.env.ATLAS_PUBLIC_ROW_PRODUCER': JSON.stringify(rowProducerHash()) },
   test: {
     globals: true,
     /*

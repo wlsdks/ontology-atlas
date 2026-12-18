@@ -9,7 +9,10 @@ use crate::real_paths::real_path;
 use crate::slug_rules::VAULT_SOURCES_DIR;
 use crate::source_probes::{SourceProbes, WalkNotes};
 use crate::vault_root::ConfinedPath;
-use crate::vault_walk::{WalkNotice, WalkedKind, walk_vault, walk_vault_files, walk_vault_sources};
+use crate::vault_walk::{
+    WalkNotice, WalkOutcome, WalkedFile, WalkedKind, walk_vault, walk_vault_files,
+    walk_vault_sources,
+};
 
 /// Compares as JavaScript's default `Array.prototype.sort` does: by UTF-16 code unit. It differs
 /// from the byte order of UTF-8 for characters beyond U+FFFF against those from U+E000 up.
@@ -32,6 +35,24 @@ pub(crate) fn list_markdown_files(root: &Path) -> Vec<ConfinedPath> {
     });
     sort_utf16(&mut found);
     found.into_iter().map(ConfinedPath::new).collect()
+}
+
+/// [`list_markdown_files`] from a walk that hands every other file it lists to `on_other`, so a
+/// caller that needs both walks the vault once. A root that cannot be listed is the error.
+pub(crate) fn list_markdown_files_and_others(
+    root: &Path,
+    on_other: &mut dyn FnMut(WalkedFile<'_>),
+) -> std::io::Result<(Vec<ConfinedPath>, WalkOutcome)> {
+    let mut found: Vec<PathBuf> = Vec::new();
+    let outcome = walk_vault_files(root, &mut |file| {
+        if file.kind == WalkedKind::Note {
+            found.push(file.path.to_path_buf());
+        } else {
+            on_other(file);
+        }
+    })?;
+    sort_utf16(&mut found);
+    Ok((found.into_iter().map(ConfinedPath::new).collect(), outcome))
 }
 
 /// [`list_markdown_files`], with every folder the walk read noted as it was before it was read,

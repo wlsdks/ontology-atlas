@@ -27,6 +27,8 @@ async function openCheckout(page: Page) {
   await expect(page.getByTestId("docs-editor-path")).toHaveText("capabilities/checkout.md", {
     timeout: 20_000,
   });
+  // The launch cover leaves a frame or two after the document is drawn under it.
+  await expect(page.getByTestId("cold-start-cover")).toHaveCount(0);
 }
 
 test("the file's rename and delete doors stand beside its name and open product dialogs", async ({

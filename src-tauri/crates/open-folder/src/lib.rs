@@ -18,8 +18,11 @@ mod note;
 mod open;
 mod order;
 mod parts;
+mod producer;
 mod projects;
 mod rows;
+mod rows_cache;
+mod sent;
 mod splices;
 mod tree;
 
@@ -31,9 +34,12 @@ pub use message::{
 // The site's vault generator (`site-data findings`) reads each note by the rule the app reads it by.
 pub use note::{document_row, excerpt};
 pub use open::{Cancellation, OpenFolder, Receiver};
+pub use producer::{ROW_MAKERS, producer_name};
 pub use rows::{
     ConceptRow, DocumentRow, FolderCensus, MapPosition, NotMappedAreas, ProjectRow,
     ProjectTimeline, RelationRow, RelationType, SourceFileRow, TreeRow, TreeRowType, WalkNotice,
 };
 #[cfg(feature = "typescript")]
 pub use rows::{FrontmatterDiagnostic, FrontmatterValue};
+pub use rows_cache::{Kept, KeptValue, Looked, ROWS_NAMESPACE, RowStore};
+pub use sent::{SentError, SentFile, SentFolder};

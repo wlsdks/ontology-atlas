@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { useDataSourceMode } from '@/entities/vault-session';
-import { useLocalVaultState } from '@/entities/vault-session';
-import { deriveProjectsFromVault } from '@/entities/docs-vault';
+import { projectsOfManifest, useLocalVaultState } from '@/entities/vault-session';
 import type { Project } from '@/entities/project';
 import type { DataSourceMode } from '@/shared/lib/vault-folder/data-source-mode';
 
@@ -20,7 +19,7 @@ export function useProjects(): UseProjectsState {
 
   const localProjects = useMemo(() => {
     if (mode !== 'local' || !vault.manifest) return NO_PROJECTS;
-    return deriveProjectsFromVault(vault.manifest);
+    return projectsOfManifest(vault.manifest) as Project[];
   }, [mode, vault.manifest]);
 
   if (mode === 'local') {

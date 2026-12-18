@@ -1,4 +1,4 @@
-import { VAULT_SOURCES_DIR } from '../local-manifest/walk-vault';
+import { VAULT_SOURCES_DIR } from '@/shared/lib/vault-folder/vault-sources-dir';
 
 /**
  * The folders a source sits in below the sources folder, or null at its top. Two files may share

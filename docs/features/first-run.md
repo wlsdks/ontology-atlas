@@ -26,8 +26,9 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   between rows. Under them one row holds "Open another folder…" (⌘O) and, when
   some are gone, "{n} not found · Clean up", which opens the same review. After the folders,
   **Open the example · Online store** opens the bundled online store sample read only
-  (`DoorExampleRow`): its data chunks are fetched on the press, never before, and held in memory,
-  so nothing is written to disk, IndexedDB or the recent-folder list. While it is open the folder
+  (`DoorExampleRow`): its data chunks are fetched on the press, never before, and sent to the app,
+  which holds them in memory and reads them as any folder; nothing is written to the computer:
+  not to disk, IndexedDB or the recent-folder list. While it is open the folder
   chip reads "Example · Online store" with **Open my folder**, the rail shows Map, Changes,
   Unknowns and Overview, an edit shows the sample notice, and Unknowns' answers are disabled with
   the reason. A failed fetch keeps the door and says so, with Try again;

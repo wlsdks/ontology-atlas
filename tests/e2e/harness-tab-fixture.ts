@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { askAgentFileScan } from "../../scripts/design/look/agent-file-scan-program.mjs";
 import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
 import { answerFlatLayouts } from "./fake-layout-command";
+import { serveOpenFolderFromReads } from "./fake-open-folder";
 
 import { seedFirstRunSeen } from "./first-run-seed";
 
@@ -517,6 +518,7 @@ export async function installHarnessRuntime(
     },
   );
   await answerFlatLayouts(page);
+  await serveOpenFolderFromReads(page);
   await serveProjectSource(page);
 }
 

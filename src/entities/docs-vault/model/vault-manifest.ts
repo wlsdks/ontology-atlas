@@ -22,7 +22,7 @@ export interface VaultDoc {
     line: number;
     message: string;
   }>;
-  /** The whole first paragraph (`buildDefinitionPreview`); a concept's summary on every surface. */
+  /** The whole first paragraph (`readLeadParagraph`); a concept's summary on every surface. */
   definitionPreview?: string;
   /** No `definitionPreview`, yet the body holds prose where a definition belongs (`hasDefinitionProse`). */
   definitionUnread?: boolean;

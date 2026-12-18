@@ -205,35 +205,31 @@ test.describe('the launch asks which folder when it knows more than one', () => 
       .first();
     const otherLabel = (await otherRow.getByTestId('recent-vault-name').innerText()).trim();
     await otherRow.getByTestId('recent-vault-open').click();
-    await expect(page.getByTestId('vault-switch-chip')).toBeVisible({ timeout: 60_000 });
+    // The opening pane's chip sits in a title bar and leaves with the pane; the map draws its own in its command bar.
+    const mapChip = page.locator('[data-testid="vault-switch-chip"][data-place="segment"]');
+    await expect(mapChip).toBeVisible({ timeout: 60_000 });
     /*
      * The chip label keeps both ends of the name around an ellipsis: the head names the folder
      * and the tail is where two folders that share a prefix differ.
      */
-    const tileLabel = (await page.getByTestId('vault-switch-chip').innerText()).trim();
+    const tileLabel = (await mapChip.innerText()).trim();
     const [head, tail = ''] = tileLabel.split('\u2026');
     expect(otherLabel.startsWith(head) && otherLabel.endsWith(tail)).toBe(true);
     // And the full name is still available to anyone who cannot read the truncation.
-    expect(
-      await page.getByTestId('vault-switch-chip').getAttribute('aria-label'),
-    ).toContain(otherLabel);
+    expect(await mapChip.getAttribute('aria-label')).toContain(otherLabel);
     /*
      * **CSS must not truncate on top of the JS truncation.** At an earlier budget the label
      * overflowed its box and `truncate` added a second ellipsis at the other end, so
      * the screen showed `…9302420…` and the preserved tail was cut off again. Measuring
      * overflow keeps the character budget honest rather than guessed.
      */
-    const labelFits = await page.evaluate(() => {
-      const tile = document.querySelector('[data-testid="vault-switch-chip"]');
-      const label = tile?.querySelector('[data-chip-label]');
-      if (!label) return null;
-      return { scrollWidth: label.scrollWidth, clientWidth: label.clientWidth };
-    });
-    expect(labelFits, 'the folder chip must have a label element').not.toBeNull();
+    const labelFits = await mapChip
+      .locator('[data-chip-label]')
+      .evaluate((label) => ({ scrollWidth: label.scrollWidth, clientWidth: label.clientWidth }));
     expect(
-      labelFits!.scrollWidth,
-      `folder chip label overflows its box (${labelFits!.scrollWidth} > ${labelFits!.clientWidth}), so CSS adds a second ellipsis`,
-    ).toBeLessThanOrEqual(labelFits!.clientWidth);
+      labelFits.scrollWidth,
+      `folder chip label overflows its box (${labelFits.scrollWidth} > ${labelFits.clientWidth}), so CSS adds a second ellipsis`,
+    ).toBeLessThanOrEqual(labelFits.clientWidth);
   });
 
   test('a folder the system refuses to read says so before it is pressed', async ({ page }) => {
