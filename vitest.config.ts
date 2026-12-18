@@ -37,7 +37,6 @@ const domUnitFiles = [
   'src/features/first-run-starter/model/use-first-run-starter.test.ts',
   'src/features/first-run-starter/model/vault-guide-auto-open.test.ts',
   'src/features/library/lib/sources/declined-candidates.test.ts',
-  'src/features/library/model/use-stamped-cache.test.ts',
   'src/features/mcp-connectors/model/use-vault-connectors.test.ts',
   'src/features/project-data-source/model/use-project-mutations.test.ts',
   'src/features/vault-ontology/model/kept-git-dates.test.ts',

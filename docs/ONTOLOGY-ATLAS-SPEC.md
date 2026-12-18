@@ -891,9 +891,8 @@ something a reader can check.
 
 ### 11.4 Validation
 
-`validateWikiPage` (`src-tauri/crates/wiki-pages/src/page_check.rs`, mirrored in
-`src/shared/lib/library/wiki-page-schema.ts`, run by `ontology-atlas wiki-validate`)
-returns these codes. Wording MAY differ between implementations; **codes MUST
+`check_page` (`src-tauri/crates/wiki-pages/src/page_check.rs`, run by the
+app, `validate_wiki` and `ontology-atlas wiki-validate`) returns these codes. Wording MAY differ between implementations; **codes MUST
 NOT**.
 
 | Code | Means |
@@ -916,8 +915,7 @@ than one document shares, a wiki page and the vault README all report
 caller that passes none skips it, and `validate_wiki`, `wiki-validate` and the
 app's page-write judge always pass them.
 
-Three more codes come from the folder, not the page. `validateWikiFolder`
-(`src-tauri/crates/wiki-pages/src/folder_judgement.rs`, mirrored in `src/shared/lib/library/wiki-folder.ts`)
+Three more codes come from the folder, not the page. `src-tauri/crates/wiki-pages/src/folder_judgement.rs`
 judges every page under `wiki/` together, and `wiki-validate` and
 `validate_wiki` append its findings to the page they concern. A page link is
 `[[wiki/<slug>]]`, `[[<slug>]]`, optionally with `|text` or `#anchor`; a citation

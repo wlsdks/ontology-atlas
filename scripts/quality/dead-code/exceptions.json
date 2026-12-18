@@ -128,12 +128,6 @@
       "witness": "harnessListClass"
     },
     {
-      "key": "frontend:runtime:exports:src/shared/lib/library/wiki-folder.ts:validateWikiFolder",
-      "reason": "The TypeScript mirror of the wiki-pages crate's folder judgement, which docs/ONTOLOGY-ATLAS-SPEC.md names; the wiki report contract runs both against one folder; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "tests/contract/library/wiki-report.contract.test.ts",
-      "witness": "validateFolderTs"
-    },
-    {
       "key": "frontend:runtime:exports:src/shared/lib/llm-connection/llm-audit-log.ts:parseLlmAuditLog",
       "reason": "The reader half of the audit log parity: Rust's writer_matches_the_shared_reader_fixture and this contract read one fixture, so the writer and the screen's reader cannot drift; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "tests/contract/security/llm-audit-log.contract.test.ts",
