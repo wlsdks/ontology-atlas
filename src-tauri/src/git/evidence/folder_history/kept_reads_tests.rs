@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use hardened_git::{CommitId, GitReadError, Repository};
 use source_scan::DatingCommit;
 
-use super::super::{RepoEntry, entry_at, git_paths_last_change, tests::case_git};
+use super::super::{RepoEntry, entry_at, tests::case_git};
 use super::*;
 use crate::git::test_support::Scratch;
 use crate::test_folder::TestFolder;
@@ -353,6 +353,7 @@ fn a_file_has_a_stamp_once_settled_and_another_one_when_it_is_written() {
 #[cfg(unix)]
 #[test]
 fn a_link_that_leaves_the_repository_says_nothing_about_the_file_it_leads_to() {
+    use super::super::git_paths_last_change;
     use std::os::unix::fs::symlink;
 
     let (scratch, _scope, mut folder) = shop("kept-reads-planted-link");
