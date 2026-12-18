@@ -4,9 +4,9 @@ import { useMemo, useState } from "react";
 import { createKeeper, sharesItem } from "@/shared/lib/identity/keep-if-equal";
 import { buildOntologyMapGraph, keepOntologyMapGraph, type OntologyMapGraph } from "../../lib/map-canvas/map-adapter";
 import { resolveCanvasSelectedSlug } from "../../lib/selection/resolve-canvas-selection";
-import { clampSynthSize, type SynthShape, synthesizeEvidenceStates, synthesizeVaultGraph } from "../../lib/synth-vault/synth-vault";
-import type { MapEvidence } from "@/features/vault-ontology";
-import { resolveRealmNodeId, type HomeSearch } from "../route-state/url-state";
+import { holdMapGraph, type HeldMapGraph } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { useMapModel } from "@/widgets/ontology-map";
+import { resolveRealmNodeId } from "../route-state/url-state";
 
 interface Projected {
   source: KnowledgeProjectInsight | null;
@@ -23,6 +23,7 @@ export function useTopologyGraphProjection({
   projects,
   localGraphRoot,
   insight,
+  heldGraph,
   census,
   spotlightOn,
   recentNodeIds,
@@ -34,11 +35,12 @@ export function useTopologyGraphProjection({
   deeplinkSourceReady,
   projectsLoaded,
   realmSlug,
-  search,
 }: {
   projects: readonly Project[];
   localGraphRoot: string | null;
   insight: KnowledgeProjectInsight | null;
+  /** The folder Rust holds `insight` as; `null` while the folder is read or when no app holds it. */
+  heldGraph: HeldMapGraph | null;
   /** What each domain and project holds, as Rust counts it; `null` until it has. */
   census: ReadonlyMap<string, DomainCensusRow> | null;
   spotlightOn: boolean;
@@ -51,8 +53,6 @@ export function useTopologyGraphProjection({
   deeplinkSourceReady: boolean;
   projectsLoaded: boolean;
   realmSlug: string | null;
-  /** The map's own query: `synth*` keys draw a synthetic vault for measurement. */
-  search: HomeSearch;
 }) {
   const projectBySlug = useMemo(
     () => new Map(projects.map((project) => [project.slug, project])),
@@ -97,54 +97,38 @@ export function useTopologyGraphProjection({
     }
     return projects.filter((project) => visited.has(project.slug));
   }, [localGraphRoot, projectBySlug, projects, reverseDeps]);
-  const synthSize = search.synth === undefined ? null : clampSynthSize(Number(search.synth));
-  const synthDependencies = search.synthDeps === "1";
-  const synthShape: SynthShape = search.synthShape ?? "uniform";
-  const stalePercent = search.synthEvidence === undefined ? Number.NaN : Number(search.synthEvidence);
-  const synthStaleShare = Number.isFinite(stalePercent) ? Math.min(1, Math.max(0, stalePercent / 100)) : null;
   const spotlightIds = spotlightOn ? recentNodeIds : null;
   const freshChannelSlugs = spotlightOn ? recentNodeIds : changedSlugs;
-  const projectedSource = useMemo(() => synthSize !== null
-    ? synthesizeVaultGraph(synthSize, { dependencies: synthDependencies, shape: synthShape })
-    : insight, [insight, synthDependencies, synthShape, synthSize]);
   const [keep] = useState(() => createKeeper(keepProjected));
   const graph = useMemo(() => keep({
-    source: projectedSource,
-    graph: projectedSource
-      ? buildOntologyMapGraph(projectedSource.nodes, projectedSource.edges, { changedSlugs: freshChannelSlugs, dustySlugs, census: synthSize === null ? census : undefined })
+    source: insight,
+    graph: insight
+      ? buildOntologyMapGraph(insight.nodes, insight.edges, { changedSlugs: freshChannelSlugs, dustySlugs, census })
       : { nodes: [], edges: [] },
-  }).graph, [census, dustySlugs, freshChannelSlugs, keep, projectedSource, synthSize]);
-  const synthEvidence = useMemo<MapEvidence | null>(() => {
-    if (synthSize === null || synthStaleShare === null) return null;
-    return {
-      availability: "measured",
-      states: synthesizeEvidenceStates(graph.nodes.map((node) => node.id), synthStaleShare),
-      movedPaths: new Map(),
-      stalePaths: new Map(),
-    };
-  }, [graph.nodes, synthSize, synthStaleShare]);
+  }).graph, [census, dustySlugs, freshChannelSlugs, insight, keep]);
+  // Named as the list is made: the map's effects ask about it before any effect here would run.
+  if (heldGraph && graph.nodes.length > 0) holdMapGraph(graph.nodes, heldGraph);
+  const mapModel = useMapModel(graph.nodes, graph.edges);
   const selectedProjectNodeId = useMemo(() => {
     if (!selectedProject) return null;
     const nodeId = `project:${selectedProject.slug}`;
     return insight?.nodes.some((node) => node.id === nodeId) ? nodeId : selectedProject.slug;
   }, [insight, selectedProject]);
-  const resolvedSelectionSlug = synthSize !== null
-    ? projectedSource?.nodes.find(node => node.id === selectedSlug)?.id ?? null
-    : selectedProjectNodeId ?? selectedOntologyNodeId;
+  const resolvedSelectionSlug = selectedProjectNodeId ?? selectedOntologyNodeId;
   const canvasSelectedSlug = resolveCanvasSelectedSlug({
     selectedSlug,
     resolvedSlug: resolvedSelectionSlug,
-    sourceReady: synthSize !== null || deeplinkSourceReady,
-    projectsLoaded: synthSize !== null || projectsLoaded,
-    ontologyLoaded: projectedSource !== null,
+    sourceReady: deeplinkSourceReady,
+    projectsLoaded,
+    ontologyLoaded: insight !== null,
   });
   const canvasSelectedGraphNode = useMemo(
-    () => canvasSelectedSlug ? projectedSource?.nodes.find((node) => node.id === canvasSelectedSlug) ?? null : null,
-    [canvasSelectedSlug, projectedSource],
+    () => canvasSelectedSlug ? insight?.nodes.find((node) => node.id === canvasSelectedSlug) ?? null : null,
+    [canvasSelectedSlug, insight],
   );
   const resolvedRealmSlug = useMemo(
-    () => resolveRealmNodeId(realmSlug, (projectedSource?.nodes ?? []).map((node) => node.id)),
-    [projectedSource, realmSlug],
+    () => resolveRealmNodeId(realmSlug, (insight?.nodes ?? []).map((node) => node.id)),
+    [insight, realmSlug],
   );
   const realmTitle = useMemo(
     () => resolvedRealmSlug ? graph.nodes.find((node) => node.id === resolvedRealmSlug)?.label ?? resolvedRealmSlug : null,
@@ -158,8 +142,7 @@ export function useTopologyGraphProjection({
     localGraphProjects,
     spotlightIds,
     ontologyMapGraph: graph,
-    synthEvidence,
-    isSynthetic: synthSize !== null,
+    mapModel,
     resolvedSelectionSlug,
     canvasSelectedSlug,
     canvasSelectedGraphNode,

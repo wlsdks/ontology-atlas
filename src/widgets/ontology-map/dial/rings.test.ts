@@ -1,39 +1,26 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { mapModelOf } from "../../../../tests/helpers/map-model";
 import { describe, expect, it } from "vitest";
 
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
-import { isContainmentRelation } from "@/entities/knowledge-graph";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
-import {
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesDomainPairs,
-  type TreeInputEdge,
-  type TreeInputNode,
-} from "../model/containment-tree";
-import { buildDialModel } from "./dial-model";
 import { ladderStep, ringPlan } from "./rings";
 
 const KINDS = new Set(["project", "domain", "capability", "element"]);
 
 function modelOf(nodes: readonly { id: string; kind: string; title?: string }[], edges: readonly { from: string; to: string; type: string }[]) {
-  const treeNodes: TreeInputNode[] = nodes
+  const treeNodes: MapConcept[] = nodes
     .filter((n) => KINDS.has(n.kind))
-    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] }));
-  const treeEdges: TreeInputEdge[] = edges.map((e) => ({
+    .map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as MapConcept["kind"] }));
+  const treeEdges: MapRelation[] = edges.map((e) => ({
     source: e.from,
     target: e.to,
-    kind: isContainmentRelation(e.type) ? "contains" : "depends",
     relationType: e.type,
   }));
-  const tree = readContainmentTree(treeNodes, treeEdges);
-  const dependencies = rollDomainDependencies(tree, treeEdges);
-  const flows = rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, treeEdges));
-  const elementIds = treeNodes.filter((n) => n.kind === "element").map((n) => n.id);
-  return buildDialModel({ tree, dependencies, flows, elementIds });
+  return mapModelOf(treeNodes, treeEdges);
 }
 
 function vaultModel(derivation: VaultOntologyDerivation) {

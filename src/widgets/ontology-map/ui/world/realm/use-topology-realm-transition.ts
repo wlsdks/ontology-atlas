@@ -26,6 +26,8 @@ import {
 } from "../../camera/topology-overview-fit";
 import type { NodeDragState } from "../../input/topology-pointer-types";
 import { readOntologyMapTokensOrNull } from "../../../tokens/topology-read-tokens";
+import type { MapModelSource } from "../../../model/map-model";
+import { branchModel } from "./branch-model";
 import { buildRealmRuntimeData, realmCameraTarget, type RealmRuntimeData } from "./topology-realm-runtime";
 import { dialOverviewFit } from "../framing/dial-world-framing";
 import { type TopologyWorld } from "../topology-world";
@@ -39,6 +41,7 @@ interface Dependencies {
   view3d?: boolean;
   cameraTokens?: <T extends { safeInsetLeft: number; safeInsetRight: number }>(tokens: T) => T;
   dialLabels?: DialLabels | null;
+  mapModelSource: MapModelSource;
   realmRootId: string | null;
   previousRealmRootIdRef: RefObject<string | null>;
   lastActiveMsRef: RefObject<number>;
@@ -73,7 +76,7 @@ interface Dependencies {
 
 /** Coordinate realm entry, root switches, and return to overview. */
 export function useTopologyRealmTransition({
-  view3d = false, cameraTokens, dialLabels,
+  view3d = false, cameraTokens, dialLabels, mapModelSource,
   realmRootId,
   previousRealmRootIdRef,
   lastActiveMsRef,
@@ -106,13 +109,29 @@ export function useTopologyRealmTransition({
   overviewScaleRef,
 }: Dependencies) {
   const realmWorldRef = useRef<TopologyWorld | null>(null);
+  const followRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    followRef.current = null;
+  }, []);
 
   // Realm motion owns coordinates until the transition hands them back to drag physics.
   useEffect(() => {
     const follow = () => {
       const world = worldRef.current;
       const sameRoot = realmRootId === previousRealmRootIdRef.current;
-      if (sameRoot && (realmRootId === null || (world === realmWorldRef.current && realmDataRef.current !== null && Boolean(realmDataRef.current.flat) === !view3d))) return;
+      if (sameRoot && (realmRootId === null || (world === realmWorldRef.current && realmDataRef.current?.rootId === realmRootId && Boolean(realmDataRef.current.flat) === !view3d))) return;
+      // What is drawn stays until the branch's own model is here; the entry starts then, from where the map stands.
+      const branch = realmRootId !== null && world && !view3d ? branchModel(world, realmRootId, mapModelSource) : null;
+      if (branch && "answer" in branch) {
+        previousRealmRootIdRef.current = realmRootId;
+        void branch.answer.then(() => followRef.current?.());
+        return;
+      }
+      if (realmRootId === null && realmDataRef.current === null) {
+        // Closed again before the branch was drawn: the map never left the overview.
+        previousRealmRootIdRef.current = null;
+        return;
+      }
       const savedEntry = realmDataRef.current?.entryCamera;
       const savedPositions = realmDataRef.current?.returnPositions;
       previousRealmRootIdRef.current = realmRootId;
@@ -145,7 +164,8 @@ export function useTopologyRealmTransition({
           realmRootId,
           tokens,
           new Set([...expandedParentsRef.current, realmRootId]),
-          !view3d ? { tokens: readDialTokens(), labels: dialLabels ?? null, measureText: createMeasureText(), rememberOrder: false, memory: null } : undefined,
+          !view3d ? { tokens: readDialTokens(), labels: dialLabels ?? null, measureText: createMeasureText(), memory: null } : undefined,
+          branch?.model,
         );
         if (!data) return;
         data.returnPositions = savedPositions ?? new Map(world.nodes.map(n => [n.id, { x: n.x, y: n.y }]));
@@ -246,6 +266,7 @@ export function useTopologyRealmTransition({
         }
       }
     };
+    followRef.current = follow;
     follow();
     // A sliced build swaps its world in outside React's commit.
     return onWorldSwap(worldRef, follow);

@@ -1,6 +1,6 @@
-//! The built program against the case table both wire codecs read
-//! (`tests/fixtures/flat-layout-wire-cases.json`): `layout` answers each request with the table's
-//! reply and `layout --seeded` with its seeded reply; a malformed or oversized request and a wrong
+//! The built program against the case table both languages read
+//! (`tests/fixtures/map-wire-cases.json`): `layout` answers each request with the table's
+//! reply and `layout --seeded` with its seeded reply, a request about a held folder aside; a malformed or oversized request and a wrong
 //! command line are refused with their exit status; `serve` answers each line in order, a malformed
 //! one with an error.
 #![allow(
@@ -18,7 +18,7 @@ use base64::Engine;
 use map_layout::wire::LAYOUT_REQUEST_BYTES_MAX;
 use serde_json::{json, Value};
 
-const TABLE: &str = include_str!("../../../../tests/fixtures/flat-layout-wire-cases.json");
+const TABLE: &str = include_str!("../../../../tests/fixtures/map-wire-cases.json");
 
 /// Bytes 6 to 9 of a reply: the layout's own duration, the one field that differs run to run.
 const DURATION: std::ops::Range<usize> = 6..10;
@@ -56,13 +56,19 @@ fn layout_answers_every_request_case_with_its_reply_and_seeded_with_its_seeded_r
     let table = table();
     let cases = table["requests"].as_array().unwrap();
     assert!(!cases.is_empty());
-    for case in cases {
+    let carried = cases
+        .iter()
+        .filter(|case| case["request"]["held"].is_null());
+    for case in carried {
         let name = case["name"].as_str().unwrap();
         let request = unhex(case["hex"].as_str().unwrap());
         for (args, which) in [
             (&["layout"][..], "reply"),
             (&["layout", "--seeded"][..], "seededReply"),
         ] {
+            if case[which].is_null() {
+                continue;
+            }
             let output = run(args, &request);
             assert!(
                 output.status.success(),

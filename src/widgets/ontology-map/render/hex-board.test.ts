@@ -1,7 +1,7 @@
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { describe, expect, it } from "vitest";
 import { deriveOntologyFromVault, resolveStaticVaultSource } from "@/entities/docs-vault";
 import { layOutHexBoard } from "../../../../tests/helpers/view-layouts";
-import type { TreeInputEdge, TreeInputNode } from "../model/containment-tree";
 import { HEX_TYPE, type HexTextRole } from "../model/board/face/hex-tile-text";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
 import { drawBoard } from "../board/board-paint";
@@ -81,11 +81,11 @@ function measure(text: string, role: HexTextRole): number {
 function dogfood() {
   const derivation = deriveOntologyFromVault(resolveStaticVaultSource("dogfood").manifest);
   const kinds = new Set(["project", "domain", "capability", "element"]);
-  const nodes: TreeInputNode[] = derivation.nodes
+  const nodes: MapConcept[] = derivation.nodes
     .filter((n) => kinds.has(n.kind))
-    .map((n) => ({ id: n.id, label: n.displayLocales?.ko ?? n.display ?? n.title, kind: n.kind as TreeInputNode["kind"] }));
+    .map((n) => ({ id: n.id, label: n.displayLocales?.ko ?? n.display ?? n.title, kind: n.kind as MapConcept["kind"] }));
   const ids = new Set(nodes.map((n) => n.id));
-  const edges: TreeInputEdge[] = derivation.edges
+  const edges: MapRelation[] = derivation.edges
     .filter((e) => ids.has(e.from) && ids.has(e.to))
     .map((e) => ({ source: e.from, target: e.to, kind: e.type === "contains" ? "contains" : "depends", relationType: e.type }));
   return layOutHexBoard(nodes, edges, { aspect: 1.6 }).layout;

@@ -58,7 +58,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
     "selectedEdgeOwnsRightRail" | "selectedNodeFocusActive"
   >;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect">;
-  topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedSlug" | "localGraphProjects" | "resolvedSelectionSlug" | "isSynthetic">;
+  topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedSlug" | "localGraphProjects" | "resolvedSelectionSlug">;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "audiencePlain" | "neural" | "hexBoard">;
   topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent" | "openVaultAgent">;
   topologyVaultReadModel: Pick<
@@ -124,7 +124,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   const [flatKeySlot, setFlatKeySlot] = useState<HTMLDivElement | null>(null);
   const organizationOffer = useOrganizationOffer(vault.manifest?.docs ?? null);
   const { t, neural } = topologyPreferences;
-  const { canvasSelectedSlug, localGraphProjects, isSynthetic, ontologyMapGraph, resolvedRealmSlug } = topologyGraphProjection;
+  const { canvasSelectedSlug, localGraphProjects, ontologyMapGraph, mapModel, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose, handleSelect } = topologyNavigationActions;
   const { selectedEdgeOwnsRightRail, selectedNodeFocusActive } = topologyInspectorState;
   const railRecedes = !neural && selectedNodeFocusActive;
@@ -139,12 +139,11 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   );
   const railMotion = railRecedes ? "map-chrome-recede-out pointer-events-none" : `${railReceded ? "map-overlay-in " : ""}pointer-events-auto`;
 
-  const readCensus = useCallback(() => readDependencyCensus(ontologyMapGraph.nodes, ontologyMapGraph.edges), [ontologyMapGraph.nodes, ontologyMapGraph.edges]);
+  const readCensus = useCallback(() => (mapModel ? readDependencyCensus(mapModel) : null), [mapModel]);
   const scopeConceptCount = useMemo(() => {
-    if (isSynthetic) return ontologyMapGraph.nodes.length;
     if (realmActive) return resolveMapScopeCount(ontologyMapGraph.nodes, ontologyMapGraph.edges, resolvedRealmSlug);
     return localGraphRoot === null ? ontologyMapGraph.nodes.length : null;
-  }, [isSynthetic, localGraphRoot, ontologyMapGraph.nodes, ontologyMapGraph.edges, realmActive, resolvedRealmSlug]);
+  }, [localGraphRoot, ontologyMapGraph.nodes, ontologyMapGraph.edges, realmActive, resolvedRealmSlug]);
 
   return (<>
     <div
@@ -362,7 +361,6 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                       <TopologyScopeReadout
                         total={topologyRenderState.renderCanvas && mapMountTaskReady && vault.restoreAttempted && !vault.partialTotal ? ontologyMapGraph.nodes.length : null}
                         members={scopeConceptCount}
-                        synthetic={isSynthetic}
                         readCensus={readCensus}
                       />
                     )}

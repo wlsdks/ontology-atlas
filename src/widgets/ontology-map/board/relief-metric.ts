@@ -1,4 +1,4 @@
-import { readContainmentTree, type TreeInputEdge, type TreeInputNode } from "../model/containment-tree";
+import type { DialModel } from "../dial/dial-shapes";
 
 const DECLARED = new Set(["depends_on", "dependencies"]);
 
@@ -9,21 +9,19 @@ export interface ReliefMetric {
   regionMax: number;
 }
 
-export function declaredDependents(nodes: readonly TreeInputNode[], edges: readonly TreeInputEdge[]): ReliefMetric {
-  const tree = readContainmentTree(nodes, edges);
-  const domainIds = new Set(tree.domains.map((d) => d.id));
-  const capabilityOf = (id: string): string | null => {
-    if (tree.capabilityDomain.has(id)) return id;
-    const owner = tree.elementParent.get(id);
-    return owner !== undefined && tree.capabilityDomain.has(owner) ? owner : null;
-  };
-  const domainOf = (id: string): string | null => {
-    if (domainIds.has(id)) return id;
-    const capability = capabilityOf(id);
-    if (capability) return tree.capabilityDomain.get(capability) ?? null;
-    const owner = tree.elementParent.get(id);
-    return owner !== undefined && domainIds.has(owner) ? owner : null;
-  };
+/** What a board lifts before its model is here. */
+export const NO_DEPENDENTS: ReliefMetric = { capability: new Map(), region: new Map(), capabilityMax: 0, regionMax: 0 };
+
+/**
+ * The concepts that state a dependency on each capability and, from outside it, on each domain,
+ * read over `model`'s containment. An element in a capability counts as the capability. O(E).
+ */
+export function declaredDependents({ about, capabilityOf, domainOf }: DialModel): ReliefMetric {
+  const { nodes, edges } = about.graph;
+  const inDomain = (id: string) => domainOf.get(id) ?? null;
+  const capabilities = nodes.filter((node) => node.kind === "capability");
+  const isCapability = new Set(capabilities.map((node) => node.id));
+  const capabilityAt = (id: string): string | null => (isCapability.has(id) ? id : capabilityOf.get(id) ?? null);
 
   const byCapability = new Map<string, Set<string>>();
   const byRegion = new Map<string, Set<string>>();
@@ -33,24 +31,24 @@ export function declaredDependents(nodes: readonly TreeInputNode[], edges: reado
     else into.set(key, new Set([source]));
   };
   for (const e of edges) {
-    if (e.kind === "contains" || !DECLARED.has(e.relationType)) continue;
-    const targetCapability = capabilityOf(e.target);
-    if (targetCapability && e.source !== targetCapability && capabilityOf(e.source) !== targetCapability)
+    if (!DECLARED.has(e.relationType)) continue;
+    const targetCapability = capabilityAt(e.target);
+    if (targetCapability && e.source !== targetCapability && capabilityAt(e.source) !== targetCapability)
       add(byCapability, targetCapability, e.source);
-    const targetDomain = domainOf(e.target);
-    if (targetDomain && domainOf(e.source) !== targetDomain) add(byRegion, targetDomain, e.source);
+    const targetDomain = inDomain(e.target);
+    if (targetDomain && inDomain(e.source) !== targetDomain) add(byRegion, targetDomain, e.source);
   }
 
   const capability = new Map<string, number>();
   let capabilityMax = 0;
-  for (const c of tree.capabilities) {
+  for (const c of capabilities) {
     const n = byCapability.get(c.id)?.size ?? 0;
     capability.set(c.id, n);
     capabilityMax = Math.max(capabilityMax, n);
   }
   const region = new Map<string, number>();
   let regionMax = 0;
-  for (const d of tree.domains) {
+  for (const d of nodes.filter((node) => node.kind === "domain")) {
     const n = byRegion.get(d.id)?.size ?? 0;
     region.set(d.id, n);
     regionMax = Math.max(regionMax, n);

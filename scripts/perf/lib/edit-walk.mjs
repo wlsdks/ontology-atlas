@@ -134,7 +134,9 @@ export function installEditProbe({ dayMs, startedAt }) {
   };
   internals.invoke = (command, args = {}, options) => {
     const into = counts;
-    into.calls[command] = (into.calls[command] ?? 0) + 1;
+    // A map request names its view in byte 0; view 6 is the model a layout is made from.
+    const called = command === 'open_vault_layout' && ArrayBuffer.isView(args) && args[0] === 6 ? 'open_vault_layout model' : command;
+    into.calls[called] = (into.calls[called] ?? 0) + 1;
     into.bytes[command] = (into.bytes[command] ?? 0) + sizeOf(args);
     if (command === 'git_paths_last_change' || command === 'git_dates_since') {
       into.gitPaths += (args.repoPaths?.length ?? 0) + (args.vaultPaths?.length ?? 0);
@@ -204,6 +206,7 @@ export function figuresOf(sample) {
     'map builds started': sample.built,
     'map worlds swapped in': sample.drawn,
     'layout requests to Rust': sample.calls.open_vault_layout ?? 0,
+    'map model requests to Rust': sample.calls['open_vault_layout model'] ?? 0,
     'git_* calls': matching(sample.calls, (name) => name.startsWith('git_')),
     'paths Git is asked to date': sample.gitPaths,
     'history walks asked for':

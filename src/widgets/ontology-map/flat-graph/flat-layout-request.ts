@@ -1,5 +1,6 @@
 import { codedFailure } from "@/shared/lib/failures/failure-code";
-import type { FlatLayoutReply, FlatLayoutRequest, FlatLayoutWireTokens } from "@/shared/lib/open-vault/flat-layout-wire";
+import type { FlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-client";
+import type { FlatLayoutReply, FlatLayoutWireTokens } from "@/shared/lib/open-vault/flat-layout-wire";
 
 import type { DialModel, Point } from "../dial/dial-shapes";
 import {
@@ -35,61 +36,40 @@ function wireTokens(tokens: FlatGraphLayoutTokens): FlatLayoutWireTokens {
 }
 
 /**
- * The layout request for the map the world build is about to draw: the model's domains, their
- * capabilities with their elements (a capability the model does not describe has none), flows,
- * dependencies and orphans, the domain order, tokens, frame and the session's pins. O(D + C + E +
- * flows + dependencies + pins).
+ * The layout request for the map the world build is about to draw: the graph its model was made of,
+ * which Rust reads the same model from, the tokens, the frame and the session's pins. O(1).
  */
 export function toFlatLayoutRequest(
   model: DialModel,
-  order: readonly string[],
   tokens: FlatGraphLayoutTokens,
   pins: RememberedPins | null,
   frame: FlatGraphFrame | null,
-  number: number,
 ): FlatLayoutRequest {
-  const capabilities = model.domains.flatMap((d) => d.capabilityIds.map((id) => ({ id, elementIds: model.capabilityById.get(id)?.elementIds ?? [] })));
   return {
-    requestNumber: number,
+    about: model.about,
+    only: model.only,
     tokens: wireTokens(tokens),
     frame: frame && { areaPx: frame.areaPx, titles: frame.titles, compactTitles: frame.compactTitles, capDiscPx: frame.capDiscPx, hubPx: frame.hubPx },
-    model: {
-      projectId: model.projectId,
-      domains: model.domains.map((d) => ({ id: d.id, capabilityIds: d.capabilityIds, directElementIds: d.directElementIds })),
-      capabilities,
-      flows: model.flows.map((f) => ({ a: f.a, b: f.b, total: f.total })),
-      capabilityDependencies: model.capabilityDependencies,
-      orphanIds: model.orphanIds,
-    },
-    order,
     pins: pins && { positions: pins.positions, seeds: pins.seeds, compactTitles: pins.compactTitles, fittedAt: pins.fittedAt ?? null },
   };
 }
 
-/** Every concept a request asks the layout to place: its project, domains, capabilities, their elements and the orphans. */
-function* requestedConcepts({ projectId, domains, capabilities, orphanIds }: FlatLayoutRequest["model"]): Generator<string> {
+/** Every concept a layout of `model` places. */
+function* placedConcepts({ projectId, domainOf }: DialModel): Generator<string> {
   if (projectId !== null) yield projectId;
-  for (const d of domains) {
-    yield d.id;
-    yield* d.directElementIds;
-  }
-  for (const c of capabilities) {
-    yield c.id;
-    yield* c.elementIds;
-  }
-  yield* orphanIds;
+  yield* domainOf.keys();
 }
 
 /**
- * The layout a reply to `request` describes, in the shape the scene reads: positions in placement
+ * The layout a reply about `model` describes, in the shape the scene reads: positions in placement
  * order, each cluster centred on its domain's position, direct items under `directItemId`. Points
- * are copied: one kept reply answers the map and the morph alike. A reply that leaves a requested
- * concept unplaced is `layout-malformed`. O(positions + items + elements).
+ * are copied: one kept reply answers the map and the morph alike. A reply that leaves one of the
+ * model's concepts unplaced is `layout-malformed`. O(positions + items + elements).
  */
-export function fromFlatLayoutReply(reply: FlatLayoutReply, request: FlatLayoutRequest): FittedLayout {
+export function fromFlatLayoutReply(reply: FlatLayoutReply, model: DialModel): FittedLayout {
   const positions = new Map<string, Point>();
   for (const [id, at] of reply.positions) positions.set(id, { x: at.x, y: at.y });
-  for (const id of requestedConcepts(request.model)) {
+  for (const id of placedConcepts(model)) {
     if (!positions.has(id)) throw codedFailure("layout-malformed", "a requested concept has no position");
   }
   const itemAt = new Map<string, Point>();

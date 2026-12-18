@@ -3,8 +3,7 @@
 // organization folder, from the organization-documents crate's committed answers.
 import { existsSync, statSync } from "node:fs";
 
-import { askLayoutProgram } from "../../design/look/layout-program.mjs";
-import { resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
+import { askMapLayout, resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
 import { askAgentFileScan } from "../../design/look/agent-file-scan-program.mjs";
 import { answerProjectSource } from "../../design/look/project-source-program.mjs";
 import { askServeProgram } from "../../design/look/source-text-program.mjs";
@@ -205,8 +204,8 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
       case "connector_secret_status":
         return { provider: input.provider, stored: false, last4: null };
       case "open_vault_layout":
-        // The Flat map is laid out by the app's own Rust code, here the program `site-data layout`.
-        return { binary: Buffer.from(await askLayoutProgram(Buffer.from(input.base64, "base64"))) };
+        // The map's model and layouts are the app's own Rust code's, of the folder `site-data serve` holds.
+        return { binary: Buffer.from(await askMapLayout(Buffer.from(input.base64, "base64"))) };
       case "start_vault_watch":
       case "ensure_vault_directory":
       case "log_webview_error":

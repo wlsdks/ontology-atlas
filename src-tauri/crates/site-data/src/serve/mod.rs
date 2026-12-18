@@ -34,7 +34,8 @@
 //!
 //! The questions about the folder a window holds (`graph_answers.rs`, `validation.rs`, `library.rs`,
 //! `evidence.rs`, `tree_facts.rs`) carry `at`, the open and revision they are asked
-//! on, and read the held folder itself.
+//! on, and read the held folder itself. `open_vault_layout` (`layout.rs`) carries its request's
+//! bytes beside it.
 //!
 //! The record's request carries no path: the app reads one fixed file, and a faked folder without it
 //! is answered `absent` by the caller. Its bytes are the whole file, read at this program's clock;
@@ -69,6 +70,7 @@ mod agent_files;
 mod document_rank;
 mod evidence;
 mod graph_answers;
+mod layout;
 mod library;
 mod meaning_transition;
 mod open_folder;
@@ -191,6 +193,12 @@ enum Request {
     MeaningTransitionParse(meaning_transition::ParseAsked),
     #[serde(rename = "acp_task_baseline_capture")]
     AcpTaskBaselineCapture(task_baseline::CaptureAsked),
+    #[serde(rename = "open_vault_layout")]
+    OpenVaultLayout {
+        at: HeldAt,
+        #[serde(flatten)]
+        asked: layout::LayoutAsked,
+    },
     #[serde(rename = "open_vault_reach")]
     OpenVaultReach {
         at: HeldAt,
@@ -336,6 +344,9 @@ fn answer_line(
         Ok(Request::MeaningTransitionVerify(asked)) => answered(meaning_transition::verify(asked)),
         Ok(Request::MeaningTransitionParse(asked)) => answered(meaning_transition::parse(asked)),
         Ok(Request::AcpTaskBaselineCapture(asked)) => answered(task_baseline::capture(asked)),
+        Ok(Request::OpenVaultLayout { at, asked }) => {
+            answered(folders.ask(at, |folder| layout::layout(folder, &asked)))
+        }
         Ok(Request::OpenVaultReach { at, asked }) => {
             answered(folders.ask(at, |folder| graph_answers::reach(folder, asked)))
         }

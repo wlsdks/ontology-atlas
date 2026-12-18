@@ -14,6 +14,8 @@ use std::time::{Duration, UNIX_EPOCH};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use confined_files::VaultRoot;
+use map_layout::wire::View;
+use map_model::wire::{write_held, HeldGraph};
 use open_folder::{Cancellation, FolderMessage, OpenFolder};
 use serde_json::{json, Value};
 
@@ -212,4 +214,31 @@ fn each_revision_answers_with_the_number_its_names_are_searched_by() {
         "{}",
         after[2]
     );
+}
+
+/// The folder is named as open 9 at revision 4 here, as a runtime that counts its own opens does:
+/// `at` says which folder is meant, and the body's own count is left unread.
+#[test]
+fn the_map_is_answered_from_the_folder_held() {
+    let held = HeldGraph {
+        open_id: 9,
+        revision: 4,
+        language: "en",
+    };
+    let body =
+        |concepts| STANDARD.encode(write_held(View::Model, 5, held, concepts, None, &[]).bytes);
+    let ask = |at: Value, concepts: usize| json!({ "command": "open_vault_layout", "at": at, "body": body(concepts) });
+    let now = json!({ "openId": 1, "revision": 1 });
+    let answers = serve(&[
+        start(),
+        ask(now.clone(), 2),
+        ask(now, 3),
+        ask(json!({ "openId": 1, "revision": 2 }), 2),
+    ]);
+    let reply = STANDARD.decode(answers[1]["ok"].as_str().unwrap()).unwrap();
+    // The view, the number and 0, then after the duration: no project and one domain.
+    assert_eq!(reply[..6], [View::Model.tag(), 5, 0, 0, 0, 0]);
+    assert_eq!(reply[10..15], [0, 1, 0, 0, 0]);
+    assert_eq!(answers[2], json!({ "error": "layout-malformed" }));
+    assert_eq!(answers[3], json!({ "error": "stale-revision" }));
 }

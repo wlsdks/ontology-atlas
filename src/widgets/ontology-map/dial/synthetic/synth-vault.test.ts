@@ -9,7 +9,7 @@ import {
   SYNTH_UNKNOWN_EVIDENCE_SHARE,
   synthesizeEvidenceStates,
   synthesizeVaultGraph,
-} from "./synth-vault";
+} from "@/tests/helpers/synth-vault";
 
 describe("clampSynthSize", () => {
   /**

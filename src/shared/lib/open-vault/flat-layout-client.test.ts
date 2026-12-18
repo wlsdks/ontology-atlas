@@ -12,8 +12,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   isTauri: () => tauriApiMock.runtimeAvailable,
 }));
 
-import type { FlatLayoutRequest } from './flat-layout-wire';
-import type { FlatLayoutSource } from './flat-layout-client';
+import type { FlatLayoutRequest, FlatLayoutSource } from './flat-layout-client';
 
 const tokens: FlatLayoutRequest['tokens'] = {
   capSpacing: 36, domainClearance: 58, clusterGap: 56, hubClearance: 110, aspect: 1.6, elementPitch: 13, elementHole: 22,
@@ -21,17 +20,10 @@ const tokens: FlatLayoutRequest['tokens'] = {
   relaxRounds: 60, titleDropPx: 46, titleHalfPx: 84,
 };
 
-/** A request for one picture; `picture` changes a token, so two pictures differ past the number. */
-function request(picture: number, requestNumber = 99): FlatLayoutRequest {
-  return {
-    requestNumber,
-    tokens: { ...tokens, capSpacing: 36 + picture },
-    frame: null,
-    model: { projectId: null, domains: [], capabilities: [], flows: [], capabilityDependencies: [], orphanIds: [] },
-    order: [],
-    pins: null,
-  };
-}
+const about: FlatLayoutRequest['about'] = { graph: { nodes: [], edges: [] }, places: new Map(), picture: {} };
+
+/** A request for one picture; `picture` changes a token. */
+const request = (picture: number): FlatLayoutRequest => ({ about, only: null, tokens: { ...tokens, capSpacing: 36 + picture }, frame: null, pins: null });
 
 const SETTLED = 0;
 const SEEDED = 1;
@@ -40,7 +32,7 @@ const SEEDED = 1;
 function replyBytes(number: number, outcome = SETTLED): ArrayBuffer {
   const bytes = new Uint8Array(1 + 4 + 1 + 4 + 1 + 1 + 4 * 8 + 4 + 4 + 4);
   const view = new DataView(bytes.buffer);
-  view.setUint8(0, 1);
+  view.setUint8(0, 4);
   view.setUint32(1, number, true);
   view.setUint8(5, outcome);
   return bytes.buffer;
@@ -77,11 +69,11 @@ beforeEach(async () => {
 afterEach(() => resetTauriApiMock(tauriApiMock));
 
 describe('askRustForFlatLayout', () => {
-  it('numbers what it sends from 1 for the page, whatever number a request carries', async () => {
+  it('numbers what it sends from 1 for the page', async () => {
     const pending = holdInvokes();
 
-    const first = askRustForFlatLayout(request(1, 40));
-    const second = askRustForFlatLayout(request(2, 7));
+    const first = askRustForFlatLayout(request(1));
+    const second = askRustForFlatLayout(request(2));
     pending[1]!.answer();
     pending[0]!.answer();
 
@@ -93,8 +85,8 @@ describe('askRustForFlatLayout', () => {
   it('shares the answer of the newest request in flight for the same picture and sends it once', async () => {
     const pending = holdInvokes();
 
-    const map = askRustForFlatLayout(request(1, 1));
-    const morph = askRustForFlatLayout(request(1, 2));
+    const map = askRustForFlatLayout(request(1));
+    const morph = askRustForFlatLayout(request(1));
     pending[0]!.answer();
 
     expect(pending).toHaveLength(1);
@@ -131,6 +123,20 @@ describe('askRustForFlatLayout', () => {
     await settle(5);
     void askRustForFlatLayout(request(2)).catch(() => {});
     expect(pending).toHaveLength(6);
+  });
+
+  it('tells apart what the folder says and which of its concepts are drawn', async () => {
+    const pending = holdInvokes();
+    const nodes = [{ id: 'project:p', label: 'P', kind: 'project' as const }];
+    const named = { graph: { nodes, edges: [] }, places: new Map([['project:p', 0]]), picture: {} };
+    for (const asked of [request(1), { ...request(1), about: { ...about, picture: {} } }, { ...request(1), about: named, only: ['project:p'] }, { ...request(1), about: named, only: null }]) {
+      const reply = askRustForFlatLayout(asked);
+      pending.at(-1)!.answer();
+      await reply;
+    }
+    expect(pending).toHaveLength(4);
+    await askRustForFlatLayout({ ...request(1), about: { ...named, graph: { nodes: [...nodes], edges: [] } }, only: ['project:p'] });
+    expect(pending).toHaveLength(4);
   });
 
   it('keeps no seeded reply, so asking again lays the picture out again', async () => {

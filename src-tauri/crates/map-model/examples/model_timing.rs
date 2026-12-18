@@ -1,26 +1,79 @@
-//! What the map's model costs, for the rows `tools/write-goldens.mjs --time=<n> --rows=<folder>`
-//! wrote while it timed the TypeScript on them:
-//!   cargo run --release -p map-model --example model_timing -- <folder>/rows-2000.json
+//! What the map's model costs on a made folder of that many concepts: one domain for 400 concepts,
+//! a capability for every four elements, two dependencies a capability and one relation in six:
+//!   cargo run --release -p map-model --example model_timing -- 2000 20000
 //! "From nothing" reads the whole folder; the three saves each change one file's rows and make the
 //! model again, the state put back between two runs.
 #![allow(
     clippy::disallowed_methods,
     clippy::indexing_slicing,
-    reason = "a measurement a maintainer runs by hand on its own rows"
+    reason = "a measurement a maintainer runs by hand on rows it makes"
 )]
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use map_model::{Concept, ConceptKind, GraphChange, MapGraph, Relation, RelationType, Splice};
-use serde::Deserialize;
 
 const RUNS: usize = 41;
 
-#[derive(Deserialize)]
-struct Rows {
-    concepts: Vec<(String, String, ConceptKind)>,
-    relations: Vec<(String, String, RelationType)>,
+/// The folder's rows, drawn by place so every run times the same one.
+fn rows(total: usize) -> (Vec<Concept>, Vec<Relation>) {
+    let domains = (total / 400).max(2);
+    let capabilities = (total - domains) / 5;
+    let elements = total - domains - capabilities;
+    let of = |kind, name: &str, count: usize| {
+        (0..count)
+            .map(|k| Concept {
+                id: format!("{name}s/{name}-{k:05}").into(),
+                name: format!("{name} {k}").into(),
+                kind,
+            })
+            .collect::<Vec<_>>()
+    };
+    let concepts = [
+        of(ConceptKind::Element, "element", elements),
+        of(ConceptKind::Domain, "domain", domains),
+        of(ConceptKind::Capability, "capability", capabilities),
+    ]
+    .concat();
+    let (domain, capability) = (elements, elements + domains);
+    let relate = |from: usize, to: usize, relation_type| Relation {
+        from: concepts[from].id.clone(),
+        to: concepts[to].id.clone(),
+        relation_type,
+    };
+    let mut relations = Vec::new();
+    for k in 0..capabilities {
+        relations.push(relate(
+            domain + k % domains,
+            capability + k,
+            RelationType::Contains,
+        ));
+        for step in [1, 7 + k % 90] {
+            let to = (k + step) % capabilities;
+            relations.push(relate(
+                capability + k,
+                capability + to,
+                RelationType::DependsOn,
+            ));
+        }
+        if k % 6 == 0 {
+            let to = (k + 3) % capabilities;
+            relations.push(relate(
+                capability + k,
+                capability + to,
+                RelationType::RelatedTo,
+            ));
+        }
+    }
+    for k in 0..elements {
+        relations.push(relate(
+            capability + k % capabilities,
+            k,
+            RelationType::Contains,
+        ));
+    }
+    (concepts, relations)
 }
 
 fn median(mut took: Vec<Duration>) -> String {
@@ -53,32 +106,10 @@ fn time(graph: &mut MapGraph, change: &GraphChange, back: &GraphChange) -> (Stri
 }
 
 fn main() {
-    for file in std::env::args().skip(1) {
-        let text = std::fs::read(&file).expect("the rows file is readable");
-        let rows: Rows = serde_json::from_slice(&text).expect("the rows file holds rows");
-        let concepts: Vec<Concept> = rows
-            .concepts
-            .into_iter()
-            .map(|(id, name, kind)| Concept {
-                id: id.into(),
-                name: name.into(),
-                kind,
-            })
-            .collect();
-        let relations: Vec<Relation> = rows
-            .relations
-            .into_iter()
-            .map(|(from, to, relation_type)| Relation {
-                from: from.into(),
-                to: to.into(),
-                relation_type,
-            })
-            .collect();
-        println!(
-            "{file}: {} rows, {} relations",
-            concepts.len(),
-            relations.len()
-        );
+    for total in std::env::args().skip(1) {
+        let total: usize = total.parse().expect("a number of concepts");
+        let (concepts, relations) = rows(total);
+        println!("{total} concepts, {} relations", relations.len());
         let (mut built, mut modelled) = (Vec::new(), Vec::new());
         for _ in 0..RUNS {
             let (concepts, relations) = (concepts.clone(), relations.clone());

@@ -1,4 +1,4 @@
-import type { CapabilityRelation, DirectedDomainFlow } from "../model/containment-tree";
+import type { MapAnswered, MapStatedRelation } from "@/shared/lib/open-vault/view-layout/map-model-client";
 import type { NeuralImpact } from "../model/dome-view/neural/impact-spread";
 
 export type DialKind = "project" | "domain" | "capability" | "element";
@@ -92,15 +92,32 @@ export interface DialCapability { id: string; label: string; domainId: string; e
 }
 export interface DialCapabilityDependency { from: string; to: string; fromDomain: string; toDomain: string;
 }
+/** The relations between two domains, `a` before `b` by id. */
+export interface DomainFlow {
+  key: string; a: string; b: string;
+  /** `depends_on` relations from `a`'s concepts to `b`'s, and back. */
+  ab: number; ba: number; total: number;
+  /** Only `related_to` joins them. */
+  relatesOnly: boolean;
+}
+/** What the map draws of a folder, as Rust made it (`map-model`), with the names its nodes have. */
 export interface DialModel {
+  /** The graph it was made of, which a layout of it is asked with. */
+  about: MapAnswered;
+  /** The concepts drawn of that graph; `null` for every one. */
+  only: readonly string[] | null;
+  /** The domains round the circle. */
+  order: readonly string[];
+  /** The lines each domain draws when opened: each joined pair of capabilities once. */
+  ownLinks: ReadonlyMap<string, number>;
   projectId: string | null; projectLabel: string;
   domains: DialDomain[]; domainById: ReadonlyMap<string, DialDomain>; capabilityById: ReadonlyMap<string, DialCapability>;
   domainOf: ReadonlyMap<string, string | null>; capabilityOf: ReadonlyMap<string, string>;
-  flows: DirectedDomainFlow[]; flowByKey: ReadonlyMap<string, DirectedDomainFlow>;
+  flows: DomainFlow[]; flowByKey: ReadonlyMap<string, DomainFlow>;
   capabilityDependencies: DialCapabilityDependency[]; capabilityRelates: { a: string; b: string;
     }[]; orphanIds: string[];
-  /** Edges each concept states itself, unrolled (`directRelations`): the detail panel's connections. */
-  conceptRelations?: readonly CapabilityRelation[];
+  /** The relations each concept states itself: the detail panel's connections. */
+  conceptRelations: readonly MapStatedRelation[];
   dependents: ReadonlyMap<string, number>;
 }
 export interface DialEvidenceView { measured: boolean; stateOf(id: string): DialEvidence; staleByDomain: ReadonlyMap<string, number>;
@@ -128,7 +145,9 @@ export interface DialWorld {
     /** The labels the graph's names were built with, for camera code that must make room for them. */
     labels?: DialLabels | null;
 }
-export interface DialWorldInput { graph?: import("../flat-graph/flat-graph-shapes").FlatGraphTokens | null; graphAreaPx?: { width: number; height: number } | null; labels: DialLabels | null; tokens: DialTokens; measureText: (text: string, font: string) => number; rememberOrder: boolean; memory: DialMemory | null;
+export interface DialWorldInput { graph?: import("../flat-graph/flat-graph-shapes").FlatGraphTokens | null; graphAreaPx?: { width: number; height: number } | null; labels: DialLabels | null; tokens: DialTokens; measureText: (text: string, font: string) => number; memory: DialMemory | null;
+  /** The layout this map already waits for; absent for a world no save can overtake. */
+  runningLayout?: import("../flat-graph/running-layout").RunningLayout | null;
 }
 
 export interface StripMark { flowKey: string; role: "chord" | "stub" | "relates"; ink: number; ax: number; ay: number; cx: number; cy: number; bx: number; by: number; w0: number; w1: number; gapT0: number; gapT1: number; dashed: boolean; headStart: boolean; headEnd: boolean; headSize: number;

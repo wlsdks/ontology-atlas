@@ -3,11 +3,11 @@ import type { useTopologyRouteControls } from "./route-state/use-topology-route-
 
 import { useArrivingVaultIdentityScope, useLocalVault, useSummaryFreshness, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { useProjects } from "@/features/project-data-source";
-import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useChangesSinceBaseline, useOntologyInsight, useVaultConceptGaps, useVaultDocDates, useVaultDocFileDates, useVaultProblemCounts } from "@/features/vault-ontology";
+import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useChangesSinceBaseline, useOntologyInsight, useOpenVaultRevisionState, useVaultConceptGaps, useVaultDocDates, useVaultDocFileDates, useVaultProblemCounts } from "@/features/vault-ontology";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { createKeeper, keepEqualSet } from "@/shared/lib/identity/keep-if-equal";
 import { useToast } from "@/shared/ui";
-import { useTranslations } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { resolveDeeplinkMissDecision } from "../lib/selection/deeplink-miss-notice";
 import { resolveTopologySelectedOntologyNode } from "../lib/selection/resolve-topology-selected-node";
@@ -41,6 +41,13 @@ export function useTopologyVaultReadModel({
   const arrivingInsight = useArrivingOntologyInsight();
   const { insight: settledInsight } = useOntologyInsight();
   const ontologyInsight = arrivingInsight ?? settledInsight;
+  const language = useLocale();
+  // A folder still being read has no revision Rust can be asked about.
+  const revision = useOpenVaultRevisionState(arrivingInsight ? null : settledInsight);
+  const heldGraph = useMemo(
+    () => (revision.status === "acknowledged" ? { ...revision.revision.identity, language } : null),
+    [revision, language],
+  );
   const { index: docFreshnessIndex, reading: docDatesReading } = useVaultDocDates();
   // File dates, not commits, answer whether the document on screen changed since it opened
   // (conflict baseline).
@@ -208,7 +215,7 @@ export function useTopologyVaultReadModel({
   const handoffSource: "loaded-vault" | "read-only-sample" =
     vault.status === "loaded" ? "loaded-vault" : "read-only-sample";
   return {
-    vault, selectedOntologyNode, ontologyInsight, setNeedsVaultReason, recentChanges, docFreshnessIndex,
+    vault, selectedOntologyNode, ontologyInsight, heldGraph, setNeedsVaultReason, recentChanges, docFreshnessIndex,
     docFileDateIndex, docDatesReading, updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity,
     gitVaultPath, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
     brokenDocCount, spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,

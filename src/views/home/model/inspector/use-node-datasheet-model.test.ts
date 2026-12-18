@@ -1,14 +1,9 @@
 import { renderHook } from "@testing-library/react";
+import { mapModelOf } from "@/tests/helpers/map-model";
 import { describe, expect, it } from "vitest";
 import { textOfAddress, type AppAddress } from "@/shared/lib/navigation/app-address";
 import type { AgentActivityStatus } from "@/entities/vault-session";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import {
-  readContainmentTree,
-  rollDirectedDomainFlows,
-  rollDomainDependencies,
-  rollRelatesDomainPairs,
-} from "@/widgets/ontology-map/model/containment-tree";
 import { buildOntologyMapGraph } from "../../lib/map-canvas/map-adapter";
 import {
   composeConceptReview,
@@ -22,7 +17,12 @@ const textOf = (address: AppAddress | null | undefined) => (address ? textOfAddr
 /** A concept without its own `.md` must not open another concept's document from its button. */
 
 const stamp = new Date(0);
-const NO_MAP = { nodes: [], edges: [] };
+
+/** The model of what the map draws, as Rust makes it. */
+function modelOf(nodes: readonly KnowledgeGraphNode[], edges: readonly KnowledgeGraphEdge[]) {
+  const drawn = buildOntologyMapGraph(nodes, edges);
+  return mapModelOf(drawn.nodes, drawn.edges);
+}
 
 function node(
   id: string,
@@ -58,7 +58,7 @@ function renderModel(
     useNodeDatasheetModel({
       selectedOntologyNode: selected,
       insight: { nodes, edges },
-      mapGraph: buildOntologyMapGraph(nodes, edges),
+      mapModel: modelOf(nodes, edges),
       handoffSource: "read-only-sample",
       authoredSignificance: null,
       docFreshnessIndex: new Map(),
@@ -157,7 +157,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
       return useNodeDatasheetModel({
         selectedOntologyNode: selected,
         insight: { nodes: [alpha, beta], edges: [] },
-        mapGraph: NO_MAP,
+        mapModel: null,
         handoffSource: "read-only-sample",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
@@ -217,7 +217,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
       return useNodeDatasheetModel({
         selectedOntologyNode: coupon,
         insight: { nodes: [coupon], edges: [] },
-        mapGraph: NO_MAP,
+        mapModel: null,
         handoffSource: "loaded-vault",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
@@ -254,7 +254,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
       return useNodeDatasheetModel({
         selectedOntologyNode: coupon,
         insight: { nodes: [coupon, cart], edges: [] },
-        mapGraph: NO_MAP,
+        mapModel: null,
         handoffSource: "loaded-vault",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
@@ -294,7 +294,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
       return useNodeDatasheetModel({
         selectedOntologyNode: coupon,
         insight: { nodes: [coupon], edges: [] },
-        mapGraph: NO_MAP,
+        mapModel: null,
         handoffSource: "loaded-vault",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
@@ -346,7 +346,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
       return useNodeDatasheetModel({
         selectedOntologyNode: selected,
         insight: { nodes: [coupon], edges: [] },
-        mapGraph: NO_MAP,
+        mapModel: null,
         handoffSource,
         authoredSignificance: null,
         docFreshnessIndex: freshness,
@@ -412,7 +412,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
       return useNodeDatasheetModel({
         selectedOntologyNode: selected,
         insight: { nodes: [selected], edges: [] },
-        mapGraph: NO_MAP,
+        mapModel: null,
         handoffSource: "loaded-vault",
         authoredSignificance: null,
         docFreshnessIndex: freshness,
@@ -477,9 +477,7 @@ describe("useNodeDatasheetModel relations read as the map draws them", () => {
 
   it("gives a domain its partners from the flows the dial draws", () => {
     const usage = renderModel(domain, graphNodes, graphEdges).datasheetModel?.domainUsage;
-    const map = buildOntologyMapGraph(graphNodes, graphEdges);
-    const tree = readContainmentTree(map.nodes, map.edges);
-    const flows = rollDirectedDomainFlows(rollDomainDependencies(tree, map.edges), rollRelatesDomainPairs(tree, map.edges))
+    const flows = modelOf(graphNodes, graphEdges).flows
       .filter((flow) => flow.a === domain.id || flow.b === domain.id);
     expect(flows.length).toBeGreaterThan(0);
     for (const flow of flows) {
