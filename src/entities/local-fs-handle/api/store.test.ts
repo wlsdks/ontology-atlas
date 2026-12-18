@@ -34,9 +34,10 @@ import {
 } from './store';
 import type { LocalFsHandleRecord } from '../model/local-fs-handle-record';
 import { idbGet, idbSet } from '@/shared/lib/vault-folder/idb-kv';
-import { mapSummaryOf } from '@/tests/helpers/ontology-through-rust';
+import type { VaultMapSummary } from '@/shared/lib/open-vault/tree-facts-protocol';
 
-const SUMMARY = await mapSummaryOf([{ slug: 'project', frontmatter: { kind: 'project' } }]);
+/** Written out, not asked of Rust: the store keeps a record as it is, and the Windows lane runs this file without that program. */
+const SUMMARY: VaultMapSummary = { format: 2, counts: { project: 1, domain: 0, capability: 0, element: 0 }, nodes: 'AA==', edges: '', tree: 0, labels: [], held: [] };
 
 function fakeHandle(name: string): FileSystemDirectoryHandle {
   return { kind: 'directory', name } as unknown as FileSystemDirectoryHandle;
@@ -379,7 +380,9 @@ describe('a folder written again before its read keeps what its last read found'
     await putLocalFsHandle(desktopFolder('/Users/dana/atlas', 1));
     await recordLocalFsHandleContents({ docCount: 40, conceptCount: 12, folderKind: 'code', mapSummary: SUMMARY });
     await putLocalFsHandle(desktopFolder('/Users/dana/atlas', 2));
-    const fresh = await mapSummaryOf([{ slug: 'org', frontmatter: { kind: 'project' } }, { slug: 'sales', frontmatter: { kind: 'domain', domain: 'org' } }]);
+    const fresh: VaultMapSummary = {
+      format: 2, counts: { project: 1, domain: 1, capability: 0, element: 0 }, nodes: 'AAE=', edges: 'AAE=', tree: 1, labels: [[1, 'sales']], held: [[1, 0]],
+    };
 
     await recordLocalFsHandleContents({ docCount: 2, conceptCount: 2, folderKind: null, mapSummary: fresh });
 
