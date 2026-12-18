@@ -165,4 +165,23 @@ describe("stepTopologyPhysics — in 3D a target is leashed when the hand lets g
     expect(rest(input(0, { ...resized, userDrivenCamera: true }))).toBeCloseTo(700, 1);
     expect(rest(input(0, { ...resized, userDrivenCamera: false }))).toBe(0);
   });
+
+  it("the first frame at a new canvas size already draws the camera inside its box, at rest there", () => {
+    const { camera } = stepTopologyPhysics(input(0, { ...carriedOff, restingTarget: null, canvasResized: true, userDrivenCamera: true }));
+    expect(camera.x).toEqual({ value: 700, velocity: 0 });
+  });
+
+  it("a new canvas size leaves a camera gliding inside its box to its own pace", () => {
+    const gliding = input(0, { focusLeashPx: { x: 200, y: 200 }, target: { tx: 150, ty: 0, tscale: 1 }, restingTarget: null, userDrivenCamera: true });
+    const { camera } = stepTopologyPhysics({ ...gliding, canvasResized: true });
+    expect(camera).toEqual(stepTopologyPhysics(gliding).camera);
+    expect(camera.x.value).toBeLessThan(75);
+  });
+
+  it("a pan let go past the leash springs back, also when the canvas changed size under the hand", () => {
+    const released = input(400, { focusLeashPx: { x: 200, y: 200 }, userDrivenCamera: true });
+    const ordinary = stepTopologyPhysics({ ...released, restingTarget: { tx: 0, ty: 0, tscale: 1 } }).camera.x.value;
+    expect(ordinary).toBeGreaterThan(300);
+    expect(stepTopologyPhysics({ ...released, restingTarget: null }).camera.x.value).toBe(ordinary);
+  });
 });

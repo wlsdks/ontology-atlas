@@ -40,8 +40,9 @@ const QUARTER_SAMPLES = 32;
 const FLAT_PACK_ASPECT = 2.8;
 const FLAT_PACK_MIN_CLUSTERS = 3;
 /**
- * Past this many clusters the first pack stands: trying others for its shape or for a whole turn took
- * 40 ms at worst for 100 uneven clusters on an M-series Mac, budget 50 ms.
+ * Past this many clusters the first pack stands. Trying others for its shape or for a whole turn took 74 to
+ * 104 ms at worst in sets of 600 uneven draws on an M-series Mac, past the 50 ms budget: once per layout change,
+ * never during a resize.
  */
 const REPACK_MAX_CLUSTERS = 100;
 /** Candidate positions round each placed cluster. */

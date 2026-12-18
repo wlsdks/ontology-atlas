@@ -28,7 +28,7 @@ describe("domeFocusPanBounds", () => {
   const insets = { left: 200, right: 0, top: 160, bottom: 40 };
   const place = { x: 30, y: -70 };
   /** Where the node stands on screen with the camera at each edge of the bounds. */
-  const nodeAtTheLimits = (scale: number, margin: number | null, free = insets) => {
+  const nodeAtTheLimits = (scale: number, margin: number, free = insets) => {
     const { minX, maxX, minY, maxY } = domeFocusPanBounds(place, width, height, free, scale, margin);
     const screen = (world: number, camera: number, size: number) => (world - camera) * scale + size / 2;
     return { left: screen(place.x, maxX, width), right: screen(place.x, minX, width), top: screen(place.y, maxY, height), bottom: screen(place.y, minY, height) };
@@ -42,11 +42,8 @@ describe("domeFocusPanBounds", () => {
     expect(at.bottom).toBeCloseTo(height / 2 + 90, 6);
   });
 
-  it.each([
-    ["the margin reaches past it", 3, 180],
-    ["no margin is asked for", 0.5, null],
-  ])("holds the node at the edge pad of the free area on every side when %s", (_, scale, margin) => {
-    const at = nodeAtTheLimits(scale, margin);
+  it("holds the node at the edge pad of the free area on every side when the margin reaches past it", () => {
+    const at = nodeAtTheLimits(3, 180);
     expect(at.left).toBeCloseTo(insets.left + FOCUS_LEASH_EDGE_PAD_PX, 6);
     expect(at.right).toBeCloseTo(width - FOCUS_LEASH_EDGE_PAD_PX, 6);
     expect(at.top).toBeCloseTo(insets.top + FOCUS_LEASH_EDGE_PAD_PX, 6);

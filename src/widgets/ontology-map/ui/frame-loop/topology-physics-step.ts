@@ -66,6 +66,8 @@ export interface PhysicsStepInput {
    * leashed only when it changes or this is null. Omitted, the box pulls on every frame.
    */
   restingTarget?: CameraTarget | null;
+  /** 3D only: the first frame at a new canvas size. The camera is put inside its box at once, since a spring would draw an empty map on the way. */
+  canvasResized?: boolean;
   /**
    * Overrides the camera minimum zoom (`DomeRuntime.fitScale`): the dome fit can sit below the 2D
    * minimum, which would make the fit target unreachable.
@@ -176,6 +178,7 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
     focusLeashPx = null,
     scaleMinOverride = null,
     restingTarget,
+    canvasResized = false,
     reducedMotion,
     ambientFactor,
     userDrivenCamera = false,
@@ -247,6 +250,11 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
         panBounds,
         isDragging,
       });
+  if (justReleased && canvasResized) {
+    const inBox = clampPointToPanBounds(nextCamera.x.value, nextCamera.y.value, panBox);
+    if (inBox.x !== nextCamera.x.value) nextCamera.x = { value: inBox.x, velocity: 0 };
+    if (inBox.y !== nextCamera.y.value) nextCamera.y = { value: inBox.y, velocity: 0 };
+  }
   if (reducedMotion && !userDrivenCamera) {
     nextCamera.x.value = target.tx;
     nextCamera.y.value = target.ty;

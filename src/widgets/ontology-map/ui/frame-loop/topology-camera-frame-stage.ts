@@ -154,9 +154,10 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     zoomRatio: 1,
   };
   const focusRampDt = createFocusRampClock();
-  /** The canvas size the resting 3D target was last leashed at. */
-  let leashedWidth = 0;
-  let leashedHeight = 0;
+  let drawnWidth = 0;
+  let drawnHeight = 0;
+  /** The canvas changed size since the resting 3D target was last leashed. */
+  let leashOutdated = false;
 
   return function runCameraFrameStage(
     now: number,
@@ -255,14 +256,19 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     const dome = domeRuntimeRef.current;
     const drawnDome = dome !== null && dome.rampClock > 0 ? dome : null;
     const focusPlace = focusedNodeId === null ? null : domeNodePlace(drawnDome, world.nodeById.get(focusedNodeId));
-    const canvasResized = width !== leashedWidth || height !== leashedHeight;
-    // A resize is not the hand's pan, so it moves the map only as far as keeps the concept in the free area.
-    const domeFocusBounds = focusPlace === null ? null : domeFocusPanBounds(focusPlace, width, height, {
+    const canvasResized = width !== drawnWidth || height !== drawnHeight;
+    drawnWidth = width;
+    drawnHeight = height;
+    leashOutdated ||= canvasResized;
+    // In 3D, anchor the pan leash to the drawn dome bounds and focused node, not the 2D `world.bounds`.
+    const domeCloudBounds = drawnDome?.drawnBounds ? domeCloudPanBounds(drawnDome.drawnBounds, width, height, cameraRef.current.scale.value) : null;
+    // A turn may have carried the concept anywhere, so a resize keeps the cloud in view and fetches no concept.
+    const domeFocusBounds = focusPlace === null ? null : leashOutdated && domeCloudBounds !== null ? domeCloudBounds : domeFocusPanBounds(focusPlace, width, height, {
       left: panelInsetsRef.current?.left ?? 0,
       right: panelInsetsRef.current?.right ?? 0,
       top: tokens.domeFitInsetTop,
       bottom: tokens.domeFitInsetBottom,
-    }, cameraRef.current.scale.value, canvasResized ? null : tokens.cameraFocusPanMargin);
+    }, cameraRef.current.scale.value, tokens.cameraFocusPanMargin);
     const isDragging = pointerMachineRef.current.phase === "dragging";
     const { camera, farT, zoomRatio, panBounds, target } = stepTopologyPhysics({
       world,
@@ -285,11 +291,11 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
       hoveredNodeId,
       panelEmphasisNodeId,
       isDragging,
-      // In 3D, anchor the pan leash to the drawn dome bounds and focused node, not the 2D `world.bounds`.
-      cloudBoundsOverride: drawnDome?.drawnBounds ? domeCloudPanBounds(drawnDome.drawnBounds, width, height, cameraRef.current.scale.value) : null,
+      cloudBoundsOverride: domeCloudBounds,
       focusBoundsOverride: domeFocusBounds,
       scaleMinOverride: drawnDome?.fitScale ?? null,
-      restingTarget: canvasResized && drawnDome !== null ? null : drawnDome?.restingTarget,
+      restingTarget: leashOutdated && drawnDome !== null ? null : drawnDome?.restingTarget,
+      canvasResized,
       focusLeashPx: focusLeashPxRef.current,
       reducedMotion: reducedMotionRef.current,
       userDrivenCamera: userDrivenCameraRef.current,
@@ -313,8 +319,7 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     if (drawnDome !== null && !isDragging && !freezeCamera) {
       cameraTargetRef.current = target;
       drawnDome.restingTarget = target;
-      leashedWidth = width;
-      leashedHeight = height;
+      leashOutdated = false;
     }
     cameraRef.current = camera;
 

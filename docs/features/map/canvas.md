@@ -350,8 +350,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   more than `--map-camera-focus-pan-margin` (180 map units) from the canvas
   centre. That is judged when the hand lets go, so on a zoomed or panned map a
   turn can carry the concept off the canvas and the map still stays; Fit Map
-  frames it again. A window that changes size is judged too, and moves the map
-  only as far as keeps the concept, or with none selected the cloud, in view.
+  frames it again. A window that changes size, or the agent chat opening beside the
+  map, moves it only as far as keeps the cloud in view, at once.
   A name that would run under a panel takes its cell's other side, and
   is moved inside the free area only when neither side fits. Reduced motion moves
   it at once. A hovered, selected or path

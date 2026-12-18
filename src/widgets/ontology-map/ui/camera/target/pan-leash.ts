@@ -79,7 +79,7 @@ export function focusPanBounds(
 /**
  * The focus leash in 3D: the place the cloud draws the node at stays in the area the panels leave free,
  * less the edge pad, and within `tokenMargin` of the canvas centre, or as near to it as that area
- * reaches. Null keeps only the first. O(1).
+ * reaches. O(1).
  */
 export function domeFocusPanBounds(
   place: { x: number; y: number },
@@ -87,11 +87,10 @@ export function domeFocusPanBounds(
   viewportHeight: number,
   insets: { left: number; right: number; top: number; bottom: number },
   scale: number,
-  tokenMargin: number | null,
+  tokenMargin: number,
 ): PanBounds {
   const centred = centerForInsets(place.x, place.y, insets, scale);
   const free = focusPanBounds({ x: centred.tx, y: centred.ty }, focusLeashPx(viewportWidth, viewportHeight, insets), scale, 0);
-  if (tokenMargin === null) return free;
   const near = focusPanBounds(place, null, scale, tokenMargin);
   const least = clampPointToPanBounds(near.minX, near.minY, free);
   const most = clampPointToPanBounds(near.maxX, near.maxY, free);

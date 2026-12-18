@@ -114,12 +114,12 @@ async function panLeftToTheLimit(stage: GestureStage): Promise<void> {
   for (let pan = 0; pan < 4; pan += 1) await stage.play(dragTrace(await findZone(stage, CANVAS, "move"), [{ x: -300, y: 0 }], PRESS_HOLD_RELEASE));
 }
 
-/** From the first frame drawn at the window's new size until the map rests. */
+/** From the map before the window changed size, through the first frame at the new one, until it rests. */
 async function resizeWindow(stage: GestureStage, size: { width: number; height: number }): Promise<GestureRecording> {
   await stage.page.setViewportSize(size);
-  await stage.drawUntil("the canvas takes the window's new size", () =>
+  const resized = await stage.drawUntil("the canvas takes the window's new size", () =>
     stage.page.locator(CANVAS).evaluate((canvas: HTMLCanvasElement) => canvas.width === Math.round(canvas.clientWidth * devicePixelRatio) && canvas.height === Math.round(canvas.clientHeight * devicePixelRatio)));
-  return stage.record(async () => {});
+  return joinRecordings([resized, await stage.record(async () => {})]);
 }
 
 test("Neural: dragging outside the dome pans the map with the hand on every frame and never turns it", async ({ page }) => {
@@ -185,6 +185,19 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       expect(holdsStill(await closePanel(stage), MAP_AXES)).toEqual([]);
     });
 
+    test("Neural: zoomed in, turned and the panel closed, a narrower window or the agent chat leaves the map where it stands", async ({ page }) => {
+      test.setTimeout(120_000);
+      const stage = await selectedStage(page, 2);
+      await stage.play(dragTrace(await findZone(stage, CANVAS, "grab"), [{ x: 360, y: 0 }], PRESS_HOLD_RELEASE));
+      await closePanel(stage);
+      expect(holdsStill(await resizeWindow(stage, { width: 1500, height: 900 }), MAP_AXES), "12 px narrower").toEqual([]);
+      const canvasWidth = async () => (await page.locator(CANVAS).boundingBox())!.width;
+      const before = await canvasWidth();
+      await page.getByTestId("topology-vault-agent-toggle").click();
+      const opening = await stage.drawUntil("the chat narrows the map", async () => (await canvasWidth()) < before - 300);
+      expect(holdsStill(joinRecordings([opening, await stage.record(async () => {})]), MAP_AXES), "the chat opened").toEqual([]);
+    });
+
     test("Neural: turned at the fit, closing the panel returns the camera to the fit the map opened with", async ({ page }) => {
       test.setTimeout(120_000);
       await page.clock.install();
@@ -208,7 +221,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
   });
 }
 
-test("Neural: zoomed in and panned to its limit with nothing selected, the map keeps concepts in view when the window shrinks", async ({ page }) => {
+test("Neural: zoomed in and panned to its limit with nothing selected, the map shows concepts on every frame after the window shrinks", async ({ page }) => {
   test.setTimeout(120_000);
   await page.clock.install();
   await openNeural(page, syntheticVault(8, 4));
@@ -221,8 +234,7 @@ test("Neural: zoomed in and panned to its limit with nothing selected, the map k
     await panLeftToTheLimit(stage);
   }
   expect(await fewestInView(page, await stage.record(async () => {})), "at the limit").toBeGreaterThan(0);
-  await resizeWindow(stage, { width: 1040, height: 720 });
-  expect(await fewestInView(page, await stage.record(async () => {})), "at rest in the smaller window").toBeGreaterThan(0);
+  expect(await fewestInView(page, await resizeWindow(stage, { width: 1040, height: 720 })), "in the smaller window").toBeGreaterThan(0);
 });
 
 test("Neural: a drag keeps what it grabbed when the pointer crosses the dome's edge", async ({ page }) => {
