@@ -2,7 +2,6 @@ import { defineConfig, mergeConfig } from 'vitest/config';
 import { parseCLI } from 'vitest/node';
 
 import { DurationShardSequencer, VitestTimingsReporter } from './scripts/ci/vitest-shard-sequencer.mjs';
-import { rowProducerHash } from './scripts/lib/row-producer.mjs';
 import viteConfig from './vite.config.ts';
 
 // Only these contract files render components; source/parser guards need no DOM.
@@ -342,8 +341,6 @@ process.env.TZ = 'UTC';
 
 // The Vite config supplies the transform, the path aliases and the build's variables, so a test reads the code as the build does.
 export default defineConfig((env) => mergeConfig(viteConfig(env), {
-  // Only a build names the code that made the derived index's rows; the unit tests assert on that name.
-  define: { 'import.meta.env.ATLAS_PUBLIC_ROW_PRODUCER': JSON.stringify(rowProducerHash()) },
   test: {
     globals: true,
     /*

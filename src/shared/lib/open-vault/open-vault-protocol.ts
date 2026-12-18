@@ -262,7 +262,12 @@ census?: FolderCensus,
 /**
  * Replaces the one before it.
  */
-walk?: WalkNotice, };
+walk?: WalkNotice,
+/**
+ * The slugs of the notes whose new version here is a save of the app's own, so the page does
+ * not announce it as someone else's.
+ */
+ownWrites?: Array<string>, };
 
 /**
  * A run of a list that gives way: `removed` rows from `position` on leave and `rows` take their

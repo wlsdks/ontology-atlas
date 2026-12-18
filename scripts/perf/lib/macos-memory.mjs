@@ -87,4 +87,5 @@ export const MACOS_TOOL = Object.freeze({
   vmmap: '/usr/bin/vmmap',
   ioreg: '/usr/sbin/ioreg',
   plistBuddy: '/usr/libexec/PlistBuddy',
+  plutil: '/usr/bin/plutil',
 });

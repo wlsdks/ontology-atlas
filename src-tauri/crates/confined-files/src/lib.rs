@@ -31,6 +31,7 @@ mod durable_write;
 pub mod confined_root;
 mod literal_path;
 mod markdown_walk;
+mod memory_folder;
 mod modified_time;
 mod os_error;
 mod plain_file;
@@ -67,6 +68,7 @@ pub use background_workers::background_worker_count;
 pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 pub use durable_write::{FolderFlush, write_file_durably, write_file_durably_with};
 pub use markdown_walk::utf16_order;
+pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};
 pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
 pub use plain_file::FileIdentity;
@@ -111,9 +113,9 @@ pub use vault_sidecar::{
 pub use vault_walk::{
     VAULT_BUILD_OUTPUT_FOLDERS, VAULT_CACHE_DIR_TAG, VAULT_IMAGE_EXTENSIONS, VAULT_NOTE_MAX_BYTES,
     VAULT_SKIPPED_FOLDERS, VAULT_SKIPPED_PROBE_MAX_ENTRIES, VAULT_WALK_MAX_DEPTH,
-    VAULT_WALK_MAX_ENTRIES, WalkNotice, WalkOutcome, WalkPartial, WalkedFile, WalkedKind,
-    vault_walk_lists, vault_walk_skips_folder, vault_walk_skips_name, walk_vault, walk_vault_files,
-    walked_kind,
+    VAULT_WALK_MAX_ENTRIES, WalkNotice, WalkOutcome, WalkPartial, WalkedEntry, WalkedFile,
+    WalkedKind, vault_walk_lists, vault_walk_skips_folder, vault_walk_skips_name, walk_vault,
+    walk_vault_files, walked_kind,
 };
 pub use write_plan::{
     Applied, ApplyOptions, PlanEntry, PlannedOperation, Reservations, ReservedForPerson,

@@ -10,7 +10,10 @@ use icu_normalizer::ComposingNormalizerBorrowed;
 
 use crate::confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 use crate::literal_path::literal_path;
-use crate::markdown_walk::{list_markdown_files, list_markdown_files_noting_folders};
+use crate::markdown_walk::{
+    list_markdown_files, list_markdown_files_and_others, list_markdown_files_noting_folders,
+};
+use crate::memory_folder::{HeldFile, held_at, held_file};
 use crate::plain_file;
 use crate::real_paths::{is_within, real_path, segments_below};
 use crate::slug_rules::{
@@ -18,7 +21,7 @@ use crate::slug_rules::{
 };
 use crate::source_probes::SourceProbes;
 use crate::stable_read::{FileHash, FileSnapshot, FileStamp, StableReadError};
-use crate::vault_walk::WalkNotice;
+use crate::vault_walk::{WalkNotice, WalkOutcome, WalkedFile};
 
 /// The most bytes of a top-level declarative file that is read: a few hundred lines of patterns.
 pub const TOP_FILE_MAX_BYTES: u64 = 64 * 1024;
@@ -126,11 +129,19 @@ impl ConfinedPath {
 
     /// Whether anything is there, through links, as Node's `existsSync` says.
     pub fn exists(&self) -> bool {
+        if let Some((folder, relative)) = held_at(&self.path) {
+            return folder.is_some_and(|folder| folder.kind_at(&relative).is_some());
+        }
         literal_path(&self.path).exists()
     }
 
     /// The modification time, or `None` when the file is absent or keeps none.
     pub fn modified_time(&self) -> Option<crate::modified_time::ModifiedTime> {
+        match held_file(&self.path) {
+            HeldFile::OnDisk => {}
+            HeldFile::Missing => return None,
+            HeldFile::File(file) => return Some(file.stamp.modified_time()),
+        }
         std::fs::metadata(literal_path(&self.path))
             .ok()
             .and_then(|metadata| crate::modified_time::ModifiedTime::of(&metadata))
@@ -196,12 +207,23 @@ pub struct VaultRoot {
 impl VaultRoot {
     /// Requires an existing directory, reached through a link if it is one.
     pub fn open(path: &Path) -> Result<Self, VaultRootError> {
+        if let Some((folder, relative)) = held_at(path) {
+            return match folder {
+                Some(_) if relative.is_empty() => Ok(Self::held(path.to_path_buf())),
+                _ => Err(VaultRootError::NotFound(path.to_path_buf())),
+            };
+        }
         ensure_vault_root(path)?;
         let base =
             std::env::current_dir().map_err(|_| VaultRootError::NotFound(path.to_path_buf()))?;
         Ok(Self {
             root: resolve_path(&base, path),
         })
+    }
+
+    /// The root of a folder held in memory, which [`crate::MemoryFolder::root`] makes.
+    pub(crate) fn held(root: PathBuf) -> Self {
+        Self { root }
     }
 
     pub fn path(&self) -> &Path {
@@ -276,6 +298,15 @@ impl VaultRoot {
     /// Every Markdown file of the vault, in UTF-16 order (see [`list_markdown_files`]).
     pub fn markdown_files(&self) -> Vec<ConfinedPath> {
         list_markdown_files(&self.root)
+    }
+
+    /// [`Self::markdown_files`] and every other file the same walk lists, handed to `on_other` as
+    /// it is found: one walk where a caller needs both. A root that cannot be listed is the error.
+    pub fn markdown_files_and_others(
+        &self,
+        on_other: &mut dyn FnMut(WalkedFile<'_>),
+    ) -> io::Result<(Vec<ConfinedPath>, WalkOutcome)> {
+        list_markdown_files_and_others(&self.root, on_other)
     }
 
     /// Every Markdown file of the vault, as [`Self::markdown_files`] lists them, with what proves

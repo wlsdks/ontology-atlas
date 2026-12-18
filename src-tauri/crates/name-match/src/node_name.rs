@@ -47,20 +47,43 @@ impl NameTier {
 /// The names one node answers to, prepared once so a keystroke prepares none of them: the title
 /// first, then the display name, then every `display_<locale>`, duplicates after normalisation
 /// dropped.
+///
+/// Every form of every name lives in one text, each found by its span: a folder holds tens of
+/// thousands of these, and a string apiece was most of what its names took.
 #[derive(Debug, Clone)]
 pub struct NodeNames {
-    /// Normalised names.
-    names: Vec<String>,
-    /// As written (trimmed), index for index: a result row shows the name that matched.
-    raw: Vec<String>,
-    /// The names reduced to syllable initials, spaces dropped.
-    chosung: Vec<String>,
+    /// The normalised names, as written (trimmed) and reduced to syllable initials (spaces
+    /// dropped); a form equal to an earlier one of its name is not written again.
+    text: Box<str>,
+    /// Per name, `[start, end)` into `text` of its normalised form, its written form and its
+    /// initials, then `[start, end)` into `typed` of its typed form.
+    spans: Box<[u32]>,
     /// The names as UTF-16 code units of their NFC form, what a syllable in progress is matched in;
-    /// empty for a name without Hangul, which a Hangul query cannot match: Hangul has no case, so
+    /// none for a name without Hangul, which a Hangul query cannot match: Hangul has no case, so
     /// every Hangul unit of the query must meet a Hangul unit of the name.
-    typed: Vec<Vec<u16>>,
+    typed: Box<[u16]>,
     /// Whether the first name is the title: an empty title is dropped like any empty name.
     has_title: bool,
+}
+
+/// Spans per name: normalised, written, initials, typed.
+const SPANS_PER_NAME: usize = 8;
+
+/// `value`'s span in `text`: an earlier form's when it says the same, else `value` appended.
+fn span_of(text: &mut String, earlier: &[(usize, usize)], value: &str) -> (usize, usize) {
+    if let Some(&span) = earlier
+        .iter()
+        .find(|&&(start, end)| &text[start..end] == value)
+    {
+        return span;
+    }
+    let start = text.len();
+    text.push_str(value);
+    (start, text.len())
+}
+
+fn offset(at: usize) -> u32 {
+    u32::try_from(at).unwrap_or(u32::MAX)
 }
 
 impl NodeNames {
@@ -69,8 +92,8 @@ impl NodeNames {
         display: Option<&'a str>,
         display_locales: impl IntoIterator<Item = &'a str>,
     ) -> Self {
-        let mut names = Vec::new();
-        let mut raw = Vec::new();
+        let mut names: Vec<String> = Vec::new();
+        let mut raw: Vec<&str> = Vec::new();
         let mut seen = HashSet::new();
         let candidates = std::iter::once(title).chain(display).chain(display_locales);
         let mut has_title = false;
@@ -83,51 +106,82 @@ impl NodeNames {
                 continue;
             }
             names.push(key);
-            raw.push(js_trim(value).to_string());
+            raw.push(js_trim(value));
             has_title |= position == 0;
         }
-        let chosung = names.iter().map(|name| chosung_key(name)).collect();
-        let typed = names
-            .iter()
-            .map(|name| {
-                let name = nfc(name);
-                if contains_hangul(&name) {
-                    utf16(&name)
-                } else {
-                    Vec::new()
-                }
-            })
-            .collect();
+        let mut text = String::new();
+        let mut typed: Vec<u16> = Vec::new();
+        let mut spans = Vec::with_capacity(names.len() * SPANS_PER_NAME);
+        for (name, raw) in names.iter().zip(raw) {
+            let normalised = span_of(&mut text, &[], name);
+            let written = span_of(&mut text, &[normalised], raw);
+            let initials = span_of(&mut text, &[normalised, written], &chosung_key(name));
+            let typed_start = typed.len();
+            let composed = nfc(name);
+            if contains_hangul(&composed) {
+                typed.extend(composed.encode_utf16());
+            }
+            for (start, end) in [normalised, written, initials, (typed_start, typed.len())] {
+                spans.extend([offset(start), offset(end)]);
+            }
+        }
         Self {
-            names,
-            raw,
-            chosung,
-            typed,
+            text: text.into_boxed_str(),
+            spans: spans.into_boxed_slice(),
+            typed: typed.into_boxed_slice(),
             has_title,
         }
     }
 
+    fn count(&self) -> usize {
+        self.spans.len() / SPANS_PER_NAME
+    }
+
+    /// The `[start, end)` of `form` (0 normalised, 1 written, 2 initials, 3 typed) of name `slot`.
+    fn span(&self, slot: usize, form: usize) -> Option<(usize, usize)> {
+        let at = slot.checked_mul(SPANS_PER_NAME)? + form * 2;
+        let start = *self.spans.get(at)? as usize;
+        let end = *self.spans.get(at + 1)? as usize;
+        Some((start, end))
+    }
+
+    fn form(&self, slot: usize, form: usize) -> Option<&str> {
+        self.span(slot, form)
+            .and_then(|(start, end)| self.text.get(start..end))
+    }
+
+    fn name(&self, slot: usize) -> &str {
+        self.form(slot, 0).unwrap_or("")
+    }
+
+    fn initials(&self, slot: usize) -> &str {
+        self.form(slot, 2).unwrap_or("")
+    }
+
+    fn typed(&self, slot: usize) -> &[u16] {
+        self.span(slot, 3)
+            .and_then(|(start, end)| self.typed.get(start..end))
+            .unwrap_or(&[])
+    }
+
     /// The slot whose name is written `raw` exactly.
     pub(crate) fn slot_written(&self, raw: &str) -> Option<usize> {
-        self.raw.iter().position(|name| name == raw)
+        (0..self.count()).position(|slot| self.raw(slot) == raw)
     }
 
     /// The name as written at `slot`, as `NameMatch::slot` gives it.
     pub fn raw(&self, slot: usize) -> &str {
-        self.raw.get(slot).map(String::as_str).unwrap_or("")
+        self.form(slot, 1).unwrap_or("")
     }
 
     /// The title as written, trimmed, if the node has one.
     pub(crate) fn title(&self) -> Option<&str> {
-        self.raw
-            .first()
-            .filter(|_| self.has_title)
-            .map(String::as_str)
+        (self.has_title && self.count() > 0).then(|| self.raw(0))
     }
 
     /// Every name as written, the title first.
     pub(crate) fn written(&self) -> impl Iterator<Item = &str> {
-        self.raw.iter().map(String::as_str)
+        (0..self.count()).map(|slot| self.raw(slot))
     }
 
     /// The best match across every name, with the slot of the name that matched. O(k * |name| *
@@ -142,8 +196,9 @@ impl NodeNames {
                 best = Some(NameMatch { slot, tier });
             }
         };
-        for (slot, name) in self.names.iter().enumerate() {
-            if *name == query.normalized {
+        for slot in 0..self.count() {
+            let name = self.name(slot);
+            if name == query.normalized {
                 consider(slot, NameTier::Equals);
                 break;
             }
@@ -157,7 +212,7 @@ impl NodeNames {
             }
             match &query.hangul {
                 HangulQuery::Initials(needle) => {
-                    let initials = self.chosung.get(slot).map(String::as_str).unwrap_or("");
+                    let initials = self.initials(slot);
                     if initials.as_bytes().starts_with(needle.needle()) {
                         consider(slot, NameTier::HangulPrefix);
                     } else if needle.find(initials.as_bytes()).is_some() {
@@ -165,7 +220,7 @@ impl NodeNames {
                     }
                 }
                 HangulQuery::Typed(needle) => {
-                    let text = self.typed.get(slot).map(Vec::as_slice).unwrap_or(&[]);
+                    let text = self.typed(slot);
                     if let Some(HangulMatchRange { start, .. }) = typed_match(text, needle) {
                         let tier = if start == 0 {
                             NameTier::HangulPrefix
@@ -296,7 +351,7 @@ mod tests {
     #[test]
     fn a_duplicate_display_name_is_one_name() {
         let names = NodeNames::new("Order", Some(" order "), ["", "ORDER"]);
-        assert_eq!(names.names.len(), 1);
+        assert_eq!(names.count(), 1);
     }
 
     #[test]

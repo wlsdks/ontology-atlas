@@ -128,6 +128,16 @@ async function installRuntime(context, bridge) {
         return id;
       },
       async invoke(command, input = {}) {
+        if (command === "open_vault_start" || command === "open_vault_resync") {
+          // The channel stays in the page: the binding carries the folder's path or open, and the messages back.
+          const { messages: channel, ...asked } = input;
+          const answer = await window.__atlasCaptureBridge(command, asked);
+          if (!answer.ok) throw answer.message;
+          const target = channel ?? window.__atlasCaptureChannel;
+          if (channel) window.__atlasCaptureChannel = channel;
+          for (const message of answer.value.messages) target?.onmessage(message);
+          return command === "open_vault_start" ? { openId: answer.value.openId, revision: 1 } : null;
+        }
         const layout = command === "open_vault_layout";
         // The layout request is raw bytes, which the binding carries as base64.
         const sent = layout ? { base64: btoa(Array.from(input, (byte) => String.fromCharCode(byte)).join("")) } : input;

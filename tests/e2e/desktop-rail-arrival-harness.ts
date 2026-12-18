@@ -21,6 +21,7 @@ import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "
 import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
 import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
 import { NAME_SEARCH_COMMANDS, serveFakeNameSearch, type FakeNameSearchWindow } from "./fake-name-search-commands";
+import { serveFakeOpenFolder, type FakeFolderFile, type FakeOpenFolderWindow } from "./fake-open-folder";
 import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
 /**
@@ -90,9 +91,15 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * answer with `holdDesktopReads(page, [FLAT_LAYOUTS])` and makes them fail with
  * `refuseDesktopLayouts`.
  *
- * Name searches: `open_vault_snapshot` and the palette's, INDEX's, documents tree's and create
- * form's questions are answered by the app's own Rust code (`fake-name-search-commands.ts`), with
- * the app's rules for an open, a revision and a request number. A spec holds their answers with
+ * The open folder: `open_vault_start`, `open_vault_resync` and `open_vault_check` are answered by the app's own Rust
+ * code (`fake-open-folder.ts`) from the served folder's files, and every change the watcher reports
+ * is handed to that folder first, as Rust's watcher does. A held path holds the whole open, since
+ * Rust reads every note before its first rows.
+ *
+ * Name searches: the palette's, INDEX's, documents tree's and create form's questions are asked of
+ * the names the open folder's newest revision made and answered by the app's own Rust code
+ * (`fake-name-search-commands.ts`), with the app's rules for an open, a revision and a request
+ * number. A spec holds their answers with
  * `holdDesktopReads(page, NAME_SEARCHES)` and makes them fail with `refuseDesktopSearches`.
  *
  * Documents reaching `sources/`: `options.proposeSources` makes `discover_source_candidates`
@@ -330,6 +337,7 @@ export async function installDesktopRailRuntime(
   await serveFakeSourceSearch(page);
   await serveFakeLayoutCommand(page);
   await serveFakeNameSearch(page);
+  await serveFakeOpenFolder(page);
   const served = options.replaceFixture ? { ...extraFiles } : { ...FIXTURE_VAULT, ...extraFiles };
   const proposed = options.proposeSources ? documentsTheWalkProposes(served) : [];
   const externalFiles = {
@@ -652,9 +660,47 @@ export async function installDesktopRailRuntime(
         }
       };
       type FolderChange = { path: string; kind: string; lastModified?: number; size?: number };
+      /**
+       * The folder Rust holds for this window (`fake-open-folder.ts`), the root it opened and every
+       * path it was handed, so a rescan can tell it which files went.
+       */
+      const openFolder = (window as unknown as FakeOpenFolderWindow).__fakeOpenFolder;
+      let opened: { root: string; paths: Set<string> } | null = null;
+      /** The folder served at `rootPath`; unless roots are strict, a path that is not served stands for the one that is. */
+      const servedAt = (rootPath: string): Folder | null => folders.get(rootPath) ?? (strictRoots ? null : (folders.get(root) ?? null));
+      const isHidden = (path: string) => path.split("/").some((part) => part.startsWith("."));
+      const folderFileOf = (folder: Folder, path: string): FakeFolderFile | null => {
+        if (path in folder.files) return { mtimeMs: lastModifiedOf(folder, path), content: folder.files[path] };
+        if (path in folder.binaries) return { mtimeMs: lastModifiedOf(folder, path), content: folder.binaries[path] };
+        return null;
+      };
+      const folderFilesOf = (folder: Folder): Record<string, FakeFolderFile> => {
+        const all: Record<string, FakeFolderFile> = {};
+        for (const path of [...Object.keys(folder.files), ...Object.keys(folder.binaries)]) {
+          if (!isHidden(path)) all[path] = folderFileOf(folder, path)!;
+        }
+        return all;
+      };
+      /** Rust's watcher hands a batch to the folder it holds before it tells the page. */
+      const tellHeldFolder = async (folderRoot: string, changes: FolderChange[], rescan: boolean, own = false): Promise<void> => {
+        const folder = servedAt(folderRoot);
+        if (!opened || opened.root !== folderRoot || !folder) return;
+        const paths = rescan ? [...new Set([...opened.paths, ...Object.keys(folderFilesOf(folder))])] : changes.map((change) => change.path);
+        const batch: Record<string, FakeFolderFile> = {};
+        for (const path of paths) {
+          if (isHidden(path)) continue;
+          const file = folderFileOf(folder, path);
+          batch[path] = file ?? { mtimeMs: 0, content: null };
+          if (file) opened.paths.add(path);
+          else opened.paths.delete(path);
+        }
+        if (Object.keys(batch).length > 0) await openFolder.saved(batch, own);
+      };
       /** What the native watcher reports when a file changes outside the app. */
-      const reportChange = (folderRoot: string, changes: FolderChange[], rescan = false) =>
+      const reportChange = (folderRoot: string, changes: FolderChange[], rescan = false) => {
+        void tellHeldFolder(folderRoot, changes, rescan);
         emitEvent("vault-changed", { root: folderRoot, changes: rescan ? [] : changes, rescan });
+      };
       /**
        * The native watcher sees the whole folder, so it reports the app's own writes as well, once
        * its 500ms debounce has passed (`start_vault_watch`, `src-tauri/src/vault/watch.rs`): after
@@ -663,6 +709,11 @@ export async function installDesktopRailRuntime(
       const WATCH_DEBOUNCE_MS = 500;
       const echoAppWrite = (folderRoot: string, changes: FolderChange[], rescan = false) => {
         setTimeout(() => reportChange(folderRoot, changes, rescan), WATCH_DEBOUNCE_MS);
+      };
+      /** An editor command tells the held folder its saves before it answers (`tell_held`, `src-tauri/src/vault/edit.rs`). */
+      const tellOwnSave = (folderRoot: string, changes: FolderChange[]): Promise<void> => {
+        echoAppWrite(folderRoot, changes);
+        return tellHeldFolder(folderRoot, changes, false, true);
       };
 
       /** Counts what the arriving screen asked the native side for, per command. */
@@ -861,14 +912,14 @@ export async function installDesktopRailRuntime(
         if (!target) return Promise.reject(enoent(String(args.rootPath)));
         const folderRoot = folderRootOf(args);
         if (command === "vault_edit_new_file") {
-          return askEdit({ command, node: args.node, uid: crypto.randomUUID() }).then((made) => {
+          return askEdit({ command, node: args.node, uid: crypto.randomUUID() }).then(async (made) => {
             const { slug, text } = made as { slug: string; text: string };
             const path = `${slug}.md`;
             if (hasEntry(target, path)) throw new Error(`already-exists: Document already exists: "${slug}"`);
             const refused = refusedWrite(path);
             if (refused) return refused;
             putText(folderRoot, target, path, text);
-            echoAppWrite(folderRoot, [fileChange(target, path)]);
+            await tellOwnSave(folderRoot, [fileChange(target, path)]);
             return made;
           });
         }
@@ -883,7 +934,7 @@ export async function installDesktopRailRuntime(
             : command === "vault_edit_rename"
               ? { command, oldSlug: slug, newSlug: args.newSlug, ...note, taken: hasEntry(target, `${String(args.newSlug)}.md`), updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: notesOf(target), preview: args.preview === true }
               : { command, slug, ...note, updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: args.moveReferrers === true ? notesOf(target) : {}, relation: args.relation ?? null, heading: args.heading ?? null, preview: args.preview === true };
-        return askEdit(line).then((answered) => {
+        return askEdit(line).then(async (answered) => {
           const saved = answered as EditSaved;
           const own = command === "vault_edit_rename" ? `${String(args.newSlug)}.md` : path;
           const refused = refusedWrite(own);
@@ -904,7 +955,7 @@ export async function installDesktopRailRuntime(
             dropEntry(folderRoot, target, `${saved.removed}.md`);
             changes.push({ path: `${saved.removed}.md`, kind: "missing" });
           }
-          if (changes.length > 0) echoAppWrite(folderRoot, changes);
+          if (changes.length > 0) await tellOwnSave(folderRoot, changes);
           return saved.reply;
         });
       };
@@ -918,6 +969,22 @@ export async function installDesktopRailRuntime(
           return Promise.reject(new Error("vault-root-not-granted"));
         }
         switch (command) {
+          case "open_vault_start":
+          case "open_vault_resync":
+          case "open_vault_check":
+            return openFolder.invoke(
+              command,
+              args,
+              async (rootPath) => {
+                const folder = servedAt(rootPath);
+                if (!folder) throw enoent(rootPath);
+                const files = folderFilesOf(folder);
+                opened = { root: rootPath, paths: new Set(Object.keys(files)) };
+                return slow(files);
+              },
+              // A held path is read last: the open shows the rest read and arrives once it is released.
+              (paths) => (paths.some((path) => held.has(path)) ? heldReads.promise : null),
+            );
           case "git_probe":
             return slow({ installed: true, version: "git version 2.49.0", path: "/usr/bin/git" });
           case "git_status":

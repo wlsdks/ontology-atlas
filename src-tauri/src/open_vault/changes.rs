@@ -16,6 +16,7 @@ const BATCH_MAX_PATHS: usize = 10_000;
 pub(super) fn join(waiting: &mut PathBatch, next: PathBatch) {
     waiting.rescan |= next.rescan;
     waiting.paths.extend(next.paths);
+    waiting.own_writes.extend(next.own_writes);
     if waiting.rescan || waiting.paths.len() > BATCH_MAX_PATHS {
         waiting.rescan = true;
         waiting.paths.clear();
@@ -23,12 +24,10 @@ pub(super) fn join(waiting: &mut PathBatch, next: PathBatch) {
 }
 
 impl HeldFolders {
-    /// Called on the watcher's thread; the reading is the read pool's.
-    #[expect(
-        dead_code,
-        reason = "the watcher calls it once the app opens its folder with `open_vault_start`"
-    )]
-    pub(crate) fn folder_changed(&self, batch: &VaultChangeBatch) {
+    /// Called on the watcher's thread with the canonical folder it watches; the reading is the
+    /// read pool's. A batch past the watcher's cap comes as a rescan, which the folder answers
+    /// with `reset` under a new revision.
+    pub(crate) fn folder_changed(&self, root: &Path, batch: &VaultChangeBatch) {
         let changed = PathBatch {
             paths: batch
                 .changes
@@ -36,7 +35,8 @@ impl HeldFolders {
                 .map(|change| change.path.clone())
                 .collect(),
             rescan: batch.rescan,
+            ..PathBatch::default()
         };
-        self.tell(Path::new(&batch.root), &changed);
+        self.tell(root, &changed);
     }
 }

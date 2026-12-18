@@ -22,8 +22,11 @@
 //! The open folder's `open_vault_start`, `open_vault_changed` and `open_vault_resync` lines are in
 //! `open_folder.rs`: the folder is sent once and held, as the app holds it.
 //!
-//! The other `open_vault_*` lines are in `name_search.rs`: a snapshot is sent once and held, so the program
-//! remembers the last few between lines. Everything else a line asks, it carries.
+//! The other `open_vault_*` lines are in `name_search.rs`: they ask the names a held folder told, by
+//! the `snapshot` number its answer gave, as the app's searches read its held folder's names. The
+//! `open_vault_snapshot` line, which the app no longer has, still holds a snapshot's bytes for the
+//! callers that build names without a folder. The program remembers the last few between lines.
+//! Everything else a line asks, it carries.
 //!
 //! The editor's saves (`vault_edit.rs`), the wiki page-write verdict (`wiki_judgement.rs`), the
 //! meaning-transition record (`meaning_transition.rs`) and a turn's baseline (`task_baseline.rs`)
@@ -120,11 +123,14 @@ enum Request {
         request: RankProjectsRequest,
     },
     #[serde(rename = "open_vault_start")]
-    OpenStart { files: Vec<open_folder::SentFile> },
+    OpenStart { files: Vec<::open_folder::SentFile> },
     #[serde(rename = "open_vault_changed", rename_all = "camelCase")]
     OpenChanged {
         open_id: u32,
-        files: Vec<open_folder::SentFile>,
+        files: Vec<::open_folder::SentFile>,
+        /// A save of the app's own, as its editor commands tell it.
+        #[serde(default)]
+        own: bool,
     },
     #[serde(rename = "open_vault_resync", rename_all = "camelCase")]
     OpenResync { open_id: u32 },
@@ -232,9 +238,13 @@ fn answer_line(
         Ok(Request::RankProjects { snapshot, request }) => {
             answered(snapshots.rank_projects(snapshot, request))
         }
-        Ok(Request::OpenStart { files }) => answered(folders.start(&files)),
-        Ok(Request::OpenChanged { open_id, files }) => answered(folders.changed(open_id, &files)),
-        Ok(Request::OpenResync { open_id }) => answered(folders.resync(open_id)),
+        Ok(Request::OpenStart { files }) => answered(folders.start(&files, snapshots)),
+        Ok(Request::OpenChanged {
+            open_id,
+            files,
+            own,
+        }) => answered(folders.changed(open_id, &files, own, snapshots)),
+        Ok(Request::OpenResync { open_id }) => answered(folders.resync(open_id, snapshots)),
         Ok(Request::ProjectSourceBindings { files }) => answered(answer_bindings(&files)),
         Ok(Request::ProjectSource(asked)) => answered(answer_reading(asked)),
         Ok(Request::ProposeProjectSource(asked)) => answered(answer_proposal(asked)),

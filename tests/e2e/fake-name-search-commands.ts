@@ -1,11 +1,12 @@
 import type { Page } from "@playwright/test";
 
 import { serveNameSearch, type NameSearchAnswer, type NameSearchQuestion } from "../../scripts/design/look/search-program.mjs";
-import { SEARCH_LIMIT_MAX, SNAPSHOT_BYTES_MAX, SNAPSHOT_CHANGE_VERSION, type OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
+import { SEARCH_LIMIT_MAX, type OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
 /**
- * The open folder's name commands for a faked app runtime: `open_vault_snapshot` and the six of
- * `NAME_SEARCH_COMMANDS`, answered by the app's own Rust code through `site-data serve`
+ * The open folder's name commands for a faked app runtime: the six of `NAME_SEARCH_COMMANDS`,
+ * asked of the names the faked open folder's revision made (`fake-open-folder.ts`) and answered by
+ * the app's own Rust code through `site-data serve`
  * (`scripts/design/look/search-program.mjs`). What the app keeps per window is kept here per
  * document, as `src-tauri/src/open_vault/{mod,requests,search}.rs` keeps it: the open and its
  * revision, the newest number of each request kind, and the size limits. A reload forgets them.
@@ -22,12 +23,10 @@ export const NAME_SEARCH_COMMANDS = [
   "open_vault_question_desk",
 ] as const;
 
-/** The app's limits and the first byte of a change; `queryBytes` is `src-tauri/src/open_vault/search.rs`'s, which no TypeScript reads. */
+/** The app's limits; `queryBytes` is `src-tauri/src/open_vault/search.rs`'s, which no TypeScript reads. */
 const LIMITS = {
-  snapshotBytes: SNAPSHOT_BYTES_MAX,
   rows: SEARCH_LIMIT_MAX,
   queryBytes: 4096,
-  changeVersion: SNAPSHOT_CHANGE_VERSION,
 };
 
 export interface FakeNameSearch {
@@ -44,6 +43,11 @@ export interface FakeNameSearch {
   ): Promise<unknown>;
   /** Every later name search fails with `code`, as the app's commands fail, until a call with `null`. */
   refuse(code: OpenVaultError | null): void;
+  /**
+   * The window's open folder made `revision`, whose names the program holds as `snapshot`
+   * (`fake-open-folder.ts` tells it), as Rust's held folder hands its names to the searches.
+   */
+  held(openId: number, revision: number, snapshot: number): void;
 }
 
 export interface FakeNameSearchWindow {
@@ -111,56 +115,19 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
     bodies?: unknown;
     question?: string;
   }
-  const SNAPSHOT = "open_vault_snapshot";
   const host = window as unknown as FakeNameSearchWindow & {
     __askNameSearch(question: NameSearchQuestion): Promise<NameSearchAnswer>;
   };
   /** The window's open folder: `snapshot` is the number the program holds its newest revision under. */
   let open: { openId: number; revision: number; snapshot: number; newest: Map<string, number> } | null = null;
-  let lastOpenId = 0;
   let refusal: OpenVaultError | null = null;
 
-  const bytesOf = (args: unknown) =>
-    ArrayBuffer.isView(args) ? new Uint8Array(args.buffer, args.byteOffset, args.byteLength) : null;
-  const base64Of = (bytes: Uint8Array) => {
-    let text = "";
-    for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-    return btoa(text);
-  };
   const tooLong = (text: string) => new TextEncoder().encode(text).length > limits.queryBytes;
   /** `NameFilterList::request_kind`, `RankDocumentsRequest::request_kind` and the desk's: each pair is numbered apart. */
   const kindOf = (command: string, request: Stamped) => {
     if (command === "open_vault_name_filter") return `${command}:${request.list}`;
     if (command === "open_vault_question_desk") return request.question === undefined ? `${command}:read` : command;
     return command === "open_vault_rank_documents" && request.bodies ? `${command}:bodies` : command;
-  };
-
-  const acceptSnapshot = async (args: unknown, wait: (ask: () => Promise<NameSearchAnswer>) => Promise<NameSearchAnswer>) => {
-    const body = bytesOf(args);
-    if (!body || body.length > limits.snapshotBytes) return Promise.reject("snapshot-malformed");
-    const isChange = body[0] === limits.changeVersion;
-    /** Why a change does not fit what the window holds, asked before it is read and before it is kept. */
-    const misfit = () => {
-      const head = new DataView(body.buffer, body.byteOffset, body.byteLength);
-      if (open?.openId !== head.getUint32(1, true)) return "stale-open";
-      return open.revision === head.getUint32(5, true) ? null : "stale-revision";
-    };
-    if (isChange && body.length < 9) return Promise.reject("snapshot-malformed");
-    const early = isChange ? misfit() : null;
-    if (early) return Promise.reject(early);
-    const base = isChange ? { base: open?.snapshot } : {};
-    const answered = await wait(() => host.__askNameSearch({ command: SNAPSHOT, bytes: base64Of(body), ...base }));
-    if ("error" in answered) return Promise.reject(answered.error);
-    const late = isChange ? misfit() : null;
-    if (late) return Promise.reject(late);
-    const { snapshot, openId } = answered.ok as { snapshot: number; openId: number };
-    if (openId === 0) open = { openId: (lastOpenId += 1), revision: 1, snapshot, newest: new Map() };
-    else if (open?.openId !== openId) return Promise.reject("stale-open");
-    else {
-      open.revision += 1;
-      open.snapshot = snapshot;
-    }
-    return { openId: open.openId, revision: open.revision };
   };
 
   /** What to ask and which number to hold it to, or the code the app refuses it with unasked. */
@@ -176,13 +143,19 @@ function installFakeNameSearch({ searches, limits }: { searches: string[]; limit
   };
 
   host.__fakeNameSearch = {
-    answers: (command) => command === SNAPSHOT || searches.includes(command),
+    answers: (command) => searches.includes(command),
+    held(openId, revision, snapshot) {
+      if (open?.openId !== openId) open = { openId, revision, snapshot, newest: new Map() };
+      else {
+        open.revision = revision;
+        open.snapshot = snapshot;
+      }
+    },
     refuse(code) {
       refusal = code;
     },
     async invoke(command, args, wait = (ask) => ask()) {
-      if (command === SNAPSHOT) return acceptSnapshot(args, wait);
-      const begun = begin(command, args);
+        const begun = begin(command, args);
       if (typeof begun === "string") return Promise.reject(begun);
       const { question, numbers, kind, number } = begun;
       if (number <= (numbers.get(kind) ?? 0)) return Promise.reject("cancelled");

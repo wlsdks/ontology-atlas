@@ -4,6 +4,7 @@
 import { existsSync, statSync } from "node:fs";
 
 import { askLayoutProgram } from "../../design/look/layout-program.mjs";
+import { resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
 import { askAgentFileScan } from "../../design/look/agent-file-scan-program.mjs";
 import { answerProjectSource } from "../../design/look/project-source-program.mjs";
 import { askServeProgram } from "../../design/look/source-text-program.mjs";
@@ -30,6 +31,24 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
   const listDirectory = (root, relativePath) => files.listDirectory(root, relativePath, overlay, repository);
   const readText = (root, relativePath) => files.readText(root, relativePath, overlay, repository);
   const vaultRootOf = (input) => input.rootPath ?? input.vaultPath ?? folder;
+  /** Every file of the folder under `root`, hidden ones left out, as the app's reader walks it. */
+  const folderFiles = (root, relativePath = "") =>
+    listDirectory(root, relativePath)
+      .filter(({ name }) => !name.startsWith("."))
+      .flatMap(({ name, kind }) => {
+        const child = relativePath ? `${relativePath}/${name}` : name;
+        if (kind === "directory") return folderFiles(root, child);
+        try {
+          return [{ relativePath: child, mtimeMs: MTIME, content: readText(root, child) }];
+        } catch {
+          return [];
+        }
+      });
+  /** The app's Rust code reads the folder (`open-folder-program.mjs`); the page hands its messages to the open's channel. */
+  const told = async (answer) => {
+    if ("error" in answer) throw new Error(answer.error);
+    return { openId: answer.ok.openId, messages: answer.ok.messages };
+  };
   return async (command, input = {}) => {
     if (Object.hasOwn(answers, command)) return answers[command](input);
     switch (command) {
@@ -46,6 +65,13 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         if (root === folder && overlay.has(rel)) return true;
         return onDisk && statSync(full).isFile();
       }
+      case "open_vault_start":
+        return told(await startOpenFolder(folderFiles(vaultRootOf(input))));
+      case "open_vault_resync":
+        return told(await resyncOpenFolder(input.openId));
+      // The capture's folder never changes, so a check finds it at its first revision.
+      case "open_vault_check":
+        return 1;
       case "list_vault_directory":
         return listDirectory(vaultRootOf(input), input.relativePath);
       case "read_vault_text_file":

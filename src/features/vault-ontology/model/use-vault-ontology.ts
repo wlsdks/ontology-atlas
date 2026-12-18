@@ -1,9 +1,6 @@
 import { useMemo } from 'react';
-import { useLocalVaultState } from '@/entities/vault-session';
-import {
-  deriveOntologyFromVault,
-  type VaultOntologyDerivation,
-} from '@/entities/docs-vault';
+import { ontologyOfManifest, useLocalVaultState } from '@/entities/vault-session';
+import type { VaultOntologyDerivation } from '@/entities/docs-vault';
 
 export function useVaultOntology(): VaultOntologyDerivation {
   const vault = useLocalVaultState('isReloadingSameVault', 'manifest', 'status');
@@ -20,6 +17,6 @@ export function useVaultOntology(): VaultOntologyDerivation {
         warnings: ['로컬 폴더가 열려 있지 않아 개념을 읽을 수 없습니다.'],
       };
     }
-    return deriveOntologyFromVault(vault.manifest);
+    return ontologyOfManifest(vault.manifest);
   }, [usable, vault.manifest]);
 }

@@ -53,19 +53,16 @@ function buildFromDisk() {
   };
 }
 
-const docsVault = vi.hoisted(() => ({
-  buildLocalManifestWithEntries: vi.fn(),
-  rebuildLocalManifestIncremental: vi.fn(),
-  computeLocalVaultFingerprint: vi.fn(async () => 'fp'),
-}));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => tauri);
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
-vi.mock('@/entities/docs-vault', () => docsVault);
+vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
+  (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
 
+import { heldOpens } from '@/tests/helpers/fake-held-open';
 import { useLocalVaultInternal } from './use-local-vault';
 
 const ROOT = '/Users/dana/Ontology Atlas/my-ontology';
@@ -133,7 +130,7 @@ async function mountHook() {
 beforeEach(() => {
   disk.files.clear();
   store.verifyHandlePermission.mockResolvedValue('granted');
-  docsVault.buildLocalManifestWithEntries.mockImplementation(async () => buildFromDisk());
+  heldOpens.read.mockImplementation(async () => buildFromDisk().build as never);
 });
 
 afterEach(() => {

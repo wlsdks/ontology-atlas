@@ -84,7 +84,6 @@ export function installEditProbe({ dayMs, startedAt }) {
   if (!internals) return;
   const fake = internals.invoke.bind(internals);
   const edited = new Set();
-  let revision = 0;
   let pending = 0;
   let counts = emptyCounts(performance.now());
 
@@ -115,7 +114,6 @@ export function installEditProbe({ dayMs, startedAt }) {
     ...(args.vaultPaths ?? []).map((path) => dated(path, false)),
   ];
   const answers = {
-    open_vault_snapshot: () => ({ openId: 1, revision: (revision += 1) }),
     git_paths_last_change: datedAll,
     git_dates_since: (args) => ({ history: 'measured', reset: false, rows: datedAll(args).map((row) => ({ ...row, document: row.path.endsWith('.md'), stamp: 'measured' })) }),
     git_evidence_text_pairs: (args) =>
@@ -206,8 +204,6 @@ export function figuresOf(sample) {
     'map builds started': sample.built,
     'map worlds swapped in': sample.drawn,
     'layout requests to Rust': sample.calls.open_vault_layout ?? 0,
-    'search uploads': sample.calls.open_vault_snapshot ?? 0,
-    'search bytes sent': sample.bytes.open_vault_snapshot ?? 0,
     'git_* calls': matching(sample.calls, (name) => name.startsWith('git_')),
     'paths Git is asked to date': sample.gitPaths,
     'history walks asked for':

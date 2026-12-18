@@ -27,6 +27,7 @@ use self::protocol::{
 use super::scope::{canonical_root, normalize_relative_path};
 use super::write::{remove_vault_entry, write_vault_text_file};
 use crate::blocking::run_blocking;
+use crate::open_vault::session::HeldFolders;
 
 /// A note as the save read it.
 struct ReadNote {
@@ -289,6 +290,36 @@ fn preview_referrers(
 )]
 #[tauri::command]
 pub(crate) async fn vault_edit_frontmatter(
+    folders: tauri::State<'_, HeldFolders>,
+    root_path: String,
+    slug: String,
+    updates: Vec<KeyUpdate>,
+    expected_modified_ms: Option<f64>,
+    move_referrers: Option<bool>,
+    relation: Option<RelationRequest>,
+    heading: Option<HeadingRename>,
+    preview: Option<bool>,
+) -> Result<EditReply, String> {
+    save_frontmatter(
+        &folders,
+        root_path,
+        slug,
+        updates,
+        expected_modified_ms,
+        move_referrers,
+        relation,
+        heading,
+        preview,
+    )
+    .await
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the command's arguments, and the folders the open windows hold"
+)]
+async fn save_frontmatter(
+    folders: &HeldFolders,
     root_path: String,
     slug: String,
     updates: Vec<KeyUpdate>,
@@ -341,6 +372,7 @@ pub(crate) async fn vault_edit_frontmatter(
         )
         .await;
     }
+    tell_held(folders, &root_path, &reply.written).await;
     Ok(reply)
 }
 
@@ -348,6 +380,17 @@ pub(crate) async fn vault_edit_frontmatter(
 /// edited; a note that no longer holds it is refused.
 #[tauri::command]
 pub(crate) async fn vault_edit_body(
+    folders: tauri::State<'_, HeldFolders>,
+    root_path: String,
+    slug: String,
+    body: String,
+    expected_text: Option<String>,
+) -> Result<EditReply, String> {
+    save_body(&folders, root_path, slug, body, expected_text).await
+}
+
+async fn save_body(
+    folders: &HeldFolders,
     root_path: String,
     slug: String,
     body: String,
@@ -376,8 +419,10 @@ pub(crate) async fn vault_edit_body(
         return Ok(EditReply::default());
     }
     write_save(&root_path, &planned).await?;
+    let written = vec![slug];
+    tell_held(folders, &root_path, &written).await;
     Ok(EditReply {
-        written: vec![slug],
+        written,
         referrers: Vec::new(),
     })
 }
@@ -394,6 +439,16 @@ fn already_exists(slug: &str) -> String {
 /// written and the text is the answer.
 #[tauri::command]
 pub(crate) async fn vault_edit_new_file(
+    folders: tauri::State<'_, HeldFolders>,
+    root_path: Option<String>,
+    node: NewNodeRequest,
+    preview: Option<bool>,
+) -> Result<NewFileReply, String> {
+    save_new_file(&folders, root_path, node, preview).await
+}
+
+async fn save_new_file(
+    folders: &HeldFolders,
     root_path: Option<String>,
     node: NewNodeRequest,
     preview: Option<bool>,
@@ -426,7 +481,7 @@ pub(crate) async fn vault_edit_new_file(
     };
     checked?;
     write_vault_text_file(
-        root_path,
+        root_path.clone(),
         relative_path(&reply.slug)?,
         reply.text.clone(),
         None,
@@ -434,6 +489,7 @@ pub(crate) async fn vault_edit_new_file(
         Some(true),
     )
     .await?;
+    tell_held(folders, &root_path, std::slice::from_ref(&reply.slug)).await;
     Ok(reply)
 }
 
@@ -488,8 +544,40 @@ fn plan_rename(
 /// Moves a note to a new address: the note is written there with `updates` applied, then the old
 /// file goes. With `move_referrers`, every note that names it is moved along, and a kind change
 /// moves its entry between their lists; a referrer that cannot change is reported, not undone.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a Tauri command takes each argument by its name"
+)]
 #[tauri::command]
 pub(crate) async fn vault_edit_rename(
+    folders: tauri::State<'_, HeldFolders>,
+    root_path: String,
+    old_slug: String,
+    new_slug: String,
+    updates: Vec<KeyUpdate>,
+    expected_modified_ms: Option<f64>,
+    move_referrers: Option<bool>,
+    preview: Option<bool>,
+) -> Result<EditReply, String> {
+    save_rename(
+        &folders,
+        root_path,
+        old_slug,
+        new_slug,
+        updates,
+        expected_modified_ms,
+        move_referrers,
+        preview,
+    )
+    .await
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the command's arguments, and the folders the open windows hold"
+)]
+async fn save_rename(
+    folders: &HeldFolders,
     root_path: String,
     old_slug: String,
     new_slug: String,
@@ -548,7 +636,24 @@ pub(crate) async fn vault_edit_rename(
         .await;
     }
     reply.written.insert(0, new_slug);
+    let moved: Vec<String> = std::iter::once(old_slug)
+        .chain(reply.written.iter().cloned())
+        .collect();
+    tell_held(folders, &root_path, &moved).await;
     Ok(reply)
+}
+
+/// Tells the windows that hold the folder the notes a save wrote or removed, so each sends their
+/// new rows before the save answers and never serves the version the save replaced.
+async fn tell_held(folders: &HeldFolders, root_path: &str, slugs: &[String]) {
+    let Ok(root) = canonical_root(root_path) else {
+        return;
+    };
+    let paths: Vec<String> = slugs
+        .iter()
+        .filter_map(|slug| relative_path(slug).ok())
+        .collect();
+    folders.note_written(&root, &paths).await;
 }
 
 /// The editor's key edit of a text a screen holds, not a file: an unsaved draft or a document a
