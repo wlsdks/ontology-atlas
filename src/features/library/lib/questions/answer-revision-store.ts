@@ -2,8 +2,7 @@ import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 import { nativeVaultFileHashes } from '@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { validateWikiPage } from '@/shared/lib/library/wiki-page-schema';
-import type { AnswerPageResult } from './answer-page';
+import { answerPageProblems, type AnswerPageResult } from './answer-page';
 import { answerHistoryUnreadable, isRetainedAnswerPath } from './answer-revision';
 import { createWikiFile } from '../wiki/write-wiki-file';
 
@@ -11,6 +10,8 @@ export interface AnswerRevisionStore {
   read: (slug: string) => Promise<string>;
   observe: (paths: readonly string[]) => Promise<ReadonlyMap<string, string>>;
   create: (slug: string, text: string) => Promise<boolean>;
+  /** What the wiki's rules find in a page, against the sources the caller holds. */
+  problemsOf: (page: Pick<AnswerPageResult, 'path' | 'text'>, knownSources: readonly string[]) => Promise<AnswerPageResult['problems']>;
 }
 
 export interface AnswerRefreshSnapshot {
@@ -45,6 +46,7 @@ export function answerRevisionStore(vault: FileSystemDirectoryHandle): AnswerRev
     },
     observe: async (paths) => await nativeVaultFileHashes(root, [...paths]) ?? new Map(),
     create: (slug, text) => createWikiFile(vault, `${slug}.md`, text),
+    problemsOf: (page, knownSources) => answerPageProblems(root, page, knownSources),
   };
 }
 
@@ -91,9 +93,9 @@ export async function saveAnswerRevision(
 ): Promise<{ state: 'saved' | 'saved-needs-review'; slug: string }> {
   const { frontmatter } = parseFrontmatter(page.text);
   if (!isRetainedAnswerPath(page.slug) || page.slug === snapshot.previousSlug || page.path !== `${page.slug}.md`
-    || page.problems.length || !validateWikiPage(page.text, { knownSources: snapshot.sourcePaths }).ok
-    || frontmatter.answer_previous !== snapshot.previousSlug || frontmatter.answer_thread !== snapshot.thread
-    || frontmatter.answer_previous_hash !== snapshot.previousHash) {
+    || page.problems.length || frontmatter.answer_previous !== snapshot.previousSlug || frontmatter.answer_thread !== snapshot.thread
+    || frontmatter.answer_previous_hash !== snapshot.previousHash
+    || (await store.problemsOf(page, snapshot.sourcePaths)).length > 0) {
     throw codedFailure('answer-draft-mismatch', page.slug);
   }
   if (!await inputsUnchanged(store, snapshot)) throw codedFailure('answer-previous-changed', snapshot.previousSlug);

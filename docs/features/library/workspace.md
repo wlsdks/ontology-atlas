@@ -589,7 +589,7 @@ sha256 it recorded and its own truncation record
 — and, when no page cites it, the Compile button in that row's place. `not checked` is its
 own word because hashing is lazy: reporting an unmeasured file as `behind` made this pane
 contradict its own state row, which reads `checking` in exactly that window. Both directions are derived in
-`buildLibraryModel` (`src/entities/docs-vault/lib/library/vault-library.ts`, its pairing field) from the same
+Rust (`src-tauri/crates/folder-answers/src/library/`) from the same
 `sources:` and `source_hash:` frontmatter the state machine already reads, so no second
 store can drift from it.
 
@@ -824,7 +824,7 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   Source hashes are computed from the complete buffer read, not a later reopening
   of the source path. A page that fails the contract produces no
   proposal at all, so the card has nothing to offer and shows the exact problem codes
-  instead. Beyond the shared `validateWikiPage` rules the proposal adds two: every
+  instead. Beyond the shared page rules (`src-tauri/crates/wiki-pages/`) the proposal adds two: every
   `## Decisions` bullet cites, and **every citation anchor resolves inside the bytes read
   this turn** — the shared validator captures an anchor and never opens a file, so
   `#p47` in a three-paragraph document would otherwise pass and land as a citation a reader

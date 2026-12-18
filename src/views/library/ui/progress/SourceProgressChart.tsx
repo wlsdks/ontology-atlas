@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { useTranslations } from "use-intl";
 
-import type { SourceProgress, SourceProgressPoint } from "@/entities/docs-vault";
 import { cn } from "@/shared/lib/cn";
+import type { SourceProgress, SourceProgressPoint } from "@/shared/lib/open-vault/library-protocol";
 
 import { useBandMotion } from "./use-band-motion";
 

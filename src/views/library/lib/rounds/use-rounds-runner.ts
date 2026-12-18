@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "use-intl";
 
-import { buildLibraryModel, type VaultDoc, type VaultSourceFile } from "@/entities/docs-vault";
+import type { VaultSourceFile } from "@/entities/docs-vault";
 import {
   DEFAULT_RECHECK_LIMIT,
   type MapCheckRun,
@@ -53,7 +53,6 @@ import {
   judgeRoundScope,
   planTick,
   readOrMissing,
-  runConsistencyPass,
   scanPassFolders,
   settlePassPages,
   triggerFor,
@@ -85,6 +84,7 @@ import {
 } from "@/shared/lib/git/tauri-recheck";
 
 import { summarizeAgentTurn } from "./agent-turn-summary";
+import { askRoundLibrary } from "./ask-round-library";
 import { runHeadlessTurn } from "./headless-turn";
 import { runMapCheckPass } from "./map-check-pass";
 import { unallowedRoundIds } from "./round-allowance";
@@ -109,9 +109,7 @@ import { useGuardedAcpRuntime } from "./use-guarded-acp-runtime";
 
 interface PassData {
   sources: readonly VaultSourceFile[];
-  docs: readonly VaultDoc[];
-  hashes: Map<string, string>;
-  pageTexts: Map<string, string>;
+  hashes: ReadonlyMap<string, string>;
   pages: PassPages;
   knownSources: Set<string>;
 }
@@ -128,9 +126,7 @@ const LEDGER_FILE = ".ontology-atlas/rounds-ledger.jsonl";
 
 const emptyPassData = (): PassData => ({
   sources: [],
-  docs: [],
   hashes: new Map<string, string>(),
-  pageTexts: new Map<string, string>(),
   pages: createPassPages([]),
   knownSources: new Set<string>(),
 });
@@ -433,14 +429,10 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const hashes = (await nativeVaultFileHashes(rootPath, citedSourcePaths(docs))) ?? new Map<string, string>();
     const scan = await scanPassFolders(handle, (directory) => listTauriVaultLinks(rootPath, directory));
     const nodes = docs.filter((doc) => typeof doc.frontmatter.kind === "string").map((doc) => doc.path);
-    const pageTexts = new Map<string, string>();
     for (const page of scan.pages) {
-      if (page.text === null) continue;
-      const slug = page.path.slice(0, -3);
-      pageTexts.set(slug, page.text);
-      if (!isWikiFurnitureSlug(slug)) observePage(page.path);
+      if (page.text !== null && !isWikiFurnitureSlug(page.path.slice(0, -3))) observePage(page.path);
     }
-    return { sources, docs, hashes, pageTexts, pages: createPassPages({ ...scan, complete: true, nodes }), knownSources: new Set(sources.map((source) => source.path)) };
+    return { sources, hashes, pages: createPassPages({ ...scan, complete: true, nodes }), knownSources: new Set(sources.map((source) => source.path)) };
   }, [handle, manifestRef, rootPath]);
 
   /** Takes the one turn every pass waits for; the caller gives it back when its record is written. */
@@ -591,13 +583,13 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           }
         }
       }
-      const check =
-        round.kind === "consistency"
-          ? runConsistencyPass({ ...data, paths: watched.paths, ownDocumentsOnly: watched.ownDocumentsOnly, fromService })
-          : null;
-      const model = isOntologyRoundKind(round.kind)
-        ? null
-        : buildLibraryModel({ sources: data.sources, docs: data.docs, hashes: data.hashes });
+      const library = round.kind === "consistency"
+        ? await askRoundLibrary(() => manifestRef.current, locale, {
+            scope: { paths: watched.paths, ownDocumentsOnly: watched.ownDocumentsOnly ?? false, fromService: [...fromService] },
+            hashes: data.hashes,
+          })
+        : null;
+      const check = library?.check ?? null;
       let written: string[] = [];
       let refused: string[] = [];
       let called: string[] = [];
@@ -634,13 +626,13 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         return { ...result, ...settled, agentTurns: 1 };
       };
 
-      if (round.kind === "consistency" && check) {
+      if (library && check) {
         const redraft = round.onStale !== "mark" && check.staleSources.length > 0;
         if (redraft && !(agentReady && runtimeId)) note = "no-agent";
         if (redraft && agentReady && runtimeId) {
           const brief = buildCompileBrief({
-            sources: model!.sources.filter((row) => check.staleSources.includes(row.path)),
-            existingPages: model!.wikiPages,
+            sources: library.sources,
+            existingPages: library.pages,
             locale,
             execution: "acp",
             writerId: `agent:${runtimeId}`,
@@ -670,7 +662,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             }
           }
           refreshed = knownSources.length;
-          const roundSources = new Set(knownSources);
+          const refreshing = await askRoundLibrary(() => manifestRef.current, locale, { scope: null, hashes: data.hashes, sources: knownSources });
           const brief = buildServiceRoundBrief({
             places: services,
             vaultRoot: rootPath,
@@ -678,8 +670,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             vaultPaths: watched.paths,
             limit: round.limit,
             compileBrief: buildCompileBrief({
-              sources: model!.sources.filter((row) => roundSources.has(row.path)),
-              existingPages: model!.wikiPages,
+              sources: refreshing.sources,
+              existingPages: refreshing.pages,
               locale,
               execution: "acp",
               writerId: `agent:${runtimeId}`,

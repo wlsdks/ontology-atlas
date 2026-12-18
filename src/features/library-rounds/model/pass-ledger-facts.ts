@@ -1,6 +1,6 @@
 import type { RoundKind, RoundPassOutcome } from '@/entities/library-round';
 
-import type { ConsistencyPassResult } from './consistency-pass';
+import type { RoundCheck } from '@/shared/lib/open-vault/library-protocol';
 
 /**
  * One pass's ledger outcome. Consistency passes report their local check; service passes only
@@ -10,7 +10,7 @@ import type { ConsistencyPassResult } from './consistency-pass';
 export interface PassFacts {
   kind: RoundKind;
   /** The local consistency check, for a consistency round only; `null` for a service round. */
-  check: ConsistencyPassResult | null;
+  check: RoundCheck | null;
   /** Service round: the documents this pass was sent to refresh. */
   refreshed?: number;
   failed: boolean;

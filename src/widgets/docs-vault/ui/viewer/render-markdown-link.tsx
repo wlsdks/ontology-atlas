@@ -195,7 +195,7 @@ export function renderMarkdownLink(
     }
     /*
      * Resolve against the linking document, as `extractOutLinkTargets`
-     * and `validateWikiFolder` do, so `[[budget]]` in `wiki/handover.md` means `wiki/budget`.
+     * and the wiki's folder check do, so `[[budget]]` in `wiki/handover.md` means `wiki/budget`.
      */
     // A `project:` prefix routes to the public topology route, e.g. [[project:reactor]].
     if (wikiSlug && wikiSlug.startsWith('project:')) {

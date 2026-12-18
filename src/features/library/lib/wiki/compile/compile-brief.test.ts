@@ -6,9 +6,7 @@ import { COMPILE_BRIEF_PAGE_CAP } from "./compile-brief-pages";
 import type { LibrarySourceRow, LibraryWikiPage } from "@/entities/docs-vault";
 import {
   WIKI_PAGE_TEMPLATE,
-  WIKI_REQUIRED_FIELDS,
   WIKI_SECTION_ORDER,
-  validateWikiPage,
 } from "@/shared/lib/library/wiki-page-schema";
 
 function row(path: string, state: LibrarySourceRow["state"]): LibrarySourceRow {
@@ -20,6 +18,7 @@ function row(path: string, state: LibrarySourceRow["state"]): LibrarySourceRow {
     mtime: 1_757_000_000_000,
     state,
     citedBy: [],
+    ...(["not-compiled", "stale", "partial"].includes(state) ? { needsCompile: true } : {}),
   };
 }
 
@@ -35,7 +34,7 @@ const SOURCES: LibrarySourceRow[] = [
 
 describe("Compile acts on what is not written up", () => {
   it("names each outdated page to revise, including filed answers, without duplicating the source write-up", () => {
-    const sources = [{ ...row('sources/plan.txt', 'compiled'), reviewPages: ['wiki/research/date', 'wiki/old-plan'] }];
+    const sources = [{ ...row('sources/plan.txt', 'compiled'), needsCompile: true, reviewPages: ['wiki/research/date', 'wiki/old-plan'] }];
     expect(selectCompileTargets(sources)).toHaveLength(1);
     const brief = buildCompileBrief({ sources, locale: 'en', writerId: 'agent:claude', vaultRoot: VAULT_ROOT });
     expect(brief).toContain('wiki/research/date.md');
@@ -71,10 +70,6 @@ describe("the brief carries the template rather than describing it", () => {
     expect(brief).toContain(WIKI_PAGE_TEMPLATE.trimEnd());
   });
 
-  it("names every required field, so no writer is told a shorter shape", () => {
-    for (const key of WIKI_REQUIRED_FIELDS) expect(brief).toContain(key);
-  });
-
   it("names every section", () => {
     for (const section of WIKI_SECTION_ORDER) expect(brief).toContain(section);
   });
@@ -89,11 +84,6 @@ describe("the brief carries the template rather than describing it", () => {
     expect(
       buildCompileBrief({ sources: SOURCES, locale: "en", writerId: "model:llama3.1", vaultRoot: VAULT_ROOT }),
     ).toContain("created_by: model:llama3.1");
-  });
-
-  /** The template's own example must pass the validator, or every first page is rejected. */
-  it("hands over a shape that passes the validator", () => {
-    expect(validateWikiPage(WIKI_PAGE_TEMPLATE).ok).toBe(true);
   });
 });
 
@@ -221,7 +211,7 @@ describe("the brief names the pages that already exist", () => {
 describe("the brief hands over the hashes the Library measured", () => {
   it("prints each target's sha256 and tells the writer to copy it rather than compute it", () => {
     const brief = buildCompileBrief({
-      sources: [{ path: "sources/a.pdf", state: "not-compiled" } as never],
+      sources: [{ path: "sources/a.pdf", state: "not-compiled", needsCompile: true } as never],
       locale: "en",
       writerId: "agent:claude",
       vaultRoot: "/v",
@@ -506,7 +496,7 @@ describe("the brief lists at most 200 existing pages", () => {
       page("wiki/old-review", "2001-01-01"),
     ];
     const brief = buildCompileBrief({
-      sources: [{ ...row("sources/plan.md", "compiled"), reviewPages: ["wiki/old-review"] }],
+      sources: [{ ...row("sources/plan.md", "compiled"), needsCompile: true, reviewPages: ["wiki/old-review"] }],
       existingPages: pages,
       locale: "ko",
       writerId: "agent:claude",

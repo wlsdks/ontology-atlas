@@ -70,7 +70,7 @@ impl<'a> SourceTableRow<'a> {
     /// A name the row keeps while its counts stay as they are, for a screen to follow it by.
     pub fn key_text(&self) -> String {
         match self.groups.as_slice() {
-            [group] => group.key_text(),
+            [group] => group.key.text(),
             groups => groups.first().map_or_else(String::new, |group| {
                 let counts = group.by_state.map(|count| format!("|{count}")).concat();
                 format!("alike:{}{counts}", group.waiting)
@@ -101,17 +101,6 @@ impl<'a> SourceTableRow<'a> {
         match (self.groups.first(), other.groups.first()) {
             (Some(left), Some(right)) => left.compare_names(right),
             _ => Ordering::Equal,
-        }
-    }
-}
-
-impl SourceGroup {
-    /// `root`, `folder:<name>` or `type:<extension>`.
-    pub fn key_text(&self) -> String {
-        match &self.key {
-            SourceGroupKey::Root => "root".to_string(),
-            SourceGroupKey::Folder(name) => format!("folder:{name}"),
-            SourceGroupKey::Type(name) => format!("type:{name}"),
         }
     }
 }

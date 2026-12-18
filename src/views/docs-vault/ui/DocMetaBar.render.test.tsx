@@ -122,7 +122,7 @@ describe("DocMetaBar", () => {
 });
 
 /**
- * A wiki page has no `kind:` by contract (`validateWikiPage` reports one as `kind-present`), so
+ * A wiki page has no `kind:` by contract (the page check reports one as `kind-present`), so
  * it must not be told to add one.
  */
 describe("DocMetaBar — a wiki page is not a document that failed to become a node", () => {

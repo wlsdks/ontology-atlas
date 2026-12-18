@@ -321,7 +321,7 @@ export function LibraryDocumentColumn({
           passage={citedPassage}
           outline={sourceOutlineState}
           canReveal={nativeVaultRootPath !== null}
-          writeUps={model.pairing.writeUpsBySource.get(selectedSource.path) ?? EMPTY_WRITE_UPS}
+          writeUps={selectedSource.writeUps ?? EMPTY_WRITE_UPS}
           onOpen={() => handleOpenSource(selectedSource)}
           onOpenPassage={(anchor) => setSourceCitation({ path: selectedSource.path, anchor })}
           onOpenWiki={(slug) => choose({ kind: "wiki", slug })}

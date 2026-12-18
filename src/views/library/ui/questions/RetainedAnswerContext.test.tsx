@@ -142,6 +142,7 @@ function fakeStore(text: string, hashes: Map<string, string>): AnswerRevisionSto
       files.set(key, body);
       return true;
     }),
+    problemsOf: async () => [],
   };
 }
 

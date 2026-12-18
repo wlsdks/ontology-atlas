@@ -334,6 +334,20 @@ The layout comes first because it is the longest wait and its proof (goldens) is
 20. **`?synth=N` is the tests' alone.** The address no longer draws a made-up map in the app: the
     faked runtime of the browser specs opens a made folder of that size, so the specs drive the
     same path a real folder takes. The "Performance test" line and its sentence are gone.
+30. **The Library's rows arrive when the first read ends.** While a folder is read for the first
+    time, the wiki column's rows and the Sources table's folders come once, where they filled in
+    file by file; the line that counts the pages still moves, and an original not measured yet
+    reads as being checked.
+31. **The newest page beside a saved answer is never another answer.** Pages under `wiki/answers/`
+    are left out, so a replaced version of an answer is no longer named as the newest page.
+32. **A problem names the file's own line in a page with Windows line ends**: line 19, for
+    example, where it read 16.
+33. **An answer the app cannot judge is refused** with `page-not-judged`, where it was filed
+    without a check.
+34. **Coming back to the Library draws the last answer at once**, and an original whose file did not
+    change is not hashed again.
+35. **A round checks the pages as the open folder holds them**, kept current by the watcher, where
+    it read each page from disk once more. Originals are still hashed afresh.
 
 Any other difference slice 3 or 4 finds is added here, by name, before its TypeScript copy goes.
 
@@ -874,3 +888,9 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   request whose revision the folder has passed is refused as `stale-revision` and asked again once
   the page draws the same concepts at the newer one. A layout is kept by what its model says, not
   by its revision, so a save that changes no relation and no title block asks for no layout.
+- 2026-12-18: the Library's sources, pages, progress, wiki column, Sources table and round check
+  come from `open_vault_library` (declared changes 30 to 35), as the rows that changed since the
+  answer the page holds. Four modules the ledger listed as moving stay, holding words and drawing
+  only: `wiki-page-schema.ts`, `wiki-page-facts.ts`, `wiki-index.ts` and `table-rows.ts`. The
+  recorder of the TypeScript lists is retired with the last of them; its recorded files still hold
+  `folder-views`.

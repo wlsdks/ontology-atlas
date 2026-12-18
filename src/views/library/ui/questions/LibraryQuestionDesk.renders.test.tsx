@@ -58,7 +58,6 @@ vi.mock('@/features/vault-ontology', async (original) => ({
 }));
 const PENDING = { status: 'pending' } as const;
 
-import { libraryPageFacts } from '@/features/library/model/library-page-facts';
 import { LibraryQuestionDesk } from './LibraryQuestionDesk';
 
 const ROOT = '/fixture';
@@ -69,7 +68,7 @@ const doc: VaultDoc = {
 };
 const source: LibrarySourceRow = { path: 'sources/refund.md', name: 'refund.md', format: 'md', bytes: 10, mtime: 1, state: 'compiled', citedBy: [] };
 const docs = [doc];
-const pageFacts = new Map([[doc.slug, libraryPageFacts(raw)]]);
+const pageFacts = new Map([[doc.slug, { mtime: 1 }]]);
 const sources = [source];
 const empty = new Map();
 const noop = () => {};

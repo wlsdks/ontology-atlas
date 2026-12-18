@@ -37,3 +37,4 @@ export {
 export { useVaultCreateFlow, type CreationReport } from './model/vault-opening/use-vault-create-flow';
 export { heldFolderOf } from './model/held-folder/held-open';
 export { ontologyOfManifest, projectsOfManifest } from './model/held-folder/read-held';
+export { spliced } from './model/held-folder/held-lists';

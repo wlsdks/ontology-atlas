@@ -181,7 +181,7 @@ export function DocFrontmatterBlock({
     kindValue && canEdit && onMoveToKindFolder ? kindFolderAddress(doc.slug, kindValue) : null;
 
   const diagnosticOnly = !kindValue;
-  // A wiki page has no `kind:` by contract (`validateWikiPage` flags one), so no diagnosis.
+  // A wiki page has no `kind:` by contract (the page check flags one), so no diagnosis.
   if (isWikiPage(doc)) return null;
   if (diagnosticOnly && problems.issues.length + problems.dangling.length === 0) return null;
   if (!diagnosticOnly && fields.length === 0 && codeLocations.length === 0 && !definitionLede) {

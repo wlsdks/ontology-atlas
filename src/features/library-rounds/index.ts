@@ -3,7 +3,7 @@ export type { ScopeRequest } from './model/round-scope';
 export { buildServiceRoundBrief } from './model/service-round-brief';
 export { buildOntologyRoundBrief } from './model/ontology-round-brief';
 export type { MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, SchedulesRunnerValue } from './model/rounds-runner-value';
-export { citedSourcePaths, runConsistencyPass } from './model/consistency-pass';
+export { citedSourcePaths } from './model/cited-source-paths';
 export { passLedgerFacts } from './model/pass-ledger-facts';
 export { createLandings, createPassPages, pageIdentity, settlePassPages, undoneReasonKey } from './model/pass-pages';
 export { readOrMissing, scanPassFolders } from './model/pass-folder-scan';

@@ -20,13 +20,9 @@ export {
   type VaultIdentityScope,
 } from './lib/vault-scope-key';
 export { VAULT_SOURCES_DIR } from '@/shared/lib/vault-folder/vault-sources-dir';
-export { buildLibraryModel, createLibraryModelBuilder, isBlankSource, sourceNeedsCompile } from './lib/library/vault-library';
-export type { LibraryModel, LibraryOriginalLink, LibrarySourceRow, LibraryWriteUpLink } from './lib/library/vault-library';
-export { countWikiPages, isWikiPage, newestWikiPage, selectWikiPages } from './lib/library/wiki-page-facts';
-export type { LibraryWikiPage } from './lib/library/wiki-page-facts';
+export type { LibraryOriginalLink, LibrarySourceRow, LibraryWikiPage, LibraryWriteUpLink } from './model/library-rows';
+export { countWikiPages, isListedWikiPage, isWikiPage } from './lib/library/wiki-page-facts';
 export { countSourceFormats, formatSourceBytes } from './lib/library/source-list-summary';
-export { deriveSourceProgress } from './lib/library/source-progress';
-export type { SourceProgress, SourceProgressPoint } from './lib/library/source-progress';
 export { sourceFolderOf } from './lib/library/source-folder';
 export {
   projectStartKeys,

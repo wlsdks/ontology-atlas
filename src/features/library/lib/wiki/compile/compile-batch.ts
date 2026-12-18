@@ -1,9 +1,9 @@
-import { sourceNeedsCompile, type LibrarySourceRow } from "@/entities/docs-vault";
+import type { LibrarySourceRow } from "@/entities/docs-vault";
 
 export function selectCompileTargets(
   sources: readonly LibrarySourceRow[],
 ): LibrarySourceRow[] {
-  return sources.filter(sourceNeedsCompile);
+  return sources.filter((row) => row.needsCompile);
 }
 
 /**
@@ -35,7 +35,7 @@ export function selectCompileBatch(
   const later: LibrarySourceRow[] = [];
   let waiting = 0;
   for (const row of sources) {
-    if (!sourceNeedsCompile(row)) continue;
+    if (!row.needsCompile) continue;
     waiting += 1;
     if (returned.has(row.path)) {
       if (later.length < limit) later.push(row);

@@ -3,11 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 
+import { sourceRow } from "@/tests/helpers/library-model-literal";
 import { useContinuePress } from "./use-continue-press";
 
 function row(index: number): LibrarySourceRow {
   const path = `sources/doc-${String(index).padStart(2, "0")}.md`;
-  return { path, name: path.slice(8), format: "md", bytes: 1, mtime: 1, state: "not-compiled", citedBy: [] };
+  return sourceRow(path);
 }
 
 const WAITING = Array.from({ length: 37 }, (_, index) => row(index));

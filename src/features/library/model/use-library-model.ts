@@ -1,40 +1,57 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import {
-  createLibraryModelBuilder,
-  type LibraryModel,
+  isListedWikiPage,
+  type LibrarySourceRow,
+  type LibraryWikiPage,
   type VaultDoc,
+  type VaultManifest,
   type VaultSourceFile,
 } from "@/entities/docs-vault";
-import { nativeVaultFileHashResults } from "@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint";
+import { heldFolderOf } from "@/entities/vault-session";
+import type { LibraryPage, SourceProgress } from "@/shared/lib/open-vault/library-protocol";
+import { aggregateWikiFindings, type WikiReport } from "@/shared/lib/library/wiki-report";
 import { isRetainedAnswerPath, retainedAnswerHeads, type RetainedAnswerHead } from "../lib/questions/answer-revision";
 import { parseWikiLog, type WikiLogEntry } from "../lib/wiki/wiki-log";
-import { buildWikiNodeIndex, isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
-import { createVaultTextReader } from "@/shared/lib/vault-folder/vault-text-reader";
-import type { WikiReport } from "@/shared/lib/library/wiki-report";
-import { useLatestRef } from "@/shared/lib/use-latest-ref";
-import { libraryPageFacts, withAnswerHash, type LibraryPageFacts } from "./library-page-facts";
-import { judgeLibraryWiki, libraryWikiReport, type LibraryWikiVerdict } from "./library-wiki-judgement";
-import { useStampedCache, useStampStable } from "./use-stamped-cache";
+import { libraryFeedOf, type LibraryAnswered } from "./library-feed";
+import type { WikiVerdictLike } from "./wiki-verdict";
 
 /**
- * The library for one open folder. Source hashes and wiki page bytes cost a read, so both are
- * lazy and cached in memory only: the folder is the state (`.claude/rules/forbidden.md`).
+ * The library for one open folder. Rust holds the folder and answers what became of each source and
+ * page (`LibraryFeed`); this names the numbers the screens print and reads the wiki's log. Before
+ * the first answer, and while the folder is still being read, every source is `checking` and no page
+ * is judged.
  */
-
-export interface LibraryUiModel extends LibraryModel {
+export interface LibraryUiModel {
+  sources: readonly LibrarySourceRow[];
+  wikiPages: readonly LibraryWikiPage[];
+  /** Every page under `wiki/` by slug, its furniture included; empty before the first answer. */
+  pagesBySlug: ReadonlyMap<string, LibraryPage>;
+  /** Sources the write button acts on. */
+  needsCompileCount: number;
+  /** Sources no page cites, less the blank ones. */
+  notCompiledCount: number;
+  staleCount: number;
+  /** Sources every citing page read only part of, with the bytes still matching. */
+  partialCount: number;
+  progress: SourceProgress;
+  /** The slug of the newest page, and of the newest that is no saved answer. */
+  newestPage: string | null;
+  newestWrittenUp: string | null;
+  /** The answer these rows are of, which the other questions are asked beside; null before the first. */
+  asked: Pick<LibraryAnswered, "at" | "language" | "version"> | null;
   retainedAnswers?: readonly RetainedAnswerHead[];
   answerVersions?: ReadonlyMap<string, 'head' | 'older' | 'alternative' | 'unresolved'>;
   /** Verdicts by wiki slug. A slug absent from the map has not been read yet. */
-  verdicts: Map<string, LibraryWikiVerdict>;
+  verdicts: ReadonlyMap<string, WikiVerdictLike>;
   /** Wiki pages that do not fit the contract, and have been measured. */
   offTemplateCount: number;
-  /** What each read wiki page gives the Library, by slug; no page text is kept once these exist. */
+  /** The version each read wiki page was read in, by slug, with a saved answer's hash. */
   pageFacts: ReadonlyMap<string, LibraryPageFacts>;
   /** Last Compile and Check runs from `wiki/_log.md`; null when the log has no such line. */
   log: { lastCompile: WikiLogEntry | null; lastLint: WikiLogEntry | null };
   /**
-   * Verdicts regrouped as `src-tauri/crates/wiki-pages/src/folder_judgement.rs` does for MCP, so the app
+   * The verdicts grouped by finding kind, as `validate_wiki` groups them, so the Library, an agent
    * and a terminal count one folder one way. The `unmeasured` field names pages not yet read.
    */
   structural: WikiReport;
@@ -42,170 +59,170 @@ export interface LibraryUiModel extends LibraryModel {
   hashes: ReadonlyMap<string, string>;
 }
 
-const EMPTY_SOURCES: VaultSourceFile[] = [];
-const EMPTY_DOCS: VaultDoc[] = [];
+/** What a screen keeps of one version of a page: two of one `mtime` are the same text. */
+export type LibraryPageFacts = Pick<LibraryPage, "mtime" | "answerHash">;
 
-/** Paths per native call, so the checking count can move while a large folder is hashed. */
-export const SOURCE_HASH_CHUNK = 256;
+const NO_FILES: readonly VaultSourceFile[] = [];
+const NO_DOCS: readonly VaultDoc[] = [];
+const NO_PAGES: readonly LibraryPage[] = [];
+const NO_HASHES: ReadonlyMap<string, string> = new Map();
+const NO_SUBSCRIPTION = () => () => {};
+const DAY_CLOCK_MS = 60_000;
 
-/** The longest a measured hash waits before the model shows it; well inside the 2 s the spec allows. */
-export const SOURCE_HASH_PUBLISH_MS = 1000;
-
-/** Each shown batch of pages is at least 1/4 of the pages already shown, so judging every shown page per batch is O(pages) in total. */
-const PAGE_TEXT_BATCH_SHARE = 4;
-
-/** Pages per read: one bridge call in the app, so the text held at once is one chunk's. */
-const PAGE_READ_CHUNK = 64;
-
-/** The cached value of a file that could not be opened; kept until its stamp (path and mtime) changes. */
-const UNREADABLE = "";
-
-const canHashInBrowser = () => typeof crypto !== "undefined" && Boolean(crypto.subtle);
-
-/** `null` when the file could not be read. */
-async function hashInBrowser(handle: FileSystemFileHandle): Promise<string | null> {
-  try {
-    const file = await handle.getFile();
-    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-    return [...new Uint8Array(digest)]
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("");
-  } catch {
-    return null;
-  }
+function subscribeToDay(onChange: () => void): () => void {
+  const id = setInterval(onChange, DAY_CLOCK_MS);
+  return () => clearInterval(id);
 }
 
+const localDay = () => new Date().toDateString();
+
+/** A file before Rust has said what became of it. */
+function unansweredRow(file: VaultSourceFile): LibrarySourceRow {
+  return { ...file, state: "checking", citedBy: [] };
+}
+
+function unansweredProgress(total: number): SourceProgress {
+  return {
+    total, compiled: 0, blank: 0, percent: 0, underOnePercent: false, today: 0, undated: 0, unit: "day", step: 1, series: [],
+    byState: { "not-compiled": 0, compiled: 0, partial: 0, stale: 0, checking: total, unreadable: 0 },
+  };
+}
+
+/** A listed page before its sources and text are known: its name, for a count and a link. */
+function unansweredPage({ slug, title, tags }: VaultDoc): LibraryWikiPage {
+  return { slug, title, tags, sourcePaths: [], createdBy: null, compiledAt: null };
+}
+
+const verdictOfPage = new WeakMap<LibraryPage, WikiVerdictLike>();
+
+function verdictOf(page: LibraryPage): WikiVerdictLike | null {
+  if (!page.verdict) return null;
+  let verdict = verdictOfPage.get(page);
+  if (!verdict) {
+    const { ok, problems } = page.verdict;
+    verdict = { ok, problems, problemCount: problems.length, firstProblem: problems[0]?.code ?? null, firstProblemMessage: problems[0]?.message ?? null };
+    verdictOfPage.set(page, verdict);
+  }
+  return verdict;
+}
+
+/** What Rust answers about the folder `manifest` was made from; null before it has read it once. */
+function useLibraryAnswered({ manifest, language, rootPath, enabled }: {
+  manifest: VaultManifest | null;
+  language: string;
+  rootPath: string | null;
+  enabled: boolean;
+}): LibraryAnswered | null {
+  const at = (enabled ? heldFolderOf(manifest)?.identity : null) ?? null;
+  const openId = at?.openId ?? null;
+  // One feed per open, whatever revision names it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const feed = useMemo(() => (at ? libraryFeedOf(at) : null), [openId]);
+  const day = useSyncExternalStore(subscribeToDay, localDay, localDay);
+  useEffect(() => {
+    if (feed && at) feed.look({ at, files: manifest?.sources ?? NO_FILES, language, day, rootPath });
+  }, [at, day, feed, language, manifest?.sources, rootPath]);
+  useEffect(() => () => feed?.rest(), [feed]);
+  return useSyncExternalStore(feed?.subscribe ?? NO_SUBSCRIPTION, feed?.answered ?? nothing, nothing);
+}
+
+const nothing = () => null;
+
 export function useLibraryModel({
-  docs,
-  sources,
-  sourceHandles,
+  manifest,
   fileHandles,
   vaultRootPath,
-  vaultScope,
+  locale,
   enabled,
 }: {
-  docs: readonly VaultDoc[];
-  sources: readonly VaultSourceFile[] | undefined;
-  sourceHandles: Map<string, FileSystemFileHandle>;
+  manifest: VaultManifest | null;
   fileHandles: Map<string, FileSystemFileHandle>;
   vaultRootPath: string | null;
-  /** The actual folder session identity, including distinct browser handles with the same name. */
-  vaultScope: string;
+  /** The screen's language, which names are ordered in. */
+  locale: string;
   /** False for a read-only sample or while loading; an undrawn section must not pay for its model (`.claude/rules/architecture.md`). */
   enabled: boolean;
 }): LibraryUiModel {
-  const sourceStamps = useMemo(
-    () => (enabled ? sources ?? EMPTY_SOURCES : EMPTY_SOURCES)
-      .map((source) => `${vaultScope}\u0000${source.path}@${source.mtime}`),
-    [enabled, sources, vaultScope],
+  const docs = manifest?.docs ?? NO_DOCS;
+  const files = (enabled ? manifest?.sources : null) ?? NO_FILES;
+  const answered = useLibraryAnswered({ manifest, language: locale, rootPath: vaultRootPath, enabled });
+
+  const unanswered = useMemo(
+    () => (answered ? null : {
+      sources: files.map(unansweredRow),
+      wikiPages: enabled ? docs.filter(isListedWikiPage).map(unansweredPage) : [],
+      progress: unansweredProgress(files.length),
+    }),
+    [answered, docs, enabled, files],
   );
-  const { values: stampedHashes, publish: cacheHashes } = useStampedCache(sourceStamps);
+  const pages = answered?.pages ?? NO_PAGES;
+  const { wikiPages, pagesBySlug, verdicts, pageFacts } = useMemo(() => {
+    const wikiPages = pages.filter((page) => !page.isFurniture);
+    const verdicts = new Map<string, WikiVerdictLike>();
+    const pageFacts = new Map<string, LibraryPageFacts>();
+    for (const page of wikiPages) {
+      const verdict = verdictOf(page);
+      if (!verdict) continue;
+      verdicts.set(page.slug, verdict);
+      pageFacts.set(page.slug, page);
+    }
+    return { wikiPages, verdicts, pageFacts, pagesBySlug: new Map(pages.map((page) => [page.slug, page] as const)) };
+  }, [pages]);
+  const shownPages = unanswered?.wikiPages ?? wikiPages;
+  const structural = useMemo(
+    () => aggregateWikiFindings({
+      pages: [...verdicts].map(([slug, verdict]) => ({ path: `${slug}.md`, problems: verdict.problems })),
+      unmeasured: shownPages.filter(({ slug }) => !verdicts.has(slug)).map(({ slug }) => `${slug}.md`),
+    }),
+    [shownPages, verdicts],
+  );
+
+  const log = useWikiLog({ docs, fileHandles, enabled });
+  const retainedAnswers = useMemo(() => retainedAnswerHeads(docs), [docs]);
+  const answerVersions = useMemo(() => {
+    const heads = new Map(retainedAnswers.map((answer) => [answer.slug, answer]));
+    return new Map(docs.filter((doc) => isRetainedAnswerPath(doc.slug)).map((doc) => {
+      const head = heads.get(doc.slug);
+      const version = head?.historyProblem ? 'unresolved' : !head ? 'older' : head.alternatives > 1 ? 'alternative' : 'head';
+      return [doc.slug, version] as const;
+    }));
+  }, [docs, retainedAnswers]);
+
+  return useMemo(() => {
+    const progress = answered?.progress ?? unanswered!.progress;
+    const { byState } = progress;
+    return {
+      sources: answered?.sources ?? unanswered!.sources,
+      wikiPages: shownPages,
+      pagesBySlug,
+      needsCompileCount: answered?.needsCompile ?? 0,
+      notCompiledCount: byState["not-compiled"] - progress.blank,
+      staleCount: byState.stale,
+      partialCount: byState.partial,
+      progress,
+      newestPage: answered?.newestPage ?? null,
+      newestWrittenUp: answered?.newestWrittenUp ?? null,
+      asked: answered,
+      hashes: answered?.hashes ?? NO_HASHES,
+      verdicts,
+      offTemplateCount: structural.blockingPageCount,
+      structural,
+      pageFacts,
+      retainedAnswers,
+      answerVersions,
+      log,
+    };
+  }, [answerVersions, answered, log, pageFacts, pagesBySlug, retainedAnswers, shownPages, structural, unanswered, verdicts]);
+}
+
+/** The last Compile and Check the wiki's own log names; read again only when the log changed. */
+function useWikiLog({ docs, fileHandles, enabled }: {
+  docs: readonly VaultDoc[];
+  fileHandles: Map<string, FileSystemFileHandle>;
+  enabled: boolean;
+}): LibraryUiModel["log"] {
   const [logEntries, setLogEntries] = useState<WikiLogEntry[]>([]);
   const logStamp = useRef<string | null>(null);
-
-  const [hashRound, setHashRound] = useState(0);
-  const hashing = useRef(false);
-  const hashGeneration = useRef(0);
-
-  const { hashes, unreadable } = useMemo(() => {
-    const hashes = new Map<string, string>();
-    const unreadable = new Set<string>();
-    for (const source of sources ?? []) {
-      const hash = stampedHashes.get(`${vaultScope}\u0000${source.path}@${source.mtime}`);
-      if (hash === UNREADABLE) unreadable.add(source.path);
-      else if (hash) hashes.set(source.path, hash);
-    }
-    return { hashes, unreadable };
-  }, [sources, stampedHashes, vaultScope]);
-
-  // Keeps rows between builds, so a hash publish rebuilds only the rows its hashes change.
-  const [buildModel] = useState(createLibraryModelBuilder);
-  const model = useMemo(
-    () =>
-      buildModel({
-        sources: enabled ? (sources ?? EMPTY_SOURCES) : EMPTY_SOURCES,
-        docs: enabled ? docs : EMPTY_DOCS,
-        hashes,
-        unreadable,
-      }),
-    [buildModel, docs, enabled, hashes, sources, unreadable],
-  );
-
-  const wanted = useMemo(() => {
-    const observed = new Set<string>();
-    for (const doc of docs) {
-      const observations = doc.frontmatter.answer_source_observations;
-      if (!observations || typeof observations !== 'object' || Array.isArray(observations)) continue;
-      for (const [path, hash] of Object.entries(observations)) {
-        if (typeof hash === 'string' && /^[a-f0-9]{64}$/i.test(hash)) observed.add(path);
-      }
-    }
-    return [...new Set([
-      ...model.pathsNeedingHash,
-      ...model.sources.filter((source) =>
-        observed.has(source.path) && !hashes.has(source.path) && !unreadable.has(source.path),
-      ).map((source) => source.path),
-    ])];
-  }, [docs, hashes, model.pathsNeedingHash, model.sources, unreadable]);
-  const wantedKey = wanted.join("\u0000");
-
-  // A run for a folder that is no longer open stops at its next chunk.
-  useEffect(() => () => {
-    hashGeneration.current += 1;
-  }, [enabled, vaultRootPath, vaultScope]);
-
-  /*
-   * One run at a time, chunk by chunk, published at most once per interval because each publish
-   * redraws every screen the rows feed. A result is stamped with the path and mtime it was read
-   * under, so the stamped cache drops it once that file changes; `hashRound` lets the next run pick
-   * up whatever became wanted meanwhile.
-   */
-  useEffect(() => {
-    if (!enabled || hashing.current || wanted.length === 0) return;
-    const queue = wanted;
-    const stamps = new Map((sources ?? []).map((source) => [source.path, source.mtime] as const));
-    const generation = hashGeneration.current;
-    const stamp = (path: string) => `${vaultScope}\u0000${path}@${stamps.get(path) ?? 0}`;
-    hashing.current = true;
-    void (async () => {
-      let unpublished = new Map<string, string>();
-      let publishedAt = performance.now();
-      let askAgain = false;
-      try {
-        for (let at = 0; at < queue.length; at += SOURCE_HASH_CHUNK) {
-          if (generation !== hashGeneration.current) break;
-          const chunk = queue.slice(at, at + SOURCE_HASH_CHUNK);
-          let measured = vaultRootPath ? await nativeVaultFileHashResults(vaultRootPath, chunk) : null;
-          if (!measured) {
-            // A browser without `crypto.subtle` cannot judge any file, so it marks none unreadable.
-            if (!canHashInBrowser()) return;
-            measured = new Map();
-            for (const path of chunk) {
-              const handle = sourceHandles.get(path);
-              measured.set(path, handle ? await hashInBrowser(handle) : null);
-            }
-          }
-          // A path the call did not answer counts as unreadable, so it is not asked for forever.
-          for (const path of chunk) unpublished.set(stamp(path), measured.get(path) ?? UNREADABLE);
-          if (performance.now() - publishedAt >= SOURCE_HASH_PUBLISH_MS) {
-            cacheHashes(unpublished);
-            unpublished = new Map();
-            publishedAt = performance.now();
-          }
-        }
-        askAgain = true;
-      } catch {
-        // A failed call leaves the rest checking; a later change of the folder asks again.
-      } finally {
-        hashing.current = false;
-        if (unpublished.size > 0) cacheHashes(unpublished);
-        if (askAgain) setHashRound((round) => round + 1);
-      }
-    })();
-    // `wantedKey` stands for `wanted`: a new array with the same paths is the same work.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cacheHashes, enabled, hashRound, sourceHandles, sources, vaultRootPath, vaultScope, wantedKey]);
-
   const logDoc = docs.find((doc) => doc.slug === "wiki/_log") ?? null;
   const logMtime = logDoc?.mtime ?? null;
   useEffect(() => {
@@ -228,139 +245,14 @@ export function useLibraryModel({
       }
     })();
   }, [enabled, fileHandles, logDoc, logMtime]);
-
-  const wikiPages = model.wikiPages;
-  const retainedAnswers = useMemo(() => retainedAnswerHeads(docs), [docs]);
-  const answerVersions = useMemo(() => {
-    const heads = new Map(retainedAnswers.map((answer) => [answer.slug, answer]));
-    return new Map(docs.filter((doc) => isRetainedAnswerPath(doc.slug)).map((doc) => {
-      const head = heads.get(doc.slug);
-      const version = head?.historyProblem ? 'unresolved' : !head ? 'older' : head.alternatives > 1 ? 'alternative' : 'head';
-      return [doc.slug, version] as const;
-    }));
-  }, [docs, retainedAnswers]);
-  const pageInputsOfModel = useMemo(() => {
-    const bySlug = new Map(docs.map((doc) => [doc.slug, doc] as const));
-    return wikiPages
-      .filter((page) => !isWikiFurnitureSlug(page.slug))
-      .map((page) => {
-        const doc = bySlug.get(page.slug);
-        return {
-          slug: page.slug,
-          path: doc?.path ?? `${page.slug}.md`,
-          stamp: `${vaultScope}\u0000${page.slug}@${doc?.mtime ?? 0}`,
-        };
-      });
-  }, [docs, vaultScope, wikiPages]);
-  // Every hash publish rebuilds `wikiPages`; the pages to read change only when a stamp does.
-  const pageInputs = useStampStable(pageInputsOfModel);
-
-  const pageStamps = useMemo(() => pageInputs.map(({ stamp }) => stamp), [pageInputs]);
-  const { values: factsByStamp, publish: cacheFacts } = useStampedCache<LibraryPageFacts>(pageStamps);
-  const latestFactsByStamp = useLatestRef(factsByStamp);
-  const latestPageInputs = useLatestRef(pageInputs);
-  const latestFileHandles = useLatestRef(fileHandles);
-  const [pageReadRound, setPageReadRound] = useState(0);
-  const readingPages = useRef(false);
-  const pageReadGeneration = useRef(0);
-  // A run for a folder that is no longer open, or a hidden library, stops at its next batch.
-  useEffect(() => () => {
-    pageReadGeneration.current += 1;
-  }, [enabled, vaultScope]);
-
-  /*
-   * One run at a time, `PAGE_READ_CHUNK` pages per read, each page's text turned into its facts
-   * and dropped. Shown in batches so the read count only grows; when the run ends with other pages
-   * or handles than it began with, `pageReadRound` starts the next run for what is still unread.
-   */
-  useEffect(() => {
-    if (!enabled || readingPages.current) return;
-    const shown = latestFactsByStamp.current;
-    const unread = pageInputs.filter(({ stamp }) => !shown.has(stamp));
-    if (unread.length === 0) return;
-    const generation = pageReadGeneration.current;
-    const isCurrent = () => generation === pageReadGeneration.current;
-    const readTexts = createVaultTextReader(vaultRootPath, fileHandles);
-    readingPages.current = true;
-    void (async () => {
-      let unpublished = new Map<string, LibraryPageFacts>();
-      let shownCount = shown.size;
-      let publishedAt = performance.now();
-      try {
-        for (let at = 0; at < unread.length; at += PAGE_READ_CHUNK) {
-          if (!isCurrent()) return;
-          const chunk = unread.slice(at, at + PAGE_READ_CHUNK);
-          // An unreadable page has no result; a later folder poll may retry it.
-          const texts = await readTexts(chunk);
-          for (let index = 0; index < chunk.length; index += 1) {
-            const text = texts[index];
-            if (text === null || text === undefined) continue;
-            const { slug, stamp } = chunk[index]!;
-            unpublished.set(stamp, await withAnswerHash(slug, text, libraryPageFacts(text)));
-          }
-          const batchDue = performance.now() - publishedAt >= SOURCE_HASH_PUBLISH_MS &&
-            unpublished.size * PAGE_TEXT_BATCH_SHARE >= shownCount;
-          if (batchDue && isCurrent()) {
-            cacheFacts(unpublished);
-            shownCount += unpublished.size;
-            unpublished = new Map();
-            publishedAt = performance.now();
-          }
-        }
-      } finally {
-        readingPages.current = false;
-        if (isCurrent() && unpublished.size > 0) cacheFacts(unpublished);
-        const inputsMoved = latestPageInputs.current !== pageInputs || latestFileHandles.current !== fileHandles;
-        if (!isCurrent() || inputsMoved) setPageReadRound((round) => round + 1);
-      }
-    })();
-  }, [cacheFacts, enabled, fileHandles, latestFileHandles, latestPageInputs, latestFactsByStamp, pageInputs, pageReadRound, vaultRootPath]);
-
-  // The folder's concepts, so a `describes:` entry whose concept is gone is reported here as
-  // `validate_wiki` reports it.
-  const concepts = useMemo(
-    () => buildWikiNodeIndex(docs.map((doc) => ({ slug: doc.slug, kind: doc.frontmatter.kind, alias: doc.frontmatter.slug }))),
-    [docs],
-  );
-  const knownSources = useMemo(() => new Set((sources ?? []).map((source) => source.path)), [sources]);
-  const pageFacts = useMemo(() => {
-    const bySlug = new Map<string, LibraryPageFacts>();
-    for (const { slug, stamp } of pageInputs) {
-      const facts = factsByStamp.get(stamp);
-      if (facts !== undefined) bySlug.set(slug, facts);
-    }
-    return bySlug;
-  }, [factsByStamp, pageInputs]);
-  const verdicts = useMemo(
-    () => judgeLibraryWiki([...pageFacts].map(([slug, facts]) => ({ slug, facts: facts.wiki })), { knownSources, nodes: concepts }),
-    [concepts, knownSources, pageFacts],
-  );
-
-  /*
-   * The pages are judged with the inputs `validate_wiki` passes (the folder's sources and its
-   * concepts), and one aggregator decides both numbers, so the footer and `validate_wiki` agree.
-   */
-  const structural = useMemo(
-    () => libraryWikiReport(verdicts, pageInputs.filter(({ slug }) => !verdicts.has(slug)).map(({ slug }) => slug)),
-    [pageInputs, verdicts],
-  );
-
+  const hasLog = logDoc !== null;
   return useMemo(() => {
     // Log entries are read only while the file exists; they are ignored, not cleared, when it is
     // removed.
-    const entries = logDoc ? logEntries : [];
-    const lastCompile = [...entries].reverse().find((entry) => entry.kind === "compile") ?? null;
-    const lastLint = [...entries].reverse().find((entry) => entry.kind === "lint") ?? null;
+    const entries = hasLog ? logEntries : [];
     return {
-      ...model,
-      verdicts,
-      offTemplateCount: structural.blockingPageCount,
-      structural,
-      hashes,
-      pageFacts,
-      retainedAnswers,
-      answerVersions,
-      log: { lastCompile, lastLint },
+      lastCompile: entries.findLast((entry) => entry.kind === "compile") ?? null,
+      lastLint: entries.findLast((entry) => entry.kind === "lint") ?? null,
     };
-  }, [answerVersions, hashes, logDoc, logEntries, model, pageFacts, retainedAnswers, structural, verdicts]);
+  }, [hasLog, logEntries]);
 }

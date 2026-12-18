@@ -333,7 +333,7 @@ describe("DocsVaultViewer", () => {
 
 /**
  * A wikilink resolves here as everywhere else in the vault
- * (`extractOutLinkTargets`, `validateWikiFolder`).
+ * (`extractOutLinkTargets`, the wiki's folder check).
  */
 describe("DocsVaultViewer — a wikilink resolves against the document that wrote it", () => {
   const wikiDoc: VaultDoc = { ...doc, slug: "wiki/handover", path: "wiki/handover.md" };

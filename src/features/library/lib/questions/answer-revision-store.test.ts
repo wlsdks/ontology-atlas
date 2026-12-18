@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { pageProblemsThroughRust } from '@/tests/helpers/page-write-judge-through-rust';
 import { prepareAnswerRefresh, saveAnswerRevision, type AnswerRevisionStore } from './answer-revision-store';
 import { buildAnswerRevision } from './answer-revision';
 
@@ -14,6 +15,7 @@ function store() {
     read: vi.fn(async (key) => { if (!files.has(key)) throw new Error('missing'); return files.get(key)!; }),
     observe: vi.fn(async () => new Map(hashes)),
     create: vi.fn(async (key, text) => { if (files.has(key)) return false; files.set(key, text); return true; }),
+    problemsOf: (page, knownSources) => pageProblemsThroughRust(page.path, page.text, knownSources),
   };
   return { io, files, hashes };
 }
@@ -40,6 +42,15 @@ describe('create-only answer revisions', () => {
     else hashes.set(path, 'b'.repeat(64));
     await expect(saveAnswerRevision(io, snapshot, page)).rejects.toThrow(/changed/);
     expect(io.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a draft the wiki\'s rules find a problem in, without writing', async () => {
+    const { io, files } = store();
+    const { snapshot, page } = await draft(io);
+    const text = page.text.replace('## Decisions\n', '');
+    await expect(saveAnswerRevision(io, snapshot, { ...page, text })).rejects.toThrow(/mismatch/);
+    expect(io.create).not.toHaveBeenCalled();
+    expect(files.size).toBe(1);
   });
 
   it('refuses an unreadable source rather than inventing a comparison baseline', async () => {
