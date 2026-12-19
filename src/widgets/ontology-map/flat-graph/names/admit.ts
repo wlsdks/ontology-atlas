@@ -514,9 +514,12 @@ export function admit(
   };
   // The focus wins over every name, then its fan's elements, then capabilities over elements.
   const ahead = (cand: Candidate) => cand.id === input.focusId || !cand.element;
+  // A name a lens counts is never dropped for another: it goes down first, the focus's own aside.
+  const tails = input.tails;
+  if (tails) for (const cand of pending) if (!ids.has(cand.id) && cand.id !== input.focusId && tails.has(cand.id)) tryPlace(cand, true);
   // A name the step below showed stays wherever a side is clear of names, its side there first, and on
   // its row if it stood there; with none it goes, and still counts against its star.
-  if (seed) for (const cand of pending) if (seed.ids.has(cand.id)) tryPlace(cand, true, false, (seed.sides.get(cand.id) ?? 0) < cand.rowSides ? "row" : "all");
+  if (seed) for (const cand of pending) if (!ids.has(cand.id) && seed.ids.has(cand.id)) tryPlace(cand, true, false, (seed.sides.get(cand.id) ?? 0) < cand.rowSides ? "row" : "all");
   for (const cand of pending) if (!ids.has(cand.id) && cand.id === input.focusId) tryPlace(cand, true);
   // The fan's rows are laid out for its own elements' names, which have no other row: they go next.
   // Top row first, so a name that leaves its row for the next takes room no earlier row needed.

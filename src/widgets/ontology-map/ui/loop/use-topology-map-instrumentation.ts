@@ -28,7 +28,7 @@ import type {
   TopologyPointerHandlers,
 } from "../input/topology-pointer-types";
 import { describeLastDialFrame, lastDialFrame } from "../../dial/frame/frame";
-import { lastLensPlan } from "../frame-draw/lens/lens-frame";
+import { lastLensMarks, lastLensPlan } from "../frame-draw/lens/lens-frame";
 import type { DialProbe } from "../../dial/dial-shapes";
 import { requestOntologyMapFrame } from "../frame-loop/use-topology-frame-loop";
 import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
@@ -459,6 +459,8 @@ export function useTopologyMapInstrumentation({
             },
             /** The counts and ranks the last Flat frame drew for the lens; null when no lens drew. */
             lens: () => lastLensPlan(),
+            /** The lens's marks the last Flat frame drew with: concept, count and rank. */
+            lensMarks: () => lastLensMarks(),
             /** Whether the drawn attention motion has landed; cheap enough to poll every frame. */
             dialMotionSettled: () => lastDialFrame()?.branchMembersAnimating !== true,
             relationCaptions: () => lastDrawnRelationCaptions(),

@@ -1,10 +1,13 @@
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import type { Box, MeasureText } from "../../../dial/dial-shapes";
 import { sunk } from "../../../flat-graph/marks";
-import { font } from "../../../flat-graph/names/titles";
+import { font, tabularPieces } from "../../../flat-graph/names/titles";
 import { stepProgress, type MapLensView } from "./lens-view";
 
-/** A drawn name as the lens reads it: the concept, its text box on screen, its font and ink. */
+/**
+ * A drawn name as the lens reads it: the concept, its text box on screen, its font and ink, and the
+ * room it kept after its text for the count (`tail`: the count's left edge on screen and its font).
+ */
 export interface LensName {
   id: string;
   /** The text's vertical middle, where the name's baseline sits. */
@@ -14,9 +17,10 @@ export interface LensName {
   color: string;
   ink: number;
   halo: number;
+  tail: { x: number; font: string } | null;
 }
 
-/** A drawn concept mark: its centre and radius on screen. */
+/** A drawn concept mark: its centre and radius on screen, a ring around it included. */
 export interface LensDisc {
   id: string;
   x: number;
@@ -25,7 +29,7 @@ export interface LensDisc {
 }
 
 export interface LensPaintTokens {
-  /** Warning amber: the rank marks. */
+  /** Warning amber: the rank tags. */
   warning: string;
   /** The halo every map name draws over the ground. */
   halo: string;
@@ -34,6 +38,13 @@ export interface LensPaintTokens {
   namePx: number;
   nameGapPx: number;
   nameHaloPx: number;
+  namePadPx: number;
+  /** The share of a name's ink its count takes: the census tone, quieter than the name. */
+  countInk: number;
+  /** The stroke a mark's outline takes (the selection ring's). */
+  outlinePx: number;
+  /** The corner of a micro tag (`--radius-micro`). */
+  tagRadiusPx: number;
   fontFamily: string;
 }
 
@@ -48,20 +59,22 @@ export interface LensPlanInput {
   free: Box;
   obstacles?: readonly Box[];
   tokens: LensPaintTokens;
+  /** Every name and mark this frame drew: a rank tag takes a place on its side clear of them where it can. */
+  occupied?: { labels: readonly (Box & { nodeId: string })[]; discs: readonly LensDisc[] };
 }
 
 /**
- * A count drawn by its concept's name. While it steps, `from` leaves downward and `text` arrives
- * from above by `share`; at rest `share` is 1 and `from` is null.
+ * A count drawn right after its concept's name, in tabular figures. While it steps, `from` leaves
+ * downward and `text` arrives from above by `share`; at rest `share` is 1 and `from` is null.
  */
 export interface LensCount {
   id: string;
   text: string;
   from: string | null;
   share: number;
+  /** The figures' left edge: a count always reads after the name. */
   x: number;
   y: number;
-  align: "left" | "right";
   font: string;
   color: string;
   alpha: number;
@@ -69,13 +82,14 @@ export interface LensCount {
   box: Box;
 }
 
-/** A rank 1 to 5: an amber disc with its figure, beside the concept's mark on the side its name does not take. */
+/** A rank 1 to 5: a square tag outlined in warning amber with its figure, on the mark's side away from its name. */
 export interface LensRank {
   id: string;
   rank: number;
   x: number;
   y: number;
-  r: number;
+  /** Half the tag's side. */
+  half: number;
   alpha: number;
   font: string;
 }
@@ -85,8 +99,8 @@ export interface LensPlan {
   ranks: LensRank[];
 }
 
-/** The rank disc's radius against the name size: a figure with a ring of ground around it. */
-const RANK_RADIUS_PER_NAME_PX = 0.72;
+/** The rank tag's side against the name size: the figure with a pad of ground on each side. */
+const RANK_TAG_PER_NAME_PX = 1.3;
 /** How far a stepping figure travels, against its line height. */
 const STEP_TRAVEL_PER_PX = 0.55;
 
@@ -100,17 +114,26 @@ function inside(box: Box, free: Box): boolean {
   return box.minX >= free.minX && box.maxX <= free.maxX && box.minY >= free.minY && box.maxY <= free.maxY;
 }
 
-function fontPx(font: string, fallback: number): number {
-  const match = /(\d+(?:\.\d+)?)px/.exec(font);
+/** Whether a tag at `box` would cover another concept's name or the centre of its mark. O(names + marks). */
+function crowds(box: Box, id: string, occupied: LensPlanInput["occupied"]): boolean {
+  if (!occupied) return false;
+  for (const l of occupied.labels) if (l.nodeId !== id && box.minX < l.maxX && box.maxX > l.minX && box.minY < l.maxY && box.maxY > l.minY) return true;
+  // A tag may graze a neighbour's mark; it may not hide it.
+  for (const d of occupied.discs) if (d.id !== id && d.x > box.minX && d.x < box.maxX && d.y > box.minY && d.y < box.maxY) return true;
+  return false;
+}
+
+function fontPx(f: string, fallback: number): number {
+  const match = /(\d+(?:\.\d+)?)px/.exec(f);
   return match ? Number(match[1]) : fallback;
 }
 
 /**
- * What the lens draws over this frame's names and marks: each counted concept's count beside its
- * drawn name, away from its mark, and the five ranked concepts' rank beside their mark. A ranked
- * concept whose name is not drawn at this zoom keeps its count beside its mark; an unranked one
- * shows its count once its name is drawn. Nothing is planned under chrome or outside the free map.
- * O(names + discs).
+ * What the lens draws over this frame's names and marks: each counted concept's count right after its
+ * name, in the room the name kept for it, and the ranked concepts' tag on the side of the mark the name
+ * does not take (left of the mark when the name is to the right, above when it is below). A ranked
+ * concept whose name is not drawn (under chrome) keeps its count after its mark. Nothing is planned
+ * under chrome or outside the free map. O(names + discs).
  */
 export function planLensMarks(input: LensPlanInput): LensPlan {
   const { view, ramp, tokens } = input;
@@ -120,81 +143,92 @@ export function planLensMarks(input: LensPlanInput): LensPlan {
   for (const name of input.names) {
     if (view.marks.has(name.id) && name.ink > 0.001 && !named.has(name.id)) named.set(name.id, name);
   }
-  const textOf = (id: string, count: number) => {
+  const place = (id: string, count: number, x: number, y: number, f: string, color: string, alpha: number, halo: number) => {
     const step = view.steps.get(id);
-    if (!step) return { text: String(count), from: null, share: 1 };
-    const share = stepProgress(step, input.now, input.reducedMotion);
-    return share >= 1 ? { text: String(step.to), from: null, share: 1 } : { text: String(step.to), from: String(step.from), share };
-  };
-  const place = (id: string, count: number, anchorX: number, y: number, align: "left" | "right", font: string, color: string, alpha: number, halo: number) => {
-    const { text, from, share } = textOf(id, count);
-    const w = Math.max(input.measure(text, font), from === null ? 0 : input.measure(from, font));
-    const px = fontPx(font, tokens.namePx);
-    const box: Box = align === "left"
-      ? { minX: anchorX, maxX: anchorX + w, minY: y - px / 2, maxY: y + px / 2 }
-      : { minX: anchorX - w, maxX: anchorX, minY: y - px / 2, maxY: y + px / 2 };
+    const share = step ? stepProgress(step, input.now, input.reducedMotion) : 1;
+    const text = String(step ? step.to : count);
+    const from = step && share < 1 ? String(step.from) : null;
+    const w = Math.max(tabularPieces(text, f, input.measure).width, from === null ? 0 : tabularPieces(from, f, input.measure).width);
+    const px = fontPx(f, tokens.namePx);
+    const box: Box = { minX: x, maxX: x + w, minY: y - px / 2, maxY: y + px / 2 };
     if (!inside(box, input.free) || under(box, input.obstacles)) return;
-    plan.counts.push({ id, text, from, share, x: anchorX, y, align, font, color, alpha, halo, box });
+    plan.counts.push({ id, text, from, share, x, y, font: f, color, alpha, halo, box });
   };
   const gap = tokens.nameGapPx;
-  const rankR = tokens.namePx * RANK_RADIUS_PER_NAME_PX;
+  const half = (tokens.namePx * RANK_TAG_PER_NAME_PX) / 2;
   const rankFont = font(FONT_WEIGHT.strong, tokens.namePx, tokens.fontFamily);
   for (const disc of input.discs) {
     const mark = view.marks.get(disc.id);
     if (!mark) continue;
+    const counted = mark.count > 0 || view.steps.has(disc.id);
     const name = named.get(disc.id);
-    // The side the name leaves free: a name to the right of its mark puts the rank on the left.
-    const nameLeft = name !== undefined && (name.box.minX + name.box.maxX) / 2 < disc.x;
-    if (name) {
-      if (mark.count > 0 || view.steps.has(disc.id)) {
-        if (nameLeft) place(disc.id, mark.count, name.box.minX - gap, name.y, "right", name.font, name.color, ramp * name.ink, name.halo);
-        else place(disc.id, mark.count, name.box.maxX + gap, name.y, "left", name.font, name.color, ramp * name.ink, name.halo);
-      }
-    } else if (mark.rank !== null && mark.count > 0) {
-      place(disc.id, mark.count, disc.x + disc.r + gap, disc.y, "left", font(FONT_WEIGHT.emphasis, tokens.namePx, tokens.fontFamily), tokens.name, ramp, tokens.nameHaloPx);
+    if (name && counted) {
+      const x = name.tail?.x ?? name.box.maxX - tokens.namePadPx + gap / 2;
+      place(disc.id, mark.count, x, name.y, name.tail?.font ?? name.font, name.color, ramp * name.ink * tokens.countInk, name.halo);
+    } else if (!name && mark.rank !== null && counted) {
+      place(disc.id, mark.count, disc.x + disc.r + gap, disc.y, font(FONT_WEIGHT.signature, tokens.namePx, tokens.fontFamily), tokens.name, ramp * tokens.countInk, tokens.nameHaloPx);
     }
     if (mark.rank === null) continue;
-    const x = nameLeft ? disc.x + disc.r + gap + rankR : disc.x - disc.r - gap - rankR;
-    const box: Box = { minX: x - rankR, maxX: x + rankR, minY: disc.y - rankR, maxY: disc.y + rankR };
-    if (!inside(box, input.free) || under(box, input.obstacles)) continue;
-    plan.ranks.push({ id: disc.id, rank: mark.rank, x, y: disc.y, r: rankR, alpha: ramp, font: rankFont });
+    // Away from the name: opposite the side it leans on, else the two sides across from that (the
+    // upper first), never the name's own; with no name, before the mark as a list reads. The first
+    // place clear of every other name and mark wins; with none clear, the opposite side.
+    const cx = name ? (name.box.minX + name.box.maxX) / 2 - disc.x : 1;
+    const cy = name ? (name.box.minY + name.box.maxY) / 2 - disc.y : 0;
+    const reach = disc.r + gap + half;
+    const across = Math.abs(cx) >= Math.abs(cy);
+    const away = -Math.sign((across ? cx : cy) || 1);
+    const at = (dx: number, dy: number): Box => {
+      const x = disc.x + dx * reach;
+      const y = disc.y + dy * reach;
+      return { minX: x - half, maxX: x + half, minY: y - half, maxY: y + half };
+    };
+    const candidates = across ? [at(away, 0), at(0, -1), at(0, 1)] : [at(0, away), at(-1, 0), at(1, 0)];
+    const fits = (b: Box) => inside(b, input.free) && !under(b, input.obstacles);
+    const box = candidates.find((b) => fits(b) && !crowds(b, disc.id, input.occupied)) ?? (fits(candidates[0]!) ? candidates[0]! : null);
+    if (box === null) continue;
+    plan.ranks.push({ id: disc.id, rank: mark.rank, x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2, half, alpha: ramp, font: rankFont });
   }
   return plan;
 }
 
-function strokeAndFill(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, ink: string, alpha: number, ground: string, halo: string, haloPx: number): void {
+function figures(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, f: string, measure: MeasureText, ink: string, alpha: number, ground: string, halo: string, haloPx: number): void {
   if (alpha <= 0.001) return;
+  const { pieces } = tabularPieces(text, f, measure);
   ctx.globalAlpha = alpha;
   ctx.lineWidth = haloPx;
   ctx.strokeStyle = halo;
-  ctx.strokeText(text, x, y);
+  for (const p of pieces) ctx.strokeText(p.text, x + p.dx, y);
   ctx.globalAlpha = 1;
   ctx.fillStyle = sunk(ink, ground, alpha);
-  ctx.fillText(text, x, y);
+  for (const p of pieces) ctx.fillText(p.text, x + p.dx, y);
 }
 
-/** Paints a lens plan over the drawn map: counts in their name's ink, ranks in warning amber. O(planned). */
-export function paintLensMarks(ctx: CanvasRenderingContext2D, plan: LensPlan, tokens: LensPaintTokens): void {
+/** Paints a lens plan over the drawn map: counts in their name's quieter tone, ranks as amber-outlined tags. O(planned). */
+export function paintLensMarks(ctx: CanvasRenderingContext2D, plan: LensPlan, tokens: LensPaintTokens, measure: MeasureText): void {
   if (plan.counts.length === 0 && plan.ranks.length === 0) return;
   ctx.save();
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
+  ctx.textAlign = "left";
   for (const c of plan.counts) {
     ctx.font = c.font;
-    ctx.textAlign = c.align;
     const travel = (c.box.maxY - c.box.minY) * STEP_TRAVEL_PER_PX;
-    if (c.from !== null) strokeAndFill(ctx, c.from, c.x, c.y + travel * c.share, c.color, c.alpha * (1 - c.share), tokens.ground, tokens.halo, c.halo);
-    strokeAndFill(ctx, c.text, c.x, c.y - travel * (1 - c.share), c.color, c.alpha * c.share, tokens.ground, tokens.halo, c.halo);
+    if (c.from !== null) figures(ctx, c.from, c.x, c.y + travel * c.share, c.font, measure, c.color, c.alpha * (1 - c.share), tokens.ground, tokens.halo, c.halo);
+    figures(ctx, c.text, c.x, c.y - travel * (1 - c.share), c.font, measure, c.color, c.alpha * c.share, tokens.ground, tokens.halo, c.halo);
   }
   ctx.textAlign = "center";
+  ctx.lineWidth = tokens.outlinePx;
   for (const r of plan.ranks) {
     ctx.globalAlpha = r.alpha;
-    ctx.fillStyle = tokens.warning;
     ctx.beginPath();
-    ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = r.font;
+    ctx.roundRect(r.x - r.half, r.y - r.half, r.half * 2, r.half * 2, tokens.tagRadiusPx);
+    // The ground inside keeps a line passing under the tag from crossing its figure.
     ctx.fillStyle = tokens.ground;
+    ctx.fill();
+    ctx.strokeStyle = tokens.warning;
+    ctx.stroke();
+    ctx.font = r.font;
+    ctx.fillStyle = tokens.warning;
     ctx.fillText(String(r.rank), r.x, r.y);
   }
   ctx.restore();
