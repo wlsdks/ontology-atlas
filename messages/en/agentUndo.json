@@ -19,6 +19,8 @@
   "undone": "Undone",
   "undoTogether": "Puts back all {count, plural, one {# file} other {# files}} this write changed together",
   "unrecorded": "The last turn's changes are not listed yet. They appear when the next turn starts, or when you press Undo all.",
+  "cutShort": "Atlas closed while the agent was still working. Anything it wrote then that is not listed here cannot be undone here.",
+  "cutShortFiles": "Changed before Atlas opened again, by the agent or by someone else: {paths}{more, plural, =0 {} other { and # more}}",
   "editedSince": "edited since",
   "laterWrite": "changed again later",
   "letterCase": "letter case only",

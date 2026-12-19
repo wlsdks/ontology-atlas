@@ -26,6 +26,7 @@ const rename: UndoConversationChanges = {
     { id: '2-1', turn: 2, undone: false, undoUnfinished: false, files: [{ path: 'concepts/later.md', change: 'modified', heldBack: 'edited' }] },
   ],
   unrecorded: false,
+  cutShort: null,
 };
 
 function show(turnRunning = false) {
@@ -51,6 +52,7 @@ describe('Changed this conversation', () => {
         ],
       }],
       unrecorded: false,
+      cutShort: null,
     };
     tauri.invoke.mockImplementation((command: string) =>
       command === 'agent_undo_changes' ? Promise.resolve(firstMap) : Promise.reject(new Error(`unexpected ${command}`)));
@@ -80,11 +82,11 @@ describe('Changed this conversation', () => {
   });
 
   it('says a turn whose last scan failed is not listed yet, and lets Undo all record and undo it', async () => {
-    let stored: UndoConversationChanges = { conversationId: 'chat', groups: [], unrecorded: true };
+    let stored: UndoConversationChanges = { conversationId: 'chat', groups: [], unrecorded: true, cutShort: null };
     tauri.invoke.mockImplementation((command: string) => {
       if (command === 'agent_undo_changes') return Promise.resolve(stored);
       if (command === 'agent_undo_undo') {
-        stored = { conversationId: 'chat', groups: [{ ...rename.groups[1]!, undone: true }], unrecorded: false };
+        stored = { conversationId: 'chat', groups: [{ ...rename.groups[1]!, undone: true }], unrecorded: false, cutShort: null };
         return Promise.resolve({ restored: ['2-1'], refused: [], changes: stored });
       }
       return Promise.reject(new Error(`unexpected ${command}`));
@@ -135,6 +137,25 @@ describe('Changed this conversation', () => {
     show();
     expect(await screen.findByTestId('agent-undo-group-button')).toBeDisabled();
     expect(screen.queryByTestId('agent-undo-unfinished')).toBeNull();
+  });
+
+  it('says the app closed during a turn, names what changed without saying who changed it, and folds on OK', async () => {
+    const changed = ['a.md', 'b.md', 'c.md', 'd.md', 'e.md', 'f.md', 'g.md'];
+    tauri.invoke.mockResolvedValueOnce({ conversationId: 'chat', groups: [], unrecorded: false, cutShort: { changed } });
+    const { unmount } = show();
+    const notice = await screen.findByTestId('agent-undo-cut-short');
+    expect(notice).toHaveTextContent(en.agentUndo.cutShort);
+    expect(notice).toHaveTextContent('by the agent or by someone else: a.md, b.md, c.md, d.md, e.md and 2 more');
+    expect(screen.queryByTestId('agent-undo-all')).toBeNull();
+    fireEvent.click(screen.getByTestId('agent-undo-ok'));
+    expect(screen.getByTestId('agent-undo-saved-line')).toHaveTextContent(en.agentUndo.heading);
+    unmount();
+
+    tauri.invoke.mockResolvedValueOnce({ ...rename, cutShort: { changed: [] } });
+    show();
+    expect((await screen.findByTestId('agent-undo-cut-short')).textContent).toBe(en.agentUndo.cutShort);
+    expect(screen.getAllByTestId('agent-undo-group')).toHaveLength(2);
+    expect(screen.getByTestId('agent-undo-all')).toBeEnabled();
   });
 
   it('says what holds a write back, and never calls a later write or a letter case the person\'s edit', async () => {

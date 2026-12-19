@@ -478,7 +478,10 @@ the next press finishes it. Files that come back are written before files the
 turn created are deleted, so a renamed note is never under no name, and each is
 read again right before it moves, so another program's save is kept. A quit ends
 the open turns first; a crash during a turn loses the undo, never the files, of
-what was written since the last closed group. The audit and activity logs are
+what was written since the last closed group. A mark on the disk while a turn is
+open (`open-turn.json`) lets the next launch say so: it names the files no group
+lists and never records them as the agent's, as anyone may have written them
+while the app was closed. The audit and activity logs are
 never tracked. One turn is open per vault at a time; a conversation is kept 14
 days after its last change, the copies within 1 GiB, and copies only dropped
 records named are swept. Taking the folder off the app's list deletes the

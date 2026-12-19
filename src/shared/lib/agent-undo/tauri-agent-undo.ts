@@ -48,6 +48,11 @@ export interface UndoConversationChanges {
   groups: UndoChangedGroup[];
   /** The last turn's final scan failed; its changes join the list when the next turn starts. */
   unrecorded: boolean;
+  /**
+   * The app closed during a turn of this conversation, and files changed after its last listed write:
+   * by the agent or by anyone else, nobody can tell. No names when the folder could not be read.
+   */
+  cutShort: { changed: string[] } | null;
 }
 
 export interface UndoOutcome {

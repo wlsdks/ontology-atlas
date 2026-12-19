@@ -2,7 +2,7 @@
 //! of its file operations: every case stops, fails or races operation 0, 1, 2 and on until none is
 //! left (`confined_files::fault_points`), then goes on as a person would.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -490,13 +490,134 @@ fn a_quit_during_a_turn_keeps_the_undo_of_its_last_write() {
     assert_eq!(place.folder(), before());
 }
 
+/// The app ends without a quit during a turn. What was written after the last listed write is in no
+/// group and is never called the agent's; the conversation is told, also when its next turn starts
+/// before anyone looks, and a turn that ended, or left nothing unlisted, is not mentioned.
+#[test]
+fn a_crash_during_a_turn_names_the_files_no_write_lists() {
+    let place = Place::new();
+    let store = place.store();
+    let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
+    place.first_write();
+    store.close_group(CONVERSATION, &turn, false).unwrap();
+    let told = |store: &UndoStore| store.changes(CONVERSATION).unwrap().cut_short;
+
+    let store = place.relaunched();
+    assert_eq!(told(&store), None, "every write was listed");
+
+    let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
+    place.second_write();
+    store.close_group(CONVERSATION, &turn, false).unwrap();
+    place.put("twice.md", "four\n");
+    place.put("changed.md", "written while the app was closed\n");
+
+    let store = place.relaunched();
+    let next = store.begin_turn("another", false).unwrap().turn_id;
+    store.end_turn("another", &next, false).unwrap();
+    let cut_short = told(&store).unwrap();
+    assert!(cut_short.changed.iter().eq(["changed.md", "twice.md"]));
+    assert_eq!(store.changes("another").unwrap().cut_short, None);
+    assert_eq!(told(&place.relaunched()), Some(cut_short));
+
+    let store = place.relaunched();
+    let ended = store.begin_turn("ended", false).unwrap().turn_id;
+    store.end_turn("ended", &ended, false).unwrap();
+    place.put("left alone.md", "edited while the app was closed\n");
+    assert_eq!(place.relaunched().changes("ended").unwrap().cut_short, None);
+}
+
+/// Telling of a turn a crash cut short is itself cut short: the next start still tells it, with the
+/// same files. A turn begun after a telling that failed is never itself called cut short.
+#[test]
+fn telling_of_a_crash_cut_short_anywhere_is_told_in_the_end() {
+    every_operation(|name, fault, at| {
+        let place = Place::new();
+        let store = place.store();
+        store.begin_turn(CONVERSATION, false).unwrap();
+        place.put("changed.md", "two\n");
+        let store = place.relaunched();
+        let run = FaultRun::under(&place.root, at, fault());
+        let _ = store.changes(CONVERSATION);
+        let reached = run.reached();
+        drop(run);
+        let store = if name == "dies" {
+            place.relaunched()
+        } else {
+            store
+        };
+        let told = |store: &UndoStore| store.changes(CONVERSATION).unwrap().cut_short;
+        let mut wrong = Vec::new();
+        let named = told(&store).map(|turn| turn.changed);
+        if named != Some(BTreeSet::from(["changed.md".to_string()])) {
+            wrong.push(format!("told {named:?}"));
+        }
+        if told(&place.relaunched()).is_none() {
+            wrong.push("forgotten by the next start".to_string());
+        }
+        (reached, wrong)
+    });
+    every_operation(|_, fault, at| {
+        let place = Place::new();
+        let store = place.store();
+        store.begin_turn(CONVERSATION, false).unwrap();
+        place.put("changed.md", "two\n");
+        let store = place.relaunched();
+        let run = FaultRun::under(&place.root, at, fault());
+        let begun = store.begin_turn("live", false);
+        let reached = run.reached();
+        drop(run);
+        let mut wrong = Vec::new();
+        if begun.is_ok() {
+            place.put("twice.md", "the live turn\n");
+            if store.changes("live").unwrap().cut_short.is_some() {
+                wrong.push("the live turn is called cut short".to_string());
+            }
+        }
+        (reached, wrong)
+    });
+}
+
+/// The folder as the turn began is needed to say what changed. Without it no file is named.
+#[test]
+fn a_crash_whose_saved_scan_cannot_be_read_names_no_file() {
+    let place = Place::new();
+    let store = place.store();
+    store.begin_turn(CONVERSATION, false).unwrap();
+    place.put("changed.md", "two\n");
+    let folder = fs::read_dir(&place.stores).unwrap().flatten().next();
+    fs::write(folder.unwrap().path().join("vault-scan.json"), "{").unwrap();
+    let cut_short = place.relaunched().changes(CONVERSATION).unwrap().cut_short;
+    assert_eq!(cut_short, Some(CutShortTurn::default()));
+}
+
+/// A folder that cannot be read at the first look is told without names, and the notice goes once a
+/// later look finds every write listed.
+#[test]
+fn a_crash_told_before_the_folder_could_be_read_is_settled_by_a_later_look() {
+    let place = Place::new();
+    let store = place.store();
+    let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
+    place.put("changed.md", "two\n");
+    store.close_group(CONVERSATION, &turn, false).unwrap();
+    let store = place.relaunched();
+    let told = || store.changes(CONVERSATION).unwrap().cut_short;
+
+    let hidden = place.root.join("hidden");
+    fs::rename(&place.vault, &hidden).unwrap();
+    let unread = told();
+    fs::rename(&hidden, &place.vault).unwrap();
+    assert_eq!(unread, Some(CutShortTurn::default()));
+    assert_eq!(told(), None);
+    assert_eq!(store.changes(CONVERSATION).unwrap().groups.len(), 1);
+}
+
 /// Recording what a turn wrote is cut short, at the close of its first write and on through its end. No
 /// note moves. While the app lives every write is still undone; after a death only whole writes are
-/// listed, and what is listed goes back whole.
+/// listed, what is listed goes back whole, and exactly the files it does not list are named.
 #[test]
 fn recording_a_turn_cut_short_anywhere_lists_whole_writes_only() {
     let before = before();
-    let (_, after) = after_writes();
+    let (between, after) = after_writes();
     let never_listed = std::cell::Cell::new(0);
     every_operation(|name, fault, at| {
         let place = Place::new();
@@ -519,6 +640,19 @@ fn recording_a_turn_cut_short_anywhere_lists_whole_writes_only() {
             store
         };
         let changes = store.changes(CONVERSATION).unwrap();
+        let last_listed = [&before, &between, &after];
+        let unlisted = match last_listed.get(changes.groups.len()) {
+            Some(state) if name == "dies" => differences(&after, state),
+            _ => Vec::new(),
+        };
+        let named: Vec<String> = changes
+            .cut_short
+            .iter()
+            .flat_map(|turn| turn.changed.iter().cloned())
+            .collect();
+        if named != unlisted || changes.cut_short.is_some() != !unlisted.is_empty() {
+            wrong.push(format!("named {named:?} for {unlisted:?}"));
+        }
         if changes.groups.is_empty() && !changes.unrecorded {
             never_listed.set(never_listed.get() + 1);
             if name != "dies" {

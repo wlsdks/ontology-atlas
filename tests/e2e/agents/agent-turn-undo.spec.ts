@@ -22,7 +22,7 @@ async function installUndoStore(page: Page) {
     const groups: { id: string; turn: number; undone: boolean; undoUnfinished: boolean; files: { path: string; change: string; heldBack: string | null }[] }[] = [];
     let turns = 0;
     let open: number | null = null;
-    const changes = (conversationId: unknown) => ({ conversationId, groups: groups.map((group) => ({ ...group, files: [...group.files] })), unrecorded: false });
+    const changes = (conversationId: unknown) => ({ conversationId, groups: groups.map((group) => ({ ...group, files: [...group.files] })), unrecorded: false, cutShort: null });
     const answer = (command: string, args: Record<string, unknown>): unknown => {
       if (command === 'agent_undo_begin_turn') {
         turns += 1;

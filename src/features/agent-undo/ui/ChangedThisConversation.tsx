@@ -15,6 +15,9 @@ const HELD_BACK_WORDS = {
 } as const satisfies Record<UndoHeldBack, { file: string; button: string; refused: string }>;
 const REASONS = Object.keys(HELD_BACK_WORDS) as UndoHeldBack[];
 
+/** A notice names this many files and counts the rest. */
+const FILES_NAMED = 5;
+
 const filesOf = (groups: readonly UndoChangedGroup[]) => new Set(groups.flatMap((group) => group.files.map((file) => file.path))).size;
 
 /**
@@ -41,7 +44,9 @@ export function ChangedThisConversation({
   const [foldedAt, setFoldedAt] = useState<string | null>(null);
   // A turn whose last scan failed has changes no group lists yet; Undo all records them first.
   const unrecorded = changes?.unrecorded === true;
-  if (groups.length === 0 && !unrecorded) return null;
+  // The app closed during a turn: what no write lists is named, and cannot be undone.
+  const cutShort = changes?.cutShort ?? null;
+  if (groups.length === 0 && !unrecorded && !cutShort) return null;
 
   const standing = groups.filter((group) => !group.undone);
   const fileCount = filesOf(groups);
@@ -61,7 +66,7 @@ export function ChangedThisConversation({
   const folded = foldedAt === listKey && !needsWords;
 
   if (folded) {
-    const foldedWords = allUndone ? savedWords : t('savedCount', { count: filesOf(standing) });
+    const foldedWords = groups.length === 0 ? t('heading') : allUndone ? savedWords : t('savedCount', { count: filesOf(standing) });
     return (
       <section
         data-testid="agent-undo-changes"
@@ -124,6 +129,19 @@ export function ChangedThisConversation({
         </Button>
       </header>
 
+      {cutShort ? (
+        <Notice testId="agent-undo-cut-short">
+          {t('cutShort')}
+          {cutShort.changed.length > 0 ? (
+            <span className="mt-1 block [overflow-wrap:anywhere]">
+              {t('cutShortFiles', {
+                paths: cutShort.changed.slice(0, FILES_NAMED).join(', '),
+                more: Math.max(0, cutShort.changed.length - FILES_NAMED),
+              })}
+            </span>
+          ) : null}
+        </Notice>
+      ) : null}
       {unrecorded ? <Notice testId="agent-undo-unrecorded">{t('unrecorded')}</Notice> : null}
       {REASONS.map((reason) => {
         const paths = refusedFiles.filter((file) => file.reason === reason).map((file) => file.path);

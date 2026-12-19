@@ -5,6 +5,7 @@
 
 mod content_store;
 mod conversation_record;
+mod cut_short_turn;
 mod durable_write;
 mod held_back;
 mod undo_error;
@@ -12,6 +13,7 @@ mod undo_store;
 mod vault_scan;
 mod vault_writer;
 
+pub use cut_short_turn::CutShortTurn;
 pub use held_back::HeldBack;
 pub use undo_error::UndoError;
 pub use undo_store::{
