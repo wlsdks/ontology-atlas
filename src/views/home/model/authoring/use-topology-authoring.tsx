@@ -158,53 +158,47 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     }));
   }, [setRouteState, setMeaningEditorState, setMeaningPreview]);
   useEffect(() => {
-    let cancelled = false;
-    window.queueMicrotask(() => {
-      if (cancelled) return;
-      if (!meaningEditorIntent || !meaningEditorSource) {
-        if (!meaningEditorIntent) setMeaningEditorState(null);
-        // A URL edit intent on the sample has no document to write: say why, offer the folder, and
-        // drop the intent from the address so it does not repeat.
-        if (
-          meaningEditorIntent &&
-          selectedOntologyNode &&
-          vault.status !== "loaded" &&
-          vault.status !== "loading" &&
-          vault.status !== "permission-needed"
-        ) {
-          setNeedsVaultReason("editNeedsVault");
-          closeMeaningEditor();
-        }
-        return;
+    if (!meaningEditorIntent || !meaningEditorSource) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the editor follows the address's edit intent, and the same pass may write the address back (closeMeaningEditor), which a render cannot.
+      if (!meaningEditorIntent) setMeaningEditorState(null);
+      // A URL edit intent on the sample has no document to write: say why, offer the folder, and
+      // drop the intent from the address so it does not repeat.
+      if (
+        meaningEditorIntent &&
+        selectedOntologyNode &&
+        vault.status !== "loaded" &&
+        vault.status !== "loading" &&
+        vault.status !== "permission-needed"
+      ) {
+        setNeedsVaultReason("editNeedsVault");
+        closeMeaningEditor();
       }
-      const parsed = parseOntologyMeaningEditParam(meaningEditParam);
-      const initialWhy = parsed
-        ? ontologyInsight?.edges.find(
-          (edge) =>
-            edge.from === meaningEditorSource.id &&
-            edge.to === parsed.targetId &&
-            meaningEditRelationForEdgeType(edge.type) === parsed.relation,
-        )?.label?.trim() ?? ""
-        : "";
-      const next = {
-        sourceId: meaningEditorSource.id,
-        initialRelation: parsed?.relation ?? ("dependsOn" as const),
-        initialTargetId: parsed?.targetId ?? null,
-        initialWhy,
-      };
-      setMeaningEditorState((current) =>
-        current &&
-          current.sourceId === next.sourceId &&
-          current.initialRelation === next.initialRelation &&
-          current.initialTargetId === next.initialTargetId &&
-          current.initialWhy === next.initialWhy
-          ? current
-          : next,
-      );
-    });
-    return () => {
-      cancelled = true;
+      return;
+    }
+    const parsed = parseOntologyMeaningEditParam(meaningEditParam);
+    const initialWhy = parsed
+      ? ontologyInsight?.edges.find(
+        (edge) =>
+          edge.from === meaningEditorSource.id &&
+          edge.to === parsed.targetId &&
+          meaningEditRelationForEdgeType(edge.type) === parsed.relation,
+      )?.label?.trim() ?? ""
+      : "";
+    const next = {
+      sourceId: meaningEditorSource.id,
+      initialRelation: parsed?.relation ?? ("dependsOn" as const),
+      initialTargetId: parsed?.targetId ?? null,
+      initialWhy,
     };
+    setMeaningEditorState((current) =>
+      current &&
+        current.sourceId === next.sourceId &&
+        current.initialRelation === next.initialRelation &&
+        current.initialTargetId === next.initialTargetId &&
+        current.initialWhy === next.initialWhy
+        ? current
+        : next,
+    );
   }, [meaningEditParam, meaningEditorIntent, meaningEditorSource, ontologyInsight, selectedOntologyNode, vault.status, closeMeaningEditor, setNeedsVaultReason]);
   const applyMeaningEditor = useCallback(
     async (relation: RelationRequest, what: MeaningEditorWrite, targetTitle: string): Promise<boolean> => {

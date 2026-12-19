@@ -54,7 +54,8 @@ export function useWorkRunDoors({ hasFolder, workVaultScope, conversationRoot, w
       setAgentRuntime(entry.run.runtimeId);
       setAgentOpen(true);
     };
-    queueMicrotask(takeTurnDoor);
+    // A door opened before this page mounted is taken now; later ones as the store announces them.
+    takeTurnDoor();
     return workRuns.subscribe(takeTurnDoor);
   }, [choose, hasFolder, setAgentOpen, setAgentRuntime, workVaultScope]);
   useEffect(() => {
@@ -66,7 +67,7 @@ export function useWorkRunDoors({ hasFolder, workVaultScope, conversationRoot, w
       if (door.kind === "results") choose({ kind: "report" });
       else setAgentOpen(true);
     };
-    queueMicrotask(takeDoor);
+    takeDoor();
     return workRuns.subscribe(takeDoor);
   }, [choose, hasFolder, setAgentOpen, workVaultScope]);
 }

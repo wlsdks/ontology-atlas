@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 
+import { useLatestRef } from "../use-latest-ref";
 import { readArrivalMemory, writeArrivalMemory } from "./route-arrival-memory-store";
 
 /**
@@ -22,17 +23,16 @@ export function useArrivalMemory<T>(
   }));
 
   /*
-   * Stable identity like a `useState` setter, so callers can list it in dependencies. The write is
-   * deferred to a microtask because React may run an updater during render, where side effects are
-   * forbidden (`tests/contract/architecture/pure-updater.contract.test.ts`).
+   * Stable identity like a `useState` setter, so callers can list it in dependencies. The memory is
+   * written here, beside the state, for the key on screen: an updater may run during render, where
+   * side effects are forbidden (`tests/contract/architecture/pure-updater.contract.test.ts`).
    */
+  const shownKey = useLatestRef(entry.key);
   const set = useCallback((next: T) => {
-    setEntry((previous) => {
-      const forKey = previous.key;
-      if (forKey !== null) queueMicrotask(() => writeArrivalMemory(forKey, next));
-      return { key: forKey, value: next };
-    });
-  }, []);
+    const forKey = shownKey.current;
+    if (forKey !== null) writeArrivalMemory(forKey, next);
+    setEntry((previous) => ({ key: previous.key, value: next }));
+  }, [shownKey]);
 
   /*
    * The key changed, so the value on screen describes something else. Deriving the new

@@ -31,12 +31,9 @@ export function useLibraryWorkActivity({
   const [libraryWorkActivity, setLibraryWorkActivity] = useState<LibraryWorkActivity>(
     EMPTY_LIBRARY_WORK_ACTIVITY,
   );
-  const scheduleLibraryWork = useCallback(
-    (update: (current: LibraryWorkActivity) => LibraryWorkActivity) => {
-      queueMicrotask(() => setLibraryWorkActivity(update));
-    },
-    [],
-  );
+  /* Work the agent and the folder report arrives through effects that follow their state; each update
+     folds into the activity in the order it was reported. */
+  const scheduleLibraryWork = setLibraryWorkActivity;
   const handleAcpToolActivityChange = useCallback(
     (snapshot: AcpTurnToolActivity | null) => {
       const event = snapshot
@@ -63,6 +60,8 @@ export function useLibraryWorkActivity({
     scheduleLibraryWork((current) => receipts.reduce(appendLibraryWorkReceipt, current));
   }, [scheduleLibraryWork]);
   const changedWikiPages = useObservedWikiWork(workVaultScope, wikiRevisionStamp, resetObservedWork, receiveObservedWork);
+  /* eslint-disable react-hooks/set-state-in-effect -- the local agent reports its work only as state;
+     these effects turn each report into one activity entry, as a subscription callback would. */
   useEffect(() => {
     if (agent.route !== "local" || !localWorkInScope || !localToolActivity) return;
     const event = libraryWorkEventFromLocalSnapshot(
@@ -117,6 +116,7 @@ export function useLibraryWorkActivity({
       scheduleLibraryWork(clearLibraryWork);
     }
   }, [
+  /* eslint-enable react-hooks/set-state-in-effect */
     agent.localCompile.status,
     agent.localCompile.turn?.id,
     agent.localCompile.writtenPaths,
