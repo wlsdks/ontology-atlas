@@ -282,6 +282,7 @@ fn history_change_entry(
         kind,
         slug,
         renamed_from: None,
+        read_at: None,
     })
 }
 

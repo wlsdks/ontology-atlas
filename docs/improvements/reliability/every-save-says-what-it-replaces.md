@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: desktop
 date: 2026-12-19
-result: "fifteen ways to lose text closed; a new save that says nothing no longer compiles"
+result: "sixteen ways to lose text closed; a new save that says nothing no longer compiles"
 ---
 
 # Every save says what it replaces, and the program refuses one that does not
@@ -29,7 +29,7 @@ at each possible moment.
 
 ## What it saved
 
-Fifteen ways to lose text, listed in the commits. The three tests take 10 s together on an M-series
+Sixteen ways to lose text, listed in the commits. The three tests take 10 s together on an M-series
 Mac (one run each, 2026-12-19). They fail when the older faults are put back.
 
 ## What we compared it with
@@ -39,9 +39,8 @@ can carry the same time.
 
 ## What it can miss, and when to go back
 
-Discarding or restoring a document on the Git page is not covered yet: Git replaces the file, also
-when it changed after the person read what would go. Another program can still write in the
-microseconds between the comparison and the replacement. A save that asks for the wrong new value is
+Another program can still write in the microseconds between the comparison and the replacement, or
+in the few milliseconds before Git restores a document. A save that asks for the wrong new value is
 not seen.
 
 ## Where the idea came from
