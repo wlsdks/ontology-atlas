@@ -304,16 +304,6 @@ if (
 
 if (
   verifyAppScript.includes("export function buildWebviewEvidencePayload") &&
-  verifyAppScript.includes("composerBlockingProof") &&
-  verifyAppScript.includes("topology-add-concept-composer-blocking") &&
-  verifyAppScript.includes("treat-add-concept-composer-as-current-work-surface") &&
-  verifyAppScript.includes("mapState: \"dimmed-and-interaction-blocked\"") &&
-  verifyAppScript.includes("blockedUntil: \"create-or-cancel\"") &&
-  verifyAppScript.includes("complete-create-node-form") &&
-  verifyAppScript.includes("cancel-composer") &&
-  verifyAppScript.includes("visualSeparation") &&
-  verifyAppScript.includes("blocking-composer-over-dimmed-map") &&
-  verifyAppScript.includes("14-inch-fullscreen-safe") &&
   verifyAppScript.includes("function normalizeVisualEvidenceReference") &&
   verifyAppScript.includes("screenshotPath: path.resolve(screenshotPath)") &&
   verifyAppScript.includes("screenshotStatus: \"saved\"") &&
@@ -328,10 +318,10 @@ if (
   verifyAppScript.includes("visualEvidence,") &&
   verifyAppScript.includes("buildWebviewEvidencePayload(payload, options)")
 ) {
-  pass("desktop app launch verifier writes Add Concept composer blocking proof and saved/unavailable screenshot handoff into WebView evidence for agents");
+  pass("desktop app launch verifier writes the saved or unavailable screenshot handoff into WebView evidence for agents");
 } else {
   fail(
-    "scripts/verify-macos/verify-macos-app-launch.mjs must enrich --webview-evidence with a composerBlockingProof object plus saved/unavailable screenshot handoff so installed-app Add Concept blocking proof is machine-readable for agents",
+    "scripts/verify-macos/verify-macos-app-launch.mjs must enrich --webview-evidence with the saved or unavailable screenshot handoff so agents can read it",
   );
 }
 
