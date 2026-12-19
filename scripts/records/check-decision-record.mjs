@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * Decision-record gate, two mechanical rows: a user-facing route added or removed, or the MCP tool
- * or CLI command set changing. Each needs a decision fragment.
+ * or CLI command set changing. Each needs a decision fragment. A third row keeps committed
+ * experiment posts permanent: none is deleted or renamed, and the only edit is an appended
+ * `Follow-up` line (`scripts/lib/records/experiment-posts.mjs`).
  */
 
 import { readFileSync } from "node:fs";
@@ -11,6 +13,7 @@ import { parseLedger } from "./decisions-find.mjs";
 import { changesServedContract } from "../lib/records/contract-change.mjs";
 import { FIELDS, TEMPLATE, checkLedgerTemplate } from "../lib/records/decision-record-template.mjs";
 import { readLedgerSource } from "../lib/records/record-ledgers.mjs";
+import { postHistoryProblems } from "../lib/records/experiment-posts.mjs";
 
 const LEDGER = "docs/DECISIONS.md";
 
@@ -133,6 +136,23 @@ const entries = git(["diff", "--name-status", `${base}...HEAD`])
     }
     return [{ status: code, path: paths[paths.length - 1] }];
   });
+
+const postProblems = postHistoryProblems(entries, {
+  readBase: (path) => git(["show", `${base}:${path}`]),
+  readHead: (path) => git(["show", `HEAD:${path}`]),
+  postExists: (path) => {
+    try { execFileSync("git", ["cat-file", "-e", `HEAD:${path}`], { stdio: "ignore" }); return true; } catch { return false; }
+  },
+});
+if (postProblems.length > 0) {
+  console.error("[decisions] a committed experiment post changed:");
+  for (const problem of postProblems) console.error(`[decisions]   - ${problem}`);
+  console.error(`
+[decisions] Posts in docs/experiments/ are permanent (docs/experiments/README.md). Restore the
+[decisions] post from ${base.slice(0, 12)}; record a changed result as a new post that cites it, and
+[decisions] append one line to the old post: Follow-up (YYYY-MM-DD): <why> [newer post](YYYY-MM-DD-slug.md)`);
+  process.exit(1);
+}
 
 const surfaceChanges = entries
   .filter((entry) => (entry.status === "A" || entry.status === "D") && ROUTE_PATTERN.test(entry.path))

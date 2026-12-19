@@ -56,6 +56,11 @@ pnpm record:new -- --kind=release --date=2026-09-13 --version=v1.2.2 --title='Re
 Read the complete current changelog in the app or, after `pnpm docs-vault:build`,
 in `public/docs-vault/CHANGELOG.md`. The original `docs/CHANGELOG.md` is history.
 
+Experiment posts live in `docs/experiments/`, not here, and are permanent the
+same way: a committed post is never deleted, renamed or rewritten, and a
+changed result is a new post. `docs/experiments/README.md` gives the format and
+the one allowed edit; `pnpm decisions:check` enforces it.
+
 The PO pilot is closed. Its run, update and policy fragments are frozen;
 `pnpm po:pilot` reports the composed state.
 
