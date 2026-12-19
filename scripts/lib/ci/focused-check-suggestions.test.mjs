@@ -576,6 +576,7 @@ describe('focused check suggestions', () => {
       'pnpm test:desktop:bridge',
       RUST_LINT_COMMAND,
       WINDOWS_RUST_LINT_COMMAND,
+      'pnpm exec vitest run tests/contract/ci-gates/rust-doc-tests.contract.test.ts',
       'pnpm desktop:check',
       'pnpm test:contracts',
       // This set includes `src/views/docs-vault/**`, so the docs e2e comes with it.
