@@ -1,4 +1,4 @@
-/** The ontology vault: validation, audit, migration, and section shape. */
+/** The ontology vault: validation, audit, and migration. */
 
 export const rules = [
   {
@@ -40,16 +40,6 @@ export const rules = [
     command: 'pnpm vault:validate',
     reason: 'dogfood ontology or MCP dogfood surface changed',
     matches: [/^docs\/ontology\//, /^mcp\//, /^scripts\/dogfood\/dogfood/],
-  },
-  {
-    order: 1340,
-    /*
-     * A vault section that outgrows its cap holds more than one idea; neither `vault:validate`
-     * (frontmatter) nor the em-dash ratchet (copy) sees body shape.
-     */
-    command: 'pnpm test:run tests/contract/vault-data/vault-section-shape.contract.test.ts',
-    reason: 'vault node bodies changed — a section may now hold more than one idea',
-    matches: [/^docs\/ontology\/.*\.md$/],
   },
 ];
 

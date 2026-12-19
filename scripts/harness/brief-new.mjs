@@ -51,7 +51,7 @@ export function renderBrief({ slug, owns, read, budget, port, checks }) {
     ...checkLines,
     '   While editing, run only what answers in seconds (the touched tests, `tsc` or `cargo check -p <crate>` and that crate\'s tests).',
     '   When the work is finished, run `pnpm checks:changed -- --run --slice` once. After a small fix, rerun only what failed. Once the lead has merged the slice, do not run slice checks again.',
-    '   The slow steps that run leaves out (browser specs, builds, test:contracts and the others it names) run once, in the lead\'s `pnpm integration:pr`. You may run by name a browser spec that proves your own behaviour. Quote every command exactly as run.',
+    '   The slow steps that run leaves out (browser specs, builds and the others it names) run once, in the lead\'s `pnpm integration:pr`. You may run by name a browser spec that proves your own behaviour. Quote every command exactly as run.',
     `6. Primary sources: ${read.length ? read.map((p) => `\`${p}\``).join(', ') : 'the owned files'}.`,
     `7. Merge: ${landing}`,
     `8. Budget: ${budget || 'none'}.`,

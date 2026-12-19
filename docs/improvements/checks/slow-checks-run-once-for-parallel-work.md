@@ -16,10 +16,10 @@ One change was checked by its worker, by the lead and again when it joined the i
 
 ## What we did
 
-A worker's branch runs only the light checks: static checks, the unit tests its files reach, and the
-tests of the Rust crates it touched. The run names in one line what it leaves out. After all
+A worker's branch runs only the light checks: static checks, all contract tests, the unit tests its
+files reach, and the tests of the Rust crates it touched. The run names in one line what it leaves out. After all
 branches have joined, `pnpm integration:pr` runs the slow checks once on the joined tree: browser
-specs, builds, contract tests and the rest. The list of what waits is `leftForIntegration` in
+specs, builds and the rest. The list of what waits is `leftForIntegration` in
 `scripts/lib/ci/check-steps.mjs`.
 
 ## What it saved

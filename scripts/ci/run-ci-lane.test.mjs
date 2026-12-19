@@ -20,7 +20,7 @@ test('verified main reuse emits no duplicate commands in any required lane', () 
   assert.ok(commandsForLane({ lane: 'gates', plan: full, eventName: 'push' }).length > 0);
 });
 
-test('affected unit lane uses the module graph and runs the reached and core contracts by name', () => {
+test('affected unit lane uses the module graph beside the whole contract suite', () => {
   const plan = buildImpactPlan({
     files: ['src/widgets/docs-vault/ui/DocsVaultEditor.tsx'],
   });
@@ -32,9 +32,7 @@ test('affected unit lane uses the module graph and runs the reached and core con
       "pnpm exec vitest run --changed='abc123' --exclude='tests/contract/**' --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks --passWithNoTests --shard=1/3",
     ),
   );
-  assert.ok(!commands.includes('pnpm exec vitest run tests/contract --shard=1/3'), 'the full contract sweep runs after the merge');
-  const contracts = commands.find((command) => command.includes('tests/contract/security/workflow-security.contract.test.ts'));
-  assert.ok(contracts?.endsWith('--passWithNoTests --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks --shard=1/3'), contracts);
+  assert.equal(commands.filter((command) => command.startsWith('pnpm exec vitest run tests/contract --project=contract-node ')).length, 1, commands.join('\n'));
 });
 
 test('a related sweep is split across every shard and leaves the measurement project out', () => {
@@ -97,7 +95,7 @@ test('sharding the unit lane splits the file sweeps and keeps whole-graph checks
     const commands = of(shard);
     assert.ok(!commands.includes('pnpm knip'), `knip must not run on shard ${shard}`);
     assert.ok(commands.every((command) => command.includes(`--shard=${shard}`)));
-    assert.ok(commands.some((command) => command.includes('tests/contract/vault-format/') && command.endsWith(`--shard=${shard}`)));
+    assert.ok(commands.some((command) => command.startsWith('pnpm exec vitest run tests/contract ') && command.endsWith(`--shard=${shard}`)));
   }
 
   // Every Vitest file the unsharded lane would have run is covered exactly once
@@ -152,14 +150,6 @@ test('the perf lane lets Vitest choose affected files, and runs all of them on a
   assert.deepEqual(commandsForLane({ lane: 'perf', plan: full, base: 'abc123' }), ['pnpm test:perf']);
   const docs = buildImpactPlan({ files: ['docs/DESIGN-SYSTEM.md'] });
   assert.deepEqual(commandsForLane({ lane: 'perf', plan: docs, base: 'abc123' }), []);
-});
-
-test('a focused contract list is not split three ways', () => {
-  // Three startups to run a handful of files, and two shards with nothing to do.
-  const plan = buildImpactPlan({ files: ['docs/DESIGN-SYSTEM.md'] });
-  if (plan.lanes.unit.contract !== 'focused') return;
-  const second = commandsForLane({ lane: 'unit', plan, base: 'abc123', shard: '2/3' });
-  assert.ok(second.every((command) => !command.includes('tests/contract/')));
 });
 
 test('before merge every shard balances the mapped specs with the merge smoke set', () => {
