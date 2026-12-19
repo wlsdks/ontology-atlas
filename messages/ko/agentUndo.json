@@ -27,6 +27,8 @@
   },
   "refused": "그대로 둠: {paths}. 에이전트 뒤에 직접 고친 파일이라 그 쓰기는 되돌리지 않았어요.",
   "failed": "되돌리기가 멈췄어요: {reason}. 파일은 누르기 전 그대로예요.",
+  "stoppedPartway": "되돌리기가 중간에 멈췄어요: {reason}. 아래에서 되돌리기가 남은 쓰기는 아직 다 되돌아가지 않았으니 다시 눌러 보세요.",
+  "unfinished": "되돌리기가 끝나지 않아 일부 파일만 되돌아갔어요. 되돌리기를 다시 누르면 마저 끝내요.",
   "turnUnavailable": "이 턴은 되돌릴 수 없어요: {reason}. 바꿀 때마다 먼저 물어요.",
   "applyUnavailable": "방금 바꾼 내용은 되돌릴 수 없어요: {reason}.",
   "reason": {
@@ -36,6 +38,7 @@
     "keptChanging": "복사하는 동안 파일이 계속 바뀌었어요",
     "copyDamaged": "보관한 사본이 없거나 손상되었어요",
     "notGranted": "이 폴더는 더 이상 Atlas에서 열려 있지 않아요",
+    "fileNotWritten": "폴더의 파일을 쓸 수 없었어요",
     "storeUnavailable": "앱 데이터 폴더에 되돌리기 저장소를 쓸 수 없었어요"
   }
 }

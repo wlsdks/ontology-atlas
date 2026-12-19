@@ -8,14 +8,16 @@ import {
   type UndoConversationChanges,
   type UndoOutcome,
 } from '@/shared/lib/agent-undo';
-import { failureCodeOf } from '@/shared/lib/failures/failure-code';
+import { failureCodeOf, failureDetailOf } from '@/shared/lib/failures/failure-code';
+
+import { undoFailure, type UndoFailure } from './undo-reason';
 
 export interface ConversationChangesState {
   changes: UndoConversationChanges | null;
   /** The group being undone, `all` for the whole conversation. */
   undoing: string | null;
   refused: UndoOutcome['refused'];
-  failure: string | null;
+  failure: UndoFailure | null;
   undo: (groupId: string | null) => Promise<void>;
 }
 
@@ -25,7 +27,7 @@ interface ShownChanges {
   changes: UndoConversationChanges | null;
   undoing: string | null;
   refused: UndoOutcome['refused'];
-  failure: string | null;
+  failure: UndoFailure | null;
 }
 
 const NOTHING_SHOWN: ShownChanges = { key: null, changes: null, undoing: null, refused: [], failure: null };
@@ -70,7 +72,9 @@ export function useConversationChanges(rootPath: string | null, conversationId: 
       change(key, { changes: outcome.changes, refused: outcome.refused, undoing: null });
       announceUndoChanges(conversationId);
     } catch (error) {
-      change(key, { failure: failureCodeOf(error) ?? 'store-unavailable', undoing: null });
+      change(key, { failure: undoFailure(failureCodeOf(error), failureDetailOf(error)), undoing: null });
+      // It may have stopped after some writes were back, so the list is read again.
+      announceUndoChanges(conversationId);
     }
   }, [change, conversationId, key, rootPath]);
 
