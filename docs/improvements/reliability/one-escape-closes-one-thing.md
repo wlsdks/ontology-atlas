@@ -27,7 +27,8 @@ the thing. It is in `src/shared/lib/overlays/escape-layers.ts`. A test,
 ## What it saved
 
 Twelve tests written before the change failed for the claimed reason and pass now. They cover all
-eight places. The test that refuses a listener finds all 35 in the old source and none in the new one
+eight places. Nine browser tests on the built app pass too, and all nine fail when every listener
+hears the press again. The test that refuses a listener finds all 35 in the old source and none in the new one
 (2026-12-19).
 
 ## What we compared it with
@@ -47,4 +48,4 @@ Our own study of eight reported places. No outside source and no new package.
 
 ## Commits or pull requests
 
-The commits of branch `fix/escape-closes-one`.
+Commits `b525f3b33e`, `bc290dfdce` and `4b1af1f59c`.
