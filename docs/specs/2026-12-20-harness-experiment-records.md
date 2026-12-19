@@ -293,7 +293,8 @@ and ko drafts are with the lead.
   decomposed name still finds its file.
 - **Folder moved or unreadable:** the tab leaves on the next reading, or the
   read-failed rows apply.
-- **Changed while read:** named with `harness.skipped.reason.changed`.
+- **Changed while read:** read once more; changed again, it is left out
+  unnamed, because without its text nothing says it is a record.
 - **Mutual follow-ups** (A's line names B and B's names A): each is marked by
   its own line. Nothing is ordered by date.
 - **Offline:** nothing leaves the computer.
@@ -394,6 +395,12 @@ and ko drafts are with the lead.
 4. An agent skill that writes records in this format. Next when a second
    repository wants them.
 5. A translated user-guide chapter. Next with Later 4.
+6. Cites matched under NFC, as tested names are: a decomposed file name in a
+   body does not cite its record today. Next when a Hangul-named record is
+   cited.
+7. The site-data stand-in reads a too-large file's head by characters, not
+   the app's 64 KiB of bytes. Next if a browser spec checks a record near the
+   cap.
 
 ## Draft for the decision record
 
@@ -452,3 +459,15 @@ record above.
   free of record text. ja and zh copy ships with the tab, because the
   message check refuses a namespace one locale lacks. A failed text read
   leaves out the preview; there is no Ask-an-agent line.
+- 2026-12-20: review round. A record's lists dedupe with a set, so a
+  record with tens of thousands of links reads in linear time. The reading
+  parses each file as it reads it, holding one text at a time. The general
+  harness read refuses `docs/experiments` files, so only the declared-record
+  read sends their text. A file that changes under the read is retried once,
+  then left out unnamed. That removes the `changed` reason. A failed text read says so
+  on one quiet line in the skipped line's words. Product review: Follow-up
+  comes first in the inspector, the numbers show 8 rows with Show all, the
+  filtered subject leads each row, the empty state's body keeps the prose
+  measure, and Open in Context scrolls the file into view. The panes stay
+  side by side under 1040px, as every Harness tab does today:
+  `HarnessPanes` has no breakpoint.

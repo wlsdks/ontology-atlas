@@ -4,11 +4,12 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { declaresAny, heldList, type HarnessExperiments } from '@/features/harness-report';
 import { cn } from '@/shared/lib/cn';
 import { isExternalHttpUrl } from '@/shared/lib/desktop-shell/tauri-external-link';
+import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import type { ExperimentRecord, ExperimentRecords, ExperimentText, RecordNotRead, Verdict } from '@/shared/lib/project-source/tauri-harness-experiments';
 import { holdFor } from '@/shared/lib/scheduling/delays';
 import { Button, controlClass, EmptyState, InfoHint, RowButton, Select } from '@/shared/ui';
 import { StateDot } from '@/shared/ui/measure';
-import { HarnessFileText, HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout, type ContextFile } from '@/widgets/harness-setup';
+import { EXCERPT_ROWS, HarnessFileText, HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout, type ContextFile } from '@/widgets/harness-setup';
 
 import { recordsTesting, subjectOptions } from '../../lib/experiments-list';
 
@@ -72,8 +73,6 @@ function NotReadLine({ list, t }: { list: ExperimentRecords; t: T }) {
         return t('reason.newerFormat', { value: value ?? '' });
       case 'tooLarge':
         return t('reason.tooLarge');
-      case 'changed':
-        return th('skipped.reason.changed');
     }
   };
   const named = list.notRead.slice(0, NAMED_NOT_READ_MAX).map((entry) => `${entry.file} (${reason(entry)})`);
@@ -91,8 +90,10 @@ function NotReadLine({ list, t }: { list: ExperimentRecords; t: T }) {
   );
 }
 
-function RecordRow({ record, active, onSelect, t }: { record: ExperimentRecord; active: boolean; onSelect: () => void; t: T }) {
-  const shown = record.subjects.slice(0, ROW_SUBJECTS_MAX);
+function RecordRow({ record, subject, active, onSelect, t }: { record: ExperimentRecord; subject: string | undefined; active: boolean; onSelect: () => void; t: T }) {
+  /* The filtered subject leads, so it is never behind "+N more". */
+  const ordered = subject === undefined ? record.subjects : [...record.subjects.filter((name) => name === subject), ...record.subjects.filter((name) => name !== subject)];
+  const shown = ordered.slice(0, ROW_SUBJECTS_MAX);
   const more = record.subjects.length - shown.length;
   const facts = [record.date, verdictText(record.verdict, t)];
   if (record.followedUp) facts.push(t('followUp.row', { date: record.followedUp }));
@@ -166,7 +167,11 @@ interface DetailProps {
  * there is no Ask an agent here.
  */
 function ExperimentDetail({ record, readFiles, readText, titleId, onSelect, contextFiles, onOpenInContext, t }: DetailProps) {
+  const th = useTranslations('harness');
+  const metricsId = useId();
   const [text, setText] = useState<ExperimentText | null>(null);
+  const [textFailed, setTextFailed] = useState<string | null>(null);
+  const [allMetrics, setAllMetrics] = useState(false);
   useEffect(() => {
     if (!readText) return undefined;
     let cancelled = false;
@@ -174,15 +179,20 @@ function ExperimentDetail({ record, readFiles, readText, titleId, onSelect, cont
       (answer) => {
         if (!cancelled) setText(answer);
       },
-      () => undefined,
+      (error: unknown) => {
+        if (!cancelled) setTextFailed(failureCodeOf(error) ?? 'unreadable');
+      },
     );
     return () => {
       cancelled = true;
     };
   }, [readText, record.file]);
 
+  const path = `docs/experiments/${record.file}`;
   const tested = record.subjects.map((subject) => ({ subject, files: contextFiles(subject) }));
   const linked = tested.some((entry) => entry.files.length > 0);
+  const metricsFold = record.metrics.length > EXCERPT_ROWS;
+  const metrics = metricsFold && !allMetrics ? record.metrics.slice(0, EXCERPT_ROWS) : record.metrics;
   return (
     <InspectorLayout
       data-testid="harness-experiments-detail"
@@ -199,26 +209,60 @@ function ExperimentDetail({ record, readFiles, readText, titleId, onSelect, cont
       }
       bodyClassName="gap-5"
     >
+      {text && text.followUps.length > 0 ? (
+        <Section title={t('followUp.heading')} testId="harness-experiments-follow-up">
+          {text.followUps.map((followUp) => (
+            <div key={followUp.line} className="flex flex-col items-start gap-1">
+              <blockquote className="border-l-2 border-[color:var(--color-divider)] pl-3 text-pretty text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
+                {followUp.line}
+              </blockquote>
+              {followUp.target === null ? null : readFiles.has(followUp.target) ? (
+                <button type="button" data-testid="harness-experiments-follow-up-open" className={LINK} onClick={() => onSelect(followUp.target!)}>
+                  {t('followUp.open', { file: followUp.target })}
+                </button>
+              ) : (
+                <p data-testid="harness-experiments-follow-up-missing" className={QUIET}>
+                  {t('followUp.missing', { file: followUp.target })}
+                </p>
+              )}
+            </div>
+          ))}
+        </Section>
+      ) : null}
       <Section title={t('detail.metrics')} testId="harness-experiments-metrics">
         {record.metrics.length === 0 ? (
           <p className={QUIET}>{t('detail.metricsNone')}</p>
         ) : (
-          <dl className="flex flex-col divide-y divide-[color:var(--color-overlay-1)]">
-            {record.metrics.map((metric) => (
-              <div key={metric.name} data-number={metric.number} className="flex items-baseline justify-between gap-3 py-1">
-                <dt className="min-w-0 font-mono text-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{metric.name}</dt>
-                <dd className="shrink-0 text-right text-body tabular-nums text-[color:var(--color-text-primary)]">
-                  {metric.written}
-                  {metric.number ? null : (
-                    <span className="text-label text-[color:var(--color-text-tertiary)]">
-                      {metric.written ? ' · ' : null}
-                      {t('detail.metricNotNumber')}
-                    </span>
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <div className="flex flex-col items-start gap-1">
+            <dl id={metricsId} className="flex w-full flex-col divide-y divide-[color:var(--color-overlay-1)]">
+              {metrics.map((metric) => (
+                <div key={metric.name} data-number={metric.number} className="flex items-baseline justify-between gap-3 py-1">
+                  <dt className="min-w-0 font-mono text-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{metric.name}</dt>
+                  <dd className="shrink-0 text-right text-body tabular-nums text-[color:var(--color-text-primary)]">
+                    {metric.written}
+                    {metric.number ? null : (
+                      <span className="text-label text-[color:var(--color-text-tertiary)]">
+                        {metric.written ? ' · ' : null}
+                        {t('detail.metricNotNumber')}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {metricsFold ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                data-testid="harness-experiments-metrics-toggle"
+                aria-expanded={allMetrics}
+                aria-controls={metricsId}
+                onClick={() => setAllMetrics(!allMetrics)}
+              >
+                {allMetrics ? th('checks.showFewer') : th('checks.showAll', { count: record.metrics.length })}
+              </Button>
+            ) : null}
+          </div>
         )}
       </Section>
       {tested.length > 0 ? (
@@ -255,26 +299,6 @@ function ExperimentDetail({ record, readFiles, readText, titleId, onSelect, cont
           </ul>
         </Section>
       ) : null}
-      {text && text.followUps.length > 0 ? (
-        <Section title={t('followUp.heading')} testId="harness-experiments-follow-up">
-          {text.followUps.map((followUp) => (
-            <div key={followUp.line} className="flex flex-col items-start gap-1">
-              <blockquote className="border-l-2 border-[color:var(--color-divider)] pl-3 text-pretty text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
-                {followUp.line}
-              </blockquote>
-              {followUp.target === null ? null : readFiles.has(followUp.target) ? (
-                <button type="button" data-testid="harness-experiments-follow-up-open" className={LINK} onClick={() => onSelect(followUp.target!)}>
-                  {t('followUp.open', { file: followUp.target })}
-                </button>
-              ) : (
-                <p data-testid="harness-experiments-follow-up-missing" className={QUIET}>
-                  {t('followUp.missing', { file: followUp.target })}
-                </p>
-              )}
-            </div>
-          ))}
-        </Section>
-      ) : null}
       {record.cites.length > 0 ? (
         <Section title={t('cites')} testId="harness-experiments-cites">
           <RecordLinks files={record.cites} onSelect={onSelect} testId="harness-experiments-cite" />
@@ -285,9 +309,28 @@ function ExperimentDetail({ record, readFiles, readText, titleId, onSelect, cont
           <RecordLinks files={record.citedBy} onSelect={onSelect} testId="harness-experiments-cited" />
         </Section>
       ) : null}
-      {text ? <HarnessFileText path={`docs/experiments/${record.file}`} text={text.text} /> : null}
+      {text ? <HarnessFileText path={path} text={text.text} /> : null}
+      {textFailed !== null ? (
+        <p data-testid="harness-experiments-text-failed" className={QUIET}>
+          {th('skipped.count', { count: 1 })}: {path} ({textFailureReason(textFailed, th)})
+        </p>
+      ) : null}
     </InspectorLayout>
   );
+}
+
+/** The skipped line's words for why the selected file's text did not come. */
+function textFailureReason(code: string, th: ReturnType<typeof useTranslations<'harness'>>): string {
+  switch (code) {
+    case 'harness-file-too-large':
+      return th('skipped.reason.tooLarge');
+    case 'harness-not-text':
+      return th('skipped.reason.notText');
+    case 'harness-path-changed':
+      return th('skipped.reason.changed');
+    default:
+      return th('skipped.reason.unreadable');
+  }
 }
 
 export interface HarnessExperimentsViewProps {
@@ -363,7 +406,7 @@ export function HarnessExperimentsView({ experiments, subject, onSubject, contex
       <HarnessPanes columns="single">
         <HarnessListPane data-testid="harness-experiments-empty">
           {kept}
-          <EmptyState title={t('empty.title')} titleAs="h2" description={t('empty.body')} />
+          <EmptyState title={t('empty.title')} titleAs="h2" description={<span className="block max-w-[var(--measure-prose)]">{t('empty.body')}</span>} />
         </HarnessListPane>
       </HarnessPanes>
     );
@@ -414,7 +457,7 @@ export function HarnessExperimentsView({ experiments, subject, onSubject, contex
               ) : (
                 <ul aria-labelledby={titleId} data-testid="harness-experiments-list" className="flex flex-col border-t border-[color:var(--color-border-soft)]">
                   {filtered.map((record) => (
-                    <RecordRow key={record.file} record={record} active={record.file === selected?.file} onSelect={() => setChosen(record.file)} t={t} />
+                    <RecordRow key={record.file} record={record} subject={subject} active={record.file === selected?.file} onSelect={() => setChosen(record.file)} t={t} />
                   ))}
                 </ul>
               )}

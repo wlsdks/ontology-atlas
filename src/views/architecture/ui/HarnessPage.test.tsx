@@ -737,6 +737,37 @@ describe('the Experiments tab', () => {
     expect(screen.getByTestId('harness-experiments-cited-by')).toHaveTextContent('2026-12-19-round-1.md');
   });
 
+  it('shows eight numbers with Show all for the rest, and the filtered subject first in each row', async () => {
+    connect();
+    const metrics = Array.from({ length: 11 }, (_, index) => ({ name: `m${index + 1}`, written: String(index + 1), number: true }));
+    state.experiments = {
+      status: 'ready',
+      list: list([record('2026-12-20-a.md', { subjects: ['lead', 'implementer', 'qa-tester', 'code-reviewer'], metrics })]),
+      readAtMs: READ_AT,
+    };
+    window.history.replaceState(null, '', '/ko/architecture/?view=experiments&subject=code-reviewer');
+    await mount();
+    expect(screen.getByTestId('harness-experiments-row')).toHaveTextContent('code-reviewer, lead, implementer 외 1개');
+    const numbers = screen.getByTestId('harness-experiments-metrics');
+    expect(numbers.querySelectorAll('dt')).toHaveLength(8);
+    const toggle = within(numbers).getByTestId('harness-experiments-metrics-toggle');
+    expect(toggle).toHaveTextContent(koMessages.harness.checks.showAll.replace('{count}', '11'));
+    fireEvent.click(toggle);
+    expect(numbers.querySelectorAll('dt')).toHaveLength(11);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('says on one quiet line when the selected file\'s text could not be read', async () => {
+    connect();
+    state.experiments = { status: 'ready', list: list([record('2026-12-20-a.md')]), readAtMs: READ_AT };
+    readExperimentText.mockImplementation(() => Promise.reject(new Error('harness-read-failed')));
+    window.history.replaceState(null, '', '/ko/architecture/?view=experiments');
+    await mount();
+    expect(await screen.findByTestId('harness-experiments-text-failed')).toHaveTextContent(
+      `docs/experiments/2026-12-20-a.md (${koMessages.harness.skipped.reason.unreadable})`,
+    );
+  });
+
   it('keeps the earlier list under the failure, and shows a fresh one once reading works again', async () => {
     connect();
     const earlier = list([record('2026-12-19-a.md')]);
