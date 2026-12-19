@@ -47,8 +47,11 @@ export interface WorkaroundPlace {
   countEightWeeksAgo: number | null;
   /** 1-5 for the five places with most workarounds. */
   rank: 1 | 2 | 3 | 4 | 5 | null;
-  /** Most first; `example` is the shape's first line. */
-  shapes: { shape: WorkaroundShape; count: number; example: WorkaroundFinding }[];
+  /**
+   * Most first; `example` is the shape's first line. `fixBranch` is the branch a fix of the shape
+   * here starts on, named by Rust's fix start rule before any `-2` a taken name adds.
+   */
+  shapes: { shape: WorkaroundShape; count: number; example: WorkaroundFinding; fixBranch: string }[];
   /** Most first. */
   files: { file: string; count: number }[];
 }

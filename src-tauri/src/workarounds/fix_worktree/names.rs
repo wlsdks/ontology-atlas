@@ -15,8 +15,9 @@ const BRANCH_FOLDER: &str = "atlas/";
 const PLACE_SLUG_CHARS: usize = 48;
 const REPO_NAME_CHARS: usize = 32;
 
-/// The branch a new fix for `shape` at `place_id` would take, before a collision suffix.
-pub(super) fn fix_branch(shape: &str, place_id: &str) -> Result<String, String> {
+/// The branch a new fix for `shape` at `place_id` would take, before a collision suffix. The
+/// report names each place's shapes with it too, so the page shows the name a start makes.
+pub(crate) fn fix_branch(shape: &str, place_id: &str) -> Result<String, String> {
     let shape_known = workaround_count::shapes().iter().any(|row| row.id == shape);
     if !shape_known || !shape.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
         return Err(failed("unknown-shape"));

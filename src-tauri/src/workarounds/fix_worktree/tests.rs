@@ -466,3 +466,37 @@ fn discard_leaves_a_check_path_on_another_branch_or_swapped_for_a_link() {
     );
     assert!(fs::symlink_metadata(&link).is_ok());
 }
+
+#[test]
+fn the_report_names_a_fix_branch_as_a_start_makes_it() {
+    let scene = Scene::new();
+    let odd = "folder:src/Ünïcode folder/../x y~^:?*[\\";
+    let finding = workaround_count::WorkaroundFinding {
+        shape: SHAPE.to_string(),
+        file: "src/x.ts".to_string(),
+        line: 1,
+        text: "requestAnimationFrame(() => focus());".to_string(),
+        rule: None,
+    };
+    let mut places = vec![workaround_count::WorkaroundPlace {
+        id: odd.to_string(),
+        concept_id: None,
+        folder: "src/Ünïcode folder/../x y~^:?*[\\".to_string(),
+        count: 1,
+        count_eight_weeks_ago: None,
+        rank: Some(1),
+        shapes: vec![workaround_count::ShapeCount {
+            shape: SHAPE.to_string(),
+            count: 1,
+            example: finding,
+            fix_branch: String::new(),
+        }],
+        files: Vec::new(),
+    }];
+
+    crate::workarounds::count::name_fix_branches(&mut places);
+    let started = scene.start(odd, SHAPE).unwrap();
+
+    assert_eq!(places[0].shapes[0].fix_branch, started.branch);
+    assert_eq!(started.branch, "atlas/fix-focusLater-src-n-code-folder-x-y");
+}

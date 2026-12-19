@@ -102,30 +102,6 @@ export function splitFolder(folder: string): { name: string; parent: string } {
   return slash < 0 ? { name: folder, parent: '' } : { name: folder.slice(slash + 1), parent: folder.slice(0, slash + 1) };
 }
 
-/** Rust's branch slug (`workarounds/fix_worktree/names.rs` `slug`): lower-case ASCII letters and digits, other runs one `-`. */
-function slug(text: string, max: number, empty: string): string {
-  let out = '';
-  for (const character of text) {
-    if (/^[A-Za-z0-9]$/.test(character)) out += character.toLowerCase();
-    else if (out && !out.endsWith('-')) out += '-';
-  }
-  const trimmed = out.slice(0, max).replace(/-+$/, '');
-  return trimmed || empty;
-}
-
-/** Characters of the place a branch name keeps (`PLACE_SLUG_CHARS`). */
-const PLACE_SLUG_CHARS = 48;
-
-/**
- * The branch a fix for `shape` at `placeId` takes, `atlas/fix-<shape>-<place-slug>`, as Rust names
- * it before a collision suffix (`-2` when that branch is already there).
- */
-export function fixBranchOf(placeId: PlaceId, shape: WorkaroundShape): string {
-  const { conceptId, folder } = placeOfId(placeId);
-  const place = conceptId !== null ? slug(conceptId, PLACE_SLUG_CHARS, 'place') : slug(folder, PLACE_SLUG_CHARS, 'root');
-  return `atlas/fix-${shape}-${place}`;
-}
-
 /**
  * The calm state: the list cannot fill its five rows, so after a fall what moved is the twelve
  * weeks, and the strip is the large element.

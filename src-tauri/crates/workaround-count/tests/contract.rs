@@ -83,11 +83,13 @@ fn sample_report() -> WorkaroundReport {
                         shape: "focusLater".to_string(),
                         count: 1,
                         example: focus_later(),
+                        fix_branch: "atlas/fix-focusLater-map-canvas".to_string(),
                     },
                     ShapeCount {
                         shape: "lintOff".to_string(),
                         count: 1,
                         example: lint_off,
+                        fix_branch: "atlas/fix-lintOff-map-canvas".to_string(),
                     },
                 ],
                 files: vec![FileCount {
@@ -106,6 +108,7 @@ fn sample_report() -> WorkaroundReport {
                     shape: "swallowed".to_string(),
                     count: 1,
                     example: swallowed,
+                    fix_branch: "atlas/fix-swallowed-src-widgets-change-briefing".to_string(),
                 }],
                 files: vec![FileCount {
                     file: "src/widgets/change-briefing/model/read.ts".to_string(),

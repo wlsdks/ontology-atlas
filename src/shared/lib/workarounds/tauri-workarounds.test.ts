@@ -39,7 +39,7 @@ const placeKeys: Keys<WorkaroundPlace> = {
   shapes: true,
   files: true,
 };
-const shapeCountKeys: Keys<WorkaroundPlace['shapes'][number]> = { shape: true, count: true, example: true };
+const shapeCountKeys: Keys<WorkaroundPlace['shapes'][number]> = { shape: true, count: true, example: true, fixBranch: true };
 const fileCountKeys: Keys<WorkaroundPlace['files'][number]> = { file: true, count: true };
 const weekKeys: Keys<WorkaroundWeek> = { weekStart: true, commit: true, total: true, byPlace: true };
 const reportKeys: Keys<WorkaroundReport> = {

@@ -18,13 +18,18 @@ import {
   noneReport,
   shortReport,
 } from '../model/lens.fixture';
-import { byRank, fixBranchOf } from '../model/lens-model';
+import { byRank } from '../model/lens-model';
 import { REPLAY_WEEK_MS } from '../model/use-week-replay';
 import { WorkaroundsLens, type WorkaroundsLensProps } from './WorkaroundsLens';
 
-// Every string is its catalogue key, so a test reads which States row rendered.
+// Every string is its catalogue key, so a test reads which States row rendered; the values each
+// key was given are kept for a test that reads them.
+const translated = vi.hoisted(() => ({ values: new Map<string, Record<string, unknown>>() }));
 vi.mock('use-intl', () => ({
-  useTranslations: () => (key: string) => key,
+  useTranslations: () => (key: string, values?: Record<string, unknown>) => {
+    if (values) translated.values.set(key, values);
+    return key;
+  },
   useFormatter: () => ({ number: (value: number) => String(value), dateTime: (value: Date) => value.toISOString().slice(0, 10) }),
 }));
 
@@ -71,6 +76,7 @@ const shown = (key: string) => expect(screen.getByText(key)).toBeTruthy();
 const selectedWeek = () => screen.getAllByTestId('workarounds-week').findIndex((cell) => cell.getAttribute('aria-pressed') === 'true');
 
 beforeEach(() => {
+  translated.values.clear();
   motion.reduce = false;
 });
 
@@ -163,14 +169,13 @@ describe('WorkaroundsLens states', () => {
     expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
   });
 
-  it('the fix press always says what leaves the computer, on the branch Rust will name', () => {
-    renderLens({ selectedPlaceId: LIBRARY_PLACE });
+  it('the fix press always says what leaves the computer, on the branch the report names', () => {
+    const report = structuredClone(manyReport);
+    const library = report.places.find((place) => place.id === LIBRARY_PLACE)!;
+    library.shapes[0]!.fixBranch = 'atlas/fix-stateLater-named-by-rust';
+    renderLens({ report, selectedPlaceId: LIBRARY_PLACE });
     shown('fixScope');
-    // The cases of `fix_worktree/tests.rs`: odd characters, a Hangul concept, the root folder.
-    expect(fixBranchOf('folder:src/Ünïcode folder/../x y~^:?*[\\', 'focusLater')).toBe('atlas/fix-focusLater-src-n-code-folder-x-y');
-    expect(fixBranchOf('concept:땜질', 'focusLater')).toBe('atlas/fix-focusLater-place');
-    expect(fixBranchOf('folder:', 'focusLater')).toBe('atlas/fix-focusLater-root');
-    expect(fixBranchOf('folder:src/views', 'focusLater')).toBe('atlas/fix-focusLater-src-views');
+    expect(translated.values.get('fixScope')).toMatchObject({ branch: 'atlas/fix-stateLater-named-by-rust' });
   });
 
   it('no agent ready: says what fixing needs and opens the agents', () => {

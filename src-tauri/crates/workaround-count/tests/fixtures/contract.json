@@ -22,7 +22,8 @@
               "file": "src/widgets/ontology-map/ui/Canvas.tsx",
               "line": 42,
               "text": "requestAnimationFrame(() => input.focus());"
-            }
+            },
+            "fixBranch": "atlas/fix-focusLater-map-canvas"
           },
           {
             "shape": "lintOff",
@@ -33,7 +34,8 @@
               "line": 7,
               "text": "// eslint-disable-next-line react-hooks/exhaustive-deps",
               "rule": "react-hooks/exhaustive-deps"
-            }
+            },
+            "fixBranch": "atlas/fix-lintOff-map-canvas"
           }
         ],
         "files": [{ "file": "src/widgets/ontology-map/ui/Canvas.tsx", "count": 2 }]
@@ -54,7 +56,8 @@
               "file": "src/widgets/change-briefing/model/read.ts",
               "line": 12,
               "text": "const read = await load().catch(() => null);"
-            }
+            },
+            "fixBranch": "atlas/fix-swallowed-src-widgets-change-briefing"
           }
         ],
         "files": [{ "file": "src/widgets/change-briefing/model/read.ts", "count": 1 }]

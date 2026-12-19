@@ -47,9 +47,9 @@ export function PlaceInspector({
   const offMap = place.conceptId === null;
   const folder = splitFolder(place.folder);
   const title = offMap ? folder.name : name;
-  const target = place.shapes[0]?.shape ?? null;
+  const target = place.shapes[0] ?? null;
   const fixed = unmergedFixed(fixState);
-  const fixArea = <FixArea placeId={place.id} shape={target} state={fixState} agentReady={agentReady} agent={agent} actions={actions} />;
+  const fixArea = <FixArea placeId={place.id} target={target} state={fixState} agentReady={agentReady} agent={agent} actions={actions} />;
   const fixExists = fixState.kind !== 'none';
 
   return (

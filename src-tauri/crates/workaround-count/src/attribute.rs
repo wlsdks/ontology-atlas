@@ -188,6 +188,7 @@ fn shape_counts(found: &[&WorkaroundFinding]) -> Vec<ShapeCount> {
                 shape: finding.shape.clone(),
                 count: 1,
                 example: (*finding).clone(),
+                fix_branch: String::new(),
             }),
         }
     }
