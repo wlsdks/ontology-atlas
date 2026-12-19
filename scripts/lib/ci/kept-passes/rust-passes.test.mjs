@@ -80,19 +80,19 @@ describe('parseRustStep', () => {
 });
 
 describe('nextestOutcomes', () => {
-  const suite = (name, body = '', seconds = 1) => `<testsuite name="${name}" time="${seconds}"><testcase>${body}</testcase></testsuite>`;
+  const binary = (name, body = '', seconds = 1) => `<testsuite name="${name}" time="${seconds}"><testcase>${body}</testcase></testsuite>`;
   const read = (code, ...suites) => nextestOutcomes(`<testsuites>${suites.join('')}</testsuites>`, { code, units: ['a', 'b', 'empty'] });
 
   it('joins a crate\'s binaries, and calls a retried crate no steady pass', () => {
-    const outcomes = read(100, suite('a'), suite('a::slow', '', 2), suite('b', '<failure/>'));
+    const outcomes = read(100, binary('a'), binary('a::slow', '', 2), binary('b', '<failure/>'));
     assert.deepEqual(outcomes.get('a'), { passed: true, steady: true, seconds: 3 });
     assert.equal(outcomes.get('b').passed, false);
     assert.equal(outcomes.has('empty'), false, 'after a failure, an unnamed crate stays untold');
-    assert.deepEqual([read(0, suite('a', '<flakyFailure/>')).get('a').steady, read(0, suite('a')).get('empty').passed], [false, true]);
+    assert.deepEqual([read(0, binary('a', '<flakyFailure/>')).get('a').steady, read(0, binary('a')).get('empty').passed], [false, true]);
   });
 
   it('tells nothing from a build failure or a cut report', () => {
-    assert.equal(read(101, suite('a')).size, 0);
+    assert.equal(read(101, binary('a')).size, 0);
     assert.equal(nextestOutcomes('<testsuites><testsuite name="a">', { code: 0, units: ['a'] }).size, 0);
     assert.match(junitConfig('/tmp/r.xml'), /^\[profile\.default\.junit\]\npath = "\/tmp\/r\.xml"\n/);
   });

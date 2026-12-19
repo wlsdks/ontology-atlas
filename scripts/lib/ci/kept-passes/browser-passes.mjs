@@ -134,7 +134,7 @@ function programsOf(text) {
 }
 
 /** The parts of one spec's key, or null with no key to give (see the header). */
-export function specInputs(spec, context) {
+function specInputs(spec, context) {
   const { root, snapshot, env, read } = context;
   const own = boundedClosure([spec], { root, checkEscapes: false });
   if (!own.bounded) return null;

@@ -91,7 +91,7 @@ export function parseRustStep(command) {
  * variables it reads. All of its own Rust counts; a dependency's counts only where it is compiled
  * into the crate, since its tests do not run here.
  */
-export function crateReads(crate, built, { snapshot, read }) {
+function crateReads(crate, built, { snapshot, read }) {
   const reads = { files: new Set(), folders: new Set(), tree: false, git: false, env: new Set(), installed: false };
   for (const pkg of built) {
     const own = pkg.name === crate.name;
@@ -147,13 +147,13 @@ function answer(spawn, root, program, args) {
 }
 
 /** The versions of the programs that judge, or null when one does not answer. */
-export function rustTools({ root, spawn = spawnSync }) {
+function rustTools({ root, spawn = spawnSync }) {
   const versions = [['rustc', ['-vV']], ['cargo', ['-V']], ['cargo', ['clippy', '-V']], ['cargo', ['nextest', '-V']], ['git', ['--version']]]
     .map(([program, args]) => answer(spawn, root, program, args));
   return versions.includes(null) ? null : versions.join('\n');
 }
 
-export function cargoWorkspace({ root, spawn = spawnSync }) {
+function cargoWorkspace({ root, spawn = spawnSync }) {
   const metadata = answer(spawn, root, 'cargo', ['metadata', '--no-deps', '--offline', '--format-version', '1', '--manifest-path', MANIFEST]);
   if (metadata === null) return null;
   const graph = workspaceGraph(JSON.parse(metadata), root);
@@ -207,7 +207,7 @@ export function rustContext(step, {
 }
 
 /** The parts of one crate's key, by name; `crateKey` hashes them. */
-export function crateInputs(name, context) {
+function crateInputs(name, context) {
   const { snapshot, graph, env, root } = context;
   const built = builtFrom(name, graph);
   const crate = built.find((pkg) => pkg.name === name);
