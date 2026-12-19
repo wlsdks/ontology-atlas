@@ -155,6 +155,7 @@ describe('the researcher’s shell', () => {
       'pnpm decisions:find research 2>&1 | head',
       "cat > /private/tmp/session/notes/S1.md <<'EOF'\nrm -rf / is only text here\nEOF",
       'for f in a b; do cat "$f"; done',
+      "D=/private/tmp/session/7; mkdir -p \"$D/notes\" && cat > ${D}/notes/S1.md <<'E'\nA note\nE",
       'ls missing 2>/dev/null; git --version',
       'mkdir -p /private/tmp/session/notes && tee /private/tmp/session/notes/S2.md < /dev/null',
     ]) assert.equal(researcherProblem(command), null, command);
@@ -186,6 +187,10 @@ describe('the researcher’s shell', () => {
       'echo $(whoami)',
       'echo `whoami`',
       'PAGER=sh git log',
+      'PATH=/private/tmp/a; ls',
+      'D=/private/tmp/a cat b',
+      'D=docs; cat a > $D/b',
+      'D=/private/tmp/a; cat b > $D/../../../Users/me/c',
       'X=1',
       'bash -c ls',
       'env ls',

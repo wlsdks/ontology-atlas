@@ -126,7 +126,12 @@ function ghProblem(words) {
 
 /** Why the researcher may not run this command, or null when every part of it only reads. */
 export function researcherProblem(command) {
-  for (const { words, redirects, substitutions } of simpleCommands(command)) {
+  // A short name for a scratch folder (`D=/tmp/notes`) is read in place; any other variable is refused.
+  const folders = new Map();
+  const filled = (word) => word.replace(/\$(?:\{(\w+)\}|(\w+))/g, (whole, braced, bare) => folders.get(braced ?? bare) ?? whole);
+  for (const { words: given, redirects: raw, substitutions } of simpleCommands(command)) {
+    const words = given.map(filled);
+    const redirects = raw.map(({ operator, target }) => ({ operator, target: filled(target) }));
     if (substitutions > 0) return 'a command inside `$(...)`, backticks or `<(...)` is not judged, so it does not run; use its result in a second call';
     for (const { operator, target } of redirects) {
       if (!operator.startsWith('>') && !operator.startsWith('&>')) continue;
@@ -137,7 +142,12 @@ export function researcherProblem(command) {
     const own = words.slice(words.findIndex((word) => !/^(?:do|then|else|if|while|until|!|\{)$/.test(word)));
     if (own.length === 0) continue;
     const [program] = own;
-    if (ASSIGNMENT.test(program)) return 'it sets a variable, which can change what a program does';
+    const folder = own.length === 1 && /^([A-Z]|[a-z]+|DIR|OUT|NOTES|SCRATCH)=(.+)$/.exec(program);
+    if (folder && inScratch(folder[2])) {
+      folders.set(folder[1], folder[2]);
+      continue;
+    }
+    if (ASSIGNMENT.test(program)) return 'it sets a variable, which can change what a program does; give the full address instead';
     if (own.length === 2 && own[1] === '--version' && /^(?:git|gh|node|pnpm|claude)$/.test(program)) continue;
     const turns = own.slice(1).find((word) => TURNS_INTO_WRITE[program]?.test(word));
     if (turns) return `\`${program} ${turns}\` writes a file or starts another program`;
