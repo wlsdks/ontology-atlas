@@ -550,7 +550,9 @@ describe("useTopologyWorldLifecycle when the open folder is saved", () => {
     const hand = fixed.nodeDragRef as unknown as { current: { nodeId: string } | null };
     return { hook, fixed, worldRef, pointer, hand, builds: () => builds.dialInputs.length };
   }
-  /** Runs the frames a waiting map looks for the release in. */
+  /** The pointer letting go, which a waiting map lands on once the map's own handling has let go. */
+  const release = () => act(() => { window.dispatchEvent(new Event("pointerup")); });
+  /** Runs two frames, as a build that resolves on its own needs. */
   const frame = () => act(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   const labelsOf = (world: TopologyWorld | null) => world!.nodes.map((node) => node.label);
 
@@ -674,7 +676,10 @@ describe("useTopologyWorldLifecycle when the open folder is saved", () => {
     expect(labelsOf(worldRef.current)).toEqual(["Pay now", "b"]);
 
     hand.current = null;
+    // Nothing swaps on a frame alone: the release itself lands the map.
     await frame();
+    expect(worldRef.current).toBe(first.world);
+    await release();
     expect(worldRef.current).toBe(third.world);
     expect(isWorldBuilding(worldRef)).toBe(false);
     expect([...(fixed.homeSpringsRef.current as Map<string, unknown>).keys()]).toEqual(["a"]);
@@ -692,7 +697,7 @@ describe("useTopologyWorldLifecycle when the open folder is saved", () => {
     await frame();
     expect(worldRef.current).toBe(first.world);
     pointer.current = { pressedNodeId: null };
-    await frame();
+    await release();
     expect(worldRef.current).toBe(grown.world);
     hook.unmount();
   });
