@@ -4,7 +4,7 @@ import type { RoundCheck } from '@/shared/lib/open-vault/library-protocol';
 import { passLedgerFacts } from './pass-ledger-facts';
 
 function check(overrides: Partial<RoundCheck> = {}): RoundCheck {
-  return { checked: 14, stalePages: [], staleSources: [], offTemplate: [], notCompiled: 3, ...overrides };
+  return { checked: 14, stalePages: [], staleSources: [], notCompiled: 3, ...overrides };
 }
 
 describe('what a pass writes into the ledger', () => {

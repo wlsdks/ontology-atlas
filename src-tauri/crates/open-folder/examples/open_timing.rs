@@ -19,7 +19,7 @@ use confined_files::VaultRoot;
 use open_folder::{Cancellation, FolderMessage, OpenFolder, PathBatch};
 
 const RUNS: usize = 7;
-/// The app's read pool (`open_vault/pool.rs`).
+/// The app's folder pool (`open_vault/pool.rs`).
 const READ_THREADS: usize = 3;
 /// Rows carry a file's time in whole milliseconds.
 const SAVE_APART: Duration = Duration::from_millis(2);

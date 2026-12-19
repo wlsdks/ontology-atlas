@@ -25,7 +25,7 @@ pub(super) fn join(waiting: &mut PathBatch, next: PathBatch) {
 
 impl HeldFolders {
     /// Called on the watcher's thread with the canonical folder it watches; the reading is the
-    /// read pool's. A batch past the watcher's cap comes as a rescan, which the folder answers
+    /// folder pool's. A batch past the watcher's cap comes as a rescan, which the folder answers
     /// with `reset` under a new revision.
     pub(crate) fn folder_changed(&self, root: &Path, batch: &VaultChangeBatch) {
         let changed = PathBatch {

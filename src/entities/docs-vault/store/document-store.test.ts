@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentRef, VaultDocDetail } from './document-detail';
-import { createDocumentStore, DETAIL_READ_BATCH } from './document-store';
+import { NOTES_PER_QUESTION_MAX } from '@/shared/lib/open-vault/validation-protocol';
+
+import { createDocumentStore } from './document-store';
 
 function countingReader() {
   const calls: string[][] = [];
@@ -34,7 +36,7 @@ describe('createDocumentStore', () => {
     const docs = Array.from({ length: 200 }, (_, index) => ref(`doc-${index}`));
     const answers = await createDocumentStore().details(docs, read);
     expect(calls.length).toBeLessThanOrEqual(4);
-    expect(Math.max(...calls.map((call) => call.length))).toBeLessThanOrEqual(DETAIL_READ_BATCH);
+    expect(Math.max(...calls.map((call) => call.length))).toBeLessThanOrEqual(NOTES_PER_QUESTION_MAX);
     expect(answers.map((detail) => detail?.excerpt)).toEqual(docs.map((doc) => `${doc.slug} at 1`));
   });
 

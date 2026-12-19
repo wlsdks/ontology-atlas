@@ -952,7 +952,11 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   `frontmatter-codec.mjs` is in `scripts/lib/`: the site generator runs on install, before any Rust
   is built, so it keeps that reader instead of asking `site-data` (N5 is closed this way). Slice
   6's eleven modules are the only open rows, and the ledger's contract names them.
-- 2026-12-19: a fourth pool, `open-vault-folder`, opens a folder and applies its saves; the read
-  pool answers questions only, so however many a screen asks, a save waits for none of them. A
-  question that names notes names at most 64 (`NOTES_PER_QUESTION_MAX`) and is refused past that;
-  the page asks a longer list in parts, one after another.
+- 2026-12-19: a fourth pool, `open-vault-folder`, opens a folder, applies its saves and prepares the
+  Organization screen's writes; the read pool works out questions only, so however many of them a
+  screen asks, none of that waits for one. An approval and a table of contents still ask the search
+  pool for what they write first. A question that names notes names at most 64
+  (`NOTES_PER_QUESTION_MAX`) and a hash call at most 256 files (`FILES_PER_HASH_CALL_MAX`), each
+  refused past that; the page asks a longer list in parts. A round no longer reads the pages it
+  watches: what it made of them was shown nowhere. The review list still reads every approved note
+  at each revision, on the search pool.

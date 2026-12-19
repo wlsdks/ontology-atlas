@@ -162,7 +162,7 @@ tauri-plugin-window-state = "2.4.1"
 # directly adds zero new supply-chain surface (same rationale as objc2).
 log = "0.4"
 vault-index = { path = "crates/vault-index" }
-# The open folder's three thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
+# The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
 rayon = "1"
 # What an agent turn changed, kept so the person can put it back without Git.

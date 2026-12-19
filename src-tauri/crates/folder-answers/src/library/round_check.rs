@@ -1,19 +1,15 @@
-//! A round's own look at the wiki: whether the pages it watches still match their sources and their
-//! contract, from hashes taken for this pass and page texts read for it.
+//! A round's own look at the wiki: whether the pages it watches still match their sources, from
+//! hashes taken for this pass.
 
 use std::collections::HashSet;
-use std::path::Path;
 use std::sync::Arc;
 
 use answer_format::utf16;
-use confined_files::VaultRoot;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
-use wiki_pages::PageFacts;
 
 use super::changes::count;
-use super::page_checks::read_text;
 use super::pages::LibraryPage;
 use super::sources::{LibrarySource, SourceCompileState};
 
@@ -39,8 +35,6 @@ pub struct RoundCheck {
     pub stale_pages: Vec<Arc<str>>,
     /// The sources behind those pages, which a new draft is written from.
     pub stale_sources: Vec<Arc<str>>,
-    /// The pages that do not keep the contract.
-    pub off_template: Vec<Arc<str>>,
     /// Sources no page cites. Reported, never acted on by a round.
     pub not_compiled: u32,
 }
@@ -52,9 +46,8 @@ fn is_under(path: &str, folder: &str) -> bool {
         .is_some_and(|rest| folder.is_empty() || rest.is_empty() || rest.starts_with('/'))
 }
 
-/// O(sources), and a read of every page watched.
+/// O(sources + pages).
 pub(super) fn round_check(
-    root: &Path,
     sources: &[Arc<LibrarySource>],
     pages: &[LibraryPage],
     scope: &RoundScope,
@@ -83,27 +76,6 @@ pub(super) fn round_check(
             watches_all || pages_of_watched.contains(&*page.slug) || is_inside(&page.slug)
         })
         .collect();
-    let known: HashSet<String> = sources
-        .iter()
-        .map(|source| source.path.to_string())
-        .collect();
-    let off_template = VaultRoot::open(root).map_or_else(
-        |_| Vec::new(),
-        |root| {
-            let is_off = |page: &&&LibraryPage| {
-                read_text(&root, &page.slug).is_some_and(|text| {
-                    !PageFacts::read(&text)
-                        .problems(Some(&known), None)
-                        .is_empty()
-                })
-            };
-            judged
-                .iter()
-                .filter(is_off)
-                .map(|page| Arc::clone(&page.slug))
-                .collect()
-        },
-    );
     let not_compiled = sources
         .iter()
         .filter(|source| source.state == SourceCompileState::NotCompiled && !source.is_blank);
@@ -111,7 +83,6 @@ pub(super) fn round_check(
         checked: count(judged.len()),
         stale_pages: in_order(stale_pages),
         stale_sources: in_order(stale_sources),
-        off_template: in_order(off_template),
         not_compiled: count(not_compiled.count()),
     }
 }

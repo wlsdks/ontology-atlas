@@ -35,7 +35,7 @@ describe('what a round asks of the open folder', () => {
   it('finds nothing to write again while every source is the one its page recorded, and sends no pages', async () => {
     const folder = await openLibraryFolder({ ...WRITTEN, ...PAGES, 'sources/orphan.md': 'Nobody wrote this up.\n' });
     const library = await askRoundLibrary(folder.manifest, 'en', { scope: everything, hashes: hashesOf(WRITTEN) });
-    expect(library).toEqual({ check: { checked: 2, stalePages: [], staleSources: [], offTemplate: [], notCompiled: 1 }, sources: [], pages: [] });
+    expect(library).toEqual({ check: { checked: 2, stalePages: [], staleSources: [], notCompiled: 1 }, sources: [], pages: [] });
   });
 
   it('names the pages and sources that moved, with the rows and pages a draft is written from', async () => {

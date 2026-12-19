@@ -6,15 +6,13 @@
 #   1. The official MCP Registry accepts `registryType: "oci"`, verifying ownership
 #      through the `io.modelcontextprotocol.server.name` label below. It must match
 #      the `name` in `server.json` exactly.
-#   2. Glama's directory builds a server from its Dockerfile, starts it, and
-#      indexes the tools it advertises. Authoring this file is what keeps that
-#      inspection from guessing at the project structure.
+#   2. Anyone who builds the server from the repository with `docker build`.
+#
+# Glama's directory is not one of them: it generates its own Dockerfile from the form under
+# Admin → Dockerfile, which `mcp/README.md`, "Glama", records.
 #
 # **The build context is the repository root**, which is what an outside builder
-# assumes. It was `mcp/` until 2026-09-11, and that is the shape the awesome-list
-# bot's Glama requirement exposed: a directory that builds a server from its
-# Dockerfile starts at the root, where `COPY package.json` would take the app's
-# manifest. Paths here are therefore repository-relative:
+# assumes, so paths here are repository-relative:
 #
 #   docker build -f mcp/Dockerfile -t ontology-atlas-mcp .
 #
