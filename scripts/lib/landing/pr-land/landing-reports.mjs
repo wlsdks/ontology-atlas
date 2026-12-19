@@ -51,7 +51,7 @@ export function planLanding({ args, deps }) {
         continue;
       }
       if (needsSharedTests(verdict)) {
-        deps.log(`PR #${number}: would run the tests it shares with main on the trial merge, then merge directly if they pass`);
+        deps.log(`PR #${number}: would run every contract and the tests it shares with main on the trial merge, then merge directly if they pass`);
         continue;
       }
       const route = landingRoute({ verdict, checks: verdict.checks, other: verdict.other, tolerated: [...args.flaky, ...args.allowFailing] });
