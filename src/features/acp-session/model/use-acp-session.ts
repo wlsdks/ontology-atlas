@@ -547,9 +547,8 @@ export function useAcpSession({
           unlistenRef.current = null;
           clientRef.current?.dispose();
           clientRef.current = null;
-          await stopAcpSession(orphan).catch(() => {
-            /* It may already be dead — do not throw again on the cleanup path. */
-          });
+          // It may already be dead; the cleanup goes on either way.
+          await stopAcpSession(orphan).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
         }
       }
     } finally {
