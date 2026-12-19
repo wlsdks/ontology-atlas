@@ -12,6 +12,8 @@ interface HistoryPopoverProps {
   open: boolean;
   /** Past conversations, a run's requests as one row. */
   rows: readonly HistoryRow[];
+  /** The agent's list could not be read: said in the popover, so an empty history is not taken for "no past chats". */
+  unreadable: boolean;
   listRef: RefObject<HTMLUListElement | null>;
   edge: { top: boolean; bottom: boolean };
   mask: string | undefined;
@@ -24,6 +26,7 @@ export function HistoryPopover({
   t,
   open,
   rows,
+  unreadable,
   listRef,
   edge,
   mask,
@@ -34,7 +37,7 @@ export function HistoryPopover({
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-full z-10 mb-2 flex justify-end px-[var(--card-pad)]">
       <Surface
-        open={open && rows.length > 0}
+        open={open && (rows.length > 0 || unreadable)}
         origin="bottom right"
         motion="overlay"
         className="pointer-events-auto w-[min(320px,100%)]"
@@ -54,6 +57,14 @@ export function HistoryPopover({
               {rows.length}
             </span>
           </div>
+          {unreadable ? (
+            <p
+              data-testid="acp-chat-history-unreadable"
+              className="px-3 py-2 text-caption leading-label text-[color:var(--color-text-tertiary)]"
+            >
+              {t('historyUnreadable')}
+            </p>
+          ) : null}
           <ul
             ref={listRef}
             onScroll={onMeasure}

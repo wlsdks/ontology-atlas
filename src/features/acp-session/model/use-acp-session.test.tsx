@@ -34,6 +34,8 @@ const bridge = vi.hoisted(() => ({
   holdPrompt: false,
   pendingPrompt: null as number | null,
   failLoad: false,
+  /** The JSON-RPC code `session/list` fails with; null answers an empty list. */
+  failList: null as number | null,
   newSessionId: 's-1',
   /** Holds the Rust-owned adapter fetch; null answers at once. */
   prepare: null as null | {
@@ -83,6 +85,13 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
             error: { code: -32603, message: 'mode rejected' },
           }),
         ),
+      );
+      return;
+    }
+    if (message.method === 'session/list' && bridge.failList !== null) {
+      const code = bridge.failList;
+      queueMicrotask(() =>
+        bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', id: message.id, error: { code, message: 'list failed' } })),
       );
       return;
     }
@@ -198,6 +207,7 @@ afterEach(() => {
   bridge.holdPrompt = false;
   bridge.pendingPrompt = null;
   bridge.failLoad = false;
+  bridge.failList = null;
   bridge.newSessionId = 's-1';
   bridge.prepare = null;
   undo.ready = false;
@@ -2575,5 +2585,34 @@ describe('the agent reports its usage', () => {
     expect(agentUsage.read().byRuntime.get('claude-acp')?.context).toMatchObject({ usedTokens: 42_180, windowTokens: 200_000 });
     expect(agentUsage.read().byRuntime.get('claude-acp')?.agentName).toBe('Claude Agent');
     await act(async () => { await hook.result.current.stop(); });
+  });
+});
+
+describe('past conversations the agent could not list', () => {
+  const startWithList = async (code: number) => {
+    bridge.failList = code;
+    const { result } = renderHook(() => useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/vault' }));
+    const first = result.current.start();
+    await waitFor(() => expect(bridge.starts).toBe(1));
+    await act(async () => {
+      bridge.release?.();
+      await first;
+    });
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/list')).toBe(true));
+    return result;
+  };
+
+  it('marks the history unreadable when the listing fails', async () => {
+    const result = await startWithList(-32603);
+    await waitFor(() => expect(result.current.sessionsUnreadable).toBe(true));
+    expect(result.current.sessions).toEqual([]);
+  });
+
+  it('keeps a quiet empty history when the agent offers no listing', async () => {
+    const result = await startWithList(-32601);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(result.current.sessionsUnreadable).toBe(false);
   });
 });

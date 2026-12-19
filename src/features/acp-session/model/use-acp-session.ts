@@ -46,6 +46,7 @@ import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn } from './turns/acp-turn';
 import { sendTurn } from './turns/send-turn';
 import { finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 export type { AcpEvent, AcpSessionStatus } from './conversation/acp-events';
 export type { AcpAutoDecision, PendingPermission } from './permissions/ask-permission';
@@ -164,6 +165,8 @@ export function useAcpSession({
   const [approvedOntologyWrite, setApprovedOntologyWrite] =
     useState<AcpPermissionRequest | null>(null);
   const [sessions, setSessions] = useState<AcpSessionSummary[]>([]);
+  /** The agent lists past conversations but the list could not be read; `sessions` is then empty for a failure. */
+  const [sessionsUnreadable, setSessionsUnreadable] = useState(false);
   // Per adapter: codex offers 33 models, claude none (`session/set_model` is "no such method"),
   // so the screen draws only what arrived.
   const [choices, setChoicesState] = useState<AcpSessionChoices>(EMPTY_CHOICES);
@@ -517,15 +520,19 @@ export function useAcpSession({
         setStatusTracked('ready');
       }
       // The list is filled after the session stands, so it does not hold up the frame the screen appears in.
-      void client
-        .listSessions(vaultRoot)
-        .then((list) => {
+      void client.listSessions(vaultRoot).then(
+        (list) => {
+          if (disposedRef.current) return;
           // Newest first, the order the resume chose from: the top history row and the reopened conversation must match.
-          if (!disposedRef.current) setSessions(orderSessionsByRecency(list));
-        })
-        .catch(() => {
-          /* Being unable to read past conversations is not this conversation's problem. */
-        });
+          setSessions(orderSessionsByRecency(list));
+          setSessionsUnreadable(false);
+        },
+        (failure: unknown) => {
+          // This conversation still stands; the history says the list could not be read instead of looking empty.
+          reportWebviewError('unhandledrejection', failure);
+          if (!disposedRef.current) setSessionsUnreadable(true);
+        },
+      );
     } catch (error) {
       // Generation-guarded like every success-path await: a superseded start can reject after `stop()`
       // and must not clean up the replacement's listener, client or process.
@@ -761,6 +768,7 @@ export function useAcpSession({
     pending,
     approvedOntologyWrite,
     sessions,
+    sessionsUnreadable,
     choices,
     reportedPlan,
     // The rule, not this turn's state: a turn without undo asks anyway and says so in its own line.

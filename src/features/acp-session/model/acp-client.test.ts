@@ -1033,3 +1033,23 @@ describe('appended instructions', () => {
     expect(params._meta).toEqual({ systemPrompt: { append: 'Write only inside this folder.' } });
   });
 });
+
+describe('listing past conversations', () => {
+  const answerListWith = async (error: Record<string, unknown>) => {
+    const t = fakeTransport();
+    const client = createAcpClient(t.transport, { verdict: () => 'ask', askUser: async () => null });
+    const listed = client.listSessions('/vault');
+    await Promise.resolve();
+    const last = [...t.sent].reverse().find((m) => m.method === 'session/list');
+    t.emit({ jsonrpc: '2.0', id: last?.id, error });
+    return listed;
+  };
+
+  it('shows none, as before, when the agent offers no listing', async () => {
+    await expect(answerListWith({ code: -32601, message: 'Method not found' })).resolves.toEqual([]);
+  });
+
+  it('rejects when the agent offers a listing and it fails, so the history can say it could not read it', async () => {
+    await expect(answerListWith({ code: -32603, message: 'Internal error' })).rejects.toMatchObject({ code: -32603 });
+  });
+});
