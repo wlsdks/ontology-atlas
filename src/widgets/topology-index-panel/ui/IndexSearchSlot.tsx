@@ -28,7 +28,7 @@ export function IndexSearchSlot({
     <div className="mb-3 flex shrink-0 flex-col items-start gap-1.5 text-label leading-label text-[color:var(--map-panel-text-secondary)]">
       <p role="status" data-testid="index-filter-status" className="min-h-[var(--leading-label)]">
         {failure ? (
-          <span data-testid="index-filter-failed">{t("searchFailed", { code: failure.code })}</span>
+          <span data-testid="index-filter-failed" data-code={failure.code}>{t("searchFailed")}</span>
         ) : search.waitNamed ? (
           <span data-testid="index-filter-pending">{t("searching")}</span>
         ) : !answered ? null : nothingMatched ? (

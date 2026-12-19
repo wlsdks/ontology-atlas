@@ -393,8 +393,8 @@ export function GlobalSearch({
     );
   };
 
-  const failureNote = (testId: string, sentence: string) => (
-    <div data-testid={testId} className="flex flex-col items-center gap-3 px-3 py-6 text-center" onKeyDown={keepEnterOnTheFocusedControl}>
+  const failureNote = (testId: string, code: string, sentence: string) => (
+    <div data-testid={testId} data-code={code} className="flex flex-col items-center gap-3 px-3 py-6 text-center" onKeyDown={keepEnterOnTheFocusedControl}>
       <p className="text-body-lg text-[color:var(--color-text-secondary)]">{sentence}</p>
       <button
         type="button"
@@ -640,7 +640,7 @@ export function GlobalSearch({
           className="overflow-y-auto overscroll-y-contain px-2 py-2 max-h-[52vh] flex-none"
         >
           {failure ? (
-            failureNote("global-search-failed", t("searchFailed", { code: failure.code }))
+            failureNote("global-search-failed", failure.code, t("searchFailed"))
           ) : projectsFailure !== null ? null : (
             <Command.Empty className="px-3 py-6 text-center text-body-lg text-[color:var(--color-text-tertiary)]">
               {totalCorpus === 0 ? (
@@ -726,7 +726,7 @@ export function GlobalSearch({
 
           {/* The concept rows stand: only the projects are missing, and the list says so. */}
           {projectsFailure !== null
-            ? failureNote("global-search-projects-failed", t("projectsFailed", { code: projectsFailure }))
+            ? failureNote("global-search-projects-failed", projectsFailure, t("projectsFailed"))
             : null}
 
           {textResults.length > 0 ? (
@@ -776,13 +776,13 @@ export function GlobalSearch({
           {/* The one live region: the failure, the named wait, then the answered count or sentence. */}
           <p role="status" data-testid="global-search-status" className="sr-only">
             {failure
-              ? t("searchFailed", { code: failure.code })
+              ? t("searchFailed")
               : waitShown
                 ? t("searching")
                 : search.behind || answer === null
                   ? ""
                   : projectsFailure !== null
-                    ? `${t("matches", { count: totalMatches })}. ${t("projectsFailed", { code: projectsFailure })}`
+                    ? `${t("matches", { count: totalMatches })}. ${t("projectsFailed")}`
                     : listsNames || textResults.length > 0
                     ? isEmptyQuery
                       ? t("indexed", { count: totalCorpus })

@@ -632,9 +632,9 @@ function SearchPaletteDialog({
             </div>
           ) : null}
           {failure ? (
-            <div data-testid="project-search-failed" className="flex flex-col items-center gap-3 px-4 py-8 text-center">
+            <div data-testid="project-search-failed" data-code={failure.code} className="flex flex-col items-center gap-3 px-4 py-8 text-center">
               <p className="text-body-lg text-[color:var(--color-text-secondary)]">
-                {t('searchFailed', { code: failure.code })}
+                {t('searchFailed')}
               </p>
               <button
                 type="button"
@@ -812,7 +812,7 @@ function SearchPaletteDialog({
         {/* The one live region: the failure, the named wait, then the answered count or sentence. */}
         <p role="status" data-testid="project-search-status" className="sr-only">
           {failure
-            ? t('searchFailed', { code: failure.code })
+            ? t('searchFailed')
             : waitShown
               ? t('searching')
               : search.behind

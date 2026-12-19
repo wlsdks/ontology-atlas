@@ -256,7 +256,7 @@
     "searchPlaceholder": "一覧から概念を検索",
     "searchMatches": "一致する概念",
     "searching": "検索中…",
-    "searchFailed": "検索できませんでした ({code})。検索せずに一覧を表示しています。",
+    "searchFailed": "検索できませんでした。検索せずに一覧を表示しています。",
     "searchAgain": "もう一度検索",
     "censusConcepts": "概念",
     "sourceDocumentsReading": "文書{total}件中{read}件を読み取り中",

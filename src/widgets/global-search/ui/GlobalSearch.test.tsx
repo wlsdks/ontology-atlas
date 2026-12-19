@@ -1068,7 +1068,7 @@ describe("GlobalSearch while Rust answers", () => {
   it("keeps the concept rows when only the projects fail, says so, and asks both again", async () => {
     answering.projectsFailWith = "search-failed";
     const copy = enMessages.searchWidgets.globalSearch;
-    const sentence = copy.projectsFailed.replace("{code}", "search-failed");
+    const sentence = copy.projectsFailed;
     const storefront = [project({ slug: "storefront", name: "Online Store" })];
     const concepts = [node({ id: "capability:store", title: "Store orders", kind: "capability" })];
     render(<Search open onOpenChange={() => {}} nodes={concepts} onSelectNode={() => {}} projects={storefront} onSelectProject={() => {}} />);
@@ -1090,7 +1090,7 @@ describe("GlobalSearch while Rust answers", () => {
     expect(screen.queryByTestId("global-search-projects-failed")).toBeNull();
   });
 
-  it("holds a failure with its code until the next answer, keeps document rows, and asks once per input", async () => {
+  it("says a failure in words until the next answer, keeps document rows, and asks once per input", async () => {
     indexHits.value = [{ path: "capabilities/checkout.md", rank: 0 }];
     const withDocument = [node({ id: "capability:checkout", title: "Checkout", agentSlug: "capabilities/checkout" })];
     render(<Search open onOpenChange={() => {}} nodes={withDocument} onSelectNode={() => {}} textSearchRoot="/vault" />);
@@ -1099,12 +1099,15 @@ describe("GlobalSearch while Rust answers", () => {
     answering.failWith = "search-failed";
     fireEvent.change(searchField(), { target: { value: "pay" } });
 
-    expect(await screen.findByTestId("global-search-failed")).toHaveTextContent("search-failed");
+    const failed = await screen.findByTestId("global-search-failed");
+    expect(failed).toHaveAttribute("data-code", "search-failed");
+    expect(failed).toHaveTextContent(copy.searchFailed);
+    expect(failed).not.toHaveTextContent("search-failed");
     expect(answering.searches.length).toBe(before + 1);
     expect(screen.getByTestId("global-search-text-group")).toHaveTextContent("Checkout");
     expect(document.querySelector('[cmdk-group]:not([data-testid="global-search-text-group"]) [cmdk-item]')).toBeNull();
     expect(screen.getAllByRole("status")).toHaveLength(1);
-    expect(status()).toHaveTextContent("search-failed");
+    expect(status()).toHaveTextContent(copy.searchFailed);
 
     answering.failWith = null;
     answering.hold = true;
@@ -1128,7 +1131,8 @@ describe("GlobalSearch while Rust answers", () => {
         revisionState={{ status: "refused", code: "snapshot-refused", resendSnapshot }}
       />,
     );
-    expect(screen.getByTestId("global-search-failed")).toHaveTextContent("snapshot-refused");
+    expect(screen.getByTestId("global-search-failed")).toHaveAttribute("data-code", "snapshot-refused");
+    expect(screen.getByTestId("global-search-failed")).not.toHaveTextContent("snapshot-refused");
     expect(answering.searches).toHaveLength(0);
     const again = screen.getByTestId("global-search-again");
     again.focus();

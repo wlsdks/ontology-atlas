@@ -39,8 +39,8 @@
       "scopeFallback": "이 지도"
     },
     "searching": "검색하는 중…",
-    "searchFailed": "검색하지 못했어요 ({code}). 파일은 그대로예요.",
-    "projectsFailed": "프로젝트는 검색하지 못했어요 ({code}). 파일은 그대로예요.",
+    "searchFailed": "검색하지 못했어요. 파일은 그대로예요.",
+    "projectsFailed": "프로젝트는 검색하지 못했어요. 파일은 그대로예요.",
     "searchAgain": "다시 검색"
   },
   "projectSearch": {
@@ -82,7 +82,7 @@
     "footerResults": "{count} 결과",
     "footerRecent": "최근 10개 항목",
     "searching": "검색하는 중…",
-    "searchFailed": "검색하지 못했어요 ({code}). 파일은 그대로예요.",
+    "searchFailed": "검색하지 못했어요. 파일은 그대로예요.",
     "searchAgain": "다시 검색"
   },
   "reach": {
