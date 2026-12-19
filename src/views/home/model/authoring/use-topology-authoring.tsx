@@ -384,21 +384,17 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
   // Seeded from the whole raw file, since the manifest excerpt is truncated and editing it would
   // drop text;
   // the editor stays hidden until the read finishes.
-  const [nodeBody, setNodeBody] = useState<{ slug: string; raw: string; body: string } | null>(null);
+  const [readBody, setNodeBody] = useState<{ slug: string; raw: string; body: string } | null>(null);
+  const nodeFile =
+    nodeEditTarget && vault.manifest !== null ? vault.fileHandles.get(nodeEditTarget.vaultSlug) : undefined;
+  // Only the body of the file the target names now counts: none without a target or a file.
+  const nodeBody = nodeFile && readBody?.slug === nodeEditTarget?.vaultSlug ? readBody : null;
   useEffect(() => {
     let cancelled = false;
     const target = nodeEditTarget;
     const fh =
       target && vault.manifest !== null ? vault.fileHandles.get(target.vaultSlug) : null;
-    if (!target || !fh) {
-      // A microtask avoids a synchronous setState (cascading-render warning).
-      window.queueMicrotask(() => {
-        if (!cancelled) setNodeBody(null);
-      });
-      return () => {
-        cancelled = true;
-      };
-    }
+    if (!target || !fh) return;
     fh.getFile()
       .then((f) => f.text())
       .then(async (raw) => ({ raw, note: await readNoteText(raw) }))

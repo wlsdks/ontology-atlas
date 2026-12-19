@@ -68,27 +68,19 @@ function focusIsStranded(doc: Document, leaving: Element | null): boolean {
 }
 
 /**
- * Hands focus to the first of `testIds` once it mounts, waiting up to `frames` frames. Only a
- * stranded focus moves (on `<body>`, in an inert frame, or still on `leaving`), so a person who
- * moved on keeps their place. Returns a cancel function.
+ * A focus-intent step that hands focus to the first reachable of `testIds`. Only a stranded focus
+ * moves (on `<body>`, in an inert frame, or still on `leaving`), so a person who moved on keeps their
+ * place; the step is done then too. It waits, commit by commit, while none of them is reachable.
  */
-export function focusWhenReady(
+export function strandedFocusStep(
   testIds: readonly string[],
-  options: { leaving?: Element | null; frames?: number; doc?: Document } = {},
-): () => void {
+  options: { leaving?: Element | null; doc?: Document } = {},
+): () => boolean {
   const doc = options.doc ?? document;
-  const win = doc.defaultView;
-  if (!win) return () => {};
   const leaving = options.leaving ?? null;
-  let remaining = options.frames ?? 45;
-  let handle = 0;
-  const tick = () => {
-    if (!focusIsStranded(doc, leaving)) return;
+  return () => {
+    if (!focusIsStranded(doc, leaving)) return true;
     const target = findReachable(testIds, doc);
-    if (target && target !== leaving && focusIfPossible(target)) return;
-    remaining -= 1;
-    if (remaining > 0) handle = win.requestAnimationFrame(tick);
+    return target !== null && target !== leaving && focusIfPossible(target);
   };
-  handle = win.requestAnimationFrame(tick);
-  return () => win.cancelAnimationFrame(handle);
 }
