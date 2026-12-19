@@ -1,0 +1,11 @@
+// The title bar: the repository name, a quiet slash, then the page title.
+export function titleParts({ repo, title }) {
+  const parts = [{ id: 'title-text', className: 'title', text: title, ink: 'primary', fontSize: 13, fontWeight: 600 }];
+  if (repo) {
+    parts.unshift(
+      { id: 'title-repo', className: 'repo', text: repo, ink: 'secondary', fontSize: 13, fontWeight: 400 },
+      { id: 'title-sep', className: 'sep', text: '/', ink: 'secondary', fontSize: 13, fontWeight: 400, marginX: 6, ariaHidden: true },
+    );
+  }
+  return parts;
+}

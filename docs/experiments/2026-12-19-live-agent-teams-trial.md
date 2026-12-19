@@ -156,3 +156,5 @@ The round cap needs a rule: a new head after a pass restarts the count.
   formation stays reserved for one-way changes.
 
 Follow-up (2026-12-20): its 0 relays counted only relayed findings, not every lead message [lead tokens per landed PR](2026-12-20-lead-tokens-per-landed-pr.md).
+
+Follow-up (2026-12-20): probes of its three debrief rules removed the qa-tester measuring rule and kept the other two [rule probes](2026-12-20-debrief-rule-probes-and-bar-variance.md).

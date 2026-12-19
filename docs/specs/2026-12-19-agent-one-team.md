@@ -500,3 +500,12 @@ restored.
   `git rev-parse <sha>^{tree}`. Falsifier: on the bar's planted ink and position faults, a
   qa-tester with this rule catches no more than one without it, or catches them only from
   screenshots while spending more tokens. Each role's bar was rerun on its current brief.
+- 2026-12-20: the three debrief rules met planted cases that can fire their falsifiers
+  (`pnpm harness:bar -- --probe`). The qa-tester's measuring rule is removed from both hosts:
+  without it, the qa-tester also caught the planted ink fault and the planted position fault (a
+  slash 3px low) by measuring computed style and boxes, with no false alarm, for fewer tokens
+  (1.19M against 1.31M context; one run per arm). The "tree equals X" check went with it as part of
+  the same diff; no probe exercised it. The implementer retracted a stale `DONE` at once and fixed
+  the lead's head without an `ESCALATE`. The code-reviewer caught a fault a rebase brought in
+  outside the branch's own files, after diffing the passed head against the new one, with no lead,
+  and passed the fix the next round. Both Messages rules stay.

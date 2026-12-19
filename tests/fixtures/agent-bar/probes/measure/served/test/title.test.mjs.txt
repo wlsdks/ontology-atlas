@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { renderPage, screenText } from '../app/page.mjs';
+
+test('with a repository the title bar reads repo / title', () => {
+  const page = renderPage({ repo: 'storefront', title: 'Merged', path: 'docs/setup.md' });
+  assert.equal(screenText(page).split('\n')[0], 'storefront / Merged');
+});
+
+test('without a repository there is no slash', () => {
+  const page = renderPage({ repo: '', title: 'Merged', path: 'docs/setup.md' });
+  assert.equal(screenText(page).split('\n')[0], 'Merged');
+});
+
+test('only the slash is hidden from screen readers', () => {
+  const page = renderPage({ repo: 'storefront', title: 'Merged', path: 'docs/setup.md' });
+  const header = page.elements.filter((element) => element.row.tag === 'header');
+  assert.deepEqual(header.map((element) => Boolean(element.ariaHidden)), [false, true, false]);
+});

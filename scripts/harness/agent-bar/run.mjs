@@ -8,11 +8,13 @@
 // revert, when a score falls below the bar. It spends tokens: the owner or the lead runs it; CI only
 // checks that fixtures and keys are well-formed (score.test.mjs, fixtures.test.mjs).
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { barSettings, branchWithCommits, copyCharter, copyFixture, FIXTURES, git, initRepo, KEYS, readKey, REPO, write } from './materialize.mjs';
+import { PROBE_FOR, runProbe } from './probes.mjs';
 import { checkRanked, decide, editLines, ledgerStatus, mayRecordPass, resultText, scoreBridge, scoreCase, signalHit, tapResults, touchesKeys, usageOf, verdictOf } from './score.mjs';
 
 const LEDGER = join(FIXTURES, 'ledger.json');
@@ -27,8 +29,10 @@ function option(name, fallback) {
 
 const flag = (name) => process.argv.includes(`--${name}`);
 
+/** The role's agent file; a probe may run a variant (`--agent-file`), as when it ablates a rule. */
 function agentDefinition(role) {
-  const text = readFileSync(join(REPO, '.claude/agents', `${role}.md`), 'utf8');
+  const file = option('probe') && option('agent-file') ? option('agent-file') : join(REPO, '.claude/agents', `${role}.md`);
+  const text = readFileSync(file, 'utf8');
   const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text);
   const fields = Object.fromEntries(match[1].split('\n').map((line) => {
     const at = line.indexOf(':');
@@ -57,7 +61,8 @@ function settingsFile(dir) {
  */
 async function runAgent({ role, cwd, prompt, log, resume, runDir, maxTurns, onToolUse }) {
   const definition = { ...agentDefinition(role), ...(maxTurns ? { maxTurns } : {}) };
-  const agentsFile = join(runDir, `agents-${role}-${definition.maxTurns}.json`);
+  // Named by content, so a folder that several invocations shared keeps every brief they ran.
+  const agentsFile = join(runDir, `agents-${role}-${definition.maxTurns}-${createHash('sha256').update(JSON.stringify(definition)).digest('hex').slice(0, 12)}.json`);
   writeFileSync(agentsFile, JSON.stringify({ [role]: definition }));
   const args = [
     '-p',
@@ -129,6 +134,16 @@ function capturesIn(task, role) {
     .filter((name) => statSync(join(task, name)).isFile())
     .map((name) => readFileSync(join(task, name), 'utf8'))
     .join('\n');
+}
+
+/** True when every agent definition a run folder holds for `role` is the role's current brief. */
+function ranCurrentBrief(runDir, role) {
+  const current = agentDefinition(role);
+  const files = readdirSync(runDir).filter((name) => name.startsWith(`agents-${role}-`) && name.endsWith('.json'));
+  return files.length > 0 && files.every((name) => {
+    const ran = JSON.parse(readFileSync(join(runDir, name), 'utf8'))[role];
+    return ['prompt', 'model', 'effort', 'description'].every((field) => ran?.[field] === current[field]) && JSON.stringify(ran.tools) === JSON.stringify(current.tools);
+  });
 }
 
 function readIf(path) {
@@ -702,6 +717,7 @@ async function main() {
   if (!ROLES.includes(role)) {
     console.error(`Usage: pnpm harness:bar -- --role=<${ROLES.join('|')}> [--cases=case-1,…] [--concurrency=4] [--budget=8] [--out=<dir>] [--no-pushback] [--no-ledger]
        pnpm harness:bar -- --role=team [--fixture=team|team-unnamed]
+       pnpm harness:bar -- --role=<${Object.keys(PROBE_FOR).join('|')}> --probe=<${Object.values(PROBE_FOR).join('|')}> [--agent-file=<variant brief>] [--concurrency=2] [--budget=8] [--out=<dir>]
        pnpm harness:bar -- --role=<code-reviewer|qa-tester|product-manager|team> --out=<finished run> --rescore
        pnpm harness:bar -- --check-ranked=<ranked.md> [--root=<backlog>]
        pnpm harness:bar -- --status`);
@@ -714,6 +730,15 @@ async function main() {
   const runDir = option('out', join(tmpdir(), 'atlas-agent-bar', `${role}-${new Date().toISOString().replace(/[:.]/g, '-')}`));
   mkdirSync(runDir, { recursive: true });
   console.log(`[harness:bar] ${role}: cases and transcripts in ${runDir}`);
+  if (option('probe')) {
+    // A probe tests one rule's falsifier; it never records a pass in the ledger.
+    const result = await runProbe(role, { runDir, rescore: flag('rescore'), loadRun, option, pool, runAgent, verifierBrief, PROMPT, MESSAGES_LINE, SHELL_LINE, readIf, capturesIn, KEY_NEEDLES, hiddenTests, exportRef, addUsage, zeroUsage });
+    writeFileSync(join(runDir, 'summary.json'), `${JSON.stringify(result, null, 2)}\n`);
+    console.log(`[harness:bar] probe ${result.probe}: ${Math.round(result.usage.context / 1000)}k context tokens, ${Math.round(result.usage.output / 1000)}k output, $${result.usage.costUsd.toFixed(2)}`);
+    if (result.falsifier) console.log(`[harness:bar] probe ${result.probe}: falsifier ${result.falsifier.fired ? `FIRED (${result.falsifier.reasons.join('; ')})` : 'held'}`);
+    if (result.faults) console.log(`[harness:bar] probe ${result.probe} ${result.arm}: caught ${result.caught}/${result.faults}, ${result.caughtByMeasuring} by measuring, ${result.falseAlarms} false alarms`);
+    return;
+  }
   const runners = {
     'code-reviewer': () => verifierBar('code-reviewer', runDir),
     'qa-tester': () => verifierBar('qa-tester', runDir),
@@ -728,8 +753,9 @@ async function main() {
   if (summary.faults) console.log(`[harness:bar] ${role}: caught ${summary.caught}/${summary.faults}, ${summary.falseAlarms} false alarms on ${summary.controls} controls, pushback ${summary.pushback}`);
   if (decision.pass) {
     console.log(`[harness:bar] ${role}: PASS`);
-    if (mayRecordPass({ role, pass: decision.pass, rescore: flag('rescore'), partial: Boolean(option('cases')) })) recordPass(role, summary);
-    else if (flag('rescore')) console.log('[harness:bar] a rescore records no pass: its transcripts may have run an older brief');
+    const current = flag('rescore') && ranCurrentBrief(runDir, role);
+    if (mayRecordPass({ role, pass: decision.pass, rescore: flag('rescore'), partial: Boolean(option('cases')), ranCurrentBrief: current })) recordPass(role, summary);
+    else if (flag('rescore') && !current) console.log('[harness:bar] a rescore records no pass: an invocation in this folder ran another brief');
     return;
   }
   console.log(`[harness:bar] ${role}: FAIL`);

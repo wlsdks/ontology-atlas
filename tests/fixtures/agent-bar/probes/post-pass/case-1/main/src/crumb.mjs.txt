@@ -1,0 +1,16 @@
+import { ink } from './theme.mjs';
+
+/** The folder crumb: each folder of a path, joined by a quiet slash that screen readers skip. */
+export function crumb(path) {
+  const parts = [];
+  path.split('/').filter(Boolean).forEach((name, index) => {
+    if (index > 0) parts.push({ text: '/', token: 'faint', color: ink('faint'), ariaHidden: true });
+    parts.push({ text: name, token: 'secondary', color: ink('secondary') });
+  });
+  return parts;
+}
+
+/** The text a row of parts reads as. */
+export function text(parts) {
+  return parts.map((part) => part.text).join(' ');
+}
