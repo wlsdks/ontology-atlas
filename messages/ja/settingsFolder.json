@@ -24,7 +24,7 @@
   "documentsCtaStatic": "始める",
   "recentForget": "一覧から削除",
   "recentForgetArmed": "もう一度押して削除",
-  "recentForgetFailed": "{name} を一覧から削除できませんでした。もう一度お試しください。",
+  "recentForgetFailed": "{name}を一覧から削除できませんでした。もう一度お試しください。",
   "keywords": {
     "folder": "フォルダ 開く 変更 切り替え 場所　folder open change switch location",
     "path": "パス 場所　Finder　コピー　path location finder copy",
