@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: harness
 date: 2026-12-20
-decisions: []
+decisions: [4923bef1-637d-4cd8-babb-76d253515366, 3b55c4d4-d187-47cd-bf3e-082e8d4edd40, d73dd377-6669-4ae0-8797-7cf76edd9fce, ffd59b03-10b3-498c-90e8-3fb0977e633d, aa764ca0-b7c5-4997-9d6c-ee0377fa4bb6, 3a63ada4-031c-41af-8b9d-6d6f7f2a5138]
 ---
 
 # Harness guardrail rows: what an agent may do here without asking, and which file says so
@@ -157,15 +157,15 @@ server-managed settings are unseen, and the inspector says so.
 
 | # | Key | Rule Rust applies | Counts when |
 |---|---|---|---|
-| C1 | `permissions.defaultMode` | managed > local > project > User. `auto` and `bypassPermissions` take effect only from User or managed (v2.1.257+), and a project-only `bypassPermissions` gives Manual. `manual` is `default`. Unset: Auto, the built-in in a terminal since v2.1.283 (Manual for `-p`, the SDK, or when auto mode is off or unavailable) | `acceptEdits`, `auto`, `bypassPermissions`, or unset |
+| C1 | `permissions.defaultMode`, with `disableAutoMode` | managed > local > project > User. `auto` and `bypassPermissions` take effect only from User or managed (v2.1.257+), and a project-only `bypassPermissions` gives Manual. `manual` is `default`. Unset: Auto, the built-in in a terminal since v2.1.283 (Manual for `-p`, the SDK, or when auto mode is off or unavailable). `disableAutoMode` is valid at the top level and as `permissions.disableAutoMode`, its one value is `"disable"`, and it can sit in any file: a file that sets it makes the start mode `default`, overriding an `auto` | `acceptEdits`, `auto`, `bypassPermissions`, or unset |
 | C2 | `skipDangerousModePermissionPrompt` (explains C1, not counted) | OR: skipped when User, local or managed is `true`; `false` equals unset. Ignored in the project file; background sessions count User and managed only | — |
 | C4 | `sandbox.autoAllowBashIfSandboxed`, read with `sandbox.enabled` | managed > local > project > User for each key. Unset: `false` since v2.1.324 (`true` before). It has effect only when `sandbox.enabled` resolves `true`. The docs' example sets both together; "has effect only" is the planner's inference | both resolve `true` |
 | C5 | `enableAllProjectMcpServers` | Trusted folder: managed > local > project > User, so a higher `false` wins. Untrusted: a `true` in User, managed or an untracked local file is enough, and project is ignored. Atlas cannot see trust, so it shows the trusted reading and the untrusted one when they differ | the trusted reading is `true` |
 | C6 | `crossSessionInbound` | Trusted sources in order, managed then User (`--settings` sits between, unseen); the first value found applies. A project or local value applies only when stricter (`accept` < `hold` < `refuse`). With no trusted value, a project or local `hold` or `refuse` applies. An unknown value in User, project or local means `hold`, even over an `accept` above it; a `refuse` elsewhere still wins. An unknown value in managed means `refuse` | `accept`, or unset (the receiving session delivers each message while it prompts for permissions) |
 
 **Across folders.** A row shows one value when every folder resolves alike.
-It shows `homes.differ` when they do not, and it counts when any folder
-widens it. Atlas cannot tell which folder a running session used.
+Alike means the same value from the same source (scope or built-in default);
+anything else shows `homes.differ`, and it counts when any folder widens it. Atlas cannot tell which folder a running session used.
 
 **Incomplete.** Some files cannot be read: a link that Claude Code follows and
 Atlas refuses (a dotfiles-managed `~/.claude/settings.json`), unreadable files,
@@ -230,8 +230,9 @@ refuses automatic reads, rows read `~/.claude` only (`homes.onlyDefault`).
 
 ## Copy
 
-These come from the content-designer's brief and the five-second tests in
-`five-second.md`. The recommended title passed; the Korean control title,
+These come from the content-designer's brief and the five-second tests run
+during review (their notes stayed with that review, not in the repository).
+The recommended title passed; the Korean control title,
 "what runs without asking", made people misread the count. No tester could tell that the rows
 are read-only, so the lead says it.
 
@@ -276,7 +277,7 @@ characters at most, for the 6.5rem column
 | `unknownValue.held` | C6 | "{value}" is not a value Claude Code knows, so it holds messages |
 | `unknownValue.refused` | C6 | "{value}" in organisation settings is not a value Claude Code knows, so it refuses messages |
 | `unknownValue.other` | C1, C4, C5 | "{value}" is not a value Claude Code documents |
-| `ignoredHere.projectMode` | File line | Ignored here: Claude Code v2.1.257 and later take Auto and Bypass permissions only from my computer's or organisation settings |
+| `ignoredHere.projectMode` | File line | Ignored here: Claude Code v2.1.257 and later take Auto and Bypass permissions only from your user settings or your organisation's |
 | `ignoredHere.notStricter` | File line | Ignored here: this repository's value applies only when it is stricter |
 | `ignoredHere.projectFile` | File line | Ignored here: Claude Code does not read this setting from this repository's settings |
 | `leftOut` | Row | Atlas could not read {file} ({reason}), so this value may be incomplete. Fix it and press Read files again. |
@@ -327,7 +328,6 @@ characters at most, for the 6.5rem column
 - **Writing or proposing any value:** see the departure, and Later 3.
 - **Allow counts:** Permission rules already shows them.
 - **Keys outside the list:**
-  - `disableAutoMode`, whose spelling the docs give two ways (Later 2);
   - `isolatePeerMachines`, whose default was not read;
   - `additionalDirectories`, `autoMode` and `remoteControlAtStartup`.
 - **Sources Atlas does not read:** `--settings`, flags, env vars,
@@ -341,9 +341,12 @@ characters at most, for the 6.5rem column
    `crossSessionInbound: "accept"`. `~/.claude` says `hold`. A fresh agent, or a
    person not told the setup, is asked in the installed app: "why did a session
    take another session's message without asking?" Within 30 seconds, from
-   Guardrails, they name the key, `homes.differ`, the scratch folder and its
-   changed date. The scratch home is removed afterwards. Recording attached
-   to the PR.
+   Guardrails, they name the key, `homes.differ`, every folder that says
+   `accept` (the scratch folder, and any real one that does) and its changed
+   date. The walk runs against a scratch HOME and scratch profile folders only;
+   the owner's real `~/.claude/settings.json` and real profile homes are never
+   modified. The scratch home is removed afterwards. Recording attached to the
+   PR.
 2. **Rules as documented.** Rust table tests over
    `tests/fixtures/harness-skip-asking.json` cover at least one case per key.
    Each case names the doc sentence it encodes, and the expected value comes
@@ -379,8 +382,9 @@ characters at most, for the 6.5rem column
    different, the row shows `homes.agree` (3) and then `homes.differ`, listing 3
    folders. A home that is a link is not followed. With 17 homes the inspector
    reads "1 more terminal profile not read". A linked `~/.claude/settings.json`
-   marks the rows that needed it, and the heading reads `unresolved`. Rust test
-   and component test.
+   marks the rows that needed it, and the heading reads `unresolved`. A hook in
+   a profile home's `settings.json` is listed in Where settings live after
+   User, with that folder's path. Rust test and component test.
 6. **Never safety words.** With every key unset, the group reads 2 of 4 and
    lists 4 rows. It contains none of these:
    - en: "safe", "all clear", "nothing risky", "no risk";
@@ -426,8 +430,8 @@ characters at most, for the 6.5rem column
      checkout is trusted;
    - a TOML parser decision: allow-listed serde structs and a named crate, with
      `default_permissions` covered.
-2. `disableAutoMode` in C1's default, once the docs' two spellings are settled
-   by a live probe.
+2. Removed: `disableAutoMode` is read in slice 1 (Rules, C1); both spellings
+   are documented and valid.
 3. Propose-and-copy a fragment, with its own record and a code-reviewer
    (`AGENTS.md:73`). Next when the departure's falsifier fires.
 4. The same answer through MCP for agents. Next on Risk 3's probe.
@@ -439,6 +443,7 @@ characters at most, for the 6.5rem column
 
 - **Decision:** In the app, Harness reads these named fields:
   - `permissions.defaultMode`;
+  - `disableAutoMode`, top level or under `permissions`;
   - `skipDangerousModePermissionPrompt`;
   - `sandbox.autoAllowBashIfSandboxed` and `sandbox.enabled`;
   - `enableAllProjectMcpServers`;
@@ -497,3 +502,25 @@ outweigh the first idea. To reverse it, Later 3 under its own record.
   - Criteria 1, 2, 3 and 6 are rewritten, and every effect sentence is
     written.
   - The title is "Settings that skip asking", after the five-second test.
+- 2026-12-20: build of slice 1 (decision `4923bef1`), folding in the second
+  review round's pass notes.
+  - `disableAutoMode` joins C1 in both spellings; Later 2 is removed;
+    `isolatePeerMachines` stays out.
+  - Criterion 1 expects every folder that says `accept`, on scratch folders
+    only; criterion 5 adds the profile-home hook in Where settings live.
+  - `homes.agree` needs the same value and the same source.
+  - Departures named by the builder:
+    - an ignored C1 value (a Local or Project `auto` or `bypassPermissions`)
+      leaves the lower files to decide, and Manual when none does; an unknown
+      mode word decides nothing;
+    - a row counts as needing every file it consults, so one unreadable file
+      marks all four rows;
+    - a picked Claude Code `settings.json` is a settings folder too;
+    - the group is hidden under the Codex tool filter;
+    - `homes.onlyDefault` shows in the inspector when `~/.claude` is the only
+      folder read;
+    - "How chosen" names the order of scopes and links the rule's
+      documentation page;
+    - three keys the Copy section did not list: `harness.scopes.settingsFolder`
+      and `harness.scopes.differs.home` for the profile homes in Where settings
+      live, and `harness.scopes.reason.invalid` for `leftOut`'s reason.
