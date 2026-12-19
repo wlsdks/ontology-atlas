@@ -47,6 +47,7 @@ export function RecheckSection({ reading, board, onSeeMerged }: { reading: Reche
     </header> : <h2 id={headingId} className="sr-only">{t('title')}</h2>}
     {allSettled ? <Button variant="outline" size="md" data-testid="recheck-see-merged" onClick={onSeeMerged}>{t('seeMerged')}</Button> : null}
     {nothingIsDue ? <p data-testid="recheck-empty" className="text-body text-[color:var(--color-text-secondary)]">{t('empty')}</p> : null}
+    {board.causesUnread && remaining > 0 ? <p role="status" data-testid="recheck-causes-unread" className="text-body text-[color:var(--color-danger-text)]">{t('causesUnread')}</p> : null}
     {unmeasured ? <p data-testid="recheck-unmeasured" className="text-body text-[color:var(--color-text-secondary)]">{t('unmeasured')}</p> : null}
     {remaining > 0 ? <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-cols-[minmax(0,1fr)_22.5rem]">
       <div className="min-w-0 space-y-6">

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { useLocale, useTranslations } from 'use-intl';
 import { motion } from 'framer-motion';
 import { Search } from 'lucide-react';
@@ -118,6 +119,8 @@ export function LibraryQuestionDesk({
   const [question, setQuestion] = useKeptDeskState(vaultScope, 'question', '');
   const [result, setResult] = useKeptDeskState<DeskResult | null>(vaultScope, 'result', null);
   const [reading, setReading] = useState(false);
+  // The last question Rust could not answer: the list above it is the one before, not its answer.
+  const [failed, setFailed] = useState(false);
   const [readCount, setReadCount] = useState(0);
   const [expandedFor, setExpandedFor] = useState<number | null>(null);
   // Goes on from the kept search, so its report still names the rows it answered.
@@ -176,6 +179,7 @@ export function LibraryQuestionDesk({
     if (!asked || reading || jev.sending) return;
     const id = ++searchId.current;
     jev.reset();
+    setFailed(false);
     setReading(true);
     setReadCount(0);
     const searchedVersion = listingVersion;
@@ -196,9 +200,10 @@ export function LibraryQuestionDesk({
         if (id === searchId.current) setReadCount(read);
       };
       /* Rust reads the pages and sources while meaning searches, then asks over what it kept. */
+      // The ask with the question decides; a refused read here reaches the app log, and that ask says.
       const [found] = await Promise.all([
         askedByMeaning ?? null,
-        askQuestionDesk(revision, desk, onProgress).catch(() => null),
+        askQuestionDesk(revision, desk, onProgress).catch((error: unknown) => reportWebviewError('unhandledrejection', error)),
       ]);
       if (id !== searchId.current) return;
       const meaningHits = found?.state === 'ok'
@@ -224,8 +229,12 @@ export function LibraryQuestionDesk({
       if (!again && leads.length === 0 && found?.state === 'ok' && found.staleDropped > 0 && found.busy) {
         void meaningSearch.afterJob().then(() => askAgainAfterUpdate.current(id));
       }
-    } catch {
-      /* A newer question outdated this one, or Rust could not read the folder: the last list stays. */
+    } catch (error) {
+      /* A newer question outdated this one and says for itself; otherwise Rust could not read the folder. */
+      if (id === searchId.current) {
+        setFailed(true);
+        reportWebviewError('unhandledrejection', error);
+      }
     } finally {
       if (id === searchId.current) setReading(false);
     }
@@ -396,6 +405,7 @@ export function LibraryQuestionDesk({
           </div>
           <div data-question-desk-status-row="true" className="mt-2 flex min-h-5 flex-wrap items-center gap-x-3 text-label leading-label text-[color:var(--color-text-tertiary)]">
             <p>{t('folderScope', { pages: countDeskWikiPages(docs), sources: sources.length })}</p>
+            {failed ? <p role="alert" data-testid="question-desk-failed" className="text-[color:var(--color-danger-text)]">{t('failed')}</p> : null}
           </div>
           <MeaningDeskLine rootPath={vaultRoot} markdownFiles={docs.length} roomForStage={!result} onAsk={() => questionField.current?.focus()} />
         </form>

@@ -142,10 +142,26 @@ describe('StoredHereSettingsHarness', () => {
     await waitFor(() => expect(screen.getByTestId('app-settings-harness-history')).toHaveTextContent('for 3 repositories'));
   });
 
-  it('shows nothing when the settings cannot be read', async () => {
+  it('says the history could not be read instead of showing nothing', async () => {
     bridge.settings = null;
     renderRows();
-    await waitFor(() => expect(bridge.read).toHaveBeenCalled());
-    expect(screen.queryByTestId('app-settings-harness-history')).toBeNull();
+    expect(await screen.findByTestId('app-settings-harness-history')).toHaveTextContent(
+      'Could not read Harness history. Open Settings again to retry.',
+    );
+    expect(screen.queryByTestId('app-settings-harness-switch')).toBeNull();
+  });
+
+  it('says a switch change did not save, under the switch', async () => {
+    bridge.setEnabled.mockImplementationOnce(async () => {
+      throw new Error('settings file locked');
+    });
+    renderRows();
+    const control = await screen.findByTestId('app-settings-harness-switch');
+    fireEvent.click(within(control).getByRole('radio', { name: 'Off' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('app-settings-harness-switch-row')).toHaveTextContent('Could not save this change. Try again.'),
+    );
+    // The read after the refused save shows what the app kept.
+    expect(within(control).getByRole('radio', { name: 'On' })).toBeChecked();
   });
 });

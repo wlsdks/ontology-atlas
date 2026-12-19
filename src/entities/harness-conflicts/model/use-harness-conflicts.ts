@@ -8,6 +8,12 @@ import { conflictsReaderOf, NOTHING_READ, type ConflictsState } from './conflict
 /** How often a visible screen without its own watch stats Git's records; a stat starts no process. */
 export const WATCH_INTERVAL_MS = 4000;
 
+/**
+ * A digest that could not be taken. It differs from every real one, so a failed stat compares the
+ * branches in full, and that read's own failure is what the screen shows instead of a stale count.
+ */
+const UNREAD_DIGEST = 'unread';
+
 export interface HarnessConflicts extends ConflictsState {
   /** Pairs the tab and Workshop count, or `null` while the latest answer holds none to count. */
   count: number | null;
@@ -45,12 +51,10 @@ export function useHarnessConflicts(repository: string | null, watched?: number)
     let seen: string | null = null;
     const tick = async () => {
       if (document.visibilityState === 'visible') {
-        const next = await readWorkStatusFingerprint(reader.repository).catch(() => null);
+        const next = await readWorkStatusFingerprint(reader.repository).catch(() => UNREAD_DIGEST);
         if (stopped) return;
-        if (next !== null) {
-          if (seen !== null && next !== seen) reader.request();
-          seen = next;
-        }
+        if (seen !== null && next !== seen) reader.request();
+        seen = next;
       }
       timer = window.setTimeout(() => void tick(), WATCH_INTERVAL_MS);
     };

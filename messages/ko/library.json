@@ -152,6 +152,7 @@
     "questionLabel": "질문",
     "questionPlaceholder": "이해하고 싶은 결정이나 규칙을 적어보세요",
     "folderScope": "이 폴더의 위키 {pages, number}개 · 자료 {sources, number}개에서 검색",
+    "failed": "이 질문에 답하려고 폴더를 읽지 못했어요. 아래 내용은 이 질문의 답이 아니에요. 다시 물어봐 주세요.",
     "originalsTitle": "자료부터 읽기",
     "readOriginal": "읽기",
     "originalMeta": "{format} · {size} · 위키 {pages, number}개에서 인용",

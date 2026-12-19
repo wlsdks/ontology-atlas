@@ -14,6 +14,8 @@ export interface RecheckUndoOutcome {
   undone: string[];
   skipped: string[];
   detail: string | null;
+  /** The undo is committed but the run history refused its line, so the history still offers those documents. */
+  unrecorded?: boolean;
 }
 
 export type RoundsStoreStatus = 'no-vault' | 'loading' | 'ok' | 'missing' | 'malformed' | 'unavailable';

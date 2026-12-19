@@ -35,6 +35,7 @@ import { NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault
 import { emptyState, type VaultSessionCore } from './vault-state';
 import { readListedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
 import { readListedFolderPictures, waitForPageIdle } from '../listed-folder-pictures/read-listed-folder-pictures';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** What the door hands the idle read of its listed folders. */
 export interface ListedFolderPictureRequest {
@@ -289,7 +290,11 @@ export function useVaultChoice({
         await forgetRecentLocalFsHandle(record);
         // The app's search index holds the folder's words; it goes with the folder's place in the list.
         if (record.desktopRootPath) {
-          await forgetVaultIndex(record.desktopRootPath).catch(() => undefined);
+          // A refused delete leaves a cache the two-week sweep removes; the list still lets go, and
+          // the app log says which index stayed.
+          await forgetVaultIndex(record.desktopRootPath).catch((error: unknown) =>
+            reportWebviewError('unhandledrejection', error),
+          );
           // Search by meaning lives beside the index; its stored choice goes with the folder too.
           vaultVectorSource.clear(record.desktopRootPath);
         }

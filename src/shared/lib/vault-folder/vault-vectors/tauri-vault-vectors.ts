@@ -286,14 +286,14 @@ export function subscribeVectorStatus(listener: (event: VectorStatusEvent) => vo
   if (!nativeInvoke()) return () => undefined;
   let unsubscribed = false;
   let unlisten: (() => void) | null = null;
-  listen<VectorStatusEvent>(STATUS_EVENT, (event) => {
+  // A refused listen leaves the screen at its last read; nothing waits on it, so it reaches the app log.
+  void listen<VectorStatusEvent>(STATUS_EVENT, (event) => {
     if (!unsubscribed) listener(event.payload);
   })
     .then((stop) => {
       if (unsubscribed) stop();
       else unlisten = stop;
-    })
-    .catch(() => undefined);
+    });
   return () => {
     unsubscribed = true;
     unlisten?.();

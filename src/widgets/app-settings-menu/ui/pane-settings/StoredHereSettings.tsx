@@ -62,19 +62,23 @@ function MeaningRow({ rootPath }: { rootPath: string }) {
 function ModelRow({ rootPath }: { rootPath: string | null }) {
   const t = useTranslations('settingsPrivacy.storedHere');
   const locale = useLocale();
-  const [model, setModel] = useState<{ bytes: number; ready: boolean } | null>(null);
+  // `failed`: the probe was refused, so whether a model is stored is unknown, not "none".
+  const [model, setModel] = useState<{ bytes: number; ready: boolean } | null | 'failed'>(null);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [read, setRead] = useState(0);
 
   useEffect(() => {
     let current = true;
-    probeVectors(rootPath, null)
-      .catch(() => null)
-      .then((probe) => {
+    probeVectors(rootPath, null).then(
+      (probe) => {
         if (!current) return;
         const bytes = probe?.builtin.modelBytes ?? 0;
         setModel(probe && bytes > 0 ? { bytes, ready: probe.builtin.onDisk } : null);
-      });
+      },
+      () => {
+        if (current) setModel('failed');
+      },
+    );
     return () => {
       current = false;
     };
@@ -86,13 +90,16 @@ function ModelRow({ rootPath }: { rootPath: string | null }) {
     setRead((count) => count + 1);
   };
   if (model === null && outcome === null) return null;
+  const held = model === 'failed' ? null : model;
   const caption = outcome === 'failed'
     ? t('modelFailed')
-    : outcome === 'deleted' && model === null
-      ? t('modelDeleted')
-      : model?.ready
-        ? t('modelSize', { size: formatSize(model.bytes, locale) })
-        : t('modelPartial', { size: formatSize(model?.bytes ?? 0, locale) });
+    : model === 'failed'
+      ? t('modelUnread')
+      : outcome === 'deleted' && model === null
+        ? t('modelDeleted')
+        : held?.ready
+          ? t('modelSize', { size: formatSize(held.bytes, locale) })
+          : t('modelPartial', { size: formatSize(held?.bytes ?? 0, locale) });
 
   return (
     <SettingsRow
@@ -100,9 +107,9 @@ function ModelRow({ rootPath }: { rootPath: string | null }) {
       testId="app-settings-vector-model"
       label={t('modelLabel')}
       caption={caption}
-      captionTone={outcome === 'failed' ? 'danger' : 'neutral'}
+      captionTone={outcome === 'failed' || model === 'failed' ? 'danger' : 'neutral'}
       control={
-        model !== null ? (
+        held !== null ? (
           <ArmedChip label={t('delete')} armedLabel={t('deleteArmed')} onConfirm={deleteModel} testId="app-settings-vector-model-delete" />
         ) : null
       }
@@ -126,6 +133,7 @@ export function StoredHereSettings() {
   const { read, show: showStatus } = useVaultIndexStatus(rootPath);
   const [outcome, setOutcome] = useState<Outcome>(null);
 
+  // `show` takes a refused read's null as a failure, which the size row words.
   const refresh = async () => showStatus(await vaultIndexStatus(rootPath).catch(() => null));
 
   const on = indexSwitch === 'on';
@@ -197,7 +205,7 @@ export function StoredHereSettings() {
         testId="app-settings-vault-index-size"
         label={t('sizeLabel')}
         caption={sizeCaption}
-        captionTone={outcome === 'failed' ? 'danger' : 'neutral'}
+        captionTone={outcome === 'failed' || (on && outcome === null && read.kind === 'failed') ? 'danger' : 'neutral'}
         control={
           on && mayHold ? (
             <ArmedChip

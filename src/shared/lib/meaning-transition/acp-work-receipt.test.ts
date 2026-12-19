@@ -111,6 +111,16 @@ describe('ACP work receipts', () => {
     ]);
   });
 
+  it('refuses to append when the receipts cannot be read, instead of writing over them', async () => {
+    // Bytes that are not UTF-8: the file is there but its text cannot be read whole.
+    const createWritable = vi.fn();
+    const file = { name: 'acp-work.jsonl', getFile: async () => ({ lastModified: 1, arrayBuffer: async () => Uint8Array.from([0x7b, 0xb0, 0x0a]).buffer }), createWritable };
+    const sidecar = { getFileHandle: async () => file };
+    const root = { getDirectoryHandle: async () => sidecar } as unknown as FileSystemDirectoryHandle;
+    await expect(createVaultAcpWorkReceiptStore(root).append(receipt())).rejects.toMatchObject({ code: 'not-utf8' });
+    expect(createWritable).not.toHaveBeenCalled();
+  });
+
   it('serializes concurrent snapshots in call order instead of losing the result', async () => {
     let text = '';
     let releaseFirst: () => void = () => undefined;
