@@ -31,7 +31,7 @@ const sample = buildRecheck({
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes), settled: 0, readingCauses: false, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes), settled: 0, readingCauses: false, causesUnread: false, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const view = (reading: RecheckReading, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
@@ -54,6 +54,11 @@ describe('Recheck', () => {
     expect(within(pane).getByRole('link', { name: 'Open the document of Account closure' }).getAttribute('href')).toContain('slug=capabilities%2Faccount-closure');
     expect(within(pane).getByRole('link', { name: 'Show Account closure on the map' }).getAttribute('href')).toContain('capability%3Aclosure');
     expect(screen.queryByTestId('recheck-pane-still-true')).not.toBeInTheDocument();
+  });
+
+  it('says the commits behind the changes could not be read', () => {
+    render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(sample, { causesUnread: true })));
+    expect(screen.getByTestId('recheck-causes-unread')).toHaveTextContent(en.changeBriefing.recheck.causesUnread);
   });
 
   it('says the code was not compared yet instead of claiming nothing changed', () => {
