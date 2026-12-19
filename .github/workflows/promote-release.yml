@@ -39,6 +39,7 @@ jobs:
     outputs:
       release_sha: ${{ steps.admit.outputs.release_sha }}
       release_tag: ${{ steps.admit.outputs.release_tag }}
+      release_tree: ${{ steps.admit.outputs.release_tree }}
     steps:
       - name: Require protected main dispatch context
         env:
@@ -95,7 +96,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ steps.admit.outputs.release_sha }}
-        run: pnpm desktop:release-browser-gate -- --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tag="$BETA_TAG"
+          RELEASE_TREE: ${{ steps.admit.outputs.release_tree }}
+        run: pnpm desktop:release-browser-gate -- --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --tag="$BETA_TAG"
 
       - name: Verify the download page names the newest published release
         env:
@@ -114,6 +116,7 @@ jobs:
     env:
       RELEASE_TAG: ${{ needs.admit-promotion.outputs.release_tag }}
       RELEASE_SHA: ${{ needs.admit-promotion.outputs.release_sha }}
+      RELEASE_TREE: ${{ needs.admit-promotion.outputs.release_tree }}
     steps:
       - name: Checkout admitted workflow source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -153,7 +156,7 @@ jobs:
       - name: Verify draft release assets
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: pnpm desktop:verify-download -- --repo="$GITHUB_REPOSITORY" --tag="${RELEASE_TAG}" --allow-draft --require-updater --commit="${RELEASE_SHA}"
+        run: pnpm desktop:verify-download -- --repo="$GITHUB_REPOSITORY" --tag="${RELEASE_TAG}" --allow-draft --require-updater --tree="${RELEASE_TREE}"
 
   publish-promotion:
     name: Publish the promoted release
@@ -169,6 +172,7 @@ jobs:
     env:
       RELEASE_TAG: ${{ needs.admit-promotion.outputs.release_tag }}
       RELEASE_SHA: ${{ needs.admit-promotion.outputs.release_sha }}
+      RELEASE_TREE: ${{ needs.admit-promotion.outputs.release_tree }}
     steps:
       - name: Checkout admitted workflow source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -215,7 +219,7 @@ jobs:
       - name: Verify public download assets
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: pnpm desktop:verify-download -- --repo="$GITHUB_REPOSITORY" --tag="${RELEASE_TAG}" --require-updater --commit="${RELEASE_SHA}"
+        run: pnpm desktop:verify-download -- --repo="$GITHUB_REPOSITORY" --tag="${RELEASE_TAG}" --require-updater --tree="${RELEASE_TREE}"
 
       - name: Generate verified release facts
         env:

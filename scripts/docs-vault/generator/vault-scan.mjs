@@ -19,18 +19,19 @@ import {
 } from './markdown-fields.mjs';
 import { ROOT } from './output-paths.mjs';
 
-// Directories under docs/ that must not ship. `analyses/` and `records/` are this repository's own
-// committed working output; bundling them would grow the shipped app against a static budget.
+// Directories under docs/ that must not ship. `analyses/`, `records/` and `ideas/` (features nobody
+// has decided) are this repository's own committed working output; bundling them would grow the shipped app against a static budget.
 // Skipped at any depth.
-const NOT_PRODUCT_DOCS = new Set(['analyses', 'records']);
+const NOT_PRODUCT_DOCS = new Set(['analyses', 'ideas', 'records']);
 
 // Top-level docs/ folders that stay in the repository but leave the app: dated
 // evidence (`archive`, `audits`, `benchmark`), superseded drafts (`prototypes`),
-// plans and marketing copy (`plans`, `launch`). A reader of the in-app Library
+// plans and marketing copy (`plans`, `launch`), and what we learned while
+// building (`improvements`). A reader of the in-app Library
 // wants the current product documents; these cost about a fifth of the bundled
 // manifest. A link to one of them still works in the app, because an unknown
 // slug resolves to its GitHub page (`src/widgets/docs-vault/lib/resolve-doc-link.ts`).
-const NOT_SHIPPED_TOP_DIRS = new Set(['archive', 'audits', 'benchmark', 'plans', 'prototypes', 'launch']);
+const NOT_SHIPPED_TOP_DIRS = new Set(['archive', 'audits', 'benchmark', 'improvements', 'plans', 'prototypes', 'launch']);
 
 // `product: false` lists every Markdown file under `dir` with no exclusion; the
 // staleness check uses it on the public output so a leftover file is reported.

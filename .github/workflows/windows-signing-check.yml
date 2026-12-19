@@ -2,7 +2,7 @@ name: Windows Signing Check
 
 # Proves the SignPath setup on a real installer before a release depends on it: build the installer,
 # have SignPath sign it with the test certificate, then check and install what came back. Nothing here
-# is published; people download only what `release-macos.yml` builds.
+# is published; people download only the installer `build-release-files.yml` builds.
 #
 # Manual only, and only from `main`: the token lives in the `release-signing` environment, which
 # admits no other branch. No pull request can reach it, which is why this is not a job in
@@ -28,7 +28,7 @@ jobs:
     name: Build the Windows installer
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: windows-2022
-    # budget: 1550s (the same build in `release-macos.yml` took 1540 s)
+    # budget: 1550s (the same build in `build-release-files.yml` took 1540 s)
     timeout-minutes: 45
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}

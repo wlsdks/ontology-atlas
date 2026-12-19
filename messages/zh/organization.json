@@ -419,7 +419,6 @@
   "flow": {
     "title": "流程",
     "reading": "正在读取流程",
-    "label": "{title} 的流程",
     "processes": "业务",
     "noSteps": "还没有步骤的业务",
     "stepCount": "{count, plural, other {# 步}}",
@@ -657,7 +656,6 @@
       "joinsNothing": "文件夹中还没有任何连接。",
       "nearest": "两侧最近的文档",
       "hop": "{relation}，{basis}",
-      "parts": "在此分开",
       "close": "关闭路径",
       "failed": "没有找到路径。请重试。"
     },
@@ -724,8 +722,7 @@
       "partiesNoReceiver": "{from} → 未记录接收方",
       "partiesNoGiver": "未记录承诺方 → {to}",
       "partiesUnknown": "未记录承诺方和接收方",
-      "today": "今天",
-      "dayLine": "按到期日排列的约定，标出今天"
+      "today": "今天"
     },
     "seat": {
       "question": "哪个席位是你的？选择后，每个约定会分成要给的和要收的。",

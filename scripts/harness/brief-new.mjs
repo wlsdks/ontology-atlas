@@ -55,6 +55,8 @@ export function renderBrief({ slug, owns, read, budget, port, checks }) {
     `6. Primary sources: ${read.length ? read.map((p) => `\`${p}\``).join(', ') : 'the owned files'}.`,
     `7. Merge: ${landing}`,
     `8. Budget: ${budget || 'none'}.`,
+    '9. Work longer than an hour: before the finishing checks, send the lead three lines (what now works, the choices you made that this brief did not name, what is open), then go on without waiting.',
+    '10. Report also what was hard though it worked: a command that misled you or was slow, a rule that did not fit, context you loaded and did not need. `None` is an answer.',
     '',
     '## Task',
     '',

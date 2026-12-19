@@ -6,7 +6,6 @@
   "choose": "Release",
   "unreleased": "Unreleased",
   "row": {
-    "count": "{count, plural, one {# change} other {# changes}}",
     "name": "{release}, {date}: {count, plural, one {# change} other {# changes}}",
     "uncounted": "{release}, {date}: not counted yet"
   },

@@ -103,6 +103,8 @@ describe("a domain's own links", () => {
 });
 
 describe("restBudget", () => {
+  const nothingCrosses: CrossingGuard = { crosses: () => false, add: () => {} };
+
   function star(ends: number): DialLink[] {
     const out: DialLink[] = [];
     for (let i = 0; i < ends; i += 1) {
@@ -116,12 +118,12 @@ describe("restBudget", () => {
 
   it("keeps everything up to the minimum", () => {
     const links = star(7);
-    expect(restBudget(links, 7, TOKENS).keep.size).toBe(21);
+    expect(restBudget(links, 7, TOKENS, nothingCrosses).keep.size).toBe(21);
   });
 
   it("caps lines and lines per end once more than per-end-cap-ends ends show", () => {
     const links = star(40);
-    const b = restBudget(links, 40, TOKENS);
+    const b = restBudget(links, 40, TOKENS, nothingCrosses);
     expect(b.keep.size).toBeLessThanOrEqual(TOKENS.restLinksMax);
     expect(b.perEndCap).toBe(TOKENS.perEndCap);
     const per = new Map<string, number>();
@@ -132,7 +134,7 @@ describe("restBudget", () => {
 
   it("partitions the counted links into shown and budget-hidden", () => {
     const links = star(30);
-    const b = restBudget(links, 30, TOKENS);
+    const b = restBudget(links, 30, TOKENS, nothingCrosses);
     const hidden = links.filter((l) => !b.keep.has(l.key));
     expect(b.keep.size + hidden.length).toBe(b.total);
     expect(b.keep.size).toBe(Math.round(TOKENS.restLinksPerEnd * 30));
@@ -159,7 +161,7 @@ describe("restBudget", () => {
       const b = restBudget(choosing, ends, TOKENS, g);
       expect([...b.keep].filter((k) => !k.startsWith("r"))).toEqual(["a\0b", "c\0e", "f\0h"]);
       for (const x of g.chosen) for (const y of g.chosen) expect(crossingPairs).not.toContain([x.key, y.key].sort().join("|"));
-      const unguarded = restBudget(choosing, ends, TOKENS);
+      const unguarded = restBudget(choosing, ends, TOKENS, nothingCrosses);
       expect(unguarded.keep.has("c\0d") && unguarded.keep.has("f\0g")).toBe(true);
     });
 
@@ -172,21 +174,16 @@ describe("restBudget", () => {
       const keep = new Set<string>();
       const ends = new Set(ring.flatMap((l) => [l.u, l.v])).size;
       const b = restBudget(ring, ends, TOKENS, g);
-      const free = restBudget(ring, ends, TOKENS);
-      expect(free.keep.size).toBe(free.limit);
+      const free = restBudget(ring, ends, TOKENS, nothingCrosses);
       expect(b.keep.has(ring[1]!.key)).toBe(false);
-      expect(b.keep.size).toBe(free.limit - 1);
+      expect(b.keep.size).toBe(free.keep.size - 1);
       expect([...b.keep].every((k) => free.keep.has(k))).toBe(true);
     });
 
-    it("can apply the branch crossing guard even below the minimum rest count", () => {
+    it("applies the crossing guard even below the minimum rest count", () => {
       const few = [link("a", "b", 3), link("c", "d", 2), link("f", "g", 1)];
-      expect(restBudget(few, 6, TOKENS, guard(), true).keep.size).toBe(1);
+      expect(restBudget(few, 6, TOKENS, guard()).keep.size).toBe(1);
     });
 
-    it("keeps every line, crossing or not, while the budget does not choose", () => {
-      const few = [link("a", "b", 3), link("c", "d", 2), link("f", "g", 1)];
-      expect(restBudget(few, 6, TOKENS, guard()).keep.size).toBe(3);
-    });
   });
 });

@@ -22,11 +22,12 @@ import {
   serverJson,
   serverJsonProblems,
 } from '../lib/packaging/mcp-bundle.mjs';
+import { readReleaseWorkflows } from '../lib/release-workflows.mjs';
 import { parseArgs, tagProblems, usage } from './build-server-json.mjs';
 
 const MCP_PACKAGE = JSON.parse(readFileSync('mcp/package.json', 'utf8'));
 const DOCKERFILE = readFileSync('mcp/Dockerfile', 'utf8');
-const WORKFLOW = readFileSync('.github/workflows/release-macos.yml', 'utf8');
+const WORKFLOW = readReleaseWorkflows();
 
 /** Every system and architecture the bundle has carried; losing one strands the people on it. */
 const SHIPPED_TRIPLES = [
@@ -110,7 +111,8 @@ describe('bundle manifest', () => {
     }
     const builtByTheRelease = SHIPPED_TRIPLES.filter((triple) => triple !== 'aarch64-apple-darwin' && !triple.includes('windows'));
     for (const triple of builtByTheRelease) {
-      assert.match(WORKFLOW, new RegExp(`target: ${triple}\\n\\s+runner: \\S+`), `no job builds the ${triple} program`);
+      const built = triple === 'x86_64-apple-darwin' ? /run: pnpm mcp:build-binary -- --target x86_64-apple-darwin\n/ : new RegExp(`target: ${triple}\\n\\s+runner: \\S+`);
+      assert.match(WORKFLOW, built, `no job builds the ${triple} program`);
     }
     assert.match(WORKFLOW, /target: aarch64-unknown-linux-musl\n\s+runner: ubuntu-24\.04-arm/, 'arm64 Linux builds on its own runner');
   });

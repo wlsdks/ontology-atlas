@@ -6,7 +6,6 @@
   "choose": "发布",
   "unreleased": "未发布",
   "row": {
-    "count": "{count} 项变更",
     "name": "{release}，{date}：{count} 项变更",
     "uncounted": "{release}，{date}：尚未统计"
   },

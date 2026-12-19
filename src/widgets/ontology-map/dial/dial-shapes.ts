@@ -7,6 +7,7 @@ export interface Point { x: number; y: number;
 }
 export interface Box { minX: number; minY: number; maxX: number; maxY: number;
 }
+export type MeasureText = (text: string, font: string) => number;
 export interface Pad { left: number; right: number; top: number; bottom: number;
 }
 export interface DialLabels { units(capabilities: number, elements: number): string; stale(count: number): string; orphans(count: number): string; more(count: number): string; moreMembers?(count: number): string; lessMembers?(count: number): string; connectionCount?(count: number): string; reading(read: number, total: number): string; settling(): string; linksShown(shown: number, total: number): string;
@@ -14,11 +15,8 @@ export interface DialLabels { units(capabilities: number, elements: number): str
 }
 export interface DialTokens {
   pitch: number;
-  hubClearance: number;
   orphanPitch: number;
   flowRestBase: number;
-  flowRestGain: number;
-  flowRestMax: number;
   flowFocusBase: number;
   flowFocusGain: number;
   flowFocusMax: number;
@@ -30,20 +28,11 @@ export interface DialTokens {
   flowTrimEndPx: number;
   numeralHaloPx: number;
   numeralGapPx: number;
-  restNumbersShare: number;
-  restNumbersMin: number;
-  restNumbersMax: number;
-  restNumberMinCount: number;
-  pinMinPx: number;
-  pinsMax: number;
   chordArrival: number;
   stubGapDeg: number;
   stubMinPx: number;
   stubMaxPx: number;
   discMinPx: number;
-  discMaxPx: number;
-  discPitchShare: number;
-  discCapShare: number;
   discGlyphPx: number;
   chipMinPx: number;
   chipMaxPx: number;
@@ -60,9 +49,6 @@ export interface DialTokens {
   strokeElement: string;
   spiralC: number;
   spiralK0: number;
-  elementRoom: number;
-  elementHole: number;
-  angularGap: number;
   capOnFrom: number;
   capOnFull: number;
   elementsAfterCapFrom: number;
@@ -111,7 +97,7 @@ export interface DialModel {
   projectId: string | null; projectLabel: string;
   domains: DialDomain[]; domainById: ReadonlyMap<string, DialDomain>; capabilityById: ReadonlyMap<string, DialCapability>;
   domainOf: ReadonlyMap<string, string | null>; capabilityOf: ReadonlyMap<string, string>;
-  flows: DomainFlow[]; flowByKey: ReadonlyMap<string, DomainFlow>;
+  flows: DomainFlow[];
   capabilityDependencies: DialCapabilityDependency[]; capabilityRelates: { a: string; b: string;
     }[]; orphanIds: string[];
   /** The relations each concept states itself: the detail panel's connections. */
@@ -144,19 +130,17 @@ export interface DialWorld {
     labels?: DialLabels | null;
 }
 /** What an open branch's names are measured with. */
-export interface BranchDialInput { labels: DialLabels | null; tokens: DialTokens; measureText: (text: string, font: string) => number }
+export interface BranchDialInput { labels: DialLabels | null; tokens: DialTokens; measureText: MeasureText }
 export interface DialWorldInput extends BranchDialInput { graph: import("../flat-graph/flat-graph-shapes").FlatGraphTokens; graphAreaPx?: { width: number; height: number } | null;
   /** The layout this map already waits for; absent for a world no save can overtake. */
   runningLayout?: import("../flat-graph/running-layout").RunningLayout | null;
 }
 
-export interface StripMark { flowKey: string; role: "chord" | "stub" | "relates"; ink: number; ax: number; ay: number; cx: number; cy: number; bx: number; by: number; w0: number; w1: number; gapT0: number; gapT1: number; dashed: boolean; headStart: boolean; headEnd: boolean; headSize: number;
+export interface StripMark { flowKey: string; role: "chord" | "stub" | "relates"; ink: number; ax: number; ay: number; cx: number; cy: number; bx: number; by: number; w0: number; w1: number; gapT0: number; gapT1: number; dashed: boolean; headEnd: boolean; headSize: number;
 }
 interface DiscMark { id: string; x: number; y: number; r: number; fill: number; rim: number; dashed: boolean; lineWidth: number;
 }
 interface SquareMark { id: string | null; x: number; y: number; half: number; fill: number; rim: number;
-}
-interface TickMark { ink: number; x0: number; y0: number; x1: number; y1: number;
 }
 export interface GlyphMark { selectionInk?: string; id: string; kind: DialKind; x: number; y: number; r: number; egoState: "center" | "neighbor" | "dim" | "normal"; fill: string | null; stroke: string | null; hovered: boolean; agentFocus: boolean; selectionPulse: { scaleFactor: number; alpha: number;
     } | null;
@@ -183,7 +167,7 @@ interface NumeralMark { flowKey: string; text: string; x: number; y: number; ink
 }
 interface LeaderMark { id: string; x0: number; y0: number; x1: number; y1: number; ink: number;
 }
-export interface DialMarks { inks: string[]; strips: StripMark[]; discs: DiscMark[]; squares: SquareMark[]; ticks: TickMark[]; glyphs: GlyphMark[]; texts: TextMark[]; numerals: NumeralMark[]; leaders: LeaderMark[];
+export interface DialMarks { inks: string[]; strips: StripMark[]; discs: DiscMark[]; squares: SquareMark[]; glyphs: GlyphMark[]; texts: TextMark[]; numerals: NumeralMark[]; leaders: LeaderMark[];
 }
 export interface DialPick { id: string; x: number; y: number; r: number;
   /** A disc that owns every point inside it, ahead of any name or element dot drawn over it. */
@@ -230,7 +214,7 @@ export interface DialFrameResult {
   drawnCount: number; tier: "circuit" | "element"; alphas: ReadonlyMap<string, number>; picks: DialPick[]; rows: DialRowPick[];
   labelBoxes: { nodeId: string; text: string; minX: number; minY: number; maxX: number; maxY: number;
     }[];
-  light: DialLightFrame; inkMix: number; chordPresence: number; marks: DialMarks;
+  light: DialLightFrame; inkMix: number; marks: DialMarks;
   /** The selection's impact the frame lit: its focus and how many concepts lie at each distance. */
   impact?: { focusId: string; countAt: readonly number[] } | null;
 }
@@ -284,8 +268,6 @@ export interface DialProbe {
       ax: number; ay: number; cx: number; cy: number; bx: number; by: number;
       widthPx: number;
     }[];
-  ledger: { domainId: string; shown: number; total: number; more: number; leaderCrossings: number;
-    } | null;
     crossings: number;
     namesCrossed: number;
     textOverlaps: number;

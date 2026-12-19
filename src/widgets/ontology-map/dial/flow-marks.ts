@@ -1,12 +1,10 @@
 import { planStubs, stubCandidates, type Stub, type StubPlan } from "./flow/stubs";
 import { flowHeadSize } from "./flow/arrow-size";
-import { quadAt, quadLength, trimmedPiece, overlaps, inside } from "./flow/geometry";
-import { createBranchRouter, type BranchRouter } from "./branches/routes";
+import { crossesBox, quadAt, quadLength, trimmedPiece, overlaps, inside } from "./flow/geometry";
+import { createBranchRouter, type BranchCurve, type BranchRouter } from "./branches/routes";
 import { NUMERAL_FONT_PX, numeralFont, scaledLabelFont, scaledLabelFontSize, tabularWidth } from "../render/labels";
-import { placeFarNumerals, type FarCount } from "./far-counts";
 import { crossfadeInk, inkIndex, mixOver, type DialInks } from "./ink";
 import type { DialResolution } from "./frame/disclosure";
-import { crossesBox } from "./label-marks";
 import { aggregateLinks, domainOfEnd, restBudget, type CrossingGuard, type DialLink } from "./links";
 import type { Box, DialAttention, DialChordLight, DialMarks, DialModel, DialScene, DialTokens, Point, StripMark } from "./dial-shapes";
 
@@ -36,15 +34,12 @@ export interface FlowMarksInput {
   chords: DialChordLight[];
   resolution: DialResolution;
   named?: ReadonlySet<string>;
-  nameBoxes?: ReadonlyMap<string, Box>;
   connectionCount?(count: number): string;
 }
 
 export interface FlowMarksResult {
   links: DialLink[];
   drawn: string[];
-  entered: string | null;
-  resolved: boolean;
   budget: { shown: number; total: number; perEndCap: number };
   stubs: { flowKey: string; text: string; box: Box }[];
 }
@@ -55,72 +50,20 @@ const REST_SLOTS = [0.5, 0.42, 0.58, 0.34, 0.66, 0.27, 0.73];
 const PRESENCE_FLOOR = 0.02;
 const OFFSCREEN_PX = 40;
 const FREE_SLACK_PX = 6;
-const HUB_CLEAR_PX = 66;
-const CHORD_SAMPLES = 12;
-
-export function restFlowWidth(tokens: DialTokens, count: number): number {
-  return Math.min(tokens.flowRestMax, tokens.flowRestBase + tokens.flowRestGain * Math.log2(1 + count));
-}
 
 export function focusFlowWidth(tokens: DialTokens, count: number): number {
   return Math.min(tokens.flowFocusMax, tokens.flowFocusBase + tokens.flowFocusGain * Math.log2(1 + count));
 }
 
-function logShare(count: number, maxTotal: number): number {
-  return Math.log2(1 + count) / Math.log2(1 + Math.max(count, maxTotal, 1));
-}
-
-export function rampedRestWidth(tokens: DialTokens, count: number, maxTotal: number): number {
-  return Math.min(restFlowWidth(tokens, count), tokens.flowRestBase + (tokens.flowRestMax - tokens.flowRestBase) * logShare(count, maxTotal));
-}
-
-export function rampedFocusWidth(tokens: DialTokens, count: number, maxTotal: number): number {
-  return Math.min(focusFlowWidth(tokens, count), tokens.flowFocusBase + (tokens.flowFocusMax - tokens.flowFocusBase) * logShare(count, maxTotal));
-}
-function routeControl(a: Point, b: Point, hub: Point, pivot: Point | null, sameRing: boolean): Point {
-  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const length = Math.hypot(dx, dy) || 1;
-  let nx = -dy / length;
-  let ny = dx / length;
-  const anchor = pivot ?? hub;
-  if ((mid.x - anchor.x) * nx + (mid.y - anchor.y) * ny < 0) {
-    nx = -nx;
-    ny = -ny;
-  }
-  if (!pivot && sameRing) {
-    nx = -nx;
-    ny = -ny;
-  }
-  if (pivot) return { x: mid.x + nx * 0.22 * length, y: mid.y + ny * 0.22 * length };
-  const t = Math.max(0, Math.min(1, ((hub.x - a.x) * dx + (hub.y - a.y) * dy) / (length * length)));
-  const clearance = Math.hypot(a.x + dx * t - hub.x, a.y + dy * t - hub.y);
-  let bow = (sameRing ? 0.16 : 0.08) * length;
-  if (clearance < HUB_CLEAR_PX + bow) {
-    if ((mid.x - hub.x) * nx + (mid.y - hub.y) * ny < 0) {
-      nx = -nx;
-      ny = -ny;
-    }
-    bow = Math.max(0.08 * length, (HUB_CLEAR_PX - clearance) * 2.1);
-  }
-  return { x: mid.x + nx * bow, y: mid.y + ny * bow };
-}
-
 interface Stroke {
-  piece?: readonly [Point, Point, Point];
+  /** The quadratic drawn, clear of both ends; `null` when its ends leave no room for it. */
+  piece: BranchCurve["piece"] | null;
   key: string;
   role: StripMark["role"];
-  p0: Point;
-  c: Point;
-  p1: Point;
   w0: number;
   w1: number;
   ink: string;
-  headStart: boolean;
   headEnd: boolean;
-  trimStart: number;
-  trimEnd: number;
   dashed: boolean;
   numeral: string | null;
   numeralInk: string;
@@ -129,9 +72,8 @@ interface Stroke {
 
 
 function emit(input: FlowMarksInput, out: FlowMarks, s: Stroke): { a: Point; c: Point; b: Point } | null {
-  const piece = s.piece ?? trimmedPiece(s.p0, s.c, s.p1, s.trimStart, s.trimEnd);
-  if (!piece) return null;
-  const [a, c, b] = piece;
+  if (!s.piece) return null;
+  const [a, c, b] = s.piece;
   const trimmed = quadLength(a, c, b);
   let gapT0 = 0;
   let gapT1 = 0;
@@ -155,7 +97,7 @@ function emit(input: FlowMarksInput, out: FlowMarks, s: Stroke): { a: Point; c: 
   out.strips.push({
     flowKey: s.key, role: s.role, ink: inkIndex(out, s.ink),
     ax: a.x, ay: a.y, cx: c.x, cy: c.y, bx: b.x, by: b.y, w0: s.w0, w1: s.w1, gapT0, gapT1,
-    dashed: s.dashed, headStart: s.headStart, headEnd: s.headEnd, headSize: s.dashed ? 0 : flowHeadSize(input.tokens, s.w0, s.w1, input.scene.branches),
+    dashed: s.dashed, headEnd: s.headEnd, headSize: s.dashed ? 0 : flowHeadSize(input.tokens, s.w0, s.w1),
   });
   return { a, c, b };
 }
@@ -171,8 +113,8 @@ function attendedUnder(model: DialModel, attn: DialAttention | null, l: DialLink
   return mine(l.u) !== mine(l.v);
 }
 
-function strokeInk(inks: DialInks, model: DialModel, attn: DialAttention | null, l: DialLink, from: string, numeral: boolean): string {
-  if (!attn?.domainId) return l.relatesOnly ? inks.relates : numeral ? inks.numeral : inks.flow;
+function strokeInk(inks: DialInks, model: DialModel, attn: DialAttention | null, l: DialLink, from: string): string {
+  if (!attn?.domainId) return l.relatesOnly ? inks.relates : inks.flow;
   if (!attendedUnder(model, attn, l)) return inks.flowReceded;
   if (l.relatesOnly) return inks.usedBy;
   return mineOf(model, attn)(from) ? inks.needs : inks.usedBy;
@@ -286,8 +228,8 @@ function paintStubs(input: FlowMarksInput, out: FlowMarks, stubs: Stub[], result
     const { st, start, end, cos, sin, needs, used, box } = plan;
     accepted.push(plan);
     input.occupied.push(box);
-    const needsInk = mixOver(strokeInk(inks, model, input.inkAttention, st.link, st.nearId, false), inks.bg, st.presence);
-    const usedInk = mixOver(strokeInk(inks, model, input.inkAttention, st.link, st.farId, false), inks.bg, st.presence);
+    const needsInk = mixOver(strokeInk(inks, model, input.inkAttention, st.link, st.nearId), inks.bg, st.presence);
+    const usedInk = mixOver(strokeInk(inks, model, input.inkAttention, st.link, st.farId), inks.bg, st.presence);
     const nameInk = mixOver(st.link.attended ? inks.domainLabelAttended : inks.domainLabel, inks.bg, st.presence);
     const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
     const off = needs > 0 && used > 0 ? tokens.flowSplitPx * 0.5 : 0;
@@ -296,8 +238,7 @@ function paintStubs(input: FlowMarksInput, out: FlowMarks, stubs: Stub[], result
     const stroke = (p0: Point, c: Point, p1: Point, count: number, ink: string, from: string, to: string) => {
       const w0 = focusFlowWidth(tokens, count);
       const drawn = emit(input, out, {
-        key: st.link.key, role: "stub", p0, c, p1, w0, w1: w0 * tokens.flowTaper, ink, headStart: false, headEnd: true,
-        trimStart: 0, trimEnd: 0, dashed: false, numeral: null, numeralInk: ink, slots: [],
+        key: st.link.key, role: "stub", piece: trimmedPiece(p0, c, p1, 0, 0), w0, w1: w0 * tokens.flowTaper, ink, headEnd: true, dashed: false, numeral: null, numeralInk: ink, slots: [],
       });
       if (drawn && lit) input.chords.push({ key: `${from}\0${to}`, sourceDomain: from, targetDomain: to, a: drawn.a, c: drawn.c, b: drawn.b, widthPx: w0, chipRadiusPx: 0 });
     };
@@ -314,22 +255,13 @@ function paintStubs(input: FlowMarksInput, out: FlowMarks, stubs: Stub[], result
 
 export function buildFlowMarks(input: FlowMarksInput, out: FlowMarks): FlowMarksResult {
   const { tokens, model, scene, attention: attn, freeRect: free } = input;
-  const result: FlowMarksResult = { links: [], drawn: [], entered: null, resolved: false, budget: { shown: 0, total: 0, perEndCap: Infinity }, stubs: [] };
+  const result: FlowMarksResult = { links: [], drawn: [], budget: { shown: 0, total: 0, perEndCap: Infinity }, stubs: [] };
   const W = input.viewportWidth;
   const H = input.viewportHeight;
-  const hub = (model.projectId ? input.nodeScreen(model.projectId) : null) ?? input.toScreen(0, 0);
 
   const chips = new Map<string, Point>();
-  let onScreen = 0;
-  for (const c of scene.clusters) {
-    const p = input.nodeScreen(c.domainId) ?? input.toScreen(c.chip.x, c.chip.y);
-    chips.set(c.domainId, p);
-    const fr = c.footprint * input.scale;
-    if (p.x + fr >= 0 && p.x - fr <= W && p.y + fr >= 0 && p.y - fr <= H) onScreen += 1;
-  }
+  for (const c of scene.clusters) chips.set(c.domainId, input.nodeScreen(c.domainId) ?? input.toScreen(c.chip.x, c.chip.y));
   const resolution = input.resolution;
-  result.entered = resolution.entered;
-  result.resolved = resolution.resolved;
   const resolved = new Set(resolution.resolved && resolution.entered ? [resolution.entered] : []);
   const links = aggregateLinks(model, resolved, attn, input.named ?? null);
   result.links = links;
@@ -368,14 +300,8 @@ export function buildFlowMarks(input: FlowMarksInput, out: FlowMarks): FlowMarks
     ends.add(l.v);
   }
   const within = (p: Point) => p.x >= free.minX - FREE_SLACK_PX && p.x <= free.maxX + FREE_SLACK_PX && p.y >= free.minY - FREE_SLACK_PX && p.y <= free.maxY + FREE_SLACK_PX;
-  const branchRoutes = createBranchRouter(input, (l, a, b) => controlOf(input, l, a, b, hub));
-  const restLine = ({ l, a, b }: { l: DialLink; a: End; b: End }) => {
-    if (!within(a.p) || !within(b.p)) return null;
-    if (scene.branches) return branchRoutes(l, a, b).map((curve) => curve.line);
-    const s = restStroke(tokens, l, a, b);
-    const line = sampledPiece(trimmedPiece(s.p0, controlOf(input, l, a, b, hub), s.p1, s.trimStart, s.trimEnd));
-    return line ? [line] : [];
-  };
+  const routes = createBranchRouter(input, (l, a, b) => controlOf(input, l, a, b));
+  const restLine = ({ l, a, b }: { l: DialLink; a: End; b: End }) => (within(a.p) && within(b.p) ? routes(l, a, b).map((curve) => curve.line) : null);
   const drawableByKey = new Map(drawable.map((d) => [d.l.key, d] as const));
   const guard = restCrossingGuard(
     (l) => {
@@ -387,14 +313,11 @@ export function buildFlowMarks(input: FlowMarksInput, out: FlowMarks): FlowMarks
     H,
   );
   const counted = drawable.filter((d) => !d.l.relatesOnly).map((d) => d.l);
-  const budget = restBudget(counted, ends.size, tokens, scene.branches ? {
-    crosses: (link) => branchRoutes(link, drawableByKey.get(link.key)!.a, drawableByKey.get(link.key)!.b).some((curve) => input.avoidTexts?.some((box) => crossesBox([curve.line], box))) || guard.crosses(link),
+  const budget = restBudget(counted, ends.size, tokens, {
+    crosses: (link) => routes(link, drawableByKey.get(link.key)!.a, drawableByKey.get(link.key)!.b).some((curve) => input.avoidTexts?.some((box) => crossesBox([curve.line], box))) || guard.crosses(link),
     add: (link) => guard.add(link),
-  } : guard, !!scene.branches);
+  });
   result.budget = { shown: 0, total: budget.total, perEndCap: budget.perEndCap };
-  const maxTotal = Math.max(1, ...counted.filter((l) => budget.keep.has(l.key) || l.attended).map((l) => l.total));
-  const numberLimit = Math.max(tokens.restNumbersMin, Math.min(tokens.restNumbersMax, Math.round(tokens.restNumbersShare * onScreen)));
-  const numberKeep = new Set(counted.filter((l) => budget.keep.has(l.key) && l.total >= tokens.restNumberMinCount).slice(0, numberLimit).map((l) => l.key));
 
   const stubs: Stub[] = [];
   const reverseRecovery: Stub[] = [];
@@ -404,7 +327,7 @@ export function buildFlowMarks(input: FlowMarksInput, out: FlowMarks): FlowMarks
     if (attn.domainId && !l.attended && l.relatesOnly) continue;
     const presence = presenceOf(l);
     if (presence <= PRESENCE_FLOOR) continue;
-    if (scene.branches && within(a.p) && within(b.p) && branchRoutes(l, a, b).length === 0) {
+    if (within(a.p) && within(b.p) && routes(l, a, b).length === 0) {
       if (l.attended) {
         const nearIsU = mineOf(model, attn)(l.u);
         const near = nearIsU ? a : b;
@@ -429,20 +352,15 @@ export function buildFlowMarks(input: FlowMarksInput, out: FlowMarks): FlowMarks
     toDraw.push({ l, a, b, presence });
   }
 
-  const chordLines = toDraw.flatMap(({ l, a, b }) => {
-    if (scene.branches) return branchRoutes(l, a, b).map((curve) => curve.line);
-    const c = controlOf(input, l, a, b, hub);
-    return [Array.from({ length: CHORD_SAMPLES + 1 }, (_, k) => quadAt(a.p, c, b.p, k / CHORD_SAMPLES))];
-  });
+  const chordLines = toDraw.flatMap(({ l, a, b }) => routes(l, a, b).map((curve) => curve.line));
   toDraw.sort((x, y) => Number(x.l.attended) - Number(y.l.attended) || x.l.total - y.l.total || (x.l.key < y.l.key ? -1 : 1));
-  if (!scene.branches) placeFarNumerals(input, out, farCounts(input, toDraw));
   const focusChip = attn.domainId ? endOf(attn.domainId) : null;
   const acceptedStubs: StubPlan[] = [];
   paintStubs(input, out, mergeAttendedStubs(model, attn, stubs, focusChip && within(focusChip.p) ? focusChip : null), result, chordLines, acceptedStubs);
   const recovered = new Set(result.stubs.map(stub => stub.flowKey));
   paintStubs(input, out, reverseRecovery.filter(stub => !recovered.has(stub.link.key)), result, chordLines, acceptedStubs);
   for (const { l, a, b, presence } of toDraw) {
-    drawLink(input, out, l, a, b, presence, hub, maxTotal, numberKeep.has(l.key), branchRoutes);
+    drawBranchLink(input, out, l, a, b, presence, routes);
     result.drawn.push(l.key);
   }
   for (const st of result.stubs) if (!result.drawn.includes(st.flowKey)) result.drawn.push(st.flowKey);
@@ -453,10 +371,7 @@ export function buildFlowMarks(input: FlowMarksInput, out: FlowMarks): FlowMarks
       if (!l.attended || l.relatesOnly || shown.has(l.key)) continue;
       const a = endOf(l.u);
       const b = endOf(l.v);
-      if (a && b && within(a.p) && within(b.p)) {
-        if (scene.branches) drawBranchLink(input, out, l, a, b, share * presenceOf(l), branchRoutes);
-        else drawFanLink(input, out, fanAttn, l, a, b, share * presenceOf(l), hub);
-      }
+      if (a && b && within(a.p) && within(b.p)) drawBranchLink(input, out, l, a, b, share * presenceOf(l), routes);
     }
   };
   fan(input.inkAttention, input.inkMix);
@@ -465,165 +380,50 @@ export function buildFlowMarks(input: FlowMarksInput, out: FlowMarks): FlowMarks
   return result;
 }
 
-function controlOf(input: FlowMarksInput, l: DialLink, a: End, b: End, hub: Point): Point {
-  if (input.scene.branches) {
-    const clusterA = input.scene.clusterByDomain.get(domainOfEnd(input.model, l.u));
-    const clusterB = input.scene.clusterByDomain.get(domainOfEnd(input.model, l.v));
-    if (clusterA && clusterB && clusterA.branchPair !== clusterB.branchPair) {
-      const cx = ((clusterA.branchCorridorX ?? clusterA.chip.x) + (clusterB.branchCorridorX ?? clusterB.chip.x)) / 2;
-      return {
-        x: input.toScreen(cx, 0).x,
-        y: Math.min(a.p.y, b.p.y) - Math.max(input.tokens.nameMaxPx, Math.abs(a.p.x - b.p.x) * 0.35 + Math.abs(a.p.y - b.p.y) * 0.25),
-      };
-    }
-    if (clusterA && clusterB && clusterA.branchSide === clusterB.branchSide) {
-      const side = clusterA.branchSide ?? 1;
-      const inner = side > 0 ? Math.min(a.p.x, b.p.x) : Math.max(a.p.x, b.p.x);
-      return { x: inner - side * input.tokens.nameMaxPx, y: (a.p.y + b.p.y) / 2 };
-    }
-    if (clusterA && clusterB && input.scene.clusters.length > 4 && clusterA.branchCorridorX !== undefined) {
-      return { x: input.toScreen(clusterA.branchCorridorX, 0).x, y: (a.p.y + b.p.y) / 2 };
-    }
-    const dx = b.p.x - a.p.x;
-    const dy = b.p.y - a.p.y;
-    return { x: (a.p.x + b.p.x) / 2 - dy * 0.08, y: (a.p.y + b.p.y) / 2 + dx * 0.08 };
+function controlOf(input: FlowMarksInput, l: DialLink, a: End, b: End): Point {
+  const clusterA = input.scene.clusterByDomain.get(domainOfEnd(input.model, l.u));
+  const clusterB = input.scene.clusterByDomain.get(domainOfEnd(input.model, l.v));
+  if (clusterA && clusterB && clusterA.branchPair !== clusterB.branchPair) {
+    const cx = ((clusterA.branchCorridorX ?? clusterA.chip.x) + (clusterB.branchCorridorX ?? clusterB.chip.x)) / 2;
+    return {
+      x: input.toScreen(cx, 0).x,
+      y: Math.min(a.p.y, b.p.y) - Math.max(input.tokens.nameMaxPx, Math.abs(a.p.x - b.p.x) * 0.35 + Math.abs(a.p.y - b.p.y) * 0.25),
+    };
   }
-  const { model, scene } = input;
-  const du = domainOfEnd(model, l.u);
-  const dv = domainOfEnd(model, l.v);
-  const pivotCluster = du === dv ? scene.clusterByDomain.get(du) : undefined;
-  const pivot = pivotCluster ? input.nodeScreen(du) ?? input.toScreen(pivotCluster.chip.x, pivotCluster.chip.y) : null;
-  const sameRing = du !== dv && scene.clusterByDomain.get(du)?.step === scene.clusterByDomain.get(dv)?.step;
-  return routeControl(a.p, b.p, hub, pivot, sameRing);
+  if (clusterA && clusterB && clusterA.branchSide === clusterB.branchSide) {
+    const side = clusterA.branchSide ?? 1;
+    const inner = side > 0 ? Math.min(a.p.x, b.p.x) : Math.max(a.p.x, b.p.x);
+    return { x: inner - side * input.tokens.nameMaxPx, y: (a.p.y + b.p.y) / 2 };
+  }
+  if (clusterA && clusterB && input.scene.clusters.length > 4 && clusterA.branchCorridorX !== undefined) {
+    return { x: input.toScreen(clusterA.branchCorridorX, 0).x, y: (a.p.y + b.p.y) / 2 };
+  }
+  const dx = b.p.x - a.p.x;
+  const dy = b.p.y - a.p.y;
+  return { x: (a.p.x + b.p.x) / 2 - dy * 0.08, y: (a.p.y + b.p.y) / 2 + dx * 0.08 };
 }
 
-function linkInk(input: FlowMarksInput, l: DialLink, from: string, numeral: boolean, presence: number): string {
+function linkInk(input: FlowMarksInput, l: DialLink, numeral: boolean, presence: number): string {
   const { model, inks } = input;
-  if (input.scene.branches) {
-    const read = (a: DialAttention | null) => a?.domainId
-      ? attendedUnder(model, a, l) ? numeral ? inks.domainLabelAttended : inks.domainRim : inks.flowReceded
-      : numeral ? inks.numeral : inks.flow;
-    return mixOver(crossfadeInk(read(input.previous ?? input.inkAttention), read(input.inkAttention), input.inkMix), inks.bg, presence);
-  }
-  const now = strokeInk(inks, model, input.inkAttention, l, from, numeral);
-  const was = input.previous ? strokeInk(inks, model, input.previous, l, from, numeral) : now;
-  return mixOver(crossfadeInk(was, now, input.inkMix), inks.bg, presence);
+  const read = (a: DialAttention | null) => a?.domainId
+    ? attendedUnder(model, a, l) ? numeral ? inks.domainLabelAttended : inks.domainRim : inks.flowReceded
+    : numeral ? inks.numeral : inks.flow;
+  return mixOver(crossfadeInk(read(input.previous ?? input.inkAttention), read(input.inkAttention), input.inkMix), inks.bg, presence);
 }
-
-function farCounts(input: FlowMarksInput, toDraw: readonly { l: DialLink; a: End; b: End; presence: number }[]): Map<string, FarCount> {
-  const { model, attention: attn } = input;
-  const far = new Map<string, FarCount>();
-  if (!attn.domainId) return far;
-  const mine = mineOf(model, attn);
-  for (const { l, a, b, presence } of toDraw) {
-    if (!l.attended || l.relatesOnly) continue;
-    const mineIsU = mine(l.u);
-    const meId = mineIsU ? l.u : l.v;
-    const themId = mineIsU ? l.v : l.u;
-    if (!model.domainById.has(themId)) continue;
-    const count = far.get(themId) ?? {
-      needs: 0, used: 0, needsInk: linkInk(input, l, meId, true, presence), usedInk: linkInk(input, l, themId, true, presence),
-      chip: mineIsU ? b : a, toward: (mineIsU ? a : b).p,
-    };
-    count.needs += mineIsU ? l.uv : l.vu;
-    count.used += mineIsU ? l.vu : l.uv;
-    far.set(themId, count);
-  }
-  return far;
-}
-
-function drawLink(input: FlowMarksInput, out: FlowMarks, l: DialLink, a: End, b: End, presence: number, hub: Point, maxTotal: number, numberAtRest: boolean, routes: BranchRouter): void {
-  if (input.scene.branches) {
-    drawBranchLink(input, out, l, a, b, presence, routes);
-    return;
-  }
-  const { tokens, model, attention: attn, inks } = input;
-  const C = controlOf(input, l, a, b, hub);
-  const ink = (from: string, numeral: boolean) => linkInk(input, l, from, numeral, presence);
-  if (l.relatesOnly) {
-    const rest = restStroke(tokens, l, a, b);
-    emit(input, out, {
-      key: l.key, role: "relates", p0: rest.p0, c: C, p1: rest.p1, w0: 1, w1: 1, ink: ink(l.u, false), headStart: false, headEnd: false,
-      trimStart: rest.trimStart, trimEnd: rest.trimEnd, dashed: true, numeral: null, numeralInk: inks.numeral, slots: [],
-    });
-    return;
-  }
-  if (l.attended && attn.domainId) {
-    const mineIsU = mineOf(model, attn)(l.u);
-    const needs = mineIsU ? l.uv : l.vu;
-    const used = mineIsU ? l.vu : l.uv;
-    const me = mineIsU ? a : b;
-    const them = mineIsU ? b : a;
-    const meId = mineIsU ? l.u : l.v;
-    const themId = mineIsU ? l.v : l.u;
-    const nx = -(them.p.y - me.p.y);
-    const ny = them.p.x - me.p.x;
-    const nl = Math.hypot(nx, ny) || 1;
-    const offset = needs > 0 && used > 0 ? tokens.flowSplitPx : 0;
-    const toName = model.capabilityById.has(meId) || model.capabilityById.has(themId);
-    const run = (from: string, to: string, p0: End, p1: End, count: number, sign: number) => {
-      const o = { x: (sign * nx * offset) / nl, y: (sign * ny * offset) / nl };
-      const w0 = toName ? tokens.flowFocusBase : rampedFocusWidth(tokens, count, maxTotal);
-      const drawn = emit(input, out, {
-        key: l.key, role: "chord", p0: { x: p0.p.x + o.x, y: p0.p.y + o.y }, c: { x: C.x + o.x, y: C.y + o.y }, p1: { x: p1.p.x + o.x, y: p1.p.y + o.y },
-        w0, w1: w0 * tokens.flowTaper, ink: ink(from, false), headStart: false, headEnd: true,
-        trimStart: p0.r + tokens.flowTrimStartPx, trimEnd: p1.r + tokens.flowTrimEndPx,
-        dashed: false, numeral: null, numeralInk: inks.numeral, slots: [],
-      });
-      if (drawn) input.chords.push({ key: `${from}\0${to}`, sourceDomain: from, targetDomain: to, a: drawn.a, c: drawn.c, b: drawn.b, widthPx: w0, chipRadiusPx: p1.r });
-    };
-    if (needs > 0) run(meId, themId, me, them, needs, 1);
-    if (used > 0) run(themId, meId, them, me, used, -1);
-    return;
-  }
-  const rest = restStroke(tokens, l, a, b);
-  const w = rampedRestWidth(tokens, l.total, maxTotal);
-  emit(input, out, {
-    key: l.key, role: "chord", p0: rest.p0, c: C, p1: rest.p1, w0: w, w1: rest.twoWay ? w : w * tokens.flowTaper, ink: ink(rest.from, false),
-    headStart: rest.twoWay, headEnd: true, trimStart: rest.trimStart, trimEnd: rest.trimEnd,
-    dashed: false, numeral: !attn.domainId && numberAtRest ? String(l.total) : null, numeralInk: ink(rest.from, true), slots: REST_SLOTS,
-  });
-}
-
 
 function drawBranchLink(input: FlowMarksInput, out: FlowMarks, l: DialLink, a: End, b: End, presence: number, routes: BranchRouter): void {
-  for (const { from, to, count, p0, c, p1, piece } of routes(l, a, b)) {
+  for (const { from, to, count, piece } of routes(l, a, b)) {
     const width = l.attended ? input.tokens.flowFocusBase + 0.3 : input.tokens.flowRestBase;
     const curve = emit(input, out, {
-      key: l.key, role: l.relatesOnly ? "relates" : "chord", p0, c, p1, piece, w0: width, w1: width,
-      ink: linkInk(input, l, from, false, presence), headStart: false, headEnd: !l.relatesOnly,
-      trimStart: input.tokens.flowTrimStartPx, trimEnd: input.tokens.flowTrimEndPx,
+      key: l.key, role: l.relatesOnly ? "relates" : "chord", piece, w0: width, w1: width,
+      ink: linkInk(input, l, false, presence), headEnd: !l.relatesOnly,
       dashed: l.relatesOnly, numeral: l.attended && count > 1 ? input.connectionCount?.(count) ?? null : null,
-      numeralInk: linkInk(input, l, from, true, presence), slots: REST_SLOTS,
+      numeralInk: linkInk(input, l, true, presence), slots: REST_SLOTS,
     });
     if (curve && l.attended) input.chords.push({ key: `${from}\0${to}`, sourceDomain: from, targetDomain: to, ...curve, widthPx: width, chipRadiusPx: 0, arrivalBloom: false });
   }
 }
 
-function drawFanLink(input: FlowMarksInput, out: FlowMarks, attn: DialAttention, l: DialLink, a: End, b: End, share: number, hub: Point): void {
-  const { tokens, inks, model } = input;
-  const rest = restStroke(tokens, l, a, b);
-  const w = tokens.flowFocusBase;
-  emit(input, out, {
-    key: l.key, role: "chord", p0: rest.p0, c: controlOf(input, l, a, b, hub), p1: rest.p1, w0: w, w1: rest.twoWay ? w : w * tokens.flowTaper,
-    ink: mixOver(strokeInk(inks, model, attn, l, rest.from, false), inks.bg, share), headStart: rest.twoWay, headEnd: true,
-    trimStart: rest.trimStart, trimEnd: rest.trimEnd, dashed: false, numeral: null, numeralInk: inks.numeral, slots: [],
-  });
-}
-
-function restStroke(tokens: DialTokens, l: DialLink, a: End, b: End): { p0: Point; p1: Point; from: string; twoWay: boolean; trimStart: number; trimEnd: number } {
-  if (l.relatesOnly) return { p0: a.p, p1: b.p, from: l.u, twoWay: false, trimStart: a.r + tokens.flowTrimStartPx, trimEnd: b.r + tokens.flowTrimStartPx };
-  const twoWay = l.uv > 0 && l.vu > 0;
-  const forward = l.uv >= l.vu;
-  const p0 = forward ? a : b;
-  const p1 = forward ? b : a;
-  return {
-    p0: p0.p, p1: p1.p, from: forward ? l.u : l.v, twoWay,
-    trimStart: p0.r + (twoWay ? tokens.flowTrimEndPx : tokens.flowTrimStartPx), trimEnd: p1.r + tokens.flowTrimEndPx,
-  };
-}
-
-const GUARD_SAMPLES = 16;
 const GUARD_END_CLEAR_PX = 16;
 const GUARD_CELL_PX = 48;
 
@@ -685,10 +485,4 @@ function restCrossingGuard(lineOf: (l: DialLink) => readonly (readonly Point[])[
       for (const pts of lineFor(link) ?? []) insert(pts);
     },
   };
-}
-
-function sampledPiece(piece: readonly [Point, Point, Point] | null): Point[] | null {
-  if (!piece) return null;
-  const [a, c, b] = piece;
-  return Array.from({ length: GUARD_SAMPLES + 1 }, (_, k) => quadAt(a, c, b, k / GUARD_SAMPLES));
 }

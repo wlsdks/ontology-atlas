@@ -466,57 +466,6 @@ impl Repository {
             .collect())
     }
 
-    /// `git show <commit>:<path>`: the committed bytes, or `None` when git cannot show them: the
-    /// commit has no such file, or the commit or the repository cannot be read. Output past the
-    /// read bound is an error.
-    pub fn show_blob(&self, blob: &BlobAt) -> Result<Option<Vec<u8>>, GitReadError> {
-        let args = ["show".to_string(), blob.spec()];
-        let output = self.run(&args, MAX_READ_OUTPUT, READ_TIMEOUT)?;
-        Ok(output.success().then_some(output.stdout))
-    }
-
-    /// The names of the files that differ between `HEAD` and the working tree, `--name-only`,
-    /// renames not followed, below `scope`.
-    pub fn changed_names_since_head(&self, scope: &RepoPath) -> Result<Vec<String>, GitReadError> {
-        let args = [
-            "diff".to_string(),
-            "--name-only".to_string(),
-            "--no-renames".to_string(),
-            "-z".to_string(),
-            "HEAD".to_string(),
-            "--".to_string(),
-            scope.as_str().to_string(),
-        ];
-        let output = self.succeeded(&args)?;
-        Ok(output
-            .stdout_text()
-            .split('\0')
-            .filter(|name| !name.is_empty())
-            .map(str::to_string)
-            .collect())
-    }
-
-    /// Files that are tracked or untracked and not ignored (`ls-files --cached --others
-    /// --exclude-standard -z`) below `scope`.
-    pub fn listed_files(&self, scope: &RepoPath) -> Result<Vec<String>, GitReadError> {
-        let args = [
-            "ls-files".to_string(),
-            "--cached".to_string(),
-            "--others".to_string(),
-            "--exclude-standard".to_string(),
-            "-z".to_string(),
-            "--".to_string(),
-            scope.as_str().to_string(),
-        ];
-        let output = self.succeeded(&args)?;
-        Ok(output
-            .stdout_text()
-            .split('\0')
-            .filter(|name| !name.is_empty())
-            .map(str::to_string)
-            .collect())
-    }
-
     /// The untracked paths git ignores below this folder, relative to it with `/` separators; a
     /// folder ignored whole is one entry, with its trailing `/` kept so a caller can tell it from
     /// a file (`ls-files --others --ignored --exclude-standard --directory -z`). A tracked file is

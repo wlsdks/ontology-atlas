@@ -5,6 +5,9 @@
  * builds and tests the artifact; the code's tests ran on this commit before the tag, so the release
  * reads their verdict instead of running them again (`docs/records/decisions/2026-11-30-release-reads-ci-verdicts-2b2600a6-f317-4dc5-9291-04ad46bb220e.md`).
  *
+ * A manual run on another commit with the release's exact Git tree counts like one on the commit
+ * (`--tree`, `release-run-gate.mjs`).
+ *
  * Only runs this repository started count, as in `desktop:release-browser-gate`. `Checks` counts its
  * push runs; a push runs only its affected lanes, so `check-release-full-checks.mjs` separately
  * requires a full-set run on the commit. The Linux lane checks the whole app crate on every run.
@@ -92,7 +95,7 @@ async function main() {
     read: () => RELEASE_CI_WORKFLOWS.map((workflow) => ({
       workflow,
       verdict: judgeWorkflowRuns({
-        runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, fields, fail }),
+        runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, tree: options.tree, fields, fail }),
         workflow,
       }),
     })),
