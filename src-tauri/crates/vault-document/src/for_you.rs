@@ -12,17 +12,20 @@
 //! Each row carries what the map calls its concept: the name in the reader's language
 //! (`display_<locale>`, else `display`, else the title before its first ` (`, else the title), and
 //! the name of the domain it names. Only the documents that have a row, and their domains,
-//! are read again for it.
+//! are read again for it, and a domain only when the walk listed it: a reference never reaches a
+//! file the walk leaves out (a hidden or skipped folder, `wiki/`).
 
 use std::collections::HashMap;
 
 use answer_format::whitespace::trim;
-use confined_files::VaultRoot;
+use confined_files::{ConfinedPath, VaultRoot};
 use serde::Serialize;
 
 use crate::document::Document;
 use crate::frontmatter::Frontmatter;
-use crate::recorded_unknowns::{UnknownRow, recorded_unknowns, recorded_unknowns_in};
+use crate::recorded_unknowns::{
+    UnknownRow, concept_files, recorded_unknowns, recorded_unknowns_in, recorded_unknowns_listed,
+};
 use crate::uncertainty_items::UnknownState;
 
 /// A concept document a person reserved for their decision.
@@ -84,8 +87,14 @@ impl ForYouRows {
 /// The For you rows of every concept document of the vault at `root`, each concept named in
 /// `locale` (`en`, `ko`, ...). A file that cannot be read adds no row and never fails the call.
 pub fn for_you_rows(root: &VaultRoot, locale: &str) -> ForYouRows {
-    labelled(folded(recorded_unknowns(root).rows), locale, |slug| {
-        let snapshot = root.read_path(slug).ok()?.read_snapshot().ok()??;
+    let listing = root.markdown_listing();
+    let listed: HashMap<String, &ConfinedPath> = concept_files(root, &listing)
+        .into_iter()
+        .map(|(file, slug)| (slug, file))
+        .collect();
+    let rows = folded(recorded_unknowns_listed(root, &listing).rows);
+    labelled(rows, locale, |slug| {
+        let snapshot = listed.get(slug)?.read_snapshot().ok()??;
         Some(Document::from_bytes(snapshot.bytes).frontmatter().clone())
     })
 }
@@ -306,6 +315,57 @@ mod tests {
         );
         assert_eq!(for_you_row_count(&root), 2);
         assert_eq!(every_file(vault), before);
+    }
+
+    #[test]
+    fn a_domain_reference_never_reads_a_file_the_walk_leaves_out() {
+        let folder = tempfile::tempdir().expect("folder");
+        let vault = folder.path();
+        let asking = |domain: &str| {
+            format!(
+                "---\nkind: capability\ntitle: Ask\ndomain: {domain}\n---\n## Uncertainty\n\n- Keep it?\n"
+            )
+        };
+        write(vault, "capabilities/hidden.md", &asking(".private/notes"));
+        write(
+            vault,
+            "capabilities/skipped.md",
+            &asking("node_modules/notes"),
+        );
+        write(vault, "capabilities/wiki.md", &asking("wiki/notes"));
+        write(vault, "capabilities/listed.md", &asking("domains/billing"));
+        for hidden in [
+            ".private/notes.md",
+            "node_modules/notes.md",
+            "wiki/notes.md",
+        ] {
+            write(vault, hidden, "---\nkind: domain\ntitle: Secret\n---\n");
+        }
+        write(
+            vault,
+            "domains/billing.md",
+            "---\nkind: domain\ntitle: Billing\n---\n",
+        );
+
+        let root = VaultRoot::open(vault).expect("vault");
+        let domains: Vec<(String, Option<String>)> = for_you_rows(&root, "en")
+            .questions
+            .into_iter()
+            .map(|row| (row.slug, row.concept.domain))
+            .collect();
+
+        assert_eq!(
+            domains,
+            vec![
+                ("capabilities/hidden".to_string(), None),
+                (
+                    "capabilities/listed".to_string(),
+                    Some("Billing".to_string())
+                ),
+                ("capabilities/skipped".to_string(), None),
+                ("capabilities/wiki".to_string(), None),
+            ]
+        );
     }
 
     #[test]
