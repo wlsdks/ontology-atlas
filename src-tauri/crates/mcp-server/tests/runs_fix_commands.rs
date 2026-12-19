@@ -70,6 +70,7 @@ impl Fix {
                 common_folder: common,
                 branch: "atlas/fix-test".to_string(),
                 temp_parent: group.join(".atlas-tmp-leaf"),
+                worktree_id: fix_sandbox::folder_id(&worktree),
             },
             hidden: Hidden {
                 home: None,

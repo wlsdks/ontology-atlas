@@ -63,6 +63,16 @@ pub(super) fn git_ok(cwd: &Path, args: &[&str], reason: &str) -> Result<String, 
     }
 }
 
+/// The repository's common `.git` folder, canonical, as Git names it from the checked-out folder.
+pub(crate) fn common_dir(repo_root: &Path) -> Result<PathBuf, String> {
+    let out = git_ok(
+        repo_root,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+        "common-dir",
+    )?;
+    fs::canonicalize(out.trim()).map_err(|_| failed("common-dir"))
+}
+
 /// The checked-out commit.
 pub(super) fn head_commit(repo_root: &Path) -> Result<String, String> {
     let head = git_ok(
@@ -224,17 +234,88 @@ fn worktree_paths(repo_root: &Path) -> Result<HashMap<String, PathBuf>, String> 
 /// worktree at exactly that path, detached or on an `atlas/fix-` branch, and it is a real folder
 /// there. Anything else at that path is left alone.
 pub(crate) fn check_worktree(fix: &Fix) -> Result<Option<PathBuf>, String> {
-    let Some(name) = fix.worktree.file_name() else {
+    check_worktree_at(&fix.repo_root, &fix.worktree)
+}
+
+fn check_worktree_at(repo_root: &Path, worktree: &Path) -> Result<Option<PathBuf>, String> {
+    let Some(base) = base_path(worktree) else {
         return Ok(None);
     };
-    let mut base_name = name.to_os_string();
-    base_name.push("-base");
-    let base = fix.worktree.with_file_name(base_name);
-    let deletable = recorded_worktrees(&fix.repo_root)?
-        .into_iter()
-        .any(|entry| {
-            let ours = entry.detached || entry.branch.as_deref().is_some_and(is_fix_branch);
-            ours && worktree_in_place(&base, Some(&entry.path))
-        });
+    let deletable = recorded_worktrees(repo_root)?.into_iter().any(|entry| {
+        let ours = entry.detached || entry.branch.as_deref().is_some_and(is_fix_branch);
+        ours && worktree_in_place(&base, Some(&entry.path))
+    });
     Ok(deletable.then_some(base))
+}
+
+/// `<leaf>-base` beside the fix worktree `<leaf>`.
+fn base_path(worktree: &Path) -> Option<PathBuf> {
+    let mut name = worktree.file_name()?.to_os_string();
+    name.push("-base");
+    Some(worktree.with_file_name(name))
+}
+
+/// The repository's record of `worktree`: the `<common>/worktrees/<id>` whose `gitdir` names
+/// `<worktree>/.git`, found without reading anything inside the worktree.
+pub(crate) fn recorded_admin(common: &Path, worktree: &Path) -> Option<PathBuf> {
+    let common = fs::canonicalize(common).ok()?;
+    let parent = fs::canonicalize(worktree.parent()?).ok()?;
+    let worktree = parent.join(worktree.file_name()?);
+    let admin = fs::read_dir(common.join("worktrees"))
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .find(|admin| {
+            fs::read_to_string(admin.join("gitdir"))
+                .is_ok_and(|recorded| Path::new(recorded.trim()) == worktree.join(".git"))
+        })?;
+    // Only a folder of the records themselves, never one a link leads out to.
+    fs::symlink_metadata(&admin)
+        .is_ok_and(|meta| meta.is_dir())
+        .then_some(admin)
+}
+
+/// The canonical administrative folder of `worktree`, from the repository's own record of it
+/// (`recorded_admin`), when that record's `commondir` leads back to `common` and the worktree's
+/// `.git` file points at it. A worktree whose `.git` file was rewritten to lead elsewhere has none,
+/// and the app runs no `git` in it.
+pub(crate) fn verified_admin(common: &Path, worktree: &Path) -> Option<PathBuf> {
+    let common = fs::canonicalize(common).ok()?;
+    let worktree = fs::canonicalize(worktree).ok()?;
+    let admin = fs::canonicalize(recorded_admin(&common, &worktree)?).ok()?;
+    let back_to_common = fs::read_to_string(admin.join("commondir")).ok()?;
+    if fs::canonicalize(admin.join(back_to_common.trim())).ok()? != common {
+        return None;
+    }
+    let dot_git = worktree.join(".git");
+    if !fs::symlink_metadata(&dot_git).ok()?.is_file() {
+        return None;
+    }
+    let pointer = fs::read_to_string(&dot_git).ok()?;
+    let pointed = Path::new(pointer.trim().strip_prefix("gitdir:")?.trim());
+    let pointed = if pointed.is_absolute() {
+        pointed.to_path_buf()
+    } else {
+        worktree.join(pointed)
+    };
+    (fs::canonicalize(pointed).ok()? == admin).then_some(admin)
+}
+
+/// Deletes the fix's check worktree (`check_worktree`) and the repository's record of it, without
+/// running `git` in it or reading its `.git` file, which a check conversation may have rewritten.
+/// Answers whether `<leaf>-base` is now free: anything else standing there is left alone.
+pub(crate) fn remove_check_worktree(repo_root: &Path, worktree: &Path) -> Result<bool, String> {
+    let base = base_path(worktree).ok_or_else(|| failed("base"))?;
+    let common = common_dir(repo_root)?;
+    let record = recorded_admin(&common, &base);
+    if fs::symlink_metadata(&base).is_ok() {
+        if check_worktree_at(repo_root, worktree)?.is_none() {
+            return Ok(false);
+        }
+        fs::remove_dir_all(&base).map_err(|_| failed("remove-base"))?;
+    }
+    if let Some(record) = record {
+        fs::remove_dir_all(record).map_err(|_| failed("remove-base"))?;
+    }
+    Ok(true)
 }

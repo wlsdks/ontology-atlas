@@ -277,12 +277,18 @@ fn start(
         let temp = fix_sandbox::temp_folder(&scope.places.temp_parent, &terminal_id)?;
         let mut command = fix_sandbox::sandboxed_command(program, &cwd, scope, &temp);
         crate::child_process::no_console::hide_console(&mut command);
-        Terminal::spawn(owner, command, plan.output_limit, Some(temp))?
+        Terminal::spawn(
+            owner,
+            command,
+            plan.output_limit,
+            Some(temp),
+            Some(scope.clone()),
+        )?
     } else {
         let cwd = plan.cwd.as_deref().map(Path::new);
         let mut command = fix_sandbox::approved_command(program, cwd, home, &fix.path_env);
         crate::child_process::no_console::hide_console(&mut command);
-        Terminal::spawn(owner, command, plan.output_limit, None)?
+        Terminal::spawn(owner, command, plan.output_limit, None, None)?
     };
     terminals
         .registry()?

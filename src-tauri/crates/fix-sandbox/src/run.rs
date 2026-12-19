@@ -167,8 +167,13 @@ fn run_in(
     let duration = started.elapsed();
     let deadline = Instant::now() + READERS_GRACE;
     let (stdout, stdout_truncated) = stdout.finish(deadline);
-    let (stderr, stderr_truncated) = stderr.finish(deadline);
+    let (mut stderr, stderr_truncated) = stderr.finish(deadline);
     let _ = std::fs::remove_dir_all(&temp);
+    if let Err(err) = crate::objects::keep_new_objects(scope) {
+        stderr.push_str(&format!(
+            "\n[atlas] this command's new Git objects did not reach the repository: {err}\n"
+        ));
+    }
     Ok(Ran {
         cwd,
         exit_code: status.and_then(|status| status.code()),

@@ -123,3 +123,59 @@ fn a_fix_session_starts_only_in_one_of_its_folders() {
         "fix-cwd-outside"
     );
 }
+
+/// Agent and Git settings in the fix decide what the next agent or commit runs: an edit to them
+/// always asks, in any letter case.
+#[test]
+fn an_edit_to_agent_or_git_settings_in_the_fix_asks() {
+    let fix = FixFixture::new();
+    let roots = fix.roots();
+    let inside =
+        |relative: &str| inside_fix_roots(&roots, text(&fix.worktree.join(relative)).as_deref());
+    for relative in [
+        ".claude/settings.json",
+        ".Claude/settings.local.json",
+        ".codex/config.toml",
+        ".agents/skills/x/SKILL.md",
+        ".mcp.json",
+        ".MCP.json",
+        ".git/hooks/pre-commit",
+        "packages/app/.claude/settings.json",
+    ] {
+        assert!(!inside(relative), "{relative}");
+    }
+    assert!(inside("docs/claude-notes.md"));
+}
+
+/// Once the fix is discarded, a session started for it keeps no folder, whatever comes later under
+/// the same name.
+#[test]
+fn an_ended_fix_session_has_no_places() {
+    let fix = FixFixture::new();
+    let session = fix.session();
+    assert!(session.places(&fix.starts).is_ok());
+    let copy = session.clone();
+    session
+        .ended
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(
+        copy.places(&fix.starts).err().as_deref(),
+        Some(WORKTREE_GONE)
+    );
+}
+
+/// The administrative folders come from the repository's records; a check worktree whose `.git`
+/// file leads elsewhere is left out of the fix rather than trusted.
+#[test]
+fn a_check_worktree_whose_git_file_leads_elsewhere_is_left_out() {
+    let fix = FixFixture::new();
+    std::fs::write(
+        fix.base.join(".git"),
+        format!("gitdir: {}\n", fix.checkout.join(".git").display()),
+    )
+    .unwrap();
+    let places = fix.session().places(&fix.starts).unwrap().sandbox;
+    assert_eq!(places.folders, vec![fix.worktree.clone()]);
+    assert_eq!(places.admin_folders.len(), 1);
+    assert!(places.admin_folders[0].starts_with(fix.checkout.join(".git/worktrees")));
+}

@@ -1,6 +1,11 @@
-use std::path::{Path, PathBuf};
+#[cfg(target_os = "macos")]
+use std::path::Path;
+use std::path::PathBuf;
+#[cfg(target_os = "macos")]
 use std::process::Command;
+#[cfg(target_os = "macos")]
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(target_os = "macos")]
 use std::time::Duration;
 
 use super::*;
@@ -37,6 +42,7 @@ fn a_scope_travels_whole_and_a_relative_path_or_climbing_branch_is_refused() {
             common_folder: PathBuf::from("/repo/.git"),
             branch: "atlas/fix-a".to_string(),
             temp_parent: PathBuf::from("/fixes/repo/.atlas-tmp-leaf"),
+            worktree_id: Some(7),
         },
         hidden: Hidden {
             home: Some(PathBuf::from("/Users/someone")),
@@ -66,6 +72,8 @@ struct Fix {
     checkout: PathBuf,
     worktree: PathBuf,
     outside: PathBuf,
+    /// The home folder the sandbox is told of, inside the test's own folder.
+    home: PathBuf,
     scope: Scope,
 }
 
@@ -90,7 +98,8 @@ impl Fix {
         let checkout = base.join("checkout");
         let group = base.join("fixes");
         let outside = base.join("outside");
-        for folder in [&checkout, &group, &outside] {
+        let home = base.join("home");
+        for folder in [&checkout, &group, &outside, &home] {
             std::fs::create_dir_all(folder).unwrap();
         }
         git(&checkout, &["init", "-q", "-b", "main"]);
@@ -120,9 +129,10 @@ impl Fix {
                 common_folder: common,
                 branch: "atlas/fix-test".to_string(),
                 temp_parent: group.join(".atlas-tmp-leaf"),
+                worktree_id: folder_id(&worktree),
             },
             hidden: Hidden {
-                home: None,
+                home: Some(home.clone()),
                 app_data: base.join("app-data"),
             },
             path: "/usr/bin:/bin".to_string(),
@@ -132,6 +142,7 @@ impl Fix {
             checkout,
             worktree,
             outside,
+            home,
             scope,
         }
     }
@@ -160,7 +171,8 @@ fn a_line_inside_the_fix_runs_and_reports_how_it_ended() {
     assert_eq!((ran.stopped, ran.cwd), (None, fix.worktree.clone()));
     // Its temporary folder goes with it.
     let temps = std::fs::read_dir(&fix.scope.places.temp_parent).unwrap();
-    assert_eq!(temps.count(), 0);
+    let left: Vec<_> = temps.map(|entry| entry.unwrap().file_name()).collect();
+    assert_eq!(left, vec![std::ffi::OsString::from("objects")]);
 }
 
 #[cfg(target_os = "macos")]
@@ -247,4 +259,185 @@ fn a_stop_ends_the_whole_group_and_a_gone_fix_runs_nothing_more() {
     });
     assert_eq!(gone.stopped, Some(Stopped::FixGone));
     assert_eq!(fix.run("true", None), Err(NotRun::FixGone));
+}
+
+/// A fix's commit writes its objects to the fix's own store; once the command ends they are in
+/// the repository too, so the person's Git resolves the fix branch.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_commit_runs_and_its_objects_reach_the_repository_after_the_command() {
+    let fix = Fix::new();
+    // As in a clone with recorded resolutions on: Git locks the packed ref list on every update
+    // and would make a folder for resolutions.
+    git(&fix.checkout, &["pack-refs", "--all"]);
+    git(&fix.checkout, &["config", "rerere.enabled", "true"]);
+    let line =
+        "echo fixed > app.ts && git add app.ts && git commit -q -m fix && git rev-parse HEAD";
+    let ran = fix.run(line, None).unwrap();
+    assert_eq!(ran.exit_code, Some(0), "{ran:?}");
+    let tip = ran.stdout.trim().to_string();
+    assert_eq!(git(&fix.checkout, &["rev-parse", "atlas/fix-test"]), tip);
+    // Read from the shared store alone: the fix's own store is not consulted outside the sandbox.
+    assert_eq!(git(&fix.checkout, &["cat-file", "-t", &tip]), "commit");
+    assert_eq!(
+        git(&fix.checkout, &["show", "atlas/fix-test:app.ts"]),
+        "fixed"
+    );
+    assert!(ran.stderr.is_empty(), "{ran:?}");
+}
+
+/// The shared store is read-only to a command: an object the person's branches need can be
+/// neither deleted nor overwritten.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_command_cannot_delete_or_overwrite_a_shared_object() {
+    let fix = Fix::new();
+    let blob = git(&fix.checkout, &["rev-parse", "HEAD:app.ts"]);
+    let (folder, file) = blob.split_at(2);
+    let object = fix
+        .scope
+        .places
+        .common_folder
+        .join("objects")
+        .join(folder)
+        .join(file);
+    let text = object.to_string_lossy().into_owned();
+    let line = format!(
+        "rm -f '{text}'; chmod u+w '{text}'; echo x > '{text}'; mv '{text}' '{text}.moved'"
+    );
+    fix.run(&line, None).unwrap();
+    assert!(object.exists());
+    assert_eq!(git(&fix.checkout, &["cat-file", "-p", &blob]), "export {};");
+}
+
+/// Ba95a928's review: a command must not rewrite what tells Git, and the app, which worktree and
+/// repository a folder is, nor any agent's settings in the fix.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_command_cannot_rewrite_the_gitfile_the_worktree_records_or_agent_settings() {
+    let fix = Fix::new();
+    let admin = fix.scope.places.admin_folders[0].clone();
+    let gitfile_before = std::fs::read_to_string(fix.worktree.join(".git")).unwrap();
+    let records_before: Vec<String> = ["gitdir", "commondir"]
+        .iter()
+        .map(|name| std::fs::read_to_string(admin.join(name)).unwrap())
+        .collect();
+    std::fs::create_dir(fix.worktree.join(".claude")).unwrap();
+    let main_git = fix.checkout.join(".git");
+    let line = format!(
+        "echo 'gitdir: {main}' > .git; rm -f .git; mkdir -p .git/hooks; \
+         echo x > '{admin}/gitdir'; echo .. > '{admin}/commondir'; touch '{admin}/locked'; \
+         echo '{{}}' > .claude/settings.json; mkdir .Codex; mkdir .agents; echo x > .mcp.json; \
+         echo x > .MCP.json; touch ordinary.txt",
+        main = main_git.display(),
+        admin = admin.display()
+    );
+    fix.run(&line, None).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(fix.worktree.join(".git")).unwrap(),
+        gitfile_before
+    );
+    for (name, before) in ["gitdir", "commondir"].iter().zip(&records_before) {
+        assert_eq!(&std::fs::read_to_string(admin.join(name)).unwrap(), before);
+    }
+    assert!(!admin.join("locked").exists());
+    for name in [
+        ".claude/settings.json",
+        ".Codex",
+        ".codex",
+        ".agents",
+        ".mcp.json",
+    ] {
+        assert!(!fix.worktree.join(name).exists(), "{name}");
+    }
+    assert!(fix.worktree.join("ordinary.txt").exists());
+    // Nor can the worktree folder itself go, to be put back as something else.
+    let parent = fix
+        .worktree
+        .parent()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    fix.run(&format!("cd '{parent}' && rm -rf leaf"), None)
+        .unwrap();
+    assert!(fix.worktree.join("app.ts").exists() || fix.worktree.join(".git").exists());
+}
+
+/// Under the home folder a command reads the fix, the repository's `.git`, Git's settings and the
+/// toolchains, nothing else: no history, no keys, no other project's secrets.
+#[cfg(target_os = "macos")]
+#[test]
+fn under_home_only_the_fix_git_settings_and_toolchains_are_readable() {
+    let fix = Fix::new();
+    let plant = |relative: &str| {
+        let file = fix.home.join(relative);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, format!("# text of {relative}\n")).unwrap();
+    };
+    let secret = [
+        ".zsh_history",
+        ".ssh/id_ed25519",
+        ".aws/credentials",
+        "projects/other/.env",
+        ".cargo/credentials.toml",
+        ".config/gh/hosts.yml",
+        ".npmrc",
+    ];
+    let open = [
+        ".gitconfig",
+        ".cargo/registry/index/x",
+        ".rustup/settings.toml",
+        "Library/pnpm/store/v10/files/00/package.json",
+    ];
+    for relative in secret.iter().chain(&open) {
+        plant(relative);
+    }
+    for relative in secret {
+        let line = format!("cat '{}'", fix.home.join(relative).display());
+        let ran = fix.run(&line, None).unwrap();
+        assert_ne!(ran.exit_code, Some(0), "{relative} was read: {ran:?}");
+        assert!(!ran.stdout.contains("text of"), "{relative}");
+    }
+    for relative in open {
+        let line = format!("cat '{}'", fix.home.join(relative).display());
+        let ran = fix.run(&line, None).unwrap();
+        assert_eq!(ran.stdout, format!("# text of {relative}\n"), "{ran:?}");
+    }
+    // The repository's `.git` stays readable, so Git works from the fix.
+    let ran = fix.run("git log --oneline", None).unwrap();
+    assert_eq!(ran.exit_code, Some(0), "{ran:?}");
+    // pnpm is told the home store and may record the project there, but no package file changes:
+    // other projects' `node_modules` share them.
+    let store = fix.home.join("Library/pnpm/store");
+    let package = store.join("v10/files/00/package.json");
+    let line = format!(
+        "echo \"$npm_config_store_dir|$RUSTC_WRAPPER|\"; mkdir '{0}' && ln -s .. '{0}/leaf'; echo x > '{1}'",
+        store.join("v10/projects").display(),
+        package.display(),
+    );
+    let ran = fix.run(&line, None).unwrap();
+    assert_eq!(ran.stdout, format!("{}||\n", store.display()), "{ran:?}");
+    assert!(store.join("v10/projects/leaf").is_symlink(), "{ran:?}");
+    assert_eq!(
+        std::fs::read_to_string(&package).unwrap(),
+        "# text of Library/pnpm/store/v10/files/00/package.json\n"
+    );
+}
+
+/// A fix discarded and started again under its name is a new folder; an old session's scope does
+/// not reach it.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_fix_started_again_under_its_name_is_not_the_old_scope() {
+    let fix = Fix::new();
+    assert!(fix.scope.standing());
+    let worktree = fix.worktree.to_string_lossy().into_owned();
+    git(&fix.checkout, &["worktree", "remove", "--force", &worktree]);
+    git(&fix.checkout, &["branch", "-D", "atlas/fix-test"]);
+    git(
+        &fix.checkout,
+        &["worktree", "add", "-q", "-b", "atlas/fix-test", &worktree],
+    );
+    assert!(!fix.scope.standing());
+    assert_eq!(fix.run("touch marker", None), Err(NotRun::FixGone));
 }

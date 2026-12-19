@@ -11,7 +11,7 @@ use tokio::sync::watch;
 
 use super::{Owner, TerminalExit, TerminalOutput};
 use crate::child_process::signal::{Signal, signal_group};
-use fix_sandbox::Tail;
+use fix_sandbox::{Scope, Tail};
 
 pub(super) struct Terminal {
     pub(super) owner: Owner,
@@ -33,11 +33,14 @@ fn exit_of(status: std::process::ExitStatus) -> TerminalExit {
 }
 
 impl Terminal {
+    /// `scope` is the fix's sandbox for a sandboxed command: once it ends, the objects it wrote to
+    /// the fix's own store are copied into the repository before its end is reported.
     pub(super) fn spawn(
         owner: Owner,
         mut command: Command,
         limit: usize,
         temp: Option<PathBuf>,
+        scope: Option<Scope>,
     ) -> Result<Self, String> {
         let mut child = match command.process_group(0).spawn() {
             Ok(child) => child,
@@ -76,12 +79,21 @@ impl Terminal {
             }));
         }
         let (ended, exit) = watch::channel(None);
+        let kept_output = output.clone();
         std::thread::spawn(move || {
             let status = child.wait();
             // Whatever the command left running would hold its output open; it ends with it.
             let _ = signal_group(pid, Signal::KILL);
             for reader in readers {
                 let _ = reader.join();
+            }
+            if let Some(Err(err)) = scope.as_ref().map(fix_sandbox::keep_new_objects)
+                && let Ok(mut kept) = kept_output.lock()
+            {
+                kept.push(
+                    format!("\n[atlas] this command's new Git objects did not reach the repository: {err}\n")
+                        .as_bytes(),
+                );
             }
             let exit = match status {
                 Ok(status) => exit_of(status),

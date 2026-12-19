@@ -23,9 +23,29 @@ pub struct Places {
     pub common_folder: PathBuf,
     /// `atlas/fix-…`, the one branch a commit may move.
     pub branch: String,
-    /// Where the fix's commands keep their temporary folders: `<fix group>/.atlas-tmp-<leaf>`,
-    /// beside the worktree and outside Git, so a test's scratch files are no change of the fix.
+    /// Where the fix's commands keep their temporary folders and own object store:
+    /// `<fix group>/.atlas-tmp-<leaf>`, beside the worktree and outside Git, so a test's scratch
+    /// files are no change of the fix.
     pub temp_parent: PathBuf,
+    /// The fix worktree folder's inode when the scope was made: a fix discarded and started again
+    /// under the same name has a new folder, which an old session's scope does not reach.
+    pub worktree_id: Option<u64>,
+}
+
+/// The inode of `folder`, where the platform has one.
+pub fn folder_id(folder: &Path) -> Option<u64> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        std::fs::symlink_metadata(folder)
+            .ok()
+            .map(|meta| meta.ino())
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = folder;
+        None
+    }
 }
 
 /// Where the sandbox hides credentials and Atlas's own data from a command.
@@ -80,13 +100,20 @@ impl Scope {
         Ok(scope)
     }
 
-    /// Whether every folder of the fix still stands where it was: a discarded fix has none, so
-    /// nothing of it runs any more.
+    /// Whether every folder of the fix still stands where it was, the fix worktree the same folder
+    /// the scope was made for: a discarded fix has none, so nothing of it runs any more, and one
+    /// started again under its name is another fix.
     pub fn standing(&self) -> bool {
-        self.places
-            .folders
-            .iter()
-            .all(|folder| std::fs::canonicalize(folder).is_ok_and(|found| &found == folder))
+        let places = &self.places;
+        let same_worktree = match (places.worktree_id, places.folders.first()) {
+            (Some(id), Some(worktree)) => folder_id(worktree) == Some(id),
+            _ => true,
+        };
+        same_worktree
+            && places
+                .folders
+                .iter()
+                .all(|folder| std::fs::canonicalize(folder).is_ok_and(|found| &found == folder))
     }
 }
 
