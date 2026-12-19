@@ -101,3 +101,5 @@ was compared with, what was measured, what it can miss, its source and its licen
   since 2026-12-18. Next from reading how VS Code, Flutter, MapLibre and Lexical test drawn
   screens: a page that opens one named state of a panel at a time, in place of sweeps that open
   every route.
+- 2026-12-19: item 8 built for the four Flat motion specs (browser time 220 s to 45 s, eleven planted
+  faults caught), and item 6 built as a share of the cores and a lower priority for each heavy step.

@@ -86,21 +86,56 @@ miss and where the idea comes from. The order of the work and its targets are in
   213 s; elapsed 248 and 253 s, then 243 and 233 s; all 18 tests passed each time.
 - **Can miss.** A picture that differs between a Mac and CI. The release run is CI's.
 
+### Map motion is played on a simulated clock, without a browser
+
+- **Problem.** Map specs are 43 % of browser time, and most of that is waiting for motion to finish.
+- **What we do.** `src/widgets/ontology-map/ui/flat-motion/` mounts the real map with the real Rust
+  layout, steps a clock by hand and reads every frame's drawing calls. Each browser spec keeps one
+  journey with a real mouse.
+- **Measured.** Four specs, browser time 220 s, then 45 s, with 8 to 20 s of simulation in its place.
+  Eleven planted faults: the simulation caught all eleven, the old specs ten (2026-12-19).
+- **Compared with.** Faster real-time specs; picture comparison, refused because results differ by
+  machine.
+- **Can miss.** Real fonts, dropped frames and the browser's own drawing, and a panel whose recorded
+  place has gone stale; the journeys and the release run cover those.
+- **Source.** [Flutter](https://github.com/flutter/flutter/blob/master/packages/flutter_test/lib/src/mock_canvas.dart),
+  [FoundationDB](https://apple.github.io/foundationdb/testing.html),
+  [TigerBeetle](https://tigerbeetle.com/blog/2023-07-11-we-put-a-distributed-database-in-the-browser).
+  Read for the idea; no code was taken.
+
+### A fix's test must fail on the code before the fix
+
+- **Problem.** A test written together with its code can pass without proving anything.
+- **What we do.** `pnpm tests:fail-first` runs the new cases of each `fix:` commit on the commit before
+  it, and `pnpm review:facts` shows which of them pass there too.
+- **Measured.** 29 merged fixes: 12 had a new case that also passed on the old code. Median 10 s a fix.
+- **Compared with.** A coverage target, which says a line ran and not that anything checked it.
+- **Can miss.** Rust and browser tests, which it lists and does not run; a feature, which has no
+  earlier behaviour. It reports and blocks nothing.
+- **Source.** [Meta](https://engineering.fb.com/2026/10/29/security/catching-bugs-before-they-land-jittestings-human-on-the-loop-approach-at-full-scale/).
+
+### A heavy step takes a share of the cores
+
+- **Problem.** Every runner starts a process per core, so two heavy steps at once filled the Mac twice
+  and its fans ran. One crate's tests alone used 11 of 18 cores.
+- **What we do.** `scripts/lib/heavy-slots.mjs` runs two heavy steps at most, gives each half the cores
+  and a lower priority than the person's own programs.
+- **Compared with.** One step at a time, refused: two at once finish 8 to 14 % more a minute.
+- **Can miss.** A test that fails only under a full machine; CI runs without the limit.
+
 ## Being built
 
 Each moves up with its own measurement, or is removed with the reason.
 
 | Technique | Problem here | Compared with | Expected | Can miss | Idea from |
 |---|---|---|---|---|---|
-| Play map motion on a simulated clock with a recorded canvas | Map specs are 43 % of browser time | Faster real-time specs; picture comparison, refused because results differ by machine | 34 min a day for the first four files, 75 for half the map specs | Real fonts, dropped frames, the browser's own drawing; one short journey stays | [Flutter](https://github.com/flutter/flutter/blob/master/packages/flutter_test/lib/src/mock_canvas.dart), [FoundationDB](https://apple.github.io/foundationdb/testing.html), [TigerBeetle](https://tigerbeetle.com/blog/2023-07-11-we-put-a-distributed-database-in-the-browser) |
-| A fix's new test must fail on the code before the fix | A test written with its code can pass without proving anything | A coverage target, which says a line ran and not that anything checked it | Trust, not time | A feature with no earlier behaviour | [Meta](https://engineering.fb.com/2026/10/29/security/catching-bugs-before-they-land-jittestings-human-on-the-loop-approach-at-full-scale/) |
+| One page that opens each named state of a panel, for width, language and contrast checks | Sweeps open every route again for each language and width | The sweeps as they are; a component catalogue tool such as Storybook, a dependency and a second build | the language sweep's 390 s to under 60 | A page assembled differently from the gallery; one sweep of the real routes stays | [VS Code](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/test/browser/componentFixtures/) |
 
 ## Next
 
 | Technique | Why it waits | Idea from |
 |---|---|---|
 | Heavy tests every night on GitHub's machines, a red one blocking the release | Needs the list of tests that protect data, which stay on changes to their code | [SQLite](https://sqlite.org/testing.html), [Rust](https://rustc-dev-guide.rust-lang.org/tests/ci.html), [Kubernetes](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-testing/e2e-tests.md) |
-| One page that opens each named state of a panel, for width, language and contrast checks | Starts when a builder is free; the trial is the language sweep (390 s) | [VS Code](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/test/browser/componentFixtures/fixtureUtils.ts), [Flutter](https://github.com/flutter/flutter/blob/master/packages/flutter_test/lib/src/accessibility.dart) |
 | Map states as files, opened one after another on one page | After the gallery, with the same reset rules | [MapLibre](https://github.com/maplibre/maplibre-gl-js/blob/main/test/integration/render/render.test.ts) |
 | A short line for a passed step, and only the cause for a failed one | 590 KB a run is printed now, which an agent reads to find one line | [Spotify](https://engineering.atspotify.com/2025/12/feedback-loops-background-coding-agents-part-3) |
 | A change that weakens its own check is read by a reviewer | Needs the list of files that hold the checks | [Anthropic](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/) |
