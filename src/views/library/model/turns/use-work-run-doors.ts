@@ -1,18 +1,23 @@
 import { useEffect, useRef } from "react";
 
 import { isLibraryTurn, workRuns, type useActiveTurn } from "@/features/work-run";
+import { keptWaitingRuntimeId } from "@/widgets/acp-chat-panel";
 
+import { libraryConversationKey } from "../../lib/turns/conversation-key";
 import type { LibrarySelection } from "../library-selection";
 
 /**
  * The doors the app session's work cards open into this folder's Library: opening it reads every
  * finished Library turn and brings a running one back on screen, and a card's door (a turn's
  * conversation, the page it wrote, the check results) opens once this folder's Library is showing.
- * A turn Unknowns started is never taken here: its card opens Unknowns, which reads it.
+ * A turn Unknowns started is never taken here: its card opens Unknowns, which reads it. A Library
+ * conversation left while its card waited is parked with that card, and opening the Library shows it.
  */
-export function useWorkRunDoors({ hasFolder, workVaultScope, writingTurn, choose, setAgentOpen, setAgentRuntime }: {
+export function useWorkRunDoors({ hasFolder, workVaultScope, conversationRoot, writingTurn, choose, setAgentOpen, setAgentRuntime }: {
   hasFolder: boolean;
   workVaultScope: string;
+  /** The folder's path, which names its Library conversations. */
+  conversationRoot: string | null;
   /** This folder's running turn when the Library opened, whichever screen started it. */
   writingTurn: ReturnType<typeof useActiveTurn>;
   choose: (next: LibrarySelection) => void;
@@ -28,6 +33,13 @@ export function useWorkRunDoors({ hasFolder, workVaultScope, writingTurn, choose
     setAgentRuntime(turn.runtimeId);
     setAgentOpen(true);
   }, [hasFolder, setAgentOpen, setAgentRuntime, workVaultScope]);
+  useEffect(() => {
+    if (!hasFolder || !conversationRoot) return;
+    const runtimeId = keptWaitingRuntimeId((tool) => libraryConversationKey(conversationRoot, tool));
+    if (!runtimeId) return;
+    setAgentRuntime(runtimeId);
+    setAgentOpen(true);
+  }, [conversationRoot, hasFolder, setAgentOpen, setAgentRuntime]);
   useEffect(() => {
     if (!hasFolder) return;
     const takeTurnDoor = () => {

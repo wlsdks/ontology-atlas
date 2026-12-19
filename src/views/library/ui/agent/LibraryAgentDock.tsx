@@ -11,6 +11,7 @@ import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Chip, Surface, To
 import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, DOCK_SETTLE_FALLBACK_MS } from "@/widgets/acp-chat-panel";
 
 import { LIBRARY_HANDOFF_APPENDIX } from "../../lib/agent/library-handoff";
+import { libraryConversationKey } from "../../lib/turns/conversation-key";
 import type { ComponentProps } from "react";
 import type { LibraryAgentOpeningRequest } from "../../model/turns/library-turn-requests";
 
@@ -337,7 +338,7 @@ export function LibraryAgentDock({
           <AcpDockHeader title={tChat("dockTitle")} onClose={onClose} />
           {panelMounted ? <AcpChatPanel
             key={runtime.id}
-            keepKey={`library:${vaultRoot}:${runtime.id}`}
+            keepKey={libraryConversationKey(vaultRoot, runtime.id)}
             parksTurns="chosen"
             runtimeId={runtime.id}
             runtimeLabel={runtime.label}

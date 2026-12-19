@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { expect, type Page } from "@playwright/test";
 
 import { seedFirstRunSeen } from "../first-run-seed";
@@ -204,6 +206,33 @@ export async function startWritingTurn(
   await rail(page).getByTestId("app-nav-rail-item-library").click();
   await page.getByTestId("library-progress-continue").click();
   await expect.poll(() => harnessCalls(page), { message: "the request reaches the agent" }).toContain("session/prompt");
+  return harness;
+}
+
+/** A saved answer citing a source the folder holds, so the Library offers its Refresh. */
+export const SAVED_ANSWER = "wiki/answers/retained.md";
+const savedAnswer = [
+  "---", "title: Which source explains the architecture?", "created_by: agent:fixture", "compiled_at: 2026-09-20T00:00:00Z",
+  "sources:", "  - sources/architecture.docx", "source_hash:",
+  `  sources/architecture.docx: ${createHash("sha256").update(TURN_FILES["sources/architecture.docx"]!).digest("hex")}`,
+  "status: draft", "answer_thread: wiki/answers/retained", "summary: The architecture source.", "---",
+  "## Summary", "The architecture source.", "## Facts", "- Architecture evidence. [[src:sources/architecture.docx#l1]]",
+  "## Decisions", "## Open questions", "## Not in sources",
+].join("\n");
+
+/**
+ * Opens the folder, opens its saved answer in the Library and presses Refresh, a turn that ends with
+ * the Library; waits for the agent to receive it.
+ */
+export async function startAnswerRefresh(page: Page): Promise<LibraryWorkHarness> {
+  await seedFirstRunSeen(page);
+  await tapBridge(page);
+  const harness = await installLibraryWorkHarness(page, { files: { ...TURN_FILES, [SAVED_ANSWER]: savedAnswer } });
+  await openFolderFromFirstRun(page, "en");
+  await rail(page).getByTestId("app-nav-rail-item-library").click();
+  await page.getByTestId("library-questions-open").click();
+  await page.getByTestId("answer-refresh-start").click();
+  await expect.poll(() => harnessCalls(page), { message: "the refresh reaches the agent" }).toContain("session/prompt");
   return harness;
 }
 

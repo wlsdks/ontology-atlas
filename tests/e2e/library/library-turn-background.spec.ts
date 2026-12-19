@@ -10,6 +10,8 @@ import {
   logEntries,
   processes,
   rail,
+  SAVED_ANSWER,
+  startAnswerRefresh,
   startWritingTurn,
   wikiPage,
   writesTo,
@@ -174,6 +176,29 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     if (process.env.PLAYWRIGHT_STATIC && !process.env.CI) {
       expect(longest, "a frame took longer than the motion rule allows").toBeLessThanOrEqual(50);
     }
+  });
+});
+
+/**
+ * A turn that ends with the Library, such as a saved answer's Refresh, is paused while its card waits
+ * for the person: leaving keeps it parked with the card, and the Library shows the same card again.
+ */
+test.describe("a Library turn waiting on its card waits for the person", () => {
+  test("a refresh waiting on its card is there again after the person leaves and returns", async ({ page }) => {
+    await startAnswerRefresh(page);
+    const asked = await askWrite(page, SAVED_ANSWER);
+    const dock = page.getByTestId("library-agent-dock");
+    await expect(dock.getByTestId("acp-permission-card")).toBeVisible();
+
+    await rail(page).getByTestId("app-nav-rail-item-changes").click();
+    await expect(rail(page).getByTestId("app-nav-rail-item-changes")).toHaveAttribute("aria-current", "page");
+    await rail(page).getByTestId("app-nav-rail-item-library").click();
+
+    await expect(dock.getByTestId("acp-permission-card")).toBeVisible();
+    expect((await processes(page)).stops, "leaving ended the waiting turn").toBe(0);
+    expect(await answers(page), "a request was answered without the person").toEqual({});
+    await dock.getByTestId("acp-permission-reject").click();
+    await expect.poll(() => answers(page), { message: "the card answers the request it held" }).toEqual({ [asked]: "reject" });
   });
 });
 

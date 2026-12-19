@@ -599,6 +599,7 @@ export function AcpChatPanelBody({
     held: status === 'thinking' || pending !== null || mapping.driving,
     readOnly: activeTurnReadOnly,
     outlives: activeTurnOutlivesScreen || mapping.driving,
+    waiting: pending !== null,
     stopping: turnStopping,
     request: mappingRequest,
     activity: () => lastUserEventIndex < 0 ? null
