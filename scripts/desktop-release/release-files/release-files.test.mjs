@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+
+import { parse } from "yaml";
 
 import { chooseRun, waitForRun } from "./find-release-files.mjs";
 import { RELEASE_FILES_WORKFLOW_PATH as FILES_WORKFLOW_PATH } from "../../lib/release-workflows.mjs";
@@ -78,7 +80,39 @@ test("files one dispatched run built from the release's tree are taken, with the
     assert.equal(Object.keys(digests).length, 10);
     const outputs = takenOutputs(digests, version);
     assert.match(outputs, new RegExp(`^macos_sha256=${sha256Of(path.join(dir, "release-files-macos/macos-unsigned.tar"))}$`, "m"));
-    assert.equal(outputs.match(/^[0-9a-f]{64} {2}ontology-atlas/gm).length, 3);
+    // Every file leaves under some output, or the job that downloads it has nothing to compare it with.
+    const reported = [...outputs.matchAll(/^([0-9a-f]{64}) {2}(\S+)$/gm)].map(([, sha256, name]) => [name, sha256]);
+    assert.deepEqual({ ...Object.fromEntries(reported), "macos-unsigned.tar": digests["macos-unsigned.tar"] }, digests);
+    assert.equal(reported.length, Object.keys(digests).length - 1);
+  });
+});
+
+test("the staging job refuses a Windows or MCP file that changed after it was verified", () => {
+  withFiles((dir) => {
+    const workflow = parse(readFileSync(".github/workflows/release-macos.yml", "utf8"));
+    const step = workflow.jobs["stage-macos"].steps.find(({ name }) => name?.startsWith("Require the Windows installer"));
+    const outputs = takenOutputs(judge(dir).digests, version);
+    const env = Object.fromEntries(Object.entries(step.env).map(([name, from]) => {
+      const output = /outputs\.(\w+)/.exec(from)[1];
+      assert.equal(workflow.jobs["take-release-files"].outputs[output], `\${{ steps.take.outputs.${output} }}`);
+      return [name, new RegExp(`^${output}<<SHA256SUMS\\n([\\s\\S]*?)\\nSHA256SUMS$`, "m").exec(outputs)[1]];
+    }));
+    const copies = { "release-assets/windows": ["windows"], ".tmp/mcp-programs/windows": ["mcp-windows-x64"], ".tmp/mcp-programs/linux": ["mcp-linux-x64", "mcp-linux-arm64"] };
+    for (const [to, from] of Object.entries(copies)) for (const part of from) cpSync(path.join(dir, `release-files-${part}`), path.join(dir, to), { recursive: true });
+    const stage = () => spawnSync("bash", ["-c", step.run], { cwd: dir, env: { PATH: process.env.PATH, ...env }, encoding: "utf8" });
+    assert.equal(stage().status, 0, stage().stderr);
+    for (const [to, from] of Object.entries(copies)) {
+      const name = expectedReleaseFiles(version)[`release-files-${from[0]}`][0];
+      const file = path.join(dir, to, name);
+      const bytes = readFileSync(file);
+      writeFileSync(file, "other bytes");
+      assert.notEqual(stage().status, 0, `${name} was taken with other bytes`);
+      writeFileSync(file, bytes);
+      writeFileSync(path.join(dir, to, "extra"), "");
+      assert.notEqual(stage().status, 0, `${to} was taken with a file nobody verified`);
+      rmSync(path.join(dir, to, "extra"));
+    }
+    assert.equal(stage().status, 0);
   });
 });
 
