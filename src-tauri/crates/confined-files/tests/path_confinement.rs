@@ -400,7 +400,16 @@ mod windows_spellings {
     #[test]
     fn drive_unc_verbatim_and_drive_relative_slugs_are_outside_the_vault() {
         let (_directory, root) = vault();
-        for slug in [
+        let own = root.path().to_string_lossy()[..1].to_ascii_uppercase();
+        let other = if own == "D" { "E" } else { "D" };
+        // On the vault's own drive a drive-relative slug starts from the vault, as `notes` does.
+        assert!(root.read_path(&format!("{own}:notes")).is_ok());
+        let drive_relative = [
+            format!("{other}:notes"),
+            format!("{}:..\\..\\x", other.to_ascii_lowercase()),
+            format!("{own}:..\\..\\x"),
+        ];
+        for slug in drive_relative.iter().map(String::as_str).chain([
             "C:\\Windows\\win",
             "C:/Windows/win",
             "\\\\server\\share\\x",
@@ -408,12 +417,10 @@ mod windows_spellings {
             "\\\\?\\C:\\Windows\\win",
             "\\\\?\\UNC\\server\\share\\x",
             "\\\\.\\C:\\x",
-            "D:notes",
-            "d:..\\..\\x",
             "..\\..\\x",
             "..\\outside\\x",
             "\\x",
-        ] {
+        ]) {
             let refused = root.read_path(slug).expect_err(slug);
             assert!(
                 refused
