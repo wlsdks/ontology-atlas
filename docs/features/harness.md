@@ -316,7 +316,12 @@ in the background, at most about once a day, after a session ends, while the Mac
 day overdue, even when it is), at background priority, and never while the app is closed. A check
 reads the repository's session files by the Tokens inspector's folder and file rules and keeps
 numbers only: counts, sizes, times, short session ids, and tool and hook names, never what the
-person or the agent wrote. It sends nothing, and its end raises no toast, card or notification.
+person or the agent wrote. A Claude Code agent-teams teammate writes its own file beside its
+lead's; its first lines name the team, which is named after the lead's session, so the check
+counts it, and any subagent it starts, as runs of the lead's session, the way it counts a
+subagent run, under the type its first line names. A teammate works through several rounds, so
+its calls never count toward briefing subagents narrowly; one in a team given its own name has no
+lead to join and stays a run under its own short session id. It sends nothing, and its end raises no toast, card or notification.
 
 - **One board of seven habits.** The left column is one board on one scale: each habit's share
   of the last 7 days' context tokens or turn time is a bar against a 2% tick (`measured` in the

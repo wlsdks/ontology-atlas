@@ -31,7 +31,7 @@ import {
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
 import { useSaveTextFile } from '@/features/save-text-file';
 import { useToast } from '@/shared/ui';
-import { withTimeout } from '@/shared/lib/scheduling/with-timeout';
+import { TimeoutError, withTimeout } from '@/shared/lib/scheduling/with-timeout';
 import {
   bodyStartOffset,
   moveEditorDraft,
@@ -44,6 +44,7 @@ import type { useDocsVaultAddress } from './use-docs-vault-url';
 import type { useDocsVaultFolder } from './use-docs-vault-folder';
 import type { useQuerySlugVerdict } from './use-query-slug-verdict';
 import type { useVaultManifest } from './use-vault-manifest';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 export interface DeleteDocTarget {
   slug: string;
@@ -97,7 +98,11 @@ function similarDocumentWithin(
     const reply = await findSimilarOpenVaultTitle({ stamp: { ...identity, request }, list: 'documents', title, kind });
     return replyIsCurrent(identity, request, reply.stamp) && reply.found ? (revision.documents[reply.found.position] ?? null) : null;
   });
-  return withTimeout(asked, waitMs).catch(() => null);
+  return withTimeout(asked, waitMs).catch((error: unknown) => {
+    // A late reply is no match; any other failure goes to the app log. Either way creating proceeds.
+    if (!(error instanceof TimeoutError)) reportWebviewError('unhandledrejection', error);
+    return null;
+  });
 }
 
 export function useReferrerListName(): (key: string) => string {

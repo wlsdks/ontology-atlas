@@ -49,12 +49,13 @@ export function stillTrueUndoMessage(slugs: readonly string[]): string {
 }
 
 const documentPath = (slug: string) => `${slug}.md`;
+const detailOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const slugOf = (path: string) => path.replace(/\.md$/, '');
 
 /**
  * Marks each target's document at the current `HEAD` and commits just those documents. A document
  * the mark cannot be added to by that line alone, or one with an edit Git has not committed, is left
- * as it is and named in `edited`.
+ * as it is and named in `edited`. A read or mark the runtime refuses stops the press as `refused`.
  */
 export async function settleStillTrue(bridge: SettleBridge, targets: readonly SettleTarget[], passId: string): Promise<SettleOutcome> {
   const state = await bridge.state();
@@ -66,8 +67,12 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
   const keyByPath = new Map<string, string>();
   for (const target of targets) {
     const path = documentPath(target.docSlug);
-    const before = await bridge.read(path).catch(() => null);
-    const after = before === null ? null : await markEvidenceChecked(before, head).catch(() => null);
+    const read = await bridge.read(path).then((text) => ({ text }), (error: unknown) => ({ error }));
+    if ('error' in read) return { kind: 'refused', detail: detailOf(read.error) };
+    const before = read.text;
+    const marked = before === null ? null : await markEvidenceChecked(before, head).then((text) => ({ text }), (error: unknown) => ({ error }));
+    if (marked && 'error' in marked) return { kind: 'refused', detail: detailOf(marked.error) };
+    const after = marked?.text ?? null;
     if (before === null || after === null) edited.push(target.key);
     else {
       documents.push({ path, before, after });
@@ -77,7 +82,7 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
   if (documents.length === 0) return { kind: 'edited', edited };
   const result = await bridge
     .commit({ roundId: RECHECK_PAGE_ROUND, passId, expectedHead: head, message: stillTrueMessage(documents.map((document) => slugOf(document.path))), documents })
-    .catch((error: unknown) => ({ outcome: 'refused', detail: error instanceof Error ? error.message : String(error) }) as RecheckCommitResult);
+    .catch((error: unknown) => ({ outcome: 'refused', detail: detailOf(error) }) as RecheckCommitResult);
   if (!result) return { kind: 'refused', detail: 'Git did not answer' };
   for (const path of result.changedMeanwhile ?? []) edited.push(keyByPath.get(path)!);
   switch (result.outcome) {

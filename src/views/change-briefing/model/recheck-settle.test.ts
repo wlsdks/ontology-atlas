@@ -73,6 +73,13 @@ describe('Still true on Recheck', () => {
     expect(await settleStillTrue(outside.bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toMatchObject({ kind: 'refused' });
   });
 
+  it('says the press was refused, writing nothing, when a document cannot be read', async () => {
+    const { bridge, calls } = folder({ 'capabilities/pay.md': text('pay') });
+    bridge.read = () => Promise.reject(new Error('read refused'));
+    expect(await settleStillTrue(bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'refused', detail: 'read refused' });
+    expect(calls).toHaveLength(0);
+  });
+
   it('leaves a document whose frontmatter cannot take the line alone', async () => {
     const { bridge, calls } = folder({ 'capabilities/pay.md': 'No frontmatter here.\n' });
     expect(await settleStillTrue(bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'edited', edited: ['pay'] });

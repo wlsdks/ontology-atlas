@@ -97,7 +97,7 @@ describe('askRustForFlatLayout', () => {
     const pending = holdInvokes();
 
     const outdated = askRustForFlatLayout(request(1));
-    void askRustForFlatLayout(request(2)).catch(() => {});
+    void askRustForFlatLayout(request(2));
     const again = askRustForFlatLayout(request(1));
     pending[0]!.refuse('cancelled');
     pending[2]!.answer();
@@ -121,7 +121,7 @@ describe('askRustForFlatLayout', () => {
     expect(pending).toHaveLength(4);
 
     await settle(5);
-    void askRustForFlatLayout(request(2)).catch(() => {});
+    void askRustForFlatLayout(request(2));
     expect(pending).toHaveLength(6);
   });
 
@@ -145,7 +145,7 @@ describe('askRustForFlatLayout', () => {
     const seeded = askRustForFlatLayout(request(1));
     pending[0]!.answer(SEEDED);
     expect((await seeded).outcome).toBe('seeded');
-    void askRustForFlatLayout(request(1)).catch(() => {});
+    void askRustForFlatLayout(request(1));
 
     expect(pending).toHaveLength(2);
   });
@@ -169,7 +169,7 @@ describe('askRustForFlatLayout', () => {
     pending[0]!.refuse('layout-failed');
 
     expect(failureCodeOf(await refused.catch((error: unknown) => error))).toBe('layout-failed');
-    void askRustForFlatLayout(request(1)).catch(() => {});
+    void askRustForFlatLayout(request(1));
     expect(pending).toHaveLength(2);
   });
 

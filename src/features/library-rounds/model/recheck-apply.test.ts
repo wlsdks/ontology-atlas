@@ -3,6 +3,17 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
   (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
 
+/** A commit the runtime refuses to mark, as a runtime that has gone away would. */
+const REFUSED = 'refused';
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-edit')>();
+  return {
+    ...original,
+    markEvidenceChecked: (text: string, commit: string) =>
+      commit === 'refused' ? Promise.reject(new Error('runtime gone')) : original.markEvidenceChecked(text, commit),
+  };
+});
+
 import { applyRecheckReply, parseRecheckReply, type TakenConcept } from './recheck-apply';
 
 const HEAD = 'a'.repeat(40);
@@ -95,6 +106,14 @@ describe('settling a run from the reply', () => {
     expect(unread.concepts[0]).toMatchObject({ outcome: 'left', leftReason: 'cut-unread', leftPath: 'src/pay.ts' });
     const read = (await applyRecheckReply({ taken, reply: answer, sourceReads: new Set(['src/pay.ts']), commit: HEAD }))!;
     expect(read.concepts[0]!.outcome).toBe('accurate');
+  });
+
+  it('leaves an "accurate" concept with its reason when the mark cannot be written', async () => {
+    const taken = [concept('capabilities/pay')];
+    const answer = reply([{ slug: 'capabilities/pay', verdict: 'accurate' }]);
+    const applied = (await applyRecheckReply({ taken, reply: answer, sourceReads: new Set(), commit: REFUSED }))!;
+    expect(applied.marks).toEqual([]);
+    expect(applied.concepts[0]).toMatchObject({ outcome: 'left', leftReason: 'mark-failed' });
   });
 
   it('changes nothing when the reply cannot be read', async () => {

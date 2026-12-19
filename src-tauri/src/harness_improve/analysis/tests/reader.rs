@@ -189,6 +189,7 @@ fn a_line_over_4_mib_is_skipped_and_counted() {
         size: bytes.len() as u64,
         changed_at_ms: T0,
         subagent: false,
+        teammate: false,
     };
     let row = read_from(bytes.as_slice(), &file, &key(1), SALT, None, &mut || true)
         .expect("reads from memory");
@@ -214,6 +215,7 @@ fn a_closed_gate_pauses_a_large_file() {
         size: bytes.len() as u64,
         changed_at_ms: T0,
         subagent: false,
+        teammate: false,
     };
     let mut asked = 0;
     let stopped = read_from(bytes.as_slice(), &file, &key(1), SALT, None, &mut || {
@@ -234,6 +236,7 @@ fn a_subagent_read_opens_its_run_and_meta_only() {
         size: 0,
         changed_at_ms: T0 + DAY_MS,
         subagent: true,
+        teammate: false,
     };
     let fs = RecordingConfigFs::new();
     read_session_gated(&fs, &file, &key(3), SALT, &mut || true).expect("reads");
@@ -248,6 +251,7 @@ fn a_missing_file_names_its_reason() {
         size: 0,
         changed_at_ms: T0,
         subagent: false,
+        teammate: false,
     };
     let fs = RecordingConfigFs::new();
     let failed = crate::harness_improve::analysis::read_session(&fs, &file, &key(1), SALT);
@@ -272,6 +276,7 @@ fn numbers_from_a_file_are_clamped_and_summed_without_overflow() {
         size: bytes.len() as u64,
         changed_at_ms: T0,
         subagent: false,
+        teammate: false,
     };
     let row = read_from(bytes.as_slice(), &file, &key(1), SALT, None, &mut || true)
         .expect("reads from memory");

@@ -35,7 +35,7 @@ export async function startTurnUndo(
   if (!start.vaultRoot) return false;
   const undo = await beginUndoTurn(start.vaultRoot, start.sessionId);
   if (!isCurrent()) {
-    void endUndoTurn(start.sessionId).catch(() => undefined);
+    void endUndoTurn(start.sessionId);
     return false;
   }
   // The notice stands exactly when the write policy asks, since both read the same readiness.

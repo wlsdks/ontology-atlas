@@ -4,6 +4,7 @@ import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 import type { AgentTurnArgs, AgentTurnEvent, AgentTurnEventBody, AgentTurnGateArgs, AgentTurnRequest, GateAnswer } from './agent-turn-protocol';
 import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
  * One API-key agent turn, run by the app (`src-tauri/src/llm/agent_turn/`): Rust composes and sends
@@ -62,7 +63,7 @@ export async function runAgentTurn(args: {
   let requestId: string | null = null;
   let cancellation: Promise<unknown> | null = null;
   const cancel = () => {
-    if (requestId && !cancellation) cancellation = invoke('llm_chat_cancel', { requestId }).catch(() => undefined);
+    if (requestId && !cancellation) cancellation = invoke('llm_chat_cancel', { requestId }).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
   };
   let settle!: () => void;
   const settled = new Promise<void>((resolve) => { settle = resolve; });
@@ -89,7 +90,7 @@ export async function runAgentTurn(args: {
     }
     if (event.kind === 'toolCall' && event.gate !== null && answer && requestId) {
       const gate: AgentTurnGateArgs = { requestId, callId: event.callId, answer };
-      await invoke('agent_turn_gate', gate).catch(() => false);
+      await invoke('agent_turn_gate', gate).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
     }
   };
   const events = new Channel<AgentTurnEvent>((event) => {

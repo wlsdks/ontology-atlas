@@ -141,6 +141,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
     if (concept.leftReason === 'refused-path') return t('reason.refusedPath', { path: concept.leftPath ?? '' });
     if (concept.leftReason === 'cut-unread') return t('reason.cutUnread', { path: concept.leftPath ?? '' });
     if (concept.leftReason === 'too-large') return t('reason.tooLarge');
+    if (concept.leftReason === 'mark-failed') return t('reason.markFailed');
     return concept.reason ? t('dialog.agentReason', { reason: concept.reason }) : null;
   };
 

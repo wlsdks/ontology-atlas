@@ -10,6 +10,9 @@ import {
 } from "@/entities/knowledge-graph";
 import { markOpenVault, renewBaseline } from "@/shared/lib/open-vault/tauri-open-vault-graph";
 import { useOntologyInsight } from "../model/use-ontology-insight";
+import { failureCodeOf } from "@/shared/lib/failures/failure-code";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
+import { isOutdatedCode } from "@/shared/lib/open-vault/use-held-answer";
 
 /** Per scope, not per mount, or a folder switch compares one vault's baseline against another's graph. Once, so an explicit Clear is not re-marked. */
 export function OntologyLiveBaselineInit() {
@@ -30,7 +33,8 @@ export function OntologyLiveBaselineInit() {
     // A revision that replaced this one starts over with its own; nothing of this one is kept.
     let current = true;
     const settle = async () => {
-      await renewFirstForms((first) => renewBaseline(identity, first)).catch(() => undefined);
+      // Not renewed, the baseline kept on disk is read as it was.
+      await renewFirstForms((first) => renewBaseline(identity, first)).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
       if (!current) return;
       const isKept = restorePersistedBaseline(insight.nodes) || getChangeBaseline() !== null;
       if (shouldAutoMarkBaseline({ mode, hasBaseline: isKept, nodeCount: insight.nodes.length })) {
@@ -40,8 +44,10 @@ export function OntologyLiveBaselineInit() {
       }
       handledScopeRef.current = vaultScope;
     };
-    // Refused as the folder moved on: the next revision runs this again.
-    settle().catch(() => undefined);
+    settle().catch((error: unknown) => {
+      // Refused as the folder moved on: the next revision runs this again.
+      if (!isOutdatedCode(failureCodeOf(error) ?? '')) reportWebviewError('unhandledrejection', error);
+    });
     return () => {
       current = false;
     };

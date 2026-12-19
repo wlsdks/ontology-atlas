@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
  * How long after the watcher's last `vault-changed` the screen re-reads. The Rust watcher
@@ -56,9 +57,8 @@ export function useFollowVaultChanges({
         if (cancelled) un();
         else unlisten = un;
       })
-      .catch(() => {
-        /* No event channel — the next arrival re-reads. */
-      });
+      // No event channel: the next arrival re-reads, and the app log keeps why.
+      .catch((error: unknown) => reportWebviewError('unhandledrejection', error));
     return () => {
       cancelled = true;
       timer?.();

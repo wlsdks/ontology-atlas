@@ -23,7 +23,7 @@ export function useTopologyAssetPreload({ preloadedImageUrlsRef, selectedSlug, t
         const image = new window.Image();
         image.decoding = "async";
         image.src = url;
-        image.decode?.().catch(() => { });
+        void image.decode?.();
       });
     },
     [preloadedImageUrlsRef, projectBySlug],

@@ -9,6 +9,7 @@ import {
 import type { TextSearch } from './text-search';
 import { useVaultIndexStatus } from './use-vault-index-status';
 import { afterRest } from '@/shared/lib/scheduling/delays';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 const QUERY_SETTLE_MS = 120;
 /** While the first build runs, an open query asks again every this many newly indexed files. */
@@ -57,9 +58,12 @@ export function useVaultIndexHits({
     if (!active || rootPath === null || trimmed === '') return;
     let cancelled = false;
     const timer = afterRest(async () => {
-      const next = await searchVaultIndex(rootPath, trimmed, limit).catch(() => null);
-      if (cancelled) return;
       // A refused search found nothing out: the hits of the query before it go too.
+      const next = await searchVaultIndex(rootPath, trimmed, limit).catch((error: unknown) => {
+        reportWebviewError('unhandledrejection', error);
+        return null;
+      });
+      if (cancelled) return;
       setHits(next?.hits);
       setSettled({ query: trimmed, index: next?.status?.state ?? null });
       if (next) showStatus(next.status);

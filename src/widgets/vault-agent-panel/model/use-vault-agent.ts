@@ -27,6 +27,7 @@ import { applyHeldWrite, closeVaultAgentTools } from '@/shared/lib/llm-connectio
 import { endsTurn, foldTurnEvent, redrawsAfter, type VaultAgentNotices } from './turn-events';
 import { decideGate } from './write-gate';
 import { conversationResourceKey } from './conversation-resource';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
  * The API-key agent's conversation. The app runs each turn (`runAgentTurn`): it asks the model,
@@ -228,7 +229,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
           ],
         });
       } finally {
-        if (undoTaken.value) await endUndoTurn(conversationId).catch(() => undefined);
+        if (undoTaken.value) await endUndoTurn(conversationId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
         if (abortRef.current === controller) {
           setRunning(false);
           setElapsedSeconds(null);
@@ -271,7 +272,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         else addToSummary(countWrite(call.name, call.args));
       }
     } finally {
-      if (undoTaken) await endUndoTurn(conversationId).catch(() => undefined);
+      if (undoTaken) await endUndoTurn(conversationId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
       applyLockRef.current = false;
       setApproval((latest) => latest?.id === current.id
         ? { ...latest, status: failures.length > 0 ? 'failed' : 'applied', ...(failures.length > 0 ? { failures } : {}) }

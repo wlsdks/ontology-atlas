@@ -84,8 +84,11 @@ export async function appendMeaningTransitionV2(input: {
   const isCurrent = input.isCurrent;
   if (!input.writable) throw new Error('A writable ontology folder is required.');
   assertCurrent(isCurrent);
-  const capturedRoot = captureRoot(rootPathAtEntry, isCurrent);
-  void capturedRoot.catch(() => undefined);
+  // Held as a value until it is used, so a check that fails first does not leave it unheard.
+  const capturedRoot = captureRoot(rootPathAtEntry, isCurrent).then(
+    (root) => ({ root }),
+    (error: unknown) => ({ error }),
+  );
   const verified = await verifyMeaningTransition(record);
   if (verified.status !== 'verified') throw new Error('Meaning transition v2 digest verification failed.');
   assertCurrent(isCurrent);
@@ -109,7 +112,9 @@ export async function appendMeaningTransitionV2(input: {
     throw new Error('Meaning transition v2 artifact roles do not match the sealed before, preview, and decision bytes.');
   }
   assertCurrent(isCurrent);
-  const { rootPath, identity } = await capturedRoot;
+  const captured = await capturedRoot;
+  if ('error' in captured) throw captured.error;
+  const { rootPath, identity } = captured.root;
   assertCurrent(isCurrent);
   if (record.phase === 'terminal') {
     await verifyV2Chain(rootPath, identity, record, isCurrent);

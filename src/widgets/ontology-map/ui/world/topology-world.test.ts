@@ -354,7 +354,7 @@ describe("the world with the Flat graph laid out by Rust", () => {
         runStepsSliced(steps(), () => errors.push("done"), (error) => errors.push(error));
         const cancelled: unknown[] = [];
         runStepsSliced(steps(), () => cancelled.push("done"), (error) => cancelled.push(error))();
-        await refused.catch(() => undefined);
+        await expect(refused).rejects.toThrow("layout-failed");
         for (let k = 0; k < 4; k += 1) await Promise.resolve();
         expect(errors).toEqual([new Error("layout-failed")]);
         expect(cancelled).toEqual([]);

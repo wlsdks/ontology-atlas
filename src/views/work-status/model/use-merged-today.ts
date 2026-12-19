@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { readMergedCount, type WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
  * What every worktree's head and standing are: the base branch moves only with them (a pull in its
@@ -29,7 +30,7 @@ export function useMergedToday(root: string | null, baseBranch: string | null, h
     let live = true;
     void readMergedCount(root, baseBranch, sinceS).then(count => {
       if (live && count !== null) setState({ key, count });
-    }).catch(() => {});
+    }, (error: unknown) => reportWebviewError('unhandledrejection', error));
     return () => {
       live = false;
     };
