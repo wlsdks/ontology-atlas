@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use answer_format::iso_time::to_iso_string;
 use answer_format::utf16;
 use answer_format::whitespace::{collapse_whitespace, is_whitespace, trim};
-use wiki_pages::{WIKI_DIR, check_page, cited_sources};
+use wiki_pages::{Detail, Values, WIKI_DIR, check_page, cited_sources};
 
 use super::protocol::{
     CompileSourceRefusal, PageSnapshot, ProposalProblem, ProposalSection, UnreadSource,
@@ -74,11 +74,31 @@ pub(super) struct PageFields {
     pub not_in_sources: Vec<String>,
 }
 
-pub(super) fn problem(code: &str, message: impl Into<String>) -> ProposalProblem {
+fn problem(
+    code: &str,
+    message: impl Into<String>,
+    key: &'static str,
+    values: Vec<(&'static str, String)>,
+) -> ProposalProblem {
     ProposalProblem {
         code: code.to_string(),
         message: message.into(),
+        detail: Detail {
+            key,
+            values: (!values.is_empty()).then_some(Values(values)),
+        },
     }
+}
+
+/// A page already there that this turn may not replace. A person needs to know only whether it
+/// changed or was not read to its end; the steps of the read are the model's.
+pub(super) fn read_problem(code: &str, message: impl Into<String>) -> ProposalProblem {
+    let key = match code {
+        "wiki-page-changed" | "wiki-page-deleted" => "page-changed-meanwhile",
+        "wiki-kind-present" => "kind-present",
+        _ => "page-read-incomplete",
+    };
+    problem(code, message, key, Vec::new())
 }
 
 /// `Quarter Plan 2027.md` as `quarter-plan-2027`; a folder or extension in the name is dropped.
@@ -181,6 +201,11 @@ fn uncited(section: &str, code: &str, bullet: &str) -> ProposalProblem {
             "Every bullet under `## {section}` ends in at least one citation (`[[src:sources/<file>#p3]]`). This one does not: \"{}\". A claim a reader cannot check belongs under `## Not in sources`.",
             utf16::prefix(bullet, QUOTED_BULLET_CHARS)
         ),
+        "uncited-line",
+        vec![(
+            "text",
+            utf16::prefix(bullet, QUOTED_BULLET_CHARS).to_string(),
+        )],
     )
 }
 
@@ -229,18 +254,22 @@ pub(super) fn build(
     let mut not_in_sources = bullets(&fields.not_in_sources);
 
     if slug.is_empty() {
-        problems.push(problem("page-not-namable", "The page needs a name that can become a file name. Give `slug` a short name such as `quarter-plan`."));
+        problems.push(problem("page-not-namable", "The page needs a name that can become a file name. Give `slug` a short name such as `quarter-plan`.", "page-not-namable", Vec::new()));
     }
     if title.is_empty() {
         problems.push(problem(
             "missing-field",
             "`title` is missing. Give the page name a person reads.",
+            "missing-field",
+            vec![("field", "title".into())],
         ));
     }
     if summary.is_empty() {
         problems.push(problem(
             "missing-field",
             "`summary` is missing. One sentence about what this page is about.",
+            "missing-field",
+            vec![("field", "summary".into())],
         ));
     }
 
@@ -275,7 +304,12 @@ pub(super) fn build(
                 "`{path}` is cited but was not read this turn. A page may cite only what it was given: open it with `read_source_text` first, or drop the claim."
             )
         };
-        problems.push(problem("citation-source-not-read", message));
+        problems.push(problem(
+            "citation-source-not-read",
+            message,
+            "citation-source-not-read",
+            vec![("path", path.clone())],
+        ));
     }
     let read_of = |path: &str| {
         reads.iter().find_map(|read| match &read.outcome {
@@ -294,10 +328,12 @@ pub(super) fn build(
             format!(
                 "`#{anchor}` does not exist in `{path}`. That file gave {paragraphs} paragraphs and {lines} lines this turn. A citation a reader cannot open is not a citation."
             ),
+            "citation-place-missing",
+            vec![("path", path.clone()), ("anchor", anchor.clone())],
         ));
     }
     if cited.read.is_empty() && problems.is_empty() {
-        problems.push(problem("no-source-read", "This page cites no source that was read this turn. Compile writes up documents; a page with nothing behind it is not one."));
+        problems.push(problem("no-source-read", "This page cites no source that was read this turn. Compile writes up documents; a page with nothing behind it is not one.", "no-source-read", Vec::new()));
     }
 
     let sources = cited.read;
@@ -362,6 +398,10 @@ pub(super) fn build(
             .map(|found| ProposalProblem {
                 code: found.code,
                 message: found.message,
+                detail: found.detail.unwrap_or(Detail {
+                    key: "page-not-in-format",
+                    values: None,
+                }),
             }),
     );
 

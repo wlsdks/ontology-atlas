@@ -27,7 +27,6 @@ export type {
 } from "./model";
 // No api/ folder: vault frontmatter is the source of truth.
 export {
-  buildProjectRuntimeDetailUrl,
   projectDetailAddress,
   projectEditAddress,
   resolveProjectFallbackRoute,

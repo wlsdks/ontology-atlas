@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+import { useEscapeLayer } from './escape-layers';
 
 export interface DismissibleMenuOptions {
   /** Also close when focus moves outside both regions, as Tab past an edge or a shortcut does. */
@@ -6,8 +8,9 @@ export interface DismissibleMenuOptions {
 }
 
 /**
- * A dropdown or popover closes on an outside pointerdown and on Escape. One copy, so consumers
- * cannot drift on what `shared/ui/surfaces/transient-surface.ts` keeps uniform.
+ * A dropdown or popover closes on an outside pointerdown and on Escape, and the keyboard goes back
+ * to the control that opened it. One copy, so consumers cannot drift on what
+ * `shared/ui/surfaces/transient-surface.ts` keeps uniform.
  */
 export function useDismissibleMenu({ closeOnFocusAway = false }: DismissibleMenuOptions = {}) {
   const [open, setOpenInternal] = useState(false);
@@ -31,14 +34,45 @@ export function useDismissibleMenu({ closeOnFocusAway = false }: DismissibleMenu
     [],
   );
 
+  /*
+   * The control with `aria-expanded` that opened it: the focused one, or the first one in `ref` where
+   * the press left it without focus, as WebKit does.
+   */
+  const openerRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const active = document.activeElement;
+    openerRef.current =
+      active instanceof HTMLElement && active.hasAttribute('aria-expanded') && ref.current?.contains(active)
+        ? active
+        : ref.current?.querySelector<HTMLElement>('[aria-expanded="true"]') ?? null;
+  }, [open]);
+
+  useEscapeLayer({
+    open,
+    onEscape: () => {
+      setOpenInternal(false);
+      openerRef.current?.focus({ preventScroll: true });
+    },
+    within: [ref, surfaceRef],
+  });
+
+  /* Closed any other way, the keyboard goes back only if it would be lost with the surface. */
+  const wasOpenRef = useRef(open);
+  useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!wasOpen || open) return;
+    const active = document.activeElement;
+    const lost = active === null || active === document.body || !active.isConnected || active.closest('[inert]') !== null;
+    if (lost) openerRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const handlePointerDown = (event: PointerEvent) => {
       if (!(event.target instanceof Node) || isInside(event.target)) return;
       setOpenInternal(false);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenInternal(false);
     };
     /*
      * A resize closes it: a portalled surface is placed from its trigger's rect measured once at open,
@@ -46,11 +80,9 @@ export function useDismissibleMenu({ closeOnFocusAway = false }: DismissibleMenu
      */
     const handleResize = () => setOpenInternal(false);
     window.addEventListener('pointerdown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('resize', handleResize);
     return () => {
       window.removeEventListener('pointerdown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('resize', handleResize);
     };
   }, [open, isInside]);

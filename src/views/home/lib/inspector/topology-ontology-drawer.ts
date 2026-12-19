@@ -1,10 +1,13 @@
 import {
   classifyRelationQuality,
+  domainAround,
+  holderByConcept,
   resolveNodeDocument,
   type KnowledgeGraphEdge,
   type KnowledgeGraphNode,
   type RelationQualityBreakdown,
 } from "@/entities/knowledge-graph";
+import { compareText } from "@/shared/lib/locale-text/text-order";
 
 export interface TopologyOntologyDrawerRelation {
   edge: KnowledgeGraphEdge;
@@ -75,19 +78,12 @@ export function buildTopologyOntologyDrawerModel(
     })),
   ].slice(0, Math.max(0, previewLimit));
 
-  // The owner is found among incoming edges. Domain and project nodes report null:
-  // incoming cross-relations would misattribute them to another domain.
-  let ownerDomain: { id: string; title: string } | null = null;
-  const canBelongToDomain = node.kind !== "domain" && node.kind !== "project";
-  if (canBelongToDomain) {
-    for (const e of incoming) {
-      const src = nodeById.get(e.from);
-      if (src && src.kind === "domain") {
-        ownerDomain = { id: src.id, title: src.display ?? src.title };
-        break;
-      }
-    }
-  }
+  // A domain or project node reports none: a domain around it, or one that depends on it, does not own it.
+  const ownerId = node.kind === "domain" || node.kind === "project"
+    ? null
+    : domainAround(node.id, holderByConcept(edges), (id) => nodeById.get(id)?.kind);
+  const owner = ownerId === null ? null : nodeById.get(ownerId)!;
+  const ownerDomain = owner && { id: owner.id, title: owner.display ?? owner.title };
 
   const document = resolveNodeDocument(node);
 
@@ -100,7 +96,7 @@ export function buildTopologyOntologyDrawerModel(
     outgoingCount: outgoing.length,
     relationCounts: Array.from(relationTypeCounts.entries())
       .map(([type, count]) => ({ type, count }))
-      .sort((a, b) => b.count - a.count || a.type.localeCompare(b.type)),
+      .sort((a, b) => b.count - a.count || compareText(a.type, b.type)),
     provenanceCounts: Array.from(provenanceCounts.entries())
       .map(([provenance, count]) => ({ provenance, count }))
       .sort(

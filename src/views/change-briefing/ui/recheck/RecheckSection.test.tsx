@@ -20,6 +20,7 @@ const nodes = [
   { id: 'capability:closure', title: 'Account closure', kind: 'capability', projectIds: [], evidenceIds: ['capabilities/account-closure'] },
 ] as never;
 const sample = buildRecheck({
+  locale: 'en',
   nodes,
   reviewRows: [
     { slug: 'capabilities/account-closure', title: 'Account closure', reason: 'raised', note: 'How long do records stay?' },
@@ -31,7 +32,7 @@ const sample = buildRecheck({
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes), settled: 0, readingCauses: false, causesUnread: false, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en'), settled: 0, readingCauses: false, causesUnread: false, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const view = (reading: RecheckReading, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
@@ -62,13 +63,13 @@ describe('Recheck', () => {
   });
 
   it('says the code was not compared yet instead of claiming nothing changed', () => {
-    render(view({ recheck: buildRecheck({ nodes, reviewRows: [], stalePaths: new Map() }), availability: 'no-paths', reading: false, mapCheck: null }, 'ko'));
+    render(view({ recheck: buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map() }), availability: 'no-paths', reading: false, mapCheck: null }, 'ko'));
     expect(screen.getByTestId('recheck-unmeasured')).toHaveTextContent('아직 코드와 대조하지 않았어요');
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
   });
 
   it('says nothing is due only once the code was compared and the review read', () => {
-    const none = buildRecheck({ nodes, reviewRows: [], stalePaths: new Map() });
+    const none = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map() });
     const { rerender } = render(view({ recheck: none, availability: 'measured', reading: true, mapCheck: null }));
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
     rerender(view({ recheck: none, availability: 'measured', reading: false, mapCheck: null }));
@@ -76,7 +77,7 @@ describe('Recheck', () => {
   });
 
   const withCheck = (found: MapCheckRecheck, scheduleId: string | null = null, locale: 'en' | 'ko' = 'en') =>
-    view({ recheck: buildRecheck({ nodes, reviewRows: [], stalePaths: new Map(), mapCheck: found }), availability: 'measured', reading: found.state === 'reading', mapCheck: { found, scheduleId } }, locale);
+    view({ recheck: buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map(), mapCheck: found }), availability: 'measured', reading: found.state === 'reading', mapCheck: { found, scheduleId } }, locale);
   const ready: Extract<MapCheckRecheck, { state: 'ready' }> = {
     state: 'ready', checkedAt: '2026-12-17T03:00:02.000Z', notDated: 0, partlyListed: false, tooMany: false, namesGone: [], areaBehind: [], newlyStale: new Set(),
   };
@@ -123,7 +124,7 @@ describe('Recheck', () => {
 
   it('draws six rows of a group, then the rest on one press', () => {
     const many = Array.from({ length: 9 }, (_, index) => ({ id: `capability:${index}`, title: `Concept ${index}`, kind: 'capability', projectIds: [], evidenceIds: [`capabilities/c${index}`] }));
-    const recheck = buildRecheck({ nodes: many as never, reviewRows: [], stalePaths: new Map(many.map((node) => [node.id, { path: 'src/a.ts', gone: false, commit: SHA, changedAt: '2026-12-16T10:00:00Z' }])) });
+    const recheck = buildRecheck({ locale: 'en', nodes: many as never, reviewRows: [], stalePaths: new Map(many.map((node) => [node.id, { path: 'src/a.ts', gone: false, commit: SHA, changedAt: '2026-12-16T10:00:00Z' }])) });
     render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, {}, new Map([[SHA, FEAT]]))));
     expect(screen.getAllByTestId('recheck-row')).toHaveLength(6);
     fireEvent.click(screen.getByRole('button', { name: 'Show 3 more' }));
@@ -136,7 +137,7 @@ describe('Recheck', () => {
   const STYLE: RecheckCauseInfo = { subject: 'refactor(rust): write nested conditions as let chains', committedAt: '2026-12-14T05:02:00Z' };
   const stalePage = () => {
     const parts = ['parser', 'schema', 'relations'].map((name) => ({ id: `capability:${name}`, title: name, kind: 'capability', projectIds: [], evidenceIds: [`capabilities/${name}`] }));
-    return buildRecheck({ nodes: parts as never, reviewRows: [], stalePaths: new Map([
+    return buildRecheck({ locale: 'en', nodes: parts as never, reviewRows: [], stalePaths: new Map([
       ['capability:parser', { path: 'src-tauri/crates/vault-index/src/parse.rs', gone: false, commit: SHA, changedAt: '2026-12-16T05:02:00Z' }],
       ['capability:schema', { path: 'src-tauri/crates/vault-index/src/schema.rs', gone: false, commit: TIDY, changedAt: '2026-12-14T05:02:00Z' }],
       ['capability:relations', { path: 'src-tauri/crates/vault-index/src/relations.rs', gone: false, commit: TIDY, changedAt: '2026-12-14T05:02:00Z' }],
@@ -169,7 +170,7 @@ describe('Recheck', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All 2 still true' }));
     expect(board.settle).toHaveBeenLastCalledWith(TIDY, [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'schema' })], expect.objectContaining({ tier: 'tidy', groupKey: TIDY }));
     const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }, { key: 'capability:relations', path: 'capabilities/relations.md' }], names: ['schema', 'relations'], place: { groupKey: TIDY, tier: 'tidy' as const, title: 'write nested conditions as let chains', meta: 'Restructuring · Dec 14' } };
-    const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), new Set(['capability:schema', 'capability:relations'])), settled: 2, presses: { [TIDY]: press } };
+    const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', new Set(['capability:schema', 'capability:relations'])), settled: 2, presses: { [TIDY]: press } };
     rerender(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', settled));
     expect(screen.getByTestId('recheck-progress')).toHaveTextContent('2 of 3 settled');
     expect(screen.getByTestId('recheck-settled')).toHaveTextContent('Marked 2 as still true.');
@@ -190,7 +191,7 @@ describe('Recheck', () => {
     const recheck = stalePage();
     const onSeeMerged = vi.fn();
     const board = boardFor(recheck, { settled: 3 });
-    board.triage = triageRecheck(recheck, new Map(), new Set(['capability:parser', 'capability:schema', 'capability:relations']));
+    board.triage = triageRecheck(recheck, new Map(), 'en', new Set(['capability:parser', 'capability:schema', 'capability:relations']));
     render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board, onSeeMerged));
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('All settled. No document is older than the code it cites.');
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();

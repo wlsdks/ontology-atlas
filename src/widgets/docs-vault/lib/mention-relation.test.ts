@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { underDefaultLocale } from '@/tests/helpers/under-collation';
+
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
   (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
 
@@ -143,6 +145,18 @@ describe('insertMentionRelation writes prose to the body and facts to frontmatte
     expect(result.content).toContain(
       'relates: [capabilities/alpha2, capabilities/beta, capabilities/zeta]',
     );
+  });
+
+  it('writes the order the folder check accepts on a Korean computer too', async () => {
+    const content = `${DOC.replace('domain: domains/orders', 'relates: [capabilities/결제]')}@베`;
+    const result = await underDefaultLocale('ko', () => insertMentionRelation({
+      content,
+      editingSlug: 'capabilities/alpha',
+      trigger: trigger(content),
+      target: { slug: 'capabilities/beta', title: '베타' },
+      relationId: 'relates',
+    }));
+    expect(result.content).toContain('relates: [capabilities/beta, capabilities/결제]');
   });
 
   it('writes the slug into the body when the title is empty', async () => {

@@ -27,6 +27,7 @@ vi.mock('@/shared/lib/git/tauri-recheck', () => ({
 
 const SHA = 'a'.repeat(40);
 const recheck = buildRecheck({
+  locale: 'en',
   nodes: [{ id: 'capability:parser', title: 'Parser', kind: 'capability', projectIds: [], evidenceIds: ['capabilities/parser'] }] as never,
   reviewRows: [],
   stalePaths: new Map([['capability:parser', { path: 'src/parse.rs', gone: false, commit: SHA, changedAt: '2026-12-16T05:02:00Z' }]]),

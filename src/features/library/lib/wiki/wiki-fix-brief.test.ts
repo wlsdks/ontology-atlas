@@ -45,8 +45,8 @@ describe("buildWikiShapeFixBrief — one page, and the page it names", () => {
     expect(brief).toContain("wiki/merchant-onboarding.md");
     expect(brief).toContain(
       locale === "ko"
-        ? "이 문서 하나만 고쳐. wiki/merchant-onboarding.md 밖의 파일은 건드리지 마."
-        : "Fix this one page. Touch no file outside wiki/merchant-onboarding.md.",
+        ? "이 문서 하나만 고쳐. `wiki/merchant-onboarding.md` 밖의 파일은 건드리지 마."
+        : "Fix this one page. Touch no file outside `wiki/merchant-onboarding.md`.",
     );
   });
 

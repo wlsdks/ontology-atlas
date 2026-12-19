@@ -13,7 +13,7 @@ import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/che
 import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/slow-steps.mjs';
 import { describeSilence, newStepLog, SILENT_EXIT, silentLimitMs, watchedCommandLine } from '../lib/ci/watched-step.mjs';
 import { commandName, heavyCommandLine, leasePlan, shareOfMachine } from '../lib/heavy-slots.mjs';
-import { readTestReach } from '../lib/import-graph/test-reach.mjs';
+import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
 import { SITE_DATA_BUILD_COMMAND, siteDataRefusal as readSiteDataRefusal } from '../packaging/build-site-data.mjs';
 import { contentTree, proofFile, proofToRecord, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
@@ -161,12 +161,6 @@ const PLAYWRIGHT_RUN = /\bplaywright test\b/;
  */
 const NODE_TEST_RUN = /\bnode --test\b|\bpnpm (?:agents:check|vault:validate|test:(?!run\b)[a-z0-9:-]+)/;
 
-/**
- * The module whose `siteDataRefusal` every caller of the `site-data` program asks first, so a
- * Vitest file runs the program exactly when its imports reach this module: one source of truth,
- * no list of files. Contracts only name it as text, so they never count.
- */
-const SITE_DATA_MODULE = 'scripts/packaging/build-site-data.mjs';
 const VITEST_SELECTION = /^(?:pnpm (?:exec )?)?vitest (run|related)(?:\s+(.*))?$|^pnpm test:run(?:\s+(.*))?$/;
 
 /**
@@ -269,7 +263,7 @@ const VITEST_RELATED_PREFIX = 'pnpm exec vitest related ';
 /**
  * The suggestions with every file in `tests/quarantine.json` left out, as CI's gating runs leave
  * them: a named spec or Vitest file is dropped from its command (the command too once it names
- * none), and a `vitest related` sweep excludes them. Quarantined names never need shell quoting,
+ * none), and a `vitest related` sweep or the contract suite excludes them. Quarantined names never need shell quoting,
  * so a whole-token match is exact. `held` lists the files dropped, in order.
  */
 export function withoutQuarantinedChecks(commands, registry) {
@@ -291,16 +285,16 @@ export function withoutQuarantinedChecks(commands, registry) {
     const single = !row.command.includes('&&');
     if (single && row.command.startsWith(PLAYWRIGHT_PREFIX)) dropNamed(row, PLAYWRIGHT_PREFIX, browser);
     else if (single && row.command.startsWith(VITEST_RUN_PREFIX)) dropNamed(row, VITEST_RUN_PREFIX, new Set(vitest));
-    else if (single && row.command.startsWith(VITEST_RELATED_PREFIX) && vitest.length > 0) {
+    else if ((row.command === 'pnpm test:contracts' || (single && row.command.startsWith(VITEST_RELATED_PREFIX))) && vitest.length > 0) {
       out.push({ ...row, command: `${row.command}${vitest.map((file) => ` --exclude='${vitestExcludeGlob(file)}'`).join('')}` });
     } else out.push(row);
   }
   return { commands: out, held };
 }
 
-export function collapseCoveredContractCommands(commands, scripts = packageScripts(process.cwd())) {
+/** Drops each `node --test` file an earlier command already runs, by name or through its script. */
+export function collapseCoveredNodeTests(commands, scripts = packageScripts(process.cwd())) {
   const result = { commands: [], covered: [] };
-  let full = false;
   const nodeFiles = new Set();
   const scriptBody = (command) => {
     const name = /^pnpm ([a-z][a-z0-9:-]*)$/.exec(command)?.[1];
@@ -311,23 +305,18 @@ export function collapseCoveredContractCommands(commands, scripts = packageScrip
     const body = row.command.startsWith('pnpm exec ')
       ? row.command.slice('pnpm exec '.length)
       : row.command.startsWith('node --test ') ? row.command : scriptBody(row.command);
-    const files = typeof body === 'string' && body.startsWith('vitest run ')
-      ? body.slice('vitest run '.length).split(' ') : [];
-    const subset = files.length > 0 && files.every((path) =>
-      /^tests\/contract\/(?:vault-format|design-tokens|agent-chat|security|desktop|control-adoption|layout|routes|controls|harness|agent-instructions|mcp|analysis|architecture|brand|vault-data|map|typography|messages|ci-gates|cli|library|copy|motion|settings|release\/)?(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.test\.[cm]?[jt]sx?$/.test(path));
     const nodePaths = typeof body === 'string' && body.startsWith('node --test ')
       ? body.slice('node --test '.length).split(' ') : [];
     const exactNodeFiles = nodePaths.length > 0 && nodePaths.every((path) =>
       /^(?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_.-]+\.test\.mjs$/.test(path));
-    const nodeCovered = exactNodeFiles && nodePaths.every((path) => nodeFiles.has(path));
-    if ((full && subset) || nodeCovered) result.covered.push(row.command);
-    else if (exactNodeFiles && nodePaths.some((path) => nodeFiles.has(path))) {
+    if (!exactNodeFiles || !nodePaths.some((path) => nodeFiles.has(path))) result.commands.push(row);
+    else if (nodePaths.every((path) => nodeFiles.has(path))) result.covered.push(row.command);
+    else {
       const remaining = [...new Set(nodePaths.filter((path) => !nodeFiles.has(path)))];
       result.commands.push({ ...row, command: `node --test ${remaining.join(' ')}` });
       result.covered.push(`node --test ${nodePaths.filter((path) => nodeFiles.has(path)).join(' ')}`);
-    } else result.commands.push(row);
+    }
     if (exactNodeFiles) for (const path of nodePaths) nodeFiles.add(path);
-    if (row.command === 'pnpm test:contracts' && body === 'vitest run tests/contract') full = true;
   }
   return result;
 }
@@ -517,7 +506,7 @@ export function runFocusedChecks({
         `(${before} -> ${commands.length}). The same specs run the same number of times; only startup happens once.\n`,
     );
   }
-  const coverage = collapseCoveredContractCommands(commands, scripts);
+  const coverage = collapseCoveredNodeTests(commands, scripts);
   commands = coverage.commands;
   for (const command of coverage.covered) {
     stdout.write(`[focused-checks] covered by an earlier test command: ${command}\n`);
@@ -699,6 +688,7 @@ export function runSuggestFocusedChecks({
   stdout = process.stdout,
   stderr = process.stderr,
   spawn = spawnSync,
+  exists = existsSync,
   siteDataRefusal = readSiteDataRefusal,
   testReach = readTestReach,
   quarantine: registry = undefined,
@@ -724,8 +714,12 @@ export function runSuggestFocusedChecks({
     if (also.some((command) => command === '')) throw new Error('--also needs a command, such as --also="pnpm knip"');
     if (!run && (fresh || keepGoing || also.length > 0)) throw new Error('--keep-going, --fresh and --also apply to --run');
     const explicit = pathArgs.length > 0 || deletedArgs.length > 0;
-    let paths = explicit ? pathArgs : changedPathsFromGit({ cwd, spawn });
-    let deletedPaths = explicit ? deletedArgs : deletedPathsFromGit({ cwd, spawn });
+    // Asked what a plan would need, a path may name a file nobody wrote yet. To run the checks, a path
+    // without a file is a deleted one out of a list of changes, and a linter or a test run fails on it.
+    const gone = run ? pathArgs.filter((path) => !exists(resolve(cwd, path))) : [];
+    let paths = explicit ? pathArgs.filter((path) => !gone.includes(path)) : changedPathsFromGit({ cwd, spawn });
+    let deletedPaths = explicit ? [...deletedArgs, ...gone] : deletedPathsFromGit({ cwd, spawn });
+    if (gone.length > 0) stdout.write(`[focused-checks] no such file, so read as deleted: ${gone.join(', ')}\n`);
     let scope = explicit ? '' : 'the working tree';
     if (!explicit && paths.length === 0 && deletedPaths.length === 0) {
       const branch = branchRangePathsFromGit({ cwd, spawn });
@@ -793,12 +787,12 @@ export function suggestFocusedChecksUsage() {
 
 Options: --run, --slice, --keep-going, --fresh, --also=<command>,
 --deleted=<path>, --help and -h. --slice leaves the slow steps (browser specs,
-builds, test:contracts, the Windows Rust lint, the MCP comparison, program size
-and desktop readiness), knip and the test:mcp suites to the one run of
-integration:pr; per-file gates, related Vitest files, typecheck and the touched
-crates' tests and clippy still run. --deleted names a path that is gone, so the
-rules it matches still count and no file tool opens it. Prefix a path beginning
-with a dash with ./.
+builds, the Windows Rust lint, the MCP comparison, program size and desktop
+readiness), knip and the test:mcp suites to the one run of integration:pr;
+per-file gates, related Vitest files, every contract test, typecheck and the
+touched crates' tests and clippy still run. --deleted names a path that is gone, so the
+rules it matches still count and no file tool opens it; with --run, a named path
+that has no file is read the same way. Prefix a path beginning with a dash with ./.
 
 --run orders the checks (last run's failures, fast static checks, tests, slow
 builds), runs Vitest and node --test files of the same flags in one process, and

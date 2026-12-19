@@ -172,3 +172,17 @@ The seventeenth, built:
 | Record | `ecf008f2` |
 
 Another folder or Git command needs a record.
+
+## Exports: a file the person saves
+
+The nineteenth:
+
+| | |
+|---|---|
+| When | on a press of an export button, then Save in the system's panel; Cancel writes nothing |
+| Write | the one text the screen held, whole or not at all, to the place the person chose in the panel |
+| Never | a folder the page names or learns: it offers a file name and gets one back |
+| Gate | `an_offered_name_says_no_folder` and `the_text_is_written_whole_over_the_file_the_person_chose` in `src-tauri/src/app_shell/save_text_file.rs` |
+| Record | `7e54f6d9` |
+
+A write without the panel, or a read of what stands there, needs a record.

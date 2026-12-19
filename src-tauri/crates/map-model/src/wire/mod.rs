@@ -14,7 +14,7 @@
 //! * 1, the request itself, for a folder still being read: `u32` concept count, each its id and
 //!   name as strings and `u8` kind (0 project, 1 domain, 2 capability, 3 element); `u32` relation
 //!   count, each two places and `u8` type (0 contains, 1 depends on, 2 describes, 3 related to,
-//!   4 is a).
+//!   4 is a, 5 contains what another concept holds).
 //!
 //! Then an optional list of the places the model is made of, every concept when absent; then, for
 //! a layout, `u32` count and the ids the view's part names beside the concepts. A place is a `u32`:
@@ -22,9 +22,10 @@
 //! view end with their own part (`map_layout::wire`), the model with nothing.
 //!
 //! The model's reply, after the shared head: an optional project; `u32` domain count, each a place,
-//! `u32` elements in it, domains that depend on it and lines it draws, its capabilities and its
-//! elements outside any as lists; `u32` capability count, each a place, its domain, `u32` relations
-//! to and from other domains, and its elements; `u32` flow count, each two domains and `u32`
+//! `u32` capabilities and elements it holds through any number of steps, domains that depend on it
+//! and lines it draws, its capabilities and its elements outside any as lists; `u32` capability
+//! count, each a place, its domain, `u32` relations to and from other domains, and its elements;
+//! `u32` flow count, each two domains and `u32`
 //! relations there and back; `u32` count of capability dependencies, each two places; the pairs
 //! `related_to` joins in the same shape; the loose concepts; `u32` relation count, each two places
 //! and `u8` reading (0 depends, 1 broader, 2 relates); the domains' order. A list is a `u32` count
@@ -68,7 +69,9 @@ pub fn answer(
         View::Flat => answer_flat(&flat_request(asked)?, threads, stopped),
         View::Hex => {
             let settings = read_hex_settings(&mut asked.read, &asked.ids)?;
-            let graph = board_graph(&asked.rows, &asked.ids);
+            let held = MapGraph::new(asked.rows.concepts.clone(), asked.rows.relations.clone());
+            let model = held.model();
+            let graph = board_graph(&asked.rows, &asked.ids, &model);
             answer_hex(asked.number, &graph, &settings, &asked.ids, stopped)
         }
         View::Neural => neural::answer(asked, threads, started, stopped),
@@ -162,9 +165,9 @@ fn dial_model(model: &MapModel<'_>) -> DialModel {
     }
 }
 
-/// The graph the hex board reads: its relations are containment and dependency alone, and it names
-/// a concept by its place in `ids`.
-fn board_graph<'a>(rows: &'a MapRows, ids: &[String]) -> ConceptGraph<'a> {
+/// The graph the hex board reads: each concept in the domain or capability the model puts it in,
+/// and the dependencies the folder states. It names a concept by its place in `ids`.
+fn board_graph<'a>(rows: &'a MapRows, ids: &[String], model: &MapModel<'a>) -> ConceptGraph<'a> {
     let places = MapRows::places(ids);
     let kind = |kind| match kind {
         ConceptKind::Project => Some(concept_graph::ConceptKind::Project),
@@ -177,13 +180,35 @@ fn board_graph<'a>(rows: &'a MapRows, ids: &[String]) -> ConceptGraph<'a> {
         .concepts
         .iter()
         .filter_map(|c| Some((&*c.id, kind(c.kind)?, *places.get(&*c.id)?)));
-    let relations = rows.relations.iter().filter_map(|relation| {
-        let read = match relation.relation_type {
-            RelationType::Contains => concept_graph::Relation::Contains,
-            RelationType::DependsOn => concept_graph::Relation::DependsOn,
-            _ => return None,
-        };
-        Some((&*relation.from, &*relation.to, read))
+    let inside = |holder: &'a str, held: &[&'a str]| {
+        let contains = |&held| (holder, held, concept_graph::Relation::Contains);
+        held.iter().map(contains).collect::<Vec<_>>()
+    };
+    let of_domains = model.domains.iter().flat_map(|domain| {
+        let around = domain.around.map(|outer| inside(outer, &[domain.id]));
+        let capabilities = inside(domain.id, &domain.capabilities);
+        let elements = inside(domain.id, &domain.elements);
+        around
+            .into_iter()
+            .flatten()
+            .chain(capabilities)
+            .chain(elements)
     });
-    ConceptGraph::placed(concepts, relations)
+    let of_capabilities = (model.capabilities.iter())
+        .flat_map(|capability| inside(capability.id, &capability.elements));
+    let dependencies = rows
+        .relations
+        .iter()
+        .filter(|relation| relation.relation_type == RelationType::DependsOn)
+        .map(|relation| {
+            (
+                &*relation.from,
+                &*relation.to,
+                concept_graph::Relation::DependsOn,
+            )
+        });
+    ConceptGraph::placed(
+        concepts,
+        of_domains.chain(of_capabilities).chain(dependencies),
+    )
 }

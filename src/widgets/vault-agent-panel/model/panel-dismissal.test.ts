@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { focusIsOutsidePanel, isEscapeInsidePanel, openerToRemember } from './panel-dismissal';
+import { focusIsOutsidePanel, openerToRemember } from './panel-dismissal';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -15,34 +15,6 @@ function seat() {
     outside: document.getElementById('outside')!,
   };
 }
-
-const press = (target: EventTarget, extra: Partial<KeyboardEvent> = {}) => ({
-  key: 'Escape',
-  isComposing: false,
-  defaultPrevented: false,
-  target,
-  ...extra,
-});
-
-describe('isEscapeInsidePanel', () => {
-  it('closes on Escape pressed inside the panel', () => {
-    const { panel, inside } = seat();
-    expect(isEscapeInsidePanel(press(inside), panel)).toBe(true);
-  });
-
-  it('ignores Escape pressed outside the panel or with no panel mounted', () => {
-    const { panel, outside } = seat();
-    expect(isEscapeInsidePanel(press(outside), panel)).toBe(false);
-    expect(isEscapeInsidePanel(press(outside), null)).toBe(false);
-  });
-
-  it('leaves Escape to an IME or a nested surface that already used it', () => {
-    const { panel, inside } = seat();
-    expect(isEscapeInsidePanel(press(inside, { isComposing: true }), panel)).toBe(false);
-    expect(isEscapeInsidePanel(press(inside, { defaultPrevented: true }), panel)).toBe(false);
-    expect(isEscapeInsidePanel(press(inside, { key: 'Enter' }), panel)).toBe(false);
-  });
-});
 
 describe('openerToRemember', () => {
   it('remembers a control outside the panel, never the body or something inside', () => {

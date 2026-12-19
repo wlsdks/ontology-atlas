@@ -41,7 +41,7 @@ const ended = (end: MapCheckRun['end'], detail: string | null = null): MapCheckR
 
 function runner(mapCheck: Partial<MapCheckRunnerValue>, overrides: Partial<SchedulesRunnerValue> = {}): SchedulesRunnerValue {
   return {
-    storeStatus: 'ok', state: { v: 1, rounds: [] }, rounds: [], ledger: [], ledgerUnread: false, running: null, agentReady: false, agentLabel: null, connectors: [], revision: 1,
+    storeStatus: 'ok', state: { v: 1, rounds: [] }, rounds: [], ledger: { status: 'read', entries: [] }, running: null, agent: 'none', agentLabel: null, services: { status: 'read', rows: [] }, revision: 1,
     notAllowedHere: new Set(), changedSinceAllowed: new Set(), unrecorded: new Map(), inRepository: true,
     allow: vi.fn(() => true), save: vi.fn(async () => ({ ok: true, startedNow: false })), update: vi.fn(async () => true), remove: vi.fn(async () => true),
     setEnabled: vi.fn(async () => true), runNow: vi.fn(), undoRecheck: vi.fn(async () => null), refresh: vi.fn(async () => undefined),
@@ -59,6 +59,14 @@ const said = () => [...screen.getByTestId('map-check-status').querySelectorAll('
 const NO_CODE = "This folder is not connected to code, so Atlas compared only each area's description with its list of concepts.";
 
 describe('a map check in Automations', () => {
+  it('calls a schedule new only when its history was read', () => {
+    const { rerender } = draw(runner({}));
+    expect(screen.getByTestId('automation-nightly')).toHaveTextContent(CATALOGS.en.automations.outcome.none);
+    rerender(<></>);
+    draw(runner({}, { ledger: { status: 'unread' } }));
+    expect(screen.getByTestId('automation-nightly')).toHaveTextContent(CATALOGS.en.automations.outcome.unread);
+  });
+
   it.each<[string, MapCheckRun, string, string[]]>([
     ['something new', checked(), 'Checked', ['84 concepts compared: 2 new to review, 55 found by this check in all.']],
     ['nothing new', checked({ newFindings: 0, newConcepts: 0 }), 'Checked', ['84 concepts compared. Nothing new since the last check; this check found 55 still to review.']],
@@ -141,7 +149,7 @@ describe('a map check in Automations', () => {
   it('joins the runs of the other schedules, newest first, and follows the selected row', () => {
     const review: RoundPassEntry = { v: 1, id: 'p1', roundId: 'review', roundName: 'Morning review', kind: 'ontology', startedAt: '2026-12-17T09:00:00Z', endedAt: '2026-12-17T09:01:00Z',
       outcome: 'reviewed', checked: 0, stale: [], written: [], refused: [], called: [], agentTurns: 1, summary: 'One gap', trigger: 'clock' };
-    draw(runner({ runs: [checked()] }, { ledger: [review],
+    draw(runner({ runs: [checked()] }, { ledger: { status: 'read', entries: [review] },
       rounds: [{ id: 'review', name: 'Morning review', kind: 'ontology', cadence: { every: '6h' }, enabled: true, createdAt: '2026-12-16T00:00:00Z', nextDueAt: '2099-01-01T00:00:00Z' }] }));
     const ids = () => [...screen.getByTestId('automations-history').querySelectorAll('[data-run-id]')].map((item) => item.getAttribute('data-run-id'));
     expect(ids()).toEqual(['p1', 'm1']);

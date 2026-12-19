@@ -11,7 +11,7 @@ import { drawnFlowKeys, buildPlan } from "./frame/plan";
 import { pool, fillProbeMarks } from "./frame/probe";
 import { frameChords, framePlan, type Arc, type Disc, type FramePlan, F } from "./frame/state";
 
-export { lastOpenedDomainStar } from "./frame/place";
+export { lastDrawnStale, lastOpenedDomainStar } from "./frame/place";
 export { eachDrawnExitTag } from "./frame/exit-tags";
 
 /** A focus line as the last Flat frame drew it: its `kind:from>to` key, its screen path, and how far of it is drawn. */

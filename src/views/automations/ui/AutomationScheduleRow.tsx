@@ -2,19 +2,26 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNod
 import { CalendarClock, Pause, Play } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import type { ScheduleRecord } from '@/entities/library-round';
-import { selectMapCheckRow, type MapCheckRow, type SchedulesRunnerValue } from '@/features/library-rounds';
+import { selectMapCheckRow, type MapCheckRow, type RunHistory, type SchedulesRunnerValue } from '@/features/library-rounds';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { AutomationAllowHere } from './AutomationAllowHere';
 import { AutomationRemoveConfirm, AutomationScheduleActions, useScheduleChange } from './AutomationScheduleActions';
 import { useOutcomeLabel, useRunLead, useUnrecordedText, WARNING_INK } from './AutomationRunHistory';
-import { runsNewestFirst } from '../model/run-order';
+import { linesOf, runsNewestFirst } from '../model/run-order';
 import { automationDate } from './automation-date';
 import { useCadenceLabel } from './use-cadence-label';
 import { MapCheckStatus } from './map-check/MapCheckStatus';
 import { useMapCheckSentences } from './map-check/use-map-check-sentences';
 import { AUTOMATION_CELL, AUTOMATION_ROW_GRID } from './automation-list-layout';
+
+/** What a row says with no run to show: "none" only when the history was read. */
+const NO_RUN = {
+  read: { outcome: 'outcome.none', summary: 'noRuns' },
+  unread: { outcome: 'outcome.unread', summary: 'runsUnread' },
+  reading: null,
+} as const satisfies Record<RunHistory['status'], object | null>;
 
 const ROW_SELECTOR = '[data-schedule-row]';
 
@@ -60,12 +67,13 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
   const [confirmRemove, setConfirmRemove] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const mapCheck = round.kind === 'mapCheck' ? selectMapCheckRow(runner, round.id) : null;
-  const recorded = runsNewestFirst(runner.ledger.filter((entry) => entry.roundId === round.id && !entry.recheck?.undoOf))[0];
+  const recorded = runsNewestFirst(linesOf(runner.ledger).filter((entry) => entry.roundId === round.id && !entry.recheck?.undoOf))[0];
   const unrecorded = runner.unrecorded.get(round.id);
   const lastIsUnrecorded = unrecorded !== undefined && (!recorded || Date.parse(unrecorded.endedAt) >= Date.parse(recorded.endedAt));
   const last = lastIsUnrecorded ? unrecorded : recorded;
   const lead = !lastIsUnrecorded && recorded ? runLead(recorded) : null;
-  const summary = lastIsUnrecorded ? unrecordedText(unrecorded) : lead ? lead.text : runner.ledgerUnread ? t('lastRunUnread') : t('noRuns');
+  const noRun = NO_RUN[runner.ledger.status];
+  const summary = lastIsUnrecorded ? unrecordedText(unrecorded) : lead ? lead.text : noRun ? t(noRun.summary) : '';
   const running = runner.running?.roundId === round.id;
   const cadence = cadenceLabel(round.cadence);
   const notHere = runner.notAllowedHere.has(round.id);
@@ -102,10 +110,10 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
               : notHere ? (round.kind === 'recheck' ? null : t('allowHere.noNextRun')) : t('noNextRun')}
           </span>
         </div>
-        {mapCheck ? <MapCheckResultCell row={mapCheck} outcome={mapCheck.last && mapCheckSentences(mapCheck.last.outcome).outcome} />
+        {mapCheck ? <MapCheckResultCell row={mapCheck} outcome={mapCheck.last ? mapCheckSentences(mapCheck.last.outcome).outcome : noRun && t(noRun.outcome)} />
           : <div role="gridcell" data-automation-col="outcome" className={AUTOMATION_CELL.outcome}>
           <span className="block truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
-            {last ? outcomeLabel(last.outcome) : t('outcome.none')}
+            {last ? outcomeLabel(last.outcome) : noRun ? t(noRun.outcome) : null}
           </span>
           <span data-testid="automation-summary" title={summary} data-run-note={lead?.note ?? undefined}
             className={cn('mt-0.5 block truncate text-body', lead?.warning || lastIsUnrecorded ? WARNING_INK : 'text-[color:var(--color-text-secondary)]')}>
@@ -155,7 +163,7 @@ function MapCheckResultCell({ row, outcome }: { row: MapCheckRow; outcome: strin
   return (
     <div role="gridcell" data-automation-col="outcome"
       className={cn(AUTOMATION_CELL.outcome, 'flex min-h-[calc(2*var(--leading-body)+var(--leading-label)+0.25rem)] flex-col justify-center')}>
-      <span className="block truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{outcome ?? t('outcome.none')}</span>
+      <span className="block truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{outcome}</span>
       <span className="mt-0.5 block min-h-[var(--leading-label)] truncate text-label text-[color:var(--color-text-tertiary)]">
         {row.last ? <time dateTime={row.last.endedAt}>{automationDate(locale, row.last.endedAt)}</time> : null}
         {row.unrecordedFiles.length > 0 ? <span className={WARNING_INK}> · {t('unrecorded.short')}</span> : null}

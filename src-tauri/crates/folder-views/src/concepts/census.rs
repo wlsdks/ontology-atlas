@@ -4,6 +4,7 @@ use std::cmp::Reverse;
 
 use super::graph::ConceptGraph;
 use super::kinds::ConceptKind;
+use super::project_metrics::{project_at, project_metrics};
 use super::slots::{BySlot, Slot};
 use crate::name_order::NameOrder;
 
@@ -69,7 +70,9 @@ impl Holding {
     }
 }
 
-/// The concepts of `kinds`, the fullest first, then by name. O(concepts + rows log rows).
+/// The concepts of `kinds`, the fullest first, then by name. A project holds every concept that
+/// belongs to it, whichever other project holds it too. O(concepts + rows log rows), and O(concepts
+/// + relations) per project.
 pub fn domain_census(
     graph: &ConceptGraph,
     names: NameOrder,
@@ -84,7 +87,16 @@ pub fn domain_census(
             let kind = graph.concept(slot).kind;
             let own = Holding::of(kind);
             kinds.contains(&kind).then(|| {
-                let holding = holdings[slot];
+                let holding = match project_at(graph, slot) {
+                    Some(project) => {
+                        let held = project_metrics(graph, project);
+                        Holding {
+                            capabilities: held.capabilities,
+                            elements: held.elements,
+                        }
+                    }
+                    None => holdings[slot],
+                };
                 let row = CensusRow {
                     concept,
                     capabilities: holding.capabilities - own.capabilities,

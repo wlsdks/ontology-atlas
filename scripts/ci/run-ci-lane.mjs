@@ -4,8 +4,8 @@ import { spawn as spawnAsync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { decodePlan, FULL_LANE_COMMANDS, gatesLaneCommands, isRelatedSweep, PROGRAM_SIZE_COMMAND, programSizePlanned, unitUsesAllShards } from './classify-change.mjs';
-import { collapseCoveredContractCommands } from './suggest-focused-checks.mjs';
+import { decodePlan, FULL_LANE_COMMANDS, gatesLaneCommands, isRelatedSweep, PROGRAM_SIZE_COMMAND, programSizePlanned } from './classify-change.mjs';
+import { collapseCoveredNodeTests } from './suggest-focused-checks.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
 import { quarantinedVitestFiles, readQuarantine, vitestExcludeGlob } from '../lib/ci/quarantine.mjs';
 
@@ -52,18 +52,27 @@ function withoutQuarantined(command, quarantinedVitest) {
 }
 
 const RELATED_SWEEP_WITH_AFFECTED_OPTIONS = "pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ";
-const PLAIN_SOURCE = /^[\w./-]+$/;
+const SWEPT_SOURCE = /^(?:[\w./-]+|'[^' ]+')$/;
 
 /**
  * The sources of a `vitest related` sweep whose options are the affected run's, else none. A
- * quoted source (`'src/app/routes/$locale/...'`) keeps its sweep separate. Each source is tested
+ * quoted source (`'src/app/routes/$locale/...'`) joins with its quotes on. Each source is tested
  * alone: one pattern over the whole list (`((?:[\w./-]+ ?)+)$`) backtracked exponentially when
  * plain sources preceded a quoted one, and the lane hung before it printed a line.
  */
 function relatedSources(command) {
   if (!command.startsWith(RELATED_SWEEP_WITH_AFFECTED_OPTIONS)) return [];
   const sources = command.slice(RELATED_SWEEP_WITH_AFFECTED_OPTIONS.length).split(' ');
-  return sources.every((source) => PLAIN_SOURCE.test(source)) ? sources : [];
+  return sources.every((source) => SWEPT_SOURCE.test(source)) ? sources : [];
+}
+
+const NODE_TEST_FILES = /^(?:pnpm exec )?node --test ((?:[\w./-]+\.test\.mjs ?)+)$/;
+
+/** The plain `node --test` commands as one, at the place of the first: Node runs their files beside each other. */
+function inOneNodeTestRun(commands) {
+  const files = unique(commands.flatMap((command) => NODE_TEST_FILES.exec(command)?.[1].trim().split(' ') ?? []));
+  const at = commands.findIndex((command) => NODE_TEST_FILES.test(command));
+  return commands.flatMap((command, index) => (index === at ? [`pnpm exec node --test ${files.join(' ')}`] : NODE_TEST_FILES.test(command) ? [] : [command]));
 }
 
 /** `"2/3"` -> `[2, 3]`, refusing anything that is not a shard. */
@@ -104,11 +113,11 @@ export function commandsForLane({
     if (eventName === 'pull_request' && base) {
       commands.unshift(`pnpm decisions:check -- --base=${shellArgument(base)}`);
     }
-    return collapseCoveredContractCommands(unique(
+    return inOneNodeTestRun(collapseCoveredNodeTests(unique(
       platform === 'darwin'
         ? commands
         : commands.filter((command) => !MACOS_ONLY_GATE_COMMANDS.includes(command)),
-    ).map((command) => ({ command }))).commands.map((row) => row.command);
+    ).map((command) => ({ command }))).commands.map((row) => row.command));
   }
 
   /**
@@ -144,15 +153,7 @@ export function commandsForLane({
         ),
       );
     }
-    if (unit.contract === 'full') commands.push(sharded('pnpm exec vitest run tests/contract'));
-    if (unit.contract === 'focused') {
-      // Every runner is already up for a file sweep, so the contracts split across them too;
-      // alone (the core set plus a few reached files) they stay on shard 1, where one startup
-      // is cheaper than three.
-      const files = unit.contractFiles.join(' ');
-      if (unitUsesAllShards(unit)) commands.push(sharded(`pnpm exec vitest run ${files} --passWithNoTests ${MEASURED_LANES_EXCLUDED}`));
-      else if (wholeGraphOnly) commands.push(`pnpm exec vitest run ${files}`);
-    }
+    if (unit.mode !== 'skip') commands.push(sharded(`pnpm exec vitest run tests/contract ${MEASURED_LANES_EXCLUDED}`));
     for (const command of unit.extraCommands.filter((entry) => !joined.includes(entry))) {
       if (isRelatedSweep(command)) commands.push(sharded(`${command} ${MEASURED_LANES_EXCLUDED}`));
       else if (wholeGraphOnly) commands.push(command);

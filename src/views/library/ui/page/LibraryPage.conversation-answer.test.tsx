@@ -146,3 +146,16 @@ describe('Library conversation answers', () => {
     expect(texts.some((text) => text.includes('title: "Question A"') && text.includes('Answer A'))).toBe(true);
   });
 });
+
+describe('an answer the wiki cannot keep', () => {
+  it('says in words why an answer that names no place in a source was not saved, with no program code', async () => {
+    const { page, answers } = await open();
+    await ask(page.bridge, 'What is the current capacity?');
+    page.bridge.agent.answer('The capacity is 18 participants.');
+    press(await screen.findByTestId('library-file-answer'));
+    const refusal = await screen.findByTestId('library-file-answer-note');
+    expect(refusal.textContent).toContain('Not saved');
+    expect(refusal).not.toHaveTextContent(/no-cited-fact|page-not-judged|\bwrite\b/);
+    expect(answers()).toEqual([]);
+  });
+});

@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+/**
+ * Lists, and with `--apply` removes, Cargo's build output nobody needs in this clone's worktrees:
+ *
+ * - units and incremental folders that nothing built in the last seven days needs;
+ * - the whole `src-tauri/target` of a folder under `.claude/worktrees/` that Git no longer lists;
+ * - a half-made clone a stopped `seed-rust-crates.mjs` left in a Git folder.
+ *
+ *   pnpm worktrees:prune-builds -- [--days=7] [--only=<worktree>] [--apply]
+ *
+ * Nothing else is touched: no source file, and no folder outside this clone's own worktrees. Cargo's
+ * locks are held while a profile is cleaned, and a profile a build holds is skipped. Removing a unit
+ * is never wrong, only slower: Cargo compiles it again when it is needed.
+ *
+ * The sizes are what the folders hold. A cloned file shares its space with the other worktree's, so
+ * the disk gains it back only when the last of them goes.
+ */
+import { spawnSync } from 'node:child_process';
+import { existsSync, rmSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { makeGit, parseWorktrees } from '../landing/bundle-branches.mjs';
+import { filesIn, foldersIn, holdProfile, unusedUnits } from './build-folder.mjs';
+import { STAGING_PREFIX } from './seed-rust-crates.mjs';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_DAYS = 7;
+const STAGING_OUTLIVED_MS = 60 * 60 * 1000;
+const targetOf = (worktree) => path.join(worktree, 'src-tauri', 'target');
+
+/** Profile folders of a target: `target/<profile>` and `target/<triple>/<profile>`. */
+function profilesIn(target) {
+  return foldersIn(target).flatMap((name) => [path.join(target, name), ...foldersIn(path.join(target, name)).map((inner) => path.join(target, name, inner))])
+    .filter((folder) => existsSync(path.join(folder, 'build')));
+}
+
+function staleIncremental(profile, cutoff) {
+  const folder = path.join(profile, 'incremental');
+  return foldersIn(folder).map((name) => path.join(folder, name)).filter((crate) => {
+    // Each build writes a session folder inside, which dates the crate's own folder.
+    return statSync(crate).mtimeMs < cutoff;
+  });
+}
+
+/** Folders to remove, grouped by the profile whose locks guard them: `{ worktree, part, why, profiles, remove }`. */
+export function prunePlan({ worktrees, gitFolders, main, days = DEFAULT_DAYS, now = Date.now() }) {
+  const cutoff = now - days * DAY_MS;
+  const plan = [];
+  for (const worktree of worktrees) {
+    for (const profile of profilesIn(targetOf(worktree))) {
+      const remove = [...unusedUnits(path.join(profile, 'build'), cutoff), ...staleIncremental(profile, cutoff)];
+      if (remove.length > 0) plan.push({ worktree, part: path.relative(targetOf(worktree), profile), why: `not needed by anything built in ${days} days`, profiles: [profile], remove });
+    }
+  }
+  const listed = new Set(worktrees.map((worktree) => path.resolve(worktree)));
+  const home = path.join(main, '.claude', 'worktrees');
+  for (const name of foldersIn(home)) {
+    const worktree = path.join(home, name);
+    if (listed.has(path.resolve(worktree)) || !existsSync(targetOf(worktree))) continue;
+    plan.push({ worktree, why: 'Git no longer lists this worktree', profiles: profilesIn(targetOf(worktree)), remove: [targetOf(worktree)] });
+  }
+  for (const folder of gitFolders) {
+    const left = filesIn(folder).filter((name) => name.startsWith(STAGING_PREFIX)).map((name) => path.join(folder, name))
+      .filter((staging) => statSync(staging).mtimeMs < now - STAGING_OUTLIVED_MS);
+    if (left.length > 0) plan.push({ worktree: folder, why: 'left by a seeding that was stopped', profiles: [], remove: left });
+  }
+  return plan;
+}
+
+function kilobytes(folders) {
+  let total = 0;
+  for (let at = 0; at < folders.length; at += 500) {
+    const listed = spawnSync('/usr/bin/du', ['-sk', ...folders.slice(at, at + 500)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+    for (const line of (listed.stdout ?? '').split('\n')) total += Number.parseInt(line, 10) || 0;
+  }
+  return total;
+}
+
+/** Removes one plan row under its locks. Resolves false, with nothing removed, when a build holds one. */
+export async function applyRow({ profiles, remove }) {
+  const held = [];
+  try {
+    for (const profile of profiles) {
+      const letGo = await holdProfile(profile);
+      if (!letGo) return false;
+      held.push(letGo);
+    }
+    for (const folder of remove) rmSync(folder, { recursive: true, force: true });
+    return true;
+  } finally {
+    for (const letGo of held) letGo();
+  }
+}
+
+export async function pruneBuildOutput(argv, { cwd = process.cwd(), io = console, now = Date.now() } = {}) {
+  const value = (name) => argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+  const unknown = argv.filter((arg) => !/^(?:--|--apply|--days=\d+|--only=.+)$/.test(arg));
+  if (unknown.length > 0) throw new Error(`unknown argument ${unknown[0]}; usage: [--days=7] [--only=<worktree>] [--apply]`);
+  const apply = argv.includes('--apply');
+  const git = makeGit(cwd);
+  const worktrees = parseWorktrees(git.out('worktree', 'list', '--porcelain')).map((tree) => tree.path);
+  const common = path.resolve(cwd, git.out('rev-parse', '--git-common-dir'));
+  const gitFolders = [common, ...foldersIn(path.join(common, 'worktrees')).map((name) => path.join(common, 'worktrees', name))];
+  const only = value('only') ? path.resolve(cwd, value('only')) : null;
+  const plan = prunePlan({ worktrees, gitFolders, main: worktrees[0], days: Number(value('days') ?? DEFAULT_DAYS), now })
+    .filter((row) => !only || path.resolve(row.worktree) === only);
+  let total = 0;
+  let busy = 0;
+  for (const row of plan) {
+    const size = kilobytes(row.remove);
+    const line = `${row.worktree}${row.part ? ` (${row.part})` : ''}: ${row.remove.length} folder${row.remove.length === 1 ? '' : 's'}, ${(size / 1024 / 1024).toFixed(1)} GB; ${row.why}`;
+    if (apply && !(await applyRow(row))) {
+      busy += 1;
+      io.log(`skipped, a build is running there: ${line}`);
+      continue;
+    }
+    total += size;
+    io.log(`${apply ? 'removed' : 'would remove'} ${line}`);
+  }
+  io.log(`${(total / 1024 / 1024).toFixed(1)} GB ${apply ? 'removed' : 'to remove; run again with --apply'}${busy > 0 ? `, ${busy} skipped` : ''}`);
+  return 0;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    process.exitCode = await pruneBuildOutput(process.argv.slice(2));
+  } catch (error) {
+    console.error(`[worktrees] ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 2;
+  }
+}

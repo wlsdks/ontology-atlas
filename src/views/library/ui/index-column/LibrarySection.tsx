@@ -16,6 +16,7 @@ import {
   type LibraryIndexSegment,
 } from "@/shared/lib/preferences/library-preferences";
 import { useVaultIndexHits } from "@/shared/lib/vault-folder/vault-index/use-vault-index-hits";
+import { unsearchedText } from "@/shared/lib/vault-folder/vault-index/text-search";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 import { useWindowedRows } from "@/shared/lib/list-rows/use-windowed-rows";
 import { useVisibleClock } from "@/shared/lib/render-timing/use-visible-clock";
@@ -28,7 +29,7 @@ import { INDEX_HOME_ROW_TEST_ID, type IndexHomeRow } from "../../model/index-col
 import { IndexGlyph } from "./IndexGlyph";
 import { IndexSearchField } from "./IndexSearchField";
 import { INDEX_CHIP_TIP, INDEX_LIST_INSET, INDEX_QUIET_INSET, INDEX_ROW_INSET } from "./index-column-layout";
-import { ListNote, OtherSegmentLink } from "./index-list-notes";
+import { EmptySearchNote, ListNote, OtherSegmentLink } from "./index-list-notes";
 import { NewPageControl } from "./NewPageControl";
 import { SourceRow } from "./SourceRow";
 import { WikiIndex } from "./WikiIndex";
@@ -144,7 +145,7 @@ export function LibrarySection({
     needle,
     enabled: true,
   });
-  const { hits: indexHits } = useVaultIndexHits({ rootPath: vaultRootPath, query: needle, limit: LIBRARY_INDEX_HITS });
+  const { hits: indexHits, text: textSearch, askAgain: askIndexAgain } = useVaultIndexHits({ rootPath: vaultRootPath, query: needle, limit: LIBRARY_INDEX_HITS });
   const indexedPaths = useMemo(() => (indexHits ? new Set(indexHits.map((hit) => hit.path)) : null), [indexHits]);
   // The reading sentence waits for `READING_TEXT_DELAY_MS`: a small folder is read in a few frames, which would flash a sentence nobody can read.
   const [readingHeld, setReadingHeld] = useState<string | null>(null);
@@ -178,6 +179,11 @@ export function LibrarySection({
     () => pagesMatching(model.wikiPages, needle, indexedPaths),
     [indexedPaths, model.wikiPages, needle],
   );
+  const listsNothing = needle !== "" && visibleSources.length === 0 && visiblePages.length === 0;
+  const searchAgain = () => {
+    askIndexAgain();
+    search.askAgain();
+  };
   const hasSources = model.sources.length > 0;
   const locale = useLocale();
   const nowMs = useVisibleClock(VIEW_CLOCK_TICK_MS);
@@ -192,6 +198,8 @@ export function LibrarySection({
         readingShown={readingShown}
         sourceMatchCount={visibleSources.length}
         pageMatchCount={visiblePages.length}
+        // An empty list whose text was not searched counts nothing; `EmptySearchNote` says why.
+        counted={!listsNothing || (textSearch.kind !== "asking" && unsearchedText(textSearch) === null)}
         hosted={searchHost !== null}
         trailing={trailing}
         t={t}
@@ -356,8 +364,8 @@ export function LibrarySection({
                 </Chip>
               </div>
             ) : null}
-            {needle && search.phase !== "reading" && visibleSources.length === 0 && visiblePages.length === 0 ? (
-              <ListNote testId="library-search-nothing-note">{t("search.nothing", { needle })}</ListNote>
+            {listsNothing ? (
+              <EmptySearchNote needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} t={t} />
             ) : null}
           </>
         ) : (
@@ -416,8 +424,8 @@ export function LibrarySection({
           <OtherSegmentLink count={visibleSources.length} segment="sources" onSwitch={onSegmentChange} t={t} />
         </ListNote>
       ) : null}
-      {needle && search.phase !== "reading" && visiblePages.length === 0 && visibleSources.length === 0 && model.wikiPages.length > 0 ? (
-        <ListNote answer testId="library-search-nothing-note">{t("search.nothing", { needle })}</ListNote>
+      {listsNothing && model.wikiPages.length > 0 ? (
+        <EmptySearchNote answer needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} t={t} />
       ) : null}
       <WikiIndex
         model={model}

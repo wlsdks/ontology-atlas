@@ -36,6 +36,7 @@ import type { CitationState } from './desk/DeskLeadRow';
 import { DeskReport, type QuestionDeskReportDraft } from './desk/DeskReport';
 import { DeskResultsHead } from './desk/DeskResultsHead';
 import { useDeskSwap } from './desk/use-desk-swap';
+import { useKeptDeskState } from '../../model/turns/kept-desk-state';
 import type { QuestionDeskReportRequest } from "../../model/turns/library-turn-requests";
 
 export type { QuestionDeskReportDraft } from './desk/DeskReport';
@@ -115,14 +116,15 @@ export function LibraryQuestionDesk({
   const t = useTranslations('library.questionDesk');
   const locale = useLocale();
   const reducedMotion = usePrefersReducedMotion();
-  const [question, setQuestion] = useState('');
-  const [result, setResult] = useState<DeskResult | null>(null);
+  const [question, setQuestion] = useKeptDeskState(vaultScope, 'question', '');
+  const [result, setResult] = useKeptDeskState<DeskResult | null>(vaultScope, 'result', null);
   const [reading, setReading] = useState(false);
   // The last question Rust could not answer: the list above it is the one before, not its answer.
   const [failed, setFailed] = useState(false);
   const [readCount, setReadCount] = useState(0);
   const [expandedFor, setExpandedFor] = useState<number | null>(null);
-  const searchId = useRef(0);
+  // Goes on from the kept search, so its report still names the rows it answered.
+  const searchId = useRef(result?.searchId ?? 0);
   const questionField = useRef<HTMLInputElement>(null);
   const jev = useDeskJev({ pageFacts, sources, hashes, vaultRoot, vaultScope });
   const meaningSearch = useVectorSearch(vaultRoot, docs.length, visible);

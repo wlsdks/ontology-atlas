@@ -1,4 +1,4 @@
-import { isNotFoundError } from '@/shared/lib/vault-folder/vault-sidecar';
+import { isNotFoundError } from '@/shared/lib/vault-folder/not-found';
 
 import { pageIdentity, type PassScan } from './pass-pages';
 

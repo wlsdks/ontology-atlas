@@ -7,7 +7,7 @@ use super::super::protocol::ToolOutcome;
 use super::super::provider::NormalizedToolCall;
 use super::super::rounds::AGENT_TURN_VAULT_CHAR_CAP;
 use super::super::tool_branches::{ToolExecution, wrap_untrusted};
-use super::proposal::{PageFields, ReadOutcome, SourceRead, build, problem, slug_from_name};
+use super::proposal::{PageFields, ReadOutcome, SourceRead, build, read_problem, slug_from_name};
 use super::protocol::{CompileSource, CompileSourceRefusal, PageSnapshot, WikiPageProposal};
 use super::source_text::{
     Measure, SOURCE_TEXT_CHAR_CAP, SourceFormat, decode, numbered, path_problem,
@@ -238,7 +238,7 @@ impl<'a, W: Surroundings> Tools<'a, W> {
                 continue;
             };
             held.ok = false;
-            let found = problem(revocation.code, revocation.message);
+            let found = read_problem(revocation.code, revocation.message);
             if !held.problems.contains(&found) {
                 held.problems.push(found);
             }
@@ -689,7 +689,7 @@ impl<'a, W: Surroundings> Tools<'a, W> {
         proposal.ok = false;
         proposal
             .problems
-            .insert(0, problem(blocked.code, blocked.message.as_str()));
+            .insert(0, read_problem(blocked.code, blocked.message.as_str()));
         let execution = failed(
             &path,
             blocked.message,

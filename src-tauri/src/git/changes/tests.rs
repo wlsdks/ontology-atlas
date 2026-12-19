@@ -58,6 +58,7 @@ fn build_commit_message_embeds_auto_summary_for_custom_message() {
         kind: None,
         slug: "a".into(),
         renamed_from: None,
+        read_at: None,
     }];
     let msg = build_commit_message(
         "my subject",
@@ -136,6 +137,7 @@ fn entry(status: &str, slug: &str) -> ChangeEntry {
         kind: None,
         slug: slug.into(),
         renamed_from: None,
+        read_at: None,
     }
 }
 

@@ -22,7 +22,8 @@
   "editorHeader": {
     "previewTab": "Preview",
     "editTab": "Edit",
-    "localSynced": "Synced · local"
+    "localSynced": "Synced · local",
+    "unsaved": "Not saved yet"
   },
   "frontmatterBlock": {
     "note": "The info block at the top is the map: it becomes the concepts and relations on the map.",
@@ -306,11 +307,9 @@
     "closeAriaLabel": "Close document list"
   },
   "commands": {
-    "openPalette": "Open palette (search · commands · tags)",
     "findTags": "Find tags",
     "pinDoc": "Pin this doc",
     "unpinDoc": "Unpin",
-    "copyUrl": "Copy current document URL",
     "copyAgentVerifyPrompt": "Copy agent check prompt",
     "print": "Print · Save as PDF",
     "edit": "Edit this file",
@@ -383,8 +382,6 @@
     "similarNodeOpen": "Open that concept",
     "similarNodeCreateAnyway": "Create new anyway"
   },
-  "linkCopied": "Copied the document link",
-  "linkCopyFailed": "Could not copy the document link",
   "proofHealthOpenQueue": "Open Ontology documents",
   "review": {
     "writeFailed": "Could not save your review to the file. Nothing was changed."

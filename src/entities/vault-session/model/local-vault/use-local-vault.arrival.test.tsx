@@ -24,7 +24,7 @@ const store = vi.hoisted(() => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauri);
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => tauri);
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({ ...(await importOriginal<object>()), ...tauri }));
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
   (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
@@ -189,7 +189,7 @@ describe('opening a folder whose documents arrive over time', () => {
     expect(hook.result.current.fileHandles.size).toBe(0);
     expect(hook.result.current.imageHandles.size).toBe(0);
     expect(hook.result.current.sourceHandles.size).toBe(0);
-    await expect(hook.result.current.saveDoc('domains/order', '# changed')).rejects.toThrow('still being read');
+    await expect(hook.result.current.saveDoc('domains/order', '# changed', { expectedText: '# order' })).rejects.toThrow('still being read');
     expect(written).not.toHaveBeenCalled();
   });
 

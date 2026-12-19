@@ -63,9 +63,12 @@ pub(crate) struct SourceSearchHit {
 /// Files answered while others are still being read.
 #[derive(Debug, Clone, Default, Serialize)]
 pub(crate) struct SourceSearchProgress {
-    /// Their places in the request's `paths`. One without a hit holds nothing, or cannot be read.
+    /// Their places in the request's `paths`.
     read: Vec<usize>,
     hits: Vec<SourceSearchHit>,
+    /// Those of them that could not be read. The reply says so.
+    #[serde(skip)]
+    unread: Vec<usize>,
     /// One of them held more text than a search takes from a file. The reply says so.
     #[serde(skip)]
     past_limit: bool,
@@ -81,6 +84,7 @@ impl SourceSearchProgress {
                 unit: found.first,
             }),
             FileAnswer::Nothing => {}
+            FileAnswer::Unread => self.unread.push(file),
             FileAnswer::PastLimit => self.past_limit = true,
         }
     }
@@ -88,6 +92,7 @@ impl SourceSearchProgress {
     fn append(&mut self, mut other: Self) {
         self.read.append(&mut other.read);
         self.hits.append(&mut other.hits);
+        self.unread.append(&mut other.unread);
         self.past_limit |= other.past_limit;
     }
 }
@@ -96,8 +101,10 @@ impl SourceSearchProgress {
 #[derive(Debug, PartialEq)]
 enum FileAnswer {
     Found(UnitMatches),
-    /// It does not hold the needle, or gives no text.
+    /// It was read and does not hold the needle.
     Nothing,
+    /// It may hold the needle: it could not be read, or is of a kind no reader takes text from.
+    Unread,
     /// It holds more text than a search takes from a file, and was not searched.
     PastLimit,
 }
@@ -110,6 +117,8 @@ pub(crate) struct SourceSearchReply {
     /// Files were left out: those past [`MAX_BYTES`], when they were larger than the screen's listing
     /// said, or one with more text than a search takes from a file.
     capped: bool,
+    /// The files that could not be read, so a missing hit says nothing about them.
+    unread: Vec<usize>,
 }
 
 /// Searches the sources a screen lists for one needle ([`SourceSearchRequest`]). `number` is higher
@@ -247,8 +256,8 @@ struct KeptSource {
 
 enum SourceText {
     Units(SearchableUnits),
-    /// No reader cuts the file, or it could not be read.
-    None,
+    /// No reader cuts this kind of file, as a PDF, or its reader found these bytes damaged.
+    Unreadable,
     /// More than a search takes from one file. Only that is kept, so the file is not unpacked again at
     /// the next keystroke.
     PastLimit,
@@ -259,7 +268,7 @@ impl SourceText {
         match SearchableUnits::read(path, bytes) {
             Ok(units) => Self::Units(units),
             Err(error) if error.is_too_much() => Self::PastLimit,
-            Err(_) => Self::None,
+            Err(_) => Self::Unreadable,
         }
     }
 
@@ -268,7 +277,7 @@ impl SourceText {
             Self::Units(units) => units
                 .find(needle)
                 .map_or(FileAnswer::Nothing, FileAnswer::Found),
-            Self::None => FileAnswer::Nothing,
+            Self::Unreadable => FileAnswer::Unread,
             Self::PastLimit => FileAnswer::PastLimit,
         }
     }
@@ -276,7 +285,7 @@ impl SourceText {
     fn kept_bytes(&self) -> usize {
         match self {
             Self::Units(units) => units.kept_bytes(),
-            Self::None | Self::PastLimit => 0,
+            Self::Unreadable | Self::PastLimit => 0,
         }
     }
 }
@@ -362,11 +371,12 @@ impl KeptSources {
         // The old version's room is free before the new one asks for its own.
         *kept = None;
         let (stamp, text) = if !SourceFormat::of_file(planned.path).has_reader() {
-            (planned.stamp, SourceText::None)
+            (planned.stamp, SourceText::Unreadable)
         } else {
             match folder.snapshot(planned.path) {
                 Ok(read) => (read.stamp, SourceText::read(planned.path, &read.bytes)),
-                Err(_) => (planned.stamp, SourceText::None),
+                // Not kept: the next keystroke asks the disk again.
+                Err(_) => return Some(FileAnswer::Unread),
             }
         };
         let answer = text.find(needle);
@@ -404,9 +414,9 @@ fn search(
     let mut bytes = 0_u64;
     for (file, path) in request.paths.iter().enumerate() {
         turn.check()?;
-        // A file that is gone, or that leads out of the folder, holds nothing to find.
+        // Gone since the listing, or leading out of the folder: not looked into.
         let Ok(stamp) = folder.stamp(path) else {
-            answered.add(file, FileAnswer::Nothing);
+            answered.add(file, FileAnswer::Unread);
             continue;
         };
         bytes = bytes.saturating_add(stamp.size());
@@ -457,9 +467,11 @@ fn search(
     });
     turn.check()?;
     answered.hits.sort_by_key(|hit| hit.file);
+    answered.unread.sort_unstable();
     Ok(SourceSearchReply {
         hits: answered.hits,
         capped: capped || answered.past_limit,
+        unread: answered.unread,
     })
 }
 

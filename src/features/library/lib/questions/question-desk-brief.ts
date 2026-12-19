@@ -1,4 +1,5 @@
 import { withAnswerLanguage } from '@/i18n/answer-language';
+import { quotedLine } from '@/shared/lib/agent-request/data-block';
 import type { DeskClaim, DeskSourceHit } from './question-desk';
 import { WIKI_CITATION_ANCHOR_PATTERN, WIKI_CITATION_PATTERN } from '@/shared/lib/library/wiki-page-schema';
 import { normalizeOriginalPaths, resolveSourceCitation } from '@/shared/lib/library/source-citation';
@@ -74,7 +75,7 @@ function buildBoundedBrief(input: Parameters<typeof buildQuestionDeskBrief>[0], 
   let wiki = boundedLeads(leads, WIKI_SECTION_BUDGET, ko);
   let source = boundedLeads(originals, SOURCE_SECTION_BUDGET, ko);
   const assemble = () => [
-    ko ? `폴더: ${clipped(input.vaultRoot, 2_048, '[폴더 경로 일부 생략; 답하기 전에 경로 확인]')}` : `Folder: ${clipped(input.vaultRoot, 2_048, '[folder path clipped; confirm path before answering]')}`,
+    ko ? `폴더: ${quotedLine(clipped(input.vaultRoot, 2_048, '[폴더 경로 일부 생략; 답하기 전에 경로 확인]'))}` : `Folder: ${quotedLine(clipped(input.vaultRoot, 2_048, '[folder path clipped; confirm path before answering]'))}`,
     ko ? `질문: ${clipped(input.question, 1_000, '[질문 일부 생략; 답하기 전에 다시 질문]')}` : `Question: ${clipped(input.question, 1_000, '[question clipped; ask for the full question before answering]')}`,
     '',
     ko ? `로컬 검색 범위: ${clipped(input.coverage, 1_000, '[검색 범위 일부 생략; 다시 확인]')}` : `Local retrieval coverage: ${clipped(input.coverage, 1_000, '[coverage clipped; check again]')}`,

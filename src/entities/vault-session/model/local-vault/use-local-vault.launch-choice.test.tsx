@@ -37,7 +37,7 @@ const store = vi.hoisted(() => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauri);
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => tauri);
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({ ...(await importOriginal<object>()), ...tauri }));
 vi.mock('@/entities/local-fs-handle', () => ({
   CURRENT_LOCAL_FS_HANDLE_ID: 'current',
   ...store,

@@ -36,6 +36,22 @@ export function parseEditorDraft(raw: string, slug: string): EditorDraft | null 
   }
 }
 
+const listeners = new Set<() => void>();
+
+function draftsChanged() {
+  for (const listener of [...listeners]) listener();
+}
+
+/** Calls `listener` when a draft is written or cleared, in this window or in another one. */
+export function subscribeEditorDrafts(listener: () => void): () => void {
+  listeners.add(listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
+}
+
 export function readEditorDraft(vaultScope: string, slug: string): EditorDraft | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -54,6 +70,7 @@ export function writeEditorDraft(vaultScope: string, draft: EditorDraft) {
   } catch {
     // localStorage may be unavailable in privacy modes. Disk save still works.
   }
+  draftsChanged();
 }
 
 export function clearEditorDraft(vaultScope: string, slug: string) {
@@ -63,6 +80,28 @@ export function clearEditorDraft(vaultScope: string, slug: string) {
   } catch {
     // no-op
   }
+  draftsChanged();
+}
+
+/**
+ * Takes a document's draft along when the document moves. `movedText` puts into a text what the move
+ * wrote into the file, so the moved draft is still an edit of the text on disk and saves as one. A
+ * text it cannot change goes along as it was: the save may then ask, and nothing is lost.
+ */
+export async function moveEditorDraft(
+  vaultScope: string,
+  fromSlug: string,
+  toSlug: string,
+  movedText: (text: string) => Promise<string>,
+): Promise<void> {
+  const draft = readEditorDraft(vaultScope, fromSlug);
+  if (!draft) return;
+  const moved = (text: string) => movedText(text).catch(() => text);
+  const [content, diskContent] = await Promise.all([moved(draft.content), moved(draft.diskContent)]);
+  writeEditorDraft(vaultScope, { ...draft, slug: toSlug, content, diskContent });
+  // A full storage refuses the second copy without a word; the first is then the only one.
+  if (readEditorDraft(vaultScope, toSlug)?.content !== content) return;
+  clearEditorDraft(vaultScope, fromSlug);
 }
 
 export interface LoadedEditorContent {

@@ -2,6 +2,7 @@
 // Rewrites the per-file weights that balance the Unit · Contract shards from timing lines.
 // Usage: gh run download <run-id> -p "vitest-timings-*" -D output/vitest-timings
 // then pnpm unit:durations -- output/vitest-timings
+// Every run drops the weights of files the sweep no longer holds; with no path it does only that.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -53,7 +54,7 @@ function sweepKeys() {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const targets = process.argv.slice(2).filter((arg) => arg !== '--' && !arg.startsWith('--'));
   const paths = targets.flatMap(timingPaths);
-  if (paths.length === 0) {
+  if (targets.length > 0 && paths.length === 0) {
     console.error('[unit:durations] no .jsonl timing files under the given paths');
     process.exitCode = 1;
   } else {
@@ -67,6 +68,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const live = sweepKeys();
     writeFileSync(DURATIONS, `${JSON.stringify(mergeDurations(history, measured, (key) => live.has(key)), null, 2)}\n`);
     const kept = [...measured.keys()].filter((key) => live.has(key)).length;
-    console.log(`[unit:durations] ${kept} of ${measured.size} measured files are in today's sweep, from ${paths.length} file(s)`);
+    const dropped = Object.keys(history.files).filter((key) => !live.has(key)).length;
+    console.log(`[unit:durations] ${kept} of ${measured.size} measured files are in today's sweep, from ${paths.length} file(s); dropped ${dropped} weight(s) the sweep no longer holds`);
   }
 }

@@ -22,7 +22,7 @@ export type ProjectSourceModelError = ProjectSourceFailure | "picker_failed";
 
 /** The app's own commands; a test answers with a reading the app gave. */
 export interface ProjectSourceRuntime {
-  pickRoot(title?: string): Promise<string | null>;
+  pickRoot(title: string): Promise<string | null>;
   rootPathOf(handle: FileSystemDirectoryHandle): string | null;
   read: typeof readTauriProjectSource;
   propose: typeof proposeTauriProjectSource;
@@ -32,7 +32,7 @@ export interface ProjectSourceRuntime {
 
 const defaultRuntime: ProjectSourceRuntime = {
   pickRoot: async (title) => {
-    const handle = await pickTauriVaultDirectory(title ?? "Connect project code folder");
+    const handle = await pickTauriVaultDirectory(title);
     if (!handle) return null;
     const rootPath = getTauriVaultRootPath(handle);
     if (!rootPath) throw new Error("Native folder picker did not return a local root.");
@@ -82,7 +82,7 @@ export function useProjectSourceModel(input: {
   vaultHandle: FileSystemDirectoryHandle | null;
   nodes: readonly KnowledgeGraphNode[];
   docs: readonly VaultDoc[];
-  pickerTitle?: string;
+  pickerTitle: string;
   runtime?: ProjectSourceRuntime;
 }) {
   const runtime = input.runtime ?? defaultRuntime;

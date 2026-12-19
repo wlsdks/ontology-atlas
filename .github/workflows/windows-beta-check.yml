@@ -10,9 +10,9 @@ name: Windows x64 Beta Check
 # included in the RUNTIME list of `scripts/ci/classify-change.mjs`, so if they change, the full unit suite and the app and site build (`pnpm build`) already run on Linux. The three Windows release contract tests are also within `pnpm test:desktop:check` and run on every PR on Linux.
 # Thus, what those two files triggered was not "something only known on Windows."
 #
-# The remaining list consists entirely of **items that go directly into native outputs**: Rust source,
-# bundled MCP servers, scripts that bake and verify the binaries and staging, and
-# this workflow itself.
+# The remaining list is **what goes directly into native outputs** (Rust source, bundled MCP servers,
+# scripts that bake and verify the binaries and staging, this workflow) and the files outside
+# `src-tauri/` that a crate's Rust reads: a change to one of those reached no Rust test at all.
 #
 # This workflow builds no installer. `build-windows` in `build-release-files.yml` builds, scans, installs
 # and opens the one a release ships, from the release's exact Git tree; to check an installer alone,
@@ -67,6 +67,23 @@ on:
       - "scripts/lib/web/website-only-files.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
+      # What a crate's Rust reads outside `src-tauri/`, held by `scripts/ci/rust-impact.test.mjs`.
+      - "app/styles/tokens.css"
+      - "docs/ARCHITECTURE.md"
+      - "docs/ontology/**"
+      - "messages/*/harnessImprove.json"
+      - "messages/en/library.json"
+      - "samples/storefront/**"
+      - "src/**/*-protocol.ts"
+      - "src/app/**"
+      - "src/entities/analysis-record/model/analysis-record.mts"
+      - "src/features/acp-doctor/model/acp-doctor.ts"
+      - "src/shared/lib/agent-chat/tauri-acp.ts"
+      - "src/shared/lib/open-vault/*-fixture.json"
+      - "src/widgets/organization-map/ui/*.map.json"
+      - "templates/**"
+      - "tests/e2e/organization/fixture-map.json"
+      - "tests/fixtures/**"
   push:
     branches:
       - main
@@ -98,6 +115,23 @@ on:
       - "scripts/lib/web/website-only-files.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
+      # What a crate's Rust reads outside `src-tauri/`, held by `scripts/ci/rust-impact.test.mjs`.
+      - "app/styles/tokens.css"
+      - "docs/ARCHITECTURE.md"
+      - "docs/ontology/**"
+      - "messages/*/harnessImprove.json"
+      - "messages/en/library.json"
+      - "samples/storefront/**"
+      - "src/**/*-protocol.ts"
+      - "src/app/**"
+      - "src/entities/analysis-record/model/analysis-record.mts"
+      - "src/features/acp-doctor/model/acp-doctor.ts"
+      - "src/shared/lib/agent-chat/tauri-acp.ts"
+      - "src/shared/lib/open-vault/*-fixture.json"
+      - "src/widgets/organization-map/ui/*.map.json"
+      - "templates/**"
+      - "tests/e2e/organization/fixture-map.json"
+      - "tests/fixtures/**"
   workflow_dispatch:
 
 permissions:

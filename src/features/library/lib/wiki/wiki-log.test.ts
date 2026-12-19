@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { openAppDisk } from "../../../../../tests/helpers/app-disk";
 
 import { appendWikiLog, describeCompileTurn, describeLintTurn, formatWikiLogEntry, parseWikiLog } from "./wiki-log";
 
@@ -64,44 +66,38 @@ describe("a fix turn is its own kind of line", () => {
 });
 
 describe("appendWikiLog writes a file a person and grep can both read", () => {
-  function memoryVault() {
-    let content: string | null = null;
-    const file = {
-      getFile: async () => ({ text: async () => content ?? "" }),
-      createWritable: async () => ({
-        write: async (next: string) => {
-          content = next;
-        },
-        close: async () => {},
-      }),
-    };
-    const directory = { getFileHandle: async () => file };
-    const vault = { getDirectoryHandle: async () => directory } as unknown as FileSystemDirectoryHandle;
-    return { vault, read: () => content };
-  }
-
-  it("refuses to append when the log cannot be read, instead of writing over it", async () => {
-    let written: string | null = null;
-    const file = {
-      getFile: async () => ({ text: async () => { throw new Error("read refused"); } }),
-      createWritable: async () => ({ write: async (next: string) => { written = next; }, close: async () => {} }),
-    };
-    const vault = { getDirectoryHandle: async () => ({ getFileHandle: async () => file }) } as unknown as FileSystemDirectoryHandle;
-    await expect(appendWikiLog(vault, { at: "2026-09-06T13:45:43Z", kind: "lint", summary: "s", writer: "agent:claude" })).rejects.toThrow("read refused");
-    expect(written).toBeNull();
-  });
+  afterEach(() => vi.unstubAllGlobals());
 
   it("keeps one blank line after the header and none between entries", async () => {
-    const { vault, read } = memoryVault();
+    const disk = openAppDisk();
     const first = { at: "2026-09-06T13:45:43Z", kind: "lint" as const, summary: "disagreement 1", writer: "agent:claude" };
     const second = { at: "2026-09-06T13:50:00Z", kind: "compile" as const, summary: "sources/a.pdf → a (new)", writer: "agent:claude" };
-    await appendWikiLog(vault, first);
-    await appendWikiLog(vault, second);
-    const text = read() ?? "";
+    await appendWikiLog(disk.folder, first);
+    await appendWikiLog(disk.folder, second);
+    const text = disk.text("wiki/_log.md") ?? "";
     // The first entry sits one blank line under the header prose.
     expect(text).toMatch(/Not a page\.\n\n## \[2026-09-06T13:45:43Z\] lint/);
     expect(text).toMatch(/agent:claude\n## \[2026-09-06T13:50:00Z\] compile/);
     expect(text.endsWith("\n")).toBe(true);
     expect(parseWikiLog(text)).toEqual([first, second]);
+  });
+
+  it("keeps the lines another program added between the read and the save, and a log it cannot read", async () => {
+    const entry = { at: "2026-09-06T13:45:43Z", kind: "lint" as const, summary: "disagreement 1", writer: "agent:claude" };
+    const disk = openAppDisk({ "wiki/_log.md": "# Log\n\n## [t] compile | by an agent | agent:codex\n" });
+    let came = 0;
+    disk.before(({ command }) => {
+      if (command !== "write_vault_text_file" || came > 0) return;
+      came += 1;
+      disk.write("wiki/_log.md", `${disk.text("wiki/_log.md")}## [t2] fix | meanwhile | agent:codex\n`);
+    });
+    await appendWikiLog(disk.folder, entry);
+    expect(came).toBe(1);
+    expect(parseWikiLog(disk.text("wiki/_log.md") ?? "").map(({ summary }) => summary)).toEqual(["by an agent", "meanwhile", "disagreement 1"]);
+
+    const legacy = Uint8Array.from([0x23, 0x20, 0xb0, 0xa1, 0x0a]);
+    disk.write("wiki/_log.md", legacy);
+    await expect(appendWikiLog(disk.folder, entry)).rejects.toMatchObject({ code: "not-utf8" });
+    expect(disk.bytes("wiki/_log.md")).toEqual(legacy);
   });
 });

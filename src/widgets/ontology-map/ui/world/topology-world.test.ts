@@ -260,7 +260,7 @@ describe("the world with the Flat graph laid out by Rust", () => {
         for (const [at, read] of reads.entries()) {
             world = await layOut(read.nodes, read.edges, mapTokens, "disc", input(), null, programSource);
             const settled = at === reads.length - 1;
-            settleFlatGraph(world.dial!.model, world.dial!.scene.graph!, settled ? "settled" : "provisional", labelFontFamily());
+            settleFlatGraph("folder", world.dial!.model, world.dial!.scene.graph!, settled ? "settled" : "provisional", labelFontFamily());
         }
         return world!.dial!.scene;
     }

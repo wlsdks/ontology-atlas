@@ -567,6 +567,20 @@ export async function installDesktopRailRuntime(
       let failWrites: RegExp[] = [];
       const refusedWrite = (path: string): Promise<never> | null =>
         failWrites.some((pattern) => pattern.test(path)) ? Promise.reject(new Error(`QA write denied: ${path}`)) : null;
+      /** The app's own check: a write or a removal states what is at the name, and anything else there is a conflict. */
+      const conflictWith = (folder: Folder, path: string, over: unknown): Promise<never> | null => {
+        const held = hasEntry(folder, path);
+        const stated = over as { text?: string; readAt?: number } | string | undefined;
+        if (stated === undefined) return Promise.reject(new Error("invalid args: missing required key over"));
+        const asStated =
+          stated === "uncheckedAppRecord" ? [".ontology-atlas/agent-activity.json", ".ontology-atlas/map-check-result.json"].includes(path)
+          : stated === "newFile" ? !held
+          : typeof stated === "string" ? false
+          : stated.text !== undefined ? folder.files[path] === stated.text
+          : held && lastModifiedOf(folder, path) === stated.readAt;
+        if (asStated) return null;
+        return Promise.reject(`Vault conflict: "${path}" was modified externally (changed on disk) between read and write. expectedMtime=null currentMtime=${held ? lastModifiedOf(folder, path) : "null"}.`);
+      };
       const folderRootOf = (args: Record<string, unknown>) => (typeof args.rootPath === "string" ? args.rootPath : root);
 
       /** What a test drives from the Playwright side; see the exported helpers below the install. */
@@ -654,6 +668,8 @@ export async function installDesktopRailRuntime(
       };
       const sentJevPayloads: string[] = [];
       (window as unknown as { __jevPayloads: string[] }).__jevPayloads = sentJevPayloads;
+      const savedTextFiles: { fileName: string; text: string }[] = [];
+      (window as unknown as { __savedTextFiles: typeof savedTextFiles }).__savedTextFiles = savedTextFiles;
       const keyStatus = (provider: string) => ({ provider, stored: provider in keys, last4: keys[provider] ?? null });
       const callbacks = new Map<number, (event: { event: string; payload: unknown }) => void>();
       let nextCallback = 1;
@@ -878,7 +894,13 @@ export async function installDesktopRailRuntime(
         if (command === "vault_edit_new_file" && args.preview === true) {
           return askEdit({ command, node: args.node, uid: crypto.randomUUID() });
         }
-        if (!persist && args.preview !== true) return Promise.reject(new Error(`read-only fake: ${command}`));
+        const of = args.of as { seenAt: number } | "preview" | undefined;
+        const preview = of === "preview";
+        if (command !== "vault_edit_new_file" && command !== "vault_edit_body" && of === undefined) {
+          return Promise.reject(new Error("invalid args: missing required key of"));
+        }
+        const expectedModifiedMs = typeof of === "object" ? of.seenAt : null;
+        if (!persist && !preview) return Promise.reject(new Error(`read-only fake: ${command}`));
         if (!target) return Promise.reject(enoent(String(args.rootPath)));
         const folderRoot = folderRootOf(args);
         if (command === "vault_edit_new_file") {
@@ -900,10 +922,10 @@ export async function installDesktopRailRuntime(
         const note = { text: target.files[path], modifiedMs: lastModifiedOf(target, path) };
         const line =
           command === "vault_edit_body"
-            ? { command, slug, ...note, body: args.body, expectedText: args.expectedText ?? null }
+            ? { command, slug, ...note, body: args.body, expectedText: args.expectedText }
             : command === "vault_edit_rename"
-              ? { command, oldSlug: slug, newSlug: args.newSlug, ...note, taken: hasEntry(target, `${String(args.newSlug)}.md`), updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: notesOf(target), preview: args.preview === true }
-              : { command, slug, ...note, updates: args.updates ?? [], expectedModifiedMs: args.expectedModifiedMs ?? null, moveReferrers: args.moveReferrers === true, files: args.moveReferrers === true ? notesOf(target) : {}, relation: args.relation ?? null, heading: args.heading ?? null, preview: args.preview === true };
+              ? { command, oldSlug: slug, newSlug: args.newSlug, ...note, taken: hasEntry(target, `${String(args.newSlug)}.md`), updates: args.updates ?? [], expectedModifiedMs, moveReferrers: args.moveReferrers === true, files: notesOf(target), preview }
+              : { command, slug, ...note, updates: args.updates ?? [], expectedModifiedMs, moveReferrers: args.moveReferrers === true, files: args.moveReferrers === true ? notesOf(target) : {}, relation: args.relation ?? null, heading: args.heading ?? null, preview };
         return askEdit(line).then(async (answered) => {
           const saved = answered as EditSaved;
           const own = command === "vault_edit_rename" ? `${String(args.newSlug)}.md` : path;
@@ -1004,6 +1026,10 @@ export async function installDesktopRailRuntime(
             save();
             return slow(picked);
           }
+          // The person takes the name the save panel offers; `savedTextFiles` reads what was saved.
+          case "save_text_file":
+            savedTextFiles.push({ fileName: args.fileName as string, text: args.text as string });
+            return slow(args.fileName);
           case "pick_source_directory":
             return sourceFolder === undefined ? null : slow(sourceFolder);
           case "pick_source_files":
@@ -1343,7 +1369,7 @@ export async function installDesktopRailRuntime(
             if (!persist) return null;
             if (!target) return gone();
             const path = relative(args.relativePath);
-            const refused = refusedWrite(path);
+            const refused = refusedWrite(path) ?? conflictWith(target, path, args.over);
             if (refused) return refused;
             putText(folderRootOf(args), target, path, String(args.content ?? ""));
             echoAppWrite(folderRootOf(args), [fileChange(target, path)]);
@@ -1365,15 +1391,12 @@ export async function installDesktopRailRuntime(
             if (!target) return gone();
             const path = relative(args.relativePath);
             if (path === "") return Promise.reject(new Error("refusing to remove the selected vault root"));
-            if (hasEntry(target, path)) {
-              dropEntry(folderRootOf(args), target, path);
-              echoAppWrite(folderRootOf(args), [{ path, kind: "missing" }]);
-            } else if (isDirectory(target, path)) {
-              const holdsFiles = [...Object.keys(target.files), ...Object.keys(target.binaries)].some((entry) => entry.startsWith(`${path}/`));
-              if (holdsFiles && !args.recursive) return Promise.reject(new Error("Directory not empty (os error 66)"));
-              dropDirectory(folderRootOf(args), target, path);
-              echoAppWrite(folderRootOf(args), [], true);
-            } else return Promise.reject(enoent(path));
+            if (isDirectory(target, path)) return Promise.reject("a folder is not removed, only a file");
+            if (!hasEntry(target, path)) return Promise.reject(enoent(path));
+            const changed = conflictWith(target, path, args.over);
+            if (changed) return changed;
+            dropEntry(folderRootOf(args), target, path);
+            echoAppWrite(folderRootOf(args), [{ path, kind: "missing" }]);
             return slow(null);
           }
           case "vault_edit_frontmatter":
@@ -1381,6 +1404,9 @@ export async function installDesktopRailRuntime(
           case "vault_edit_rename":
           case "vault_edit_new_file":
             return editNote(command, args, target);
+          // No screen waits on the background index pass, and this folder keeps no index.
+          case "vault_index_sync":
+            return slow(null);
           default:
             return null;
         }

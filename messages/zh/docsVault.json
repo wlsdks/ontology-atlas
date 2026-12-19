@@ -22,7 +22,8 @@
   "editorHeader": {
     "previewTab": "预览",
     "editTab": "编辑",
-    "localSynced": "已同步 · 本地"
+    "localSynced": "已同步 · 本地",
+    "unsaved": "尚未保存"
   },
   "frontmatterBlock": {
     "note": "顶部的信息块就是地图：这一块会变成地图上的概念和关系。",
@@ -306,11 +307,9 @@
     "closeAriaLabel": "关闭文档列表"
   },
   "commands": {
-    "openPalette": "打开面板（搜索 · 命令 · 标签）",
     "findTags": "查找标签",
     "pinDoc": "固定此文档",
     "unpinDoc": "取消固定",
-    "copyUrl": "复制当前文档的链接",
     "copyAgentVerifyPrompt": "复制智能体检查提示词",
     "print": "打印 · 存为 PDF",
     "edit": "编辑此文件",
@@ -383,8 +382,6 @@
     "similarNodeOpen": "打开该概念",
     "similarNodeCreateAnyway": "仍然新建"
   },
-  "linkCopied": "已复制文档链接",
-  "linkCopyFailed": "无法复制文档链接",
   "proofHealthOpenQueue": "打开本体文档",
   "review": {
     "writeFailed": "无法把你的复核保存到文件，没有任何改动。"

@@ -11,6 +11,7 @@ import { useLocalVaultState } from '@/entities/vault-session';
 import type { RecheckUndoOutcome, RoundsRunnerValue } from '@/features/library-rounds';
 import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
+import { useGitHoldSentence } from '@/shared/lib/git/use-git-hold-sentence';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { Button, Chip, CloseButton, Dialog, DialogBody, DialogFooter, RowButton } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -22,11 +23,12 @@ const WARNING = 'text-[color:var(--color-amber-source-a90)]';
 /** The run's own line: what it found, or why it held or failed. `warning` when it asks for action. */
 export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord) => { text: string; warning: boolean } {
   const t = useTranslations('automations.recheck');
+  const gitHold = useGitHoldSentence();
   return (entry, recheck) => {
     if (recheck.error === 'commit-held') {
       const hold = recheck.hold;
       if (hold?.reason === 'branch') return { text: t('commitHeldBranch', { branch: hold.detail }), warning: true };
-      return { text: t('commitHeldGit', { detail: hold?.detail ?? '' }), warning: true };
+      return { text: t('commitHeldGit', { reason: gitHold(hold?.detail) }), warning: true };
     }
     if (recheck.error === 'commit-rewritten') {
       return { text: t('commitRewritten', { files: (recheck.rewritten ?? []).join(', ') }), warning: true };
@@ -35,7 +37,7 @@ export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord
       const detail = recheck.hold.detail;
       if (recheck.hold.reason === 'branch') return { text: t('heldBranch', { branch: detail }), warning: true };
       if (recheck.hold.reason === 'refused') return { text: t('heldRefused', { detail }), warning: true };
-      return { text: t('heldGit', { detail }), warning: true };
+      return { text: t('heldGit', { reason: gitHold(detail) }), warning: true };
     }
     if (recheck.error === 'reply-unreadable') return { text: t('replyUnreadable'), warning: true };
     if (recheck.error === 'head-moved') return { text: t('headMoved'), warning: true };

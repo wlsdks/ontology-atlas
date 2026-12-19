@@ -48,6 +48,9 @@ function recentKey(record: LocalFsHandleRecord): string {
   return record.desktopRootPath ?? `${record.id}:${record.name}`;
 }
 
+/** A damaged or refused file answers with an empty list beside its status; only these two mean the list is the folder's. */
+const wasRead = (status: 'ok' | 'missing' | 'malformed' | 'unavailable') => status === 'ok' || status === 'missing';
+
 const NOTHING_READ: Kept = { rounds: null, projectSources: null, git: null };
 
 function useKeptInFolder(
@@ -67,16 +70,15 @@ function useKeptInFolder(
     };
     void createVaultFileProjectSourceStore(handle)
       .read()
-      .then((result) => merge({ projectSources: result.bindings.length }))
+      .then((result) => merge({ projectSources: wasRead(result.status) ? result.bindings.length : 'failed' }))
       .catch(() => merge({ projectSources: 'failed' }));
     void createVaultFileRoundStore(handle)
       .read()
-      .then(({ state }) =>
+      .then(({ status, state }) =>
         merge({
-          rounds: {
-            count: state.rounds.length,
-            paused: state.rounds.filter((round) => !round.enabled).length,
-          },
+          rounds: wasRead(status)
+            ? { count: state.rounds.length, paused: state.rounds.filter((round) => !round.enabled).length }
+            : 'failed',
         }),
       )
       .catch(() => merge({ rounds: 'failed' }));
@@ -169,6 +171,8 @@ export function WorkspacePane({
     ? t('kept.noFolder')
     : connectors.status === 'loading'
       ? reading
+      : connectors.status !== 'ready'
+      ? failed
       : connectors.connectors.length > 0
         ? t('kept.connectorsAllowed', {
             total: connectors.connectors.length,

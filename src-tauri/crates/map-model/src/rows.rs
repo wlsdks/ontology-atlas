@@ -16,8 +16,11 @@ pub struct MapRows {
     pub relations: Vec<Relation>,
 }
 
-const fn type_of(relation_type: open_folder::RelationType) -> RelationType {
-    match relation_type {
+const fn type_of(relation: &RelationRow) -> RelationType {
+    match relation.relation_type {
+        open_folder::RelationType::Contains if relation.listed_only.is_some() => {
+            RelationType::Lists
+        }
         open_folder::RelationType::Contains => RelationType::Contains,
         open_folder::RelationType::DependsOn => RelationType::DependsOn,
         open_folder::RelationType::Describes => RelationType::Describes,
@@ -46,7 +49,7 @@ impl MapRows {
         let relations = relations.iter().map(|row| Relation {
             from: Arc::clone(&row.from),
             to: Arc::clone(&row.to),
-            relation_type: type_of(row.relation_type),
+            relation_type: type_of(row),
         });
         Self {
             concepts: concepts.collect(),
@@ -54,7 +57,8 @@ impl MapRows {
         }
     }
 
-    /// The concepts at `places` and the relations between them, as if the folder held no others.
+    /// The concepts at `places` and the relations between them, as if the folder held no others: a
+    /// concept whose holder stays outside is held by the first that lists it here.
     /// O(concepts + relations).
     pub(crate) fn within(self, places: &HashSet<usize>) -> Self {
         let concepts: Vec<Concept> = self
@@ -65,11 +69,23 @@ impl MapRows {
             .map(|(_, concept)| concept)
             .collect();
         let kept: HashSet<Arc<str>> = concepts.iter().map(|c| Arc::clone(&c.id)).collect();
-        let relations = self
+        let mut relations: Vec<Relation> = self
             .relations
             .into_iter()
             .filter(|relation| kept.contains(&relation.from) && kept.contains(&relation.to))
             .collect();
+        let mut held: HashSet<Arc<str>> = relations
+            .iter()
+            .filter(|relation| relation.relation_type == RelationType::Contains)
+            .map(|relation| Arc::clone(&relation.to))
+            .collect();
+        for relation in &mut relations {
+            if relation.relation_type == RelationType::Lists
+                && held.insert(Arc::clone(&relation.to))
+            {
+                relation.relation_type = RelationType::Contains;
+            }
+        }
         Self {
             concepts,
             relations,

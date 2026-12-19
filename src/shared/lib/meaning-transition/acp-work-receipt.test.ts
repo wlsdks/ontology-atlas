@@ -5,6 +5,7 @@ import {
   parseAcpWorkReceipts,
   type AcpWorkReceipt,
 } from './acp-work-receipt';
+import { openAppDisk } from '../../../../tests/helpers/app-disk';
 
 function receipt(overrides: Partial<AcpWorkReceipt> = {}): AcpWorkReceipt {
   return {
@@ -112,13 +113,10 @@ describe('ACP work receipts', () => {
   });
 
   it('refuses to append when the receipts cannot be read, instead of writing over them', async () => {
-    const createWritable = vi.fn();
-    const fileHandle = { getFile: async () => ({ text: async () => { throw new Error('read refused'); } }), createWritable };
-    const root = {
-      getDirectoryHandle: async () => ({ getFileHandle: async () => fileHandle }),
-    } as unknown as FileSystemDirectoryHandle;
-    await expect(createVaultAcpWorkReceiptStore(root).append(receipt())).rejects.toThrow('read refused');
-    expect(createWritable).not.toHaveBeenCalled();
+    const unreadable = Uint8Array.from([0x7b, 0xb0, 0x0a]);
+    const disk = openAppDisk({ '.ontology-atlas/acp-work.jsonl': unreadable });
+    await expect(createVaultAcpWorkReceiptStore(disk.folder).append(receipt())).rejects.toMatchObject({ code: 'not-utf8' });
+    expect(disk.bytes('.ontology-atlas/acp-work.jsonl')).toEqual(unreadable);
   });
 
   it('serializes concurrent snapshots in call order instead of losing the result', async () => {
@@ -127,7 +125,7 @@ describe('ACP work receipts', () => {
     const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
     let writes = 0;
     const fileHandle = {
-      getFile: vi.fn(async () => ({ text: async () => text })),
+      getFile: vi.fn(async () => new File([text], 'receipts')),
       createWritable: vi.fn(async () => {
         let next = '';
         return {

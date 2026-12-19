@@ -1,3 +1,4 @@
+import { openToChange, retryOnceIfChanged } from "@/shared/lib/vault-folder/checked-save";
 import { WIKI_DIR } from "@/shared/lib/library/wiki-page-schema";
 import { parseLintCounts } from "./lint-brief";
 
@@ -98,22 +99,22 @@ export function describeLintTurn(finalText: string | null): string {
   return known.map(([name, n]) => `${name} ${n}`).join(" · ");
 }
 
-/** Appends one entry, rewriting the small file whole, since a partial stream append tears a line. */
+/**
+ * Appends one entry, rewriting the small file whole, since a partial stream append tears a line. The
+ * log is an agent's and a person's file too: a line either wrote meanwhile is read again and kept, and
+ * a log that cannot be read whole is left as it is.
+ */
 export async function appendWikiLog(
   vault: FileSystemDirectoryHandle,
   entry: WikiLogEntry,
 ): Promise<void> {
   const directory = await vault.getDirectoryHandle(WIKI_DIR, { create: true });
-  const file = await directory.getFileHandle(WIKI_LOG_FILENAME, { create: true });
-  // A just-created file reads as empty. A read that fails must not: writing over it would replace the
-  // whole log with this one entry.
-  const current = await (await file.getFile()).text();
-  const trimmed = current.replace(/\s+$/, "");
-  // Entries sit on consecutive lines so `grep "^## \["` reads them; only the header keeps
-  // one blank line before the first entry.
-  const body = trimmed === "" ? HEADER : trimmed + (ENTRY.test(trimmed.split("\n").at(-1) ?? "") ? "\n" : "\n\n");
-  const next = `${body}${formatWikiLogEntry(entry)}\n`;
-  const writable = await file.createWritable();
-  await writable.write(next);
-  await writable.close();
+  await retryOnceIfChanged(async () => {
+    const file = await openToChange(directory, WIKI_LOG_FILENAME);
+    const trimmed = (file.text ?? "").replace(/\s+$/, "");
+    // Entries sit on consecutive lines so `grep "^## \["` reads them; only the header keeps
+    // one blank line before the first entry.
+    const body = trimmed === "" ? HEADER : trimmed + (ENTRY.test(trimmed.split("\n").at(-1) ?? "") ? "\n" : "\n\n");
+    await file.write(`${body}${formatWikiLogEntry(entry)}\n`);
+  });
 }

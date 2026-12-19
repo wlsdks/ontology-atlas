@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import type { RoundRecord } from '@/entities/library-round';
+import type { ServiceList } from '@/features/library-rounds';
 
 import { AutomationBuilder, type AutomationBuilderProps } from './AutomationBuilder';
 
@@ -13,10 +14,12 @@ vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link')
 const builder = en.automations.builder;
 const sheet = en.library.rounds.sheet;
 
+const connected = (...names: string[]): ServiceList => ({ status: 'read', rows: names.map((name, index) => ({ id: `c${index + 1}`, name, here: 'on' })) });
+
 function renderProps(overrides: Partial<AutomationBuilderProps> = {}): AutomationBuilderProps {
   return {
-    lane: 'documents', round: null, allowedHere: true, agentReady: true, inRepository: true,
-    connectors: [{ id: 'c1', name: 'slack' }], folders: ['sources', 'wiki'], existingNames: [], running: false, anyRunning: false, lastFailed: false,
+    lane: 'documents', round: null, allowedHere: true, agent: 'ready', inRepository: true,
+    services: connected('slack'), folders: ['sources', 'wiki'], existingNames: [], running: false, anyRunning: false, lastFailed: false,
     onSave: vi.fn(async () => true), onClose: vi.fn(), onShowHistory: vi.fn(), ...overrides,
   };
 }
@@ -97,7 +100,7 @@ describe('AutomationBuilder', () => {
   });
 
   it('warns that runs stop without an agent but still saves, and says nothing for a check that needs none', async () => {
-    const props = renderBuilder({ lane: 'ontology', agentReady: false });
+    const props = renderBuilder({ lane: 'ontology', agent: 'none' });
     expect(screen.getByTestId('automation-no-agent')).toHaveTextContent(builder.noAgent);
     expect(within(screen.getByTestId('automation-no-agent')).getByRole('link', { name: en.automations.openAgents })).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('automation-save'));
@@ -105,16 +108,32 @@ describe('AutomationBuilder', () => {
   });
 
   it('shows no agent warning for a source check that only lists what changed', () => {
-    renderBuilder({ lane: 'documents', agentReady: false });
+    renderBuilder({ lane: 'documents', agent: 'none' });
     expect(screen.getByTestId('automation-block-then')).toHaveAttribute('data-block', 'leaveForReview');
     expect(screen.queryByTestId('automation-no-agent')).toBeNull();
   });
 
   it('asks for a connected service before an import can save', () => {
-    renderBuilder({ connectors: [] });
+    renderBuilder({ services: connected() });
     place('do', 'importService');
     place('then', 'writeDraft');
     expect(screen.getByTestId('automation-problem')).toHaveAttribute('data-problem', 'noService');
+    expect(screen.getByTestId('automation-save')).toBeDisabled();
+  });
+
+  it.each<[string, ServiceList, string | null, string]>([
+    ['is still read', { status: 'reading' }, null, sheet.servicesReading],
+    ['could not be read', { status: 'unread' }, builder.invalid.serviceNotReady, sheet.servicesUnread],
+    ['holds one not allowed here', { status: 'read', rows: [{ id: 'c1', name: 'slack', here: 'waiting' }] }, builder.invalid.serviceNotReady, sheet.servicesWaiting.replace('{names}', 'Slack')],
+    ['holds one switched off', { status: 'read', rows: [{ id: 'c1', name: 'slack', here: 'off' }] }, builder.invalid.serviceNotReady, sheet.servicesOff.replace('{names}', 'Slack')],
+    ['holds none', { status: 'read', rows: [] }, builder.invalid.noService, sheet.addNoConnector],
+  ])('says why no service can be picked when the list %s', (_when, services, problem, why) => {
+    renderBuilder({ services });
+    place('do', 'importService');
+    place('then', 'writeDraft');
+    fireEvent.click(screen.getByTestId('automation-block-do'));
+    expect(screen.queryByTestId('automation-problem')?.textContent ?? null).toBe(problem);
+    expect(screen.getByTestId('automation-no-services')).toHaveTextContent(why);
     expect(screen.getByTestId('automation-save')).toBeDisabled();
   });
 
@@ -159,7 +178,7 @@ describe('AutomationBuilder', () => {
       createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T12:00:00Z', onStale: 'redraft', connectorId: 'c1', connectorName: 'slack', query: '', limit: 20,
       places: [{ kind: 'vault', paths: [] }, { kind: 'service', connectorId: 'c1', connectorName: 'slack', location: '#launch' },
         { kind: 'service', connectorId: 'c2', connectorName: 'notion', location: 'Specs' }] };
-    const props = renderBuilder({ round: both, connectors: [{ id: 'c1', name: 'slack' }, { id: 'c2', name: 'notion' }] });
+    const props = renderBuilder({ round: both, services: connected('slack', 'notion') });
     for (const label of ['Slack · #launch', 'Notion · Specs']) {
       expect(screen.getByTestId('automation-preview')).toHaveTextContent(label);
       expect(screen.getByTestId('automation-block-do')).toHaveTextContent(label);

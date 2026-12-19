@@ -65,8 +65,21 @@ describe('an install link', () => {
     const notice = screen.getByTestId('connectors-link-notice');
     expect(notice).toHaveAttribute('data-link-notice', 'dropped');
     expect(notice).toHaveTextContent('NOTION_TOKEN');
+    expect(screen.getByTestId('connectors-custom-from-link')).toHaveTextContent(ko.connectors.customFromLink);
     expect(view.baseElement.innerHTML).not.toContain(TOKEN);
     expect(screen.queryByTestId('connectors-item')).toBeNull();
     expect(writes).toEqual([]);
+  });
+
+  it('that is refused opens no form and says why in a sentence', async () => {
+    link.install = btoa(JSON.stringify({ name: 'x', type: 'http', url: 'http://b.example/mcp' }));
+    const { handle } = emptyVault();
+    render(
+      <IntlProvider locale="ko" messages={ko}>
+        <Panel handle={handle} />
+      </IntlProvider>,
+    );
+    expect(await screen.findByTestId('connectors-link-notice')).toHaveTextContent(ko.connectors.linkRefusedReason['url-unencrypted']);
+    expect(screen.queryByTestId('connectors-add-dialog')).toBeNull();
   });
 });

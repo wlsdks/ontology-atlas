@@ -16,6 +16,7 @@ import { AppOnlyPage } from '@/views/app-only';
 import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
 
 import { BootFrameRemover } from './BootFrameRemover';
+import { LeaveQuestion } from './LeaveQuestion';
 import { LocaleDocumentChrome } from './LocaleDocumentChrome';
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -57,6 +58,7 @@ export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
                 <TooltipProvider delayDuration={300}>
                   <OntologyLiveBaselineInit />
                   <AcpChatPanelKeeper />
+                  <LeaveQuestion />
                   <AppShell>
                     <Outlet />
                   </AppShell>

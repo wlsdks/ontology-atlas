@@ -39,7 +39,7 @@ describe("persistEditorSave", () => {
     const saveDoc = vi.fn().mockRejectedValue(boom);
     const onConflict = vi.fn();
     await expect(
-      persistEditorSave(saveDoc, { slug: "a", content: "x" }, onConflict),
+      persistEditorSave(saveDoc, { slug: "a", content: "x", expectedText: "x0" }, onConflict),
     ).rejects.toBe(boom);
     expect(onConflict).not.toHaveBeenCalled();
   });

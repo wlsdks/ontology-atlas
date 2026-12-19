@@ -11,7 +11,7 @@ import { detailFor, PATH_MARKS, type DetailSectionId } from '../../model/checks-
 import type { AlsoInCi } from '../../model/checks-path/also-in-ci';
 import { InspectorLayout } from '../harness-panes';
 import { HarnessMark } from './HarnessMark';
-import { copyText } from './visible-text';
+import { visibleLines } from '@/shared/lib/agent-request/visible-text';
 import { checkName, commandRowName, listShown, readyOnly, runsOnLabel, verdictText, whenLines, type VerdictList, type VerdictSentence } from './path-words';
 import { workflowWhens } from './stage-rows';
 
@@ -28,7 +28,7 @@ const FACT_LABEL = 'text-label leading-body text-[color:var(--color-text-quatern
 export function CopyButton({ lines, label, say, testId }: { lines: readonly string[]; label: string; say: Say; testId: string }) {
   const { state, copy } = useCopyFeedback();
   return (
-    <Button variant="outline" size="sm" data-testid={testId} onClick={() => void copy(copyText(lines))} className="shrink-0 text-[color:var(--color-text-tertiary)]">
+    <Button variant="outline" size="sm" data-testid={testId} onClick={() => void copy(visibleLines(lines))} className="shrink-0 text-[color:var(--color-text-tertiary)]">
       <Copy size={ICON_SIZE.sm} aria-hidden />
       {state === 'copied' ? say('loop.copied') : state === 'failed' ? say('loop.copyFailed') : label}
     </Button>

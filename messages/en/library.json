@@ -460,7 +460,8 @@
     "fileAnswer": "Save to wiki",
     "fileAnswerTooltip": "Write the last answer as a wiki page under wiki/answers/, with the files it cited as its sources. It is checked against the same page format as every page.",
     "fileAnswerDone": "Saved as {page}.",
-    "fileAnswerRejected": "Not saved: the answer does not match the page format ({code}). Ask for citations and try again.",
+    "fileAnswerRejected": "Not saved. {reason}",
+    "fileAnswerFailed": "Not saved. Check that Atlas may write to this folder, then save again.",
     "findingKind": {
       "disagreement": "disagreement",
       "superseded": "newer source differs",
@@ -498,6 +499,7 @@
     "askNextDone": "From the next page on, each write asks for permission. Change it back in Settings › Ontology folder.",
     "undo": "Undo",
     "undone": "Removed {page}.",
+    "undoChanged": "Not undone: the page was changed after it was made, so it stays.",
     "undoFailed": "Could not undo: the file is already gone or the folder is not writable.",
     "linkFindingsAriaLabel": "How this page connects inside the folder",
     "linkFindingsTitle": "{count, plural, one {# connection} other {# connections}} to check",
@@ -591,6 +593,46 @@
         "do": "Link the pages written from one source to each other.",
         "short": "{count} more pages use the same source as {page} but do not link it",
         "shortDo": "link the pages of one source to each other"
+      },
+      "uncited-line": {
+        "what": "A line is written with no source behind it: “{text}”",
+        "do": "Add the place in a source it comes from, or move it to the Not in sources section."
+      },
+      "page-not-namable": {
+        "what": "The page has no name that can become a file name.",
+        "do": "Give it a short name."
+      },
+      "citation-source-not-read": {
+        "what": "It cites a source that was not read: {path}",
+        "do": "Read that source first, or leave the line out."
+      },
+      "citation-place-missing": {
+        "what": "The place it cites in {path} ({anchor}) is not there.",
+        "do": "Open the source and check the place again."
+      },
+      "no-source-read": {
+        "what": "It cites none of the sources that were read.",
+        "do": "Write it again with citations from the sources."
+      },
+      "page-changed-meanwhile": {
+        "what": "The page already there changed or was deleted while this one was being written.",
+        "do": "Look at the page as it is now, then write it again."
+      },
+      "page-read-incomplete": {
+        "what": "The page already there was not read to its end, so it cannot be replaced.",
+        "do": "Write it again."
+      },
+      "page-not-in-format": {
+        "what": "Something on this page does not fit the wiki page format.",
+        "do": "Check the five sections and the info block at the top of the file."
+      },
+      "no-cited-fact": {
+        "what": "The answer names no place in any source.",
+        "do": "Ask again and request citations."
+      },
+      "page-not-judged": {
+        "what": "The app could not check the answer against the wiki page format.",
+        "do": "Save it again."
       }
     }
   },
@@ -765,11 +807,25 @@
     "deny": "Deny",
     "applying": "Writing…",
     "written": "Written: {paths}",
-    "failed": "Could not finish writing. {reason}",
+    "failed": "The page was not finished. {reason}",
+    "runnerSaid": "From the model runner: {detail}",
+    "refreshFailed": "The folder could not be reloaded: {reason}. Inspect the saved files before retrying.",
+    "failure": {
+      "network-failed": "The model runner on this computer did not answer. Check that it is running, then try again.",
+      "timed-out": "The model did not answer within the time limit. Choose a faster model, or try again.",
+      "rate-limited": "The model runner takes no more requests right now. Try again shortly.",
+      "rejected": "The model runner refused the request. Check its connection in Agents → Models.",
+      "audit-blocked": "Nothing was sent, because the record could not be written. Check that Atlas may write to this folder.",
+      "cloud-model": "Nothing was sent: this model runs on Ollama's servers, not on this computer. Choose a model installed here in Agents → Models.",
+      "cloud-model-unconfirmed": "Nothing was sent: the runner did not confirm that this model runs on this computer. Try again, or choose another model.",
+      "provider-refused": "The model declined to answer. Choose another model and try again.",
+      "failed": "Something went wrong on the way. Try again.",
+      "page-changed": "Nothing was written over a page that changed while you were looking: {paths}. Write it again from the current page.",
+      "write": "The page could not be saved. Check that Atlas may write to this folder, then try again."
+    },
     "noSnapshot": "No commit is made automatically.",
     "nothing": "It finished without proposing a page.",
-    "partialWrites": "Confirmed saved files before the failure: {paths}.",
-    "refreshFailed": "The folder could not be reloaded: {reason}. Inspect the saved files before retrying."
+    "partialWrites": "Confirmed saved files before the failure: {paths}."
   },
   "ask": {
     "title": "Ask the agent about the selected passage",
@@ -819,6 +875,10 @@
     "matches": "{sources, plural, one {# source} other {# sources}} ({passages, plural, one {# passage} other {# passages}}) · {pages, plural, one {# page} other {# pages}} matched",
     "noneHere": "None in this list.",
     "nothing": "Nothing matches “{needle}” in the sources or the pages. Try another word.",
+    "nothingByName": "Nothing named or described with “{needle}”.",
+    "sourcesUnread": "The sources could not be read, so they were matched by name only.",
+    "nothingInRead": "Nothing matches “{needle}” in the sources and pages that were read.",
+    "unread": "{count, plural, one {# source} other {# sources}} could not be read, so {count, plural, one {it was} other {they were}} matched by name only.",
     "showPages": "Show {count, plural, one {# wiki page} other {# wiki pages}}",
     "showSources": "Show {count, plural, one {# source} other {# sources}}",
     "reading": "Reading the sources<count> · {read, number}/{total, number}</count>",
@@ -1013,6 +1073,10 @@
       "chooseFolders": "Choose folders",
       "noFolders": "This folder has no subfolders yet, so the check covers all of it.",
       "addNoConnector": "No service is connected to this folder yet. Connect one in Agents.",
+      "servicesReading": "Reading the connected services…",
+      "servicesUnread": "The list of connected services could not be read. Check it under Agents.",
+      "servicesWaiting": "{names}: not allowed on this computer yet. Allow it under Agents to import from it.",
+      "servicesOff": "{names}: switched off. Switch it on under Agents to import from it.",
       "where": "Scope",
       "wherePlaceholder": "#release-room, ENG, Roadmap DB",
       "readbackNow": " It runs once as soon as you save.",

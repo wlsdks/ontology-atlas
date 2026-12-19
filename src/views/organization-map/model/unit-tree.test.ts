@@ -18,7 +18,7 @@ describe('the units as a short tree', () => {
       unit('u/cx', 'Customer', null, 5, 'u/cx'),
       unit('u/billing', 'Billing', 'u/cx', 1, 'u/cx'),
       { slug: 'r/lead', type: 'role', title: 'Lead', x: 0, y: 0, home: 'u/claims', notKnown: [], pastDue: false, degree: 1, family: 'u/cx' },
-    ]);
+    ], 'en');
     expect(rows.map((row) => [row.title, row.depth, row.count, row.hue])).toEqual([
       ['Customer', 0, 5, 0],
       ['Billing', 1, 1, 0],
@@ -28,7 +28,7 @@ describe('the units as a short tree', () => {
   });
 
   it('lists units whose parents loop once each, the first by title at the top', () => {
-    const rows = unitTree([unit('b', 'B', 'a', 0, 'b'), unit('a', 'A', 'b', 0, 'a')]);
+    const rows = unitTree([unit('b', 'B', 'a', 0, 'b'), unit('a', 'A', 'b', 0, 'a')], 'en');
     expect(rows.map((row) => [row.slug, row.depth])).toEqual([['a', 0], ['b', 1]]);
   });
 });

@@ -54,8 +54,8 @@ export function HowYouKnowFields({
   const choices = basisChoices(roles.length);
   const [query, setQuery] = useState('');
   const shownRoles = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
-    return needle ? roles.filter((role) => role.title.toLocaleLowerCase().includes(needle)) : roles;
+    const needle = query.trim().toLowerCase();
+    return needle ? roles.filter((role) => role.title.toLowerCase().includes(needle)) : roles;
   }, [query, roles]);
   const roleGroup = useRovingRadioGroup({
     value: by ?? '',

@@ -18,6 +18,10 @@ const item = (fields: ReviewItem['fields'], relation: ReviewItem['relation'] = n
   fields,
 });
 
+const names = { relation: (type: string) => `<${type}>`, relationNotes: 'Why related' };
+const meaningOf = (of: ReviewItem | null) => proposedMeaningUnits(of, names);
+const summaryOf = (of: ReviewItem | null) => summarizeProposal(of, names);
+
 describe('bodySections', () => {
   it('reads only the four meaning sections and reports text outside them', () => {
     const body = ['Intro line', '## Definition', 'Pays money back.', '## Includes', '- cards', '## Notes', 'stray'].join('\n');
@@ -43,7 +47,7 @@ describe('bodySections', () => {
 
 describe('proposedMeaningUnits', () => {
   it('lists a relation reason, body sections and relation notes in that order', () => {
-    const { units, bodyUncovered } = proposedMeaningUnits(
+    const { units, bodyUncovered } = meaningOf(
       item(
         [
           { key: 'body', after: '## Definition\nD.' },
@@ -58,14 +62,16 @@ describe('proposedMeaningUnits', () => {
       'relation_notes:billing',
       'relation_notes:empty',
     ]);
+    expect(units[0].label).toBe('a → <depends_on> → b');
+    expect(units[2].label).toBe('Why related · billing');
     expect(units[3].value).toBeDefined();
     expect(units[2].value).toBeUndefined();
     expect(bodyUncovered).toBe(false);
   });
 
   it('has nothing for no item and skips a relation without a reason', () => {
-    expect(proposedMeaningUnits(null)).toEqual({ units: [], bodyUncovered: false });
-    expect(proposedMeaningUnits(item([], { from: 'a', type: 't', to: 'b' })).units).toEqual([]);
+    expect(meaningOf(null)).toEqual({ units: [], bodyUncovered: false });
+    expect(meaningOf(item([], { from: 'a', type: 't', to: 'b' })).units).toEqual([]);
   });
 });
 
@@ -85,14 +91,14 @@ describe('requestedValueFields', () => {
 
 describe('summarizeProposal', () => {
   it('names what is missing from the summary: nothing, the body, or omitted units', () => {
-    expect(summarizeProposal(item([])).coverage).toBe('coverageNone');
-    expect(summarizeProposal(item([{ key: 'title', after: 'T' }])).coverage).toBe('detailsPointer');
-    expect(summarizeProposal(item([{ key: 'body', after: 'intro\n## Definition\nD.' }])).coverage).toBe('bodyInDetails');
+    expect(summaryOf(item([])).coverage).toBe('coverageNone');
+    expect(summaryOf(item([{ key: 'title', after: 'T' }])).coverage).toBe('detailsPointer');
+    expect(summaryOf(item([{ key: 'body', after: 'intro\n## Definition\nD.' }])).coverage).toBe('bodyInDetails');
   });
 
   it('caps visible meaning units at five and says how many were left out', () => {
     const relationNotes = Object.fromEntries(Array.from({ length: 7 }, (_, index) => [`n${index}`, 'why']));
-    const summary = summarizeProposal(item([{ key: 'relation_notes', after: relationNotes }]));
+    const summary = summaryOf(item([{ key: 'relation_notes', after: relationNotes }]));
     expect(summary.visibleMeaningUnits).toHaveLength(5);
     expect(summary.meaningUnitCount).toBe(7);
     expect(summary.omittedMeaningUnits).toBe(2);
@@ -101,7 +107,7 @@ describe('summarizeProposal', () => {
 
   it('caps visible value fields at eight', () => {
     const fields = Array.from({ length: 10 }, (_, index) => ({ key: `f${index}`, after: 'v' }));
-    const summary = summarizeProposal(item(fields));
+    const summary = summaryOf(item(fields));
     expect(summary.visibleValueFields).toHaveLength(8);
     expect(summary.omittedValueFields).toBe(2);
   });

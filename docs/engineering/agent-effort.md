@@ -11,7 +11,9 @@ Owner rule (2026-11-27, amended 2026-12-11): every agent that judges or
 builds runs on Opus: specs, slice plans, builds, reviews, research and design
 verdicts. Lookups that only locate or fetch run on a cheaper model, set on the
 call: Explore with `model: sonnet`, web-fetch with `model: haiku`; a lookup
-that needs judgment goes to a judging agent instead. Fable runs only with the owner's
+that needs judgment goes to a judging agent instead. `citation-checker` is a
+lookup too: it compares a claim with the page it cites and decides nothing
+([why a cheaper model](../research/2026-12-19-how-to-build-a-research-agent.md)). Fable runs only with the owner's
 yes for one task: when the lead or an agent judges a task too complex for Opus,
 it asks the owner first, naming the task and why Opus is not enough, and waits.
 This replaces the 2026-11-12 split (Opus builds, Fable judges). Owner rule
@@ -36,7 +38,8 @@ more than the run; no comparison has been made for either yet.
 | independent review of a diff or a routed decision: correctness, security, contracts; never edits | `code-reviewer` | Opus · xhigh | 150 |
 | what a tab, screen, action and state are called in en and ko, the screen's lead sentence and its place in the nav; works with the product-planner; never edits | `content-designer` | Opus · high | 120 |
 | design verdict and mockups (scratchpad or pull request, never committed); never edits product code | `design-reviewer` | Opus · high | 300 |
-| one research question from public sources, each claim cited, ranked short answer; never edits | `web-researcher` | Opus · high | 150 |
+| one research question from public sources it is allowed to read, a ranked short answer and a draft for [`docs/research/`](../research/README.md); never edits | `web-researcher` | Opus · high | 150 |
+| whether each cited page says what the claim says, before research is published or decides something; never edits | `citation-checker` | Sonnet · medium | 60 |
 | a read-only audit or inventory of the repository, ranked findings; never edits | `repo-inspector` | Opus · high | 150 |
 | the permanent record of finished work, called last: experiment posts in `docs/experiments/` with sourced metrics, and a feat pull request's change record; never judges or edits code, specs, decisions or existing posts | `tech-writer` | Opus · high | 120 |
 | locate files or symbols | Explore | Sonnet (`model: sonnet` on the call) | none |
@@ -117,7 +120,8 @@ turns, none after an idle gap, so cache expiry is not a cost here.
    records the `effort` every request ran at; the session header shows the
    lead's.
 5. Debugging and reproduction go to `bug-fixer`, research with sources to
-   `web-researcher`, and a design verdict or mockup to `design-reviewer`, not
+   `web-researcher` (and its claims to `citation-checker` before they are
+   used), and a design verdict or mockup to `design-reviewer`, not
    `general-purpose`, which inherits the lead's level and carries no
    instructions of its own. A feature, redesign, spike, or tuning mission goes
    to `work-splitter` instead.
@@ -130,5 +134,7 @@ turns, none after an idle gap, so cache expiry is not a cost here.
 - A plan, spec or verdict misses something a higher level would have caught:
   raise that one agent a level, compare a few runs on the same input, and keep
   the level you measured better.
+- The web-researcher, its guard or its model changed: run the ten briefs in
+  [`research-trials`](../../scripts/harness/research-trials/README.md) again.
 - Codex briefs in `.agents/agents/` inherit the caller's model and effort;
   choose the reasoning effort when you start the Codex session.

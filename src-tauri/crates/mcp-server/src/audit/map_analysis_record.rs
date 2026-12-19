@@ -12,7 +12,7 @@ use std::collections::HashSet;
 
 use answer_format::iso_time::to_iso_string;
 use answer_format::json::to_string;
-use confined_files::{Revision, VaultSidecar};
+use confined_files::{Replaces, Revision, VaultSidecar};
 use map_analysis_record::shapes::runtime_agent;
 use map_analysis_record::{COUNT_MAX, MapAnalysis, READ_MAX_BYTES, RECORD_FILE, read_analyses};
 use serde::Serialize;
@@ -295,7 +295,7 @@ impl MapAnalysisRecorder {
                 .replace_text(
                     RECORD_FILE,
                     &format!("{}\n", folded.join("\n")),
-                    Some(fold.revision),
+                    Replaces::Read(fold.revision),
                 )
                 .is_ok()
             {

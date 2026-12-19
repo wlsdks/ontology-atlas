@@ -4,12 +4,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { constructionPrompts, mapAreaPrompt } from './construction-prompts.mjs';
+import { constructionPrompts, mapAreaPrompt, PROMPT_SOURCE_FILES as files } from './construction-prompts.mjs';
 
 const checkout = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const files = ['src/i18n/locales.ts', 'src/i18n/answer-language.ts',
-  'src/features/acp-session/model/runtime-wiring/vault-handoff-prompt.ts',
-  'src/features/first-run-starter/model/build-from-code-prompt.ts'];
 
 test('reads the current shared language helper without loading the app', () => {
   const root = mkdtempSync(join(tmpdir(), 'construction-prompts-'));
@@ -17,7 +14,7 @@ test('reads the current shared language helper without loading the app', () => {
     for (const file of files) cpSync(join(checkout, file), join(root, file), { recursive: true });
     const target = '/tmp/code with spaces';
     const before = constructionPrompts(root, target, 'ko');
-    const file = join(root, files[1]);
+    const file = join(root, 'src/i18n/answer-language.ts');
     const text = readFileSync(file, 'utf8');
     writeFileSync(file, text.replace('const name = answerLanguageName(locale, meta);',
       'const name = "changed-helper";'));
@@ -53,7 +50,7 @@ test('refuses a missing prompt declaration instead of replaying stale text', () 
   const root = mkdtempSync(join(tmpdir(), 'construction-prompts-'));
   try {
     for (const file of files) cpSync(join(checkout, file), join(root, file), { recursive: true });
-    const file = join(root, files[3]);
+    const file = join(root, 'src/features/first-run-starter/model/build-from-code-prompt.ts');
     writeFileSync(file, readFileSync(file, 'utf8').replace('function buildFromCodePrompt(',
       'function retiredPrompt('));
     assert.throws(() => constructionPrompts(root, '/tmp/code'), /declaration missing/);

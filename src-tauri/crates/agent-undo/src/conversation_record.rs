@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::cut_short_turn::CutShortTurn;
 use crate::vault_scan::VaultScan;
 
 /// One file of a write group: its hash before the group and after it, `None` where the file did
@@ -28,7 +29,18 @@ pub(crate) struct WriteGroup {
     pub(crate) turn: u32,
     pub(crate) closed_at_ms: i64,
     pub(crate) undone_at_ms: Option<i64>,
+    /// When an undo began to put this group back, until it has finished: in between, each file holds
+    /// either side of the group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) undo_began_at_ms: Option<i64>,
     pub(crate) files: Vec<GroupFile>,
+}
+
+impl WriteGroup {
+    /// An undo of this group began and did not finish.
+    pub(crate) fn is_half_undone(&self) -> bool {
+        self.undo_began_at_ms.is_some() && self.undone_at_ms.is_none()
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -39,6 +51,9 @@ pub(crate) struct ConversationRecord {
     /// The number of the latest turn that recorded a group.
     pub(crate) turns: u32,
     pub(crate) groups: Vec<WriteGroup>,
+    /// The latest turn the app's end cut short with writes no group lists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) cut_short: Option<CutShortTurn>,
 }
 
 impl ConversationRecord {
@@ -48,6 +63,7 @@ impl ConversationRecord {
             updated_at_ms: 0,
             turns: 0,
             groups: Vec::new(),
+            cut_short: None,
         }
     }
 
@@ -79,6 +95,7 @@ impl ConversationRecord {
             turn,
             closed_at_ms: now_ms,
             undone_at_ms: None,
+            undo_began_at_ms: None,
             files,
         });
     }

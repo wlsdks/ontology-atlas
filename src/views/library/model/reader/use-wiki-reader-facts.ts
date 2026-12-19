@@ -20,8 +20,8 @@ export function useWikiReaderFacts({ docs, locale, page, describes, originals, h
 }) {
   const linkTargets = useMemo(() => readerLinkTargets(docs, locale), [docs, locale]);
   const neighbours = useMemo(
-    () => (page ? pageNeighbours(page.slug, docs, linkTargets, describes) : null),
-    [describes, docs, linkTargets, page],
+    () => (page ? pageNeighbours(page.slug, docs, linkTargets, describes, locale) : null),
+    [describes, docs, linkTargets, locale, page],
   );
   const recorded = useMemo(() => recordedSourceHashes(page?.frontmatter ?? {}), [page]);
   const recordedHash = useCallback((path: string) => recorded.get(path.normalize("NFC")) ?? null, [recorded]);

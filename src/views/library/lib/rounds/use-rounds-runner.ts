@@ -40,7 +40,7 @@ import {
   vaultMcpServers,
   vaultSelfReadSlot,
 } from "@/features/acp-session";
-import { appendWikiLog, buildCompileBrief, completedAcpReadEvent, deleteWikiFile, judgePageWrite, wikiPagePathOf, writeWikiFile, type PageWriteVerdict } from "@/features/library";
+import { appendWikiLog, buildCompileBrief, completedAcpReadEvent, deleteWikiFile, judgePageWrite, keepCopy, replaceWikiFile, wikiPagePathOf, type PageWriteVerdict } from "@/features/library";
 import {
   TICK_MS,
   afterPass,
@@ -61,7 +61,7 @@ import {
   type ScopeRequest,
 } from "@/features/library-rounds";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
-import type { MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, SchedulesRunnerValue } from "@/features/library-rounds";
+import type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue, ServiceList } from "@/features/library-rounds";
 import { useVaultConnectors } from "@/features/mcp-connectors";
 import { workRuns } from "@/features/work-run";
 import { isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
@@ -119,6 +119,8 @@ interface PassData {
 const EMPTY_ROUNDS: RoundRecord[] = [];
 const NO_UNRECORDED: ReadonlyMap<string, RoundUnrecorded> = new Map();
 const EMPTY_MAP_CHECKS: MapCheckSchedule[] = [];
+const HISTORY_READING: RunHistory = { status: "reading" };
+const NO_ENTRIES: readonly RoundPassEntry[] = [];
 const NO_MAP_CHECK_RUNS: MapCheckRun[] = [];
 const NO_MAP_CHECK_UNRECORDED: MapCheckRunnerValue["unrecorded"] = new Map();
 const NONE_WAITING: ReadonlySet<string> = new Set();
@@ -207,9 +209,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
 
   const [storeStatus, setStoreStatus] = useState<RoundsStoreStatus>("no-vault");
   const [state, setState] = useState<RoundState | null>(null);
-  const [entries, setEntries] = useState<RoundPassEntry[]>([]);
-  const [ledgerUnread, setLedgerUnread] = useState(false);
-  const entriesRef = useLatestRef(entries);
+  const [history, setHistory] = useState<RunHistory>(HISTORY_READING);
+  const entriesRef = useLatestRef(history.status === "read" ? history.entries : NO_ENTRIES);
   const [running, setRunning] = useState<RoundsRunnerValue['running']>(null);
   const [revision, setRevision] = useState(0);
   const [inRepository, setInRepository] = useState<boolean | null>(null);
@@ -243,7 +244,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     heldMapCheckDueRef.current = new Map();
     setStoreStatus("no-vault");
     setState(null);
-    setEntries([]);
+    setHistory(HISTORY_READING);
     setInRepository(null);
     setUnrecorded(NO_UNRECORDED);
     setMapCheckStatus("no-vault");
@@ -277,11 +278,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const [read, checks, lines, git] = await Promise.all([
       store.read(),
       mapCheckStore.read(),
-      // A refused history read lists nothing and says so, instead of reading as a folder where nothing ran.
-      ledger.read().then(
-        (held) => ({ ...held, unread: false }),
-        () => ({ passes: [], mapChecks: [], unread: true }),
-      ),
+      ledger.read().catch(() => null),
       // Refused, whether this folder is in a repository stays unknown (`null`), as before it is asked;
       // a recheck then says itself what Git refused.
       rootPath ? gitRecheckState(rootPath).catch((error: unknown) => {
@@ -300,13 +297,12 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     setMapCheckStatus(checks.status);
     setMapChecks(schedules);
     mapChecksRef.current = schedules;
-    setMapCheckRuns(lines.mapChecks);
+    setMapCheckRuns(lines?.mapChecks ?? NO_MAP_CHECK_RUNS);
     const current: RoundState = { ...read.state, rounds };
     setStoreStatus(read.status);
     setState(current);
     stateRef.current = current;
-    setEntries(lines.passes);
-    setLedgerUnread(lines.unread);
+    setHistory(lines ? { status: "read", entries: lines.passes } : { status: "unread" });
     setRevision((value) => value + 1);
   }, [isOpenFolder, ledger, mapCheckStore, rootPath, store]);
 
@@ -318,7 +314,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
 
   const agentServer = useAgentServer();
   const connectors = useVaultConnectors(handle);
-  const runtime = useGuardedAcpRuntime(rootPath);
+  const scan = useGuardedAcpRuntime(rootPath);
+  const runtime = scan.status === "ready" ? scan.runtime : null;
   const runtimeId = runtime?.id ?? null;
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
   const organizationFolder = isOrganizationFolder(vault.manifest);
@@ -343,6 +340,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   );
 
   const agentReady = Boolean(runtimeId && rootPath && agentServer.launch);
+  const agent: AgentReadiness = agentReady ? "ready" : scan.status !== "ready" ? scan.status : agentServer.pending ? "checking" : "unknown";
 
   const activeRef = useRef<ActivePass | null>(null);
   const completionRef = useRef<((completion: AcpTurnCompletion) => void) | null>(null);
@@ -653,9 +651,9 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         const settled = await settlePassPages({
           pages: data.pages,
           read,
-          keep: (path, text) => writeWikiFile(vault, `.ontology-atlas/undone/${start.id}/${path}`, text).then(() => `.ontology-atlas/undone/${start.id}/${path}`),
-          restore: (path, text) => writeWikiFile(vault, path, text),
-          remove: (path) => deleteWikiFile(vault, path),
+          keep: (path, text) => keepCopy(vault, `.ontology-atlas/undone/${start.id}/${path}`, text).then(() => `.ontology-atlas/undone/${start.id}/${path}`),
+          restore: (path, text, over) => replaceWikiFile(vault, path, text, over),
+          remove: (path, over) => deleteWikiFile(vault, path, over),
         });
         return { ...result, ...settled, agentTurns: 1 };
       };
@@ -1038,10 +1036,18 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     [approvals, mapChecks, rootPath, rounds],
   );
   const connectorIsOnHere = connectors.isOnHere;
-  const connectorRows = useMemo(
-    () => connectors.connectors.map((connector) => ({ id: connector.id, name: connector.name, enabled: connectorIsOnHere(connector) })),
-    [connectorIsOnHere, connectors.connectors],
-  );
+  const { status: connectorStatus, connectors: connectorRecords } = connectors;
+  const services = useMemo((): ServiceList => {
+    if (connectorStatus !== "ready") return { status: connectorStatus === "loading" ? "reading" : "unread" };
+    return {
+      status: "read",
+      rows: connectorRecords.map((connector) => ({
+        id: connector.id,
+        name: connector.name,
+        here: connectorIsOnHere(connector) ? "on" : connector.enabled ? "waiting" : "off",
+      })),
+    };
+  }, [connectorIsOnHere, connectorRecords, connectorStatus]);
 
   const shownStoreStatus: RoundsStoreStatus = store && storeStatus === "no-vault" ? "loading" : storeStatus;
 
@@ -1072,12 +1078,11 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     storeStatus: shownStoreStatus,
     state,
     rounds,
-    ledger: entries,
-    ledgerUnread,
+    ledger: history,
     running,
-    agentReady,
+    agent,
     agentLabel,
-    connectors: connectorRows,
+    services,
     inRepository,
     revision,
     notAllowedHere,
@@ -1093,8 +1098,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     refresh,
     mapCheck,
   }), [
-    agentLabel, agentReady, allow, changedSinceAllowed, connectorRows, entries, inRepository, ledgerUnread, mapCheck, notAllowedHere, refresh, remove, revision,
-    rounds, runNow, running, save, setEnabled, shownStoreStatus, state, undoRecheck, unrecorded, update,
+    agent, agentLabel, allow, changedSinceAllowed, history, inRepository, mapCheck, notAllowedHere, refresh, remove, revision,
+    rounds, runNow, running, save, services, setEnabled, shownStoreStatus, state, undoRecheck, unrecorded, update,
   ]);
 }
 

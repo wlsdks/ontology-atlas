@@ -26,22 +26,36 @@ export interface RoundUnrecorded {
   files: string[];
 }
 
+/** The run ledger, once read: one that is still being read, or cannot be, never stands for an empty one. */
+export type RunHistory = { status: 'reading' } | { status: 'unread' } | { status: 'read'; entries: readonly RoundPassEntry[] };
+
+/** Whether a guarded coding agent can take a turn. `unknown`: the check failed or could not tell; only `none` says there is none. */
+export type AgentReadiness = 'checking' | 'unknown' | 'none' | 'ready';
+
+/** `here`: `on` would attach on this computer, `waiting` is on in the folder and not allowed here, `off` is off in the folder. */
+export interface ServiceRow {
+  id: string;
+  name: string;
+  here: 'on' | 'waiting' | 'off';
+}
+
+/** The folder's connected services, once their list was read. */
+export type ServiceList = { status: 'reading' } | { status: 'unread' } | { status: 'read'; rows: readonly ServiceRow[] };
+
 export interface RoundsRunnerValue {
   /** Native folder only. `no-vault` in the browser and before a folder is open. */
   storeStatus: RoundsStoreStatus;
   state: RoundState | null;
   rounds: RoundRecord[];
-  ledger: RoundPassEntry[];
+  ledger: RunHistory;
   running: { roundId: string; roundName: string; startedAt: string; phase: 'checking' | 'agent' } | null;
-  /** A guarded coding agent is ready to take a turn; without it a redraft or a service pass cannot run. */
-  agentReady: boolean;
+  /** Without a `ready` agent a redraft or a service pass cannot run. */
+  agent: AgentReadiness;
   agentLabel: string | null;
-  /** `enabled` is whether it would attach on this Mac, so the sheet offers only what a pass can reach. */
-  connectors: { id: string; name: string; enabled: boolean }[];
+  /** The sheet offers only the services a pass can reach, and says why it offers none. */
+  services: ServiceList;
   /** Whether the open folder sits in a Git repository, which a recheck needs; `null` until known. */
   inRepository: boolean | null;
-  /** The run history file was refused: an empty `ledger` then means unknown, not that nothing ran. */
-  ledgerUnread: boolean;
   /** Bumps on every ledger or state write, so a screen can re-read without a folder watcher. */
   revision: number;
   /** None of these runs here, by the clock or by "Run now", whatever the folder's switch says. */

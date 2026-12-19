@@ -10,22 +10,22 @@ describe('matchMentionCandidates', () => {
   const docs = [doc('self'), doc('capabilities/checkout', 'Checkout'), doc('elements/cart', 'Shopping Cart')];
 
   it('offers everything but the edited document for a bare `@`', () => {
-    expect(matchMentionCandidates(docs, '', 'self').map((d) => d.slug)).toEqual([
+    expect(matchMentionCandidates(docs, '', 'self', 'en').map((d) => d.slug)).toEqual([
       'capabilities/checkout',
       'elements/cart',
     ]);
   });
 
   it('matches a title or a slug, ignoring case, and never offers the edited document', () => {
-    expect(matchMentionCandidates(docs, 'CART', 'self').map((d) => d.slug)).toEqual(['elements/cart']);
-    expect(matchMentionCandidates(docs, 'capab', 'self').map((d) => d.slug)).toEqual(['capabilities/checkout']);
-    expect(matchMentionCandidates(docs, 'self', 'self')).toEqual([]);
+    expect(matchMentionCandidates(docs, 'CART', 'self', 'en').map((d) => d.slug)).toEqual(['elements/cart']);
+    expect(matchMentionCandidates(docs, 'capab', 'self', 'en').map((d) => d.slug)).toEqual(['capabilities/checkout']);
+    expect(matchMentionCandidates(docs, 'self', 'self', 'en')).toEqual([]);
   });
 
   it('offers at most eight', () => {
     const many = Array.from({ length: 12 }, (_, i) => doc(`d${i}`));
-    expect(matchMentionCandidates(many, '', 'none')).toHaveLength(8);
-    expect(matchMentionCandidates(many, 'd', 'none')).toHaveLength(8);
+    expect(matchMentionCandidates(many, '', 'none', 'en')).toHaveLength(8);
+    expect(matchMentionCandidates(many, 'd', 'none', 'en')).toHaveLength(8);
   });
 });
 

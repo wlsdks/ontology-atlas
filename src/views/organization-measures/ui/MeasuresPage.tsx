@@ -116,7 +116,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
   const [adding, setAdding] = useState<AddValueTarget | null>(null);
   // Setting a target by hand for a measure with none: the form's measure while it is open.
   const [targeting, setTargeting] = useState<SetTargetTarget | null>(null);
-  const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? []), [vault.manifest]);
+  const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? [], locale), [locale, vault.manifest]);
   const showAdded = (answer: OrganizationMeasures | null, added: AddedValue) => {
     const key = measureKey(added.goal, added.name);
     const reading = answer?.goals.find((goal) => goal.slug === added.goal)?.measures.find((measure) => measure.name === added.name)?.readings.find((entry) => entry.source === added.note);

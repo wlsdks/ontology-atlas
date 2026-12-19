@@ -87,8 +87,10 @@ Four causes:
 
 ## Why these techniques
 
-[`verification-techniques.md`](../engineering/verification-techniques.md) keeps, for each one, what it
-was compared with, what was measured, what it can miss, its source and its licence.
+[`docs/improvements/checks/`](../improvements/INDEX.md) keeps, for each one in use, what it was
+compared with, what was measured, what it can miss and its source.
+[`verification-techniques.md`](../engineering/verification-techniques.md) keeps the rules for adding
+one, what waits, what was refused and the licences.
 
 ## Revisions
 
@@ -116,3 +118,10 @@ was compared with, what was measured, what it can miss, its source and its licen
   file carries an attestation the release checks. The tag also counts green manual runs of the same
   tree. v2.17.5 took 80 min from dispatch to publication; a prepared release is estimated at 10 to 13
   plus the approval, from that run's own step times.
+- 2026-12-19: each technique in use moved from the techniques page into its own file under
+  `docs/improvements/checks/`.
+- 2026-12-19: contract tests are no longer chosen. Every change runs all of them, in CI and locally;
+  the lists that chose are deleted. A choice by imports cannot see a test that reads files from disk.
+- 2026-12-19: the other choices follow what is read, not kept lists: the Rust workflow starts for every
+  file a crate reads, a direct merge runs all contracts on the trial merge, a unit test runs when a file
+  it opens changes, and a script's test when any module on its way changes.

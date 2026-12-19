@@ -12,6 +12,7 @@ import {
   type DiscoveredConnector,
 } from '@/shared/lib/connectors/tauri-connectors';
 
+import { markSubject } from '../../model/connector-summary';
 import { shortSourceKey, type DiscoveredGroup } from '../../model/discovered-groups';
 import { GroupHeading } from './GroupHeading';
 
@@ -89,7 +90,7 @@ export function FoundSection({
                 className="flex items-start gap-3 rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-3 py-2"
               >
                 <ServiceMark
-                  mark={resolveServiceMark(server.name, runs)}
+                  mark={resolveServiceMark(markSubject(server))}
                   className="mt-0.5 text-[color:var(--color-text-tertiary)]"
                 />
                 <div className="min-w-0 flex-1">

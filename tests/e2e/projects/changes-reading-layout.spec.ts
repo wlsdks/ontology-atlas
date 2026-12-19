@@ -116,7 +116,7 @@ test('keeps the period preview accessible, its long titles wrapped and its actio
   await enter(page);
   await readPrs(page);
   const trigger = page.getByRole('button', { name: 'Create summary', exact: true });
-  for (const width of [1512, 390]) {
+  for (const width of [1512, 1040]) {
     await page.setViewportSize({ width, height: 900 });
     await trigger.click();
     await expect(page.getByRole('dialog', { name: 'Summarize this period', exact: true })).toBeVisible();

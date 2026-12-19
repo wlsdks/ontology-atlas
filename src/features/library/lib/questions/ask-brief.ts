@@ -1,4 +1,5 @@
 import { withAnswerLanguage } from "@/i18n/answer-language";
+import { quotedLine } from "@/shared/lib/agent-request/data-block";
 /** One question about a selected passage; the answer must read the page and its cited originals and say when they are silent. */
 export type AskQuestionId = "evidence" | "disagreement" | "explain" | "custom";
 
@@ -35,8 +36,8 @@ function composeAskBrief(input: AskBriefInput): string {
       : (ko ? QUESTIONS_KO : QUESTIONS_EN)[input.question];
   if (ko) {
     return [
-      `폴더: ${input.vaultRoot}`,
-      `읽던 문서: ${input.pageSlug}.md`,
+      `폴더: ${quotedLine(input.vaultRoot)}`,
+      `읽던 문서: ${quotedLine(`${input.pageSlug}.md`)}`,
       "",
       "선택한 문장:",
       `> ${selection}`,
@@ -52,8 +53,8 @@ function composeAskBrief(input: AskBriefInput): string {
     ].join("\n");
   }
   return [
-    `Folder: ${input.vaultRoot}`,
-    `Page being read: ${input.pageSlug}.md`,
+    `Folder: ${quotedLine(input.vaultRoot)}`,
+    `Page being read: ${quotedLine(`${input.pageSlug}.md`)}`,
     "",
     "Selected passage:",
     `> ${selection}`,

@@ -12,6 +12,7 @@ use rayon::prelude::*;
 use vault_document::frontmatter::{Frontmatter, Scalar, Value};
 
 use crate::concept_name::{code_path_name, display_title, slug_characters, slugify_name};
+use crate::holders::{Holding, holders};
 use crate::note::tail;
 use crate::rows::{ConceptRow, DocumentRow, FolderCensus, RelationRow, RelationType};
 
@@ -425,6 +426,8 @@ struct Assembly<'a> {
     relations: Vec<RelationRow>,
     /// Who contains whom, in the order the relations are listed.
     contains: Vec<(u32, u32)>,
+    /// What each concept's own `domain:` names.
+    own_domain: Vec<Option<u32>>,
     census: FolderCensus,
 }
 
@@ -440,6 +443,7 @@ impl<'a> Assembly<'a> {
             each_note_has_its_concept: true,
             relations: Vec::new(),
             contains: Vec::new(),
+            own_domain: Vec::new(),
             census: FolderCensus::default(),
         };
         let own: Vec<Option<ConceptRow>> = notes.par_iter().map(|note| own_concept(note)).collect();
@@ -493,6 +497,7 @@ impl<'a> Assembly<'a> {
         let position = u32::try_from(self.concepts.len()).unwrap_or(u32::MAX);
         self.by_id.insert(concept.id.clone(), position);
         self.concepts.push(concept);
+        self.own_domain.push(None);
         position
     }
 
@@ -564,7 +569,12 @@ impl<'a> Assembly<'a> {
                 }
                 // `domain: X` puts the note under X, so X contains it.
                 let (from, to) = match key {
-                    RelationKey::Domain => (target, own),
+                    RelationKey::Domain => {
+                        if let Some(domain) = self.own_domain.get_mut(own as usize) {
+                            *domain = Some(target);
+                        }
+                        (target, own)
+                    }
                     _ => (own, target),
                 };
                 self.list(&mut listed, (from, to, key.relation_type()), label, note);
@@ -591,6 +601,7 @@ impl<'a> Assembly<'a> {
             relation_type,
             label: label.map(Arc::from),
             source: note.slug.clone(),
+            listed_only: None,
         };
         match listed.entry(relation) {
             Entry::Occupied(held) => {
@@ -608,6 +619,24 @@ impl<'a> Assembly<'a> {
                     self.contains.push((from, to));
                 }
             }
+        }
+    }
+
+    /// Marks each containment whose concept sits under another one. O(E log E).
+    fn mark_listed_only(&mut self) {
+        let kinds: Vec<Holding> = self
+            .concepts
+            .iter()
+            .map(|concept| Holding::of(&concept.kind))
+            .collect();
+        let holders = holders(&kinds, &self.contains, &self.own_domain);
+        let contains = self
+            .relations
+            .iter_mut()
+            .filter(|relation| relation.relation_type == RelationType::Contains);
+        for (relation, &(from, to)) in contains.zip(&self.contains) {
+            let holds = holders.get(to as usize) == Some(&Some(from));
+            relation.listed_only = (!holds).then_some(true);
         }
     }
 
@@ -678,6 +707,7 @@ impl<'a> Assembly<'a> {
     }
 
     fn finish(mut self) -> Graph {
+        self.mark_listed_only();
         self.add_projects();
         Graph {
             concepts: Arc::new(self.concepts.into_iter().map(Arc::new).collect()),

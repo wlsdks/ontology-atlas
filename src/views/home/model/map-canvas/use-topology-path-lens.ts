@@ -5,12 +5,12 @@ import { copyText } from "@/shared/lib/clipboard/copy-text";
 import { COPY_FEEDBACK_RESET_MS } from "@/shared/lib/clipboard/use-copy-feedback";
 import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
 import { pathInOpenVault } from "@/shared/lib/open-vault/tauri-open-vault-graph";
-import type { OntologyMapEdge, OntologyMapNode } from "@/widgets/ontology-map";
+import { resolveContainsParents, type OntologyMapEdge, type OntologyMapNode } from "@/widgets/ontology-map";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { resolveTopologyNodeTitle } from "../../lib/map-canvas/resolve-topology-node-title";
 import { formatTopologyPathAgentPacket } from "../../lib/map-canvas/topology-path-packet";
 import { canCopyTopologyPathPacket, resolveTopologyPathChipState } from "../../lib/map-canvas/topology-path-chip-state";
-import { buildContainmentParentMap, deriveDeeplinkAncestorExpansion } from "../route-state/url-state";
+import { deriveDeeplinkAncestorExpansion } from "../route-state/url-state";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -62,7 +62,7 @@ export function useTopologyPathLens({
   );
   const expandedParents = useMemo(() => {
     if (!nodeIds || mapEdges.length === 0) return null;
-    const parentOf = buildContainmentParentMap(mapEdges);
+    const parentOf = resolveContainsParents(mapEdges);
     const merged = new Set(expandedParentSet);
     for (const id of nodeIds) {
       for (const ancestor of deriveDeeplinkAncestorExpansion(id, parentOf, [])) merged.add(ancestor);

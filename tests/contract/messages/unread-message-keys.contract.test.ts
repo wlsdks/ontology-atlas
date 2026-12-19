@@ -27,6 +27,17 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'workStatus.tower.pressure.warning', 'workStatus.tower.subagents.quiet', 'workStatus.tower.subagents.row',
     'workStatus.tower.subagents.title', 'workStatus.tower.subagents.unknown', 'workStatus.tower.windows', 'workStatus.waits.none',
   ],
+  'docs/specs/2026-12-19-fixed-later.md': [
+    'harness.checks.missed.cameBack', 'harness.checks.missed.checking', 'harness.checks.missed.column.kind',
+    'harness.checks.missed.column.last', 'harness.checks.missed.column.times', 'harness.checks.missed.detail.open',
+    'harness.checks.missed.detail.since', 'harness.checks.missed.detail.times', 'harness.checks.missed.detail.what',
+    'harness.checks.missed.detail.why', 'harness.checks.missed.dropped', 'harness.checks.missed.foundBy',
+    'harness.checks.missed.kinds', 'harness.checks.missed.none.body', 'harness.checks.missed.none.title',
+    'harness.checks.missed.notGit', 'harness.checks.missed.notLooked', 'harness.checks.missed.pathLead',
+    'harness.checks.missed.retry', 'harness.checks.missed.shallow', 'harness.checks.missed.title',
+    'harness.checks.missed.unchecked', 'harness.checks.missed.unfinished', 'harness.checks.missed.unknown',
+    'harness.checks.missed.unreadable', 'harness.checks.missed.zone',
+  ],
 };
 
 function filesUnder(dir: string, wanted: RegExp): string[] {

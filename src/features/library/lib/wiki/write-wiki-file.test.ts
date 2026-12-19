@@ -1,58 +1,45 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createWikiFile, writeWikiFile } from './write-wiki-file';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const native = vi.hoisted(() => ({ root: '/vault' as string | undefined, create: vi.fn() }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
-  createTauriVaultTextFile: native.create,
-}));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
-  getTauriVaultRootPath: () => native.root,
-}));
+import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 
-function vault() {
-  const write = vi.fn();
-  const close = vi.fn();
-  const getFileHandle = vi.fn(async () => ({ createWritable: async () => ({ write, close }) }));
-  const root = { getDirectoryHandle: vi.fn(), getFileHandle };
-  root.getDirectoryHandle.mockResolvedValue(root);
-  return { handle: root as unknown as FileSystemDirectoryHandle, root, write, close };
-}
+import { openAppDisk } from '../../../../../tests/helpers/app-disk';
+import { createWikiFile, deleteWikiFile, keepCopy, replaceWikiFile } from './write-wiki-file';
 
-beforeEach(() => { native.root = '/vault'; native.create.mockReset().mockResolvedValue(true); });
+afterEach(() => vi.unstubAllGlobals());
 
-describe('createWikiFile', () => {
-  it('creates only parent directories before exclusive publication, never an empty target', async () => {
-    const view = vault();
-    expect(await createWikiFile(view.handle, 'wiki/answers/a.md', 'complete')).toBe(true);
-    expect(view.root.getDirectoryHandle.mock.calls).toEqual([['wiki', { create: true }], ['answers', { create: true }]]);
-    expect(view.root.getFileHandle).not.toHaveBeenCalled();
-    expect(native.create).toHaveBeenCalledWith('/vault', 'wiki/answers/a.md', 'complete');
-  });
-
-  it('does not replace an existing target or use an unsafe browser fallback', async () => {
-    const view = vault();
-    native.create.mockResolvedValue(false);
-    expect(await createWikiFile(view.handle, 'wiki/a.md', 'replacement')).toBe(false);
-    expect(view.write).not.toHaveBeenCalled();
-    native.root = undefined;
-    view.root.getDirectoryHandle.mockClear();
-    await expect(createWikiFile(view.handle, 'wiki/a.md', 'text')).rejects.toThrow('installed app');
-    expect(view.root.getDirectoryHandle).not.toHaveBeenCalled();
+describe('a wiki page the app writes', () => {
+  it('is made whole at a free name, never opened empty first, and never over a page there', async () => {
+    const disk = openAppDisk();
+    expect(await createWikiFile(disk.folder, 'wiki/answers/a.md', 'complete')).toBe(true);
+    expect(disk.calls.filter(({ command }) => command === 'create_vault_text_file').map(({ args }) => args.content)).toEqual(['complete']);
+    expect(await createWikiFile(disk.folder, 'wiki/answers/a.md', 'replacement')).toBe(false);
+    expect(disk.text('wiki/answers/a.md')).toBe('complete');
   });
 
   it.each(['../a.md', '/wiki/a.md', 'wiki/../a.md', 'wiki//a.md', 'wiki/a.txt'])('rejects %s before creating parents', async (path) => {
-    const view = vault();
-    await expect(createWikiFile(view.handle, path, 'text')).rejects.toThrow('vault-relative Markdown path');
-    expect(view.root.getDirectoryHandle).not.toHaveBeenCalled();
-    expect(native.create).not.toHaveBeenCalled();
+    const disk = openAppDisk();
+    await expect(createWikiFile(disk.folder, path, 'text')).rejects.toThrow('vault-relative Markdown path');
+    expect(disk.calls).toEqual([]);
   });
 
-  it('leaves the existing browser writer available for browser New page', async () => {
-    native.root = undefined;
-    const view = vault();
-    await writeWikiFile(view.handle, 'wiki/a.md', 'browser content');
-    expect(view.write).toHaveBeenCalledWith('browser content');
-    expect(view.close).toHaveBeenCalledOnce();
-    expect(native.create).not.toHaveBeenCalled();
+  it('is taken back by Undo only while nobody has written in it', async () => {
+    const disk = openAppDisk();
+    await createWikiFile(disk.folder, 'wiki/a.md', 'as made');
+    disk.write('wiki/a.md', 'as made\n\nA line typed within ten seconds.\n');
+    await expect(deleteWikiFile(disk.folder, 'wiki/a.md', 'as made')).rejects.toBeInstanceOf(ChangedOnDiskError);
+    expect(disk.text('wiki/a.md')).toContain('A line typed');
+
+    disk.write('wiki/a.md', 'as made');
+    await deleteWikiFile(disk.folder, 'wiki/a.md', 'as made');
+    expect(disk.paths()).toEqual([]);
+  });
+
+  it('is put back by a round only over the text the round judged, beside a copy of its own', async () => {
+    const disk = openAppDisk({ 'wiki/a.md': "the agent's" });
+    await keepCopy(disk.folder, '.ontology-atlas/undone/1/wiki/a.md', "the agent's");
+    await replaceWikiFile(disk.folder, 'wiki/a.md', 'before', "the agent's");
+    expect(disk.text('wiki/a.md')).toBe('before');
+    await expect(replaceWikiFile(disk.folder, 'wiki/a.md', 'again', "the agent's")).rejects.toBeInstanceOf(ChangedOnDiskError);
+    await expect(keepCopy(disk.folder, '.ontology-atlas/undone/1/wiki/a.md', 'other')).rejects.toBeInstanceOf(ChangedOnDiskError);
   });
 });

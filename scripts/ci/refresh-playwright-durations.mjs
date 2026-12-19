@@ -2,6 +2,7 @@
 // Rewrites advisory per-file weights that balance browser CI shards from Playwright JSON reports.
 // Usage: gh run download <run-id> -p "playwright-timings-*" -D output/timings
 // then pnpm e2e:durations -- output/timings [--run=<run-id>]
+// Every run drops the weights of specs that are gone; with no path it does only that.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,7 +51,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const runId = args.find((arg) => arg.startsWith('--run='))?.slice(6);
   const targets = args.filter((arg) => !arg.startsWith('--'));
   const paths = targets.flatMap(reportPaths);
-  if (paths.length === 0) {
+  if (targets.length > 0 && paths.length === 0) {
     console.error('[e2e:durations] no results-<shard>.json reports under the given paths');
     process.exitCode = 1;
   } else {
@@ -61,6 +62,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const history = JSON.parse(readFileSync(HISTORY, 'utf8'));
     const specExists = (file) => existsSync(new URL(`../../tests/e2e/${file}`, import.meta.url));
     writeFileSync(HISTORY, `${JSON.stringify(mergeDurations(history, measured, runId, specExists), null, 2)}\n`);
-    console.log(`[e2e:durations] ${measured.size} files measured from ${paths.length} report(s)`);
+    const dropped = Object.keys(history.files).filter((file) => !specExists(file)).length;
+    console.log(`[e2e:durations] ${measured.size} files measured from ${paths.length} report(s); dropped ${dropped} weight(s) of specs that are gone`);
   }
 }

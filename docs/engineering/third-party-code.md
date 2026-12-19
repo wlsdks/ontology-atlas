@@ -10,7 +10,8 @@ area: architecture
 Follow this before you add a dependency, adapt code from somewhere else, or take
 an asset you did not make. Ontology Atlas is MIT licensed and open source, so
 everything it ships must be something we may redistribute, with the notice its
-license asks for.
+license asks for. What an agent may read in the first place is
+[`docs/research/README.md`](../research/README.md).
 
 ## What the gates do
 

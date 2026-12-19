@@ -174,7 +174,7 @@ export function* buildTopologyWorldSteps(
   flatLayoutSource: WorldFlatSource = askRustForFlatLayout,
   mapModelSource: MapModelSource = askRustForMapModel,
   radialLayoutSource: RadialLayoutSource = askRustForRadialLayout): LayoutSteps<TopologyWorld> {
-  const containsParentById = resolveContainsParents(nodes, edges);
+  const containsParentById = resolveContainsParents(edges);
 
   const layoutInput: LayoutGraphNode[] = nodes.map((n) => ({
     id: n.id,

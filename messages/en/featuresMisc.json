@@ -4,7 +4,8 @@
     "copyPathCopied": "Path copied",
     "copyPathFailed": "Path copy failed",
     "revealPathAriaLabel": "Open local folder in Finder: {path}",
-    "openLabel": "Open folder"
+    "openLabel": "Open folder",
+    "pickerTitle": "Open ontology folder"
   },
   "vaultDiffToaster": {
     "added": "Added: {name}",

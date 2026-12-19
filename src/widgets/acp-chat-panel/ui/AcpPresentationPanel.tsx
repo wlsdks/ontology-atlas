@@ -7,6 +7,7 @@ import type {
   AcpPresentationScene,
   AcpPresentationTrace,
 } from '@/features/acp-session';
+import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { Button, Chip } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -37,14 +38,10 @@ export function AcpPresentationPanel({
     rootRef.current?.focus();
   }, []);
 
+  useEscapeLayer({ open: true, onEscape: onClose, within: [rootRef] });
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-        return;
-      }
       const target = event.target instanceof HTMLElement ? event.target : null;
       const interactive = target !== rootRef.current && Boolean(
         target?.closest('button, a, input, textarea, select, [contenteditable="true"]'),
@@ -62,7 +59,7 @@ export function AcpPresentationPanel({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [activeIndex, last, onChangeScene, onClose]);
+  }, [activeIndex, last, onChangeScene]);
 
   return (
     <section

@@ -25,9 +25,10 @@ const store = vi.hoisted(() => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauri);
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async () => {
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => {
   const { checkNoteTextIn } = await import('@/tests/helpers/text-commands');
-  return { ...tauri, getTauriInvoke: () => (_command: string, args: Record<string, unknown>) => checkNoteTextIn({}, args) };
+  return {
+    ...(await importOriginal<object>()), ...tauri, getTauriInvoke: () => (_command: string, args: Record<string, unknown>) => checkNoteTextIn({}, args) };
 });
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
@@ -85,8 +86,8 @@ describe('useLocalVaultInternal writes', () => {
     });
 
     await expect(madeForA.createDoc('note', '# Note\n')).rejects.toThrow(/no longer open/);
-    await expect(madeForA.deleteDoc('note')).rejects.toThrow(/no longer open/);
-    await expect(madeForA.updateFrontmatter('note', { title: 'Note' })).rejects.toThrow(/no longer open/);
+    await expect(madeForA.deleteDoc('note', { expectedMtime: 1 })).rejects.toThrow(/no longer open/);
+    await expect(madeForA.updateFrontmatter('note', { title: 'Note' }, { expectedMtime: 1 })).rejects.toThrow(/no longer open/);
     expect([...inA.keys(), ...inB.keys()]).toEqual([]);
 
     await act(async () => {

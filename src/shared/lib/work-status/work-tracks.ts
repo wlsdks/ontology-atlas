@@ -1,4 +1,5 @@
 import type { AgentSessionRow, AgentSessionState, AgentTool, LockTool, WorkStatusSnapshot, WorktreeActivity, WorktreeRow, WorktreeStanding } from './tauri-work-status';
+import { compareText } from '../locale-text/text-order';
 
 /** Who holds a worktree, as far as Git, the pids its lock names and the agent programs running in it can say. */
 export type TrackHolder =
@@ -164,9 +165,9 @@ function toTrack(row: WorktreeRow, lockKeysByPid: ReadonlyMap<number, string>): 
 
 const NO_SESSIONS_SAID: readonly AgentSessionRow[] = [];
 
-const byLockTime = (a: Track, b: Track) => lockTime(a) - lockTime(b) || a.key.localeCompare(b.key);
+const byLockTime = (a: Track, b: Track) => lockTime(a) - lockTime(b) || compareText(a.key, b.key);
 const lockTime = (track: Track) => (track.holder.kind === 'subagent' ? track.holder.lockedAt ?? 0 : 0);
-const byRecentCommit = (a: Track, b: Track) => commitTime(b) - commitTime(a) || a.key.localeCompare(b.key);
+const byRecentCommit = (a: Track, b: Track) => commitTime(b) - commitTime(a) || compareText(a.key, b.key);
 const commitTime = (track: Track) => track.lastCommitAt ?? 0;
 
 /**
@@ -212,7 +213,7 @@ export function buildWorkTracks(snapshot: WorkStatusSnapshot): WorkTracks {
   const sessions = [...sessionsByKey.values()]
     .sort((a, b) => Number(isProcessOnly(a)) - Number(isProcessOnly(b))
       || (a.startedAt ?? Number.MAX_SAFE_INTEGER) - (b.startedAt ?? Number.MAX_SAFE_INTEGER)
-      || a.key.localeCompare(b.key))
+      || compareText(a.key, b.key))
     .map((session, index) => {
       const ordinal = (sessionsPerTool.get(session.tool) ?? 0) + 1;
       sessionsPerTool.set(session.tool, ordinal);
