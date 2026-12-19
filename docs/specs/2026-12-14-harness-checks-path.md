@@ -1,7 +1,7 @@
 ---
 title: Harness › Checks — the path one change takes, from the agent's edit to CI
 doc_type: spec
-status: draft
+status: historical
 area: harness
 date: 2026-12-14
 decisions: []
@@ -419,3 +419,4 @@ CI. Reverse it by making the first stage with something the default.
   Criteria 9 to 12 add the drift gate, no Can't tell on this repository, one mark size, and motion
   and fold. The matching rule now matches a script or check script only on the same normalized
   arguments, and an unknown non-setup command makes its job Can't tell instead of dropping it.
+- 2026-12-19: status set to historical. Built: Checks draws the path a change takes; checks-push-lane-times built on it as its Later 1; cited by docs/features/harness.md.

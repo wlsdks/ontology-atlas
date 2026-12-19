@@ -1,7 +1,7 @@
 ---
 title: Today, how sure an answer is, and what might break
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-05
 decisions: [4a783c06, fb062ff5]
@@ -313,3 +313,4 @@ any opinion about a person; sending anything; the assistant's look-around
   - Questions asked of the person's own seat stand apart under Mine to answer; the seat counts are
     bordered buttons whose names need no Korean particle; the field says that the next read takes
     a note in, and so does the toast.
+- 2026-12-19: status set to historical. Built: /today route, today.rs; the merged tab was used 2026-12-05.

@@ -1,7 +1,7 @@
 ---
 title: Recheck, the page that was Changes
 doc_type: spec
-status: draft
+status: historical
 area: git
 date: 2026-12-17
 decisions: [11505f44-d4b1-4ec4-9c19-c22cd1567629, 9a543b1b-a4d2-460d-b1f6-f7839d5480cd, b105d2c9-76ca-49d7-8986-0a1b899a6d7c]
@@ -162,3 +162,4 @@ inside the tiers; (5) the cause's diff inside a row's side pane.
   row line reads "changed {when}", and the side pane and the refusals add their keys. The tab's
   count and the tiers count only parts whose code changed; the nightly check's findings stay
   listed below them, as before.
+- 2026-12-19: status set to historical. Built: the rail says Recheck (messages/en/navRail.json), shipped in #4649.

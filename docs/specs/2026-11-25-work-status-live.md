@@ -1,7 +1,7 @@
 ---
 title: "Work status: session lines, the file-change pulse and load"
 doc_type: spec
-status: draft
+status: historical
 area: git
 date: 2026-11-25
 decisions: []
@@ -524,3 +524,4 @@ Slice A changes this rule text:
 - 2026-11-25: review round. Rust returns every tool group and the page shows five; criterion 5 names the spec that exists and what is still unchecked; switch commands apply in the order sent, and a null load answer is asked again before the screen calls load unsupported.
 - 2026-11-25: the owner question is answered no (command lines stay unread); Later 1 reopens it only on evidence.
 - 2026-11-25: the owner found the reads chip and its four prose blocks strange on the installed app. The header now holds a sliders button and words only while session status is off or unreadable; each row is a name, one line and a switch, and the full accounts fold beneath.
+- 2026-12-19: status set to historical. Session lines and load built (review round 2026-11-25); cited by docs/features/work-status.md.

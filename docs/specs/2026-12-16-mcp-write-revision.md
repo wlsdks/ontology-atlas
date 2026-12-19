@@ -1,7 +1,7 @@
 ---
 title: MCP writes check the revision the agent read
 doc_type: spec
-status: draft
+status: historical
 area: mcp
 date: 2026-12-16
 decisions: [7b5c2c49-5bd5-43a2-9b53-dc0400bace99, 13cd18ec-b8e6-415d-b593-680a8950fb5d, 7502bc60-a0da-438f-92d8-f155c097f351]
@@ -713,3 +713,4 @@ None. The version follows the 2.x precedent, and each choice above says how to r
   The rename also says there that the replaced body is only in Git history.
 - 2026-12-16: `remove_relation` left the comment under a removed note as a line of the `|` note above
   it. The comment now goes with the note and is given back.
+- 2026-12-19: status set to historical. Built: the Rust MCP server checks targetRevision (crates/mcp-server writes); mcp/README.md documents it.

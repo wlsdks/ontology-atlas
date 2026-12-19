@@ -1,7 +1,7 @@
 ---
 title: Atlas improves a map by itself, starting with a nightly check by fixed rules
 doc_type: spec
-status: draft
+status: historical
 area: automations
 date: 2026-12-16
 decisions: [1c8b10e1-3dc3-4905-b086-b50f9484c91a, fd3d1a37-534b-43dc-a885-e9193918e096, 0e82da66-48d2-44f1-a923-82857d7a3710, 9a543b1b-a4d2-460d-b1f6-f7839d5480cd, 11505f44-d4b1-4ec4-9c19-c22cd1567629, a5248290-ba9d-48ff-b4df-d6d713a6cea0]
@@ -267,3 +267,4 @@ None. The lead decided on 2026-12-17 that step 1 looks and lists and that the fi
 - 2026-12-16: first draft.
 - 2026-12-17: after the independent review. The check counts only dated concepts and keeps every row; it waits to start under load instead of pausing; "moved" rows and the automatic fix left this step; the ledger keeps one writer and the last finished check lives in its own file; copy claims only what ran; To recheck reads the two groups from that file; the new rule's path handling and history window are stated; the schedule lives in its own file so an older build keeps running; Later moved to its own file.
 - 2026-12-17: after a second independent review. What a shallow or partial clone, an unreadable note or a cited folder cannot say is counted as not compared; a repository Git refuses is a failure, not "no Git"; an overdue check still waits for memory and the app's first minutes; quitting ends the check; a folder that was not read is said. The concepts left out are named, so "new" is claimed only against a check that compared the concept; a check that compared nothing is kept as no check (`nothingCompared`); a run stopped by leaving its folder stays due there. The new rule reads brackets, quotes and link targets, and the trial on two unfamiliar repositories is recorded.
+- 2026-12-19: status set to historical. Step 1 built: src-tauri/src/automations/map_check.rs and crates/vault-validation map_check.rs; later steps live in map-improvement-later-steps.
