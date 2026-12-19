@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -410,6 +411,15 @@ export function GlobalSearch({
     </div>
   );
 
+  // Answered here and not by Radix, which closes the dialog but leaves the press to whatever is behind.
+  useEscapeLayer({
+    open,
+    onEscape: () => {
+      keyboardInteractionRef.current = true;
+      closeAndClear();
+    },
+  });
+
   // cmdk's Command.Dialog has no Title or Description, so Radix Dialog is used directly with
   // visually hidden ones.
   return (
@@ -470,7 +480,6 @@ export function GlobalSearch({
             else previousFocusRef.current?.focus?.({ preventScroll: true });
           }}
           onKeyDownCapture={() => { keyboardInteractionRef.current = true; }}
-          onEscapeKeyDown={() => { keyboardInteractionRef.current = true; }}
           onPointerDownCapture={() => {
             keyboardInteractionRef.current = false;
             setEnterFor(null);

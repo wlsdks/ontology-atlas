@@ -22,7 +22,8 @@
   "editorHeader": {
     "previewTab": "미리보기",
     "editTab": "편집",
-    "localSynced": "동기화됨 · 로컬"
+    "localSynced": "동기화됨 · 로컬",
+    "unsaved": "아직 저장 안 함"
   },
   "frontmatterBlock": {
     "note": "파일 맨 위 정보칸이 곧 지도예요. 이 칸이 지도의 개념과 관계가 돼요.",
@@ -306,11 +307,9 @@
     "closeAriaLabel": "문서 목록 닫기"
   },
   "commands": {
-    "openPalette": "팔레트 열기 (검색 · 명령 · 태그)",
     "findTags": "태그 찾기",
     "pinDoc": "이 문서 고정",
     "unpinDoc": "고정 해제",
-    "copyUrl": "현재 문서 URL 복사",
     "copyAgentVerifyPrompt": "에이전트 확인 프롬프트 복사",
     "print": "인쇄 · PDF로 저장",
     "edit": "이 파일 편집",
@@ -383,8 +382,6 @@
     "similarNodeOpen": "그 개념 열기",
     "similarNodeCreateAnyway": "그래도 새로 만들기"
   },
-  "linkCopied": "문서 링크를 복사했어요",
-  "linkCopyFailed": "문서 링크 복사 실패",
   "proofHealthOpenQueue": "온톨로지 문서 열기",
   "review": {
     "writeFailed": "검토 표시를 파일에 저장하지 못했어요. 바뀐 건 없어요."

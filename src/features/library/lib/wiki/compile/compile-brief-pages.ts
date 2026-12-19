@@ -2,6 +2,7 @@ import type { LibrarySourceRow, LibraryWikiPage } from "@/entities/docs-vault";
 import { WIKI_DIR } from "@/shared/lib/library/wiki-page-schema";
 
 import { isRetainedAnswerPath } from "../../questions/answer-revision";
+import { oneLine } from "@/shared/lib/agent-request/data-block";
 
 /** Existing pages a brief lists at most: those citing the request's sources first, then the newest. */
 export const COMPILE_BRIEF_PAGE_CAP = 200;
@@ -13,17 +14,6 @@ const utf8 = new TextEncoder();
 
 export function byteLength(text: string): number {
   return utf8.encode(text).length;
-}
-
-/** Line breaks, other control characters and bidirectional overrides. */
-const UNSAFE_IN_LINE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]+/gu;
-
-/**
- * A vault-derived string (title, path, slug, folder) as one inert line. A title holding a newline
- * would otherwise start a line of its own, which reads to the agent as an instruction.
- */
-export function oneLine(value: string): string {
-  return value.replace(UNSAFE_IN_LINE, " ");
 }
 
 /** The instant a page records in `compiled_at`, or -1 when it has none worth believing. */

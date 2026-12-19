@@ -9,6 +9,7 @@ import { passageLabelFor, passageLabelText, questionDeskReportFilename, serializ
 import { controlClass } from '@/shared/ui/control-class';
 import { normalizeOriginalPaths, parseWikilinkHref, resolveSourceCitation, rewriteWikilinks } from '@/shared/lib/library/source-citation';
 import { WIKI_CITATION_ANCHOR_PATTERN } from '@/shared/lib/library/wiki-page-schema';
+import { useSaveTextFile } from '@/features/save-text-file';
 import { Chip } from '@/shared/ui';
 import { MOTION, OVERLAY_RISE, OVERLAY_RISE_REDUCED, OVERLAY_SETTLED, STAGGER } from '@/shared/motion';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -228,17 +229,11 @@ export function DeskReport({ report, coverageCompact, coverageInfo, sources, doc
   const printContentRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => () => { printCleanupRef.current?.(); }, []);
 
-  const downloadReport = () => {
-    const markdown = serializeQuestionDeskReport(report, locale, new Set(sources.map((source) => source.path)));
-    const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = questionDeskReportFilename(report);
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const saveTextFile = useSaveTextFile();
+  const downloadReport = () => void saveTextFile({
+    fileName: questionDeskReportFilename(report),
+    text: serializeQuestionDeskReport(report, locale, new Set(sources.map((source) => source.path))),
+  });
   const printReport = async () => {
     setPrintError(null);
     const root = document.documentElement;

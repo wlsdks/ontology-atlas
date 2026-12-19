@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { IntlProvider } from "use-intl";
 import koMessages from "../../../../messages/ko.json";
 import { TaxonomyProvider } from "@/features/taxonomy";
-import type { Project } from "@/entities/project";
+import type { FolderProject } from "@/entities/docs-vault";
 import { FixedLocalVault, type FixedVault } from "@/tests/helpers/fixed-local-vault";
 import { heldVaultThroughRust } from "@/tests/helpers/held-vault-through-rust";
 import { ProjectDrawer } from "./ProjectDrawer";
@@ -45,9 +45,10 @@ vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
   useCommittedAddress: () => ({ pathname: "/", searchString: "" }),
 }));
 
-function makeProject(overrides: Partial<Project> = {}): Project {
+function makeProject(overrides: Partial<FolderProject> = {}): FolderProject {
   return {
     slug: "demo-project",
+    noteSlug: "projects/demo",
     name: "데모 프로젝트",
     category: "service",
     status: "active",

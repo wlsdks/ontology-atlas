@@ -70,6 +70,8 @@ interface PaletteRow {
   meta?: string;
   sub?: React.ReactNode;
   icon: React.ReactNode;
+  /** The query the row shows in this palette, instead of running and closing it. */
+  opens?: string;
   onRun: () => void;
 }
 
@@ -281,7 +283,8 @@ export function DocsVaultUnifiedPalette({
             </span>
           ),
           meta: c.shortcut,
-          onRun: () => void c.onRun(),
+          opens: c.opens,
+          onRun: () => void c.onRun?.(),
         }));
       if (cmdRows.length > 0) {
         sections.push({
@@ -316,7 +319,8 @@ export function DocsVaultUnifiedPalette({
               </span>
             ),
             meta: c.shortcut,
-            onRun: () => void c.onRun(),
+            opens: c.opens,
+          onRun: () => void c.onRun?.(),
           };
         });
       if (cmdRows.length > 0) {
@@ -427,7 +431,8 @@ export function DocsVaultUnifiedPalette({
               </span>
             ),
             meta: c.shortcut,
-            onRun: () => void c.onRun(),
+            opens: c.opens,
+          onRun: () => void c.onRun?.(),
           };
         }),
       );
@@ -501,6 +506,24 @@ export function DocsVaultUnifiedPalette({
     setActiveIndex(0);
   };
 
+  const showQuery = (next: string) => {
+    handleQueryChange(next);
+    requestAnimationFrame(() => {
+      const input = inputRef.current;
+      if (!input) return;
+      input.focus();
+      input.setSelectionRange(next.length, next.length);
+    });
+  };
+  const runRow = (row: PaletteRow) => {
+    if (row.opens !== undefined) {
+      showQuery(row.opens);
+      return;
+    }
+    row.onRun();
+    onClose();
+  };
+
   const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (isImeComposing(e)) return;
     if (e.key === 'ArrowDown') {
@@ -515,24 +538,14 @@ export function DocsVaultUnifiedPalette({
       e.preventDefault();
       const row = rows[activeIndex];
       if (!row) return;
-      row.onRun();
-      onClose();
+      runRow(row);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       onClose();
     } else if (e.key === 'Tab') {
       e.preventDefault();
       const t = query.trim();
-      if (t.startsWith('>')) setQuery('#');
-      else if (t.startsWith('#')) setQuery('');
-      else setQuery('> ');
-      setActiveIndex(0);
-      requestAnimationFrame(() => {
-        const input = inputRef.current;
-        if (!input) return;
-        const length = input.value.length;
-        input.setSelectionRange(length, length);
-      });
+      showQuery(t.startsWith('>') ? '#' : t.startsWith('#') ? '' : '> ');
     }
   };
 
@@ -675,7 +688,7 @@ export function DocsVaultUnifiedPalette({
                       row={row}
                       active={active}
                       onHover={() => setActiveIndex(index)}
-                      onClose={onClose}
+                      onRun={() => runRow(row)}
                       getDocAddress={getDocAddress}
                     />
                   </li>
@@ -721,13 +734,13 @@ function ResultRow({
   row,
   active,
   onHover,
-  onClose,
+  onRun,
   getDocAddress,
 }: {
   row: PaletteRow;
   active: boolean;
   onHover: () => void;
-  onClose: () => void;
+  onRun: () => void;
   getDocAddress: (slug: string) => AppAddress;
 }) {
   // Links and buttons share one value layer so row heights stay equal.
@@ -770,8 +783,7 @@ function ResultRow({
   // the palette.
           if (e.metaKey || e.ctrlKey || e.shiftKey) return;
           e.preventDefault();
-          row.onRun();
-          onClose();
+          onRun();
         }}
       >
         {inner}
@@ -782,10 +794,7 @@ function ResultRow({
     <button
       type="button"
       onMouseEnter={onHover}
-      onClick={() => {
-        row.onRun();
-        onClose();
-      }}
+      onClick={onRun}
       className={base}
     >
       {inner}

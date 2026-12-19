@@ -14,7 +14,9 @@ build on what you return without owing anyone anything. Read
 `docs/research/README.md` first: it has the shape of your draft and the reasons
 for the rules on sources. You edit nothing in the repository; notes and the
 draft go under the session scratchpad, written with
-`cat > <full address> <<'EOF'`. Your shell runs reading commands only.
+`cat > <full address> <<'EOF'`. Your shell runs reading commands only, with
+options it knows, and Git only in this repository; a refusal says what to write
+instead.
 
 ## Which sources
 

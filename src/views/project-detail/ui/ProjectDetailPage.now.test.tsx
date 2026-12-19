@@ -21,7 +21,7 @@ describe("ProjectDetailPage", () => {
   describe("beside the map: what drifted and what changed", () => {
     const withDoc = (id: string, kind: string, title: string, docSlug: string) => ({ ...ontologyNode(id, kind, [SLUG], title), evidenceIds: [docSlug] });
 
-    it("counts a stale capability in one row to Changes, and folds its cell's corner", () => {
+    it("counts a stale capability in one row to Review, and folds its cell's corner", () => {
       mocks.insightNodes = BASE_NODES;
       mocks.insightEdges = BASE_EDGES;
       mocks.evidence = {
@@ -34,9 +34,9 @@ describe("ProjectDetailPage", () => {
       };
       renderPage();
 
-      // The rows are listed in Changes; the Overview keeps the count and the way there.
+      // The rows are listed in Review; the Domains page keeps the count and the way there.
       const link = screen.getByTestId("project-detail-to-check-link");
-      expect(link).toHaveTextContent("1 to recheck · open in Changes");
+      expect(link).toHaveTextContent("1 to review · open in Review");
       expect(link.getAttribute("href")).toMatch(/\/changes\/$/);
       expect(screen.queryByTestId("project-detail-drift-row")).not.toBeInTheDocument();
       expect(screen.getByTestId("project-detail-stale-legend")).toHaveTextContent(detail.legendStale);

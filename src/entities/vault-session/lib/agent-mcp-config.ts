@@ -112,6 +112,7 @@ export function buildCodexMcpAddCommandTemplate(
   ].join(' ');
 }
 
-function shellQuote(value: string): string {
+/** A value as one word of a shell command, whatever it holds. */
+export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, "'\\''")}'`;
 }

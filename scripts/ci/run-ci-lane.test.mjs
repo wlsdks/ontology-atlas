@@ -59,6 +59,21 @@ test('an affected run and a related sweep with its options are one Vitest invoca
   }
 });
 
+test('a related sweep with a quoted source after plain ones is planned at once and joins the affected sweep', () => {
+  // Many plain sources, then a route path quoted for its `$`: one pattern over the whole list hung
+  // every unit shard on this before its first line.
+  const plan = buildImpactPlan({ files: ['src/app/providers/AppShell.tsx'] });
+  assert.equal(plan.lanes.unit.affected, true);
+  const plain = Array.from({ length: 40 }, (_, index) => `messages/en/part-${index}.json`).join(' ');
+  plan.lanes.unit.extraCommands = [`pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${plain} 'src/app/routes/$locale/_app/changes.tsx'`];
+  for (const shard of ['1/3', '2/3', '3/3']) {
+    const commands = commandsForLane({ lane: 'unit', plan, base: 'abc123', shard });
+    const joined = commands.filter((command) => command.includes("'src/app/routes/$locale/_app/changes.tsx'"));
+    assert.equal(joined.length, 1, shard);
+    assert.ok(joined[0].includes('vitest-related-changed') && joined[0].endsWith(`--shard=${shard}`), joined[0]);
+  }
+});
+
 test('an affected unit plan still runs an extra command that is not a related sweep', () => {
   const plan = buildImpactPlan({ files: ['src/widgets/docs-vault/ui/DocsVaultEditor.tsx'] });
   assert.equal(plan.lanes.unit.affected, true);

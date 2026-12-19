@@ -76,6 +76,11 @@ pub struct RelationRow {
     pub label: Option<Arc<str>>,
     /// The slug of the note that declares it.
     pub source: Arc<str>,
+    /// On a containment whose concept sits under another one (`crate::holders`): `from` lists it,
+    /// and neither holds nor counts it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional, type = "true"))]
+    pub listed_only: Option<bool>,
 }
 
 /// The concepts that have their own note, in all and per kind.

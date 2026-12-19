@@ -1,5 +1,5 @@
 {
-  "title": "变更",
+  "title": "审阅",
   "chooseRepository": "选择 Git 仓库",
   "sourceUnavailable": "无法读取此仓库，或文件夹访问权限已过期。日期已保留，请重新选择。",
   "loading": "正在读取此仓库和周期的提交…",

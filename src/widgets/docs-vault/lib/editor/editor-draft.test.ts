@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   clearEditorDraft,
   draftStorageKey,
+  moveEditorDraft,
   parseEditorDraft,
   readEditorDraft,
   resolveLoadedContent,
@@ -35,6 +36,27 @@ describe('draft storage', () => {
   it('never reads a slug-only key written before drafts carried the vault', () => {
     window.localStorage.setItem('ontology-atlas:docs-vault-editor-draft:wiki/page', JSON.stringify(draft));
     expect(readEditorDraft('vault-a', draft.slug)).toBeNull();
+  });
+});
+
+describe('moveEditorDraft', () => {
+  it('takes the draft to the new name as an edit of the text the move left on disk', async () => {
+    writeEditorDraft('vault-a', { ...draft, content: 'slug: wiki/page\nmy edit', diskContent: 'slug: wiki/page' });
+    await moveEditorDraft('vault-a', 'wiki/page', 'wiki/renamed', async (text) => text.replace('wiki/page', 'wiki/renamed'));
+    expect(readEditorDraft('vault-a', 'wiki/page')).toBeNull();
+    const moved = readEditorDraft('vault-a', 'wiki/renamed');
+    expect(resolveLoadedContent(moved, 'slug: wiki/renamed', 200)).toMatchObject({
+      content: 'slug: wiki/renamed\nmy edit', loadedText: 'slug: wiki/renamed', diskChangedSinceDraft: false,
+    });
+  });
+
+  it('takes a text it cannot change along as it was, and makes no draft where none waits', async () => {
+    const refused = () => Promise.reject(new Error('refused'));
+    await moveEditorDraft('vault-a', 'wiki/page', 'wiki/renamed', refused);
+    expect(readEditorDraft('vault-a', 'wiki/renamed')).toBeNull();
+    writeEditorDraft('vault-a', draft);
+    await moveEditorDraft('vault-a', 'wiki/page', 'wiki/renamed', refused);
+    expect(readEditorDraft('vault-a', 'wiki/renamed')?.content).toBe('my edit');
   });
 });
 

@@ -110,10 +110,10 @@
     "imageMissing": "此文件夹里缺少图片：{src}",
     "remoteImage": "这是 {host} 上的图片，未加载，所以阅读此页不会向 {host} 透露任何信息。",
     "remoteImageOpen": "在 {host} 上打开",
-    "anchorCopiedAria": "已复制章节链接",
-    "anchorCopyAria": "复制此章节的链接",
+    "anchorCopiedAria": "已复制章节路径",
+    "anchorCopyAria": "复制此章节的文件路径",
     "anchorCopiedTitle": "已复制",
-    "anchorCopyTitle": "复制章节链接"
+    "anchorCopyTitle": "复制此章节的文件路径"
   },
   "editor": {
     "loadFailed": "无法加载文件",
@@ -282,7 +282,7 @@
         "unverifiablePlain": "无法读取此文件，不知道它是否有改动",
         "reviewedOn": "{date} 检查",
         "reviewedOnTitle": "有人读过这篇文档并认定语义正确的那一天",
-        "hubLink": "需要复查 {count} 项 · 在变更中查看"
+        "hubLink": "待审阅 {count} 项 · 在审阅中查看"
       }
     },
     "empty": {
@@ -297,7 +297,6 @@
       "closeTooltip": "关闭文档信息",
       "edit": "编辑",
       "copied": "已复制",
-      "copyLink": "复制链接",
       "print": "打印",
       "railLabel": "目录",
       "railAria": "此文档的章节"

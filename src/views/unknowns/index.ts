@@ -1,2 +1,2 @@
 export { UnknownsPage } from './ui/UnknownsPage';
-export { useForYouCount } from './model/use-for-you-count';
+export { useUnverifiedCount } from './model/use-unverified-count';

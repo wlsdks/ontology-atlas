@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
@@ -145,18 +145,6 @@ function ReportedUsageTile({ usage }: { usage: AgentUsage }) {
     surfaceRef.current = node;
     if (node && wasEmpty) node.focus({ preventScroll: true });
   }, [surfaceRef]);
-
-  /* Focus leaves the popover with it, back to the tile, unless the person already moved it on. */
-  const wasOpenRef = useRef(open);
-  useEffect(() => {
-    const wasOpen = wasOpenRef.current;
-    wasOpenRef.current = open;
-    if (!wasOpen || open) return;
-    const active = document.activeElement;
-    if (active === null || active === document.body || surfaceRef.current?.contains(active)) {
-      triggerRef.current?.focus({ preventScroll: true });
-    }
-  }, [open, surfaceRef]);
 
   return (
     <div ref={ref} className="relative shrink-0">

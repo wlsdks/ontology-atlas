@@ -35,12 +35,13 @@ export function LeaveQuestion() {
   };
 
   return (
-    <Dialog open={move.status === 'blocked'} onClose={stay} labelledBy={TITLE_ID} size="sm" testId="leave-question">
+    <Dialog open={move.status === 'blocked'} onClose={stay} role="alertdialog" labelledBy={TITLE_ID} size="sm" testId="leave-question">
       <h2 id={TITLE_ID} className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('title')}</h2>
       <p className="mt-3 text-body text-[color:var(--color-text-secondary)]">{t('body')}</p>
+      {/* The answer that loses nothing stands first, so the keyboard starts on it. */}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={stay}>{t('keepEditing')}</Button>
-        <Button variant="primary" onClick={leave}>{t('discardAndLeave')}</Button>
+        <Button variant="danger" data-confirm-step onClick={leave}>{t('discardAndLeave')}</Button>
       </div>
     </Dialog>
   );

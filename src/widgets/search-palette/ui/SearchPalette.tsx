@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { badgeClass } from "@/shared/ui/badge-class";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
@@ -347,15 +348,12 @@ function SearchPaletteDialog({
     };
   }, []);
 
+  useEscapeLayer({ open: true, onEscape: onClose });
+
   useLayoutEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (isImeComposing(e)) return;
       if (e.key !== 'Enter') setEnterFor(null);
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-        return;
-      }
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setPickedByPerson(true);
@@ -384,7 +382,7 @@ function SearchPaletteDialog({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [activeRow, rows.length, onClose, openRow, pickedByPerson, failure, search, input]);
+  }, [activeRow, rows.length, openRow, pickedByPerson, failure, search, input]);
 
   const handleQueryChange = (next: string) => {
     setQuery(next);

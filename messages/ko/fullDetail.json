@@ -1,8 +1,6 @@
 {
   "freshOn": "최근 수정",
   "freshOff": "오래됨",
-  "copyLink": "개념 링크 복사",
-  "copyLinkCopied": "개념 링크를 복사했어요",
   "close": "닫기",
   "groups": {
     "containsTitle": "포함한 개념",

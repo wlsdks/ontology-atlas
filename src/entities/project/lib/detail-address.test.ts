@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildProjectRuntimeDetailUrl,
   projectDetailAddress,
   projectEditAddress,
   resolveProjectFallbackRoute,
@@ -9,12 +8,6 @@ import {
 describe("static-export-safe project routes", () => {
   it("sends an arbitrary runtime slug through the static fallback query", () => {
     expect(projectDetailAddress("a/b")).toEqual({ to: "/$locale/project/fallback/", search: { slug: "a/b" } });
-  });
-
-  it("includes the locale in the runtime detail URL", () => {
-    expect(
-      buildProjectRuntimeDetailUrl("https://example.com/", "foo", { locale: "ko" }),
-    ).toBe("https://example.com/ko/project/fallback/?slug=foo");
   });
 
   it("keeps slug, return path and save notice in the full-edit fallback", () => {

@@ -1,46 +1,34 @@
-import { useLocale, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
 import { Check, Link2 } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { buildProjectRuntimeDetailUrl } from "@/entities/project";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { Button, type ButtonProps } from "@/shared/ui";
 
 interface Props extends Omit<ButtonProps, "onClick"> {
-  slug: string;
+  /** The file's place inside the folder, such as `capabilities/refund.md`. */
+  path: string;
   testId?: string;
 }
 
 /** The button's label says the outcome and a polite live region reads it; no toast repeats it. */
-export function CopyProjectLinkButton({
-  slug,
+export function CopyFilePathButton({
+  path,
   testId,
   className,
   variant = "outline",
   size = "sm",
   ...props
 }: Props) {
-  const { state, copy, fail } = useCopyFeedback(2000);
-  const t = useTranslations("copyProjectLink");
-  const locale = useLocale();
-
-  const handleClick = async () => {
-    let url: string;
-    try {
-      url = buildProjectRuntimeDetailUrl(window.location.origin, slug, { locale });
-    } catch {
-      fail();
-      return;
-    }
-    await copy(url);
-  };
+  const { state, copy } = useCopyFeedback(2000);
+  const t = useTranslations("copyFilePath");
 
   const icon = state === "copied" ? <Check size={ICON_SIZE.md} /> : <Link2 size={ICON_SIZE.md} />;
   const label =
     state === "copied"
-      ? t("labelCopied")
+      ? t("copied")
       : state === "failed"
-        ? t("labelError")
-        : t("labelIdle");
+        ? t("failed")
+        : t("label");
 
   return (
     <>
@@ -50,12 +38,12 @@ export function CopyProjectLinkButton({
         variant={variant}
         size={size}
         className={className}
-        onClick={handleClick}
+        onClick={() => void copy(path)}
         {...props}
       >
         {icon}
         <span className="inline-grid">
-          {[t("labelIdle"), t("labelCopied"), t("labelError")].map((option) => (
+          {[t("label"), t("copied"), t("failed")].map((option) => (
             <span
               key={option}
               aria-hidden={option === label ? undefined : true}

@@ -1,5 +1,5 @@
 {
-  "title": "Changes",
+  "title": "Review",
   "chooseRepository": "Choose Git repository",
   "sourceUnavailable": "Cannot read this repository, or its folder permission expired. Choose it again; your dates are kept.",
   "loading": "Reading commits for this repository and period…",

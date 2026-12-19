@@ -117,6 +117,21 @@ export type HarnessSearch = ScreenSearch<typeof harnessFields>;
 
 export const harnessSearch = screenSearch(harnessFields);
 
+/**
+ * The Review tab an address opens on. Only Unverified has one, for `/unknowns` and `G Q`; without it
+ * the tab chosen last for the folder decides, and pressing a tab drops it.
+ */
+export const REVIEW_VIEWS = ["unverified"] as const;
+
+const reviewFields = {
+  view: oneOf(REVIEW_VIEWS),
+};
+
+/** The Review route's query: the tab an arrival opens on. */
+export type ReviewSearch = ScreenSearch<typeof reviewFields>;
+
+export const reviewSearch = screenSearch(reviewFields);
+
 const automationsFields = {
   kind: oneOf(["ontology", "documents"]),
   round: anyText,

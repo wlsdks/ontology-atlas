@@ -90,6 +90,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Far concepts push each other as a group from 800 concepts on](map/far-concepts-push-as-a-group.md): 20,000 concepts in one domain: from 14.4 to 10.3 s (2026-11-29, replaced)
 - [Names on an opened map look only at what is near them](map/names-look-for-room-in-a-grid.md): a star with 2,144 marks: from 9.1 to 35.9 ms a frame to 5.0 to 6.2 ms (2026-11-21)
 - [The Neural view appears finished](map/neural-appears-finished.md): 11,081 concepts: from 54 to 56 s to 288 and 332 ms (2026-12-19)
+- [One rule says what a domain holds](map/one-rule-says-what-a-domain-holds.md): the map, hex board, index, opened domain and project page read one answer; no number moved in our own two folders (2026-12-19)
 - [Opening a large folder no longer freezes the page](map/the-map-is-built-in-small-steps.md): 20,000 pages: the longest freeze went from 6.7 s to 274 ms (2026-11-20)
 
 ## Memory
@@ -145,8 +146,10 @@ What these files are and how to write one: [README.md](README.md).
 - [An undo or a write cut short anywhere can be finished](reliability/every-file-operation-is-a-place-to-stop.md): 556 wrong results over 174 stops of an undo, now none over 216 (2026-12-19)
 - [Every save says what it replaces, and the program refuses one that does not](reliability/every-save-says-what-it-replaces.md): not measured; a new save that does not say what it replaces no longer compiles (2026-12-19)
 - [A file's times are trusted only on disks that really keep them](reliability/file-times-are-trusted-only-where-disks-keep-them.md): correct on every disk; on such a disk 10,000 files reopen in 575 ms, not 23 (2026-11-19)
+- [One press of Escape closes one thing](reliability/one-escape-closes-one-thing.md): one shared rule in place of 35 separate listeners; eight places that closed too much are fixed (2026-12-19)
 - [Sorting and questions work the same on every computer](reliability/text-rules-and-dialogs-do-not-depend-on-the-computer.md): 75 sorts and case changes now name their language; a Delete that never asked works again (2026-12-19)
 - [A screen says there is nothing only after it looked](reliability/unread-is-never-said-to-be-nothing.md): not measured; ten screens no longer call an unread answer empty (2026-12-19)
+- [Unsaved words stay, or Atlas asks before they go](reliability/unsaved-words-stay-or-atlas-asks.md): not measured; four ways to lose typed or finished text without a word are closed (2026-12-19)
 
 ## Ways of working
 

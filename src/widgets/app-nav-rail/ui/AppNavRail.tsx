@@ -37,7 +37,7 @@ import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
 
 /** The destinations whose rail tile carries a one-line meaning (`navRail.hints`). */
 const RAIL_HINT_IDS: ReadonlySet<AppNavRailItemId> = new Set([
-  "map", "projects", "unknowns", "library", "workStatus", "changes", "git", "agents", "architecture",
+  "map", "architecture", "projects", "library", "workStatus", "changes", "git", "agents",
 ]);
 
 /** Long enough that a pointer crossing the rail raises no hint; moving along it then shows each at once. */
@@ -49,8 +49,6 @@ export interface AppNavRailProps {
   contextAddresses?: NavRailContextAddresses | null;
   gitDirtyCount?: number;
   agentsNoticeCount?: number;
-  /** The Unknowns rows that wait for a person. */
-  unknownsCount?: number;
   /**
    * Runs that belong to a destination, at most one entry per destination: a ring while one runs,
    * a count once they finished and nobody has read them.
@@ -112,7 +110,6 @@ export function AppNavRail({
   hidden,
   gitDirtyCount = 0,
   agentsNoticeCount = 0,
-  unknownsCount = 0,
   workRuns = NO_WORK_RUNS,
   visibleDestinations = null,
   className,
@@ -156,7 +153,6 @@ export function AppNavRail({
     deliverables: { id: "deliverables", address: DESTINATION_ADDRESS.deliverables, label: t("deliverables") },
     map: { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map") },
     changes: { id: "changes", address: DESTINATION_ADDRESS.changes, label: t("changes") },
-    unknowns: { id: "unknowns", address: DESTINATION_ADDRESS.unknowns, label: t("unknowns"), badgeCount: unknownsCount },
     projects: { id: "projects", address: contextAddresses?.projects ?? DESTINATION_ADDRESS.projects, label: t("projects") },
     library: { id: "library", address: contextAddresses?.docs ?? DESTINATION_ADDRESS.library, label: t("library") },
     automations: { id: "automations", address: DESTINATION_ADDRESS.automations, label: t("automations") },

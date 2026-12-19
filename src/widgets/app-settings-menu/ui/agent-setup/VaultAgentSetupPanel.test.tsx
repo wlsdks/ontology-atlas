@@ -464,7 +464,7 @@ describe('VaultAgentSetupPanel', () => {
     for (const line of [
       'ontology-atlas agent setup packet',
       'Agent root: <absolute path to your codebase root>',
-      'Ontology vault: <absolute path to your team-vault folder>',
+      'Ontology vault: `<absolute path to your team-vault folder>`',
       'First-contact proof contract:',
       'connection_info reports the current toolCount',
       'tools/list includes finalize_project_meaning and query_ontology',
@@ -507,7 +507,7 @@ describe('VaultAgentSetupPanel', () => {
     await waitFor(() => expect(copyTextMock).toHaveBeenCalledTimes(1));
     const packet = copyTextMock.mock.calls[0]?.[0] ?? '';
     expect(packet).toContain('The ontology vault path below came from the installed desktop app');
-    expect(packet).toContain('Ontology vault: /Users/dana/Team Vault/docs/ontology');
+    expect(packet).toContain('Ontology vault: `/Users/dana/Team Vault/docs/ontology`');
     expect(packet).not.toContain('<absolute path to your team-vault folder>');
   });
 
@@ -530,7 +530,7 @@ describe('VaultAgentSetupPanel', () => {
     const packet = copyTextMock.mock.calls[0]?.[0] ?? '';
     for (const line of [
       'ontology-atlas first-contact agent proof',
-      'Ontology vault: <absolute path to your team-vault folder>',
+      'Ontology vault: `<absolute path to your team-vault folder>`',
       'Setup:',
       "open Agents and press Connect in your agent's MCP column",
       '2. Restart Claude Code / Cursor / Codex from the codebase root.',
@@ -570,7 +570,7 @@ describe('VaultAgentSetupPanel', () => {
 
     await waitFor(() => expect(copyTextMock).toHaveBeenCalledTimes(1));
     const packet = copyTextMock.mock.calls[0]?.[0] ?? '';
-    expect(packet).toContain('Ontology vault: /Users/dana/Team Vault/docs/ontology');
+    expect(packet).toContain('Ontology vault: `/Users/dana/Team Vault/docs/ontology`');
     expect(packet).not.toContain('<absolute path to your team-vault folder>');
   });
 

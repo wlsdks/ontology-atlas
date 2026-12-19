@@ -57,7 +57,7 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Three sections always visible (2026-07-18 — previously Pinned/Recent were tucked inside a collapsible "filter & saved" disclosure; an Obsidian-style vault workspace uses pinned/recent as often as the tree itself):
   - **Pinned** — pinned docs, unpin action
   - **Vault** (`DocsVaultTree`) — full folder hierarchy, kind glyphs + per-folder engraved counts, click to select, local search, tag-filter auto-expands folders. A folder named for a kind (`domains`, `capabilities`, `elements`) reads as the kind name the map uses, then the folder name in code type (`docsVault.tree.kindFolder`, "{kind} {folder}"); any other folder keeps its name
-- The review queue (`ReviewQueueSection`) is one counted row, "{n} to recheck · open in Changes", which opens Changes on To recheck (2026-12-14); the rows themselves live there ([`change-briefing.md`](../change-briefing.md))
+- The review queue (`ReviewQueueSection`) is one counted row, "{n} to review · open in Review", which opens Review on To review (2026-12-14); the rows themselves live there ([`change-briefing.md`](../change-briefing.md))
   - **Recent** — recently opened docs
 - **List order** (2026-07-26, icon-row menu next to search) — two independent axes, both carried in the URL so a link and an agent handoff reproduce the same list:
   - `?sort=` — `name` (default, omitted) · `recent` (most recently edited first; a folder inherits the newest edit inside it)
@@ -70,15 +70,16 @@ action, and **Back to concept documents** reopens the list without that slug.
 
 #### Content area
 - **view=doc** (the only view): editor (when editing) or viewer + `DocMetaBar` (word count, reading minutes, tags, updated date) + `DocFrontmatterBlock` (2026-07-18 — renders `kind`/`slug`/`title`/`display_<locale>`/`domain`/`depends_on`/`evidence` directly on the page, only when the doc has a `kind:`; the visible proof that "frontmatter is the graph". In a writable local vault, an inline "Edit kind / domain / title / names" action turns this into a quick-patch: kind/domain are typed `<select>`s, title and one display name per app language (`display_ko`, `display_en`; an emptied name is removed) are inputs, saved through the same conflict-guarded `updateFrontmatter` path the map and other vault writers use — no raw YAML hand-editing for the most-corrected fields. A kind change on a document filed under its old kind's folder moves it into the new kind's folder in the same save, with every referrer rewritten, and says so before Save; the "outside its kind folder" warning carries that move as a one-press remedy. Moved or not, a document that lists it in the list for its old kind (`capabilities:` …) lists it in the list for the new kind instead when its own kind keeps one (spec §5, the same rule as MCP `rename_concept` with `newKind`); the form names each such document and what happens to its list before Save, and a notice names them again after. An entry whose referrer keeps no list for the new kind stays where it was, and that referrer's page flags it — as it flags any entry sitting in a list for another kind. A refused save is said in the form in the reader's language, never the thrown English. A reference the folder has no document for — e.g. after a delete — is marked on its line and named in a warning, as the compiler's `dangling-graph-reference` is) + optional inspector (`DocsVaultDocOutlinePanel`) + bottom **backlinks strip** (2026-07-18, full pane width, dedup'd single source — replaces the earlier duplicate backlinks surfaces)
-- **Reading head** (2026-10-15): the reading column opens with the file's address as a mono eyebrow, then the document's name as the page h1 when the body has no H1 of its own, decided from that body as it paints, so name and body arrive together; the file doors, the preview/edit switch and the sync state stand on that line and end on the column's edge.
-- **File doors** (2026-09-26): on the reading head in a writable local vault, **Rename** opens a dialog that asks for a new name (not a slug path), shows the address it becomes and how many referrers are rewritten with it, and moves the file keeping its own `slug:` in step (the MCP `rename_concept` rule); **Delete** opens an alert dialog naming the documents that still point at the file before anything is removed — their references are left in place, as MCP `delete_concept` leaves them with `force`, and flagged on each referrer's page. Both refuse a file changed elsewhere since it was shown (`expectedMtime`). The palette's rename/delete commands open the same dialogs.
+- **Reading head** (2026-10-15): the reading column opens with the file's address as a mono eyebrow, then the document's name as the page h1 when the body has no H1 of its own, decided from that body as it paints, so name and body arrive together; the file doors, the preview/edit switch and the sync state stand on that line and end on the column's edge. While the editor holds text the file does not, Preview draws that text and the state reads "Not saved yet" instead of "Synced · local".
+- **File doors** (2026-09-26): on the reading head in a writable local vault, **Rename** opens a dialog that asks for a new name (not a slug path), shows the address it becomes and how many referrers are rewritten with it, and moves the file keeping its own `slug:` in step (the MCP `rename_concept` rule); text that was typed and not saved goes with it and still saves as an edit of the moved file (`vault_edit_moved_text`); **Delete** opens an alert dialog naming the documents that still point at the file before anything is removed — their references are left in place, as MCP `delete_concept` leaves them with `force`, and flagged on each referrer's page. Both refuse a file changed elsewhere since it was shown (`expectedMtime`). The palette's rename/delete commands open the same dialogs.
 
 #### Unified palette (`⌘K`, `DocsVaultUnifiedPalette`)
 - **Empty query**: pinned → recent → top 5 commands
 - **`>` prefix**: command fuzzy match
 - **`#` prefix**: tag fuzzy match
 - **General query**: doc title/slug/tags/description search (15 results; a concept's definition preview stands in for a missing description; in the app with the index on, the body is searched too) + command substring (5)
-- Keyboard: `↑↓` move · `↵` execute · `Tab` cycles mode (`""` → `>` → `#`) · `Esc` close
+- Keyboard: `↑↓` move · `↵` execute · `Tab` cycles mode (`""` → `>` → `#`) · `Esc` close · `⌘⇧P` opens it on the commands
+- **Find tags** writes `#` into the palette's own field and leaves it open
 - Doc rows are `<Link>` (⌘-click → new tab)
 
 #### Editor mode (`DocsVaultEditor`, local only)
@@ -87,19 +88,21 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Format toolbar: Bold / Italic / Code / H1-3 / Bullet / Numbered / Checkbox / Quote / Link
 - Editor: textarea, monospace, optional 50/50 live preview (200 ms debounce)
 - Wikilink autocomplete (`[[…`): top 8 matching docs, `↑↓ Tab Enter`
+- Mention list (`@…`): finds a document by its title or by its name in the screen's language; after `Esc` or a pick it stays closed until the caret leaves that word
 - Inline error red banner on save failure
 - Keyboard: `⌘S` save · `⌘B` bold · `⌘I` italic · `⌘K` insert link · `Esc` close (with discard confirm)
 - `beforeunload` blocks navigation when dirty
 
 #### Commands (~14 in palette, P5a cut 6 — daily note / folder-topology view / scaffold topology / create project / export vault / import vault)
-view-doc · pin · unpin · copy URL · print · edit · new doc · rename · delete · insert TOC · export doc HTML · source-server · source-local · find tags
+view-doc · pin · unpin · copy file path · print · edit · new doc · rename · delete · insert TOC · export doc HTML · source-server · source-local · find tags
 
 #### New document (P5c — kind-first, `NewDocKindDialog`)
 "New doc" no longer opens a bare filename prompt with a generic `title:`-only template. It first asks which kind the document is (domain / capability / element / document — the same four current write flows recognize), then prompts for a title. Rust's new-node writer (`vault_edit_new_file`, shared with the map's create-node flow, `src/views/home/model/authoring/use-topology-authoring.tsx`) places the file under the kind's vault folder (`domains/`, `capabilities/`, `elements/`, `documents/`) and writes normalized `slug`/`kind`/`domain`/`title` frontmatter — so every document created through the palette is a graph node from the moment it exists, not an orphan the growth queue has to catch later.
 
 #### Visual / behavioral details
 - Indigo accent (`rgba(139,151,255,…)`) for active, gold star for pinned
-- Markdown: GFM tables/lists/blockquotes/code · callout blocks (`> [!tip]` etc.) · wikilinks (`[[slug]]`, `[[slug|label]]`, `[[slug#anchor]]`, `[[project:slug]]`) · heading anchor copy buttons
+- Markdown: GFM tables/lists/blockquotes/code · callout blocks (`> [!tip]` etc.) · wikilinks (`[[slug]]`, `[[slug|label]]`, `[[slug#anchor]]`, `[[project:slug]]`) · a button beside each heading that copies its place in the file (`capabilities/refund.md#rule`); an address of the window means nothing to another program, so none is ever copied
+- Headings of all six levels, and a code block with or without a language, are drawn as such in the reader and in the editor's preview; print puts every element in one dark ink on white
 - Local images: relative paths resolved to blob URLs via `resolveImage` callback; an SVG as a `data:` URL, so opening it in a tab never runs it in this origin
 - Remote images (`http:`/`https:`) are never loaded: a placeholder names the host and opens the image in a new tab only when pressed
 - Recent + pinned per-vault localStorage (key prefix includes vault folder name)

@@ -573,7 +573,7 @@ export async function installDesktopRailRuntime(
         const stated = over as { text?: string; readAt?: number } | string | undefined;
         if (stated === undefined) return Promise.reject(new Error("invalid args: missing required key over"));
         const asStated =
-          stated === "uncheckedAppRecord" ? path.startsWith(".ontology-atlas/")
+          stated === "uncheckedAppRecord" ? [".ontology-atlas/agent-activity.json", ".ontology-atlas/map-check-result.json"].includes(path)
           : stated === "newFile" ? !held
           : typeof stated === "string" ? false
           : stated.text !== undefined ? folder.files[path] === stated.text
@@ -668,6 +668,8 @@ export async function installDesktopRailRuntime(
       };
       const sentJevPayloads: string[] = [];
       (window as unknown as { __jevPayloads: string[] }).__jevPayloads = sentJevPayloads;
+      const savedTextFiles: { fileName: string; text: string }[] = [];
+      (window as unknown as { __savedTextFiles: typeof savedTextFiles }).__savedTextFiles = savedTextFiles;
       const keyStatus = (provider: string) => ({ provider, stored: provider in keys, last4: keys[provider] ?? null });
       const callbacks = new Map<number, (event: { event: string; payload: unknown }) => void>();
       let nextCallback = 1;
@@ -1024,6 +1026,10 @@ export async function installDesktopRailRuntime(
             save();
             return slow(picked);
           }
+          // The person takes the name the save panel offers; `savedTextFiles` reads what was saved.
+          case "save_text_file":
+            savedTextFiles.push({ fileName: args.fileName as string, text: args.text as string });
+            return slow(args.fileName);
           case "pick_source_directory":
             return sourceFolder === undefined ? null : slow(sourceFolder);
           case "pick_source_files":

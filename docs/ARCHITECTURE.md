@@ -34,8 +34,8 @@ area: architecture
 │ ├─ /docs                   map's Documents view:       │
 │ │                          concept documents + sets    │
 │ ├─ /library                wiki: sources + pages       │
-│ ├─ /unknowns               what concept documents      │
-│ │                          record as unknown           │
+│ ├─ /unknowns               compatibility → /changes    │
+│ │                          ?view=unverified            │
 │ ├─ /today                  what might break, what is   │
 │ │                          owed, what arrived          │
 │ ├─ /organization-map       an organization folder's    │
@@ -55,12 +55,13 @@ area: architecture
 │ ├─ /ontology/studio        compatibility → topology    │
 │ ├─ /ontology/insights      compatibility → map         │
 │ ├─ /git                    vault Git workbench         │
-│ ├─ /changes                source change briefing      │
+│ ├─ /changes                Review: to review ·         │
+│ │                          unverified · merged         │
 │ ├─ /work-status            worktrees and the agent     │
 │ │                          sessions holding them       │
 │ ├─ /agents                 chat · MCP · models tabs   │
 │ ├─ /mcp                    compatibility → /agents      │
-│ ├─ /projects               project list                │
+│ ├─ /projects               Domains: project list       │
 │ ├─ /project/fallback       project detail + editor     │
 │ ├─ /overview               website home: the landing   │
 │ ├─ /download               release files and checks    │
@@ -222,6 +223,11 @@ MCP server uses and to two new ones, `map-layout` and `name-match`, behind one
 typed command surface (`src-tauri/src/open_vault/`), and deleted each TypeScript
 copy as it moved (decision
 `docs/records/decisions/2026-11-29-app-logic-in-rust-70acd733-6536-4bc6-9547-7b13aa167f38.md`).
+
+Which concept holds each one is decided once, as the folder is read
+(`open-folder/src/holders.rs`; the rule is in `docs/ONTOLOGY-ATLAS-SPEC.md` §4), and every other
+container's relation carries `listedOnly`: a reader that needs a concept's place skips those and
+never chooses among containers itself.
 
 The map's model and every layout (Flat, Hex, Neural, and the branches of an
 opened concept) are made in Rust from the folder the app holds. The page names the folder and its revision
@@ -632,7 +638,7 @@ everything the app's does, IPC included, and the two state the same `base-uri` a
 which no default covers; `tests/contract/security/web-csp-parity.contract.test.ts`
 holds the two together. The window itself loads only the app's own pages, and the dev server's in a
 dev build (`src-tauri/src/app_shell/own_pages.rs`): a link to another site opens in the system
-browser through `open_external_url`, the updater downloads in Rust, and an agent program opens its
+browser through `open_external_url`, an exported file is saved through `save_text_file`, the updater downloads in Rust, and an agent program opens its
 own sign-in page, so none of them needs the window. `pnpm dev` gets no meta, because refresh needs `eval`.
 
 **What each surface is for.** The app is where the vault lives day to day: the
@@ -981,7 +987,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   Report state is tied
   to the query, vault and inventoried listing; stale drafts leave the surface.
   Filing reuses the existing answer validator and concurrent-edit guard. One
-  client-side report model feeds a Markdown Blob download and a scoped print
+  client-side report model feeds a Markdown file (`save_text_file`) and a scoped print
   document for Save as PDF. The main macOS WebView has only the print permission
   needed for that native dialog; neither route adds a backend or accepts Jev advice.
 
@@ -1202,12 +1208,9 @@ in a test browser that installs the faked app runtime). The bundled
                            competing for one 280px column. With no folder open it is one
                            centred stage naming the two kinds of file and offering the
                            picker
-/unknowns                  what the open folder's concept documents record as unknown, for
-                           the person's agent to settle and the person to answer
-                           (docs/specs/2026-12-04-unknowns-destination.md). The app's reader
-                           (`recorded_unknowns`) gives the rows and `recorded_unknown_counts`
-                           the rail's count; with no folder open it is the open-a-folder
-                           stage, and a wiki without a map leaves it off the rail
+/unknowns                  compatibility redirect to /changes?view=unverified, Review's
+                           Unverified tab (docs/specs/2026-12-19-nav-names-ade.md); other
+                           parameters travel with it, and `g q` opens the same tab
 /today                     the first screen of an organization folder each morning
                            (docs/specs/2026-12-05-organization-today.md): what might break,
                            the open promises by day, what arrived in the last seven days, a
@@ -1250,11 +1253,18 @@ in a test browser that installs the faked app runtime). The bundled
                            an organization folder shows it, after Organization; in any other
                            folder the address lands where an unknown one does
 /automations               schedules for agent work and the results of their runs
-/changes                   what was merged in the connected source repository, and which few
-                           changes deserve a person's own eyes
+/changes                   Review, what an agent's work left: To review (map parts whose code
+                           changed after their documents), Unverified (the lines concept
+                           documents mark as not verified, for the person's agent to check
+                           against the code and the person to answer; the app's reader
+                           `recorded_unknowns` gives the rows and `recorded_unknown_counts`
+                           the tab's count) and Merged (what was merged in the connected source
+                           repository). `?view=unverified` opens the Unverified tab; otherwise
+                           the tab chosen last for the folder. With no folder it is Merged alone
 /work-status               which agent session holds which worktree of a repository and
                            whether its work is merged
-/projects                  project list (cards)
+/projects                  Domains: the project list (cards); the rail's door opens the
+                           selected project's page, its domains as a board
 /project/new               new project form
 /project/fallback          the one project address: ?slug= is project detail (inline edit when
                            a vault is loaded) and &mode=edit the full editor, both read from
@@ -1329,18 +1339,18 @@ Its finite mascot consumes that same feed and appears in the status lane only
 for observed read/completion events; it adds no polling or idle simulation.
 
 **One piece of code decides which nav item is active; each screen size shows a
-different list of buttons.** The desktop rail shows Map, Changes, Unknowns,
-Overview and Wiki, then after a gap Agents, Harness and Git (`RAIL_ORDER`,
-`RAIL_WORK_GROUP`); each tile names its job in a one-line hint on hover and focus
+different list of buttons.** The desktop rail shows Map, Harness, Domains and
+Wiki, then after a gap Workshop, Review and Git, then after another Agents (`RAIL_ORDER`,
+`RAIL_GROUP`); each tile names its job in a one-line hint on hover and focus
 (`navRail.hints`). Agents carries
 three body tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;
 which list shows comes from the open folder's files (`VaultShape`, sent with the folder's counts;
 `railDestinationsForVaultShape` for the rail, `destinationsForVaultShape` for the `G` keys,
 the shortcut sheet and the bottom bar), never a setting. That codebase rail has no
-Automations or Work status tile: both pages open by address and by `g u` and `g w`, with no
-tile active, so a scheduled run's ring has no tile there. Without a folder, a page that
-opens without one keeps a rail of Changes, Wiki and Agents
+Automations tile: the page opens by address and by `g u`, with no tile active, and a
+scheduled run's ring or count brings the tile back until it settles. Without a folder, a page that
+opens without one keeps a rail of Review, Wiki and Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`). A folder is a codebase folder or an
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,

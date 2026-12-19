@@ -58,6 +58,7 @@ fork.
 | Agent setup | `src/shared/lib/desktop-shell/tauri-bundled-mcp-server.ts` | writes the absolute path of the bundled server into the agent's config |
 | ACP runtime | `src/shared/lib/agent-chat/tauri-acp.ts`, `src-tauri/src/acp/` | launches the agent program; an externally launched agent can still attach |
 | Connector discovery | `src/shared/lib/connectors/tauri-connectors.ts`, `src-tauri/src/connectors.rs` | reads the person's agent config files (first exception below); adding one by hand also works and the list lives in the vault |
+| Save a file | `src/shared/lib/desktop-shell/tauri-save-text-file.ts`, `src-tauri/src/app_shell/save_text_file.rs` | writes an exported text where the person says in the save panel; the window saves no file a link points at (nineteenth exception below) |
 | Install link | `src/shared/lib/desktop-shell/tauri-install-link.ts`, `src-tauri/src/app_shell/deep_link.rs` | takes the form address of a pressed `ontology-atlas://mcp?install=…` link, which Rust keeps until the page asks |
 | Connector secrets | `src/shared/lib/connectors/tauri-connector-secrets.ts`, `src-tauri/src/connectors/secrets.rs` | Rust resolves the token into the outgoing ACP line, so the WebView never holds it |
 | Connector runtimes | `src/shared/lib/connectors/tauri-connector-runtimes.ts`, `resolve_connector_runtimes` in `src-tauri/src/connectors/runtimes.rs` | typed absolute path of a fixed allow-list of runtimes |

@@ -154,6 +154,7 @@ describe('leaving a project with unsaved edits', () => {
 
     await pressLink('notion');
     expect(await question()).toHaveTextContent(en.leaveQuestion.body);
+    expect(screen.getByRole('button', { name: en.leaveQuestion.keepEditing })).toHaveFocus();
     expect(screen.queryByTestId('connectors-custom-name')).toBeNull();
     answer('keepEditing');
     await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
@@ -193,6 +194,15 @@ describe('leaving a project with unsaved edits', () => {
     expect(screen.getByLabelText('Project name')).toHaveValue('My shop');
     answer('discardAndLeave');
     expect(await screen.findByText('All projects')).toBeInTheDocument();
+  });
+
+  it("opens the project's page in this window from View detail page, after the question", async () => {
+    const router = await openApp(EDITOR);
+    await typeName();
+    fireEvent.click(screen.getByRole('link', { name: en.projectPages.editor.openPublicLabel }));
+    await question();
+    answer('discardAndLeave');
+    await waitFor(() => expect(router.state.location.search).toEqual({ slug: 'shop' }));
   });
 
   it('does not ask without edits, or after they are saved', async () => {

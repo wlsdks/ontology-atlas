@@ -1,17 +1,23 @@
 ---
-title: Changes
+title: Review
 doc_type: feature
 status: current
 area: git
 routes: [/changes]
 ---
 
-# Changes
+# Review
 
-Changes answers "what should I check again after an agent's work, and what was merged?" It is
-second on a code folder's rail. With a folder open it opens on **To recheck**, then the merged
-digest under the heading **Merged**, for a connected source repository, without reading each
-commit in another Git application. The Git destination remains scoped to vault documents and
+Review answers "after an agent's work, what should I look at again, which lines are not verified,
+and what was merged?" The rail and the title bar call it Review; its route stays `/changes`. On a
+code folder's rail it stands between Workshop and Git. With a folder open it has three tabs:
+**To review · N**, **Unverified · N** ([`unknowns.md`](unknowns.md), the lines concept documents
+mark as not verified) and **Merged**, the merged digest for a connected source repository, without
+reading each commit in another Git application. To review and Unverified read the folder, so only
+Merged asks for a repository. It opens on the tab chosen last for this folder; with none, on To
+review, or on Merged when To review lists nothing. `/changes/?view=unverified` opens Unverified and
+counts as that choice; pressing a tab drops the parameter. Without a folder it is the Merged
+history alone, with no tabs. The Git destination remains scoped to vault documents and
 checkpoints; files not committed yet stay there.
 
 An Atlas-made folder, `<project>/atlas`, whose project records no binding needs no choice:
@@ -39,9 +45,9 @@ action chooses that folder, whose picker grants the read and reads again at
 once; "Connect another repository" sits beside it. The plate contains no
 repository results. Cancelling the picker restores focus to the action.
 
-## To recheck
+## To review
 
-To recheck lists, by concept, what a person should look at again
+To review lists, by concept, what a person should look at again
 (`src/views/change-briefing/ui/recheck/RecheckSection.tsx`, `model/recheck.ts`). It reads the same
 review queue the Documents view reads, the same Git walk the map's evidence uses, and the last
 finished map check's file ([`automations.md`](automations.md)), so it makes no other request. The rows fall into groups, each with its count:
@@ -69,7 +75,7 @@ Each row names the concept and offers **Open document** (the Documents view) and
 (the map focused on that concept with its compact panel). With nothing due the section says so;
 while no code was compared (no cited paths, or Git unreadable) it says code is not compared yet.
 The map's top chrome counts the first four groups in one line that opens this page
-([`map/canvas.md`](map/canvas.md)); it does not read the map check's file, and the Overview's To check and the
+([`map/canvas.md`](map/canvas.md)); it does not read the map check's file, and the Domains page's To check and the
 Documents review queue each became one counted row that opens it. The section stays above the
 repository stage when no repository is chosen. In the bundled example it lists the sample's rows,
 and the digest's place says the example has no Git history.
@@ -221,7 +227,7 @@ Originals, in the header, holds the pull request, commit and file readers for
 the same period, unchanged; "Back to summary" returns to the digest and to the
 Originals control. The period controls (Day, Week, Month, Year, Custom dates,
 previous and next, the date dialog, today and Read again) stay on both views.
-Leaving Changes and returning in the same app session restores the view left.
+Leaving Review and returning in the same app session restores the view left.
 
 Choose a project and a calendar period, move back or forward, or open the date
 control to choose an anchor or apply inclusive custom dates. The initial period
@@ -310,7 +316,7 @@ Identified omissions from either the native read or session storage limits remai
 
 ## Standalone source access
 
-The installed launch chooser also offers Changes. Choose a Git repository directly in Changes;
+The installed launch chooser also offers Review. Choose a Git repository directly in Review;
 this grants source reading only and does not create/open an ontology or grant vault writes. The chosen repository
 must itself be the Git worktree root; choosing a child does not authorize its parent repository.
 Models is reachable without a vault and returns to the same repository/calendar. Local connection checks without
@@ -329,7 +335,7 @@ Completed-part choices include their first supported theme title as well as ordi
 
 Period explanations partition all fitting collected complete records into disclosed sequential local requests. Validated parts stay readable in session memory after Stop or a failed request; explicit continuation retries the interrupted stage. A final compact overview uses selected exact original passages rather than generated summaries as evidence, with selected/omitted passage coverage and one part visible at a time. Confirmed responses, uncertain interrupted delivery, unattempted records and citations are separate; none establishes a complete semantic explanation. Source/model/capacity/language changes preserve attributed old results but require a new plan. Oversized or incomplete originals remain named gaps. Closing the app clears this progress.
 
-Originals uses the repository/calendar toolbar and separate Pull requests, Commits and Files views. The earlier combined briefing remains an explicitly labelled separate view with its Overview and Sources modes. Before a summary exists, Overview shows up to five recorded author messages with their source identities and lets the reader open an original directly; it labels an unrequested PR lookup as unchecked. Overview presents one report column, with source counts, validity and unchecked-copy provenance kept visible. Coverage contains exact processing/omission accounting, completed-part selection and rejected-response inspection; Settings contains model configuration, public-PR transfer details and saved-copy management even without a usable source. Switching views sends no PR or model request and retains reading position. Exact citations open Sources and return to their claim; list originals return to their row. Leaving Changes and returning in the same app session restores the open original, its reading position and its return target, scoped to the source snapshot and period; expanded source lists remain expanded. If the originating explanation has been replaced, returning focuses the current summary heading instead of an unrelated claim. Long author checks use exact-source entries instead of repeated full quote blocks, while recorded limits stay visible. Stop and recovery remain reachable while reading Files.
+Originals uses the repository/calendar toolbar and separate Pull requests, Commits and Files views. The earlier combined briefing remains an explicitly labelled separate view with its Overview and Sources modes. Before a summary exists, Overview shows up to five recorded author messages with their source identities and lets the reader open an original directly; it labels an unrequested PR lookup as unchecked. Overview presents one report column, with source counts, validity and unchecked-copy provenance kept visible. Coverage contains exact processing/omission accounting, completed-part selection and rejected-response inspection; Settings contains model configuration, public-PR transfer details and saved-copy management even without a usable source. Switching views sends no PR or model request and retains reading position. Exact citations open Sources and return to their claim; list originals return to their row. Leaving Review and returning in the same app session restores the open original, its reading position and its return target, scoped to the source snapshot and period; expanded source lists remain expanded. If the originating explanation has been replaced, returning focuses the current summary heading instead of an unrelated claim. Long author checks use exact-source entries instead of repeated full quote blocks, while recorded limits stay visible. Stop and recovery remain reachable while reading Files.
 
 PR originals render as a single Markdown document for reading, with headings, lists, tables and intact code fences. Source text remains available verbatim, including Markdown syntax; commit messages stay plain text. Embedded images are links only and never load automatically, HTML is not executed, and only explicit HTTP(S) links navigate externally. Citations scroll to the matching rendered block; definition-only passages and citations into the middle of compound blocks fall back to exact text. The reader can still explicitly switch back to formatted reading; that choice and reading position survive route and period returns for the open original. A newly opened citation gets its own precise-text fallback. Source bytes, passage IDs and versions remain unchanged.
 

@@ -1,7 +1,7 @@
 import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
-import { edgeAuthoredByFromNode, type MeaningEditRelation, meaningEditRelationForEdgeType, parseOntologyMeaningEditParam } from "@/entities/knowledge-graph";
+import { domainAround, edgeAuthoredByFromNode, holderByConcept, type MeaningEditRelation, meaningEditRelationForEdgeType, parseOntologyMeaningEditParam } from "@/entities/knowledge-graph";
 import { useAgentServer, VaultConflictError } from "@/entities/vault-session";
 import type { AcpTurnActivity } from "@/features/acp-session";
 import { type MeaningEditorPreview, type MeaningEditorRelationRow, type MeaningEditorWrite } from "@/features/ontology-meaning-editor";
@@ -87,18 +87,12 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
   const meaningEditorCandidates = useMemo(() => {
     const nodes = ontologyInsight?.nodes ?? [];
     const byId = new Map(nodes.map((node) => [node.id, node]));
-    const container = new Map<string, string>();
-    for (const edge of ontologyInsight?.edges ?? []) {
-      if (edge.type === "contains" && !container.has(edge.to)) container.set(edge.to, edge.from);
-    }
+    const holders = holderByConcept(ontologyInsight?.edges ?? []);
     const domainTitleOf = (id: string): string | null => {
-      let current = container.get(id);
-      for (let hop = 0; current && hop < 3; hop += 1) {
-        const node = byId.get(current);
-        if (node?.kind === "domain") return node.display ?? node.title;
-        current = container.get(current);
-      }
-      return null;
+      const holder = holders.get(id);
+      const domain = holder === undefined ? null : domainAround(holder, holders, (at) => byId.get(at)?.kind);
+      const node = domain === null ? undefined : byId.get(domain);
+      return node ? (node.display ?? node.title) : null;
     };
     return nodes
       .filter((node) => ["project", "domain", "capability", "element"].includes(node.kind))

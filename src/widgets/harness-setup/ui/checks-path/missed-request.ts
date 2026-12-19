@@ -1,4 +1,4 @@
-import { visibleLine } from './visible-text';
+import { dataBlock, oneLine } from '@/shared/lib/agent-request/data-block';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 
@@ -33,15 +33,16 @@ order:
 /**
  * What the person's agent is asked: read the history since a day, group what was fixed after it had
  * been merged, and write one page per group. The overview names the agent as the screen does.
+ * Each path stands alone in a block the request calls data: a folder can be named like an order.
  */
 export function missedRequest(
   { agent, repository, folder, since }: { agent: string; repository: string; folder: string; since: string },
   say: Say,
 ): string {
   return say('checks.missed.prompt', {
-    repository: visibleLine(repository),
-    folder: visibleLine(folder),
+    repository: dataBlock([oneLine(repository)]),
+    folder: dataBlock([oneLine(folder)]),
     since,
-    form: REPEATED_FIXES_FORM.replace(AGENT_NAME, visibleLine(agent).replaceAll('"', '')),
+    form: REPEATED_FIXES_FORM.replace(AGENT_NAME, oneLine(agent).replaceAll('"', '')),
   });
 }

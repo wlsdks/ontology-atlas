@@ -32,8 +32,8 @@
     "refusedBody": "予約で許可されていない操作を求めました。実行履歴に内容があります。",
     "failedTitle": "{name}が途中で終了",
     "failedBody": "理由は実行履歴にあります。次の予定時刻にまた実行します。",
-    "mapCheckTitle": "新しく見直すもの{count, number}件",
-    "mapCheckBody": "{name}・概念{checked, number}個を比べました。「変更」の「見直すもの」に並んでいます。"
+    "mapCheckTitle": "新しくレビューするもの{count, number}件",
+    "mapCheckBody": "{name}・概念{checked, number}個を比べました。「レビュー」の「レビューするもの」に並んでいます。"
   },
   "runsPagesRead": "読んだページ",
   "runsDocumentsChecked": "確認したドキュメント",

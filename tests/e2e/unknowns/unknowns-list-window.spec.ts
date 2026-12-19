@@ -24,7 +24,7 @@ test("renders only the concepts in view, and keeps the selected row rendered and
   await openUnknowns(page, MANY_CONCEPTS);
   const list = page.getByTestId("unknowns-list");
   const options = list.getByRole("option");
-  // One list holds every line: the For you section first, then Not read yet.
+  // One list holds every line: the For you section first, then Not checked yet.
   await expect(options.first()).toHaveAttribute("aria-setsize", String(MANY_CONCEPTS.length));
   await expect.poll(() => options.count()).toBeLessThan(200);
 
@@ -38,7 +38,7 @@ test("renders only the concepts in view, and keeps the selected row rendered and
     await expectSelectedShown(page, QUESTION_KEYS[QUESTION_KEYS.indexOf(edgeKey) + step]!);
   }
 
-  // Not read yet brings its section's first line, far below, into view; For you returns to the line left there.
+  // Not checked yet brings its section's first line, far below, into view; For you returns to the line left there.
   await page.getByTestId("unknowns-figure-unread").click();
   await expectSelectedShown(page, `${conceptSlug(0)}:12`);
   await page.getByTestId("unknowns-figure-forYou").click();

@@ -100,6 +100,6 @@ describe('OntologyStarterCta', () => {
     }
     expect(
       buildOntologyStarterAgentVerifyPrompt('/Users/dana/Team Vault/docs/ontology'),
-    ).toContain('The ontology folder is /Users/dana/Team Vault/docs/ontology.');
+    ).toContain('The ontology folder is `/Users/dana/Team Vault/docs/ontology`.');
   });
 });

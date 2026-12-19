@@ -8,6 +8,7 @@ import { authRepairOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTr
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles, useOrganizationFolder } from '@/entities/vault-session';
+import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { MOTION } from '@/shared/motion';
@@ -50,7 +51,7 @@ import { MappingRunRequestsDialog, type RunRequestItem } from './chat-panel/mapp
 import { groupRunConversations, isRunRequestText, requestWithoutCount, useRequestOpenings, type HistoryRow } from '../model/mapping-run-history';
 import { formatDate } from '@/shared/lib/locale-text/format-date';
 import type { AcpChatPanelProps, AcpTurnRequest } from './chat-panel/chat-panel-props';
-import { useHistoryEscape, useHistoryMenu, useSlashMenu } from './chat-panel/composer/use-composer-menus';
+import { useHistoryMenu, useSlashMenu } from './chat-panel/composer/use-composer-menus';
 import { useComposerSizing } from './chat-panel/composer/use-composer-sizing';
 import { planSubmit } from './chat-panel/composer/outgoing-request';
 import { toolPickerOptions, toolPickerValueOf } from './chat-panel/composer/tool-picker';
@@ -392,7 +393,7 @@ export function AcpChatPanelBody({
     void start();
   }, [sessionEnabled, start]);
 
-  useHistoryEscape(historyOpen && !putAway, setHistoryOpen);
+  useEscapeLayer({ open: historyOpen && !putAway, onEscape: () => setHistoryOpen(false) });
 
   const { follow: followTranscript, restore: restoreTranscript } = transcriptFollow;
   const { lastUserEventIndex, hasCompletedAgentAnswer, showPostTurnSuggestions, postTurnSuggestionsHeld } =

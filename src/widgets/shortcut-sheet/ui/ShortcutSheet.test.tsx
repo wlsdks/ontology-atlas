@@ -181,8 +181,14 @@ describe('ShortcutSheet context tabs', () => {
     fireEvent.click(screen.getByTestId("shortcut-sheet-scope-all"));
 
     expect(screen.getByText(enMessages.searchWidgets.shortcuts.sections.docsPalette)).toBeInTheDocument();
-    expect(screen.getByText(enMessages.searchWidgets.shortcuts.sections.docsGraph)).toBeInTheDocument();
     expect(screen.getByText(enMessages.searchWidgets.shortcuts.sections.topology, { selector: "p" })).toBeInTheDocument();
+  });
+
+  it('names only what the documents screen has: no graph view, no source switch and no mode switch', () => {
+    renderSheet();
+    fireEvent.click(screen.getByTestId("shortcut-sheet-scope-docs"));
+
+    expect(screen.queryAllByText(/graph view|Doc\/Graph|Full\/Neighbor|Planner\/Dev|^Server$|^Local$/u)).toEqual([]);
   });
 
   it('keeps global shortcuts on the docs tab', () => {
@@ -249,7 +255,7 @@ describe("ShortcutSheet — destinations the open folder's rail shows", () => {
     renderSheet();
     const navigation = rowsOf(sections.navigation);
     expect(navigation).not.toContain(`${rows.goTo_organization}: G O`);
-    expect(navigation).toContain(`${rows.goTo_unknowns}: G Q`);
+    expect(navigation).toContain(`${rows.goTo_changes}: G B`);
   });
 
   it("lists only the organization rail's rows for an organization folder", async () => {
@@ -269,9 +275,9 @@ describe("ShortcutSheet — destinations the open folder's rail shows", () => {
     ]);
   });
 
-  it("leaves Unknowns off for a wiki without a map", async () => {
+  it("leaves Review off for a wiki without a map", async () => {
     vault.manifest = await countedFolder(page);
     renderSheet();
-    expect(rowsOf(sections.navigation)).not.toContain(`${rows.goTo_unknowns}: G Q`);
+    expect(rowsOf(sections.navigation)).not.toContain(`${rows.goTo_changes}: G B`);
   });
 });

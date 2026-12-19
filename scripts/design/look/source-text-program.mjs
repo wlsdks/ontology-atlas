@@ -97,6 +97,7 @@ export function startSourceTextProgram(root) {
  */
 export const TEXT_COMMANDS = [
   "vault_edit_text",
+  "vault_edit_moved_text",
   "vault_edit_slug",
   "vault_edit_description",
   "vault_edit_evidence_mark",

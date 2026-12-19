@@ -1,22 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { UnknownsPage } from '@/views/unknowns';
-import { ScreenTitle } from '../../-site/ScreenTitle';
+import { redirectRetiredAddress } from '../../-redirects/redirect-retired-address';
 import type { ScreenHead } from '../../-site/screen-metadata';
 
 const head: ScreenHead = {
-  kind: 'card',
-  path: 'unknowns',
-  title: { namespace: 'unknowns', key: 'title' },
-  description: { namespace: 'metadata', key: 'descriptions.unknowns' },
+  kind: 'title-only',
+  title: { namespace: 'changeBriefing', key: 'title' },
+  follow: true,
 };
 
-export const Route = createFileRoute('/$locale/_app/unknowns')({ staticData: { head }, component: UnknownsRoute });
-
-function UnknownsRoute() {
-  return (
-    <>
-      <ScreenTitle head={head} />
-      <UnknownsPage />
-    </>
-  );
-}
+export const Route = createFileRoute('/$locale/_app/unknowns')({
+  staticData: { head },
+  beforeLoad: ({ params, search, location }) =>
+    redirectRetiredAddress('unknowns', { locale: params.locale, search, hash: location.hash }),
+});

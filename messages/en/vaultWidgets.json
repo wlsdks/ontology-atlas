@@ -110,10 +110,10 @@
     "imageMissing": "Image missing in this folder: {src}",
     "remoteImage": "An image on {host}, not loaded, so reading this page tells {host} nothing.",
     "remoteImageOpen": "Open on {host}",
-    "anchorCopiedAria": "Section link copied",
-    "anchorCopyAria": "Copy link to this section",
+    "anchorCopiedAria": "Section path copied",
+    "anchorCopyAria": "Copy the file path of this section",
     "anchorCopiedTitle": "Copied",
-    "anchorCopyTitle": "Copy section link"
+    "anchorCopyTitle": "Copy the file path of this section"
   },
   "editor": {
     "loadFailed": "Failed to load file",
@@ -282,7 +282,7 @@
         "unverifiablePlain": "This file could not be read, so whether it changed is unknown",
         "reviewedOn": "checked {date}",
         "reviewedOnTitle": "The day a person read this document and said the meaning was right",
-        "hubLink": "{count, plural, one {# to recheck} other {# to recheck}} · open in Changes"
+        "hubLink": "{count, plural, one {# to review} other {# to review}} · open in Review"
       }
     },
     "empty": {
@@ -297,7 +297,6 @@
       "closeTooltip": "Close document info",
       "edit": "Edit",
       "copied": "Copied",
-      "copyLink": "Copy link",
       "print": "Print",
       "railLabel": "Contents",
       "railAria": "Sections in this document"

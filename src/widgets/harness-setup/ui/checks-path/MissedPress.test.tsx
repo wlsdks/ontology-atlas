@@ -51,7 +51,7 @@ describe('MissedPress', () => {
     fireEvent.click(screen.getByTestId('checks-missed-show'));
     const request = screen.getByTestId('checks-missed-request').textContent!;
     expect(request).toContain('2026-10-19부터');
-    expect(request).toContain(`${VAULT}/repeated-fixes에`);
+    expect(request).toContain(`\`\`\`data\n${VAULT}/repeated-fixes\n\`\`\``);
     expect(sessionStorage).toHaveLength(0);
 
     await act(async () => fireEvent.click(button()));
