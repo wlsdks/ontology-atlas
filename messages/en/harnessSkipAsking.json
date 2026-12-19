@@ -1,6 +1,8 @@
 {
   "heading": "{on} of {count} skip asking",
-  "unresolved": "{count, plural, one {# could not be read in full} other {# could not be read in full}}",
+  "unresolved": "{count, plural, one {# may be incomplete} other {# may be incomplete}}: Atlas could not read {files}. Fix them and press Read files again.",
+  "fileReason": "{file} ({reason})",
+  "incomplete": "May be incomplete",
   "lead": "Atlas reads these {count} settings from your files and changes none of them. A flag, a mode you switch in a session, or a policy your organisation sends can change them.",
   "reading": "Reading settings",
   "builtIn": "Built-in default",
@@ -41,6 +43,9 @@
     "projectMcp": "Ask before each new server",
     "inbound": "Delivered without asking when this session asks for permissions; held for you when it bypasses them"
   },
+  "unsetRow": {
+    "inbound": "Delivered without asking while this session asks for permissions"
+  },
   "bypassWarning": {
     "skipped": "Bypass permissions warning: skipped by {scope}",
     "shown": "Bypass permissions warning: shown before it starts"
@@ -51,8 +56,13 @@
     "refused": "\"{value}\" in organisation settings is not a value Claude Code knows, so it refuses messages",
     "other": "\"{value}\" is not a value Claude Code documents"
   },
+  "wrongType": {
+    "held": "A JSON {type} is not a value Claude Code knows here, so it holds messages",
+    "refused": "A JSON {type} in organisation settings is not a value Claude Code knows, so it refuses messages",
+    "other": "A JSON {type} is not a value Claude Code documents here"
+  },
   "ignoredHere": {
-    "projectMode": "Ignored here: Claude Code v2.1.257 and later take Auto and Bypass permissions only from your user settings or your organisation's",
+    "projectMode": "Ignored here: Claude Code v2.1.257 and later take Auto and Bypass permissions only from your user or organisation settings",
     "notStricter": "Ignored here: this repository's value applies only when it is stricter",
     "projectFile": "Ignored here: Claude Code does not read this setting from this repository's settings"
   },

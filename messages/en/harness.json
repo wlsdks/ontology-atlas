@@ -280,7 +280,7 @@
       "codex": "Hooks in other settings files run too. The same command in two files can run twice in Codex."
     },
     "notRead": {
-      "claude": "A policy your organisation sends without a file, whether you trusted this folder in Claude Code, and the skills, subagents and instruction files in your home folder. A settings folder outside ~/.claude and terminal profiles is read only after you choose its file with Show another settings file.",
+      "claude": "A policy your organisation sends without a file, whether you trusted this folder in Claude Code, and the skills, subagents and instruction files in your home folder. A settings folder outside ~/.claude, and on macOS outside terminal profiles, is read only after you choose its file with Show another settings file.",
       "codex": "Codex's record of which hooks you reviewed, whether you trusted this folder in Codex, and the skills, subagents and instruction files in your home folder. A settings folder moved with CODEX_HOME is read only after you choose its file with Show another settings file."
     },
     "count": {
@@ -509,7 +509,7 @@
   },
   "guardrails": {
     "title": "What stops, asks, or skips asking before an action runs",
-    "lead": "Select a rule file or hook to see the line that does it.",
+    "lead": "Select a setting, rule file or hook to see where it is set.",
     "empty": {
       "title": "No rule or hook stops or asks first",
       "body": "Atlas found no permission rules and no hooks that run before a tool. The settings above still decide what skips asking."

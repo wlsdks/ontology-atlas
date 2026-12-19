@@ -1,6 +1,8 @@
 {
   "heading": "{count}件中{on}件が確認を省きます",
-  "unresolved": "{count, plural, other {#件は最後まで読めませんでした}}",
+  "unresolved": "{count, plural, other {#件は値が欠けている可能性があります}}：{files}を読めませんでした。直してから「ファイルを読み直す」を押してください。",
+  "fileReason": "{file}（{reason}）",
+  "incomplete": "値が欠けている可能性があります",
   "lead": "Atlasはファイルからこの{count}件の設定を読むだけで、どれも変更しません。フラグ、セッション中に切り替えたモード、組織が配布するポリシーで変わることがあります。",
   "reading": "設定を読んでいます",
   "builtIn": "既定値",
@@ -41,6 +43,9 @@
     "projectMcp": "新しいサーバーごとに確認",
     "inbound": "このセッションが権限を確認するときは確認せずに届け、権限を省くときは保留します"
   },
+  "unsetRow": {
+    "inbound": "このセッションが権限を確認するときは確認せずに届けます"
+  },
   "bypassWarning": {
     "skipped": "Bypass permissionsの警告：{scope}で省略",
     "shown": "Bypass permissionsの警告：開始前に表示"
@@ -50,6 +55,11 @@
     "held": "「{value}」はClaude Codeが知らない値なので、メッセージを保留します",
     "refused": "組織の設定の「{value}」はClaude Codeが知らない値なので、メッセージを拒否します",
     "other": "「{value}」はClaude Codeのドキュメントにない値です"
+  },
+  "wrongType": {
+    "held": "JSONの{type}はClaude Codeがここで知らない値なので、メッセージを保留します",
+    "refused": "組織の設定のJSONの{type}はClaude Codeが知らない値なので、メッセージを拒否します",
+    "other": "JSONの{type}はClaude Codeのドキュメントにない値です"
   },
   "ignoredHere": {
     "projectMode": "ここでは無視されます：Claude Code v2.1.257以降、AutoとBypass permissionsは自分のユーザー設定か組織の設定からだけ受け取ります",

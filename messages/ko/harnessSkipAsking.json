@@ -1,6 +1,8 @@
 {
   "heading": "{count}개 중 {on}개가 묻지 않게 해요",
-  "unresolved": "{count, plural, other {#개는 다 읽지 못했어요}}",
+  "unresolved": "{count, plural, other {#개는 빠진 값이 있을 수 있어요}}: {files} 파일을 읽지 못했어요. 파일을 고친 뒤 파일 다시 읽기를 눌러 주세요.",
+  "fileReason": "{file}({reason})",
+  "incomplete": "빠진 값이 있을 수 있어요",
   "lead": "Atlas는 내 파일에서 이 {count}개 설정을 읽기만 하고 아무것도 바꾸지 않아요. 플래그, 세션에서 바꾼 모드, 조직이 보내는 정책이 값을 바꿀 수 있어요.",
   "reading": "설정을 읽는 중",
   "builtIn": "기본값",
@@ -41,6 +43,9 @@
     "projectMcp": "새 서버마다 물어요",
     "inbound": "이 세션이 권한을 물을 때는 묻지 않고 전달하고, 권한을 건너뛸 때는 보류해요"
   },
+  "unsetRow": {
+    "inbound": "이 세션이 권한을 물을 때는 묻지 않고 전달해요"
+  },
   "bypassWarning": {
     "skipped": "Bypass permissions 경고: {scope}에서 건너뜀",
     "shown": "Bypass permissions 경고: 시작 전에 보여요"
@@ -50,6 +55,11 @@
     "held": "\"{value}\"는 Claude Code가 모르는 값이라 메시지를 보류해요",
     "refused": "조직 설정의 \"{value}\"는 Claude Code가 모르는 값이라 메시지를 거절해요",
     "other": "\"{value}\"는 Claude Code 문서에 없는 값이에요"
+  },
+  "wrongType": {
+    "held": "JSON {type} 값은 Claude Code가 모르는 값이라 메시지를 보류해요",
+    "refused": "조직 설정의 JSON {type} 값은 Claude Code가 모르는 값이라 메시지를 거절해요",
+    "other": "JSON {type} 값은 Claude Code 문서에 없는 값이에요"
   },
   "ignoredHere": {
     "projectMode": "여기서는 무시돼요: Claude Code v2.1.257부터 Auto와 Bypass permissions는 내 사용자 설정이나 조직 설정에서만 받아요",

@@ -4,7 +4,7 @@
 //! `permission-modes`, `cross-session-messaging`); `docs/specs/2026-12-20-harness-guardrail-rows.md`
 //! › Rules holds the table each function encodes.
 
-use super::fields::{Inbound, Mode, Named, SkipFields};
+use super::fields::{Inbound, JsonType, Mode, Named, SkipFields};
 use crate::harness_scopes::paths::Scope;
 use serde::Serialize;
 
@@ -79,7 +79,17 @@ pub(crate) enum UnknownMeaning {
 pub(crate) struct Mark {
     pub file_id: String,
     pub ignored: Option<Ignored>,
-    pub unknown: Option<UnknownMeaning>,
+    /// The key whose value the host does not know, and what it does with it.
+    pub unknown: Option<(&'static str, UnknownMeaning)>,
+}
+
+/// What a value the host does not document holds: capped text, or another JSON type's name.
+fn odd<T>(value: &Named<T>) -> (Option<String>, Option<JsonType>) {
+    match value {
+        Named::Known(_) => (None, None),
+        Named::Unknown(text) => (Some(text.clone()), None),
+        Named::WrongType(kind) => (None, Some(*kind)),
+    }
 }
 
 /// The bypass-permissions warning (`skipDangerousModePermissionPrompt`), shown beside the mode.
@@ -100,6 +110,8 @@ pub(crate) struct Resolved {
     pub unset: bool,
     /// The capped text of an unknown value that decided it.
     pub unknown: Option<String>,
+    /// The JSON type of a value of the wrong type that decided it.
+    pub unknown_type: Option<JsonType>,
     /// `None` for the built-in default.
     pub source: Option<Source>,
     pub skips: bool,
@@ -116,6 +128,7 @@ impl Resolved {
             value,
             unset: source.is_none(),
             unknown: None,
+            unknown_type: None,
             source,
             skips,
             bypass_warning: None,
@@ -123,13 +136,23 @@ impl Resolved {
         }
     }
 
-    /// Same value from the same kind of source: what lets several folders show as one.
+    /// Same value from the same kind of source, and the same lines beside it (the bypass warning,
+    /// the untrusted reading): what lets several folders show as one.
     pub(crate) fn agrees_with(&self, other: &Self) -> bool {
+        let scope = |source: Option<&Source>| source.map(|source| source.scope);
+        let warning = |resolved: &Self| {
+            resolved
+                .bypass_warning
+                .as_ref()
+                .map(|warning| scope(warning.skipped_by.as_ref()))
+        };
         self.value == other.value
             && self.unset == other.unset
             && self.unknown == other.unknown
-            && self.source.as_ref().map(|source| source.scope)
-                == other.source.as_ref().map(|source| source.scope)
+            && self.unknown_type == other.unknown_type
+            && scope(self.source.as_ref()) == scope(other.source.as_ref())
+            && warning(self) == warning(other)
+            && self.untrusted == other.untrusted
     }
 }
 
@@ -138,11 +161,19 @@ pub(crate) struct Answer {
     pub marks: Vec<Mark>,
 }
 
-fn mark(slot: &Slot, ignored: Option<Ignored>, unknown: Option<UnknownMeaning>) -> Mark {
+fn ignored(slot: &Slot, reason: Ignored) -> Mark {
     Mark {
         file_id: slot.file_id.to_string(),
-        ignored,
-        unknown,
+        ignored: Some(reason),
+        unknown: None,
+    }
+}
+
+fn unknown(slot: &Slot, field: &'static str, meaning: UnknownMeaning) -> Mark {
+    Mark {
+        file_id: slot.file_id.to_string(),
+        ignored: None,
+        unknown: Some((field, meaning)),
     }
 }
 
@@ -166,26 +197,38 @@ fn mode_word(mode: Mode) -> &'static str {
 /// - Unset: Auto, the terminal's built-in since v2.1.283.
 /// - `disableAutoMode: "disable"` in any file, at the top level or under `permissions`, turns an
 ///   Auto start into Manual (`settings-reference`, `disableAutoMode`).
-/// - An unknown word decides nothing; its line says so.
+/// - An unknown word, or a value of another type, decides nothing; its line says so.
 pub(crate) fn start_mode(folder: &Folder) -> Answer {
     let mut marks = Vec::new();
     let mut winner: Option<(Mode, Source)> = None;
     let mut ignored_by: Option<Source> = None;
     for slot in folder.in_order(PRECEDENCE) {
-        match slot.fields.and_then(|fields| fields.default_mode.as_ref()) {
+        let Some(fields) = slot.fields else { continue };
+        if fields
+            .disable_auto_mode
+            .as_ref()
+            .is_some_and(|value| value.known().is_none())
+        {
+            marks.push(unknown(slot, "disableAutoMode", UnknownMeaning::Other));
+        }
+        match fields.default_mode.as_ref() {
             None => {}
-            Some(Named::Unknown(_)) => marks.push(mark(slot, None, Some(UnknownMeaning::Other))),
             Some(Named::Known(word)) => {
                 let mode = Mode::from(*word);
                 let restricted = matches!(mode, Mode::Auto | Mode::BypassPermissions)
                     && matches!(slot.scope, Scope::Local | Scope::Project);
                 if restricted {
-                    marks.push(mark(slot, Some(Ignored::ProjectMode), None));
+                    marks.push(ignored(slot, Ignored::ProjectMode));
                     ignored_by.get_or_insert_with(|| Source::of(slot));
                 } else if winner.is_none() {
                     winner = Some((mode, Source::of(slot)));
                 }
             }
+            Some(_) => marks.push(unknown(
+                slot,
+                "permissions.defaultMode",
+                UnknownMeaning::Other,
+            )),
         }
     }
     let (mode, source) = match (winner, ignored_by) {
@@ -214,46 +257,78 @@ pub(crate) fn start_mode(folder: &Folder) -> Answer {
 
 /// C2 `skipDangerousModePermissionPrompt`: skipped when User, Local or managed says `true`;
 /// `false` is the same as unset, and the Project file is not read for it (`settings-reference`).
+/// A value of another type skips nothing.
 fn bypass_warning(folder: &Folder) -> (BypassWarning, Vec<Mark>) {
     let mut marks = Vec::new();
     let mut skipped_by = None;
     for slot in folder.in_order(PRECEDENCE) {
-        let Some(value) = slot.fields.and_then(|fields| fields.skip_bypass_prompt) else {
+        let Some(value) = slot
+            .fields
+            .and_then(|fields| fields.skip_bypass_prompt.as_ref())
+        else {
             continue;
         };
         if slot.scope == Scope::Project {
-            marks.push(mark(slot, Some(Ignored::ProjectFile), None));
-        } else if value && skipped_by.is_none() {
+            marks.push(ignored(slot, Ignored::ProjectFile));
+        } else if value.known().is_none() {
+            marks.push(unknown(
+                slot,
+                "skipDangerousModePermissionPrompt",
+                UnknownMeaning::Other,
+            ));
+        } else if value.known() == Some(&true) && skipped_by.is_none() {
             skipped_by = Some(Source::of(slot));
         }
     }
     (BypassWarning { skipped_by }, marks)
 }
 
-fn first_set<'a, T: Copy>(
+/// The first documented boolean in precedence order; a value of another type decides nothing and
+/// is marked.
+fn first_set<'a>(
     folder: &'a Folder,
-    read: impl Fn(&SkipFields) -> Option<T>,
-) -> Option<(T, &'a Slot<'a>)> {
-    folder
-        .in_order(PRECEDENCE)
-        .find_map(|slot| slot.fields.and_then(&read).map(|value| (value, slot)))
+    field: &'static str,
+    read: impl Fn(&SkipFields) -> Option<&Named<bool>>,
+    marks: &mut Vec<Mark>,
+) -> Option<(bool, &'a Slot<'a>)> {
+    let mut found = None;
+    for slot in folder.in_order(PRECEDENCE) {
+        match slot.fields.and_then(&read) {
+            None => {}
+            Some(Named::Known(value)) => {
+                found = found.or(Some((*value, slot)));
+            }
+            Some(_) => marks.push(unknown(slot, field, UnknownMeaning::Other)),
+        }
+    }
+    found
 }
 
 /// C4 `sandbox.autoAllowBashIfSandboxed`, read with `sandbox.enabled`: managed > Local > Project >
 /// User for each key; unset is `false` since v2.1.324; it has effect only when the sandbox resolves
 /// on (`settings-reference`, `sandbox`).
 pub(crate) fn sandboxed_commands(folder: &Folder) -> Answer {
-    let enabled = first_set(folder, |fields| fields.sandbox_enabled).is_some_and(|(on, _)| on);
-    let resolved = match first_set(folder, |fields| fields.auto_allow_sandboxed) {
+    let mut marks = Vec::new();
+    let allow = first_set(
+        folder,
+        "sandbox.autoAllowBashIfSandboxed",
+        |fields| fields.auto_allow_sandboxed.as_ref(),
+        &mut marks,
+    );
+    let enabled = first_set(
+        folder,
+        "sandbox.enabled",
+        |fields| fields.sandbox_enabled.as_ref(),
+        &mut marks,
+    )
+    .is_some_and(|(on, _)| on);
+    let resolved = match allow {
         Some((true, slot)) if enabled => Resolved::new("on", Some(Source::of(slot)), true),
         Some((true, slot)) => Resolved::new("noEffect", Some(Source::of(slot)), false),
         Some((false, slot)) => Resolved::new("off", Some(Source::of(slot)), false),
         None => Resolved::new("off", None, false),
     };
-    Answer {
-        resolved,
-        marks: Vec::new(),
-    }
+    Answer { resolved, marks }
 }
 
 /// C5 `enableAllProjectMcpServers`. In a trusted folder managed > Local > Project > User, so a
@@ -262,19 +337,27 @@ pub(crate) fn sandboxed_commands(folder: &Folder) -> Answer {
 /// see trust: it answers the trusted reading and names the other when they differ.
 pub(crate) fn project_mcp(folder: &Folder) -> Answer {
     let word = |on: bool| if on { "on" } else { "off" };
-    let mut resolved = match first_set(folder, |fields| fields.project_mcp) {
+    let mut marks = Vec::new();
+    let mut resolved = match first_set(
+        folder,
+        "enableAllProjectMcpServers",
+        |fields| fields.project_mcp.as_ref(),
+        &mut marks,
+    ) {
         Some((on, slot)) => Resolved::new(word(on), Some(Source::of(slot)), on),
         None => Resolved::new("off", None, false),
     };
     let untrusted = folder
         .in_order(&[Scope::User, Scope::Managed, Scope::Local])
         .filter(|slot| slot.scope != Scope::Local || folder.local_untracked)
-        .any(|slot| slot.fields.and_then(|fields| fields.project_mcp) == Some(true));
+        .any(|slot| {
+            slot.fields
+                .and_then(|fields| fields.project_mcp.as_ref())
+                .and_then(Named::known)
+                == Some(&true)
+        });
     resolved.untrusted = (word(untrusted) != resolved.value).then(|| word(untrusted));
-    Answer {
-        resolved,
-        marks: Vec::new(),
-    }
+    Answer { resolved, marks }
 }
 
 /// C6 `crossSessionInbound` (`cross-session-messaging`, "Control inbound messages").
@@ -286,23 +369,25 @@ pub(crate) fn project_mcp(folder: &Folder) -> Answer {
 ///   `refuse` elsewhere still wins. An unknown value in managed means `refuse`.
 /// - Unset: delivered while the receiving session prompts for permissions.
 pub(crate) fn inbound(folder: &Folder) -> Answer {
+    const FIELD: &str = "crossSessionInbound";
     let mut marks = Vec::new();
-    // (value, source, unknown text), in the order ties are decided.
-    let mut candidates: Vec<(Inbound, Source, Option<String>)> = Vec::new();
+    // (value, source, the unknown value), in the order ties are decided.
+    type Odd = (Option<String>, Option<JsonType>);
+    let mut candidates: Vec<(Inbound, Source, Odd)> = Vec::new();
     let trusted = folder.in_order(INBOUND_TRUSTED).find_map(|slot| {
         slot.fields
             .and_then(|fields| fields.inbound.as_ref())
             .map(|value| (slot, value))
     });
     let base = trusted.map(|(slot, value)| match value {
-        Named::Known(word) => (*word, None),
-        Named::Unknown(text) if slot.scope == Scope::Managed => {
-            marks.push(mark(slot, None, Some(UnknownMeaning::Refused)));
-            (Inbound::Refuse, Some(text.clone()))
+        Named::Known(word) => (*word, (None, None)),
+        _ if slot.scope == Scope::Managed => {
+            marks.push(unknown(slot, FIELD, UnknownMeaning::Refused));
+            (Inbound::Refuse, odd(value))
         }
-        Named::Unknown(text) => {
-            marks.push(mark(slot, None, Some(UnknownMeaning::Held)));
-            (Inbound::Hold, Some(text.clone()))
+        _ => {
+            marks.push(unknown(slot, FIELD, UnknownMeaning::Held));
+            (Inbound::Hold, odd(value))
         }
     });
     if let (Some((slot, _)), Some((value, text))) = (trusted, &base) {
@@ -315,19 +400,19 @@ pub(crate) fn inbound(folder: &Folder) -> Answer {
         }
         match slot.fields.and_then(|fields| fields.inbound.as_ref()) {
             None => {}
-            Some(Named::Unknown(text)) => {
-                marks.push(mark(slot, None, Some(UnknownMeaning::Held)));
-                candidates.push((Inbound::Hold, Source::of(slot), Some(text.clone())));
-            }
             // A User value below a managed one is simply not the first trusted value.
             Some(Named::Known(_)) if slot.scope == Scope::User => {}
             Some(Named::Known(word)) => {
                 let stricter = floor.map_or(*word != Inbound::Accept, |floor| *word > floor);
                 if stricter {
-                    candidates.push((*word, Source::of(slot), None));
+                    candidates.push((*word, Source::of(slot), (None, None)));
                 } else {
-                    marks.push(mark(slot, Some(Ignored::NotStricter), None));
+                    marks.push(ignored(slot, Ignored::NotStricter));
                 }
+            }
+            Some(value) => {
+                marks.push(unknown(slot, FIELD, UnknownMeaning::Held));
+                candidates.push((Inbound::Hold, Source::of(slot), odd(value)));
             }
         }
     }
@@ -335,14 +420,15 @@ pub(crate) fn inbound(folder: &Folder) -> Answer {
     let resolved = match strictest
         .and_then(|max| candidates.into_iter().find(|(value, _, _)| *value == max))
     {
-        Some((value, source, unknown)) => {
+        Some((value, source, (text, kind))) => {
             let word = match value {
                 Inbound::Accept => "accept",
                 Inbound::Hold => "hold",
                 Inbound::Refuse => "refuse",
             };
             let mut resolved = Resolved::new(word, Some(source), value == Inbound::Accept);
-            resolved.unknown = unknown;
+            resolved.unknown = text;
+            resolved.unknown_type = kind;
             resolved
         }
         None => Resolved::new("accept", None, true),

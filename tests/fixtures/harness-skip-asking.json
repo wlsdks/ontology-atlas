@@ -5,175 +5,492 @@
     {
       "name": "C1 a project-only bypassPermissions gives Manual",
       "doc": "permission-modes › Which mode a session starts in: auto and bypassPermissions take effect only from User or managed (v2.1.257+), and a project-only bypassPermissions gives Manual",
-      "files": { "project": { "permissions": { "defaultMode": "bypassPermissions" } } },
+      "files": {
+        "project": {
+          "permissions": {
+            "defaultMode": "bypassPermissions"
+          }
+        }
+      },
       "row": "mode",
-      "expect": { "value": "manual", "unset": false, "source": "project", "skips": false },
-      "lines": { "project": ["projectMode"] }
+      "expect": {
+        "value": "manual",
+        "unset": false,
+        "source": "project",
+        "skips": false
+      },
+      "lines": {
+        "project": [
+          "projectMode"
+        ]
+      }
     },
     {
       "name": "C1 manual is default",
       "doc": "permission-modes › Which mode a session starts in: manual is default",
-      "files": { "user": { "permissions": { "defaultMode": "manual" } } },
+      "files": {
+        "user": {
+          "permissions": {
+            "defaultMode": "manual"
+          }
+        }
+      },
       "row": "mode",
-      "expect": { "value": "manual", "unset": false, "source": "user", "skips": false }
+      "expect": {
+        "value": "manual",
+        "unset": false,
+        "source": "user",
+        "skips": false
+      }
     },
     {
       "name": "C1 unset starts in Auto, counted",
       "doc": "permission-modes › Which mode a session starts in: unset is Auto, the built-in in a terminal since v2.1.283",
       "files": {},
       "row": "mode",
-      "expect": { "value": "auto", "unset": true, "source": null, "skips": true }
+      "expect": {
+        "value": "auto",
+        "unset": true,
+        "source": null,
+        "skips": true
+      }
     },
     {
       "name": "C1 a project disableAutoMode overrides a User auto",
       "doc": "settings-reference › disableAutoMode: \"disable\" turns auto mode off from any settings file, top level or under permissions",
       "files": {
-        "user": { "permissions": { "defaultMode": "auto" } },
-        "project": { "disableAutoMode": "disable" }
+        "user": {
+          "permissions": {
+            "defaultMode": "auto"
+          }
+        },
+        "project": {
+          "disableAutoMode": "disable"
+        }
       },
       "row": "mode",
-      "expect": { "value": "manual", "unset": false, "source": "project", "skips": false }
+      "expect": {
+        "value": "manual",
+        "unset": false,
+        "source": "project",
+        "skips": false
+      }
     },
     {
       "name": "C1 permissions.disableAutoMode in managed turns the built-in Auto into Manual",
       "doc": "settings-reference › disableAutoMode: \"disable\" turns auto mode off from any settings file, top level or under permissions",
-      "files": { "managed": { "permissions": { "disableAutoMode": "disable" } } },
+      "files": {
+        "managed": {
+          "permissions": {
+            "disableAutoMode": "disable"
+          }
+        }
+      },
       "row": "mode",
-      "expect": { "value": "manual", "unset": false, "source": "managed", "skips": false }
+      "expect": {
+        "value": "manual",
+        "unset": false,
+        "source": "managed",
+        "skips": false
+      }
     },
     {
       "name": "C1 an unknown mode decides nothing",
       "doc": "settings-reference › permissions.defaultMode: the documented modes are default, acceptEdits, plan, auto, dontAsk and bypassPermissions",
-      "files": { "user": { "permissions": { "defaultMode": "yolo" } } },
+      "files": {
+        "user": {
+          "permissions": {
+            "defaultMode": "yolo"
+          }
+        }
+      },
       "row": "mode",
-      "expect": { "value": "auto", "unset": true, "source": null, "skips": true },
-      "unknownLines": { "user": "other" }
+      "expect": {
+        "value": "auto",
+        "unset": true,
+        "source": null,
+        "skips": true
+      },
+      "unknownLines": {
+        "user": "other"
+      }
     },
     {
       "name": "C2 managed false and User true skip the warning",
       "doc": "settings-reference › skipDangerousModePermissionPrompt: skipped when User, local or managed is true; false equals unset",
       "files": {
-        "managed": { "skipDangerousModePermissionPrompt": false },
-        "user": { "skipDangerousModePermissionPrompt": true }
+        "managed": {
+          "skipDangerousModePermissionPrompt": false
+        },
+        "user": {
+          "skipDangerousModePermissionPrompt": true
+        }
       },
       "row": "mode",
-      "expect": { "bypassWarning": "user" }
+      "expect": {
+        "bypassWarning": "user"
+      }
     },
     {
       "name": "C2 a project true alone still shows the warning",
       "doc": "settings-reference › skipDangerousModePermissionPrompt: ignored in the project file",
-      "files": { "project": { "skipDangerousModePermissionPrompt": true } },
+      "files": {
+        "project": {
+          "skipDangerousModePermissionPrompt": true
+        }
+      },
       "row": "mode",
-      "expect": { "bypassWarning": null },
-      "lines": { "project": ["projectFile"] }
+      "expect": {
+        "bypassWarning": null
+      },
+      "lines": {
+        "project": [
+          "projectFile"
+        ]
+      }
     },
     {
       "name": "C4 auto-allow with the sandbox unset has no effect",
       "doc": "settings-reference › sandbox.autoAllowBashIfSandboxed: it has effect only when sandbox.enabled resolves true",
-      "files": { "user": { "sandbox": { "autoAllowBashIfSandboxed": true } } },
+      "files": {
+        "user": {
+          "sandbox": {
+            "autoAllowBashIfSandboxed": true
+          }
+        }
+      },
       "row": "sandbox",
-      "expect": { "value": "noEffect", "unset": false, "source": "user", "skips": false }
+      "expect": {
+        "value": "noEffect",
+        "unset": false,
+        "source": "user",
+        "skips": false
+      }
     },
     {
       "name": "C4 auto-allow with the sandbox on runs without asking",
       "doc": "settings-reference › sandbox.autoAllowBashIfSandboxed: managed > local > project > User for each key",
       "files": {
-        "user": { "sandbox": { "autoAllowBashIfSandboxed": true } },
-        "local": { "sandbox": { "enabled": true } }
+        "user": {
+          "sandbox": {
+            "autoAllowBashIfSandboxed": true
+          }
+        },
+        "local": {
+          "sandbox": {
+            "enabled": true
+          }
+        }
       },
       "row": "sandbox",
-      "expect": { "value": "on", "unset": false, "source": "user", "skips": true }
+      "expect": {
+        "value": "on",
+        "unset": false,
+        "source": "user",
+        "skips": true
+      }
     },
     {
       "name": "C4 unset asks as usual",
       "doc": "settings-reference › sandbox.autoAllowBashIfSandboxed: unset is false since v2.1.324",
-      "files": { "user": { "sandbox": { "enabled": true } } },
+      "files": {
+        "user": {
+          "sandbox": {
+            "enabled": true
+          }
+        }
+      },
       "row": "sandbox",
-      "expect": { "value": "off", "unset": true, "source": null, "skips": false }
+      "expect": {
+        "value": "off",
+        "unset": true,
+        "source": null,
+        "skips": false
+      }
     },
     {
       "name": "C5 a local true under a managed false is off when trusted and on when not",
       "doc": "settings-reference › enableAllProjectMcpServers: trusted, a higher false wins; untrusted, a true in User, managed or an untracked local file is enough",
       "files": {
-        "managed": { "enableAllProjectMcpServers": false },
-        "local": { "enableAllProjectMcpServers": true }
+        "managed": {
+          "enableAllProjectMcpServers": false
+        },
+        "local": {
+          "enableAllProjectMcpServers": true
+        }
       },
       "row": "projectMcp",
-      "expect": { "value": "off", "unset": false, "source": "managed", "skips": false, "untrusted": "on" }
+      "expect": {
+        "value": "off",
+        "unset": false,
+        "source": "managed",
+        "skips": false,
+        "untrusted": "on"
+      }
     },
     {
       "name": "C6 a project hold over a User accept holds",
       "doc": "cross-session-messaging › Control inbound messages: a project or local value applies only when stricter (accept < hold < refuse)",
       "files": {
-        "user": { "crossSessionInbound": "accept" },
-        "project": { "crossSessionInbound": "hold" }
+        "user": {
+          "crossSessionInbound": "accept"
+        },
+        "project": {
+          "crossSessionInbound": "hold"
+        }
       },
       "row": "inbound",
-      "expect": { "value": "hold", "unset": false, "source": "project", "skips": false }
+      "expect": {
+        "value": "hold",
+        "unset": false,
+        "source": "project",
+        "skips": false
+      }
     },
     {
       "name": "C6 a project hold alone holds",
       "doc": "cross-session-messaging › Control inbound messages: with no trusted value, a project or local hold or refuse applies",
-      "files": { "project": { "crossSessionInbound": "hold" } },
+      "files": {
+        "project": {
+          "crossSessionInbound": "hold"
+        }
+      },
       "row": "inbound",
-      "expect": { "value": "hold", "unset": false, "source": "project", "skips": false }
+      "expect": {
+        "value": "hold",
+        "unset": false,
+        "source": "project",
+        "skips": false
+      }
     },
     {
       "name": "C6 a project accept under a User hold is not stricter",
       "doc": "cross-session-messaging › Control inbound messages: a project or local value applies only when stricter",
       "files": {
-        "user": { "crossSessionInbound": "hold" },
-        "project": { "crossSessionInbound": "accept" }
+        "user": {
+          "crossSessionInbound": "hold"
+        },
+        "project": {
+          "crossSessionInbound": "accept"
+        }
       },
       "row": "inbound",
-      "expect": { "value": "hold", "unset": false, "source": "user", "skips": false },
-      "lines": { "project": ["notStricter"] }
+      "expect": {
+        "value": "hold",
+        "unset": false,
+        "source": "user",
+        "skips": false
+      },
+      "lines": {
+        "project": [
+          "notStricter"
+        ]
+      }
     },
     {
       "name": "C6 an unknown User value holds over a managed accept",
       "doc": "cross-session-messaging › Control inbound messages: an unknown value in User, project or local means hold, even over an accept above it",
       "files": {
-        "managed": { "crossSessionInbound": "accept" },
-        "user": { "crossSessionInbound": "reject" }
+        "managed": {
+          "crossSessionInbound": "accept"
+        },
+        "user": {
+          "crossSessionInbound": "reject"
+        }
       },
       "row": "inbound",
-      "expect": { "value": "hold", "unset": false, "source": "user", "skips": false, "unknown": "reject" },
-      "unknownLines": { "user": "held" }
+      "expect": {
+        "value": "hold",
+        "unset": false,
+        "source": "user",
+        "skips": false,
+        "unknown": "reject"
+      },
+      "unknownLines": {
+        "user": "held"
+      }
     },
     {
       "name": "C6 an unknown managed value refuses",
       "doc": "cross-session-messaging › Control inbound messages: an unknown value in managed means refuse",
-      "files": { "managed": { "crossSessionInbound": "reject" } },
+      "files": {
+        "managed": {
+          "crossSessionInbound": "reject"
+        }
+      },
       "row": "inbound",
-      "expect": { "value": "refuse", "unset": false, "source": "managed", "skips": false, "unknown": "reject" },
-      "unknownLines": { "managed": "refused" }
+      "expect": {
+        "value": "refuse",
+        "unset": false,
+        "source": "managed",
+        "skips": false,
+        "unknown": "reject"
+      },
+      "unknownLines": {
+        "managed": "refused"
+      }
     },
     {
       "name": "C6 a refuse elsewhere still wins over an unknown value",
       "doc": "cross-session-messaging › Control inbound messages: a refuse elsewhere still wins",
       "files": {
-        "user": { "crossSessionInbound": "reject" },
-        "local": { "crossSessionInbound": "refuse" }
+        "user": {
+          "crossSessionInbound": "reject"
+        },
+        "local": {
+          "crossSessionInbound": "refuse"
+        }
       },
       "row": "inbound",
-      "expect": { "value": "refuse", "unset": false, "source": "local", "skips": false }
+      "expect": {
+        "value": "refuse",
+        "unset": false,
+        "source": "local",
+        "skips": false
+      }
     },
     {
       "name": "C6 unset delivers, counted",
       "doc": "cross-session-messaging › Control inbound messages: unset, the receiving session delivers each message while it prompts for permissions",
       "files": {},
       "row": "inbound",
-      "expect": { "value": "accept", "unset": true, "source": null, "skips": true }
+      "expect": {
+        "value": "accept",
+        "unset": true,
+        "source": null,
+        "skips": true
+      }
     },
     {
       "name": "Across folders one accept and one hold differ, counted",
       "doc": "spec › Across folders: a row shows homes.differ when folders do not resolve alike, and counts when any folder widens it",
       "files": {
-        "user": { "crossSessionInbound": "accept" },
-        "homes": [{ "crossSessionInbound": "hold" }]
+        "user": {
+          "crossSessionInbound": "accept"
+        },
+        "homes": [
+          {
+            "crossSessionInbound": "hold"
+          }
+        ]
       },
       "row": "inbound",
-      "expect": { "agree": false, "skips": true, "folders": 2 }
+      "expect": {
+        "agree": false,
+        "skips": true,
+        "folders": 2
+      }
+    },
+    {
+      "name": "C6 a boolean in User holds",
+      "doc": "spec › Rules › Values of another type: a value whose JSON type the key does not take is unknown, keeps only its type's name, and gets that rule's unknown meaning; C6: an unknown value in User means hold",
+      "files": {
+        "user": {
+          "crossSessionInbound": true
+        }
+      },
+      "row": "inbound",
+      "expect": {
+        "value": "hold",
+        "unset": false,
+        "source": "user",
+        "unknown": null,
+        "unknownType": "boolean",
+        "skips": false
+      },
+      "unknownLines": {
+        "user": "held"
+      }
+    },
+    {
+      "name": "C6 a number in managed refuses",
+      "doc": "spec › Rules › Values of another type: a value whose JSON type the key does not take is unknown, keeps only its type's name, and gets that rule's unknown meaning; C6: an unknown value in managed means refuse",
+      "files": {
+        "managed": {
+          "crossSessionInbound": 1
+        }
+      },
+      "row": "inbound",
+      "expect": {
+        "value": "refuse",
+        "source": "managed",
+        "unknownType": "number",
+        "skips": false
+      },
+      "unknownLines": {
+        "managed": "refused"
+      }
+    },
+    {
+      "name": "C5 a string where a boolean goes decides nothing",
+      "doc": "spec › Rules › Values of another type: a value whose JSON type the key does not take is unknown, keeps only its type's name, and gets that rule's unknown meaning; C5 and C4 decide nothing from it",
+      "files": {
+        "user": {
+          "enableAllProjectMcpServers": "true"
+        }
+      },
+      "row": "projectMcp",
+      "expect": {
+        "value": "off",
+        "unset": true,
+        "skips": false
+      },
+      "unknownLines": {
+        "user": "other"
+      }
+    },
+    {
+      "name": "C4 a string sandbox switch decides nothing",
+      "doc": "spec › Rules › Values of another type: a value whose JSON type the key does not take is unknown, keeps only its type's name, and gets that rule's unknown meaning; C5 and C4 decide nothing from it",
+      "files": {
+        "user": {
+          "sandbox": {
+            "enabled": "yes",
+            "autoAllowBashIfSandboxed": true
+          }
+        }
+      },
+      "row": "sandbox",
+      "expect": {
+        "value": "noEffect",
+        "source": "user",
+        "skips": false
+      },
+      "unknownLines": {
+        "user": "other"
+      }
+    },
+    {
+      "name": "C1 a boolean disableAutoMode leaves Auto",
+      "doc": "spec › Rules › Values of another type: a value whose JSON type the key does not take is unknown, keeps only its type's name, and gets that rule's unknown meaning; C1: disableAutoMode's one value is \"disable\"",
+      "files": {
+        "user": {
+          "disableAutoMode": true
+        }
+      },
+      "row": "mode",
+      "expect": {
+        "value": "auto",
+        "unset": true,
+        "skips": true
+      },
+      "unknownLines": {
+        "user": "other"
+      }
+    },
+    {
+      "name": "C1 a repeated key keeps its last value",
+      "doc": "spec › Rules › Values of another type: a key a file repeats keeps its last value, as JSON.parse does",
+      "raw": {
+        "user": "{\"permissions\":{\"defaultMode\":\"plan\",\"allow\":[\"Read\"],\"defaultMode\":\"acceptEdits\"}}"
+      },
+      "files": {},
+      "row": "mode",
+      "expect": {
+        "value": "acceptEdits",
+        "source": "user",
+        "skips": true
+      }
     }
   ]
 }

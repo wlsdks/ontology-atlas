@@ -11,6 +11,7 @@ import type {
   HarnessScopes,
   ScopeFile,
   SkipAsking,
+  SkipFileLine,
   SkipFolderAnswer,
   SkipRow,
   SkipRowKey,
@@ -59,7 +60,7 @@ const DEFAULTS: Record<SkipRowKey, Pick<SkipFolderAnswer, 'value' | 'skips'>> = 
 
 function builtIn(key: SkipRowKey, folderId: string): SkipFolderAnswer {
   return {
-    folderId, ...DEFAULTS[key], unset: true, unknown: null, source: null,
+    folderId, ...DEFAULTS[key], unset: true, unknown: null, unknownType: null, source: null,
     ...(key === 'mode' ? { bypassWarning: { skippedBy: null } } : {}),
   };
 }
@@ -67,6 +68,7 @@ function builtIn(key: SkipRowKey, folderId: string): SkipFolderAnswer {
 interface Plan {
   folders?: { id: string; path: string }[];
   answers?: Partial<Record<SkipRowKey, SkipFolderAnswer[]>>;
+  lines?: Partial<Record<SkipRowKey, SkipFileLine[]>>;
   leftOut?: string[];
   homesNotRead?: number;
   files?: ScopeFile[];
@@ -89,10 +91,13 @@ function scopesOf(plan: Plan = {}): HarnessScopes {
       skips: answers.some((answer) => answer.skips),
       agree,
       folders: answers,
-      files: [
-        ...['claude-managed', 'claude-local', 'claude-project'],
-        ...folders.map((folder) => folder.id),
-      ].map((fileId) => ({ fileId, values: FIELDS[key].map((field) => ({ field, literal: null })), ignored: [], unknown: null })),
+      files:
+        plan.lines?.[key] ??
+        [...['claude-managed', 'claude-local', 'claude-project'], ...folders.map((folder) => folder.id)].map((fileId) => ({
+          fileId,
+          values: FIELDS[key].map((field) => ({ field, literal: null, wrongType: null, unknown: null })),
+          ignored: [],
+        })),
       leftOut: plan.leftOut ?? [],
     };
   });
@@ -117,7 +122,7 @@ function scopesOf(plan: Plan = {}): HarnessScopes {
 }
 
 function inbound(value: string, folderId: string, source: { scope: ScopeFile['scope']; fileId: string } | null, skips: boolean): SkipFolderAnswer {
-  return { folderId, value, unset: source === null, unknown: null, source, skips };
+  return { folderId, value, unset: source === null, unknown: null, unknownType: null, source, skips };
 }
 
 let report: HarnessReport;
@@ -261,26 +266,89 @@ describe('Settings that skip asking', () => {
     );
   });
 
-  it('marks the rows a linked ~/.claude/settings.json left incomplete and counts them under the heading', () => {
+  it('says once under the lead which file a linked ~/.claude/settings.json left out, and marks each row briefly', () => {
     const files = BASE_FILES.map((entry) =>
       entry.id === 'claude-user' ? { ...entry, status: 'unreadable' as const, failure: 'link' as const, bytes: null } : entry,
     );
     renderGuardrails(scopesOf({ files, leftOut: ['claude-user'] }));
-    expect(group().querySelector('[data-skip-unresolved]')).toHaveTextContent('4개는 다 읽지 못했어요');
-    const line = rowOf('inbound').querySelector('[data-skip-left-out]');
-    expect(line).toHaveTextContent('~/.claude/settings.json');
-    expect(line).toHaveTextContent(koMessages.harness.scopes.reason.link);
+    const once = group().querySelector('[data-skip-unresolved]');
+    expect(once).toHaveTextContent('4개는 빠진 값이 있을 수 있어요');
+    expect(once).toHaveTextContent('~/.claude/settings.json');
+    expect(once).toHaveTextContent(koMessages.harness.scopes.reason.link);
+    for (const key of ['mode', 'sandbox', 'projectMcp', 'inbound'] as const) {
+      expect(rowOf(key)).toHaveAttribute('data-skip-left-out', 'true');
+      expect(rowOf(key).querySelector('[data-skip-source]')).toHaveTextContent(ko.incomplete);
+      expect(rowOf(key)).not.toHaveTextContent('~/.claude/settings.json');
+    }
   });
 
   it('after a broken User file is fixed and read again, the value returns', () => {
     const broken = BASE_FILES.map((entry) => (entry.id === 'claude-user' ? { ...entry, status: 'invalid' as const } : entry));
     const { rerender } = renderGuardrails(scopesOf({ files: broken, leftOut: ['claude-user'] }));
-    expect(rowOf('inbound').querySelector('[data-skip-left-out]')).toHaveTextContent(koMessages.harness.scopes.reason.invalid);
+    expect(group().querySelector('[data-skip-unresolved]')).toHaveTextContent(koMessages.harness.scopes.reason.invalid);
 
     rerender(scopesOf({ answers: { inbound: [inbound('hold', 'claude-user', { scope: 'user', fileId: 'claude-user' }, false)] } }));
-    expect(rowOf('inbound').querySelector('[data-skip-left-out]')).toBeNull();
+    expect(rowOf('inbound')).not.toHaveAttribute('data-skip-left-out');
     expect(group().querySelector('[data-skip-unresolved]')).toBeNull();
     expect(rowOf('inbound').querySelector('[data-skip-value]')).toHaveTextContent(ko.value.inbound.hold);
+  });
+
+  it('lists the delivered-by-default row by its first half and keeps the whole sentence for the inspector', () => {
+    renderGuardrails(scopesOf());
+    expect(rowOf('inbound').querySelector('[data-skip-value]')).toHaveTextContent(ko.unsetRow.inbound);
+    expect(rowOf('inbound')).not.toHaveTextContent(ko.unset.inbound);
+    fireEvent.click(rowOf('inbound'));
+    expect(screen.getByTestId('harness-skip-detail')).toHaveTextContent(ko.unset.inbound);
+  });
+
+  it('dates each folder\'s deciding file when folders differ, and puts the effect right after what decides', () => {
+    const folders = [
+      { id: 'claude-user', path: `${HOME}/.claude` },
+      { id: 'claude-home-1', path: PROFILE },
+    ];
+    const files = [
+      ...BASE_FILES.map((entry) => (entry.id === 'claude-user' ? { ...entry, modifiedMs: Date.UTC(2026, 10, 2) } : entry)),
+      file('claude-home-1', 'user', `${PROFILE}/settings.json`, { modifiedMs: Date.UTC(2026, 11, 19) }),
+    ];
+    renderGuardrails(
+      scopesOf({
+        folders,
+        files,
+        answers: {
+          inbound: [
+            inbound('hold', 'claude-user', { scope: 'user', fileId: 'claude-user' }, false),
+            inbound('accept', 'claude-home-1', { scope: 'user', fileId: 'claude-home-1' }, true),
+          ],
+        },
+      }),
+      { locale: 'en' },
+    );
+    fireEvent.click(rowOf('inbound'));
+    const detail = screen.getByTestId('harness-skip-detail');
+    const dates = [...detail.querySelectorAll('[data-skip-home]')].map((home) => home.querySelector('[data-skip-changed]')?.textContent);
+    expect(dates).toEqual(['Changed Nov 2, 2026', 'Changed Dec 19, 2026']);
+    const labels = [...detail.querySelectorAll('dt')].map((label) => label.textContent);
+    const en = enMessages.harnessSkipAsking.label;
+    expect(labels.slice(0, 4)).toEqual([en.setting, en.decidedBy, en.effect, en.files]);
+  });
+
+  it('shows a wrong-typed value by its JSON type only, with what Claude Code does with it', () => {
+    const values = (field: string, wrongType: SkipFileLine['values'][number]['wrongType'], unknown: SkipFileLine['values'][number]['unknown']) => [
+      { field, literal: null, wrongType, unknown },
+    ];
+    renderGuardrails(
+      scopesOf({
+        answers: { inbound: [{ ...inbound('hold', 'claude-user', { scope: 'user', fileId: 'claude-user' }, false), unknownType: 'boolean' }] },
+        lines: { inbound: [{ fileId: 'claude-user', values: values('crossSessionInbound', 'boolean', 'held'), ignored: [] }] },
+      }),
+      { locale: 'en' },
+    );
+    const en = enMessages.harnessSkipAsking;
+    expect(rowOf('inbound').querySelector('[data-skip-value]')).toHaveTextContent(en.wrongType.held.replace('{type}', 'boolean'));
+    fireEvent.click(rowOf('inbound'));
+    const line = screen.getByTestId('harness-skip-detail').querySelector('[data-skip-file="claude-user"]')!;
+    expect(line).toHaveTextContent('crossSessionInbound: (boolean)');
+    expect(line.querySelector('[data-skip-unknown="held"]')).toHaveTextContent(en.wrongType.held.replace('{type}', 'boolean'));
   });
 
   it('stays above the empty lower groups, which say what still decides', () => {

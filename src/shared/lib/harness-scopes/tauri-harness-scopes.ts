@@ -99,6 +99,8 @@ export interface ScopePushTimes {
 export type SkipRowKey = 'mode' | 'sandbox' | 'projectMcp' | 'inbound';
 export type SkipIgnored = 'projectMode' | 'notStricter' | 'projectFile';
 export type SkipUnknown = 'held' | 'refused' | 'other';
+/** A JSON type, named when a setting holds a value of a type it does not take. */
+export type SkipJsonType = 'string' | 'boolean' | 'number' | 'object' | 'array' | 'null';
 
 export interface SkipSource {
   scope: ScopeName;
@@ -115,6 +117,8 @@ export interface SkipFolderAnswer {
   unset: boolean;
   /** At most 64 characters of an unknown value that decided it, controls removed. */
   unknown: string | null;
+  /** The JSON type of a value of the wrong type that decided it; its content is never sent. */
+  unknownType: SkipJsonType | null;
   source: SkipSource | null;
   skips: boolean;
   /** The mode row only: which file skips the bypass-permissions warning, if one does. */
@@ -125,10 +129,12 @@ export interface SkipFolderAnswer {
 
 export interface SkipFileLine {
   fileId: string;
-  /** Each key the row reads, with the value as JSON spells it, or `null` when not set. */
-  values: { field: string; literal: string | null }[];
+  /**
+   * Each key the row reads: the value as JSON spells it (`null` when not set or of another type),
+   * the type of a wrong-typed value, and what the host does with a value it does not document.
+   */
+  values: { field: string; literal: string | null; wrongType: SkipJsonType | null; unknown: SkipUnknown | null }[];
   ignored: SkipIgnored[];
-  unknown: SkipUnknown | null;
 }
 
 export interface SkipRow {
@@ -140,7 +146,7 @@ export interface SkipRow {
   order: ScopeName[];
   /** Any folder lets a session skip asking by it. */
   skips: boolean;
-  /** Every folder resolves to the same value from the same kind of source. */
+  /** Every folder resolves to the same value from the same kind of source, with the same warning and untrusted reading. */
   agree: boolean;
   folders: SkipFolderAnswer[];
   files: SkipFileLine[];

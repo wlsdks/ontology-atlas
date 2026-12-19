@@ -362,15 +362,22 @@ pub(super) fn read_scopes(host: &Host, repository: &Path, picked: &[PickedFile])
     let homes = host.claude_homes();
     for (index, folder) in homes.homes.iter().enumerate() {
         let opened = open_settings(host.platform, folder, &[CLAUDE_HOME_FILE]);
-        files.push(scope_file(
+        let mut file = scope_file(
             home_file_id(index),
             Tool::ClaudeCode,
             Scope::User,
             false,
             Format::ClaudeSettings,
             opened,
-        ));
+        );
+        // A profile folder's name is the terminal manager's, not Atlas's: shown without the
+        // characters that could make it read as another path.
+        file.path = skip_asking::fields::shown(&file.path);
+        files.push(file);
     }
+    // A picked repository's own settings file is that repository's Project file, not a folder a
+    // session reads as User; the rows leave it out.
+    let mut not_a_folder: Vec<String> = Vec::new();
     for (index, file) in picked.iter().enumerate() {
         let Some(folder) = file.path.parent() else {
             continue;
@@ -380,6 +387,9 @@ pub(super) fn read_scopes(host: &Host, repository: &Path, picked: &[PickedFile])
             Tool::Codex => Format::CodexHooks,
         };
         let opened = open_settings(host.platform, folder, &[file.file_name()]);
+        if file.in_repository {
+            not_a_folder.push(picked_id(index));
+        }
         files.push(scope_file(
             picked_id(index),
             file.tool,
@@ -396,7 +406,12 @@ pub(super) fn read_scopes(host: &Host, repository: &Path, picked: &[PickedFile])
     let unused_local_file = (local_base != repository && exists_below(repository, local_relative))
         .then(|| display_path(host.platform, &repository.to_string_lossy(), local_relative));
     let local_file_git = git::local_file_git(local_base);
-    let skip_asking = skip_rows(&files, homes.not_read, local_file_git.as_ref());
+    let skip_asking = skip_rows(
+        &files,
+        &not_a_folder,
+        homes.not_read,
+        local_file_git.as_ref(),
+    );
     HarnessScopes {
         platform: host.platform,
         repository: repository.to_string_lossy().into_owned(),
@@ -424,12 +439,14 @@ fn skip_file(file: &ScopeFile) -> SkipFile<'_> {
 /// The folder a User file sits in, as shown: the path without its file name.
 fn folder_of(file: &ScopeFile) -> String {
     let cut = file.path.rfind(['/', '\\']).unwrap_or(file.path.len());
-    file.path[..cut].to_string()
+    skip_asking::fields::shown(&file.path[..cut])
 }
 
-/// Every Claude Code settings folder: `~/.claude`, the homes, then picked files, in `files` order.
+/// Every Claude Code settings folder: `~/.claude`, the homes, then picked files outside any Git
+/// work tree, in `files` order.
 fn skip_rows(
     files: &[ScopeFile],
+    not_a_folder: &[String],
     homes_not_read: usize,
     local_git: Option<&git::LocalFileGit>,
 ) -> SkipAsking {
@@ -443,7 +460,7 @@ fn skip_rows(
     let users: Vec<&ScopeFile> = files
         .iter()
         .filter(claude)
-        .filter(|file| file.scope == Scope::User)
+        .filter(|file| file.scope == Scope::User && !not_a_folder.contains(&file.id))
         .collect();
     let folders = users
         .iter()

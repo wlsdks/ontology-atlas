@@ -190,6 +190,7 @@ fn plant_every_scope(scratch: &Scratch) -> (Host, PathBuf, Vec<PickedFile>) {
     let picked = vec![PickedFile {
         path: picked,
         tool: Tool::ClaudeCode,
+        in_repository: false,
     }];
     let profiles = format!(
         "home/{}",

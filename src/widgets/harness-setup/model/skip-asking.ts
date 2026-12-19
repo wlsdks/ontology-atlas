@@ -42,6 +42,12 @@ export function literalText(literal: string): string {
 }
 
 export function valueMessage(row: SkipRow, answer: SkipFolderAnswer): SkipMessage {
+  if (row.key === 'inbound' && answer.unknownType != null) {
+    return {
+      key: answer.value === 'refuse' ? 'wrongType.refused' : 'wrongType.held',
+      values: { type: answer.unknownType },
+    };
+  }
   if (row.key === 'inbound' && answer.unknown !== null) {
     return {
       key: answer.value === 'refuse' ? 'unknownValue.refused' : 'unknownValue.held',
@@ -50,6 +56,17 @@ export function valueMessage(row: SkipRow, answer: SkipFolderAnswer): SkipMessag
   }
   if (answer.unset) return { key: `unset.${row.key}` };
   return { key: `value.${row.key}.${answer.value}` };
+}
+
+/** The value as a row in the list shows it: the built-in inbound default without its second half, which the inspector keeps. */
+export function rowValueMessage(row: SkipRow, answer: SkipFolderAnswer): SkipMessage {
+  if (row.key === 'inbound' && answer.unset) return { key: 'unsetRow.inbound' };
+  return valueMessage(row, answer);
+}
+
+/** Every file some row needed and could not read, once, in the order the rows name them. */
+export function leftOutIds(group: SkipAsking): string[] {
+  return [...new Set(group.rows.flatMap((row) => row.leftOut))];
 }
 
 export function scopeWord(answer: SkipFolderAnswer): SkipMessage | string {

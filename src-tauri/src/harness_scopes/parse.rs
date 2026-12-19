@@ -1,7 +1,8 @@
 //! Allow-listed shapes of a settings file. A field these structs do not name is skipped by serde
 //! without being kept, so `env`, `apiKeyHelper`, an `http` hook's address and headers, a prompt and
 //! permission-rule text cannot reach a returned value. The settings a session can skip asking by
-//! are read here too, into `skip_asking::fields`.
+//! are read here too, into `skip_asking::fields`. A key a file repeats keeps its last value, as
+//! `JSON.parse` does, so a repeat neither fails the file nor drops what sits beside it.
 
 use super::skip_asking::fields::{DisableWord, Inbound, ModeWord, Named, SkipFields};
 use serde::de::{Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
@@ -95,42 +96,66 @@ struct HookHandler {
     run_async: Option<Lenient<bool>>,
 }
 
-#[derive(Deserialize)]
-struct PermissionLists {
-    allow: Option<Lenient<Counted>>,
-    deny: Option<Lenient<Counted>>,
-    ask: Option<Lenient<Counted>>,
-    #[serde(rename = "defaultMode")]
-    default_mode: Option<Lenient<Named<ModeWord>>>,
-    #[serde(rename = "disableAutoMode")]
-    disable_auto_mode: Option<Lenient<Named<DisableWord>>>,
+/// An object whose named keys are read and every other key skipped unkept. A repeated key keeps
+/// its last value; anything but an object fails, which a `Lenient` above it reads as absent.
+macro_rules! last_wins {
+    ($name:ident { $($field:ident: $ty:ty = $key:literal,)* }) => {
+        #[derive(Default)]
+        struct $name {
+            $($field: Option<$ty>,)*
+        }
+
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                struct ObjectVisitor;
+                impl<'de> Visitor<'de> for ObjectVisitor {
+                    type Value = $name;
+                    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                        formatter.write_str("an object")
+                    }
+                    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<$name, A::Error> {
+                        let mut read = $name::default();
+                        while let Some(key) = map.next_key::<String>()? {
+                            match key.as_str() {
+                                $($key => read.$field = Some(map.next_value()?),)*
+                                _ => {
+                                    map.next_value::<IgnoredAny>()?;
+                                }
+                            }
+                        }
+                        Ok(read)
+                    }
+                }
+                deserializer.deserialize_map(ObjectVisitor)
+            }
+        }
+    };
 }
 
-#[derive(Deserialize)]
-struct SandboxSwitches {
-    enabled: Option<Lenient<bool>>,
-    #[serde(rename = "autoAllowBashIfSandboxed")]
-    auto_allow_sandboxed: Option<Lenient<bool>>,
-}
+last_wins!(PermissionLists {
+    allow: Lenient<Counted> = "allow",
+    deny: Lenient<Counted> = "deny",
+    ask: Lenient<Counted> = "ask",
+    default_mode: Named<ModeWord> = "defaultMode",
+    disable_auto_mode: Named<DisableWord> = "disableAutoMode",
+});
 
-#[derive(Deserialize)]
-struct ClaudeSettingsDocument {
-    hooks: Option<Lenient<HookEvents>>,
-    #[serde(rename = "disableAllHooks")]
-    disable_all_hooks: Option<Lenient<bool>>,
-    #[serde(rename = "allowManagedHooksOnly")]
-    allow_managed_hooks_only: Option<Lenient<bool>>,
-    permissions: Option<Lenient<PermissionLists>>,
-    #[serde(rename = "disableAutoMode")]
-    disable_auto_mode: Option<Lenient<Named<DisableWord>>>,
-    #[serde(rename = "skipDangerousModePermissionPrompt")]
-    skip_bypass_prompt: Option<Lenient<bool>>,
-    sandbox: Option<Lenient<SandboxSwitches>>,
-    #[serde(rename = "enableAllProjectMcpServers")]
-    project_mcp: Option<Lenient<bool>>,
-    #[serde(rename = "crossSessionInbound")]
-    inbound: Option<Lenient<Named<Inbound>>>,
-}
+last_wins!(SandboxSwitches {
+    enabled: Named<bool> = "enabled",
+    auto_allow_sandboxed: Named<bool> = "autoAllowBashIfSandboxed",
+});
+
+last_wins!(ClaudeSettingsDocument {
+    hooks: Lenient<HookEvents> = "hooks",
+    disable_all_hooks: Lenient<bool> = "disableAllHooks",
+    allow_managed_hooks_only: Lenient<bool> = "allowManagedHooksOnly",
+    permissions: Lenient<PermissionLists> = "permissions",
+    disable_auto_mode: Named<DisableWord> = "disableAutoMode",
+    skip_bypass_prompt: Named<bool> = "skipDangerousModePermissionPrompt",
+    sandbox: Lenient<SandboxSwitches> = "sandbox",
+    project_mcp: Named<bool> = "enableAllProjectMcpServers",
+    inbound: Named<Inbound> = "crossSessionInbound",
+});
 
 #[derive(Deserialize)]
 struct CodexHooksDocument {
@@ -216,22 +241,22 @@ pub(super) fn parse_claude_settings(bytes: &[u8]) -> Option<ParsedSettings> {
                 deny: known(lists.deny).map_or(0, |list| list.0),
                 ask: known(lists.ask).map_or(0, |list| list.0),
             }),
-            known(lists.default_mode),
-            known(lists.disable_auto_mode),
+            lists.default_mode,
+            lists.disable_auto_mode,
         ),
         None => (None, None, None),
     };
     let (sandbox_enabled, auto_allow_sandboxed) = known(document.sandbox)
-        .map(|sandbox| (known(sandbox.enabled), known(sandbox.auto_allow_sandboxed)))
+        .map(|sandbox| (sandbox.enabled, sandbox.auto_allow_sandboxed))
         .unwrap_or_default();
     let skip = SkipFields {
         default_mode,
-        disable_auto_mode: either_disables(known(document.disable_auto_mode), nested_disable),
-        skip_bypass_prompt: known(document.skip_bypass_prompt),
+        disable_auto_mode: either_disables(document.disable_auto_mode, nested_disable),
+        skip_bypass_prompt: document.skip_bypass_prompt,
         sandbox_enabled,
         auto_allow_sandboxed,
-        project_mcp: known(document.project_mcp),
-        inbound: known(document.inbound),
+        project_mcp: document.project_mcp,
+        inbound: document.inbound,
     };
     Some(ParsedSettings {
         hooks: flat.hooks,

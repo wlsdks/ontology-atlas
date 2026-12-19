@@ -112,6 +112,9 @@ fn each_rule_gives_what_its_doc_sentence_says() {
         );
         let scratch = Scratch::new();
         let repository = scratch.repository();
+        for (scope, text) in case["raw"].as_object().into_iter().flatten() {
+            scratch.put_scope(scope, text.as_str().unwrap());
+        }
         for (scope, settings) in case["files"].as_object().unwrap() {
             if scope == "homes" {
                 for (index, home) in settings.as_array().unwrap().iter().enumerate() {
@@ -132,7 +135,9 @@ fn each_rule_gives_what_its_doc_sentence_says() {
                 "bypassWarning" => folder["bypassWarning"]["skippedBy"]["scope"].clone(),
                 "folders" => json!(row["folders"].as_array().unwrap().len()),
                 "agree" | "skips" if across => row[key].clone(),
-                "untrusted" | "unknown" | "value" | "unset" | "skips" => folder[key].clone(),
+                "untrusted" | "unknown" | "unknownType" | "value" | "unset" | "skips" => {
+                    folder[key].clone()
+                }
                 other => panic!("{name}: no expectation {other}"),
             };
             assert_eq!(&got, want, "{name}: {key} in {row}");
@@ -145,11 +150,14 @@ fn each_rule_gives_what_its_doc_sentence_says() {
             );
         }
         for (scope, meaning) in case["unknownLines"].as_object().into_iter().flatten() {
-            assert_eq!(
-                &line(row, &file_id(scope))["unknown"],
-                meaning,
-                "{name}: {scope}"
-            );
+            let unknown: Vec<&Value> = line(row, &file_id(scope))["values"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|value| &value["unknown"])
+                .filter(|unknown| !unknown.is_null())
+                .collect();
+            assert_eq!(unknown, [meaning], "{name}: {scope}");
         }
     }
 }
@@ -228,6 +236,187 @@ fn the_same_value_from_another_kind_of_source_differs() {
         inbound["folders"][1]["value"]
     );
     assert_eq!(inbound["agree"], false);
+}
+
+#[test]
+fn the_same_value_set_in_another_kind_of_file_differs() {
+    let scratch = Scratch::new();
+    let repository = scratch.repository();
+    scratch.put_scope("user", r#"{"crossSessionInbound":"hold"}"#);
+    scratch.put_scope("project", r#"{"crossSessionInbound":"hold"}"#);
+    scratch.profile("a", Some("{}"));
+    let scopes = read(&scratch.host(), &repository);
+    let inbound = row(&scopes, "inbound");
+    let sources: Vec<(&Value, &Value)> = inbound["folders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|folder| (&folder["value"], &folder["source"]["scope"]))
+        .collect();
+    assert_eq!(
+        sources,
+        [
+            (&json!("hold"), &json!("user")),
+            (&json!("hold"), &json!("project"))
+        ]
+    );
+    assert_eq!(inbound["agree"], false);
+}
+
+#[test]
+fn folders_differ_when_only_the_bypass_warning_or_the_untrusted_reading_does() {
+    let scratch = Scratch::new();
+    let repository = scratch.repository();
+    scratch.profile("a", Some(r#"{"skipDangerousModePermissionPrompt":true}"#));
+    let scopes = read(&scratch.host(), &repository);
+    let mode = row(&scopes, "mode");
+    assert_eq!(mode["folders"][0]["value"], mode["folders"][1]["value"]);
+    assert_eq!(
+        mode["folders"][0]["bypassWarning"]["skippedBy"],
+        Value::Null
+    );
+    assert_eq!(
+        mode["folders"][1]["bypassWarning"]["skippedBy"]["scope"],
+        "user"
+    );
+    assert_eq!(mode["agree"], false);
+
+    scratch.profile("a", Some(r#"{"enableAllProjectMcpServers":true}"#));
+    scratch.put_scope("project", r#"{"enableAllProjectMcpServers":false}"#);
+    let scopes = read(&scratch.host(), &repository);
+    let mcp = row(&scopes, "projectMcp");
+    assert_eq!(mcp["folders"][0]["value"], "off");
+    assert_eq!(mcp["folders"][1]["value"], "off");
+    assert_eq!(mcp["folders"][0]["untrusted"], Value::Null);
+    assert_eq!(mcp["folders"][1]["untrusted"], "on");
+    assert_eq!(mcp["agree"], false);
+}
+
+#[test]
+fn a_value_of_another_type_keeps_only_its_type_and_its_rules_unknown_meaning() {
+    let scratch = Scratch::new();
+    let repository = scratch.repository();
+    scratch.put_scope(
+        "user",
+        r#"{"crossSessionInbound":true,"enableAllProjectMcpServers":"true","disableAutoMode":true}"#,
+    );
+    let scopes = read(&scratch.host(), &repository);
+    let shown = |row: &Value, field: &str| -> Value {
+        line(row, "claude-user")["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|value| value["field"] == field)
+            .cloned()
+            .unwrap()
+    };
+    let inbound = row(&scopes, "inbound");
+    assert_eq!(inbound["folders"][0]["value"], "hold");
+    assert_eq!(inbound["folders"][0]["unknownType"], "boolean");
+    assert_eq!(
+        shown(inbound, "crossSessionInbound"),
+        json!({ "field": "crossSessionInbound", "literal": null, "wrongType": "boolean", "unknown": "held" })
+    );
+    let mcp = row(&scopes, "projectMcp");
+    assert_eq!(mcp["folders"][0]["value"], "off");
+    assert_eq!(mcp["folders"][0]["unset"], true);
+    assert_eq!(
+        shown(mcp, "enableAllProjectMcpServers"),
+        json!({ "field": "enableAllProjectMcpServers", "literal": null, "wrongType": "string", "unknown": "other" })
+    );
+    let mode = row(&scopes, "mode");
+    assert_eq!(mode["folders"][0]["value"], "auto");
+    assert_eq!(shown(mode, "disableAutoMode")["unknown"], "other");
+    assert_eq!(scopes["skipAsking"]["unresolved"], 0);
+
+    scratch.put_scope("managed", r#"{"crossSessionInbound":1}"#);
+    let scopes = read(&scratch.host(), &repository);
+    let inbound = row(&scopes, "inbound");
+    assert_eq!(inbound["folders"][0]["value"], "refuse");
+    assert_eq!(inbound["folders"][0]["source"]["scope"], "managed");
+    assert_eq!(inbound["folders"][0]["unknownType"], "number");
+}
+
+#[test]
+fn a_repeated_key_keeps_its_last_value_and_the_rest_of_the_file() {
+    let scratch = Scratch::new();
+    let repository = scratch.repository();
+    scratch.put_scope(
+        "user",
+        r#"{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"guard.sh"}]}]},
+            "crossSessionInbound":"hold","crossSessionInbound":"accept",
+            "permissions":{"allow":["Read","Edit"],"defaultMode":"plan","defaultMode":"acceptEdits"}}"#,
+    );
+    let scopes = read(&scratch.host(), &repository);
+    let user = scopes["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|file| file["id"] == "claude-user")
+        .unwrap();
+    assert_eq!(user["status"], "read");
+    assert_eq!(user["hooks"][0]["command"], "guard.sh");
+    assert_eq!(user["permissionCounts"]["allow"], 2);
+    assert_eq!(row(&scopes, "inbound")["folders"][0]["value"], "accept");
+    assert_eq!(row(&scopes, "mode")["folders"][0]["value"], "acceptEdits");
+}
+
+#[test]
+fn a_picked_repository_settings_file_is_not_a_settings_folder() {
+    let scratch = Scratch::new();
+    let repository = scratch.repository();
+    scratch.folder("other/.git");
+    let picked = scratch.put(
+        "other/.claude/settings.json",
+        r#"{"permissions":{"defaultMode":"bypassPermissions"}}"#,
+    );
+    let outside = scratch.put("loose/settings.json", r#"{"crossSessionInbound":"refuse"}"#);
+    let mut held = Vec::new();
+    for file in [&picked, &outside] {
+        assert!(matches!(
+            super::super::picked::hold_picked(&mut held, file, &[]),
+            super::super::picked::PickOutcome::Held { .. }
+        ));
+    }
+    let scopes = serde_json::to_value(read_scopes(&scratch.host(), &repository, &held)).unwrap();
+    let ids: Vec<&str> = scopes["skipAsking"]["folders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|folder| folder["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["claude-user", "picked-2"]);
+    let mode = row(&scopes, "mode");
+    assert_eq!(mode["folders"][0]["value"], "auto");
+    assert_eq!(mode["folders"][1]["value"], "auto");
+    assert_eq!(row(&scopes, "inbound")["folders"][1]["value"], "refuse");
+    assert!(
+        scopes["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|file| file["id"] == "picked-1"),
+        "the picked file is still listed for its hooks"
+    );
+}
+
+#[test]
+fn a_profile_folder_name_is_shown_without_bidi_or_format_characters() {
+    let scratch = Scratch::new();
+    let repository = scratch.repository();
+    scratch.profile("a\u{202E}emoh\u{200B}", Some("{}"));
+    let scopes = read(&scratch.host(), &repository);
+    let folder = &scopes["skipAsking"]["folders"][1];
+    assert_eq!(folder["id"], "claude-home-1");
+    let path = folder["path"].as_str().unwrap();
+    assert!(path.contains("/aemoh/home"), "{path}");
+    let file = scopes["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|file| file["id"] == "claude-home-1")
+        .unwrap();
+    assert!(!file["path"].as_str().unwrap().contains('\u{202E}'));
 }
 
 #[test]
@@ -365,6 +554,10 @@ fn an_unknown_value_is_cut_and_stripped() {
     assert_eq!(cut.chars().count(), UNKNOWN_MAX_CHARS);
     assert!(cut.starts_with("abcd"));
     assert_eq!(capped("  \u{200F}hold\n"), "  hold");
+    assert_eq!(
+        capped("h\u{200B}o\u{FEFF}l\u{2028}d\u{2060}\u{E0041}"),
+        "hold"
+    );
 }
 
 /// The reader opens and parses files and runs Git; it creates, writes, moves and removes nothing.

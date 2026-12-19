@@ -139,18 +139,22 @@ the bypass-permissions warning `skipDangerousModePermissionPrompt` beside it), s
 the setting's name, its value and its source: a scope word, "Built-in default", the scope and how
 many settings folders agree, or "Differs between settings folders". Rust (`harness_scopes/skip_asking/`)
 reads the named keys only, applies each documented rule and built-in default per settings folder
-(`~/.claude`, the app's `CLAUDE_CONFIG_DIR`, each terminal-profile home up to 16, a picked file's
-folder) with the same managed and repository files, and counts a row when any folder lets a session
-skip asking by it; with nothing set, two rows count (Auto, and delivered messages). A row that
-needed a file Atlas could not read names it and the reason from the file's status
-(`harnessSkipAsking.leftOut`), and the heading counts those rows. The inspector shows the keys, what
-decides the value and when that file changed, each folder when they differ, every file read with its
-value or why it is ignored there, the order the rule takes with a link to the documentation, the
-effect, and what Atlas cannot see (flags, a mode switched in a session, environment variables, a
+(`~/.claude`, the app's `CLAUDE_CONFIG_DIR`, on macOS each terminal-profile home up to 16, a picked
+file's folder outside any Git work tree) with the same managed and repository files, and counts a row when any folder lets a session
+skip asking by it; with nothing set, two rows count (Auto, and delivered messages). A counted row's
+value reads in body ink, an uncounted one stays muted. Folders agree only when the value, its kind
+of source, the bypass warning and the untrusted reading all match. A value of the wrong JSON type
+keeps only its type's name and gets the rule's unknown meaning; a key a file repeats keeps its last
+value. When a file Atlas needed could not be read, one line under the lead names it and the reason
+from the file's status (`harnessSkipAsking.unresolved`) and each row says only "May be incomplete".
+The inspector shows the keys, what decides the value with each deciding file's changed date, each
+folder when they differ, the effect, every file read with its value or why it is ignored there,
+the order the rule takes with a link to the documentation, and what Atlas cannot see (flags, a mode switched in a session, environment variables, a
 policy sent without a file). No row carries a problem mark and nothing in the group writes. When no
 rule or hook stands below, the lower groups' empty line (`harness.guardrails.empty.*`) follows the
-group. The terminal-profile homes are also User files for the hook lists and Where settings live,
-listed after User as "Settings folder".
+group. On macOS the terminal-profile homes are also User files for the hook lists and Where settings
+live, listed after User as "Settings folder"; their folder names are shown without bidirectional or
+format characters.
 
 **Checks is drawn as the path one change takes** (`docs/specs/2026-12-14-harness-checks-path.md`):
 five stages on one band, Edit, Commit and Push on this computer, a dashed boundary, then Pull
@@ -272,8 +276,8 @@ one stack from the widest reach to the narrowest (`harness.scopes.order`); and t
 file, who it affects, whether Git commits it, what it holds now and how it differs from its
 neighbours. Under the stack, hooks add up per scope, and one sentence says how the scopes combine
 for that kind. The app counts what each file holds; permission rules are counted, never shown. From
-User, the app's own `CLAUDE_CONFIG_DIR` and each terminal-profile home follow as "Settings folder"
-rows, read without a pick. **Show another settings file** opens the native picker for any other
+User, the app's own `CLAUDE_CONFIG_DIR` and, on macOS, each terminal-profile home follow as
+"Settings folder" rows, read without a pick. **Show another settings file** opens the native picker for any other
 settings folder moved with `CLAUDE_CONFIG_DIR` or `CODEX_HOME`; a file inside another Git repository is refused with
 `harness.scopes.pick.inRepository`. Escape closes the dialog.
 

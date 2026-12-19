@@ -164,15 +164,23 @@ server-managed settings are unseen, and the inspector says so.
 | C6 | `crossSessionInbound` | Trusted sources in order, managed then User (`--settings` sits between, unseen); the first value found applies. A project or local value applies only when stricter (`accept` < `hold` < `refuse`). With no trusted value, a project or local `hold` or `refuse` applies. An unknown value in User, project or local means `hold`, even over an `accept` above it; a `refuse` elsewhere still wins. An unknown value in managed means `refuse` | `accept`, or unset (the receiving session delivers each message while it prompts for permissions) |
 
 **Across folders.** A row shows one value when every folder resolves alike.
-Alike means the same value from the same source (scope or built-in default);
-anything else shows `homes.differ`, and it counts when any folder widens it. Atlas cannot tell which folder a running session used.
+Alike means the same value from the same source (scope or built-in default),
+with the same bypass warning (C2) and untrusted reading (C5); anything else
+shows `homes.differ`, and it counts when any folder widens it. Atlas cannot tell which folder a running session used.
 
 **Incomplete.** Some files cannot be read: a link that Claude Code follows and
 Atlas refuses (a dotfiles-managed `~/.claude/settings.json`), unreadable files,
 or broken files. Each row that needed one is marked incomplete and names the
 file. The heading counts those rows. The reason words come only from
 `FileStatus` or `OpenFailure`, never from parser text. An unknown value is cut
-to 64 characters, with control and bidirectional characters stripped.
+to 64 characters, with control, bidirectional and format characters stripped.
+
+**Values of another type.** A value whose JSON type the key does not take is
+unknown, keeps only its type's name (`boolean`, `number`, …, never its
+content), and gets that rule's unknown meaning: C6 holds for User, Project or
+Local and refuses for managed; C1, C2, C4 and C5 decide nothing from it. A key
+a file repeats keeps its last value, as `JSON.parse` does, so the rest of the
+file is still read.
 
 **Settings folders: read automatically.** There are three kinds: `~/.claude`,
 the app's own `CLAUDE_CONFIG_DIR`, and each terminal-profile home. Any other
@@ -277,7 +285,7 @@ characters at most, for the 6.5rem column
 | `unknownValue.held` | C6 | "{value}" is not a value Claude Code knows, so it holds messages |
 | `unknownValue.refused` | C6 | "{value}" in organisation settings is not a value Claude Code knows, so it refuses messages |
 | `unknownValue.other` | C1, C4, C5 | "{value}" is not a value Claude Code documents |
-| `ignoredHere.projectMode` | File line | Ignored here: Claude Code v2.1.257 and later take Auto and Bypass permissions only from your user settings or your organisation's |
+| `ignoredHere.projectMode` | File line | Ignored here: Claude Code v2.1.257 and later take Auto and Bypass permissions only from your user or organisation settings |
 | `ignoredHere.notStricter` | File line | Ignored here: this repository's value applies only when it is stricter |
 | `ignoredHere.projectFile` | File line | Ignored here: Claude Code does not read this setting from this repository's settings |
 | `leftOut` | Row | Atlas could not read {file} ({reason}), so this value may be incomplete. Fix it and press Read files again. |
@@ -524,3 +532,24 @@ outweigh the first idea. To reverse it, Later 3 under its own record.
     - three keys the Copy section did not list: `harness.scopes.settingsFolder`
       and `harness.scopes.differs.home` for the profile homes in Where settings
       live, and `harness.scopes.reason.invalid` for `leftOut`'s reason.
+- 2026-12-20: fix round after the code review and the result review.
+  - Agreement also compares the bypass warning's source and the untrusted
+    reading; the same value from another kind of file differs (tests).
+  - A picked `settings.json` inside a Git work tree is that repository's
+    Project file, so it is listed for hooks but is not a settings folder.
+  - Values of another type and repeated keys, above (Rules, Incomplete).
+  - Terminal-profile homes are read on macOS only; folder names and unknown
+    values lose format characters too (U+200B to U+200F, U+2028, U+FEFF).
+  - The profile root is listed whole and each entry's `home` checked without
+    a link; at most 16 are kept. The exception says so instead of "16
+    entries".
+  - Incomplete: one line under the lead names the files; each row says
+    "May be incomplete" in its source column, so rows keep one height.
+  - A counted row's value reads in body ink, an uncounted one stays muted;
+    the C6 default's row value is its first half
+    (`harnessSkipAsking.unsetRow.inbound`), the inspector keeps the sentence.
+  - Inspector order: Setting, Decided by (with each deciding file's changed
+    date), Effect, Files read with the picking help, How chosen, Not seen.
+  - New keys: `unsetRow.inbound`, `incomplete`, `fileReason`,
+    `wrongType.*`; `unresolved` now carries the files; the tab lead
+    (`harness.guardrails.lead`) names settings.

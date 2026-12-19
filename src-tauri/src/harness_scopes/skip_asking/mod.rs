@@ -11,7 +11,7 @@ mod tests;
 
 use super::FileStatus;
 use super::paths::Scope;
-use fields::{Named, SkipFields, Word};
+use fields::{JsonType, Named, SkipFields, Word};
 use rules::{Answer, Folder, Ignored, Mark, Resolved, Slot, UnknownMeaning};
 use serde::Serialize;
 
@@ -96,8 +96,13 @@ pub(crate) struct SettingsFolder {
 #[serde(rename_all = "camelCase")]
 struct FieldShown {
     field: &'static str,
-    /// The value as JSON spells it; `None` when the file does not set the key.
+    /// The value as JSON spells it; `None` when the file does not set the key or sets it to a
+    /// value of another type.
     literal: Option<String>,
+    /// The JSON type of a value of the wrong type; its content is not kept.
+    wrong_type: Option<JsonType>,
+    /// What the host does with this value, when it does not document it.
+    unknown: Option<UnknownMeaning>,
 }
 
 #[derive(Debug, Serialize)]
@@ -106,7 +111,6 @@ struct FileLine {
     file_id: String,
     values: Vec<FieldShown>,
     ignored: Vec<Ignored>,
-    unknown: Option<UnknownMeaning>,
 }
 
 #[derive(Debug, Serialize)]
@@ -148,29 +152,44 @@ pub(crate) struct SkipAsking {
     rows: Vec<Row>,
 }
 
-fn json_bool(value: bool) -> String {
-    value.to_string()
+/// A value as JSON spells it, or the type of a value of the wrong type.
+type Shown = (Option<String>, Option<JsonType>);
+
+fn json_bool(value: &Named<bool>) -> Shown {
+    match value {
+        Named::Known(on) => (Some(on.to_string()), None),
+        Named::Unknown(text) => (
+            Some(serde_json::Value::String(text.clone()).to_string()),
+            None,
+        ),
+        Named::WrongType(kind) => (None, Some(*kind)),
+    }
 }
 
-fn json_text<T: Word + PartialEq>(value: &Named<T>) -> String {
+fn json_text<T: Word>(value: &Named<T>) -> Shown {
     let text = match value {
         Named::Known(word) => word.literal(),
         Named::Unknown(text) => text.as_str(),
+        Named::WrongType(kind) => return (None, Some(*kind)),
     };
-    serde_json::Value::String(text.to_string()).to_string()
+    (
+        Some(serde_json::Value::String(text.to_string()).to_string()),
+        None,
+    )
 }
 
-fn literal(fields: &SkipFields, field: &str) -> Option<String> {
-    match field {
+fn shown_value(fields: &SkipFields, field: &str) -> Shown {
+    let value = match field {
         "permissions.defaultMode" => fields.default_mode.as_ref().map(json_text),
         "disableAutoMode" => fields.disable_auto_mode.as_ref().map(json_text),
-        "skipDangerousModePermissionPrompt" => fields.skip_bypass_prompt.map(json_bool),
-        "sandbox.autoAllowBashIfSandboxed" => fields.auto_allow_sandboxed.map(json_bool),
-        "sandbox.enabled" => fields.sandbox_enabled.map(json_bool),
-        "enableAllProjectMcpServers" => fields.project_mcp.map(json_bool),
+        "skipDangerousModePermissionPrompt" => fields.skip_bypass_prompt.as_ref().map(json_bool),
+        "sandbox.autoAllowBashIfSandboxed" => fields.auto_allow_sandboxed.as_ref().map(json_bool),
+        "sandbox.enabled" => fields.sandbox_enabled.as_ref().map(json_bool),
+        "enableAllProjectMcpServers" => fields.project_mcp.as_ref().map(json_bool),
         "crossSessionInbound" => fields.inbound.as_ref().map(json_text),
         _ => None,
-    }
+    };
+    value.unwrap_or_default()
 }
 
 fn slot<'a>(file: &SkipFile<'a>) -> Slot<'a> {
@@ -181,9 +200,12 @@ fn slot<'a>(file: &SkipFile<'a>) -> Slot<'a> {
     }
 }
 
+/// What the host does with each unknown value of one file, by key.
+type Unknowns = Vec<(&'static str, UnknownMeaning)>;
+
 /// The ignored marks a file keeps: only those every folder gives it. An unknown value means the
 /// same in every folder, so the first folder's meaning stands.
-fn shared_marks(marks: &[Vec<Mark>], file_id: &str) -> (Vec<Ignored>, Option<UnknownMeaning>) {
+fn shared_marks(marks: &[Vec<Mark>], file_id: &str) -> (Vec<Ignored>, Unknowns) {
     let of = |folder: &Vec<Mark>| -> Vec<Mark> {
         folder
             .iter()
@@ -202,7 +224,12 @@ fn shared_marks(marks: &[Vec<Mark>], file_id: &str) -> (Vec<Ignored>, Option<Unk
             ignored.push(reason);
         }
     }
-    let unknown = found.iter().flatten().find_map(|mark| mark.unknown);
+    let mut unknown: Unknowns = Vec::new();
+    for (field, meaning) in found.iter().flatten().filter_map(|mark| mark.unknown) {
+        if !unknown.iter().any(|(seen, _)| *seen == field) {
+            unknown.push((field, meaning));
+        }
+    }
     (ignored, unknown)
 }
 
@@ -307,20 +334,30 @@ fn file_line(
     rule: &RowRule,
     file: &SkipFile,
     ignored: Vec<Ignored>,
-    unknown: Option<UnknownMeaning>,
+    unknown: Unknowns,
 ) -> FileLine {
     let values = rule
         .fields
         .iter()
-        .map(|field| FieldShown {
-            field,
-            literal: file.fields.and_then(|fields| literal(fields, field)),
+        .map(|field| {
+            let (literal, wrong_type) = file
+                .fields
+                .map(|fields| shown_value(fields, field))
+                .unwrap_or_default();
+            FieldShown {
+                field,
+                literal,
+                wrong_type,
+                unknown: unknown
+                    .iter()
+                    .find(|(key, _)| key == field)
+                    .map(|(_, meaning)| *meaning),
+            }
         })
         .collect();
     FileLine {
         file_id: file.id.to_string(),
         values,
         ignored,
-        unknown,
     }
 }

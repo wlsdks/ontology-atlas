@@ -1,6 +1,8 @@
 {
   "heading": "{count} 项中有 {on} 项跳过询问",
-  "unresolved": "{count, plural, other {# 项未能完整读取}}",
+  "unresolved": "{count, plural, other {# 项可能缺少值}}：Atlas 无法读取 {files}。修复后请按“重新读取文件”。",
+  "fileReason": "{file}（{reason}）",
+  "incomplete": "可能缺少值",
   "lead": "Atlas 只从你的文件中读取这 {count} 项设置，不会更改其中任何一项。标志、你在会话中切换的模式，或组织下发的策略都可能改变它们。",
   "reading": "正在读取设置",
   "builtIn": "内置默认值",
@@ -41,6 +43,9 @@
     "projectMcp": "每个新服务器都询问",
     "inbound": "此会话询问权限时不询问直接送达；跳过权限时为你暂留"
   },
+  "unsetRow": {
+    "inbound": "此会话询问权限时不询问直接送达"
+  },
   "bypassWarning": {
     "skipped": "Bypass permissions 警告：已由 {scope} 跳过",
     "shown": "Bypass permissions 警告：启动前显示"
@@ -50,6 +55,11 @@
     "held": "“{value}”不是 Claude Code 认识的值，因此会暂留消息",
     "refused": "组织设置中的“{value}”不是 Claude Code 认识的值，因此会拒绝消息",
     "other": "“{value}”不是 Claude Code 文档中的值"
+  },
+  "wrongType": {
+    "held": "JSON {type} 不是 Claude Code 在此认识的值，因此会暂留消息",
+    "refused": "组织设置中的 JSON {type} 不是 Claude Code 认识的值，因此会拒绝消息",
+    "other": "JSON {type} 不是 Claude Code 文档中的值"
   },
   "ignoredHere": {
     "projectMode": "此处被忽略：Claude Code v2.1.257 及更高版本只从你的用户设置或组织设置中采用 Auto 和 Bypass permissions",
