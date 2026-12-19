@@ -9,6 +9,7 @@ import {
   relationsAllowedFor,
   type MeaningEditRelation,
 } from '@/entities/knowledge-graph';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import type { RelationRequest } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -110,6 +111,7 @@ export function MeaningEditorPanel({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const relationLabelId = useId();
+  const focusIntent = useFocusIntent();
   const addRef = useRef<HTMLButtonElement | null>(null);
   const targetRef = useRef<HTMLInputElement>(null);
   const whyRef = useRef<HTMLTextAreaElement>(null);
@@ -239,14 +241,14 @@ export function MeaningEditorPanel({
   /** The draft's fields go with it, so focus moves to what the list offers next. */
   const leaveDraft = () => {
     setDraft(null);
-    window.requestAnimationFrame(() => addRef.current?.focus());
+    focusIntent.focus(addRef);
   };
 
   const startAdd = () => {
     setError(null);
     setDraft({ relation: firstRelation, targetId: '', why: '', openedWhy: '', from: null });
     setQuery('');
-    window.requestAnimationFrame(() => targetRef.current?.focus());
+    focusIntent.focus(targetRef);
   };
 
   const chooseTarget = (id: string) => {
