@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { gitDiff } from "@/shared/lib/git/tauri-git";
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
  * How many documents the open folder has edited since its last commit, for the rail's Git tile. One
@@ -28,8 +29,11 @@ function subscribe(listener: () => void): () => void {
 
 async function readUncommittedCount(vaultPath: string): Promise<void> {
   const startedAt = published;
-  // Outside a repository there is nothing to commit, and git says so by failing.
-  const diff = await gitDiff(vaultPath, { includePatch: false }).catch(() => null);
+  // Outside a repository there is nothing to commit, and git says so by failing; the app log keeps why.
+  const diff = await gitDiff(vaultPath, { includePatch: false }).catch((error: unknown) => {
+    reportWebviewError('unhandledrejection', error);
+    return null;
+  });
   if (published === startedAt) publishUncommittedCount(vaultPath, diff?.files.length ?? 0);
 }
 

@@ -34,9 +34,7 @@ export function installExternalLinkOpener(doc: Document = document): () => void 
     if (!isExternalHttpUrl(href)) return;
 
     event.preventDefault();
-    void invoke('open_external_url', { url: href }).catch(() => {
-      // A failure to open must not halt the app; do nothing.
-    });
+    void invoke('open_external_url', { url: href });
   };
 
   doc.addEventListener('click', onClick, true);

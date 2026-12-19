@@ -7,7 +7,7 @@ const OPEN = 3;
 const doc = (slug: string): DocumentRow => ({ slug, path: `${slug}.md`, title: slug, tags: [], frontmatter: {}, linksOut: [], mtime: 1 });
 const progress = (read: number, total: number): FolderMessage => ({ openId: OPEN, revision: 1, type: 'progress', read, total });
 
-function opened() {
+function opened(failed: (error: string) => void = () => undefined) {
   let tell: (message: FolderMessage) => void = () => undefined;
   const source: HeldSource = {
     name: 'shop',
@@ -19,7 +19,7 @@ function opened() {
   };
   const settled: HeldFolderState[] = [];
   const arriving = vi.fn();
-  const open = new HeldOpen(source, { progress: () => undefined, arriving, settled: (held) => settled.push(held), failed: () => undefined });
+  const open = new HeldOpen(source, { progress: () => undefined, arriving, settled: (held) => settled.push(held), failed });
   return { open, settled, arriving, tell: (message: FolderMessage) => tell(message) };
 }
 
@@ -39,6 +39,18 @@ afterEach(() => {
 });
 
 describe('one open folder', () => {
+  it('says the folder failed when the resync a missed message asked for is refused', async () => {
+    const failed = vi.fn();
+    const { open, tell } = opened(failed);
+    await open.start();
+    tell({ openId: OPEN, revision: 1, type: 'rows', part: 1, parts: 1, documents: [{ position: 0, removed: 0, rows: [doc('a')] }] });
+    tell({ openId: OPEN, revision: 1, type: 'ready' });
+    // Revision 3 after 1: a message went missing, so the open asks for the folder again.
+    tell({ openId: OPEN, revision: 3, type: 'changed', part: 1, parts: 1, documents: [] });
+
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledWith('read-failed'));
+  });
+
   it('settles a folder read whole before its rows arrive, named by the revision Rust gave it', async () => {
     const { open, settled, arriving, tell } = opened();
     await open.start();

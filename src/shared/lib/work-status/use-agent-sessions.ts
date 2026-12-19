@@ -6,6 +6,7 @@ import {
   type AgentSessionRow,
   type AgentSessionsReadStatus,
 } from './tauri-work-status';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** How often the visible screen asks; Rust decides whether an ask reads the list again or answers from its last one. */
 export const SESSIONS_ASK_MS = 2000;
@@ -36,6 +37,8 @@ const NO_ROWS: readonly AgentSessionRow[] = [];
 const NOT_ASKED: HeldRead = { root: null, rows: NO_ROWS, status: 'pending', readAtMs: 0 };
 const OFF: SessionListRead = { rows: NO_ROWS, status: 'off', readAtMs: 0 };
 const PENDING: SessionListRead = { rows: NO_ROWS, status: 'pending', readAtMs: 0 };
+/** An ask the runtime refused, told apart from every answer Rust gives. */
+const FAILED_ASK = Symbol('failed ask');
 
 const withoutName = ({ name: _name, ...row }: AgentSessionRow): AgentSessionRow => row;
 
@@ -59,12 +62,12 @@ export function useAgentSessions(
 
   useEffect(() => {
     if (enabled) return;
-    void setAgentSessionsRead(false).catch(() => undefined);
+    void setAgentSessionsRead(false);
     watch?.forget();
   }, [enabled, watch]);
 
   useEffect(() => {
-    void setSessionNamesRead(namesOn).catch(() => undefined);
+    void setSessionNamesRead(namesOn);
   }, [namesOn]);
 
   useEffect(() => {
@@ -74,9 +77,16 @@ export function useAgentSessions(
     let heldSerial: number | null = null;
     const ask = async () => {
       if (document.visibilityState === 'visible') {
-        const answer = await readAgentSessions(root, heldSerial).catch(() => null);
+        const answer = await readAgentSessions(root, heldSerial).catch((error: unknown): typeof FAILED_ASK => {
+          reportWebviewError('unhandledrejection', error);
+          return FAILED_ASK;
+        });
         if (cancelled) return;
-        if (answer) {
+        if (answer === FAILED_ASK) {
+          // The rows held stay, said to be from a read that failed; the next answer is read whole.
+          heldSerial = null;
+          setRead((held) => (held.root === root ? { ...held, status: 'failed' } : { ...NOT_ASKED, root, status: 'failed' }));
+        } else if (answer) {
           const atMs = Date.now();
           watch?.noteAnswer(atMs);
           const { rows } = answer;
@@ -89,11 +99,10 @@ export function useAgentSessions(
       timer = window.setTimeout(() => void ask(), SESSIONS_ASK_MS);
     };
     // Rust hears "on" before the first ask, since it refuses asks while it holds "off".
-    void setAgentSessionsRead(true)
-      .catch(() => undefined)
-      .then(() => {
-        if (!cancelled) void ask();
-      });
+    // A refused switch reaches the app log; the ask still runs, and Rust's answer says how it went.
+    void setAgentSessionsRead(true).finally(() => {
+      if (!cancelled) void ask();
+    });
     return () => {
       cancelled = true;
       window.clearTimeout(timer);

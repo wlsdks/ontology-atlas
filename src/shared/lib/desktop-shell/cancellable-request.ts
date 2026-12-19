@@ -3,7 +3,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 export async function invokeCancellable<T>(command: string, args: Record<string, unknown>, signal: AbortSignal): Promise<T> {
   if (typeof window === 'undefined' || !isTauri()) throw new Error('native-unavailable');
   const requestId = await invoke<string>('llm_chat_prepare');
-  const cancel = () => { void invoke('llm_chat_cancel', { requestId }).catch(() => {}); };
+  const cancel = () => { void invoke('llm_chat_cancel', { requestId }); };
   if (signal.aborted) { cancel(); throw new DOMException('Aborted', 'AbortError'); }
   signal.addEventListener('abort', cancel, { once: true });
   try {

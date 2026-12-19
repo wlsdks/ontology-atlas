@@ -46,6 +46,7 @@ import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn } from './turns/acp-turn';
 import { sendTurn } from './turns/send-turn';
 import { finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 export type { AcpEvent, AcpSessionStatus } from './conversation/acp-events';
 export type { AcpAutoDecision, PendingPermission } from './permissions/ask-permission';
@@ -523,9 +524,8 @@ export function useAcpSession({
           // Newest first, the order the resume chose from: the top history row and the reopened conversation must match.
           if (!disposedRef.current) setSessions(orderSessionsByRecency(list));
         })
-        .catch(() => {
-          /* Being unable to read past conversations is not this conversation's problem. */
-        });
+        // Unread, the history keeps what it showed; this conversation goes on.
+        .catch((error: unknown) => reportWebviewError('unhandledrejection', error));
     } catch (error) {
       // Generation-guarded like every success-path await: a superseded start can reject after `stop()`
       // and must not clean up the replacement's listener, client or process.
@@ -540,9 +540,8 @@ export function useAcpSession({
           unlistenRef.current = null;
           clientRef.current?.dispose();
           clientRef.current = null;
-          await stopAcpSession(orphan).catch(() => {
-            /* It may already be dead — do not throw again on the cleanup path. */
-          });
+          // It may already be dead; the cleanup goes on either way.
+          await stopAcpSession(orphan).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
         }
       }
     } finally {

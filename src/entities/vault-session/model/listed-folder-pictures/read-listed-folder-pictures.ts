@@ -1,4 +1,5 @@
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { ListedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
 import type { RecordedFolderContents } from '@/shared/lib/vault-folder/folder-contents';
 import { readVaultMapSummary } from '@/shared/lib/vault-folder/map-summary';
@@ -53,7 +54,11 @@ export async function readListedFolderPictures(run: ListedFolderPictureRun): Pro
     const next = nextFolderToPicture(run.listed(), { readable: run.readable, first: run.first(), settled: run.settled });
     const rootPath = next?.desktopRootPath;
     if (!next || !rootPath) return;
-    const read = await run.readFolder(rootPath).catch(() => null);
+    // Failed or over the cap, the row keeps its placeholder; the folder's next open pictures it.
+    const read = await run.readFolder(rootPath).catch((error: unknown) => {
+      reportWebviewError('unhandledrejection', error);
+      return null;
+    });
     if (run.stopped()) return;
     run.settled.add(rootPath);
     if (read?.outcome !== 'read') continue;

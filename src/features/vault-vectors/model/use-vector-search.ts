@@ -59,7 +59,7 @@ export function useVectorSearch(rootPath: string | null, markdownFiles: number, 
   const warm = useCallback(() => {
     if (rootPath === null || source === null || warmed.current === rootPath) return;
     warmed.current = rootPath;
-    void warmVectors(source).catch(() => undefined);
+    void warmVectors(source);
   }, [rootPath, source]);
 
   const waitForJob = useCallback(() => (rootPath === null ? Promise.resolve() : afterJob(rootPath)), [rootPath]);

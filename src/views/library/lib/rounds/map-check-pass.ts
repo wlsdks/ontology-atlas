@@ -9,6 +9,7 @@ import {
 } from "@/entities/library-round";
 import { finishMapCheck, mapCheckCounts, newMapCheckIdentities } from "@/features/library-rounds";
 import type { MapCheckOutcome, MapCheckResult } from "@/shared/lib/automations/tauri-map-check";
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 const FOLDER_UNREADABLE = "map-check-folder-unreadable";
 const GIT_FAILED = "map-check-git-failed";
@@ -69,7 +70,7 @@ async function endOfCheck({ check, stop, finished, aborted, passId }: MapCheckPa
   let stopped = false;
   const stopping = aborted.then(async () => {
     stopped = true;
-    await stop(passId).catch(() => undefined);
+    await stop(passId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
     return null;
   });
   let result: MapCheckResult | null;

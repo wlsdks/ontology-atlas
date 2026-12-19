@@ -22,7 +22,7 @@ export async function runCompileTurn(args: {
   const { signal, turn } = args;
   signal.throwIfAborted();
   const requestId = await invoke<string>('llm_chat_prepare');
-  const cancel = () => void invoke('llm_chat_cancel', { requestId }).catch(() => undefined);
+  const cancel = () => void invoke('llm_chat_cancel', { requestId });
   if (signal.aborted) {
     cancel();
     signal.throwIfAborted();

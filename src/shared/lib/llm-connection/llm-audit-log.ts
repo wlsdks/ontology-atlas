@@ -1,4 +1,5 @@
 import { openTauriAuditSource } from '../vault-folder/native-vault/tauri-audit-source';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
  * Read-only: Rust writes the log (`src-tauri/src/llm_audit.rs`) because whoever owns a
@@ -329,7 +330,7 @@ export async function readLlmAuditSummary(
       return collector.finish();
     }
     const reader = (native?.stream ?? file!.stream()).getReader();
-    const abort = () => { void reader.cancel().catch(() => undefined); };
+    const abort = () => { void reader.cancel(); };
     signal?.addEventListener('abort', abort, { once: true });
     if (signal?.aborted) abort();
     const decoder = new TextDecoder();
@@ -353,7 +354,7 @@ export async function readLlmAuditSummary(
       return collector.finish();
     } finally {
       signal?.removeEventListener('abort', abort);
-      await reader.cancel().catch(() => undefined);
+      await reader.cancel().catch((error: unknown) => reportWebviewError('unhandledrejection', error));
       reader.releaseLock();
     }
   } catch (error) {

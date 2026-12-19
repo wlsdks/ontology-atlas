@@ -96,6 +96,7 @@ import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './Organiz
 import { OrganizationRow } from './OrganizationRow';
 import { problemReasonKey } from './problem-reason';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 const NO_DOCUMENTS: ReadonlyMap<string, OverviewDocument> = new Map();
 const NOTHING_DIFFERS: ReadonlySet<string> = new Set();
@@ -343,7 +344,11 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     const read = async (): Promise<StartingRequest> => {
       // Measures are left out of the overview; a goal's names are read so the agent reuses them, and
       // a failed read only leaves them out.
-      const measureNames = measureNamesByGoal(await nativeOrganizationMeasures(rootPath, todayStamp()).catch(() => null));
+      const measures = await nativeOrganizationMeasures(rootPath, todayStamp()).catch((error: unknown) => {
+        reportWebviewError('unhandledrejection', error);
+        return null;
+      });
+      const measureNames = measureNamesByGoal(measures);
       const text = buildReadSourcesRequest({
         vaultRoot: rootPath,
         sources: toSend,
@@ -421,7 +426,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       // The log names only the files the turn shows it read, and only when it completed, so a
       // source that yields no claim is not offered again and one left unread is.
       const read = pending.kind === 'read-sources' ? sourcesReadInTurn(completion, pending.sent, startedIn) : [];
-      if (read.length > 0) await nativeOrganizationLogRead(startedIn, read, agentName, new Date().toISOString()).catch(() => undefined);
+      // Unlogged, a source read this turn is offered again next time.
+      if (read.length > 0) await nativeOrganizationLogRead(startedIn, read, agentName, new Date().toISOString()).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
       const after = await readNow();
       if (!after || openRootRef.current !== startedIn) return;
       // Shape is judged by reading: one repair turn per press, in this dock, before the sentence.

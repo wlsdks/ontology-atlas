@@ -87,7 +87,7 @@ function createScheduleStore<Schedule extends ScheduleRecord>(
   let queue: Promise<unknown> = Promise.resolve();
   const enqueue = <T,>(job: () => Promise<T>): Promise<T> => {
     const run = queue.then(job, job);
-    queue = run.catch(() => undefined);
+    queue = run;
     return run;
   };
 
