@@ -75,6 +75,8 @@ workspace = true
 
 [lib]
 name = "ontology_atlas_lib"
+# No library here builds doc-tests; `tests/contract/ci-gates/rust-doc-tests.contract.test.ts` says why.
+doctest = false
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

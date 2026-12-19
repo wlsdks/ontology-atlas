@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "vault"
 
+[lib]
+doctest = false
+
 [dependencies]
 answer-format = { path = "../answer-format" }
 vault-document = { path = "../vault-document" }

@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "connected-source"
 
+[lib]
+doctest = false
+
 [dependencies]
 answer-format = { path = "../answer-format" }
 confined-files = { path = "../confined-files" }

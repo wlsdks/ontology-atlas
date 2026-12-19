@@ -55,6 +55,21 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **What we do.** `cargo-nextest`, pinned in `src-tauri/.config/nextest.toml`.
 - **Compared with.** `cargo test`, which runs one test program after another.
 
+### No doc-test build where there is no doc-test
+
+- **Problem.** After the Rust tests, each job compiled every library again for `cargo test --doc`
+  and ran nothing: the one example it listed, in generated data, is marked to be skipped.
+- **What we do.** Every library says `doctest = false` and no job runs the step. A doc code block
+  that rustdoc would compile is refused (`rust-doc-tests.contract.test.ts`), so an example cannot
+  look tested while nothing compiles it.
+- **Compared with.** Keeping the step for an example added later, which costs every run; a fast
+  check that reads the comments costs under a second.
+- **Measured.** The step took 50 to 66 s of the Windows job and 48 to 66 s of the macOS job in four
+  runs of 2026-12-18 and 19. On this Mac, after the tests' own build, 8.7 and 4.6 s.
+- **Can miss.** An example a macro writes into a doc attribute is not read. A crate that wants
+  doc-tests leaves the list and gets its step back.
+- **Source.** Cargo, [target settings](https://doc.rust-lang.org/cargo/reference/cargo-targets.html).
+
 ## Being built
 
 Each moves up with its own measurement, or is removed with the reason.
