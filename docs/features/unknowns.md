@@ -90,6 +90,12 @@ The lifecycle is drawn once, left to right, and the drawing is the filter.
   and concept count, and within each the lines under each concept's title,
   domain and count. It is one tab stop; Up and Down move the selection
   across sections. Only the concepts in view are drawn.
+- **Arriving at one line:** `?line=<slug>:<line>` (the document's slug and
+  the 1-based line the item starts on) is how For you opens a question. It
+  is read once, when the folder's rows first stand: the line is selected and
+  scrolled into view if the folder holds it, and the address drops it either
+  way, so a reload keeps the selection free and a line that appears later
+  never selects itself (`src/views/unknowns/model/use-line-arrival.ts`).
 - **The detail** shows the selected line's state (and whether the last turn
   wrote it), the line, its concept and domain with **Show on the map** and
   **Open the document**, then what moves it on. A question or a run line

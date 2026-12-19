@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 
-use confined_files::{ConfinedPath, VaultRoot, utf16_order};
+use confined_files::{ConfinedPath, MarkdownListing, VaultRoot, utf16_order};
 use serde::Serialize;
 
 use crate::document::{Document, RawShape};
@@ -80,7 +80,30 @@ enum DocumentUnknowns<T> {
 /// The unknowns of every concept document of the vault at `root`. A file that cannot be read is
 /// counted, never a failure of the call.
 pub fn recorded_unknowns(root: &VaultRoot) -> RecordedUnknowns {
-    gathered(walk_concepts(root, document_unknowns))
+    recorded_unknowns_listed(root, &root.markdown_listing())
+}
+
+/// `recorded_unknowns` of the files `listing` holds, for a caller that reads more of them.
+pub(crate) fn recorded_unknowns_listed(
+    root: &VaultRoot,
+    listing: &MarkdownListing,
+) -> RecordedUnknowns {
+    gathered(walk_concepts(root, listing, document_unknowns))
+}
+
+/// Every file of `listing` the walk reads as a concept, beside its slug: none under `wiki/`.
+pub(crate) fn concept_files<'listing>(
+    root: &VaultRoot,
+    listing: &'listing MarkdownListing,
+) -> Vec<(&'listing ConfinedPath, String)> {
+    listing
+        .files()
+        .iter()
+        .filter_map(|file| {
+            let slug = root.slug_of(file)?;
+            (!slug.starts_with(WIKI_FOLDER)).then_some((file, slug))
+        })
+        .collect()
 }
 
 /// `recorded_unknowns` of notes a caller holds as text, each beside its slug: the bundled example,
@@ -118,7 +141,8 @@ fn gathered(
 /// The figures of `recorded_unknowns(root)`, counted per document as it is read; no row is kept.
 pub fn recorded_unknown_counts(root: &VaultRoot) -> RecordedUnknownCounts {
     let mut counts = RecordedUnknownCounts::default();
-    for document in walk_concepts(root, |_, bytes| document_states(bytes)) {
+    let listing = root.markdown_listing();
+    for document in walk_concepts(root, &listing, |_, bytes| document_states(bytes)) {
         match document {
             DocumentUnknowns::Concept(states) => {
                 counts.documents_read += 1;
@@ -131,21 +155,14 @@ pub fn recorded_unknown_counts(root: &VaultRoot) -> RecordedUnknownCounts {
     counts
 }
 
-/// Every listed file of the walk but `wiki/`, read on the reader threads and given to `read` with
-/// its slug.
+/// Every file of `listing` but `wiki/`, read on the reader threads and given to `read` with its
+/// slug.
 fn walk_concepts<T: Send>(
     root: &VaultRoot,
+    listing: &MarkdownListing,
     read: impl Fn(&str, Vec<u8>) -> DocumentUnknowns<T> + Sync,
 ) -> Vec<DocumentUnknowns<T>> {
-    let listing = root.markdown_listing();
-    let files: Vec<(&ConfinedPath, String)> = listing
-        .files()
-        .iter()
-        .filter_map(|file| {
-            let slug = root.slug_of(file)?;
-            (!slug.starts_with(WIKI_FOLDER)).then_some((file, slug))
-        })
-        .collect();
+    let files = concept_files(root, listing);
     read_on_reader_threads(
         &files,
         |(file, _)| {
