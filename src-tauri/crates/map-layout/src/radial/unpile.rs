@@ -2,8 +2,8 @@
 //! the later ones near it, in order, and pushes a pair that overlaps apart along the line between
 //! them; a held disc never moves.
 //!
-//! `separate` does the same for the Flat map and for what is folded. What these maps show is parted
-//! here because a packed crowd grows the smallest difference round after round: only this
+//! `separate` does the same for the Flat map and for a crowd a chip folds. What these maps show is
+//! parted here because a packed crowd grows the smallest difference round after round: only this
 //! arithmetic and order leave every concept where the map has always drawn it.
 #![expect(
     clippy::indexing_slicing,

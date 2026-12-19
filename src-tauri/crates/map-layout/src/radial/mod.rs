@@ -6,6 +6,7 @@
 
 mod dial;
 mod expand;
+mod folds;
 mod rings;
 mod unpile;
 

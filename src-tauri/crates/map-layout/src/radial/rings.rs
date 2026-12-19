@@ -11,10 +11,10 @@ use std::f64::consts::{PI, TAU};
 use libm::{cos, sin, sqrt};
 
 use super::expand::{crowd, ExpandStructure};
+use super::folds::{part_folded, Standing};
 use super::number;
-use super::unpile::{unpile, Disc, GAP, ROUNDS};
+use super::unpile::{unpile, Disc};
 use crate::seed::{by_id, golden_angle};
-use crate::separate::{separate_unless_stopped, Body};
 use crate::stop::{Stop, Stopped};
 use crate::Point;
 
@@ -355,25 +355,6 @@ fn part_shown(
     }
 }
 
-/// Parts what is folded, round what is shown.
-fn part_folded(places: &mut [Point], concepts: &[RingConcept<'_>], radii: &Radii, stop: &Stop<'_>) {
-    let body = |(concept, place): (&RingConcept<'_>, &Point)| Body {
-        id: concept.id.to_string(),
-        x: place.x,
-        y: place.y,
-        r: radii.of(concept.tier),
-        fixed: !concept.folded || concept.tier == Tier::Project,
-    };
-    let mut bodies: Vec<Body> = concepts.iter().zip(places.iter()).map(body).collect();
-    separate_unless_stopped(&mut bodies, GAP, ROUNDS, stop);
-    for (place, body) in places.iter_mut().zip(bodies) {
-        *place = Point {
-            x: body.x,
-            y: body.y,
-        };
-    }
-}
-
 /// The places of a map's concepts. Where `folds_open`, what is folded is parted too, round what is
 /// shown, which never moves for it: opening a chip then shows its children where they already
 /// stand. `None` once stopped.
@@ -391,7 +372,15 @@ pub fn lay_out_rings(
     let shown = |at: usize| !concepts[at].folded;
     part_shown(&mut places, &ids, &tiers, radii, shown, &stop);
     if folds_open && concepts.iter().any(|c| c.folded) {
-        part_folded(&mut places, concepts, radii, &stop);
+        let all: Vec<Standing<'_>> = (concepts.iter())
+            .map(|c| Standing {
+                id: c.id,
+                r: radii.of(c.tier),
+                parent: c.parent,
+                shown: !c.folded || c.tier == Tier::Project,
+            })
+            .collect();
+        part_folded(&all, &mut places, settings.fan_most, &stop);
     }
     (!stop.now()).then_some(places)
 }
