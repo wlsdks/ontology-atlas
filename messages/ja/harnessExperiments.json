@@ -1,13 +1,13 @@
 {
-  "title": "実験記録 {count}件",
-  "lead": "このリポジトリのエージェントとチェックを以前に試した結果を、docs/experiments の記録に書かれたとおりに示します。試した対象を変える前に読んでください。",
-  "about": "Atlas は docs/experiments フォルダの Markdown ファイルを読むだけで、変更しません。数値と判定はファイルに書かれたとおりに示し、判断も合計もしません。",
+  "title": "実験記録{count}件",
+  "lead": "このリポジトリのエージェントとチェックを以前に試した結果を、docs/experimentsの記録に書かれたとおりに示します。試した対象を変える前に読んでください。",
+  "about": "Atlasはdocs/experimentsフォルダのMarkdownファイルを読むだけで、変更しません。数値と判定はファイルに書かれたとおりに示し、判断も合計もしません。",
   "reading": "実験記録を読み込み中",
   "filter": {
     "label": "試した対象",
     "all": "すべて",
     "option": "{subject} ({count})",
-    "none": "{subject} を試した実験はありません。"
+    "none": "{subject}を試した実験はありません。"
   },
   "verdict": {
     "adopted": "採用",
@@ -15,16 +15,16 @@
     "inconclusive": "結論なし",
     "fixed": "修正済み",
     "none": "判定なし",
-    "unknown": "判定なし (ファイルでは {value})"
+    "unknown": "判定なし(ファイルでは{value})"
   },
   "row": {
-    "more": "ほか {count}件"
+    "more": "ほか{count}件"
   },
   "followUp": {
-    "row": "{date} に追記あり",
+    "row": "{date}に追記あり",
     "heading": "追記",
-    "open": "{file} を開く",
-    "missing": "読み込んだ記録の中に {file} はありません。"
+    "open": "{file}を開く",
+    "missing": "読み込んだ記録の中に{file}はありません。"
   },
   "cites": "引用している記録",
   "citedBy": "引用されている記録",
@@ -33,23 +33,23 @@
     "metricNotNumber": "数値ではない",
     "metricsNone": "この記録には数値がありません。",
     "subjects": "試した対象",
-    "subjectOpen": "コンテキストで {file} を開く",
-    "subjectNote": "この数値は {date} 時点のこのファイルについてのものです。その後変わっている可能性があります。",
+    "subjectOpen": "コンテキストで{file}を開く",
+    "subjectNote": "この数値は{date}時点のこのファイルについてのものです。その後変わっている可能性があります。",
     "links": "リンク"
   },
   "empty": {
     "title": "このリポジトリには実験記録がありません",
-    "body": "情報ブロック (frontmatter) に doc_type: experiment と書いた Markdown ファイルを docs/experiments に保存すると、ここに表示されます。ファイルはエージェントが書き、Atlas は読むだけです。"
+    "body": "情報ブロック(frontmatter)にdoc_type: experimentと書いたMarkdownファイルをdocs/experimentsに保存すると、ここに表示されます。ファイルはエージェントが書き、Atlasは読むだけです。"
   },
   "reason": {
-    "unparsed": "先頭の情報ブロック (frontmatter) を読めませんでした。",
-    "noDate": "情報ブロック (frontmatter) にもファイル名にも日付がありません。",
-    "newerFormat": "新しい形式 (experiment_schema: {value}) で書かれています。読むには Atlas を更新してください。",
-    "tooLarge": "256 KB より大きいファイルです。"
+    "unparsed": "先頭の情報ブロック(frontmatter)を読めませんでした。",
+    "noDate": "情報ブロック(frontmatter)にもファイル名にも日付がありません。",
+    "newerFormat": "新しい形式(experiment_schema: {value})で書かれています。読むにはAtlasを更新してください。",
+    "tooLarge": "256 KBより大きいファイルです。"
   },
-  "capped": "ほかに {count}件のファイルを読んでいません。Atlas は新しい順に 2,000件を読みます。",
+  "capped": "ほかに{count}件のファイルを読んでいません。Atlasは新しい順に2,000件を読みます。",
   "error": {
-    "kept": "今回は docs/experiments を読めませんでした ({reason})。下の一覧は {time} のものです。",
-    "none": "docs/experiments を読めませんでした ({reason})。もう一度読むか、フォルダがまだあるか確認してください。"
+    "kept": "今回はdocs/experimentsを読めませんでした({reason})。下の一覧は{time}のものです。",
+    "none": "docs/experimentsを読めませんでした({reason})。もう一度読むか、フォルダがまだあるか確認してください。"
   }
 }
