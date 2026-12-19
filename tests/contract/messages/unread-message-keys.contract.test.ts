@@ -36,7 +36,7 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'harness.checks.missed.column.kind', 'harness.checks.missed.column.stopAt', 'harness.checks.missed.column.times',
     'harness.checks.missed.copied', 'harness.checks.missed.copyNote', 'harness.checks.missed.copyRequest',
     'harness.checks.missed.couldStop', 'harness.checks.missed.detail.check', 'harness.checks.missed.detail.hasCheck',
-    'harness.checks.missed.detail.nothing', 'harness.checks.missed.detail.open', 'harness.checks.missed.detail.pastCases',
+    'harness.checks.missed.detail.late', 'harness.checks.missed.detail.since', 'harness.checks.missed.detail.nothing', 'harness.checks.missed.detail.open', 'harness.checks.missed.detail.pastCases',
     'harness.checks.missed.detail.runsAt', 'harness.checks.missed.detail.times', 'harness.checks.missed.detail.what',
     'harness.checks.missed.detail.why', 'harness.checks.missed.dropped', 'harness.checks.missed.foundBy',
     'harness.checks.missed.kinds', 'harness.checks.missed.none.body', 'harness.checks.missed.none.title',

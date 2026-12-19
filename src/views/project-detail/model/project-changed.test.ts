@@ -25,7 +25,7 @@ describe("buildProjectChanged", () => {
       { id: "capability:ship", agoDays: 0 },
       { id: `project:${SLUG}`, agoDays: 2 },
     ];
-    const result = buildProjectChanged(lens, nodes, SLUG);
+    const result = buildProjectChanged(lens, nodes, SLUG, "en");
     expect(result.total).toBe(2);
     expect([...result.changedIds]).toEqual(["capability:pay", `project:${SLUG}`]);
   });
@@ -39,13 +39,13 @@ describe("buildProjectChanged", () => {
       { id: "capability:c", agoDays: 1 },
       { id: "capability:d", agoDays: 1 },
     ];
-    const result = buildProjectChanged(lens, nodes, SLUG);
+    const result = buildProjectChanged(lens, nodes, SLUG, "en");
     expect(result.rows.map((r) => r.name)).toEqual(["B", "Aardvark", "C", "A"]);
     expect(result.total).toBe(4);
   });
 
   it("ignores a lens row whose concept is no longer in the folder", () => {
-    const result = buildProjectChanged([{ id: "capability:deleted", agoDays: 0 }], [], SLUG);
+    const result = buildProjectChanged([{ id: "capability:deleted", agoDays: 0 }], [], SLUG, "en");
     expect(result).toMatchObject({ rows: [], total: 0 });
   });
 });

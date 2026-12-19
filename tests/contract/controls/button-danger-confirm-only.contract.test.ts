@@ -8,6 +8,9 @@ import { describe, expect, it } from "vitest";
  * use carries `data-confirm-step` and every file using it is listed with its confirm row.
  */
 const CONFIRM_ROWS: Record<string, { row: string }> = {
+  "src/features/project-edit/ui/project-form-action-rows.tsx": {
+    row: "Delete a project — the alert dialog opened by the edit form's Delete row, beside Cancel.",
+  },
   "src/views/automations/ui/AutomationScheduleActions.tsx": {
     row: "Remove a schedule — shown only after the trash icon was pressed, beside Cancel.",
   },

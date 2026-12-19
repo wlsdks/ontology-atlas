@@ -30,7 +30,7 @@ import { lazy, useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useVaultLoadProgress } from "@/entities/vault-session";
 import { mapLabelText, useBodyLabelFont } from "../../model/map-canvas/use-body-label-font";
-import { useFlatRingMemory } from "../../model/map-canvas/use-flat-ring-memory";
+import { useFlatPlacedStore } from "../../model/map-canvas/use-flat-placed-store";
 import { readHexRelief } from "@/shared/lib/preferences/map-view-preferences";
 import { readHexPlacement } from "../../model/map-canvas/hex-board-placement-store";
 import { useMapEvidenceStates } from "@/features/vault-ontology";
@@ -177,7 +177,7 @@ export function TopologyMapRenderer({
   // Flat and Neural light what the person's selection reaches; an agent's focus and a hover never ask.
   const selectionImpact = useSelectionImpact(layoutView === "hex" ? null : canvasSelectedSlug);
   const neuralIndirect = neural && (selectionImpact?.hops ?? 0) > 1;
-  const flatRingMemory = useFlatRingMemory(vaultIdentity);
+  const flatPlacedStore = useFlatPlacedStore(vaultIdentity);
   const morph = useMapLayoutMorph({
     view: layoutView,
     reducedMotion,
@@ -259,7 +259,7 @@ export function TopologyMapRenderer({
           <OntologyMap
             nodes={nodes}
             edges={edges}
-            flatRingMemory={flatRingMemory}
+            flatPlacedStore={flatPlacedStore}
             dialLabels={dialLabelsInFont}
             evidenceStates={dialEvidence}
             onFlatDialChange={handleFlatDialChange}

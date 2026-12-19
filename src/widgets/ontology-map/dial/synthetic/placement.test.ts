@@ -79,7 +79,7 @@ function replay(nodes: readonly Node[], edges: readonly Edge[], folders: boolean
   batches.forEach((batch, k) => {
     const reading = k < batches.length - 1;
     const model = modelOf(nodes.filter((n) => batch.ids.has(n.id)), edges.filter((e) => batch.ids.has(e.from) && batch.ids.has(e.to)));
-    const step = placement.next({ model, reading, capabilityTierRead: batch.tierRead, memory: null });
+    const step = placement.next({ model, reading, capabilityTierRead: batch.tierRead, placedBefore: false });
     if (states.at(-1) !== step.state) states.push(step.state);
     if (step.released) releases += 1;
     if (step.state === "settled") heldAtEnd = step.held;

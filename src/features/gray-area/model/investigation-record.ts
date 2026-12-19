@@ -1,5 +1,6 @@
 import type { AnalysisRun } from '@/entities/analysis-record';
 import type { GrayAreaSnapshot, GrayAreaWitness } from '@/shared/lib/project-source/tauri-gray-area';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 import type { GrayAreaCandidate } from './candidates';
 
 export interface InvestigationPacket {
@@ -70,10 +71,10 @@ function witnesses(packet: InvestigationPacket): string {
   return JSON.stringify(packet.witnesses.map((witness) => [witness.path, witness.status, witness.text ?? null,
     witness.actualRange?.startLine ?? null, witness.actualRange?.endLine ?? null,
     witness.fullFileSha256 ?? null, witness.fileComplete ?? null, witness.reason ?? null])
-    .sort(([left], [right]) => String(left).localeCompare(String(right))));
+    .sort(([left], [right]) => compareText(String(left), String(right))));
 }
 function bodies(packet: InvestigationPacket): string {
-  return JSON.stringify(packet.nodes.map(({ uid, slug, bodyDigest }) => [uid, slug, bodyDigest]).sort(([a], [b]) => a.localeCompare(b)));
+  return JSON.stringify(packet.nodes.map(({ uid, slug, bodyDigest }) => [uid, slug, bodyDigest]).sort(([a], [b]) => compareText(a, b)));
 }
 export type InvestigationMatch = { status: 'current' | 'stale' | 'unknown'; run: AnalysisRun };
 
@@ -96,7 +97,7 @@ export function matchInvestigationRun(run: AnalysisRun, current: InvestigationPa
 
 export function latestInvestigationMatch(runs: readonly AnalysisRun[], packet: InvestigationPacket): InvestigationMatch | null {
   return runs.map((run) => matchInvestigationRun(run, packet)).filter((match): match is InvestigationMatch => match !== null)
-    .sort((left, right) => right.run.createdAt.localeCompare(left.run.createdAt) || right.run.id.localeCompare(left.run.id))[0] ?? null;
+    .sort((left, right) => compareText(right.run.createdAt, left.run.createdAt) || compareText(right.run.id, left.run.id))[0] ?? null;
 }
 
 /** Historical date only. Comparing a saved packet with itself proves association, never freshness. */
@@ -110,5 +111,5 @@ export function latestScopedInvestigation(
     return packet?.projectUid === scope.projectUid && packet.basis.projectSlug === scope.projectSlug
       && JSON.stringify(packet.basis.selectedUids.toSorted()) === selected
       && matchInvestigationRun(run, packet)?.status === 'current';
-  }).sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id))[0] ?? null;
+  }).sort((left, right) => compareText(right.createdAt, left.createdAt) || compareText(right.id, left.id))[0] ?? null;
 }

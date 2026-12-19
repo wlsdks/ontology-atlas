@@ -63,7 +63,7 @@ function sceneOf(model: DialModel): DialScene {
     order: model.domains.map((d) => d.id),
     clusters, clusterByDomain: new Map(clusters.map((c) => [c.domainId, c])), itemById,
     orphans: { ids: [], centre: { x: 0, y: 0 }, pitch: 1, radius: 0 }, extent: { minX: -RING, minY: -RING, maxX: RING, maxY: RING },
-    positions, medianElementPitch: 8, memory: { order: [], radiusByStep: new Map(), angleById: new Map(), itemOrder: new Map() },
+    positions, medianElementPitch: 8,
   };
 }
 

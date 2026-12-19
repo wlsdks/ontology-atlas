@@ -1,6 +1,7 @@
 import type { VaultDoc, VaultManifest, VaultTreeNode } from "@/entities/docs-vault";
 import { calendarDaysBetween } from "@/shared/lib/locale-text/calendar-days";
 import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-display-name";
+import { nameOrder } from "@/shared/lib/locale-text/text-order";
 import { flattenDocs } from "./doc-tree";
 
 export interface FlatDoc {
@@ -46,13 +47,14 @@ export function buildTagIndex(docs: readonly FlatDoc[]): Map<string, Set<string>
   return index;
 }
 
-/** The most used tags first, ties broken alphabetically. */
+/** The most used tags first, ties in the reader's alphabetical order. */
 export function rankTopTags(
   tagIndex: ReadonlyMap<string, ReadonlySet<string>>,
+  locale: string,
 ): { tag: string; count: number }[] {
   const counts: { tag: string; count: number }[] = [];
   tagIndex.forEach((slugs, tag) => counts.push({ tag, count: slugs.size }));
-  counts.sort((a, b) => (b.count !== a.count ? b.count - a.count : a.tag.localeCompare(b.tag)));
+  counts.sort((a, b) => (b.count !== a.count ? b.count - a.count : nameOrder(locale)(a.tag, b.tag)));
   return counts.slice(0, TOP_TAGS_LIMIT);
 }
 

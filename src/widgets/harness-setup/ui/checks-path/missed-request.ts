@@ -12,8 +12,8 @@ export const REPEATED_FIXES_FORM = `repeated-fixes/<short-name>.md
 ---
 repeated_fixes_schema: repeated-fixes/v1
 title: "<what keeps going wrong>"
-stopped: <nothing, past-cases or check>
-check: "<the check's file; leave this line out unless stopped is check>"
+stopped: <nothing, past-cases, late or check>
+check: "<the check's file; leave this line out unless stopped is late or check>"
 could_stop_at: <edit, commit, push, pull-request, after-merge or person>
 fixes:
   - "<full commit hash>"
@@ -27,7 +27,7 @@ fixes:
 repeated-fixes/overview.md
 ---
 repeated_fixes_schema: repeated-fixes-overview/v1
-found_by: "${AGENT_NAME}"
+found_by: "<your name>"
 looks:
   - "<date of this look, YYYY-MM-DD>"
 order:

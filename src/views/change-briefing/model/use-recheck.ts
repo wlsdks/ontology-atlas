@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useLocale } from 'use-intl';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { useMapCheckRecheck, type MapCheckRecheck, type SchedulesRunnerValue } from '@/features/library-rounds';
 import { useMapEvidenceStates, useOntologyInsight, useReviewRows, type MapEvidenceAvailability } from '@/features/vault-ontology';
@@ -37,9 +38,10 @@ export function useRecheck(runner: SchedulesRunnerValue | null): RecheckReading 
     () => (shown ? { found, scheduleId: checks?.schedules[0]?.id ?? null } : null),
     [checks, found, shown],
   );
+  const locale = useLocale();
   const recheck = useMemo(
-    () => buildRecheck({ nodes: insight?.nodes ?? [], reviewRows: review.rows, stalePaths: evidence.stalePaths, mapCheck: mapCheck?.found }),
-    [insight, review.rows, evidence.stalePaths, mapCheck],
+    () => buildRecheck({ nodes: insight?.nodes ?? [], reviewRows: review.rows, stalePaths: evidence.stalePaths, mapCheck: mapCheck?.found, locale }),
+    [insight, review.rows, evidence.stalePaths, mapCheck, locale],
   );
   return { recheck, availability: evidence.availability, reading: review.reading || mapCheck?.found.state === 'reading', mapCheck };
 }

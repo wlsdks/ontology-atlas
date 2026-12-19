@@ -20,4 +20,6 @@ pub use vault_scan::{BINDING_FILES, ScanCost, tracks};
 pub use vault_writer::VaultWriter;
 
 #[cfg(test)]
+mod fault_tests;
+#[cfg(test)]
 mod tests;

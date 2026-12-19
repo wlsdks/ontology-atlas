@@ -31,6 +31,8 @@ export interface UndoChangedGroup {
   id: string;
   turn: number;
   undone: boolean;
+  /** An undo of it was cut short: some files may be back and the rest not. Undo again finishes it. */
+  undoUnfinished: boolean;
   files: UndoChangedFile[];
 }
 

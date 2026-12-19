@@ -22,7 +22,7 @@ export interface SettingsSearchGroup {
 }
 
 function fold(value: string): string {
-  return value.normalize('NFC').toLocaleLowerCase();
+  return value.normalize('NFC').toLowerCase();
 }
 
 function startsWith(haystack: string, query: string): boolean {

@@ -1,4 +1,5 @@
 import type { BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 import { localDate } from './briefing-model';
 
 const MERGE_PREFIX = /^Merge #(\d+)(?: #\d+)*:\s*/i;
@@ -88,7 +89,7 @@ export function directoryCounts(paths: readonly string[]): [string, number][] {
     const directory = slash < 0 ? '.' : path.slice(0, slash);
     counts.set(directory, (counts.get(directory) ?? 0) + 1);
   }
-  return [...counts].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+  return [...counts].sort((x, y) => y[1] - x[1] || compareText(x[0], y[0]));
 }
 
 export function pullRequestNumber(subject: string): number | null {
@@ -160,7 +161,7 @@ function newestFirst(changes: readonly DigestChange[]) {
 function conceptCounts(changes: readonly DigestChange[]) {
   const counts = new Map<string, number>();
   for (const change of changes) for (const concept of change.concepts) counts.set(concept, (counts.get(concept) ?? 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return [...counts].sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]));
 }
 
 function rankedConcepts(changes: readonly DigestChange[]) {
@@ -230,7 +231,7 @@ export function buildChangeDigest(commits: readonly BriefingCommit[], conceptsBy
     bucket.push(change);
     buckets.set(name, bucket);
   });
-  const ranked = [...buckets].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  const ranked = [...buckets].sort((a, b) => b[1].length - a[1].length || compareText(a[0], b[0]));
   const named = ranked.slice(0, NAMED_GROUP_LIMIT);
   const rest = [...ranked.slice(NAMED_GROUP_LIMIT).flatMap(([, bucket]) => bucket), ...unnamed];
   const group = (kind: DigestGroupKind, name: string, members: DigestChange[]): DigestGroup => {

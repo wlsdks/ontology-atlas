@@ -19,7 +19,8 @@ And a file made for a test stays when the test goes.
 
 The contract test `unread-rust-code` reads the Rust sources as text, without comments and tests, and
 refuses a public item that only its own definition names, and a dependency its crate never names.
-`unread-fixtures` does the same for the files in `tests/fixtures/`. An item that is public for a
+`unread-fixtures` does the same for the files in `tests/fixtures/`, and `unplayed-mascot-rows` for
+the mascot pictures, whose address the code builds from a row's name. An item that is public for a
 test is listed with its purpose.
 
 For the first cleanup we went further. In a copy, every public item that no other crate names was

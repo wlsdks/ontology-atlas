@@ -4,9 +4,11 @@
 //! one moves onto it once that lands.
 
 use std::fs::{self, File};
-use std::io::{self, Write};
+use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
+
+use confined_files::fault_points::{Operation, flush, perform, write_whole};
 
 /// The marker in a temporary file's name. A name holding it that this process did not write is
 /// what a crash left, and [`sweep_partials`] removes it when the store is first used.
@@ -21,7 +23,7 @@ pub(crate) fn write_durably(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(io::Error::other("a store file has no folder"));
     };
-    fs::create_dir_all(folder)?;
+    perform(Operation::MakeFolder, folder, || fs::create_dir_all(folder))?;
     let partial = folder.join(format!(
         "{}{PARTIAL_MARK}{}-{}",
         name.to_string_lossy(),
@@ -29,14 +31,14 @@ pub(crate) fn write_durably(path: &Path, bytes: &[u8]) -> io::Result<()> {
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
     let written = (|| {
-        let mut file = File::create(&partial)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
+        let mut file = perform(Operation::Create, &partial, || File::create(&partial))?;
+        write_whole(&mut file, bytes, &partial)?;
+        flush(&partial, || file.sync_all())?;
         drop(file);
-        fs::rename(&partial, path)
+        perform(Operation::Rename, path, || fs::rename(&partial, path))
     })();
     if written.is_err() {
-        let _ = fs::remove_file(&partial);
+        let _ = perform(Operation::Remove, &partial, || fs::remove_file(&partial));
     }
     written?;
     flush_folder(folder);
@@ -45,8 +47,8 @@ pub(crate) fn write_durably(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 #[cfg(unix)]
 fn flush_folder(folder: &Path) {
-    if let Ok(folder) = File::open(folder) {
-        let _ = folder.sync_all();
+    if let Ok(open) = File::open(folder) {
+        let _ = flush(folder, || open.sync_all());
     }
 }
 

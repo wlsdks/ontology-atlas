@@ -32,9 +32,9 @@ function isWebsiteOnlyEntry(name) {
 
 /**
  * Files inside a shared folder that only the repository uses: the README's brand lockups, the brand tools' icon
- * sources, the generated room clips no screen shows yet, and the ACP icons' credits page. The app folder drops them.
+ * sources and the ACP icons' credits page. The app folder drops them.
  */
-const REPOSITORY_ONLY_FILES = /^(?:brand\/(?:icon-(?:dark|light)\.png|lockup[^/]*\.png|moru-room-[^/]+)|acp-icons\/CREDITS\.md)$/;
+const REPOSITORY_ONLY_FILES = /^(?:brand\/(?:icon-(?:dark|light)\.png|lockup[^/]*\.png)|acp-icons\/CREDITS\.md)$/;
 
 /** Whether a file, by its path under the folder, is one the app never asks for. */
 export function isWebsiteOnlyFile(relativePath) {
