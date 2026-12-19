@@ -1,0 +1,128 @@
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
+import type { TopologyWorld } from "../../world/topology-world";
+import type { MapLensMark, MapLensView } from "./lens-view";
+
+const tokens = vi.hoisted(() => ({
+  overviewEntryRatio: 0.95,
+  cameraScaleMin: 0.24,
+  cameraScaleMax: 2.6,
+  cameraSmallGraphScaleMax: 1.3,
+  cameraDampingDefault: 1,
+  cameraSpringAngFreqTransition: 1,
+  cameraSpringAngFreqInteractive: 1,
+  safeInsetLeft: 0,
+  safeInsetRight: 0,
+  safeInsetTop: 0,
+  safeInsetBottom: 0,
+}) as unknown as OntologyMapTokens);
+
+vi.mock("../../../tokens/topology-read-tokens", () => ({ readOntologyMapTokensOrNull: () => tokens }));
+
+import { useTopologyCameraNavigation } from "../../camera/use-topology-camera-navigation";
+import { useLensMarks } from "./use-lens-marks";
+
+const ref = <T,>(current: T) => ({ current });
+
+const RANKED: MapLensMark[] = [
+  { conceptId: "a", count: 9, rank: 1 },
+  { conceptId: "b", count: 4, rank: 2 },
+  { conceptId: "far", count: 1, rank: null },
+];
+
+function lens(initial: readonly MapLensMark[] | null, fits: () => boolean = () => true) {
+  const deps = {
+    flatDialRef: ref<{ lens: MapLensView | null }>({ lens: null }),
+    lensFitIdsRef: ref<ReadonlySet<string> | null>(null),
+    lastActiveMsRef: ref(0),
+    reducedMotionRef: ref(false),
+    runSpotlightFitRef: ref<(() => boolean) | null>(vi.fn(fits)),
+    pendingSpotlightFitRef: ref(false),
+  };
+  const hook = renderHook(({ lensMarks }) => useLensMarks({ lensMarks, ...deps }), { initialProps: { lensMarks: initial } });
+  return { deps, rerender: (lensMarks: readonly MapLensMark[] | null) => hook.rerender({ lensMarks }) };
+}
+
+describe("the lens frames its ranked concepts", () => {
+  it("once when it opens, not again when a replay re-ranks, and again after it closes and opens", () => {
+    const { deps, rerender } = lens(RANKED);
+    const fit = deps.runSpotlightFitRef.current!;
+    expect(fit).toHaveBeenCalledTimes(1);
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["a", "b"]);
+    rerender([{ conceptId: "b", count: 5, rank: 1 }, { conceptId: "a", count: 3, rank: 2 }]);
+    expect(fit).toHaveBeenCalledTimes(1);
+    rerender(null);
+    expect(deps.lensFitIdsRef.current).toBeNull();
+    rerender(RANKED);
+    expect(fit).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits for a ranked concept when it opens with none counted yet, and records the debt while the map is not ready", () => {
+    const { deps, rerender } = lens([], () => false);
+    const fit = deps.runSpotlightFitRef.current!;
+    expect(fit).not.toHaveBeenCalled();
+    rerender(RANKED);
+    expect(fit).toHaveBeenCalledTimes(1);
+    expect(deps.pendingSpotlightFitRef.current).toBe(true);
+  });
+
+  it("aims the camera at the ranked concepts and leaves a counted unranked one far away out of the frame", () => {
+    const nodes = [
+      { id: "a", x: 100, y: 0 },
+      { id: "b", x: 300, y: 40 },
+      { id: "far", x: -4_000, y: 0 },
+    ];
+    const bounds = { minX: -4_000, minY: 0, maxX: 300, maxY: 40 };
+    const deps = {
+      runOverviewFit: vi.fn(),
+      worldRef: ref({ nodes, nodeById: new Map(nodes.map((n) => [n.id, n])), bounds, spineBounds: bounds } as unknown as TopologyWorld),
+      viewportRef: ref({ width: 1200, height: 800, dpr: 1 }),
+      hasInitializedRef: ref(true),
+      canvasRef: ref(null),
+      realmDataRef: ref(null),
+      realmTransitionRef: ref({ phase: "idle" }),
+      expandedParentsRef: ref(new Set()),
+      cameraTargetRef: ref<CameraTarget>({ tx: 0, ty: 0, tscale: 1 }),
+      userDrivenCameraRef: ref(false),
+      dampingRef: ref(1),
+      cameraAngularFreqRef: ref(null),
+      beginCameraTween: vi.fn(),
+      domeRuntimeRef: ref(null),
+      lastActiveMsRef: ref(0),
+      overviewFitRef: ref("full"),
+      spotlightIdsRef: ref(null),
+      lensFitIdsRef: ref(new Set(["a", "b"])),
+      runSpotlightFitRef: ref<(() => boolean) | null>(null),
+      clusteredIdsRef: ref(new Set()),
+      cameraTokens: <T,>(value: T) => value,
+      overviewScaleRef: ref(1),
+      initialFitTokensRef: ref({ relayout: 0, fitView: 0 }),
+      relayoutToken: 0,
+      fitViewToken: 0,
+      mapLensKindRef: ref("recent"),
+      constellationFocusId: null,
+      constellationCameraRef: ref(null),
+      dataSourceKey: null,
+      cameraTweenRef: ref(null),
+      cameraRef: ref(null),
+      spotlightFitToken: 0,
+      lastProcessedSpotlightFitTokenRef: ref(0),
+      pendingSpotlightFitRef: ref(false),
+      previousConstellationFocusIdRef: ref(null),
+      focusedSlugRef: ref(null),
+      selectedEdgeRef: ref(null),
+      domeFocusPendingRef: ref(null),
+      reframeViewportRef: ref(null),
+      selectionCameraRef: ref(null),
+      cameraGestureRevisionRef: ref(0),
+    } as unknown as Parameters<typeof useTopologyCameraNavigation>[0];
+    renderHook(() => useTopologyCameraNavigation(deps));
+    expect(deps.runSpotlightFitRef.current!()).toBe(true);
+    const target = deps.cameraTargetRef.current;
+    expect(target.tx).toBeCloseTo(200);
+    expect(target.ty).toBeCloseTo(20);
+    expect(deps.beginCameraTween).toHaveBeenCalledWith(target);
+  });
+});

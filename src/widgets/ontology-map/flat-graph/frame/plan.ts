@@ -259,7 +259,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     const x = domainAt.x + (c.centre.x - home.x) * input.scale + (toward ? (toward.x - domainAt.x - (c.centre.x - home.x) * input.scale) * back : 0);
     const y = domainAt.y + (c.centre.y - home.y) * input.scale + (toward ? (toward.y - domainAt.y - (c.centre.y - home.y) * input.scale) * back : 0);
     const r = c.footprint * input.scale * P.lightReach * (1 - SELECTION_LIGHT_SHRINK * back);
-    const alpha = P.lightAlpha * Math.min(1, ink * LIGHT_SINK_GAIN) * (contextMode ? P.sinkInk : 1);
+    const alpha = P.lightAlpha * Math.min(1, ink * LIGHT_SINK_GAIN) * (contextMode ? P.sinkInk : 1) * (input.lensDim ?? 1);
     if (!lensHidden(c.domainId) && alpha > 0.002 && x + r > 0 && y + r > 0 && x - r < F.W && y - r < F.H) L.lights.add(light(x, y, r, hueOf(c.domainId), alpha));
   }
 
@@ -293,7 +293,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   shownElements.seal();
 
   const presence = dialChordPresence(input.dialTokens, input.domainAppear);
-  const restAlpha = (1 - focusness) * presence;
+  const restAlpha = (1 - focusness) * presence * (input.lensDim ?? 1);
   drawnFlowKeys.restart();
   if (!contextMode && restAlpha > DRAWN_INK) {
     const rest = restArcs(model, P.restBudget);

@@ -12,6 +12,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useTopologyLoop } from "./loop/use-topology-loop";
 import type { TierRevealConfig } from "../model/visibility/tier-visibility";
 import type { TopologyMapLensKind } from "../model/visibility/path-lens";
+import type { MapLensMark } from "./frame-draw/lens/lens-view";
 import type { ClusterBarLabels } from "../render/cluster-chips/control-placement";
 import type { SelectionSource } from "../model/camera/flat-selection-camera";
 import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
@@ -235,6 +236,14 @@ export interface OntologyMapProps {
   mapLensKind?: TopologyMapLensKind;
   /** Only authored edge ids actually included in the shortest path. */
   pathEdgeIds?: ReadonlySet<string> | null;
+  /**
+   * The workarounds lens, drawn on Flat only. Non-null sinks every concept absent from it to the lens
+   * rest alpha (an empty list sinks none), draws each counted concept's count by its name and ranks
+   * 1 to 5 in warning amber beside their marks, and frames the ranked ones once when it opens. A
+   * mark's `stepFrom` steps its count from that value down to `count` once (at once under reduced
+   * motion). Null or omitted is off.
+   */
+  lensMarks?: readonly MapLensMark[] | null;
   /**
    * Realm expansion — the map has switched to this node's world (`?realm=slug`);
    * without it, the full map. HomePage derives it from the URL.
@@ -503,6 +512,7 @@ export function OntologyMap(props: OntologyMapProps) {
       spotlightIds,
       mapLensKind,
       pathEdgeIds,
+      lensMarks: props.lensMarks ?? null,
       expandedParents,
       onToggleCluster,
       onHoverCluster,
@@ -579,7 +589,7 @@ export function OntologyMap(props: OntologyMapProps) {
     canvasRef.current = canvas;
     landMapCanvasFocus(canvas);
   }, [canvasRef]);
-    return (<div ref={containerRef} data-testid="ontology-map" data-map-engine="canvas-2d" data-minimal={minimal ? "true" : "false"} data-source-node-count={nodes.length} data-map-lens={spotlightIds ? mapLensKind : undefined} data-path-node-count={mapLensKind === "path" ? spotlightIds?.size : undefined} data-path-edge-count={mapLensKind === "path" ? pathEdgeIds?.size ?? 0 : undefined} data-preview-edge={previewEdge
+    return (<div ref={containerRef} data-testid="ontology-map" data-map-engine="canvas-2d" data-minimal={minimal ? "true" : "false"} data-source-node-count={nodes.length} data-map-lens={spotlightIds ? mapLensKind : props.lensMarks ? "workarounds" : undefined} data-path-node-count={mapLensKind === "path" ? spotlightIds?.size : undefined} data-path-edge-count={mapLensKind === "path" ? pathEdgeIds?.size ?? 0 : undefined} data-preview-edge={previewEdge
             ? `${previewEdge.sourceId}>${previewEdge.targetId}:${previewEdge.relationType}`
             : undefined} data-preview-phase={previewEdge?.phase}
     // While an overlay is open the canvas is excluded from the aria tree

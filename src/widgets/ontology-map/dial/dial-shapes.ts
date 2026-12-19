@@ -193,6 +193,12 @@ export interface DialFrameInput {
   requiredBranchIds?: ReadonlySet<string>;
   contextInkAlphas?: ReadonlyMap<string, number>;
   contextAlphas?: ReadonlyMap<string, number>; deferPaint?: boolean;
+  /**
+   * A map lens's share of each concept's ink (the workarounds lens): 1 for a concept it counts, less
+   * for one it dims; `lensDim` is the share of every mark that belongs to no concept, such as the
+   * resting lines and the domains' light. Omitted when no lens is open.
+   */
+  lensInk?: (id: string) => number; lensDim?: number;
   ctx: CanvasRenderingContext2D; dial: DialWorld; worldKey: object;
   nodeScreen(id: string): Point | null; nodeAt?(id: string): Point | undefined; toScreen(x: number, y: number): Point; scale: number; zoomRatio: number;
   viewportWidth: number; viewportHeight: number; freeRect: Box;
