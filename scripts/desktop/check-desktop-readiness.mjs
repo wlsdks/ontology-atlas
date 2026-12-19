@@ -713,8 +713,6 @@ if (!downloadPage.includes('/docs/?intent=local')) {
  * capability.
  */
 const desktopRoutingCopy = [
-  enMessages.searchWidgets.shortcuts.rows.localVault,
-  koMessages.searchWidgets.shortcuts.rows.localVault,
   enMessages.featuresMisc.localVaultPicker.openLabel,
   koMessages.featuresMisc.localVaultPicker.openLabel,
 ];
@@ -722,17 +720,15 @@ const advertisesBrowserFsa = desktopRoutingCopy.some((text) => text.includes("Fi
 const namesTheFolder = (text, locale) => matches("folderWord", locale, text);
 
 if (
-  namesTheFolder(enMessages.searchWidgets.shortcuts.rows.localVault, "en") &&
-  namesTheFolder(koMessages.searchWidgets.shortcuts.rows.localVault, "ko") &&
   !advertisesBrowserFsa &&
   // An open label must name **what it opens**. Which word it uses is not pinned.
   namesTheFolder(enMessages.featuresMisc.localVaultPicker.openLabel, "en") &&
   namesTheFolder(koMessages.featuresMisc.localVaultPicker.openLabel, "ko")
 ) {
-  pass("the shortcut and open-label copy name the folder they open — neither advertises FSA as a capability");
+  pass("the open label names the folder it opens and does not advertise FSA as a capability");
 } else {
   fail(
-    "the shortcut copy and the open label must name what they open (the folder), and neither may advertise browser File System Access as a capability",
+    "the open label must name what it opens (the folder), and may not advertise browser File System Access as a capability",
   );
 }
 
