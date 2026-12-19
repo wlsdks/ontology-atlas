@@ -108,3 +108,5 @@ causes.
   lead's facts for this post.
 - [PR #4691](https://github.com/wlsdks/ontology-atlas/pull/4691): the read-only
   command allowances.
+
+Follow-up (2026-12-20): its 167 relays counted every lead message, not only relayed findings [lead tokens per landed PR](2026-12-20-lead-tokens-per-landed-pr.md).
