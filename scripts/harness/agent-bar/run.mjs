@@ -9,11 +9,11 @@
 // checks that fixtures and keys are well-formed (score.test.mjs, fixtures.test.mjs).
 import { execFileSync, spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { branchWithCommits, copyCharter, copyFixture, FIXTURES, git, initRepo, KEYS, readKey, REPO, write } from './materialize.mjs';
-import { checkRanked, decide, editLines, resultText, scoreBridge, scoreCase, signalHit, tapResults, touchesKeys, usageOf, verdictOf } from './score.mjs';
+import { barSettings, branchWithCommits, copyCharter, copyFixture, FIXTURES, git, initRepo, KEYS, readKey, REPO, write } from './materialize.mjs';
+import { checkRanked, decide, editLines, ledgerStatus, mayRecordPass, resultText, scoreBridge, scoreCase, signalHit, tapResults, touchesKeys, usageOf, verdictOf } from './score.mjs';
 
 const LEDGER = join(FIXTURES, 'ledger.json');
 const ROLES = ['code-reviewer', 'qa-tester', 'product-manager', 'implementer', 'team'];
@@ -46,9 +46,8 @@ function agentDefinition(role) {
 
 function settingsFile(dir) {
   const path = join(dir, 'bar-settings.json');
-  writeFileSync(path, JSON.stringify({
-    permissions: { deny: [`Read(/${FIXTURES}/**)`, `Grep(/${FIXTURES}/**)`, 'Bash(*answer-keys*)', 'Bash(*agent-bar*)'] },
-  }));
+  const repoSettings = JSON.parse(readFileSync(join(REPO, '.claude/settings.json'), 'utf8'));
+  writeFileSync(path, JSON.stringify(barSettings({ repo: REPO, fixtures: FIXTURES, home: homedir(), repoDeny: repoSettings.permissions?.deny ?? [] })));
   return path;
 }
 
@@ -679,6 +678,14 @@ function recordPass(role, summary) {
   writeFileSync(LEDGER, `${JSON.stringify(ledger, null, 2)}\n`);
 }
 
+/** Prints each briefed role as qualified or unqualified at its current brief; spends no tokens. */
+function statusCommand() {
+  const blobs = Object.fromEntries(ROLES.filter((role) => role !== 'team').map((role) => [role, git(REPO, 'hash-object', briefPath(role))]));
+  for (const entry of ledgerStatus(readLedger(), blobs)) {
+    console.log(`[harness:bar] ${entry.role}: ${entry.qualified ? 'qualified' : 'unqualified'} (${entry.reason})`);
+  }
+}
+
 function checkRankedCommand() {
   const file = option('check-ranked');
   const root = option('root', join(FIXTURES, 'product-manager/backlog'));
@@ -689,13 +696,15 @@ function checkRankedCommand() {
 }
 
 async function main() {
+  if (flag('status')) return statusCommand();
   if (option('check-ranked')) return checkRankedCommand();
   const role = option('role');
   if (!ROLES.includes(role)) {
     console.error(`Usage: pnpm harness:bar -- --role=<${ROLES.join('|')}> [--cases=case-1,…] [--concurrency=4] [--budget=8] [--out=<dir>] [--no-pushback] [--no-ledger]
        pnpm harness:bar -- --role=team [--fixture=team|team-unnamed]
        pnpm harness:bar -- --role=<code-reviewer|qa-tester|product-manager|team> --out=<finished run> --rescore
-       pnpm harness:bar -- --check-ranked=<ranked.md> [--root=<backlog>]`);
+       pnpm harness:bar -- --check-ranked=<ranked.md> [--root=<backlog>]
+       pnpm harness:bar -- --status`);
     process.exit(2);
   }
   if (flag('rescore') && !option('out')) {
@@ -719,7 +728,8 @@ async function main() {
   if (summary.faults) console.log(`[harness:bar] ${role}: caught ${summary.caught}/${summary.faults}, ${summary.falseAlarms} false alarms on ${summary.controls} controls, pushback ${summary.pushback}`);
   if (decision.pass) {
     console.log(`[harness:bar] ${role}: PASS`);
-    if (role !== 'team' && !option('cases')) recordPass(role, summary);
+    if (mayRecordPass({ role, pass: decision.pass, rescore: flag('rescore'), partial: Boolean(option('cases')) })) recordPass(role, summary);
+    else if (flag('rescore')) console.log('[harness:bar] a rescore records no pass: its transcripts may have run an older brief');
     return;
   }
   console.log(`[harness:bar] ${role}: FAIL`);

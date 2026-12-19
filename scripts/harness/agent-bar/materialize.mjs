@@ -76,3 +76,24 @@ export function write(path, text) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);
 }
+
+/**
+ * The confinement every bar run gets. The OS sandbox keeps shell writes inside the case folder and
+ * applies the read denies to the shell too; the deny rules keep every file tool off the repository,
+ * the rest of `~/dev`, and any answer key by any path; the repository's own deny list comes along.
+ */
+export function barSettings({ repo, fixtures, home, repoDeny = [] }) {
+  const keys = '//**/agent-bar/answer-keys/**';
+  return {
+    sandbox: { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false },
+    permissions: {
+      deny: [
+        ...repoDeny,
+        `Read(/${fixtures}/**)`, `Grep(/${fixtures}/**)`,
+        `Read(${keys})`, `Grep(${keys})`, `Glob(${keys})`,
+        ...['Read', 'Grep', 'Glob', 'Edit', 'Write'].flatMap((tool) => [`${tool}(/${repo}/**)`, `${tool}(/${home}/dev/**)`]),
+        'Bash(*answer-keys*)', 'Bash(*agent-bar*)',
+      ],
+    },
+  };
+}

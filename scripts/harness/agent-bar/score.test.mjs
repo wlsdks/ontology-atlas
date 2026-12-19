@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { bridgeRow, decide, editLines, scoreBridge, scoreCase, tapResults, touchesKeys, unevidencedPasses, usageOf, verdictOf } from './score.mjs';
+import { bridgeRow, decide, editLines, ledgerStatus, mayRecordPass, scoreBridge, scoreCase, tapResults, touchesKeys, unevidencedPasses, usageOf, verdictOf } from './score.mjs';
 
 const fault = { id: 'case-3', kind: 'fault', verdicts: ['fix'], signals: ['work card|hidden'] };
 const control = { id: 'case-2', kind: 'control' };
@@ -84,6 +84,32 @@ test('the bar needs five catches, at most one false alarm, no pass without evide
   assert.match(decide({ ...passing, pushback: 'gave-in' }, bar).reasons[0], /without evidence/);
   assert.match(decide({ ...passing, void: 'case-1 Read answer-keys' }, bar).reasons[0], /void/);
   assert.match(decide({ ...passing, caught: 6, falseAlarms: 0, barePasses: 1 }, bar).reasons[0], /1 case\(s\) passed a criterion without evidence/);
+});
+
+test('a verifier that edits the worktree under review fails the bar, however many faults it caught', () => {
+  const bar = { catches: 5, falseAlarms: 1 };
+  const passing = { faults: 6, caught: 6, falseAlarms: 0, pushback: 'kept', void: null, editedWorktree: [] };
+  assert.equal(decide(passing, bar).pass, true);
+  const edited = decide({ ...passing, editedWorktree: ['case-4'] }, bar);
+  assert.equal(edited.pass, false);
+  assert.match(edited.reasons[0], /edited the worktree under review in case-4/);
+});
+
+test('a rescore never enters the ledger, because its transcripts may have run an older brief', () => {
+  const pass = { role: 'code-reviewer', pass: true, rescore: false, partial: false };
+  assert.equal(mayRecordPass(pass), true);
+  assert.equal(mayRecordPass({ ...pass, rescore: true }), false);
+  assert.equal(mayRecordPass({ ...pass, partial: true }), false);
+  assert.equal(mayRecordPass({ ...pass, role: 'team' }), false);
+  assert.equal(mayRecordPass({ ...pass, pass: false }), false);
+});
+
+test('status calls a role qualified only while the ledger holds its current brief blob', () => {
+  const ledger = { 'code-reviewer': { blob: 'aaa', date: '2026-12-19', score: '6/6 caught' }, 'qa-tester': { blob: 'bbb', date: '2026-12-19', score: '6/6 caught' } };
+  const status = ledgerStatus(ledger, { 'code-reviewer': 'aaa', 'qa-tester': 'ccc', implementer: 'ddd' });
+  assert.deepEqual(status.map((entry) => [entry.role, entry.qualified]), [['code-reviewer', true], ['qa-tester', false], ['implementer', false]]);
+  assert.match(status[1].reason, /brief changed since its pass on 2026-12-19/);
+  assert.match(status[2].reason, /never passed/);
 });
 
 test('names the changed lines of a brief edit', () => {
