@@ -10,6 +10,7 @@ import { useToast } from '@/shared/ui';
 
 import { forYouRowAddress } from '../model/for-you-row-address';
 import { forYouRowKey, type ForYouRow } from '../model/for-you-row';
+import { useLatestPress } from '../model/use-latest-press';
 import { useForYouSources, vaultRowsOf, type ForYouSourceReads } from '../model/use-for-you-sources';
 import { ForYouView, type ForYouState } from './ForYouView';
 
@@ -67,18 +68,24 @@ export function ForYouPage() {
   useEffect(() => {
     latest.current = { reads, rootPath };
   });
+  // A document's row is read again before it opens; a person who left the page or pressed
+  // another row meanwhile is not carried to it.
+  const press = useLatestPress();
   const onOpen = useCallback(
     (row: ForYouRow) => {
-      void stillWaits(row, latest.current.reads, latest.current.rootPath, locale).then((waits) => {
-        if (!waits) {
-          toast.show(t('gone'), 'info');
-          setSettledAt(Date.now());
-          return;
-        }
-        void navigate(forYouRowAddress(row));
-      });
+      press(
+        () => stillWaits(row, latest.current.reads, latest.current.rootPath, locale),
+        (waits) => {
+          if (!waits) {
+            toast.show(t('gone'), 'info');
+            setSettledAt(Date.now());
+            return;
+          }
+          void navigate(forYouRowAddress(row));
+        },
+      );
     },
-    [locale, navigate, t, toast],
+    [locale, navigate, press, t, toast],
   );
   const onSelect = useCallback(
     (selected: { key: string; index: number }) => {
