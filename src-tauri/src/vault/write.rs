@@ -227,7 +227,8 @@ pub(crate) fn write_vault_text_file_blocking(
 }
 
 /// Writes exactly `bytes`, for an undo putting back a version that need not be UTF-8. With `mode`
-/// the file gets those permission bits (Unix); without, a replaced file keeps its own.
+/// the file gets those permission bits (Unix); without, a replaced file keeps its own. The write is
+/// refused unless the name holds what `over` states at the moment of the rename.
 pub(crate) fn write_vault_bytes_blocking(
     root_path: String,
     relative_path: String,

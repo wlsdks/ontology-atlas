@@ -5,12 +5,16 @@
    * route changes while the pane is the bare canvas (`both` holds it there), then the arriving one
    * fades in. The fades are on the live pane, since WebKit keeps every picture a view transition
    * draws. Each starts from the opacity on show (`--route-crossfade-from`), so a press during one
-   * turns the pane round where it stands. The leaving pane takes no press; the rail is outside the
-   * frame and keeps taking them.
+   * turns the pane round where it stands. The leaving pane takes no press, the controls that take
+   * theirs back from a frame without any (the map's chips and panels) included: a menu opened there
+   * would go with the screen. The rail is outside the frame and keeps taking them.
    */
   html[data-route-crossfade='leaving'] [data-app-shell-pane-frame] {
     animation: routePaneLeave calc(var(--motion-base) / 2) var(--motion-ease) both;
-    pointer-events: none;
+  }
+
+  html[data-route-crossfade='leaving'] :is([data-app-shell-pane-frame], [data-app-shell-pane-frame] *) {
+    pointer-events: none !important;
   }
 
   html[data-route-crossfade='arriving'] [data-app-shell-pane-frame] {

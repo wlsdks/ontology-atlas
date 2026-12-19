@@ -1,4 +1,5 @@
 import type { BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
+import { compareText, nameOrder } from '@/shared/lib/locale-text/text-order';
 import { commitType, isMarkedBreaking, isRevert, titleWithoutHead } from './change-digest';
 import { MAP_CHECK_REASONS, type Recheck, type RecheckReason, type RecheckRow } from './recheck';
 
@@ -57,7 +58,7 @@ const PLACING_ORDER: readonly RecheckReason[] = ['raised', 'changed-since-review
 
 export const rowKey = (row: Pick<RecheckRow, 'nodeId' | 'docSlug'>) => row.nodeId ?? `doc:${row.docSlug}`;
 
-const byName = (a: RecheckRow, b: RecheckRow) => a.name.localeCompare(b.name);
+type RowOrder = (a: RecheckRow, b: RecheckRow) => number;
 
 function causeCommit(commit: string, cause: RecheckCauseInfo): BriefingCommit {
   return { hash: commit, subject: cause.subject, committedAt: cause.committedAt, paths: [] };
@@ -72,8 +73,8 @@ export function isTidyCause(cause: RecheckCauseInfo | undefined, commit: string)
 }
 
 /** Change groups by size, then newest; past the limit, one Other group. O(g log g). */
-function nameChangeGroups(tier: TierName, groups: TriageGroup[], room: number, loose: RecheckRow[]): TriageGroup[] {
-  const sorted = [...groups].sort((a, b) => b.rows.length - a.rows.length || (b.committedAt ?? '').localeCompare(a.committedAt ?? ''));
+function nameChangeGroups(tier: TierName, groups: TriageGroup[], room: number, loose: RecheckRow[], byName: RowOrder): TriageGroup[] {
+  const sorted = [...groups].sort((a, b) => b.rows.length - a.rows.length || compareText(b.committedAt ?? '', a.committedAt ?? ''));
   const named = sorted.slice(0, Math.max(0, room));
   const rest = sorted.slice(named.length);
   const otherRows = [...rest.flatMap((group) => group.rows), ...loose];
@@ -90,8 +91,11 @@ function nameChangeGroups(tier: TierName, groups: TriageGroup[], room: number, l
 export function triageRecheck(
   recheck: Recheck,
   causes: ReadonlyMap<string, RecheckCauseInfo>,
+  locale: string,
   hidden: ReadonlySet<string> = new Set(),
 ): RecheckTriage {
+  const named = nameOrder(locale);
+  const byName: RowOrder = (a, b) => named(a.name, b.name);
   const placed = new Set<string>();
   const rowsByReason = new Map(recheck.groups.filter((group) => !MAP_CHECK_REASONS.has(group.reason)).map((group) => [group.reason, group.rows]));
   const reasonGroups: TriageGroup[] = [];
@@ -127,8 +131,8 @@ export function triageRecheck(
     if (rows.length > 0) reasonGroups.push({ key: `reason:${reason}`, kind: 'reason', reason, rows: rows.sort(byName) });
   }
   if (gone.length > 0) reasonGroups.push({ key: 'gone', kind: 'gone', rows: gone.sort(byName) });
-  const firstGroups = [...reasonGroups, ...nameChangeGroups('first', [...firstChanges.values()], NAMED_GROUP_LIMIT - reasonGroups.length, unnamed)];
-  const tidyGroups = nameChangeGroups('tidy', [...tidyChanges.values()], NAMED_GROUP_LIMIT, []);
+  const firstGroups = [...reasonGroups, ...nameChangeGroups('first', [...firstChanges.values()], NAMED_GROUP_LIMIT - reasonGroups.length, unnamed, byName)];
+  const tidyGroups = nameChangeGroups('tidy', [...tidyChanges.values()], NAMED_GROUP_LIMIT, [], byName);
   const count = (groups: TriageGroup[]) => groups.reduce((sum, group) => sum + group.rows.length, 0);
   const first = { tier: 'first' as const, count: count(firstGroups), groups: firstGroups };
   const tidy = { tier: 'tidy' as const, count: count(tidyGroups), groups: tidyGroups };

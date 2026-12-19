@@ -53,7 +53,9 @@ in the table below.
 | Deleting tests that never failed | A study of real builds found reduced suites missed the fault in [up to 52 % of failed builds](https://mir.cs.illinois.edu/gyori/pubs/issta18.pdf) |
 | Moving the heavy Rust tests to the night, as [SQLite](https://sqlite.org/testing.html) does | Measured first: of 3,424 tests in 1,287 test-seconds, 3,233 take under a second, and the four slowest walked 50,000 files on disk. Those vaults are in memory now. What is left over 10 s protects saving, killed index builds and Git, the faults that must never wait for a night |
 | Retrying browser specs on this machine until they pass | Hides the instability it meets |
-| One Cargo target folder for all worktrees | Branches can use each other's build output |
+| One Cargo target folder for all worktrees | Branches can use each other's build output ([16642](https://github.com/rust-lang/cargo/issues/16642), [17312](https://github.com/rust-lang/cargo/issues/17312)) |
+| Giving a new worktree another one's type-check record | From a worktree on the same commit the first `pnpm typecheck` fell from 7.0 to 10.2 s to 3.2 to 3.7 s; from one that had moved on, 4.6 to 8.3 s against 4.7 to 8.6 s. `tsc -b` also trusts a file older than the record without reading it: a planted error in one passed until the record was dated back |
+| Node's compile cache for the check runner's programs | 19 steps, each run four times with and without, in turn: 15.7 and 15.6 s. `pnpm` already caches its own code and our scripts are small. One folder for all worktrees shares nothing, because an entry is named by the path from the folder to the file |
 | Frames as fast as the machine can | Seven of our files took 252 s in place of 155 to 164, and four tests failed |
 | Merging first and correcting later | A defect here can damage a person's files, which no correction restores |
 | Staged rollout in place of checks | Atlas collects nothing silently, so nothing would report a bad stage |

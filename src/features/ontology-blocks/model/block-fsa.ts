@@ -3,6 +3,7 @@ import { isNotFoundError } from '@/shared/lib/vault-folder/not-found';
 
 import { BLOCK_MANIFEST_FILENAME, parseBlockManifest } from './block-manifest';
 import type { BlockImportFile } from './merge-plan';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 
 type BlockFile = Pick<BlockImportFile, 'path' | 'raw'>;
 
@@ -53,7 +54,7 @@ export async function readBlockDirectory(
   }
 
   await walk(directory, '');
-  files.sort((a, b) => a.path.localeCompare(b.path));
+  files.sort((a, b) => compareText(a.path, b.path));
   return { files, manifestRaw };
 }
 

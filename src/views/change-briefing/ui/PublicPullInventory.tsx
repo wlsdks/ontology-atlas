@@ -4,6 +4,7 @@ import { ArrowLeft, CircleHelp, CircleX, ExternalLink, GitMerge, GitPullRequest,
 import { Button, Disclosure, IconButton, RowButton, Select } from '@/shared/ui';
 import { Tooltip } from '@/shared/ui/hints/tooltip';
 import { controlClass } from '@/shared/ui/control-class';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { emptyPublicPullSession, publicPullConflicts } from '@/shared/lib/git/public-pull-session';
@@ -51,6 +52,7 @@ function PublicPullInventoryScope({ data, memory, onActivity, onFiles }: Props) 
   const generation = useRef(0);
   const list = useRef<HTMLDivElement>(null);
   const reader = useRef<HTMLHeadingElement>(null);
+  const intent = useFocusIntent();
   const { sourceRoot, head, snapshot } = data;
   const identity = useMemo(() => ({ sourceRoot, head, snapshot }), [sourceRoot, head, snapshot]);
   const repositoryMemory = JSON.stringify(['public-pr-repository', sourceRoot, head, snapshot]);
@@ -129,8 +131,8 @@ function PublicPullInventoryScope({ data, memory, onActivity, onFiles }: Props) 
     ...session.sessionOmissions.map(item => ({ ...item, label: 'sessionOmittedLimit' as const, origin: 'session' })),
   ];
   const selected = session.versions.find(version => `${version.number}:${version.digest}` === selectedKey) ?? null;
-  const needle = session.versions.length > 0 ? query.trim().toLocaleLowerCase() : '';
-  const matches = session.versions.filter(version => !needle || `${version.title} #${version.number}`.toLocaleLowerCase().includes(needle));
+  const needle = session.versions.length > 0 ? query.trim().toLowerCase() : '';
+  const matches = session.versions.filter(version => !needle || `${version.title} #${version.number}`.toLowerCase().includes(needle));
   const clock = (value: string) => {
     const parsed = new Date(value);
     return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
@@ -141,12 +143,12 @@ function PublicPullInventoryScope({ data, memory, onActivity, onFiles }: Props) 
   const pullCount = new Set(session.versions.map(version => version.number)).size;
   const open = (version: PublicPullVersion) => {
     setSelectedKey(`${version.number}:${version.digest}`);
-    requestAnimationFrame(() => reader.current?.focus());
+    intent.focus(reader);
   };
   const back = () => {
     const key = selected ? `${selected.number}:${selected.digest}` : '';
     setSelectedKey(null);
-    requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-pull-key="${CSS.escape(key)}"]`)?.focus());
+    intent.focus(() => list.current?.querySelector<HTMLElement>(`[data-pull-key="${CSS.escape(key)}"]`));
   };
 
   return <section className="space-y-4" aria-label={t('prTab')}>
@@ -209,7 +211,7 @@ function PublicPullInventoryScope({ data, memory, onActivity, onFiles }: Props) 
       {matches.length > visible && <Button variant="outline" size="sm" onClick={() => {
         const previous = visible;
         setVisible(visible + 40);
-        requestAnimationFrame(() => list.current?.querySelectorAll<HTMLElement>('[data-pull-key]')[previous]?.focus());
+        intent.focus(() => list.current?.querySelectorAll<HTMLElement>('[data-pull-key]')[previous]);
       }}>{t('morePrs', { count: Math.min(40, matches.length - visible) })}</Button>}
       {report && !reading && !cursorInvalid && !session.cursorNeedsRestart && !session.omittedForSessionLimit && report.cursor && <div className="flex flex-wrap gap-2">{report.canContinue && <Button variant="outline" onClick={() => void read('more')}>{t('prMore')}</Button>}{report.retrySmaller && <Button variant="outline" onClick={() => void read('smaller')}>{t('retrySmaller')}</Button>}</div>}
       {report?.reason === 'scan-cannot-continue' && <div className="space-y-2"><p>{t('scanCannotContinue')}</p>{githubPullsUrl(repository) && <a href={githubPullsUrl(repository)!} target="_blank" rel="noopener noreferrer" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong', className: '' })}>{t('openPrsOnGitHub')}</a>}</div>}

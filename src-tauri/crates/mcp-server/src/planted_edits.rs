@@ -11,6 +11,8 @@
 
 use std::path::Path;
 
+use confined_files::fault_points::{Operation, perform};
+
 const FOLDER_VARIABLE: &str = "ATLAS_TEST_PLANTED_EDITS";
 
 pub fn before_entry(index: usize) {
@@ -21,8 +23,13 @@ pub fn after_check(index: usize) {
     follow(&format!("after-check-{index}"));
 }
 
-pub fn after_commit() {
+/// `written` is a file of the plan: the fault a test plants at "the answer is not sent yet" belongs to
+/// the folder it lies in.
+pub fn after_commit(written: Option<&Path>) {
     follow("after-commit");
+    if let Some(written) = written {
+        let _ = perform(Operation::Answer, written, || Ok(()));
+    }
 }
 
 fn follow(name: &str) {

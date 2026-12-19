@@ -57,7 +57,7 @@ implementation in `.claude/hooks/` that reads both hosts' payloads (Claude's
 unchanged. Exceptions: Codex-only `block-secret-read.sh` (Claude uses
 `permissions.deny`) and Claude-only `session-length.sh` (it reads Claude's
 transcript). One guard also judges by agent: Claude sends `agent_type` with
-every tool call, so `block-refused-source.sh` holds the researcher's shell to
+every tool call, so `block-refused-source.sh` holds the web-researcher's shell to
 reading commands from the one settings entry. A `hooks:` block in the agent file
 would need a separate trust and does not run under `claude -p`.
 `pnpm test:claude:hooks` runs every case through both entries.

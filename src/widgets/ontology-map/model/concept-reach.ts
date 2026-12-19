@@ -1,5 +1,6 @@
 import { conceptLines, type GraphLineKind } from "../flat-graph/attention";
 import type { MapStatedRelation } from "@/shared/lib/open-vault/view-layout/map-model-client";
+import { nameOrder } from "@/shared/lib/locale-text/text-order";
 import type { DialModel } from "../dial/dial-shapes";
 import { domainPartners } from "../dial/domain-partners";
 
@@ -24,10 +25,6 @@ export interface ConceptReach {
   domainUnits?: { capabilities: number; elements: number };
 }
 
-const byLabel = (a: ReachRow, b: ReachRow) => a.label.localeCompare(b.label);
-const byNeededBy = (a: ReachRow, b: ReachRow) => b.neededBy - a.neededBy || byLabel(a, b);
-const byLinks = (a: ReachRow, b: ReachRow) => (b.links ?? 0) - (a.links ?? 0) || byLabel(a, b);
-
 /** Distinct concepts that need each concept, over every dependency. O(E). */
 function neededByCounts(relations: readonly MapStatedRelation[]): Map<string, number> {
   const sources = new Map<string, Set<string>>();
@@ -46,7 +43,10 @@ function neededByCounts(relations: readonly MapStatedRelation[]): Map<string, nu
  * number equals the map's lines and count line. Null for a project or a concept the map does not
  * draw. O(N + E).
  */
-export function readConceptReach(model: DialModel, conceptId: string): ConceptReach | null {
+export function readConceptReach(model: DialModel, conceptId: string, locale: string): ConceptReach | null {
+  const byName = nameOrder(locale);
+  const byNeededBy = (a: ReachRow, b: ReachRow) => b.neededBy - a.neededBy || byName(a.label, b.label);
+  const byLinks = (a: ReachRow, b: ReachRow) => (b.links ?? 0) - (a.links ?? 0) || byName(a.label, b.label);
   const nodeById = new Map(model.about.graph.nodes.map((n) => [n.id, n] as const));
   const concept = nodeById.get(conceptId);
   if (!concept || concept.kind === "project") return null;

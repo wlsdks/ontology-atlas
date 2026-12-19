@@ -2,7 +2,8 @@
 /**
  * `pnpm decisions:find <terms...>`: finds the decision record to cite or overturn without reading
  * the ledger. Records begin `## YYYY-MM-DD (n)? - title` and cite each other as `YYYY-MM-DD (n)`
- * or `(n)`. Prints records, writes nothing.
+ * or `(n)`; fragments cite by id. Each record shows the later records whose `**Prior**` field
+ * overturns, supersedes, replaces or narrows it. Prints records, writes nothing.
  */
 
 import { readFileSync } from 'node:fs';
@@ -158,6 +159,100 @@ export function citedBy(records, target) {
   return records.filter((record) => record !== target && record.refs.some((ref) => resolveRef(records, ref, record) === target));
 }
 
+// One `**Prior**` field, read left to right. A relation verb ("overturns", "narrows") governs
+// the record ids after it until a clause ends (`;`, a sentence end) or a verb that leaves a record
+// standing ("keeps", "extends") or a connective that introduces a reason ("because 11505f44
+// already …", "which 38e33f2e kept") takes over. A passive verb ("(419e3c34) is narrowed")
+// governs the ids before it in the same clause. A target is a record id (its 8-hex prefix or the
+// whole UUID) or a dated ledger citation `YYYY-MM-DD (n)`.
+const PRIOR_TOKEN = new RegExp(
+  [
+    /(?<stop>;|\.(?=\s|$))/.source,
+    /\b(?<uuid>[0-9a-f]{8}(?:-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)\b/.source,
+    /(?<dated>\d{4}-\d{2}-\d{2}) \((?<num>\d+)\)/.source,
+    /\b(?<negated>(?:not|never|nor|no longer) (?:overturn|supersede|replace|narrow|reverse)\w*)/.source,
+    /\b(?:is|are|was|were) (?<passive>overturned|superseded|replaced|narrowed|reversed)\b/.source,
+    /\b(?<verb>overturn|supersede|replace|narrow|reverse)[a-z]*/.source,
+    /\b(?<neutral>keeps?|keeping|kept|retains?|stands?|extends?|amends?|refines?|appl(?:y|ies)|upholds?|restores?|builds? on|follows?|because|after|since|which|cites?|see|under)\b/.source,
+  ].join('|'),
+  'gi',
+);
+
+const RELATION = { overturn: 'overturned', reverse: 'overturned', supersede: 'superseded', replace: 'replaced', narrow: 'narrowed' };
+const relationOf = (word) => RELATION[Object.keys(RELATION).find((stem) => word.toLowerCase().startsWith(stem.slice(0, 6)))];
+
+/** Targets one `**Prior**` text names, each with the relation that governs it. */
+export function priorTargets(prior) {
+  const targets = [];
+  let verb = null;
+  let pending = [];
+  const add = (target, relation) => {
+    if (!targets.some((t) => t.key === target.key && t.relation === relation)) targets.push({ ...target, relation });
+  };
+  for (const match of prior.matchAll(PRIOR_TOKEN)) {
+    const g = match.groups;
+    if (g.stop) {
+      verb = null;
+      pending = [];
+    } else if (g.uuid || g.dated) {
+      const target = g.uuid
+        ? { key: g.uuid.toLowerCase(), id: g.uuid.toLowerCase() }
+        : { key: `${g.dated} (${g.num})`, date: g.dated, number: Number(g.num) };
+      if (verb) add(target, verb);
+      else pending.push(target);
+    } else if (g.passive) {
+      for (const target of pending) add(target, relationOf(g.passive));
+      pending = [];
+    } else if (g.verb) {
+      verb = relationOf(g.verb);
+      pending = [];
+    } else {
+      verb = null;
+    }
+  }
+  return targets;
+}
+
+// One later record that both overturns and narrows a target reports the stronger relation.
+const STRENGTH = ['overturned', 'superseded', 'replaced', 'narrowed'];
+// Keyed by ledger line: search hits are copies of the parsed records.
+const overturnCache = new WeakMap();
+
+/**
+ * For every record, the later records whose `**Prior**` field overturns, supersedes, replaces or
+ * narrows it. Unlike `citedBy`, this reaches records cited only by id, and it says how.
+ */
+export function overturnedBy(records, target) {
+  let index = overturnCache.get(records);
+  if (!index) {
+    index = new Map();
+    const byPrefix = new Map();
+    for (const record of records) if (record.id) byPrefix.set(record.id.slice(0, 8).toLowerCase(), record);
+    for (const record of records) {
+      if (!record.fields.prior) continue;
+      for (const t of priorTargets(record.fields.prior)) {
+        const hit = t.id
+          ? byPrefix.get(t.id.slice(0, 8))
+          : records.find((r) => r.date === t.date && r.number === t.number);
+        if (!hit || hit === record) continue;
+        const list = index.get(hit.line) ?? [];
+        const same = list.find((l) => l.by === record);
+        if (!same) list.push({ by: record, relation: t.relation });
+        else if (STRENGTH.indexOf(t.relation) < STRENGTH.indexOf(same.relation)) same.relation = t.relation;
+        index.set(hit.line, list);
+      }
+    }
+    overturnCache.set(records, index);
+  }
+  return index.get(target.line) ?? [];
+}
+
+const laterPriors = (records, target) =>
+  overturnedBy(records, target).map(({ by, relation }) => ({ relation, id: by.id ?? null, date: by.date, number: by.number, title: by.title }));
+
+const shortName = (record) =>
+  record.id ? `${record.id.slice(0, 8)} (${record.date})` : record.number === null ? record.date : `${record.date} (${record.number})`;
+
 export function findRecord(records, selector) {
   if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(selector)) return records.find((r) => r.id === selector) ?? null;
   if (/^\d+$/.test(selector)) return records.find((r) => r.number === Number(selector)) ?? null;
@@ -178,6 +273,11 @@ export function formatRecord(record, records, { file = 'docs/DECISIONS.md', full
   if (record.fields.falsifier) lines.push(`  falsifier: ${full ? record.fields.falsifier : firstSentence(record.fields.falsifier)}`);
   if (record.fields.prior) lines.push(`  prior:     ${firstSentence(record.fields.prior, 140)}`);
   if (full && record.fields.dissent) lines.push(`  dissent:   ${record.fields.dissent}`);
+  const relations = new Map();
+  for (const { by, relation } of overturnedBy(records, record)) relations.set(relation, [...(relations.get(relation) ?? []), by]);
+  for (const [relation, by] of relations) {
+    lines.push(`  ${`${relation} by:`.padEnd(15)}${by.map(shortName).join(', ')} — read ${by.length === 1 ? 'it' : 'them'} before citing this as standing`);
+  }
   const later = record.number === null ? [] : citedBy(records, record);
   if (later.length > 0) {
     lines.push(`  cited by:  ${later.map((r) => (r.number === null ? r.date : `${r.date} (${r.number})`)).join(', ')} — read these before citing it as standing`);
@@ -231,7 +331,11 @@ export function runDecisionsFind(argv, io = console, { cwd = process.cwd() } = {
       io.error(`[decisions] no record ${args.record}; use a number, a date, or "date (n)"`);
       return 1;
     }
-    io.log(args.json ? JSON.stringify({ ...record, citedBy: citedBy(records, record).map((r) => r.line) }, null, 2) : formatRecord(record, records, { file, full: true }));
+    io.log(
+      args.json
+        ? JSON.stringify({ ...record, citedBy: citedBy(records, record).map((r) => r.line), overturnedBy: laterPriors(records, record) }, null, 2)
+        : formatRecord(record, records, { file, full: true }),
+    );
     return 0;
   }
   if (args.terms.length === 0) {
@@ -243,7 +347,7 @@ export function runDecisionsFind(argv, io = console, { cwd = process.cwd() } = {
     io.log(`[decisions] no record matches ${args.terms.join(' ')}; if this is a new question, append a record rather than deciding in prose.`);
     return 1;
   }
-  io.log(args.json ? JSON.stringify(hits, null, 2) : hits.map((hit) => formatRecord(hit, records, { file, full: args.full })).join('\n\n'));
+  io.log(args.json ? JSON.stringify(hits.map((hit) => ({ ...hit, overturnedBy: laterPriors(records, hit) })), null, 2) : hits.map((hit) => formatRecord(hit, records, { file, full: args.full })).join('\n\n'));
   return 0;
 }
 

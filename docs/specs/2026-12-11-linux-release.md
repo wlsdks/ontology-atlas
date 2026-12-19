@@ -1,7 +1,7 @@
 ---
 title: Linux Release
 doc_type: spec
-status: draft
+status: historical
 area: release
 date: 2026-12-11
 decisions: [1e60c9fb-8124-496b-afd4-6a44b6d5a295]
@@ -388,3 +388,4 @@ share. Reversing it is Later 1.
   and "Android or arm64" States rows, and the `download.*` and `appOnly.*` Linux
   copy) moved to `docs/specs/2026-12-11-website-restructure.md`, which owns the
   website; its facts are unchanged.
+- 2026-12-19: status set to historical. Shipped: release-macos.yml builds Linux x64 and arm64, linux-check.yml runs, /download lists Linux files.

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { vaultWalkSkipsFolder } from "@/shared/lib/vault-folder/walk-skips";
 import { useLocalVaultState } from "@/entities/vault-session";
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
+import { nameOrder } from "@/shared/lib/locale-text/text-order";
 
 /**
  * **The folders that actually exist in the open folder.**
@@ -48,7 +49,7 @@ async function collect(
  * `enabled` is the guard the architecture rule asks for: the sheet is what needs this list, so
  * nothing is read from disk while the sheet is closed.
  */
-export function useVaultFolders(enabled: boolean): string[] {
+export function useVaultFolders(enabled: boolean, locale: string): string[] {
   const vault = useLocalVaultState("handle", "status");
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const [folders, setFolders] = useState<string[]>([]);
@@ -63,12 +64,12 @@ export function useVaultFolders(enabled: boolean): string[] {
       } catch {
         /* A folder that cannot be walked offers no chips; the round still watches everything. */
       }
-      if (!cancelled) setFolders(out.sort((a, b) => a.localeCompare(b)));
+      if (!cancelled) setFolders(out.sort(nameOrder(locale)));
     })();
     return () => {
       cancelled = true;
     };
-  }, [enabled, handle]);
+  }, [enabled, handle, locale]);
 
   return folders;
 }

@@ -141,7 +141,7 @@ it('knows an agent that sets the owner’s switch from one that writes about it'
   for (const command of [`rg '${set}' docs`, `git commit -m 'docs: say what ${set} does'`, `cat > a.md <<'EOF'\n${set}\nEOF`]) assert.equal(setsOverrule(command), false, command);
 });
 
-describe('the researcher’s shell', () => {
+describe('the web-researcher’s shell', () => {
   it('runs reading commands', () => {
     for (const command of [
       'git log --oneline -5 | head -3',

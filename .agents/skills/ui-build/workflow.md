@@ -10,13 +10,13 @@ when choosing clearance, scrolling and the proof surface.
 ## 0-P. Design with the planner
 
 The owner asked for this on 2026-12-13: design work is a conversation with the
-planner agent (`spec-writer`), not a solo build. It applies to any change a
+planner agent (`product-planner`), not a solo build. It applies to any change a
 person will see in a screen or a flow; code with no visible result skips it.
 
-1. **Before building**, start one `spec-writer` as a design partner. Give it the
-   owner's words, a capture of the screen today, what you intend and why, and
-   what you are unsure of. Ask who meets this screen at which moment, whether
-   the change serves them, and what to drop.
+1. **Before building**, start one `product-planner` as a design partner.
+   Give it the owner's words, a capture of the screen today, what you intend
+   and why, and what you are unsure of. Ask who meets this screen at which
+   moment, whether the change serves them, and what to drop.
 2. **Talk it through.** Answer its questions and say where you disagree, in the
    same conversation (`SendMessage` on Claude; the host's own follow-up
    elsewhere). Settle the intent in a few sentences before the first edit.

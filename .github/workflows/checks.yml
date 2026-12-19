@@ -60,12 +60,9 @@ jobs:
       gates_uses_cargo: ${{ steps.impact.outputs.gates_uses_cargo }}
       program_size: ${{ steps.impact.outputs.program_size }}
       unit: ${{ steps.impact.outputs.unit }}
-      unit_needs_mcp: ${{ steps.impact.outputs.unit_needs_mcp }}
       layout_program: ${{ steps.impact.outputs.layout_program }}
       gates_needs_layout_program: ${{ steps.impact.outputs.gates_needs_layout_program }}
-      unit_needs_layout_program: ${{ steps.impact.outputs.unit_needs_layout_program }}
       perf_needs_layout_program: ${{ steps.impact.outputs.perf_needs_layout_program }}
-      unit_sharded: ${{ steps.impact.outputs.unit_sharded }}
       perf: ${{ steps.impact.outputs.perf }}
       mcp: ${{ steps.impact.outputs.mcp }}
       mcp_compiles_rust: ${{ steps.impact.outputs.mcp_compiles_rust }}
@@ -197,7 +194,7 @@ jobs:
 
   # The `site-data` program the tests that lay the Flat map out start, one process per request
   # (`scripts/design/look/layout-program.mjs`). The gates, unit and perf lanes start beside it, and
-  # each waits for its artifact only when the plan says it lays the map out, as for `MCP program`.
+  # each waits for its artifact only when the plan says it may start the program, as for `MCP program`.
   # The key is the digest of every build input, so an exact hit is the program these sources build;
   # only main saves it, and a pull request that changes no input restores main's.
   layout-program:
@@ -439,8 +436,9 @@ jobs:
         if: env.ACTIVE == 'true' && needs.plan.outputs.gates_uses_cargo == 'true'
         run: rustup toolchain install
 
-      # The same for the layout program, when a planned gate lays the Flat map out. It comes after the
-      # Rust cache, whose restore replaces `src-tauri/target` and would take the program away.
+      # The same for the layout program, when a planned gate runs a Node test file or the vault
+      # validator, which may start it. It comes after the Rust cache, whose restore replaces
+      # `src-tauri/target` and would take the program away.
       - name: Wait for the layout program
         if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
         timeout-minutes: 11
@@ -493,8 +491,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
-  # Both Vitest invocations take `--shard`, split by measured seconds (`vitest-shard-sequencer.mjs`);
-  # whole-graph commands (`pnpm knip`) stay on shard 1. Each run appends per-file costs to
+  # Every contract test runs for every change, beside the unit suites the change reaches. Both Vitest
+  # invocations take `--shard`, split by measured seconds (`vitest-shard-sequencer.mjs`); whole-graph
+  # commands (`pnpm knip`) stay on shard 1. Each run appends per-file costs to
   # `vitest-timings.jsonl`, which `pnpm unit:durations` folds into the weights.
   unit:
     name: Unit · Contract ${{ matrix.shard }}/3
@@ -514,9 +513,7 @@ jobs:
         shard: [1, 2, 3]
     env:
       CI_LANE_REPORT: ci-lane-report.jsonl
-      ACTIVE: ${{ needs.plan.outputs.unit != 'skip' && (needs.plan.outputs.unit_sharded != 'false' || matrix.shard == 1) }}
-      NEED_MCP: ${{ needs.plan.outputs.unit_needs_mcp }}
-      NEED_LAYOUT: ${{ needs.plan.outputs.unit_needs_layout_program }}
+      ACTIVE: ${{ needs.plan.outputs.unit != 'skip' }}
       CI_IMPACT_PLAN: ${{ needs.plan.outputs.plan }}
       REUSED_RUN: ${{ needs.plan.outputs.reused }}
       VITEST_TIMINGS_FILE: ${{ github.workspace }}/vitest-timings.jsonl
@@ -556,7 +553,7 @@ jobs:
       # The lane installs beside the `MCP program` job, not after it, and takes the program once that
       # job hands it over; a failed or cancelled build fails this step on the next poll.
       - name: Wait for the MCP program
-        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        if: env.ACTIVE == 'true'
         timeout-minutes: 16
         env:
           GH_TOKEN: ${{ github.token }}
@@ -565,7 +562,7 @@ jobs:
           --artifact=mcp-program --job="MCP program" --timeout-minutes=15
 
       - name: Download the MCP program
-        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        if: env.ACTIVE == 'true'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: mcp-program
@@ -573,12 +570,12 @@ jobs:
 
       # An artifact keeps no file mode, and the launcher refuses a program older than its sources.
       - name: Make the MCP program runnable after the checkout
-        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        if: env.ACTIVE == 'true'
         run: chmod +x src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
 
-      # The same for the layout program, when a planned file lays the Flat map out.
+      # The same for the layout program: the contracts, which every active lane runs, ask both.
       - name: Wait for the layout program
-        if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
+        if: env.ACTIVE == 'true'
         timeout-minutes: 11
         env:
           GH_TOKEN: ${{ github.token }}
@@ -587,7 +584,7 @@ jobs:
           --artifact=layout-program --job="Layout program" --timeout-minutes=10
 
       - name: Download the layout program
-        if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
+        if: env.ACTIVE == 'true'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: layout-program
@@ -595,7 +592,7 @@ jobs:
 
       # An artifact keeps no file mode, and the client refuses a program older than its sources.
       - name: Make the layout program runnable after the checkout
-        if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
+        if: env.ACTIVE == 'true'
         run: chmod +x src-tauri/target/release/site-data && touch src-tauri/target/release/site-data
 
       - name: Run affected unit and contract evidence (shard ${{ matrix.shard }}/3)

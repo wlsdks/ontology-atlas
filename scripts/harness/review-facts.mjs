@@ -14,7 +14,7 @@ const DEP_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies'];
 const FAIL_FIRST = fileURLToPath(new URL('../quality/fail-first/fail-first.mjs', import.meta.url));
 /** With the time it takes to place and remove its worktree, the check ends within a minute. */
 const FAIL_FIRST_SECONDS = 50;
-const SECURITY_MATCHES = securityRules.find((rule) => rule.command.includes('security-surfaces')).matches;
+const SECURITY_MATCHES = securityRules.find((rule) => rule.reason.includes('`security` lens')).matches;
 
 export function parseArgs(argv) {
   const options = { base: 'origin/main', head: 'HEAD', json: false, failFirst: true };

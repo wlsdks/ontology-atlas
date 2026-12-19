@@ -1,4 +1,5 @@
 import type { VaultSourceFile } from '../../model/vault-manifest';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 
 /** `1536` → `1.5 KB`; locale-independent. */
 export function formatSourceBytes(bytes: number): string {
@@ -25,5 +26,5 @@ export function countSourceFormats(
   }
   return [...totals.entries()]
     .map(([format, count]) => ({ format, count }))
-    .sort((a, b) => (b.count - a.count) || a.format.localeCompare(b.format));
+    .sort((a, b) => (b.count - a.count) || compareText(a.format, b.format));
 }

@@ -10,8 +10,6 @@ const TREE = /^[0-9a-f]{40}$/;
 // The import graph follows only these; a change to anything else (configuration, setup files,
 // generated messages, docs feeding the generated vault, fixtures) can move any test's verdict.
 const GRAPH_KNOWN = /^(?:app|src)\/[^\0]+\.(?:[cm]?[jt]sx?|json)$/;
-// A test that reads files or globs a folder depends on paths its imports do not name.
-const READS_FILES = /\b(?:readFileSync|readdirSync|readFile|readdir|globSync|statSync)\b|import\.meta\.glob|['"](?:node:)?fs(?:\/promises)?['"]/;
 
 export const RECORD_NAME = 'atlas-prepush-unit-passes.json';
 export const PENDING_NAME = 'atlas-prepush-unit-pending.json';
@@ -22,7 +20,7 @@ export const RESULTS_NAME = 'atlas-prepush-unit-results.json';
  * reach of the changed paths). Any doubt (no record, another Node, a change the graph cannot
  * follow) runs every planned test.
  */
-export function splitByRecord({ tests, record, changedSinceRecord, reach, node, readsFiles }) {
+export function splitByRecord({ tests, record, changedSinceRecord, reach, node }) {
   const runAll = (reason) => ({ run: [...tests], reused: [], reason });
   if (!record) return runAll('no recorded run');
   if (record.version !== RECORD_VERSION || !TREE.test(record.tree ?? '') || !Array.isArray(record.passed)) {
@@ -40,7 +38,7 @@ export function splitByRecord({ tests, record, changedSinceRecord, reach, node, 
   const reused = [];
   const run = [];
   for (const test of tests) {
-    const covered = passed.has(test) && !affected.has(test) && !readsFiles(test);
+    const covered = passed.has(test) && !affected.has(test);
     (covered ? reused : run).push(test);
   }
   return { run, reused, reason: `${changedSinceRecord.length} path(s) changed since the recorded run` };
@@ -58,17 +56,6 @@ export function passedFiles(report, root) {
 /** The record after a run: what was reused still holds at the new tree, plus what passed now. */
 export function nextRecord({ tree, node, reused, passed }) {
   return { version: RECORD_VERSION, tree, node, passed: [...new Set([...reused, ...passed])].sort() };
-}
-
-export function sourceReadsFiles(root) {
-  const cache = new Map();
-  return (test) => {
-    if (!cache.has(test)) {
-      const path = resolve(root, test);
-      cache.set(test, existsSync(path) && READS_FILES.test(readFileSync(path, 'utf8')));
-    }
-    return cache.get(test);
-  };
 }
 
 export function readJson(path) {

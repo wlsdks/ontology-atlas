@@ -128,6 +128,31 @@ test('leaving the map, the map is gone before the next screen draws, with or wit
   }
 });
 
+// The map's chips and panels take presses back from a frame that takes none, so the frame's own
+// `pointer-events: none` leaves them live on a pane that may stand empty for most of a second.
+test('a leaving pane takes no press, its floating controls included', async ({ page }) => {
+  await page.goto('/en/topology/?guides=off&e2e=1');
+  await waitForMapSettled(page);
+
+  const { before, after, phase } = await page.evaluate(() => {
+    const pane = document.querySelector('[data-app-shell-pane-frame]')!;
+    const pressable = () =>
+      [...pane.querySelectorAll('button')]
+        .filter((button) => {
+          const box = button.getBoundingClientRect();
+          return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        })
+        .map((button) => button.dataset.testid ?? button.getAttribute('aria-label') ?? button.innerText);
+    const before = pressable();
+    document.querySelector<HTMLElement>('[data-testid="app-nav-rail-item-library"]')!.click();
+    return { before, after: pressable(), phase: document.documentElement.getAttribute('data-route-crossfade') };
+  });
+
+  expect(before, 'the map at rest takes presses on its controls').toContain('topology-view-3d');
+  expect(phase).toBe('leaving');
+  expect(after).toEqual([]);
+});
+
 // A press turns the pane round from the opacity it shows: an interrupted fade that started over
 // would flash the pane to full in one frame. Slowed down so every fade has frames to sample.
 test('a press during a fade continues from the opacity on show', async ({ page }) => {

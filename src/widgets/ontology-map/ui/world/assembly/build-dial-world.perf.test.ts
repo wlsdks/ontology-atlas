@@ -117,13 +117,13 @@ beforeAll(async () => {
   replyIds = encoded.ids;
   // A rebuild of a settled folder sends its pins, the larger request.
   claimFlatGraphFolder("build-dial-world-perf");
-  settleFlatGraph(model, fromFlatLayoutReply(decodeFlatLayoutReply(replyBytes, replyIds), model), "settled", FACE);
+  settleFlatGraph("build-dial-world-perf", model, fromFlatLayoutReply(decodeFlatLayoutReply(replyBytes, replyIds), model), "settled", FACE);
 }, 120_000);
 
 /** The request task: request, pins, then the client's encode, key and kept-reply lookup. */
 function requestTask(): number {
   const spent = startWorkClock();
-  void askRustForFlatLayout(toFlatLayoutRequest(model, TOKENS.layout, flatGraphPins(model, FACE), frame)).catch(() => {});
+  void askRustForFlatLayout(toFlatLayoutRequest(model, TOKENS.layout, flatGraphPins("build-dial-world-perf", model, FACE), frame)).catch(() => {});
   return spent();
 }
 
@@ -147,7 +147,7 @@ function modelTask(run: number): number {
 
 describe("the main thread's share of a Flat layout of 20,000 files", () => {
   it("builds and sends the request, and reads the reply into the scene, each in about the time measured", () => {
-    expect(flatGraphPins(model, FACE), "the rebuild sends its pins").not.toBeNull();
+    expect(flatGraphPins("build-dial-world-perf", model, FACE), "the rebuild sends its pins").not.toBeNull();
     invoked.reply = new Uint8Array(replyBytes).buffer;
     const requestMs = median(Array.from({ length: RUNS }, requestTask));
     const replyMs = median(Array.from({ length: RUNS }, replyTask));

@@ -470,11 +470,25 @@ pack files. When the turn's tools go quiet the app closes a write group
 (`agent_undo_close_group`) from the scan's difference; the turn's end closes
 the last one. `agent_undo_undo` puts a group, or the whole conversation, back
 through the person's writer, and refuses a group whole when any of its files
-no longer holds the bytes the turn left. The audit and activity logs are never
-tracked. One turn is open per vault at a time; the last 20 conversations per
-vault are kept, and copies only dropped records named are swept. Taking the
-folder off the app's list deletes the store. On 20,000 notes (31 MB, release
-build) the first snapshot took 669 ms and later ones 56 ms.
+no longer holds the bytes the turn left. The refusal names the reason per file:
+edited since, changed by a later write of the same conversation, or renamed by
+letter case alone on a disk that ignores it. The record says an undo began before
+the first file moves, so one cut short by a crash is listed as unfinished and
+the next press finishes it. Files that come back are written before files the
+turn created are deleted, so a renamed note is never under no name, and each is
+read again right before it moves, so another program's save is kept. A quit ends
+the open turns first; a crash during a turn loses the undo, never the files, of
+what was written since the last closed group. A mark on the disk while a turn is
+open (`open-turn.json`) lets the next launch say so: it names the files no group
+lists and never records them as the agent's, as anyone may have written them
+while the app was closed. The audit and activity logs are
+never tracked. One turn is open per vault at a time; a conversation is kept 14
+days after its last change, the copies within 1 GiB, and copies only dropped
+records named are swept. Taking the folder off the app's list deletes the
+store. On 20,000 notes (31 MB, release build) the first snapshot took 669 ms
+and later ones 56 ms. Tests stop an undo, a snapshot, a sweep and every write
+tool at each file operation in turn
+(`src-tauri/crates/confined-files/src/fault_points.rs`).
 
 Architecture intent uses a parallel, non-ontology record. A Markdown file with
 `architecture_schema: architecture-profile/v1` has no `kind:` and therefore
@@ -1378,9 +1392,10 @@ to an agent.
 ### One place builds node ids, one place reads them
 
 - **Building a link** (map · popovers · datasheets, all staying in
-  the map workbench): `buildTopologyMeaningEditorNodeHref` and
-  `buildTopologyMeaningEditorEdgeHref` in
-  `src/entities/knowledge-graph/lib/ontology-node-href.ts`. It normalizes any
+  the map workbench): `topologyMeaningEditorNodeAddress` and
+  `topologyMeaningEditorEdgeAddress` in
+  `src/entities/knowledge-graph/lib/ontology-node-address.ts`, which return
+  typed `AppAddress` objects rather than text. It normalizes any
   input to canonical via `translateOntologyDeeplinkToTopologyParam`
   (`capabilities/foo` → `capability:foo`; already-canonical / bare /
   evidence-path pass through).
@@ -1388,13 +1403,12 @@ to an agent.
   normalize legacy query values in `beforeLoad` and replace the address
   with `/topology?p=...&workbench=edit` or `/topology?workbench=create`.
 - **Reading a link**: `parseHomeRouteState` owns `p/workbench/edit`, and
-  `parseOntologyStudioEditParam` remains only as the compatibility parser for
-  the relation/target pair. Unknown relation values open no editor rather than guessing.
+  `parseOntologyMeaningEditParam` parses the relation/target pair. Unknown relation values open no editor rather than guessing.
 - **Turning a node id into a docs file path** happens in exactly one place: the
   popover and the datasheet pass the focus model's `sourceSlug` (a path to a
-  file in the vault) straight into `buildDocsVaultHref({ slug })`. `/docs`
+  file in the vault) straight into `docsVaultAddress({ slug })`. `/docs`
   addresses files, not nodes, so its `?slug=` deliberately stays a file path.
-- Both the building and the reading side are pinned by `ontology-node-href.test.ts`,
+- Both the building and the reading side are pinned by `ontology-node-address.test.ts`,
   `translate-ontology-deeplink.test.ts`, and
   `url-state.test.ts`, and `retired-address-targets.test.ts`, which also pins
   the retired Analysis address.
@@ -1410,7 +1424,7 @@ pnpm test:vault:validate   # focused validator CLI argument contract
 pnpm vault:audit           # dogfood ontology capability/element paths exist in repo
 pnpm test:vault:audit      # focused vault audit CLI argument contract
 pnpm package:check         # MCP and init package files contract + self-test
-pnpm test:contracts        # focused cross-package parser/schema/validator contracts
+pnpm test:contracts        # every contract test, as every change runs them
 pnpm vault:migrate --list  # R11 — schema migration runner (dry-run default)
 ```
 

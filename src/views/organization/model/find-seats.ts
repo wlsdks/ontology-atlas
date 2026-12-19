@@ -2,11 +2,11 @@ import type { MeetingSeat } from '@/shared/lib/vault-folder/native-vault/tauri-o
 
 /** The words of a find, folded the way a seat's words are folded before they are compared. */
 function wordsOf(text: string): string[] {
-  return text.normalize('NFKC').toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  return text.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
 }
 
 function searchableText(seat: MeetingSeat): string {
-  return [seat.title, seat.holder ?? '', seat.unit?.title ?? ''].join('\n').normalize('NFKC').toLocaleLowerCase();
+  return [seat.title, seat.holder ?? '', seat.unit?.title ?? ''].join('\n').normalize('NFKC').toLowerCase();
 }
 
 /**

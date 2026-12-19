@@ -5,6 +5,7 @@ import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import type { BriefingCommit, ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
+import { nameOrder } from '@/shared/lib/locale-text/text-order';
 import { Button, Select } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { controlClass } from '@/shared/ui/control-class';
@@ -197,10 +198,11 @@ function ReleasePane({ reading, branch, formatDate, digest, groups, showConcepts
 /** Recorded concepts whose implementation paths the span changed, most changes first. */
 function ReleaseConcepts({ groups }: { groups: readonly CapabilityGroup[] | null }) {
   const t = useTranslations('releases');
+  const locale = useLocale();
   const [expanded, setExpanded] = useState(false);
   const concepts = useMemo(() => (groups ?? []).filter(group => group.id !== 'unmapped')
     .map(group => ({ id: group.id, title: group.title || group.id, count: group.commits.length }))
-    .sort((a, b) => b.count - a.count || a.title.localeCompare(b.title)), [groups]);
+    .sort((a, b) => b.count - a.count || nameOrder(locale)(a.title, b.title)), [groups, locale]);
   const shown = expanded ? concepts : concepts.slice(0, CONCEPTS_SHOWN);
   return <section aria-label={t('concepts.title')} data-testid="release-concepts" className="space-y-3">
     <h3 className="text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{t('concepts.title')}</h3>

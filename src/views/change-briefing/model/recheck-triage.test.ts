@@ -35,7 +35,7 @@ describe("Recheck's tiers", () => {
       stale('k', null, { pathGone: true }),
       { ...stale('a', null), reason: 'raised' as const, note: 'Which domain?' },
     ];
-    const triage = triageRecheck(recheckOf(rows), causes);
+    const triage = triageRecheck(recheckOf(rows), causes, 'en');
     expect(triage.tidy.groups.map((group) => [group.title, group.type, group.rows.map((row) => row.name)])).toEqual([
       ['format the edition-2024 crates', 'style', ['b', 'c']],
       ['move ranking to Rust', 'refactor', ['e']],
@@ -58,7 +58,7 @@ describe("Recheck's tiers", () => {
   it('names at most seven groups a tier and puts the rest under Other changes, largest and newest first', () => {
     const causes = new Map(Array.from({ length: 10 }, (_, index) => [sha(index + 1), cause(`chore: step ${index + 1}`, 10 + index)] as const));
     const rows = Array.from({ length: 10 }, (_, index) => Array.from({ length: index === 0 ? 3 : 1 }, (__, copy) => stale(`c${index}-${copy}`, sha(index + 1)))).flat();
-    const triage = triageRecheck(recheckOf(rows), causes);
+    const triage = triageRecheck(recheckOf(rows), causes, 'en');
     const named = triage.tidy.groups.filter((group) => group.kind === 'change');
     expect(named).toHaveLength(NAMED_GROUP_LIMIT);
     expect(named.map((group) => group.title)).toEqual(['step 1', 'step 10', 'step 9', 'step 8', 'step 7', 'step 6', 'step 5']);
@@ -69,7 +69,7 @@ describe("Recheck's tiers", () => {
   it('leaves out concepts settled while the walk catches up, and the nightly check’s own groups', () => {
     const causes = new Map([[sha(1), cause('style: format')]]);
     const recheck = recheckOf([stale('a', sha(1)), stale('b', sha(1)), { ...stale('c', null), reason: 'names-gone' }]);
-    const triage = triageRecheck(recheck, causes, new Set(['capability:a']));
+    const triage = triageRecheck(recheck, causes, 'en', new Set(['capability:a']));
     expect(triage.tidy.groups[0].rows.map((row) => row.name)).toEqual(['b']);
     expect(triage.total).toBe(1);
   });

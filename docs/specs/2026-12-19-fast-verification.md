@@ -120,3 +120,8 @@ one, what waits, what was refused and the licences.
   plus the approval, from that run's own step times.
 - 2026-12-19: each technique in use moved from the techniques page into its own file under
   `docs/improvements/checks/`.
+- 2026-12-19: contract tests are no longer chosen. Every change runs all of them, in CI and locally;
+  the lists that chose are deleted. A choice by imports cannot see a test that reads files from disk.
+- 2026-12-19: the other choices follow what is read, not kept lists: the Rust workflow starts for every
+  file a crate reads, a direct merge runs all contracts on the trial merge, a unit test runs when a file
+  it opens changes, and a script's test when any module on its way changes.

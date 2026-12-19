@@ -25,6 +25,7 @@ describe("buildProjectChips", () => {
         node({ id: "project:storefront", title: "Online Store", kind: "project", display: "온라인 쇼핑몰" }),
         node({ id: "domain:order", title: "Orders", kind: "domain", projectIds: ["storefront"] }),
       ],
+      "en",
     );
     expect(chips).toEqual([
       { slug: "storefront", label: "온라인 쇼핑몰" },
@@ -40,6 +41,7 @@ describe("buildProjectChips", () => {
         node({ id: "domain:y", title: "y", kind: "domain", projectIds: ["b"] }),
         node({ id: "domain:z", title: "z", kind: "domain", projectIds: ["a"] }),
       ],
+      "en",
     );
     expect(chips.map((chip) => chip.slug)).toEqual(["b", "a"]);
   });
@@ -48,7 +50,7 @@ describe("buildProjectChips", () => {
     const chips = buildProjectChips(undefined, [
       node({ id: "domain:x", title: "x", kind: "domain", projectIds: ["one"] }),
       node({ id: "domain:y", title: "y", kind: "domain", projectIds: ["two", "one"] }),
-    ]);
+    ], "en");
     expect(chips).toEqual([
       { slug: "one", label: "one" },
       { slug: "two", label: "two" },

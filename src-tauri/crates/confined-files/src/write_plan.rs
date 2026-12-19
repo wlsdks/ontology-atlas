@@ -1,7 +1,9 @@
 //! Writes and deletes of several files as one unit. Any failure while the process lives leaves the
 //! vault as it started: every target's permission is checked first, and a later failure puts the
-//! original bytes back. Not crash-safe, hence not "atomic": that needs a journal, and the vault is
-//! Git.
+//! original bytes back. Every new text is written and flushed beside its file before the first file
+//! changes, so a full disk stops a plan that has changed nothing, and a death can leave part of one
+//! only between its renames. Not crash-safe there, hence not "atomic": that needs a journal, and the
+//! vault is Git.
 //!
 //! Every change says what it was made from, by type ([`PlannedChange`]): the text that was read, or no
 //! file. A plan never rewrites a file reserved for a person (`review_state: human_decides`): the
@@ -15,9 +17,10 @@ use std::path::{Path, PathBuf};
 use icu_normalizer::ComposingNormalizerBorrowed;
 
 use crate::atomic_write::{
-    AtomicWrite, Expectation, WriteError, file_holds_text, modified_time_of, permission_bits_of,
-    write_atomically,
+    AtomicWrite, Expectation, StagedFile, WriteError, file_holds_text, flush_folder_of,
+    modified_time_of, permission_bits_of, write_atomically,
 };
+use crate::fault_points::{Operation, perform};
 use crate::literal_path::literal_path;
 use crate::modified_time::ModifiedTime;
 use crate::os_error::{IoFailure, OsErrorCode};
@@ -382,7 +385,9 @@ fn create_missing_parents(path: &Path, created: &mut Vec<PathBuf>) -> Result<(),
         }
     }
     for folder in missing.into_iter().rev() {
-        match std::fs::create_dir(literal_path(&folder)) {
+        match perform(Operation::MakeFolder, &folder, || {
+            std::fs::create_dir(literal_path(&folder))
+        }) {
             Ok(()) => created.push(folder),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(WriteError::io("mkdir", &folder)(error)),
@@ -398,7 +403,21 @@ fn apply_with_rollback(
     let mut done: Vec<Step> = Vec::new();
     let mut created_folders: Vec<PathBuf> = Vec::new();
     let outcome = (|| -> Result<(), WriteError> {
-        for (index, entry) in plan.into_iter().enumerate() {
+        let mut staged = Vec::with_capacity(plan.len());
+        for entry in &plan {
+            staged.push(match &entry.operation {
+                PlannedOperation::Write { content } => {
+                    create_missing_parents(entry.path(), &mut created_folders)?;
+                    let options = AtomicWrite {
+                        new_file_bits: entry.new_file_bits,
+                        ..AtomicWrite::default()
+                    };
+                    Some(StagedFile::beside(&entry.path, content, &options)?)
+                }
+                PlannedOperation::Delete => None,
+            });
+        }
+        for (index, (entry, staged)) in plan.into_iter().zip(staged).enumerate() {
             #[cfg(feature = "test-hooks")]
             if let Some(before_entry) = options.before_entry {
                 before_entry(index);
@@ -419,20 +438,13 @@ fn apply_with_rollback(
             let existed = before.is_some();
             match entry.operation {
                 PlannedOperation::Write { content } => {
-                    create_missing_parents(entry.path.as_path(), &mut created_folders)?;
                     let expectation = match before.as_deref() {
                         Some(text) => Expectation::Text(text),
                         None => Expectation::Absent,
                     };
-                    write_atomically(
-                        &entry.path,
-                        &content,
-                        expectation,
-                        &AtomicWrite {
-                            new_file_bits: entry.new_file_bits,
-                            ..AtomicWrite::default()
-                        },
-                    )?;
+                    if let Some(staged) = staged {
+                        staged.take_place(expectation, None)?;
+                    }
                     done.push(Step {
                         path: entry.path,
                         operation: StepKind::Write { after: content },
@@ -448,8 +460,10 @@ fn apply_with_rollback(
                                 entry.path.as_path().to_path_buf(),
                             ]));
                         }
-                        std::fs::remove_file(literal_path(entry.path.as_path()))
-                            .map_err(WriteError::io("unlink", entry.path.as_path()))?;
+                        perform(Operation::Remove, entry.path.as_path(), || {
+                            std::fs::remove_file(literal_path(entry.path.as_path()))
+                        })
+                        .map_err(WriteError::io("unlink", entry.path.as_path()))?;
                     }
                     done.push(Step {
                         path: entry.path,
@@ -464,7 +478,17 @@ fn apply_with_rollback(
         Ok(())
     })();
     match outcome {
-        Ok(()) => Ok(Applied { steps: done.len() }),
+        Ok(()) => {
+            let mut folders: Vec<&Path> = Vec::new();
+            for step in &done {
+                let path = step.path.as_path();
+                if !folders.contains(&path.parent().unwrap_or(path)) {
+                    folders.push(path.parent().unwrap_or(path));
+                    flush_folder_of(path);
+                }
+            }
+            Ok(Applied { steps: done.len() })
+        }
         Err(error) => Err(roll_back(done, created_folders, error)),
     }
 }
@@ -477,8 +501,9 @@ fn roll_back(done: Vec<Step>, created_folders: Vec<PathBuf>, cause: WriteError) 
         }
     }
     for folder in created_folders.into_iter().rev() {
-        if let Err(error) = std::fs::remove_dir(literal_path(&folder))
-            && error.kind() != io::ErrorKind::NotFound
+        if let Err(error) = perform(Operation::Remove, &folder, || {
+            std::fs::remove_dir(literal_path(&folder))
+        }) && error.kind() != io::ErrorKind::NotFound
         {
             unrecovered.push(folder);
         }
@@ -508,8 +533,10 @@ fn restore_step(step: &Step) -> Result<(), WriteError> {
                     step.bits_before,
                 )
             } else if literal_path(path).exists() {
-                std::fs::remove_file(literal_path(path))
-                    .map_err(|source| WriteError::Io(IoFailure::new("unlink", path, source)))
+                perform(Operation::Remove, path, || {
+                    std::fs::remove_file(literal_path(path))
+                })
+                .map_err(|source| WriteError::Io(IoFailure::new("unlink", path, source)))
             } else {
                 Ok(())
             }

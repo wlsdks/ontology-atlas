@@ -27,6 +27,7 @@ import {
   type FrontmatterUpdateValue,
   type NewNodeRequest,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
+import { nameOrder } from '@/shared/lib/locale-text/text-order';
 import { useToast } from '@/shared/ui';
 import {
   bodyStartOffset,
@@ -451,8 +452,8 @@ export function useDocWriteActions({
             (typeof d.frontmatter?.title === 'string' && d.frontmatter.title.trim()) ||
             d.title,
         }))
-        .sort((a, b) => a.title.localeCompare(b.title)),
-    [manifest],
+        .sort((a, b) => nameOrder(locale)(a.title, b.title)),
+    [locale, manifest],
   );
   const docDisplayName = useCallback(
     (slug: string) => {

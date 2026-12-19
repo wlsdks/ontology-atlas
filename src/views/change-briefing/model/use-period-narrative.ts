@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { analyseSourceBriefing, sourceModelCapacity, type SourceModelCapacity } from '@/shared/lib/llm-connection/source-briefing';
 import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-endpoint';
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
@@ -35,6 +36,7 @@ export function usePeriodNarrative({ data, period, sources, lookup, identity, co
   const [preparationFailure, setPreparationFailure] = useState<{ key: string; value: PeriodFailure } | null>(null);
   const controller = useRef<AbortController | null>(null);
   const previewOpener = useRef<HTMLButtonElement | null>(null);
+  const intent = useFocusIntent();
   useEffect(() => () => controller.current?.abort(), [identity]);
   const stale = Boolean(run && (run.key !== identity || run.execution.status === 'stale'));
   async function prepare(opener?: HTMLButtonElement) {
@@ -92,7 +94,7 @@ export function usePeriodNarrative({ data, period, sources, lookup, identity, co
   const selected = run?.selection === 'overview' && run.execution.overview ? { packet: run.plan.parts.length === 1 ? run.plan.parts[0] : run.execution.overviewSelection!.packet!, narrative: run.execution.overview, overview: true, index: -1 }
     : run && run.execution.accepted.length ? (() => { const index = typeof run.selection === 'number' ? Math.min(run.selection, run.execution.accepted.length - 1) : 0; return { packet: run.plan.parts[index], narrative: run.execution.accepted[index], overview: false, index }; })() : null;
   const failure = preparationFailure?.key === identity ? preparationFailure.value : run?.execution.failure;
-  return { run, preview: preview?.key === identity ? preview : null, closePreview: () => { setPreview(null); requestAnimationFrame(() => previewOpener.current?.focus({ preventScroll: true })); }, prepare, start, resume: () => { const latest = readArrivalMemory<StoredPeriodRun>(memoryKey); if (latest && !stale) void resume(latest); }, busy: busy ?? (unsettled ? 'cancelling' : null), stop, stale, failure,
+  return { run, preview: preview?.key === identity ? preview : null, closePreview: () => { setPreview(null); intent.focus(previewOpener, { preventScroll: true }); }, prepare, start, resume: () => { const latest = readArrivalMemory<StoredPeriodRun>(memoryKey); if (latest && !stale) void resume(latest); }, busy: busy ?? (unsettled ? 'cancelling' : null), stop, stale, failure,
     current: selected, coverage: run ? executionCoverage(run.plan, run.execution) : null,
     select: (selection: 'overview' | number) => { const latest = readArrivalMemory<StoredPeriodRun>(memoryKey); if (latest) remember({ ...latest, selection }); } };
 }

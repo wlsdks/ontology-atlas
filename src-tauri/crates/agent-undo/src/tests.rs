@@ -9,7 +9,13 @@ use super::*;
 struct PlainWriter(PathBuf);
 
 impl VaultWriter for PlainWriter {
-    fn write(&self, path: &str, bytes: &[u8], mode: Option<u32>) -> Result<(), String> {
+    fn write(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        mode: Option<u32>,
+        _replaces: Option<&[u8]>,
+    ) -> Result<(), String> {
         let target = self.0.join(path);
         if let Some(folder) = target.parent() {
             fs::create_dir_all(folder).map_err(|error| error.to_string())?;
@@ -146,8 +152,8 @@ fn a_rename_is_one_group_put_back_whole_or_refused_whole() {
         .unwrap();
     assert!(refused.restored.is_empty());
     assert_eq!(
-        refused.refused.first().unwrap().edited,
-        ["capabilities/new.md"]
+        refused_files(&refused),
+        [("capabilities/new.md".to_string(), HeldBack::Edited)]
     );
     assert_eq!(
         fixture.read("capabilities/user.md").unwrap(),
@@ -257,6 +263,79 @@ fn a_dirty_repository_shows_the_same_git_status_before_the_turn_and_after_its_un
     assert_eq!(fixture.read("tracked.md").unwrap(), "the person's edit\n");
 }
 
+fn refused_files(outcome: &UndoOutcome) -> Vec<(String, HeldBack)> {
+    outcome
+        .refused
+        .iter()
+        .flat_map(|group| &group.files)
+        .map(|file| (file.path.clone(), file.reason))
+        .collect()
+}
+
+/// Two writes of one conversation change the same file. The older one is held back by the newer, not
+/// by the person, and goes back once the newer has.
+#[test]
+fn a_file_a_later_write_changed_again_is_held_back_by_that_write() {
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("twice", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "first\n");
+    store.close_group("twice", &turn, false).unwrap();
+    write(&fixture.vault, "a.md", "second\n");
+    store.end_turn("twice", &turn, false).unwrap();
+    let reasons = || -> Vec<Option<HeldBack>> {
+        let changes = store.changes("twice").unwrap();
+        let files = changes.groups.iter().flat_map(|group| &group.files);
+        files.map(|file| file.held_back).collect()
+    };
+    let undo = |group| store.undo("twice", Some(group), &fixture.writer()).unwrap();
+
+    assert_eq!(reasons(), [Some(HeldBack::LaterWrite), None]);
+    let later = vec![("a.md".to_string(), HeldBack::LaterWrite)];
+    assert_eq!(refused_files(&undo("1-1")), later);
+    write(&fixture.vault, "a.md", "the person's\n");
+    assert_eq!(reasons(), [Some(HeldBack::Edited); 2]);
+    write(&fixture.vault, "a.md", "second\n");
+
+    assert!(undo("1-2").refused.is_empty());
+    assert_eq!(reasons(), [None, None]);
+    assert!(undo("1-1").refused.is_empty());
+    assert_eq!(fixture.read("a.md").unwrap(), "before\n");
+}
+
+/// Where the disk opens a file under either letter case, a rename that changes only that is refused
+/// for what it is, never as the person's edit, and the file stays.
+#[test]
+fn a_rename_of_letter_case_alone_is_refused_for_that_reason() {
+    for (from, to) in [
+        ("notes/plan.md", "notes/Plan.md"),
+        ("notes/plan.md", "Notes/plan.md"),
+    ] {
+        let fixture = Fixture::new(&[(from, "the plan\n"), ("user.md", "uses plan\n")]);
+        if !fixture.vault.join("USER.md").exists() {
+            return;
+        }
+        let store = fixture.store();
+        let turn = store.begin_turn("case", false).unwrap().turn_id;
+        let renamed = if to.starts_with("Notes") {
+            ("notes", "Notes")
+        } else {
+            (from, to)
+        };
+        fs::rename(fixture.vault.join(renamed.0), fixture.vault.join(renamed.1)).unwrap();
+        write(&fixture.vault, "user.md", "uses Plan\n");
+        store.end_turn("case", &turn, false).unwrap();
+
+        let outcome = store.undo("case", None, &fixture.writer()).unwrap();
+        assert_eq!(
+            refused_files(&outcome),
+            [(from.to_string(), HeldBack::LetterCase)]
+        );
+        assert_eq!(fixture.read(to).unwrap(), "the plan\n");
+        assert_eq!(fixture.read("user.md").unwrap(), "uses Plan\n");
+    }
+}
+
 #[test]
 fn a_file_the_person_edited_after_the_turn_is_refused_and_keeps_their_bytes() {
     let fixture = Fixture::new(&[("a.md", "before\n"), ("b.md", "before b\n")]);
@@ -269,16 +348,19 @@ fn a_file_the_person_edited_after_the_turn_is_refused_and_keeps_their_bytes() {
     write(&fixture.vault, "a.md", "the person's later edit\n");
 
     let listed = store.changes("later-edit").unwrap();
-    let edited: Vec<bool> = listed
+    let held_back: Vec<Option<HeldBack>> = listed
         .groups
         .iter()
-        .flat_map(|group| group.files.iter().map(|file| file.edited_since))
+        .flat_map(|group| group.files.iter().map(|file| file.held_back))
         .collect();
-    assert_eq!(edited, [true, false]);
+    assert_eq!(held_back, [Some(HeldBack::Edited), None]);
 
     let outcome = store.undo("later-edit", None, &fixture.writer()).unwrap();
     assert_eq!(outcome.refused.len(), 1);
-    assert_eq!(outcome.refused.first().unwrap().edited, ["a.md"]);
+    assert_eq!(
+        refused_files(&outcome),
+        [("a.md".to_string(), HeldBack::Edited)]
+    );
     assert_eq!(outcome.restored.len(), 1);
     assert_eq!(fixture.read("a.md").unwrap(), "the person's later edit\n");
     assert_eq!(fixture.read("b.md").unwrap(), "before b\n");

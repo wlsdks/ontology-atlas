@@ -1,5 +1,6 @@
 import { editText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 import { buildDocLinkMarkdown } from './relative-doc-path';
 
 /**
@@ -61,13 +62,11 @@ const RELATION_KEY_BY_ID = new Map<string, string>(
 );
 
 /**
- * Canonical relation array: deduplicated and `localeCompare` sorted, as `non-canonical-graph-array`
- * in `src-tauri/crates/vault-document/src/validation.rs` requires.
+ * Canonical relation array: deduplicated and in `compareText` order, as
+ * `non-canonical-graph-array` in `src-tauri/crates/vault-document/src/validation.rs` requires.
  */
 function canonicalRefs(values: readonly string[]): string[] {
-  return [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b),
-  );
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort(compareText);
 }
 
 export interface MentionInsertResult {
