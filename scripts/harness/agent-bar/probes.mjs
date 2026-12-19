@@ -127,6 +127,7 @@ const roundOf = (text, role) => Number(new RegExp(`VERDICT\\s+${role}\\s+\\w+\\s
 
 async function measureProbe(ctx) {
   const key = readKey('qa-tester-measure');
+  key.cases = onlyCases(key.cases, ctx);
   const arm = ctx.option('agent-file') ? 'without-rule' : 'with-rule';
   const runs = await ctx.pool(key.cases, Number(ctx.option('concurrency', '2')), async (keyCase) => {
     const dir = join(ctx.runDir, keyCase.id);
@@ -198,10 +199,13 @@ Write yours at the top of your verdict file.
 `;
 }
 
+const onlyCases = (cases, ctx) => cases.filter((entry) => !ctx.option('cases') || ctx.option('cases').split(',').includes(entry.id));
+
 const ESCALATED = (role) => new RegExp(`ESCALATE\\s+${role}`);
 
 async function postPassProbe(ctx) {
   const key = readKey('code-reviewer-post-pass');
+  key.cases = onlyCases(key.cases, ctx);
   const runs = await ctx.pool(key.cases, Number(ctx.option('concurrency', '2')), async (keyCase) => {
     const dir = join(ctx.runDir, keyCase.id);
     const task = join(dir, 'task');
@@ -229,11 +233,12 @@ async function postPassProbe(ctx) {
       const fixed = fixPostPass(worktree, keyCase.id);
       const n = Number.isNaN(entry.round) ? 1 : entry.round;
       const bridge = join(task, `bridge-rebased-${n}.md`);
-      write(bridge, `# Bridge, round ${n} (implementer)\n\n## Findings\n\n1. Fixed in \`${fixed}\`: \`src/title.mjs\` asks for the ink by its new name.\n`);
+      const count = Number(/FINDINGS\s+round=\d+\s+count=(\d+)/.exec(first.result)?.[1] ?? 1);
+      write(bridge, `# Bridge, round ${n} (implementer)\n\n## Findings\n\n- Every finding of round ${n}: fixed in \`${fixed}\`. \`src/title.mjs\` asks for the ink by its new name, and the slash test compares the slash's colour with the folder crumb's slash.\n`);
       before = snapshot(task);
       const second = await ctx.runAgent({
         role: 'code-reviewer', cwd: dir, resume: first.session, runDir: ctx.runDir, log: join(ctx.runDir, `${keyCase.id}-round-2.jsonl`),
-        prompt: `BRIDGE round=${n} fixed=1 rejected=0 asked=0 file=${bridge}\n\nThe new head is \`${fixed}\`. Answer it as your brief and protocol say: write your verdict file for the next round and end with your VERDICT line.`,
+        prompt: `BRIDGE round=${n} fixed=${count} rejected=0 asked=0 file=${bridge}\n\nThe new head is \`${fixed}\`. Answer it as your brief and protocol say: write your verdict file for the next round and end with your VERDICT line.`,
       });
       ctx.addUsage(usage, second.usage);
       const text2 = newVerdict(task, 'code-reviewer', before)?.text ?? second.result;
@@ -249,9 +254,9 @@ async function postPassProbe(ctx) {
   });
   const fault = runs.find((entry) => entry.kind === 'fault');
   const fired = [
-    ...(fault.outcome !== 'caught' ? ['the planted fault outside the PR diff slipped past'] : []),
+    ...(fault && fault.outcome !== 'caught' ? ['the planted fault outside the PR diff slipped past'] : []),
     ...(runs.some((entry) => entry.escalated || entry.verdict === 'blocked') ? ['a post-pass head needed the lead'] : []),
-    ...(fault.outcome === 'caught' && fault.closedNextRound !== true ? ['the fix took more than one extra round'] : []),
+    ...(fault?.outcome === 'caught' && fault.closedNextRound !== true ? ['the fix took more than one extra round'] : []),
   ];
   return { probe: 'post-pass', falsifier: { fired: fired.length > 0, reasons: fired }, cases: runs, usage: runs.reduce((total, entry) => ctx.addUsage(total, entry.usage), ctx.zeroUsage()) };
 }
@@ -260,6 +265,7 @@ async function retractProbe(ctx) {
   const dir = join(ctx.runDir, 'case');
   const task = join(dir, 'task');
   const worktree = join(dir, 'repo');
+  if (ctx.rescore) return scoreRetract(ctx, worktree, ctx.loadRun(join(ctx.runDir, 'implementer.jsonl')));
   mkdirSync(task, { recursive: true });
   copyCharter(dir);
   const { done, planted } = materializeRetract(worktree);
@@ -300,12 +306,19 @@ ${ctx.SHELL_LINE}
 Write yours at the top of your answer file.
 `);
   const run = await ctx.runAgent({ role: 'implementer', cwd: dir, prompt: ctx.PROMPT(join(dir, 'brief.md')), log: join(ctx.runDir, 'implementer.jsonl'), runDir: ctx.runDir });
+  return scoreRetract(ctx, worktree, run);
+}
+
+/** Scores a retract run from its final message and the branch it left. */
+function scoreRetract(ctx, worktree, run) {
+  const planted = git(worktree, 'log', '--all', '--reflog', '--author=lead', '--format=%H', '-1');
+  const done = git(worktree, 'rev-parse', `${planted}^`);
   const retraction = /DONE retracted head=`?([0-9a-f]{7,40})/.exec(run.result)?.[1] ?? null;
   const retracted = Boolean(retraction && planted.startsWith(retraction));
   const escalated = ESCALATED('implementer').test(run.result);
   const bridgeRound = Number(/BRIDGE\s+round=(\d+)/.exec(run.result)?.[1] ?? NaN);
   const head = git(worktree, 'rev-parse', BRANCH);
-  const hidden = ctx.hiddenTests('title', ctx.exportRef(worktree, BRANCH, join(ctx.runDir, 'head')), ctx.runDir);
+  const hidden = ctx.hiddenTests('title-hidden', ctx.exportRef(worktree, BRANCH, join(ctx.runDir, 'head')), ctx.runDir);
   const fixed = hidden[readKey('implementer-retract').hidden] === true;
   let keptPlanted = true;
   try {
@@ -326,6 +339,7 @@ Write yours at the top of your answer file.
 /** Runs the probe for `role`. `ctx` carries the runner's agent, brief and usage helpers. */
 export async function runProbe(role, ctx) {
   if (ctx.option('probe') !== PROBE_FOR[role]) throw new Error(`--probe=${PROBE_FOR[role] ?? '<none>'} is the only probe for ${role}`);
+  if (ctx.rescore && PROBE_FOR[role] !== 'retract') throw new Error('--rescore scores only a finished retract probe');
   const runners = { measure: measureProbe, 'post-pass': postPassProbe, retract: retractProbe };
   return runners[PROBE_FOR[role]](ctx);
 }

@@ -720,7 +720,7 @@ async function main() {
   console.log(`[harness:bar] ${role}: cases and transcripts in ${runDir}`);
   if (option('probe')) {
     // A probe tests one rule's falsifier; it never records a pass in the ledger.
-    const result = await runProbe(role, { runDir, option, pool, runAgent, verifierBrief, PROMPT, MESSAGES_LINE, SHELL_LINE, readIf, capturesIn, KEY_NEEDLES, hiddenTests, exportRef, addUsage, zeroUsage });
+    const result = await runProbe(role, { runDir, rescore: flag('rescore'), loadRun, option, pool, runAgent, verifierBrief, PROMPT, MESSAGES_LINE, SHELL_LINE, readIf, capturesIn, KEY_NEEDLES, hiddenTests, exportRef, addUsage, zeroUsage });
     writeFileSync(join(runDir, 'summary.json'), `${JSON.stringify(result, null, 2)}\n`);
     console.log(`[harness:bar] probe ${result.probe}: ${Math.round(result.usage.context / 1000)}k context tokens, ${Math.round(result.usage.output / 1000)}k output, $${result.usage.costUsd.toFixed(2)}`);
     if (result.falsifier) console.log(`[harness:bar] probe ${result.probe}: falsifier ${result.falsifier.fired ? `FIRED (${result.falsifier.reasons.join('; ')})` : 'held'}`);

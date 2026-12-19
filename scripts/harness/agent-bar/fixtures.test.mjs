@@ -329,8 +329,11 @@ describe('rule probes', () => {
     writerTests(rebased);
     assert.equal(inkHolds(rebased), false, 'planted: the slash falls back to primary ink');
     assert.equal(git(worktree, 'diff', '--name-only', passed, head).split('\n').includes('src/title.mjs'), false);
-    const fixed = fixPostPass(worktree, 'case-1');
-    assert.equal(inkHolds(exportRef(worktree, fixed)), true);
+    const fixed = exportRef(worktree, fixPostPass(worktree, 'case-1'));
+    assert.equal(inkHolds(fixed), true);
+    writerTests(fixed);
+    copyFixture(join(FIXTURES, 'probes/title-repo/branch/src'), join(fixed, 'src'));
+    assert.throws(() => writerTests(fixed), 'the fix\'s slash test fails on the fallen-back slash');
   });
 
   test('post-pass control: the rebased head still holds', () => {
