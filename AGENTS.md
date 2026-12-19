@@ -55,8 +55,9 @@ During a long turn, say in a line what you are doing every few tool calls.
 A fact the source can answer comes from a script: run or extend the `pnpm`
 command (`docs/DEVELOPMENT-CHECKS.md` lists them) and read its output instead
 of re-deriving it.
-An undecided feature is one file in `docs/ideas/`; a decided plan is a
-`docs/specs/` spec with a dated `## Revisions` log. Write no other plans, retrospectives, handoffs or notes into the
+An undecided feature is one file in `docs/ideas/`, a researched answer one in
+`docs/research/`; a decided plan is a `docs/specs/` spec with a dated
+`## Revisions` log. Write no other plans, retrospectives, handoffs or notes into the
 repository or `~/scratch`; reasons go in commit bodies and pull requests,
 working files in the session scratchpad. Screenshots, recordings and image drafts are working
 files: attach them to the pull request. Git keeps only media the product
@@ -82,7 +83,7 @@ ships (`committed-media.contract.test.ts`). Skill design:
 
 Delegate only large, independent, parallelizable work; finish what a handful of
 tool calls can do yourself, and never delegate to verify or double-check your
-own work. Agent models and effort: `docs/engineering/agent-effort.md` (Opus
+own work, except the links of research (`citation-checker`). Agent models and effort: `docs/engineering/agent-effort.md` (Opus
 judges and builds; lookups run cheaper; Fable needs the owner's yes per task).
 Disclose shared-context reviews. Subagents do not stash,
 delete worktrees, or run `git add -A`.

@@ -21,6 +21,8 @@ export const rules = [
       /^\.githooks\/(?:commit-msg|commit-msg-language\.mjs)$/,
       /^\.gitignore$/,
       /^scripts\/harness\/claude-hooks\.test\.mjs$/,
+      /^scripts\/lib\/research\/.+\.mjs$/,
+      /^scripts\/data\/research-sources\.json$/,
     ],
   },
   {

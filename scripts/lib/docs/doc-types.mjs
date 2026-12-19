@@ -93,6 +93,7 @@ export const DOC_TYPES = Object.freeze({
     optional: [],
   },
   spec: { folders: ['specs'], required: ['date', 'decisions'], optional: ['contract_version'] },
+  research: { folders: ['research'], required: ['date'], optional: [] },
 });
 
 /** Keys every living document carries. */
@@ -179,6 +180,8 @@ export function newDocPath(docType, { slug, area, group, date, featureDirs = [] 
       return `docs/improvements/${group}/${slug}.md`;
     case 'spec':
       return `docs/specs/${date}-${slug}.md`;
+    case 'research':
+      return `docs/research/${date}-${slug}.md`;
     default:
       throw new Error(`doc_type must be one of ${Object.keys(DOC_TYPES).filter((type) => type !== 'index').join(', ')}`);
   }

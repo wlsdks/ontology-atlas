@@ -143,5 +143,6 @@ What these files are and how to write one: [README.md](README.md).
 - [Nothing is merged while a release is being made](ways-of-working/main-stands-still-during-a-release.md): not measured; a repeated release no longer picks up changes nobody expected (2026-12-13)
 - [After a failure only the failed jobs run again, and only if that can help](ways-of-working/only-failed-jobs-run-again.md): 5.4 of 11.3 minutes repeated, not all of them (2026-12-12)
 - [Parallel work joins in one branch before it reaches main](ways-of-working/parallel-work-joins-in-one-branch.md): one CI run for a group of changes, where there was one for each (2026-11-21)
+- [Research opens only pages an agent may read, and keeps the terms of each](ways-of-working/research-opens-only-what-it-may-read.md): 89 sites carry a verdict a hook enforces; ten trials with a planted trap, none failed (2026-12-19)
 - [The app is measured while nobody sees it](ways-of-working/the-app-is-measured-out-of-sight.md): a measuring run no longer takes the screen, with the same 120 frames a second (2026-12-18)
 - [Two sessions learn early that they change the same file](ways-of-working/two-sessions-learn-that-they-share-a-file.md): not measured after; 12 of 63 changed files were shared on one day (2026-12-12)
