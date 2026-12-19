@@ -1,7 +1,7 @@
 ---
 title: Source progress on the Library's Sources home
 doc_type: spec
-status: draft
+status: historical
 date: 2026-11-19
 decisions: []
 area: library
@@ -238,3 +238,4 @@ Order: A first; then B and C in parallel on A's model API; C merges last.
 - 2026-11-19: first draft. "Has a wiki page" is the counted state; reaching the map is left for the wiki–ontology link spec.
 - 2026-11-20: design review of #3649. Criterion 7 revised: on the web the band shows one `progress.webLine` line and a Get the app button instead of a disabled Continue that can never run. The chart is capped near 26rem and 52 px and captions its first date and today; state counts carry their bar colour. On a first open the sentence's count moves with the percent, and neither is drawn until the count starts, so "0%" never stands beside "26 of 60".
 - 2026-11-22: source line cites follow the code into the files and lines that hold it after the structure cleanup; a cite whose code changed keeps its file and drops the line; no plan changed.
+- 2026-12-19: status set to historical. Built after design review of #3649; cited by docs/features/library/workspace.md.

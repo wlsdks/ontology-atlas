@@ -1,7 +1,7 @@
 ---
 title: Website Restructure
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-11
 decisions: [5a4fcec5-c01e-4fed-8396-46f2eaf3fdd7]
@@ -437,3 +437,4 @@ Reversing to C changes only the bar; to B, it drops the `/overview` route.
   - Prose columns are capped at `40rem`, not `65ch`: under reduced motion a
     `ch` width changes when the web font loads, and that change counts as a
     transition.
+- 2026-12-19: status set to historical. Built: option A shipped and Later 1 built 2026-12-12; cited by docs/features/download.md.

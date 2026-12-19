@@ -1,7 +1,7 @@
 ---
 title: The Library's three rooms, and where search by meaning shows
 doc_type: spec
-status: draft
+status: historical
 date: 2026-11-20
 decisions: []
 area: library
@@ -517,3 +517,4 @@ New keys under `wikiReader` in `messages/<locale>/library.json` (English source)
   - The foot counts only the citations the reader drew.
   - The popover does not read a source listed above 5 MB, and offers the source instead.
   - Each shown line stops at 400 characters.
+- 2026-12-19: status set to historical. P1, W1, W2, H1 built per its revisions; cited by docs/features/library/workspace.md.

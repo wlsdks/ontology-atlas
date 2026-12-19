@@ -1,7 +1,7 @@
 ---
 title: Shared machine resources — what parallel sessions cost each other, measured in Harness › Improve
 doc_type: spec
-status: draft
+status: historical
 area: harness
 date: 2026-12-12
 decisions: [623539a6-6d28-4bfd-aaef-05f2982c84ac]
@@ -407,3 +407,4 @@ first). No new read (reverse: Later 4 or 8 under a record).
 - 2026-12-12: findings record the rule their weekly starting points were counted under
   (`FIGURE_RULE`); one kept from an earlier rule is counted again at the next check, so a
   starting point is never set against weeks counted another way.
+- 2026-12-19: status set to historical. Slice 1 and Later 8 built 2026-12-12 with review fixes; the rest is named as Later.

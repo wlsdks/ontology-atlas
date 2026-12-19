@@ -1,7 +1,7 @@
 ---
 title: Unknowns, a destination for what the folder's documents do not know
 doc_type: spec
-status: draft
+status: historical
 area: map
 date: 2026-12-04
 decisions: [5b7d268c]
@@ -358,3 +358,4 @@ change in four message files.
 - 2026-12-04: after review, one writer per folder: Unknowns waits for any turn of the folder and
   the Library leaves Unknowns' turns to Unknowns; a reserved document's rows are never sent;
   rows a turn sent back unchanged go last for the session; the rail reads counts only.
+- 2026-12-19: status set to historical. Built: /unknowns route ships (record 5b7d268c); docs/features cites it.

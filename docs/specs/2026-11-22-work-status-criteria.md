@@ -1,7 +1,7 @@
 ---
 title: "Work status: acceptance criteria and decision record text"
 doc_type: spec
-status: draft
+status: historical
 area: git
 date: 2026-11-22
 decisions: []
@@ -489,3 +489,4 @@ instead of its words from beats.
   falsifier from "an argument beyond the folder" to "an argument beyond the folder, or the one
   file and line". The criteria here for slice 6's Changes by capability are checked by
   `docs/specs/2026-11-23-review-agent-work-by-meaning.md`, which owns that tab as What changed.
+- 2026-12-19: status set to historical. Criteria for the shipped Work status; record 6 moved to open-outside-tools and slice 6 to review-agent-work-by-meaning.

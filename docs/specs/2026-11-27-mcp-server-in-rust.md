@@ -1,7 +1,7 @@
 ---
 title: The MCP server moves to Rust
 doc_type: spec
-status: draft
+status: historical
 area: mcp
 date: 2026-11-27
 decisions: [6c76a2d9-e080-4b3a-97cc-dd8e2780a7de, 2318a03a-a902-41b7-802d-b2cb5f16595d]
@@ -1436,3 +1436,4 @@ None — the owner delegated the open points and the lead decided them on 2026-1
 - 2026-12-13: `''` inside single quotes reads as one quote, as in YAML 1.2, in all four readers at
   once, proved by one shared case and the oracle. An edit in the app used to save the two
   characters it was shown. The two block differences stay under Later.
+- 2026-12-19: status set to historical. Slice 14 landed 2026-11-29: the JavaScript server is deleted and the Rust server ships.

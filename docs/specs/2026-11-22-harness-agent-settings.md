@@ -1,7 +1,7 @@
 ---
 title: "Agent settings in Harness: every scope shown, explained, and hooks edited in place"
 doc_type: spec
-status: draft
+status: historical
 area: harness
 date: 2026-11-22
 decisions: []
@@ -858,3 +858,4 @@ words that a hook ran.
   unchanged; config excerpts are 8 lines with Show all, and no pane scrolls on its own.
 - 2026-12-12: the list reads as section, settings file and one-line row; the Codex review note
   moved from under each Codex file heading into that heading's help popover and the hook detail.
+- 2026-12-19: status set to historical. Scopes read in Rust (crates/agent-file-scan read_scope.rs); revisions record the built list through 2026-12-12.

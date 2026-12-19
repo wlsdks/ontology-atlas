@@ -1,7 +1,7 @@
 ---
 title: Automations built from blocks
 doc_type: spec
-status: draft
+status: historical
 area: automations
 date: 2026-12-03
 decisions: []
@@ -283,3 +283,4 @@ restoring the two forms, which save the same records.
 - 2026-12-03: first draft.
 - 2026-12-03: Import settings show no limit field: the catalogue has no copy for it, so an
   import keeps the limit it was saved with (the default for a new one) and the sentence states it.
+- 2026-12-19: status set to historical. Built: src/views/automations/ui/AutomationBuilder.tsx and AutomationChain.tsx draw the When, Do, Then chain of record 0891a70d.

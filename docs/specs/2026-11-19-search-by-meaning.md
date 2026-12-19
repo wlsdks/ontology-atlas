@@ -1,7 +1,7 @@
 ---
 title: Search by meaning in the Wiki question desk
 doc_type: spec
-status: draft
+status: historical
 area: library
 date: 2026-11-19
 decisions: []
@@ -630,3 +630,4 @@ Order: S1 and S2 first and in parallel, then S3. S4 follows once #3607 merges, a
 - 2026-11-22: source line cites follow the code into the files and lines that hold it after the structure cleanup; a cite whose code changed keeps its file and drops the line; no plan changed.
 - 2026-11-28: the MCP text search `find_evidence` is now `list_concepts({mentions})` with the same scope (plain Markdown pages answer as `isNode:false`, decision 2026-08-17 (66)); every mention above names the new call.
 - 2026-12-18: the browser walks of setup, the guide and the soft model-gone search move to jsdom page tests over the same bridge stub; the acceptance cite above names them. No plan changed.
+- 2026-12-19: status set to historical. Built: revisions record the desk, model dialog and Rust consent; bge-m3 feature vectors in 48 source files.

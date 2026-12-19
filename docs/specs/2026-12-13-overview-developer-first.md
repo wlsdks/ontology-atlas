@@ -1,7 +1,7 @@
 ---
 title: Overview Developer First
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-13
 decisions: [1c8b10e1-3dc3-4905-b086-b50f9484c91a]
@@ -241,3 +241,4 @@ None. The owner delegated the choice on 2026-12-13; the `spec-writer` and the
 - 2026-12-14: the owner waived criterion 1's recorded walk, so the page deploys
   without it. The 14-day download comparison stands and now decides alone. The
   Japanese card breaks its headline between phrases, as the page does.
+- 2026-12-19: status set to historical. Built as specified (decision 1c8b10e1); the Overview has since moved on in overview-legible and overview-copy-cut.

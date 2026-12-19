@@ -1,7 +1,7 @@
 ---
 title: Remove the browser workbench
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-11-27
 decisions: [ce69837e-d990-42fe-8566-460052231c0a]
@@ -509,3 +509,4 @@ old browser database is deleted without a notice (reverse: Later 4).
   `tests/e2e/gateway/app-address-in-a-browser.spec.ts`, because what a browser sees at an app address
   is the public site's behaviour and the per-test runtime check rightly lists it otherwise; the
   dehydrated-HTML hold is now proven there ("keeps the app-only page and mounts nothing").
+- 2026-12-19: status set to historical. Built: the website no longer opens a folder; revisions record slice 3 as built.
