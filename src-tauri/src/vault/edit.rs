@@ -290,11 +290,11 @@ fn preview_referrers(
 /// names. `of` is the version the person saw, or a preview, which writes nothing: the reply names
 /// the referrers and what each would get. With `move_referrers`, a kind change also moves the
 /// note's entry in every referrer's lists.
-#[tauri::command]
 #[expect(
     clippy::too_many_arguments,
     reason = "a Tauri command takes each argument by its name"
 )]
+#[tauri::command]
 pub(crate) async fn vault_edit_frontmatter(
     folders: tauri::State<'_, HeldFolders>,
     root_path: String,

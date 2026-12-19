@@ -10,8 +10,6 @@ use crate::confined_files;
 use std::fs;
 #[cfg(unix)]
 use std::path::Path;
-#[cfg(test)]
-use std::time::UNIX_EPOCH;
 
 /// The rename already published the file, so a failed folder flush is a log line, not a failed
 /// write: the person would otherwise be told a save failed that landed.
@@ -643,7 +641,7 @@ mod tests {
         use std::os::unix::fs::symlink;
 
         let nonce = std::time::SystemTime::now()
-            .duration_since(UNIX_EPOCH)
+            .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
         let root_temp = tempfile::tempdir().expect("a temporary folder");
