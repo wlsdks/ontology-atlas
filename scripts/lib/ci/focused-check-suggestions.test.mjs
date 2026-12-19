@@ -852,6 +852,7 @@ describe('focused check suggestions', () => {
       'pnpm typecheck',
       'pnpm test:desktop:check',
       'pnpm test:i18n:messages',
+      'node --test scripts/lib/benchmark/construction-prompts.test.mjs',
     ]);
   });
 
