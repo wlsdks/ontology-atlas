@@ -328,10 +328,10 @@ reproduced the finds. The limits were fixed before it ran.
 | At least 5 real finds nobody had reported, from at least 2 of the 3 kinds | **Passed.** 24 of 24 are real, 8 from each kind. 23 or 24 were unreported: one, a refused install link, was already being repaired |
 | Of the finds the second agent agreed with, at most 1 is false, and none of the 6 invented | **Passed.** None false, all 6 invented ones refused. One find was half wrong, and the second agent named that half |
 | It refuses at most 1 in 4 of the real ones | **Passed.** 0 of 24 |
-| The three runs with a page give more real finds than the three without | **Passed.** 24 against at most 19: the runs without a page listed 23, and 4 of those repeat another. The 19 are not reproduced yet, so fewer may be real |
+| The three runs with a page give more real finds than the three without | **Passed, narrowly.** 24 against 19: the runs without a page listed 23, and 4 of those repeat another. All 19 are real too. The 24 are places, and several of them share one cause, so counted by cause the pages may not lead |
 | At most 15 minutes a kind, both agents together; tokens written down | **Passed.** 4 to 4.5 minutes for the search and 2 to 3 for the check; 400,000 to 620,000 tokens a kind for both, as the program that ran them counts |
 
-**What the plain question did better.** It found the more serious faults: typed text lost on leaving a form or
+**What the plain question did better.** It was as often right, and it found the more serious faults: typed text lost on leaving a form or
 renaming a document, and buttons in the Mac app that save nothing and say nothing. The pages found many places
 with one kind of fault, which one repair can end. Neither replaces the other.
 
