@@ -230,8 +230,9 @@ names the ones a change reaches.
 - Surface swaps keep both frames briefly (`usePanelPresence`, `useSurfaceSwap`,
   `useSwapHeight`); exiting content is inert and pointer-disabled for one
   `EXIT_WINDOW_MS`.
-- A route view transition holds input while it runs, so it stays within
-  `--motion-base` (`route-transition-input.spec.ts`).
+- A route crossfade holds the pane's input while it runs, so it stays within
+  `--motion-base` (`route-transition-input.spec.ts`). It fades the live pane:
+  WebKit keeps every picture a view transition draws.
 - User-initiated zoom, pan and scroll keep their duration (WCAG 2.2 §2.3.3);
   only programmatic travel becomes immediate.
 - Guidance, not gates: the attention winner moves first, one input reads as one
