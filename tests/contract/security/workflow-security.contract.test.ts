@@ -372,9 +372,10 @@ describe("workflow security contract", () => {
     expect(admission).toContain('--sha="$RELEASE_SHA"');
     expect(admission).toContain("release_sha=");
     expect(admission).toContain("release_tag=");
+    expect(admission).toContain('release_tree="$(git rev-parse --verify "$RELEASE_SHA^{tree}")"');
     expect(admission).not.toMatch(/\$\{\{\s*secrets\./);
 
-    for (const jobName of ["sign-macos", "build-windows"]) {
+    for (const jobName of ["sign-macos", "sign-macos-mcp-program"]) {
       const header = jobHeader(release, jobName);
       const block = jobBlock(release, jobName);
       expect(header, `${jobName} admission dependency`).toMatch(/needs:\s*\[?admit-release\b/);
@@ -405,14 +406,16 @@ describe("workflow security contract", () => {
   });
 
   it("restores no build cache in the release, since a main-scope entry would reach what it signs and ships", () => {
-    const release = all.find((w) => w.name === "release-macos.yml")!.source.replace(/^\s*#.*$/gm, "");
-    expect(release).not.toMatch(/uses:\s*(Swatinem\/rust-cache|actions\/cache|mozilla-actions\/sccache-action)@/);
-    expect(release).not.toMatch(/^\s+cache(-dependency-path)?:\s*\S/m);
+    for (const name of ["release-macos.yml", "build-release-files.yml"]) {
+      const release = all.find((w) => w.name === name)!.source.replace(/^\s*#.*$/gm, "");
+      expect(release, name).not.toMatch(/uses:\s*(Swatinem\/rust-cache|actions\/cache|mozilla-actions\/sccache-action)@/);
+      expect(release, name).not.toMatch(/^\s+cache(-dependency-path)?:\s*\S/m);
+    }
   });
 
   it("runs the CI gate beside the builds without secrets or writes, and staging still waits for it", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
-    for (const jobName of ["require-green-ci", "build-mcp-programs"]) {
+    for (const jobName of ["require-green-ci", "find-release-files", "audit-javascript"]) {
       const header = jobHeader(release, jobName);
       const block = jobBlock(release, jobName);
       expect(header, `${jobName} admission dependency`).toMatch(/needs:\s*admit-release/);
@@ -431,15 +434,12 @@ describe("workflow security contract", () => {
       "admit-release",
       "require-green-ci",
       "check-release-credentials",
-      "build-macos",
+      "take-release-files",
       "sign-macos",
-      "build-windows",
-      "build-linux",
-      "smoke-linux",
       "sign-linux",
-      "build-mcp-programs",
       "sign-macos-mcp-program",
       "audit-rust",
+      "audit-javascript",
     ]);
     const condition = /^    if: (.+)$/m.exec(stage)![1];
     for (const job of needed) {
@@ -461,8 +461,8 @@ describe("workflow security contract", () => {
   });
 
   it("keeps every signing secret out of the Windows job, which ships no in-app update", () => {
-    const release = all.find((w) => w.name === "release-macos.yml")!.source;
-    const windows = jobBlock(release, "build-windows");
+    const files = all.find((w) => w.name === "build-release-files.yml")!.source;
+    const windows = jobBlock(files, "build-windows");
     expect(windows).toContain("- name: Build Windows NSIS installer\n        run: pnpm desktop:build:windows\n");
     expect(expressions(windows).filter((body) => SECRETS.test(body))).toEqual([]);
   });
@@ -484,19 +484,18 @@ describe("workflow security contract", () => {
 
   it("builds the macOS app in a job that holds no secret, and signs the bundle that job archived", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
-    const build = jobBlock(release, "build-macos");
-    const buildHeader = jobHeader(release, "build-macos");
+    const files = all.find((w) => w.name === "build-release-files.yml")!.source;
+    const build = jobBlock(files, "build-macos");
+    const buildHeader = jobHeader(files, "build-macos");
     expect(build).toContain("- name: Build release app bundle\n        run: pnpm desktop:release-artifact -- --phase=build\n");
     expect(buildHeader, "the build must stay outside the secret environment").not.toMatch(/environment:/);
-    expect(buildHeader).toMatch(/needs:\s*admit-release/);
-    expect(build).toContain("ref: ${{ needs.admit-release.outputs.release_sha }}");
     expect(expressions(build).filter((body) => SECRETS.test(body))).toEqual([]);
     expect(build).not.toContain("security import");
-    expect(build).toContain("unsigned_sha256: ${{ steps.archive.outputs.sha256 }}");
+    expect(build).toContain("sha256sums: ${{ steps.archive.outputs.sha256sums }}");
 
     const sign = jobBlock(release, "sign-macos");
     const at = (marker: string) => sign.indexOf(marker);
-    expect(jobHeader(release, "sign-macos")).toMatch(/needs: \[admit-release, check-release-credentials, build-macos\]/);
+    expect(jobHeader(release, "sign-macos")).toMatch(/needs: \[admit-release, check-release-credentials, take-release-files\]/);
     for (const [job, block] of [["build-macos", build], ["sign-macos", sign]]) {
       expect(stepsOf(block).length, `${job} steps were not read`).toBeGreaterThan(8);
       expect(stepsOf(block).map(stepName), `${job} has a step no check can place by name`).not.toContain(UNNAMED);
@@ -504,7 +503,7 @@ describe("workflow security contract", () => {
     for (const buildCode of ["--phase=build", "pnpm build", "tauri build", "cargo ", "mcp:build-binary", "setup-bun", "rust-toolchain"]) {
       expect(sign, `sign-macos runs build code beside the signing identity: ${buildCode}`).not.toContain(buildCode);
     }
-    expect(sign).toContain("UNSIGNED_SHA256: ${{ needs.build-macos.outputs.unsigned_sha256 }}");
+    expect(sign).toContain("UNSIGNED_SHA256: ${{ needs.take-release-files.outputs.macos_sha256 }}");
     const digestCheck = 'echo "${UNSIGNED_SHA256}  ${ARCHIVE}" | shasum -a 256 --check --strict';
     expect(at(digestCheck)).toBeGreaterThan(-1);
     expect(at(digestCheck), "the archive is unpacked before its digest is checked").toBeLessThan(at('/usr/bin/tar -xf "$ARCHIVE"'));
@@ -650,9 +649,7 @@ describe("workflow security contract", () => {
     // contents/checks write to the whole build, the checkout, install, and test actions
     // receive the same token.
     expect(release).toMatch(/^permissions:\n  contents: read\s*$/m);
-    expect(jobBlock(release, "build-macos")).not.toMatch(/^    permissions:/m);
     expect(jobBlock(release, "sign-macos")).not.toMatch(/^    permissions:/m);
-    expect(jobBlock(release, "build-windows")).not.toMatch(/^    permissions:/m);
     expect(jobBlock(release, "audit-rust")).toMatch(
       /^    permissions:\n      contents: read\s*$/m,
     );
@@ -671,6 +668,9 @@ describe("workflow security contract", () => {
       "publish-macos": ["contents"],
       "list-mcp-registry": ["id-token"],
       "attest-release": ["id-token", "attestations"],
+      // The call hands both to `build-release-files.yml`, where `attest-release-files` alone takes them
+      // (`release-files.contract.test.ts`).
+      "build-release-files": ["id-token", "attestations"],
     });
     // `attest-release` signs with an OIDC token, so it runs no code of this repository or its
     // dependencies: no checkout, no `run:`, only the official download and attestation actions.
@@ -680,6 +680,7 @@ describe("workflow security contract", () => {
       "name",
       "runs-on",
       "needs",
+      "if",
       "timeout-minutes",
       "permissions",
       "steps",
@@ -700,8 +701,8 @@ describe("workflow security contract", () => {
     // Pokes the helper itself so that a new job cannot slip past a check that only
     // knows the four existing names. The actual mapping assertions are just above.
     const synthetic = release.replace(
-      "  build-macos:\n",
-      "  unexpected-writer:\n    permissions:\n      contents: write\n    steps:\n      - run: true\n\n  build-macos:\n",
+      "  sign-macos:\n",
+      "  unexpected-writer:\n    permissions:\n      contents: write\n    steps:\n      - run: true\n\n  sign-macos:\n",
     );
     expect(writePermissionsByJob(synthetic)["unexpected-writer"]).toEqual(["contents"]);
 
@@ -709,15 +710,15 @@ describe("workflow security contract", () => {
     // Without this the helper could regress to steps-only and go green again, because
     // every job it then failed to read would simply be absent from the mapping.
     const syntheticCall = release.replace(
-      "  build-macos:\n",
-      "  unexpected-caller:\n    permissions:\n      contents: write\n    uses: ./.github/workflows/publish-mcp-registry.yml\n    with:\n      tag: v0.0.0\n\n  build-macos:\n",
+      "  sign-macos:\n",
+      "  unexpected-caller:\n    permissions:\n      contents: write\n    uses: ./.github/workflows/publish-mcp-registry.yml\n    with:\n      tag: v0.0.0\n\n  sign-macos:\n",
     );
     expect(writePermissionsByJob(syntheticCall)["unexpected-caller"]).toEqual(["contents"]);
   });
 
   it("signing secrets are visible only in the release steps that need them", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
-    for (const jobName of ["admit-release", "check-release-credentials", "build-macos", "sign-macos", "sign-macos-mcp-program", "build-windows", "build-linux", "smoke-linux", "sign-linux", "stage-macos", "publish-macos"]) {
+    for (const jobName of ["admit-release", "check-release-credentials", "take-release-files", "sign-macos", "sign-macos-mcp-program", "sign-linux", "stage-macos", "publish-macos"]) {
       expect(jobHeader(release, jobName), `${jobName} job env`).not.toMatch(
         /\$\{\{\s*secrets\.(?:APPLE_|TAURI_SIGNING_)/,
       );
@@ -906,7 +907,7 @@ const APPIMAGE_TOOL_FILES = [
 ];
 
 /**
- * Every step of the three Linux jobs, in order, with its exact keys: a gate that gains `if:` or
+ * Every step of the three Linux jobs of both release workflows, in order, with its exact keys: a gate that gains `if:` or
  * `continue-on-error:`, or a step added between two gates, changes this shape.
  */
 const LINUX_JOB_STEPS: Record<string, [string, string[]][]> = {
@@ -918,10 +919,10 @@ const LINUX_JOB_STEPS: Record<string, [string, string[]][]> = {
     ["Enable Corepack pnpm", ["name", "run"]],
     ["Setup Rust", ["name", "uses", "with"]],
     ["Install dependencies", ["name", "run"]],
-    ["Verify release source commit", ["name", "run", "env"]],
-    ["Verify release tag version", ["name", "run"]],
+    ["Verify the version files agree", ["name", "run"]],
+    ["Name the source tree the app embeds", ["name", "id", "shell", "run"]],
     ["Download the static x86_64 MCP program", ["name", "uses", "with"]],
-    ["Embed the static MCP program as the sidecar", ["name", "id", "run"]],
+    ["Embed the static MCP program as the sidecar", ["name", "id", "env", "run"]],
     ["Seed the AppImage tools pinned by SHA-256", ["name", "run"]],
     ["Build the Linux packages", ["name", "run", "env"]],
     ["Repack the AppImage to use the host's libwayland", ["name", "env", "run"]],
@@ -991,7 +992,7 @@ function linuxBuildProblems(release: string): string[] {
   const header = jobHeader(release, "build-linux");
   const block = jobBlock(release, "build-linux");
   const check = (holds: boolean, problem: string) => holds || problems.push(problem);
-  check(/^    needs: \[admit-release, build-mcp-programs\]$/m.test(header), "build-linux needs changed");
+  check(/^    needs: build-mcp-programs$/m.test(header), "build-linux needs changed");
   check(/^    container:\n      image: ubuntu:22\.04@sha256:[0-9a-f]{64}$/m.test(header), "build-linux is not in ubuntu:22.04 pinned by digest");
   check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "defaults", "permissions", "timeout-minutes", "outputs", "env", "steps"]), `build-linux job keys are ${keysAt(block, 4).join(", ")}`);
   check(/^    defaults: \{ run: \{ shell: bash \} \}$/m.test(header), "build-linux steps run under the container's sh, dash on Ubuntu, not bash");
@@ -1006,8 +1007,9 @@ function linuxBuildProblems(release: string): string[] {
   check(inOrder(block, ["Embed the static MCP program as the sidecar", "Seed the AppImage tools pinned by SHA-256", "Build the Linux packages", "Repack the AppImage to use the host's libwayland", "Stage the Linux packages under their public names", "Refuse a program that needs a glibc newer than 2.35", "Upload the unsigned Linux packages"]), "build-linux steps are out of order or missing");
 
   const sidecar = stepNamed(block, "Embed the static MCP program as the sidecar");
-  check(block.includes("name: ontology-atlas-mcp-program-linux-x64\n"), "build-linux does not read the static MCP program artifact");
+  check(block.includes("name: release-files-mcp-linux-x64\n"), "build-linux does not read the static MCP program artifact");
   check(sidecar.includes("install -D -m 0755 .tmp/mcp-program/ontology-atlas-mcp-x86_64-unknown-linux-musl src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu"), "the sidecar is not the static program");
+  check(sidecar.includes("BUILT_PROGRAM: ${{ needs.build-mcp-programs.outputs.linux-x64 }}") && sidecar.includes('echo "$BUILT_PROGRAM" | sha256sum --check --strict'), "the sidecar is not checked against the program build-mcp-programs reported");
   check(!commentless(block).includes("mcp:build-binary"), "build-linux builds its own MCP program");
 
   const toolsRoot = /^      APPIMAGE_TOOLS: (\S+)$/m.exec(header)?.[1];
@@ -1030,7 +1032,7 @@ function linuxBuildProblems(release: string): string[] {
   check(repack.includes('[[ ! -e "$listing/squashfs-root/usr/lib/$library" ]]'), "the repacked AppImage is not checked for libwayland");
   check(repack.includes('install -m 0755 "$mcp_program" "${appdirs[0]}/usr/bin/ontology-atlas-mcp"'), "the repack keeps the MCP program linuxdeploy changed");
   check(repack.includes('cmp "$mcp_program" "$listing/squashfs-root/usr/bin/ontology-atlas-mcp"'), "the repacked AppImage's MCP program is not compared with the built one");
-  check(repack.includes('          epoch="$(git show -s --format=%ct "$RELEASE_SHA")"\n          [[ "$epoch" =~ ^[0-9]+$ ]] ||') && repack.includes('SOURCE_DATE_EPOCH="$epoch"'), "the repack's commit time can fail silently");
+  check(repack.includes('          epoch="$(git show -s --format=%ct "$SOURCE_SHA")"\n          [[ "$epoch" =~ ^[0-9]+$ ]] ||') && repack.includes('SOURCE_DATE_EPOCH="$epoch"'), "the repack's commit time can fail silently");
 
   const floor = stepNamed(block, "Refuse a program that needs a glibc newer than 2.35");
   check(floor.includes("node scripts/verify-linux/check-glibc-floor.mjs --max=2.35 "), "the glibc floor is not 2.35");
@@ -1055,7 +1057,7 @@ function linuxSmokeProblems(release: string): string[] {
   const header = jobHeader(release, "smoke-linux");
   const block = jobBlock(release, "smoke-linux");
   const check = (holds: boolean, problem: string) => holds || problems.push(problem);
-  check(/^    needs: \[admit-release, build-linux\]$/m.test(header), "smoke-linux needs changed");
+  check(/^    needs: build-linux$/m.test(header), "smoke-linux needs changed");
   check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "defaults", "strategy", "permissions", "timeout-minutes", "env", "steps"]), `smoke-linux job keys are ${keysAt(block, 4).join(", ")}`);
   check(/^    defaults: \{ run: \{ shell: bash \} \}$/m.test(header), "smoke-linux steps run under the container's sh, dash on Ubuntu, not bash");
   const permissions = linuxPermissionsProblem(header, "smoke-linux", "|contents: read");
@@ -1088,9 +1090,9 @@ function linuxSignProblems(release: string): string[] {
   const block = jobBlock(release, "sign-linux");
   const code = commentless(block);
   const check = (holds: boolean, problem: string) => holds || problems.push(problem);
-  check(/^    needs: \[admit-release, check-release-credentials, build-linux, smoke-linux\]$/m.test(header), "sign-linux does not wait for the credentials check, the build and the smoke");
+  check(/^    needs: \[admit-release, check-release-credentials, take-release-files\]$/m.test(header), "sign-linux does not wait for the credentials check and the verified files");
   check(/^    environment: release-signing$/m.test(header) && /^    runs-on: ubuntu-latest$/m.test(header), "sign-linux runs outside release-signing or on another runner");
-  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "environment", "runs-on", "permissions", "timeout-minutes", "steps"]), `sign-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "if", "environment", "runs-on", "permissions", "timeout-minutes", "steps"]), `sign-linux job keys are ${keysAt(block, 4).join(", ")}`);
   const permissions = linuxPermissionsProblem(header, "sign-linux", "{}|");
   check(permissions === null, permissions ?? "");
   problems.push(...gateShapeProblems(stepsOf(block), LINUX_JOB_STEPS["sign-linux"], "sign-linux"));
@@ -1119,7 +1121,7 @@ function linuxSignProblems(release: string): string[] {
   check(JSON.stringify(steps.filter((step) => secretsIn(step).length > 0).map(stepName)) === JSON.stringify(["Sign the Linux packages"]), "a sign-linux step other than the signing one reads a secret");
   check(block.includes("name: ontology-atlas-unsigned-linux-x64\n") && block.includes("name: ontology-atlas-linux-x64\n"), "sign-linux does not hand the smoked artifact to staging");
   const digests = stepNamed(block, "Require the packages build-linux built and smoke-linux ran");
-  check(digests.includes("LINUX_SHA256SUMS: ${{ needs.build-linux.outputs.sha256sums }}") && digests.includes(DIGEST_CHECK_OF_BUILD), "sign-linux signs bytes it did not check against build-linux");
+  check(digests.includes("LINUX_SHA256SUMS: ${{ needs.take-release-files.outputs.linux_sha256sums }}") && digests.includes(DIGEST_CHECK_OF_BUILD), "sign-linux signs bytes it did not check against build-linux");
   const signer = stepNamed(block, "Fetch the Tauri signer pinned by SHA-256");
   const signerPin = /^ {10}TAURI_CLI_SHA256: (\S+)$/m.exec(signer)?.[1];
   check(signerPin !== undefined && SHA256.test(signerPin) && signer.includes('echo "${TAURI_CLI_SHA256}  $RUNNER_TEMP/tauri-cli.tgz" | sha256sum --check --strict'), "the signer is not pinned by SHA-256");
@@ -1132,11 +1134,11 @@ function linuxStagingProblems(release: string): string[] {
   const stage = jobBlock(release, "stage-macos");
   const condition = /^    if: (.+)$/m.exec(jobHeader(release, "stage-macos"))?.[1] ?? "";
   const check = (holds: boolean, problem: string) => holds || problems.push(problem);
-  for (const job of ["build-linux", "smoke-linux", "sign-linux"]) {
+  for (const job of ["take-release-files", "sign-linux"]) {
     check(condition.includes(`needs.${job}.result == 'success'`), `staging does not require ${job}`);
   }
   const packages = stepNamed(stage, "Require the three smoked Linux packages with their checksums and signatures");
-  check(packages.includes("LINUX_SHA256SUMS: ${{ needs.build-linux.outputs.sha256sums }}") && packages.includes(DIGEST_CHECK_OF_BUILD), "staging does not check the Linux packages against build-linux");
+  check(packages.includes("LINUX_SHA256SUMS: ${{ needs.take-release-files.outputs.linux_sha256sums }}") && packages.includes(DIGEST_CHECK_OF_BUILD), "staging does not check the Linux packages against build-linux");
   const stageSteps = stepsOf(stage).filter((step) => LINUX_STAGE_STEPS.includes(stepName(step)));
   problems.push(...gateShapeProblems(stageSteps, [
     [LINUX_STAGE_STEPS[0], ["name", "uses", "with"]],
@@ -1150,7 +1152,7 @@ function linuxStagingProblems(release: string): string[] {
   check(inOrder(stage, [LINUX_STAGE_STEPS[1], LINUX_STAGE_STEPS[2], "Hand the installers and bundle to provenance attestation", "Upload draft GitHub Release assets"]), "the Linux signatures are verified after attestation or upload");
   check(packages.includes('[[ -s "${packages[0]}.sig" ]]'), "staging does not require each updater signature");
   const bundled = stepNamed(stage, "Require the Linux packages to carry the bundle's linux-x64 MCP program");
-  check(bundled.includes("MCP_PROGRAM_SHA256: ${{ needs.build-linux.outputs.mcp_program_sha256 }}") && bundled.includes("server/ontology-atlas-mcp-x86_64-unknown-linux-musl"), "staging does not compare the packages' MCP program with the bundle's");
+  check(bundled.includes("MCP_PROGRAM_SHA256: ${{ needs.take-release-files.outputs.linux_mcp_program_sha256 }}") && bundled.includes("server/ontology-atlas-mcp-x86_64-unknown-linux-musl"), "staging does not compare the packages' MCP program with the bundle's");
   return problems;
 }
 
@@ -1163,27 +1165,28 @@ function plant(source: string, from: string | RegExp, to: string): string {
 
 describe("Linux release jobs", () => {
   const release = workflows().find((w) => w.name === "release-macos.yml")!.source;
+  const files = workflows().find((w) => w.name === "build-release-files.yml")!.source;
 
   it("builds the Linux packages on the glibc 2.35 floor with no key, from pinned AppImage tools", () => {
-    expect(linuxBuildProblems(release)).toEqual([]);
+    expect(linuxBuildProblems(files)).toEqual([]);
     const read = (file: string) => JSON.parse(readFileSync(join(WORKFLOW_DIR, "../../src-tauri", file), "utf8"));
     expect(read("tauri.conf.json").bundle.createUpdaterArtifacts, "the base config makes updater artifacts").toBe(false);
     expect(JSON.stringify(read("tauri.linux.conf.json")), "the Linux config overrides the updater artifacts").not.toContain("createUpdaterArtifacts");
   });
 
   it("installs and launches each format on its pinned systems and checks the MCP program it carries", () => {
-    expect(linuxSmokeProblems(release)).toEqual([]);
+    expect(linuxSmokeProblems(files)).toEqual([]);
   });
 
   it("signs only the smoked packages, in a job that holds the key and runs no build or install", () => {
     expect(linuxSignProblems(release)).toEqual([]);
     for (const job of ["build-linux", "smoke-linux"]) {
-      expect(stepNamesUsingSecret(jobBlock(release, job), "TAURI_SIGNING_PRIVATE_KEY"), job).toEqual([]);
+      expect(stepNamesUsingSecret(jobBlock(files, job), "TAURI_SIGNING_PRIVATE_KEY"), job).toEqual([]);
     }
     expect(stepNamesUsingSecret(jobBlock(release, "sign-linux"), "TAURI_SIGNING_PRIVATE_KEY")).toEqual(["Sign the Linux packages"]);
   });
 
-  it("stages the Linux packages only after all three jobs, with the bytes they built and signed", () => {
+  it("stages the Linux packages only after they were taken and signed, with the bytes they built and signed", () => {
     expect(linuxStagingProblems(release)).toEqual([]);
   });
 
@@ -1217,7 +1220,7 @@ describe("Linux release jobs", () => {
     ["the repack step is skipped by an if", linuxBuildProblems, (s) => plant(s, "      - name: Repack the AppImage to use the host's libwayland\n        env:", "      - name: Repack the AppImage to use the host's libwayland\n        if: ${{ false }}\n        env:")],
     ["the build fetches an unpinned tool in a new step", linuxBuildProblems, (s) => plant(s, "      - name: Build the Linux packages\n", "      - name: Extra\n        run: curl -fsSL https://example.invalid/t -o /opt/appimage-tools/tauri/x\n\n      - name: Build the Linux packages\n")],
     ["the build drops the Git ownership fix", linuxBuildProblems, (s) => plant(s, /      # The container runs as root in a workspace[\s\S]*?(      - name: Setup Node\.js\n        uses: actions\/setup-node@\S+ # v\d+\n        with:\n          node-version: 24\n\n      - name: Enable Corepack pnpm)/, "$1")],
-    ["the repack's commit time is read inline again", linuxBuildProblems, (s) => plant(s, 'SOURCE_DATE_EPOCH="$epoch"', 'SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$RELEASE_SHA")"')],
+    ["the repack's commit time is read inline again", linuxBuildProblems, (s) => plant(s, 'SOURCE_DATE_EPOCH="$epoch"', 'SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$SOURCE_SHA")"')],
     ["the build may write to the repository", linuxBuildProblems, (s) => plant(s, /(build-linux:\n(?:    .*\n|      .*\n)*?    permissions:\n      contents: )read/, "$1write")],
     ["signing gains repository read access", linuxSignProblems, (s) => plant(s, "    permissions: {}\n", "    permissions:\n      contents: read\n")],
     ["staging stops verifying the Linux signatures", linuxStagingProblems, (s) => plant(s, /      # Every installed app's updater checks the \.sig[\s\S]*?(      - name: Build the MCP ecosystem bundle)/, "$1")],
@@ -1232,7 +1235,8 @@ describe("Linux release jobs", () => {
     ["signing builds with cargo", linuxSignProblems, (s) => plant(s, '          for package in linux-upload/*; do\n', '          cargo build --release\n          for package in linux-upload/*; do\n')],
     ["signing runs tauri build", linuxSignProblems, (s) => plant(s, '          for package in linux-upload/*; do\n', '          npx tauri build --bundles deb\n          for package in linux-upload/*; do\n')],
     ["signing checks out repository code", linuxSignProblems, (s) => plant(s, "      - name: Download the smoked Linux packages\n", "      - name: Checkout\n        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6\n\n      - name: Download the smoked Linux packages\n")],
-    ["signing no longer waits for the smoke", linuxSignProblems, (s) => plant(s, "needs: [admit-release, check-release-credentials, build-linux, smoke-linux]", "needs: [admit-release, check-release-credentials, build-linux]")],
+    ["signing no longer waits for the verified files", linuxSignProblems, (s) => plant(s, /(sign-linux:\n(?:    .*\n)*?    needs: \[admit-release, check-release-credentials), take-release-files\]/, "$1]")],
+    ["the sidecar is not checked against its digest", linuxBuildProblems, (s) => plant(s, 'echo "$BUILT_PROGRAM" | sha256sum --check --strict', "true")],
     ["signing leaves release-signing", linuxSignProblems, (s) => plant(s, /(sign-linux:\n(?:    .*\n)*?)    environment: release-signing\n/, "$1")],
     ["the key moves to the job", linuxSignProblems, (s) => plant(s, /(sign-linux:\n(?:    .*\n)*?    runs-on: ubuntu-latest\n)/, "$1    env:\n      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}\n")],
     ["signing skips the digest check", linuxSignProblems, (s) => plant(s, /(sign-linux:[\s\S]*?)\(cd linux-upload && printf '%s\\n' "\$LINUX_SHA256SUMS" \| sha256sum --check --strict\)/, "$1true")],
@@ -1241,7 +1245,8 @@ describe("Linux release jobs", () => {
     ["staging stops requiring signatures", linuxStagingProblems, (s) => plant(s, /\s+\[\[ -s "\$\{packages\[0\]\}\.sig" \]\] \|\| \{[^}]*\}/, "")],
   ];
   it.each(planted)("probe: turns red when %s", (_label, problems, mutate) => {
-    expect(problems(mutate(release))).not.toEqual([]);
+    const source = problems === linuxBuildProblems || problems === linuxSmokeProblems ? files : release;
+    expect(problems(mutate(source))).not.toEqual([]);
   });
 });
 

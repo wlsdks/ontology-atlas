@@ -24,10 +24,11 @@ import {
   PROBE_TIMEOUT_MS,
   probeTool,
 } from "../../../scripts/desktop-release/release-rehearsal.mjs";
+import { readReleaseWorkflows } from "../../../scripts/lib/release-workflows.mjs";
 import { RELEASE_ARTIFACT_STEPS } from "../../../scripts/desktop-release/build-macos-release-artifact.mjs";
 
 /**
- * These steps are wired nowhere outside the release workflow, so they first run only
+ * These steps are wired nowhere outside the two release workflows, so they first run only
  * after a tag exists, and a developer's machine passes them because it already has
  * everything the runner lacks.
  *
@@ -36,8 +37,7 @@ import { RELEASE_ARTIFACT_STEPS } from "../../../scripts/desktop-release/build-m
  */
 
 const root = process.cwd();
-const WORKFLOW_PATH = join(root, ".github/workflows/release-macos.yml");
-const workflow = readFileSync(WORKFLOW_PATH, "utf8");
+const workflow = readReleaseWorkflows(root);
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
   scripts: Record<string, string>;
 };

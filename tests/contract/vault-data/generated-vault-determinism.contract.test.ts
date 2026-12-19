@@ -75,7 +75,7 @@ describe('workflows: a job that touches the manifest gets the full history', () 
   const MANIFEST_WORKFLOWS = [
     'checks.yml',
     'deploy-pages.yml',
-    'release-macos.yml',
+    'build-release-files.yml',
   ] as const;
 
   /** Splits job bodies on the 2-space job headers under `jobs:`. */

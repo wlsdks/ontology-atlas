@@ -104,3 +104,7 @@ was compared with, what was measured, what it can miss, its source and its licen
 - 2026-12-19: item 8 built for the four Flat motion specs (browser time 220 s to 45 s, eleven planted
   faults caught), and item 6 built as a share of the cores and a lower priority for each heavy step.
 - 2026-12-19: a passed step prints one line and a failed one its cause; a whole run printed 1.3 MB.
+- 2026-12-19: item 9 built, not yet run on GitHub. Equality is the Git tree, not the commit, and each
+  file carries an attestation the release checks. The tag also counts green manual runs of the same
+  tree. v2.17.5 took 80 min from dispatch to publication; a prepared release is estimated at 10 to 13
+  plus the approval, from that run's own step times.

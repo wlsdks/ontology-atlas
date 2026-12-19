@@ -45,7 +45,8 @@ Any static host works. Pick one:
   record includes the public DMG/checksum asset proof
 
 No deploy secrets are required — Pages uses the workflow's `GITHUB_TOKEN` via
-OIDC. The macOS tag release workflow (`.github/workflows/release-macos.yml`) is
+OIDC. The macOS tag release workflow (`.github/workflows/release-macos.yml`, with
+`build-release-files.yml` for the unsigned files) is
 intentionally app-only and separate: it publishes signed/notarized DMGs and does
 not deploy the website.
 
@@ -126,13 +127,13 @@ writes the download page. A fix found in a beta merges to `main` and is cut as
 the next `-beta.N`.
 
 **Versions in `latest.json`.** Both stable paths write `version` as
-`X.Y.Z+<first 12 hex digits of the release commit>`, and
-`desktop:verify-download -- --require-updater --commit=<sha>` refuses anything
-else. A release build embeds its commit (`ATLAS_BUILD_COMMIT`), and the app
-offers an equal version only when the commits differ
+`X.Y.Z+<first 12 hex digits of the release's Git tree>`, and
+`desktop:verify-download -- --require-updater --tree=<tree>` refuses anything
+else. A release build embeds its source tree (`ATLAS_BUILD_TREE`), and the app
+offers an equal version only when the trees differ
 (`src-tauri/src/update_offer.rs`): someone on `v2.5.0-beta.1` is offered a
 `v2.5.0` promoted from `-beta.2`, and the promoted build is not offered itself.
-The update card shows `X.Y.Z` alone. A local build embeds no commit and compares
+The update card shows `X.Y.Z` alone. A local build embeds no tree and compares
 versions alone.
 
 ## macOS release — rehearse before protected dispatch
@@ -145,9 +146,8 @@ pnpm desktop:release-rehearsal --tag=vX.Y.Z
 ```
 
 Run the untagged rehearsal before creating every `v*` tag. It walks the
-`admit-release`, `test-release-gates`, `test-macos`, `build-macos` and
-`sign-macos` jobs of
-`.github/workflows/release-macos.yml` **in file order** on your machine, so a
+`admit-release`, `build-macos` and `sign-macos` jobs of
+`.github/workflows/release-macos.yml` and `build-release-files.yml` **in job order** on your machine, so a
 step that would stop the runner stops you first — for free.
 
 Why it exists: `v1.0.0-rc.2` was tagged four times and stopped at the build job

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * The full-set gate of a release: the newest finished `Checks` run on the release commit that ran
- * every lane must have concluded `success`. A push to `main` plans against the commit before it or
+ * The full-set gate of a release: the newest finished `Checks` run on the release commit, or a manual
+ * one on its exact Git tree, that ran every lane must have concluded `success`. A push to `main` plans against the commit before it or
  * reuses a train's verdict, which tested only what that change could affect, so it never counts.
  *
  * A run counts when it ran the full set: a manual run whose title says so, or a scheduled run from
@@ -77,7 +77,7 @@ async function main() {
   const [{ verdict }] = await readUntilSettled({
     read: () => [{
       verdict: judgeFullChecksRuns({
-        runs: listWorkflowRuns({ repo: options.repo, workflow: WORKFLOW, sha: options.sha, fields, fail }),
+        runs: listWorkflowRuns({ repo: options.repo, workflow: WORKFLOW, sha: options.sha, tree: options.tree, fields, fail }),
       }),
     }],
     waitMinutes: options.waitMinutes,

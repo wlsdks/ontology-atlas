@@ -23,7 +23,7 @@ export const rules = [
       /^scripts\/packaging\/mcp-bundle\.test\.mjs$/,
       /^mcp\/Dockerfile$/,
       /^mcp\/package\.json$/,
-      /^\.github\/workflows\/release-macos\.yml$/,
+      /^\.github\/workflows\/(?:release-macos|build-release-files)\.yml$/,
     ],
   },
   {

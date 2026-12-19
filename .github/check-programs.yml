@@ -24,6 +24,8 @@ checks:
   desktop-check-release-ci-runs: node scripts/desktop/check-release-ci-runs.mjs
   desktop-perf: pnpm desktop:perf
   desktop-release-check-release-full-checks: node scripts/desktop-release/check-release-full-checks.mjs
+  desktop-release-release-files-take-release-files: node scripts/desktop-release/release-files/take-release-files.mjs
+  desktop-release-release-rehearsal-check-versions: node scripts/desktop-release/release-rehearsal.mjs --check-versions
   desktop-release-secrets: pnpm desktop:release-secrets
   dev-checks-check: pnpm dev-checks:check
   docs-comment-refs: pnpm docs:comment-refs
@@ -333,6 +335,14 @@ programs:
   - command: node scripts/desktop-release/check-release-full-checks.mjs
     checks:
       - desktop-release-check-release-full-checks
+  - command: node scripts/desktop-release/release-files/find-release-files.mjs
+    checks: []
+  - command: node scripts/desktop-release/release-files/take-release-files.mjs
+    checks:
+      - desktop-release-release-files-take-release-files
+  - command: node scripts/desktop-release/release-rehearsal.mjs --check-versions
+    checks:
+      - desktop-release-release-rehearsal-check-versions
   - command: node scripts/desktop-release/sign-macos-mcp-program.mjs
     checks: []
   - command: node scripts/desktop/check-release-ci-runs.mjs

@@ -440,7 +440,7 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   // One toolchain everywhere: the file, the lint jobs and the release jobs agree, and none floats.
   const channel = /^channel = "([^"]+)"$/m.exec(readFileSync(new URL('../../rust-toolchain.toml', import.meta.url), 'utf8'))?.[1];
   assert.match(channel ?? '', /^\d+\.\d+\.\d+$/, 'rust-toolchain.toml pins an exact version');
-  for (const file of ['release-macos.yml', 'windows-beta-check.yml']) {
+  for (const file of ['build-release-files.yml', 'windows-beta-check.yml']) {
     const text = readFileSync(new URL(`../../.github/workflows/${file}`, import.meta.url), 'utf8');
     const pins = [...text.matchAll(/^ +toolchain: (\S+)$/gm)].map((match) => match[1]);
     assert.ok(pins.length > 0, `${file} sets up Rust`);
