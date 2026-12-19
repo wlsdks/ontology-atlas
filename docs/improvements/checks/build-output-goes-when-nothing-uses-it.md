@@ -2,7 +2,7 @@
 title: "Old build output goes when nothing uses it, not when it is old"
 doc_type: improvement
 status: current
-area: ci
+area: process
 date: 2026-12-19
 result: "19.4 GB listed as removable, and the next build compiles nothing again"
 ---

@@ -2,7 +2,7 @@
 title: "A new worktree starts with the outside libraries another one compiled"
 doc_type: improvement
 status: current
-area: ci
+area: process
 date: 2026-12-19
 result: "a third less processor time for the first whole Rust test build"
 ---
