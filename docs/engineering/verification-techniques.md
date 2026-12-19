@@ -55,14 +55,43 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **What we do.** `cargo-nextest`, pinned in `src-tauri/.config/nextest.toml`.
 - **Compared with.** `cargo test`, which runs one test program after another.
 
+### A pass is kept until something it read changes
+
+- **Problem.** One failure repeated up to 30 minutes of browser and Rust steps that had passed.
+- **What we do.** `scripts/lib/ci/kept-passes/` keeps a pass per browser spec file and per Rust
+  crate, keyed by everything it can read. Timed specs, passes after a retry and files that changed
+  during the run are never kept; CI reads and writes no record.
+- **Measured.** Second run of one crate's tests 38 s, then 4 s; of one browser spec 23 s, then 3 s
+  (2026-12-19, busy machine).
+- **Compared with.** A build system such as Bazel or Nx, refused: our scripts held the keys already.
+- **Can miss.** An input the key does not name: a file outside the repository, or a path put together
+  while the test runs. The pull request runs the affected lanes whole, and a release everything.
+- **Source.** Nx, [Skip unaffected e2e tests](https://nx.dev/docs/kb/skip-unaffected-e2e-tests).
+
+### A step that stops answering is ended and named
+
+- **Problem.** Three runs hung for 12 minutes, 33 minutes and over an hour: on macOS a program given
+  its input by `spawnSync` can miss the end of it, and both sides wait.
+- **What we do.** `spawnWithInput` gives the input as a file, and a step silent for five minutes
+  (15 for a release build) is ended with everything it started.
+- **Measured.** `spawnSync` hung 2 times in 180,000 runs with 9 KB of input; the helper 0 times in
+  240,000.
+- **Can miss.** A step that is silent for a good reason, which then carries its own limit.
+
+### The Mac's graphics chip draws for browser tests
+
+- **Problem.** Headless Chromium drew WebGL on the processor, which every map spec pays for.
+- **What we do.** `--use-angle=metal` on a Mac outside CI (`playwright.config.ts`).
+- **Measured.** Six map specs, two runs each way in turn: processor time 326 and 326 s, then 228 and
+  213 s; elapsed 248 and 253 s, then 243 and 233 s; all 18 tests passed each time.
+- **Can miss.** A picture that differs between a Mac and CI. The release run is CI's.
+
 ## Being built
 
 Each moves up with its own measurement, or is removed with the reason.
 
 | Technique | Problem here | Compared with | Expected | Can miss | Idea from |
 |---|---|---|---|---|---|
-| Keep a pass per browser spec file and per Rust crate, keyed by everything it reads | One failure repeats up to 30 min of passed work | A build system such as Bazel or Nx, refused: our scripts hold the keys already | About 1 min to recheck a fixed spec | An input the key does not name; unknown input therefore runs | [Nx](https://nx.dev/docs/kb/skip-unaffected-e2e-tests) |
-| End a step that stops answering; give input so a child process cannot wait forever | Three runs hung for 12 min, 33 min and over an hour | Longer time limits, which only hide it | No hung run | A step that is silent for a good reason; it carries its own limit | Our own logs |
 | Play map motion on a simulated clock with a recorded canvas | Map specs are 43 % of browser time | Faster real-time specs; picture comparison, refused because results differ by machine | 34 min a day for the first four files, 75 for half the map specs | Real fonts, dropped frames, the browser's own drawing; one short journey stays | [Flutter](https://github.com/flutter/flutter/blob/master/packages/flutter_test/lib/src/mock_canvas.dart), [FoundationDB](https://apple.github.io/foundationdb/testing.html), [TigerBeetle](https://tigerbeetle.com/blog/2023-07-11-we-put-a-distributed-database-in-the-browser) |
 | A fix's new test must fail on the code before the fix | A test written with its code can pass without proving anything | A coverage target, which says a line ran and not that anything checked it | Trust, not time | A feature with no earlier behaviour | [Meta](https://engineering.fb.com/2026/10/29/security/catching-bugs-before-they-land-jittestings-human-on-the-loop-approach-at-full-scale/) |
 
