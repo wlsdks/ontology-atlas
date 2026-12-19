@@ -4,6 +4,7 @@ doc_type: spec
 status: draft
 area: engineering
 date: 2026-12-19
+decisions: [9e98e3bf]
 ---
 
 # A change is checked once, and a failure costs only itself
