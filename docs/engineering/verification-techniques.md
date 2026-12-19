@@ -277,7 +277,6 @@ Each moves up with its own measurement, or is removed with the reason.
 
 | Technique | Why it waits | Idea from |
 |---|---|---|
-| Heavy tests every night on GitHub's machines, a red one blocking the release | Needs the list of tests that protect data, which stay on changes to their code | [SQLite](https://sqlite.org/testing.html), [Rust](https://rustc-dev-guide.rust-lang.org/tests/ci.html), [Kubernetes](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-testing/e2e-tests.md) |
 | Map states as files, opened one after another on one page | After the gallery, with the same reset rules | [MapLibre](https://github.com/maplibre/maplibre-gl-js/blob/main/test/integration/render/render.test.ts) |
 | A history of each test's time and verdict | Feeds the two below | [Google](https://research.google/pubs/taming-google-scale-continuous-testing/) |
 | Choose browser specs by the modules they were seen to run | Needs the history, to show what it would have missed | [Shopify](https://shopify.engineering/spark-joy-by-running-fewer-tests), [Adyen](https://www.adyen.com/en_SG/knowledge-hub/test-selection-at-adyen) |
@@ -291,6 +290,7 @@ Each moves up with its own measurement, or is removed with the reason.
 | Bazel, Buck or remote execution | Pays across many machines; it would replace a working build for one Mac |
 | A learned model that picks tests | Needs a long history of failures this project lacks |
 | Deleting tests that never failed | A study of real builds found reduced suites missed the fault in [up to 52 % of failed builds](https://mir.cs.illinois.edu/gyori/pubs/issta18.pdf) |
+| Moving the heavy Rust tests to the night, as [SQLite](https://sqlite.org/testing.html) does | Measured first: of 3,424 tests in 1,287 test-seconds, 3,233 take under a second, and the four slowest walked 50,000 files on disk. Those vaults are in memory now. What is left over 10 s protects saving, killed index builds and Git, the faults that must never wait for a night |
 | Retrying browser specs on this machine until they pass | Hides the instability it meets |
 | One Cargo target folder for all worktrees | Branches can use each other's build output |
 | Frames as fast as the machine can | Seven of our files took 252 s in place of 155 to 164, and four tests failed |

@@ -104,3 +104,8 @@ was compared with, what was measured, what it can miss, its source and its licen
 - 2026-12-19: item 8 built for the four Flat motion specs (browser time 220 s to 45 s, eleven planted
   faults caught), and item 6 built as a share of the cores and a lower priority for each heavy step.
 - 2026-12-19: a passed step prints one line and a failed one its cause; a whole run printed 1.3 MB.
+- 2026-12-19: item 5 is dropped. Measured on a pull request's macOS job, the heavy part was four tests
+  that walked 50,000 files on disk; they walk the same vault in memory now. The other slow tests guard
+  saving, killed index builds and Git, and stay on every change.
+- 2026-12-19: the runs that seemed to hang had a second cause beside `spawnSync`: a helper program older
+  than its Rust sources refused every question, and each test waited out its limit. It is rebuilt first.
