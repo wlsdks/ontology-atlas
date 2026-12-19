@@ -31,6 +31,25 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'workStatus.tower.pressure.warning', 'workStatus.tower.subagents.quiet', 'workStatus.tower.subagents.row',
     'workStatus.tower.subagents.title', 'workStatus.tower.subagents.unknown', 'workStatus.tower.windows', 'workStatus.waits.none',
   ],
+  'docs/specs/2026-12-19-fixed-later.md': [
+    'harness.checks.missed.again', 'harness.checks.missed.before.body', 'harness.checks.missed.before.title',
+    'harness.checks.missed.cameBack', 'harness.checks.missed.checkPrompt', 'harness.checks.missed.checking',
+    'harness.checks.missed.column.kind', 'harness.checks.missed.column.stopAt', 'harness.checks.missed.column.times',
+    'harness.checks.missed.connect', 'harness.checks.missed.connectReach', 'harness.checks.missed.copied',
+    'harness.checks.missed.copyNote', 'harness.checks.missed.copyRequest', 'harness.checks.missed.couldStop',
+    'harness.checks.missed.detail.check', 'harness.checks.missed.detail.nothing', 'harness.checks.missed.detail.open',
+    'harness.checks.missed.detail.pastCases', 'harness.checks.missed.detail.runsAt', 'harness.checks.missed.detail.times',
+    'harness.checks.missed.detail.what', 'harness.checks.missed.detail.why', 'harness.checks.missed.dropped',
+    'harness.checks.missed.find', 'harness.checks.missed.findReach', 'harness.checks.missed.foundBy',
+    'harness.checks.missed.kinds', 'harness.checks.missed.name', 'harness.checks.missed.none.body',
+    'harness.checks.missed.none.title', 'harness.checks.missed.notGit', 'harness.checks.missed.notLooked',
+    'harness.checks.missed.notMerged', 'harness.checks.missed.notSeen', 'harness.checks.missed.pathLead',
+    'harness.checks.missed.prompt', 'harness.checks.missed.reported', 'harness.checks.missed.request',
+    'harness.checks.missed.retry', 'harness.checks.missed.shallow', 'harness.checks.missed.stop.person',
+    'harness.checks.missed.stop.yes', 'harness.checks.missed.title', 'harness.checks.missed.titleStopped',
+    'harness.checks.missed.unchecked', 'harness.checks.missed.unfinished', 'harness.checks.missed.unreadable',
+    'harness.checks.missed.when', 'harness.checks.missed.zone',
+  ],
 };
 
 function filesUnder(dir: string, wanted: RegExp): string[] {
