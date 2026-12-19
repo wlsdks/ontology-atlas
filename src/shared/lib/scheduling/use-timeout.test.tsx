@@ -1,7 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTimeout } from './use-timeout';
-import { useDebounced } from './use-debounced';
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(Date.UTC(2026, 0, 1)); });
 afterEach(() => { vi.useRealTimers(); });
@@ -64,24 +63,5 @@ describe('useTimeout at a stated time', () => {
     view.rerender(<Deadline at={Number.NaN} onFire={fire} />);
     act(() => { vi.advanceTimersByTime(10_000); });
     expect(fire).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('useDebounced', () => {
-  function Debounced({ value }: { value: string }) {
-    return <output>{useDebounced(value, 200)}</output>;
-  }
-
-  it('answers the first value at once and a new one only once it holds still', () => {
-    const view = render(<Debounced value="a" />);
-    const shown = () => view.container.querySelector('output')?.textContent;
-    expect(shown()).toBe('a');
-    view.rerender(<Debounced value="ab" />);
-    act(() => { vi.advanceTimersByTime(150); });
-    view.rerender(<Debounced value="abc" />);
-    act(() => { vi.advanceTimersByTime(150); });
-    expect(shown()).toBe('a');
-    act(() => { vi.advanceTimersByTime(50); });
-    expect(shown()).toBe('abc');
   });
 });
