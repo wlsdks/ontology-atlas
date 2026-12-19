@@ -33,7 +33,8 @@ export interface MarkdownLinkContext {
   normalizedVaultSlugs: ReadonlySet<string>;
   normalizedOriginalPaths: ReadonlyMap<string, string> | undefined;
   namedSource: string | undefined;
-  reducedMotion: boolean;
+  /** Scrolls to the heading a link names once it is rendered. */
+  scrollToAnchor: (anchor: string) => void;
   getDocAddress: (slug: string, hash?: string) => AppAddress;
   getProjectAddress: (slug: string) => AppAddress;
   onNavigate: (slug: string) => void;
@@ -52,16 +53,6 @@ const CITATION_CHIP_CLASS =
 const CITATION_CHIP_MISSING_CLASS =
   'bg-transparent border-b border-dashed border-[color:var(--color-amber-source-a50)] rounded-none text-[color:var(--color-amber-source-text-a85)]';
 
-function scrollToAnchorNextFrame(anchor: string | undefined, reducedMotion: boolean) {
-  if (anchor && typeof window !== 'undefined') {
-    requestAnimationFrame(() => {
-      document
-        .getElementById(anchor)
-        ?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
-    });
-  }
-}
-
 /** Renders one markdown link: a wikilink, a source citation, a page link, or an ordinary URL. */
 export function renderMarkdownLink(
   ctx: MarkdownLinkContext,
@@ -69,7 +60,7 @@ export function renderMarkdownLink(
 ) {
   const {
     docSlug, t, libraryT, vaultSlugs, normalizedVaultSlugs, normalizedOriginalPaths, namedSource,
-    reducedMotion, getDocAddress, getProjectAddress, onNavigate, onSourceNavigate, onCitationPress,
+    scrollToAnchor, getDocAddress, getProjectAddress, onNavigate, onSourceNavigate, onCitationPress,
     onConceptNavigate, linkTargets,
   } = ctx;
   const docLink = (slug: string, anchor: string | undefined, label: React.ReactNode) => (
@@ -78,7 +69,7 @@ export function renderMarkdownLink(
       onClick={(e) => {
         e.preventDefault();
         onNavigate(slug);
-        scrollToAnchorNextFrame(anchor, reducedMotion);
+        if (anchor) scrollToAnchor(anchor);
       }}
       className="prose-link text-[color:var(--color-indigo-line-a90)] hover:decoration-[color:var(--color-indigo-accent)]"
     >
@@ -227,7 +218,7 @@ export function renderMarkdownLink(
                 return;
               }
               onNavigate(wikiSlug);
-              scrollToAnchorNextFrame(anchor, reducedMotion);
+              if (anchor) scrollToAnchor(anchor);
             }}
             className="prose-link text-[color:var(--color-indigo-line-a90)] hover:decoration-[color:var(--color-indigo-accent)]"
           >

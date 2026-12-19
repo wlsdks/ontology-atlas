@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useLocale, useTranslations } from "use-intl";
 
 import type { LibraryWikiPage } from "@/entities/docs-vault";
@@ -116,7 +117,8 @@ export function WikiIndex({
   /** The index's scroll while a group is shown alone, restored when it closes. */
   const indexScrollRef = useRef(0);
   /** The scroll and focus a swap lands on: the pressed line leaves, so focus would fall to the page. */
-  const pendingSwapRef = useRef<{ scrollTop: number; focus: string | null } | null>(null);
+  const pendingSwapRef = useRef<{ scrollTop: number; focus: string | null; mounts?: string } | null>(null);
+  const intent = useFocusIntent();
   const currentScroller = () => rootRef.current?.querySelector<HTMLElement>(`${frameSelector(viewKey)} [data-index-scroller]`) ?? null;
   const showAlone = (key: string) => {
     indexScrollRef.current = currentScroller()?.scrollTop ?? 0;
@@ -136,7 +138,7 @@ export function WikiIndex({
     if (was === MATCHES_VIEW && viewKey === INDEX_VIEW) pendingSwapRef.current = { scrollTop: indexScrollRef.current, focus: null };
   }, [viewKey]);
   const clearAlone = () => {
-    if (aloneKey) pendingSwapRef.current = { scrollTop: indexScrollRef.current, focus: `[data-index-group="${CSS.escape(aloneKey)}"] [data-index-more]` };
+    if (aloneKey) pendingSwapRef.current = { scrollTop: indexScrollRef.current, focus: `[data-index-group="${CSS.escape(aloneKey)}"] [data-index-more]`, mounts: moreTarget(aloneKey) };
     setAlone(null);
   };
   useLayoutEffect(() => {
@@ -148,15 +150,13 @@ export function WikiIndex({
     scroller.scrollTop = pending.scrollTop;
     if (pending.focus === null) return undefined;
     const focus = pending.focus;
-    // At once when the target is drawn, so the next key lands; a windowed one mounts after the scroll.
+    // At once when the target is drawn, so the next key lands; a windowed one mounts after the
+    // scroll reaches its window, and takes focus as it does.
     const target = frame.querySelector<HTMLElement>(focus);
-    if (target) {
-      target.focus({ preventScroll: true });
-      return undefined;
-    }
-    const id = requestAnimationFrame(() => frame.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true }));
-    return () => cancelAnimationFrame(id);
-  }, [viewKey]);
+    if (target) target.focus({ preventScroll: true });
+    else if (pending.mounts) intent.focus(pending.mounts, { preventScroll: true });
+    return undefined;
+  }, [intent, viewKey]);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Escape" || !aloneGroup || viewKey !== aloneGroup.key) return;
     event.stopPropagation();
@@ -197,6 +197,7 @@ export function WikiIndex({
         <div key={key} data-glide-key={key} data-index-group={item.group}>
           <div className={enter.className} style={enter.style}>
             <IndexGroupMore
+              buttonRef={intent.target(moreTarget(item.group))}
               label={attention ? t("wikiIndex.attentionAll", { count: item.count }) : t("wikiIndex.showAll", { count: item.count })}
               onPress={attention ? onOpenCheckResults : () => showAlone(item.group)}
               {...stop!}
@@ -269,4 +270,9 @@ export function WikiIndex({
       })}
     </div>
   );
+}
+
+/** The focus-intent key of a group's "show all" line, which a closed group hands focus back to. */
+function moreTarget(group: string): string {
+  return `more:${group}`;
 }

@@ -41,3 +41,23 @@ export function pushRecentDoc(
   }
   return next;
 }
+
+/** `list` with `slug` renamed to `replacement`, or left out when `replacement` is `null`. */
+export function replaceSlug(list: readonly string[], slug: string, replacement: string | null): string[] {
+  return replacement === null ? list.filter((s) => s !== slug) : list.map((s) => (s === slug ? replacement : s));
+}
+
+/** A recent document renamed (`replacement`) or deleted (`null`) on disk; returns the stored list. */
+export function replaceRecentDoc(
+  key: VaultRecentKey,
+  slug: string,
+  replacement: string | null,
+): string[] {
+  const next = replaceSlug(readRecentDocs(key), slug, replacement);
+  try {
+    window.localStorage.setItem(storageKey(key), JSON.stringify(next));
+  } catch {
+    /* private mode — ignore */
+  }
+  return next;
+}

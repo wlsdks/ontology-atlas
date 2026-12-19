@@ -271,6 +271,16 @@ describe("DocsVaultViewer", () => {
     expect(onNavigate).toHaveBeenCalledWith("README");
   });
 
+  it("scrolls to the heading a link on the same page names as it is pressed", async () => {
+    const scrollSpy = vi.fn();
+    Element.prototype.scrollIntoView = scrollSpy;
+    renderViewer("## Section one\n\nRead [[README#section-one|the first section]]");
+
+    fireEvent.click(await screen.findByRole("link", { name: "the first section" }));
+    expect(scrollSpy.mock.contexts).toEqual([document.getElementById("section-one")]);
+    expect(scrollSpy).toHaveBeenLastCalledWith({ behavior: "smooth" });
+  });
+
   // A highlightQuery from the palette yields one mark and scrollIntoView after the body loads
   // asynchronously.
   describe('highlightQuery landing marks and scrolls after the body loads', () => {
@@ -284,8 +294,7 @@ describe("DocsVaultViewer", () => {
       const mark = await screen.findByText("deterministic compile", {
         selector: "mark.docs-match",
       });
-      expect(mark).toBeInTheDocument();
-      await vi.waitFor(() => expect(scrollSpy).toHaveBeenCalled());
+      expect(scrollSpy.mock.contexts).toEqual([mark]);
       expect(scrollSpy).toHaveBeenLastCalledWith({ behavior: 'smooth', block: 'center' });
     });
 

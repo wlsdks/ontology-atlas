@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { PINNED_DOCS_STORAGE_PREFIX } from '@/widgets/docs-vault';
+import { PINNED_DOCS_STORAGE_PREFIX, RECENT_DOCS_STORAGE_PREFIX } from '@/widgets/docs-vault';
 
 import { useDocsVaultPersistence } from './use-docs-vault-persistence';
 
@@ -42,5 +42,20 @@ describe('useDocsVaultPersistence', () => {
     expect(result.current.pinnedSlugs).toEqual(['domains/orders']);
     expect(result.current.recentSlugs).toEqual(['domains/orders', 'capabilities/checkout']);
     expect(JSON.stringify(Object.entries(window.localStorage))).toBe(before);
+  });
+
+  it('stores a renamed or deleted document in both lists in the same call that shows it', () => {
+    window.localStorage.setItem(`${PINNED_DOCS_STORAGE_PREFIX}local:vault`, JSON.stringify(['domains/orders', 'domains/catalog']));
+    window.localStorage.setItem(`${RECENT_DOCS_STORAGE_PREFIX}local:vault`, JSON.stringify(['domains/catalog', 'domains/orders']));
+    const stored = (prefix: string) => JSON.parse(window.localStorage.getItem(`${prefix}local:vault`)!);
+    const { result } = renderHook(() => useDocsVaultPersistence({ localVault: { handle: folder('vault') }, stored: true }));
+    act(() => result.current.replaceInLists('domains/orders', 'domains/purchases'));
+    expect(stored(PINNED_DOCS_STORAGE_PREFIX)).toEqual(['domains/purchases', 'domains/catalog']);
+    expect(stored(RECENT_DOCS_STORAGE_PREFIX)).toEqual(['domains/catalog', 'domains/purchases']);
+    expect(result.current.pinnedSlugs).toEqual(['domains/purchases', 'domains/catalog']);
+    act(() => result.current.replaceInLists('domains/catalog', null));
+    expect(stored(PINNED_DOCS_STORAGE_PREFIX)).toEqual(['domains/purchases']);
+    expect(stored(RECENT_DOCS_STORAGE_PREFIX)).toEqual(['domains/purchases']);
+    expect(result.current.recentSlugs).toEqual(['domains/purchases']);
   });
 });

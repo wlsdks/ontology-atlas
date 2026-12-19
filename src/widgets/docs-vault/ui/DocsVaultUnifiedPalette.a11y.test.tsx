@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import koMessages from '../../../../messages/ko.json';
@@ -131,5 +131,36 @@ describe('DocsVaultUnifiedPalette — combobox a11y', () => {
   it('does not announce for an empty query on first open', () => {
     renderPalette('');
     expect(screen.getByRole('status').textContent).toBe('');
+  });
+});
+
+describe('DocsVaultUnifiedPalette — where the caret goes', () => {
+  it('takes focus with the caret after the prefix in the commit that opens it', () => {
+    renderPalette('>');
+    const input = screen.getByRole('combobox');
+    expect(input).toHaveFocus();
+    expect((input as HTMLInputElement).selectionStart).toBe(1);
+  });
+
+  it('puts the caret back in the field, after the new query, when a command opens another list', () => {
+    render(
+      <DocsVaultUnifiedPalette
+        onClose={() => {}}
+        docs={docs}
+        recentSlugs={[]}
+        pinnedSlugs={[]}
+        commands={[{ id: 'tags', label: 'Browse tags', icon: '#', opens: '#' }]}
+        tagCounts={[]}
+        onDocSelect={() => {}}
+        onTagSelect={() => {}}
+        initialQuery=">"
+      />,
+    );
+    const input = screen.getByRole('combobox') as HTMLInputElement;
+    input.blur();
+    fireEvent.click(within(screen.getByRole('option', { name: /Browse tags/ })).getByRole('button'));
+    expect(input).toHaveValue('#');
+    expect(input).toHaveFocus();
+    expect(input.selectionStart).toBe(1);
   });
 });

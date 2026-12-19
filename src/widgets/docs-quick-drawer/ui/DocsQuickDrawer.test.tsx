@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { pinnedDocsStorageKey } from "@/entities/docs-vault";
 import { DocsQuickDrawer } from "./DocsQuickDrawer";
 
 /** The drawer lists the active vault, and pinned and recent are scoped to it. */
@@ -10,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   vaultStatus: "idle" as string,
   handleName: null as string | null,
   localManifest: null as unknown,
+  push: vi.fn(),
 }));
 
 vi.mock("@/entities/vault-session/model/vault-source/use-data-source-mode", async (importOriginal) => ({
@@ -34,7 +36,7 @@ vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", asyn
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
-  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: vi.fn() }) };
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: mocks.push, replace: vi.fn() }) };
 });
 
 vi.mock("use-intl", () => ({
@@ -110,5 +112,53 @@ describe('DocsQuickDrawer scopes to the active vault', () => {
 
     // A document pinned in the bundle scope must not appear in the local vault's drawer.
     expect(screen.queryByText("ARCHITECTURE")).not.toBeInTheDocument();
+  });
+});
+
+describe('DocsQuickDrawer opening, searching and closing', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    mocks.push.mockClear();
+    Element.prototype.scrollIntoView = vi.fn();
+    mocks.mode = "local";
+    mocks.vaultStatus = "loaded";
+    mocks.handleName = "my-vault";
+    mocks.localManifest = LOCAL_MANIFEST;
+  });
+
+  const search = () => screen.getByRole("searchbox");
+  const pick = () => fireEvent.submit(screen.getByRole("search"));
+
+  it('puts the caret in the search field in the commit that opens it, and hands focus back on close', () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const view = render(<DocsQuickDrawer open={false} onClose={vi.fn()} />);
+    view.rerender(<DocsQuickDrawer open onClose={vi.fn()} />);
+    expect(search()).toHaveFocus();
+    view.rerender(<DocsQuickDrawer open={false} onClose={vi.fn()} />);
+    expect(opener).toHaveFocus();
+    opener.remove();
+  });
+
+  it('moves the arrow-key choice within a search, and a new search starts again at its first match', () => {
+    render(<DocsQuickDrawer open onClose={vi.fn()} />);
+    fireEvent.change(search(), { target: { value: "md" } });
+    fireEvent.keyDown(search(), { key: "ArrowDown" });
+    pick();
+    expect(mocks.push).toHaveBeenLastCalledWith(expect.stringContaining("refund"));
+    fireEvent.change(search(), { target: { value: ".md" } });
+    pick();
+    expect(mocks.push).toHaveBeenLastCalledWith(expect.stringContaining("settlement"));
+  });
+
+  it('forgets the search on close and reads pins saved meanwhile on the next open', () => {
+    const view = render(<DocsQuickDrawer open onClose={vi.fn()} />);
+    fireEvent.change(search(), { target: { value: "refund" } });
+    view.rerender(<DocsQuickDrawer open={false} onClose={vi.fn()} />);
+    window.localStorage.setItem(pinnedDocsStorageKey("local:my-vault"), JSON.stringify(["settlement"]));
+    view.rerender(<DocsQuickDrawer open onClose={vi.fn()} />);
+    expect(search()).toHaveValue("");
+    expect(screen.getByText('pinnedSection:{"count":1}')).toBeInTheDocument();
   });
 });

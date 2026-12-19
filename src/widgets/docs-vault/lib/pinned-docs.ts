@@ -1,7 +1,7 @@
 // Pinned document slugs kept in localStorage, namespaced per vault (the same
 // pattern as recent-docs). No count limit; order = the order they were pinned.
 
-import type { VaultRecentKey } from './recent-docs';
+import { replaceSlug, type VaultRecentKey } from './recent-docs';
 
 export const PINNED_DOCS_STORAGE_PREFIX = 'demo:docs-vault:pinned:v1:';
 const STORAGE_PREFIX = PINNED_DOCS_STORAGE_PREFIX;
@@ -44,6 +44,17 @@ export function togglePinnedDoc(
   } else {
     next = current.filter((s) => s !== slug);
   }
+  writePinned(key, next);
+  return next;
+}
+
+/** A pinned document renamed (`replacement`) or deleted (`null`) on disk; returns the stored list. */
+export function replacePinnedDoc(
+  key: VaultRecentKey,
+  slug: string,
+  replacement: string | null,
+): string[] {
+  const next = replaceSlug(readPinnedDocs(key), slug, replacement);
   writePinned(key, next);
   return next;
 }

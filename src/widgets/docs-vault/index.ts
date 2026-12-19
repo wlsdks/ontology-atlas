@@ -1,11 +1,14 @@
 export {
   readRecentDocs,
   pushRecentDoc,
+  replaceRecentDoc,
+  replaceSlug,
   RECENT_DOCS_STORAGE_PREFIX,
 } from './lib/recent-docs';
 export type { VaultRecentKey } from './lib/recent-docs';
 export {
   readPinnedDocs,
+  replacePinnedDoc,
   togglePinnedDoc,
 } from './lib/pinned-docs';
 export {
