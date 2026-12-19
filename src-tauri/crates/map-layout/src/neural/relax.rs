@@ -8,7 +8,7 @@
 use std::ops::Range;
 use std::sync::Mutex;
 
-use super::grid::{separate, CollisionGrid};
+use super::grid::{CollisionGrid, Held};
 use super::groups::coupling_groups;
 use super::octree::{add, minus, squared, Octree, COINCIDENT_SQUARED};
 use super::volume::{cluster_anchors, cluster_radius};
@@ -114,7 +114,7 @@ pub(super) fn relax(
         force.fill([0.0; 3]);
         match &mut crowd {
             None => repel_every_pair(&mut places, &groups, &radius, &mut force),
-            Some(crowd) => crowd.part(&mut places, &mut force),
+            Some(crowd) => crowd.part(&mut places, &mut force, stop)?,
         }
         pull_along_links(&springs, &places, &mut force);
         groups.draw_together(&places, &mut force);
@@ -369,7 +369,7 @@ struct Rows {
 enum Work<'w> {
     Repel(&'w Rows, &'w mut [Point3]),
     /// Finds which pairs of these concepts may overlap.
-    Pair(Range<u32>, &'w mut Vec<(u32, u32)>),
+    Pair(Range<u32>, &'w mut Held),
 }
 
 /// Repulsion and collision for more concepts than every pair can be measured of. Repulsion goes
@@ -390,7 +390,7 @@ struct Crowd<'g> {
     pushed: Vec<Point3>,
     grid: CollisionGrid,
     /// The pairs of each [`ROWS_AT_ONCE`] concepts.
-    pairs: Vec<Vec<(u32, u32)>>,
+    pairs: Vec<Held>,
 }
 
 impl<'g> Crowd<'g> {
@@ -430,13 +430,16 @@ impl<'g> Crowd<'g> {
             rows,
             pushed: vec![[0.0; 3]; count],
             grid: CollisionGrid::default(),
-            pairs: vec![Vec::new(); count.div_ceil(ROWS_AT_ONCE)],
+            pairs: (0..count.div_ceil(ROWS_AT_ONCE))
+                .map(|_| Held::default())
+                .collect(),
         }
     }
 
     /// Adds every push to `force`, then parts the discs that overlap. O(V log V), the most of it
-    /// over every thread.
-    fn part(&mut self, places: &mut [Point3], force: &mut [Point3]) {
+    /// over every thread. `None` when stopped, which is asked during an iteration too: a folder that
+    /// starts crowded has most of its pairs in the first few.
+    fn part(&mut self, places: &mut [Point3], force: &mut [Point3], stop: &Stop<'_>) -> Option<()> {
         self.everyone.build(places, &self.all);
         for (group, tree) in &mut self.large {
             tree.build(places, &self.groups.members[self.groups.run(*group)]);
@@ -458,37 +461,44 @@ impl<'g> Crowd<'g> {
             let end = (places.len() as u32).min(start + ROWS_AT_ONCE as u32);
             work.push(Work::Pair(start..end, found));
         }
-        self.share_out(work, places);
+        self.share_out(work, places, stop);
+        if stop.seen() {
+            return None;
+        }
 
         for (push, &m) in pushed.iter().zip(&self.groups.members) {
             add(&mut force[m as usize], *push, 1.0);
         }
-        for found in &pairs {
-            separate(found, places, self.radius, COLLIDE_RELAX);
+        for found in &mut pairs {
+            found.separate(&self.grid, places, self.radius, COLLIDE_RELAX, stop)?;
         }
         self.pushed = pushed;
         self.pairs = pairs;
+        Some(())
     }
 
-    fn share_out(&self, work: Vec<Work<'_>>, places: &[Point3]) {
+    /// Every thread takes work until none is left or the layout is stopped. Only the caller's own
+    /// asks whether it is, so an answer of yes is asked for once.
+    fn share_out(&self, work: Vec<Work<'_>>, places: &[Point3], stop: &Stop<'_>) {
         let threads = self.threads.min(work.len()).max(1);
         let work = Mutex::new(work);
-        let take = || loop {
-            let next = work.lock().map_or(None, |mut work| work.pop());
-            match next {
-                Some(Work::Repel(rows, pushed)) => self.repel(rows, places, pushed),
-                Some(Work::Pair(concepts, found)) => {
-                    found.clear();
-                    concepts.for_each(|i| self.grid.pairs_of(i, self.radius, found));
+        let take = |stopped: &dyn Fn() -> bool| {
+            while !stopped() {
+                let next = work.lock().map_or(None, |mut work| work.pop());
+                match next {
+                    Some(Work::Repel(rows, pushed)) => self.repel(rows, places, pushed),
+                    Some(Work::Pair(concepts, found)) => {
+                        found.list(&self.grid, concepts, self.radius);
+                    }
+                    None => return,
                 }
-                None => return,
             }
         };
         std::thread::scope(|scope| {
             for _ in 1..threads {
-                scope.spawn(take);
+                scope.spawn(|| take(&|| stop.seen()));
             }
-            take();
+            take(&|| stop.now());
         });
     }
 
@@ -604,4 +614,58 @@ fn rounded(clusters: &[Cluster], cluster_of: &[usize], places: &[Point3]) -> Vec
         ]
     };
     places.iter().zip(cluster_of).map(round).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::grid::separate;
+    use super::*;
+
+    /// Concepts that all start in one place, the worst a folder can do: each is paired with every other.
+    const COUNT: usize = 3_000;
+
+    fn parted(threads: usize) -> (Vec<Point3>, usize) {
+        let groups = Groups::of((0..COUNT).collect());
+        let radius = vec![ELEMENT_DISC; COUNT];
+        let mut crowd = Crowd::over(&groups, &radius, threads);
+        let (mut places, mut force) = (vec![[1.0; 3]; COUNT], vec![[0.0; 3]; COUNT]);
+        crowd.part(&mut places, &mut force, &Stop::never()).unwrap();
+        (places, crowd.pairs.iter().map(Held::bytes).sum())
+    }
+
+    #[test]
+    fn concepts_in_one_place_are_parted_as_one_list_of_every_pair_would_part_them() {
+        let (places, held) = parted(3);
+        // One list of every pair would take 36 MB.
+        assert!(held < 8_000_000, "the lists took {held} bytes");
+        let mut grid = CollisionGrid::default();
+        let mut expected = vec![[1.0; 3]; COUNT];
+        grid.build(&expected, 2.0 * ELEMENT_DISC);
+        let radius = vec![ELEMENT_DISC; COUNT];
+        let mut every = Vec::new();
+        (0_u32..)
+            .take(COUNT)
+            .for_each(|i| grid.pairs_of(i, &radius, &mut every));
+        assert_eq!(every.len(), COUNT * (COUNT - 1) / 2);
+        separate(&every, &mut expected, &radius, COLLIDE_RELAX);
+        assert_eq!(places, expected);
+        assert_eq!(parted(1).0, places, "on one thread");
+    }
+
+    #[test]
+    fn a_stop_is_seen_between_two_lists_of_one_iteration() {
+        let groups = Groups::of((0..COUNT).collect());
+        let radius = vec![ELEMENT_DISC; COUNT];
+        let mut crowd = Crowd::over(&groups, &radius, 1);
+        let work = crowd.rows.len() + crowd.pairs.len();
+        let asked = std::sync::atomic::AtomicUsize::new(0);
+        // Once for each share of the work and once when none is left, then within the first run.
+        let stopped = || asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed) > work;
+        let (mut places, mut force) = (vec![[1.0; 3]; COUNT], vec![[0.0; 3]; COUNT]);
+        assert_eq!(
+            crowd.part(&mut places, &mut force, &Stop::new(&stopped)),
+            None
+        );
+        assert_ne!(places, vec![[1.0; 3]; COUNT], "the first list was parted");
+    }
 }

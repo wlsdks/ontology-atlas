@@ -60,6 +60,17 @@ impl Fan {
     }
 }
 
+/// How far from its domain, on a ring of radius `ring`, a concept may stand and stay in the domain's
+/// sector. A sector of half the ring or more has no neighbour nearer than its own domain's width, and
+/// the chord would shrink to nothing for a whole ring, standing every member in one place.
+fn sector_room(ring: f64, sector: f64) -> f64 {
+    if sector < PI {
+        ring * libm::sin(sector / 2.0)
+    } else {
+        ring
+    }
+}
+
 /// A stable bearing in [0, 1) per id: FNV-1a over its UTF-16 units, in steps of 1/100,000.
 fn bearing_share(id: &str) -> f64 {
     let hash = id.encode_utf16().fold(0x811c_9dc5_u32, |hash, unit| {
@@ -223,7 +234,7 @@ pub(super) fn starting_places(
     let mut room_of: Vec<Option<f64>> = vec![None; concepts.len()];
     for (&domain, &(bearing, sector)) in domains.iter().zip(&sectors) {
         let count = tree.held[domain].len();
-        let room = ring * libm::sin(sector / 2.0);
+        let room = sector_room(ring, sector);
         let radius = CAPABILITY_FAN.radius(count, room);
         let centre = places[domain].unwrap_or_default();
         tree.deal(concepts, &mut places, domain, centre, bearing, radius);
@@ -261,4 +272,41 @@ pub(super) fn starting_places(
         .enumerate()
         .filter_map(unplaced)
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn no_two_members_of_a_domain_that_holds_most_of_the_cloud_start_in_one_place() {
+        for domains in [1_usize, 2] {
+            let count = 4_000;
+            let ids: Vec<String> = (0..count).map(|at| format!("concept-{at:04}")).collect();
+            let capabilities = domains + 1..domains + 600;
+            let mut concepts = vec![(ids[0].as_str(), ConceptKind::Project)];
+            let mut parents = vec![None];
+            for (at, id) in ids.iter().enumerate().skip(1) {
+                let (kind, parent) = if at <= domains {
+                    (ConceptKind::Domain, 0)
+                } else if capabilities.contains(&at) {
+                    // A second domain holds one capability, and the first all the others.
+                    let last = at + 1 == capabilities.end;
+                    (ConceptKind::Capability, if last { domains } else { 1 })
+                } else {
+                    (
+                        ConceptKind::Element,
+                        capabilities.start + at % capabilities.len(),
+                    )
+                };
+                concepts.push((id.as_str(), kind));
+                parents.push(Some(parent));
+            }
+            let places = starting_places(&concepts, &parents);
+            let distinct: HashSet<[u64; 3]> =
+                places.iter().map(|place| place.map(f64::to_bits)).collect();
+            assert_eq!(distinct.len(), count, "{domains} domains");
+        }
+    }
 }
