@@ -30,7 +30,6 @@ import type { useLibrarySources } from "../../model/sources/use-library-sources"
 import type { useLibraryTurns } from "../../model/turns/use-library-turns";
 import type { useLibraryIndexColumn } from "../../model/index-column/use-library-index-column";
 import type { useWikiTemplateProblems } from "../../model/reader/use-wiki-template-problems";
-import { nextFrame } from "@/shared/lib/scheduling/frame-loop";
 
 export function LibraryDocumentColumn({
   t, locale, nativeVaultRootPath, selected, setHomeSurface, setSourceCitation, skipReaderFocusRef,
@@ -111,22 +110,14 @@ export function LibraryDocumentColumn({
     const landing = landingRef.current?.slug === pageSlug ? landingRef.current : null;
     if (landing) landingRef.current = null;
     else if (!arrived) return;
-    /*
-     * In the next frame, before it paints: placing the scroll lays the new body out, and doing
-     * that inside the commit that rendered a long page would add the whole layout to that task.
-     */
+    // Called from the body's layout effect: the scroll is placed before the new page first paints.
     landingCleanupRef.current?.();
     const layer = pageBodyRef.current;
     let undo: (() => void) | null = null;
-    const cancelLanding = nextFrame(() => {
-      if (!landing) scroller.scrollTop = 0;
-      else if ("top" in landing) scroller.scrollTop = landing.top;
-      else if (layer) undo = landAtLine(scroller, layer, landing, reducedMotion);
-    });
-    landingCleanupRef.current = () => {
-      cancelLanding();
-      undo?.();
-    };
+    if (!landing) scroller.scrollTop = 0;
+    else if ("top" in landing) scroller.scrollTop = landing.top;
+    else if (layer) undo = landAtLine(scroller, layer, landing, reducedMotion);
+    landingCleanupRef.current = () => undo?.();
   }, [articleScrollRef, landingRef, pageBodyRef, pageSlug, painted, reducedMotion]);
   const openSourceAt = useCallback((path: string, anchor?: string) => {
     skipReaderFocusRef.current = true;

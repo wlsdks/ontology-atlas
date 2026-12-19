@@ -3,9 +3,6 @@ import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-ar
 import { detectAcpRuntimes } from "@/shared/lib/agent-chat/tauri-acp";
 import { keptAwayRuntimeId, useChatWidth, useRememberedTool } from "@/widgets/acp-chat-panel";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
-
-const ACP_SESSION_START_AFTER_REFLOW_MS = 240;
 
 export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void, vaultRoot: string | null) {
   const [acpRuntimes, setAcpRuntimes] = useState<
@@ -35,22 +32,8 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
   const [investigationBasis, setInvestigationBasis] = useState<{nonce:number;vaultPath:string;text:string;snapshot:GrayAreaSnapshot;projectUid:string;sourceRoot?:string;label?:string}|null>(null);
   const pendingAgentChatPromptRef = useRef<string | null>(null);
   const [chatMounted, setChatMounted] = useState(false);
-  const acpSessionStartTimerRef = useRef<CancelDelay | null>(null);
-  const cancelAcpSessionStart = useCallback(() => {
-    if (acpSessionStartTimerRef.current === null) return;
-    acpSessionStartTimerRef.current?.();
-    acpSessionStartTimerRef.current = null;
-  }, []);
-  const scheduleAcpSessionStart = useCallback(() => {
-    cancelAcpSessionStart();
-    // Lets the dock reflow and camera spring land before ACP boot competes for WebKit's main
-    // thread.
-    acpSessionStartTimerRef.current = afterDelay(() => {
-      acpSessionStartTimerRef.current = null;
-      setAcpChatOpen(true);
-    }, ACP_SESSION_START_AFTER_REFLOW_MS);
-  }, [cancelAcpSessionStart, setAcpChatOpen]);
-  useEffect(() => cancelAcpSessionStart, [cancelAcpSessionStart]);
+  /** The dock calls this once its width has stopped moving, so ACP boot never competes with the reflow. */
+  const startAcpSession = useCallback(() => setAcpChatOpen(true), [setAcpChatOpen]);
   const chatWidth = useChatWidth();
 
   useEffect(() => {
@@ -113,8 +96,7 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
     pendingAgentChatPromptRef,
     chatMounted,
     setChatMounted,
-    cancelAcpSessionStart,
-    scheduleAcpSessionStart,
+    startAcpSession,
     chatWidth,
     acpRuntime,
   };

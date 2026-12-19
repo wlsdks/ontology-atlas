@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 
 import type { Announce, RowKey } from './ModelRow';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
 
 /**
  * Which row is open (one at a time) and how it closes: every way a row closes goes through
@@ -27,30 +26,24 @@ export function useOpenRow() {
 
 /**
  * Every outcome is shown by its row and read out through one live region, never in a toast: on
- * this tall page a toast covers row content.
+ * this tall page a toast covers row content. Each sentence is a new node (`serial` keys it), so the
+ * same sentence twice in a row is read twice, and a newer one replaces the last at once.
  */
 export function useAnnouncer() {
-  const [announcement, setAnnouncement] = useState('');
-  const pending = useRef<CancelDelay | undefined>(undefined);
+  const [announcement, setAnnouncement] = useState({ message: '', serial: 0 });
   const mounted = useRef(false);
 
-  // A row's request can finish after the panel closed: nobody is left to read that outcome, and a
-  // sentence still waiting must not outlive the panel.
+  // A row's request can finish after the panel closed: nobody is left to read that outcome.
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      pending.current?.();
     };
   }, []);
 
   const announce = useCallback<Announce>((message) => {
     if (!mounted.current) return;
-    // Cleared first, so the same sentence twice in a row is still read twice; a newer sentence
-    // replaces one still waiting.
-    setAnnouncement('');
-    pending.current?.();
-    pending.current = afterDelay(() => setAnnouncement(message), 60);
+    setAnnouncement((current) => ({ message, serial: current.serial + 1 }));
   }, []);
 
   return { announcement, announce };

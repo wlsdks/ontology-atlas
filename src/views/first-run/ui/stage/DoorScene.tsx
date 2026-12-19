@@ -1,5 +1,4 @@
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type AnimationEvent, type CSSProperties } from 'react';
-import { flushSync } from 'react-dom';
+import { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type AnimationEvent, type CSSProperties } from 'react';
 
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { hexagonPoints } from '@/shared/ui/marks/ontology-reading/reading-constellation';
@@ -7,8 +6,7 @@ import { useReadingMotion } from '@/shared/ui/marks/ontology-reading/use-reading
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
 import { LABEL_PAD_PX, labelBox, LIGHT_GLOW_PX, labelStep, namesOverRelations, PANEL_GEOMETRY, segmentBetween, type LabelStep, type SceneBridge, type SceneEdge, type SceneIsland, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
-import { afterPaint } from '@/shared/lib/scheduling/after-paint';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 /** A picture to draw, named so that a new name plays it again while the same name only updates it. */
 export interface DoorSceneSpec {
@@ -103,26 +101,6 @@ function useSceneBox() {
 }
 
 /**
- * `value`, adopted two animation frames after it changed, by key: input runs just before its
- * frame's animation callbacks, so the first callback still belongs to the click. A new picture's
- * mount and styles thus never share a frame with the click that asked for it. The first value is
- * drawn at once; a new compose for the same key passes straight through.
- */
-function useNextFrame(value: DoorSceneSpec): DoorSceneSpec {
-  const [shown, setShown] = useState(value);
-  /* The newest spec, so a parent's re-render while the frames pass neither restarts them nor goes stale. */
-  const latest = useRef(value);
-  useEffect(() => {
-    latest.current = value;
-  });
-  useEffect(() => {
-    if (shown.key === value.key) return undefined;
-    return afterPaint(() => flushSync(() => setShown(latest.current)));
-  }, [shown.key, value.key]);
-  return shown.key === value.key ? value : shown;
-}
-
-/**
  * The door stage's drawing: a picture that builds itself (concepts arriving, relations drawing,
  * files lighting up and handing their concepts over), then one light walks its
  * relations once, and rests. A new spec key plays the new picture while the previous one
@@ -130,8 +108,8 @@ function useNextFrame(value: DoorSceneSpec): DoorSceneSpec {
  */
 export function DoorScene({ spec: asked }: { spec: DoorSceneSpec }) {
   /* The click that opens a starter's step commits its own panel first; the picture's marks, names
-     and their styles follow in a later frame, so no frame carries both. */
-  const spec = useNextFrame(asked);
+     and their styles follow in a deferred render React yields before, so the click is answered first. */
+  const spec = useDeferredValue(asked);
   const { ref: motionRef, initial } = useReadingMotion<HTMLDivElement>();
   const { ref: boxRef, box } = useSceneBox();
   const reducedMotion = usePrefersReducedMotion();
@@ -150,7 +128,7 @@ export function DoorScene({ spec: asked }: { spec: DoorSceneSpec }) {
   };
   useEffect(() => {
     if (entering.grown) return undefined;
-    const timer = afterDelay(() => {
+    const timer = holdFor(() => {
       setLayers((current) => current.map((layer) => (layer.generation === entering.generation ? { ...layer, grown: true } : layer)));
     }, CUT_OFF_MS);
     return () => timer?.();

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useDeferredValue, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslations } from 'use-intl';
 import type { RoomEntry } from '@/shared/lib/work-status/work-tracks';
 import { cn } from '@/shared/lib/cn';
@@ -16,8 +16,7 @@ import { SessionLineRow } from './SessionLineRow';
 import { SwapText } from './SwapText';
 import type { MonitorCopy, ScreenArea, ScreenFile, StatusTone, useRoomCopy } from './use-room-copy';
 import styles from './rooms.module.css';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
-import { afterPaint } from '@/shared/lib/scheduling/after-paint';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 type RoomCopy = ReturnType<typeof useRoomCopy>;
 
@@ -41,7 +40,7 @@ function useScreenSwap(kind: string, screen: MonitorCopy) {
   else if (JSON.stringify(swap.screen) !== JSON.stringify(screen)) setSwap({ ...swap, screen });
   useEffect(() => {
     if (swap.leaving === null) return;
-    const timer = afterDelay(() => setSwap(state => (state.serial === swap.serial ? { ...state, leaving: null } : state)), SCREEN_SWAP_MS);
+    const timer = holdFor(() => setSwap(state => (state.serial === swap.serial ? { ...state, leaving: null } : state)), SCREEN_SWAP_MS);
     return () => timer?.();
   }, [swap.leaving, swap.serial]);
   return swap;
@@ -293,24 +292,11 @@ function Monitor({ room, live, copy, rows, fileColumns, areas }: { room: RoomEnt
   );
 }
 
-/**
- * A value that follows `value` two frames after it changes. A transition it starts then begins in a
- * frame of its own, not in the frame the whole update commits in, which would hold it and then skip
- * it ahead to where its clock already is.
- */
-function useFrameAfter<T>(value: T): T {
-  const [shown, setShown] = useState(value);
-  useEffect(() => {
-    if (Object.is(shown, value)) return;
-    return afterPaint(() => setShown(value));
-  }, [value, shown]);
-  return shown;
-}
-
 /** The cart on the floor's track: one crate per commit, at most six, riding through the side wall's hatch into `main`. */
 function Cart({ room, landing }: { room: RoomEntry; landing: number }) {
-  // The ride to `main` starts once the merge's own update has drawn.
-  const arrived = useFrameAfter(room.stage) === 'main';
+  // The ride to `main` starts in a deferred render after the merge's own update, so its transition
+  // is not started inside that heavier commit.
+  const arrived = useDeferredValue(room.stage) === 'main';
   const look = roomLook(room.state);
   const load = room.track.missing ? { crates: 1, more: 0 } : cartLoad(room.track.ahead, arrived);
   const drawn = Math.min(load.crates, CART_CRATES);
