@@ -7,10 +7,10 @@ import path from 'node:path';
 
 import { parseFrontmatter } from '../frontmatter-codec.mjs';
 
-export const EXPERIMENTS_DIR = 'docs/experiments';
+const EXPERIMENTS_DIR = 'docs/experiments';
 export const EXPERIMENT_AREAS = Object.freeze(['naming', 'agents', 'formation', 'gate', 'harness', 'docs', 'product']);
-export const EXPERIMENT_METHODS = Object.freeze(['five-second-test', 'audit', 'bar', 'team-vs-single', 'incident', 'trial', 'research']);
-export const EXPERIMENT_VERDICTS = Object.freeze(['adopted', 'rejected', 'inconclusive', 'fixed']);
+const EXPERIMENT_METHODS = Object.freeze(['five-second-test', 'audit', 'bar', 'team-vs-single', 'incident', 'trial', 'research']);
+const EXPERIMENT_VERDICTS = Object.freeze(['adopted', 'rejected', 'inconclusive', 'fixed']);
 /** Keys a post carries beyond the common `title`, `doc_type`, `status`, `area`. */
 export const EXPERIMENT_KEYS = Object.freeze(['id', 'date', 'subjects', 'method', 'metrics', 'verdict', 'links']);
 

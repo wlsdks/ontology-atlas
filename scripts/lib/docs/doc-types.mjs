@@ -39,7 +39,7 @@ export function isFrozenRepoPath(repoPath) {
 }
 
 /** The owning area; a person's name is barred (`forbidden.md`). */
-export const DOC_AREAS = Object.freeze([
+const DOC_AREAS = Object.freeze([
   'product',
   'architecture',
   'map',
