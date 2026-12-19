@@ -578,6 +578,42 @@ count and opens Improve while it is above zero
 Stored on this computer, which holds the history's size, Delete, the background switch and the
 retention (`StoredHereSettingsHarness`).
 
+### Workarounds lens and fix worktrees (installed app)
+
+The map's lens over code that puts a problem off instead of fixing it
+(`docs/specs/2026-12-19-weeds-lens.md`, [map feature](features/map/README.md#workarounds)).
+Opening it is the search param `?lens=workarounds` on `/` and `/topology`,
+not a route; the map switches to Flat, the only view that draws it.
+
+| Module | Owns |
+|---|---|
+| `src-tauri/crates/workaround-count` (rule) | The pure rules: which lines of a TypeScript or JavaScript file are workarounds (`classify`, its shapes as rows of `shapes.json`), which concept or folder owns a file (`attribute`), the places in rank order (`rank`) and whether a fix removed its workaround (`verdict`). Its types are the page's, field for field |
+| `src-tauri/crates/fix-sandbox` (foundation) | The macOS sandbox (`/usr/bin/sandbox-exec`) a fix's commands run in without a card: no network, writes only in the fix's folders, its own object store and what a commit on its branch needs, home reads limited to the fix, its repository's `.git` and the toolchains, and `git push`/`pull`/`merge`/`remote`/`fetch` and `gh` refused. The app's terminal and the MCP server's `run_in_fix_worktree` share it |
+| `src-tauri/src/workarounds.rs` + `workarounds/` | The Tauri commands (`workarounds_read`, `workarounds_fix_start`, `_list`, `_check_prepare`, `_judge`, `_discard`, `_remove`, `workarounds_map_folder_brief`). `count` reads the checked-out working tree (`git ls-files -co --exclude-standard`), `history` the last first-parent commit of `HEAD` in each of the last 12 weeks (Monday 00:00 local), both through a per-text cache that lives while the app runs. `fix_worktree` makes and deletes fix worktrees, `fix_check` the check worktree and the verdict, `briefs` the English first message of each conversation the lens starts |
+| `src/shared/lib/workarounds/` | The bridge: `tauri-workarounds.ts` types and calls the commands above |
+| `src/entities/workarounds/` | The report hook (the working tree first on a progress channel, then one week at a time) and the fix list from Git |
+| `src/widgets/workarounds-lens/` | The lens's surface: the ranked list, a place's inspector, the week strip and replay, and the fix area. It renders and makes no bridge call |
+| `src/features/workarounds-fix/` | The fix loop for the app session: start, the fixing conversation, the separate check conversation, the verdict, send back and discard |
+| `src/views/home/model/workarounds/` | The wiring on the map: the search param, `W`, `1`-`5` and Escape, the marks `OntologyMap` draws through `lensMarks`, and the presses the lens reports |
+
+Counting runs no agent and sends nothing. A fix lives in Git and in the app's
+data folder only: a worktree at
+`<app data>/fix-worktrees/<repo-name>-<hash8>/<branch-leaf>`, made from the
+checked-out commit on a new branch `atlas/fix-<shape>-<place-slug>` (`-2` and
+on when taken), which carries `branch.<branch>.atlas-fix-place`,
+`atlas-fix-shape` and `atlas-fix-base` in the repository's `.git/config`;
+the check worktree `<branch-leaf>-base`, detached at the base commit, beside
+it; and `.atlas-tmp-<branch-leaf>/`, the commands' temporary folders and the
+fix's own Git object store, whose new objects Git copies into the shared store
+after each command. The checkout's own status never changes. Git is the fix
+list: after a restart a fix is found again from its branch and worktree, and
+its verdict, which lives only in memory, reads as not run. Discard
+(`git worktree remove --force`, `git branch -D`) and Remove once merged
+(`git worktree remove`, `git branch -d`) delete these and nothing else; a
+worktree moved or deleted by hand is `worktree-gone` and nothing is deleted.
+`.claude/rules/local-first.md` promise 3 lists this store; decision
+b7cc25f9 records it.
+
 ## Surface contract — the app and the website
 
 Decided 2026-07-27 and narrowed 2026-11-27 (`docs/DECISIONS.md`: Atlas opens a
@@ -820,8 +856,9 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 
 | Module | Owns |
 |---|---|
-| `src-tauri/src/acp/` (root `acp.rs` declares the submodules, grouped by job: `registry`; `detection` with `command_lookup`, `login_probe`, `search_path`; `launch` with `npx_cache`, `runtime_environment`; `isolation` with `credential_mirror`; `install` with `node`, `cli`; `session` with `agent_process`, `permission_verdict`; `runtime`; `bounded_command`; `doctor`) | Registry snapshot parsing, runtime detection (`ready` · `cli-missing` · `node-missing` · `uvx-missing` · `binary-missing`), launch resolution, isolated config + credential symlink, permission verdict, process-group termination, connection doctor, app-owned Node runtime |
+| `src-tauri/src/acp/` (root `acp.rs` declares the submodules, grouped by job: `registry`; `detection` with `command_lookup`, `login_probe`, `search_path`; `launch` with `npx_cache`, `runtime_environment`; `isolation` with `credential_mirror`; `install` with `node`, `cli`; `session` with `agent_process`, `permission_verdict`, `fix_scope`; `runtime`; `bounded_command`; `doctor`) | Registry snapshot parsing, runtime detection (`ready` · `cli-missing` · `node-missing` · `uvx-missing` · `binary-missing`), launch resolution, isolated config + credential symlink, permission verdict, process-group termination, connection doctor, app-owned Node runtime |
 | `src-tauri/src/acp/session.rs`, `acp/runtime.rs` | The six Tauri commands (`acp_detect_runtimes`, `acp_start`, `acp_send`, `acp_stop`, `acp_permission_verdict`, `acp_command_verdict`, whose rule is `acp/session/shell_lookup.rs`) and the four `acp://*` events; `vault/scope.rs` holds the vault-root rejection that also guards a session's working directory |
+| `src-tauri/src/acp/session/fix_scope.rs`, `src-tauri/src/acp_terminal.rs` | A session `acp_start` opened with a `fixId`: `fix_scope` finds that fix's folders again on every question (its worktree and the check worktree beside it; none once discarded or moved), judges an edit path inside them `allow-inside-fix-worktree`, and sets `OATLAS_FIX_SCOPE` on Atlas's own MCP server for that session alone, which then lists `run_in_fix_worktree`. `acp_terminal` answers ACP's client `terminal/*` methods for such a session: a command whose working folder lies inside the fix runs at once in `fix-sandbox`, anything else waits for a card. A session started for no fix has no terminal and no fix scope. Decisions ba95a928 and f55ccb98 |
 | `src-tauri/src/acp-registry.json` | The committed registry snapshot, generated by `scripts/registry-snapshots/build-acp-registry.mjs` (`pnpm acp:registry`); icons are fetched at build time into `public/acp-icons/` |
 | `src/shared/lib/agent-chat/tauri-acp.ts` | The capability bridge. It never re-implements the permission policy |
 | `src/features/acp-session/` | `acp-client.ts` (JSON-RPC framing over the bridge; `permissions/permission-answer.ts` decides which requests the app answers without a card and what is written back) and `use-acp-session.ts` (one session's lifetime; a permission request blocks until the screen answers, and an unanswered one is refused; `connection/open-session.ts` resumes or creates the conversation and raises the permission gate) |
@@ -1413,6 +1450,7 @@ to an agent.
 | `workbench` · `edit` | `/topology` | contextual writer state · optional relation/target | `edit` \| `create`; `edit=<relation>:<targetId>` |
 | `recent` · `ask` | `/`, `/topology` | recent-change lens · agent first-words intent | typed parsers in `src/views/home/model/route-state/url-state.ts` |
 | `via` | `/docs` | the map node the document crumb returns to; a retired `insights:<tab>` marker is ignored everywhere | `topology:<nodeId>` |
+| `lens` | `/`, `/topology` | a lens over the Flat map (installed app) | `workarounds` |
 | `constellation` | `/topology` | saved Map task scope or creation intent | stable folder UUID \| `new` |
 | `node` | `/ontology` (redirect) | node to focus after redirect → `?p=` | node id (translated by `translateOntologyDeeplinkToTopologyParam`) |
 | `node` · `mode` · `edit` | `/ontology/edit`, `/ontology/studio` | legacy write deep link translated to `p/workbench/edit` | canonical and plural-folder node forms tolerated; `mode=create` → `workbench=create` |
