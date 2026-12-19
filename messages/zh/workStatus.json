@@ -160,7 +160,8 @@
     "onlyOpen": "Atlas 只在工作室打开期间统计。",
     "none": "最近 1 小时这里没有统计到文件改动。",
     "noAgent": "这里有文件在改动，但 Atlas 在此文件夹中没有看到代理。",
-    "unwatched": "macOS 无法监视此文件夹，所以这个房间只在 Atlas 读取 Git 时显示改动。"
+    "unwatched": "macOS 无法监视此文件夹，所以这个房间只在 Atlas 读取 Git 时显示改动。",
+    "failed": "Atlas 刚才无法读取文件改动，将在 2 秒后重试。这个房间的其他内容不受影响。"
   },
   "load": {
     "status": "工作室打开期间，Atlas 每 5 秒读取一次每个代理及其启动的命令使用了多少内存和 CPU，在它们之外运行的 Java 程序（如 Gradle 守护进程）的内存和 CPU，以及这台 Mac 的内存、CPU 和 GPU 有多忙。它读取每个程序的名称，从不读取其命令行。不写入任何内容，也没有任何内容离开这台 Mac。",
@@ -224,7 +225,8 @@
   },
   "git": {
     "uncommitted": "{count} 个文件未提交",
-    "clean": "全部已提交"
+    "clean": "全部已提交",
+    "unread": "未能读取未提交的文件"
   },
   "floor": {
     "below": "下面几层",
@@ -265,7 +267,9 @@
     "quiet": "{branch} 之后没有提交，也没有未提交的文件。",
     "sessionsTitle": "此文件夹中的会话",
     "pulseTitle": "文件改动",
-    "loadTitle": "负载"
+    "loadTitle": "负载",
+    "commitsUnread": "未能读取提交",
+    "unreadHint": "Atlas 会自动重新读取此文件夹。如果一直如此，请在该文件夹中运行 git status，查看 Git 报告了什么。"
   },
   "about": {
     "label": "这个页面显示什么",

@@ -22,7 +22,15 @@ export function beatFor(runningCount: number): number {
 interface Visit {
   atMs: number;
   stamp: string | null;
+  /** The read got no answer: it failed, or Rust was busy with another. Due again on the beat, running or not. */
+  unanswered: boolean;
 }
+
+/**
+ * What a room holds after Git did not answer for its worktree: the shape Rust sends when `git log` and
+ * `git status` fail, so the room says its files were not read instead of reading forever.
+ */
+export const ACTIVITY_NOT_READ: WorktreeActivity = Object.freeze({ stamp: '', commits: null, onBase: false, uncommitted: null, latestFile: null, files: [] });
 
 /**
  * Whether a worktree's activity is due: never read, its stamp moved, its beat came, or a file
@@ -81,21 +89,23 @@ export function useWorktreeActivity(
           const { keys: order, running: live, baseBranch: base, changedAt: changed } = wanted.current;
           const nowMs = Date.now();
           const beatMs = beatFor(live.size);
-          const key = order.find(candidate =>
-            activityDue(visits.get(candidate), stamps?.[candidate], live.has(candidate) ? beatMs : null, nowMs, changed.get(candidate) ?? null));
+          const key = order.find(candidate => {
+            const visit = visits.get(candidate);
+            const onBeat = live.has(candidate) || visit?.unanswered === true;
+            return activityDue(visit, stamps?.[candidate], onBeat ? beatMs : null, nowMs, changed.get(candidate) ?? null);
+          });
           if (key === undefined) return;
           didRead = true;
-          visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null });
-          const read = await readWorktreeActivity(root, key, base).catch(() => null);
+          visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null, unanswered: true });
+          const read = await readWorktreeActivity(root, key, base).catch((): WorktreeActivity => ACTIVITY_NOT_READ);
           if (cancelled) return;
-          if (read) {
-            visits.set(key, { atMs: nowMs, stamp: read.stamp });
-            setState(current => {
-              const activity = new Map(current.root === root ? current.activity : []);
-              activity.set(key, read);
-              return { root, activity };
-            });
-          }
+          if (read === null) continue;
+          if (read !== ACTIVITY_NOT_READ) visits.set(key, { atMs: nowMs, stamp: read.stamp, unanswered: false });
+          setState(current => {
+            const activity = new Map(current.root === root ? current.activity : []);
+            activity.set(key, read);
+            return { root, activity };
+          });
         }
       } finally {
         busy = false;
