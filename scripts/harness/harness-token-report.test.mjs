@@ -39,6 +39,33 @@ test('reads lead and subagent transcripts of matching projects inside the date r
   }
 });
 
+test('counts an agent-teams teammate apart from the lead and attaches it to the lead session', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'atlas-tokens-'));
+  const put = (path, lines) => {
+    mkdirSync(join(root, path, '..'), { recursive: true });
+    writeFileSync(join(root, path), lines.join('\n'));
+  };
+  const inTeam = (line) => JSON.stringify({ ...JSON.parse(line), teamName: 'session-7b1990d3', agentName: 'reviewer' });
+  try {
+    put('-repo/7b1990d3-aaaa.jsonl', [turn('a', 900, 0, 1)]);
+    put('-repo/7b1990d3-aaaa/subagents/agent-x.jsonl', [turn('a', 50, 0, 1)]);
+    put('-repo/7b1990d3-aaaa/subagents/agent-x.meta.json', [JSON.stringify({ agentType: 'bug-fixer' })]);
+    put('-repo/b49f6eb5-bbbb.jsonl', [
+      JSON.stringify({ type: 'agent-setting', agentSetting: 'code-reviewer', sessionId: 'b49f6eb5-bbbb' }),
+      inTeam(turn('a', 200, 0, 1)), inTeam(turn('b', 300, 0, 1)),
+    ]);
+    const runs = await collectRuns({ projectsDir: root, match: 'repo', sinceMs: Date.parse('2024-01-01') });
+    assert.deepEqual(runs.map((run) => [run.kind, run.type, run.session, run.turns]).sort(), [
+      ['lead', 'lead', '7b1990d3-aaaa', 1],
+      ['subagent', 'bug-fixer', '7b1990d3-aaaa', 1],
+      ['teammate', 'teammate:code-reviewer', '7b1990d3-aaaa', 2],
+    ]);
+    assert.ok(formatReport(runs, { window: null, caps: {} }).some((line) => line.startsWith('agent teams: 1 teammates under 1 lead sessions')));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('counts runs that grew past the compaction window or ran over their turn cap', () => {
   const run = (type, turns, maxContext) => ({ type, turns, maxContext, context: turns * 1000, output: 1, startContext: 10, description: '' });
   const lines = formatReport([run('bug-fixer', 300, 900_000), run('bug-fixer', 20, 150_000), run('lead', 50, 210_000)], { window: 200_000, caps: { 'bug-fixer': 250 } });
