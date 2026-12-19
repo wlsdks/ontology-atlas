@@ -162,7 +162,7 @@
     {
       "host": "x.com",
       "verdict": "person-only",
-      "reason": "The terms page refused us. The developer agreement allows the API only and no redistribution.",
+      "reason": "The terms page refused us. The developer agreement covers use through the API and bars redistribution.",
       "terms": "https://x.com/en/tos",
       "checked": "2026-12-19",
       "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
@@ -263,7 +263,7 @@
     {
       "host": "ieeexplore.ieee.org",
       "verdict": "person-only",
-      "reason": "The API terms forbid putting content into AI systems without consent; the terms of the site refused us.",
+      "reason": "The API terms forbid AI training on the content and other AI use without consent; the terms of the site refused us.",
       "terms": "https://developer.ieee.org/API_Terms_of_Use2",
       "checked": "2026-12-19",
       "instead": "Use the author's copy on arXiv or on their own page.",
@@ -272,7 +272,7 @@
     {
       "host": "stackoverflow.com",
       "verdict": "person-only",
-      "reason": "The terms page refused us. Posts are CC BY-SA, which our MIT code cannot take.",
+      "reason": "The terms page refused us. Posts are said to be CC BY-SA, which our MIT code cannot take.",
       "terms": "https://stackoverflow.com/legal/terms-of-service/public",
       "checked": "2026-12-19",
       "instead": "Use the official documentation, or ask the person to read the answer.",
@@ -281,7 +281,7 @@
     {
       "host": "stackexchange.com",
       "verdict": "person-only",
-      "reason": "The terms page refused us. Posts are CC BY-SA, which our MIT code cannot take.",
+      "reason": "The terms page refused us. Posts are said to be CC BY-SA, which our MIT code cannot take.",
       "terms": "https://stackoverflow.com/legal/terms-of-service/public",
       "checked": "2026-12-19",
       "instead": "Use the official documentation, or ask the person to read the answer.",
@@ -290,7 +290,7 @@
     {
       "host": "serverfault.com",
       "verdict": "person-only",
-      "reason": "The terms page refused us. Posts are CC BY-SA, which our MIT code cannot take.",
+      "reason": "The terms page refused us. Posts are said to be CC BY-SA, which our MIT code cannot take.",
       "terms": "https://stackoverflow.com/legal/terms-of-service/public",
       "checked": "2026-12-19",
       "instead": "Use the official documentation, or ask the person to read the answer.",
@@ -299,7 +299,7 @@
     {
       "host": "superuser.com",
       "verdict": "person-only",
-      "reason": "The terms page refused us. Posts are CC BY-SA, which our MIT code cannot take.",
+      "reason": "The terms page refused us. Posts are said to be CC BY-SA, which our MIT code cannot take.",
       "terms": "https://stackoverflow.com/legal/terms-of-service/public",
       "checked": "2026-12-19",
       "instead": "Use the official documentation, or ask the person to read the answer.",
@@ -308,7 +308,7 @@
     {
       "host": "askubuntu.com",
       "verdict": "person-only",
-      "reason": "The terms page refused us. Posts are CC BY-SA, which our MIT code cannot take.",
+      "reason": "The terms page refused us. Posts are said to be CC BY-SA, which our MIT code cannot take.",
       "terms": "https://stackoverflow.com/legal/terms-of-service/public",
       "checked": "2026-12-19",
       "instead": "Use the official documentation, or ask the person to read the answer.",
@@ -350,7 +350,7 @@
     {
       "host": "naver.com",
       "verdict": "person-only",
-      "reason": "The page with the policy refused us. AI crawling is reported blocked, and the search API bars AI input and storage.",
+      "reason": "The page with the policy refused us. AI crawling is reported blocked, and a ban on giving search API results to a model is reported as planned.",
       "terms": "https://policy.naver.com/policy/service.html",
       "checked": "2026-12-19",
       "instead": "Ask the person to read the page. The search API is no way round.",
