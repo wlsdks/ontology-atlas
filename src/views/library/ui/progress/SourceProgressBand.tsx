@@ -3,6 +3,7 @@ import type { useTranslations } from "use-intl";
 
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
 import { cn } from "@/shared/lib/cn";
+import { useTimeout } from "@/shared/lib/scheduling/use-timeout";
 import type { SourceProgress } from "@/shared/lib/open-vault/library-protocol";
 import {
   drawnSourceShare,
@@ -72,11 +73,7 @@ export function SourceProgressBand({
   // A first open counts up to settled numbers: it waits while cited files are still being checked,
   // for at most `INTRO_WAIT_MS`, so the count does not start on one number and swerve to another.
   const [waited, setWaited] = useState(!intro);
-  useEffect(() => {
-    if (waited) return;
-    const id = setTimeout(() => setWaited(true), INTRO_WAIT_MS);
-    return () => clearTimeout(id);
-  }, [waited]);
+  useTimeout(() => setWaited(true), waited ? null : { after: INTRO_WAIT_MS });
 
   const { total, compiled, blank, byState, percent, today } = progress;
   const complete = total > 0 && compiled === total;

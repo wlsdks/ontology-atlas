@@ -12,6 +12,7 @@ import { useSourceOutline } from "../../lib/sources/use-source-outline";
 import { useAnswerHistory } from "../../lib/questions/use-answer-history";
 import { advisoryReportSlugs } from "../check-report/check-report-outline";
 import { useWikiReaderFacts } from "./use-wiki-reader-facts";
+import { useSavedAnswerFocus } from "./use-saved-answer-focus";
 import type { LibrarySelection } from "../library-selection";
 
 export function useLibraryReader({
@@ -57,22 +58,7 @@ export function useLibraryReader({
   });
   const selectedAnswer = selectedWikiDoc && isRetainedAnswerPath(selectedWikiDoc.slug) ? selectedWikiDoc : null;
   const answerHistory = useAnswerHistory(selectedAnswer, docs, model.pageFacts);
-  const answerRefreshButtonRef = useRef<HTMLButtonElement>(null);
-  const pendingAnswerFocus = useRef<string | null>(null);
-  useEffect(() => {
-    const target = pendingAnswerFocus.current;
-    if (!target) return;
-    if (opened?.kind !== 'wiki' || opened.slug !== target) {
-      pendingAnswerFocus.current = null;
-      return;
-    }
-    if (selectedAnswer?.slug !== target) return;
-    const frame = requestAnimationFrame(() => {
-      answerRefreshButtonRef.current?.focus();
-      pendingAnswerFocus.current = null;
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [opened, selectedAnswer?.slug]);
+  const { answerRefreshButtonRef, pendingAnswerFocus } = useSavedAnswerFocus(opened, selectedAnswer?.slug ?? null);
 
   const { articleScrollRef, activeHeadingSlug, setActiveHeadingSlug } = useDocReadingScrollSpy(
     selectedWikiDoc?.slug ?? null,
