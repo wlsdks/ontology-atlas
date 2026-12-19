@@ -31,6 +31,7 @@ function runner(overrides: Partial<SchedulesRunnerValue> = {}): SchedulesRunnerV
     state: { v: 1, rounds: [] },
     rounds: [],
     ledger: [],
+    ledgerUnread: false,
     running: null,
     agentReady: true,
     agentLabel: 'Claude',
@@ -344,6 +345,16 @@ describe('Automations manager', () => {
     expect(within(history).getByRole('heading', { level: 2 })).toHaveTextContent(en.automations.historyTitle);
     expect(within(history).getByTestId('round-ledger-pass-held')).toBeInTheDocument();
     expect(within(history).getByTestId('round-ledger-show-sleep')).not.toBeChecked();
+  });
+
+  it('says the run history could not be read instead of "No runs yet"', () => {
+    search = 'kind=documents';
+    const docs: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
+      cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
+    renderPage(runner({ rounds: [docs], ledgerUnread: true }));
+    expect(screen.getByTestId('automations-history-unread')).toHaveTextContent(en.automations.historyUnread);
+    expect(screen.queryByText(en.automations.noRuns)).toBeNull();
+    expect(screen.getByTestId('automation-docs')).toHaveTextContent(en.automations.lastRunUnread);
   });
 
   it('says what stopped a failed pass and what to do next, instead of the raw error', () => {

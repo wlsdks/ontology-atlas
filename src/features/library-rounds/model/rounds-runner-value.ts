@@ -14,6 +14,8 @@ export interface RecheckUndoOutcome {
   undone: string[];
   skipped: string[];
   detail: string | null;
+  /** The undo is committed but the run history refused its line, so the history still offers those documents. */
+  unrecorded?: boolean;
 }
 
 export type RoundsStoreStatus = 'no-vault' | 'loading' | 'ok' | 'missing' | 'malformed' | 'unavailable';
@@ -38,6 +40,8 @@ export interface RoundsRunnerValue {
   connectors: { id: string; name: string; enabled: boolean }[];
   /** Whether the open folder sits in a Git repository, which a recheck needs; `null` until known. */
   inRepository: boolean | null;
+  /** The run history file was refused: an empty `ledger` then means unknown, not that nothing ran. */
+  ledgerUnread: boolean;
   /** Bumps on every ledger or state write, so a screen can re-read without a folder watcher. */
   revision: number;
   /** None of these runs here, by the clock or by "Run now", whatever the folder's switch says. */

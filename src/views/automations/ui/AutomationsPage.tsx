@@ -256,7 +256,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                           <span className="text-[color:var(--color-text-tertiary)]">{t("scopeLabel")} · </span>{selected.query}</p> : null}
                         <AutomationUnrecorded unrecorded={history.unrecorded} />
                         {history.ran || history.unrecorded.length === 0 ? <AutomationRunHistory key={selected?.id ?? ""} entries={history.runs} named={!selected} landedRunId={landedRunId}
-                          ledger={runner.ledger} onUndoRecheck={runner.undoRecheck} /> : null}
+                          ledger={runner.ledger} unread={runner.ledgerUnread} onUndoRecheck={runner.undoRecheck} /> : null}
                       </>
                     )}
                   </section> : null}
@@ -296,7 +296,8 @@ function useLaneHistory(runner: SchedulesRunnerValue | null, lane: AutomationLan
     const unrecorded = heldCheck ? { endedAt: heldCheck.run.endedAt, files: heldCheck.files } : runner?.unrecorded.get(round.id);
     return unrecorded ? [{ roundId: round.id, unrecorded }] : [];
   });
-  if (!laneEntries.some((entry) => entry.outcome !== "asleep") && checks.length === 0 && laneUnrecorded.length === 0) return null;
+  // An unread history still draws its section, which says it could not be read.
+  if (!runner?.ledgerUnread && !laneEntries.some((entry) => entry.outcome !== "asleep") && checks.length === 0 && laneUnrecorded.length === 0) return null;
   const titleFor = (slug: string) => pageTitles.get(slug.replace(/\.md$/, "")) || slug.replace(/^wiki\//, "").replace(/\.md$/, "");
   return {
     passes,

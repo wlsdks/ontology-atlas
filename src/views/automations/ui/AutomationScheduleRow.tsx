@@ -65,7 +65,7 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
   const lastIsUnrecorded = unrecorded !== undefined && (!recorded || Date.parse(unrecorded.endedAt) >= Date.parse(recorded.endedAt));
   const last = lastIsUnrecorded ? unrecorded : recorded;
   const lead = !lastIsUnrecorded && recorded ? runLead(recorded) : null;
-  const summary = lastIsUnrecorded ? unrecordedText(unrecorded) : lead ? lead.text : t('noRuns');
+  const summary = lastIsUnrecorded ? unrecordedText(unrecorded) : lead ? lead.text : runner.ledgerUnread ? t('lastRunUnread') : t('noRuns');
   const running = runner.running?.roundId === round.id;
   const cadence = cadenceLabel(round.cadence);
   const notHere = runner.notAllowedHere.has(round.id);

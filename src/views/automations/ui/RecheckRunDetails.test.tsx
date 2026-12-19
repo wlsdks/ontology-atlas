@@ -54,6 +54,16 @@ describe('a recheck run', () => {
     expect(lines).toHaveTextContent('1 answer named a concept that was not in this run');
   });
 
+  it('says the history could not record an undo that was committed', async () => {
+    const onUndo = vi.fn(async () => ({ outcome: 'undone' as const, undone: ['capabilities/pay.md'], skipped: [], detail: null, unrecorded: true }));
+    render(withIntl(<RecheckResults entry={RUN} recheck={RECHECK} ledger={[RUN]} onUndo={onUndo} />));
+    fireEvent.click(screen.getByTestId('recheck-view-results'));
+    const dialog = await screen.findByTestId('recheck-results-dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Pay an invoice' }));
+    fireEvent.click(within(dialog).getByTestId('recheck-undo-concept'));
+    expect(await within(dialog).findByTestId('recheck-undo-answer')).toHaveTextContent(enMessages.automations.recheck.undo.unrecorded);
+  });
+
   it('shows each concept with the reason it was left, and undoes one concept from the keyboard', async () => {
     const onUndo = vi.fn(async () => ({ outcome: 'undone' as const, commit: 'c'.repeat(40), undone: ['capabilities/pay.md'], skipped: [], detail: null }));
     render(withIntl(<RecheckResults entry={RUN} recheck={RECHECK} ledger={[RUN]} onUndo={onUndo} />));

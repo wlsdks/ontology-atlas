@@ -69,6 +69,8 @@
   "resume": "恢复",
   "historyTitle": "运行历史",
   "noRuns": "还没有运行过。",
+  "historyUnread": "无法读取 .ontology-atlas/rounds-ledger.jsonl 中的运行记录。可能已有运行；请重新打开此页面再试。",
+  "lastRunUnread": "无法读取运行记录，上次运行情况未知。",
   "noSummary": "运行已结束，但没有保存摘要。",
   "failedNoResult": "智能体没有完成回复，所以本次运行没有结果。",
   "noAgentReview": "这台电脑上没有可用的编码智能体，所以这次审阅没有运行。请打开“智能体”登录后再运行。",
@@ -223,7 +225,8 @@
       "done": "已把 {count} 份文档恢复为本次运行前的样子并提交。它们重新算作代码已变化的概念。",
       "skipped": "{document} 在本次运行后又有改动，Atlas 保持原样。",
       "failed": "Git 没有提交这次撤销：{detail}。没有文档被更改。请修复 Git 报告的问题后再按“撤销”。",
-      "gone": "本次运行的提交已不在当前分支上，无法在这里撤销。请在 Git 页面打开文档历史，恢复为之前的内容。"
+      "gone": "本次运行的提交已不在当前分支上，无法在这里撤销。请在 Git 页面打开文档历史，恢复为之前的内容。",
+      "unrecorded": "无法在 .ontology-atlas/rounds-ledger.jsonl 运行记录中记下这次撤销，因此这些文档可能仍显示为可撤销。"
     },
     "heldRefused": "未运行。Git 拒绝了此计划上一次的提交（{detail}）。请修复 Git 报告的问题，然后按“立即运行”。有一次运行提交成功后，会恢复按时运行。",
     "headMoved": "本次运行期间仓库移到了另一个提交，所以 Atlas 没有更改任何文档。请再运行一次。",

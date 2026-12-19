@@ -105,12 +105,9 @@ export async function appendWikiLog(
 ): Promise<void> {
   const directory = await vault.getDirectoryHandle(WIKI_DIR, { create: true });
   const file = await directory.getFileHandle(WIKI_LOG_FILENAME, { create: true });
-  let current = "";
-  try {
-    current = await (await file.getFile()).text();
-  } catch {
-    // A just-created file has nothing yet.
-  }
+  // A just-created file reads as empty. A read that fails must not: writing over it would replace the
+  // whole log with this one entry.
+  const current = await (await file.getFile()).text();
   const trimmed = current.replace(/\s+$/, "");
   // Entries sit on consecutive lines so `grep "^## \["` reads them; only the header keeps
   // one blank line before the first entry.

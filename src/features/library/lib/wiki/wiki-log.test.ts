@@ -80,6 +80,17 @@ describe("appendWikiLog writes a file a person and grep can both read", () => {
     return { vault, read: () => content };
   }
 
+  it("refuses to append when the log cannot be read, instead of writing over it", async () => {
+    let written: string | null = null;
+    const file = {
+      getFile: async () => ({ text: async () => { throw new Error("read refused"); } }),
+      createWritable: async () => ({ write: async (next: string) => { written = next; }, close: async () => {} }),
+    };
+    const vault = { getDirectoryHandle: async () => ({ getFileHandle: async () => file }) } as unknown as FileSystemDirectoryHandle;
+    await expect(appendWikiLog(vault, { at: "2026-09-06T13:45:43Z", kind: "lint", summary: "s", writer: "agent:claude" })).rejects.toThrow("read refused");
+    expect(written).toBeNull();
+  });
+
   it("keeps one blank line after the header and none between entries", async () => {
     const { vault, read } = memoryVault();
     const first = { at: "2026-09-06T13:45:43Z", kind: "lint" as const, summary: "disagreement 1", writer: "agent:claude" };

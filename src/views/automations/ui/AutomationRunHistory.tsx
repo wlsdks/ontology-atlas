@@ -101,8 +101,10 @@ export type HistoryRun = RoundPassEntry | MapCheckRun;
 
 const NO_ENTRIES: readonly RoundPassEntry[] = [];
 
-export function AutomationRunHistory({ entries, named, landedRunId = null, ledger = NO_ENTRIES, onUndoRecheck }: {
+export function AutomationRunHistory({ entries, named, landedRunId = null, ledger = NO_ENTRIES, unread = false, onUndoRecheck }: {
   entries: readonly HistoryRun[];
+  /** The history file was refused, so no runs listed is unknown rather than none. */
+  unread?: boolean;
   named: boolean;
   landedRunId?: string | null;
   /** The whole ledger, where a recheck run finds the lines that undid it. */
@@ -114,6 +116,9 @@ export function AutomationRunHistory({ entries, named, landedRunId = null, ledge
   const landedIndex = landedRunId ? recent.findIndex((entry) => entry.id === landedRunId) : -1;
   const [shown, setShown] = useState(() => Math.max(RUNS_PER_PAGE, Math.ceil((landedIndex + 1) / RUNS_PER_PAGE) * RUNS_PER_PAGE));
   const landOn = useLandOnce();
+  if (recent.length === 0 && unread) {
+    return <p role="alert" data-testid="automations-history-unread" className="text-body text-[color:var(--color-danger-text)]">{t('historyUnread')}</p>;
+  }
   if (recent.length === 0) return <p className="text-body text-[color:var(--color-text-tertiary)]">{t('noRuns')}</p>;
   const more = recent.length - shown;
   return (
