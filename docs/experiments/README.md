@@ -39,7 +39,11 @@ The body has these sections, in this order:
 
 1. **Question**: what the experiment asked, in one or two sentences.
 2. **Why it mattered**: the problem or decision that needed the answer.
-3. **Method**: who ran what, on which input, how many times.
+3. **Method**: who ran what, on which input, how many times. **Environment**:
+   the machine, tools, load and agent models the run used are the post's
+   `environment` frontmatter, printed by `pnpm experiments:env --sample 2 --
+   <command>` around the measured run, so a reader can repeat it on the same
+   footing.
 4. **Results**: the numbers, each with its unit.
 5. **What we changed**: the pull request, rule or decision that followed.
 6. **What it does not show**: the limits. Name single-shot or thin evidence as
@@ -71,7 +75,16 @@ source a Harness view reads.
 | `method` | `five-second-test`, `audit`, `bar`, `team-vs-single`, `incident`, `trial` or `research` |
 | `metrics` | A map of snake_case names to numbers, for example `tokens_k`, `cost_usd`, `faults_planted`, `faults_caught`, `false_alarms`, `unplanted_found`, `ratio_vs_single` |
 | `verdict` | `adopted`, `rejected`, `inconclusive` or `fixed` |
+| `environment` | Required from 2026-12-21; earlier posts are exempt and never gain it. A map with every key below; one that does not apply says `none`, never goes missing. Numbers: `cpu_cores`, `performance_cores`, `memory_gb`, `load_avg_1m_start`, `load_avg_1m_max` (sampled during the run), `concurrent_agent_sessions`, `worktrees`. Strings: `chip`, `os`, `node`, `pnpm`, `rustc`, `models` (`role: model effort` pairs joined by `; `, for example `"lead: opus xhigh; implementer: opus high"`), `ci_runner`, `base_commit` (the commit hash the run started from) |
 | `links` | Pull requests, specs, decisions and records |
+
+`pnpm experiments:env` prints the `environment` map ready to paste; with
+`--sample <seconds> -- <command>` it reads the 1-minute load every `<seconds>`
+seconds while the command runs and reports its wall seconds and exit code.
+`concurrent_agent_sessions` counts the person's running `claude` and `codex`
+programs; subagents run inside their session and are not counted. Its `models`
+line lists every configured agent role: keep the roles that ran and add the
+lead's.
 
 Reuse an existing metric name before coining one, so the same quantity
 aggregates across posts. Give units in the name (`_k` for thousands of tokens,
