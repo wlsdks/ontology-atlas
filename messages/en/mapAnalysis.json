@@ -1,7 +1,6 @@
 {
   "pill": {
     "noShare": "Analysis {number, number} · {when}",
-    "changed": "{percent, number}% of code features on the map · {files, plural, one {# file} other {# files}} changed since analysis {number, number}",
     "label": "Code analysis. {summary}. Press to see each analysis."
   },
   "fact": {
@@ -31,13 +30,6 @@
     "unreadable": "Atlas could not read .ontology-atlas/map-analysis.jsonl, so no analysis is listed. The share above comes from the project note. The next analysis adds to the file as it is."
   },
   "action": {
-    "mapRestHelp": "Opens the map conversation, where the estimate and Start are.",
-    "catchUp": "Analyze new and changed code"
-  },
-  "changed": {
-    "none": "No file in the code changed since analysis {number, number}.",
-    "some": "Since analysis {number, number}, {added, plural, one {# new file} other {# new files}} and {changed, plural, one {# changed file} other {# changed files}} in the code. The share above does not count them yet.",
-    "behind": "{count, plural, one {# concept was} other {# concepts were}} written before the code they point at changed.",
-    "noGit": "Atlas cannot count changed files: the connected code folder is not a Git repository."
+    "mapRestHelp": "Opens the map conversation, where the estimate and Start are."
   }
 }
