@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { collectAttributionMarkers } from "../lib/licenses/attribution-marker.mjs";
+import { collectAttributionMarkers, withLicenseTexts } from "../lib/licenses/attribution-marker.mjs";
 import { collectInventories } from "../lib/licenses/third-party-inventory.mjs";
 import { distinctNames, packageLicenseText, renderThirdPartyLicenses } from "../lib/licenses/third-party-licenses.mjs";
 
@@ -361,7 +361,7 @@ function main(argv, env = process.env) {
     console.error("[notice] cargo is required to list the Rust crates; install Rust and run again.");
     return 1;
   }
-  const adapted = collectAttributionMarkers(REPO_ROOT).filter((marker) => !marker.malformed);
+  const adapted = withLicenseTexts(REPO_ROOT, collectAttributionMarkers(REPO_ROOT).filter((marker) => !marker.malformed));
   const outputs = buildOutputs({ web, rust, adapted });
   const shipped = web.filter((pkg) => !pkg.platformSpecific);
   const counts = `${distinctNames(rust).length} crates, ${distinctNames(shipped).length} web npm packages, ${adapted.length} adapted functions`;

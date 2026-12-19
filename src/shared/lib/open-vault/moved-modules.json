@@ -150,7 +150,7 @@
     {"path":"src/widgets/ontology-map/model/dome-view/model-build.ts","slice":6,"verdict":"move","deleted":false},
     {"path":"src/widgets/ontology-map/model/dome-view/neural/neural-cells.ts","slice":6,"verdict":"move","deleted":false},
     {"path":"src/widgets/ontology-map/model/dome-view/strata/strata.ts","slice":6,"verdict":"move","deleted":true},
-    {"path":"src/widgets/ontology-map/model/layout/force-layout.ts","slice":6,"verdict":"move","deleted":false},
+    {"path":"src/widgets/ontology-map/model/layout/force-layout.ts","slice":6,"verdict":"move","deleted":true},
     {"path":"src/widgets/ontology-map/model/layout/layout.ts","slice":6,"verdict":"move","deleted":false},
     {"path":"src/widgets/ontology-map/model/tree-view/tree-layout.ts","slice":6,"verdict":"move","deleted":true},
     {"path":"src/widgets/ontology-map/model/tree-view/tree-model.ts","slice":6,"verdict":"move","deleted":true}

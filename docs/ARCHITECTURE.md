@@ -236,7 +236,9 @@ newest wins, one shared reply per picture, so the morph into Flat and the map
 never ask twice). `map_model::wire` reads every request and `map-layout` places
 it. A save never cancels a layout already asked: the next build waits for it. The previous map stays drawn while Rust works; a
 failed or timed-out arrangement keeps it and offers Arrange again. The drag
-relaxation stays in TypeScript, on graphology, until the other layouts move.
+relaxation stays in TypeScript (`interaction/drag-relaxation/` in
+`src/widgets/ontology-map/`, at most 512 concepts), because a drag is answered
+within its frame.
 Outside the app, the `site-data` program answers the same requests through the
 same entry point for the faked app runtime and the unit tests
 (`node scripts/packaging/build-site-data.mjs` builds it; the installed app

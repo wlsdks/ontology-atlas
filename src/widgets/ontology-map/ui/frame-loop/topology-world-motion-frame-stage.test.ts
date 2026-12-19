@@ -3,7 +3,7 @@ import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { relaxNodeSeparation } from "../../model/layout/separation";
 import { collectActiveMotionIds, collectSeparationNodes, createWorldMotionFrameStage, dragReachFor, type WorldMotionFrameStageSources } from "./topology-world-motion-frame-stage";
 import type { WorldNode } from "../world/topology-world";
-import { createForceSimulation } from "../../model/layout/force-layout";
+import { createForceSimulation } from "../../interaction/drag-relaxation/force-simulation";
 import type { TopologyWorld } from "../world/topology-world";
 
 const frame = vi.hoisted(() => ({ alphas: new Map<string, number>() }));

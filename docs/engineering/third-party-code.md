@@ -59,7 +59,10 @@ and one that excuses nothing fails the gate.
 2. Adapt a snippet only from an MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0,
    ISC, Zlib or Unlicense source. Put exactly
    `// Adapted from <url> (<SPDX>, © <holder>)` on the line above the adapted
-   function, then run `pnpm notice:build`, which lists it in both notices.
+   function, and the source's own license text, copyright line included, in
+   `scripts/data/adapted-licenses/` under its address in `index.json`. Then run
+   `pnpm notice:build`, which lists it in both notices and refuses a source
+   whose text is not kept.
    That comment is a required license marker, not a removable comment:
    deleting it breaches the source's license.
 3. Never paste from lygia, Shadertoy (even code marked MIT), Stack Overflow,

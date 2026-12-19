@@ -17,7 +17,7 @@ import {
 } from "@/shared/lib/map-canvas/node-spring/release-offsets";
 import { ARRIVAL_GLIDE_CONCEPT_CEILING } from "../../../morph/layout-morph";
 import { armTierAssembly, carryTierAssembly, claimTierAssembly, FLAT_TIER_TIMING, isTierAssembling, settleTierAssembly, TIER_ASSEMBLE_TOTAL_MS } from "../../../morph/tier-assembly";
-import { createForceSimulation, type ForceSimulation } from "../../../model/layout/force-layout";
+import { createForceSimulation, type ForceSimulation } from "../../../interaction/drag-relaxation/force-simulation";
 import { createHomeSpring, type HomeSpringState } from "../../../model/layout/relayout-home";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { sameCameraTarget } from "../../../model/camera/flat-selection-camera";

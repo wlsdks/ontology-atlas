@@ -18,7 +18,7 @@ export function computeEdgeControlPoint(
 /**
  * Writes live force-simulation positions back into the (mutable) world nodes.
  * Positions the sim didn't produce (non-finite, guarded out in
- * `force-layout.ts#positions`) leave the node's last-good coordinate intact.
+ * `drag-relaxation/force-simulation.ts`) leave the node's last-good coordinate intact.
  */
 export function applyForcePositions(world: TopologyWorld, positions: ReadonlyMap<string, { x: number; y: number;
 }>): void {
