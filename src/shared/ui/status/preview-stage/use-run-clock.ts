@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { landedBy, type PreviewRun } from './preview-clock';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
 
 /**
  * The time of the latest mark a run has passed, in ms from its start: it changes only at `marks`, so
@@ -15,8 +16,8 @@ export function useRunClock(run: PreviewRun, marks: readonly number[]): number {
     if (run.kind === 'still') return;
     // `key` carries `marks` by value: a specimen rebuilds the array on every render.
     const times = key ? [...new Set(key.split(',').map(Number))] : [];
-    const timers = times.map(at => window.setTimeout(() => setLatest({ runKey, passed: at }), Math.max(0, at)));
-    return () => timers.forEach(timer => window.clearTimeout(timer));
+    const timers = times.map(at => afterDelay(() => setLatest({ runKey, passed: at }), Math.max(0, at)));
+    return () => timers.forEach(cancel => cancel());
   }, [run.kind, runKey, key]);
   if (run.kind === 'still') return Infinity;
   return latest?.runKey === runKey ? latest.passed : -Infinity;

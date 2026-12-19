@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { MOTION, OVERLAY_RISE, OVERLAY_SETTLED } from '@/shared/motion';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
 
 const ARRIVAL_MS = MOTION.choreography.duration * 1000;
 const PULSE_LENGTH = 0.16;
@@ -49,8 +50,8 @@ export function FeatureStage({
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   useEffect(() => {
-    const timer = window.setTimeout(() => setArriving(false), ARRIVAL_MS);
-    return () => window.clearTimeout(timer);
+    const timer = afterDelay(() => setArriving(false), ARRIVAL_MS);
+    return () => timer();
   }, []);
 
   return (

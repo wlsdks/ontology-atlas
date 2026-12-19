@@ -24,6 +24,7 @@ import {
   type ListboxGrowth,
 } from "./select-growth";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
+import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
 
 export interface SelectOption {
   value: string;
@@ -216,7 +217,7 @@ export function Select({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
-  const typeaheadRef = useRef<{ query: string; timer: number | null }>({ query: "", timer: null });
+  const typeaheadRef = useRef<{ query: string; timer: CancelDelay | null }>({ query: "", timer: null });
 
   const selectedIndex = options.findIndex((o) => o.value === value);
   const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined;
@@ -356,7 +357,7 @@ export function Select({
   const runTypeahead = useCallback(
     (char: string) => {
       const state = typeaheadRef.current;
-      if (state.timer) window.clearTimeout(state.timer);
+      state.timer?.();
       state.query += char.toLowerCase();
       const query = state.query;
       const startFrom = query.length === 1 ? activeIndex + 1 : activeIndex;
@@ -369,7 +370,7 @@ export function Select({
           break;
         }
       }
-      state.timer = window.setTimeout(() => {
+      state.timer = afterDelay(() => {
         state.query = "";
         state.timer = null;
       }, 600);

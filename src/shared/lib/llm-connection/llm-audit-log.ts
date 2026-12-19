@@ -1,4 +1,5 @@
 import { openTauriAuditSource } from '../vault-folder/native-vault/tauri-audit-source';
+import { yieldToFrame } from '@/shared/lib/scheduling/yield-to-frame';
 
 /**
  * Read-only: Rust writes the log (`src-tauri/src/llm_audit.rs`) because whoever owns a
@@ -235,17 +236,6 @@ export interface LlmAuditSummary {
 const DECODE_CHUNK_BYTES = 64 * 1024;
 const WORK_SLICE_MS = 4;
 
-function yieldToHost(): Promise<void> {
-  return new Promise(resolve => {
-    if (typeof MessageChannel === 'undefined') { setTimeout(resolve, 0); return; }
-    const channel = new MessageChannel();
-    channel.port1.onmessage = () => {
-      channel.port1.close(); channel.port2.close(); resolve();
-    };
-    channel.port2.postMessage(null);
-  });
-}
-
 class SummaryCollector {
   private total = 0;
   private next = 0;
@@ -324,7 +314,7 @@ export async function readLlmAuditSummary(
       for (let offset = 0; offset < raw.length; offset += DECODE_CHUNK_BYTES) {
         if (signal?.aborted) return empty();
         collector.push(raw.slice(offset, offset + DECODE_CHUNK_BYTES));
-        if (performance.now() - sliceStart >= WORK_SLICE_MS) { await yieldToHost(); sliceStart = performance.now(); }
+        if (performance.now() - sliceStart >= WORK_SLICE_MS) { await yieldToFrame(); sliceStart = performance.now(); }
       }
       return collector.finish();
     }
@@ -343,7 +333,7 @@ export async function readLlmAuditSummary(
           if (signal?.aborted) return empty();
           collector.push(decoder.decode(value.subarray(offset, offset + DECODE_CHUNK_BYTES), { stream: true }));
           if (performance.now() - sliceStart >= WORK_SLICE_MS) {
-            await yieldToHost();
+            await yieldToFrame();
             sliceStart = performance.now();
           }
         }

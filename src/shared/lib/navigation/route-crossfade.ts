@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from "react";
 import { keepsRoute } from "./nav-destination";
 import { screenPathOf, type AppAddress } from "./app-address";
+import { afterDelay } from "@/shared/lib/scheduling/sleep";
 
 /**
  * How long the pane may stand empty waiting for the next route; a screen's first visit takes about
@@ -91,10 +92,10 @@ function fade(crossfade: Crossfade, phase: "leaving" | "arriving", then: () => v
     crossfade.bare = phase === "leaving";
     settle();
   };
-  const timer = setTimeout(settle, readCrossfadeBudgetMs());
+  const timer = afterDelay(settle, readCrossfadeBudgetMs());
   crossfade.pane.addEventListener("animationend", onEnd);
   crossfade.stopWaiting = () => {
-    clearTimeout(timer);
+    timer();
     crossfade.pane.removeEventListener("animationend", onEnd);
   };
 }
@@ -114,10 +115,10 @@ function changeRoute(crossfade: Crossfade): void {
   crossfade.stopWaiting();
   crossfade.phase = "empty";
   announce();
-  const timer = setTimeout(() => {
+  const timer = afterDelay(() => {
     if (current === crossfade && crossfade.phase === "empty") arrive(crossfade);
   }, ROUTE_CROSSFADE_COMMIT_TIMEOUT_MS);
-  crossfade.stopWaiting = () => clearTimeout(timer);
+  crossfade.stopWaiting = () => timer();
   const { href, navigate } = crossfade;
   navigate();
   // The screen on show is the one asked for, so no commit follows: a press back, or one another

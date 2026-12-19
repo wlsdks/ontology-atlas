@@ -6,6 +6,7 @@ import {
   type AgentSessionRow,
   type AgentSessionsReadStatus,
 } from './tauri-work-status';
+import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
 
 /** How often the visible screen asks; Rust decides whether an ask reads the list again or answers from its last one. */
 export const SESSIONS_ASK_MS = 2000;
@@ -70,7 +71,7 @@ export function useAgentSessions(
   useEffect(() => {
     if (!root || !enabled) return;
     let cancelled = false;
-    let timer: number | undefined;
+    let timer: CancelDelay | undefined;
     let heldSerial: number | null = null;
     const ask = async () => {
       if (document.visibilityState === 'visible') {
@@ -86,7 +87,7 @@ export function useAgentSessions(
           }
         }
       }
-      timer = window.setTimeout(() => void ask(), SESSIONS_ASK_MS);
+      timer = afterDelay(() => void ask(), SESSIONS_ASK_MS);
     };
     // Rust hears "on" before the first ask, since it refuses asks while it holds "off".
     void setAgentSessionsRead(true)
@@ -96,7 +97,7 @@ export function useAgentSessions(
       });
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      timer?.();
       // A read switched on again starts from nothing, never from the rows of before.
       setRead(NOT_ASKED);
     };

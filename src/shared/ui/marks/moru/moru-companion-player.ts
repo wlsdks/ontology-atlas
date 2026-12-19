@@ -2,6 +2,7 @@ import reactions from './moru-reactions.json';
 import { companionMotion, type CompanionContext } from './moru-companion-motion';
 import { moruFrame } from './moru-frame';
 import { companionChoices, type CompanionGesture } from './moru-companion-choices';
+import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
 
 /** A local, finite response to touch; it never projects agent or folder status. */
 export function companionPlayer({ image, reactionImage, reactionSrc, body, bubble, bounds, animations, context, variation, reducedMotion, intent }: {
@@ -12,10 +13,10 @@ export function companionPlayer({ image, reactionImage, reactionSrc, body, bubbl
   let motion = companionMotion(Math.max(0, bounds.clientWidth - reactions.cell), context, variation);
   const nextGesture = companionChoices(context);
   let visible = false, disposed = false, requested: CompanionGesture | null = null;
-  let reaction: Animation | null = null, timer: ReturnType<typeof setTimeout> | null = null, still = false;
+  let reaction: Animation | null = null, timer: CancelDelay | null = null, still = false;
   let emotion: Animation | null = null;
   let reactionReady = typeof reactionImage.decode !== 'function', decodeFailed = false;
-  const clearTimer = () => { if (timer !== null) clearTimeout(timer); timer = null; };
+  const clearTimer = () => { timer?.(); timer = null; };
   const showAmbient = () => {
     image.hidden = false; reactionImage.hidden = true; still = false;
     delete body.dataset.moruReaction;
@@ -96,7 +97,7 @@ export function companionPlayer({ image, reactionImage, reactionSrc, body, bubbl
       if (rest.delay > 0) {
         // Finish the airborne hop even when the pointer now holds the actor.
         playAmbient();
-        timer = setTimeout(() => { timer = null; if (!disposed && requested) begin(requested, rest.at); }, rest.delay);
+        timer = afterDelay(() => { timer = null; if (!disposed && requested) begin(requested, rest.at); }, rest.delay);
       } else begin(requested, rest.at);
     } else if (onScreen && !paused && held) {
       const rest = motion.restAt(Number(animations[0].currentTime ?? 0));
@@ -104,7 +105,7 @@ export function companionPlayer({ image, reactionImage, reactionSrc, body, bubbl
         // Attention is a grounded rest, not a freeze in the air. Explicit pause
         // and hidden-document handling still stop immediately via the branches below.
         playAmbient();
-        timer = setTimeout(() => {
+        timer = afterDelay(() => {
           timer = null;
           if (disposed) return;
           for (const animation of animations) animation.currentTime = rest.at;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { copyText } from "./copy-text";
+import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
 
 export type CopyFeedbackState = "idle" | "copied" | "done" | "failed";
 
@@ -29,7 +30,7 @@ export function useCopyFeedback(resetMs = COPY_FEEDBACK_RESET_MS): {
 } {
   const [state, setState] = useState<CopyFeedbackState>("idle");
   const current = useRef<CopyFeedbackState>("idle");
-  const resetTimer = useRef<number | null>(null);
+  const resetTimer = useRef<CancelDelay | null>(null);
   const restartFrame = useRef<number | null>(null);
 
   const show = useCallback((next: CopyFeedbackState) => {
@@ -38,7 +39,7 @@ export function useCopyFeedback(resetMs = COPY_FEEDBACK_RESET_MS): {
   }, []);
 
   const clearPending = useCallback(() => {
-    if (resetTimer.current !== null) window.clearTimeout(resetTimer.current);
+    resetTimer.current?.();
     if (restartFrame.current !== null) window.cancelAnimationFrame(restartFrame.current);
     resetTimer.current = null;
     restartFrame.current = null;
@@ -49,7 +50,7 @@ export function useCopyFeedback(resetMs = COPY_FEEDBACK_RESET_MS): {
   const land = useCallback(
     (next: Outcome) => {
       show(next);
-      resetTimer.current = window.setTimeout(() => show("idle"), resetMs);
+      resetTimer.current = afterDelay(() => show("idle"), resetMs);
     },
     [resetMs, show],
   );

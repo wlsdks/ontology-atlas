@@ -3,6 +3,7 @@ import { Channel } from '@tauri-apps/api/core';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 import type { AgentTurnArgs, AgentTurnEvent, AgentTurnEventBody, AgentTurnGateArgs, AgentTurnRequest, GateAnswer } from './agent-turn-protocol';
+import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
 
 /**
  * One API-key agent turn, run by the app (`src-tauri/src/llm/agent_turn/`): Rust composes and sends
@@ -107,9 +108,9 @@ export async function runAgentTurn(args: {
     }
     const started: AgentTurnArgs & { events: Channel<AgentTurnEvent> } = { requestId, turn, events };
     await invoke('agent_turn', started);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([endArrived, new Promise<void>((resolve) => { timer = setTimeout(resolve, LAST_EVENT_GRACE_MS); })]);
-    clearTimeout(timer);
+    let timer: CancelDelay | undefined;
+    await Promise.race([endArrived, new Promise<void>((resolve) => { timer = afterDelay(resolve, LAST_EVENT_GRACE_MS); })]);
+    timer?.();
     await queue;
     if (!ended) throw new Error('agent-turn-unfinished');
     return 'ended';

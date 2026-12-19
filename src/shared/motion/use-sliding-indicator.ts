@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useState, type CSSProperties } from "react";
 
 import { SPRING, springEasing, springSettleMs } from "./spring";
+import { nextFrame } from "@/shared/lib/scheduling/frame-loop";
 
 type IndicatorShape = "underline-x" | "surface-x" | "surface-y";
 
@@ -87,8 +88,7 @@ export function useSlidingIndicator(
   const placed = box !== null;
   useEffect(() => {
     if (!placed || animated) return;
-    const frame = requestAnimationFrame(() => setAnimated(true));
-    return () => cancelAnimationFrame(frame);
+    return nextFrame(() => setAnimated(true));
   }, [placed, animated]);
 
   const itemRef = useCallback(
