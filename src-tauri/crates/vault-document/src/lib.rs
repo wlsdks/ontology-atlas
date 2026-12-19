@@ -25,6 +25,7 @@ mod document;
 mod document_cache;
 mod evidence_limit;
 mod evidence_search;
+mod for_you;
 pub mod frontmatter;
 mod kind_census;
 mod lead_paragraph;
@@ -65,6 +66,9 @@ pub use confined_files::background_worker_count;
 pub use document::{Document, RawShape};
 pub use document_cache::{CacheCounts, DocumentCache};
 pub use evidence_search::{EvidenceHit, EvidenceQuery, MatchedIn, search_evidence};
+pub use for_you::{
+    ForYouRows, KeptQuestion, KeptRow, QuestionRow, for_you_row_count, for_you_rows,
+};
 pub use kind_census::{KindCensus, KindCounts, kind_census};
 pub use lead_paragraph::{LeadParagraph, lead_paragraph};
 pub use loaded_document::{DisplayTitle, FileReadError, LoadedDocument, body_reads};

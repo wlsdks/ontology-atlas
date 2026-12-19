@@ -1,0 +1,245 @@
+//! What a vault's concept documents hold for a person to decide: each document a person reserved
+//! (`review_state: human_decides`), its own questions folded into it, and every other open item
+//! that asks a question. The For you screen reads the rows, the rail only their count; nothing here
+//! writes.
+//!
+//! The rows come from the Unknowns reader's walk (`recorded_unknowns`), so a file is read, skipped
+//! or counted unreadable exactly as Unknowns reads it. What a run or a read settles (Needs a run,
+//! Not read yet) and what a verifier settles (a recheck's drift) is not a person's and is left out.
+//! Unknowns keeps counting a reserved document's questions as rows of their own; only For you folds
+//! them.
+
+use confined_files::VaultRoot;
+use serde::Serialize;
+
+use crate::recorded_unknowns::{UnknownRow, recorded_unknowns};
+use crate::uncertainty_items::UnknownState;
+
+/// A concept document a person reserved for their decision.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct KeptRow {
+    /// The document's slug, `/` separated on every system.
+    pub slug: String,
+    /// The agent's `review_note`; `None` when none was left.
+    pub note: Option<String>,
+    /// The document's open questions, in line order: shown with it, never as rows of their own.
+    pub questions: Vec<KeptQuestion>,
+}
+
+/// One open question of a reserved document.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct KeptQuestion {
+    /// The 1-based line of the file the question starts on.
+    pub line: usize,
+    pub statement: String,
+}
+
+/// An open question of a document nobody reserved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct QuestionRow {
+    /// The document's slug, `/` separated on every system.
+    pub slug: String,
+    /// The 1-based line of the file the question starts on.
+    pub line: usize,
+    pub statement: String,
+}
+
+/// The vault's rows for For you: reserved documents by slug, then questions by slug and line.
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+pub struct ForYouRows {
+    pub kept: Vec<KeptRow>,
+    pub questions: Vec<QuestionRow>,
+}
+
+impl ForYouRows {
+    /// How many rows For you lists: a reserved document is one, whatever it asks.
+    pub fn count(&self) -> usize {
+        self.kept.len() + self.questions.len()
+    }
+}
+
+/// The For you rows of every concept document of the vault at `root`. A file that cannot be read
+/// adds no row and never fails the call.
+pub fn for_you_rows(root: &VaultRoot) -> ForYouRows {
+    folded(recorded_unknowns(root).rows)
+}
+
+/// `for_you_rows(root).count()`: what the rail shows.
+pub fn for_you_row_count(root: &VaultRoot) -> usize {
+    for_you_rows(root).count()
+}
+
+/// `rows` in the reader's order (by slug, then line, a reservation first) as For you lists them.
+fn folded(rows: Vec<UnknownRow>) -> ForYouRows {
+    let mut answer = ForYouRows::default();
+    for row in rows {
+        match row.state {
+            UnknownState::Raised => answer.kept.push(KeptRow {
+                note: (!row.statement.is_empty()).then_some(row.statement),
+                slug: row.slug,
+                questions: Vec::new(),
+            }),
+            UnknownState::Question => {
+                // A reservation sorts before its document's lines, so the last kept row is the
+                // only one this question can belong to.
+                let line = row.line.unwrap_or_default();
+                match answer.kept.last_mut() {
+                    Some(kept) if kept.slug == row.slug => kept.questions.push(KeptQuestion {
+                        line,
+                        statement: row.statement,
+                    }),
+                    _ => answer.questions.push(QuestionRow {
+                        slug: row.slug,
+                        line,
+                        statement: row.statement,
+                    }),
+                }
+            }
+            UnknownState::Unread | UnknownState::NeedsRun => {}
+        }
+    }
+    answer
+}
+
+#[cfg(test)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test plants a temporary vault and reads every byte of it back to see nothing was written"
+)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::path::{Path, PathBuf};
+
+    use super::*;
+
+    /// Every file under `folder` with its bytes, to tell that a read wrote nothing.
+    fn every_file(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+        let mut files = BTreeMap::new();
+        let mut pending = vec![folder.to_path_buf()];
+        while let Some(current) = pending.pop() {
+            for entry in std::fs::read_dir(&current).expect("list") {
+                let path = entry.expect("entry").path();
+                if path.is_dir() {
+                    pending.push(path);
+                } else {
+                    files.insert(path.clone(), std::fs::read(&path).expect("read"));
+                }
+            }
+        }
+        files
+    }
+
+    fn write(folder: &Path, relative: &str, text: &str) {
+        let path = folder.join(relative);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("folders");
+        std::fs::write(path, text).expect("write");
+    }
+
+    #[test]
+    fn only_a_question_and_a_reserved_document_reach_a_person_and_the_folder_is_untouched() {
+        let folder = tempfile::tempdir().expect("folder");
+        let vault = folder.path();
+        // A confirmed capability citing code changed after it: Recheck's, a verifier settles it.
+        write(
+            vault,
+            "capabilities/cart.md",
+            "---\nkind: capability\ntitle: Cart\nreview_state: confirmed\n---\n# Cart\n\nReads `src/cart.ts`.\n",
+        );
+        write(vault, "src/cart.ts", "export const cart = 2;\n");
+        write(
+            vault,
+            "capabilities/import.md",
+            "---\nkind: capability\ntitle: Import\n---\n## Uncertainty\n\n- [ ] Run the import once.\n- The retry path is not read yet.\n- Should imports stop on the first bad row?\n",
+        );
+        write(
+            vault,
+            "domains/billing.md",
+            "---\nkind: domain\ntitle: Billing\nreview_state: human_decides\nreview_note: Refund rules are a policy call.\n---\n## Uncertainty\n\n- Who approves a refund above the limit?\n- [ ] Run the refund job.\n- Does a partial refund reopen the order?\n",
+        );
+        let before = every_file(vault);
+
+        let root = VaultRoot::open(vault).expect("vault");
+        let rows = for_you_rows(&root);
+
+        assert_eq!(
+            rows,
+            ForYouRows {
+                kept: vec![KeptRow {
+                    slug: "domains/billing".to_string(),
+                    note: Some("Refund rules are a policy call.".to_string()),
+                    questions: vec![
+                        KeptQuestion {
+                            line: 9,
+                            statement: "Who approves a refund above the limit?".to_string(),
+                        },
+                        KeptQuestion {
+                            line: 11,
+                            statement: "Does a partial refund reopen the order?".to_string(),
+                        },
+                    ],
+                }],
+                questions: vec![QuestionRow {
+                    slug: "capabilities/import".to_string(),
+                    line: 9,
+                    statement: "Should imports stop on the first bad row?".to_string(),
+                }],
+            }
+        );
+        assert_eq!(for_you_row_count(&root), 2);
+        assert_eq!(every_file(vault), before);
+    }
+
+    #[test]
+    fn a_reservation_without_a_note_or_questions_is_still_one_row() {
+        let rows = folded(vec![
+            UnknownRow {
+                slug: "elements/cache".to_string(),
+                line: None,
+                statement: String::new(),
+                state: UnknownState::Raised,
+                paths: Vec::new(),
+            },
+            UnknownRow {
+                slug: "elements/queue".to_string(),
+                line: Some(4),
+                statement: "Keep it?".to_string(),
+                state: UnknownState::Question,
+                paths: Vec::new(),
+            },
+        ]);
+        assert_eq!(rows.count(), 2);
+        assert_eq!(rows.kept[0].note, None);
+        assert!(rows.kept[0].questions.is_empty());
+        assert_eq!(rows.questions[0].slug, "elements/queue");
+    }
+
+    #[test]
+    fn the_answer_serializes_in_the_shape_the_screen_reads() {
+        let rows = ForYouRows {
+            kept: vec![KeptRow {
+                slug: "domains/billing".to_string(),
+                note: None,
+                questions: vec![KeptQuestion {
+                    line: 9,
+                    statement: "Who approves?".to_string(),
+                }],
+            }],
+            questions: vec![QuestionRow {
+                slug: "capabilities/import".to_string(),
+                line: 7,
+                statement: "Stop?".to_string(),
+            }],
+        };
+        assert_eq!(
+            serde_json::to_value(&rows).expect("json"),
+            serde_json::json!({
+                "kept": [{
+                    "slug": "domains/billing",
+                    "note": null,
+                    "questions": [{ "line": 9, "statement": "Who approves?" }],
+                }],
+                "questions": [{ "slug": "capabilities/import", "line": 7, "statement": "Stop?" }],
+            })
+        );
+    }
+}
