@@ -73,5 +73,8 @@ export function completeMapNavigation(id: number | null) {
   if (id === null || current?.id !== id) return;
   const focus = current.focusCanvas;
   cancelMapNavigation(id);
-  if (focus) focusMapCanvasWhenReady();
+  const generation = sequence;
+  if (focus) requestAnimationFrame(() => {
+    if (sequence === generation && current === null) focusMapCanvasWhenReady();
+  });
 }

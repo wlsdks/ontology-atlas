@@ -6,7 +6,7 @@ function findMapCanvas(): HTMLElement | null {
   return document.querySelector<HTMLElement>(MAP_CANVAS_SELECTOR);
 }
 
-type PendingFocus = { keyboardVisible: boolean };
+type PendingFocus = { keyboardVisible: boolean; sinceMs: number };
 let pending: PendingFocus | null = null;
 
 function focusCanvas(canvas: HTMLElement, keyboardVisible: boolean): void {
@@ -14,7 +14,9 @@ function focusCanvas(canvas: HTMLElement, keyboardVisible: boolean): void {
   if (keyboardVisible && document.activeElement === canvas) canvas.dataset.keyboardFocus = 'true';
 }
 
-function dropPending(): void {
+function dropPending(event?: Event): void {
+  // The key press that asked for the focus may still be on its way through the document.
+  if (event && pending && event.timeStamp <= pending.sinceMs) return;
   pending = null;
   document.removeEventListener('keydown', dropPending, true);
   document.removeEventListener('pointerdown', dropPending, true);
@@ -37,7 +39,7 @@ export function focusMapCanvasWhenReady(keyboardVisible = false): () => void {
     document.addEventListener('keydown', dropPending, true);
     document.addEventListener('pointerdown', dropPending, true);
   }
-  const wait: PendingFocus = { keyboardVisible };
+  const wait: PendingFocus = { keyboardVisible, sinceMs: performance.now() };
   pending = wait;
   return () => {
     if (pending === wait) dropPending();
