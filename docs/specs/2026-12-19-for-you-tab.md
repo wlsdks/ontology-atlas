@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: product
 date: 2026-12-19
-decisions: []
+decisions: [eea49c8a-cbbe-492e-a417-c85f1a9ba7f8, 37ad7ca2-e4bc-4da2-a0af-a31c35a8afaa]
 ---
 
 # For you: one place for what only you decide
@@ -265,11 +265,13 @@ Each item of Later is out of scope for the reason given there. Beyond them:
 
 ## Owner question
 
-May Claude Code's session list also be read while For you is visible, under the same sandbox, the
-same fields and no network (widening the fifth exception's "When", one decision record)? Yes keeps
-Claude Code rows in slice 1; no moves them to Later and For you shows Atlas's own waits only.
+Answered yes on 2026-12-19 (decision `37ad7ca2`): Claude Code's session list may also be read while
+For you is visible, under the fifth exception's sandbox, fields and denied network. Claude Code rows
+stay in slice 1; the exception's When row changes with the build slice's code.
 
 ## Revisions
 
 - 2026-12-19: first draft, from the direction spec, decision `eea49c8a` and the owner's request
   for a tab of its own.
+- 2026-12-19: the owner answered the session-list question yes (`37ad7ca2`); Claude Code rows
+  stay in slice 1.
