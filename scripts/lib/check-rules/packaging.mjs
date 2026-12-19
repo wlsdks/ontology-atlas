@@ -34,6 +34,8 @@ export const escalations = [
 
 export const directTests = {
   script: [
+    // The hook runs the script through a shell, which no import shows.
+    ['.githooks/post-checkout', 'scripts/worktrees/seed-rust-crates.test.mjs'],
     ['scripts/packaging/check-package-contracts.mjs', 'scripts/packaging/check-package-contracts.test.mjs'],
     ['scripts/packaging/check-package-contracts.test.mjs', 'scripts/packaging/check-package-contracts.test.mjs'],
   ],
