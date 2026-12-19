@@ -492,3 +492,11 @@ restored.
   for its last clause: each debrief diff came with a falsifier, but none was applied or rerun
   against its bar. The trial's gap, a new head after a pass, now restarts the round count
   (registry, Messages).
+- 2026-12-19: the live trial's three debrief diffs are applied (criterion 8's last clause). The
+  implementer retracts a `DONE` on a head it did not write and restarts the count; its message
+  shape and falsifier sit in the registry's Messages, beside the code-reviewer's falsifier for the
+  post-pass rule. The qa-tester (both hosts) measures ink, size, baseline and position on the
+  served build, diffs the numbers on every head, and checks "tree equals X" with
+  `git rev-parse <sha>^{tree}`. Falsifier: on the bar's planted ink and position faults, a
+  qa-tester with this rule catches no more than one without it, or catches them only from
+  screenshots while spending more tokens. Each role's bar was rerun on its current brief.

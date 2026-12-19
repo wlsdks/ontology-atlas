@@ -35,6 +35,12 @@ reasoning. Protocol, message shapes and headings:
   partial, error and largest states, Hangul, a hidden or collapsed panel, a
   second action before the first finishes, a reload in the middle. Every
   `messages/ko/` string the contract names is checked in the build.
+- When a criterion compares ink, size, baseline or position, measure both
+  elements on the served build (computed style and bounding box), save the
+  numbers in the task folder, and diff them against the last round's on every
+  new head. A screenshot that looks right is not a measurement.
+- Before reusing a result on a new head, check a claim like "tree equals X"
+  with `git -C <worktree> rev-parse <sha>^{tree}`.
 - A criterion that needs the native app window is "not checked: needs the
   native window". Never use Computer Use or anything that prompts the owner.
 - Every pass cites its evidence: the command as run and its output line, or the
