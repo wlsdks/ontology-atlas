@@ -1,0 +1,199 @@
+//! The fixes a repository holds, read from Git: an `atlas/fix-` branch that carries Atlas's two
+//! settings (`branch.<name>.atlas-fix-place` and `.atlas-fix-shape`), and the worktree
+//! `git worktree list` gives it. Every `git` here runs through `hardened-git`.
+
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+
+use workaround_count::FixState;
+
+use super::failed;
+use super::names::{BRANCH_PREFIX, is_fix_branch, leaf};
+
+/// The settings that mark a branch as a fix Atlas started; `git branch -D` drops them with it.
+pub(super) const PLACE_KEY: &str = "atlas-fix-place";
+pub(super) const SHAPE_KEY: &str = "atlas-fix-shape";
+pub(super) const BASE_KEY: &str = "atlas-fix-base";
+
+/// One fix, as Git records it.
+#[derive(Debug, Clone)]
+pub(crate) struct Fix {
+    pub(crate) repo_root: PathBuf,
+    pub(crate) branch: String,
+    pub(crate) place_id: String,
+    pub(crate) shape: String,
+    /// Where the worktree belongs: `<fix folder>/<group>/<leaf>`. Atlas acts on no other path.
+    pub(crate) worktree: PathBuf,
+    pub(crate) state: FixState,
+}
+
+/// What a `git` run printed and whether it succeeded.
+pub(super) struct Run {
+    pub(super) ok: bool,
+    pub(super) stdout: String,
+}
+
+/// Runs `git` in `cwd` through the app's hardened runner. Only a run that could not start fails.
+pub(super) fn git(cwd: &Path, args: &[&str]) -> Result<Run, String> {
+    let output = crate::git::git_command(cwd, args)
+        .map_err(|_| failed("git-refused"))?
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|_| failed("git-not-runnable"))?;
+    Ok(Run {
+        ok: output.status.success(),
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+    })
+}
+
+/// Runs `git` and fails with `worktree-failed:<reason>` unless it succeeded.
+pub(super) fn git_ok(cwd: &Path, args: &[&str], reason: &str) -> Result<String, String> {
+    let run = git(cwd, args)?;
+    if run.ok {
+        Ok(run.stdout)
+    } else {
+        Err(failed(reason))
+    }
+}
+
+/// The checked-out commit.
+pub(super) fn head_commit(repo_root: &Path) -> Result<String, String> {
+    let head = git_ok(
+        repo_root,
+        &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
+        "no-commit",
+    )?;
+    Ok(head.trim().to_string())
+}
+
+/// Every branch under `atlas/`, by name, with the commit it points at.
+pub(super) fn atlas_branches(repo_root: &Path) -> Result<HashMap<String, String>, String> {
+    let out = git_ok(
+        repo_root,
+        &[
+            "for-each-ref",
+            "--format=%(refname:strip=2)%00%(objectname)",
+            "refs/heads/atlas/",
+        ],
+        "branches",
+    )?;
+    Ok(out
+        .lines()
+        .filter_map(|line| line.split_once('\0'))
+        .map(|(name, tip)| (name.to_string(), tip.to_string()))
+        .collect())
+}
+
+/// The fixes in the repository at `repo_root` whose worktrees belong under `group`.
+pub(super) fn read_fixes(repo_root: &Path, group: &Path) -> Result<Vec<Fix>, String> {
+    let branches = atlas_branches(repo_root)?;
+    let settings = fix_settings(repo_root)?;
+    let worktrees = worktree_paths(repo_root)?;
+    let head = head_commit(repo_root).ok();
+    let mut fixes = Vec::new();
+    for (branch, tip) in &branches {
+        if !is_fix_branch(branch) {
+            continue;
+        }
+        let Some(values) = settings.get(branch) else {
+            continue;
+        };
+        let (Some(place_id), Some(shape)) = (values.get(PLACE_KEY), values.get(SHAPE_KEY)) else {
+            continue;
+        };
+        let worktree = group.join(leaf(branch));
+        // A branch whose tip is still the commit it was made from has nothing to merge.
+        let base_commit = values.get(BASE_KEY).map(String::as_str).unwrap_or_default();
+        let state = if !worktree_in_place(&worktree, worktrees.get(branch.as_str())) {
+            FixState::WorktreeGone
+        } else if tip != base_commit
+            && head.is_some()
+            && git(repo_root, &["merge-base", "--is-ancestor", tip, "HEAD"])?.ok
+        {
+            FixState::Merged
+        } else {
+            FixState::Open
+        };
+        fixes.push(Fix {
+            repo_root: repo_root.to_path_buf(),
+            branch: branch.clone(),
+            place_id: place_id.clone(),
+            shape: shape.clone(),
+            worktree,
+            state,
+        });
+    }
+    fixes.sort_by(|a, b| a.branch.cmp(&b.branch));
+    Ok(fixes)
+}
+
+/// Whether the worktree Git records for the branch is the one Atlas made: at `expected`, still a
+/// real folder there (not a link to somewhere else) with its `.git` file. A worktree moved or
+/// deleted by hand fails this, and Atlas then touches neither it nor its branch.
+pub(super) fn worktree_in_place(expected: &Path, recorded: Option<&PathBuf>) -> bool {
+    if recorded.map(PathBuf::as_path) != Some(expected) {
+        return false;
+    }
+    let Ok(metadata) = fs::symlink_metadata(expected) else {
+        return false;
+    };
+    metadata.is_dir()
+        && fs::canonicalize(expected).is_ok_and(|real| real == expected)
+        && fs::symlink_metadata(expected.join(".git")).is_ok_and(|git| git.is_file())
+}
+
+/// Atlas's settings on `atlas/fix-` branches, by branch and key.
+fn fix_settings(repo_root: &Path) -> Result<HashMap<String, HashMap<String, String>>, String> {
+    let pattern = format!("^branch\\.{BRANCH_PREFIX}");
+    let run = git(
+        repo_root,
+        &["config", "--local", "-z", "--get-regexp", &pattern],
+    )?;
+    // `--get-regexp` exits 1 when nothing matches.
+    let mut settings: HashMap<String, HashMap<String, String>> = HashMap::new();
+    if !run.ok {
+        return Ok(settings);
+    }
+    for entry in run.stdout.split('\0') {
+        let Some((key, value)) = entry.split_once('\n') else {
+            continue;
+        };
+        let Some((branch, name)) = key
+            .strip_prefix("branch.")
+            .and_then(|rest| rest.rsplit_once('.'))
+        else {
+            continue;
+        };
+        settings
+            .entry(branch.to_string())
+            .or_default()
+            .insert(name.to_string(), value.to_string());
+    }
+    Ok(settings)
+}
+
+/// The path of each branch's worktree, from `git worktree list --porcelain -z`.
+fn worktree_paths(repo_root: &Path) -> Result<HashMap<String, PathBuf>, String> {
+    let out = git_ok(
+        repo_root,
+        &["worktree", "list", "--porcelain", "-z"],
+        "worktree-list",
+    )?;
+    let mut paths = HashMap::new();
+    let mut path: Option<PathBuf> = None;
+    for field in out.split('\0') {
+        if let Some(value) = field.strip_prefix("worktree ") {
+            path = Some(PathBuf::from(value));
+        } else if let Some(branch) = field.strip_prefix("branch refs/heads/") {
+            if let Some(path) = path.take() {
+                paths.insert(branch.to_string(), path);
+            }
+        } else if field.is_empty() {
+            path = None;
+        }
+    }
+    Ok(paths)
+}
