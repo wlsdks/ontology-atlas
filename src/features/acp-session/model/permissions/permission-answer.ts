@@ -66,6 +66,9 @@ export function autoAllowOption(
    */
   const readOnlyKind = request.toolKind === 'read' || request.toolKind === 'search';
   if (atlasMode === null && readOnlyKind && insideVault && argumentsStayOnJudgedPath(request)) return allowOnce;
+  // A fix session's own worktree reads as a vault does; only such a session answers this verdict.
+  const insideFix = verdict === 'allow-inside-fix-worktree';
+  if (atlasMode === null && readOnlyKind && insideFix && argumentsStayOnJudgedPath(request)) return allowOnce;
   return null;
 }
 
