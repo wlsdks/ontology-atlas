@@ -377,12 +377,12 @@
       "tests": 1
     },
     "map/flat-graph/map-flat-graph-deselect-refit.spec.ts": {
-      "seconds": 70.758,
-      "tests": 5
+      "seconds": 18,
+      "tests": 1
     },
     "map/flat-graph/map-flat-graph-domain-open.spec.ts": {
-      "seconds": 249.581,
-      "tests": 4
+      "seconds": 14,
+      "tests": 1
     },
     "map/flat-graph/map-flat-graph-domain-reach.spec.ts": {
       "seconds": 16.48,
@@ -405,12 +405,12 @@
       "tests": 1
     },
     "map/flat-graph/map-flat-graph-star-motion.spec.ts": {
-      "seconds": 357.003,
-      "tests": 4
+      "seconds": 29,
+      "tests": 1
     },
     "map/flat-graph/map-flat-graph.spec.ts": {
-      "seconds": 97.78,
-      "tests": 7
+      "seconds": 56,
+      "tests": 6
     },
     "map/frame-loop/map-first-open-assembly.spec.ts": {
       "seconds": 55.286,
