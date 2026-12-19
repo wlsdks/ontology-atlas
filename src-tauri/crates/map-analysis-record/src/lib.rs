@@ -16,12 +16,9 @@ pub use analyses::{RecordRead, read_analyses};
 pub use line::{COUNT_MAX, ReadLine, parse_line};
 pub use share::{MappedShare, WidestShare, widest_share};
 
-/// The folder of the vault the record is kept in.
-pub const RECORD_FOLDER: &str = ".ontology-atlas";
-/// The record's file name inside [`RECORD_FOLDER`].
+/// The record's file name inside the vault's `.ontology-atlas` folder; a reader opens this name and
+/// no other.
 pub const RECORD_FILE: &str = "map-analysis.jsonl";
-/// The record's path from the vault's root; a reader opens this name and no other.
-pub const RECORD_PATH: &str = ".ontology-atlas/map-analysis.jsonl";
 /// The most of the file one read takes, from its end and from a whole line: more than the 2,000
 /// sessions a fold keeps.
 pub const READ_MAX_BYTES: u64 = 1024 * 1024;
@@ -101,12 +98,7 @@ pub struct MapAnalysis {
 
 #[cfg(test)]
 mod tests {
-    use super::{MapAnalysisRecordState, RECORD_FILE, RECORD_FOLDER, RECORD_PATH};
-
-    #[test]
-    fn the_record_path_is_its_folder_and_file() {
-        assert_eq!(RECORD_PATH, format!("{RECORD_FOLDER}/{RECORD_FILE}"));
-    }
+    use super::MapAnalysisRecordState;
 
     #[test]
     fn a_state_is_sent_in_the_shapes_the_page_reads() {

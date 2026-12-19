@@ -9,7 +9,7 @@ import { type Disc, type Arc, LINE_KINDS, REST_ARC, markPool, FrameList, setBox,
 export const pool = emptyDialFrameMarks();
 type DiscProbe = DialFrameMarks["discs"][number];
 const probeDiscs = markPool<DiscProbe>(() => ({ id: "", x: 0, y: 0, r: 0, fill: 0, rim: 0, dashed: false, lineWidth: 0 }));
-const probeStrips = markPool<StripMark>(() => ({ flowKey: "", role: "chord", ink: 0, ax: 0, ay: 0, cx: 0, cy: 0, bx: 0, by: 0, w0: 0, w1: 0, gapT0: 0, gapT1: 0, dashed: false, headStart: false, headEnd: true, headSize: 0 }));
+const probeStrips = markPool<StripMark>(() => ({ flowKey: "", role: "chord", ink: 0, ax: 0, ay: 0, cx: 0, cy: 0, bx: 0, by: 0, w0: 0, w1: 0, gapT0: 0, gapT1: 0, dashed: false, headEnd: true, headSize: 0 }));
 const probeTexts = markPool<TextMark>(() => ({ id: "", role: "domain", text: "", x: 0, y: 0, align: "center", font: "", ink: 0, box: { minX: 0, maxX: 0, minY: 0, maxY: 0 }, parts: null, backed: false, alpha: 1, room: 1, fading: false, side: 0 }));
 const probeGlyphs = markPool<GlyphMark>(() => ({ id: "", kind: "element", x: 0, y: 0, r: 0, egoState: "normal", fill: null, stroke: null, hovered: false, agentFocus: false, selectionPulse: null, count: null, stalePip: false, grown: false }));
 const probeInks = new FrameList(pool.inks);
@@ -17,7 +17,7 @@ const probeDiscList = new FrameList(pool.discs);
 const probeStripList = new FrameList(pool.strips);
 const probeTextList = new FrameList(pool.texts);
 const probeGlyphList = new FrameList(pool.glyphs);
-const UNUSED_PROBE_LISTS = [pool.squares, pool.ticks, pool.numerals, pool.leaders, pool.plates, pool.extraTexts];
+const UNUSED_PROBE_LISTS = [pool.squares, pool.numerals, pool.leaders];
 
 function inkIndex(ink: string): number {
   const at = probeInks.indexOf(ink);

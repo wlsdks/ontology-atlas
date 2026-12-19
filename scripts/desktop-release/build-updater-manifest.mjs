@@ -245,7 +245,7 @@ function parseArgs(argv) {
     dir: flag("dir") ?? "release-assets",
     out: flag("out") ?? "release-assets/latest.json",
     tag: flag("tag") ?? process.env.GITHUB_REF_NAME,
-    commit: flag("commit"),
+    tree: flag("tree"),
     repo: flag("repo") ?? process.env.GITHUB_REPOSITORY ?? "wlsdks/ontology-atlas",
     pubDate: flag("pub-date"),
     notes: flag("notes"),
@@ -259,9 +259,9 @@ function main() {
   try {
     const parsed = parseReleaseTag(options.tag);
     if (parsed.channel !== "stable") fail(`${options.tag} is a beta release, which never carries latest.json.`);
-    version = updaterManifestVersion(parsed.version, options.commit);
+    version = updaterManifestVersion(parsed.version, options.tree);
   } catch (error) {
-    fail(`${error.message} Pass --commit=<the release commit> with a stable --tag.`);
+    fail(`${error.message} Pass --tree=<the release commit's Git tree> with a stable --tag.`);
   }
 
   const platforms = {};

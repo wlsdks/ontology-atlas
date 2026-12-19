@@ -49,7 +49,7 @@ describe('ACP registry freshness before release', () => {
 
   it('asks **before** the build, since asking after building wastes time', () => {
     const checkAt = executableLines.search(/run:\s*pnpm acp:registry:check/);
-    const buildAt = executableLines.indexOf('build-macos:');
+    const buildAt = executableLines.indexOf('build-release-files:');
     expect(checkAt).toBeGreaterThan(-1);
     expect(buildAt).toBeGreaterThan(-1);
     expect(checkAt, 'the freshness check comes after the build job').toBeLessThan(buildAt);

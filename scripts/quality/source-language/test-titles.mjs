@@ -29,7 +29,7 @@ export function hasNonLatinScript(text) {
   return NON_LATIN_SCRIPT.test(text);
 }
 
-function titleRoot(expression) {
+export function titleRoot(expression) {
   let node = expression;
   while (true) {
     if (ts.isIdentifier(node)) return TITLE_ROOTS.has(node.text) ? node.text : null;
@@ -41,7 +41,7 @@ function titleRoot(expression) {
 
 const hole = (node, sourceFile) => `\${${node.getText(sourceFile)}}`;
 
-function evaluatedText(node, sourceFile) {
+export function evaluatedText(node, sourceFile) {
   if (!node) return null;
   if (ts.isParenthesizedExpression(node)) return evaluatedText(node.expression, sourceFile);
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;

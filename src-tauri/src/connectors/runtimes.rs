@@ -18,7 +18,7 @@ pub struct ResolvedRuntime {
 pub(crate) const CONNECTOR_RUNTIMES: &[&str] = &["npx", "node", "uvx", "python3", "docker"];
 
 /// Reads only, executes nothing.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn resolve_connector_runtimes() -> Result<Vec<ResolvedRuntime>, String> {
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .filter(|value| !value.is_empty())

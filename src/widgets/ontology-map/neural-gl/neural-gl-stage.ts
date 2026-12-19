@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 
+import { releaseCanvas } from "@/shared/lib/map-canvas/release-canvas";
 import { webgl2Available, webglAccelerated } from "@/shared/lib/map-canvas/webgl-probe";
 
 import type { NeuralFrame, NeuralSurface } from "../ui/frame-draw/neural/neural-frame";
@@ -109,6 +110,8 @@ export function createNeuralGlStage(dependencies: NeuralGlStageDependencies, opt
     gl = null;
     glCanvas?.remove();
     namesCanvas?.remove();
+    releaseCanvas(glCanvas);
+    releaseCanvas(namesCanvas);
     glCanvas = null;
     namesCanvas = null;
     namesCtx = null;

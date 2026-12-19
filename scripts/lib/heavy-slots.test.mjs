@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { getPriority, tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  acquireSlot, commandName, defaultSlotCount, heavyCommandLine, leasePlan, listHolders, runHeavy, slotCount, whoLines,
+  acquireSlot, commandName, defaultSlotCount, heavyCommandLine, leasePlan, listHolders, measuresTime, runHeavy, shareOfMachine, slotCount,
+  whoLines,
 } from './heavy-slots.mjs';
 
 const SELF = fileURLToPath(new URL('./heavy-slots.mjs', import.meta.url));
@@ -29,6 +30,38 @@ describe('how many slots', () => {
     assert.equal(slotCount({}, 18), 2);
     assert.equal(slotCount({ ATLAS_HEAVY_SLOTS: '5' }, 18), 5);
     for (const bad of ['0', '-2', 'many', '']) assert.equal(slotCount({ ATLAS_HEAVY_SLOTS: bad }, 24), 3);
+  });
+});
+
+describe('what one step may start at once', () => {
+  it('gives every runner the cores divided by the slots, keeps a number the caller set, and leaves CI alone', () => {
+    assert.deepEqual(shareOfMachine({}, 18), { CARGO_BUILD_JOBS: '9', NEXTEST_TEST_THREADS: '9', RUST_TEST_THREADS: '9', VITEST_MAX_WORKERS: '9' });
+    assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: '6' }, 18).CARGO_BUILD_JOBS, '3');
+    assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: '40' }, 18).CARGO_BUILD_JOBS, '2');
+    assert.equal(shareOfMachine({ CARGO_BUILD_JOBS: '4' }, 18).CARGO_BUILD_JOBS, undefined);
+    assert.deepEqual(shareOfMachine({ CI: 'true' }, 18), {});
+  });
+
+  it('hands the share to the step and lowers its priority, except for a step that measures time', { skip: needsLockf.skip || (process.platform === 'win32' && 'no priorities') }, async () => {
+    const directory = scratch();
+    const seen = path.join(directory, 'seen');
+    const write = `node -e "setTimeout(() => require('fs').writeFileSync('${seen}', process.env.CARGO_BUILD_JOBS + ' ' + require('os').getPriority()), 50)"`;
+    const own = getPriority();
+    try {
+      const env = leasing(directory, { ATLAS_HEAVY_SLOTS: '1' });
+      const share = shareOfMachine(env).CARGO_BUILD_JOBS;
+      assert.equal(await runHeavy({ command: write, env, out: quiet }), 0);
+      assert.equal(readFileSync(seen, 'utf8'), `${share} ${Math.max(own, 10)}`);
+      assert.equal(await runHeavy({ command: `: playwright; ${write}`, env, out: quiet }), 0);
+      assert.equal(readFileSync(seen, 'utf8'), `${share} ${own}`);
+      assert.equal(getPriority(), own);
+    } finally { rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('counts browser and timing steps as measuring', () => {
+    assert.equal(measuresTime('PLAYWRIGHT_STATIC=1 pnpm exec playwright test a.spec.ts'), true);
+    assert.equal(measuresTime('pnpm exec vitest run src/a.perf.test.ts'), true);
+    assert.equal(measuresTime('pnpm rust:test -p map-model'), false);
   });
 });
 

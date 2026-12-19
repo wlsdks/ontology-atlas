@@ -7,14 +7,15 @@
  * It checks the platform crates for `x86_64-pc-windows-msvc` with `-D warnings`, as CI does. On
  * macOS and Linux the build scripts of the C dependencies get `windows-c-stand-in.mjs` as their C
  * compiler, archiver and resource compiler, so the only thing to install is the Rust target. It
- * exits non-zero, naming the install command, when that target or rustup is missing.
+ * exits non-zero, naming the install command, when that target or rustup is missing. `RUST_CRATES`
+ * cuts the crates to the names it lists, as in CI (`rust-test-crates.mjs`).
  */
 import { spawnSync } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { rustTestCrates } from './rust-test-crates.mjs';
+import { cratesOfSet, rustTestCrates } from './rust-test-crates.mjs';
 import { STAND_IN_SWITCH } from './windows-c-stand-in.mjs';
 
 export const WINDOWS_TARGET = 'x86_64-pc-windows-msvc';
@@ -94,7 +95,11 @@ function main(argv) {
     mkdirSync(path.dirname(SIDECAR), { recursive: true });
     closeSync(openSync(SIDECAR, 'w'));
   }
-  const crates = rustTestCrates(path.join(ROOT, 'src-tauri')).platform;
+  const crates = cratesOfSet(rustTestCrates(path.join(ROOT, 'src-tauri')), 'platform', process.env.RUST_CRATES);
+  if (crates.length === 0) {
+    console.error('[rust:lint:windows] RUST_CRATES names no crate the Windows lint checks');
+    return 1;
+  }
   const extra = argv[0] === '--' ? argv.slice(1) : argv;
   const run = spawnSync('cargo', clippyArgs(crates, extra), {
     cwd: ROOT,

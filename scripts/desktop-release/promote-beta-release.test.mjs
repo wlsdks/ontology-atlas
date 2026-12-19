@@ -10,6 +10,7 @@ const BETA = "v1.2.3-beta.1";
 const STABLE = "v1.2.3";
 const COMMIT = "a".repeat(40);
 const OTHER_COMMIT = "b".repeat(40);
+const TREE = "c".repeat(40);
 
 const sha = (body) => crypto.createHash("sha256").update(body).digest("hex");
 
@@ -77,6 +78,8 @@ if (args[0] === "api" && tagRef) {
   const commit = scenario.tags[tagRef[1]];
   if (!commit) { process.stderr.write("HTTP 404: Not Found"); process.exit(1); }
   out({ object: { type: "commit", sha: commit } });
+} else if (args[0] === "api" && args[1] === "repos/wlsdks/ontology-atlas/git/commits/${COMMIT}") {
+  out({ sha: "${COMMIT}", tree: { sha: "${TREE}" } });
 } else if (args[0] === "api" && args[1] === "repos/wlsdks/ontology-atlas/releases/tags/${BETA}") {
   out({ tag_name: "${BETA}", draft: false, prerelease: scenario.prerelease, published_at: "2026-11-22T10:00:00Z", assets: [...assetsOf(scenario.recorded, scenario.noDigests), ...scenario.extraBetaAssets] });
 } else if (args[0] === "api" && args[1] === "repos/wlsdks/ontology-atlas/releases?per_page=100") {
@@ -122,7 +125,7 @@ test("admit passes when both tags peel to one commit and the beta is a published
     const result = run(["--", `--from=${BETA}`, "--mode=admit", "--github-output"]);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /both resolve to a{40}/);
-    assert.equal(fs.readFileSync(outputPath, "utf8"), `release_tag=${STABLE}\nrelease_sha=${COMMIT}\n`);
+    assert.equal(fs.readFileSync(outputPath, "utf8"), `release_tag=${STABLE}\nrelease_sha=${COMMIT}\nrelease_tree=${TREE}\n`);
   });
 });
 
@@ -181,7 +184,7 @@ test("stage creates the stable draft from the beta's own bytes plus a manifest p
     const files = betaFiles();
     for (const [name, body] of Object.entries(files)) assert.equal(release.files[name], body, `${name} changed`);
     const manifest = JSON.parse(release.files["latest.json"]);
-    assert.equal(manifest.version, "1.2.3+aaaaaaaaaaaa");
+    assert.equal(manifest.version, "1.2.3+cccccccccccc");
     assert.deepEqual(Object.keys(manifest.platforms), ["darwin-aarch64"]);
     assert.equal(
       manifest.platforms["darwin-aarch64"].url,

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { visitInApp } from "../navigate-in-app";
 import { waitForPageSettled } from "../settle";
 
 /**
@@ -18,6 +19,7 @@ const FLOOR = 3;
  * (measured: 6 false violations).
  */
 const KILL_MOTION = `(() => {
+  if (document.getElementById("focus-audit-no-motion")) return true;
   const style = document.createElement("style");
   style.id = "focus-audit-no-motion";
   style.textContent = "*, *::before, *::after { transition: none !important; animation: none !important; }";
@@ -90,35 +92,36 @@ const AUDIT = `(() => {
   return out;
 })()`;
 
-for (const route of ROUTES) {
-  test(`the focus indicator is visible: ${route}`, async ({ page }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize({ width: 1512, height: 900 });
-    await installDesktopRailRuntime(page);
-    await mountDesktopVault(page, "ko");
-    await page.goto(`${route}${route.includes("?") ? "&" : "?"}guides=off`, {
-      waitUntil: "domcontentloaded",
+test("the focus indicator is visible on every swept route", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await installDesktopRailRuntime(page);
+  await mountDesktopVault(page, "ko");
+  for (const route of ROUTES) {
+    await test.step(route, async () => {
+      await visitInApp(page, `${route}?guides=off`);
+      if (route === "/ko/docs/") {
+        await expect(
+          page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
+        ).toBeVisible();
+      }
+      await waitForPageSettled(page);
+      await page.evaluate(KILL_MOTION);
+      // The folder was opened by a press, and a ring shows only to someone whose last input was a key.
+      await page.keyboard.press("Tab");
+
+      const got = (await page.evaluate(AUDIT)) as {
+        measured: number;
+        below: string[];
+        worst: number | null;
+      };
+
+      // The denominator first — going green having measured nothing is this class of check's default failure.
+      expect.soft(got.measured, `${route}: no focus indicator could be measured, so the check spins idle`).toBeGreaterThan(3);
+      console.log(`[focus] ${route} measured ${got.measured} · lowest ${got.worst?.toFixed(2)}:1`);
+      expect.soft(
+        got.below,
+        `${route}: the focus indicator is below ${FLOOR}:1 (alpha composited over the background) — ${got.below.join(" · ")}`,
+      ).toEqual([]);
     });
-    if (route === "/ko/docs/") {
-      await expect(
-        page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
-      ).toBeVisible();
-    }
-    await waitForPageSettled(page);
-    await page.evaluate(KILL_MOTION);
-
-    const got = (await page.evaluate(AUDIT)) as {
-      measured: number;
-      below: string[];
-      worst: number | null;
-    };
-
-    // The denominator first — going green having measured nothing is this class of check's default failure.
-    expect(got.measured, `${route}: no focus indicator could be measured, so the check spins idle`).toBeGreaterThan(3);
-    console.log(`[focus] ${route} measured ${got.measured} · lowest ${got.worst?.toFixed(2)}:1`);
-    expect(
-      got.below,
-      `${route}: the focus indicator is below ${FLOOR}:1 (alpha composited over the background) — ${got.below.join(" · ")}`,
-    ).toEqual([]);
-  });
-}
+  }
+});

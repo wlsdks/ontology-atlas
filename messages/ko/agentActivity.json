@@ -62,7 +62,6 @@
   },
   "tabTodoTitle": "승인 대기",
   "tabResultsTitle": "파일을 바꾸고 끝난 작업",
-  "markAllRead": "모두 읽음",
   "markAllReadCount": "모두 읽음 {count}",
   "unreadRow": "안 읽음",
   "todoEmpty": "기다리는 일이 없어요.",
@@ -97,6 +96,5 @@
   "dayToday": "오늘",
   "dayYesterday": "어제",
   "bellTodoAria": "알림함 열기: 기다리는 일 {count}건",
-  "openRecord": "{name} 열기",
   "runningTask": "실행 중"
 }

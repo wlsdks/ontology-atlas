@@ -11,7 +11,6 @@
   },
   "recheck": {
     "title": "검토할 것",
-    "staleHeader": "문서를 쓴 뒤 코드가 바뀜 · {count}",
     "empty": "검토할 것이 없어요. 확인한 문서와 그 코드가 그 뒤로 바뀌지 않았어요.",
     "unmeasured": "아직 코드와 대조하지 않았어요. 코드 폴더를 연결하면 문서를 쓴 뒤 코드가 바뀐 개념마다 표시해요.",
     "exampleNoHistory": "예시에는 Git 기록이 없어요. 내 폴더를 열면 머지된 변경이 여기에 보여요.",
@@ -46,7 +45,6 @@
     "firstNote": "동작이 바뀌었거나, 파일이 사라졌거나, 결정을 기다리고 있어요.",
     "tidyHeader": "정리만 한 변경 · {count}",
     "tidyNote": "서식 정리처럼 코드를 다듬기만 했다고 적힌 변경이에요. 문서는 대개 그대로 맞아요.",
-    "groupMeta": "{kind} · {date} · {count}개",
     "causeMeta": "{kind} · {date}",
     "otherChanges": "그 밖의 변경 · {count}",
     "rowLine": "{area} · {when} 바뀜 · {file}",
@@ -124,7 +122,6 @@
   "headOnLine": "{branch} 브랜치의 기준 커밋 {hash}",
   "head": "기준 커밋 {hash}",
   "scope": "작업이 머지되는 브랜치의 커밋만 세요(first-parent). 머지된 브랜치 안의 커밋은 따로 세지 않고, 커밋하지 않은 변경은 포함하지 않아요.",
-  "totals": "커밋 {commits}개 · 변경된 파일 {files}개 · 역량 {groups}개",
   "coverage": "역량에 연결된 파일 {mapped}개 · 역량에 연결 안 된 파일 {unmapped}개",
   "partial": "이 기간의 일부만 읽었어요. 날짜 범위를 좁히면 전부 볼 수 있어요.",
   "limit": "읽기 한도: 커밋 {limit}개 · 출력 8 MiB · 파일 경로 20,000개. 합계는 읽은 범위만 세요.",

@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 
 /**
  * `pnpm build` may skip its type check only where the required Checks gate already ran
- * `pnpm typecheck` on the same program: the pull-request browser build, and a release, which
- * `admit-release` accepts only at the head of main (`workflow-security.contract.test.ts`).
+ * `pnpm typecheck` on the same program: the pull-request browser build, and the release files, which a
+ * release takes only with a green Checks run of their tree (`release-files.contract.test.ts`).
  */
 
 const WORKFLOWS = path.join(process.cwd(), ".github/workflows");
@@ -20,6 +20,6 @@ describe("build type-check skip", () => {
 
   it("is set only by the workflows whose commit the Checks gate type-checks", () => {
     expect(files.length, "no workflow was read").toBeGreaterThan(5);
-    expect(skipping.sort()).toEqual(["e2e.yml", "release-macos.yml"]);
+    expect(skipping.sort()).toEqual(["build-release-files.yml", "e2e.yml"]);
   });
 });

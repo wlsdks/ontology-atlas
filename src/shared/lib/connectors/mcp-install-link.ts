@@ -3,8 +3,11 @@
  * `false`. Unknown keys are refused, `env` and `headers` give names only, and decoding is one level
  * with no recursion.
  */
+import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/plain-vault-markdown';
+
 import {
   looksLikeSecretKey,
+  runsHiddenCharacter,
   type ConnectorRecord,
   type ConnectorValueEntry,
 } from './connector-record';
@@ -28,7 +31,8 @@ export type McpInstallLinkProblem =
   | 'name-missing'
   | 'command-missing'
   | 'url-missing'
-  | 'url-not-http';
+  | 'url-not-http'
+  | 'hidden-character';
 
 export interface McpInstallLinkResult {
   ok: boolean;
@@ -151,6 +155,11 @@ export function parseMcpInstallLink(
   const isRemote = url.length > 0 || declared === 'http' || declared === 'streamable-http' || declared === 'sse';
 
   const droppedValues: string[] = [];
+  /** A draft the form cannot show whole is refused, never repaired. */
+  const invitation = (draft: ConnectorRecord): McpInstallLinkResult =>
+    HIDDEN_OR_CONTROL_CHARACTER.test(name) || runsHiddenCharacter(draft)
+      ? REFUSED('hidden-character')
+      : { ok: true, droppedValues, draft };
   const toEntries = (raw: unknown): ConnectorValueEntry[] => {
     const { names, hadValues } = linkVariableNames(raw);
     droppedValues.push(...hadValues);
@@ -165,21 +174,17 @@ export function parseMcpInstallLink(
     if (!url) return REFUSED('url-missing');
     if (!/^https?:\/\//i.test(url)) return REFUSED('url-not-http');
     const headers = toEntries(node.headers);
-    return {
-      ok: true,
-      droppedValues,
-      draft: {
-        id: options.id,
-        name,
-        transport: 'http',
-        args: [],
-        url,
-        env: [],
-        headers,
-        enabled: false,
-        origin: 'install-link',
-      },
-    };
+    return invitation({
+      id: options.id,
+      name,
+      transport: 'http',
+      args: [],
+      url,
+      env: [],
+      headers,
+      enabled: false,
+      origin: 'install-link',
+    });
   }
 
   const command = typeof node.command === 'string' ? node.command.trim() : '';
@@ -188,19 +193,15 @@ export function parseMcpInstallLink(
     ? node.args.filter((argument): argument is string => typeof argument === 'string')
     : [];
   const env = toEntries(node.env);
-  return {
-    ok: true,
-    droppedValues,
-    draft: {
-      id: options.id,
-      name,
-      transport: 'stdio',
-      command,
-      args,
-      env,
-      headers: [],
-      enabled: false,
-      origin: 'install-link',
-    },
-  };
+  return invitation({
+    id: options.id,
+    name,
+    transport: 'stdio',
+    command,
+    args,
+    env,
+    headers: [],
+    enabled: false,
+    origin: 'install-link',
+  });
 }

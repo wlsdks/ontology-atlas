@@ -10,6 +10,9 @@ publish = false
 kind = "rule"
 domain = "vault"
 
+[lib]
+doctest = false
+
 [dependencies]
 # sin, cos, atan2, log and log1p computed the same way on every OS, so a layout is byte-identical
 # on macOS, Windows and Linux. MIT or Apache-2.0; already in the lock.

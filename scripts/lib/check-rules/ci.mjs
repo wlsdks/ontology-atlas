@@ -8,8 +8,9 @@
  */
 export const CHECK_PROGRAMS_INPUTS = Object.freeze([
   /^scripts\/ci\/(?:check-programs|classify-change|merge-smoke-specs|plan-base|prepush-unit-plan|reviewed-main-push|run-ci-lane|rust-impact|rust-test-crates|suggest-focused-checks)\.mjs$/,
-  /^scripts\/lib\/ci\/(?:check-passes|check-steps|comment-only-change|focused-check-suggestions|focused-checks-proof|package-script-files|quarantine|reviewed-main-push|rust-named-paths)\.mjs$/,
-  /^scripts\/lib\/(?:heavy-slots|import-graph\/test-reach|landing\/worktree-overlap)\.mjs$/,
+  /^scripts\/lib\/ci\/(?:check-passes|check-steps|comment-only-change|focused-check-suggestions|focused-checks-proof|package-script-files|playwright-server-owner|quarantine|reviewed-main-push|rust-named-paths|step-output|watched-step|kept-passes\/[a-z-]+)\.mjs$/,
+  /^scripts\/lib\/(?:heavy-slots|spawn-with-input|import-graph\/test-reach|landing\/worktree-overlap)\.mjs$/,
+  /^scripts\/(?:lib\/web\/built-folders|web\/build-unless-built)\.mjs$/,
   /^scripts\/quality\/source-language\/source-paths\.mjs$/,
   /^scripts\/packaging\/build-site-data\.mjs$/,
   /^scripts\/lib\/check-rules\//,

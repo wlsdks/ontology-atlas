@@ -25,7 +25,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { availableParallelism, constants } from 'node:os';
+import { availableParallelism, constants, setPriority } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,6 +52,22 @@ export function slotCount(env = process.env, cores = availableParallelism()) {
   const asked = Number.parseInt(env.ATLAS_HEAVY_SLOTS ?? '', 10);
   return Number.isInteger(asked) && asked > 0 ? asked : defaultSlotCount(cores);
 }
+
+/**
+ * What one step may start at once, so that all slots together fill the computer once: each runner
+ * would otherwise start a process per core in every slot. A number the caller set stays; CI has the
+ * whole machine.
+ */
+export function shareOfMachine(env = process.env, cores = availableParallelism()) {
+  if (env.CI) return {};
+  const share = String(Math.max(2, Math.floor(cores / slotCount(env, cores))));
+  return Object.fromEntries(['CARGO_BUILD_JOBS', 'NEXTEST_TEST_THREADS', 'RUST_TEST_THREADS', 'VITEST_MAX_WORKERS']
+    .filter((name) => !env[name]).map((name) => [name, share]));
+}
+
+/** A browser or timing step measures frames, so it keeps the priority of ordinary work. */
+export const measuresTime = (command) => /\bplaywright\b|\bperf\b/.test(command);
+const YIELDING_PRIORITY = 10;
 
 export function slotDirectory(env = process.env) {
   return env.ATLAS_HEAVY_SLOTS_DIR || DEFAULT_DIRECTORY;
@@ -242,6 +258,10 @@ function worktreeName(cwd) {
 function runCommand(command, { cwd, env }) {
   return new Promise((resolve) => {
     const child = spawn(command, { cwd, env, shell: true, stdio: 'inherit' });
+    // Everything the step starts inherits this, so the person's own programs come before a build.
+    if (child.pid && !env.CI && process.platform !== 'win32' && !measuresTime(command)) {
+      try { setPriority(child.pid, YIELDING_PRIORITY); } catch { /* it already ended */ }
+    }
     const forward = (signal) => child.kill(signal);
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, forward);
     child.on('error', () => resolve(1));
@@ -276,7 +296,7 @@ export async function runHeavy({
   const release = () => lease.release();
   process.on('exit', release);
   try {
-    return await runCommand(command, { cwd, env: { ...env, ATLAS_HEAVY_LOCK_HELD: '1' } });
+    return await runCommand(command, { cwd, env: { ...env, ...shareOfMachine(env), ATLAS_HEAVY_LOCK_HELD: '1' } });
   } finally {
     process.off('exit', release);
     release();

@@ -141,8 +141,8 @@ test('add runs none of the slow steps and pr runs every one of them once', () =>
   const slow = {
     'browser specs': /playwright test .*title-band-moves-window/,
     'the Windows Rust lint': /^pnpm rust:lint:windows$/,
-    'the MCP comparison': /^pnpm mcp:differential:build && pnpm test:mcp:differential && pnpm mcp:differential$/,
-    'the release MCP build and its size': /^cargo build --release -p mcp-server .*mcp:program-size:check$/,
+    'the MCP comparison': /^pnpm test:mcp:differential && pnpm mcp:differential$/,
+    'the release MCP build and its size': /^pnpm mcp:program-size:check$/,
     'desktop readiness, which only the deleted file selects': /^pnpm test:desktop:check$/,
     'the contract sweep': /^pnpm test:contracts$/,
     knip: /^pnpm knip$/,

@@ -1,6 +1,6 @@
 //! The open folder's map analysis record, read by the reader the MCP server numbers analyses with
 //! (`map-analysis-record`). The page names the folder only: the file read is the crate's one fixed
-//! `RECORD_PATH`, never a path the page sends.
+//! `RECORD_FILE`, never a path the page sends.
 
 use ::map_analysis_record::{
     MapAnalysisRecordState, MapAnalysisShare, READ_MAX_BYTES, RECORD_FILE, WidestShare,
