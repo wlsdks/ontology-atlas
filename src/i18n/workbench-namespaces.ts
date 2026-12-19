@@ -21,6 +21,7 @@ export const LAYOUT_NAMESPACES = [
   'firstRunStarter',
   'grayArea',
   'kinds',
+  'leaveQuestion',
   'library',
   'locale',
   'mapEntry',

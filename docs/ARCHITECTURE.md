@@ -470,13 +470,18 @@ pack files. When the turn's tools go quiet the app closes a write group
 (`agent_undo_close_group`) from the scan's difference; the turn's end closes
 the last one. `agent_undo_undo` puts a group, or the whole conversation, back
 through the person's writer, and refuses a group whole when any of its files
-no longer holds the bytes the turn left. The record says an undo began before
+no longer holds the bytes the turn left. The refusal names the reason per file:
+edited since, changed by a later write of the same conversation, or renamed by
+letter case alone on a disk that ignores it. The record says an undo began before
 the first file moves, so one cut short by a crash is listed as unfinished and
 the next press finishes it. Files that come back are written before files the
 turn created are deleted, so a renamed note is never under no name, and each is
 read again right before it moves, so another program's save is kept. A quit ends
 the open turns first; a crash during a turn loses the undo, never the files, of
-what was written since the last closed group. The audit and activity logs are
+what was written since the last closed group. A mark on the disk while a turn is
+open (`open-turn.json`) lets the next launch say so: it names the files no group
+lists and never records them as the agent's, as anyone may have written them
+while the app was closed. The audit and activity logs are
 never tracked. One turn is open per vault at a time; a conversation is kept 14
 days after its last change, the copies within 1 GiB, and copies only dropped
 records named are swept. Taking the folder off the app's list deletes the
@@ -604,7 +609,9 @@ until the page takes it (`take_install_link`), telling a page already up by the
 (`src/app/router/InstallLinkArrivals.tsx`, above every screen of a language), so the page
 is not loaded again: the folder stays open, a coding agent's conversation goes on, and
 an API-key turn on the map ends as it does when the person leaves the map by the rail.
-Any open dialog closes first, and the same link pressed again opens its form again.
+Any open dialog closes first, and the same link pressed again opens its form again. Where a
+form holds unsaved text, the move waits for one question (`src/app/router/LeaveQuestion.tsx`,
+fed by `src/shared/lib/navigation/unsaved-text.ts`), which every other router move asks too.
 There `parseMcpInstallLink` pre-fills the
 add-connector form and stops: nothing is written, nothing is enabled, and the
 person still presses Add. The deep-link plugin is registered immediately after

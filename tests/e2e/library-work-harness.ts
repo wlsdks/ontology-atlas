@@ -377,7 +377,14 @@ export async function installLibraryWorkHarness(
         deliver?.({ message, index: acpChannelIndex++ });
       };
       const result = (id: JsonRpcId, value: unknown) => acp({ jsonrpc: "2.0", id, result: value });
-      const update = (value: Record<string, unknown>) => acp({ jsonrpc: "2.0", method: "session/update", params: { sessionId, update: value } });
+      /** What each conversation heard, its prompts included: an agent tells it again before it answers `session/load`. */
+      const told: Array<{ sessionId: string; update: Record<string, unknown> }> = [];
+      const tell = (line: { sessionId: string; update: Record<string, unknown> }) => acp({ jsonrpc: "2.0", method: "session/update", params: line });
+      const update = (value: Record<string, unknown>) => {
+        const line = { sessionId, update: value };
+        told.push(line);
+        tell(line);
+      };
       const relative = (value: unknown) => {
         if (typeof value !== "string") return "";
         if (value === vaultRoot) return "";
@@ -491,7 +498,11 @@ export async function installLibraryWorkHarness(
           // A row whose folder is unknown is discarded by the client, so the harness fills it in.
           return result(id, { sessions: [...[...conversations].reverse(), ...pastSessions].map((row) => ({ ...row, cwd: vaultRoot })) });
         }
-        if (method === "session/load" && id !== null) return result(id, {});
+        if (method === "session/load" && id !== null) {
+          const loaded = record(message.params)?.sessionId;
+          told.filter((line) => line.sessionId === loaded).forEach(tell);
+          return result(id, {});
+        }
         if (method === "session/new" && id !== null) {
           if (listsConversations) {
             sessionId = `${bridgeSessionId}-${conversations.length + 1}`;
@@ -521,6 +532,7 @@ export async function installLibraryWorkHarness(
           const conversation = conversations.find((row) => row.sessionId === sessionId);
           const firstBlock = record(Array.isArray(record(message.params)?.prompt) ? (record(message.params)?.prompt as unknown[])[0] : null);
           if (conversation && conversation.title === undefined && typeof firstBlock?.text === "string") conversation.title = firstBlock.text;
+          told.push({ sessionId, update: { sessionUpdate: "user_message_chunk", content: firstBlock } });
           promptId = id;
           phase = "idle";
           return;

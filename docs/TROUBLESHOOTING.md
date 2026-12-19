@@ -58,7 +58,7 @@ Fix: open the offending file (`validate_vault` names its slug) and add the closi
 
 ### `validate_vault` warns `missing-kind` / `unknown-kind`
 
-- `missing-kind` (warning, not error) — the frontmatter has ontology signal keys (`domain`, `capabilities`, `elements`, `relates`, `dependencies`) but no `kind:`. Add `kind: capability` (or domain/element/document/project).
+- `missing-kind` (warning, not error) — the frontmatter has ontology signal keys (`domain`, `capabilities`, `elements`, `relates`, `dependencies`) but no `kind:`. Add `kind: capability` (or domain/element/document/project). An architecture profile and a page in `repeated-fixes/` carry no `kind:` by format and are not warned about; add none.
 - `unknown-kind` (warning) — `kind:` value is not one of `project / domain / capability / element / document / vault-readme`. Either fix the typo or add to `KNOWN_VAULT_KINDS` if you genuinely need a new kind.
 
 ## Maintainer scripts

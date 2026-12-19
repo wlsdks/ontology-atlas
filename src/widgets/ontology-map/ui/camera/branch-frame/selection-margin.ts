@@ -9,7 +9,7 @@ import {
 } from "../../../model/camera/flat-selection-camera";
 import type { TopologyWorld } from "../../world/topology-world";
 import { cachedGraphAttention } from "../../../flat-graph/attention";
-import { lastOpenedDomainStar } from "../../../flat-graph/frame";
+import { lastDrawnStale, lastOpenedDomainStar } from "../../../flat-graph/frame";
 import { graphDiscRadiusPx } from "../../../flat-graph/marks";
 import { selectedDiscRadius } from "../../../flat-graph/names";
 import { memberNameReachPx, nameReachBox, type NameReachInput } from "../../../flat-graph/names/sides";
@@ -109,9 +109,11 @@ function graphSelectionFrame(
   // A member of the star open on the map keeps the zoom that opened it: its own mark always fits there, so the frame only pans.
   const inOpenStar = domainId !== null && domainId === lastOpenedDomainStar();
   const capped = Math.min(band.maxScale, band.zoomBase * paint.selectZoomMaxRatio);
+  // The zoom reads the side each name takes, which turns on the captions as drawn: the widest ones would send it elsewhere.
+  const drawnStale = lastDrawnStale(model);
   const zoom = (element ? elementSelectionZoom : graphSelectionZoom)({
     model, layout: dial.scene.graph!, paint, attention, labels: dial.labels ?? null, measureText, fontFamily, elementLabel,
-    staleByDomain: staleBound(model), medianElementPitch: dial.scene.medianElementPitch, hubCaption: null, near, framed: element ? whole : near, domainId,
+    staleByDomain: drawnStale === undefined ? staleBound(model) : drawnStale, medianElementPitch: dial.scene.medianElementPitch, hubCaption: null, near, framed: element ? whole : near, domainId,
     entryScale: band.entryScale, maxScale: inOpenStar ? Math.max(capped, camera.tscale) : capped,
   });
   const farEnds = [...whole].filter((of) => !near.has(of)).flatMap((of) => world.nodeById.get(of) ?? []);
