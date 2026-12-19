@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { CircleHelp, RefreshCw } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useLocale, useTranslations } from 'use-intl';
@@ -18,7 +18,7 @@ import {
 } from '@/features/work-run';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { cn } from '@/shared/lib/cn';
-import type { UnknownsSearch } from '@/shared/lib/navigation/screen-searches';
+import type { ReviewSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -28,7 +28,7 @@ import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Link } from '@/shared/ui/routing/link';
-import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
+import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
 
 import { buildAnswerRequest, type AnswerSubject } from '../lib/answer-request';
@@ -106,8 +106,21 @@ interface StartingRequest {
   answered: RecordedUnknown | null;
 }
 
-/** What the folder's concept documents record as unknown, and the agent turns that settle it. */
-export function UnknownsPage({ search = {} }: { search?: UnknownsSearch } = {}) {
+/**
+ * Review's title and tabs, which this tab draws in its own title bar. `hidden` keeps the tab mounted
+ * while another Review tab shows, so a running check keeps its progress and a typed answer survives.
+ */
+interface UnknownsTabFrame {
+  title: string;
+  tabs: ReactNode;
+  hidden: boolean;
+}
+
+/**
+ * Review's Unverified tab: what the folder's concept documents mark as not verified, and the agent
+ * turns that settle it. `search.line` names the item an arrival selects (a For you question row).
+ */
+export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; search?: Pick<ReviewSearch, 'line'> }) {
   const t = useTranslations('unknowns');
   const tSwitch = useTranslations('vaultSwitch');
   const tConnect = useTranslations('agentConnect');
@@ -122,10 +135,14 @@ export function UnknownsPage({ search = {} }: { search?: UnknownsSearch } = {}) 
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   // A folder switching for another: the first opening keeps the open-a-folder stage, its button busy.
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
+  // One writer per folder: any turn of it, whichever screen started it, blocks both actions here.
+  const activeTurn = useActiveTurn(folder);
+  // Behind another Review tab the folder is read again only while a turn runs, whose progress needs it.
+  const reading = !frame.hidden || activeTurn !== null;
   // Read once the folder's own manifest stands, so a switch reads the new folder once, not twice.
-  const recorded = useRecordedUnknowns(mode === 'local' && !vaultLoading ? rootPath : null, vault.manifest);
+  const recorded = useRecordedUnknowns(mode === 'local' && !vaultLoading ? rootPath : null, vault.manifest, reading);
   // The example has no folder for the native reader: its rows come from its bundled documents.
-  const exampleAnswer = useExampleUnknowns(vault.example ? vault.fileHandles : null);
+  const exampleAnswer = useExampleUnknowns(vault.example ? vault.fileHandles : null, reading);
   const answer = vault.example ? exampleAnswer : recorded.answer;
   const failed = !vault.example && recorded.failed;
   const { readNow } = recorded;
@@ -189,7 +206,7 @@ export function UnknownsPage({ search = {} }: { search?: UnknownsSearch } = {}) 
     setEmptyPick(null);
     setSelectedKey(unknownKey(first));
   }, [rows]);
-  const replaceSearch = useReplaceSearch<UnknownsSearch>();
+  const replaceSearch = useReplaceSearch<ReviewSearch>();
   const holdsLine = useCallback((key: string) => listIndex.position.has(key), [listIndex]);
   const selectArrivingLine = useCallback((key: string) => {
     setEmptyPick(null);
@@ -214,13 +231,12 @@ export function UnknownsPage({ search = {} }: { search?: UnknownsSearch } = {}) 
   );
 
   const agent = useUnknownsAgent(rootPath);
-  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.unknowns, () => agent.setOpen(true));
+  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.unverified, () => agent.setOpen(true));
   const chatWidth = useChatWidth();
   const owner = `unknowns:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
-  useTurnStage(owner, agent.open);
+  // Behind another tab the dock is out of sight: the turn's card takes the notice seat instead.
+  useTurnStage(owner, agent.open && !frame.hidden);
   const snapshot = useWorkRunSnapshot();
-  // One writer per folder: any turn of it, whichever screen started it, blocks both actions here.
-  const activeTurn = useActiveTurn(folder);
   const folderTurnActive = activeTurn !== null;
   // The folder a turn this dock started runs in; a turn of another folder never blocks this one.
   const [turnRootPath, setTurnRootPath] = useState<string | null>(null);
@@ -233,7 +249,7 @@ export function UnknownsPage({ search = {} }: { search?: UnknownsSearch } = {}) 
   useEffect(() => {
     const door = snapshot.turnDoor;
     const entry = door ? snapshot.runs.get(`turn:${door.turnId}`) : null;
-    if (!door || entry?.kind !== 'turn' || turnScreen(entry.run) !== 'unknowns' || entry.run.folder !== folder) return;
+    if (!door || entry?.kind !== 'turn' || turnScreen(entry.run) !== 'unverified' || entry.run.folder !== folder) return;
     workRuns.takeTurnDoor(door.turnId);
     setDockOpen(true);
   }, [folder, setDockOpen, snapshot]);
@@ -417,9 +433,9 @@ export function UnknownsPage({ search = {} }: { search?: UnknownsSearch } = {}) 
   const showsPipeline = hasRows;
 
   return (
-    <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
+    <div hidden={frame.hidden} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
-        id="main"
+        id={frame.hidden ? undefined : 'main'}
         tabIndex={-1}
         inert={dockCoversPage}
         data-testid="unknowns"
@@ -433,7 +449,8 @@ export function UnknownsPage({ search = {} }: { search?: UnknownsSearch } = {}) 
       >
         <PageHeaderBar
           frame="page"
-          title={t('title')}
+          title={frame.title}
+          tabs={frame.tabs}
           meta={hasRows ? (
             <span data-testid="unknowns-total" className="text-body leading-body text-[color:var(--color-text-tertiary)]">
               {t('lineCount', { rows: rows.length, concepts: new Set(rows.map((row) => row.slug)).size })}
@@ -441,7 +458,12 @@ export function UnknownsPage({ search = {} }: { search?: UnknownsSearch } = {}) 
           ) : null}
           actions={hasRows || state === 'empty' ? unreadable : null}
         />
-        <div className={cn(PAGE_FRAME, !showsPipeline && PAGE_STAGE_FILL, hasRows && 'flex min-h-0 flex-1 flex-col')}>
+        <div
+          role="tabpanel"
+          id="changes-tabpanel-unverified"
+          aria-labelledby="changes-tab-unverified"
+          className={cn(PAGE_FRAME, !showsPipeline && PAGE_STAGE_FILL, hasRows && 'flex min-h-0 flex-1 flex-col pt-0 md:pt-0')}
+        >
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
               mark="reading"
@@ -478,6 +500,8 @@ export function UnknownsPage({ search = {} }: { search?: UnknownsSearch } = {}) 
               )}
             />
           ) : (
+            <>
+            <p data-testid="unknowns-lead" className={cn('max-w-[var(--measure-doc-column)] shrink-0 pt-5 pb-4', PAGE_LEDE)}>{t('lead')}</p>
             <div className={cn(styles.page, 'min-h-0 flex-1')}>
               <UnknownsPipeline
                 field={{
@@ -544,6 +568,7 @@ export function UnknownsPage({ search = {} }: { search?: UnknownsSearch } = {}) 
                 </div>
               </div>
             </div>
+            </>
           )}
         </div>
       </main>

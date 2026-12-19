@@ -139,7 +139,7 @@ function PanelBody({ room, live: building, tracks, copy, onClose }: { room: Room
                   {moreCommits > 0 ? <li className="text-label leading-label text-[color:var(--color-text-quaternary)]">{t('panel.commitsMore', { count: moreCommits })}</li> : null}
                 </ul>
               ) : (
-                <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{screen.note ?? t('panel.reading')}</p>
+                <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{screen.note ?? (track.activity?.commits === null ? t('panel.commitsUnread') : t('panel.reading'))}</p>
               )}
             </Section>
           )}
@@ -147,7 +147,8 @@ function PanelBody({ room, live: building, tracks, copy, onClose }: { room: Room
             <Section title={t('panel.uncommittedTitle')}>
               {screen.filesTitle ? (
                 <>
-                  <p className="text-body leading-body text-[color:var(--color-text-primary)]">{screen.filesTitle}</p>
+                  <p className="text-body leading-body text-[color:var(--color-text-primary)]" data-testid="work-room-panel-files-title">{screen.filesTitle}</p>
+                  {track.activity?.uncommitted === null ? <p className="mt-1 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('panel.unreadHint')}</p> : null}
                   {screen.files.length > 0 ? (
                     <ul className="mt-2 flex flex-col gap-1.5" data-testid="work-room-panel-files">
                       {screen.files.map(file => (

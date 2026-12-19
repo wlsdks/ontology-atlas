@@ -23,7 +23,7 @@ const EVIDENCE_SHOWN = 5;
 const NOT_READ_DOOR = {
   sessions: DESTINATION_ADDRESS.workStatus,
   harness: DESTINATION_ADDRESS.architecture,
-  vault: DESTINATION_ADDRESS.unknowns,
+  vault: DESTINATION_ADDRESS.unverified,
 } as const satisfies Record<'sessions' | 'harness' | 'vault', AppAddress>;
 
 /** From this width of the page the detail stands beside the list; below it opens under its row. */

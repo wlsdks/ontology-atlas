@@ -79,11 +79,11 @@ const CONCEPT_WRITE_TOOLS = new Set([
 ]);
 
 /** The screens besides the Library that start a writing turn of their own. */
-export type TurnScreen = 'library' | 'unknowns' | 'organization' | 'measures' | 'flow' | 'deliverables';
+export type TurnScreen = 'library' | 'unverified' | 'organization' | 'measures' | 'flow' | 'deliverables';
 
 /** The screen that started the turn: its rail row rings for it, and its card opens there. */
 export function turnScreen(run: Pick<TurnRun, 'door'>): TurnScreen {
-  if (run.door === 'settle' || run.door === 'answer') return 'unknowns';
+  if (run.door === 'settle' || run.door === 'answer') return 'unverified';
   if (run.door === 'read-sources') return 'organization';
   if (run.door === 'find-measures') return 'measures';
   if (run.door === 'find-flow') return 'flow';

@@ -52,7 +52,7 @@ function matchesLetter(event: Pick<KeyboardEvent, 'key' | 'code'>, letter: strin
 }
 
 /** The rail tile an alias destination is reached through; a destination with its own tile is absent. */
-const HOST_TILE: Partial<Record<DestinationId, DestinationId>> = { docs: 'library', mcp: 'agents' };
+const HOST_TILE: Partial<Record<DestinationId, DestinationId>> = { docs: 'library', mcp: 'agents', unverified: 'changes' };
 
 function destinationForEvent(
   event: Pick<KeyboardEvent, 'key' | 'code'>,

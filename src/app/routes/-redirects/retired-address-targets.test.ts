@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { textOfAddress } from '@/shared/lib/navigation/app-address';
 import { parseSearch } from '@/shared/lib/navigation/atlas-search';
 
-import { insightsTarget, mcpTarget, ontologyEditTarget, ontologyTarget } from './retired-address-targets';
+import { insightsTarget, mcpTarget, ontologyEditTarget, ontologyTarget, unknownsTarget } from './retired-address-targets';
 
 const at = (target: typeof ontologyTarget, query: string) => textOfAddress(target(parseSearch(query)));
 
@@ -75,5 +75,14 @@ describe('the retired /mcp address', () => {
   it('carries its own section into the tab and keeps every other parameter', () => {
     expect(at(mcpTarget, 'tab=connectors')).toBe('/agents/?tab=mcp&mcp=connectors');
     expect(at(mcpTarget, 'tab=connectors&install=abc&focus=main')).toBe('/agents/?tab=mcp&mcp=connectors&install=abc&focus=main');
+  });
+});
+
+describe('the retired /unknowns address', () => {
+  it("opens Review's Unverified tab and keeps every other parameter", () => {
+    expect(at(unknownsTarget, '')).toBe('/changes/?view=unverified');
+    expect(at(unknownsTarget, 'guides=off')).toBe('/changes/?guides=off&view=unverified');
+    expect(at(unknownsTarget, 'view=merged&guides=off')).toBe('/changes/?guides=off&view=unverified');
+    expect(at(unknownsTarget, 'line=capabilities%2Fcatalog%3A8')).toBe('/changes/?line=capabilities%2Fcatalog%3A8&view=unverified');
   });
 });

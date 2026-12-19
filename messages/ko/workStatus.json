@@ -160,7 +160,8 @@
     "onlyOpen": "Atlas는 작업실이 열려 있는 동안만 세요.",
     "none": "지난 1시간 동안 여기서 센 파일 변경이 없어요.",
     "noAgent": "여기서 파일이 바뀌고 있는데, 이 폴더에서 에이전트가 보이지 않아요.",
-    "unwatched": "macOS가 이 폴더를 지켜보지 못해서, 이 방은 Atlas가 Git을 읽을 때만 변경을 보여 줘요."
+    "unwatched": "macOS가 이 폴더를 지켜보지 못해서, 이 방은 Atlas가 Git을 읽을 때만 변경을 보여 줘요.",
+    "failed": "지금 파일 변경을 읽지 못했어요. 2초 뒤에 다시 읽어요. 이 방의 다른 내용에는 영향이 없어요."
   },
   "load": {
     "status": "작업실이 열려 있는 동안 5초마다 Atlas가 각 에이전트와 그 에이전트가 시작한 명령이 메모리와 CPU를 얼마나 쓰는지, 그 밖에서 도는 Gradle 데몬 같은 Java 프로그램의 메모리와 CPU, 이 Mac의 메모리, CPU, GPU가 얼마나 바쁜지 읽어요. 프로그램 이름은 읽지만 명령줄은 읽지 않아요. 아무것도 쓰지 않고, 아무것도 이 Mac 밖으로 나가지 않아요.",
@@ -219,12 +220,13 @@
     "cleanup": "정리 {count}",
     "pointTo": "어느 워크트리인지 보기",
     "mergedToday": "오늘 머지 {count}개",
-    "mergedTodayOpen": "변경에서 보기",
+    "mergedTodayOpen": "검토에서 보기",
     "conflicts": "충돌 {count}건"
   },
   "git": {
     "uncommitted": "커밋 안 한 파일 {count}개",
-    "clean": "모두 커밋됨"
+    "clean": "모두 커밋됨",
+    "unread": "커밋 안 한 파일을 읽지 못함"
   },
   "floor": {
     "below": "아래 층",
@@ -265,7 +267,9 @@
     "quiet": "{branch} 이후 커밋도, 커밋 안 한 파일도 없어요.",
     "sessionsTitle": "이 폴더의 세션",
     "pulseTitle": "파일 변경",
-    "loadTitle": "부하"
+    "loadTitle": "부하",
+    "commitsUnread": "커밋을 읽지 못함",
+    "unreadHint": "Atlas가 이 폴더를 알아서 다시 읽어요. 계속 이렇다면 이 폴더에서 git status를 실행해 Git이 무엇을 알려 주는지 확인하세요."
   },
   "about": {
     "label": "이 화면이 보여 주는 것",

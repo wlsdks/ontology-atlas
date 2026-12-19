@@ -21,7 +21,7 @@ still find, by scrolling, a section that names their folder.
 
 **For whom, remembered for what.** For that developer; Atlas is remembered for
 "after the agent says done, I know what to recheck". The words are the
-`marketer`'s and the spec-writer's converged answer (2026-12-13, owner
+`marketer`'s and the product-planner's converged answer (2026-12-13, owner
 delegated). No visitor of either kind has been watched; criterion 1 records one.
 
 ## Today
@@ -223,7 +223,7 @@ locales of churn (reverse by editing the two keys).
 
 ## Owner question
 
-None. The owner delegated the choice on 2026-12-13; the `spec-writer` and the
+None. The owner delegated the choice on 2026-12-13; the `product-planner` and the
 `marketer` converged on it. Reverse by restoring the d2752fdd strings and
 `ModeDoors`'s subgrid.
 

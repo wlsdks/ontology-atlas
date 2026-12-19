@@ -10,15 +10,18 @@ routes: []
 
 ### `AppNavRail` (desktop, `lg:` and up — left side, on every page)
 - Destinations of a codebase folder's rail, in `RAIL_ORDER` (`src/shared/config/destinations.ts`)
-  with the hrefs of `src/widgets/app-nav-rail/ui/AppNavRail.tsx`: For you (`/for-you`, the rail's
-  one count of what waits; [`for-you.md`](../for-you.md)) · Map (`/`, `/topology`, and its
-  Documents view `/docs`) · Overview (`/projects` or `/project/*`) · Unknowns (`/unknowns`) ·
-  Wiki (`/library`); after a gap the loop of one piece of work, Workshop (`/work-status`) ·
-  Changes (`/changes`) · Git (`/git`); after another gap what is set up once, Agents (`/agents`) ·
-  Harness (`/architecture`). `RAIL_GROUP` names the groups and `railGroupStarts` places the gaps:
+  with the hrefs of `src/widgets/app-nav-rail/ui/AppNavRail.tsx`: first what an agent works from,
+  Map (`/`, `/topology`, and its Documents view `/docs`) · Harness (`/architecture`) · Domains
+  (`/projects` or `/project/*`) · Wiki (`/library`); after a gap the loop of one piece of work,
+  For you (`/for-you`, the rail's one count of what waits; [`for-you.md`](../for-you.md)) ·
+  Workshop (`/work-status`) · Review (`/changes`) · Git (`/git`); after another gap what is set up
+  once, Agents (`/agents`) and Automations. Since 2026-12-19
+  (`docs/specs/2026-12-19-nav-names-ade.md`) Unknowns has no tile: it is Review's Unverified tab,
+  and `/unknowns` and `g q` open it; a running Unverified check rings the Review tile. `RAIL_GROUP` names the groups and `railGroupStarts` places the gaps:
   a tool group of one tile joins the next, so no tile stands alone between two gaps. Each of these
   tiles shows a one-line meaning (`navRail.hints.<id>`) to its right on hover and keyboard focus;
-  leaving or Escape puts it away. MCP is a tab of Agents; `/mcp` redirects
+  leaving or Escape puts it away. With proposals waiting in Harness › Improve, the Harness tile counts
+  them and names the count "N proposals waiting in Improve". MCP is a tab of Agents; `/mcp` redirects
   there and has no tile. Automations (`/automations`, `g u`) has no tile on this rail while no run
   is going or unread: it opens by address, its `G` key, Settings › Folder › Scheduled checks and a
   run's doors, and on its page no tile is active. While a run is going or its result is unread its
@@ -47,5 +50,5 @@ Organization; a map, an empty folder, or no folder shows the codebase rail above
 The `G` keys and the shortcut sheet read `destinationsForVaultShape`, which keeps Automations
 for a codebase folder; the phone tabs read it too and never held it or Workshop.
 In the installed app with no folder open, a page that opens without one (Library, Agents,
-Changes, Workshop) keeps a rail of Library, then Workshop and Changes, then Agents
+Review, Workshop) keeps a rail of Library, then Workshop and Review, then Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`).

@@ -51,11 +51,19 @@ function withoutQuarantined(command, quarantinedVitest) {
   return `${command}${quarantinedVitest.map((file) => ` --exclude=${shellArgument(vitestExcludeGlob(file))}`).join('')}`;
 }
 
-const RELATED_SWEEP_WITH_AFFECTED_OPTIONS = /^pnpm exec vitest related --run --passWithNoTests --exclude='tests\/contract\/\*\*' ((?:[\w./-]+ ?)+)$/;
+const RELATED_SWEEP_WITH_AFFECTED_OPTIONS = "pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ";
+const PLAIN_SOURCE = /^[\w./-]+$/;
 
-/** The sources of a `vitest related` sweep whose options are the affected run's, else none. */
+/**
+ * The sources of a `vitest related` sweep whose options are the affected run's, else none. A
+ * quoted source (`'src/app/routes/$locale/...'`) keeps its sweep separate. Each source is tested
+ * alone: one pattern over the whole list (`((?:[\w./-]+ ?)+)$`) backtracked exponentially when
+ * plain sources preceded a quoted one, and the lane hung before it printed a line.
+ */
 function relatedSources(command) {
-  return RELATED_SWEEP_WITH_AFFECTED_OPTIONS.exec(command)?.[1].trim().split(' ') ?? [];
+  if (!command.startsWith(RELATED_SWEEP_WITH_AFFECTED_OPTIONS)) return [];
+  const sources = command.slice(RELATED_SWEEP_WITH_AFFECTED_OPTIONS.length).split(' ');
+  return sources.every((source) => PLAIN_SOURCE.test(source)) ? sources : [];
 }
 
 /** `"2/3"` -> `[2, 3]`, refusing anything that is not a shard. */

@@ -14,7 +14,7 @@ export function forYouRowAddress(row: ForYouRow): AppAddress {
     case 'kept':
       return docsVaultAddress({ slug: row.slug });
     case 'question':
-      return row.line === null ? DESTINATION_ADDRESS.unknowns : withSearch(DESTINATION_ADDRESS.unknowns, { line: `${row.slug}:${row.line}` });
+      return row.line === null ? DESTINATION_ADDRESS.unverified : withSearch(DESTINATION_ADDRESS.unverified, { line: `${row.slug}:${row.line}` });
     case 'harness':
       return withSearch(DESTINATION_ADDRESS.architecture, { view: 'improve' });
   }

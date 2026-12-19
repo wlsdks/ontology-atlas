@@ -16,7 +16,7 @@ The plan and its acceptance criteria live in
 
 ## What you can do
 
-- Press the rail's first tile on a code folder, or `g y`. The page names
+- Press the first tile of the rail's work group on a code folder, or `g y`. The page names
   itself in one sentence, and the title bar says how many rows wait and how
   long the longest has waited, when any row's source says when it began.
 - Read two groups. **Agents stopped for you**, the longest wait first: an
@@ -33,8 +33,8 @@ The plan and its acceptance criteria live in
   From 1100 px of the page's width the detail stands beside the list; below,
   it opens under its row.
 - Press the action or Enter to open where the row is decided: the
-  conversation on the screen that holds the card, the document, Unknowns,
-  Improve, or Workshop. A row settled elsewhere before the press opens nothing,
+  conversation on the screen that holds the card, the document, Review's
+  Unverified tab, Improve, or Workshop. A row settled elsewhere before the press opens nothing,
   says so in a toast and is read again. A document's row is read again before
   it opens; leaving the page or pressing another row meanwhile cancels it.
 - Come back after deciding: the row is gone and the selection stands on the
@@ -65,7 +65,7 @@ The plan and its acceptance criteria live in
 - Improve's proposals: `useHarnessImprove` on `useHarnessRepository`, read again
   on every Improve change and every folder read.
 - The rail: `AppNavRail` draws one count on For you's tile, the open asks and
-  documents' rows (`useForYouCount`) plus Improve's proposals. Unknowns and
+  documents' rows (`useForYouCount`) plus Improve's proposals. Review and
   Harness draw none; Harness still opens Improve while proposals wait.
 
 ## Limits
@@ -77,8 +77,8 @@ The plan and its acceptance criteria live in
 - The rail's count leaves Claude Code sessions out, since their list is read
   only while For you or Workshop is visible; the page's head counts them.
 - Sessions open Workshop without pointing at the room: Workshop takes no
-  address for one yet. A question opens Unknowns at its line
-  (`?line=<slug>:<line>`, see [unknowns.md](unknowns.md)).
+  address for one yet. A question opens Review's Unverified tab at its line
+  (`/changes?view=unverified&line=<slug>:<line>`, see [unknowns.md](unknowns.md)).
 - An agent card in the Agents page's API-key panel publishes no wait, so it
   is not listed.
 - When no row's source says when it began (only documents' rows), the title
@@ -99,6 +99,6 @@ The plan and its acceptance criteria live in
 - `src/views/for-you/ui/ForYouUnlessOrganization.test.tsx`: Today in an
   organization folder, the app screen on the website.
 - `src/widgets/app-nav-rail/ui/AppNavRail.test.tsx`: one count on For you,
-  none on Unknowns or Harness.
+  none on Review or Harness.
 - `tests/e2e/for-you.spec.ts`: two rows admitted with no write; an agent's ask
   first, opening its conversation, gone after a reject.

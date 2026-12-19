@@ -37,7 +37,7 @@
     "conversation": "打开对话",
     "workshop": "在工作室中查看",
     "document": "打开文档",
-    "unknowns": "在未知项中回答",
+    "unknowns": "在未验证中回答",
     "improve": "在改进中查看"
   },
   "more": "再显示 {count} 项",
@@ -45,7 +45,7 @@
   "notRead": {
     "sessions": "暂时无法读取 Claude Code 会话。原因见<link>工作室</link>。",
     "harness": "暂时无法读取 Harness 提议。原因见<link>Harness</link>。",
-    "vault": "暂时无法读取文档中的问题。原因见<link>未知项</link>。"
+    "vault": "暂时无法读取文档中的问题。原因见<link>未验证</link>。"
   },
   "organizationRedirect": "在组织文件夹中，等你的事在“今天”里，所以打开了“今天”。"
 }

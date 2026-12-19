@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, FolderGit2, RefreshCw, Settings2 } from 'lucide-react';
 import type { VaultDoc } from '@/entities/docs-vault';
@@ -7,7 +7,10 @@ import type { SchedulesRunnerValue } from '@/features/library-rounds';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import type { ReviewSearch } from '@/shared/lib/navigation/screen-searches';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -59,7 +62,19 @@ type Grouping = 'date' | 'release';
 /** In-page sticky parts stop below the toolbar row that holds the tabs as well as the title bar. */
 const TOOLBAR_BELOW = '[--page-header-below:var(--page-toolbar-height)]';
 
-export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | null }) {
+type ReviewTab = 'recheck' | 'unverified' | 'merged';
+
+/**
+ * The Unverified tab, drawn by the screen that owns those lines: its line count, and the tab itself
+ * under Review's title and tabs. `hidden` keeps it mounted while another tab shows, and then it is
+ * handed no tabs, so one set of tab ids stands in the page.
+ */
+interface UnverifiedTab {
+  count: number | null;
+  render: (frame: { title: string; tabs: ReactNode; hidden: boolean }) => ReactNode;
+}
+
+export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runner: SchedulesRunnerValue | null; addressedTab?: ReviewSearch['view']; unverified: UnverifiedTab }) {
   const t = useTranslations('changeBriefing');
   const git = useTranslations('gitBriefing');
   const review = useTranslations('prBriefing');
@@ -100,6 +115,7 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
   const [datesOpen, setDatesOpen] = useState(false);
   const [coverageSeat, setCoverageSeat] = useState<HTMLDivElement | null>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const intent = useFocusIntent();
   const modesRef = useRef<HTMLDivElement>(null);
   const mixedEntryRef = useRef<HTMLButtonElement>(null);
   const mixedHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -116,10 +132,32 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
   const recheck = useRecheck(runner);
   const board = useRecheckBoard(recheck.recheck);
   /*
-   * The page opens on Recheck (decision 11505f44); Merged is the evidence behind it, one tab over.
-   * With nothing listed once the list is read, and no tab chosen, it opens on Merged instead.
+   * The page opens on To review (decision 11505f44); Merged is the evidence behind it, two tabs over.
+   * With nothing listed once the list is read, and no tab chosen, it opens on Merged instead. An
+   * address that names a tab (`?view=unverified`) opens on it and counts as the folder's choice.
    */
-  const [chosenTab, setTab] = useArrivalMemory<'recheck' | 'merged' | null>(`${identity}:changes-tab`, null);
+  const [chosenTab, setTab] = useArrivalMemory<ReviewTab | null>(`${identity}:changes-tab`, null);
+  const replaceSearch = useReplaceSearch<ReviewSearch>();
+  useEffect(() => {
+    if (addressedTab) setTab(addressedTab);
+  }, [addressedTab, setTab]);
+  /*
+   * Unverified draws the tab strip in its own title bar, so a switch into or out of it remounts the
+   * strip and drops a keyboard focus to the body. A switch made in the strip keeps focus on the
+   * chosen tab once it is drawn selected, which an addressed tab reaches only when its address clears.
+   */
+  function chooseTab(next: ReviewTab) {
+    const fromTabs = document.activeElement?.closest('[data-testid="changes-tabs"]') != null;
+    setTab(next);
+    if (addressedTab) replaceSearch(({ view: _addressed, ...rest }) => rest);
+    if (!fromTabs) return;
+    intent.step(() => {
+      const chosen = document.getElementById(`changes-tab-${next}`);
+      if (!chosen?.isConnected || chosen.getAttribute('aria-selected') !== 'true') return false;
+      if (document.activeElement !== chosen) chosen.focus({ preventScroll: true });
+      return true;
+    });
+  }
   const listRead = !recheck.reading && !board.readingCauses && recheck.availability !== 'reading';
   const nothingListedNow = recheck.recheck.total === 0 && board.settled === 0;
   /* While the list is read again on a return, the last reading decides, so the open tab does not flip. */
@@ -127,9 +165,13 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
   useEffect(() => {
     if (listRead) setNothingListedLast(nothingListedNow);
   }, [listRead, nothingListedNow, setNothingListedLast]);
-  const tab = chosenTab ?? ((listRead ? nothingListedNow : nothingListedLast) ? 'merged' : 'recheck');
+  const tab = addressedTab ?? chosenTab ?? ((listRead ? nothingListedNow : nothingListedLast) ? 'merged' : 'recheck');
   const hasTabs = vault.handle !== null || vault.example;
   const showsRecheck = hasTabs && tab === 'recheck';
+  const showsUnverified = hasTabs && tab === 'unverified';
+  /* Once opened for a folder, the Unverified tab stays mounted behind the others (`UnverifiedTab`). */
+  const [unverifiedOpenedFor, setUnverifiedOpenedFor] = useState<string | null>(null);
+  if (showsUnverified && unverifiedOpenedFor !== identity) setUnverifiedOpenedFor(identity);
   /* Without a folder there is no map to recheck: the page is the merged history the door names. */
   const pageTitle = hasTabs ? t('title') : git('title');
   const projects = docs.filter(doc => doc.frontmatter.kind === 'project');
@@ -222,7 +264,10 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
     if (next === mode) return;
     setPositions({ ...positions, [mode]: mainRef.current?.scrollTop ?? 0 });
     setMode(next);
-    requestAnimationFrame(() => { if (mainRef.current) mainRef.current.scrollTop = positions[next] ?? 0; });
+    intent.step(() => {
+      if (mainRef.current) mainRef.current.scrollTop = positions[next] ?? 0;
+      return true;
+    });
   }
   function changeSection(next: BriefingSection) {
     if (next !== 'files') setFileOrigin(null);
@@ -235,7 +280,7 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
     setReturnToExplanation(false);
     setSection('files');
     changeMode('code');
-    requestAnimationFrame(() => mainRef.current?.querySelector<HTMLElement>('[data-origin-files-heading]')?.focus());
+    intent.focus(() => mainRef.current?.querySelector<HTMLElement>('[data-origin-files-heading]'));
   }
   function returnToOriginal() {
     const origin = activeFileOrigin;
@@ -243,9 +288,10 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
     setFileOrigin(null);
     setSection(origin.kind);
     changeMode('summary');
-    requestAnimationFrame(() => {
+    intent.step(() => {
       if (origin.element?.isConnected && !origin.element.closest('[hidden]')) origin.element.focus();
       else modesRef.current?.querySelector<HTMLElement>(`[data-testid="briefing-${origin.kind}"]`)?.focus({ preventScroll: true });
+      return true;
     });
   }
   function openCode() {
@@ -253,7 +299,7 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
     setReturnToExplanation(true);
     setSection('files');
     changeMode('code');
-    requestAnimationFrame(() => { codeHeadingRef.current?.focus(); codeHeadingRef.current?.scrollIntoView({ block: 'start' }); });
+    intent.focus(codeHeadingRef, { scroll: { block: 'start' } });
   }
   function closeCode() {
     const origin = codeOrigin.current;
@@ -261,9 +307,10 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
     changeMode(origin?.mode === 'sources' ? 'sources' : 'summary');
     codeOrigin.current = null;
     setReturnToExplanation(false);
-    requestAnimationFrame(() => {
+    intent.step(() => {
       if (origin?.element?.isConnected && !origin.element.closest('[hidden]')) origin.element.focus();
       else modesRef.current?.querySelector<HTMLElement>('[data-testid="briefing-source-browser"]')?.focus();
+      return true;
     });
   }
   function refreshCode() {
@@ -278,14 +325,14 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
     setSelection({ scope: scopeKey, group: id, area: area ?? null, path: null });
     setShowNarrowFiles(false);
     setRows({ files: fileLimits.current.get(JSON.stringify([scopeKey, id, area ?? ''])) ?? 40, net: 40 });
-    requestAnimationFrame(() => { evidenceRef.current?.focus(); evidenceRef.current?.scrollIntoView({ block: 'start' }); });
+    intent.focus(evidenceRef, { scroll: { block: 'start' } });
   }
   function back() {
     if (!current) return;
     const target = entryRef.current ?? (current.area ? 'area:' + current.area : current.group);
     const group = current.group;
     setSelection(null);
-    requestAnimationFrame(() => (groupRefs.current.get(target) ?? groupRefs.current.get(group))?.focus());
+    intent.focus(() => groupRefs.current.get(target) ?? groupRefs.current.get(group));
   }
   function chooseArea(area: string | null) {
     if (!selected) return;
@@ -314,7 +361,7 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
     fileScrollPositions.current.set(queryKey, 0);
     const list = filesRef.current?.querySelector<HTMLElement>('[data-testid="briefing-file-list"]');
     if (list) list.scrollTop = 0;
-    if (!query && index >= 0) requestAnimationFrame(revealSelectedFile);
+    if (!query && index >= 0) intent.step(() => { revealSelectedFile(); return true; });
   }
   function choosePath(path: string, direction?: 'previous' | 'next') {
     if (!data || !selected) return;
@@ -327,12 +374,13 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
       setRows({ ...rows, files: limit });
     }
     setSelection({ scope: scopeKey, group: selected.id, area: current?.area ?? null, path });
-    requestAnimationFrame(() => {
+    intent.step(() => {
       revealSelectedFile();
       const action = direction ? patchRef.current?.querySelector<HTMLButtonElement>(`[data-file-direction="${direction}"]`) : null;
       if (action && !action.disabled) action.focus({ preventScroll: true });
       else patchRef.current?.focus({ preventScroll: true });
       patchRef.current?.scrollIntoView({ block: 'start' });
+      return true;
     });
   }
   function openFilePicker() {
@@ -342,11 +390,12 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
     writeArrivalMemory('source-briefing:file-limits', fileLimits.current);
     setRows({ ...rows, files: limit });
     setShowNarrowFiles(true);
-    requestAnimationFrame(() => {
+    intent.step(() => {
       const selectedFile = filesRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
       (selectedFile ?? filesRef.current?.querySelector<HTMLElement>('button') ?? filesRef.current?.querySelector<HTMLElement>('input[type="search"]'))?.focus({ preventScroll: true });
       selectedFile?.scrollIntoView({ block: 'center' });
       if (!selectedFile) filesRef.current?.scrollIntoView({ block: 'start' });
+      return true;
     });
   }
   function showMore(kind: keyof typeof rows, event: MouseEvent<HTMLButtonElement>) {
@@ -357,7 +406,7 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
       writeArrivalMemory('source-briefing:file-limits', fileLimits.current);
     }
     setRows({ ...rows, [kind]: rows[kind] + 40 });
-    requestAnimationFrame(() => container?.querySelectorAll<HTMLElement>('[data-control="row"]')[before]?.focus({ preventScroll: true }));
+    intent.focus(() => container?.querySelectorAll<HTMLElement>('[data-control="row"]')[before], { preventScroll: true });
   }
   const validData = data && (data.status === 'measured' || data.status === 'partial');
   /* While the folder's work tree is asked for, the bound read's `no-source` is not the answer yet. */
@@ -401,23 +450,24 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
     if (activeDigestOrigin && section === 'commits') return returnToChange();
     setDigestOrigin(null);
     setView('digest');
-    requestAnimationFrame(() => originalsButtonRef.current?.focus({ preventScroll: true }));
+    intent.focus(originalsButtonRef, { preventScroll: true });
   }
   function openChange(commit: BriefingCommit) {
     setDigestOrigin({ scope: scopeKey, hash: commit.hash, list: document.activeElement?.closest('[data-digest-list]')?.getAttribute('data-digest-list') ?? null });
     setSection('commits');
     setCommitExplain(false);
     openOriginals();
-    requestAnimationFrame(() => mainRef.current?.querySelector<HTMLElement>('[data-commit-reader]')?.focus({ preventScroll: true }));
+    intent.focus(() => mainRef.current?.querySelector<HTMLElement>('[data-commit-reader]'), { preventScroll: true });
   }
   function returnToChange() {
     const origin = digestOrigin;
     setDigestOrigin(null);
     setView('digest');
-    requestAnimationFrame(() => {
+    intent.step(() => {
       const row = origin && digestRef.current?.querySelector<HTMLElement>(`${origin.list ? `[data-digest-list="${CSS.escape(origin.list)}"] ` : ''}[data-change-hash="${CSS.escape(origin.hash)}"]`);
       (row ?? originalsButtonRef.current)?.focus({ preventScroll: true });
       row?.scrollIntoView({ block: 'nearest' });
+      return true;
     });
   }
   const activeDigestOrigin = digestOrigin?.scope === scopeKey ? digestOrigin : null;
@@ -438,24 +488,30 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
     refresh();
   }
   const tabs = hasTabs ? <nav data-testid="changes-tabs" className="flex self-stretch">
-    <TabBar placement="toolbar" idPrefix="changes" ariaLabel={t('tabs.label')} activeKey={tab} onSelect={key => setTab(key === 'merged' ? 'merged' : 'recheck')}
+    <TabBar placement="toolbar" idPrefix="changes" ariaLabel={t('tabs.label')} activeKey={tab} onSelect={key => chooseTab(key === 'merged' || key === 'unverified' ? key : 'recheck')}
       items={[
         { key: 'recheck', label: t('tabs.recheck', { count: board.triage.total }), testId: 'changes-tab-recheck' },
+        { key: 'unverified', label: unverified.count === null ? t('tabs.unverifiedUncounted') : t('tabs.unverified', { count: unverified.count }), testId: 'changes-tab-unverified' },
         { key: 'merged', label: t('tabs.merged'), testId: 'changes-tab-merged' },
       ]} />
   </nav> : undefined;
+  const unverifiedTab = hasTabs && (showsUnverified || unverifiedOpenedFor === identity)
+    ? unverified.render({ title: pageTitle, tabs: showsUnverified ? tabs : null, hidden: !showsUnverified })
+    : null;
+  /* The Unverified tab stands first in one fragment, so switching tabs never remounts it. */
+  const withUnverified = (briefing: ReactNode) => <>{unverifiedTab}{showsUnverified ? null : briefing}</>;
   const recheckPanel = <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
-    <RecheckSection reading={recheck} board={board} onSeeMerged={() => setTab('merged')} />
+    <RecheckSection reading={recheck} board={board} onSeeMerged={() => chooseTab('merged')} />
   </div>;
   /* Merged's panel, named by its tab only when the page has tabs. */
   const mergedPanel = hasTabs ? { role: 'tabpanel', id: 'changes-tabpanel-merged', 'aria-labelledby': 'changes-tab-merged' } : {};
   /* The exported HTML cannot know the folder, so it holds the frame and no stage: the folder-less stage would flash at a restored one. */
-  if (!hydrated) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+  if (!hydrated) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={pageTitle} />
     <div className={STAGE_FRAME} />
-  </main>;
+  </main>);
   /* The example is held in memory with no repository behind it: To recheck reads its documents, and the digest has no history to read. */
-  if (vault.example) return <main ref={mainRef} id="main" data-briefing-surface data-briefing-example className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+  if (vault.example) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface data-briefing-example className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} />
     {showsRecheck ? recheckPanel : <div {...mergedPanel} className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
       <section aria-labelledby="change-digest-title" className="space-y-3">
@@ -463,14 +519,14 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
         <p data-testid="change-example-no-history" className="max-w-[72ch] text-body text-[color:var(--color-text-secondary)]">{t('recheck.exampleNoHistory')}</p>
       </section>
     </div>}
-  </main>;
-  if (!root && !resolving) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+  </main>);
+  if (!root && !resolving) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} actions={<IconButton label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton>} />
     {showsRecheck ? recheckPanel : <div {...mergedPanel} className={STAGE_FRAME}>
       <BriefingRepositoryStage secondary={false} untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} />
     </div>}
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
-  </main>;
+  </main>);
   const groupingControl = <SegmentedControl<Grouping> className="-my-0.5" size="md" ariaLabel={releaseCopy('grouping')} value={grouping} onChange={setGrouping} testId="change-grouping"
     options={[{ value: 'date', label: releaseCopy('byDate') }, { value: 'release', label: releaseCopy('byRelease') }]} />;
   const periodBar = <section aria-label={t('period')} className="flex min-w-0 flex-wrap items-center gap-2">
@@ -492,7 +548,7 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
      with no scroll padding under it, so it shares the wait's centre. */
   const sourceMissing = (status === 'noSource' || status === 'sourceUngranted') && !seekingLatest;
   const ungrantedRoot = status === 'sourceUngranted' ? data?.sourceRoot : undefined;
-  return <main ref={mainRef} id="main" data-briefing-surface className={cn('flex h-full min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)]', !sourceMissing && 'pb-8', hasTabs && TOOLBAR_BELOW)}>
+  return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className={cn('flex h-full min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)]', !sourceMissing && 'pb-8', hasTabs && TOOLBAR_BELOW)}>
     <PageHeaderBar
       frame="page"
       title={pageTitle}
@@ -546,8 +602,8 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
           { value: 'prs', label: review('prTab'), testId: 'briefing-prs' },
           { value: 'commits', label: review('commitsTab'), testId: 'briefing-commits' },
           { value: 'files', label: review('filesTab'), testId: 'briefing-source-browser' },
-        ]} /> : <Button variant="ghost" size="sm" onClick={() => { changeSection('prs'); requestAnimationFrame(() => mixedEntryRef.current?.focus({ preventScroll: true })); }}>{review('backToPrs')}</Button>}
-        {validData && data.commits.length > 0 && section !== 'mixed' && <Button variant="ghost" size="sm" data-testid="briefing-mixed" ref={mixedEntryRef} onClick={() => { setMixedStarted(true); changeSection('mixed'); requestAnimationFrame(() => mixedHeadingRef.current?.focus({ preventScroll: true })); }}>{review('previousCombined')}</Button>}
+        ]} /> : <Button variant="ghost" size="sm" onClick={() => { changeSection('prs'); intent.focus(mixedEntryRef, { preventScroll: true }); }}>{review('backToPrs')}</Button>}
+        {validData && data.commits.length > 0 && section !== 'mixed' && <Button variant="ghost" size="sm" data-testid="briefing-mixed" ref={mixedEntryRef} onClick={() => { setMixedStarted(true); changeSection('mixed'); intent.focus(mixedHeadingRef, { preventScroll: true }); }}>{review('previousCombined')}</Button>}
         <div hidden={!(section === 'mixed' || (section === 'commits' && commitExplain))} ref={setCoverageSeat} />
       </div>
       {publicRead && section !== 'prs' && <div role="status" className="flex flex-wrap items-center gap-3"><p>{review('prLoading')}</p><Button variant="outline" size="sm" onClick={() => publicRead.abort()}>{git('stop')}</Button></div>}
@@ -646,5 +702,5 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
       </div>
     </Dialog>
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
-  </main>;
+  </main>);
 }

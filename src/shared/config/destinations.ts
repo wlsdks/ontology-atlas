@@ -29,8 +29,6 @@ export const DESTINATION_IDS = [
   'architecture',
   // Ontology documents live inside Library; /docs is a link alias.
   'library',
-  // What the concept documents record as unknown; a map's work, so a wiki-only folder goes without.
-  'unknowns',
   // Automation management owns schedules; execution context remains Map or Library.
   'automations',
   'projects',
@@ -43,14 +41,15 @@ export const DESTINATION_IDS = [
   'workStatus',
 ] as const;
 
-export type DestinationId = (typeof DESTINATION_IDS)[number] | 'docs' | 'mcp';
+/** `unverified` is Review's Unverified tab: a `G` key and a door, reached through the Review tile. */
+export type DestinationId = (typeof DESTINATION_IDS)[number] | 'docs' | 'mcp' | 'unverified';
 
 /**
- * The rail's order: an organization folder's own screens, then For you, then the places that read a
- * code folder (Map, Overview, Unknowns, Wiki), then after a gap the loop of one piece of work in time order
- * (Workshop, Changes, Git: an agent works, you recheck, you commit), then after another gap what
- * is set up once (Agents, Harness, and Automations last so its tile coming and going moves no
- * other). `RAIL_GROUP` names each group. Every id in `DESTINATION_IDS`, once.
+ * The rail's order: an organization folder's own screens, then what an agent works from and what
+ * reads a code folder (Map, Harness, Domains, Wiki), then after a gap the loop of one piece of work
+ * in time order (For you, Workshop, Review, Git: what waits on you, an agent works, you review, you
+ * commit), then after another gap what is set up once (Agents, and Automations last so its tile
+ * coming and going moves no other). `RAIL_GROUP` names each group. Every id in `DESTINATION_IDS`, once.
  */
 export const RAIL_ORDER = [
   'today',
@@ -59,26 +58,25 @@ export const RAIL_ORDER = [
   'organization',
   'measures',
   'deliverables',
-  'forYou',
   'map',
+  'architecture',
   'projects',
-  'unknowns',
   'library',
+  'forYou',
   'workStatus',
   'changes',
   'git',
   'agents',
-  'architecture',
   'automations',
 ] as const satisfies ReadonlyArray<(typeof DESTINATION_IDS)[number]>;
 
 /** The rail's groups after the first, each drawn after a gap: the work loop, then what is set up once. */
 export const RAIL_GROUP: Partial<Record<DestinationId, 'loop' | 'setup'>> = {
+  forYou: 'loop',
   workStatus: 'loop',
   changes: 'loop',
   git: 'loop',
   agents: 'setup',
-  architecture: 'setup',
   automations: 'setup',
 };
 
@@ -133,7 +131,7 @@ export const DESTINATION_ADDRESS: Record<DestinationId, AppAddress> = {
   agents: { to: '/$locale/agents/' },
   mcp: { to: '/$locale/agents/', search: { tab: 'mcp' } },
   library: { to: '/$locale/library/' },
-  unknowns: { to: '/$locale/unknowns/' },
+  unverified: { to: '/$locale/changes/', search: { view: 'unverified' } },
   automations: { to: '/$locale/automations/' },
   git: { to: '/$locale/git/' },
   changes: { to: '/$locale/changes/' },
@@ -179,8 +177,8 @@ export const DESTINATION_KEY: Record<DestinationId, string> = {
   // `m` belongs to Map; `c` for the connectors it holds.
   mcp: 'c',
   library: 'l',
-  // `q` for the questions it holds; `u` belongs to Automations.
-  unknowns: 'q',
+  // `q` for the questions it holds, kept from when Unverified was its own destination.
+  unverified: 'q',
   // `u` — automation is a management utility, and `a` belongs to Agents.
   automations: 'u',
   git: 'g',
@@ -197,6 +195,7 @@ export const DESTINATION_BY_KEY: Record<string, DestinationId> = {
   d: 'docs',
   // `g c` lands on the Agents board's MCP lanes (`?tab=mcp`).
   c: 'mcp',
+  q: 'unverified',
 };
 
 /**
@@ -215,7 +214,7 @@ const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filt
  * The rail of the bundled example: what reads a codebase folder. Wiki, Agents, Harness and Git work
  * on a folder of one's own, which the example is not, and no agent waits in it, so no For you.
  */
-export const EXAMPLE_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['map', 'changes', 'unknowns', 'projects']);
+export const EXAMPLE_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['map', 'changes', 'projects']);
 
 /** `organizationDocuments`: the organization folder holds a document beyond its template and log. */
 type DestinationShape = { map: boolean; wiki: boolean; organization: boolean; organizationDocuments?: boolean };

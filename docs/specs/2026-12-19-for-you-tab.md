@@ -297,3 +297,8 @@ stay in slice 1; the exception's When row changes with the build slice's code.
   map's right inset without moving the page; the card takes focus on Reject as every card does when
   it appears, so Enter never accepts. The Korean head line matches the page's plain tone
   (`messages/ko/forYou.json`, `headCount`).
+- 2026-12-19: merged with the navigation renames (decision `25afd00f`,
+  `docs/specs/2026-12-19-nav-names-ade.md`). For you leads the work group (For you, Workshop,
+  Review, Git), since that decision set the rail to lead with Map and Harness. Unknowns became
+  Review's Unverified tab, so a question row opens `/changes?view=unverified&line=<slug>:<line>`;
+  `/unknowns?line=` still redirects there with its line.

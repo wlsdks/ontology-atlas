@@ -160,7 +160,8 @@
     "onlyOpen": "Atlas counts only while Workshop is open.",
     "none": "No file change was counted here in the last hour.",
     "noAgent": "Files are changing here, and Atlas sees no agent in this folder.",
-    "unwatched": "macOS could not watch this folder, so this room shows a change only when Atlas reads Git."
+    "unwatched": "macOS could not watch this folder, so this room shows a change only when Atlas reads Git.",
+    "failed": "Atlas could not read file changes just now and tries again in 2 seconds. Everything else in this room is unaffected."
   },
   "load": {
     "status": "Every 5 seconds while Workshop is open, Atlas reads how much memory and CPU each agent and the commands it started are using, the memory and CPU of a Java program outside them, such as a Gradle daemon, and how busy this Mac's memory, CPU and GPU are. It reads each program's name, never its command line. Nothing is written and nothing leaves this Mac.",
@@ -219,12 +220,13 @@
     "cleanup": "{count} to clean up",
     "pointTo": "Show which worktrees",
     "mergedToday": "{count} merged today",
-    "mergedTodayOpen": "See them in Changes",
+    "mergedTodayOpen": "See them in Review",
     "conflicts": "{count, plural, one {# conflict} other {# conflicts}}"
   },
   "git": {
     "uncommitted": "{count, plural, one {# file changed, not committed} other {# files changed, not committed}}",
-    "clean": "Everything committed"
+    "clean": "Everything committed",
+    "unread": "Uncommitted files not read"
   },
   "floor": {
     "below": "Floors below",
@@ -265,7 +267,9 @@
     "quiet": "No commits since {branch} and no uncommitted files.",
     "sessionsTitle": "Sessions in this folder",
     "pulseTitle": "File changes",
-    "loadTitle": "Load"
+    "loadTitle": "Load",
+    "commitsUnread": "Commits not read",
+    "unreadHint": "Atlas reads this folder again by itself. If this stays, run git status in the folder to see what Git reports."
   },
   "about": {
     "label": "What this screen shows",

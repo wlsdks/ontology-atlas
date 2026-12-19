@@ -262,11 +262,11 @@ describe("rail order, groups and hints", () => {
       .map((item) => item.querySelector('[data-testid^="app-nav-rail-item-"]')?.getAttribute("data-testid")?.replace("app-nav-rail-item-", ""));
   }
 
-  it("orders a codebase folder's rail by what is read, then the work loop, then what is set up once", () => {
+  it("orders a codebase folder's rail by what an agent works from, then the work loop, then what is set up once", () => {
     mocks.pathname = "/topology";
     renderRail(<AppNavRail visibleDestinations={codebaseRail} />);
-    expect(drawnIds()).toEqual(["forYou", "map", "projects", "unknowns", "library", "workStatus", "changes", "git", "agents", "architecture"]);
-    expect(groupStartIds()).toEqual(["workStatus", "agents"]);
+    expect(drawnIds()).toEqual(["map", "architecture", "projects", "library", "forYou", "workStatus", "changes", "git", "agents"]);
+    expect(groupStartIds()).toEqual(["forYou", "agents"]);
     expect(screen.getByTestId("app-nav-rail-item-changes")).toHaveTextContent(koMessages.navRail.changes);
   });
 
@@ -285,7 +285,7 @@ describe("rail order, groups and hints", () => {
     expect(screen.getAllByRole("listitem").some((item) => item.hasAttribute("data-rail-group-start"))).toBe(false);
   });
 
-  it.each(["forYou", "map", "projects", "unknowns", "library", "workStatus", "changes", "git", "agents", "architecture"] as const)(
+  it.each(["map", "architecture", "projects", "library", "forYou", "workStatus", "changes", "git", "agents"] as const)(
     "shows %s's one-line meaning on keyboard focus, and Escape puts it away",
     async (id) => {
       renderRail(<AppNavRail visibleDestinations={codebaseRail} />);
@@ -303,12 +303,12 @@ describe("rail order, groups and hints", () => {
 describe("For you's one count", () => {
   const codebaseRail = railDestinationsForVaultShape({ map: true, wiki: false, organization: false });
 
-  it("counts every waiting row on For you's tile and none on Unknowns or Harness", () => {
+  it("counts every waiting row on For you's tile and none on Review or Harness", () => {
     mocks.pathname = "/topology";
     renderRail(<AppNavRail visibleDestinations={codebaseRail} forYouCount={3} />);
     expect(screen.getByTestId("app-nav-rail-badge-forYou")).toHaveTextContent(/^3$/);
     expect(screen.getByTestId("app-nav-rail-item-forYou")).toHaveAccessibleName(`${koMessages.navRail.forYou}, ${koMessages.navRail.forYouBadge.replace("{count}", "3")}`);
-    expect(screen.queryByTestId("app-nav-rail-badge-unknowns")).toBeNull();
+    expect(screen.queryByTestId("app-nav-rail-badge-changes")).toBeNull();
     expect(screen.queryByTestId("app-nav-rail-badge-architecture")).toBeNull();
   });
 

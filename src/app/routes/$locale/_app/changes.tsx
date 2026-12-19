@@ -1,6 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { reviewSearch } from '@/shared/lib/navigation/screen-searches';
 import { ChangeBriefingPage } from '@/views/change-briefing';
 import { useLibraryRounds } from '@/views/library';
+import { UnknownsPage, useUnverifiedCount } from '@/views/unknowns';
 import { ScreenTitle } from '../../-site/ScreenTitle';
 import type { ScreenHead } from '../../-site/screen-metadata';
 
@@ -11,13 +13,19 @@ const head: ScreenHead = {
   description: { namespace: 'changeBriefing', key: 'intro' },
 };
 
-export const Route = createFileRoute('/$locale/_app/changes')({ staticData: { head }, component: ChangesRoute });
+export const Route = createFileRoute('/$locale/_app/changes')({ staticData: { head }, validateSearch: reviewSearch, component: ChangesRoute });
 
 function ChangesRoute() {
+  const { view, line } = Route.useSearch();
+  const unverifiedCount = useUnverifiedCount();
   return (
     <>
       <ScreenTitle head={head} />
-      <ChangeBriefingPage runner={useLibraryRounds()} />
+      <ChangeBriefingPage
+        runner={useLibraryRounds()}
+        addressedTab={view}
+        unverified={{ count: unverifiedCount, render: (frame) => <UnknownsPage frame={frame} search={{ line }} /> }}
+      />
     </>
   );
 }

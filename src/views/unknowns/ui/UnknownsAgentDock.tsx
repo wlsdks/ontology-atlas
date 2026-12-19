@@ -68,7 +68,7 @@ export function UnknownsAgentDock({
             runtimes={runtimes}
             onRuntimeChange={onRuntimeChange}
             vaultRoot={vaultRoot}
-            askDoor={DESTINATION_ADDRESS.unknowns}
+            askDoor={DESTINATION_ADDRESS.unverified}
             mcpServers={mcpServers}
             sessionEnabled={sessionEnabled}
             resumeLatest

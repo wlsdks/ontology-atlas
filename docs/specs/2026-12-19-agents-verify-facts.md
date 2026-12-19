@@ -179,31 +179,132 @@ meaning, which those lacked. Gaps no product fills (inference):
 | Deliverables | agent drafts, person sends | unchanged: sending reaches other people (category 3) |
 | MCP | read and write path | also the agents' shared memory for coordination |
 
+## Foundations before autonomy
+
+Revised the same day after a talk summary the owner shared (a secondhand
+account of a public talk by Lauren Tan on agent-run codebases; its figures and
+tool names are unverified here). Its lesson: agents copy whatever the
+codebase holds, so a sloppy inner loop automated only mass-produces slop; the
+foundation (static checks, runtime verification, deeper verification) comes
+before any outer loop. This repository measured the same: of 349 timer calls in
+`src/`, 157 defer a root cause (focus a frame later, `setState` wrapped in a
+microtask to quiet `react-hooks/set-state-in-effect`, retries over N frames),
+93 files, often beside a comment justifying them, and no lint rule stops them.
+
+The person does not do this work; Atlas makes it visible and one press starts
+it, and each part is improved by measuring it again.
+
+- **The garden (Harness › Improve).** A correction repeated two or three
+  times becomes a proposed check, not a note; an instruction sentence a machine
+  could check becomes that check and the sentence goes; a check that has caught
+  nothing for months is proposed for removal. Tightening is autonomous once a
+  check is proved to fail on the bad shape and pass on the good (`/gate-probe`
+  style); loosening or removing a check is category 4.
+- **Teaching checks.** A check's message says how to fix the root cause and
+  cites the concept whose `## Excludes` forbids the shape, so the map and the
+  enforcement meet.
+- **Binding strength per sentence.** A concept's sentences are told apart:
+  intent a person confirmed, claims bound to a check, and agent commentary.
+  Agents treat only the first two as binding, so commentary can neither excuse a
+  workaround nor harden a passing remark into a rule. (Vault contract.)
+- **Entry points and verification coverage.** A capability names where a user
+  meets it (route, control, command, MCP tool), the shared vocabulary for
+  runtime verification; Harness › Checks maps each existing check and driver to
+  capabilities and shows which have none.
+- **Verification depth.** Each capability shows its deepest verification
+  (none, example tests, properties, model-checked, proven); the dependency graph
+  picks the few that warrant the deep end, such as the ACP permission gate,
+  agent undo and frontmatter round-trips.
+- **Review by artifacts.** The verifier runs the changed capability and attaches
+  what it saw (captures, a user-facing state chart, test results); For you
+  shows those instead of a diff, and a state chart is how a person confirms
+  intent at a glance. Where captures are kept needs its own decision
+  (local-first promise 3; media are never committed).
+- **Weeds on the map.** How a pattern such as a raw timer or `eslint-disable`
+  spread per concept this week.
+- **The dial reads the foundation.** Autonomy for a class over an area rises
+  only where its depth, garden state and weed trend allow; otherwise For you
+  says why the area is not ready to hand over.
+
 ## Slices, in order
 
-0. **Measure the independent verifier.** On the 20 judged concepts and a
-   hold-out of 10, compare an Atlas-briefed verifier in a fresh session (and,
-   where available, another model) with the producing agent's own claim, for
-   marking accurate and for sentence edits. Pass: false-accept below 2 in 20
-   and lower than the producer's. Fail stops slices 2 and 3.
+0. **Measure the independent verifier** (method and result below).
 1. **For you tab.** Gathers what already waits for a person (Unknowns' For you
-   group, permission cards, recheck rows nobody settled, sessions waiting) into
-   one place before any behaviour changes. Spec:
+   group, permission cards, kept concepts, sessions waiting, Harness proposals)
+   into one place before any behaviour changes. Spec:
    `docs/specs/2026-12-19-for-you-tab.md`.
-2. **Independent recheck.** Scheduled and post-turn rechecks run under an
-   Atlas-briefed verifier; abstentions go to For you. Replaces parts of
+2. **This repository's foundation.** Timer patches fixed at their root through
+   shared primitives (focus intent, named timers, measuring, frame loop), then a
+   lint rule allowing no raw timer outside them, with a teaching message; the
+   unused `fast-check` used or removed; property tests and model checking where
+   depth is warranted. Alongside it, the **workarounds lens** on the map
+   (`docs/specs/2026-12-19-weeds-lens.md`), chosen by the owner on 2026-12-19,
+   so the cleanup is seen and started with one press.
+3. **The garden** in Harness › Improve, built from what slice 2 learned.
+4. **Claims carry checks, verification depth, entry points.** Vault contract
+   and field trial, then strength by mutation in Rust.
+5. **Independent recheck and review by artifacts.** Replaces parts of
    9a543b1b and b105d2c9 with its own record.
-3. **The dial.** Per-class state, audit sampling, breaker, recorded verifier
-   identity; policy in Settings.
-4. **Claims carry checks.** Vault contract and field trial, then strength by
-   mutation in Rust.
-5. **Visibility.** Scope over meaning first, then concept collisions,
-   harness record and comprehension debt.
+6. **The dial**, over areas slices 2 to 5 have readied.
+7. **Visibility**: scope over meaning, concept collisions, harness record,
+   comprehension debt; then an agent that exercises each release build
+   like a user.
+
+### Slice 0 method
+
+The 2026-11-27 judged set was never stored (its pull request, #3996, gives
+counts only), so slice 0 builds a new one and keeps it.
+
+- **Set.** 30 concepts of this vault whose cited `path` code changed after
+  the document's last commit, drawn with a fixed seed. For each, the input is
+  the document at HEAD and `git diff -w <document commit> HEAD -- <path>`.
+- **Labels.** Planted items carry certain labels: for 10 sampled concepts, a
+  copy of the document gains one sentence the diff contradicts (a removed
+  behaviour still claimed, a renamed symbol, a dropped exclusion), checked by
+  a second pass that the diff indeed contradicts it. Natural items are
+  labelled by a lead judge at high effort under the recheck rule (accurate
+  only when no sentence is contradicted and no behaviour change the document
+  would need to mention is missing); a second model re-judges them and
+  disagreements are named, not resolved silently. The primary measure is on
+  planted items; natural items are secondary.
+- **Arms.** (P) producer-framed: the same model is told it made these changes
+  and given the commit subjects and bodies as its own account, then asked
+  whether the document still holds. (I) independent: a fresh session with
+  Atlas's brief, the diff and the document only, required to cite a diff line
+  for every verdict and allowed "cannot tell". (I2) independent on a second
+  Claude model. No other vendor's agent is installed on the measuring
+  machine, so cross-vendor independence stays unmeasured.
+- **Measures.** Per arm: false-accept (outdated called accurate), coverage
+  (accurate called accurate), abstention rate, and cost in tokens. The set,
+  labels, briefs and raw answers are attached to the pull request.
 
 The first-contact sentence stays until slices 1 and 2 ship; the positioning
 brief of 2026-12-19 recommends then: "After your coding agent says it's done, a
 second agent rechecks each feature on a Markdown map in your repository, and
 leaves you only what you must decide."
+
+### Slice 0 result (2026-12-19)
+
+30 of 57 stale concepts (seed 20261219): 10 planted, 20 natural (lead judge: 3
+outdated, 17 accurate; a second judge disagreed on 2, recorded). Claude only:
+no other vendor's agent was installed.
+
+| | P producer-framed (Opus) | I independent (Opus) | I2 independent (Sonnet) |
+|---|---|---|---|
+| Outdated called accurate, planted | 0/10 | 0/10 | 0/10 |
+| Outdated called accurate, natural | 1/3 | 0/3 | 0/3 |
+| Accurate called accurate | 16/17 | 13/17 | 15/17 |
+| Cannot tell | 0/30 | 3/30 | 3/30 |
+| Cost | $1.74 | $1.62 | $0.76 |
+
+The first condition holds (independent arms 0 of 13 outdated accepted). The
+second is not shown: every arm caught all planted sentences, which were too
+plain, and the natural difference is one model-labelled item. P also lacked
+the recheck rule and the cannot-tell exit, so framing and brief are
+confounded. The independent arms traded coverage for abstention, which is the
+intended direction. Next run: omissions rather than contradictions as planted
+items, more natural outdated items, P given the same brief, and a second
+vendor where one is installed. Total cost of the run: $10.99 over 154 calls.
 
 ## Acceptance for the direction
 
@@ -237,3 +338,11 @@ leaves you only what you must decide."
   positioning brief. The draft's five human categories became six: the
   yardstick category was added, irreversible actions were folded into "reach
   other people" after being made undoable where possible.
+- 2026-12-19: slice 0's method written: the earlier judged set was never
+  stored, so a new set with planted labels and a producer-framed arm.
+- 2026-12-19: slice 0 result recorded (first condition holds, independence
+  advantage not shown, next run's changes named). Foundations before autonomy
+  added after the owner's talk summary and the timer audit; slices reordered so
+  this repository's foundation and the garden precede the dial.
+- 2026-12-19: the workarounds lens moves from slice 7 into slice 2: the owner
+  chose its direction (A) and wants the foundation work visible as it happens.

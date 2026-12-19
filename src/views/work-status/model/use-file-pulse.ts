@@ -5,8 +5,11 @@ import { pauseFilePulse, readFilePulse, setFilePulseRead, type WorktreePulse } f
 /** How often the visible screen asks; Rust answers from memory, so every notice in between arrives in one answer. */
 export const PULSE_ASK_MS = 2000;
 
-/** `off`: the person stopped the pulse. `unsupported`: this system has none, and nothing says so. */
-export type FilePulseStatus = 'off' | 'pending' | 'read' | 'unsupported';
+/**
+ * `off`: the person stopped the pulse. `failed`: the last ask failed, so no count stands and the room
+ * says so. `unsupported`: this system has none, and nothing says so.
+ */
+export type FilePulseStatus = 'off' | 'pending' | 'read' | 'failed' | 'unsupported';
 
 export interface FilePulseState {
   status: FilePulseStatus;
@@ -20,6 +23,8 @@ const NO_FLASHES: ReadonlyMap<string, FlashMark> = new Map();
 const NOT_ASKED: FilePulseState & { root: string | null } = { root: null, status: 'pending', worktrees: NO_PULSES, flashes: NO_FLASHES };
 const OFF: FilePulseState = { status: 'off', worktrees: NO_PULSES, flashes: NO_FLASHES };
 const PENDING: FilePulseState = { status: 'pending', worktrees: NO_PULSES, flashes: NO_FLASHES };
+/** What an ask that failed answers, kept apart from Rust's `null` for a system with no pulse. */
+const FAILED = Symbol('pulse read failed');
 
 const samePulse = (a: WorktreePulse, b: WorktreePulse) =>
   a.watched === b.watched
@@ -51,7 +56,7 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
   }, [worktreeIds]);
 
   useEffect(() => {
-    if (!enabled) void setFilePulseRead(false).catch(() => undefined);
+    if (!enabled) void setFilePulseRead(false);
   }, [enabled]);
 
   useEffect(() => {
@@ -65,14 +70,16 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
       timer = undefined;
       if (!visible()) return;
       asking = true;
-      const answer = await readFilePulse(root, wanted.current).catch(() => undefined);
+      const answer = await readFilePulse(root, wanted.current).catch((): typeof FAILED => FAILED);
       asking = false;
       if (cancelled) return;
       if (answer === null) {
         setState({ root, status: 'unsupported', worktrees: NO_PULSES, flashes: NO_FLASHES });
         return;
       }
-      if (answer) {
+      if (answer === FAILED) {
+        setState(current => (current.root === root && current.status === 'failed' ? current : { root, status: 'failed', worktrees: NO_PULSES, flashes: NO_FLASHES }));
+      } else {
         const answeredAtMs = Date.now();
         setState(current => {
           const held = current.root === root ? current : NOT_ASKED;
@@ -90,23 +97,22 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
       if (!visible()) {
         window.clearTimeout(timer);
         timer = undefined;
-        void pauseFilePulse().catch(() => undefined);
+        void pauseFilePulse();
       } else if (timer === undefined && !asking) {
         void ask();
       }
     };
 
-    void setFilePulseRead(true)
-      .catch(() => undefined)
-      .then(() => {
-        if (!cancelled && timer === undefined && !asking) void ask();
-      });
+    // The ask follows the switch whatever it answered; a switch that failed reaches the app log.
+    void setFilePulseRead(true).finally(() => {
+      if (!cancelled && timer === undefined && !asking) void ask();
+    });
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
-      void pauseFilePulse().catch(() => undefined);
+      void pauseFilePulse();
       setState(NOT_ASKED);
     };
   }, [root, enabled]);

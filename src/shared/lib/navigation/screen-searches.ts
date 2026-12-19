@@ -117,6 +117,27 @@ export type HarnessSearch = ScreenSearch<typeof harnessFields>;
 
 export const harnessSearch = screenSearch(harnessFields);
 
+/**
+ * The Review tab an address opens on. Only Unverified has one, for `/unknowns` and `G Q`; without it
+ * the tab chosen last for the folder decides, and pressing a tab drops it.
+ */
+export const REVIEW_VIEWS = ["unverified"] as const;
+
+const reviewFields = {
+  view: oneOf(REVIEW_VIEWS),
+  line: anyText,
+};
+
+/**
+ * The Review route's query: `view`, the tab an arrival opens on, and `line`, one Unverified item's
+ * key (`<slug>:<line>`, a reservation's `<slug>:raised`) to select and scroll to on arrival (a For
+ * you question row). The Unverified tab reads `line` once and drops it; a line the folder does not
+ * hold is ignored and the arrival rule selects as before.
+ */
+export type ReviewSearch = ScreenSearch<typeof reviewFields>;
+
+export const reviewSearch = screenSearch(reviewFields);
+
 const automationsFields = {
   kind: oneOf(["ontology", "documents"]),
   round: anyText,
@@ -177,19 +198,6 @@ const organizationFields = {
 export type OrganizationSearch = ScreenSearch<typeof organizationFields>;
 
 export const organizationSearch = screenSearch(organizationFields);
-
-const unknownsFields = {
-  line: anyText,
-};
-
-/**
- * Unknowns' query: `line`, one item's key (`<slug>:<line>`, a reservation's `<slug>:raised`) to
- * select and scroll to on arrival (a For you question row). The page reads it once and drops it; a
- * line the folder does not hold is ignored and the arrival rule selects as before.
- */
-export type UnknownsSearch = ScreenSearch<typeof unknownsFields>;
-
-export const unknownsSearch = screenSearch(unknownsFields);
 
 const measuresFields = {
   goal: organizationDocumentSlug,

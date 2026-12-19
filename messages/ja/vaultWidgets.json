@@ -282,7 +282,7 @@
         "unverifiablePlain": "このファイルを読み取れないため、変更されたかどうかは不明です",
         "reviewedOn": "{date}に確認",
         "reviewedOnTitle": "人がこの文書を読み、意味が正しいと判断した日",
-        "hubLink": "見直すもの{count}件 · 変更で見る"
+        "hubLink": "レビューするもの{count}件 · レビューで見る"
       }
     },
     "empty": {
