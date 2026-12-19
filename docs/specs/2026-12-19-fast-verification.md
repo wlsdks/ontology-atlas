@@ -103,3 +103,5 @@ Read 2026-12-19, methods only; no code, configuration or text was taken.
 ## Revisions
 
 - 2026-12-19: first draft, with item 1 built.
+- 2026-12-19: items 3 and 4 built. Measured on a loaded Mac: one crate's tests (`map-model`) 38 s,
+  then 4 s; one browser spec 23 s, then 3 s.

@@ -416,7 +416,7 @@ function rerunCommands(entry, failed, report) {
   return named.length > 0 ? [[entry.prefix, ...entry.flags, ...new Set(named)].join(' ')] : failed.map((member) => member.command);
 }
 
-export function formatDuration(seconds) {
+function formatDuration(seconds) {
   const whole = Math.round(seconds);
   if (whole < 60) return `${whole}s`;
   const minutes = Math.floor(whole / 60);
@@ -471,9 +471,10 @@ function describeAge(at, now) {
 
 /**
  * Runs the recommendations: recently failed first, then fast static checks, tests, and slow builds.
- * A step that passed on the same inputs is skipped (`--fresh` ignores the records), steps of one
- * runner share a process, and the run stops at the first failure unless `keepGoing` asks for every
- * failure in one pass. A real run puts each slow step in a machine-wide heavy slot, so parallel
+ * A step that passed on the same inputs is skipped (`--fresh` ignores the records), a browser or
+ * Rust step runs only its parts without a kept pass, steps of one runner share a process, and the
+ * run stops at the first failure unless `keepGoing` asks for every failure in one pass; then only a
+ * failed generator, build or type check ends it. Under `CI` no record is read or written. A real run puts each slow step in a machine-wide heavy slot, so parallel
  * sessions take turns on builds, Rust, browsers and the full suite instead of all at once.
  */
 export function runFocusedChecks({
@@ -632,8 +633,9 @@ export function runFocusedChecks({
   }
   try { store?.prune(); } catch { /* a full store only costs reruns */ }
   const ran = failures.length === 0 ? generatorEntries.length + entries.length : null;
-  const timeLine = `[focused-checks] took ${formatDuration((Date.now() - runStarted) / 1000)}; ${skipped.length + keptParts > 0
-    ? `${skipped.length + keptParts} kept passes saved about ${formatDuration(savedSeconds)}` : 'no kept pass was used'}\n`;
+  const used = skipped.length + keptParts;
+  const timeLine = `[focused-checks] took ${formatDuration((Date.now() - runStarted) / 1000)}; ${used > 0
+    ? `${used} kept ${used === 1 ? 'pass' : 'passes'} saved about ${formatDuration(savedSeconds)}` : 'no kept pass was used'}\n`;
   if (failures.length > 0) {
     stdout.write(`\n[focused-checks] ${failures.length} failed; each line reruns just what failed:\n`);
     for (const { rerun } of failures) for (const command of rerun) stdout.write(`  ${command}\n`);
@@ -772,7 +774,7 @@ export function suggestFocusedChecksUsage() {
   pnpm checks:changed -- <path...>
   pnpm checks:changed -- --run          # run every recommendation, stopping at the first failure
   pnpm checks:changed -- --run --slice  # a parallel slice: everything but the slow and repo-wide checks
-  pnpm checks:changed -- --run --keep-going  # run everything and list every failure at the end
+  pnpm checks:changed -- --run --keep-going  # list every failure at the end; only a failed build ends it
   pnpm checks:changed -- --run --fresh  # ignore the records of steps that already passed
   pnpm checks:changed -- --run --also="pnpm knip"  # add a command unless the plan has it
 
@@ -789,8 +791,12 @@ with a dash with ./.
 builds), runs Vitest and node --test files of the same flags in one process, and
 skips a step that passed on the same inputs: its command, the Node version, the
 behaviour-changing environment, the root manifests, and either its test files'
-import closure or the whole content tree. Browsers, Rust, network and
-unclassified commands always run. Records live in the Git common directory.
+import closure or the whole content tree. A browser step starts only the spec
+files without a kept pass and a Rust step only the crates without one; a pass
+that needed a retry, sampled time or ran while its files changed is not kept.
+Network and unclassified commands always run. Records live in the Git common
+directory; under CI none is read or written. The last line says how long the
+run took and what the kept passes saved.
 Before the first browser spec, or Vitest file whose imports reach the
 site-data program's staleness check, it builds that program once when it is
 missing or older than its sources.
