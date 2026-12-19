@@ -18,6 +18,7 @@ import {
 } from '@/features/work-run';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { MOTION } from '@/shared/motion';
+import { askInParts } from '@/shared/lib/open-vault/ask-in-parts';
 import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
@@ -154,8 +155,8 @@ export function useFolderMappingFigures(): { resting: MappingProjectLine | null;
   );
   const resting = useWidestProjectLine(granted ? getTauriVaultRootPath(granted.root) ?? null : null, lines) ?? null;
   const reader = useMemo<MappingFiguresReader>(() => {
-    const readNotes = async (slugs: string[]) =>
-      (await askOpenFolder((at) => askValidation(at, { type: 'notMapped', slugs }))).notes;
+    const readNotes = (named: string[]) =>
+      askInParts(named, async (slugs) => (await askOpenFolder((at) => askValidation(at, { type: 'notMapped', slugs }))).notes);
     return {
       widest: async () => {
         if (projects.length === 0) return widestProjectLine(lines);

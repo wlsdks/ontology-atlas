@@ -1,5 +1,6 @@
-//! The three thread pools vault-size work runs on, none of them rayon's global pool: a layout
-//! never delays a keystroke's search, and reading keeps the file system's best thread count.
+//! The four thread pools vault-size work runs on, none of them rayon's global pool: a layout
+//! never delays a keystroke's search, no screen's question delays a save, and reading keeps the
+//! file system's best thread count.
 //! A command awaits its job through a oneshot channel, so no tokio worker runs the work, and a
 //! job that panics fails its own request with a code instead of aborting the app.
 //!
@@ -18,6 +19,8 @@ use super::protocol::OpenVaultError;
 pub(crate) enum Pool {
     Layout,
     Search,
+    /// Opening a folder and applying its saves, and nothing a screen asks.
+    Folder,
     Read,
 }
 
@@ -37,7 +40,7 @@ impl Pool {
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
             ),
             Pool::Search => SEARCH_THREADS,
-            Pool::Read => READ_THREADS,
+            Pool::Folder | Pool::Read => READ_THREADS,
         }
     }
 
@@ -46,6 +49,7 @@ impl Pool {
         match self {
             Pool::Layout => "open-vault-layout",
             Pool::Search => "open-vault-search",
+            Pool::Folder => "open-vault-folder",
             Pool::Read => "open-vault-read",
         }
     }
@@ -55,17 +59,19 @@ impl Pool {
         match self {
             Pool::Layout => OpenVaultError::LayoutFailed,
             Pool::Search => OpenVaultError::SearchFailed,
-            Pool::Read => OpenVaultError::ReadFailed,
+            Pool::Folder | Pool::Read => OpenVaultError::ReadFailed,
         }
     }
 
     fn started(self) -> Option<&'static ThreadPool> {
         static LAYOUT: OnceLock<Option<ThreadPool>> = OnceLock::new();
         static SEARCH: OnceLock<Option<ThreadPool>> = OnceLock::new();
+        static FOLDER: OnceLock<Option<ThreadPool>> = OnceLock::new();
         static READ: OnceLock<Option<ThreadPool>> = OnceLock::new();
         let slot = match self {
             Pool::Layout => &LAYOUT,
             Pool::Search => &SEARCH,
+            Pool::Folder => &FOLDER,
             Pool::Read => &READ,
         };
         slot.get_or_init(|| self.start()).as_ref()
@@ -102,9 +108,37 @@ where
     receiver.await.unwrap_or(Err(pool.failure()))
 }
 
+/// What `then` gives while a job holds each thread of `pool`.
+#[cfg(test)]
+pub(crate) fn while_every_thread_is_busy<T>(pool: Pool, then: impl FnOnce() -> T) -> T {
+    use std::sync::{Arc, Mutex, PoisonError, mpsc};
+
+    // Two callers holding half of one pool each would wait for ever.
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    let (release, wait) = mpsc::channel::<()>();
+    let wait = Arc::new(Mutex::new(wait));
+    let (began, begun) = mpsc::channel::<()>();
+    let threads = pool.started().unwrap();
+    for _ in 0..pool.threads() {
+        let (wait, began) = (Arc::clone(&wait), began.clone());
+        threads.spawn(move || {
+            let _ = began.send(());
+            let _ = wait.lock().map(|wait| wait.recv());
+        });
+    }
+    for _ in 0..pool.threads() {
+        begun.recv().unwrap();
+    }
+    let given = then();
+    // Every job ends once the sender is gone.
+    drop(release);
+    given
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Pool, READ_THREADS, SEARCH_THREADS, run_on};
+    use super::{Pool, READ_THREADS, SEARCH_THREADS, run_on, while_every_thread_is_busy};
     use crate::open_vault::protocol::OpenVaultError;
 
     fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
@@ -118,6 +152,7 @@ mod tests {
         for (pool, threads) in [
             (Pool::Layout, Pool::Layout.threads()),
             (Pool::Search, SEARCH_THREADS),
+            (Pool::Folder, READ_THREADS),
             (Pool::Read, READ_THREADS),
         ] {
             let caller = std::thread::current().id();
@@ -141,6 +176,7 @@ mod tests {
         for (pool, code) in [
             (Pool::Layout, OpenVaultError::LayoutFailed),
             (Pool::Search, OpenVaultError::SearchFailed),
+            (Pool::Folder, OpenVaultError::ReadFailed),
             (Pool::Read, OpenVaultError::ReadFailed),
         ] {
             let failed = block_on(run_on(pool, || -> Result<(), OpenVaultError> {
@@ -161,30 +197,11 @@ mod tests {
         );
     }
 
-    /// A busy layout pool must not hold a search: the two pools share no thread.
     #[test]
     fn a_search_answers_while_every_layout_thread_is_busy() {
-        let (release, wait) = std::sync::mpsc::channel::<()>();
-        let wait = std::sync::Arc::new(std::sync::Mutex::new(wait));
-        let mut layouts = Vec::new();
-        for _ in 0..Pool::Layout.threads() {
-            let wait = wait.clone();
-            layouts.push(std::thread::spawn(move || {
-                block_on(run_on(Pool::Layout, move || {
-                    let _ = wait.lock().unwrap().recv();
-                    Ok(())
-                }))
-            }));
-        }
-        assert_eq!(
-            block_on(run_on(Pool::Search, || Ok("answered"))),
-            Ok("answered")
-        );
-        for _ in 0..layouts.len() {
-            release.send(()).unwrap();
-        }
-        for layout in layouts {
-            assert_eq!(layout.join().unwrap(), Ok(()));
-        }
+        let answered = while_every_thread_is_busy(Pool::Layout, || {
+            block_on(run_on(Pool::Search, || Ok("answered")))
+        });
+        assert_eq!(answered, Ok("answered"));
     }
 }

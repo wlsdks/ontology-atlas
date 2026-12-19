@@ -151,6 +151,9 @@ ranges: Array<CodeRange>, };
  */
 export type CodeRange = { startLine: number, endLine: number, };
 
+/** The most notes one question may name; `askInParts` asks a longer list in parts. */
+export const NOTES_PER_QUESTION_MAX = 64;
+
 /** The folder a document of each kind lives in; any other kind lives at the folder's root. */
 export const KIND_FOLDERS: Readonly<Record<string, string>> = {
   domain: 'domains',

@@ -36,6 +36,12 @@ use note_text::NoteReader;
 pub const NOTE_UNREAD: &str = "note-unread";
 /// The folder holds no note of the slug asked about.
 pub const NOTE_UNKNOWN: &str = "note-unknown";
+/// A question named more than [`NOTES_PER_QUESTION_MAX`] notes.
+pub const TOO_MANY_NOTES: &str = "too-many-notes";
+
+/// The most notes one question may name: each is read from its file now, so a longer list is asked
+/// in parts and other questions are answered between them.
+pub const NOTES_PER_QUESTION_MAX: usize = 64;
 
 /// One question about what is wrong with, or unsaid in, the open folder.
 #[derive(Debug, Clone, Deserialize)]
@@ -69,9 +75,11 @@ pub enum ValidationQuestion {
     Review { slug: String },
     /// What an approval of the document as it stands in its file is bound to.
     ReviewDigest { slug: String },
-    /// Each note's line on what is not on the map yet, read from its file now.
+    /// Each note's line on what is not on the map yet, read from its file now. At most
+    /// [`NOTES_PER_QUESTION_MAX`] notes.
     NotMapped { slugs: Vec<String> },
-    /// What each note's page and cards show of its body, read from its file now.
+    /// What each note's page and cards show of its body, read from its file now. At most
+    /// [`NOTES_PER_QUESTION_MAX`] notes.
     NoteDetails { slugs: Vec<String> },
 }
 
@@ -134,6 +142,17 @@ pub fn ask(folder: &OpenFolder, question: ValidationQuestion) -> FolderAsked {
     }
 }
 
+impl ValidationQuestion {
+    fn names_too_many_notes(&self) -> bool {
+        match self {
+            Self::NotMapped { slugs } | Self::NoteDetails { slugs } => {
+                slugs.len() > NOTES_PER_QUESTION_MAX
+            }
+            _ => false,
+        }
+    }
+}
+
 impl FolderAsked {
     /// The answer, or the code of why there is none. O(notes) plus the notes read: the approved
     /// ones for `Reviews`, the ones named for the questions that name some.
@@ -143,6 +162,9 @@ impl FolderAsked {
             notes,
             question,
         } = self;
+        if question.names_too_many_notes() {
+            return Err(TOO_MANY_NOTES);
+        }
         let reader = NoteReader::of(&root);
         Ok(match question {
             ValidationQuestion::Counts => {
