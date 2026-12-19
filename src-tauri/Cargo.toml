@@ -50,6 +50,7 @@ members = [
   "crates/worktree-conflicts",
   "crates/folder-answers",
   "crates/folder-views",
+  "crates/workaround-count",
 ]
 
 [workspace.package]
@@ -192,6 +193,9 @@ map-layout = { path = "crates/map-layout" }
 map-model = { path = "crates/map-model" }
 # Which branches open in worktrees collide, behind Harness Conflicts (`src/harness_conflicts.rs`).
 worktree-conflicts = { path = "crates/worktree-conflicts" }
+# Workarounds in the repository's code and whether a fix removed them; pure rules over text the
+# app reads.
+workaround-count = { path = "crates/workaround-count" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
 # The moment a receipt is dated with, as every receipt writes it (`project_source/screen.rs`);

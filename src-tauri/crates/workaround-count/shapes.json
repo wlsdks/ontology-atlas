@@ -1,0 +1,10 @@
+[
+  { "id": "focusLater", "family": "timer", "params": {} },
+  { "id": "stateLater", "family": "timer", "params": {} },
+  { "id": "waitLayout", "family": "timer", "params": {} },
+  { "id": "waitStore", "family": "timer", "params": {} },
+  { "id": "retryFrames", "family": "timer", "params": {} },
+  { "id": "swallowed", "family": "catch", "params": {} },
+  { "id": "emptyCatch", "family": "catch", "params": {} },
+  { "id": "lintOff", "family": "comment", "params": {} }
+]
