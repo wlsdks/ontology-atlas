@@ -44,12 +44,12 @@ async function openUnknowns(root: string) {
       <ToastProvider notificationsLabel="Notifications">
         <TooltipProvider>
           <FixedLocalVault vault={{ status: 'loaded', handle: createTauriVaultHandle(root), manifest: manifest as never, example: false, fileHandles: new Map() }}>
-            <UnknownsPage />
+            <UnknownsPage frame={{ title: 'Review', tabs: null, hidden: false }} />
           </FixedLocalVault>
         </TooltipProvider>
       </ToastProvider>
     </IntlProvider>,
-    { address: '/en/unknowns/' },
+    { address: '/en/changes/' },
   );
   await screen.findByTestId('unknowns-answer');
 }

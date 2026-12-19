@@ -4,7 +4,7 @@ import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../../messages/en.json";
 import { agentUsage } from "@/entities/agent-usage";
-import type { Project } from "@/entities/project";
+import type { FolderProject } from "@/entities/docs-vault";
 import { VaultSwitchChip } from "@/features/vault-switch";
 import { TaxonomyProvider } from "@/features/taxonomy";
 import { GlobalSearch } from "@/widgets/global-search";
@@ -189,9 +189,9 @@ describe("one Escape on the map closes the innermost open surface alone", () => 
   it("closes search and keeps the project panel behind it", async () => {
     const closeDrawer = vi.fn();
     const project = {
-      slug: "storefront", name: "Storefront", category: "service", status: "active", description: "", tags: [], stack: [], links: [],
+      slug: "storefront", noteSlug: "projects/storefront", name: "Storefront", category: "service", status: "active", description: "", tags: [], stack: [], links: [],
       dependencies: [], screenshots: [], createdAt: new Date("2026-01-01"), updatedAt: new Date("2026-01-01"),
-    } as unknown as Project;
+    } as unknown as FolderProject;
     function ProjectWithSearch() {
       const [open, setOpen] = useState(false);
       return (
