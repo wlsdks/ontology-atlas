@@ -424,7 +424,7 @@ describe('contract coverage within one focused run', () => {
     for (const status of [0, 3]) {
       const ran = [];
       const code = runFocusedChecks({
-        commands: rows('pnpm test:contracts', 'pnpm test:design', 'pnpm lint'), scripts,
+        commands: rows('pnpm test:contracts', 'pnpm test:design', 'pnpm lint'), scripts, siteDataRefusal: () => null,
         stdout: { write() {} },
         spawn(command) { ran.push(command); return { status: command === 'pnpm test:contracts' ? status : 0 }; },
       });
@@ -499,7 +499,7 @@ it('overlapping default Node invocations execute each file once without losing t
 });
 
 describe('focused checks --slice', () => {
-  it('keeps a slice\'s per-file gates and leaves only the costly repo-wide lanes to the integration tree', () => {
+  it('keeps a slice\'s per-file gates and its crates\' proof, and leaves the slow and repo-wide checks to the integration tree', () => {
     const output = [], ran = [];
     const status = runSuggestFocusedChecks({
       argv: ['--', '--run', '--slice', 'src/shared/lib/cn.ts', 'src/views/unknowns/model/settle-batch.ts', 'src-tauri/src/lib.rs', 'src-tauri/Cargo.toml', 'messages/en/common.json'],
@@ -510,21 +510,19 @@ describe('focused checks --slice', () => {
     assert.ok(ran.includes('pnpm exec eslint --max-warnings 0 src/shared/lib/cn.ts src/views/unknowns/model/settle-batch.ts'), 'lint on the touched files');
     assert.ok(ran.some((c) => c.startsWith('pnpm exec vitest related --run')), 'unit suites reaching the touched file');
     assert.ok(ran.some((c) => c.includes('cargo clippy')), 'the Rust lane when src-tauri changed');
-    assert.ok(ran.some((c) => c.includes('playwright test')), 'the e2e spec that reaches the touched file');
+    assert.ok(ran.some((c) => /cargo test|test:desktop:bridge|rust:test/.test(c)), 'the tests of the touched crates');
     for (const cheap of ['pnpm source:language', 'pnpm licenses:check']) {
       assert.ok(ran.some((c) => c.startsWith(cheap)), `${cheap} is a per-file gate and stays with the slice`);
     }
     assert.ok(ran.some((c) => c.includes('tests/contract/security/security-surfaces.contract.test.ts')), 'the security-surfaces contract stays for src-tauri');
-    for (const repoWide of [/^pnpm knip\b/, /^pnpm test:contracts\b/, /^pnpm build\b/, /^pnpm test:mcp:/]) {
+    for (const repoWide of [/^pnpm knip\b/, /^pnpm test:contracts\b/, /^pnpm build\b/, /^pnpm test:mcp:/, /playwright test/, /rust:lint:windows/]) {
       assert.ok(!ran.some((c) => repoWide.test(c)), `${repoWide} runs once on the integration tree, not per slice`);
     }
     assert.ok(ran.some((c) => /^pnpm typecheck\b/.test(c)), 'the incremental type check (6 s cold) stays with the slice, so a type error never waits for the integration tree');
-    assert.match(output.join(''), /--slice: \d+ repo-wide check\(s\) left for the lead's run on the integration tree/);
-    assert.ok(!ran.some((c) => c.includes('web-surface-smoke')), 'the spec that reads the built site waits for the integration tree');
-    assert.match(output.join(''), /--slice: tests\/e2e\/web-surface-smoke\.spec\.ts reads the built site; left for the integration tree's run\./);
+    assert.match(output.join(''), /^--slice: \d+ slow or repo-wide check\(s\) left for the integration tree: .*\bknip\b.*\brust:lint:windows\b.*\bplaywright\b.*\.$/m);
   });
 
-  it('runs a spec that reads the built site there outside --slice, even alone', () => {
+  it('runs a spec that reads the built site against a build, even alone', () => {
     const ran = [];
     runSuggestFocusedChecks({
       argv: ['--', '--run', 'src/shared/lib/desktop-shell/desktop-shell.ts'],
@@ -569,14 +567,16 @@ describe('focused checks --slice', () => {
     assert.ok(listed.length > 0 && listed.every((line) => line.includes('pnpm build:unless-built && PLAYWRIGHT_STATIC=1 ')), listed.join('\n'));
   });
 
-  it('names the built command for a spec a slice leaves out', () => {
-    const output = [];
-    runSuggestFocusedChecks({
-      argv: ['--', '--run', '--slice', 'src/shared/lib/desktop-shell/desktop-shell.ts'],
-      stdout: { write: (text) => output.push(text) },
-      spawn() { return { status: 0, stdout: '' }; },
+  it('lets a path named with --deleted select the rules it matches, and opens no file for it', () => {
+    const ran = [];
+    const status = runSuggestFocusedChecks({
+      argv: ['--', '--run', '--deleted=src-tauri/crates/vault-document/src/gone.rs', '--deleted=src/gone.ts'],
+      stdout: { write() {} },
+      spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
     });
-    assert.match(output.join(''), /Alone it passes only built: pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests\/e2e\/web-surface-smoke\.spec\.ts/);
+    assert.equal(status, 0);
+    assert.ok(ran.includes('pnpm rust:lint:windows'), ran.join('\n'));
+    assert.ok(!ran.some((c) => c.includes('gone')), 'a linter handed a deleted path fails on it');
   });
 
   it('runs the Unknowns specs for an edit to the screen or its reader', () => {
@@ -588,20 +588,19 @@ describe('focused checks --slice', () => {
     ]) {
       const ran = [];
       runSuggestFocusedChecks({
-        argv: ['--', '--run', '--slice', path],
+        argv: ['--', '--run', path],
         stdout: { write() {} },
         spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
       });
       const e2e = ran.filter((c) => c.includes('playwright test'));
       assert.ok(e2e.some((c) => c.includes('tests/e2e/unknowns/unknowns-screen.spec.ts') && c.includes('tests/e2e/unknowns/unknowns-list-window.spec.ts')), `${path}: ${e2e.join(' | ')}`);
-      assert.ok(!ran.some((c) => /^pnpm build\b/.test(c)), `${path}: a slice builds nothing`);
     }
   });
 
   it('runs the specs that measure the page bar and its toolbar row for an edit to either', () => {
     const ran = [];
     runSuggestFocusedChecks({
-      argv: ['--', '--run', '--slice', 'src/shared/ui/layout/page-header-bar.tsx'],
+      argv: ['--', '--run', 'src/shared/ui/layout/page-header-bar.tsx'],
       stdout: { write() {} },
       spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
     });
