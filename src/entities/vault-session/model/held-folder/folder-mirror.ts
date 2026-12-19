@@ -80,6 +80,7 @@ function edgeOf(row: RelationRow): OntologyEdge {
     source: 'frontmatter',
     sourceSlug: row.source,
     ...(row.label !== undefined ? { label: row.label } : {}),
+    ...(row.listedOnly ? { listedOnly: true } : {}),
   };
 }
 

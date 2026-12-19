@@ -16,6 +16,8 @@ export interface MapRelation {
   source: string;
   target: string;
   relationType: string;
+  /** A containment whose concept another one holds (`listedOnly` of a relation row). */
+  listedOnly?: true;
 }
 
 /** The concepts and relations a map draws, in the folder's order: a request names a concept by its place. */

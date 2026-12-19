@@ -20,10 +20,15 @@ pub struct MapProject<'a> {
 pub struct MapDomain<'a> {
     pub id: &'a str,
     pub name: &'a str,
+    /// The domain that holds it, when one does.
+    #[serde(skip)]
+    pub around: Option<&'a str>,
     pub capabilities: Vec<&'a str>,
     /// The elements it holds outside any capability.
     pub elements: Vec<&'a str>,
-    /// Every element in it, its capabilities' included.
+    /// Every capability it holds, through any number of steps: the number each screen states.
+    pub capability_count: usize,
+    /// Every element it holds, likewise.
     pub element_count: usize,
     /// The domains that depend on it.
     pub dependents: usize,
@@ -97,7 +102,7 @@ pub struct MapModel<'a> {
     /// The first project by id.
     pub project: Option<MapProject<'a>>,
     pub domains: Vec<MapDomain<'a>>,
-    /// The capabilities a domain holds.
+    /// The capabilities in a domain, each in the nearest one that holds it.
     pub capabilities: Vec<MapCapability<'a>>,
     pub flows: Vec<DomainFlow<'a>>,
     pub dependencies: Vec<CapabilityDependency<'a>>,
@@ -150,7 +155,7 @@ impl MapGraph {
         let mut stated: HashSet<(Slot, Slot)> = HashSet::new();
         for relation in self.drawn_relations() {
             let kind = match relation.relation_type {
-                RelationType::Contains => continue,
+                RelationType::Contains | RelationType::Lists => continue,
                 RelationType::RelatedTo => StatedKind::Relates,
                 RelationType::IsA => StatedKind::Broader,
                 RelationType::DependsOn | RelationType::Describes => StatedKind::Depends,
@@ -222,6 +227,27 @@ impl MapGraph {
         }
     }
 
+    /// Adds to each domain what the domains it holds hold. O(domains, and the ones around each).
+    fn count_inner_domains(&self, domains: &mut [MapDomain<'_>]) {
+        let place: HashMap<Slot, usize> = self.domains().iter().copied().zip(0..).collect();
+        let own: Vec<(usize, usize)> = domains
+            .iter()
+            .map(|domain| (domain.capability_count, domain.element_count))
+            .collect();
+        for (&slot, (capabilities, elements)) in self.domains().iter().zip(own) {
+            let mut around = self.domain_around(slot);
+            // No folder states a circle of domains; a request that does still ends.
+            for _ in 0..place.len() {
+                let Some(outer) = around else { break };
+                if let Some(domain) = place.get(&outer).and_then(|&at| domains.get_mut(at)) {
+                    domain.capability_count += capabilities;
+                    domain.element_count += elements;
+                }
+                around = self.domain_around(outer);
+            }
+        }
+    }
+
     /// The map of the folder as it is now. O(N + E + R log R) for R pairs `related_to` joins.
     pub fn model(&self) -> MapModel<'_> {
         let read = self.read_relations();
@@ -260,13 +286,16 @@ impl MapGraph {
             domains.push(MapDomain {
                 id: &held.id,
                 name: &held.name,
+                around: self.domain_around(slot).map(|outer| self.id(outer)),
                 capabilities: self.ids(&held.capabilities),
                 elements: self.ids(&held.elements),
+                capability_count: held.capabilities.len(),
                 element_count,
                 dependents: dependents.get(&slot).copied().unwrap_or(0),
                 own_links: own_links.get(&slot).copied().unwrap_or(0),
             });
         }
+        self.count_inner_domains(&mut domains);
         let mut related: Vec<CapabilityPair<'_>> = read
             .related
             .into_iter()

@@ -43,11 +43,24 @@ impl Golden {
             other => panic!("{other} is no kind"),
         };
         let concepts = self.nodes.iter().map(|(id, k)| (id.as_str(), kind(k)));
+        // The clouds were recorded under a concept's first domain, else its last capability; the folder
+        // now says which container holds it, and the others' relations pull like any other.
+        let holds = |to: usize| {
+            let holders = |domain: bool| {
+                self.edges.iter().filter(move |(from, held, relation)| {
+                    *held == to
+                        && matches!(relation.as_str(), "contains" | "belongs_to")
+                        && (self.nodes[*from].1 == "domain") == domain
+                })
+            };
+            let holder = holders(true).next().or_else(|| holders(false).next_back());
+            holder.map(|edge| edge.0)
+        };
         let links = self.edges.iter().map(|(from, to, relation)| Link {
             from: *from,
             to: *to,
             kind: match relation.as_str() {
-                "contains" | "belongs_to" => LinkKind::Contains,
+                "contains" | "belongs_to" if holds(*to) == Some(*from) => LinkKind::Contains,
                 "depends_on" => LinkKind::DependsOn,
                 _ => LinkKind::Other,
             },

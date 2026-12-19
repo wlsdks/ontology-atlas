@@ -90,6 +90,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Far concepts push each other as a group from 800 concepts on](map/far-concepts-push-as-a-group.md): 20,000 concepts in one domain: from 14.4 to 10.3 s (2026-11-29, replaced)
 - [Names on an opened map look only at what is near them](map/names-look-for-room-in-a-grid.md): a star with 2,144 marks: from 9.1 to 35.9 ms a frame to 5.0 to 6.2 ms (2026-11-21)
 - [The Neural view appears finished](map/neural-appears-finished.md): 11,081 concepts: from 54 to 56 s to 288 and 332 ms (2026-12-19)
+- [One rule says what a domain holds](map/one-rule-says-what-a-domain-holds.md): the map, hex board, index, opened domain and project page read one answer; no number moved in our own two folders (2026-12-19)
 - [Opening a large folder no longer freezes the page](map/the-map-is-built-in-small-steps.md): 20,000 pages: the longest freeze went from 6.7 s to 274 ms (2026-11-20)
 
 ## Memory

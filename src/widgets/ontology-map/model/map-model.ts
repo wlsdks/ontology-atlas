@@ -19,7 +19,7 @@ export type MapModelSource = (nodes: MapNodes, edges: MapEdges, only?: readonly 
 export function dialModelOf({ reply, about }: MapModelAnswer, only: readonly string[] | null = null): DialModel {
   const labels = new Map(about.graph.nodes.map((node) => [node.id, node.label] as const));
   const label = (id: string) => labels.get(id) ?? id;
-  const domains = reply.domains.map((d): DialDomain => ({ id: d.id, label: label(d.id), capabilityIds: d.capabilities, directElementIds: d.elements, elementCount: d.elementCount }));
+  const domains = reply.domains.map((d): DialDomain => ({ id: d.id, label: label(d.id), capabilityIds: d.capabilities, directElementIds: d.elements, capabilityCount: d.capabilityCount, elementCount: d.elementCount }));
   // Names are admitted and discs painted in these maps' order: the capabilities in the folder's, the elements by id.
   const inFolderOrder = [...reply.capabilities].sort((a, b) => about.places.get(a.id)! - about.places.get(b.id)!);
   const capabilityById = new Map(inFolderOrder.map((c): [string, DialCapability] => [

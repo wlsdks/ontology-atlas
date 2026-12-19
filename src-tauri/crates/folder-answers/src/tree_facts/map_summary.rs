@@ -16,11 +16,13 @@ use icu_properties::CodePointMapData;
 use icu_properties::props::GeneralCategory;
 use open_folder::{ConceptRow, RelationRow, RelationType};
 
+use super::reading::relation_kind;
 use crate::FolderRows;
+use folder_views::RelationKind;
 use serde::Serialize;
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
-use vault_document::schema::{MAP_KINDS, containment_list};
+use vault_document::schema::MAP_KINDS;
 
 /// The version of the stored shape.
 const FORMAT: u32 = 2;
@@ -152,20 +154,11 @@ impl<'a> Drawable<'a> {
             (from != to).then_some((*from, *to))
         };
 
-        // The holder a concept names itself comes before one that lists it.
         let mut parent: Vec<Option<usize>> = vec![None; concepts.len()];
         let mut lines = Vec::new();
-        for names_its_holder in [true, false] {
-            for relation in contained(folder) {
-                let Some((holder, child)) = ends(relation) else {
-                    continue;
-                };
-                let holds =
-                    containment_list(&concepts[holder].kind, &concepts[child].kind).is_some();
-                let is_its_own = relation.source == concepts[child].source;
-                if holds && is_its_own == names_its_holder && parent[child].is_none() {
-                    parent[child] = Some(holder);
-                }
+        for relation in contained(folder) {
+            if let Some((holder, child)) = ends(relation) {
+                parent[child] = Some(holder);
             }
         }
         for relation in folder.relations() {
@@ -221,12 +214,13 @@ fn is_drawn(concept: &ConceptRow) -> bool {
         && !concept.source.starts_with("wiki/")
 }
 
+/// The relation that holds each concept, and no other container's list.
 fn contained(folder: &FolderRows) -> impl Iterator<Item = &RelationRow> {
     folder
         .relations()
         .iter()
         .map(Arc::as_ref)
-        .filter(|relation| relation.relation_type == RelationType::Contains)
+        .filter(|relation| relation_kind(relation) == RelationKind::Contains)
 }
 
 /// The order a concept's relations are drawn in. Being a kind of another is not drawn here.

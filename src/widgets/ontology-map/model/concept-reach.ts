@@ -68,7 +68,7 @@ export function readConceptReach(model: DialModel, conceptId: string, locale: st
       neededBy: partners.usedBy.map((p) => row(p.domainId, "neededBy", p.links)).sort(byLinks),
       other,
       domainUnits: {
-        capabilities: domain?.capabilityIds.length ?? 0,
+        capabilities: domain?.capabilityCount ?? 0,
         elements: domain?.elementCount ?? 0,
       },
     };

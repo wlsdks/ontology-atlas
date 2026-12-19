@@ -36,6 +36,8 @@ interface OntologyStubEdge {
   source: 'frontmatter';
   sourceSlug: string;
   label?: string;
+  /** A containment whose concept another one holds: `from` lists it, and neither holds nor counts it. */
+  listedOnly?: true;
 }
 
 export interface VaultOntologyDerivation {

@@ -223,6 +223,11 @@ typed command surface (`src-tauri/src/open_vault/`), and deleted each TypeScript
 copy as it moved (decision
 `docs/records/decisions/2026-11-29-app-logic-in-rust-70acd733-6536-4bc6-9547-7b13aa167f38.md`).
 
+Which concept holds each one is decided once, as the folder is read
+(`open-folder/src/holders.rs`; the rule is in `docs/ONTOLOGY-ATLAS-SPEC.md` §4), and every other
+container's relation carries `listedOnly`: a reader that needs a concept's place skips those and
+never chooses among containers itself.
+
 The map's model and every layout (Flat, Hex, Neural, and the branches of an
 opened concept) are made in Rust from the folder the app holds. The page names the folder and its revision
 (`src/shared/lib/open-vault/view-layout/map-graph.ts`); only while the folder is

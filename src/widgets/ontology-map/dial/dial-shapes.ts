@@ -70,7 +70,9 @@ export interface DialTokens {
   labelScale: number;
 }
 
-export interface DialDomain { id: string; label: string; capabilityIds: string[]; directElementIds: string[]; elementCount: number;
+export interface DialDomain { id: string; label: string; capabilityIds: string[]; directElementIds: string[];
+  /** What it holds through any number of steps, the domains inside it included: the numbers every screen states. */
+  capabilityCount: number; elementCount: number;
 }
 export interface DialCapability { id: string; label: string; domainId: string; elementIds: string[]; needsAcross: number; usedAcross: number;
 }

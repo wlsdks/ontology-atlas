@@ -20,7 +20,6 @@
     "nextSlotCopied": "Copied: paste it into the agent chat",
     "nextSlotCopyError": "Copy failed: try again",
     "nextSlotPrompt": "Create one new project in this Ontology Atlas folder. First check the existing projects with list_concepts, then show me a name and a one-sentence definition of what this code exists to create. When I approve, create it with add_concepts (one row, kind: \"project\").",
-    "domainOverlapNote": "A concept in multiple domains is counted once per domain, so adding up the numbers on the right can exceed the count above.",
     "stageTitle": "Create the first project",
     "stageBody": "A project is the document that says what this code exists to build. Write a name and a one-sentence definition; the document is created in the folder and appears here as a card.",
     "emptyStateDesc": "Create a project document in your folder and it appears here. Put `kind: project` in the info block at the top of the file."
@@ -42,7 +41,7 @@
     "inlineNameAria": "Project name",
     "inlineDescriptionAria": "Project description",
     "inlineDescriptionPlaceholder": "Describe this project in one paragraph",
-    "domainOverlapNote": "Concepts in several domains are counted once per domain, so these rows can sum higher than the counts above.",
+    "domainOverlapNote": "A domain inside another domain counts in both, so adding up these rows can exceed the counts above.",
     "surfaceOpenLibrary": "Open the Wiki",
     "surfaceOpenHarness": "Open the Harness",
     "compositionHeading": "Composition",

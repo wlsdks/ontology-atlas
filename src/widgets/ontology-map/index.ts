@@ -27,6 +27,7 @@ export { ambientSleepFactor, isAmbientAsleep } from './model/ambient/ambient-sle
 export { PLAIN_TIER_REVEAL, RECENT_SPOTLIGHT_REVEAL_MAX } from './model/visibility/tier-visibility';
 export { OntologyMapEdgePanel } from './ui/OntologyMapEdgePanel';
 export { useMapModel } from "./model/map-model";
+export { resolveContainsParents } from "./ui/world/assembly/contains-parents";
 export { readDomainUsage, type DomainUsage } from "./model/domain-usage";
 export { readConceptReach, type ConceptReach } from "./model/concept-reach";
 export { readDependencyCensus, type DependencyCensus } from "./model/dependency-census";
