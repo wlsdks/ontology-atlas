@@ -14,8 +14,7 @@ export const DESTINATION_ICON: Record<DestinationId, AtlasIconName> = {
   organization: 'organization',
   measures: 'measures',
   deliverables: 'deliverables',
-  // Today is an organization folder's For you, and the two never share a rail.
-  forYou: 'today',
+  forYou: 'forYou',
   map: 'map',
   architecture: 'harness',
   docs: 'wiki',
