@@ -21,7 +21,7 @@ pub(super) const COINCIDENT_SQUARED: f64 = 1e-6;
 struct Cell {
     centre: Point3,
     half: f64,
-    /// The points under it; their summed place while the tree grows, their mean once it is built.
+    /// The points under it, and their summed place.
     count: u32,
     mass_at: Point3,
     /// The first of its eight children, or [`NO_CELL`]: no child is the root.
@@ -30,11 +30,31 @@ struct Cell {
     head: u32,
 }
 
+/// A cell as [`Octree::push_on`] meets it.
+#[derive(Clone, Copy)]
+struct Step {
+    mass_at: Point3,
+    /// Further than this, squared, from its centre of mass the cell pushes as one point.
+    far_squared: f64,
+    count: f64,
+    /// The step after everything under this cell.
+    after: u32,
+    /// A leaf's points, a run of [`Octree::held`]; empty for a cell with children.
+    held: [u32; 2],
+    centre: Point3,
+    half: f64,
+}
+
 #[derive(Default)]
 pub(super) struct Octree {
     cells: Vec<Cell>,
     /// The next point of the same leaf.
     next: Vec<u32>,
+    /// The cells that hold a point, each before its children and they in octant order, so a push is
+    /// one walk forward that skips what a far cell answers for.
+    steps: Vec<Step>,
+    /// Every leaf's points with their places, leaf after leaf.
+    held: Vec<(u32, Point3)>,
 }
 
 /// The vector from `b` to `a`, and where the two coincide a small one their order decides.
@@ -88,58 +108,75 @@ impl Octree {
         for &m in members {
             self.insert(points, m);
         }
-        for cell in self.cells.iter_mut().filter(|cell| cell.count > 0) {
-            let count = f64::from(cell.count);
-            cell.mass_at = cell.mass_at.map(|sum| sum / count);
+        self.steps.clear();
+        self.held.clear();
+        self.lay_in_order(points, 0);
+    }
+
+    /// Adds the cell and everything under it to [`Octree::steps`]. O(cells + points under it), no
+    /// deeper than [`MAX_DEPTH`].
+    fn lay_in_order(&mut self, points: &[Point3], c: usize) {
+        let cell = self.cells[c];
+        if cell.count == 0 {
+            return;
         }
+        let (at, first) = (self.steps.len(), self.held.len() as u32);
+        let count = f64::from(cell.count);
+        let mut q = cell.head;
+        while q != NO_POINT {
+            self.held.push((q, points[q as usize]));
+            q = self.next[q as usize];
+        }
+        self.steps.push(Step {
+            centre: cell.centre,
+            half: cell.half,
+            mass_at: cell.mass_at.map(|sum| sum / count),
+            far_squared: 4.0 * cell.half * cell.half / THETA_SQUARED,
+            count,
+            after: 0,
+            held: [first, self.held.len() as u32],
+        });
+        if cell.children != NO_CELL {
+            for child in cell.children..cell.children + 8 {
+                self.lay_in_order(points, child);
+            }
+        }
+        self.steps[at].after = self.steps.len() as u32;
     }
 
     /// The push every other point of the tree gives point `i`, at `strength` over the squared
-    /// distance. `open` is a stack the caller keeps. O(log m) for points spread out.
-    pub(super) fn push_on(
-        &self,
-        points: &[Point3],
-        i: usize,
-        strength: f64,
-        open: &mut Vec<usize>,
-    ) -> Point3 {
+    /// distance. O(log m) for points spread out.
+    pub(super) fn push_on(&self, points: &[Point3], i: usize, strength: f64) -> Point3 {
         let at = points[i];
         let mut push = [0.0; 3];
-        open.clear();
-        open.push(0);
-        while let Some(cell) = open.pop().map(|c| &self.cells[c]) {
-            if cell.children == NO_CELL {
-                let mut q = cell.head;
-                while q != NO_POINT {
-                    let other = q as usize;
-                    q = self.next[other];
-                    if other == i {
+        let mut next = 0;
+        while let Some(step) = self.steps.get(next) {
+            let [first, end] = step.held;
+            if first != end {
+                for &(other, place) in &self.held[first as usize..end as usize] {
+                    if other as usize == i {
                         continue;
                     }
-                    let mut away = minus(at, points[other]);
+                    let mut away = minus(at, place);
                     let mut d2 = squared(away);
                     if d2 < COINCIDENT_SQUARED {
-                        away = parting(i, other);
+                        away = parting(i, other as usize);
                         d2 = squared(away);
                     }
                     add(&mut push, away, strength / (d2 * d2.sqrt()));
                 }
+                next += 1;
                 continue;
             }
-            let away = minus(at, cell.mass_at);
+            let away = minus(at, step.mass_at);
             let d2 = squared(away);
-            let half = cell.half;
-            let outside = || (0..3).any(|k| (at[k] - cell.centre[k]).abs() > half);
-            if 4.0 * half * half < THETA_SQUARED * d2 && outside() {
-                add(
-                    &mut push,
-                    away,
-                    (strength * f64::from(cell.count)) / (d2 * d2.sqrt()),
-                );
-                continue;
+            let outside = || (0..3).any(|k| (at[k] - step.centre[k]).abs() > step.half);
+            if step.far_squared < d2 && outside() {
+                add(&mut push, away, (strength * step.count) / (d2 * d2.sqrt()));
+                next = step.after as usize;
+            } else {
+                next += 1;
             }
-            let children = (cell.children..cell.children + 8).rev();
-            open.extend(children.filter(|&child| self.cells[child].count > 0));
         }
         push
     }
@@ -236,7 +273,6 @@ mod tests {
         let all: Vec<u32> = (0..600).collect();
         let mut tree = Octree::default();
         tree.build(&points, &all);
-        let mut open = Vec::new();
         let (mut off, mut whole) = (0.0, 0.0);
         for i in 0..points.len() {
             let mut exact = [0.0; 3];
@@ -247,7 +283,7 @@ mod tests {
                 }
                 add(&mut exact, away, 1.0 / length(away).powi(3));
             }
-            let push = tree.push_on(&points, i, 1.0, &mut open);
+            let push = tree.push_on(&points, i, 1.0);
             off += length(minus(push, exact));
             whole += length(exact);
         }

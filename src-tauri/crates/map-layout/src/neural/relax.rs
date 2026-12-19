@@ -473,18 +473,15 @@ impl<'g> Crowd<'g> {
     fn share_out(&self, work: Vec<Work<'_>>, places: &[Point3]) {
         let threads = self.threads.min(work.len()).max(1);
         let work = Mutex::new(work);
-        let take = || {
-            let mut open = Vec::new();
-            loop {
-                let next = work.lock().map_or(None, |mut work| work.pop());
-                match next {
-                    Some(Work::Repel(rows, pushed)) => self.repel(rows, places, pushed, &mut open),
-                    Some(Work::Pair(concepts, found)) => {
-                        found.clear();
-                        concepts.for_each(|i| self.grid.pairs_of(i, self.radius, found));
-                    }
-                    None => return,
+        let take = || loop {
+            let next = work.lock().map_or(None, |mut work| work.pop());
+            match next {
+                Some(Work::Repel(rows, pushed)) => self.repel(rows, places, pushed),
+                Some(Work::Pair(concepts, found)) => {
+                    found.clear();
+                    concepts.for_each(|i| self.grid.pairs_of(i, self.radius, found));
                 }
+                None => return,
             }
         };
         std::thread::scope(|scope| {
@@ -495,16 +492,16 @@ impl<'g> Crowd<'g> {
         });
     }
 
-    fn repel(&self, rows: &Rows, places: &[Point3], pushed: &mut [Point3], open: &mut Vec<usize>) {
+    fn repel(&self, rows: &Rows, places: &[Point3], pushed: &mut [Point3]) {
         let given_back = REPULSION * (1.0 - LOCAL_REPULSION);
         let members = &self.groups.members[rows.run.clone()];
         let group = |m: u32| self.groups.of[m as usize];
         for (k, &m) in members.iter().enumerate() {
             let i = m as usize;
-            let push = self.everyone.push_on(places, i, REPULSION, open);
+            let push = self.everyone.push_on(places, i, REPULSION);
             add(&mut pushed[k], push, 1.0);
             if let Some(own) = rows.own_tree {
-                let push = self.large[own].1.push_on(places, i, given_back, open);
+                let push = self.large[own].1.push_on(places, i, given_back);
                 add(&mut pushed[k], push, -1.0);
                 continue;
             }
