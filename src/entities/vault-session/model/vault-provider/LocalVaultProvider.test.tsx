@@ -1,5 +1,6 @@
-import { act, render, screen } from '@testing-library/react';
-import { Profiler, useEffect, useState } from 'react';
+import { act, render as rtlRender, screen } from '@testing-library/react';
+import { Profiler, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -31,7 +32,12 @@ vi.mock('../local-vault/use-local-vault', async (importOriginal) => {
 vi.mock('./VaultDiffToaster', () => ({ VaultDiffToaster: () => null }));
 vi.mock('./TauriVaultWatchBridge', () => ({ TauriVaultWatchBridge: () => null }));
 
+import en from '../../../../../messages/en.json';
 import { LocalVaultProvider, useLocalVault, useLocalVaultActions, useLocalVaultState } from './LocalVaultProvider';
+
+const render = (ui: ReactElement) => rtlRender(ui, {
+  wrapper: ({ children }: { children: ReactNode }) => <IntlProvider locale="en" messages={en} timeZone="UTC">{children}</IntlProvider>,
+});
 
 function mockVaultValue(overrides: Record<string, unknown> = {}) {
   return {
