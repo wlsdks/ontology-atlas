@@ -114,9 +114,9 @@ export function CreateNodeForm({
   const similar = useSimilarConcept(title, kind);
   const parentMatches = useMemo(() => {
     if (parentQuery === null) return [];
-    const needle = parentQuery.trim().toLocaleLowerCase();
+    const needle = parentQuery.trim().toLowerCase();
     return parentOptions
-      .filter((option) => !needle || option.label.toLocaleLowerCase().includes(needle))
+      .filter((option) => !needle || option.label.toLowerCase().includes(needle))
       .slice(0, PARENT_MATCHES_SHOWN);
   }, [parentOptions, parentQuery]);
 

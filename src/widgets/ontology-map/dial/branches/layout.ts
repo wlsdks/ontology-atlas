@@ -53,6 +53,5 @@ export function branchScene(reply: DialReply, model: DialModel, tokens: Pick<Dia
     extent: reply.extent,
     positions,
     medianElementPitch: pitch,
-    memory: { order: [...model.order], radiusByStep: new Map(), angleById: new Map(), itemOrder: new Map() },
   };
 }

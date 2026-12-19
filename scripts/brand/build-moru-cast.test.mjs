@@ -1,30 +1,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { CAST, CAST_PINK, CAST_ROWS, castFile, castPoses, castSources, drawCast, recoloured } from './build-moru-cast.mjs';
+import { CAST, CAST_PINK, CAST_ROWS, castPoses, castSources, drawCast, recoloured } from './build-moru-cast.mjs';
 
 const require = createRequire(import.meta.url);
 const sharp = require('sharp');
 const MORU = ['171923', '17192d', '50569c', '6d73d2', '555451', '777572', '99968f', 'aaa9a5', 'b8b4aa', '9399e5'];
-const sources = castSources();
+const sources = castSources(), drawn = drawCast();
 const hexes = data => { const found = new Set(); for (let p = 0; p < data.length; p += 4) if (data[p + 3]) found.add([0, 1, 2].map(i => data[p + i].toString(16).padStart(2, '0')).join('')); return found; };
 const outside = (data, character) => [...hexes(data)].filter(hex => !MORU.includes(hex) && hex !== CAST_PINK && hex !== CAST[character].body && hex !== CAST[character].belly);
 const raw = input => sharp(input).ensureAlpha().raw().toBuffer();
 
-test('each committed cast row is what the script draws today', async () => {
-  for (const { row, character, data } of await drawCast()) {
-    assert.ok((await raw(castFile(row, character))).equals(data), `${row} for ${character} is stale; run pnpm brand:cast`);
+test('the grey row a character is drawn over is the catalogue\'s own', async () => {
+  const strips = new Map((await drawn).map(({ row, grey }) => [row, grey]));
+  assert.equal(strips.size, Object.keys(CAST_ROWS).length);
+  for (const [row, clip] of Object.entries(CAST_ROWS)) {
+    assert.ok(strips.get(row).equals(await raw(`assets/brand/moru/sprites/128/authored/moru-${clip}.png`)), `${row} is not the catalogue's ${clip}`);
   }
 });
 
 test('a cast row holds only Moru\'s ink and its own pair, and an undressed character is the grey row recoloured', async () => {
-  for (const row of Object.keys(CAST_ROWS)) {
-    const grey = await raw(`public/brand/mascot-${row}-row-128.png`);
-    for (const character of Object.keys(CAST)) {
-      const shipped = await raw(castFile(row, character));
-      assert.deepEqual(outside(shipped, character), [], `${row} for ${character} holds colours outside its palette`);
-      if (CAST[character].pieces.length === 0) assert.ok(shipped.equals(recoloured(grey, CAST[character])), `${row} for ${character} changed a pose`);
-    }
+  for (const { row, character, grey, data } of await drawn) {
+    assert.deepEqual(outside(data, character), [], `${row} for ${character} holds colours outside its palette`);
+    if (CAST[character].pieces.length === 0) assert.ok(data.equals(recoloured(grey, CAST[character])), `${row} for ${character} changed a pose`);
   }
 });
 
@@ -49,20 +47,17 @@ test('the 64px poses come from the catalogue reducer with exact ink and no stray
 /** Pixels in one pose that differ from the grey pose in the character's palette: its head piece, where it wears one. */
 const PIECE_FLOOR = 100;
 
-test('a character with a head piece wears it in every pose of every row a room plays', async () => {
-  for (const row of Object.keys(CAST_ROWS)) {
-    const grey = await raw(`public/brand/mascot-${row}-row-128.png`);
-    for (const [character, look] of Object.entries(CAST)) {
-      if (look.pieces.length === 0) continue;
-      const shipped = await raw(castFile(row, character)), bare = recoloured(grey, look), width = shipped.length / 4 / 128;
-      for (let frame = 0; frame < width / 128; frame++) {
-        let worn = 0;
-        for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
-          const p = (y * width + frame * 128 + x) * 4;
-          if (shipped[p + 3] && shipped.readUInt32BE(p) !== bare.readUInt32BE(p)) worn++;
-        }
-        assert.ok(worn >= PIECE_FLOOR, `${row} for ${character} pose ${frame + 1} shows ${worn} piece pixels`);
+test('a character with a head piece wears it in every pose of every row', async () => {
+  for (const { row, character, grey, data, width } of await drawn) {
+    const look = CAST[character], bare = recoloured(grey, look);
+    if (look.pieces.length === 0) continue;
+    for (let frame = 0; frame < width / 128; frame++) {
+      let worn = 0;
+      for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+        const p = (y * width + frame * 128 + x) * 4;
+        if (data[p + 3] && data.readUInt32BE(p) !== bare.readUInt32BE(p)) worn++;
       }
+      assert.ok(worn >= PIECE_FLOOR, `${row} for ${character} pose ${frame + 1} shows ${worn} piece pixels`);
     }
   }
 });

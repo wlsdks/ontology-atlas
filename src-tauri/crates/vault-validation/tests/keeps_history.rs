@@ -199,11 +199,14 @@ fn revisions_read_while_head_names_another_branch_are_those_of_the_commit_they_a
 }
 
 /// The same for dates, where one `git log` is the whole read: the `git` in front of the real one
-/// switches the branch around that run alone.
+/// switches the branch around that run alone. macOS checks a new program before its first run, and
+/// on a busy machine that check alone outlasts the time a read gives one `git`, so the stand-in runs
+/// here once, its body skipped.
 #[cfg(unix)]
 #[test]
 fn dates_read_while_head_names_another_branch_are_those_of_the_commit_they_are_kept_under() {
     use std::os::unix::fs::PermissionsExt;
+    const FIRST_RUN: &str = "ATLAS_STAND_IN_FIRST_RUN";
 
     let (scratch, folder) = repository();
     let on_main = commit(&folder, "a.ts", "export const a = 1;\n", "2026-01-10");
@@ -220,7 +223,7 @@ fn dates_read_while_head_names_another_branch_are_those_of_the_commit_they_are_k
     std::fs::create_dir(&in_front).expect("folder");
     let switched = scratch.path().join("switched");
     let script = format!(
-        "#!/bin/sh\nreal='{real}'\nfolder='{folder}'\ncase \" $* \" in\n*\" log \"*)\n  \"$real\" -C \"$folder\" symbolic-ref HEAD refs/heads/other\n  \"$real\" \"$@\"\n  ended=$?\n  \"$real\" -C \"$folder\" symbolic-ref HEAD refs/heads/main\n  : > '{switched}'\n  exit $ended;;\nesac\nexec \"$real\" \"$@\"\n",
+        "#!/bin/sh\n[ -n \"${FIRST_RUN}\" ] && exit 0\nreal='{real}'\nfolder='{folder}'\ncase \" $* \" in\n*\" log \"*)\n  \"$real\" -C \"$folder\" symbolic-ref HEAD refs/heads/other\n  \"$real\" \"$@\"\n  ended=$?\n  \"$real\" -C \"$folder\" symbolic-ref HEAD refs/heads/main\n  : > '{switched}'\n  exit $ended;;\nesac\nexec \"$real\" \"$@\"\n",
         real = real.display(),
         folder = folder.display(),
         switched = switched.display(),
@@ -228,6 +231,14 @@ fn dates_read_while_head_names_another_branch_are_those_of_the_commit_they_are_k
     let program = in_front.join("git");
     std::fs::write(&program, script).expect("script");
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    let first_run = Command::new(&program)
+        .env(FIRST_RUN, "1")
+        .output()
+        .expect("the stand-in runs");
+    assert!(
+        first_run.status.success(),
+        "the stand-in's first run failed"
+    );
 
     let repository =
         Repository::at(&folder).with_search_path(format!("{}:{path}", in_front.display()).into());

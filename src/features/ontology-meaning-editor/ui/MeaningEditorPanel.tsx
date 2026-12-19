@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { GitBranch, Plus } from 'lucide-react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import {
   eligibleRelationTargets,
@@ -11,6 +11,7 @@ import {
 } from '@/entities/knowledge-graph';
 import type { RelationRequest } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { nameOrder } from '@/shared/lib/locale-text/text-order';
 import { Button, CloseButton, RowButton, Surface, Textarea } from '@/shared/ui';
 import { fieldLabel } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
@@ -90,6 +91,7 @@ export function MeaningEditorPanel({
   className?: string;
 }) {
   const t = useTranslations('meaningEditor');
+  const locale = useLocale();
   const format = useFormatter();
   const allowed = useMemo(() => relationsAllowedFor(source.kind), [source.kind]);
   const firstRelation = allowed.includes(initialRelation) ? initialRelation : (allowed[0] ?? 'dependsOn');
@@ -145,9 +147,9 @@ export function MeaningEditorPanel({
         (a, b) =>
           (a.direction === b.direction ? 0 : a.direction === 'out' ? -1 : 1) ||
           RELATION_ORDER.indexOf(a.relation) - RELATION_ORDER.indexOf(b.relation) ||
-          a.otherTitle.localeCompare(b.otherTitle),
+          nameOrder(locale)(a.otherTitle, b.otherTitle),
       ),
-    [relations],
+    [locale, relations],
   );
 
   useEffect(() => {

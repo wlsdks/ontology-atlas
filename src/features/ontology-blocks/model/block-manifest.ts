@@ -1,3 +1,5 @@
+import { compareText } from '@/shared/lib/locale-text/text-order';
+
 
 /**
  * The block's one non-Markdown file, a calling card of where it came from; a node is named by
@@ -70,7 +72,7 @@ export function buildBlockManifest(input: BuildBlockManifestInput): BlockManifes
       title: n.title,
     });
   }
-  const nodes = [...bySlug.values()].sort((a, b) => a.slug.localeCompare(b.slug));
+  const nodes = [...bySlug.values()].sort((a, b) => compareText(a.slug, b.slug));
   return {
     schemaVersion: BLOCK_MANIFEST_SCHEMA_VERSION,
     blockName: input.blockName,

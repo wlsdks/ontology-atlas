@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { HoverAvoidRect } from "./input/topology-pointer-types";
-import type { FlatDialState, FlatRingMemoryStore } from "./loop/topology-loop-contract";
+import type { FlatDialState, FlatPlacedStore } from "./loop/topology-loop-contract";
 import type { DialEvidence, DialLabels } from "../dial/dial-shapes";
 import type { NeuralImpact } from "../model/dome-view/neural/impact-spread";
 import { Orbit } from "lucide-react";
@@ -336,7 +336,7 @@ export interface OntologyMapProps {
    */
   selectionImpact?: NeuralImpact | null;
   onFlatDialChange?: (state: FlatDialState) => void;
-  flatRingMemory?: FlatRingMemoryStore | null;
+  flatPlacedStore?: FlatPlacedStore | null;
   loadProgress?: { read: number; total: number;
     } | null;
   placingTierRead?: boolean;
@@ -523,7 +523,7 @@ export function OntologyMap(props: OntologyMapProps) {
       impactLens: props.impactLens ?? false,
       selectionImpact: props.selectionImpact ?? null,
       onFlatDialChange: props.onFlatDialChange,
-      flatRingMemory: props.flatRingMemory ?? null,
+      flatPlacedStore: props.flatPlacedStore ?? null,
       loadProgress: props.loadProgress ?? null,
       placingTierRead: props.placingTierRead ?? false,
       flatLayoutSource: askRustForFlatLayout,

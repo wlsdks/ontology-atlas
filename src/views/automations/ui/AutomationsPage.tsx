@@ -121,7 +121,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
     : runner.storeStatus === "loading" ? "loading" : ready ? "ready" : runner.storeStatus === "unavailable" ? "unavailable" : "malformed";
   const add = () => openBuilder(null);
   const building = ready && builder !== null;
-  const folders = useVaultFolders(building);
+  const folders = useVaultFolders(building, locale);
 
   const empty = !ready || rounds.length === 0;
   const stage = usePanelPresence(empty);

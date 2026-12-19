@@ -365,8 +365,9 @@ export function ProjectDetailPage({
       stalePaths: evidenceMeasured ? evidence.stalePaths : NO_STALE_PATHS,
       undefinedSlugs: conceptGaps.definition,
       domainNameById,
+      locale,
     });
-    const changed = buildProjectChanged(recentChanges.reading ? [] : recentChanges.rows, insightNodes, project.slug);
+    const changed = buildProjectChanged(recentChanges.reading ? [] : recentChanges.rows, insightNodes, project.slug, locale);
     const relatesGraphSlugs = findRelatesGraphProjectSlugs(insightNodes, insightEdges, project.slug);
     const connectedProjects = buildConnectedProjects(project, related, relatesGraphSlugs);
 

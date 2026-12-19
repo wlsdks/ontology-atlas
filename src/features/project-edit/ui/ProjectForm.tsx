@@ -319,7 +319,6 @@ export function ProjectForm({
 
   const handleDelete = async () => {
     if (!onDelete) return;
-    if (!confirm(t("actions.deleteConfirm", { name: values.name }))) return;
     setDeleting(true);
     try {
       await onDelete();
@@ -568,7 +567,7 @@ export function ProjectForm({
       </FormSection>
 
       {onDelete && (
-        <DangerRow submitting={submitting} deleting={deleting} onDelete={handleDelete} />
+        <DangerRow projectName={values.name} submitting={submitting} deleting={deleting} onDelete={handleDelete} />
       )}
     </form>
   );
