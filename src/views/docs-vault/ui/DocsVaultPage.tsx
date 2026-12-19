@@ -230,7 +230,7 @@ function DocsVaultContent({
       onFire: () => setPaletteQuery((q) => (q === null ? '' : null)),
     },
     {
-      combo: { key: 'p', meta: true },
+      combo: { key: 'p', meta: true, withoutShift: true },
       onFire: () => setPaletteQuery((q) => (q === null ? '' : null)),
     },
     {
@@ -259,7 +259,6 @@ function DocsVaultContent({
     selectedSlug,
     activeTag,
     setActiveTag,
-    setPaletteQuery,
     legacyDocumentMode,
   });
   const agentFiles = useAgentFilesModel(manifest, localVault.fileHandles);

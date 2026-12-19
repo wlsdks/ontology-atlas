@@ -307,7 +307,6 @@
     "closeAriaLabel": "文書一覧を閉じる"
   },
   "commands": {
-    "openPalette": "パレットを開く（検索・コマンド・タグ）",
     "findTags": "タグを探す",
     "pinDoc": "この文書を固定",
     "unpinDoc": "固定を解除",

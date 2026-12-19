@@ -307,7 +307,6 @@
     "closeAriaLabel": "Close document list"
   },
   "commands": {
-    "openPalette": "Open palette (search · commands · tags)",
     "findTags": "Find tags",
     "pinDoc": "Pin this doc",
     "unpinDoc": "Unpin",

@@ -307,7 +307,6 @@
     "closeAriaLabel": "문서 목록 닫기"
   },
   "commands": {
-    "openPalette": "팔레트 열기 (검색 · 명령 · 태그)",
     "findTags": "태그 찾기",
     "pinDoc": "이 문서 고정",
     "unpinDoc": "고정 해제",
