@@ -11,7 +11,8 @@ import {
 } from '../lib/ci/check-passes.mjs';
 import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/check-steps.mjs';
 import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/slow-steps.mjs';
-import { heavyCommandLine, leasePlan } from '../lib/heavy-slots.mjs';
+import { describeSilence, SILENT_EXIT, silentLimitMs, watchedCommandLine } from '../lib/ci/watched-step.mjs';
+import { commandName, heavyCommandLine, leasePlan } from '../lib/heavy-slots.mjs';
 import { readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
 import { SITE_DATA_BUILD_COMMAND, siteDataRefusal as readSiteDataRefusal } from '../packaging/build-site-data.mjs';
@@ -423,19 +424,26 @@ function formatDuration(seconds) {
   return minutes < 60 ? `${minutes}m ${String(whole % 60).padStart(2, '0')}s` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
 }
 
-/** A slow-tier step (`stepTier` 3) takes one of the machine's heavy slots (`heavy-slots.mjs`). */
-function runCommand(command, { cwd, spawn, heavy }) {
-  return spawn(heavy ? heavyCommandLine(command) : command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1;
+/**
+ * Runs one command line and returns its exit code. `silentLimit` gives how long it may print nothing
+ * (`watched-step.mjs`), null leaves it unwatched. The slot is outside the watch, so a step that
+ * waits its turn behind another session is not taken for a hung one.
+ */
+function runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot = false }) {
+  const watched = silentLimit ? watchedCommandLine(command, silentLimit(command)) : command;
+  const line = inHeavySlot ? heavyCommandLine(watched, commandName(command)) : watched;
+  return spawn(line, { cwd, shell: true, stdio: 'inherit' }).status ?? 1;
 }
 
 /**
  * Runs one entry. A row split from a chain first runs its `prepare` builds; `build` names the one
- * that failed, and then nothing else ran.
+ * that failed, and then nothing else ran. A slow-tier step (`stepTier` 3) takes one of the
+ * machine's heavy slots (`heavy-slots.mjs`).
  */
-function runEntry(entry, { cwd, spawn, heavySlots, store, fresh, env, say }) {
+function runEntry(entry, { cwd, spawn, heavySlots, silentLimit, store, fresh, env, say }) {
   if (entry.kind === 'single') {
     const [member] = entry.members;
-    const run = (command) => runCommand(command, { cwd, spawn, heavy: heavySlots && (stepTier(command) === 3 || member.tier === 3) });
+    const run = (command) => runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot: heavySlots && (stepTier(command) === 3 || member.tier === 3) });
     if (member.slow && store) return { report: null, ...runSlowStep(member, { root: cwd, env, store, fresh, run, say }) };
     for (const command of member.prepare ?? []) {
       const code = run(command);
@@ -450,7 +458,7 @@ function runEntry(entry, { cwd, spawn, heavySlots, store, fresh, env, say }) {
       ? [`--maxWorkers=${BATCH_WORKERS}`, '--reporter=default', '--reporter=json', `--outputFile.json=${out}`]
       : [`--test-concurrency=${BATCH_WORKERS}`, '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=junit', `--test-reporter-destination=${out}`];
     const command = [entry.prefix, ...entry.flags, ...extra, ...entry.files].join(' ');
-    const code = spawn(command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1;
+    const code = runCommandLine(command, { cwd, spawn, silentLimit });
     let text = null;
     try { text = readFileSync(out, 'utf8'); } catch { text = null; }
     const report = text === null ? null
@@ -475,7 +483,8 @@ function describeAge(at, now) {
  * Rust step runs only its parts without a kept pass, steps of one runner share a process, and the
  * run stops at the first failure unless `keepGoing` asks for every failure in one pass; then only a
  * failed generator, build or type check ends it. Under `CI` no record is read or written. A real run puts each slow step in a machine-wide heavy slot, so parallel
- * sessions take turns on builds, Rust, browsers and the full suite instead of all at once.
+ * sessions take turns on builds, Rust, browsers and the full suite instead of all at once. It also ends a step that
+ * prints nothing past its limit, which counts as a failure.
  */
 export function runFocusedChecks({
   commands = [],
@@ -487,6 +496,8 @@ export function runFocusedChecks({
   keepGoing = false,
   store = undefined,
   heavySlots = spawn === spawnSync && leasePlan().lease,
+  // Windows has no process group to end.
+  silentLimit = spawn === spawnSync && process.platform !== 'win32' ? silentLimitMs : null,
   now = () => new Date(),
   siteDataRefusal = readSiteDataRefusal,
   testReach = readTestReach,
@@ -517,6 +528,8 @@ export function runFocusedChecks({
   const recentFailures = store ? store.recentFailures() : new Set();
   commands = orderSteps(splitSlowSteps(commands, scripts), { recentFailures });
   const failures = [];
+  const silenceNote = (command, code) =>
+    silentLimit && code === SILENT_EXIT ? `  # ended after ${describeSilence(silentLimit(command))} without output` : '';
   const treeScoped = [];
   let firstCode = 0;
   let savedSeconds = 0;
@@ -530,7 +543,7 @@ export function runFocusedChecks({
     stdout.write(`\n[focused-checks] ${label} ${entry.command}\n`);
     const started = Date.now();
     const say = (line) => stdout.write(`[focused-checks] ${line}\n`);
-    const outcome = runEntry(entry, { cwd, spawn, heavySlots, store, fresh, env, say });
+    const outcome = runEntry(entry, { cwd, spawn, heavySlots, silentLimit, store, fresh, env, say });
     const { code: exitCode, report } = outcome;
     savedSeconds += outcome.saved ?? 0;
     keptParts += outcome.skipped ?? 0;
@@ -551,7 +564,7 @@ export function runFocusedChecks({
     if (firstCode === 0) firstCode = code;
     const failed = entry.members.filter((_, position) => !passed[position]);
     const rerun = outcome.rerun ? [outcome.rerun] : rerunCommands(entry, failed, report);
-    failures.push({ rerun });
+    failures.push({ rerun, note: silenceNote(entry.command, exitCode) });
     const last = outcome.build ? outcome.rerun : failed.map((member) => member.command).find((command) => isGeneratorStep(command) || endsTheRun(command));
     if (last) ended = last;
     if (entry.kind !== 'single') {
@@ -602,15 +615,14 @@ export function runFocusedChecks({
     if (refusal === null) return true;
     stdout.write(`\n[focused-checks] (before the first check that runs it) ${refusal}\n`);
     const started = Date.now();
-    const command = heavySlots ? heavyCommandLine(SITE_DATA_BUILD_COMMAND) : SITE_DATA_BUILD_COMMAND;
-    const code = spawn(command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1;
+    const code = runCommandLine(SITE_DATA_BUILD_COMMAND, { cwd, spawn, silentLimit, inHeavySlot: heavySlots });
     if (code === 0) {
       stdout.write(`[focused-checks] PASS ${((Date.now() - started) / 1000).toFixed(1)}s\n`);
       return true;
     }
     stdout.write(`[focused-checks] FAIL could not build the site-data program the browser specs and Vitest files below run (exit ${code}); no check that runs it ran. It needs the Rust toolchain \`rust-toolchain.toml\` pins (install it with rustup); run \`${SITE_DATA_BUILD_COMMAND}\` to see the error alone.\n`);
     if (firstCode === 0) firstCode = code;
-    failures.push({ rerun: [SITE_DATA_BUILD_COMMAND] });
+    failures.push({ rerun: [SITE_DATA_BUILD_COMMAND], note: silenceNote(SITE_DATA_BUILD_COMMAND, code) });
     return false;
   };
   for (const [index, entry] of entries.entries()) {
@@ -638,7 +650,7 @@ export function runFocusedChecks({
     ? `${used} kept ${used === 1 ? 'pass' : 'passes'} saved about ${formatDuration(savedSeconds)}` : 'no kept pass was used'}\n`;
   if (failures.length > 0) {
     stdout.write(`\n[focused-checks] ${failures.length} failed; each line reruns just what failed:\n`);
-    for (const { rerun } of failures) for (const command of rerun) stdout.write(`  ${command}\n`);
+    for (const { rerun, note } of failures) for (const command of rerun) stdout.write(`  ${command}${note}\n`);
     if (keepGoing && ended) stdout.write(`[focused-checks] the run ended at \`${ended}\`: the checks after it would fail for the same reason.\n`);
     stdout.write(keepGoing && !ended
       ? '[focused-checks] fix them and run again; what passed is skipped while its inputs stay the same.\n'
@@ -797,6 +809,8 @@ that needed a retry, sampled time or ran while its files changed is not kept.
 Network and unclassified commands always run. Records live in the Git common
 directory; under CI none is read or written. The last line says how long the
 run took and what the kept passes saved.
+A step that prints nothing for 5 minutes (15 for a release build) is ended with
+every process it started and counts as failed.
 Before the first browser spec, or Vitest file whose imports reach the
 site-data program's staleness check, it builds that program once when it is
 missing or older than its sources.

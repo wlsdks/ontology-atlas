@@ -101,6 +101,17 @@ run k at once took, per run, 9.6/17.1/31.8/33.0 s and, run twice per run,
 minute than one after another; three and four did no more, and every run took
 2-4 times as long. So 18 cores get two slots.
 
+**Silent steps.** A real `--run` ends a step that prints nothing for five
+minutes, with every process it started, counts it as failed and lists it with
+its silence (`scripts/lib/ci/watched-step.mjs`). A shipped-profile release
+build may be silent for fifteen. Waiting for a heavy slot is not silence, and
+neither is the time a Mac sleeps. Steps are not watched on Windows.
+
+A script or test that gives a blocking child process its input does so through
+`spawnWithInput` (`scripts/lib/spawn-with-input.mjs`), which has a time limit:
+`spawnSync`'s own `input` can leave both sides waiting forever on macOS
+(`child-process-input.contract.test.ts`).
+
 ## Where CI internals live
 
 How main treats a reviewed PR's result, how pre-push and PR CI split the

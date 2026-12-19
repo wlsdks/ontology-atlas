@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 
+import { spawnWithInput } from '../lib/spawn-with-input.mjs';
+
 const HOOK_CONFIGS = [
   {
     name: 'Claude Code',
@@ -165,7 +167,7 @@ describe('agent hooks', () => {
   ];
 
   function runLandingHook(hookPath, payload) {
-    return spawnSync('bash', [hookPath], { input: JSON.stringify(payload), encoding: 'utf8' });
+    return spawnWithInput('bash', [hookPath], { input: JSON.stringify(payload), encoding: 'utf8' });
   }
 
   it('refuses landing a pull request by hand', () => {
@@ -231,12 +233,12 @@ describe('guards without a working python3', () => {
       for (const name of ['block-npm-publish', 'block-unsafe-git', 'block-manual-landing', 'block-generated-edit']) {
         for (const hook of [`.claude/hooks/${name}.sh`, `.codex/hooks/${name}.sh`]) {
           const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'npm publish' } });
-          const result = spawnSync('bash', [hook], { input, encoding: 'utf8', env });
+          const result = spawnWithInput('bash', [hook], { input, encoding: 'utf8', env });
           assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
           assert.match(result.stdout, /"permissionDecision":"deny"/, `${hook} let a call through without python3`);
         }
       }
-      const secret = spawnSync('bash', ['.codex/hooks/block-secret-read.sh'], {
+      const secret = spawnWithInput('bash', ['.codex/hooks/block-secret-read.sh'], {
         input: JSON.stringify({ tool_name: 'exec_command', tool_input: { cmd: 'cat .env' } }), encoding: 'utf8', env,
       });
       assert.match(secret.stdout, /"permissionDecision":"deny"/, 'block-secret-read let a call through without python3');
@@ -249,7 +251,7 @@ describe('guards without a working python3', () => {
 describe('Git safety guard', () => {
   const GUARDS = ['.claude/hooks/block-unsafe-git.sh', '.codex/hooks/block-unsafe-git.sh'];
   const run = (hook, command) =>
-    spawnSync('bash', [hook], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8' });
+    spawnWithInput('bash', [hook], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8' });
 
   it('refuses bypass, force push, a push to main, and reset --hard in every spelling', () => {
     for (const hook of GUARDS) {
@@ -473,7 +475,7 @@ function executablePathFromHookCommand(command) {
 }
 
 function runPublishHook(hookPath, payload) {
-  return spawnSync('bash', [hookPath], {
+  return spawnWithInput('bash', [hookPath], {
     input: JSON.stringify(payload),
     encoding: 'utf8',
   });
@@ -624,7 +626,7 @@ describe('Codex secret read guard', () => {
   const root = process.cwd();
 
   const fire = (command) => {
-    const result = spawnSync('bash', [HOOK], {
+    const result = spawnWithInput('bash', [HOOK], {
       cwd: root,
       input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
       encoding: 'utf8',
@@ -734,7 +736,7 @@ describe('fast-sensor lane', () => {
   const SENSOR = '.claude/hooks/fast-sensor.sh';
 
   const fireHook = (hook, payload, projectDir) =>
-    spawnSync('bash', [hook], {
+    spawnWithInput('bash', [hook], {
       input: JSON.stringify(payload),
       encoding: 'utf8',
       env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir },
@@ -792,7 +794,7 @@ describe('Codex apply_patch payload parity', () => {
   });
 
   const fire = (hook, payload, projectDir = process.cwd()) =>
-    spawnSync('bash', [hook], {
+    spawnWithInput('bash', [hook], {
       input: JSON.stringify(payload),
       encoding: 'utf8',
       env: { ...process.env, ATLAS_HOOK_ROOT: projectDir, CLAUDE_PROJECT_DIR: projectDir },
@@ -974,7 +976,7 @@ describe('session length notice', () => {
       lines.push(JSON.stringify({ type: 'assistant', message: { id: `msg_${i}` } }));
     }
     await writeFile(transcript, `${lines.join('\n')}\n`, 'utf8');
-    return spawnSync('bash', ['.claude/hooks/session-length.sh'], {
+    return spawnWithInput('bash', ['.claude/hooks/session-length.sh'], {
       input: JSON.stringify({ transcript_path: transcript, session_id: 'notice' }),
       encoding: 'utf8',
       env: { ...process.env, TMPDIR: directory },

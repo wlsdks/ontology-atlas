@@ -1,10 +1,11 @@
 // Lays out the map's views outside the app with the app's own Rust code: one `site-data layout` process
 // per request, its bytes in and the reply's bytes out, for Vitest, the faked app runtime's
 // `open_vault_layout` and `pnpm ui:look`. No layout is written here.
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { spawnWithInput } from "../../lib/spawn-with-input.mjs";
 import { siteDataProgramPath, siteDataRefusal } from "../../packaging/build-site-data.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -112,13 +113,8 @@ export async function askLayoutProgram(request, root = ROOT) {
 
 /**
  * `askLayoutProgram` for a caller that cannot wait: the same reply or the same refusal, this thread
- * blocked until the program ends.
- *
- * The program must not wait for the end of its input. `spawnSync` ends it with `shutdown` on a Unix
- * socket it then keeps open until the program exits, and macOS (seen on 26.6) can leave a `read`
- * asleep through a `shutdown`: the kernel holds the end, the read is never woken, and both sides
- * wait forever. Bytes and a closed socket woke it in every one of 1.8 million rounds each, so
- * `askLayoutProgram`, whose socket Node closes, never hung.
+ * blocked until the program ends. The program never waits for the end of its input, which a
+ * caller blocked like this may never show it (`spawn-with-input.mjs`).
  * @param {Uint8Array} request
  * @param {string} [root]
  * @returns {Uint8Array}
@@ -126,7 +122,7 @@ export async function askLayoutProgram(request, root = ROOT) {
 export function askLayoutProgramSync(request, root = ROOT) {
   const refused = refusedAboveTheCap(request);
   if (refused) throw refused;
-  const run = spawnSync(layoutProgramPath(root), ["layout"], {
+  const run = spawnWithInput(layoutProgramPath(root), ["layout"], {
     input: withItsLength(request),
     maxBuffer: Number.MAX_SAFE_INTEGER,
   });

@@ -18,6 +18,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
+import { spawnWithInput } from '../../scripts/lib/spawn-with-input.mjs';
+
 const launcherSource = path.join(import.meta.dirname, 'index.js');
 const repository = path.resolve(import.meta.dirname, '..', '..');
 
@@ -88,7 +90,7 @@ function makeCheckout(t, { builtAtMs = null, sourcesAtMs = Date.now() - 2 * hour
 }
 
 function launch(checkout, args = [], options = {}) {
-  return spawnSync(process.execPath, [checkout.launcher, ...args], { encoding: 'utf8', ...options });
+  return spawnWithInput(process.execPath, [checkout.launcher, ...args], { encoding: 'utf8', ...options });
 }
 
 test('a checkout that has not built the program gets the three lines and exit 1, and no output on stdout', (t) => {
@@ -179,7 +181,7 @@ test('the built program of this checkout lists the tools the generated surface r
     return;
   }
   const request = (id, method, params) => `${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`;
-  const result = spawnSync(process.execPath, [launcherSource], {
+  const result = spawnWithInput(process.execPath, [launcherSource], {
     encoding: 'utf8',
     input:
       request(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'launcher-test', version: '0' } }) +

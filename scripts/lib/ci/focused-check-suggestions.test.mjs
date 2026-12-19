@@ -39,6 +39,7 @@ const SECURITY_COMMAND = SECURITY_RULES[0].command;
 const TEST_HYGIENE_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/test-title-language.contract.test.ts';
 const LOAD_SAFETY_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts';
 const SHARED_CONTEXT_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/vitest-shared-context.contract.test.ts';
+const CHILD_INPUT_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/child-process-input.contract.test.ts';
 const IME_ENTER_GUARD_COMMAND = 'pnpm exec vitest run tests/contract/controls/ime-enter-guard.contract.test.ts';
 const TOKEN_GATES_COMMAND =
   'pnpm exec vitest run tests/contract/design-tokens/undeclared-token-ref.contract.test.ts tests/contract/design-tokens/design-doc-token-integrity.contract.test.ts tests/contract/design-tokens/quaternary-ink-surface.contract.test.ts';
@@ -58,6 +59,7 @@ function domainCommands(result) {
       command !== TEST_HYGIENE_COMMAND &&
       command !== LOAD_SAFETY_COMMAND &&
       command !== SHARED_CONTEXT_COMMAND &&
+      command !== CHILD_INPUT_COMMAND &&
       command !== IME_ENTER_GUARD_COMMAND &&
       !isScriptLint(command),
   );
@@ -195,7 +197,7 @@ describe('focused check suggestions', () => {
       'scripts/quality/source-language/source-paths.mjs',
       'scripts/quality/source-language/inventory.test.mjs',
     ]);
-    assert.deepEqual(ruleCommands(gate).filter((command) => command !== DEAD_CODE_COMMAND && command !== COMMENT_REFS_COMMAND && command !== TEST_HYGIENE_COMMAND && !isScriptLint(command)), [
+    assert.deepEqual(ruleCommands(gate).filter((command) => command !== DEAD_CODE_COMMAND && command !== COMMENT_REFS_COMMAND && command !== TEST_HYGIENE_COMMAND && command !== CHILD_INPUT_COMMAND && !isScriptLint(command)), [
       'pnpm exec node --test scripts/quality/source-language/inventory.test.mjs',
       SOURCE_LANGUAGE_COMMAND,
       'node --test scripts/ci/check-programs.test.mjs',
@@ -244,6 +246,18 @@ describe('focused check suggestions', () => {
     for (const path of [...vitestSources, 'vitest.config.ts']) assert.ok(commandNames(suggestFocusedChecks([path])).includes(SHARED_CONTEXT_COMMAND), path);
     for (const path of ['tests/e2e/app-shell/rail-destinations.spec.ts', 'scripts/desktop/desktop-smoke.test.mjs', 'src/shared/lib/cn.ts']) {
       assert.ok(!commandNames(suggestFocusedChecks([path])).includes(LOAD_SAFETY_COMMAND), path);
+    }
+  });
+
+  it('suggests the child-process input gate where a child process can be started, and not for product source', () => {
+    const CASES = [
+      [['scripts/web/build-unless-built.mjs', 'mcp/src/index.test.mjs', '.githooks/pre-push', '.claude/hooks/fast-sensor.sh', '.agents/check-instructions.mjs', 'tests/helpers/flat-layout.ts'], 1],
+      [['src/shared/lib/cn.ts', 'app/globals.css', '.claude/rules/testing.md', 'mcp/README.md'], 0],
+    ];
+    for (const [paths, expected] of CASES) {
+      for (const path of paths) {
+        assert.equal(commandNames(suggestFocusedChecks([path])).filter((command) => command === CHILD_INPUT_COMMAND).length, expected, path);
+      }
     }
   });
 

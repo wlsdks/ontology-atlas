@@ -26,6 +26,12 @@ export const rules = [
     matches: [/^(?:src|tests\/contract)\/.+\.(?:test|spec)\.tsx?$/, /^vitest\.config\.ts$/],
   },
   {
+    order: 208,
+    command: 'pnpm exec vitest run tests/contract/ci-gates/child-process-input.contract.test.ts',
+    reason: 'a script, a hook or a test changed — a blocking child process given input the usual way can hang its caller forever',
+    matches: [/^(?:scripts|mcp)\/.+\.[cm]?js$/, /^\.(?:githooks|agents|(?:claude|codex)\/hooks)\/.+\.(?:mjs|sh)$/, /^\.githooks\/[^/.]+$/, /^tests\/.+\.[cm]?[jt]s$/],
+  },
+  {
     order: 210,
     command: 'pnpm knip',
     reason: 'dead-code analyzer scope, configuration, package, or implementation changed',
