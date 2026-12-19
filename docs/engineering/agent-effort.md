@@ -37,6 +37,8 @@ more than the run; no comparison has been made for either yet.
 | what a tab, screen, action and state are called in en and ko, the screen's lead sentence and its place in the nav; works with the spec-writer; never edits | `content-designer` | Opus · high | 120 |
 | design verdict and mockups (scratchpad or pull request, never committed); never edits product code | `design-reviewer` | Opus · high | 300 |
 | one question from cited evidence, ranked short answer: public sources, or a read-only repository audit or inventory with `file:line` and the commands run; never edits | `researcher` | Opus · high | 150 |
+| try to break a built change against its spec's criteria by driving the running build; verdict with what it tried; never edits the repository | `qa-tester` | Opus · high | 200 |
+| rank the next work for the owner's intent, each item cited and each value marked measured or guessed; the debrief's brief diffs; never edits | `product-manager` | Opus · high | 120 |
 | locate files or symbols | Explore | Sonnet (`model: sonnet` on the call) | none |
 | read one public page and answer about it | web-fetch | Haiku (`model: haiku` on the call) | none |
 
@@ -44,6 +46,9 @@ A mechanical slice (a fixture swap, a deletion, a move, a rename, a test
 split with the assertions kept) runs at `medium`: the lead passes
 `effort: medium` on the Agent call (owner approval, 2026-12-11). Judgment
 work keeps the agent's own level.
+
+Who owns what, which roles run together for each task class, and how they
+message each other: [agent-team.md](agent-team.md).
 
 The correction the owner picks after a design verdict goes to `implementer`.
 Sealed-probe grading and five-second tests stay on `general-purpose`.
@@ -66,8 +71,9 @@ transcripts.
 - `maxTurns` per agent (table above), from the same runs: above the p90 for
   implementer, code-reviewer and spec-writer, and below the longest
   slice-planner, investigator and design-reviewer runs (then named planner and
-  design-guardian), which were missions outside the role. The researcher cap
-  is a first setting with no runs behind it yet.
+  design-guardian), which were missions outside the role. The researcher,
+  qa-tester and product-manager caps are first settings with no runs behind
+  them yet.
   At the cap the agent returns a partial result the lead can resume. The
   implementer cap rose to 300 after five slices hit 150 on 2026-11-18/19
   (CI gates, build tuning, dependency audit, construction depth).

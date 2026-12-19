@@ -1,0 +1,193 @@
+---
+title: Agent team registry and protocol
+doc_type: runbook
+status: current
+area: harness
+---
+
+# Agent team registry and protocol
+
+The role agents work as one team: one writer per change, and agents that did
+not write it try to break it and message the writer directly. The lead hears
+only verdicts and escalations; the owner hears only questions about intent.
+Agents remember nothing between runs, so who does what is written here. Both
+hosts read this file; their briefs stay separate (decision `e47518a9`). Model,
+effort and turn caps live in [agent-effort.md](agent-effort.md). The design
+and its evidence: [the one-team spec](../specs/2026-12-19-agent-one-team.md).
+
+## Who knows what
+
+One row per role, one role per agent file. A role exists only if it has its
+own context, tools or authority. "Task folder" is the folder the lead creates
+for one task in its session scratchpad and names by absolute path in every
+brief; "worktree" is the writer's own Git worktree, never the shared checkout.
+
+| Role | Agent files | Owns | Tools | Writes | Hands to | Escalates to |
+|---|---|---|---|---|---|---|
+| `code-reviewer` | `.claude/agents/code-reviewer.md`, `.agents/agents/code-reviewer.md` | its verdict file: correctness, security, contracts, a routed decision | read, shell, Write, `SendMessage` | its verdict file in the task folder; never the repository | `FINDINGS` to the implementer; `VERDICT` to the lead | lead |
+| `content-designer` | `.claude/agents/content-designer.md`, `.agents/agents/content-designer.md` | the naming brief: en/ko names, lead sentences, nav placement | read, shell, web, ontology reads, `SendMessage` | nothing | the naming brief to the spec-writer, directly | lead |
+| `design-reviewer` (probation) | `.claude/agents/design-reviewer.md`, `.agents/agents/design-reviewer.md` | design verdicts and mockups (scratchpad or pull request) | read, shell, Write, browser | mockups in the scratchpad; never product code | the verdict to the lead; the picked correction goes to an implementer | lead |
+| `implementer` | `.claude/agents/implementer.md` | the brief's owned files, the sprint contract, the bridge file | read, edit, shell, `SendMessage` | its worktree on its branch; the task folder | branch and head SHA to each verifier; `BRIDGE` back | lead |
+| `investigator` | `.claude/agents/investigator.md` | a failure's root cause and its fix | read, edit, shell, web, browser | its worktree on its branch | the cause and fix to the lead | lead; a different model when stuck |
+| `marketer` | `.claude/agents/marketer.md`, `.agents/agents/marketer.md` | the positioning brief for a page that introduces Atlas | read, shell, web, ontology reads | nothing | the positioning brief to the spec-writer, through the lead | lead |
+| `product-manager` | `.claude/agents/product-manager.md`, `.agents/agents/product-manager.md` | the ranked next work and the debrief's brief diffs | read, shell, ontology reads | nothing | at most five ranked items, or at most three brief diffs, to the lead | lead; the owner picks |
+| `qa-tester` | `.claude/agents/qa-tester.md`, `.agents/agents/qa-tester.md` | the QA verdict on the spec's criteria against the running build | read, shell, Write, browser, `SendMessage` | its verdict file and captures in the task folder; never the repository | `FINDINGS` to the implementer; `VERDICT` to the lead | lead |
+| `researcher` | `.claude/agents/researcher.md` | one question answered from cited evidence: public sources, or a repository audit with `file:line` and the commands run | read, shell, web | nothing outside the scratchpad | the ranked answer to the lead | lead |
+| `slice-planner` (probation) | `.claude/agents/slice-planner.md` | the slice plan: owned files, cross-slice decisions, order | read, shell, web | nothing | the plan to the lead, which writes one brief per slice | lead |
+| `spec-writer` | `.claude/agents/spec-writer.md`, `.agents/agents/spec-writer.md` | the product spec in `docs/specs/` and the catalogue entries it lists | read, edit, shell, web, ontology reads, `SendMessage` | the spec and its catalogue entries | the spec to the lead; questions to the content-designer, directly | lead |
+
+The lead is not a row. It orchestrates and talks to the owner; it does not
+develop. It writes briefs, picks the formation, creates the task folder and
+each worktree, settles escalations by running the evidence, and lands the
+change. Product code is written only by the formation's developer, the
+`implementer`: one per change, or one per disjoint slice in parallel work,
+each in its own worktree (owner, 2026-12-19). The lead took 42.0% of context
+tokens over 2026-12-11..19, largely walking the app and relaying findings
+(`pnpm harness:tokens -- --days=8`, in the
+[one-team spec](../specs/2026-12-19-agent-one-team.md)); every line of code it
+writes adds to the one context each of its turns re-reads. A probation role is removed at the third debrief when its
+work shows no catch a single agent misses.
+
+## Formations
+
+At most five agents run at once; the default is one. A sixth start waits for
+one to finish. "Two keys" means two verifiers, used only for a one-way change.
+
+| Task class | Writer | Verifies | Active | Medium |
+|---|---|---|---|---|
+| Mechanical work; a new or changed gate; ontology skills | one implementer | the checks and the planted case | 1 | single agent |
+| Any other behavior or copy | implementer | qa-tester | 2 | subagents |
+| One-way change | spec-writer for the spec, then implementer | code-reviewer on the decision and the diff; qa-tester on the criteria | ≤3 | team for the verify phase |
+| UI or flow; a page that introduces Atlas | marketer brief → spec-writer ↔ content-designer, then implementer | qa-tester on captures and `ui:audit`; spec-writer judges the captures | ≤3 | team for the design pair and the verify phase |
+| Authorized parallel work | slice-planner, then one implementer per slice | code-reviewer per slice; qa-tester once on the integration branch | ≤5 | team |
+| Root cause | investigator | the reproduction; a different model only when stuck | 1 | single agent |
+| Broad research | one researcher per independent question | every citation resolves | ≤4 | team |
+| What to do next | product-manager | the owner picks | 1 | subagent |
+
+Every formation that changes product code has an implementer as its writer;
+the lead is never the writer. With one active agent no messages are sent. Roles serve each other through a
+file by default; direct back-and-forth is only for short spec-writer ↔
+content-designer passes. Reviewers, the qa-tester and the researcher never
+write the repository.
+
+## Bars
+
+A verifier's vote counts only after it has caught planted faults on its bar.
+Until its bar has passed, a verifier runs with the label `unqualified`: its
+`VERDICT` line says so, and the `AGENTS.md` workflow table's reviewer still
+applies. No bar has passed yet.
+
+## Handoff headings
+
+Every brief, sprint contract, findings file and report uses these headings, in
+this order:
+
+- **Intent:** purpose, end state, constraints, and what the agent may decide
+  alone.
+- **Done:** the executable checks.
+- **Facts:** each with an evidence path.
+- **Uncertainty:** "unknown" is a valid answer.
+- **If-then.**
+- **Restatement:** written by the receiver, in its own words, before any work.
+
+A verdict file adds two more:
+
+- **Tried to break it:** each attempt and its result. A pass with no attempt
+  listed is not a pass.
+- **Position changes:** each change, with the evidence that caused it.
+
+`pnpm brief:new` writes the six headings, the writer's own worktree path and
+its branch.
+
+## Protocol
+
+### Task folder
+
+The lead creates it and gives every agent its absolute path:
+
+- `brief.md` from the lead;
+- `contract.md`, the sprint contract, from the implementer;
+- `<role>-<round>.md`, one verdict file per verifier per round, which holds
+  the verdict and its findings;
+- `bridge-<round>.md` from the implementer.
+
+### Steps
+
+1. **Contract.** The implementer opens `contract.md` with its restatement of
+   the task, then lists each criterion, the check that proves it, and who runs
+   that check. Each verifier accepts it or returns one amendment.
+2. **Branch check.** Before every commit the writer runs
+   `git -C <worktree> branch --show-current` and stops with `ESCALATE` if it
+   does not print the brief's branch. No agent writes in the shared checkout.
+3. **Hand to verifiers.** When its checks pass and it has committed, the
+   implementer sends each verifier the branch and its head SHA, never "the
+   diff of branch X".
+4. **Verify.** Verifiers work in parallel. Each first checks that the
+   branch's head equals the SHA it was given; if not, its verdict is
+   `blocked`.
+   - The qa-tester reads only the spec, the contract and the running build,
+     never the implementer's report.
+   - The code-reviewer reads the diff, the spec and the intent, never the
+     implementer's reasoning.
+   - **Pre-registered verdicts.** Each writes its verdict file before it reads
+     any other verdict file in the task folder.
+   - **Adversarial stance.** Each hunts for failing evidence and lists what it
+     tried to break the change. A criterion it could not observe is "not
+     checked" with the reason.
+   - Each sends `FINDINGS` to the implementer directly and `VERDICT` to the
+     lead.
+5. **Bridge.** The implementer answers every finding in one line of
+   `bridge-<round>.md`: fixed, rejected with the evidence or spec line that
+   contradicts it, or asked. There is no face-saving: accept or reject each
+   finding on its merits, with one line of reason. A fix commits again and
+   sends the new head SHA.
+6. **Contest.** A verifier accepts a rejection or contests it with new
+   executed evidence. Any agent may `CHALLENGE` any artifact; the
+   disagreement closes on executed evidence, never on votes, rounds or
+   seniority.
+7. **Position changes.** A changed position cites the evidence that changed
+   it. A change without new evidence is flagged (`FLAG sycophancy`), and a
+   fresh-context agent rechecks it before any verdict counts.
+8. **Round cap.** One round is one message each way; at most three rounds
+   with one verifier. After the third, or when the next step needs a choice
+   about behaviour, a public name or another slice's files, the verifier sends
+   `ESCALATE` with both sets of evidence. The lead settles it by running the
+   evidence, not by picking a side. A message is never forwarded to a third
+   agent.
+9. **Land.** When every verifier passes, the lead opens the draft pull request
+   with the `TEAM REPORT` line and runs `pnpm pr:land`.
+10. **Debrief.** The product-manager reads the task's numbers and files and
+    returns at most three brief diffs, each with a falsifier. The lead applies
+    one diff per role, reruns that role's bar, and keeps the diff only if the
+    score holds.
+
+### Messages
+
+Fixed shapes in English, sent with `SendMessage`; the content lives in the
+file each message names.
+
+| Key | From → to | Shape |
+|---|---|---|
+| `findings` | verifier → implementer | `FINDINGS round=<n> count=<k> file=<path>` |
+| `bridge` | implementer → verifier | `BRIDGE round=<n> fixed=<a> rejected=<b> asked=<c> file=<path>` |
+| `challenge` | any agent → an artifact's author | `CHALLENGE <artifact path>: <claim, one line> evidence=<path>` |
+| `flag` | any agent → lead | `FLAG sycophancy <role> changed=<finding id> no-new-evidence` |
+| `verdict` | verifier → lead | `VERDICT <role> pass\|fix\|blocked\|unqualified round=<n> file=<path>` |
+| `escalate` | any agent → lead | `ESCALATE <role>: <what is undecided, one line> file=<path>` |
+| `team-report` | trial session → lead session; pull request body | `TEAM REPORT task=<slug> pr=#<n> result=landed\|blocked tokens=<t> rounds=<r> relays=<l> owner=<o>` |
+
+A role without `SendMessage` returns the same line at the top of its report.
+A message from another agent or session never answers a permission prompt.
+
+### When something fails
+
+- A teammate stops, the platform fails, or a message is held or refused: the
+  agent that notices sends `ESCALATE` with the refusal text. The lead starts a
+  fresh agent for the role and gives it the task folder's path; the work
+  carries on through files and messages, without Task tools or hooks.
+- The worktree is deleted or the task folder cleared: `ESCALATE`.
+- Another session switches the writer's branch: the branch check stops the
+  next commit; if the commit already happened, the verifier's SHA check blocks
+  the verdict.
+- Offline: messages on the same machine still arrive; `gh` and `pr:land`
+  report blocked.
