@@ -14,7 +14,7 @@ import {
   branchRangePathsFromGit,
   changedPathsFromGit,
   collapsePlaywrightCommands,
-  collapseCoveredContractCommands,
+  collapseCoveredNodeTests,
   runFocusedChecks,
   runSuggestFocusedChecks,
   stripLeadingSeparator,
@@ -399,66 +399,19 @@ describe('where the merged e2e run renders', () => {
   }
 });
 
-describe('contract coverage within one focused run', () => {
-  const scripts = {
-    'test:contracts': 'vitest run tests/contract',
-    'test:design': 'vitest run tests/contract/a.test.ts tests/contract/b.test.ts',
-  };
-  const rows = (...commands) => commands.map((command) => ({ command }));
-  it('removes only later standard contract subsets and keeps their coverage visible', () => {
-    const input = rows('pnpm test:contracts', 'pnpm test:design',
-      'pnpm exec vitest run tests/contract/c.test.ts', 'pnpm lint');
-    const result = collapseCoveredContractCommands(input, scripts);
-    assert.deepEqual(result.commands, [input[0], input[3]]);
-    assert.deepEqual(result.covered, [input[1].command, input[2].command]);
-  });
-  it('keeps early focused checks and nonstandard invocations', () => {
-    const input = rows('pnpm test:design', 'pnpm test:contracts',
-      'pnpm exec vitest run tests/contract/a.test.ts --coverage',
-      'pnpm exec vitest run src/example.test.ts',
-      'pnpm exec vitest run tests/contract/../other.test.ts',
-      'CUSTOM=1 pnpm test:design', 'pnpm test:design -- --reporter=dot',
-      'pnpm test:design && pnpm lint');
-    assert.deepEqual(collapseCoveredContractCommands(input, scripts).commands, input);
-  });
-  it('never runs the covered subset and passes the full suite\'s failure through, after the fast lint', () => {
-    for (const status of [0, 3]) {
-      const ran = [];
-      const code = runFocusedChecks({
-        commands: rows('pnpm test:contracts', 'pnpm test:design', 'pnpm lint'), scripts, siteDataRefusal: () => null,
-        stdout: { write() {} },
-        spawn(command) { ran.push(command); return { status: command === 'pnpm test:contracts' ? status : 0 }; },
-      });
-      assert.equal(code, status);
-      assert.deepEqual(ran, ['pnpm lint', 'pnpm test:contracts']);
-    }
-  });
-  it('retains aliases with lifecycle hooks, flags, extra commands, or unverified full-suite definitions', () => {
-    const input = rows('pnpm test:contracts', 'pnpm test:design');
-    for (const overrides of [
-      { 'pretest:design': 'echo prepare' }, { 'posttest:design': 'echo done' },
-      { 'posttest:contracts': 'node mutate-input.mjs' },
-      { 'test:design': 'vitest run tests/contract/a.test.ts --config special.ts' },
-      { 'test:design': 'vitest run tests/contract/a.test.ts && node verify.mjs' },
-      { 'test:contracts': 'vitest run tests/contract --testNamePattern=partial' },
-    ]) assert.deepEqual(collapseCoveredContractCommands(input, { ...scripts, ...overrides }).commands, input);
-    assert.deepEqual(collapseCoveredContractCommands(input, {}).commands, input);
-  });
-});
-
 it('exact Node test file coverage is reused within a run without dropping flags or hooks', () => {
   const scripts = { 'test:pair': 'node --test scripts/first.test.mjs scripts/second.test.mjs' };
   const pair = { command: 'pnpm test:pair' };
   const single = { command: 'pnpm exec node --test scripts/first.test.mjs' };
   const flagged = { command: 'node --test --test-name-pattern=one scripts/first.test.mjs' };
   const unknown = { command: 'node --test scripts/third.test.mjs' };
-  assert.deepEqual(collapseCoveredContractCommands([pair, single, flagged, unknown], scripts), {
+  assert.deepEqual(collapseCoveredNodeTests([pair, single, flagged, unknown], scripts), {
     commands: [pair, flagged, unknown], covered: [single.command],
   });
-  assert.deepEqual(collapseCoveredContractCommands([pair, single], {
+  assert.deepEqual(collapseCoveredNodeTests([pair, single], {
     ...scripts, 'pretest:pair': 'node setup.mjs',
   }).commands, [pair, single]);
-  assert.deepEqual(collapseCoveredContractCommands([flagged, single], scripts).commands, [flagged, single]);
+  assert.deepEqual(collapseCoveredNodeTests([flagged, single], scripts).commands, [flagged, single]);
 });
 
 describe('commentOnlyPathsFromGit', () => {
@@ -494,9 +447,9 @@ it('overlapping default Node invocations execute each file once without losing t
   const scripts = { pair: 'node --test scripts/a.test.mjs scripts/b.test.mjs' };
   const first = { command: 'pnpm exec node --test scripts/a.test.mjs' };
   const pair = { command: 'pnpm pair', reason: 'both behaviors' };
-  const result = collapseCoveredContractCommands([first, pair], scripts);
+  const result = collapseCoveredNodeTests([first, pair], scripts);
   assert.deepEqual(result.commands, [first, { ...pair, command: 'node --test scripts/b.test.mjs' }]);
-  assert.deepEqual(collapseCoveredContractCommands([first, pair], { ...scripts, prepair: 'node prepare.mjs' }).commands, [first, pair]);
+  assert.deepEqual(collapseCoveredNodeTests([first, pair], { ...scripts, prepair: 'node prepare.mjs' }).commands, [first, pair]);
 });
 
 describe('focused checks --slice', () => {
@@ -515,8 +468,8 @@ describe('focused checks --slice', () => {
     for (const cheap of ['pnpm source:language', 'pnpm licenses:check']) {
       assert.ok(ran.some((c) => c.startsWith(cheap)), `${cheap} is a per-file gate and stays with the slice`);
     }
-    assert.ok(ran.some((c) => c.includes('tests/contract/security/security-surfaces.contract.test.ts')), 'the security-surfaces contract stays for src-tauri');
-    for (const repoWide of [/^pnpm knip\b/, /^pnpm test:contracts\b/, /^pnpm build\b/, /^pnpm test:mcp:/, /playwright test/, /rust:lint:windows/]) {
+    assert.equal(ran.filter((c) => c === 'pnpm test:contracts').length, 1, 'every contract runs in the slice, so none waits for the integration tree');
+    for (const repoWide of [/^pnpm knip\b/, /^pnpm build\b/, /^pnpm test:mcp:/, /playwright test/, /rust:lint:windows/]) {
       assert.ok(!ran.some((c) => repoWide.test(c)), `${repoWide} runs once on the integration tree, not per slice`);
     }
     assert.ok(ran.some((c) => /^pnpm typecheck\b/.test(c)), 'the incremental type check (6 s cold) stays with the slice, so a type error never waits for the integration tree');
@@ -904,7 +857,7 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     const DOCS = 'pnpm docs-vault:build';
     const BUILD = 'pnpm build:unless-built';
     const PERF = 'pnpm desktop:perf';
-    const commands = [{ command: DOCS }, { command: TYPES }, { command: A }, { command: `${BUILD} && ${PERF}` }, { command: 'pnpm test:contracts' }];
+    const commands = [{ command: DOCS }, { command: TYPES }, { command: A }, { command: `${BUILD} && ${PERF}` }, { command: 'pnpm build' }];
     const played = (exit) => {
       const all = fixSpawnCwd(runner({ exit }), ctx.root);
       return { ...go(ctx, all, { commands, keepGoing: true, fresh: true }), ran: all.ran };
@@ -915,7 +868,7 @@ describe('focused checks --run resumes, batches and keeps going', () => {
       assert.match(run.output, new RegExp(`the run ended at \`${failing}\``));
     }
     const run = played({ [PERF]: 2 });
-    assert.equal(run.ran.at(-1), 'pnpm test:contracts', 'the rest still runs');
+    assert.equal(run.ran.at(-1), 'pnpm build', 'the rest still runs');
     assert.match(run.output, /reruns just what failed:\n {2}pnpm build:unless-built && pnpm desktop:perf\n/);
   }));
 
@@ -1051,11 +1004,11 @@ describe('quarantined files', () => {
     });
 
     assert.equal(status, 0);
-    const runners = ran.filter((command) => /playwright test|vitest (?:run|related)/.test(command));
+    const runners = ran.filter((command) => /playwright test|vitest (?:run|related)|pnpm test:contracts/.test(command));
     assert.ok(runners.length > 0, 'the unquarantined source still runs its Vitest sweep');
     assert.ok(!runners.some((command) => command.includes(PLANTED_SPEC)), 'the quarantined spec reached Playwright');
     assert.ok(!runners.some((command) => / src\/shared\/lib\/cn\.test\.ts\b/.test(command)), 'the quarantined unit file was named to Vitest');
-    assert.ok(runners.some((command) => command.includes(`--exclude='${PLANTED_UNIT}'`)), 'the related sweep did not exclude the quarantined unit file');
+    for (const sweep of ['pnpm exec vitest related ', 'pnpm test:contracts']) assert.ok(runners.some((command) => command.startsWith(sweep) && command.includes(`--exclude='${PLANTED_UNIT}'`)), `${sweep}did not exclude the quarantined file`);
     assert.match(output.join(''), /2 quarantined file\(s\) left out/);
   });
 

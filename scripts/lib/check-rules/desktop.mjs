@@ -166,12 +166,6 @@ export const rules = [
     matches: [...RUST_LINT_INPUTS, /^scripts\/ci\/(?:lint-rust-windows|windows-c-stand-in|rust-test-crates)\.mjs$/],
   },
   {
-    order: 377,
-    command: 'pnpm exec vitest run tests/contract/ci-gates/rust-doc-tests.contract.test.ts tests/contract/ci-gates/unread-rust-code.contract.test.ts',
-    reason: 'Rust source or a library manifest changed: a doc example no job compiles, a public item no shipped code names and a dependency its crate never names are refused',
-    matches: RUST_LINT_INPUTS,
-  },
-  {
     order: 380,
     command: 'pnpm desktop:check',
     reason: 'macOS desktop readiness inputs changed',

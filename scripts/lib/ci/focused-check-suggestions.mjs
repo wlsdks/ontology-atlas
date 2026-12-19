@@ -142,9 +142,7 @@ export function suggestFocusedChecks(paths = [], { deletedPaths = [], commentOnl
   );
   const withVitestDirect = prependSuggestions(
     withSourceLanguage,
-    directVitestTestSuggestions(behaviorPaths, normalizedDeleted, {
-      allContractsRun: staticCommands.some((item) => item.command === 'pnpm test:contracts'),
-    }),
+    directVitestTestSuggestions(behaviorPaths, normalizedDeleted),
   );
   const withPlaywrightDirect = prependSuggestions(
     withVitestDirect,
@@ -201,11 +199,11 @@ function directSourceLanguageSuggestions(paths) {
 }
 
 /**
- * A changed test runs itself, and a changed file runs every suite whose imports reach it
- * (`import-graph/test-reach.mjs`). Contracts run by exact name, unit suites through `vitest
- * related`; a deleted file's importers run by name.
+ * A changed unit test runs itself, and a changed file runs every unit suite whose imports reach it
+ * (`import-graph/test-reach.mjs`) through `vitest related`; a deleted file's importers run by name.
+ * Contracts need no row here: every change runs them all (`check-rules/contracts.mjs`).
  */
-function directVitestTestSuggestions(paths, deletedPaths, { allContractsRun }) {
+function directVitestTestSuggestions(paths, deletedPaths) {
   const reach = readTestReach();
   const rows = [];
   const sources = [];
@@ -231,22 +229,6 @@ function directVitestTestSuggestions(paths, deletedPaths, { allContractsRun }) {
       command: `pnpm exec vitest run ${shellPaths(staleUnits)}`,
       reason: 'these suites still import a deleted file, which Vitest no longer sees',
       paths: deletedPaths,
-      importGraph: true,
-    });
-  }
-  const contracts = new Set();
-  const contractInputs = [];
-  for (const path of [...paths, ...deletedPaths]) {
-    const reached = reach.testsReaching([path]).contract.filter((test) => !deletedPaths.includes(test));
-    if (reached.length === 0) continue;
-    contractInputs.push(path);
-    for (const test of reached) contracts.add(test);
-  }
-  if (contracts.size > 0 && !allContractsRun) {
-    rows.push({
-      command: `pnpm exec vitest run ${shellPaths([...contracts].sort())}`,
-      reason: 'every contract that imports, spawns or names a changed file',
-      paths: contractInputs,
       importGraph: true,
     });
   }

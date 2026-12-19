@@ -1410,7 +1410,7 @@ pnpm test:vault:validate   # focused validator CLI argument contract
 pnpm vault:audit           # dogfood ontology capability/element paths exist in repo
 pnpm test:vault:audit      # focused vault audit CLI argument contract
 pnpm package:check         # MCP and init package files contract + self-test
-pnpm test:contracts        # focused cross-package parser/schema/validator contracts
+pnpm test:contracts        # every contract test, as every change runs them
 pnpm vault:migrate --list  # R11 — schema migration runner (dry-run default)
 ```
 

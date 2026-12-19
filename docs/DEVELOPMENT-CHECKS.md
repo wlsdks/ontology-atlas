@@ -29,11 +29,11 @@ desktop packaging when a failure, shared contract, routing, configuration,
 release surface, or user workflow requires it. Keep required CI unchanged.
 
 A worker on a slice of parallel work runs `pnpm checks:changed -- --run --slice`
-once, when the work is finished: static checks, related Vitest files, and the
-tests and clippy of the crates it touched. After a small fix it reruns only what
+once, when the work is finished: static checks, related Vitest files, every
+contract test, and the tests and clippy of the crates it touched. After a small fix it reruns only what
 failed; after the lead has merged the slice it does not run slice checks again.
 The run names in one line what it leaves out: every slow step (browser specs,
-builds, `test:contracts`, the Windows Rust lint, the MCP comparison, the program
+builds, the Windows Rust lint, the MCP comparison, the program
 size, desktop readiness), `knip` and the `test:mcp` suites
 (`leftForIntegration` in `scripts/lib/ci/check-steps.mjs`). A worker may run by
 name a browser spec that proves its own behaviour. `pnpm integration:add` runs
@@ -83,7 +83,7 @@ the others of the whole workspace. Every pull request and release runs whole, so
 such a pass costs a local surprise; when one happens, correct the key.
 
 **Heavy slots.** A real `--run` puts each slow step (Playwright, cargo, the
-builds, `test:contracts`, `desktop:check`) in one of this computer's heavy
+builds, `desktop:check`) in one of this computer's heavy
 slots, and the MCP program build after a pull or before a push takes one too
 (`scripts/lib/heavy-slots.mjs`). A slot is a lock file in
 `/tmp/atlas-heavy-slots/` taken through `lockf` when the step starts; the
@@ -220,20 +220,19 @@ manual Beta Check or Linux App Check run where none exists. The release still bu
 notarizes, scans, installs and verifies what it ships, and checks the shipped
 MCP program against its size ceiling.
 
-Before merge, a pull request's Checks run what its change can affect plus a fixed
-core: changed-file lint, the typecheck, the contracts whose import graph
-reaches the change (a message part counts as its composed catalogue), every
-security and vault-format contract, and the forbidden-pattern contracts
-(`FORBIDDEN_PATTERN_CONTRACTS` in `scripts/ci/classify-change.mjs`), and the
-two that walk the source for the message files each screen must load
-(`LOADED_MESSAGE_CONTRACTS`). A change
-to `src/` or `app/` code or styles, or to `messages/`, also runs every ratchet;
-on a push to main a ratchet compares with the previous main tip. A push to
+Before merge, a pull request's Checks run every contract test, whatever
+changed, and beside them what the change can affect: changed-file lint, the
+typecheck, and the unit suites whose import graph reaches it (a message part
+counts as its composed catalogue). `pnpm checks:changed` plans the same suite
+once (`pnpm test:contracts`), documents included: a contract reads the tree from
+disk as often as through an import, so no list of files can say which one judges
+a change (`docs/improvements/checks/every-change-runs-every-contract-test.md`).
+On a push to main a ratchet compares with the previous main tip. A push to
 main whose Git tree an earlier Checks run passed in every job (the train's or
 the pull request's run, found by `scripts/desktop/find-passing-run-of-tree.mjs`)
 skips every lane and says which run it reused; any other push (a direct push,
 or main moved under the train) plans like a pull request against the previous
-tip. The full set, including `pnpm knip` and the full contract sweep, runs on a
+tip. The full set, including `pnpm knip` and every unit test, runs on a
 manual run without `compare_to`, which every release requires on its commit, so
 a suite no plan reached turns that run red before the release ships; `pnpm pr:land` and `pnpm main:health`, which every agent
 session reads as it starts, warn while main's runs are red. The unit shards
@@ -353,7 +352,7 @@ shows each lane's last time and the range of its recent passes from it.
 | **PR CI, wall clock** | 8 min | plan 25 s, then the slowest job | — |
 | Checks · Check impact plan | 25 s | 21 s avg | a missing plan is RED |
 | Checks · Types · Lint · Docs | 260 s | 150 s avg / 238 s max | type, lint and documentation gates |
-| Checks · Unit · Contract (x3) | 310 s | 2026-11-18, 22 trains: shards 79-340 s, 4-201 s, 4-285 s; full sweep 271 / 222 / 186 s by file count | affected unit tests and reached plus core contracts; the full sweep nightly |
+| Checks · Unit · Contract (x3) | 310 s | 2026-11-18, 22 trains: shards 79-340 s, 4-201 s, 4-285 s; full sweep 271 / 222 / 186 s by file count | affected unit tests and every contract |
 | Checks · MCP | 390 s | 146 s avg / 382 s max | the MCP boundary |
 | Checks · Required checks | 10 s | not yet measured | the one context `main` requires: plan, gates, program size, unit and MCP each `success` |
 | Checks · MCP program size | 900 s | not yet measured alone; its fat-LTO release build took 105-179 s inside the gates lane (2026-12) | the release MCP program within its size ceiling |
@@ -460,7 +459,7 @@ What each contributor command answers, sorted by command.
 | `pnpm heavy:who` | Who holds this computer's heavy slots now: per slot, the command's name, the worktree's folder name, the process and how long; a holder whose process is gone or whose lock is free is listed as stale (see "Heavy slots" under Default gate) |
 | `pnpm improvements:index` | Rewrites the list in `docs/improvements/INDEX.md` from the files beside it; `pnpm docs:meta` fails while it differs |
 | `pnpm integration:add <branch>` | In the integration worktree: merge one returned slice with `--no-ff` (refusing anything but a merge commit whose second parent is the slice head), stop on a conflict with its files listed, run the light `pnpm checks:changed -- --run --slice --keep-going` on the slice's files, and leave the push to `integration:pr`; run it again after resolving a conflict or committing a fix |
-| `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run --keep-going` on every path the branch changed with `pnpm test:contracts`, `pnpm knip` and `pnpm typecheck` added once (`--also`), report every failure with the command that reruns it (a failed generator, build or type check ends the run), push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |
+| `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run --keep-going` on every path the branch changed with `pnpm knip` and `pnpm typecheck` added once (`--also`), report every failure with the command that reruns it (a failed generator, build or type check ends the run), push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |
 | `pnpm integration:prune -- [<integration branch>] [--apply]` | After the integration pull request merged: the integration branch and every component it merged, through `pnpm bundle:prune`, deleted only when `git merge-base --is-ancestor` puts the head in `origin/main`; exits 1 and names each branch kept |
 | `pnpm integration:start <topic>` | Create `integration/<topic>-<yyyy-mm-dd>` from `origin/main` in `.claude/worktrees/integration-<topic>`, push it, and install that worktree offline; no CI runs |
 | `pnpm knip` | Dead files, exports and types; an export or file only tests reach counts as dead |

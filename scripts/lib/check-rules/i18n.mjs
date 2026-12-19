@@ -46,12 +46,6 @@ export const rules = [
     reason: 'message part changed — run the tests that import the composed catalogue',
     matches: [MESSAGE_PART],
   },
-  {
-    order: 1010,
-    command: 'pnpm test:contracts',
-    reason: 'message copy changed — contracts read the catalogue from disk or import it',
-    matches: [MESSAGE_CATALOGUE],
-  },
 ];
 
 export const directTests = {
