@@ -17,7 +17,10 @@ pub(super) fn unknowns(notes: Vec<(String, String)>) -> Result<RecordedUnknowns,
     Ok(recorded_unknowns_in(notes))
 }
 
-pub(super) fn for_you(notes: Vec<(String, String)>, locale: &str) -> Result<ForYouRows, Infallible> {
+pub(super) fn for_you(
+    notes: Vec<(String, String)>,
+    locale: &str,
+) -> Result<ForYouRows, Infallible> {
     Ok(for_you_rows_in(notes, locale))
 }
 

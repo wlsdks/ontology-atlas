@@ -147,7 +147,10 @@ fn labelled(
 
 /// The trimmed text under `key`, when it holds some.
 fn stated<'a>(frontmatter: &'a Frontmatter, key: &str) -> Option<&'a str> {
-    frontmatter.text(key).map(trim).filter(|text| !text.is_empty())
+    frontmatter
+        .text(key)
+        .map(trim)
+        .filter(|text| !text.is_empty())
 }
 
 /// What the map calls a concept in `locale`: never a name whose bytes were read in the wrong
@@ -297,7 +300,10 @@ mod tests {
         );
         let in_korean = for_you_rows(&root, "ko");
         assert_eq!(in_korean.kept[0].concept.name.as_deref(), Some("결제"));
-        assert_eq!(in_korean.questions[0].concept.domain.as_deref(), Some("결제"));
+        assert_eq!(
+            in_korean.questions[0].concept.domain.as_deref(),
+            Some("결제")
+        );
         assert_eq!(for_you_row_count(&root), 2);
         assert_eq!(every_file(vault), before);
     }

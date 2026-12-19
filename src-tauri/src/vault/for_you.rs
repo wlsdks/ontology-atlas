@@ -55,12 +55,15 @@ mod tests {
         let elsewhere = elsewhere.to_string_lossy().to_string();
         let vault = vault.to_string_lossy().to_string();
 
-        let refused = tauri::async_runtime::block_on(for_you_rows(elsewhere.clone(), "en".to_string())).unwrap_err();
+        let refused =
+            tauri::async_runtime::block_on(for_you_rows(elsewhere.clone(), "en".to_string()))
+                .unwrap_err();
         assert!(refused.contains("not-granted"), "{refused}");
         let refused = tauri::async_runtime::block_on(for_you_row_count(elsewhere)).unwrap_err();
         assert!(refused.contains("not-granted"), "{refused}");
 
-        let rows = tauri::async_runtime::block_on(for_you_rows(vault.clone(), "en".to_string())).unwrap();
+        let rows =
+            tauri::async_runtime::block_on(for_you_rows(vault.clone(), "en".to_string())).unwrap();
         let json = serde_json::to_value(&rows).unwrap();
         assert_eq!(json["questions"][0]["slug"], "domains/shop");
         assert_eq!(json["kept"], serde_json::json!([]));
