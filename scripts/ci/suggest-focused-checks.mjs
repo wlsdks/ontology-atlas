@@ -12,7 +12,7 @@ import {
 import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/check-steps.mjs';
 import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/slow-steps.mjs';
 import { describeSilence, SILENT_EXIT, silentLimitMs, watchedCommandLine } from '../lib/ci/watched-step.mjs';
-import { commandName, heavyCommandLine, leasePlan } from '../lib/heavy-slots.mjs';
+import { commandName, heavyCommandLine, leasePlan, shareOfMachine } from '../lib/heavy-slots.mjs';
 import { readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
 import { SITE_DATA_BUILD_COMMAND, siteDataRefusal as readSiteDataRefusal } from '../packaging/build-site-data.mjs';
@@ -432,7 +432,7 @@ function formatDuration(seconds) {
 function runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot = false }) {
   const watched = silentLimit ? watchedCommandLine(command, silentLimit(command)) : command;
   const line = inHeavySlot ? heavyCommandLine(watched, commandName(command)) : watched;
-  return spawn(line, { cwd, shell: true, stdio: 'inherit' }).status ?? 1;
+  return spawn(line, { cwd, shell: true, stdio: 'inherit', env: { ...process.env, ...shareOfMachine() } }).status ?? 1;
 }
 
 /**

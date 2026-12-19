@@ -101,6 +101,14 @@ run k at once took, per run, 9.6/17.1/31.8/33.0 s and, run twice per run,
 minute than one after another; three and four did no more, and every run took
 2-4 times as long. So 18 cores get two slots.
 
+A step also gets a share of the cores, so that all slots together fill the
+computer once instead of each starting a process per core: cores divided by
+slots, as `CARGO_BUILD_JOBS`, `NEXTEST_TEST_THREADS`, `RUST_TEST_THREADS` and
+`VITEST_MAX_WORKERS`. A value you set yourself stays. A step in a slot runs at
+a lower priority (nice 10), so your own programs come first; Playwright and
+`*.perf.*` steps keep the ordinary one, because they measure frames and time.
+CI gets neither.
+
 **Silent steps.** A real `--run` ends a step that prints nothing for five
 minutes, with every process it started, counts it as failed and lists it with
 its silence (`scripts/lib/ci/watched-step.mjs`). A shipped-profile release
