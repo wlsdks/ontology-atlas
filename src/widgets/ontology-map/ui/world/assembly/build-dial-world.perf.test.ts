@@ -123,7 +123,7 @@ beforeAll(async () => {
 /** The request task: request, pins, then the client's encode, key and kept-reply lookup. */
 function requestTask(): number {
   const spent = startWorkClock();
-  void askRustForFlatLayout(toFlatLayoutRequest(model, TOKENS.layout, flatGraphPins("build-dial-world-perf", model, FACE), frame)).catch(() => {});
+  void askRustForFlatLayout(toFlatLayoutRequest(model, TOKENS.layout, flatGraphPins("build-dial-world-perf", model, FACE), frame));
   return spent();
 }
 

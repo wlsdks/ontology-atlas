@@ -62,7 +62,7 @@ describe('useSavedConstellations vault scope', () => {
     rerender({ current: secondHandle });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     save.reject(new Error('old save failed'));
-    await act(async () => { await pending.catch(() => undefined); });
+    await act(async () => { await expect(pending).rejects.toThrow('old save failed'); });
     expect(result.current.status).toBe('ready');
     expect(result.current.error).toBeNull();
   });

@@ -183,6 +183,20 @@ const handAssembledRoleSelectors = [
 ].map((selector) => ({ selector, message: handAssembledRoleMessage }));
 
 /*
+ * A rejected promise turned into null, undefined or {} reads as "none" further on, so a screen
+ * shows an empty or stale state for a read that failed. The failure stays a value until the
+ * screen that words it.
+ */
+const swallowedFailureMessage =
+  'A failure turned into null, undefined or {} reads as "none" on screen. Carry it as a failure value the screen words (a `failed` status, as useWorktreeLoad and useFilePulse do), let a call nothing waits on reject (`void call()`: WebviewErrorReporter writes it to the app log), or chain a queue with `.then(job, job)`. A site whose failure cannot matter says why: `// eslint-disable-next-line no-restricted-syntax -- <reason>`.';
+const swallowedFailureSelectors = [
+  "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[params.length=0][body.type='Literal'][body.raw='null']",
+  "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[params.length=0][body.type='Identifier'][body.name='undefined']",
+  "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[params.length=0][body.type='ObjectExpression'][body.properties.length=0]",
+  "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[body.type='BlockStatement'][body.body.length=0]",
+].map((selector) => ({ selector, message: swallowedFailureMessage }));
+
+/*
  * Closes three axes: `tracking-[…em]` (use `--tracking-*`), `font-[NNN]` (use `--font-weight-*`)
  * and Tailwind palette utilities. White text on indigo is `--color-text-on-accent`;
  * `--color-text-primary` there drops contrast to 4.42 and fails AA.
@@ -844,6 +858,7 @@ const eslintConfig = defineConfig([
         ...inlineSizeSelectors,
         ...cursorAffordanceSelectors,
         ...disabledAffordanceSelectors,
+        ...swallowedFailureSelectors,
       ],
     },
   },
@@ -867,6 +882,7 @@ const eslintConfig = defineConfig([
         ...colorLiteralSelectors,
         ...closureScopeSelectors,
         ...handAssembledRoleSelectors,
+        ...swallowedFailureSelectors,
       ],
     },
   },
@@ -892,6 +908,7 @@ const eslintConfig = defineConfig([
         ...layerSelectors,
         ...closureScopeSelectors,
         ...handAssembledRoleSelectors,
+        ...swallowedFailureSelectors,
       ],
     },
   },
@@ -914,6 +931,7 @@ const eslintConfig = defineConfig([
         ...layerSelectors,
         ...closureScopeSelectors,
         ...handAssembledRoleSelectors,
+        ...swallowedFailureSelectors,
       ],
     },
   },
@@ -948,6 +966,7 @@ const eslintConfig = defineConfig([
         },
         ...closureScopeSelectors,
         ...handAssembledRoleSelectors,
+        ...swallowedFailureSelectors,
       ],
     },
   },
