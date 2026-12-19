@@ -381,7 +381,7 @@
     "jsdom:src/shared/lib/merge-refs.test.ts": 1.23,
     "jsdom:src/shared/lib/navigation/map-reading-context.test.tsx": 1.256,
     "jsdom:src/shared/lib/navigation/route-arrival-memory.test.tsx": 1.081,
-    "jsdom:src/shared/lib/navigation/route-view-transition.test.ts": 1.166,
+    "jsdom:src/shared/lib/navigation/route-crossfade.test.ts": 1.166,
     "jsdom:src/shared/lib/navigation/use-is-screen-on-show.test.tsx": 1.129,
     "jsdom:src/shared/lib/overlays/use-dialog-focus-trap.test.tsx": 1.389,
     "jsdom:src/shared/lib/overlays/use-dismissible-menu.test.tsx": 1.621,

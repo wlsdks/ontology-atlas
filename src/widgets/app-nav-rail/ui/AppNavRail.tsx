@@ -15,7 +15,7 @@ import { cn } from "@/shared/lib/cn";
 import { useSlidingIndicator } from "@/shared/motion/use-sliding-indicator";
 import { signalNavigationIntent } from "@/shared/lib/navigation/navigation-intent";
 import { beginMapNavigation, cancelMapNavigation, useMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
-import { navigateWithViewTransition } from "@/shared/lib/navigation/route-view-transition";
+import { navigateWithCrossfade, useCrossfadeTarget } from "@/shared/lib/navigation/route-crossfade";
 import {
   withRouteFocus,
   rememberRouteFocusIntent,
@@ -133,7 +133,11 @@ export function AppNavRail({
 
   const activeId = resolveActiveNavRailItem(pathname);
   const mapEntryPending = useMapNavigationPending() !== null;
-  const shownActiveId: AppNavRailItemId | null = mapEntryPending ? "map" : activeId;
+  // The mark moves at the press, while the pane still fades: the route changes only once it has.
+  const crossfadeTarget = useCrossfadeTarget();
+  const shownActiveId: AppNavRailItemId | null = mapEntryPending
+    ? "map"
+    : crossfadeTarget === null ? activeId : resolveActiveNavRailItem(stripLocalePrefix(crossfadeTarget.split(/[?#]/, 1)[0]!));
 
   const { containerRef, itemRef, indicatorStyle, placed, animated } = useSlidingIndicator(
     shownActiveId,
@@ -257,7 +261,7 @@ export function AppNavRail({
                       beginMapNavigation(() => void navigate(target), pathname + window.location.search);
                     } else {
                       cancelMapNavigation();
-                      navigateWithViewTransition(surfacePath, () => void navigate(target));
+                      navigateWithCrossfade(surfacePath, () => void navigate(target));
                     }
                   }}
                   /*

@@ -70,7 +70,7 @@ const domUnitFiles = [
   'src/shared/lib/map-canvas/webgl-probe.test.ts',
   'src/shared/lib/meaning-transition/tauri-meaning-transition-archive.test.ts',
   'src/shared/lib/merge-refs.test.ts',
-  'src/shared/lib/navigation/route-view-transition.test.ts',
+  'src/shared/lib/navigation/route-crossfade.test.ts',
   'src/shared/lib/open-vault/git-look.test.ts',
   'src/shared/lib/open-vault/use-held-answer.test.ts',
   'src/shared/lib/preferences/agent-activity-preferences.test.ts',

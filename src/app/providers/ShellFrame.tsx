@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
-import { settleRouteViewTransition } from "@/shared/lib/navigation/route-view-transition";
+import { settleRouteCrossfade } from "@/shared/lib/navigation/route-crossfade";
 import { useCommittedAddress } from "@/shared/lib/navigation/use-committed-address";
 import { installExternalLinkOpener } from "@/shared/lib/desktop-shell/tauri-external-link";
 import { applyGuideOverride } from "@/shared/lib/preferences/first-run-seen";
@@ -31,7 +31,7 @@ export function ShellFrame({
   return (
     <>
       <RouteFocusManager />
-      <RouteViewTransitionSettle />
+      <RouteCrossfadeSettle />
       {/* `relative` makes the frame the containing block for `absolute` descendants such as
           `sr-only`; otherwise they position against the viewport and extend the document scroll
           range (gate: document-scroll-lock.spec.ts). */}
@@ -45,9 +45,9 @@ export function ShellFrame({
               the scroll. Declared once here so no page has to remember it. */}
           {/* The test id names this slot because `.overflow-y-auto` also matches the rail's `<nav>`. */}
           {/*
-            The route crossfade captures the frame around the pane (`app/styles/base-motion.css`),
-            named only during a transition, so it is not a stacking context or containing block for
-            pages' fixed surfaces otherwise. The rail is outside it and keeps taking presses.
+            The route crossfade fades the frame around the pane (`app/styles/base-motion.css`), so it
+            is a stacking context only while a crossfade runs. The rail is outside it and keeps
+            taking presses.
           */}
           <div data-app-shell-pane-frame="" className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div
@@ -69,14 +69,11 @@ export function ShellFrame({
   );
 }
 
-/**
- * Releases a route crossfade after commit and before paint, when the View Transitions API
- * wants the new state to exist (`shared/lib/navigation/route-view-transition.ts`).
- */
-function RouteViewTransitionSettle() {
+/** Starts the fade in after the new route commits and before it paints (`shared/lib/navigation/route-crossfade.ts`). */
+function RouteCrossfadeSettle() {
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   useLayoutEffect(() => {
-    settleRouteViewTransition();
+    settleRouteCrossfade();
   }, [pathname]);
   return null;
 }

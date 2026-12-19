@@ -5,7 +5,7 @@ import { rememberAppScreen } from '@/shared/lib/navigation/last-app-screen';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { useDestinationShortcuts } from "@/shared/lib/keyboard/use-destination-shortcuts";
 import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
-import { navigateWithViewTransition } from "@/shared/lib/navigation/route-view-transition";
+import { navigateWithCrossfade } from "@/shared/lib/navigation/route-crossfade";
 import { PaneNavigationContext, type PaneNavigation } from "@/shared/lib/navigation/pane-link";
 import { FolderCrumbContext, type FolderCrumbPlace } from "@/shared/ui/layout/folder-crumb";
 import { TitleBarDragStrip } from "@/shared/ui/layout/title-bar-drag-strip";
@@ -108,7 +108,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
     pathname,
     crossfadeTo: (href, navigatePane) => {
       cancelMapNavigation();
-      navigateWithViewTransition(href, navigatePane);
+      navigateWithCrossfade(href, navigatePane);
     },
   }), [pathname]);
 
@@ -304,7 +304,7 @@ function AppNavRailSlot() {
       }
       cancelMapNavigation();
       if (id === "map" || resolveActiveNavDestination(pathname) === id) void navigate(address);
-      else navigateWithViewTransition(screenPathOf(address), () => void navigate(address));
+      else navigateWithCrossfade(screenPathOf(address), () => void navigate(address));
       /* The canvas needs focus before arrow keys walk it (`shared/lib/map-canvas/focus-map-canvas.ts`). */
       if (id === "map") focusMapCanvasWhenReady();
     },

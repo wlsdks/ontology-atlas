@@ -15,27 +15,25 @@ async function crossfadeRanWhile(page: Page, move: () => Promise<void>, arrived:
   return recording.tracks.crossfade.some((value) => value !== null);
 }
 
-type PaneImages = { old: number; new: number; animated: boolean };
+type PaneFrame = { phase: string | null; opacity: number; screen: string | null };
 
-/**
- * The opacity of the leaving and arriving pane images on every frame the crossfade runs. A pseudo
- * element has no node to sample, so its computed style is read off the root.
- */
-async function paneImagesWhile(page: Page, move: () => Promise<void>, arrived: RegExp): Promise<PaneImages[]> {
+/** On every frame the crossfade runs: its phase, the pane's drawn opacity and the route on screen. */
+async function paneFramesWhile(page: Page, move: () => Promise<void>, arrived: RegExp): Promise<PaneFrame[]> {
   await page.evaluate(() => {
-    const target = window as unknown as { __paneImages: PaneImages[]; __paneImagesStop: boolean };
-    target.__paneImages = [];
-    target.__paneImagesStop = false;
-    const opacity = (pseudo: string) => Number(getComputedStyle(document.documentElement, pseudo).opacity);
+    const target = window as unknown as { __paneFrames: PaneFrame[]; __paneFramesStop: boolean };
+    target.__paneFrames = [];
+    target.__paneFramesStop = false;
     const tick = () => {
-      if (document.documentElement.classList.contains('route-crossfade')) {
-        const animated = document.getAnimations().some((animation) => {
-          const pseudo = (animation.effect as unknown as { pseudoElement?: string | null } | null)?.pseudoElement ?? '';
-          return pseudo.endsWith('(app-pane)');
+      const pane = document.querySelector('[data-app-shell-pane-frame]');
+      const root = document.documentElement;
+      if (pane && root.classList.contains('route-crossfade')) {
+        target.__paneFrames.push({
+          phase: root.getAttribute('data-route-crossfade'),
+          opacity: Number(getComputedStyle(pane).opacity),
+          screen: pane.querySelector('canvas[data-surface-role="map-canvas"]') ? 'map' : location.pathname,
         });
-        target.__paneImages.push({ old: opacity('::view-transition-old(app-pane)'), new: opacity('::view-transition-new(app-pane)'), animated });
       }
-      if (!target.__paneImagesStop) requestAnimationFrame(tick);
+      if (!target.__paneFramesStop) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
@@ -43,9 +41,9 @@ async function paneImagesWhile(page: Page, move: () => Promise<void>, arrived: R
   await expect(page).toHaveURL(arrived);
   await expect(page.locator('html.route-crossfade')).toHaveCount(0);
   return page.evaluate(() => {
-    const target = window as unknown as { __paneImages: PaneImages[]; __paneImagesStop: boolean };
-    target.__paneImagesStop = true;
-    return target.__paneImages;
+    const target = window as unknown as { __paneFrames: PaneFrame[]; __paneFramesStop: boolean };
+    target.__paneFramesStop = true;
+    return target.__paneFrames;
   });
 }
 
@@ -85,47 +83,47 @@ test('a destination shortcut crossfades the pane to another screen', async ({ pa
   expect(crossfaded, 'the pane crossfades from Library to Agents').toBe(true);
 });
 
-// WebKit stops painting the sticky header and composited children of a scroll container in the
-// frame it is named for capture, so the captured box must be one that does not scroll.
-test('the route crossfade captures a box that does not scroll', async ({ page }) => {
+// WebKit keeps every picture a view transition draws until the page goes: 27.5 MB a screen change in
+// a 1728 x 1083 window, so ten presses held 275 MB. The fade is on the live pane instead.
+test('a tour of the screens captures no picture of any of them', async ({ page }) => {
   await page.addInitScript(() => {
+    const target = window as unknown as { __captures: number };
+    target.__captures = 0;
     const start = document.startViewTransition?.bind(document);
     if (!start) return;
-    const target = window as unknown as { __capturedOverflow: string[] };
-    target.__capturedOverflow = [];
     document.startViewTransition = ((update: () => Promise<void> | void) => {
-      for (const element of document.querySelectorAll('body *')) {
-        const style = getComputedStyle(element);
-        if (style.getPropertyValue('view-transition-name') === 'app-pane') target.__capturedOverflow.push(style.overflowY);
-      }
+      target.__captures += 1;
       return start(update);
     }) as typeof document.startViewTransition;
   });
-  await page.goto('/en/agents/?guides=off');
-  const library = page.getByRole('navigation', { name: 'Primary navigation' }).getByTestId('app-nav-rail-item-library');
+  await page.goto('/en/topology/?guides=off&e2e=1');
+  await waitForMapSettled(page);
+  const rail = page.getByRole('navigation', { name: 'Primary navigation' });
 
-  await library.click();
-  await expect(page).toHaveURL(/\/en\/library\//);
+  let crossfades = 0;
+  for (const [tile, address] of [['unknowns', /\/unknowns\//], ['library', /\/library\//], ['git', /\/git\//], ['agents', /\/agents\//]] as const) {
+    const frames = await paneFramesWhile(page, () => rail.getByTestId(`app-nav-rail-item-${tile}`).click(), address);
+    if (frames.length > 0) crossfades += 1;
+  }
 
-  const captured = await page.evaluate(() => (window as unknown as { __capturedOverflow?: string[] }).__capturedOverflow ?? []);
-  expect(captured, 'one box is named for the crossfade and it is not a scroll container').toEqual(['visible']);
+  expect(crossfades, 'every move crossfaded the pane').toBe(4);
+  expect(await page.evaluate(() => (window as unknown as { __captures: number }).__captures)).toBe(0);
 });
 
 test('leaving the map, the map is gone before the next screen draws, with or without reduced motion', async ({ page }) => {
   const rail = page.getByRole('navigation', { name: 'Primary navigation' });
-  await page.goto('/en/topology/?guides=off&e2e=1');
-  await waitForMapSettled(page);
+  for (const [reducedMotion, tile, address] of [['no-preference', 'unknowns', /\/en\/unknowns\//], ['reduce', 'agents', /\/en\/agents\//]] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('/en/topology/?guides=off&e2e=1');
+    await waitForMapSettled(page);
 
-  const frames = await paneImagesWhile(page, () => rail.getByTestId('app-nav-rail-item-unknowns').click(), /\/en\/unknowns\//);
-  const animated = frames.filter((frame) => frame.animated);
-  expect(animated.length, 'the pane changed over several frames').toBeGreaterThan(2);
-  expect(animated.filter((frame) => frame.old > 0 && frame.new > 0), 'no frame draws the map and Unknowns together').toEqual([]);
+    const frames = await paneFramesWhile(page, () => rail.getByTestId(`app-nav-rail-item-${tile}`).click(), address);
+    const leaving = frames.filter((frame) => frame.phase === 'leaving');
+    const arriving = frames.filter((frame) => frame.phase === 'arriving');
 
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/en/topology/?guides=off&e2e=1');
-  await waitForMapSettled(page);
-  const reduced = (await paneImagesWhile(page, () => rail.getByTestId('app-nav-rail-item-agents').click(), /\/en\/agents\//))
-    .filter((frame) => frame.animated);
-  expect(reduced.length, 'reduced motion keeps the opacity-only halves').toBeGreaterThan(2);
-  expect(reduced.filter((frame) => frame.old > 0 && frame.new > 0), 'under reduced motion no frame draws the map and Agents together').toEqual([]);
+    expect(leaving.some((frame) => frame.opacity > 0 && frame.opacity < 1), `${reducedMotion}: the map fades out`).toBe(true);
+    expect(arriving.some((frame) => frame.opacity > 0 && frame.opacity < 1), `${reducedMotion}: the next screen fades in`).toBe(true);
+    expect(leaving.filter((frame) => frame.screen !== 'map' && frame.opacity > 0.05), `${reducedMotion}: no other screen shows while the map leaves`).toEqual([]);
+    expect(arriving.filter((frame) => frame.screen === 'map'), `${reducedMotion}: the map is gone when the next screen arrives`).toEqual([]);
+  }
 });
