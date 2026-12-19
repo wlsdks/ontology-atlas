@@ -1,0 +1,7 @@
+// Ink tokens: the colour text draws in, by how loud it is.
+export const INK = {
+  primary: 'rgb(31, 30, 27)',
+  secondary: 'rgb(134, 132, 126)',
+  tertiary: 'rgb(169, 167, 160)',
+  quaternary: 'rgb(210, 208, 201)',
+};

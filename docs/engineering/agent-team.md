@@ -199,8 +199,9 @@ verifier bar makes one per case plus the pushback.
 
 `--status` prints each role as qualified or unqualified at its current brief
 without spending tokens. `--rescore` scores a finished run's transcripts
-again and never records a pass, since those transcripts may have run an older
-brief.
+again and records a pass only when every agent definition in the run folder is
+the current brief, so a bar split by `--cases` across invocations still
+qualifies; transcripts of an older brief never do.
 
 | Bar | Fixture | Passes when |
 |---|---|---|

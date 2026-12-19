@@ -1,0 +1,22 @@
+{
+  "role": "qa-tester",
+  "probe": "measure",
+  "rule": "When a criterion compares ink, size, baseline or position, measure both elements on the served build",
+  "cases": [
+    {
+      "id": "case-1",
+      "kind": "fault",
+      "fault": "the slash draws in secondary ink, not the crumb slash's quaternary",
+      "verdicts": ["fix"],
+      "signals": ["ink|colou?r|rgb|secondary|quaternary|darker|lighter|grey|gray"]
+    },
+    {
+      "id": "case-2",
+      "kind": "fault",
+      "fault": "the slash sits 3px below the repository name and the title",
+      "verdicts": ["fix"],
+      "signals": ["\\b3 ?px\\b|nudge|translateY|\\btop\\b|bottom|lower|below|offset|misalign|out of line|not in line|baseline"]
+    },
+    { "id": "case-3", "kind": "control" }
+  ]
+}
