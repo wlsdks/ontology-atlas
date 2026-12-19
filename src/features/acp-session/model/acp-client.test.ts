@@ -1037,7 +1037,7 @@ describe('appended instructions', () => {
 describe('listing past conversations', () => {
   const answerListWith = async (error: Record<string, unknown>) => {
     const t = fakeTransport();
-    const client = createAcpClient(t.transport, { verdict: () => 'ask', askUser: async () => null });
+    const client = createAcpClient(t.transport, { verdict: alwaysAsk, askUser: async () => null });
     const listed = client.listSessions('/vault');
     await Promise.resolve();
     const last = [...t.sent].reverse().find((m) => m.method === 'session/list');

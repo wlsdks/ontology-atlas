@@ -40,6 +40,7 @@ function feed(overrides: Partial<AgentActivityFeed> = {}): AgentActivityFeed {
     lastTargetUnnamed: false,
     notifications: [],
     sessions: [],
+    activityLogUnreadable: false,
     readAt: 0,
     markReadUpTo: vi.fn(),
     workReceipts: [],
