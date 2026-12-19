@@ -112,7 +112,7 @@ miss and where the idea comes from. The order of the work and its targets are in
   colours it already hovered. The website's pages are resized through every width from one load.
 - **Measured.** One page load 370 ms a screen, one move 190 ms, with the same content on every screen.
   Hover 49 s, then 31; accessibility 27, then 11; contrast 18, then 7; widths 53, then 20; focus 8,
-  then 2. Seven planted faults: the new versions caught every one the old ones did (2026-12-19, one
+  then 2. Eight planted faults: the new versions caught every one the old ones did (2026-12-19, one
   run before and the mean of three after, busy machine).
 - **Found on the way.** Four specs read the website's pages in the app's folder, which answers with
   "not found"; `site/website-page-fit.spec.ts` now reads the real ones. The language sweep's check for
