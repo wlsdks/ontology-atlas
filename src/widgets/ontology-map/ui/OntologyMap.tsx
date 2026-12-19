@@ -245,6 +245,11 @@ export interface OntologyMapProps {
    */
   lensMarks?: readonly MapLensMark[] | null;
   /**
+   * The counted concept the lens has selected, when that is not the map's own selection: Flat rings
+   * it as it rings a selected concept, without the selection's focus. Ignored without `lensMarks`.
+   */
+  lensSelectedId?: string | null;
+  /**
    * Realm expansion — the map has switched to this node's world (`?realm=slug`);
    * without it, the full map. HomePage derives it from the URL.
    */
@@ -512,7 +517,7 @@ export function OntologyMap(props: OntologyMapProps) {
       spotlightIds,
       mapLensKind,
       pathEdgeIds,
-      lensMarks: props.lensMarks ?? null,
+      lensMarks: props.lensMarks ?? null, lensSelectedId: props.lensSelectedId ?? null,
       expandedParents,
       onToggleCluster,
       onHoverCluster,

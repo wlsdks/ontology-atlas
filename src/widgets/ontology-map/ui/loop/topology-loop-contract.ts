@@ -117,6 +117,8 @@ export interface UseTopologyLoopArgs {
   pathEdgeIds?: ReadonlySet<string> | null;
   /** The workarounds lens on Flat (`OntologyMapProps.lensMarks`). */
   lensMarks?: readonly MapLensMark[] | null;
+  /** The concept the lens has selected (`OntologyMapProps.lensSelectedId`). */
+  lensSelectedId?: string | null;
   /** Edge selection = pair focus (show only endpoints, selected edge pale indigo). */
   selectedEdge?: { sourceId: string; targetId: string; relationType?: string; } | null;
   relationCaptions?: ReadonlyMap<string, string> | null;

@@ -36,6 +36,8 @@ export interface MapLensView {
    */
   tails: ReadonlyMap<string, number>;
   steps: ReadonlyMap<string, LensStep>;
+  /** The counted concept the lens has selected, ringed as the map rings its selection; null for none. */
+  selectedId: string | null;
   /** The dim's share when it last changed direction, and when. */
   rampFrom: number;
   changedAt: number;
@@ -74,10 +76,16 @@ export function nextLensView(previous: MapLensView | null, marks: readonly MapLe
   }
   const opening = live === null || !live.on;
   return {
-    on: true, marks: byId, rankedIds, steps, tails: live !== null && sameFigures(live.tails, tails) ? live.tails : tails,
+    on: true, marks: byId, rankedIds, steps, selectedId: live?.selectedId ?? null,
+    tails: live !== null && sameFigures(live.tails, tails) ? live.tails : tails,
     rampFrom: opening ? (live === null ? 0 : lensRamp(live, now, reducedMotion)) : live.rampFrom,
     changedAt: opening ? now : live.changedAt,
   };
+}
+
+/** The view with `selectedId` selected; the same view when it already is. O(1). */
+export function withLensSelection(view: MapLensView | null, selectedId: string | null): MapLensView | null {
+  return view === null || view.selectedId === selectedId ? view : { ...view, selectedId };
 }
 
 function sameFigures(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {

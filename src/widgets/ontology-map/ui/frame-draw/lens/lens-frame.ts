@@ -1,6 +1,6 @@
 import type { Box, DialFrameInput } from "../../../dial/dial-shapes";
 import { createMeasureText } from "../../../dial/fit";
-import { lastDrawnDiscs, lastDrawnNames, lastDrawnRings } from "../../../flat-graph/frame";
+import { lastDrawnDiscs, lastDrawnDots, lastDrawnNames, lastDrawnRings } from "../../../flat-graph/frame";
 import { readFlatGraphTokens } from "../../../flat-graph/tokens";
 import { labelFontFamily } from "../../../render/labels";
 import type { FrameInputs } from "../frame-begin";
@@ -55,6 +55,16 @@ export function lensDialInput(frame: FrameInputs): LensDialInput {
   return { lensInk: (id) => lensInkOf(view, ramp, rest, id), lensDim: 1 - ramp * (1 - rest), lensTails: view.tails, lensNameInk: rest * ramp };
 }
 
+const occupiedMarks: LensDisc[] = [];
+
+/** This frame's drawn concept marks and visible element dots, in one reused list. O(marks + dots). */
+function marksAndDots(discs: readonly (LensDisc & { ink: number })[]): readonly LensDisc[] {
+  occupiedMarks.length = 0;
+  for (const d of discs) if (d.ink > 0.001) occupiedMarks.push(d);
+  for (const d of lastDrawnDots()) if (d.alpha > 0.001) occupiedMarks.push(d);
+  return occupiedMarks;
+}
+
 /** Paints the lens's counts and ranks over the Flat graph the frame just drew. O(drawn names + discs). */
 export function paintLensOverlay(frame: FrameInputs, free: Box, labels: readonly (Box & { nodeId: string })[]): void {
   const open = openLens(frame);
@@ -81,21 +91,31 @@ export function paintLensOverlay(frame: FrameInputs, free: Box, labels: readonly
   const rings = lastDrawnRings();
   const discs: LensDisc[] = [];
   const drawn = lastDrawnDiscs();
+  let selection: { x: number; y: number; r: number } | null = null;
   for (const d of drawn) {
     if (!view.marks.has(d.id)) continue;
     // A selected or agent-focused mark is as wide as its ring: the rank stands outside it.
     let r = d.r;
-    for (const ring of rings) if (ring.x === d.x && ring.y === d.y) r = Math.max(r, ring.r + graph.paint.selectedRingPx);
+    let ringed = false;
+    for (const ring of rings) if (ring.x === d.x && ring.y === d.y) {
+      r = Math.max(r, ring.r + graph.paint.selectedRingPx);
+      ringed = true;
+    }
+    // The lens's selection takes the map's selection ring, unless the map already rings it.
+    if (d.id === view.selectedId && !ringed) {
+      selection = { x: d.x, y: d.y, r: d.r + graph.paint.selectedRingGapPx };
+      r = Math.max(r, selection.r + graph.paint.selectedRingPx);
+    }
     discs.push(r === d.r ? d : { id: d.id, x: d.x, y: d.y, r });
   }
   const tokens: LensPaintTokens = {
-    warning: graph.inks.warning, halo: graph.inks.halo, ground: frame.tokens.canvasBgNear, name: graph.inks.name,
+    warning: graph.inks.warning, selection: graph.inks.project, halo: graph.inks.halo, ground: frame.tokens.canvasBgNear, name: graph.inks.name,
     namePx: graph.paint.capNamePx, nameGapPx: graph.paint.nameGapPx, nameHaloPx: graph.paint.nameHaloPx, namePadPx: graph.paint.namePadPx,
     countInk: graph.paint.restHue, outlinePx: graph.paint.selectedRingPx, tagRadiusPx: microRadiusPx(), fontFamily: labelFontFamily(),
   };
   lastPlan = planLensMarks({
     view, ramp, now: frame.now, reducedMotion: frame.reducedMotion, names, discs, measure,
-    free, obstacles: frame.panelInsets?.nameObstacles, tokens, occupied: { labels, discs: drawn },
+    free, obstacles: frame.panelInsets?.nameObstacles, tokens, occupied: { labels, discs: marksAndDots(drawn) }, selection,
   });
   paintLensMarks(frame.ctx, lastPlan, tokens, measure);
 }
