@@ -6,6 +6,9 @@
 // no pattern finds them without a list of them. The writer runs it; it is not a CI gate.
 //
 //   pnpm experiments:publish-check [-- <post>...]   (default: posts changed against origin/main)
+//
+// A post already on the base may change only by an appended Follow-up line, so a changed post is
+// checked on its added lines; text nobody may edit is not reported again.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -64,11 +67,18 @@ function frontmatterLines(lines) {
   return end === -1 ? 0 : end + 1;
 }
 
-/** Every finding in one post, as `{ line, kind, message }` in line order; empty when it may go out. */
-export function publishFindings(text) {
+/**
+ * Every finding in one post, as `{ line, kind, message }` in line order; empty when it may go out.
+ * With `addedLines` (1-based line numbers) only findings on those lines count, and the post-level
+ * limits rule is skipped: the rest of the post was checked when it was added.
+ */
+export function publishFindings(text, { addedLines } = {}) {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const findings = [];
-  const report = (line, kind, message) => findings.push({ line, kind, message });
+  const isChecked = (line) => !addedLines || addedLines.has(line);
+  const report = (line, kind, message) => {
+    if (isChecked(line)) findings.push({ line, kind, message });
+  };
 
   // Secrets and personal data: every line, frontmatter and code blocks included.
   lines.forEach((line, index) => {
@@ -100,19 +110,21 @@ export function publishFindings(text) {
       const count = wordsOf(quoted).length;
       if (count <= QUOTE_MAX_WORDS) continue;
       const line = start + paragraph.slice(0, match.index).split('\n').length;
-      report(line, 'quotation', `"${quoted.replace(/\s+/g, ' ').trim().slice(0, 40)}..." has ${count} words (at most ${QUOTE_MAX_WORDS}); paraphrase it`);
+      const lastLine = line + match[0].split('\n').length - 1;
+      const addedLine = Array.from({ length: lastLine - line + 1 }, (_, offset) => line + offset).find(isChecked);
+      if (addedLine !== undefined) report(addedLine, 'quotation', `"${quoted.replace(/\s+/g, ' ').trim().slice(0, 40)}..." has ${count} words (at most ${QUOTE_MAX_WORDS}); paraphrase it`);
     }
     start = index + 1;
   }
   const notices = lines.filter((line) => NOTICE.test(line));
   for (const name of NOTICE_NAMES) {
     const mention = new RegExp(`(?<![\\w.])${name.replace('.', '\\.')}(?![\\w])`);
-    const first = body.findIndex((line) => mention.test(line) && !NOTICE.test(line));
+    const first = body.findIndex((line, index) => isChecked(index + 1) && mention.test(line) && !NOTICE.test(line));
     if (first !== -1 && !notices.some((line) => mention.test(line))) {
       report(first + 1, 'trademark notice', `names ${name} but no footer line says "${name}® ... trademarks of their respective owners"`);
     }
   }
-  if (!lines.some((line) => LIMITS_HEADING.test(line))) {
+  if (!addedLines && !lines.some((line) => LIMITS_HEADING.test(line))) {
     const sources = lines.findIndex((line) => /^##\s+Sources\s*$/.test(line));
     report(sources === -1 ? lines.length : sources + 1, 'limits', 'no "## What it does not show" section; every post names its limits');
   }
@@ -123,12 +135,34 @@ function git(args, root) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
-/** Posts added or changed against the merge base with `base`, committed or not, untracked included. */
+/** The working tree's line numbers that `git diff -U0` output adds, from its hunk headers. */
+export function addedLinesOf(diff) {
+  const added = new Set();
+  for (const [, start, count = '1'] of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
+    for (let offset = 0; offset < Number(count); offset += 1) added.add(Number(start) + offset);
+  }
+  return added;
+}
+
+/**
+ * Posts added or changed against the merge base with `base`, committed or not, untracked included,
+ * as `{ post, addedLines }`: `addedLines` is null for a post to check whole (added, renamed or
+ * untracked) and the added line numbers for a post that was already on the base.
+ */
 export function changedPosts(root, base = 'origin/main') {
   const from = git(['merge-base', 'HEAD', base], root);
-  const changed = git(['diff', '--name-only', '--diff-filter=AMR', from, '--', 'docs/experiments'], root);
+  const posts = new Map();
+  const changed = git(['diff', '--name-status', '--diff-filter=AMR', from, '--', 'docs/experiments'], root);
+  for (const entry of changed.split('\n').filter(Boolean)) {
+    const fields = entry.split('\t');
+    const post = fields.at(-1);
+    if (!isExperimentPost(post)) continue;
+    const addedLines = fields[0] === 'M' ? addedLinesOf(git(['diff', '-U0', '--no-ext-diff', '--no-color', from, '--', post], root)) : null;
+    posts.set(post, addedLines);
+  }
   const untracked = git(['ls-files', '--others', '--exclude-standard', '--', 'docs/experiments'], root);
-  return [...new Set([changed, untracked].join('\n').split('\n').filter(isExperimentPost))].sort();
+  for (const post of untracked.split('\n').filter(isExperimentPost)) posts.set(post, null);
+  return [...posts].sort(([a], [b]) => (a < b ? -1 : 1)).map(([post, addedLines]) => ({ post, addedLines }));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
@@ -142,20 +176,20 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   }
   // pnpm runs a script from the repository root, so the working directory is the repository.
   const root = process.cwd();
-  const posts = named.length > 0 ? named : changedPosts(root, base);
+  const posts = named.length > 0 ? named.map((post) => ({ post, addedLines: null })) : changedPosts(root, base);
   if (posts.length === 0) {
     console.error(`[publish-check] no experiment post changed against ${base}; name the posts to check`);
     process.exit(1);
   }
   let total = 0;
-  for (const post of posts) {
+  for (const { post, addedLines } of posts) {
     const file = path.resolve(root, post);
     if (!existsSync(file)) {
       console.error(`[publish-check] ${post}: no such file`);
       process.exit(2);
     }
     const shown = path.relative(root, file).startsWith('..') ? post : path.relative(root, file);
-    const findings = publishFindings(readFileSync(file, 'utf8'));
+    const findings = publishFindings(readFileSync(file, 'utf8'), { addedLines: addedLines ?? undefined });
     total += findings.length;
     for (const { line, kind, message } of findings) console.error(`${shown}:${line}: ${kind}: ${message}`);
   }
