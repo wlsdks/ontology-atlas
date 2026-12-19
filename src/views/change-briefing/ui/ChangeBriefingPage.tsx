@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, FolderGit2, RefreshCw, Settings2 } from 'lucide-react';
 import type { VaultDoc } from '@/entities/docs-vault';
@@ -8,6 +8,8 @@ import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import type { ReviewSearch } from '@/shared/lib/navigation/screen-searches';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -59,7 +61,19 @@ type Grouping = 'date' | 'release';
 /** In-page sticky parts stop below the toolbar row that holds the tabs as well as the title bar. */
 const TOOLBAR_BELOW = '[--page-header-below:var(--page-toolbar-height)]';
 
-export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | null }) {
+type ReviewTab = 'recheck' | 'unverified' | 'merged';
+
+/**
+ * The Unverified tab, drawn by the screen that owns those lines: its line count, and the tab itself
+ * under Review's title and tabs. `hidden` keeps it mounted while another tab shows, and then it is
+ * handed no tabs, so one set of tab ids stands in the page.
+ */
+interface UnverifiedTab {
+  count: number | null;
+  render: (frame: { title: string; tabs: ReactNode; hidden: boolean }) => ReactNode;
+}
+
+export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runner: SchedulesRunnerValue | null; addressedTab?: ReviewSearch['view']; unverified: UnverifiedTab }) {
   const t = useTranslations('changeBriefing');
   const git = useTranslations('gitBriefing');
   const review = useTranslations('prBriefing');
@@ -116,10 +130,22 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
   const recheck = useRecheck(runner);
   const board = useRecheckBoard(recheck.recheck);
   /*
-   * The page opens on Recheck (decision 11505f44); Merged is the evidence behind it, one tab over.
-   * With nothing listed once the list is read, and no tab chosen, it opens on Merged instead.
+   * The page opens on To review (decision 11505f44); Merged is the evidence behind it, two tabs over.
+   * With nothing listed once the list is read, and no tab chosen, it opens on Merged instead. An
+   * address that names a tab (`?view=unverified`) opens on it and counts as the folder's choice.
    */
-  const [chosenTab, setTab] = useArrivalMemory<'recheck' | 'merged' | null>(`${identity}:changes-tab`, null);
+  const [chosenTab, setTab] = useArrivalMemory<ReviewTab | null>(`${identity}:changes-tab`, null);
+  const replaceSearch = useReplaceSearch<ReviewSearch>();
+  useEffect(() => {
+    if (addressedTab) setTab(addressedTab);
+  }, [addressedTab, setTab]);
+  /* Unverified draws the tab strip in its own title bar, so a switch into or out of it remounts the strip. */
+  const tabFocusPending = useRef(false);
+  function chooseTab(next: ReviewTab) {
+    tabFocusPending.current = document.activeElement?.closest('[data-testid="changes-tabs"]') != null;
+    setTab(next);
+    if (addressedTab) replaceSearch(({ view: _addressed, ...rest }) => rest);
+  }
   const listRead = !recheck.reading && !board.readingCauses && recheck.availability !== 'reading';
   const nothingListedNow = recheck.recheck.total === 0 && board.settled === 0;
   /* While the list is read again on a return, the last reading decides, so the open tab does not flip. */
@@ -127,9 +153,19 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
   useEffect(() => {
     if (listRead) setNothingListedLast(nothingListedNow);
   }, [listRead, nothingListedNow, setNothingListedLast]);
-  const tab = chosenTab ?? ((listRead ? nothingListedNow : nothingListedLast) ? 'merged' : 'recheck');
+  const tab = addressedTab ?? chosenTab ?? ((listRead ? nothingListedNow : nothingListedLast) ? 'merged' : 'recheck');
   const hasTabs = vault.handle !== null || vault.example;
   const showsRecheck = hasTabs && tab === 'recheck';
+  const showsUnverified = hasTabs && tab === 'unverified';
+  /* Once opened for a folder, the Unverified tab stays mounted behind the others (`UnverifiedTab`). */
+  const [unverifiedOpenedFor, setUnverifiedOpenedFor] = useState<string | null>(null);
+  if (showsUnverified && unverifiedOpenedFor !== identity) setUnverifiedOpenedFor(identity);
+  /* A keyboard switch keeps focus on the chosen tab, which the remount would drop to the body. */
+  useEffect(() => {
+    if (!tabFocusPending.current) return;
+    tabFocusPending.current = false;
+    if (document.activeElement === null || document.activeElement === document.body) document.getElementById(`changes-tab-${tab}`)?.focus({ preventScroll: true });
+  }, [tab]);
   /* Without a folder there is no map to recheck: the page is the merged history the door names. */
   const pageTitle = hasTabs ? t('title') : git('title');
   const projects = docs.filter(doc => doc.frontmatter.kind === 'project');
@@ -438,24 +474,30 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
     refresh();
   }
   const tabs = hasTabs ? <nav data-testid="changes-tabs" className="flex self-stretch">
-    <TabBar placement="toolbar" idPrefix="changes" ariaLabel={t('tabs.label')} activeKey={tab} onSelect={key => setTab(key === 'merged' ? 'merged' : 'recheck')}
+    <TabBar placement="toolbar" idPrefix="changes" ariaLabel={t('tabs.label')} activeKey={tab} onSelect={key => chooseTab(key === 'merged' || key === 'unverified' ? key : 'recheck')}
       items={[
         { key: 'recheck', label: t('tabs.recheck', { count: board.triage.total }), testId: 'changes-tab-recheck' },
+        { key: 'unverified', label: unverified.count === null ? t('tabs.unverifiedUncounted') : t('tabs.unverified', { count: unverified.count }), testId: 'changes-tab-unverified' },
         { key: 'merged', label: t('tabs.merged'), testId: 'changes-tab-merged' },
       ]} />
   </nav> : undefined;
+  const unverifiedTab = hasTabs && (showsUnverified || unverifiedOpenedFor === identity)
+    ? unverified.render({ title: pageTitle, tabs: showsUnverified ? tabs : null, hidden: !showsUnverified })
+    : null;
+  /* The Unverified tab stands first in one fragment, so switching tabs never remounts it. */
+  const withUnverified = (briefing: ReactNode) => <>{unverifiedTab}{showsUnverified ? null : briefing}</>;
   const recheckPanel = <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
-    <RecheckSection reading={recheck} board={board} onSeeMerged={() => setTab('merged')} />
+    <RecheckSection reading={recheck} board={board} onSeeMerged={() => chooseTab('merged')} />
   </div>;
   /* Merged's panel, named by its tab only when the page has tabs. */
   const mergedPanel = hasTabs ? { role: 'tabpanel', id: 'changes-tabpanel-merged', 'aria-labelledby': 'changes-tab-merged' } : {};
   /* The exported HTML cannot know the folder, so it holds the frame and no stage: the folder-less stage would flash at a restored one. */
-  if (!hydrated) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+  if (!hydrated) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={pageTitle} />
     <div className={STAGE_FRAME} />
-  </main>;
+  </main>);
   /* The example is held in memory with no repository behind it: To recheck reads its documents, and the digest has no history to read. */
-  if (vault.example) return <main ref={mainRef} id="main" data-briefing-surface data-briefing-example className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+  if (vault.example) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface data-briefing-example className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} />
     {showsRecheck ? recheckPanel : <div {...mergedPanel} className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
       <section aria-labelledby="change-digest-title" className="space-y-3">
@@ -463,14 +505,14 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
         <p data-testid="change-example-no-history" className="max-w-[72ch] text-body text-[color:var(--color-text-secondary)]">{t('recheck.exampleNoHistory')}</p>
       </section>
     </div>}
-  </main>;
-  if (!root && !resolving) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+  </main>);
+  if (!root && !resolving) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} actions={<IconButton label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton>} />
     {showsRecheck ? recheckPanel : <div {...mergedPanel} className={STAGE_FRAME}>
       <BriefingRepositoryStage secondary={false} untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} />
     </div>}
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
-  </main>;
+  </main>);
   const groupingControl = <SegmentedControl<Grouping> className="-my-0.5" size="md" ariaLabel={releaseCopy('grouping')} value={grouping} onChange={setGrouping} testId="change-grouping"
     options={[{ value: 'date', label: releaseCopy('byDate') }, { value: 'release', label: releaseCopy('byRelease') }]} />;
   const periodBar = <section aria-label={t('period')} className="flex min-w-0 flex-wrap items-center gap-2">
@@ -492,7 +534,7 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
      with no scroll padding under it, so it shares the wait's centre. */
   const sourceMissing = (status === 'noSource' || status === 'sourceUngranted') && !seekingLatest;
   const ungrantedRoot = status === 'sourceUngranted' ? data?.sourceRoot : undefined;
-  return <main ref={mainRef} id="main" data-briefing-surface className={cn('flex h-full min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)]', !sourceMissing && 'pb-8', hasTabs && TOOLBAR_BELOW)}>
+  return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className={cn('flex h-full min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)]', !sourceMissing && 'pb-8', hasTabs && TOOLBAR_BELOW)}>
     <PageHeaderBar
       frame="page"
       title={pageTitle}
@@ -646,5 +688,5 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
       </div>
     </Dialog>
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
-  </main>;
+  </main>);
 }

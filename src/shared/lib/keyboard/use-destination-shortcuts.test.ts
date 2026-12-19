@@ -273,6 +273,13 @@ describe("useDestinationShortcuts", () => {
     expect(navigate).toHaveBeenLastCalledWith("/docs/", "docs");
   });
 
+  it("g q opens Review on its Unverified tab through the Review tile", () => {
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate), visible: new Set(["map", "changes"]) }));
+    press("g");
+    press("q");
+    expect(navigate).toHaveBeenCalledWith("/changes/?view=unverified", "unverified");
+  });
+
   it("when a placed tile hides, its alias shortcut closes too", () => {
     renderHook(() => useDestinationShortcuts({ navigate: byText(navigate), visible: new Set(["map", "library"]) }));
     press("g");
