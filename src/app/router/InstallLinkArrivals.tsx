@@ -1,5 +1,5 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 import { followInstallLinks } from '@/shared/lib/desktop-shell/tauri-install-link';
 import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
@@ -16,22 +16,36 @@ export function InstallLinkArrivals() {
   const navigate = useNavigate({ from: '/$locale' });
   const router = useRouter();
 
+  /** The last press, which is the one to open: the form shows one connector. */
+  const newest = useRef('');
+  const clearing = useRef(false);
+
   const openLink = useEffectEvent(async (text: string) => {
-    const address = addressOfText(text);
+    newest.current = text;
     cancelMapNavigation();
     requestSurfacesClose();
-    const pressedAgain = router.latestLocation.search.install === addressSearch(address).install;
-    if (pressedAgain) {
-      // Going to the address already shown changes nothing, so a closed form would stay closed.
-      await navigate({
+    // The press that is still clearing the address opens this one in its own place.
+    if (clearing.current) return;
+    const address = addressOfText(text);
+    if (router.latestLocation.search.install !== addressSearch(address).install) {
+      await navigate(address);
+      return;
+    }
+    // Going to the address already shown changes nothing, so a closed form would stay closed.
+    clearing.current = true;
+    try {
+      // By the router itself: from `/$locale`, `./` is the language's root screen, not the one on show.
+      await router.navigate({
         to: './',
         params: (current) => current,
         search: ({ install: _shown, ...rest }: Record<string, unknown>) => rest,
         replace: true,
         resetScroll: false,
       });
+    } finally {
+      clearing.current = false;
     }
-    await navigate({ ...address, replace: pressedAgain });
+    await navigate({ ...addressOfText(newest.current), replace: true });
   });
 
   useEffect(() => followInstallLinks((text) => void openLink(text)), []);
