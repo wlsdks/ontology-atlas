@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { askAgentFileScan, askHarnessExperiments } from "../../scripts/design/look/agent-file-scan-program.mjs";
+import { askAgentFileScan } from "../../scripts/design/look/agent-file-scan-program.mjs";
+import { askServeProgram } from "../../scripts/design/look/source-text-program.mjs";
 import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
 import { answerFlatLayouts } from "./fake-layout-command";
 import { serveOpenFolderFromReads } from "./fake-open-folder";
@@ -333,7 +334,12 @@ export async function installHarnessRuntime(
   if (!scopedPages.has(page)) {
     scopedPages.add(page);
     await page.exposeFunction("__scanAgentFiles", askAgentFileScan);
-    await page.exposeFunction("__harnessExperiments", askHarnessExperiments);
+    // Experiments' list, or with `file` that record's text, from the Rust the app runs.
+    await page.exposeFunction("__harnessExperiments", ({ files, file }: { files: Record<string, string>; file: string | null }) =>
+      file === null
+        ? askServeProgram({ command: "read_harness_experiments", files })
+        : askServeProgram({ command: "read_harness_experiment_text", files, file }),
+    );
   }
   await page.addInitScript(
     (input: {

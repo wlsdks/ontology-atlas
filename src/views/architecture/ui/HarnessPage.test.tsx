@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../messages/ko.json';
 import type { HarnessReport } from '@/entities/agent-files';
-import type { HarnessExperimentsState } from '@/features/harness-report';
+import type { useHarnessExperiments } from '@/features/harness-report';
 import type { HarnessConflictsRead } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
 import type { ExperimentRecord, ExperimentRecords, ExperimentText } from '@/shared/lib/project-source/tauri-harness-experiments';
 import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
@@ -43,7 +43,7 @@ const state = {
   /** The repository the page last asked to compare. */
   conflictsRoot: null as string | null,
   /** What Experiments' own read of the repository last answered. */
-  experiments: { status: 'off' } as HarnessExperimentsState,
+  experiments: { status: 'off' } as ReturnType<typeof useHarnessExperiments>['state'],
 };
 const readExperimentText = vi.fn<(file: string) => Promise<ExperimentText>>();
 const noticeShown = vi.fn(() => Promise.resolve());

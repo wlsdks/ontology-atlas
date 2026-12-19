@@ -17,15 +17,3 @@ import { askServeProgram } from "./source-text-program.mjs";
 export function askAgentFileScan({ files, refused = {}, excludedFolder = null }) {
   return askServeProgram({ command: "scan_agent_files", files, refused, excludedFolder });
 }
-
-/**
- * Harness › Experiments' answers over a repository held as text: the list (`read_harness_experiments`)
- * or, with `file`, that record's text (`read_harness_experiment_text`), as the app's commands give them.
- * @param {{ files: Record<string, string>, file?: string | null }} repository
- * @returns {Promise<{ ok: unknown } | { error: string }>}
- */
-export function askHarnessExperiments({ files, file = null }) {
-  return file === null
-    ? askServeProgram({ command: "read_harness_experiments", files })
-    : askServeProgram({ command: "read_harness_experiment_text", files, file });
-}

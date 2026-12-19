@@ -5,7 +5,7 @@ import { codedFailure } from '@/shared/lib/failures/failure-code';
 
 import type { ExperimentRecords, ExperimentText } from './agent-file-scan-protocol';
 
-export type { ExperimentRecord, ExperimentRecords, ExperimentText, Metric, RecordNotRead, Verdict } from './agent-file-scan-protocol';
+export type { ExperimentRecord, ExperimentRecords, ExperimentText, RecordNotRead, Verdict } from './agent-file-scan-protocol';
 
 async function ask<T>(command: string, args: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw codedFailure('harness-bridge-unavailable');

@@ -5,6 +5,4 @@ export {
   heldList,
   useHarnessExperiments,
   type HarnessExperiments,
-  type HarnessExperimentsState,
-  type HeldExperiments,
 } from './model/use-harness-experiments';
