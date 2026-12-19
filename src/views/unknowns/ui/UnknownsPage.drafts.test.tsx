@@ -1,8 +1,8 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { useRouterState } from '@tanstack/react-router';
+import { fireEvent, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { expect, it, vi } from 'vitest';
 
+import { hasUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
@@ -33,23 +33,18 @@ const QUESTIONS: RecordedUnknown[] = [
   { slug: 'capabilities/checkout', line: 9, statement: 'Who owns the currency table?', state: 'question', paths: [] },
 ];
 
-function Screen() {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  return pathname.includes('/unknowns/') ? <UnknownsPage /> : <main data-testid="another-screen" />;
-}
-
 async function openUnknowns(root: string) {
   bridge.invoke.mockImplementation(async (command: string) => {
     if (command === 'recorded_unknowns') return { rows: QUESTIONS, documentsRead: 2, documentsUnreadable: 0 };
     return null;
   });
   const manifest = { docs: [], tree: [], backlinks: {}, backlinkSources: {} };
-  const { router } = await renderInAppRouter(
+  await renderInAppRouter(
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <ToastProvider notificationsLabel="Notifications">
         <TooltipProvider>
           <FixedLocalVault vault={{ status: 'loaded', handle: createTauriVaultHandle(root), manifest: manifest as never, example: false, fileHandles: new Map() }}>
-            <Screen />
+            <UnknownsPage />
           </FixedLocalVault>
         </TooltipProvider>
       </ToastProvider>
@@ -57,7 +52,6 @@ async function openUnknowns(root: string) {
     { address: '/en/unknowns/' },
   );
   await screen.findByTestId('unknowns-answer');
-  return { goTo: (href: string) => act(async () => { await router.navigate({ href }); }) };
 }
 
 const answerField = () => screen.getByTestId('unknowns-answer');
@@ -79,14 +73,14 @@ it('holds each half-written answer while the person answers another question', a
   expect(answerField()).toHaveValue('P');
 });
 
-it('holds a half-written answer while the person looks at another screen', async () => {
-  const { goTo } = await openUnknowns('/vault/two');
+it('counts a half-written answer as unsaved also while another question is on show', async () => {
+  await openUnknowns('/vault/two');
   select(QUESTIONS[0].statement);
+  expect(hasUnsavedText()).toBe(false);
   fireEvent.change(answerField(), { target: { value: 'Yes, as a credit note.' } });
-  await goTo('/en/topology/');
-  await screen.findByTestId('another-screen');
-  await goTo('/en/unknowns/');
-  await waitFor(() => expect(screen.getByTestId('unknowns-answer')).toBeInTheDocument());
+  select(QUESTIONS[1].statement);
+  expect(hasUnsavedText()).toBe(true);
   select(QUESTIONS[0].statement);
-  expect(answerField()).toHaveValue('Yes, as a credit note.');
+  fireEvent.change(answerField(), { target: { value: '' } });
+  expect(hasUnsavedText()).toBe(false);
 });
