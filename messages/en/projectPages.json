@@ -5,7 +5,7 @@
     "projectCount": "{count, plural, one {# project} other {# projects}}",
     "ctaNewProject": "New project",
     "lede": "Pick a project to see its domains.",
-    "ledeSole": "This folder has one project. Open it to see its domains.",
+    "ledeSole": "This folder has one project. Press View details to see its domains.",
     "selectedTag": "Selected",
     "activityAgoToday": "Today",
     "activityAgoYesterday": "Yesterday",

@@ -14,7 +14,7 @@
   "workStatus": "Workshop",
   "hints": {
     "map": "What the code does, drawn as connected concepts",
-    "changes": "After an agent's work: what to look at again, lines to verify, and what was merged",
+    "changes": "After an agent's work: what to review, unverified lines, and merged changes",
     "projects": "This project by domain, with the concepts each one holds",
     "library": "Your own files, turned into cited pages",
     "agents": "Coding agents that read and write this folder",

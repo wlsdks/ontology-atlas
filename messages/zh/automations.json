@@ -34,7 +34,7 @@
   "title": "自动化",
   "lede": "安排定期检查，再查看每次运行的结果。Atlas 打开时，它们在这台电脑上运行。",
   "stageTitle": "定时检查",
-  "stageBody": "编码智能体按计划重读文档写成后代码有改动的概念，只留下需要复查的内容。",
+  "stageBody": "编码智能体按计划重读文档写成后代码有改动的概念，只留下待审阅的内容。",
   "stageNote": "检查什么也不改；重新检查所做的修改列在运行历史里，在那里按一次即可撤销。",
   "tabsAria": "自动化类型",
   "tabs": {
@@ -305,9 +305,9 @@
   "mapCheck": {
     "defaultName": "每晚检查地图",
     "outcome": "已检查",
-    "summary": "已对照 {checked, number} 个概念：新出现 {fresh, number} 项需要复查，这次检查共发现 {listed, number} 项。",
-    "nothingNew": "已对照 {checked, number} 个概念。上次检查之后没有新出现的内容，这次检查发现仍有 {listed, number} 项需要复查。",
-    "nothingFound": "已对照 {checked, number} 个概念。这次检查没有发现需要复查的内容。",
+    "summary": "已对照 {checked, number} 个概念：新出现 {fresh, number} 项待审阅，这次检查共发现 {listed, number} 项。",
+    "nothingNew": "已对照 {checked, number} 个概念。上次检查之后没有新出现的内容，这次检查发现仍有 {listed, number} 项待审阅。",
+    "nothingFound": "已对照 {checked, number} 个概念。这次检查没有发现待审阅的内容。",
     "notDated": "有 {count, number} 个概念无法对照。",
     "partlyListed": "有些文件夹没有读取，所以没有对照其中的概念。",
     "noCode": "这个文件夹没有连接代码，所以 Atlas 只对照了每个领域的说明和它的概念列表。",
@@ -324,8 +324,8 @@
       "git": "Git 没有响应{hasDetail, select, yes {（{detail}）} other {}}，所以什么都没有对照，这次检查不计入。请打开 Git 查看它报告的情况，然后按“立即运行”。",
       "record": "无法把结果保存到 {file}，所以这次检查不计入。请确认文件夹可以写入，然后按“立即运行”。"
     },
-    "newUnknown": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项需要复查。上次检查无法读取或有遗漏，所以 Atlas 无法判断哪些是新出现的。",
-    "manyFound": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项需要复查。",
+    "newUnknown": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项待审阅。上次检查无法读取或有遗漏，所以 Atlas 无法判断哪些是新出现的。",
+    "manyFound": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项待审阅。",
     "nothingCompared": "没有一个概念可以对照，所以这次检查不计入。",
     "outcomeStopped": "已停止",
     "outcomeNotCompared": "未对照",

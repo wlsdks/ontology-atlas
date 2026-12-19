@@ -34,7 +34,7 @@
   "title": "자동화",
   "lede": "반복할 점검을 예약하고 결과를 확인해요. Atlas가 켜져 있는 동안 이 컴퓨터에서 실행돼요.",
   "stageTitle": "예약 점검",
-  "stageBody": "코딩 에이전트가 정해진 때마다 문서를 쓴 뒤 코드가 바뀐 개념을 다시 읽고, 다시 볼 것만 남겨요.",
+  "stageBody": "코딩 에이전트가 정해진 때마다 문서를 쓴 뒤 코드가 바뀐 개념을 다시 읽고, 검토할 것만 남겨요.",
   "stageNote": "점검은 아무것도 바꾸지 않아요. 다시 확인이 고친 내용은 실행 기록에 남고, 거기서 한 번 눌러 되돌려요.",
   "tabsAria": "자동화 종류",
   "tabs": {
@@ -294,7 +294,7 @@
       "importDraft": "Atlas가 열려 있는 동안 {cadence}, 에이전트가 {service}를 읽고 새로 생기거나 바뀐 문서를 한 번에 최대 {limit, plural, other {#개}}까지 sources/에 복사한 뒤, 그 문서로 위키 문서를 초안으로 써요. 온톨로지는 바꾸지 않아요.",
       "reviewOntology": "Atlas가 열려 있는 동안 {cadence}, 에이전트가 온톨로지와 코드를 읽고 작은 개선 하나를 실행 기록에 제안해요. 파일은 바뀌지 않고, 제안은 지도에서 직접 적용해요.",
       "recheckMark": "Atlas가 열려 있는 동안 {cadence}, 에이전트가 문서보다 코드가 나중에 바뀐 개념을 최대 {limit, plural, other {#개}}까지 다시 읽어요. 아직 맞는 개념에는 Atlas가 evidence_checked를 기록하고, 체크아웃된 브랜치에 그 문서를 커밋해요. 푸시는 하지 않아요. 실행 기록에서 한 번 눌러 이 실행을 되돌릴 수 있어요.",
-      "checkMapReview": "{cadence}, Atlas가 열려 있는 동안 정해진 규칙으로 모든 개념을 내 파일과 Git에 비교하고, 새로 생긴 것을 검토의 검토할 것에 올려요. 에이전트도 AI도 실행하지 않고, 이 컴퓨터 밖으로 나가는 것도 없어요. 문서는 바꾸지 않아요."
+      "checkMapReview": "{cadence}, Atlas가 열려 있는 동안 정해진 규칙으로 모든 개념을 내 파일과 Git에 비교하고, 새로 생긴 것을 검토 화면의 검토할 것 탭에 올려요. 에이전트도 AI도 실행하지 않고, 이 컴퓨터 밖으로 나가는 것도 없어요. 문서는 바꾸지 않아요."
     },
     "noAgent": "이 컴퓨터에 준비된 코딩 에이전트가 없어요. 자동화는 저장할 수 있지만, 에이전트 화면에서 로그인하기 전까지 실행은 멈춰요.",
     "running": "지금 실행 중이에요. 저장한 변경은 다음 실행부터 적용돼요.",
@@ -305,9 +305,9 @@
   "mapCheck": {
     "defaultName": "매일 밤 지도 점검",
     "outcome": "점검함",
-    "summary": "개념 {checked, number}개 비교: 새로 다시 볼 것 {fresh, number}개, 이번 점검에서 찾은 것은 모두 {listed, number}개.",
-    "nothingNew": "개념 {checked, number}개를 비교했어요. 지난 점검 뒤 새로 생긴 것은 없고, 이번 점검에서 찾은 다시 볼 것 {listed, number}개가 남아 있어요.",
-    "nothingFound": "개념 {checked, number}개를 비교했어요. 이번 점검에서 찾은 다시 볼 것이 없어요.",
+    "summary": "개념 {checked, number}개 비교: 새로 검토할 것 {fresh, number}개, 이번 점검에서 찾은 것은 모두 {listed, number}개.",
+    "nothingNew": "개념 {checked, number}개를 비교했어요. 지난 점검 뒤 새로 생긴 것은 없고, 이번 점검에서 찾은 검토할 것 {listed, number}개가 남아 있어요.",
+    "nothingFound": "개념 {checked, number}개를 비교했어요. 이번 점검에서 찾은 검토할 것이 없어요.",
     "notDated": "개념 {count, number}개는 비교할 수 없었어요.",
     "partlyListed": "읽지 않은 폴더가 있어서, 그 안의 개념은 비교하지 않았어요.",
     "noCode": "이 폴더는 코드와 연결되어 있지 않아서, 도메인마다 설명과 그 안의 개념 목록만 비교했어요.",
@@ -324,8 +324,8 @@
       "git": "Git이 응답하지 않아서{hasDetail, select, yes {({detail})} other {}} 아무것도 비교하지 못했고, 이번 점검은 반영되지 않았어요. Git을 열어 어떤 내용인지 확인한 뒤 지금 실행을 눌러 주세요.",
       "record": "결과를 {file} 파일에 저장할 수 없어서 이번 점검은 반영되지 않았어요. 폴더에 쓸 수 있는지 확인한 뒤 지금 실행을 눌러 주세요."
     },
-    "newUnknown": "개념 {checked, number}개를 비교했고, 이번 점검에서 다시 볼 것 {listed, number}개를 찾았어요. 지난 점검을 읽을 수 없거나 빠진 것이 있어서, 어느 것이 새로 생겼는지는 알 수 없어요.",
-    "manyFound": "개념 {checked, number}개를 비교했고, 이번 점검에서 다시 볼 것 {listed, number}개를 찾았어요.",
+    "newUnknown": "개념 {checked, number}개를 비교했고, 이번 점검에서 검토할 것 {listed, number}개를 찾았어요. 지난 점검을 읽을 수 없거나 빠진 것이 있어서, 어느 것이 새로 생겼는지는 알 수 없어요.",
+    "manyFound": "개념 {checked, number}개를 비교했고, 이번 점검에서 검토할 것 {listed, number}개를 찾았어요.",
     "nothingCompared": "비교할 수 있는 개념이 하나도 없어서 이번 점검은 반영되지 않았어요.",
     "outcomeStopped": "중지됨",
     "outcomeNotCompared": "비교 안 함",

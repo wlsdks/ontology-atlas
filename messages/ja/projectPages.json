@@ -5,7 +5,7 @@
     "projectCount": "{count}件のプロジェクト",
     "ctaNewProject": "新規プロジェクト",
     "lede": "プロジェクトを選ぶと、そのドメインを見られます。",
-    "ledeSole": "このフォルダーのプロジェクトは1つです。開くとドメインを見られます。",
+    "ledeSole": "このフォルダーのプロジェクトは1つです。「詳細を見る」を押すとドメインを見られます。",
     "selectedTag": "選択中",
     "activityAgoToday": "今日",
     "activityAgoYesterday": "昨日",
