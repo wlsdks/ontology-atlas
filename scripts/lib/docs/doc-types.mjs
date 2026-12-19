@@ -7,6 +7,8 @@
 // paths. Section headings and prose belong to their authors
 // (`.claude/rules/documentation.md`, "What CI may check about prose").
 
+import { EXPERIMENT_AREAS, EXPERIMENT_KEYS, isExperimentPost } from '../records/experiment-posts.mjs';
+
 /**
  * Files and folders that are history: nothing rewrites them, no template applies, the metadata
  * check skips them. `benchmark/rubric.md` feeds grader prompts, so even frontmatter would change
@@ -21,11 +23,15 @@ export function isFrozenDocPath(repoPath) {
   );
 }
 
-/** Paths outside docs/ that a rewrite never touches: user-vault templates and generated output. */
+/**
+ * Paths a rewrite never touches: user-vault templates, generated output, and experiment posts,
+ * which `docs:meta` still checks but which stay byte-for-byte as committed (`decisions:check`).
+ */
 export function isFrozenRepoPath(repoPath) {
   const p = repoPath.split('\\').join('/');
   return (
     isFrozenDocPath(p) ||
+    isExperimentPost(p) ||
     p.startsWith('templates/starter-vault/') ||
     p.startsWith('src/entities/docs-vault/data/') ||
     p.startsWith('public/docs-vault/')
@@ -74,7 +80,13 @@ export const DOC_TYPES = Object.freeze({
   design: { folders: ['design'], required: [], optional: ['enforced_by', 'decisions'] },
   runbook: { folders: ['', 'engineering', 'records'], required: [], optional: [] },
   spec: { folders: ['specs'], required: ['date', 'decisions'], optional: ['contract_version'] },
+  experiment: { folders: ['experiments'], required: EXPERIMENT_KEYS, optional: [] },
 });
+
+/** The `area` values a kind accepts: an experiment names what was tested, a document its owner. */
+export function areasFor(docType) {
+  return docType === 'experiment' ? EXPERIMENT_AREAS : DOC_AREAS;
+}
 
 /** Keys every living document carries. */
 export const COMMON_REQUIRED = Object.freeze(['title', 'doc_type', 'status', 'area']);
@@ -155,6 +167,8 @@ export function newDocPath(docType, { slug, area, date, featureDirs = [] }) {
       return `docs/engineering/${slug}.md`;
     case 'spec':
       return `docs/specs/${date}-${slug}.md`;
+    case 'experiment':
+      return `docs/experiments/${date}-${slug}.md`;
     default:
       throw new Error(`doc_type must be one of ${Object.keys(DOC_TYPES).filter((type) => type !== 'index').join(', ')}`);
   }
