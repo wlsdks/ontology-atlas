@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import {
   type LibraryWorkActivity,
   type LibraryWorkEvent,
@@ -53,77 +54,35 @@ export function useLibraryWorkActivity({
     const receipt = completedAcpReadEvent(event, nativeVaultRootPath, Date.now());
     if (receipt) setLibraryWorkActivity((current) => completeLibraryWork(current, receipt));
   }, [nativeVaultRootPath]);
+  /*
+   * The local agent reports its work only as state (`agent.localCompile`). Each report is folded into
+   * the activity in the render that first reads it, React's "adjusting state when a prop changes", so
+   * the activity never lags its report by a commit.
+   */
+  const localReport = {
+    reading: agent.route === "local" && localWorkInScope,
+    toolActivity: localToolActivity,
+    status: agent.localCompile.status,
+    turnId: agent.localCompile.turn?.id ?? null,
+    proposal: agent.localCompile.card?.proposal ?? null,
+    writtenPaths: agent.localCompile.writtenPaths,
+    root: nativeVaultRootPath,
+  };
+  const [foldedReport, setFoldedReport] = useState<typeof localReport | null>(null);
+  if (!sameLocalReport(foldedReport, localReport)) {
+    setFoldedReport(localReport);
+    const update = localReportUpdate(foldedReport, localReport);
+    if (update) setLibraryWorkActivity(update);
+  }
+  const latestReport = useLatestRef(localReport);
+  // A new folder starts the activity over; the local agent's report in hand is folded in again.
   const resetObservedWork = useCallback(() => {
-    scheduleLibraryWork(() => EMPTY_LIBRARY_WORK_ACTIVITY);
-  }, [scheduleLibraryWork]);
+    setLibraryWorkActivity(() => localReportUpdate(null, latestReport.current)?.(EMPTY_LIBRARY_WORK_ACTIVITY) ?? EMPTY_LIBRARY_WORK_ACTIVITY);
+  }, [latestReport]);
   const receiveObservedWork = useCallback((receipts: readonly LibraryWorkEvent[]) => {
     scheduleLibraryWork((current) => receipts.reduce(appendLibraryWorkReceipt, current));
   }, [scheduleLibraryWork]);
   const changedWikiPages = useObservedWikiWork(workVaultScope, wikiRevisionStamp, resetObservedWork, receiveObservedWork);
-  /* eslint-disable react-hooks/set-state-in-effect -- the local agent reports its work only as state;
-     these effects turn each report into one activity entry, as a subscription callback would. */
-  useEffect(() => {
-    if (agent.route !== "local" || !localWorkInScope || !localToolActivity) return;
-    const event = libraryWorkEventFromLocalSnapshot(
-      localToolActivity,
-      nativeVaultRootPath,
-      Date.now(),
-    );
-    if (!event) return;
-    scheduleLibraryWork((current) =>
-      event.phase === "active"
-        ? beginLibraryWork(current, event)
-        : completeLibraryWork(current, event),
-    );
-  }, [agent.route, localWorkInScope, localToolActivity, nativeVaultRootPath, scheduleLibraryWork]);
-  useEffect(() => {
-    if (agent.route !== "local" || !localWorkInScope || agent.localCompile.status !== "waiting") return;
-    const turnId = agent.localCompile.turn?.id;
-    if (!turnId) return;
-    const proposal = agent.localCompile.card?.proposal;
-    const event = localCompileWaitingEvent(turnId, Date.now(), Boolean(proposal),
-      proposal?.changes.flatMap((change) => change.files.map((file) => file.path)));
-    scheduleLibraryWork((current) =>
-      event ? beginLibraryWork(current, event) : clearLibraryWork(current),
-    );
-  }, [agent.localCompile.status, agent.localCompile.card?.proposal, agent.localCompile.turn?.id, agent.route, localWorkInScope, scheduleLibraryWork]);
-  useEffect(() => {
-    if (agent.route !== "local" || !localWorkInScope) return;
-    const turnId = agent.localCompile.turn?.id;
-    if (agent.localCompile.status === "written" && turnId) {
-      scheduleLibraryWork((current) =>
-        successfulLocalWriteEvents(agent.localCompile.writtenPaths, turnId, Date.now()).reduce(
-          completeLibraryWork,
-          clearLibraryWork(current),
-        ),
-      );
-      return;
-    }
-    if (agent.localCompile.status === "failed" && turnId) {
-      scheduleLibraryWork((current) =>
-        completeLibraryWork(
-          clearLibraryWork(current),
-          libraryWorkErrorEvent(`local:${turnId}:failure`, Date.now()),
-        ),
-      );
-      return;
-    }
-    if (agent.localCompile.status === "idle") {
-      scheduleLibraryWork(clearLibraryWork);
-      return;
-    }
-    if (agent.localCompile.status === "running" || agent.localCompile.status === "applying") {
-      scheduleLibraryWork(clearLibraryWork);
-    }
-  }, [
-  /* eslint-enable react-hooks/set-state-in-effect */
-    agent.localCompile.status,
-    agent.localCompile.turn?.id,
-    agent.localCompile.writtenPaths,
-    localWorkInScope,
-    agent.route,
-    scheduleLibraryWork,
-  ]);
 
   return {
     agentActivity, setAgentActivity, libraryWorkActivity, setLibraryWorkActivity,
@@ -131,4 +90,59 @@ export function useLibraryWorkActivity({
     localReviewVisible, localReviewBusy, handleTerminalToolObservation, resetObservedWork,
     receiveObservedWork, changedWikiPages,
   };
+}
+
+type LocalReport = {
+  reading: boolean;
+  toolActivity: ReturnType<typeof useLibraryAgent>["localCompile"]["toolActivity"];
+  status: ReturnType<typeof useLibraryAgent>["localCompile"]["status"];
+  turnId: string | null;
+  proposal: NonNullable<ReturnType<typeof useLibraryAgent>["localCompile"]["card"]>["proposal"] | null;
+  writtenPaths: ReturnType<typeof useLibraryAgent>["localCompile"]["writtenPaths"];
+  root: string | null;
+};
+
+function sameLocalReport(a: LocalReport | null, b: LocalReport): boolean {
+  return a !== null && a.reading === b.reading && a.toolActivity === b.toolActivity && a.status === b.status
+    && a.turnId === b.turnId && a.proposal === b.proposal && a.writtenPaths === b.writtenPaths && a.root === b.root;
+}
+
+type ActivityUpdate = (current: LibraryWorkActivity) => LibraryWorkActivity;
+
+/** What a new local report adds to the activity: the steps the report changed, in the order they were read. */
+function localReportUpdate(before: LocalReport | null, now: LocalReport): ActivityUpdate | null {
+  if (!now.reading) return null;
+  const steps: ((current: LibraryWorkActivity, at: number) => LibraryWorkActivity)[] = [];
+  const changed = <K extends keyof LocalReport>(...keys: K[]) => before === null || !before.reading || keys.some((key) => before[key] !== now[key]);
+  if (now.toolActivity && changed("toolActivity", "root")) {
+    const snapshot = now.toolActivity;
+    steps.push((current, at) => {
+      const event = libraryWorkEventFromLocalSnapshot(snapshot, now.root, at);
+      if (!event) return current;
+      return event.phase === "active" ? beginLibraryWork(current, event) : completeLibraryWork(current, event);
+    });
+  }
+  if (now.status === "waiting" && now.turnId && changed("status", "turnId", "proposal")) {
+    const { proposal, turnId } = now;
+    steps.push((current, at) => {
+      const event = localCompileWaitingEvent(turnId, at, Boolean(proposal),
+        proposal?.changes.flatMap((change) => change.files.map((file) => file.path)));
+      return event ? beginLibraryWork(current, event) : clearLibraryWork(current);
+    });
+  }
+  if (changed("status", "turnId", "writtenPaths")) {
+    const turnId = now.turnId;
+    if (now.status === "written" && turnId) {
+      steps.push((current, at) => successfulLocalWriteEvents(now.writtenPaths, turnId, at).reduce(completeLibraryWork, clearLibraryWork(current)));
+    } else if (now.status === "failed" && turnId) {
+      steps.push((current, at) => completeLibraryWork(clearLibraryWork(current), libraryWorkErrorEvent(`local:${turnId}:failure`, at)));
+    } else if (now.status === "idle" || now.status === "running" || now.status === "applying") {
+      steps.push((current) => clearLibraryWork(current));
+    }
+  }
+  // Stamped as the activity takes the report in.
+  return steps.length ? (current) => {
+    const at = Date.now();
+    return steps.reduce((activity, step) => step(activity, at), current);
+  } : null;
 }
