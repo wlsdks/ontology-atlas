@@ -1,3 +1,4 @@
+import { releaseCanvas } from "@/shared/lib/map-canvas/release-canvas";
 import { isSoftwareRenderer } from "@/shared/lib/map-canvas/webgl-probe";
 
 import {
@@ -283,6 +284,7 @@ export function createLightLayer(host: HTMLCanvasElement, options: LightLayerOpt
       canvas.removeEventListener("webglcontextrestored", onRestored);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
       canvas.remove();
+      releaseCanvas(canvas);
     },
   };
 }
