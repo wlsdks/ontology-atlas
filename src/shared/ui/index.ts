@@ -33,7 +33,7 @@ export { PageHeaderBar } from './layout/page-header-bar';
 export { ChromeTile } from './controls/chrome-tile';
 export { ChromeChip, CHROME_STATUS_CHIP_CLASS } from './controls/chrome-chip';
 export { GithubMark } from './marks/service-marks/github-mark';
-export { ServiceMark, resolveServiceMark } from './marks/service-marks/service-mark';
+export { ServiceMark, resolveServiceMark, serviceMarkOfListed, type ServiceMarkSubject } from './marks/service-marks/service-mark';
 export { XMark } from './marks/service-marks/x-mark';
 export { LinkedInMark } from './marks/service-marks/linkedin-mark';
 export { CompactCopyButton } from './controls/compact-copy-button';

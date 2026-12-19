@@ -1,7 +1,7 @@
 ---
 title: Measures, whether the number a goal is judged by has moved
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-05
 decisions: [4a783c06, 25fee6af, 62b146b2]
@@ -465,3 +465,4 @@ merge; the last revision says what they showed.
   report leaves out. A deliverable line citing a measure moves to "Out of scope". Added: a
   target set by hand (`organization_set_target`) for a measure with none, refused with
   `has-target` for one whose target stands.
+- 2026-12-19: status set to historical. Built: /measures route, measures.rs; slice 4 recorded as built.

@@ -4,6 +4,7 @@ import { FileX, TextSearch } from 'lucide-react';
 import { docsVaultAddress } from '@/entities/docs-vault';
 import { topologyFocusAddress } from '@/entities/project';
 import { Button } from '@/shared/ui';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
@@ -33,10 +34,11 @@ export function CheckGroupList({ group }: { group: RecheckGroup & { reason: 'nam
   const headerId = useId();
   const [shown, setShown] = useState(PAGE_SIZE);
   const listRef = useRef<HTMLUListElement>(null);
+  const intent = useFocusIntent();
   const remaining = group.rows.length - shown;
   const showMore = () => {
     setShown(shown + PAGE_SIZE);
-    requestAnimationFrame(() => listRef.current?.children[shown]?.querySelector('a')?.focus({ preventScroll: true }));
+    intent.focus(() => listRef.current?.children[shown]?.querySelector('a'), { preventScroll: true });
   };
   return <div data-testid="recheck-group" data-reason={group.reason} className="space-y-1">
     <h3 id={headerId} className="flex items-center gap-1.5 text-label tabular-nums text-[color:var(--color-text-tertiary)]">{MARKS[group.reason]}{t(HEADER_KEYS[group.reason], { count: group.rows.length })}</h3>

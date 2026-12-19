@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { citedBy, findRecord, formatRecord, parseLedger, resolveRef, searchRecords } from './decisions-find.mjs';
+import { citedBy, findRecord, formatRecord, overturnedBy, parseLedger, priorTargets, resolveRef, searchRecords } from './decisions-find.mjs';
 
 /**
  * The fixture mirrors the two shapes the real ledger carries: numbered English
@@ -147,5 +147,72 @@ describe('decision ledger retrieval', () => {
     // written without one.
     assert.ok(withDecision / real.length > 0.8, `only ${withDecision}/${real.length} records expose a decision label`);
     assert.ok(withFalsifier / real.length > 0.7, `only ${withFalsifier}/${real.length} records expose a falsifier label`);
+  });
+});
+
+/**
+ * Records written as fragments cite each other by id, not by ledger number, so
+ * `citedBy` never warned about them: an agent read an overturned record as
+ * standing. The fixture copies the shape of a real pair (Unknowns folded into
+ * Review), including the two traps: a reason clause naming a third record that
+ * stays standing, and a narrowing beside an overturn in one Prior field.
+ */
+const FRAGMENTS = `## 2026-12-04 — Unknowns is a rail destination
+
+**Decision**: \`/unknowns/\` is on the rail.
+
+## 2026-12-14 — Changes opens on what to recheck
+
+**Prior**: Narrows 4ee43750: Changes keeps \`/changes\`.
+
+**Decision**: Changes lists what to recheck.
+
+## 2026-12-14 — The rail groups read and work
+
+**Decision**: the rail reads first.
+
+## 2026-12-19 — Review holds what an agent's work left
+
+**Prior**: overturns 5b7d268c's standalone Unknowns destination and its "fold into the Documents view" clause, folding it into Review instead because 11505f44 already gathered what to look at again there; narrows aa85e40e's grouping. Keeps 2026-08-16 (2). Applies 2026-12-14 (\`decisions/2026-12-14-rail-11505f44-d4b1-4ec4-9c19-c22cd1567629.md\`).
+
+**Decision**: Unknowns becomes a tab of Review.
+
+## 2026-12-20 — A later record names the older one in full
+
+**Prior**: 2026-12-04 \`5b7d268c-2cbb-485d-bdd9-2fff5b59f5b9\` is superseded for the rail order.
+
+**Decision**: nothing else.
+`;
+
+describe('records a later Prior field overturns or narrows', () => {
+  const records = parseLedger(FRAGMENTS);
+  const ids = ['5b7d268c-2cbb-485d-bdd9-2fff5b59f5b9', '11505f44-d4b1-4ec4-9c19-c22cd1567629', 'aa85e40e-0000-4000-8000-000000000000', '25afd00f-0000-4000-8000-000000000000', '7c0ffee0-0000-4000-8000-000000000000'];
+  records.forEach((record, i) => Object.assign(record, { id: ids[i] }));
+  const [unknowns, changes, rail, review, later] = records;
+  const relations = (target) => overturnedBy(records, target).map(({ by, relation }) => [relation, by.id.slice(0, 8)]);
+
+  it('reads which record each relation verb governs, and stops at a reason or a standing verb', () => {
+    assert.deepEqual(
+      priorTargets(review.fields.prior).map((t) => [t.relation, t.key]),
+      [['overturned', '5b7d268c'], ['narrowed', 'aa85e40e']],
+    );
+  });
+
+  it('derives overturned, narrowed and passive superseded links by id prefix or full UUID', () => {
+    assert.deepEqual(relations(unknowns), [['overturned', '25afd00f'], ['superseded', '7c0ffee0']]);
+    assert.deepEqual(relations(rail), [['narrowed', '25afd00f']]);
+    assert.deepEqual(relations(changes), [], 'a reason clause and an applied record leave it standing');
+    assert.deepEqual(relations(later), []);
+  });
+
+  it('prints the warning beside an unnumbered record', () => {
+    assert.match(formatRecord(unknowns, records), /^  overturned by: 25afd00f \(2026-12-19\) — read it before citing this as standing$/m);
+    assert.match(formatRecord(rail, records), /^  narrowed by:   25afd00f \(2026-12-19\)/m);
+    assert.doesNotMatch(formatRecord(changes, records), /by:/);
+  });
+
+  it('keeps the warning on a search hit, which is a copy of the record', () => {
+    const [hit] = searchRecords(records, ['rail destination']);
+    assert.match(formatRecord(hit, records), /overturned by: 25afd00f/);
   });
 });

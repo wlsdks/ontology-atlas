@@ -1,7 +1,7 @@
 ---
 title: Website Promises True
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-13
 decisions: []
@@ -288,8 +288,9 @@ headline, or take the marketer's?
 
 - 2026-12-13: first draft.
 - 2026-12-13: owner question answered. The owner handed it to the marketer and
-  the spec-writer, who chose neither option as written: the headline and lead
+  the product-planner, who chose neither option as written: the headline and lead
   move to the developer's moment after an agent's change, the two equal doors
   become stacked sections with the organization folder lower on the same
   Overview, and no route is added. A follow-up spec and decision carry it; this
   slice ships unchanged.
+- 2026-12-19: status set to historical. Its slice shipped unchanged; the owner's follow-up went to overview-developer-first.

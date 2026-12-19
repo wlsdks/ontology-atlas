@@ -21,7 +21,9 @@ use serde::Serialize;
 
 use crate::content_store::{ContentStore, content_hash};
 use crate::conversation_record::{ConversationRecord, GroupFile, WriteGroup, changed_files};
+use crate::cut_short_turn::{CutShortTurn, OpenTurnMark, unlisted_files};
 use crate::durable_write::{sweep_partials, write_durably};
+use crate::held_back::{HeldBack, held_back};
 use crate::undo_error::UndoError;
 use crate::vault_scan::{
     FileVersion, ScanCost, VaultScan, current_hash, current_version, scan, tracks,
@@ -70,8 +72,8 @@ pub enum FileChange {
 pub struct ChangedFile {
     pub path: String,
     pub change: FileChange,
-    /// The file no longer holds the bytes the turn left, so its group is not put back.
-    pub edited_since: bool,
+    /// Why the file keeps its group from being put back, `None` when it does not.
+    pub held_back: Option<HeldBack>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -95,14 +97,23 @@ pub struct ConversationChanges {
     /// The last turn's final scan failed: its changes are not listed yet and are recorded by the
     /// next turn's start or the next undo.
     pub unrecorded: bool,
+    /// The app ended during a turn of this conversation, with writes no group lists.
+    pub cut_short: Option<CutShortTurn>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RefusedFile {
+    pub path: String,
+    pub reason: HeldBack,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RefusedGroup {
     pub id: String,
-    /// The files changed since the turn left them.
-    pub edited: Vec<String>,
+    /// The files that held the group back.
+    pub files: Vec<RefusedFile>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -161,6 +172,8 @@ struct VaultState {
     scanning: bool,
     /// The folder left the app's list while a turn was open; the store goes when the turn ends.
     forget_when_closed: bool,
+    /// This launch has looked for a turn an earlier one left open.
+    looked_for_cut_short: bool,
     last_turn_id: u64,
     dropped_versions: usize,
     /// Opened on first use: its index is read once per launch, not once per call.
@@ -539,11 +552,12 @@ impl UndoStore {
     fn load_scan(&self, state: &mut VaultState) {
         if state.scan.is_none() {
             // An unreadable scan only costs a full read of the vault.
-            let known = fs::read(self.dir.join(SCAN_FILE))
-                .ok()
-                .and_then(|text| serde_json::from_slice(&text).ok());
-            state.scan = Some(Arc::new(known.unwrap_or_default()));
+            state.scan = Some(Arc::new(self.read_scan().unwrap_or_default()));
         }
+    }
+
+    fn read_scan(&self) -> Option<VaultScan> {
+        serde_json::from_slice(&fs::read(self.dir.join(SCAN_FILE)).ok()?).ok()
     }
 
     fn save_scan(&self, state: &VaultState) -> Result<(), UndoError> {
@@ -622,7 +636,7 @@ impl UndoStore {
             return Err(UndoError::UnknownConversation);
         }
         let cell = self.state();
-        let mut state = cell.lock();
+        let mut state = self.settle_cut_short(&cell, cell.lock());
         // The scan runs with no lock held, so a turn opened or a close failed meanwhile is settled
         // and the vault scanned again; another conversation's turn refuses this one.
         for _ in 0..BEGIN_ATTEMPTS {
@@ -655,6 +669,13 @@ impl UndoStore {
             let turns = self
                 .read_record(conversation_id)?
                 .map_or(0, |record| record.turns);
+            OpenTurnMark {
+                conversation_id: conversation_id.to_string(),
+                turn: turns + 1,
+            }
+            .write(&self.dir)?;
+            // From here the mark is this launch's own.
+            state.looked_for_cut_short = true;
             state.last_turn_id += 1;
             let id = state.last_turn_id;
             state.open = Some(OpenTurn {
@@ -755,7 +776,64 @@ impl UndoStore {
             state.unclosed = None;
         }
         let saved = self.save_scan(&state);
-        (state, saved)
+        let unmarked = OpenTurnMark::remove(&self.dir);
+        (state, saved.and(unmarked.map_err(UndoError::from)))
+    }
+
+    /// Once per launch, before anything else is read or scanned: a turn an earlier launch left open
+    /// is told in its conversation's record when it wrote files no group lists.
+    fn settle_cut_short<'s>(&self, cell: &'s StateCell, mut state: Guard<'s>) -> Guard<'s> {
+        if state.looked_for_cut_short {
+            return state;
+        }
+        let Some(mark) = OpenTurnMark::left_in(&self.dir) else {
+            state.looked_for_cut_short = true;
+            return state;
+        };
+        let has_baseline = self.read_scan().is_some();
+        let (mut state, rescanned) = self.rescan(cell, state);
+        // Another caller settled it while the folder was read.
+        if state.looked_for_cut_short {
+            return state;
+        }
+        // The mark stays for the next call when the folder cannot be read now, or the record written.
+        let told = self.tell_cut_short(&mark, rescanned, has_baseline);
+        state.looked_for_cut_short = told.is_ok();
+        state
+    }
+
+    fn tell_cut_short(
+        &self,
+        mark: &OpenTurnMark,
+        rescanned: Result<Rescanned, UndoError>,
+        has_baseline: bool,
+    ) -> Result<(), UndoError> {
+        let record = self.read_record(&mark.conversation_id)?;
+        let mut unread = None;
+        let cut_short = match rescanned {
+            Ok(Rescanned { next, changed, .. }) if has_baseline => {
+                let changed = unlisted_files(record.as_ref(), mark.turn, &changed, &next);
+                (!changed.is_empty()).then_some(CutShortTurn { changed })
+            }
+            // Without the folder as the turn found it, any name would be a guess.
+            Ok(_) => Some(CutShortTurn::default()),
+            Err(error) => {
+                unread = Some(error);
+                Some(CutShortTurn::default())
+            }
+        };
+        let mut record = record.unwrap_or_else(|| ConversationRecord::new(&mark.conversation_id));
+        // One without names may come from an earlier call that could not read the folder.
+        if cut_short.is_some() || record.cut_short == Some(CutShortTurn::default()) {
+            record.turns = record.turns.max(mark.turn);
+            record.cut_short = cut_short;
+            record.updated_at_ms = now_ms();
+            self.write_record(&record)?;
+        }
+        match unread {
+            Some(error) => Err(error),
+            None => Ok(OpenTurnMark::remove(&self.dir)?),
+        }
     }
 
     /// Records a turn whose last close failed, before anything else scans.
@@ -859,27 +937,6 @@ impl UndoStore {
         Ok(())
     }
 
-    /// Whether the file no longer holds the bytes the turn left; a file an unfinished undo already
-    /// put back is not edited. One that keeps changing while it is read is someone's edit in
-    /// progress, so it counts as edited.
-    fn is_edited_since(
-        &self,
-        state: &VaultState,
-        group: &WriteGroup,
-        file: &GroupFile,
-    ) -> Result<bool, UndoError> {
-        let known = state
-            .scan
-            .as_ref()
-            .and_then(|scan| scan.files.get(&file.path));
-        match current_hash(&self.root, &file.path, known) {
-            Ok(hash) => Ok(hash != file.after && !(group.is_half_undone() && hash == file.before)),
-            // Too large to read is too large to vouch for: the group is not put back over it.
-            Err(UndoError::FileKeptChanging(_) | UndoError::FileTooLarge(_)) => Ok(true),
-            Err(error) => Err(error),
-        }
-    }
-
     fn changes_locked(
         &self,
         state: &mut VaultState,
@@ -887,7 +944,7 @@ impl UndoStore {
     ) -> Result<ConversationChanges, UndoError> {
         self.load_scan(state);
         let mut groups = Vec::with_capacity(record.groups.len());
-        for group in &record.groups {
+        for (index, group) in record.groups.iter().enumerate() {
             let undone = group.undone_at_ms.is_some();
             let mut files = Vec::with_capacity(group.files.len());
             for file in &group.files {
@@ -898,7 +955,11 @@ impl UndoStore {
                         (_, None) => FileChange::Deleted,
                         _ => FileChange::Modified,
                     },
-                    edited_since: !undone && self.is_edited_since(state, group, file)?,
+                    held_back: if undone {
+                        None
+                    } else {
+                        held_back(&self.root, state.scan.as_deref(), record, index, file)?
+                    },
                 });
             }
             groups.push(ChangedGroup {
@@ -916,13 +977,14 @@ impl UndoStore {
                 .unclosed
                 .as_ref()
                 .is_some_and(|unclosed| unclosed.conversation_id == record.conversation_id),
+            cut_short: record.cut_short.clone(),
         })
     }
 
     /// What `conversation_id`'s turns changed, with each file's standing now.
     pub fn changes(&self, conversation_id: &str) -> Result<ConversationChanges, UndoError> {
         let cell = self.state();
-        let mut state = cell.lock();
+        let mut state = self.settle_cut_short(&cell, cell.lock());
         let record = self
             .read_record(conversation_id)?
             .unwrap_or_else(|| ConversationRecord::new(conversation_id));
@@ -940,7 +1002,7 @@ impl UndoStore {
         writer: &dyn VaultWriter,
     ) -> Result<UndoOutcome, UndoError> {
         let cell = self.state();
-        let state = cell.lock();
+        let state = self.settle_cut_short(&cell, cell.lock());
         if state.open.is_some() {
             return Err(UndoError::TurnRunning);
         }
@@ -979,8 +1041,8 @@ impl UndoStore {
                 continue;
             };
             match self.undo_group(&state, &mut record, index, &content, writer) {
-                Ok(edited) if edited.is_empty() => restored.push(id),
-                Ok(edited) => refused.push(RefusedGroup { id, edited }),
+                Ok(files) if files.is_empty() => restored.push(id),
+                Ok(files) => refused.push(RefusedGroup { id, files }),
                 Err(error) => {
                     stopped = Some(error);
                     break;
@@ -1007,8 +1069,8 @@ impl UndoStore {
         })
     }
 
-    /// Puts back the group at `index` whole, or names the files edited since, which leave it as it
-    /// stands. The record says the undo began before the first file moves, so an undo cut short (the
+    /// Puts back the group at `index` whole, or names the files that hold it back, which leave it as
+    /// it stands. The record says the undo began before the first file moves, so an undo cut short (the
     /// app closed, the power went) is finished by the next press instead of being refused as edited.
     fn undo_group(
         &self,
@@ -1017,18 +1079,22 @@ impl UndoStore {
         index: usize,
         content: &ContentStore,
         writer: &dyn VaultWriter,
-    ) -> Result<Vec<String>, UndoError> {
+    ) -> Result<Vec<RefusedFile>, UndoError> {
         let Some(group) = record.groups.get(index).cloned() else {
             return Err(UndoError::UnknownGroup);
         };
-        let mut edited = Vec::new();
+        let mut refused = Vec::new();
         for file in &group.files {
-            if self.is_edited_since(state, &group, file)? {
-                edited.push(file.path.clone());
+            if let Some(reason) = held_back(&self.root, state.scan.as_deref(), record, index, file)?
+            {
+                refused.push(RefusedFile {
+                    path: file.path.clone(),
+                    reason,
+                });
             }
         }
-        if !edited.is_empty() {
-            return Ok(edited);
+        if !refused.is_empty() {
+            return Ok(refused);
         }
         // Every copy is read before any file moves, so a damaged one refuses the group untouched.
         let befores = group
@@ -1064,7 +1130,10 @@ impl UndoStore {
                     mark(record, None, None);
                 }
                 match stopped.reason {
-                    StopReason::Edited(path) if stopped.all_returned => Ok(vec![path]),
+                    StopReason::Edited(path) if stopped.all_returned => Ok(vec![RefusedFile {
+                        path,
+                        reason: HeldBack::Edited,
+                    }]),
                     StopReason::Edited(path) => Err(UndoError::FileKeptChanging(path)),
                     StopReason::Failed(error) => Err(error),
                 }

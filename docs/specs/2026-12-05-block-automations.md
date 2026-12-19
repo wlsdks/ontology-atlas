@@ -364,7 +364,7 @@ question left open.
   sections held "no block sends" as a fixed limit; that was the lead's reading, not the
   owner's, and the owner overruled it.
 - 2026-12-05, later: the owner asked whether connecting is possible through MCP only and
-  asked for the services' policies to be read. One public reading (a researcher agent,
+  asked for the services' policies to be read. One public reading (a web-researcher agent,
   each service's developer pages) replaced "attached MCP servers and a typed address" with
   three ways in build order: pasted credentials, sign-in where no secret is needed, MCP
   servers called by Atlas itself.

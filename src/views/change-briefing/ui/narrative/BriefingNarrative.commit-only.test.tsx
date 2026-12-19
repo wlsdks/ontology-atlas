@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { expect, it, vi } from 'vitest';
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
@@ -45,24 +45,21 @@ it('exposes the active commit explanation stop action to other tabs', async () =
   expect(activity).toHaveBeenLastCalledWith(null);
 });
 
-it('does not steal focus when the person acts before the original-reader frame runs', () => {
+it('focuses the original in the event that opens it, and a later render leaves the person\'s focus alone', () => {
   mocks.narrative.mockReturnValue({ current: null, busy: null, failure: null, run: null, stale: false, coverage: null });
-  const frames: FrameRequestCallback[] = [];
-  const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { frames.push(callback); return frames.length; });
   const previousScroll = HTMLElement.prototype.scrollIntoView;
   HTMLElement.prototype.scrollIntoView = vi.fn();
   try {
     const data = { sourceRoot: '/focus-repo', head: 'head', snapshot: 'focus-receipt', base: null, tip: 'tip', commits: [{ hash: 'a'.repeat(40), subject: 'Commit original', message: 'commit body', messageComplete: true, committedAt: '2026-01-01', paths: [] }] } as unknown as ChangeBriefing;
-    render(<main><BriefingNarrative data={data} period="focus-period" onReadCode={vi.fn()} clearedAt={0} mode="sources" onMode={vi.fn()} repository="" setRepository={vi.fn()} coverageSeat={null} commitOnly /></main>);
+    const narrative = () => <main><BriefingNarrative data={data} period="focus-period" onReadCode={vi.fn()} clearedAt={0} mode="sources" onMode={vi.fn()} repository="" setRepository={vi.fn()} coverageSeat={null} commitOnly /></main>;
+    const view = render(narrative());
     fireEvent.click(screen.getByRole('button', { name: /Commit original/ }));
+    expect(screen.getByTestId('briefing-original')).toHaveFocus();
     const opener = screen.getByRole('button', { name: 'readPeriodCode' });
     opener.focus();
-    expect(opener).toHaveFocus();
-    expect(frames.length).toBeGreaterThan(0);
-    act(() => { for (const frame of frames.splice(0)) frame(performance.now()); });
+    view.rerender(narrative());
     expect(opener).toHaveFocus();
   } finally {
-    raf.mockRestore();
     HTMLElement.prototype.scrollIntoView = previousScroll;
   }
 });

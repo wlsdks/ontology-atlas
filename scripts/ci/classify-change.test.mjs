@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 import { commandsForLane } from './run-ci-lane.mjs';
-import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
+import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { siteDataProgramPath } from '../packaging/build-site-data.mjs';
 import { JOB_OF_OUTPUT } from './rust-impact.mjs';
 import {
@@ -24,6 +24,8 @@ import {
   PROGRAM_SIZE_COMMAND,
   isRelatedSweep,
   lanesNeedingLayoutProgram,
+  commandLane,
+  VAULT_VALIDATOR_CLIENT,
   needsMcpProgram,
   programSizePlanned,
   gatesLaneCommands,
@@ -901,19 +903,55 @@ test('a crate the layout program is built from reruns every test asking it, and 
   assert.equal(lanesNeedingLayoutProgram(idle).unit, false, 'a reused tree builds no layout program');
 });
 
-test('each lane whose tests or checks start the site-data program asks for it', () => {
-  for (const gate of ['pnpm test:desktop:check', 'pnpm vault:validate', 'pnpm exec node --test scripts/vault/validate-vault-script.test.mjs', 'pnpm exec node --test scripts/design/look/search-program.test.mjs']) {
-    assert.equal(gateRunsSiteData(gate), true, gate);
-  }
-  for (const gate of ['pnpm docs:links', 'pnpm exec eslint --max-warnings 0 --no-warn-ignored scripts/design/look/layout-program.mjs']) assert.equal(gateRunsSiteData(gate), false, gate);
-
+test('each lane whose tests reach the layout program asks for it', () => {
   const full = lanesNeedingLayoutProgram(buildImpactPlan({ files: [], forceFull: true }));
   assert.deepEqual(full, { gates: true, unit: true, perf: true });
-  assert.deepEqual(lanesNeedingLayoutProgram(buildImpactPlan({ files: ['README.md'] })), { gates: false, unit: true, perf: false }, 'the standing contracts read notes through it');
+  assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files: ['README.md'] })).unit, true, 'the standing contracts read notes through it');
   const measured = readTestReach().testsReaching([SITE_DATA_MODULE]).perf;
   assert.ok(measured.length > 0);
   assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files: [measured[0]] })).perf, true);
   assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files: ['docs/ontology/README.md'] })).gates, true, 'the vault validator');
+});
+
+test('a gate that runs a Node test file or the vault validator gets the site-data program', () => {
+  const scripts = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).scripts;
+  // Through two scripts, after a flag, through the focused wrapper, by path; and gates that run none.
+  for (const command of ['pnpm agents:check', 'pnpm test:ui:audit', 'pnpm test:mcp:docs', 'pnpm vault:validate', 'pnpm exec node --test scripts/perf/meaning-quality.test.mjs']) {
+    assert.equal(gateRunsSiteData(command, scripts), true, command);
+  }
+  for (const command of ['pnpm vault:audit', 'pnpm typecheck', `pnpm exec eslint --max-warnings 0 --no-warn-ignored ${VAULT_VALIDATOR_CLIENT}`]) {
+    assert.equal(gateRunsSiteData(command, scripts), false, command);
+  }
+
+  // Every gate a change can plan whose Node files import a module that starts the program asks for
+  // it, followed through package scripts and globs. A test that reaches one by a joined path, as
+  // the skill tests do, imports none: the predicate, not this sweep, covers it.
+  const ranByNode = (text, seen = new Set()) => text.split(/&&|\|\||[;|]/).flatMap((part) => {
+    const words = part.trim().replace(/^pnpm exec /, '').split(/\s+/);
+    if (words[0] === 'pnpm') {
+      const name = words[words[1] === 'run' ? 2 : 1];
+      return typeof scripts[name] === 'string' && !seen.has(name) && seen.add(name) ? ranByNode(scripts[name], seen) : [];
+    }
+    if (words[0] !== 'node') return [];
+    return words.filter((word) => /\.m?js$/.test(word)).flatMap((file) => (file.includes('*') ? globSync(file) : [file]));
+  });
+  const starters = ['scripts/design/look/layout-program.mjs', 'scripts/design/look/source-text-program.mjs', VAULT_VALIDATOR_CLIENT];
+  const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  const gates = new Set([...FULL_LANE_COMMANDS.gates, ...suggestFocusedChecks(tracked).commands.map(({ command }) => command)]
+    .filter((command) => commandLane(command) === 'gates'));
+  const starting = [...gates].filter((command) => {
+    const loaded = importClosure(ranByNode(command));
+    return starters.some((starter) => loaded.has(starter));
+  });
+  for (const known of ['pnpm test:desktop:check', 'pnpm vault:validate']) assert.ok(starting.includes(known), `the sweep misses ${known}`);
+  assert.deepEqual(starting.filter((command) => !gateRunsSiteData(command, scripts)), [], 'a gate starts the program but is planned without it');
+
+  // The agent settings and a skill script plan the skill tests, which ask the faked app for a
+  // folder's figures; a faked-app module, a vault note and the validator plan its tests or a run.
+  for (const files of [['.claude/settings.json'], ['.claude/skills/ontology-field-trial/scripts/map-area-request.mjs'], ['scripts/design/look/native-stubs.mjs'], ['docs/ontology/README.md'], [VAULT_VALIDATOR_CLIENT]]) {
+    assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files })).gates, true, files[0]);
+  }
+  assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files: ['src/shared/ui/routing/link.tsx'] })).gates, false, 'lint and types start nothing');
 });
 
 test('the readers of a changed file join the affected run as one related sweep, split over every shard', () => {

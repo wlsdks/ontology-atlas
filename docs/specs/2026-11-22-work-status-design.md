@@ -1,7 +1,7 @@
 ---
 title: "Work status: states, design and copy"
 doc_type: spec
-status: draft
+status: historical
 area: git
 date: 2026-11-22
 decisions: []
@@ -521,3 +521,4 @@ None — the owner's answers are in the Work status spec.
   planner which rooms start on the stage, a plan that leaves one of their slots bare loses to any
   that does not, and the planner checks those slots at every millisecond, trying a bounded number
   of further orders. The retarget test now proves its second update is read mid-sequence.
+- 2026-12-19: status set to historical. States, design and copy of the shipped Work status page.

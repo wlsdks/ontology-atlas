@@ -1,7 +1,8 @@
 ---
 title: "Work status: processes, fixes, bottlenecks, coordination and automation"
 doc_type: spec
-status: draft
+status: superseded
+superseded_by: [docs/specs/2026-11-27-workshop-control-tower-controls.md, docs/specs/2026-12-09-workshop-tower.md]
 area: git
 date: 2026-11-22
 decisions: []
@@ -430,3 +431,4 @@ text in a PR, branch, commit, log, lane name, ticket or subagent file; a paused 
   never recorded and does not stand.
 - 2026-12-09: the tower spec that replaced this one is itself superseded by
   `docs/specs/2026-12-09-workshop-tower.md` (record `80f8a6cb`).
+- 2026-12-19: status set to superseded. Replaced before any slice was built by the control-tower spec, itself superseded by workshop-tower (record 80f8a6cb).

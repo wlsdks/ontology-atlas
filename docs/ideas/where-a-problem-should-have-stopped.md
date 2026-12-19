@@ -5,7 +5,7 @@ status: superseded
 superseded_by: docs/specs/2026-12-19-fixed-later.md
 area: harness
 date: 2026-12-19
-description: "Chosen on 2026-12-19: Harness shows which kinds of problem got past the checks and the earliest place the next one could be stopped."
+description: "Chosen on 2026-12-19: Harness shows which kinds of problem got past the checks. Suggesting a check for a kind was dropped after a measurement."
 ---
 
 # Where a problem should have been stopped
@@ -26,6 +26,12 @@ do not build a search. On 2026-12-19 one did. An agent that had seen none of thi
 in eleven groups in about 12 minutes, each with its smallest check and the commits. So Atlas does not
 find, trace or sort fixes itself. It sends the request, shows the pages and asks Git whether each commit
 is real.
+
+**What the second test took away.** The idea said that one small check stops the next problem of its kind.
+On 2026-12-19 an agent that knew this repository built three such checks, one per kind, and they stopped 5
+of 28 past defects and none of the 9 kept aside. So Atlas suggests no check, and no "earliest place". But
+on their first runs the same checks turned up five faults in today's code that nobody had reported.
+The spec's next slice therefore looks for a kind everywhere in today's code, if its own trial passes.
 
 **Words.**
 
@@ -139,8 +145,8 @@ nobody could say for 5. The problems no check caught were mostly the app saying 
 **Still open**
 
 - [x] Give one pasted paragraph the same history and compare the answers. Done on 2026-12-19; see above.
-- [ ] Write one check for each of the three largest kinds that a check can stop, and run each on the
-      code before its fixes. `pnpm tests:fail-first` does this for a fix made today.
+- [x] Write one check for each of three kinds and try each on past defects. Done on 2026-12-19: two answers
+      for one fact 1 of 7, old content staying on screen 1 of 8, names and panels that do not fit 3 of 13.
 - [ ] Let a second reader label 20 of the 95.
 - [ ] Do it on one repository that is not ours, with fewer tests and other titles.
 
@@ -217,8 +223,9 @@ On this repository first, from Git and the kept documents, never from other peop
 
 1. Fewer than 80 in 100 listed fixes are real after tracing. **78 here,** so no list is shown as a
    result.
-2. Checks for the three largest kinds would have stopped fewer than a third of their fixes. **Being
-   measured;** it decides the spec's second slice.
+2. Checks for the three largest kinds would have stopped fewer than a third of their fixes. **They
+   stopped 5 of 28,** and 0 of the 9 kept aside, at 4, 20 and 17 s a run. The request for one check is
+   dropped.
 3. One pasted paragraph does as well. **It did,** so the search was dropped.
-4. No kind that got a check does better than the kinds that got none. Open until checks exist.
-5. The checks add more time in a week than the problems would have cost. Open.
+4. No kind that got a check does better than the kinds that got none. No longer asked: Atlas suggests none.
+5. The checks add more time in a week than the problems would have cost. No longer asked, as 4.

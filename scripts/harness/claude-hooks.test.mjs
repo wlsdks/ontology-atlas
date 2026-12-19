@@ -256,7 +256,7 @@ describe('guards without a working python3', () => {
 });
 
 // What is refused and what passes is `scripts/research/source-guard.test.mjs`; here, that the hook
-// reads each host's payload, knows the researcher, and cannot be switched off by an agent.
+// reads each host's payload, knows the web-researcher, and cannot be switched off by an agent.
 describe('source guard', () => {
   const GUARDS = ['.claude/hooks/block-refused-source.sh', '.codex/hooks/block-refused-source.sh'];
   const ask = (hook, payload, env = {}) => {
@@ -289,11 +289,11 @@ describe('source guard', () => {
     }
   });
 
-  it('holds only the researcher to reading commands', () => {
+  it('holds only the web-researcher to reading commands', () => {
     const [hook] = GUARDS;
-    assert.match(ask(hook, shell('curl https://open.example/', 'researcher')).permissionDecisionReason, /reading commands only/);
+    assert.match(ask(hook, shell('curl https://open.example/', 'web-researcher')).permissionDecisionReason, /reading commands only/);
     assert.equal(ask(hook, shell('curl https://open.example/', 'implementer')), null);
-    assert.equal(ask(hook, shell('git log -3', 'researcher')), null);
+    assert.equal(ask(hook, shell('git log -3', 'web-researcher')), null);
   });
 
   it('opens one page the owner named when the session started, and refuses an agent that sets the switch', () => {
@@ -314,7 +314,7 @@ describe('source guard', () => {
       const broken = (call) => ask(hook, call, { PATH: `${bin}:${process.env.PATH}` })?.permissionDecision ?? 'allow';
       assert.equal(broken(shell('curl open.example')), 'deny');
       assert.equal(broken({ tool_name: 'WebFetch', tool_input: { url: 'open.example' } }), 'deny');
-      assert.equal(broken(shell('ls', 'researcher')), 'deny');
+      assert.equal(broken(shell('ls', 'web-researcher')), 'deny');
       // The shell that repairs the guard keeps working.
       assert.equal(broken(shell('git checkout --ours a.mjs')), 'allow');
     } finally {

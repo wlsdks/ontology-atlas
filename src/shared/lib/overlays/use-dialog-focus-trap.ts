@@ -1,9 +1,12 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** Open Tab-trapping surfaces, oldest first. Only the last one answers Tab, or two traps fight over one press. */
+/**
+ * Open Tab-trapping surfaces, oldest first. Only the last one answers Tab and Escape: two traps would
+ * fight over one Tab, and one Escape would close a question and the form it asks about.
+ */
 const openTabTraps: symbol[] = [];
 
 /** A hidden control takes no focus; where the browser cannot tell (jsdom), every control counts as shown. */
@@ -32,6 +35,7 @@ function nextFromOutsideTheList(items: readonly HTMLElement[], active: Element |
 interface UseDialogFocusTrapOptions {
   open: boolean;
   onEscape?: () => void;
+  /** `none` when the content focuses a control itself; the container holds focus until it does. */
   initialFocus?: "container" | "first" | "none";
   restoreFocus?: boolean;
   /**
@@ -53,11 +57,16 @@ export function useDialogFocusTrap<T extends HTMLElement>({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onEscapeRef = useRef(onEscape);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onEscapeRef.current = onEscape;
   }, [onEscape]);
 
-  useEffect(() => {
+  /*
+   * A layout effect, so focus and Escape move in with the commit that shows the surface. A passive
+   * effect runs after the paint: a key pressed between the two went to the opener, and the panel
+   * behind closed along with the dialog.
+   */
+  useLayoutEffect(() => {
     if (!open) return undefined;
     const container = containerRef.current;
     if (!container) return undefined;
@@ -67,8 +76,7 @@ export function useDialogFocusTrap<T extends HTMLElement>({
      * never the opener, or close would restore focus to an element that unmounts with the dialog.
      */
     const active = document.activeElement;
-    previousFocusRef.current =
-      active instanceof HTMLElement && !container.contains(active) ? active : null;
+    if (active instanceof HTMLElement && !container.contains(active)) previousFocusRef.current = active;
 
     const focusables = () =>
       Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
@@ -80,10 +88,10 @@ export function useDialogFocusTrap<T extends HTMLElement>({
           isShown(element),
       );
 
-    if (initialFocus === "container") {
+    if (initialFocus === "first") {
+      (focusables()[0] ?? container).focus({ preventScroll: true });
+    } else if (initialFocus === "container" || !container.contains(active)) {
       container.focus({ preventScroll: true });
-    } else if (initialFocus === "first") {
-      focusables()[0]?.focus({ preventScroll: true });
     }
 
     const trapId = Symbol('tab-trap');
@@ -91,6 +99,7 @@ export function useDialogFocusTrap<T extends HTMLElement>({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && onEscapeRef.current) {
+        if (trapTab && openTabTraps.at(-1) !== trapId) return;
         event.preventDefault();
         event.stopPropagation();
         onEscapeRef.current();
@@ -122,7 +131,13 @@ export function useDialogFocusTrap<T extends HTMLElement>({
       window.removeEventListener("keydown", handleKeyDown);
       const trapAt = openTabTraps.indexOf(trapId);
       if (trapAt >= 0) openTabTraps.splice(trapAt, 1);
-      if (!restoreFocus) return;
+    };
+  }, [initialFocus, open, trapTab]);
+
+  /* Passive: React puts back whatever focus moved while it commits, so a layout cleanup could not return it. */
+  useEffect(() => {
+    if (!open || !restoreFocus || !containerRef.current) return undefined;
+    return () => {
       const previous = previousFocusRef.current;
       previousFocusRef.current = null;
       if (previous?.isConnected) {
@@ -137,7 +152,7 @@ export function useDialogFocusTrap<T extends HTMLElement>({
       const main = document.querySelector<HTMLElement>("main#main");
       if (main) main.focus({ preventScroll: true });
     };
-  }, [initialFocus, open, restoreFocus, trapTab]);
+  }, [open, restoreFocus]);
 
   return containerRef;
 }

@@ -9,7 +9,7 @@ const group = (files: Array<[string, 'created' | 'modified' | 'deleted']>, undon
   turn: 1,
   undoUnfinished: false,
   undone,
-  files: files.map(([path, change]) => ({ path, change, editedSince: false })),
+  files: files.map(([path, change]) => ({ path, change, heldBack: null })),
 });
 
 describe('what a conversation made, by kind', () => {
