@@ -4,77 +4,91 @@ doc_type: spec
 status: draft
 area: harness
 date: 2026-12-20
-decisions: []
+decisions: [e35a25fe-d1ca-45bd-bdfc-bdf0e0092b12, ded93434-bc72-4aa9-8ae6-ee497eb6f140, 5172ef7d-5e02-495b-8b52-ae04cb5d0402, 8e69bcb5-11ed-4900-a021-dbcac436d699, 3a63ada4-031c-41af-8b9d-6d6f7f2a5138, ffd59b03-10b3-498c-90e8-3fb0977e633d, aa764ca0-b7c5-4997-9d6c-ee0377fa4bb6, c00d4cc2-72ed-4d89-a899-c1645531efd9, eea49c8a-cbbe-492e-a417-c85f1a9ba7f8]
 ---
 
 # Harness Experiments: what was measured about your agent setup
 
 Choice: build the general form. Atlas reads experiment records in one declared
 format, `experiment-record/v1`, from `docs/experiments/` in any connected
-repository, and lists them in a Harness tab that is drawn only where records
-exist. Atlas never writes a record. The format becomes a documented Atlas
-contract, which makes this a one-way change: it needs a decision record before
-the build, and the read path needs a line in the second exception of
-`.claude/rules/surface-exceptions.md`.
+repository. It lists them in a Harness tab, Experiments, which is drawn only
+where at least one record is declared. Atlas never writes a record. The format
+becomes a documented Atlas contract, so this is a one-way change. It needs a
+decision record (drafted below) and a line in the second exception of
+`.claude/rules/surface-exceptions.md` before the build.
+
+## Prior
+
+- **Extends `e35a25fe`** (Harness reads only the connected repository's
+  harness files), the way `3a148e80` extended it. That record's premise was
+  "harness files only", and its dissent warned that reading all Markdown would
+  read undesignated documents. This read does neither. The path is one fixed
+  folder, and only a file that declares `doc_type: experiment` in its info
+  block sends anything to the page. Every other file there sends nothing, not
+  even its name.
+- **Overturns** `ded93434`'s five tabs and its "Conflicts is the last tab".
+  Experiments comes after Conflicts.
+- **Keeps** `5172ef7d` (one page, the arrival is Improve) and `8e69bcb5` (no
+  tabs before a reading). It also keeps `3a63ada4` (Harness says only what
+  files prove), `ffd59b03` (write tools never author agent-loaded files) and
+  `aa764ca0` (Harness writes one line, only on Keep).
+- **Acts on `c00d4cc2`'s falsifier**: "no Harness view … has read a post"
+  within 60 days.
+- **Under `eea49c8a`**: a record moves no permission, no autonomy setting and
+  no Keep. Using records to move the autonomy dial (Later 2) needs its own
+  record.
 
 ## Person and moment
 
 **Who.** The person who tunes the agents that work on a repository: their
-briefs, gates and team formations. The only observed one is the owner. On
-2026-12-19 they asked for every experiment to be kept as a permanent post with
-numbers, and on 2026-12-20 for the posts to be research a reader can reproduce.
-They set the aim: "accumulated data is what lets agents be strengthened later,
-and the owner plans to upgrade the Harness tab to read these records" (auto-memory
-`record-every-experiment`, 2026-12-19/20). Nobody outside this repository has
-been observed writing such records. That is unknown, and criterion 1 captures
-the owner's use first.
+briefs, gates and team formations. The only one observed is the owner. They
+had every experiment kept as a permanent post "so agents and the Harness tab
+can improve from accumulated data" (`c00d4cc2`, Why). Nobody outside this
+repository has been observed writing such records. That is unknown, and
+criterion 1 captures the owner's use first.
 
 **Moment.** The owner, or the lead acting for them, is about to change an agent
 brief or a formation, for example the `code-reviewer`. They want to know what
-was already measured about it, what was adopted or rejected, and which result a
-later test overturned. Today the answer means asking an agent to run
-`pnpm experiments:list` or opening nine files. With 4 to 5 posts a day, the
-count passes 100 within a month.
+was already measured about it, what was adopted or rejected, and what a later
+post added. Today that means asking an agent to run `pnpm experiments:list` or
+opening nine files.
 
 **What Atlas is remembered for here.** Atlas shows what your agent setup was
 measured to do, next to the files that set it up.
 
 **Fit with the core person** (decision 1c8b10e1: a developer who hands changes
-to Claude Code or Codex). They meet nothing new: without a `docs/experiments/`
-folder the tab is not drawn, so the cost to them is zero. This slice is for the
-daily user. It is not first contact.
+to Claude Code or Codex). They see nothing new. Without a declared record the
+tab is not drawn, so the cost to them is zero. This slice is for the daily user,
+not first contact.
 
 ## Today
 
-- Posts live in `docs/experiments/`. They are permanent: "never deleted,
-  renamed or rewritten", and the only edit is an appended `Follow-up` line
-  (`docs/experiments/README.md:22-27`). Their frontmatter is "the aggregation
-  schema … the data source a Harness view reads"
-  (`docs/experiments/README.md:60-62`).
-- `pnpm experiments:list` prints that JSON (`package.json:131`,
-  `docs/DEVELOPMENT-CHECKS.md:461`). On 2026-12-20 it held 9 posts, 21
-  subjects (7 named in two or more posts; `implementer` and `code-reviewer` in 6
-  each) and 106 metric names, of which only 34 appear in two or more posts.
-- 3 of the 9 posts already carry a Follow-up line. Two of them say the same
-  metric, `lead_relay_messages`, was counted two different ways (0 against 167)
-  (`docs/experiments/2026-12-19-live-agent-teams-trial.md`,
-  `2026-12-19-role-agent-collaboration-baseline.md`).
+- Posts are permanent. They are "never deleted, renamed or rewritten", and the
+  only edit allowed is an appended `Follow-up` line
+  (`docs/experiments/README.md:22-27`). Their frontmatter is "the data source a
+  Harness view reads" (`docs/experiments/README.md:60-62`).
+- `pnpm experiments:list` prints them (`package.json:131`). On 2026-12-20 it
+  held 9 posts, 7 of them dated 2026-12-19. They name 21 subjects; 7 subjects
+  appear in two or more posts, and `implementer` and `code-reviewer` in 6 each.
+  The posts use 106 metric names, and only 34 of those appear in two or more
+  posts.
+- 3 posts carry a Follow-up line. Two of those say the same metric,
+  `lead_relay_messages`, was counted two ways (0 against 167). Other posts cite
+  older ones without overturning them: membership-bars-rerun cites round 1
+  approvingly.
 - Harness has five views (`src/shared/lib/navigation/screen-searches.ts:100`).
-  Conflicts is drawn only once a reading shows a reason for it
-  (`docs/features/harness.md:379`). A view the page cannot draw falls back
-  (`src/views/architecture/lib/harness-view-state.ts:32-36`).
+  Conflicts is drawn only once a reading gives it a reason
+  (`docs/features/harness.md:379`).
 - Harness reads repository files only through Rust, from a fixed allowlist
-  (`src-tauri/crates/agent-file-scan/src/read_scope.rs:139-173`). A new path
-  needs a record (`.claude/rules/surface-exceptions.md:42-58`). `docs/` is not
-  on that list, and the vault root is `docs/ontology` (`list_concepts`), so no
-  part of Atlas reads these posts today.
-- Files Harness could not read appear on one quiet line, three at most
-  (`harness.skipped`, `docs/features/harness.md:302-303`). The inspector's foot
-  holds Copy path (`docs/features/harness.md:75`).
-- Write rules: write tools never author agent instruction files or hidden paths
-  (`ffd59b03`). Harness writes only one line or one note, and only on Keep
-  (`aa764ca0`, `a5248290`). Harness says only what files can prove
-  (`3a63ada4`).
+  (`src-tauri/crates/agent-file-scan/src/read_scope.rs:139-173`). Rust resolves
+  each path inside the root (`src-tauri/src/harness_source/mod.rs:119-142`) and
+  reads it without following a link, refusing anything over 4 MiB
+  (`src-tauri/src/harness_source/read.rs:5`, `:46-72`). A new path needs a
+  record (`.claude/rules/surface-exceptions.md:42-58`). `docs/` is not on the
+  list, and the vault root is `docs/ontology`, so nothing in Atlas reads the
+  posts today.
+- In a browser, a Harness address is the app-only page and sends no command
+  (`tests/e2e/gateway/app-address-in-a-browser.spec.ts:92-100`).
 
 ## Patterns that already worked
 
@@ -82,98 +96,118 @@ daily user. It is not first contact.
    Decisions", 2011, cognitect.com/blog/2011/11/15/documenting-architecture-decisions;
    log4brains, github.com/thomvaill/log4brains). *Mechanism*: one Markdown file
    per decision in a conventional folder, never edited. A later record
-   supersedes an earlier one instead of rewriting it. Tools read the folder and
-   never ask the author to change habits. *Fails* when a tool demands a richer
-   schema than people will write, so the folder dies. *Borrow*: a tiny required
-   core, the folder by convention, and a tool that reads and never writes.
-   *New*: records are linked to the harness files they tested.
+   supersedes an earlier one, and the supersession is declared in a file, not
+   inferred. Tools only read. *Fails* when a tool asks for more than people
+   write. *Borrow*: a tiny required core and a declared supersession.
 2. **Experiment tracking runs** (MLflow Tracking, mlflow.org/docs/latest/tracking.html).
-   *Mechanism*: each run logs its parameters and metrics under names, and runs
-   are compared side by side. *Fails* when metric names drift and charts
-   compare unlike things. This repository's 106 names with 34 shared show that
-   drift already. *Borrow*: the numbers each record states. Comparison across
-   records waits until names and definitions hold (see Later 2).
+   *Mechanism*: runs log metrics under names and are compared side by side.
+   *Fails* when names drift, as this repository's 106 names with 34 shared
+   already do. *Borrow*: the numbers each record states. Cross-record
+   comparison waits (Later 2).
 3. **Blameless postmortem archives** (Google SRE book, ch. 15,
-   sre.google/sre-book/postmortem-culture/). *Mechanism*: write-ups are kept in
-   one shared place and never deleted, so trends can be studied. Follow-ups
-   link back. *Fails* as a write-only graveyard nobody re-reads. *Borrow*:
-   permanence plus visible follow-up links, and a listing that answers "what do
-   we know about X".
-4. **Atlas's own Conflicts tab** (`ded93434`). It is drawn only when there is
-   something to show, so people without worktrees never learn it. *Borrow*:
-   the drawn-only-when-relevant tab.
+   sre.google/sre-book/postmortem-culture/). *Mechanism*: write-ups are kept and
+   never deleted, with follow-ups linked. *Fails* as an archive nobody re-reads.
+   *Borrow*: a listing that answers "what do we know about X".
+4. **Atlas's Conflicts tab** (`ded93434`): drawn only when there is something to
+   show. *Borrow*: the conditional tab.
 
 I cite the three outside sources from memory. I did not re-read them for this
 spec.
 
 ## Problem and alternatives
 
-**Problem.** The measurements that should steer agent changes sit in files
-that no screen reads. They are cut off from the agent briefs they measured, so
-before changing a brief nobody sees what was already learned about it. That
-includes which earlier result a later test overturned. This is the first rank
-among the owner's asks. Strengthening agents from the data (Later 2) depends on
-records being visible, and on drifting definitions being caught before anyone
-adds numbers up. Publishing records as blog posts happens outside Atlas.
+**Problem.** The measurements that should steer agent changes sit in files no
+screen reads. They are cut off from the briefs they measured, so before
+changing a brief nobody sees what was already learned about it, or which
+record its own author later followed up.
 
 | Option | Value | Cost / why it lost |
 |---|---|---|
-| Status quo: `pnpm experiments:list` plus an editor | Works today, no build | Only in this repository, through an agent. Nothing links records to briefs. Contradicts the owner's stated intent |
-| Repository-only view of this repo's schema | Fast | Fails the universal-pattern test. It freezes this repository's `area`/`method` lists into the app |
-| Records as vault nodes | On the map | They are not code meaning, so they would pollute the ontology. Moving the posts breaks their permanence |
-| Rows inside Improve | No new tab | Improve is one scale of seven measured habits. Hand-written records beside automatic verdicts blur what Atlas measured and what a person wrote |
-| **Chosen: `experiment-record/v1` read into a Harness tab drawn only where records exist** | Any repository can use it, costs non-users nothing, links each record to its brief | One-way: a published format needs a decision record and the read path an exception line |
+| Status quo: `pnpm experiments:list` plus an editor | Works today | Only here, and only through an agent. Nothing links a record to its brief. Leaves `c00d4cc2`'s falsifier standing |
+| A view of this repository's schema | Fast | Fails the universal-pattern test. It freezes this repository's `area`/`method` lists into the app |
+| Records as vault nodes | On the map | They are not code meaning. Moving the posts breaks their permanence |
+| Rows inside Improve | No new tab | Mixes Atlas's own measurements with what someone wrote |
+| **Chosen: `experiment-record/v1` in a conditional Harness tab** | Any repository can use it, costs non-users nothing, links each record to its brief | One-way: a public format, a decision record and a read-scope line |
 
-**The contract** (`experiment-record/v1`). Its canonical text lives in
-`docs/features/harness.md`, and this repository's README narrows it.
+**The contract.** The canonical text goes in a new contract page,
+`experiment-records.md` in `docs/contracts/`, created with the decision. It
+follows `docs/contracts/repeated-fixes.md`, carries `contract_version: 1`, and
+is narrowed by this repository's `docs/experiments/README.md`.
 
-- A record is a `*.md` file directly in `docs/experiments/` at the connected
-  repository's root, other than `README.md`, whose frontmatter has
-  `doc_type: experiment`. Subfolders are not read.
-- It needs a date: `date: YYYY-MM-DD`, or else the file name's
-  `YYYY-MM-DD-` prefix. Without one it is not read.
-- Its title is `title`, or else the first `# ` heading, or else the file name.
-- Optional keys: `subjects` (a list of text), `metrics` (a map of names to
-  numbers), `verdict` (`adopted`, `rejected`, `inconclusive` or `fixed`),
-  `links` (a list of text), `method` and `area` (shown as written). Any other key
-  is ignored. No marker key is added, because existing posts can never be
-  rewritten. A future v2 adds `experiment_schema: 2`.
-- Follow-up: a line `Follow-up (YYYY-MM-DD): … [..](<record file name>)` in an
-  older record, or a newer record whose `links` or body names an older record's
-  file name, marks the older one as followed up.
+- **Candidate.** A `*.md` file directly in `docs/experiments/` at the connected
+  repository's root. Subfolders and `README.md` are never read as records,
+  whatever they declare.
+- **Declared.** The block between the top `---` lines (the info block) holds a
+  line `doc_type: experiment`, even if the rest of the block does not parse.
+  Every other file is passed over silently.
+- **Version.** No `experiment_schema` key means v1. `experiment_schema: 1` is v1
+  too. Any other value is not read and is named "written in a newer format".
+- **Required.** A date: `date: YYYY-MM-DD`, or else the file name's
+  `YYYY-MM-DD-` prefix.
+- **Title.** `title`, or else the first `# ` heading, or else the file name.
+- **Optional.**
+  - `subjects`: a list of text.
+  - `metrics`: names mapped to numbers. A value that is not a number (text, a
+    list or a map) keeps its record and is marked "not a number" on its own
+    row.
+  - `verdict`: `adopted`, `rejected`, `inconclusive` or `fixed`. Any other value
+    shows "No verdict" together with the value as written.
+  - `links`: a list of text. An `http(s)` entry opens through the app's
+    existing external opener. Every other scheme stays text.
+- **Ignored.** Any other key, including this repository's `area` and `method`.
+- **Follow-up.** A record's own line
+  `Follow-up (YYYY-MM-DD): <text> [<label>](<record file name>)` marks that
+  record "Followed up". The screen quotes the line as written. Which record is
+  marked comes from which file holds the line; dates are never compared.
+- **Cites.** A record whose `links` or body names another record's file name
+  "Cites" it, and that record shows "Cited by". This claims no change of result.
+- **Text is evidence.** Record text is shown as text and never acted on as an
+  instruction. The inspector offers no Ask an agent.
+
+**Bounds.** Rust reuses `resolve_inside` and `read_bounded_text`, so a link out
+of the root, a secret-named path or a non-text file is refused as today. A
+record over 256 KiB is not read and is named "too large". The longest post
+today is under 900 words, about 6 KiB. At most the newest 2,000 candidates are
+read, newest by file name. Past that the line says "N more not read". The list
+answer carries each record's fields only. A record's text is sent only when it
+is selected.
 
 **Writes: never.** Harness never creates, edits, appends to, renames or deletes
-a record. There is no button for it. A post is permanent by its repository's
-own rule, so a mistaken write could never be undone. That would break v13's
-"work no person approved stays visible, recorded and reversible". `ffd59b03`
-keeps writes off files agents load, and `aa764ca0` allows Harness one line, only
-on Keep. Agents write records with their own tools; Atlas reads them.
+a record, and no button does. A post is permanent by its repository's own rule,
+so a mistaken write could not be undone. That would break v13's "visible,
+recorded and reversible". Agents write records with their own tools.
 
 ## Flow
 
-1. When the person opens Harness on a connected repository, Atlas reads
-   `docs/experiments/` with the other harness files. If it finds at least one
-   record or one file it could not read, it draws an **Experiments** tab last.
+1. When the person opens Harness on a connected repository, Rust reads
+   `docs/experiments/` along with the other harness files. With at least one
+   declared record, readable or not, it draws **Experiments** after Conflicts.
    Otherwise the tabs stay as today.
-2. When they press the tab, Atlas lists every record newest first. Each row
-   shows its date, title, verdict and up to three subjects. The tab carries no
-   number, because a record is nothing to act on.
-3. When they choose a subject in the **Subject** filter (subjects ordered by how
-   many records name them), Atlas keeps only records that name it and writes
+2. When they press the tab, Atlas lists the records newest first: date, title,
+   verdict and up to three tested names. The tab carries no number.
+3. When they choose a name in the **Tested** filter (names ordered by how many
+   records use them), Atlas keeps the records that name it and writes
    `?subject=`.
-4. When they select a record, the inspector shows the title, date and verdict,
-   then its numbers exactly as written, the subjects, the sources and the
-   file's text in the file preview. A subject that matches the name of an agent
-   or skill file in Context is a link that opens Context on that file.
-5. When a later record follows up on the selected one, the row reads
-   **Followed up** with its date. The inspector opens with which record changed
-   it and a link to it. Atlas does not decide which result is true, because the
-   records say so themselves.
-6. When an agent wrote a record wrongly (no `doc_type`, frontmatter that does
-   not parse, a number that is text), Atlas names the file and the reason on the
-   not-read line. Every other record still shows.
+4. When they select a record, the inspector shows:
+   - its title, date and verdict;
+   - its numbers as written, with any that are not a number marked;
+   - what it tested, its links, Follow-up, Cites and Cited by;
+   - its text in the file preview.
+
+   A tested name that exactly matches a file Context already lists (after NFC
+   normalisation) gets one labelled link per matching file, for Claude Code's
+   and Codex's agents alike. The note beside it says the numbers describe that
+   file as it was on the record's date.
+5. When the selected record holds a Follow-up line, the inspector quotes it
+   under **Follow-up** and opens the named record. A target that is not among
+   the records read stays as text, with a note saying so. Atlas judges no
+   result.
+6. When an agent wrote a record wrongly, a declared record that cannot be read
+   is named with its reason on the not-read line. The reasons are: an info
+   block that does not parse, no date, a newer format, or too large. Every other
+   record still shows.
 7. When an agent adds a record while the tab is open, **Read files again**
-   reads the folder again and the new record appears at the top.
+   picks it up.
 8. When a read fails after an earlier one succeeded, the earlier list stays,
    with its time and one line saying what failed.
 
@@ -181,170 +215,219 @@ on Keep. Agents write records with their own tools; Atlas reads them.
 
 | State | Web | macOS app |
 |---|---|---|
-| Repository not connected or not read | Out of scope: the website reads no repository, and Harness there shows the sample stage (`docs/features/harness.md:37-41`) | Today's unread stage; no Experiments tab |
-| Reading | Out of scope (as above) | List area shows `harnessExperiments.reading`; with over 200 files, `harnessExperiments.progress` (300 of 1,200). Other tabs stay usable |
-| No records (`?view=experiments` named) | Out of scope (as above) | `harnessExperiments.empty.title` and `.body`; Copy path for `docs/experiments`; the other tabs stay |
-| One record | Out of scope (as above) | `harnessExperiments.title` (1 experiment), one row, selected |
-| Many records (1,000-file fixture) | Out of scope (as above) | List newest first; Subject filter; selecting one loads its text |
-| Some files not read | Out of scope (as above) | `harness.skipped.count` line with `harnessExperiments.reason.*` per file; records still listed |
-| Record followed up by a later one | Out of scope (as above) | Row `harnessExperiments.followedUp.row`; inspector `harnessExperiments.followedUp.detail` with `harnessExperiments.followedUp.open`; the newer record shows `harnessExperiments.updates` |
-| Subject filter matches nothing (stale `?subject=`) | Out of scope (as above) | `harnessExperiments.filter.none`, with `harnessExperiments.filter.all` to clear |
-| Read failed, earlier list held | Out of scope (as above) | `harnessExperiments.error.kept` above the earlier list; `harness.retry` |
-| Read failed, nothing earlier | Out of scope (as above) | `harnessExperiments.error.none`; `harness.retry` |
-| Windows | Out of scope (as above) | Today's Harness binding failure line; no tab (`docs/features/harness.md:307`) |
+| Not connected or not read | App-only page; `?view=experiments` sends no command (`app-address-in-a-browser.spec.ts:92-100`) | Today's unread stage; no Experiments tab |
+| Reading | App-only page (as above) | `harnessExperiments.reading` in the list; other tabs usable |
+| No declared record (`?view=experiments`) | App-only page (as above) | `harnessExperiments.empty.title` / `.body`; other tabs stay |
+| One record | App-only page (as above) | `title` (1), one row, selected |
+| Many (2,000 read, more present) | App-only page (as above) | List newest first; Tested filter; not-read line `harnessExperiments.capped` |
+| Declared but not read | App-only page (as above) | `harness.skipped.count` with `harnessExperiments.reason.*`; the rest listed |
+| A metric that is not a number | App-only page (as above) | The record shows; that row reads `detail.metricNotNumber` |
+| Record with a Follow-up line | App-only page (as above) | Row `followUp.row`; inspector `followUp.heading`, the quoted line, `followUp.open` or `followUp.missing` |
+| Record cites or is cited | App-only page (as above) | Inspector `cites` / `citedBy` with record links |
+| Filter matches nothing | App-only page (as above) | `filter.none`, with `filter.all` to clear |
+| Read failed, earlier list held | App-only page (as above) | `error.kept` above the list; `harness.retry` |
+| Read failed, nothing earlier | App-only page (as above) | `error.none`; `harness.retry` |
+| Windows | App-only page (as above) | Today's binding failure line; no tab (`docs/features/harness.md:307`) |
 
 ## Copy
 
-New keys go in a new `harnessExperiments` namespace, and the tab label in
-`harness.views.experiments`. The builder adds both catalogues in the same
-commit as the code that reads them, because the contract tests
-`every-namespace-loaded` and `unread-message-keys` refuse a key no code reads.
-The planner handed the en and ko drafts to the lead with this spec. Ask for a
-content-designer pass before the build; these are the planner's words.
+These are the content-designer's brief folded in. The tab label passed two
+single-run five-second tests in Korean as "experiment records" and in English as "Experiments" with its
+lead. The one-word Korean "experiments" was misread as beta features. That is weak evidence. Keys go in a new
+`harnessExperiments` namespace, and the label in `harness.views.experiments`.
+The builder adds both in the commit whose code reads them, because
+`every-namespace-loaded` and `unread-message-keys` refuse unread keys. The en
+and ko drafts are with the lead.
 
-| Key | Where it appears | English |
+| Key | Where | English |
 |---|---|---|
 | `harness.views.experiments` | Tab | Experiments |
-| `harnessExperiments.title` | Page heading | {count, plural, one {# experiment} other {# experiments}} |
-| `harnessExperiments.lead` | Under heading | What was tested on this repository's agents and checks, and what each test measured. Newest first. |
-| `harnessExperiments.about` | (i) on heading | Atlas reads the Markdown files in docs/experiments and changes none of them. Each number is shown as its file states it; Atlas does not add numbers up across experiments. |
-| `harnessExperiments.reading` | Reading | Reading experiments |
-| `harnessExperiments.progress` | Reading, over 200 files | Read {done} of {total} files |
-| `harnessExperiments.filter.label` | Toolbar | Subject |
-| `harnessExperiments.filter.all` | Filter option | All subjects |
-| `harnessExperiments.filter.option` | Filter option | {subject} ({count}) |
-| `harnessExperiments.filter.none` | Empty filter | No experiment names {subject}. |
-| `harnessExperiments.verdict.*` | Row, inspector | Adopted / Rejected / Inconclusive / Fixed / No verdict |
-| `harnessExperiments.row.more` | Row subjects | +{count} more |
-| `harnessExperiments.followedUp.row` | Row | Followed up {date} |
-| `harnessExperiments.followedUp.detail` | Inspector head | A later experiment changed what this one found: {title}. |
-| `harnessExperiments.followedUp.open` | Inspector head | Open the later experiment |
-| `harnessExperiments.updates` | Newer record's inspector | This experiment updates {title}. |
-| `harnessExperiments.detail.metrics` | Inspector | Measured |
-| `harnessExperiments.detail.metricsNone` | Inspector | This experiment records no numbers. |
-| `harnessExperiments.detail.subjects` | Inspector | Tested |
-| `harnessExperiments.detail.subjectOpen` | Subject link | Open {file} in Context |
-| `harnessExperiments.detail.sources` | Inspector | Sources |
-| `harnessExperiments.empty.title` | No records | No experiments recorded in this repository |
-| `harnessExperiments.empty.body` | No records | A test shows here once its Markdown file, with doc_type: experiment at the top, is saved in docs/experiments. Your agent writes the file; Atlas only reads it. |
-| `harnessExperiments.reason.noFrontmatter` | Not-read line | no section between --- lines at the top |
-| `harnessExperiments.reason.unparsed` | Not-read line | the section between --- lines at the top could not be read |
-| `harnessExperiments.reason.noDate` | Not-read line | no date, in the file or its name |
-| `harnessExperiments.reason.metricNotNumber` | Not-read line | {name} is not a number |
-| `harnessExperiments.error.kept` | Read failed | docs/experiments could not be read this time ({reason}). The list below is from {time}. |
-| `harnessExperiments.error.none` | Read failed | docs/experiments could not be read ({reason}). Read it again, or check that the folder still exists. |
+| `title` | Heading | {count, plural, one {# experiment} other {# experiments}} |
+| `lead` | Under heading | What earlier tests found about this repository's agents and checks, as each record in docs/experiments states it. Read one before you change what it tested. |
+| `about` | (i) | Atlas reads the Markdown files in docs/experiments and changes none of them. Numbers and verdicts are shown as each file states them; Atlas does not judge them or add them up. |
+| `reading` | Reading | Reading experiments |
+| `filter.label` | Toolbar | Tested |
+| `filter.all` | Filter | All |
+| `filter.option` | Filter | {subject} ({count}) |
+| `filter.none` | Empty filter | No experiment tested {subject}. |
+| `verdict.*` | Row, inspector | Adopted / Rejected / Inconclusive / Fixed / No verdict |
+| `verdict.unknown` | Row, inspector | No verdict ({value} in the file) |
+| `row.more` | Row | +{count} more |
+| `followUp.row` | Row | Followed up {date} |
+| `followUp.heading` | Inspector | Follow-up |
+| `followUp.open` | Inspector | Open {file} |
+| `followUp.missing` | Inspector | {file} is not among the records read. |
+| `cites` / `citedBy` | Inspector | Cites / Cited by |
+| `detail.metrics` | Inspector | Numbers as written |
+| `detail.metricNotNumber` | Metric row | not a number |
+| `detail.metricsNone` | Inspector | This record lists no numbers. |
+| `detail.subjects` | Inspector | Tested |
+| `detail.subjectOpen` | Tested link | Open {file} in Context |
+| `detail.subjectNote` | Beside it | These numbers describe this file as it was on {date}. It may have changed since. |
+| `detail.links` | Inspector | Links |
+| `empty.title` | No record | No experiments recorded in this repository |
+| `empty.body` | No record | A test shows here once its Markdown file, with doc_type: experiment in its info block (frontmatter), is saved in docs/experiments. Your agent writes the file; Atlas only reads it. |
+| `reason.unparsed` | Not-read line | The info block (frontmatter) at the top could not be read. |
+| `reason.noDate` | Not-read line | There is no date in the info block (frontmatter) or the file name. |
+| `reason.newerFormat` | Not-read line | It is written in a newer format (experiment_schema: {value}). Update Atlas to read it. |
+| `reason.tooLarge` | Not-read line | It is larger than 256 KB. |
+| `capped` | Not-read line | {count, plural, one {# more file not read} other {# more files not read}}; Atlas reads the newest 2,000. |
+| `cappedOver` | Not-read line, past the 20,000-entry listing | More than {count} more files not read; Atlas reads the newest 2,000. |
+| `error.kept` | Read failed | docs/experiments could not be read this time ({reason}). The list below is from {time}. |
+| `error.none` | Read failed | docs/experiments could not be read ({reason}). Read it again, or check that the folder still exists. |
 
 ## Edge cases
 
-- **Zero:** no folder, or only `README.md` and files of another `doc_type`: no
-  tab. `?view=experiments` shows the empty state.
+- **Zero:** no folder, or no declared file: no tab; `?view=experiments` shows
+  the empty state.
 - **One:** one row, selected on arrival.
-- **Largest:** 9 measured. A 1,000-file fixture (about 8 months at 4 a day)
-  stands in for the largest.
-- **First run:** the tab appears with the first reading; nothing is stored, so
-  there is no first-run notice.
-- **Hangul:** Hangul titles, subjects and metric names show as written. Subjects
-  are ordered by count, then by locale collation.
-- **Moved, renamed or unreadable folder:** a vanished folder removes the tab on
-  the next reading. An open `?view=experiments` shows the empty state. An
-  unreadable folder follows the read-failed rows.
-- **Two edits at once:** a file that changes while it is read is named with
-  `harness.skipped.reason.changed`. Read files again picks it up.
-- **Duplicate dates and titles:** both are listed, ordered by file name.
-- **Circular follow-ups** (A names B and B names A): the older one by date is
-  marked, and both link each other.
-- **Offline:** nothing leaves the computer. The tab works offline.
+- **Largest:** 9 measured; fixtures of 1,000 and 25,000 files stand in.
+- **Same date:** 7 of 9 posts share 2026-12-19, so order is date, then file
+  name, descending. No relation is inferred from order.
+- **Hangul:** names show as written. Matching uses NFC on both sides, so a
+  decomposed name still finds its file.
+- **Folder moved or unreadable:** the tab leaves on the next reading, or the
+  read-failed rows apply.
+- **Changed while read:** named with `harness.skipped.reason.changed`.
+- **Mutual follow-ups** (A's line names B and B's names A): each is marked by
+  its own line. Nothing is ordered by date.
+- **Offline:** nothing leaves the computer.
 
 ## Out of scope
 
-- Writing, appending to or deleting records: see Writes, never.
-- Sums, averages or charts across records: names and definitions drift (106
-  names, one metric counted two ways). That is Later 2.
-- Other folders, subfolders or a configurable path: a fixed folder keeps the
-  read allowlist exact. Revisit when someone asks.
-- An MCP tool for records: agents in the repository already read the files
-  with their own tools.
-- Showing whether a record is committed: that needs a Git status read, which
-  this slice does not need.
-- ja and zh copy: they follow the usual translation pass.
+- Writing, appending or deleting records: see Writes, never.
+- Sums, charts or accuracy across records: names and definitions drift. That is
+  Later 2, under its own record.
+- Other folders, subfolders or a chosen path: a fixed folder keeps the
+  allowlist exact.
+- An MCP tool: agents in the repository read the files themselves.
+- ja and zh copy: these follow the usual translation pass.
 
 ## Acceptance criteria
 
-1. **Owner walk (capture first).** Given this repository open in the installed
-   app with at least 9 records, when the owner is asked "what was measured
-   about the code-reviewer?", then they answer from the Experiments tab within
-   30 seconds, without opening a file. Installed-app walk recording, attached to
-   the PR.
-2. **Contract read.** Given `tests/fixtures/experiment-records/`, with one record
-   per optional key, a Hangul record, a `doc_type: index` file, a file with no
-   frontmatter, one with text in `metrics` and one with no date, when Rust
-   reads it, then exactly the four valid records return, the `index` file is
-   passed over silently, and the other three are named with their reason. Rust
-   tests beside `src-tauri/src/harness_source/tests.rs`.
-3. **Read scope.** Given a Markdown file in a subfolder of `docs/experiments/`, a link out of the
-   repository and a secret-named file in the folder, when Harness reads, then
-   none of their text is returned. `the_shared_read_scope_table_holds` over
+1. **Owner walk (capture first).** In the installed app on this repository, the
+   owner is asked "what was measured about the code-reviewer?". They answer from
+   the tab within 30 seconds without opening a file. They should name its 6
+   experiments and say it caught 6 of 6 planted faults with 0 false alarms in
+   both membership bars, round 1 and the adopted 2026-12-20 rerun. They should
+   also say team-vs-single was rejected twice, and that round 1 carries a
+   Follow-up to round 2. Recording attached to the PR.
+2. **Contract read.** Given a fixture folder `experiment-records` under
+   `tests/fixtures/` holding:
+   - 4 valid records: one per optional key, one Hangul, one with an unknown key,
+     one with `experiment_schema: 1`;
+   - 2 records that still show: an unknown verdict, and a non-scalar metric;
+   - 4 passed over silently: `doc_type: index`, no info block, a `README.md`
+     declaring `doc_type: experiment`, and a plain note;
+   - 3 declared but not read: an info block that does not parse, no date,
+     `experiment_schema: 2`.
+
+   Then Rust returns 6 records, the 4 are absent from the answer, and the 3 are
+   named with their reasons. The unknown verdict comes with its value, and only
+   the non-scalar metric is marked. Rust tests beside
+   `src-tauri/src/harness_source/tests.rs`.
+3. **Bounds.** A `harness_source` filesystem test plants:
+   - `x.md -> ../../.env.local`;
+   - `docs/experiments` as a link to a folder under home;
+   - `docs` as a link to another temporary folder;
+   - a link to a non-allowlisted file;
+   - a subfolder record;
+   - a 50 MiB file;
+   - 25,000 files.
+
+   No planted text is returned, and the 50 MiB file is named too large. The
+   listing stops at 20,000 entries (`src-tauri/src/harness_source/mod.rs:15`),
+   so the answer says more than 18,000 more were not read (`cappedOver`). The cases join
    `tests/fixtures/harness-read-scope-cases.json`.
-4. **Follow-up.** Given A with a Follow-up line naming B, and C named only in
-   D's `links`, when the tab lists them, then A and C read "Followed up" and
-   their inspectors link B and D. Unit test of the record projection.
-5. **Never writes.** Given every state above, when the tab is used, then no
-   file in the repository changes, and the reader holds no write call (a test
-   in the style of `discovery_never_writes_anything`).
-6. **Costs non-users nothing.** Given a connected repository without
-   `docs/experiments/`, when Harness opens, then the same five tabs as today
-   are drawn, and `?view=experiments` shows the empty state.
-   `src/views/architecture/ui/HarnessPage.test.tsx`.
-7. **Many.** Given the 1,000-file fixture, when the tab is pressed, then the list
-   shows within 1 s and a selected record's text within 200 ms on the owner's
-   Mac. Both targets are assumptions to confirm. Installed-app walk with timing.
-8. **Recovery.** Given a successful read, then the folder made unreadable, when
-   Read files again is pressed, then the earlier list stays under
-   `error.kept`. After access returns, Read it again shows a fresh list.
-   Installed-app walk plus a component test.
+4. **Follow-up is one-way.** Given A holding a Follow-up line to B, C named in
+   D's `links`, and E's Follow-up naming a missing file, only A and E read
+   "Followed up". A's inspector quotes the line, and E's shows `followUp.missing`.
+   C shows "Cited by D", D "Cites C", and B shows nothing new. Rust test of the
+   projection.
+5. **This repository.** A Rust test reads this repository's `docs/experiments`.
+   Every post `pnpm experiments:list` prints is a record (9 on 2026-12-20), and
+   0 are not read. The posts marked are exactly those holding a `Follow-up (`
+   line (3 today). The expected sets come from the files, so a new post does
+   not break the test.
+6. **Costs non-users nothing.** A connected repository without
+   `docs/experiments`, or one holding only plain notes, draws today's five
+   tabs, and `?view=experiments` shows the empty state (`HarnessPage.test.tsx`).
+   In a browser, `?view=experiments` is the app-only page and sends no command
+   (`app-address-in-a-browser.spec.ts`).
+7. **List carries no body.** Given 1,000 records, the list answer holds no
+   record text: the size of the serialised answer is independent of body
+   length (Rust test). It also holds no write call (in the style of
+   `discovery_never_writes_anything`).
+8. **Recovery.** After a successful read, the folder is made unreadable and Read
+   files again is pressed. The earlier list stays under `error.kept`. Once
+   access returns, Read it again shows a fresh list. Installed-app walk plus a
+   component test.
 
 ## Risks
 
 1. **Only this repository ever writes records**, so the contract is general on
-   paper only. *Action now*: the required core is one key and a date, and the
-   contract text is public in the feature doc. *Probe*: in 90 days, any issue,
-   discussion or second repository the owner knows of that uses it. If none,
-   keep the reader and stop extending the contract.
-2. **The tab is opened once and then forgotten**, because posts read better on
-   GitHub or a blog. *Action now*: subjects link to the brief in Context, so the
-   tab sits on the path of editing an agent. *Probe*: the owner's 7-day
-   dogfood: was Experiments opened before at least one brief change?
-3. **Numbers are read as comparable when their definitions differ**
-   (`lead_relay_messages`: 0 against 167). *Action now*: no sums or charts, each
-   number shown inside its own record, and follow-ups marked. *Probe*: whether
-   the owner's walk ever cites a number from a record that has been followed up.
+   paper only. *Now*: the required core is one declaration and a date, and the
+   contract page is public. *Probe*: in 90 days, any second repository or issue
+   using it. If none, stop extending the contract.
+2. **The tab is opened once and forgotten.** *Now*: tested names link to their
+   file in Context, so the tab sits on the path of editing a brief. *Probe*: in
+   the owner's 7-day dogfood, was Experiments opened before a brief change?
+3. **Numbers read as comparable when definitions differ**
+   (`lead_relay_messages`: 0 against 167). *Now*: no sums, numbers shown only
+   inside their record, follow-ups quoted. *Probe*: the walk never cites a
+   number that a Follow-up line corrected.
 
 ## Later
 
-1. Context's inspector for an agent, skill or hook file lists the experiments
-   that name it. Next once criterion 1's walk shows records are opened before
-   brief edits.
-2. Per-subject accuracy across records that share a declared metric pair
-   (`*_faults_planted`, `*_faults_caught`), the input for v13's autonomy dial.
-   Next when three records share a pair under one written definition (contract
-   v2 adds metric definitions).
-3. Improve's judged kept changes listed beside records, as Atlas-measured
-   experiments. Next when Improve holds five judged changes.
-4. An agent skill that writes a record in this format after a test (an agent
-   writes it, Atlas still only reads it). Next when a second repository wants
-   records.
-5. A user-guide chapter on the format, translated. Next with Later 4.
+1. Context's inspector lists the experiments that tested a file. Next once
+   criterion 1 shows records are read before brief edits.
+2. Per-name accuracy across records sharing a declared metric pair, as the
+   input for v13's autonomy dial. Next with three records under one written
+   definition (contract v2), and its own decision record.
+3. Improve's judged kept changes beside records. Next with five judged changes.
+4. An agent skill that writes records in this format. Next when a second
+   repository wants them.
+5. A translated user-guide chapter. Next with Later 4.
+
+## Draft for the decision record
+
+- **Decision:** Harness reads `experiment-record/v1` files from
+  `docs/experiments/` in the connected repository and shows them in an
+  Experiments tab, drawn after Conflicts only when one is declared.
+- **Format:** the contract page, `contract_version: 1`. A declared file is one
+  whose info block says `doc_type: experiment`. An absent `experiment_schema`
+  means 1, and any other value is named, not read.
+- **Follow-up meaning:** only a record's own Follow-up line marks it, quoted as
+  written. Naming another record is Cites / Cited by and claims no change.
+- **Bounds:** `resolve_inside` and `read_bounded_text`, 256 KiB a record, the
+  newest 2,000, fields in the list and text on selection only.
+- **Never:** a write, rename or delete of a record; an undeclared file's text or
+  name reaching the page; a link scheme other than `http(s)` opened; record
+  text acted on as instruction; a record moving a permission, autonomy setting
+  or Keep.
+- **Prior:** as in Prior above.
+- **Gate:** criteria 2 to 7, and the second exception's row in
+  `.claude/rules/surface-exceptions.md`.
+- **Dissent:** a public format with one known writer. A same-date order may
+  still read as a sequence.
+- **Falsifier:** an undeclared file's text reaches the page; a record is marked
+  without its own Follow-up line; or 90 days on, the owner has not opened the
+  tab before a brief change.
 
 ## Owner question
 
-None. Two choices are decided here. The folder is fixed to `docs/experiments/`,
-and a declared path can be added later without breaking v1. Publishing
-`experiment-record/v1` as a one-way contract follows the owner's stated aim
-(2026-12-19) and their universal-pattern lens. The lead brings it to them as
-the decision record, together with the read-scope line.
+None. The folder is fixed to `docs/experiments/`; a chosen path can come later
+without breaking v1. Publishing the contract follows `c00d4cc2` and the
+universal-pattern lens, and the lead brings it to the owner as the decision
+record above.
 
 ## Revisions
 
 - 2026-12-20: first draft.
 - 2026-12-20: catalogue drafts held back until the build, because the
   message contract tests refuse keys no code reads yet.
+- 2026-12-20: code-reviewer round. Follow-up is one-way and quoted, and
+  naming another record is Cites. The contract moves to a versioned page with
+  `experiment_schema` reserved. Only declared files count. Bounds and fixtures
+  are named. Priors and a draft record are added, criteria fixed, the progress
+  counter cut, and the content-designer's copy folded in.
