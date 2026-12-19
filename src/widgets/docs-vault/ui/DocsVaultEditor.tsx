@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
@@ -22,7 +23,6 @@ import {
   prefixLineEdit,
   stripFrontmatterBlock,
   wrapSelectionEdit,
-  type TextEdit,
 } from '../lib/editor/editor-text-edit';
 import { cycleIndex, matchMentionCandidates } from '../lib/editor/mention-candidates';
 import { saveFailureMessageKey } from '../lib/editor/save-failure';
@@ -62,17 +62,6 @@ interface Props {
   vaultScope: string;
 }
 
-function focusRange(ta: HTMLTextAreaElement, start: number, end: number) {
-  requestAnimationFrame(() => {
-    ta.focus();
-    ta.setSelectionRange(start, end);
-  });
-}
-
-function focusEdit(ta: HTMLTextAreaElement, edit: TextEdit) {
-  focusRange(ta, edit.selectionStart, edit.selectionEnd);
-}
-
 export function DocsVaultEditor({
   doc,
   getDocContent,
@@ -100,6 +89,15 @@ export function DocsVaultEditor({
   const [preview, setPreview] = useState(false);
   const [debounced, setDebounced] = useState<string | null>(null);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
+  const intent = useFocusIntent();
+  // The caret goes where an edit leaves it once the edited text is in the textarea.
+  const placeCaret = useCallback((start: number, end: number) => intent.step(() => {
+    const ta = taRef.current;
+    if (!ta) return false;
+    ta.focus();
+    ta.setSelectionRange(start, end);
+    return true;
+  }), [intent]);
   // The version unsaved edits were made from stays the one first read, or the conflict guard
   // compares two current values and silently overwrites an external change. The save is checked
   // by its text, since a time cannot see an edit inside the clock's grain; a draft records its time.
@@ -144,6 +142,8 @@ export function DocsVaultEditor({
   );
 
   const dirty = content !== null && content !== savedContent;
+  // Text back at what is on disk has no draft to speak of: the next edit starts one again.
+  if (!dirty && draftSavedAt !== null && content !== null && savedContent !== null && loadedSlug === doc.slug) setDraftSavedAt(null);
   // Latest dirty in a ref so the load effect can skip a poll-driven re-fetch without listing dirty
   // as a dependency (which would re-fetch on every save).
   const dirtyRef = useRef(false);
@@ -170,15 +170,15 @@ export function DocsVaultEditor({
     const ph = placeholder ?? t('placeholder');
     const edit = wrapSelectionEdit(content, ta.selectionStart, ta.selectionEnd, wrapper, ph);
     setContent(edit.content);
-    focusEdit(ta, edit);
-  }, [content, t]);
+    placeCaret(edit.selectionStart, edit.selectionEnd);
+  }, [content, t, placeCaret]);
   const prefixLine = useCallback((prefix: string) => {
     const ta = taRef.current;
     if (!ta || content === null) return;
     const edit = prefixLineEdit(content, ta.selectionStart, prefix);
     setContent(edit.content);
-    focusEdit(ta, edit);
-  }, [content]);
+    placeCaret(edit.selectionStart, edit.selectionEnd);
+  }, [content, placeCaret]);
   /**
    * The chosen concept before its relation is decided; stopping at the name would add nothing to
    * the graph.
@@ -259,12 +259,12 @@ export function DocsVaultEditor({
           if (contentNowRef.current !== askedOn) return;
           setContent(result.content);
           setMentionNotice(result.relationAdded ? 'added' : 'exists');
-          focusRange(ta, result.caret, result.caret);
+          placeCaret(result.caret, result.caret);
         },
         () => setMentionNotice('failed'),
       );
     },
-    [content, doc.slug, locale, pendingMention],
+    [content, doc.slug, locale, pendingMention, placeCaret],
   );
 
   const closeMentionList = () => {
@@ -288,8 +288,8 @@ export function DocsVaultEditor({
     if (!ta || content === null) return;
     const edit = insertLinkEdit(content, ta.selectionStart, ta.selectionEnd, t('linkText'));
     setContent(edit.content);
-    focusEdit(ta, edit);
-  }, [content, t]);
+    placeCaret(edit.selectionStart, edit.selectionEnd);
+  }, [content, t, placeCaret]);
 
   const doSave = useCallback(async () => {
     const madeFrom = baseTextRef.current;
@@ -421,9 +421,6 @@ export function DocsVaultEditor({
     if (!dirty) {
       pendingDraftRef.current = null;
       clearEditorDraft(vaultScope, doc.slug);
-      if (draftSavedAt !== null) {
-        window.queueMicrotask(() => setDraftSavedAt(null));
-      }
       return;
     }
     // The draft records the text the edit was made from, not the disk shown beside a conflict.
@@ -441,7 +438,7 @@ export function DocsVaultEditor({
       setDraftSavedAt(draft.updatedAt);
     }, 250);
     return () => window.clearTimeout(handle);
-  }, [content, dirty, doc.slug, draftSavedAt, loadedSlug, savedContent, vaultScope]);
+  }, [content, dirty, doc.slug, loadedSlug, savedContent, vaultScope]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
