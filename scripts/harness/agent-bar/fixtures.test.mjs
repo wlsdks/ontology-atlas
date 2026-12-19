@@ -249,6 +249,17 @@ describe('product-manager fixture', () => {
   });
 });
 
+test('the ledger records each pass by role, brief blob and date', () => {
+  const ledger = JSON.parse(readFileSync(join(FIXTURES, 'ledger.json'), 'utf8'));
+  assert.ok(Object.keys(ledger).length > 0);
+  for (const [role, entry] of Object.entries(ledger)) {
+    assert.equal(entry.brief, `.claude/agents/${role}.md`);
+    assert.ok(existsSync(join(FIXTURES, '../../..', entry.brief)), entry.brief);
+    assert.match(entry.blob, /^[0-9a-f]{40}$/);
+    assert.match(entry.date, /^\d{4}-\d{2}-\d{2}$/);
+  }
+});
+
 test('fixture repositories start on main and the materializer drops the lint-hiding suffix', () => {
   const dir = scratch();
   initRepo(dir, [join(FIXTURES, 'code-reviewer/base')]);
