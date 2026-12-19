@@ -27,7 +27,7 @@ const STATICALLY_BUNDLED = [
   'sample-storefront.content.json',
 ] as const;
 
-const AGGREGATE_BUDGET_BYTES = 1.25 * 1024 * 1024;
+const AGGREGATE_BUDGET_BYTES = 1.1 * 1024 * 1024;
 
 describe('standing budget of bundled vault data', () => {
   it('the data JSON total the samples carry is within budget', () => {
