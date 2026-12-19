@@ -248,11 +248,8 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
   }, [vaultScope]);
 
   const markAllRead = useCallback(() => {
-    try {
-      writeReadAt(vaultScope, Date.now());
-    } catch {
-      // Even if storing is blocked, the event marks it read for the current session.
-    }
+    // Even if storing is refused, the event marks it read for the current session.
+    writeReadAt(vaultScope, Date.now());
     window.dispatchEvent(new CustomEvent(READ_AT_EVENT));
   }, [vaultScope]);
 

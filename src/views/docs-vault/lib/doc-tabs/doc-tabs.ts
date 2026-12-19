@@ -1,3 +1,4 @@
+import { readStoredJson, readStoredText, writeStoredJson, writeStoredText } from "@/shared/lib/preferences/preference-storage/browser-storage";
 export interface DocTab {
   slug: string;
   title: string;
@@ -29,43 +30,24 @@ function isDocTab(value: unknown): value is DocTab {
 
 export function readStoredDocTabs(sourceKey: string): DocTab[] {
   if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(docTabsStorageKey(sourceKey));
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isDocTab);
-  } catch {
-    return [];
-  }
+  const parsed = readStoredJson(docTabsStorageKey(sourceKey));
+  return Array.isArray(parsed) ? parsed.filter(isDocTab) : [];
 }
 
 export function storeDocTabs(sourceKey: string, tabs: DocTab[]): void {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(docTabsStorageKey(sourceKey), JSON.stringify(tabs));
-  } catch {
-    // private mode / quota: the next session refills it
-  }
+  writeStoredJson(docTabsStorageKey(sourceKey), tabs);
 }
 
 export function readStoredActiveDocSlug(sourceKey: string): string | null {
   if (typeof window === "undefined") return null;
-  try {
-    const slug = window.localStorage.getItem(activeDocTabStorageKey(sourceKey));
-    return slug && slug.trim() ? slug : null;
-  } catch {
-    return null;
-  }
+  const slug = readStoredText(activeDocTabStorageKey(sourceKey));
+  return slug && slug.trim() ? slug : null;
 }
 
 export function storeActiveDocSlug(sourceKey: string, slug: string): void {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(activeDocTabStorageKey(sourceKey), slug);
-  } catch {
-    // private mode / quota: fall back to the tab list's lastActivatedAt
-  }
+  writeStoredText(activeDocTabStorageKey(sourceKey), slug);
 }
 
 export function pruneMissingDocTabs(

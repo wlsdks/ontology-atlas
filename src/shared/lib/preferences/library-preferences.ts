@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { readOnOff, writeOnOff } from "./preference-storage/on-off-preference";
 import { notifyPreferenceChange, subscribeToPreferenceChange } from "./preference-storage/preference-change-event";
+import { readStoredText, writeStoredText } from "./preference-storage/browser-storage";
 
 /**
  * Which list the Wiki's index shows: its pages, or the separate Sources place. Opening a file moves
@@ -26,21 +27,13 @@ function isLibraryIndexSegment(value: string | null): value is LibraryIndexSegme
 
 function readLibraryIndexSegment(): LibraryIndexSegment | null {
   if (typeof window === "undefined") return DEFAULT_LIBRARY_INDEX_SEGMENT;
-  try {
-    const saved = window.localStorage.getItem(LIBRARY_INDEX_SEGMENT_KEY);
-    return isLibraryIndexSegment(saved) ? saved : DEFAULT_LIBRARY_INDEX_SEGMENT;
-  } catch {
-    return DEFAULT_LIBRARY_INDEX_SEGMENT;
-  }
+  const saved = readStoredText(LIBRARY_INDEX_SEGMENT_KEY);
+  return isLibraryIndexSegment(saved) ? saved : DEFAULT_LIBRARY_INDEX_SEGMENT;
 }
 
 export function writeLibraryIndexSegment(value: LibraryIndexSegment): void {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(LIBRARY_INDEX_SEGMENT_KEY, value);
-  } catch {
-    // Storage blocked; the event still updates this session.
-  }
+  writeStoredText(LIBRARY_INDEX_SEGMENT_KEY, value);
   notifyPreferenceChange();
 }
 
@@ -77,20 +70,12 @@ const DEFAULT_WIKI_WRITE_MODE: WikiWriteMode = "auto";
 
 function readWikiWriteMode(): WikiWriteMode {
   if (typeof window === "undefined") return DEFAULT_WIKI_WRITE_MODE;
-  try {
-    return window.localStorage.getItem(WIKI_WRITE_MODE_KEY) === "ask" ? "ask" : DEFAULT_WIKI_WRITE_MODE;
-  } catch {
-    return DEFAULT_WIKI_WRITE_MODE;
-  }
+  return readStoredText(WIKI_WRITE_MODE_KEY) === "ask" ? "ask" : DEFAULT_WIKI_WRITE_MODE;
 }
 
 export function writeWikiWriteMode(value: WikiWriteMode): void {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(WIKI_WRITE_MODE_KEY, value);
-  } catch {
-    // Storage blocked; the event still updates this session.
-  }
+  writeStoredText(WIKI_WRITE_MODE_KEY, value);
   notifyPreferenceChange();
 }
 

@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { clamp } from "./clamp";
 import { notifyPreferenceChange, subscribeToPreferenceChange } from "./preference-storage/preference-change-event";
 import { createStoredSnapshot } from "./preference-storage/stored-snapshot";
+import { readStoredJson, writeStoredJson } from "./preference-storage/browser-storage";
 
 const EXPAND_KEY = "ontology-atlas:expand:v1";
 
@@ -76,21 +77,12 @@ export function resolveExpand(raw: unknown): ExpandPreference {
 
 export function readExpand(): ExpandPreference {
   if (typeof window === "undefined") return DEFAULT_EXPAND;
-  try {
-    const saved = window.localStorage.getItem(EXPAND_KEY);
-    return saved === null ? DEFAULT_EXPAND : resolveExpand(JSON.parse(saved));
-  } catch {
-    return DEFAULT_EXPAND;
-  }
+  return resolveExpand(readStoredJson(EXPAND_KEY));
 }
 
 export function writeExpand(value: ExpandPreference): void {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(EXPAND_KEY, JSON.stringify(resolveExpand(value)));
-  } catch {
-    // Storage blocked; the event still updates this session.
-  }
+  writeStoredJson(EXPAND_KEY, resolveExpand(value));
   notifyPreferenceChange();
 }
 

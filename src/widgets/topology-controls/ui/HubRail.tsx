@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { controlClass, Tooltip } from '@/shared/ui';
 import type { Project } from '@/entities/project';
+import { readStoredText, writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 // Collapsed until the user expands it, then that choice is remembered.
 const RAIL_OPEN_KEY = 'demo:sigma-hub-rail-open:v1';
@@ -24,24 +25,12 @@ export function HubRail({
   stripNamePrefix,
 }: HubRailProps) {
   const t = useTranslations('topologyWidgets.hubRail');
-  // Both accesses are guarded because `localStorage` throws when storage is disabled, and a throw
-  // in a useState initializer takes the map down. Unreadable means closed.
-  const [open, setOpen] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage.getItem(RAIL_OPEN_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  // Unreadable storage means closed; a throw in this initializer would take the map down.
+  const [open, setOpen] = useState<boolean>(() => readStoredText(RAIL_OPEN_KEY) === '1');
   const setOpenPersisted = useCallback((next: boolean) => {
     setOpen(next);
     if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem(RAIL_OPEN_KEY, next ? '1' : '0');
-    } catch {
-      // The rail still opens; only the memory of it is lost.
-    }
+    writeStoredText(RAIL_OPEN_KEY, next ? '1' : '0');
   }, []);
   const activeButtonRef = useRef<HTMLButtonElement | null>(null);
   const buttonsRef = useRef<Map<string, HTMLButtonElement>>(new Map());

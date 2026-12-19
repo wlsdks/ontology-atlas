@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { PREFERENCE_CHANGE_EVENT } from '@/shared/lib/preferences/preference-storage/define-preference';
 import type { VectorSource } from './tauri-vault-vectors';
+import { parseStoredJson, readStoredText, removeStoredText, writeStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 /**
  * The person's search-by-meaning choice for each folder, held in localStorage beside the search
@@ -37,19 +38,15 @@ function asSource(value: unknown): VectorSource | null {
 
 function parse(raw: string | null): SourcesByRoot {
   if (!raw) return NONE;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return NONE;
-    const sources: Record<string, VectorChoice> = {};
-    for (const [root, value] of Object.entries(parsed as Record<string, unknown>)) {
-      const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-      const source = asSource(record.source);
-      if (source) sources[root] = { source, paused: record.paused === true };
-    }
-    return sources;
-  } catch {
-    return NONE;
+  const parsed = parseStoredJson(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return NONE;
+  const sources: Record<string, VectorChoice> = {};
+  for (const [root, value] of Object.entries(parsed as Record<string, unknown>)) {
+    const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+    const source = asSource(record.source);
+    if (source) sources[root] = { source, paused: record.paused === true };
   }
+  return sources;
 }
 
 /** Parsed once per stored string, so `use` hands React the same object until the value changes. */
@@ -57,24 +54,16 @@ let cached: { raw: string | null; sources: SourcesByRoot } = { raw: null, source
 
 function readAll(): SourcesByRoot {
   if (typeof window === 'undefined') return NONE;
-  let raw: string | null;
-  try {
-    raw = window.localStorage.getItem(KEY);
-  } catch {
-    return NONE;
-  }
+  const raw = readStoredText(KEY);
   if (raw !== cached.raw) cached = { raw, sources: parse(raw) };
   return cached.sources;
 }
 
 function writeAll(sources: SourcesByRoot): void {
   if (typeof window === 'undefined') return;
-  try {
-    if (Object.keys(sources).length === 0) window.localStorage.removeItem(KEY);
-    else window.localStorage.setItem(KEY, JSON.stringify(sources));
-  } catch {
-    // A failed write keeps this launch's choice in Rust; the next open asks again.
-  }
+  // A refused write keeps this launch's choice in Rust; the next open asks again.
+  if (Object.keys(sources).length === 0) removeStoredText(KEY);
+  else writeStoredJson(KEY, sources);
   window.dispatchEvent(new CustomEvent(PREFERENCE_CHANGE_EVENT, { detail: { key: KEY } }));
 }
 
