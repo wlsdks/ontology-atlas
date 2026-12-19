@@ -144,8 +144,12 @@ fn sample() -> Value {
             removed: vec![focus_later()],
             check: CHECK.to_string(),
         },
+        FixVerdict::NothingRemoved,
         FixVerdict::NoCheck,
         FixVerdict::CheckPassesOld {
+            check: CHECK.to_string(),
+        },
+        FixVerdict::CheckFailsNew {
             check: CHECK.to_string(),
         },
         FixVerdict::NewWorkaround {
@@ -201,7 +205,7 @@ fn the_fixture_reads_back_into_the_types() {
     assert_eq!(report, sample_report());
     let verdicts: Vec<FixVerdict> =
         serde_json::from_value(fixture["verdicts"].clone()).expect("verdicts read");
-    assert_eq!(verdicts.len(), 6);
+    assert_eq!(verdicts.len(), 8);
 }
 
 #[test]

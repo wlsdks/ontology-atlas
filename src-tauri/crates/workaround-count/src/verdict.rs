@@ -146,11 +146,11 @@ pub fn compare(before: &[WorkaroundFinding], after: &[WorkaroundFinding]) -> Fin
 /// at the base commit and in the fix; `check_files` the check files it added or changed
 /// ([`check_kind`]); `line` the parsed result line, `None` when the conversation gave none.
 ///
-/// In order: an added workaround is `newWorkaround`; no check file, or no workaround removed, is
-/// `noCheck`; no line, or a line that runs none of the check files, is `notRun` (`noReport`); a
-/// check passing on the old code is `checkPassesOld`; failing on the old and passing on the new is
-/// `fixed`; any other pair (an error on either side, a failure on the new) is `notRun`
-/// (`noReport`), since the check did not show the fix holds.
+/// In order: an added workaround is `newWorkaround`; no workaround removed is `nothingRemoved`; no
+/// check file is `noCheck`; no line, or a line that runs none of the check files, is `notRun`
+/// (`noReport`); a check that could not run on the old code is `notRun` (`failedToRun`); one
+/// passing on the old code is `checkPassesOld`; failing on the old and passing on the new is
+/// `fixed`; failing on the old and failing or not running on the new is `checkFailsNew`.
 pub fn judge(
     before: &[WorkaroundFinding],
     after: &[WorkaroundFinding],
@@ -164,26 +164,32 @@ pub fn judge(
             first: first.clone(),
         };
     }
-    if check_files.is_empty() || change.removed.is_empty() {
+    if change.removed.is_empty() {
+        return FixVerdict::NothingRemoved;
+    }
+    if check_files.is_empty() {
         return FixVerdict::NoCheck;
     }
-    let not_run = FixVerdict::NotRun {
-        reason: NotRunReason::NoReport,
-    };
     let Some(line) = line.filter(|line| names_a_check(line, check_files)) else {
-        return not_run;
+        return FixVerdict::NotRun {
+            reason: NotRunReason::NoReport,
+        };
     };
+    let check = line.check.clone();
     match (line.old, line.new) {
-        (CheckOutcome::Pass, _) => FixVerdict::CheckPassesOld {
-            check: line.check.clone(),
+        (CheckOutcome::Error, _) => FixVerdict::NotRun {
+            reason: NotRunReason::FailedToRun,
         },
+        (CheckOutcome::Pass, _) => FixVerdict::CheckPassesOld { check },
         (CheckOutcome::Fail, CheckOutcome::Pass) => FixVerdict::Fixed {
             before: count(before.len()),
             after: count(after.len()),
             removed: change.removed,
-            check: line.check.clone(),
+            check,
         },
-        _ => not_run,
+        (CheckOutcome::Fail, CheckOutcome::Fail | CheckOutcome::Error) => {
+            FixVerdict::CheckFailsNew { check }
+        }
     }
 }
 
@@ -260,6 +266,17 @@ mod tests {
             judge(&[focus_later(12)], &[], &[], Some(&line)),
             FixVerdict::NoCheck
         );
+    }
+
+    #[test]
+    fn a_change_that_removes_nothing_is_nothing_removed_whatever_the_check_says() {
+        let line = checked(CheckOutcome::Fail, CheckOutcome::Pass);
+        let kept = [focus_later(12)];
+        assert_eq!(
+            judge(&kept, &[focus_later(14)], &tests(), Some(&line)),
+            FixVerdict::NothingRemoved
+        );
+        assert_eq!(judge(&[], &[], &[], None), FixVerdict::NothingRemoved);
     }
 
     #[test]
@@ -382,18 +399,37 @@ mod tests {
     }
 
     #[test]
-    fn an_error_or_a_failure_on_the_new_code_is_not_run() {
-        for (old, new) in [
-            (CheckOutcome::Error, CheckOutcome::Pass),
-            (CheckOutcome::Fail, CheckOutcome::Fail),
-            (CheckOutcome::Fail, CheckOutcome::Error),
-        ] {
+    fn a_check_still_failing_on_the_new_code_is_check_fails_new() {
+        for new in [CheckOutcome::Fail, CheckOutcome::Error] {
             assert_eq!(
-                judge(&[focus_later(12)], &[], &tests(), Some(&checked(old, new))),
-                FixVerdict::NotRun {
-                    reason: NotRunReason::NoReport
+                judge(
+                    &[focus_later(12)],
+                    &[],
+                    &tests(),
+                    Some(&checked(CheckOutcome::Fail, new))
+                ),
+                FixVerdict::CheckFailsNew {
+                    check: CHECK.to_string()
                 },
-                "{old:?} {new:?}"
+                "{new:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_check_that_could_not_run_on_the_old_code_failed_to_run() {
+        for new in [CheckOutcome::Pass, CheckOutcome::Fail, CheckOutcome::Error] {
+            assert_eq!(
+                judge(
+                    &[focus_later(12)],
+                    &[],
+                    &tests(),
+                    Some(&checked(CheckOutcome::Error, new))
+                ),
+                FixVerdict::NotRun {
+                    reason: NotRunReason::FailedToRun
+                },
+                "{new:?}"
             );
         }
     }

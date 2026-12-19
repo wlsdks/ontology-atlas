@@ -124,8 +124,10 @@ export interface CheckPrepared {
 
 export type FixVerdict =
   | { kind: 'fixed'; before: number; after: number; removed: WorkaroundFinding[]; check: string }
+  | { kind: 'nothingRemoved' }
   | { kind: 'noCheck' }
   | { kind: 'checkPassesOld'; check: string }
+  | { kind: 'checkFailsNew'; check: string }
   | { kind: 'newWorkaround'; count: number; first: WorkaroundFinding }
   | { kind: 'notRun'; reason: 'restarted' | 'noReport' | 'failedToRun' }
   | { kind: 'worktreeGone' };
