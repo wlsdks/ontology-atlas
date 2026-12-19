@@ -73,9 +73,8 @@ describe("ProjectDetailPage", () => {
     renderPage();
 
     await waitFor(() => expect(mocks.replacedTo.at(-1)).toBe("/projects/"));
-    expect(
-      screen.queryByRole("heading", { name: "ontology-atlas" }),
-    ).not.toBeInTheDocument();
+    // The page clears the project one step after it asks to leave.
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "ontology-atlas" })).not.toBeInTheDocument());
   });
 
   it("lands on the folder's own project, never on an error, when the address names a project the folder does not hold", async () => {
