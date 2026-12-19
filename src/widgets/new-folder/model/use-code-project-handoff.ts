@@ -5,6 +5,7 @@ import { isGuardedRuntime } from '@/features/acp-session';
 import { buildFromCodePrompt, type ProjectVaultLocation } from '@/features/first-run-starter';
 import { queueAgentChatIntent, requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
  * Hands the new project folder to a coding agent only when one is ready at the press. Without
@@ -25,7 +26,11 @@ export function useCodeProjectHandoff() {
             isGuardedRuntime(runtime.id, runtime.isolated),
         ),
       )
-      .catch(() => false);
+      // Unread, no agent counts as ready, so the handoff waits for the person to start one.
+      .catch((error: unknown) => {
+        reportWebviewError('unhandledrejection', error);
+        return false;
+      });
   }, []);
 
   const handoff = useCallback((location: ProjectVaultLocation) => {

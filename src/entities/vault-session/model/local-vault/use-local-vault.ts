@@ -10,6 +10,7 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { classifyVaultAccessError } from '../vault-opening/classify-vault-access-error';
 import { toErrorMessage } from '@/shared/lib/failures/error-message';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { AGENT_ACTIVITY_STALE_AFTER_MS } from '../agent-activity-status';
 import { createAdaptivePoller, type PollCadenceConfig } from './poll-cadence';
 import { createVaultLoadProgressStore } from '../vault-opening/vault-load-progress';
@@ -179,9 +180,8 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
           lastLoadedAt: Date.now(),
         });
         /* A rename or move keeps the count but redraws the map: compared whole, written when it differs. */
-        writeFolderContents(held).catch(() => {
-          /* The chooser's counts stay as they were. */
-        });
+        // Unwritten, the chooser's counts stay as they were; the app log keeps why.
+        writeFolderContents(held).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
       },
       failed: (failure) => {
         if (first) {
@@ -281,8 +281,10 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
        * The sidecar files are read while Rust reads the notes, so the screen is set once the rows are
        * whole. A starter changes the folder first, so it reads them after. A failure surfaces below.
        */
-      const sidecarsDuringRead = options.starter ? null : readVaultSidecarStatuses(handle);
-      sidecarsDuringRead?.catch(() => undefined);
+      const sidecarsDuringRead = options.starter ? null : readVaultSidecarStatuses(handle).then(
+        (statuses) => ({ statuses }),
+        (error: unknown) => ({ error }),
+      );
       let result = await readFolder(handle, isCurrent, onArrived);
       if (!isCurrent()) return null;
       /*
@@ -313,8 +315,10 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
         result = await readFolder(handle, isCurrent, null);
         if (!isCurrent()) return null;
       }
+      const sidecars = sidecarsDuringRead ? await sidecarsDuringRead : { statuses: await readVaultSidecarStatuses(handle) };
+      if ('error' in sidecars) throw sidecars.error;
       const { agentConfigStatus, agentActivityStatus, agentActivityLog, acpWorkReceipts, mapAnalysisRecord } =
-        await (sidecarsDuringRead ?? readVaultSidecarStatuses(handle));
+        sidecars.statuses;
       if (!isCurrent()) return null;
       const current = windowOpenRef.current?.open.held() ?? result;
       loadProgressStore.set(null);
@@ -340,9 +344,8 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
       if (arrivedPart) startTransition(() => setState(loaded));
       else setState(loaded);
       writtenContentsRef.current = null;
-      writeFolderContents(current).catch(() => {
-        /* The folder stays open; the chooser's row keeps what it had. */
-      });
+      // The folder stays open and the chooser's row keeps what it had; the app log keeps why.
+      writeFolderContents(current).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
       return { starterWritten, starterError };
     } catch (error) {
       if (!isCurrent()) return null;
@@ -364,7 +367,10 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     if (!isCurrent()) return false;
     const before = heldIdentity();
     const held = windowOpenRef.current;
-    if (held?.handle === handle) await held.open.check(NEXT_REVISION_WAIT_MS).catch(() => undefined);
+    // A check that fails leaves the revision as it was, which the compare below reads as unchanged.
+    if (held?.handle === handle) {
+      await held.open.check(NEXT_REVISION_WAIT_MS).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
+    }
     if (!isCurrent()) return false;
     const changed = heldIdentity()?.revision !== before?.revision;
     const sidecars = await readVaultSidecarStatuses(handle);
@@ -512,7 +518,11 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     if (!mountedRef.current || pickerSequenceRef.current !== pressed) return 'superseded';
     if (!source) return 'missing';
     beginVaultReadSession(null);
-    const held = await readExample(source).catch(() => null);
+    // The door words an unread example as failed and offers Try again, as it does for a failed fetch.
+    const held = await readExample(source).catch((error: unknown) => {
+      reportWebviewError('unhandledrejection', error);
+      return null;
+    });
     if (!mountedRef.current || pickerSequenceRef.current !== pressed) return 'superseded';
     if (!held) return 'missing';
     setAwaitingVaultChoice(false);

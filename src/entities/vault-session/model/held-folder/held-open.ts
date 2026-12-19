@@ -125,7 +125,10 @@ export class HeldOpen {
         },
         failed: (error) => listener.failed(error),
       },
-      (openId) => void resyncOpenVault(openId).catch(() => undefined),
+      // Unsent, the open would wait for a resync forever and show the folder as it was.
+      (openId) => {
+        resyncOpenVault(openId).catch(() => listener.failed('read-failed'));
+      },
     );
   }
 

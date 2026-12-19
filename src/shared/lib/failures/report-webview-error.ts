@@ -47,7 +47,7 @@ export function sendWebviewErrorReport(report: WebviewErrorReport): boolean {
       column: report.column,
       stack: report.stack,
       kind: report.kind,
-    }).catch(() => {});
+    }).catch((error: unknown) => console.warn('[webview-error] the app log refused a report', error));
   } catch {
     // A runtime that refuses the call is not worth a second failure.
   }

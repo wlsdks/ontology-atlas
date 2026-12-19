@@ -120,7 +120,11 @@ export async function prepareAcpAdapter(
   }
   try {
     // A fetch already running (started before the panel reopened) shows at once, not after a second.
-    const last = await invoke<AdapterFetchProgress | null>('acp_install_progress', { runtimeId }).catch(() => null);
+    // Unread, the megabytes show from the next progress event; the fetch below still runs.
+    const last = await invoke<AdapterFetchProgress | null>('acp_install_progress', { runtimeId }).catch((error: unknown) => {
+      reportWebviewError('unhandledrejection', error);
+      return null;
+    });
     const bytes = adapterBytes(last, runtimeId);
     if (bytes !== undefined) onProgress(bytes);
     return await invoke<AcpAdapterReadiness>('acp_prepare_adapter', { runtimeId });

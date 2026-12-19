@@ -26,12 +26,13 @@ export async function openTauriAuditSource(handle: FileSystemDirectoryHandle, si
     if (closed) { await done; return; }
     closed = true;
     try {
-      await invoke('audit_read_cancel', { readerId });
-      await inFlight?.catch(() => undefined);
-      await invoke('audit_read_cancel', { readerId });
+      const cancelRead = () => invoke('audit_read_cancel', { readerId });
+      await cancelRead();
+      // The read in flight reports its own failure to its owner; cancel again once it settles.
+      await (inFlight ? inFlight.then(cancelRead, cancelRead) : cancelRead());
     } finally { signal?.removeEventListener('abort', abort); resolveDone(); }
   };
-  const abort = () => { void cancel().catch(() => undefined); };
+  const abort = () => { void cancel(); };
   signal?.addEventListener('abort', abort, { once: true });
   try {
     if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');

@@ -65,10 +65,12 @@ export function createRunningLayouts(): RunningLayouts {
           picture,
           request,
           reply: null,
-          remembered: () => answer.then((reply) => {
-            remember(reply);
-            if (reply.outcome === "settled") asked.reply = reply;
-          }).catch(() => undefined),
+          // Ends the wait either way; the ask's own caller hears a failure.
+          remembered: () => Promise.allSettled([answer]).then(([outcome]) => {
+            if (outcome.status !== "fulfilled") return;
+            remember(outcome.value);
+            if (outcome.value.outcome === "settled") asked.reply = outcome.value;
+          }),
         };
         running = asked;
       },

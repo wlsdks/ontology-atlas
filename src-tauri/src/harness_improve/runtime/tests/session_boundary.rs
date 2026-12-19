@@ -274,3 +274,200 @@ fn a_granted_linked_worktree_finds_its_checkout_and_siblings() {
     );
     std::fs::remove_dir_all(base).ok();
 }
+
+/// A teammate's file as Claude Code's agent teams write it beside its lead's: its type on the
+/// first line, then records that carry its team, for a team its lead started `session-` and the
+/// lead's first 8 characters. It makes `calls` tool calls, a round of work each.
+fn teammate_body(own: &str, team: &str, cwd: &Path, calls: u32) -> String {
+    let cwd = cwd.to_string_lossy();
+    let at = |second: u32| format!("2027-01-14T10:{:02}:{:02}.000Z", second / 60, second % 60);
+    let mut records = vec![
+        serde_json::json!({ "type": "agent-setting", "agentSetting": "implementer", "sessionId": own }),
+        serde_json::json!({ "type": "session-owner", "sessionId": own }),
+        serde_json::json!({
+            "type": "user", "sessionId": own, "teamName": team, "agentName": "builder",
+            "cwd": cwd, "timestamp": at(0),
+            "message": { "role": "user", "content": "Build it" },
+        }),
+    ];
+    for n in 1..=calls {
+        records.push(serde_json::json!({
+            "type": "assistant", "sessionId": own, "teamName": team, "cwd": cwd,
+            "timestamp": at(2 * n),
+            "message": {
+                "id": format!("m{n}"), "role": "assistant",
+                "usage": { "input_tokens": 1000, "output_tokens": 5 },
+                "content": [{
+                    "type": "tool_use", "id": format!("t{n}"), "name": "Bash",
+                    "input": { "command": format!("echo {n}") },
+                }],
+            },
+        }));
+        records.push(serde_json::json!({
+            "type": "user", "sessionId": own, "teamName": team, "cwd": cwd,
+            "timestamp": at(2 * n + 1),
+            "message": {
+                "role": "user",
+                "content": [{ "type": "tool_result", "tool_use_id": format!("t{n}"), "content": "ok" }],
+            },
+        }));
+    }
+    records.iter().map(|record| format!("{record}\n")).collect()
+}
+
+fn team_of(lead: &str) -> String {
+    format!("session-{}", &lead[..8])
+}
+
+#[test]
+fn a_teammate_is_a_run_of_its_leads_session_not_a_session_of_its_own() {
+    let world = World::new("teammates");
+    let runtime = world.runtime_with(Arc::new(KeyedContractParts {
+        keys: Mutex::new(Vec::new()),
+    }));
+    let folder = world.project_folder(&world.repo);
+    let lead = id(1);
+    let turn = |own: &str| {
+        format!(
+            "{}\n{}\n",
+            serde_json::json!({
+                "type": "user", "sessionId": own, "timestamp": "2027-01-14T09:00:00.000Z",
+                "message": { "role": "user", "content": "Plan it" },
+            }),
+            serde_json::json!({
+                "type": "assistant", "sessionId": own, "timestamp": "2027-01-14T09:00:05.000Z",
+                "message": {
+                    "id": "m1", "role": "assistant",
+                    "usage": { "input_tokens": 900, "output_tokens": 5 },
+                    "content": [{ "type": "text", "text": "Planned" }],
+                },
+            })
+        )
+    };
+    world.session_of(&world.repo.clone(), &lead, &turn(&lead), T0 - HOUR_MS);
+    let teammate = folder.join(format!("{}.jsonl", id(2)));
+    // As many calls as a real teammate made over its rounds: past the 80 a subagent brief allows.
+    std::fs::write(
+        &teammate,
+        teammate_body(&id(2), &team_of(&lead), &world.repo, 101),
+    )
+    .expect("teammate");
+    set_changed(&teammate, T0 - HOUR_MS);
+    // A teammate still being written waits as a run, not as a session.
+    let going = folder.join(format!("{}.jsonl", id(3)));
+    std::fs::write(
+        &going,
+        teammate_body(&id(3), &team_of(&lead), &world.repo, 1),
+    )
+    .expect("going");
+    set_changed(&going, T0 + 2 * MINUTE_MS);
+    for (session, n) in [(lead.clone(), 1), (id(2), 2)] {
+        let subagents = folder.join(&session).join("subagents");
+        std::fs::create_dir_all(&subagents).expect("subagents");
+        let agent = subagents.join(format!("agent-{n}.jsonl"));
+        std::fs::write(&agent, turn(&session)).expect("agent");
+        set_changed(&agent, T0 - HOUR_MS);
+    }
+
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    world.clock.set(T0 + 3 * MINUTE_MS);
+    check(&world, &runtime);
+    let ledger = world.store().ledger(&world.key());
+    assert_eq!(
+        ledger.sessions.len(),
+        4,
+        "the lead, its run, the teammate and its run"
+    );
+    assert_eq!(
+        ledger.sessions.iter().filter(|row| !row.subagent).count(),
+        1,
+        "only the lead is a session"
+    );
+    assert!(
+        ledger.sessions.iter().all(|row| row.session8 == lead[..8]),
+        "every file attaches to the lead's session: {:?}",
+        ledger
+            .sessions
+            .iter()
+            .map(|row| &row.session8)
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        ledger.sessions.iter().any(|row| row
+            .largest
+            .iter()
+            .any(|instance| instance.kind == Kind::WideSubagent && instance.name == "implementer")),
+        "the teammate's run carries the type its first line names"
+    );
+    let teammate_row = ledger
+        .sessions
+        .iter()
+        .find(|row| row.teammate)
+        .expect("the teammate's row");
+    assert_eq!(teammate_row.tool_calls, 101);
+    assert!(
+        !teammate_row
+            .figures
+            .iter()
+            .any(|figure| figure.kind == Kind::WideSubagent),
+        "a teammate's rounds never judge a subagent brief"
+    );
+    assert_eq!(
+        view::figures(&ledger, Kind::WideSubagent).len(),
+        2,
+        "only the two subagent runs are briefs"
+    );
+    let read = world.state().read;
+    assert_eq!((read.sessions, read.subagents), (1, 3));
+    assert_eq!((read.waiting_sessions, read.waiting_subagents), (0, 1));
+    let opened = world.fs.opened();
+    assert_eq!(
+        opened.iter().filter(|path| **path == teammate).count(),
+        2,
+        "the lines up to its first cwd, then the read: telling a teammate opens nothing more"
+    );
+}
+
+#[test]
+fn a_teammate_whose_lead_is_unnamed_or_gone_is_still_no_session() {
+    let world = World::new("teammates-alone");
+    let folder = world.project_folder(&world.repo);
+    std::fs::create_dir_all(&folder).expect("folder");
+    // A team given its own name names no lead: the run stays under its own session id.
+    let named = folder.join(format!("{}.jsonl", id(2)));
+    std::fs::write(
+        &named,
+        teammate_body(&id(2), "release-team", &world.repo, 1),
+    )
+    .expect("named");
+    set_changed(&named, T0 - HOUR_MS);
+    // The lead's file is gone, as after Claude Code's cleanup: the run still attaches to it.
+    let gone_lead = id(9);
+    let orphan = folder.join(format!("{}.jsonl", id(3)));
+    std::fs::write(
+        &orphan,
+        teammate_body(&id(3), &team_of(&gone_lead), &world.repo, 1),
+    )
+    .expect("orphan");
+    set_changed(&orphan, T0 - HOUR_MS);
+    let runtime = world.runtime_with(Arc::new(KeyedContractParts {
+        keys: Mutex::new(Vec::new()),
+    }));
+
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    world.clock.set(T0 + 3 * MINUTE_MS);
+    check(&world, &runtime);
+    let ledger = world.store().ledger(&world.key());
+    let mut places: Vec<(&str, bool, bool)> = ledger
+        .sessions
+        .iter()
+        .map(|row| (row.session8.as_str(), row.subagent, row.teammate))
+        .collect();
+    places.sort_unstable();
+    assert_eq!(
+        places,
+        vec![(&id(2)[..8], true, true), (&gone_lead[..8], true, true)]
+    );
+    let read = world.state().read;
+    assert_eq!((read.sessions, read.subagents), (0, 2));
+}

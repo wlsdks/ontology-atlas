@@ -219,7 +219,8 @@
       "changedMeanwhile": "The document changed while the agent was reading it.",
       "refusedPath": "Atlas does not send {path} to an agent, because its name says it holds keys or passwords or it lies outside this folder.",
       "cutUnread": "What changed in {path} was too long to send whole and the agent did not read the file, so its answer was not taken.",
-      "tooLarge": "This document and what changed in its files are more than one run sends, so Atlas did not send it to the agent."
+      "tooLarge": "This document and what changed in its files are more than one run sends, so Atlas did not send it to the agent.",
+      "markFailed": "Atlas could not write the line that marks this document's evidence as checked, so it stays a concept to recheck."
     },
     "undo": {
       "done": "{count, plural, one {Put # document back as it was before this run and committed that. It counts as a concept whose code changed again.} other {Put # documents back as they were before this run and committed that. They count as concepts whose code changed again.}}",

@@ -91,9 +91,8 @@ export function runMorph(update: () => void, names: readonly string[]): "transit
     root.style.removeProperty(TRAVEL.easing);
     root.style.removeProperty(TRAVEL.duration);
   };
-  for (const promise of [handle?.ready, handle?.updateCallbackDone]) {
-    promise?.catch(() => undefined);
-  }
+  // A skipped transition rejects `ready` by design and ends at once; a failed update reaches the app log.
+  handle?.ready?.catch(end);
   if (handle?.finished) handle.finished.then(end, end);
   else end();
   return "transition";

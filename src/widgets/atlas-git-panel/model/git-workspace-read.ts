@@ -63,11 +63,9 @@ export async function readGitWorkspace(
   vaultPath: string,
   historyLimit: number,
 ): Promise<GitWorkspaceRead | null> {
-  const diffRead = gitDiff(vaultPath);
-  // Outside a repository the diff is never awaited; handled here so its failure stays quiet.
-  diffRead.catch(() => undefined);
-  // Outside a repository the history read fails too; the status below says so without an error.
-  const early = await readGitHistoryPage(vaultPath, historyLimit).catch(() => null);
+  // Held as values: outside a repository neither is used, and the status below says so without an error.
+  const diffRead = gitDiff(vaultPath).then((diff) => ({ diff }), (error: unknown) => ({ error }));
+  const early = await readGitHistoryPage(vaultPath, historyLimit).then((page) => ({ page }), (error: unknown) => ({ error }));
   const status = await gitStatus(vaultPath);
   if (!status) return null;
   if (!status.initialized) {
@@ -82,7 +80,10 @@ export async function readGitWorkspace(
       historyHasMore: false,
     };
   }
-  const [diff, page] = await Promise.all([diffRead, early ?? readGitHistoryPage(vaultPath, historyLimit)]);
+  // Inside one, a failed diff throws, and a failed early history page is asked again and throws.
+  const [diffOutcome, page] = await Promise.all([diffRead, "page" in early ? early.page : readGitHistoryPage(vaultPath, historyLimit)]);
+  if ("error" in diffOutcome) throw diffOutcome.error;
+  const { diff } = diffOutcome;
   return {
     status,
     changes: diff?.files ?? [],
