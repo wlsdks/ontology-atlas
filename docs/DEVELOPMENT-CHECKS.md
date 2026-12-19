@@ -124,7 +124,9 @@ time). No job runs doc-tests: every library says `doctest = false`, and
 `rust-doc-tests.contract.test.ts` refuses a doc code block that would be one.
 Locally `pnpm rust:test`
 runs the same nextest with the default profile, which retries a failed test once
-and reports a pass on the retry as `FLAKY`; the `ci` profile does not retry. `RUST_CRATES` sits on the cargo steps alone, because
+and reports a pass on the retry as `FLAKY`; the `ci` profile does not retry. A debug build keeps the lines a
+backtrace shows and not the types a debugger reads (`[profile.dev]`);
+`CARGO_PROFILE_DEV_DEBUG=full cargo build` makes one that has both. `RUST_CRATES` sits on the cargo steps alone, because
 `Swatinem/rust-cache` hashes every `CARGO*` and `RUST*` variable into its key
 and a job-level selection kept pull requests from reading main's cache. The goldens comparison runs on Windows in one job. The
 Windows tests run on three machines: each builds every test program and runs

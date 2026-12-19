@@ -110,17 +110,6 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  # `cargo test`'s debug compilation **does not generate full debug information**.
-  # On MSVC, baking and linking PDBs for 556 crates accounts for a large
-  # portion of the cost in this profile, but CI does not attach a debugger to this job.
-  #
-  # However, we do not turn it off completely (`0`) — that would remove file and line information from backtraces when tests fail, making remote diagnosis difficult. `line-tables-only` is a middle ground that keeps file and line info while discarding type information, so this job keeps what it actually uses and avoids creating what it doesn't.
-  #
-  # **The release profile is untouched** — the installer files users receive must be baked in the same way as the release workflow to make this job's proof valid.
-  #
-  # `CARGO_INCREMENTAL` is absent here. `Swatinem/rust-cache` sets it to 0 itself (as documented) — writing the same value in two places starts drift from that moment.
-  CARGO_PROFILE_DEV_DEBUG: line-tables-only
-  CARGO_PROFILE_TEST_DEBUG: line-tables-only
 
 jobs:
   # The one write here is this job's check run. Its checkout holds only the lockfile, so

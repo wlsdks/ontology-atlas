@@ -104,6 +104,22 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **Source.** nextest, [partitioning](https://nexte.st/docs/ci-features/partitioning/); GitHub,
   [the runner's drives](https://github.com/actions/runner-images).
 
+### A debug build keeps lines, not types
+
+- **Problem.** Every worktree keeps a build folder of many gigabytes, and each build after an edit
+  rewrote over a gigabyte, much of it facts only a debugger reads.
+- **What we do.** `[profile.dev]` has `debug = "line-tables-only"`, for local builds, tests and CI
+  alike: a backtrace still names the function, file and line. `CARGO_PROFILE_DEV_DEBUG=full cargo
+  build` gives one build with everything, from its own set of compiled dependencies.
+- **Compared with.** Full debug information, the default; none, which takes the lines out of a
+  failed test's backtrace.
+- **Measured.** What one build of the program leaves went from 3,187 to 2,545 MB. A touched
+  `src/lib.rs` rewrites 1,213 and then 798 MB for the library, 1,651 and 1,218 MB for the program,
+  691 and 673 MB for its tests. Time did not change: 2.9 to 5.0 s and 2.8 to 3.9 s for the library,
+  four alternated runs each on a busy Mac (2026-12-19). CI already had this setting.
+- **Can miss.** Nothing a test reads. A debugger shows no variable until a full build is asked for.
+- **Source.** Cargo, [profile settings](https://doc.rust-lang.org/cargo/reference/profiles.html#debug).
+
 ## Being built
 
 Each moves up with its own measurement, or is removed with the reason.

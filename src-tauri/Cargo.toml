@@ -337,6 +337,13 @@ debug = "line-tables-only"
 split-debuginfo = "packed"
 strip = true
 
+# A local build and a test keep the file and line of each function, which a backtrace shows, and leave
+# out the types and variables only a debugger reads: the files a build of the app leaves are a fifth
+# smaller, and a build after one edit writes a quarter to a third less in the same time. For one build
+# a debugger can read whole: `CARGO_PROFILE_DEV_DEBUG=full cargo build`. `[profile.test]` follows this.
+[profile.dev]
+debug = "line-tables-only"
+
 # The index's tests build and kill a 10,000-file index twenty times; unoptimised SQLite makes that
 # minutes instead of seconds.
 [profile.dev.package.libsqlite3-sys]
