@@ -1,4 +1,5 @@
 import type { ScopePushTimes } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 
 import type { ChecksPath } from './checks-path-types';
 import { initialStageId } from './path-definition';
@@ -179,7 +180,7 @@ function compareLanes(left: PushTimesRow, right: PushTimesRow): number {
 }
 
 function compareNames(left: PushTimesRow, right: PushTimesRow): number {
-  return (left.lane ?? '').localeCompare(right.lane ?? '');
+  return compareText(left.lane ?? '', right.lane ?? '');
 }
 
 /** The table for `pushes`, which holds at least one push. O(lines). */

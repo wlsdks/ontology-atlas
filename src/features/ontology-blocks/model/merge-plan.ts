@@ -1,4 +1,5 @@
 import type { BlockManifest } from './block-manifest';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 
 /**
  * The block import merge plan, a pure dry run on kind, slug, conflicts and suffixes. Prefix
@@ -168,7 +169,7 @@ export function planBlockImport(
   const uidFactory = options.uidFactory ?? (() => globalThis.crypto.randomUUID());
   const manifestNodesBySlug = new Map(options.manifest?.nodes.map((node) => [node.slug, node]) ?? []);
   const blockPrefix = options.blockSlug || 'block';
-  const sorted = files.toSorted((a, b) => a.path.localeCompare(b.path));
+  const sorted = files.toSorted((a, b) => compareText(a.path, b.path));
   const claimed = new Set<string>();
   const taken = (slug: string) => existingSlugs.has(slug) || claimed.has(slug);
 

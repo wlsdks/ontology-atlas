@@ -26,6 +26,7 @@ function input(overrides: Partial<ProjectToCheckInput>): ProjectToCheckInput {
     stalePaths: new Map(),
     undefinedSlugs: new Set(),
     domainNameById: new Map(),
+    locale: "en",
     ...overrides,
   };
 }

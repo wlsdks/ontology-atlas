@@ -1,6 +1,6 @@
 import { LocateFixed } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { controlClass } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -31,7 +31,8 @@ export function MapListPanel({
   onShowUnit: (slug: string) => void;
 }) {
   const t = useTranslations('organization');
-  const rows = unitTree(documents);
+  const locale = useLocale();
+  const rows = unitTree(documents, locale);
   return (
     <aside
       aria-label={t('map.stage.listLabel')}

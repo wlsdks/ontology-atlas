@@ -249,6 +249,22 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **Can miss.** An item whose name some other item shares, such as `new`, and code only dead code
   calls. The narrowed copy finds both.
 
+### Text read in the computer's language, and a native dialog, are refused
+
+- **Problem.** Of 95 past defects studied, 10 came from a difference between platforms. A sort or a
+  change of case that names no language follows the computer it runs on, so it passes here and fails
+  elsewhere: on a Korean Mac, choosing a mention wrote relations in an order our own folder check
+  flags. The installed app's window shows no `window.confirm` and answers no, so Delete did nothing.
+- **What we do.** Two ESLint errors for `src/`: `text-locale/names-its-locale`, our own few lines in
+  `eslint.config.mjs`, and ESLint's `no-alert`. `compareText` gives ids, paths and dates the one order
+  Rust also uses; `nameOrder(locale)` sorts names in the language of the screen.
+- **Measured.** 75 calls in 51 files named no language, and one native dialog was left. Planted cases
+  of both stay in `platform-text-lint`, which runs when the ESLint configuration changes (2026-12-19).
+- **Compared with.** A selector in `no-restricted-syntax`, refused: a later block replaces the whole
+  list, so the rule would silently stop in some folders. A search by text, refused: it reads comments.
+- **Can miss.** `sort()` without an order, which is the same everywhere but reads oddly in a list of
+  names, and `Intl` formatters without a language.
+
 ### The app library is built in the one form the desktop uses
 
 - **Problem.** Each build of the app's library also wrote a static and a dynamic library, the forms

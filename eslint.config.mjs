@@ -41,6 +41,28 @@ const closureScopeSelectors = [
 ];
 
 /*
+ * Text read in the computer's language comes out differently on two computers, and neither folder nor
+ * reader asked for it. A rule of its own, because a later `no-restricted-syntax` replaces this one's.
+ */
+const textLocalePlugin = {
+  rules: {
+    'names-its-locale': {
+      meta: { type: 'problem', schema: [] },
+      create: (context) => ({
+        'CallExpression > MemberExpression.callee'({ parent: call, property }) {
+          if (property.name === 'localeCompare' && call.arguments.length < 2) {
+            context.report({ node: call, message: "Order by the computer's language: use compareText for ids, paths and dates, nameOrder(locale) for names a person reads (src/shared/lib/locale-text/text-order.ts)." });
+          }
+          if (/^toLocale(?:Lower|Upper)Case$/.test(property.name) && call.arguments.length === 0) {
+            context.report({ node: call, message: "Case by the computer's language (Turkish lowers I to a dotless i): use toLowerCase or toUpperCase, or name the locale." });
+          }
+        },
+      }),
+    },
+  },
+};
+
+/*
  * Inline `style={{ boxShadow }}` creates no class, so className selectors cannot see it. Loaded in
  * both global and ramp blocks: flat config replaces rule options, never merges. Allowed values
  * must reference ladder, docking, pressing or surface tokens, not any `var(`.
@@ -778,6 +800,16 @@ const eslintConfig = defineConfig([
   },
   // Slice public API: import a slice through its `index.ts`, never through
   // `@/<layer>/<slice>/<segment>/...`. Tests keep deep access.
+  {
+    files: ['src/**/*.{ts,tsx,mts}'],
+    ignores: codexTestIgnores,
+    plugins: { 'text-locale': textLocalePlugin },
+    rules: {
+      'text-locale/names-its-locale': 'error',
+      // The installed app's webview shows no native dialog and answers no; use Dialog (src/shared/ui/surfaces/dialog.tsx).
+      'no-alert': 'error',
+    },
+  },
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: codexTestIgnores,

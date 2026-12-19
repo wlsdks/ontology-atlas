@@ -1,6 +1,7 @@
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import type { AreaBehindRow, MapCheckRecheck, NamesGoneRow } from '@/features/library-rounds';
 import type { ReviewQueueRow } from '@/shared/lib/open-vault/validation-protocol';
+import { nameOrder } from '@/shared/lib/locale-text/text-order';
 
 /**
  * A person's open decision first, then drift a person confirmed, then code drift, then approvals that
@@ -57,6 +58,7 @@ export interface RecheckInput {
   stalePaths: ReadonlyMap<string, { path: string; gone: boolean; commit?: string | null; changedAt?: string | null }>;
   /** What the last finished map check found; null where no check belongs, as in the example folder. */
   mapCheck?: MapCheckRecheck | null;
+  locale: string;
 }
 
 const newFirst = (a: { isNew?: boolean }, b: { isNew?: boolean }) => Number(b.isNew ?? false) - Number(a.isNew ?? false);
@@ -107,10 +109,11 @@ export function buildRecheck(input: RecheckInput): Recheck {
   };
   for (const row of check?.namesGone ?? []) addFound('names-gone', row.conceptId, { goneFiles: [...row.files].sort(newFirst), isNew: row.isNew });
   for (const row of check?.areaBehind ?? []) addFound('area-behind', row.conceptId, { daysBehind: row.daysBehind, isNew: row.isNew });
+  const byName = nameOrder(input.locale);
   const groups: RecheckGroup[] = [];
   const seen = new Set<string>();
   for (const reason of RECHECK_REASONS) {
-    const rows = byReason.get(reason)!.sort((a, b) => newFirst(a, b) || a.name.localeCompare(b.name));
+    const rows = byReason.get(reason)!.sort((a, b) => newFirst(a, b) || byName(a.name, b.name));
     for (const row of rows) seen.add(row.nodeId ?? `doc:${row.docSlug}`);
     if (rows.length > 0) groups.push({ reason, rows });
   }

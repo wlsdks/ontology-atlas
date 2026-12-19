@@ -134,6 +134,7 @@ checks:
   vitest-run-src-shared-lib-cn-test-ts-tests-contract-vau-351be16d: vitest run src/shared/lib/cn.test.ts tests/contract/vault-format/vault-schema.contract.test.ts
   vitest-run-tests-contract-agent-instructions-design-bui-b8db537e: vitest run tests/contract/agent-instructions/design-build-recipe.contract.test.ts
   vitest-run-tests-contract-agent-instructions-field-tria-26303e99: vitest run tests/contract/agent-instructions/field-trial-replay-scripts.contract.test.ts
+  vitest-run-tests-contract-architecture-closure-scope-li-fc9af11e: vitest run tests/contract/architecture/closure-scope-lint.contract.test.ts tests/contract/architecture/platform-text-lint.contract.test.ts
   vitest-run-tests-contract-ci-gates-child-process-input-ca6c28d9: vitest run tests/contract/ci-gates/child-process-input.contract.test.ts
   vitest-run-tests-contract-ci-gates-e2e-change-scope-con-1dd35553: vitest run tests/contract/ci-gates/e2e-change-scope.contract.test.ts tests/contract/ci-gates/e2e-suite-split.contract.test.ts tests/contract/ci-gates/ci-bounded-network.contract.test.ts
   vitest-run-tests-contract-ci-gates-node-test-reachabili-8192ff97: vitest run tests/contract/ci-gates/node-test-reachability.contract.test.ts
@@ -304,6 +305,7 @@ programs:
       - vitest-run-src-shared-lib-cn-test-ts-tests-contract-vau-351be16d
       - vitest-run-tests-contract-agent-instructions-design-bui-b8db537e
       - vitest-run-tests-contract-agent-instructions-field-tria-26303e99
+      - vitest-run-tests-contract-architecture-closure-scope-li-fc9af11e
       - vitest-run-tests-contract-ci-gates-child-process-input-ca6c28d9
       - vitest-run-tests-contract-ci-gates-e2e-change-scope-con-1dd35553
       - vitest-run-tests-contract-ci-gates-node-test-reachabili-8192ff97

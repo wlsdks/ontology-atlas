@@ -68,45 +68,45 @@ describe("readConceptReach", () => {
   it.each(["capability:checkout", "capability:charge", "capability:refund", "domain:orders", "domain:payments", "domain:catalog"])(
     "counts %s as the map's count line does",
     (id) => {
-      const reach = readConceptReach(SHOP, id)!;
+      const reach = readConceptReach(SHOP, id, "en")!;
       expect({ needs: reach.needs.length, neededBy: reach.neededBy.length }).toEqual(mapReach(id));
     },
   );
 
   it("orders a capability's rows by how many concepts need the far end, then by name", () => {
-    const reach = readConceptReach(SHOP, "capability:checkout")!;
+    const reach = readConceptReach(SHOP, "capability:checkout", "en")!;
     expect(reach.needs.map((r) => r.label)).toEqual(["Charge", "Browse", "Cart"]);
     expect(reach.neededBy.map((r) => r.label)).toEqual(["Refund"]);
   });
 
   it("puts relates and a broader concept into the other links, never into a direction", () => {
-    const reach = readConceptReach(SHOP, "capability:checkout")!;
+    const reach = readConceptReach(SHOP, "capability:checkout", "en")!;
     expect(reach.other.map((r) => [r.label, r.line])).toEqual([["Search", "relates"]]);
     expect(reach.needs.map((r) => r.id)).toContain("capability:cart");
   });
 
   it("lists a domain's partner domains with their link counts, largest first", () => {
-    const reach = readConceptReach(SHOP, "domain:payments")!;
+    const reach = readConceptReach(SHOP, "domain:payments", "en")!;
     expect(reach.needs.map((r) => [r.id, r.links])).toEqual([["domain:orders", 1]]);
     expect(reach.neededBy.map((r) => [r.id, r.links])).toEqual([["domain:orders", 2]]);
-    const orders = readConceptReach(SHOP, "domain:orders")!;
+    const orders = readConceptReach(SHOP, "domain:orders", "en")!;
     expect(orders.needs.map((r) => [r.id, r.links])).toEqual([["domain:payments", 2], ["domain:catalog", 1]]);
   });
 
   it("counts a domain with only a broader concept as needing nothing", () => {
-    const reach = readConceptReach(SHOP, "domain:legacy")!;
+    const reach = readConceptReach(SHOP, "domain:legacy", "en")!;
     expect([reach.needs.length, reach.neededBy.length]).toEqual([0, 0]);
     expect(reach.other.map((r) => [r.id, r.line])).toEqual([["domain:catalog", "broader"]]);
   });
 
   it("reads an element's own relations by the same line rules", () => {
-    const reach = readConceptReach(SHOP, "element:checkout-form")!;
+    const reach = readConceptReach(SHOP, "element:checkout-form", "en")!;
     expect(reach.needs.map((r) => r.id)).toEqual(["element:price-table"]);
-    expect(readConceptReach(SHOP, "element:price-table")!.neededBy.map((r) => r.id)).toEqual(["element:checkout-form"]);
+    expect(readConceptReach(SHOP, "element:price-table", "en")!.neededBy.map((r) => r.id)).toEqual(["element:checkout-form"]);
   });
 
   it("counts a domain's elements under its capabilities, as the domain's map label does", () => {
-    const reach = readConceptReach(SHOP, "domain:orders");
+    const reach = readConceptReach(SHOP, "domain:orders", "en");
     const label = SHOP.domainById.get("domain:orders")!;
     expect(reach?.domainUnits).toEqual({ capabilities: 2, elements: 1 });
     expect(reach?.domainUnits).toEqual({ capabilities: label.capabilityIds.length, elements: label.elementCount });
@@ -117,14 +117,14 @@ describe("readConceptReach", () => {
     const ids = graphNodes.filter((n) => n.kind === "domain" || n.kind === "capability").map((n) => n.id);
     expect(ids.length).toBeGreaterThan(10);
     for (const id of ids) {
-      const reach = readConceptReach(model, id)!;
+      const reach = readConceptReach(model, id, "en")!;
       expect({ id, needs: reach.needs.length, neededBy: reach.neededBy.length }).toEqual({ id, ...cachedGraphAttention(model, id, true).reach });
     }
   });
 
   it("has no reach for a project or a concept the map does not draw", () => {
-    expect(readConceptReach(SHOP, "project:shop")).toBeNull();
-    expect(readConceptReach(SHOP, "document:adr-1")).toBeNull();
+    expect(readConceptReach(SHOP, "project:shop", "en")).toBeNull();
+    expect(readConceptReach(SHOP, "document:adr-1", "en")).toBeNull();
   });
 });
 
@@ -135,7 +135,7 @@ describe("a selected element on the map and in its panel", () => {
     expect(elements.length).toBeGreaterThan(40);
     let elementsWithRows = 0;
     const differing = elements.flatMap(({ id }) => {
-      const reach = readConceptReach(model, id)!;
+      const reach = readConceptReach(model, id, "en")!;
       const rows = [...reach.needs, ...reach.neededBy, ...reach.other].map((r) => `${r.line} ${r.id}`).sort();
       if (rows.length > 0) elementsWithRows += 1;
       const lines = resolveGraphAttention(model, id, true).lines.map((l) => `${l.kind} ${l.from === id ? l.to : l.from}`).sort();
@@ -148,7 +148,7 @@ describe("a selected element on the map and in its panel", () => {
   it.each(VAULTS)("counts a selected %s element's reach as the panel's two totals", (_name, vault) => {
     const { graphNodes, model } = vaultGraph(vault);
     for (const { id } of graphNodes.filter((n) => n.kind === "element")) {
-      const reach = readConceptReach(model, id)!;
+      const reach = readConceptReach(model, id, "en")!;
       expect(resolveGraphAttention(model, id, true).reach, id).toEqual({ needs: reach.needs.length, neededBy: reach.neededBy.length });
     }
   });

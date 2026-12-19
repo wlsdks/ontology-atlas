@@ -19,7 +19,7 @@ describe('the folder recheck list', () => {
       { slug: 'capabilities/refund', title: 'Refund', reason: 'changed-since-review', reviewedBy: 'dana' },
       { slug: 'capabilities/account-closure', title: 'Account closure', reason: 'raised', note: 'How long do records stay?' },
     ];
-    const recheck = buildRecheck({ nodes, reviewRows, stalePaths: new Map([['capability:checkout', { path: 'src/checkout.ts', gone: false }]]) });
+    const recheck = buildRecheck({ locale: 'en', nodes, reviewRows, stalePaths: new Map([['capability:checkout', { path: 'src/checkout.ts', gone: false }]]) });
     expect(recheck.groups.map((group) => group.reason)).toEqual(['raised', 'changed-since-review', 'stale']);
     expect(recheck.groups[0].rows[0]).toMatchObject({ nodeId: 'capability:closure', docSlug: 'capabilities/account-closure', note: 'How long do records stay?' });
     expect(recheck.groups[1].rows[0]).toMatchObject({ name: '환불 처리', reviewedBy: 'dana' });
@@ -32,14 +32,14 @@ describe('the folder recheck list', () => {
       { slug: 'capabilities/checkout', title: 'Checkout', reason: 'raised' },
       { slug: 'notes/loose', title: 'Loose note', reason: 'unverifiable' },
     ];
-    const recheck = buildRecheck({ nodes, reviewRows, stalePaths: new Map([['capability:checkout', { path: 'src/checkout.ts', gone: true }]]) });
+    const recheck = buildRecheck({ locale: 'en', nodes, reviewRows, stalePaths: new Map([['capability:checkout', { path: 'src/checkout.ts', gone: true }]]) });
     expect(recheck.total).toBe(2);
     const loose = recheck.groups.find((group) => group.reason === 'unverifiable')!.rows[0];
     expect(loose).toMatchObject({ nodeId: null, docSlug: 'notes/loose', name: 'Loose note' });
   });
 
   it('has no groups when nothing waits', () => {
-    expect(buildRecheck({ nodes, reviewRows: [], stalePaths: new Map() })).toEqual({ groups: [], total: 0 });
+    expect(buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map() })).toEqual({ groups: [], total: 0 });
   });
 
   const found = (change: Partial<Extract<MapCheckRecheck, { state: 'ready' }>>): MapCheckRecheck => ({
@@ -49,6 +49,7 @@ describe('the folder recheck list', () => {
 
   it('adds the two groups of the last map check to the list and to its one total, counting a concept once', () => {
     const recheck = buildRecheck({
+      locale: 'en',
       nodes,
       reviewRows: [{ slug: 'capabilities/checkout', title: 'Checkout', reason: 'raised' }],
       stalePaths: new Map([['capability:checkout', { path: 'src/checkout.ts', gone: false }]]),
@@ -61,6 +62,7 @@ describe('the folder recheck list', () => {
 
   it('puts what is new since the check before first, in the rows To recheck already had too', () => {
     const recheck = buildRecheck({
+      locale: 'en',
       nodes,
       reviewRows: [],
       stalePaths: new Map([['capability:checkout', { path: 'src/checkout.ts', gone: false }], ['capability:refund', { path: 'src/refund.ts', gone: false }]]),
@@ -73,9 +75,9 @@ describe('the folder recheck list', () => {
   });
 
   it('draws no row for a concept removed since the check, and none while the check is unread', () => {
-    expect(buildRecheck({ nodes, reviewRows: [], stalePaths: new Map(), mapCheck: found({ namesGone: [gone('capabilities/removed')] }) })).toEqual({ groups: [], total: 0 });
+    expect(buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map(), mapCheck: found({ namesGone: [gone('capabilities/removed')] }) })).toEqual({ groups: [], total: 0 });
     for (const state of ['reading', 'none', 'failed'] as const) {
-      expect(buildRecheck({ nodes, reviewRows: [], stalePaths: new Map(), mapCheck: { state } }).total).toBe(0);
+      expect(buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map(), mapCheck: { state } }).total).toBe(0);
     }
   });
 });

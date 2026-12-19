@@ -85,4 +85,10 @@ export const rules = [
     reason: 'ESLint boundary or style rules changed',
     matches: [/^eslint\.config\.mjs$/],
   },
+  {
+    order: 1011,
+    command: 'pnpm exec vitest run tests/contract/architecture/closure-scope-lint.contract.test.ts tests/contract/architecture/platform-text-lint.contract.test.ts',
+    reason: 'ESLint rules changed — a rule that stopped refusing passes lint unseen',
+    matches: [/^eslint\.config\.mjs$/],
+  },
 ];

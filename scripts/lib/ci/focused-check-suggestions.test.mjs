@@ -963,10 +963,13 @@ describe('focused check suggestions', () => {
     ]);
   });
 
-  it('suggests lint when ESLint config changes', () => {
+  it('suggests lint and the planted cases of its own rules when ESLint config changes', () => {
     const result = suggestFocusedChecks(['eslint.config.mjs']);
 
-    assert.deepEqual(domainCommands(result), ['pnpm lint']);
+    assert.deepEqual(domainCommands(result), [
+      'pnpm lint',
+      'pnpm exec vitest run tests/contract/architecture/closure-scope-lint.contract.test.ts tests/contract/architecture/platform-text-lint.contract.test.ts',
+    ]);
   });
 
   it('suggests typecheck when TS config changes', () => {

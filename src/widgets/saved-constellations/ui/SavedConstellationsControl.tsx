@@ -254,10 +254,10 @@ export function SavedConstellationsControl({
     return { added, removed };
   }, [conflictReview, memberDrafts]);
   const filteredCandidates = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
+    const needle = query.trim().toLowerCase();
     if (!needle) return candidates;
     return candidates.filter((candidate) =>
-      `${candidate.label} ${candidate.mapId} ${candidate.lastKnownPath} ${candidate.kind}`.toLocaleLowerCase().includes(needle),
+      `${candidate.label} ${candidate.mapId} ${candidate.lastKnownPath} ${candidate.kind}`.toLowerCase().includes(needle),
     );
   }, [candidates, query]);
   const createBlockedReason =
