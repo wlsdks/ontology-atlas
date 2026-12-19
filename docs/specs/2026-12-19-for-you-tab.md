@@ -290,3 +290,10 @@ stay in slice 1; the exception's When row changes with the build slice's code.
   the second line, read by Rust with the rows. A failed source's line links to the screen that
   shows why. A screen whose conversation waits on a card opens that conversation on arrival, so a
   row's action shows the card (criterion 3).
+- 2026-12-19: second design review. The rail glyph is a tray holding one thing that waits, not
+  Today's calendar (read as a schedule) and not a person (read as an account, which Atlas has
+  none of); no point of its own, since the rail's count badge marks the waiting. The dock opens
+  once per folder and door; one the person closes stays closed. Opening it adds the dock at the
+  map's right inset without moving the page; the card takes focus on Reject as every card does when
+  it appears, so Enter never accepts. The Korean head line matches the page's plain tone
+  (`messages/ko/forYou.json`, `headCount`).
