@@ -25,6 +25,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A change that makes a check weaker is named to its reviewer](checks/a-weakened-check-is-named.md): 46 places named in a change of 334 files (2026-12-19)
 - [All tests run in one time zone, like the CI machines](checks/all-tests-run-in-one-time-zone.md): a fault that only CI could see now shows on the own machine (2026-12-15)
 - [An unsteady test is set aside for at most 14 days, with a named owner](checks/an-unsteady-test-is-set-aside-with-an-owner.md): not measured; one unsteady file no longer stops every merge (2026-11-22)
+- [Every change runs every contract test](checks/every-change-runs-every-contract-test.md): 260 test files in 24 s for any change, in place of 60 chosen by a list that missed some (2026-12-19)
 - [The browser tests before a merge were cut and spread evenly](checks/fewer-and-better-balanced-browser-tests.md): a full run went from 19.5 to about 10.5 minutes (2026-09-27)
 - [Heavy checks take turns and share the processor](checks/heavy-steps-share-the-cores.md): two heavy steps at once, each with half the cores, in place of up to 11 at full size (2026-12-19)
 - [The code style check reads only files that changed](checks/lint-reads-only-changed-files.md): a repeated run went from 68 to 76 s to 1.2 to 1.3 s (2026-11-18)
