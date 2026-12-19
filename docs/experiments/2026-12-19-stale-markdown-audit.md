@@ -85,7 +85,7 @@ records folder 193 times. The always-loaded instruction set was 19,743 bytes.
 - Of 461 decision records, about 79 had been overturned by a later record with
   no marker on the older one. `decisions:find` warned only for numbered ledger
   entries; records with UUID names got no warning at all.
-- Of 94 specs, 85 said `draft`, and about 35 of those were cited as shipped.
+- Of 94 specs, 85 said `draft`, and about 35 were cited as shipped.
   Across specs there were 424 dead file paths and 22 missing `pnpm` commands.
 - Authority docs held 2 real dead paths. Agent briefs and skills held none.
 

@@ -41,8 +41,8 @@ links:
 ## Question
 
 Round 1 used a spec that named every faulty criterion, and there a single
-agent matched the formation at a 19th of the tokens. Does the formation earn
-its cost when the defects are ones the spec does not name?
+agent matched the formation at about a 19th of the tokens (18.8×). Does the
+formation earn its cost when the defects are ones the spec does not name?
 
 This is the second round of the experiment in
 [round 1](2026-12-19-membership-bar-and-team-vs-single-round-1.md), which it
