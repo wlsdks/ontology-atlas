@@ -104,6 +104,7 @@ function stageSources(reducedMotion = false) {
     beginCameraTween: vi.fn(),
     cameraTokens: (value: OntologyMapTokens) => value,
     domeFitTarget: (() => ({ tx: 0, ty: 0, tscale: 1 })) as DomeFrameStageSources["domeFitTarget"],
+    onCloudFailureChange: vi.fn<DomeFrameStageSources["onCloudFailureChange"]>(),
   } satisfies DomeFrameStageSources;
 }
 
@@ -293,7 +294,7 @@ describe("dome frame stage: a Neural cloud on its way from Rust", () => {
     expect(held).toHaveLength(1);
   });
 
-  it("stays on the usable flat map when Rust gives no cloud, and asks again the next time 3D is turned on", async () => {
+  it("says so over the usable flat map when Rust gives no first cloud, and asks once more on Arrange again", async () => {
     const held = holdRequests();
     const { sources, step } = stage();
     step();
@@ -302,20 +303,23 @@ describe("dome frame stage: a Neural cloud on its way from Rust", () => {
     for (let frames = 0; frames < 5; frames += 1) expect(step()).toBe(true);
     expect(held, "not asked every frame").toHaveLength(1);
     expect(sources.domeRuntimeRef.current).toBeNull();
-    expect(sources.domeModelBuildRef.current).toBeNull();
-    sources.view3dRef.current = false;
+    expect(sources.onCloudFailureChange).toHaveBeenCalledTimes(1);
+    const failure = sources.onCloudFailureChange.mock.lastCall![0]!;
+    expect(failure.code).toBe("cancelled");
+    failure.arrangeAgain();
+    expect(sources.onCloudFailureChange).toHaveBeenLastCalledWith(null);
     step();
-    sources.view3dRef.current = true;
     step();
     expect(held).toHaveLength(2);
     held[1]!.answer();
     await betweenFrames();
     step();
     expect(sources.domeRuntimeRef.current).not.toBeNull();
+    expect(sources.onCloudFailureChange).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the cloud it has when Rust gives no newer one, and lets a node be dragged again", async () => {
-    const { step, enter } = stage();
+  it("keeps the cloud it has when Rust gives no newer one, says so, and asks for the newer one on Arrange again", async () => {
+    const { sources, step, enter } = stage();
     const dome = await enter();
     const { model } = dome;
     const held = holdRequests();
@@ -325,8 +329,48 @@ describe("dome frame stage: a Neural cloud on its way from Rust", () => {
     await betweenFrames();
     for (let frames = 0; frames < 5; frames += 1) expect(step(next)).toBe(true);
     expect(dome.model).toBe(model);
-    expect(dome.settling).toBe(false);
+    expect(dome.settling, "a node can be dragged again").toBe(false);
     expect(held).toHaveLength(1);
+    const failure = sources.onCloudFailureChange.mock.lastCall![0]!;
+    expect(failure.code).toBe("layout-failed");
+    failure.arrangeAgain();
+    step(next);
+    expect(held).toHaveLength(2);
+    held[1]!.answer();
+    await betweenFrames();
+    step(next);
+    expect(dome.model.coords.size).toBe(next.nodes.length);
+    expect(sources.onCloudFailureChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it("does not ask a refused cloud again for a world rebuilt from the same concepts, and does for another", async () => {
+    const held = holdRequests();
+    const { sources, step } = stage();
+    step();
+    held[0]!.refuse("cancelled");
+    await betweenFrames();
+    step();
+    for (let rebuilt = 0; rebuilt < 3; rebuilt += 1) step(neuralWorld());
+    expect(held).toHaveLength(1);
+    expect(sources.onCloudFailureChange).toHaveBeenCalledTimes(1);
+    step(neuralWorld(1));
+    expect(held).toHaveLength(2);
+  });
+
+  it.each(["shown", "not shown yet"])("forgets a refused cloud when 3D is turned off, its failure %s, and asks again on return", async (when) => {
+    const held = holdRequests();
+    const { sources, step } = stage();
+    step();
+    if (when === "not shown yet") sources.view3dRef.current = false;
+    held[0]!.refuse("cancelled");
+    await betweenFrames();
+    step();
+    sources.view3dRef.current = false;
+    step();
+    expect(sources.onCloudFailureChange.mock.calls.map(([failure]) => failure?.code ?? null)).toEqual(when === "shown" ? ["cancelled", null] : []);
+    sources.view3dRef.current = true;
+    step();
+    expect(held).toHaveLength(2);
   });
 });
 

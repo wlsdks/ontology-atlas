@@ -240,6 +240,8 @@ export interface UseTopologyLoopArgs {
   mapModelSource: MapModelSource;
   /** A layout that gave no settled picture, and `null` once one did. */
   onArrangeFailureChange: (failure: ArrangeFailure | null) => void;
+  /** The same for Neural's cloud, which is laid out beside the flat map. */
+  onCloudFailureChange: (failure: ArrangeFailure | null) => void;
 }
 
 export interface FlatDialState {
