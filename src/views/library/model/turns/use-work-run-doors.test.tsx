@@ -4,7 +4,9 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { workRuns, type TurnRunDoor } from '@/features/work-run';
+import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
 
+import { libraryConversationKey } from '../../lib/turns/conversation-key';
 import { useWorkRunDoors } from './use-work-run-doors';
 
 const FOLDER = 'local:launch';
@@ -23,11 +25,38 @@ function mountLibraryDoors(writingTurn: ReturnType<typeof turnOf> = null) {
   const setAgentOpen = vi.fn();
   const setAgentRuntime = vi.fn();
   const choose = vi.fn();
-  renderHook(() => useWorkRunDoors({ hasFolder: true, workVaultScope: FOLDER, writingTurn, choose, setAgentOpen, setAgentRuntime }));
-  return { setAgentOpen, choose };
+  renderHook(() => useWorkRunDoors({ hasFolder: true, workVaultScope: FOLDER, conversationRoot: ROOT, writingTurn, choose, setAgentOpen, setAgentRuntime }));
+  return { setAgentOpen, setAgentRuntime, choose };
 }
 
-afterEach(() => workRuns.reset());
+afterEach(() => {
+  workRuns.reset();
+  keptPanels.reset();
+  vi.useRealTimers();
+});
+
+describe('a Library conversation left while its card waited', () => {
+  const leaveWaiting = (waiting: boolean) => {
+    vi.useFakeTimers();
+    const key = libraryConversationKey(ROOT, 'claude-acp');
+    keptPanels.seat(key, { runtimeId: 'claude-acp', runtimeLabel: 'Claude', vaultRoot: ROOT, resumeLatest: true, parksTurns: 'chosen' });
+    keptPanels.busyReporter(key)(true, true, false, null, waiting);
+    keptPanels.leave(key);
+    vi.runAllTimers();
+  };
+
+  it('opens the dock with its tool when the Library opens, so its card shows', () => {
+    leaveWaiting(true);
+    const library = mountLibraryDoors();
+    expect(library.setAgentRuntime).toHaveBeenCalledWith('claude-acp');
+    expect(library.setAgentOpen).toHaveBeenCalledWith(true);
+  });
+
+  it('leaves the dock shut for a conversation kept for an answer that waits on nobody', () => {
+    leaveWaiting(false);
+    expect(mountLibraryDoors().setAgentOpen).not.toHaveBeenCalled();
+  });
+});
 
 describe('the Library takes only its own turns', () => {
   it('leaves an Unknowns turn door for Unknowns and still opens its own', async () => {

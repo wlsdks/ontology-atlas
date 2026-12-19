@@ -307,6 +307,25 @@ fn switching_the_read_on_while_on_keeps_the_list_held() {
     super::set_reading(true);
 }
 
+/// Work status and For you each switch the read on as they mount; neither switch nor time runs
+/// `claude agents`, only an ask does. Any read moves the status off pending, so a pending status
+/// after the switches and a wait past the change gap means nothing ran.
+#[test]
+fn no_ask_runs_no_program() {
+    let status = || {
+        super::READER
+            .lock()
+            .ok()
+            .and_then(|reader| reader.as_ref().map(|reader| reader.status))
+    };
+    super::set_reading(false);
+    super::set_reading(true);
+    super::set_names(false);
+    super::set_names(true);
+    std::thread::sleep(CHANGE_GAP + Duration::from_millis(200));
+    assert_eq!(status(), Some(super::ReadStatus::Pending));
+}
+
 #[test]
 fn a_read_switched_back_on_waits_out_the_change_gap() {
     let start = Instant::now();

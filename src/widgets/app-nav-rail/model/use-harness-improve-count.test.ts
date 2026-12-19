@@ -27,7 +27,7 @@ vi.mock('@/entities/vault-session', () => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
   getTauriVaultRootPath: (handle: { rootPath: string }) => handle.rootPath,
 }));
-vi.mock('@/features/harness-report', () => ({
+vi.mock('@/features/harness-report/model/use-harness-report', () => ({
   resolveSourceBinding: async (_handle: unknown, slugs: string[]) => {
     mocks.bindingCalls.push(slugs);
     return mocks.binding;

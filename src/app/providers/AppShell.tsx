@@ -63,6 +63,7 @@ import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-contex
 import { topologyReturnAddress } from "@/entities/knowledge-graph";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { LibraryFolderMirror, LibraryRoundsProvider } from "@/views/library";
+import { useForYouCount } from "@/views/for-you";
 import { screenPathOf, withSearch } from "@/shared/lib/navigation/app-address";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -287,6 +288,9 @@ function AppNavRailSlot() {
     [vault.example, vaultShape, automationsBusy],
   );
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
+  // Only the codebase rail draws For you, so only there is its count read.
+  const forYouShown = Boolean(vault.manifest) && railDestinations.has("forYou");
+  const forYouCount = useForYouCount(forYouShown ? rootPath : null, vault.manifest);
   // The count the Git screen shows beside Commit, so the tile never counts what git has recorded.
   const gitDirtyCount = useUncommittedCount(rootPath, vault.manifest);
 
@@ -332,6 +336,7 @@ function AppNavRailSlot() {
         }
         gitDirtyCount={gitDirtyCount}
         agentsNoticeCount={installNotice.count}
+        forYouCount={forYouCount}
         workRuns={workRuns}
         visibleDestinations={shownDestinations}
       />

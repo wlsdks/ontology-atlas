@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 import { FolderGit2, RefreshCw } from 'lucide-react';
 import { useHarnessConflicts } from '@/entities/harness-conflicts';
 import { useLocalVaultState } from '@/entities/vault-session';
+import { useHarnessRepository } from '@/features/harness-report';
 import { Link } from '@/shared/ui/routing/link';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
@@ -13,6 +14,7 @@ import { isWaitingBlock, sessionBoardOf } from '@/shared/lib/work-status/signals
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
+import { useAgentSessions, type SessionListWatch } from '@/shared/lib/work-status/use-agent-sessions';
 import { buildWorkTracks, folderName, planRooms, withActivity } from '@/shared/lib/work-status/work-tracks';
 import { withAgentSessions } from '@/shared/lib/work-status/signals/sessions';
 import { loadSessionPids } from '@/shared/lib/work-status/signals/load';
@@ -29,8 +31,7 @@ import { useMinuteClock } from '../model/use-minute-clock';
 import { useRunningMemory } from '../model/use-running-memory';
 import { useSessionIdentity } from '../model/use-session-identity';
 import { sessionListLine } from '../model/session-list-line';
-import { useAgentSessions } from '../model/use-agent-sessions';
-import { useHarnessRepository } from '../model/use-harness-repository';
+import { forgetSessionWatch, noteSessionAnswer } from '../model/session-watch';
 import { useFilePulse } from '../model/use-file-pulse';
 import { useSessionStateSince } from '../model/use-session-state-since';
 import { useWorktreeLoad } from '../model/use-worktree-load';
@@ -45,6 +46,8 @@ import { WaitingLine } from './WaitingLine';
 
 const subscribe = () => () => {};
 const serverSnapshot = () => false;
+/** Only this screen keeps since when it watched; For you asks the same list without it. */
+const SESSION_WATCH: SessionListWatch = { noteAnswer: noteSessionAnswer, forget: forgetSessionWatch };
 const MAIN_CLASS = 'flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]';
 const BRANCH_CLASS = 'font-mono';
 const MERGED_CLASS = 'text-[color:var(--color-text-secondary)] underline-offset-4 hover:text-[color:var(--color-text-primary)] hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
@@ -75,7 +78,7 @@ export function WorkStatusPage() {
   const namesOn = useSessionNamesEnabled();
   const pulseOn = useFilePulseEnabled();
   const loadOn = useLoadReadEnabled();
-  const sessionList = useAgentSessions(readyRoot, sessionListOn, namesOn);
+  const sessionList = useAgentSessions(readyRoot, sessionListOn, namesOn, SESSION_WATCH);
   const read = useMemo(() => (snapshot?.status === 'ready' ? withAgentSessions(buildWorkTracks(snapshot), sessionList.rows) : null), [snapshot, sessionList.rows]);
   const tracks = useSessionIdentity(read);
   const since = useSessionStateSince(

@@ -3,6 +3,8 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
+import { useOpenWhereWaiting } from '@/features/agent-attention';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import type { Basis, OrganizationFlow, ProcessFlow } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
@@ -55,6 +57,7 @@ export function FlowPage() {
   const locale = useLocale();
   const folder = useVaultSessionIdentityScope();
   const find = useFindFlow({ rootPath: organizationFolder ? rootPath : null, folder, folderName: vault.handle?.name ?? '', locale, reread: read.retry });
+  useOpenWhereWaiting(find.agent.runtime ? rootPath : null, DESTINATION_ADDRESS.flow, () => find.agent.setOpen(true));
   const chatWidth = useChatWidth();
   const dockShown = find.dockReady && organizationFolder && rootPath !== null && find.agent.runtime !== null;
   const dockCoversPage = useViewportBelow(1280) && dockShown && find.agent.open;
@@ -189,6 +192,7 @@ export function FlowPage() {
       </main>
       {dockShown && find.agent.runtime && rootPath ? (
         <OrganizationAgentDock
+          askDoor={DESTINATION_ADDRESS.flow}
           label={tRail('flow')}
           open={find.agent.open}
           runtime={find.agent.runtime}

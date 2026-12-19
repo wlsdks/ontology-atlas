@@ -1,0 +1,56 @@
+{
+  "title": "For you",
+  "lede": "What only you can decide right now. Each row opens where you decide it.",
+  "head": "{count, plural, one {# waits} other {# wait}} · the longest for {age}",
+  "headCount": "{count, plural, one {# waits} other {# wait}}",
+  "calm": "Nothing waits for you. When an agent stops for a decision only you can make, it appears here.",
+  "privacy": "Read on this computer. Nothing is sent and no file is written.",
+  "noFolder": "Open a folder to see what waits for you",
+  "groupStopped": "Agents stopped for you",
+  "groupDecisions": "Decisions waiting",
+  "waited": "waiting {age}",
+  "ask": {
+    "execute": "{agent} wants to run a command",
+    "edit": "{agent} wants to change {target}",
+    "delete": "{agent} wants to delete {target}",
+    "read": "{agent} wants to read outside this folder",
+    "other": "{agent} asks before it goes on",
+    "evidence": "Asked while working on: “{request}”"
+  },
+  "session": {
+    "approval": "Claude Code waits for your approval in {worktree}",
+    "answer": "Claude Code waits for your answer in {worktree}",
+    "unread": "Atlas does not read what the session asks. Answer it in the terminal or app it runs in."
+  },
+  "kept": {
+    "title": "{concept} is kept for your decision",
+    "note": "The agent's note: {note}",
+    "noNote": "No note was left with it."
+  },
+  "question": {
+    "noAdvice": "The agent left no recommendation with this question."
+  },
+  "harness": {
+    "title": "A change to what Claude Code reads at every session start"
+  },
+  "action": {
+    "conversation": "Open the conversation",
+    "workshop": "Show in Workshop",
+    "document": "Open the document",
+    "unknowns": "Answer in Unverified",
+    "improve": "Review in Improve"
+  },
+  "more": "Show {count} more",
+  "gone": "This was settled elsewhere, so nothing opened.",
+  "notRead": {
+    "sessions": "Claude Code sessions could not be read just now. <link>{place} shows why</link>.",
+    "harness": "Harness proposals could not be read just now. <link>{place} shows why</link>.",
+    "vault": "The documents' questions could not be read just now. <link>{place} shows why</link>."
+  },
+  "notReadPlace": {
+    "sessions": "Workshop",
+    "harness": "Harness",
+    "vault": "Unverified"
+  },
+  "organizationRedirect": "In an organization folder, what waits for you is on Today, so this opened Today."
+}

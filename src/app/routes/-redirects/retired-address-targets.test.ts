@@ -83,5 +83,6 @@ describe('the retired /unknowns address', () => {
     expect(at(unknownsTarget, '')).toBe('/changes/?view=unverified');
     expect(at(unknownsTarget, 'guides=off')).toBe('/changes/?guides=off&view=unverified');
     expect(at(unknownsTarget, 'view=merged&guides=off')).toBe('/changes/?guides=off&view=unverified');
+    expect(at(unknownsTarget, 'line=capabilities%2Fcatalog%3A8')).toBe('/changes/?line=capabilities%2Fcatalog%3A8&view=unverified');
   });
 });

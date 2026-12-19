@@ -125,6 +125,26 @@ describe('kept agent panels', () => {
     expect(keys()).toEqual([]);
   });
 
+  it('keeps a Library turn waiting on its card when its screen is left, and hands it back on return', () => {
+    vi.useFakeTimers();
+    const first = keptPanels.seat('library:a:claude', props('/a', { parksTurns: 'chosen' }));
+    keptPanels.busyReporter('library:a:claude')(true, false, false, null, true);
+    keptPanels.leave('library:a:claude');
+    vi.runAllTimers();
+    expect(keys()).toEqual(['library:a:claude']);
+    expect(keptPanels.seat('library:a:claude', props('/a', { parksTurns: 'chosen' }))).toBe(first);
+  });
+
+  it('ends a Library turn kept for its card once it would run on away from its screen', () => {
+    vi.useFakeTimers();
+    keptPanels.seat('library:a:claude', props('/a', { parksTurns: 'chosen' }));
+    keptPanels.busyReporter('library:a:claude')(true, false, false, null, true);
+    keptPanels.leave('library:a:claude');
+    vi.runAllTimers();
+    keptPanels.busyReporter('library:a:claude')(true, false, false, null, false);
+    expect(keys()).toEqual([]);
+  });
+
   it('leaves a kept answer alone while the other dock has not started its session', () => {
     vi.useFakeTimers();
     keptPanels.seat('map:a', props('/a'));

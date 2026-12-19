@@ -1,0 +1,56 @@
+{
+  "title": "당신 차례",
+  "lede": "지금 당신만 정할 수 있는 것이에요. 줄을 누르면 정하는 곳이 열려요.",
+  "head": "{count}개가 기다려요 · 가장 오래 기다린 것은 {age}",
+  "headCount": "{count}개가 기다려요",
+  "calm": "지금 당신을 기다리는 것은 없어요. 당신만 정할 수 있는 일로 에이전트가 멈추면 여기에 나타나요.",
+  "privacy": "이 컴퓨터에서 읽기만 해요. 보내는 것도, 쓰는 파일도 없어요.",
+  "noFolder": "폴더를 열면 당신을 기다리는 것이 보여요",
+  "groupStopped": "당신을 기다리며 멈춘 에이전트",
+  "groupDecisions": "결정을 기다리는 것",
+  "waited": "{age}째 기다리는 중",
+  "ask": {
+    "execute": "{agent}가 명령을 실행하려고 해요",
+    "edit": "{agent}가 {target} 파일을 바꾸려고 해요",
+    "delete": "{agent}가 {target} 파일을 지우려고 해요",
+    "read": "{agent}가 이 폴더 밖을 읽으려고 해요",
+    "other": "{agent}가 계속하기 전에 묻고 있어요",
+    "evidence": "이 요청을 하던 중에 물었어요: “{request}”"
+  },
+  "session": {
+    "approval": "{worktree}에서 Claude Code가 승인을 기다려요",
+    "answer": "{worktree}에서 Claude Code가 답을 기다려요",
+    "unread": "Atlas는 세션이 묻는 내용을 읽지 않아요. 세션이 실행 중인 터미널이나 앱에서 답해 주세요."
+  },
+  "kept": {
+    "title": "{concept} 개념은 당신이 정하도록 남겨 두었어요",
+    "note": "에이전트 메모: {note}",
+    "noNote": "함께 남긴 메모가 없어요."
+  },
+  "question": {
+    "noAdvice": "에이전트가 이 질문에 추천을 남기지 않았어요."
+  },
+  "harness": {
+    "title": "Claude Code가 세션마다 읽는 내용을 바꾸는 제안"
+  },
+  "action": {
+    "conversation": "대화 열기",
+    "workshop": "작업실에서 보기",
+    "document": "문서 열기",
+    "unknowns": "미검증에서 답하기",
+    "improve": "개선에서 살펴보기"
+  },
+  "more": "{count}개 더 보기",
+  "gone": "다른 곳에서 이미 정해져서 아무것도 열지 않았어요.",
+  "notRead": {
+    "sessions": "지금은 Claude Code 세션을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요.",
+    "harness": "지금은 하네스 제안을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요.",
+    "vault": "지금은 문서의 질문을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요."
+  },
+  "notReadPlace": {
+    "sessions": "작업실",
+    "harness": "하네스",
+    "vault": "미검증"
+  },
+  "organizationRedirect": "조직 폴더에서는 당신을 기다리는 것이 오늘 화면에 있어서 오늘을 열었어요."
+}

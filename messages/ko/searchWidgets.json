@@ -173,6 +173,7 @@
       "tagFilter": "태그 칩 클릭 → 트리 필터",
       "goTo_changes": "검토로",
       "goTo_workStatus": "작업실로",
+      "goTo_forYou": "당신 차례로",
       "goTo_today": "오늘로",
       "goTo_organizationMap": "지도로",
       "goTo_flow": "흐름으로",

@@ -37,16 +37,18 @@ describe("AppNavRail Harness count", () => {
     mocks.desktop = true;
   });
 
-  it("opens Improve and shows the bare number while proposals wait", () => {
+  it("opens Improve while proposals wait, counted on For you's tile rather than its own", () => {
     mocks.count = 2;
     renderRail();
     const item = screen.getByTestId("app-nav-rail-item-architecture");
     expect(item.getAttribute("href")).toContain("view=improve");
-    const badge = screen.getByTestId("app-nav-rail-badge-architecture");
+    expect(screen.queryByTestId("app-nav-rail-badge-architecture")).toBeNull();
+    expect(item).toHaveAccessibleName("Harness");
+    const badge = screen.getByTestId("app-nav-rail-badge-forYou");
     expect(badge).toHaveTextContent(/^2$/);
     expect(badge.getAttribute("aria-hidden")).toBe("true");
     expect(badge.className).not.toMatch(/animate-/);
-    expect(item).toHaveAccessibleName("Harness, 2 proposals waiting in Improve");
+    expect(screen.getByTestId("app-nav-rail-item-forYou")).toHaveAccessibleName("For you, 2 things wait for you");
   });
 
   it("opens Setup with no badge when nothing waits", () => {
@@ -61,7 +63,7 @@ describe("AppNavRail Harness count", () => {
     mocks.desktop = false;
     mocks.count = 3;
     renderRail();
-    expect(screen.queryByTestId("app-nav-rail-badge-architecture")).toBeNull();
+    expect(screen.queryByTestId("app-nav-rail-badge-forYou")).toBeNull();
     expect(screen.getByTestId("app-nav-rail-item-architecture").getAttribute("href")).not.toContain("view=");
   });
 });
