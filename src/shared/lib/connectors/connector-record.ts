@@ -5,7 +5,8 @@
  * literal is flagged on read, never carried into memory, and dropped by the next save.
  */
 
-import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/plain-vault-markdown';
+import { readConnectorAddress } from './connector-address';
+import { HIDDEN_IN_CONNECTOR_TEXT } from './connector-hidden-character';
 
 export const CONNECTOR_STORE_VERSION = 1;
 
@@ -52,9 +53,12 @@ export interface ConnectorRecord {
   headers: ConnectorValueEntry[];
   /** Off until the person turns it on. Nothing is attached to a session by being written here. */
   enabled: boolean;
-  /** Where it came from — a `DiscoverySource` id, or `custom`. Informational only. */
+  /** Where it came from: a `DiscoverySource` id, `catalogue:…`, or `INSTALL_LINK_ORIGIN`. Informational only. */
   origin?: string;
 }
+
+/** The `origin` of a connector whose form a link from outside Atlas filled in. */
+export const INSTALL_LINK_ORIGIN = 'install-link';
 
 export interface ConnectorState {
   connectors: ConnectorRecord[];
@@ -91,6 +95,8 @@ export type ConnectorProblem =
   | 'command-not-absolute'
   | 'url-missing'
   | 'url-not-http'
+  | 'url-unreadable'
+  | 'url-user-info'
   | 'secret-literal'
   | 'secret-ref-foreign'
   | 'value-missing';
@@ -127,6 +133,12 @@ export function connectorProblems(
     const url = record.url?.trim() ?? '';
     if (!url) problems.push('url-missing');
     else if (!/^https?:\/\//i.test(url)) problems.push('url-not-http');
+    else {
+      // A client refuses to open an address with a user name in it, and the name hides the real host.
+      const address = readConnectorAddress(url);
+      if (!address) problems.push('url-unreadable');
+      else if (address.hasUserInfo) problems.push('url-user-info');
+    }
   }
   if ([...record.env, ...record.headers].some(entryHoldsSecretLiteral)) {
     problems.push('secret-literal');
@@ -156,7 +168,7 @@ export function connectorProblems(
  */
 export function runsHiddenCharacter(record: ConnectorRecord): boolean {
   const names = [...record.env, ...record.headers].map((entry) => entry.name);
-  return [record.command ?? '', ...record.args, record.url ?? '', ...names].some((text) => HIDDEN_OR_CONTROL_CHARACTER.test(text));
+  return [record.command ?? '', ...record.args, record.url ?? '', ...names].some((text) => HIDDEN_IN_CONNECTOR_TEXT.test(text));
 }
 
 /**
