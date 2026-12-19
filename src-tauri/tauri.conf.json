@@ -36,7 +36,9 @@
         "img-src": "'self' blob: data:",
         "script-src": "'self'",
         "worker-src": "'self' blob:",
-        "style-src": "'unsafe-inline' 'self'"
+        "style-src": "'unsafe-inline' 'self'",
+        "base-uri": "'self'",
+        "form-action": "'none'"
       },
       "freezePrototype": true
     }

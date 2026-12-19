@@ -251,6 +251,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_process::init())
+        .plugin(app_shell::own_pages::plugin())
         .manage(VaultWatcherState::default())
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(AcpInstallProgressState::default())

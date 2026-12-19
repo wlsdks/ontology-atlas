@@ -56,6 +56,7 @@ pnpm desktop:release-preflight            # local pre-tag gate; its steps are th
   - The WebView CSP is enabled; `connect-src` is exactly
     `'self' ipc: http://ipc.localhost` (`'self'` lets the app fetch its own
     bundled files). `scripts/lib/desktop/desktop-csp.mjs` holds the measurement and gates.
+    The window loads no page but the app's own (`src-tauri/src/app_shell/own_pages.rs`).
   - `src-tauri/capabilities/default.json` is scoped to the `main` window and
     enumerates permissions by name instead of `core:default`; broad Tauri
     filesystem, shell, HTTP, and opener plugin families are blocked by prefix.

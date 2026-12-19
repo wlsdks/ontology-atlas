@@ -612,8 +612,12 @@ plugin, `<base>` or form target, and scripts from the page's own origin plus the
 build's two inline scripts (the boot script, and the root's redirect), each allowed by
 the hash the build computes from its text. The app loads the same HTML
 under its own policy (`tauri.conf.json`), and both apply there, so the page policy allows
-everything the app's does, IPC included; `tests/contract/security/web-csp-parity.contract.test.ts`
-holds the two together. `pnpm dev` gets no meta, because refresh needs `eval`.
+everything the app's does, IPC included, and the two state the same `base-uri` and `form-action`,
+which no default covers; `tests/contract/security/web-csp-parity.contract.test.ts`
+holds the two together. The window itself loads only the app's own pages, and the dev server's in a
+dev build (`src-tauri/src/app_shell/own_pages.rs`): a link to another site opens in the system
+browser through `open_external_url`, the updater downloads in Rust, and an agent program opens its
+own sign-in page, so none of them needs the window. `pnpm dev` gets no meta, because refresh needs `eval`.
 
 **What each surface is for.** The app is where the vault lives day to day: the
 place a person reads the map, judges it, and connects their AI agents. It is
