@@ -8,7 +8,7 @@ import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } 
 import { commandsForLane } from './run-ci-lane.mjs';
 import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { siteDataProgramPath } from '../packaging/build-site-data.mjs';
-import { ALWAYS_EXEMPT_JOBS, JOB_OF_OUTPUT } from './rust-impact.mjs';
+import { JOB_OF_OUTPUT } from './rust-impact.mjs';
 import {
   CORE_CONTRACT_DIRECTORIES,
   coreContractFiles,
@@ -432,8 +432,8 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   assert.match(job('format-rust'), /runs-on: ubuntu-latest/);
   assert.doesNotMatch(job('format-rust'), /\n {4}needs:/, 'format-rust waits for no other job');
   const formatName = /\n {4}name: (.+)\n/.exec(job('format-rust'))?.[1];
-  assert.ok(![...ALWAYS_EXEMPT_JOBS, ...Object.values(JOB_OF_OUTPUT)].includes(formatName), 'a reused run may skip rustfmt');
-  for (const trigger of ['src-tauri/**', 'rust-toolchain.toml']) {
+  assert.ok(!Object.values(JOB_OF_OUTPUT).includes(formatName), 'a reused run may skip rustfmt');
+  for (const trigger of ['src-tauri/**', 'rust-toolchain.toml', '.github/workflows/build-release-files.yml']) {
     assert.equal(workflow.split(`- "${trigger}"`).length - 1, 2, `pull_request and push both trigger on ${trigger}`);
   }
 
