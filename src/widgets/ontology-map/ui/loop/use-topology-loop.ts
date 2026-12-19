@@ -150,6 +150,8 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     selectionPulseRef, hasDependsEdgesRef, hasContainsEdgesRef, lastActiveMsRef, lastInputMsRef,
     previousCameraSampleRef, wakeFrameLoopRef,
   } = useTopologyActivityState();
+  /** A selection waiting for the map's next frame; the frame loop asks it each frame until it lands. */
+  const pendingFocusRef = useRef<(() => boolean) | null>(null);
   const {
     expandPrefRef, expandedParentsRef, previousExpandedParentsRef, clusterChipsRef, clusteredIdsRef,
     hoveredClusterIdRef, egoRevealBatchesRef, clusterRevealBatchesRef, batchAppearRef, batchAppearStartRef,
@@ -513,6 +515,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     }, [onSelect, selectionSourceRef]);
     const { flyToNode } = useTopologyFocusNavigation({
     panelInsetsRef,
+    pendingFocusRef,
         lastFocusedSlugRef,
         focusedSlug,
         egoRevealBatchesRef,
@@ -582,7 +585,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   useTopologyFrameLoop({
     canvasRef,
     projection: { domeRuntimeRef, cameraRef, reducedMotionRef, neuralRampRef },
-    recovery: { lastActiveMsRef, viewportRebuildPendingRef, wakeFrameLoopRef },
+    recovery: { lastActiveMsRef, viewportRebuildPendingRef, wakeFrameLoopRef, pendingFocusRef },
     domeFrameStage: {
       view3dRef,
       realmTransitionRef,
