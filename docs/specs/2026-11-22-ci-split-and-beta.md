@@ -1,7 +1,7 @@
 ---
 title: "Merging needs the fast checks, the browser suite runs nightly on macOS, and releases go out as a beta first"
 doc_type: spec
-status: draft
+status: historical
 area: process
 date: 2026-11-22
 decisions: []
@@ -326,3 +326,4 @@ quarantine exists.
 - 2026-12-11: the browser suite no longer runs nightly. GitHub's schedules stopped for six weeks, so a whole run is
   dispatched by a release or by hand, the measurements run only when dispatched with `measure=true`, and
   `main-health.mjs` reads the newest whole run on main or a release tag, known by its title (`docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`).
+- 2026-12-19: status set to historical. CI split and beta release built; the nightly half changed by later records (2026-12-11, 29c6a102).

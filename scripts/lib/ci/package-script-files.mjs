@@ -8,7 +8,7 @@ const SIBLING_CODE = /['"`]((?:\.{1,2}\/)?[\w./-]+\.[cm]?[jt]s)['"`]/g;
  * The repository code files a shell command runs, following `pnpm <script>` into `package.json`.
  * Only what a command names: the caller follows imports.
  */
-export function commandFiles(command, root = '.') {
+function commandFiles(command, root = '.') {
   const path = `${root}/package.json`;
   const scripts = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')).scripts ?? {} : {};
   const files = new Set();

@@ -32,7 +32,10 @@ Leaving it as it was. No other option was measured.
 ## What it can miss, and when to go back
 
 A picture that differs between a Mac and CI, which still draws on the processor. The release run is
-CI's, so such a difference shows there. Take the option out if a spec starts to depend on it.
+CI's, so such a difference shows there. The Neural view also changes its way of drawing: WebGL with
+the chip, the 2D canvas without it. A spec that reads its pixels or strokes therefore names the
+painter in the address (`?neuralgl=off` or `=force`). Take the option out if a spec starts to depend
+on it.
 
 ## Where the idea came from
 

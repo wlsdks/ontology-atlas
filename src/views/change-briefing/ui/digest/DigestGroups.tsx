@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import type { BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
 import { Button, RowButton } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
@@ -51,6 +52,7 @@ export function DigestGroups({ digest, selection, onSelection, conceptTitle, for
   const headingId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const options = useRef(new Map<string, HTMLDivElement>());
+  const intent = useFocusIntent();
   const group = selectedGroup(digest, selection);
   const choose = (key: string) => onSelection({ ...selection, group: key, change: null });
   function move(event: KeyboardEvent<HTMLDivElement>) {
@@ -67,7 +69,7 @@ export function DigestGroups({ digest, selection, onSelection, conceptTitle, for
     choose(key);
     const panel = panelRef.current;
     const list = options.current.get(key)?.parentElement;
-    if (panel && list && panel.getBoundingClientRect().top >= list.getBoundingClientRect().bottom) requestAnimationFrame(() => panel.scrollIntoView({ block: 'start' }));
+    if (panel && list && panel.getBoundingClientRect().top >= list.getBoundingClientRect().bottom) intent.scroll(panelRef, { block: 'start' });
   }
   return <section aria-labelledby={headingId} data-testid="change-digest-groups" className="grid gap-x-6 gap-y-4 grid-cols-3">
     <div className="min-w-0 space-y-1 col-span-3">
@@ -143,6 +145,7 @@ function GroupPanel({ group, kinds, selection, onSelection, conceptTitle, format
   const name = useGroupName(group);
   const headingId = useId();
   const listRef = useRef<HTMLUListElement>(null);
+  const intent = useFocusIntent();
   const [listOverflows, setListOverflows] = useState(false);
   const count = group.changes.length;
   const shown = selection.shown[group.key] ?? PAGE_SIZE;
@@ -159,7 +162,7 @@ function GroupPanel({ group, kinds, selection, onSelection, conceptTitle, format
   function back() {
     const hash = opened?.commit.hash;
     select(null);
-    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-change-hash="${CSS.escape(hash ?? '')}"]`)?.focus());
+    intent.focus(() => listRef.current?.querySelector<HTMLElement>(`[data-change-hash="${CSS.escape(hash ?? '')}"]`));
   }
   return <section aria-labelledby={headingId} data-digest-list={group.key} data-testid="change-digest-group" className="@container/scope rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] p-[var(--card-pad)]"
     onKeyDown={event => { if (event.key === 'Escape' && opened) { event.preventDefault(); back(); } }}>

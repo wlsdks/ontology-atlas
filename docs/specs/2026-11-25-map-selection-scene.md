@@ -1,7 +1,7 @@
 ---
 title: Flat map selection scene
 doc_type: spec
-status: draft
+status: historical
 area: map
 date: 2026-11-25
 decisions: []
@@ -397,3 +397,4 @@ stands (direction A); gathering stays Later 1.
   quiet crown and glyph knockout in place of plates. The owner question was handed to the lead.
 - 2026-11-25: added scene rule 9 and criterion 7, "room": the owner showed two marks touching
   once one grew. Resting gaps measure at least 12 px; growth outside a domain star had no limit.
+- 2026-12-19: status set to historical. Built: 2c2867efc6 "give the selection room, an address and named exits" and follow-up map fixes.

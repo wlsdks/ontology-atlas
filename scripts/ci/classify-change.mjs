@@ -15,7 +15,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { comparableBranch, usablePushBefore } from './plan-base.mjs';
 import { verifyReviewedMainPush } from './reviewed-main-push.mjs';
 import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
-import { commandFiles, filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
+import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 
 import {
@@ -829,30 +829,44 @@ export function gatesUseCargo(commands) {
   return compilesRust(own) || own.some((command) => CARGO_METADATA_GATES.includes(command));
 }
 
-/** The scripts that start the `site-data` program: to lay the map out, to read a note, to validate the vault. */
-const SITE_DATA_CLIENTS = [
-  'scripts/design/look/layout-program.mjs',
-  'scripts/design/look/source-text-program.mjs',
-  'scripts/vault/validate-vault.mjs',
-];
+/** The script whose findings come from the same `site-data` program (`site-data validate`). */
+export const VAULT_VALIDATOR_CLIENT = 'scripts/vault/validate-vault.mjs';
 
-/** Whether a gate runs a file that starts the `site-data` program; lint only names the files it reads. */
-export function gateRunsSiteData(command) {
-  if (command.startsWith('pnpm exec eslint ')) return false;
-  const loaded = importClosure(commandFiles(command));
-  return SITE_DATA_CLIENTS.some((client) => loaded.has(client));
+/**
+ * Node running its test runner (after any flags, or through the focused wrapper) or the vault
+ * validator. A Node test file can start the `site-data` program through a script it spawns or a
+ * path it joins, which no import shows: a skill test asks the faked app for a folder's figures that
+ * way. So a gate that runs one gets the program, as `checks:changed` builds it before one.
+ */
+const NODE_RUN_STARTING_SITE_DATA = new RegExp(
+  String.raw`\bnode\s+(?:--[\w.=-]+\s+)*(?:--test(?=\s|$)|scripts/ci/run-focused-node-test\.mjs\b|` +
+  `${VAULT_VALIDATOR_CLIENT.replaceAll('.', '\\.')}\\b)`,
+);
+
+/**
+ * Whether a gate may start the `site-data` program: the command, or a package script it reaches
+ * through `pnpm <script>`, runs a Node test file or the vault validator. O(script text reached).
+ */
+export function gateRunsSiteData(command, scripts) {
+  const seen = new Set();
+  const runs = (text) =>
+    NODE_RUN_STARTING_SITE_DATA.test(text) ||
+    [...text.matchAll(/\bpnpm (?:run )?([\w:.-]+)/g)].some(([, name]) =>
+      typeof scripts[name] === 'string' && !seen.has(name) && seen.add(name) && runs(scripts[name]));
+  return runs(command);
 }
 
 /**
  * The lanes that start the layout program (`site-data`), which one job builds for the whole run;
- * the gates lane also when it validates the vault. A planned measurement counts as soon as any
- * measurement lays the map out: `--changed` picks its files later.
+ * the gates lane whenever a gate may start it (`gateRunsSiteData`). A planned measurement counts as
+ * soon as any measurement lays the map out: `--changed` picks its files later.
  */
 export function lanesNeedingLayoutProgram(plan) {
   const { gates, unit, perf } = plan.lanes;
   const gateCommands = plan.full ? FULL_LANE_COMMANDS.gates : gates.commands;
+  const scripts = existsSync('package.json') ? JSON.parse(readFileSync('package.json', 'utf8')).scripts ?? {} : {};
   return {
-    gates: gates.run && gateCommands.some(gateRunsSiteData),
+    gates: gates.run && gatesLaneCommands(gateCommands).some((command) => gateRunsSiteData(command, scripts)),
     unit: unit.mode !== 'skip',
     perf: perf.mode !== 'skip' && readTestReach().testsReaching([SITE_DATA_MODULE]).perf.length > 0,
   };

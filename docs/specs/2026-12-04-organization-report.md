@@ -1,7 +1,7 @@
 ---
 title: Report, the organization folder's findings for the customer
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-04
 decisions: [4a783c06]
@@ -275,3 +275,4 @@ names a file after its author will see that name in the report, on the page, bef
   rule and the spoken file names are applied to the name, and a name that fails reads as the
   word for the kind. "A property of the shape" is corrected to what the types and the two
   rules each hold.
+- 2026-12-19: status set to historical. Built: crates/organization-documents/src/organization_report.rs cites it.

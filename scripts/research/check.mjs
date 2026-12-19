@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Holds the files of `docs/research/` to their rules; `pnpm docs:meta` runs it over the folder. The
-// researcher runs it on a draft before handing it back.
+// web-researcher runs it on a draft before handing it back.
 //
 //   pnpm research:check [-- <file>...]
 

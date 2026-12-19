@@ -1,7 +1,7 @@
 ---
 title: Map Connections First
 doc_type: spec
-status: draft
+status: historical
 area: map
 date: 2026-12-12
 decisions: [25656ca0-4f3f-46c6-be09-6d64fcf86010]
@@ -267,3 +267,4 @@ Tobler-style filtering keeps the few that matter; reverse it with `--map-graph-r
 - 2026-12-12: the owner pulled Later 1 (Hex and the 3D tree leave the view switch; Neural stays) and the selection part of Later 7 (Flat lights what depends on a selected concept, hop by hop) into the first slice's pull request; impact rings and an A-to-B path stay in Later 7. Criteria 1, 2 and 8 wait for the owner to run them or waive them in the pull request.
 - 2026-12-12: the owner left criteria 1, 2 and 8 to the lead's judgment, and the lead waived them for this pull request: they need newcomers and stills this session cannot produce, and every visible change undoes cheaply (the budget token, Hex and 3D by address). Captures of the sample and this repository's map and an independent review stand in. Open: a resting line starts at its depending domain's member star, so beside the project disc it may read as leaving the project; starting it at the domain's own disc narrowed its middle below 3:1 on the repository's map, so the fix waits for the first criterion 2 walk.
 - 2026-12-17: the owner retired the 3D tree outright, beyond Later 1; Hex stays off the switch and keeps working.
+- 2026-12-19: status set to historical. Built: the Flat map's resting connections shipped; Hex and the 3D tree left the switch (2026-12-12, 2026-12-17).

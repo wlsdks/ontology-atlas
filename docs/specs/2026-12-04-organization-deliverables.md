@@ -1,7 +1,7 @@
 ---
 title: Deliverables, what the engineer sends, written from the folder
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-04
 decisions: [4a783c06, a3d2cfb1, 25fee6af]
@@ -321,3 +321,4 @@ Organization for those.
   that asks the agent to fix it; that request was not run against a real agent.
 - 2026-12-08: the mark for a place nobody has ruled reads "Accounts differ", as Organization
   names it; "Unsettled" was a second word for the same thing. The value stays `unsettled`.
+- 2026-12-19: status set to historical. Built: /deliverables route and deliverables.rs; the built tab was reviewed 2026-12-05.

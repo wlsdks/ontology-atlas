@@ -1,7 +1,8 @@
 ---
 title: Large folders load gradually and nothing waits for everything
 doc_type: spec
-status: draft
+status: superseded
+superseded_by: [docs/specs/2026-11-29-app-logic-in-rust.md]
 date: 2026-11-20
 decisions: []
 area: architecture
@@ -245,3 +246,4 @@ What a reviewer must check that tests will not catch:
 ## Revisions
 
 - 2026-11-20: first draft.
+- 2026-12-19: status set to superseded. None of its TypeScript slice files exist; map layout moved to Rust (crates/map-layout cites this spec's 200 bound).
