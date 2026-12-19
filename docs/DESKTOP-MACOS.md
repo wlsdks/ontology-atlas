@@ -523,6 +523,19 @@ the released installer stays unsigned until SignPath issues the release
 certificate. Its token is the `SIGNPATH_API_TOKEN` secret of the
 `release-signing` environment.
 
+Test signing runs that passed, kept here because GitHub deletes a run and its
+log when the repository's retention ends. It was one day until 2026-12-19, which
+is why the first run's page is gone, and is 30 days since:
+
+| Date | Commit | SignPath request | Run | Signed installer (SHA-256) |
+|---|---|---|---|---|
+| 2026-12-14 | `3e34e4395c` | not kept | 49290520269, deleted | not kept |
+| 2026-12-19 | `90c7ffa97a` | `0f317072-2164-4d7f-8544-898675164b54`, completed | [50450278113](https://github.com/wlsdks/ontology-atlas/actions/runs/50450278113) | `efa08baab0461e2727e28cb526ea3cb23a3d2801c194466bfa8e000782a08bf7` (2.17.5) |
+
+On 2026-12-19 the signer was `CN=Test certificate for 'Ontology Atlas [OSS]'`,
+whose root Windows does not trust, as expected of a test certificate; the
+signature was intact and the installer installed the app.
+
 ## Linux packages
 
 Three jobs in `release-macos.yml` make the Linux x64 `.deb`, `.rpm` and AppImage,
