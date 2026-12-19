@@ -130,7 +130,7 @@
   "emptyTitle": "还没有添加 MCP 服务器",
   "emptyBody": "添加 MCP 服务器后，你在 Atlas 中对话的智能体也能使用你已在用的服务，比如 Notion 页面、Jira 问题和代码仓库。添加后默认关闭，开启才会生效。",
   "linkDroppedValues": "该链接带有 {keys} 的值，已被丢弃：链接不会设置令牌。请改在下方输入。",
-  "linkRefused": "该链接被拒绝：{reason}未添加任何内容。",
+  "linkRefused": "该链接被拒绝，未添加任何内容。原因：{reason}",
   "linkRefusedReason": {
     "not-an-install-link": "它不是用来添加服务器的链接。",
     "config-missing": "链接中没有服务器信息。",
