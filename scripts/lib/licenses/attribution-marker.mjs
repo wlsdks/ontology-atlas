@@ -15,7 +15,7 @@ export function parseAttributionMarker(commentText) {
 }
 
 /** The licence texts adapted code carries, by the marker's address: no installed package brings them. */
-export const ADAPTED_LICENSES = 'scripts/data/adapted-licenses';
+const ADAPTED_LICENSES = 'scripts/data/adapted-licenses';
 
 /** Adds each marker's licence text; throws naming the first marker that has none. */
 export function withLicenseTexts(root, markers) {
