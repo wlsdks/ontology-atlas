@@ -1,4 +1,7 @@
-import { BLOCK_MANIFEST_FILENAME } from './block-manifest';
+import { createFile, openToChange, type FileToChange } from '@/shared/lib/vault-folder/checked-save';
+import { isNotFoundError } from '@/shared/lib/vault-folder/not-found';
+
+import { BLOCK_MANIFEST_FILENAME, parseBlockManifest } from './block-manifest';
 import type { BlockImportFile } from './merge-plan';
 
 type BlockFile = Pick<BlockImportFile, 'path' | 'raw'>;
@@ -11,10 +14,6 @@ interface BlockFileHandleLike {
   kind: 'file';
   name: string;
   getFile(): Promise<BlockFileLike>;
-  createWritable?(): Promise<{
-    write(content: string): Promise<void>;
-    close(): Promise<void>;
-  }>;
 }
 
 export type BlockDirEntryLike = BlockFileHandleLike | BlockDirectoryHandleLike;
@@ -23,11 +22,6 @@ export interface BlockDirectoryHandleLike {
   kind: 'directory';
   name: string;
   values(): AsyncIterableIterator<BlockDirEntryLike> | AsyncIterable<BlockDirEntryLike>;
-  getDirectoryHandle(
-    name: string,
-    options?: { create?: boolean },
-  ): Promise<BlockDirectoryHandleLike>;
-  getFileHandle(name: string, options?: { create?: boolean }): Promise<BlockFileHandleLike>;
 }
 
 export interface BlockDirectoryReadResult {
@@ -63,32 +57,62 @@ export async function readBlockDirectory(
   return { files, manifestRaw };
 }
 
-async function writeFileAtPath(
-  root: BlockDirectoryHandleLike,
-  relPath: string,
-  content: string,
-): Promise<void> {
-  const parts = relPath.split('/').filter(Boolean);
-  const fileName = parts.pop();
-  if (!fileName) throw new Error(`Invalid block file path: "${relPath}"`);
-  let parent = root;
-  for (const part of parts) {
-    parent = await parent.getDirectoryHandle(part, { create: true });
+/** The folder already holds a file of an exported name with other text in it; nothing was written. */
+export class BlockTargetHoldsOtherTextError extends Error {
+  readonly paths: readonly string[];
+  constructor(paths: readonly string[]) {
+    super(`The folder holds other text in ${paths.join(', ')}`);
+    this.name = 'BlockTargetHoldsOtherTextError';
+    this.paths = paths;
   }
-  const fh = await parent.getFileHandle(fileName, { create: true });
-  if (!fh.createWritable) throw new Error('Target directory is not writable');
-  const writable = await fh.createWritable();
-  await writable.write(content);
-  await writable.close();
 }
 
+async function folderBelow(root: FileSystemDirectoryHandle, folders: readonly string[], create: boolean): Promise<FileSystemDirectoryHandle> {
+  let folder = root;
+  for (const name of folders) folder = await folder.getDirectoryHandle(name, { create });
+  return folder;
+}
+
+async function fileAt(root: FileSystemDirectoryHandle, folders: readonly string[], name: string): Promise<FileToChange> {
+  try {
+    return await openToChange(await folderBelow(root, folders, false), name);
+  } catch (error) {
+    // The folder itself is not there yet.
+    if (isNotFoundError(error)) return { text: null, write: async (text) => createFile(await folderBelow(root, folders, true), name, text) };
+    throw error;
+  }
+}
+
+/**
+ * Writes a block into a folder the person picked, which may be another vault or hold an earlier
+ * export somebody edited since. A file there with the exported name and other text is never
+ * replaced: the whole export stops before its first write and names those files. One that already
+ * holds the exported text stays as it is.
+ */
 export async function writeBlockToDirectory(
-  target: BlockDirectoryHandleLike,
+  target: FileSystemDirectoryHandle,
   docs: readonly { slug: string; content: string }[],
   manifestJson: string,
 ): Promise<void> {
-  for (const doc of docs) {
-    await writeFileAtPath(target, `${doc.slug}.md`, doc.content);
+  const files = [
+    ...docs.map((doc) => ({ path: `${doc.slug}.md`, content: doc.content })),
+    { path: BLOCK_MANIFEST_FILENAME, content: manifestJson },
+  ].map(({ path, content }) => {
+    const folders = path.split('/').filter(Boolean);
+    const name = folders.pop();
+    if (!name) throw new Error(`Invalid block file path: "${path}"`);
+    return { path, folders, name, content };
+  });
+  const writes: (() => Promise<void>)[] = [];
+  const taken: string[] = [];
+  for (const { path, folders, name, content } of files) {
+    const there = await fileAt(target, folders, name);
+    const write = () => there.write(content);
+    if (there.text === null) writes.push(write);
+    // The app's own record of an earlier export, which names the time it was made.
+    else if (path === BLOCK_MANIFEST_FILENAME && parseBlockManifest(there.text)) writes.push(write);
+    else if (there.text !== content) taken.push(path);
   }
-  await writeFileAtPath(target, BLOCK_MANIFEST_FILENAME, manifestJson);
+  if (taken.length > 0) throw new BlockTargetHoldsOtherTextError(taken);
+  for (const write of writes) await write();
 }

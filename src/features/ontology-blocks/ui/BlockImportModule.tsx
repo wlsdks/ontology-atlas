@@ -200,7 +200,7 @@ export function BlockImportModule({
     setBusy(true);
     setDialogError(false);
     /* All writes land or none do: a failure deletes exactly what this loop created, so a retry applies cleanly. */
-    const landed: string[] = [];
+    const landed: { slug: string; content: string }[] = [];
     try {
       for (let i = 0; i < plan.writes.length; i += 1) {
         const write = plan.writes[i];
@@ -208,13 +208,13 @@ export function BlockImportModule({
         await createDoc(write.slug, write.content, {
           skipRefresh: i < plan.writes.length - 1,
         });
-        landed.push(write.slug);
+        landed.push(write);
       }
       dispatchImportUi({ type: "complete-import", text: t("importDone", { count: plan.writes.length }) });
     } catch {
-      for (const slug of landed.reverse()) {
+      for (const { slug, content } of landed.reverse()) {
         try {
-          await deleteDoc(slug);
+          await deleteDoc(slug, { expectedText: content });
         } catch {
           // Best effort — the error row below still tells the user to check.
         }
