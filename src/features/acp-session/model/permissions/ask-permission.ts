@@ -292,6 +292,6 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
   const result = askChainRef.current.then(present, present).finally(() => {
     openAsksRef.current -= 1;
   });
-  askChainRef.current = result.catch(() => null);
+  askChainRef.current = result;
   return result;
 }

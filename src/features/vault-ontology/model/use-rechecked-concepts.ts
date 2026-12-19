@@ -4,6 +4,7 @@ import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { gitRecheckMarksHold } from '@/shared/lib/git/tauri-recheck';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 const MARK = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const NONE: ReadonlySet<string> = new Set();
@@ -38,7 +39,8 @@ export function useRecheckedConcepts({
       .then((answer) => {
         if (live) setStanding({ key, set: new Set(answer ?? []) });
       })
-      .catch(() => undefined);
+      // Unanswered, no concept counts as rechecked, as before the ask.
+      .catch((error: unknown) => reportWebviewError('unhandledrejection', error));
     return () => {
       live = false;
     };

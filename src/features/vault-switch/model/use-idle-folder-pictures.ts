@@ -56,7 +56,7 @@ export function useIdleFolderPictures({
     window.addEventListener('keydown', onKeyDown, true);
     const start = window.setTimeout(() => {
       // An idle read never surfaces a failure: a folder it cannot read keeps its placeholder.
-      Promise.resolve()
+      void Promise.resolve()
         .then(() =>
           readListedPictures({
             signal: controller.signal,
@@ -65,8 +65,7 @@ export function useIdleFolderPictures({
             first: () => activeRef.current,
             record: recordListedLocalFsHandleContents,
           }),
-        )
-        .catch(() => undefined);
+        );
     }, IDLE_PICTURES_START_MS);
     return () => {
       window.clearTimeout(start);
