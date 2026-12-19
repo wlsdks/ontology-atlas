@@ -83,7 +83,7 @@ ships (`committed-media.contract.test.ts`). Skill design:
 
 Delegate only large, independent, parallelizable work; finish what a handful of
 tool calls can do yourself, and never delegate to verify or double-check your
-own work, except the links of research (`citation-checker`). Agent models and effort: `docs/engineering/agent-effort.md` (Opus
+own work, except research links (`citation-checker`). Agent models and effort: `docs/engineering/agent-effort.md` (Opus
 judges and builds; lookups run cheaper; Fable needs the owner's yes per task).
 Disclose shared-context reviews. Subagents do not stash,
 delete worktrees, or run `git add -A`.

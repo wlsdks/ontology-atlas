@@ -41,7 +41,7 @@
   all contracts, and tests reaching both sides, pass; else it takes the train.
   `pnpm pr:ci <number>` starts that run early; `--plan <n...>` previews.
   Preserve original commits with merge commits; never squash or rebase during
-  landing. It merges nothing during a release, and waits by itself.
+  landing. It merges nothing during a release; it waits.
 - `pnpm pr:land` refuses a `feat:` pull request that adds no
   `docs/records/changes/` record (`pnpm record:new -- --kind=change`), unless
   its body has a `No change record: <why no user can notice it>` line.

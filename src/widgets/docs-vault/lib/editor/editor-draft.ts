@@ -99,6 +99,8 @@ export async function moveEditorDraft(
   const moved = (text: string) => movedText(text).catch(() => text);
   const [content, diskContent] = await Promise.all([moved(draft.content), moved(draft.diskContent)]);
   writeEditorDraft(vaultScope, { ...draft, slug: toSlug, content, diskContent });
+  // A full storage refuses the second copy without a word; the first is then the only one.
+  if (readEditorDraft(vaultScope, toSlug)?.content !== content) return;
   clearEditorDraft(vaultScope, fromSlug);
 }
 

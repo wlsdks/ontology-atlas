@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   clearEditorDraft,
   draftStorageKey,
@@ -57,6 +57,14 @@ describe('moveEditorDraft', () => {
     writeEditorDraft('vault-a', draft);
     await moveEditorDraft('vault-a', 'wiki/page', 'wiki/renamed', refused);
     expect(readEditorDraft('vault-a', 'wiki/renamed')?.content).toBe('my edit');
+  });
+
+  it('keeps the draft under the old name when the storage has no room for the new one', async () => {
+    writeEditorDraft('vault-a', draft);
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    await moveEditorDraft('vault-a', 'wiki/page', 'wiki/renamed', async (text) => text);
+    full.mockRestore();
+    expect(readEditorDraft('vault-a', 'wiki/page')?.content).toBe('my edit');
   });
 });
 
