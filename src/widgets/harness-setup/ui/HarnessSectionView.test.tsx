@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../messages/ko.json';
 import type { HarnessReport } from '@/entities/agent-files';
@@ -51,7 +51,7 @@ beforeEach(async () => {
   report = await reportOf(FILES);
 });
 
-function Section({ tab, filter = null, scopes = null }: { tab: HarnessSectionTab; filter?: ToolFilter; scopes?: HarnessScopes | null }) {
+function Section({ tab, filter = null, scopes = null, initialItem = null }: { tab: HarnessSectionTab; filter?: ToolFilter; scopes?: HarnessScopes | null; initialItem?: string | null }) {
   const model = useHarnessSetupModel(report, scopes, filter);
   return (
     <HarnessSectionView
@@ -60,6 +60,7 @@ function Section({ tab, filter = null, scopes = null }: { tab: HarnessSectionTab
       report={report}
       filter={filter}
       scopes={scopes}
+      initialItem={initialItem}
       onResetFilter={() => undefined}
     />
   );
@@ -390,5 +391,29 @@ describe('a skill copied for another tool', () => {
     expect(detail).toHaveTextContent('Diverged line.');
     fireEvent.click(within(detail).getByTestId('harness-drift-both'));
     expect(await screen.findByTestId('harness-drift-both-dialog')).toHaveTextContent('Claude Code 파일에는 없는 줄 2개');
+  });
+});
+
+describe('a file opened from another tab', () => {
+  const scrolled = vi.fn();
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled((this as HTMLElement).dataset.optionKey);
+    };
+  });
+  afterEach(() => {
+    // jsdom has no scrollIntoView of its own.
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+    scrolled.mockReset();
+  });
+
+  it('is selected and scrolled into view in Context', () => {
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <Section tab="context" initialItem="skill:.claude/skills/big" />
+      </IntlProvider>,
+    );
+    expect(document.querySelector('[data-option-key="skill:.claude/skills/big"]')).toHaveAttribute('aria-selected', 'true');
+    expect(scrolled).toHaveBeenCalledWith('skill:.claude/skills/big');
   });
 });

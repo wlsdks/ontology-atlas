@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTranslations } from 'use-intl';
 
@@ -126,6 +126,7 @@ export function HarnessSectionView({
   onAskAgent = null,
   missedPlace = null,
   showVendorMarks = true,
+  initialItem = null,
 }: {
   tab: HarnessSectionTab;
   model: HarnessSetupModel;
@@ -145,6 +146,8 @@ export function HarnessSectionView({
   missedPlace?: MissedPlace | null;
   /** False keeps each tool's name and leaves out its logo, for a copy of the screen outside the app. */
   showVendorMarks?: boolean;
+  /** The row selected on arrival, as another tab's link names it; the section's first otherwise. */
+  initialItem?: string | null;
 }) {
   const t = useTranslations('harness');
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
@@ -156,7 +159,16 @@ export function HarnessSectionView({
   const categories: SetupCategory[] = (area ? [...area.categories, ...area.aside] : []).filter(
     (entry) => tab !== 'checks' || isHookGroup(entry.id),
   );
-  const [chosenItem, setChosenItem] = useState<string | null>(null);
+  const [chosenItem, setChosenItem] = useState<string | null>(initialItem);
+  const listPane = useRef<HTMLDivElement>(null);
+  /* A file opened from another tab is scrolled to, so the row it selected is on screen. */
+  useEffect(() => {
+    if (initialItem === null) return;
+    const rows = listPane.current?.querySelectorAll<HTMLElement>('[data-option-key]') ?? [];
+    const row = Array.from(rows).find((candidate) => candidate.dataset.optionKey === initialItem);
+    /* A DOM without layout (jsdom) has no scrollIntoView. */
+    if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' });
+  }, [initialItem]);
   const [checksStage, setChecksStage] = useState<PathStageId | null>(null);
   const [allScripts, setAllScripts] = useState(false);
 
@@ -536,7 +548,7 @@ export function HarnessSectionView({
   return (
     <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
       <HarnessPanes>
-        <HarnessListPane>
+        <HarnessListPane ref={listPane}>
           {prelude}
           {header}
           {outsideLine}

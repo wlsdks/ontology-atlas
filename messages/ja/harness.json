@@ -12,7 +12,8 @@
     "context": "コンテキスト",
     "guardrails": "ガードレール",
     "checks": "検証",
-    "conflicts": "コンフリクト"
+    "conflicts": "コンフリクト",
+    "experiments": "実験記録"
   },
   "retry": "もう一度読み込む",
   "toolsSource": "出典",

@@ -19,6 +19,8 @@
 //! {"command":"read_round_texts","pages":[["---\nstatus: draft\n---\n",null]]}
 //! {"command":"read_listed_folder","files":[{"relativePath":"shop.md","mtimeMs":1,"bytes":"LS0t…"}]}
 //! {"command":"scan_agent_files","files":{"AGENTS.md":"# Guide"},"refused":{},"excludedFolder":null}
+//! {"command":"read_harness_experiments","files":{"docs/experiments/2026-12-19-a.md":"---\n…"}}
+//! {"command":"read_harness_experiment_text","files":{…},"file":"2026-12-19-a.md"}
 //! ```
 //!
 //! The app searches many files a request; here it is one file a line, answered with its part of the
@@ -69,7 +71,9 @@ use raw_source_text::{read_source_outline, read_source_passage, read_whole_sourc
 use serde::{Deserialize, Serialize};
 
 use self::after_turn::{Pool, Pools, Reply, Written};
-use self::agent_files::{answer_scan, ScanAsked};
+use self::agent_files::{
+    answer_experiment_text, answer_experiments, answer_scan, ExperimentsAsked, ScanAsked,
+};
 use self::document_rank::{rank_documents, RankDocumentsRequest};
 use self::open_folder::{HeldAt, HeldFolders};
 use self::project_source::{
@@ -177,6 +181,10 @@ enum Request {
     MeasureProjectSource(MeasureAsked),
     #[serde(rename = "scan_agent_files")]
     ScanAgentFiles(ScanAsked),
+    #[serde(rename = "read_harness_experiments")]
+    HarnessExperiments(ExperimentsAsked),
+    #[serde(rename = "read_harness_experiment_text")]
+    HarnessExperimentText(ExperimentsAsked),
     #[serde(rename = "open_vault_rank_documents")]
     RankDocuments {
         snapshot: u32,
@@ -418,6 +426,10 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         Ok(Request::ProposeProjectSource(asked)) => answered(answer_proposal(asked)),
         Ok(Request::MeasureProjectSource(asked)) => answered(answer_measurement(asked)),
         Ok(Request::ScanAgentFiles(asked)) => answered(answer_scan(asked)),
+        Ok(Request::HarnessExperiments(asked)) => {
+            answered(Ok::<_, String>(answer_experiments(asked)))
+        }
+        Ok(Request::HarnessExperimentText(asked)) => answered(answer_experiment_text(asked)),
         Ok(Request::RankDocuments {
             snapshot,
             request,

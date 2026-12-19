@@ -301,6 +301,42 @@ fn serve_answers_the_harness_scan_with_the_reply_the_app_sends() {
 }
 
 #[test]
+fn serve_answers_harness_experiments_with_the_reply_the_app_sends() {
+    let record = "---\ntitle: Round 1\ndoc_type: experiment\ndate: 2026-12-19\nverdict: rejected\n---\nFollow-up (2026-12-20): see [b](2026-12-20-b.md).\n";
+    let files = json!({
+        "docs/experiments/2026-12-19-a.md": record,
+        "docs/experiments/2026-12-20-b.md": "---\ndoc_type: experiment\n---\nB\n",
+        "docs/experiments/README.md": "---\ndoc_type: experiment\ndate: 2026-01-01\n---\nPLANTED\n",
+        "docs/experiments/2026-12-18-note.md": "---\ntitle: note\n---\nPLANTED\n",
+    });
+    let list = json!({ "command": "read_harness_experiments", "files": files });
+    let text = json!({ "command": "read_harness_experiment_text", "files": files, "file": "2026-12-19-a.md" });
+    let refused = json!({ "command": "read_harness_experiment_text", "files": files, "file": "2026-12-18-note.md" });
+    let output = run(
+        &["serve"],
+        format!("{list}\n{text}\n{refused}\n").as_bytes(),
+    );
+    assert_eq!(output.status.code(), Some(0));
+    let answers: Vec<Value> = output
+        .stdout
+        .lines()
+        .map(|line| serde_json::from_str(&line.unwrap()).unwrap())
+        .collect();
+    let records = &answers[0]["ok"]["records"];
+    assert_eq!(records[0]["file"], "2026-12-20-b.md");
+    assert_eq!(records[1]["followedUp"], "2026-12-20");
+    assert!(!answers[0].to_string().contains("PLANTED"));
+    assert_eq!(
+        answers[1]["ok"]["followUps"][0]["target"],
+        "2026-12-20-b.md"
+    );
+    assert_eq!(
+        answers[2],
+        json!({ "error": "harness-experiment-not-a-record" })
+    );
+}
+
+#[test]
 fn serve_answers_a_refused_or_malformed_line_before_the_next_is_sent_and_stays() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_site-data"))
         .arg("serve")

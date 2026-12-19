@@ -3,13 +3,17 @@
 
 use std::path::{Path, PathBuf};
 
+use agent_file_scan::experiments::{ExperimentRecords, ExperimentText};
 use agent_file_scan::{
     AgentFileScan, AgentFileSource, EntryKind, FolderEntry, Refusal, ScanProgress, SourceText,
     scan_agent_files as scan,
 };
 use tauri::ipc::Channel;
 
-use crate::harness_source::{authorized_source_root, list_directory, path_exists, read_text};
+use crate::harness_source::{
+    authorized_source_root, list_directory, path_exists, read_experiment_records,
+    read_experiment_text, read_text,
+};
 
 // Windows refuses every harness read (`harness-unsupported-platform`), so the scan is tested on Unix.
 #[cfg(test)]
@@ -81,4 +85,28 @@ pub(crate) fn scan_agent_files(
         // A page that has gone has no use for the steps.
         let _ = progress.send(step);
     })
+}
+
+/// Harness › Experiments' list from the repository bound to `project_slug`: each declared
+/// record's fields, never its text. Its own pass over `docs/experiments`, read beside the scan and
+/// never failing it. O(the folder's names, and the newest 2,000 records' bytes).
+#[tauri::command(async)]
+pub(crate) fn read_harness_experiments(
+    vault_path: String,
+    project_slug: String,
+) -> Result<ExperimentRecords, String> {
+    let root = authorized_source_root(&vault_path, &project_slug)?;
+    read_experiment_records(&root)
+}
+
+/// The text of the one record selected in Harness › Experiments, by its file name in
+/// `docs/experiments`. O(the record, at most 256 KiB).
+#[tauri::command(async)]
+pub(crate) fn read_harness_experiment_text(
+    vault_path: String,
+    project_slug: String,
+    file: String,
+) -> Result<ExperimentText, String> {
+    let root = authorized_source_root(&vault_path, &project_slug)?;
+    read_experiment_text(&root, &file)
 }

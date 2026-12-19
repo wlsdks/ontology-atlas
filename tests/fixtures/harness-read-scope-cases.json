@@ -103,6 +103,17 @@
     { "path": ".claude/agents/deploy.ppk", "read": "denied", "list": "denied" },
     { "path": ".claude/agents/signing.asc", "read": "denied", "list": "denied" },
     { "path": "src/shared/ui/tokens", "read": "not-allowed", "list": "listable" },
-    { "path": ".claude/skills/design/tokens.md", "read": "text", "list": "listable" }
+    { "path": ".claude/skills/design/tokens.md", "read": "text", "list": "listable" },
+    { "path": "docs/experiments", "read": "not-allowed", "list": "listable" },
+    { "path": "docs/experiments/2026-12-19-membership-bars.md", "read": "experiment-record", "list": "listable" },
+    { "path": "docs/experiments/한글-기록.md", "read": "experiment-record", "list": "listable" },
+    { "path": "docs/experiments/README.md", "read": "not-allowed", "list": "listable" },
+    { "path": "docs/experiments/readme.md", "read": "not-allowed", "list": "listable" },
+    { "path": "docs/experiments/.hidden.md", "read": "not-allowed", "list": "not-allowed" },
+    { "path": "docs/experiments/notes.txt", "read": "not-allowed", "list": "listable" },
+    { "path": "docs/experiments/sub/2026-12-19-x.md", "read": "not-allowed", "list": "listable" },
+    { "path": "docs/experiments/secrets.md", "read": "denied", "list": "denied" },
+    { "path": "docs/specs/2026-12-20-harness-experiment-records.md", "read": "not-allowed", "list": "listable" },
+    { "path": "experiments/2026-12-19-x.md", "read": "not-allowed", "list": "listable" }
   ]
 }

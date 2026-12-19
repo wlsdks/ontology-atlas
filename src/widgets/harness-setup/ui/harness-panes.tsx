@@ -3,9 +3,9 @@ import { useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type CSS
 import { cn } from '@/shared/lib/cn';
 
 /**
- * A Harness tab's body from a 1040px window: a list pane and an inspector docked to the right edge,
- * both the full height under the toolbar, each scrolling on its own, so neither ends where its
- * content happens to end. Under 1040 they stack in the tab panel, which scrolls as one page.
+ * A Harness tab's body: a list pane and an inspector docked to the right edge, both the full height
+ * under the toolbar, each scrolling on its own, so neither ends where its content happens to end.
+ * The app's window is never narrower than 1040px, so there is no stacked layout.
  */
 const PANES =
   'min-h-0 flex-1 flex-col grid grid-rows-[minmax(0,1fr)] gap-0' as const;
