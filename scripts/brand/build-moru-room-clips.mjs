@@ -13,7 +13,6 @@
  * No screen plays one, so none ships; a screen that does takes its file into `public/brand/`.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderClip, timeline } from './moru-cast/scene.mjs';
 import { makeRig, drawMoru, blitMoru, N } from './moru-cast/engine.mjs';
@@ -21,7 +20,7 @@ import { toRGBA, STONE } from './moru-cast/rig.mjs';
 import { CLIPS } from './moru-cast/clips.mjs';
 import { TURN } from './moru-cast/life/export-atlas.mjs';
 import { writeCataloguePace } from './moru-cast/catalogue-pace.mjs';
-import { previewPath, REPO, sharp } from './moru-cast/lib.mjs';
+import { previewPath, sharp } from './moru-cast/lib.mjs';
 import { CAST } from './build-moru-cast.mjs';
 
 /** What each observed state plays; the mapping is in `docs/specs/2026-11-22-moru-cast.md`, "In the app". */
