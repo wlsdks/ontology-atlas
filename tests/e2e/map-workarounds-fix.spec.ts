@@ -18,8 +18,9 @@ import { storefrontSampleFiles } from "./map/storefront-sample-files";
 
 test.use({ viewport: { width: 1512, height: 950 } });
 
-interface LensMarksProbe {
-  lensMarks?: () => { conceptId: string; count: number; rank: number | null; stepFrom?: number }[] | null;
+/** What the map's last Flat frame drew for the lens: each count's figure, and the one it steps from. */
+interface LensProbe {
+  lens?: () => { counts: { id: string; text: string; from: string | null }[] } | null;
 }
 
 const MONDAYS = ["2026-09-28", "2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14"];
@@ -70,6 +71,10 @@ function fixOf(verdict: FixVerdict): FakeFix {
     checkLine: CHECK_LINE,
   };
 }
+
+/** The figure the canvas last drew for a place's concept. */
+const drawnFigure = (page: Page, placeId: PlaceId) =>
+  page.evaluate((id) => (window.__atlasMap as LensProbe | undefined)?.lens?.()?.counts.find((count) => count.id === id)?.text ?? null, placeId.slice("concept:".length));
 
 const drawnCapabilities = (page: Page) =>
   page.evaluate(() => (window.__atlasMap?.nodes() ?? []).filter((node) => node.kind === "capability").map((node) => node.id).sort());
@@ -122,6 +127,7 @@ test("a held check shows before and after, keeps the count until merge, then ste
   await expect(row(page, placeId)).toContainText("21");
   await expect(page.getByTestId("workarounds-inspector-count")).toHaveText("21");
   await expect(page.getByTestId("workarounds-week-fixed")).toBeVisible();
+  await expect.poll(() => drawnFigure(page, placeId)).toBe("21");
 
   // The person merges the branch; Git lists it merged and the checkout counts 12 fewer.
   const record: FixRecord = { fixId: "atlas/fix-focusLater-cart", branch: "atlas/fix-focusLater-cart", worktree: WORKTREE, placeId, shape: "focusLater", state: "merged", verdict: fixed };
@@ -135,8 +141,9 @@ test("a held check shows before and after, keeps the count until merge, then ste
   await expect(page.getByTestId("workarounds-inspector-count")).toHaveText("9");
   await expect(page.getByTestId("workarounds-result-merged")).toBeVisible();
   await expect
-    .poll(() => page.evaluate((id) => (window.__atlasMap as LensMarksProbe | undefined)?.lensMarks?.()?.find((mark) => mark.conceptId === id) ?? null, placeId.slice("concept:".length)))
-    .toMatchObject({ count: 9, stepFrom: 21 });
+    // The canvas draws the place's figure as 9 once the step from 21 lands.
+    .poll(() => drawnFigure(page, placeId))
+    .toBe("9");
 
   const commands = await page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.map((call) => call.command));
   expect(commands.filter((command) => /^vault_edit_/.test(command)), `nothing written in ${DESKTOP_VAULT_ROOT}`).toEqual([]);

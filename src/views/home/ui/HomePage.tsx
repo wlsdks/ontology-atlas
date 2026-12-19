@@ -477,6 +477,15 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     topologyAuthoring, topologyGraphProjection, topologyIndexPresentation, topologySourceReadiness,
     topologyAgentOrchestration, topologyInspectorState, acpRuntimeController
   });
+  // With the lens open, a counted concept picked on the canvas opens its place, not the concept panel.
+  const { selectConcept: selectLensConcept } = workaroundsLens;
+  const canvasNavigationActions = useMemo(() => ({
+    ...topologyNavigationActions,
+    handleSelect: (slug: string, options?: Parameters<typeof topologyNavigationActions.handleSelect>[1]) => {
+      if (selectLensConcept(slug)) return;
+      topologyNavigationActions.handleSelect(slug, options);
+    },
+  }), [topologyNavigationActions, selectLensConcept]);
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
     localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
@@ -639,7 +648,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologyPreferences={topologyPreferences}
           topologyGraphProjection={topologyGraphProjection}
           mapRelationCaptions={mapRelationCaptions}
-          topologyNavigationActions={topologyNavigationActions}
+          topologyNavigationActions={canvasNavigationActions}
           topologyRouteControls={topologyRouteControls}
           topologyInspectorState={topologyInspectorState}
           topologyCreateIntent={topologyCreateIntent}

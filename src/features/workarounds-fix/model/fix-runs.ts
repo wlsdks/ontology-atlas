@@ -78,15 +78,27 @@ export interface FixRunsStore {
   forget: (fixId: string) => void;
 }
 
+/** The Rust commands a fix run calls; a test hands its own. */
+export interface FixBridge {
+  startWorkaroundFix: typeof startWorkaroundFix;
+  prepareWorkaroundFixCheck: typeof prepareWorkaroundFixCheck;
+  judgeWorkaroundFix: typeof judgeWorkaroundFix;
+  discardWorkaroundFix: typeof discardWorkaroundFix;
+}
+
+const RUST_BRIDGE: FixBridge = { startWorkaroundFix, prepareWorkaroundFixCheck, judgeWorkaroundFix, discardWorkaroundFix };
+
 const conversationKey = (fixId: string, stage: FixStage) => `fix:${stage}:${fixId}`;
 
 export function createFixRunsStore({
   onFixesChanged,
   now = Date.now,
+  bridge = RUST_BRIDGE,
 }: {
   /** Git's list of fixes changed: a worktree was made or removed, or Rust holds a new verdict. */
   onFixesChanged: () => void;
   now?: () => number;
+  bridge?: FixBridge;
 }): FixRunsStore {
   let state: FixRunsState = { runs: [], shown: null };
   const listeners = new Set<Listener>();
@@ -115,7 +127,7 @@ export function createFixRunsStore({
     onFixesChanged();
   };
   const judge = (fixId: string, line: string | null) => {
-    judgeWorkaroundFix(fixId, line).then(
+    bridge.judgeWorkaroundFix(fixId, line).then(
       (verdict) => result(fixId, verdict),
       () => result(fixId, { kind: 'notRun', reason: 'failedToRun' }),
     );
@@ -123,7 +135,7 @@ export function createFixRunsStore({
 
   const beginCheck = (fixId: string) => {
     update(fixId, (run) => ({ ...run, phase: 'checking', verdict: undefined }));
-    prepareWorkaroundFixCheck(fixId).then(
+    bridge.prepareWorkaroundFixCheck(fixId).then(
       (prepared) => {
         if (prepared.checkFiles.length === 0) {
           judge(fixId, null);
@@ -146,7 +158,7 @@ export function createFixRunsStore({
     async start(vaultRoot, placeId, shape, agent) {
       const others = state.runs.filter((run) => run.placeId !== placeId || run.phase !== 'startFailed');
       try {
-        const started = await startWorkaroundFix(vaultRoot, placeId, shape);
+        const started = await bridge.startWorkaroundFix(vaultRoot, placeId, shape);
         const run: FixRun = { placeId, shape, phase: 'working', agent, branch: started.fixId, startedAt: now(), conversations: {} };
         publish({ ...state, runs: [...others.filter((other) => other.branch !== started.fixId), run] });
         send(started.fixId, 'fixing', started.worktree, started.brief);
@@ -174,7 +186,7 @@ export function createFixRunsStore({
       if (end.ended === 'failed' && run.phase === 'working' && run.conversations.fixing?.request) {
         // The agent never took the brief: the worktree holds nothing, so it goes with the run.
         update(fixId, (current) => ({ ...current, phase: 'startFailed', reason: 'agent-exited' }));
-        discardWorkaroundFix(fixId).then(onFixesChanged, onFixesChanged);
+        bridge.discardWorkaroundFix(fixId).then(onFixesChanged, onFixesChanged);
         return;
       }
       update(fixId, (current) => ({ ...current, phase: 'stopped' }));

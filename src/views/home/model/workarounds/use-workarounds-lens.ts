@@ -62,6 +62,11 @@ export interface WorkaroundsLensWiring {
   lensMarks: WorkaroundLensMark[] | null;
   /** The lens's props while it is open. */
   lensProps: WorkaroundsLensProps | null;
+  /**
+   * A concept picked on the map while the lens is open: a counted one selects its place, as its rank
+   * key does, and answers true; any other leaves the pick to the map.
+   */
+  selectConcept: (conceptId: string) => boolean;
 }
 
 /**
@@ -229,5 +234,16 @@ export function useWorkaroundsLens({
         }
       : null;
 
-  return { open, toggle, chip, offered, lensMarks, lensProps };
+  const selectConcept = useCallback(
+    (conceptId: string) => {
+      if (!open) return false;
+      const place = report?.places.find((entry) => entry.conceptId === conceptId && entry.count > 0);
+      if (!place) return false;
+      setSelectedPlaceId(place.id);
+      return true;
+    },
+    [open, report],
+  );
+
+  return { open, toggle, chip, offered, lensMarks, lensProps, selectConcept };
 }

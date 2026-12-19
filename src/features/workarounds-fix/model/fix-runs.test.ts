@@ -2,15 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { FixVerdict } from '@/shared/lib/workarounds';
 
-const bridge = vi.hoisted(() => ({
+import { createFixRunsStore } from './fix-runs';
+
+const bridge = {
   startWorkaroundFix: vi.fn(),
   prepareWorkaroundFixCheck: vi.fn(),
   judgeWorkaroundFix: vi.fn(),
   discardWorkaroundFix: vi.fn(),
-}));
-vi.mock('@/shared/lib/workarounds', () => bridge);
-
-import { createFixRunsStore } from './fix-runs';
+};
 
 const FIX = 'atlas/fix-focusLater-cart';
 const LINE = 'ATLAS-CHECK-RESULT {"check":"pnpm vitest run a.test.ts","old":"fail","new":"pass"}';
@@ -22,7 +21,7 @@ function started() {
   bridge.judgeWorkaroundFix.mockResolvedValue(FIXED);
   bridge.discardWorkaroundFix.mockResolvedValue(undefined);
   const onFixesChanged = vi.fn();
-  const store = createFixRunsStore({ onFixesChanged, now: () => 0 });
+  const store = createFixRunsStore({ onFixesChanged, now: () => 0, bridge });
   return { store, onFixesChanged, run: () => store.read().runs[0]! };
 }
 
