@@ -144,7 +144,14 @@ export const keptPanels = {
     if (!panel) return;
     parking?.appendChild(panel.node);
     patch(key, { seated: false, held: mayRunAway(panel) });
-    window.setTimeout(prune, 0);
+  },
+  /**
+   * Drops the panels left at rest. The keeper calls it once it has committed the panels as they now
+   * stand: a seat that leaves and a seat of the same key that mounts in one commit (a screen swap,
+   * StrictMode's remount) have both reported by then, so only a panel no screen took back goes.
+   */
+  dropLeft() {
+    prune();
   },
   busyReporter(key: string) {
     let reporter = busyReporters.get(key);
