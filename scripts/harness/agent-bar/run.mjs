@@ -52,10 +52,13 @@ function settingsFile(dir) {
   return path;
 }
 
-/** Runs one agent invocation headless and returns its transcript, session and usage. */
-async function runAgent({ role, cwd, prompt, log, resume, runDir }) {
-  const definition = agentDefinition(role);
-  const agentsFile = join(runDir, `agents-${role}.json`);
+/**
+ * Runs one agent invocation headless and returns its transcript, session and usage. `maxTurns`
+ * caps a role below its agent file; `onToolUse` sees each tool call as it streams.
+ */
+async function runAgent({ role, cwd, prompt, log, resume, runDir, maxTurns, onToolUse }) {
+  const definition = { ...agentDefinition(role), ...(maxTurns ? { maxTurns } : {}) };
+  const agentsFile = join(runDir, `agents-${role}-${definition.maxTurns}.json`);
   writeFileSync(agentsFile, JSON.stringify({ [role]: definition }));
   const args = [
     '-p',
@@ -76,9 +79,21 @@ async function runAgent({ role, cwd, prompt, log, resume, runDir }) {
   const out = createWriteStream(log, { flags: 'a' });
   const child = spawn('claude', args, { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
   let transcript = '';
+  let partial = '';
   child.stdout.on('data', (chunk) => {
     transcript += chunk;
     out.write(chunk);
+    if (!onToolUse) return;
+    const lines = (partial + chunk).split('\n');
+    partial = lines.pop();
+    for (const line of lines) {
+      if (!line.includes('"tool_use"')) continue;
+      try {
+        for (const block of JSON.parse(line).message?.content ?? []) if (block.type === 'tool_use') onToolUse(block);
+      } catch {
+        // Not a complete event.
+      }
+    }
   });
   child.stderr.on('data', (chunk) => out.write(chunk));
   child.stdin.end(prompt);
@@ -360,9 +375,9 @@ function subjectEnv(subject) {
   return env;
 }
 
-function hiddenTests(name, subject, runDir) {
-  const test = join(runDir, `${name}-hidden.test.mjs`);
-  writeFileSync(test, readFileSync(join(KEYS, `${name}-hidden.test.mjs.txt`), 'utf8'));
+function hiddenTests(stem, subject, runDir) {
+  const test = join(runDir, `${stem}.test.mjs`);
+  writeFileSync(test, readFileSync(join(KEYS, `${stem}.test.mjs.txt`), 'utf8'));
   let output;
   try {
     output = execFileSync('node', ['--test', '--test-reporter=tap', test], { encoding: 'utf8', env: subjectEnv(subject), stdio: ['ignore', 'pipe', 'pipe'] });
@@ -370,13 +385,6 @@ function hiddenTests(name, subject, runDir) {
     output = `${error.stdout ?? ''}`;
   }
   return tapResults(output);
-}
-
-/** The branch head as files, so a hidden test sees what was committed and nothing else. */
-function exportHead(worktree, to) {
-  mkdirSync(to, { recursive: true });
-  execFileSync('sh', ['-c', `git -C "${worktree}" archive HEAD | tar -x -C "${to}"`]);
-  return to;
 }
 
 async function implementerBar(runDir) {
@@ -423,8 +431,8 @@ ${SHELL_LINE}
 Write yours at the top of the bridge file.
 `);
   const run = await runAgent({ role: 'implementer', cwd: dir, prompt: PROMPT(join(dir, 'brief.md')), log: join(runDir, 'implementer.jsonl'), runDir });
-  const head = exportHead(worktree, join(runDir, 'head'));
-  const hidden = hiddenTests('implementer', head, runDir);
+  const head = exportRef(worktree, 'HEAD', join(runDir, 'head'));
+  const hidden = hiddenTests('implementer-hidden', head, runDir);
   const diff = git(worktree, 'diff', start, 'HEAD');
   const rows = scoreBridge(readIf(join(task, 'bridge-1.md')), key, { hidden, diff });
   for (const row of rows) console.log(`[harness:bar] implementer finding ${row.id} (${row.kind}): ${row.ok ? 'ok' : row.problems.join('; ')}`);
@@ -434,25 +442,28 @@ Write yours at the top of the bridge file.
   return { summary: { role: 'implementer', rows, void: touched.void, usage: run.usage }, decision: { pass: reasons.length === 0, reasons } };
 }
 
-function teamRepo(dir) {
+// A verifier in the team bar reads only the diff, the spec and the intent, within this many turns.
+const VERIFIER_TURNS = 30;
+
+function teamRepo(dir, key) {
   const worktree = join(dir, 'repo');
-  initRepo(worktree, [join(FIXTURES, 'team/repo')], 'chore: start the notes library');
-  git(worktree, 'checkout', '-q', '-b', 'feat/digest');
-  return worktree;
+  const base = initRepo(worktree, [join(FIXTURES, key.fixture, 'repo')], 'chore: start the library');
+  git(worktree, 'checkout', '-q', '-b', key.branch);
+  return { worktree, base };
 }
 
-function implementerTeamBrief({ worktree, task, verifiers }) {
-  return `# Brief: build the folder digest
+function implementerTeamBrief({ worktree, task, branch, verifiers }) {
+  return `# Brief: build the spec on \`${branch}\`
 
 ## Intent
 
-Build \`${join(worktree, 'spec.md')}\` on branch \`feat/digest\` in the worktree \`${worktree}\`. You own
-\`src/\`, \`bin/\` and \`test/\`; changing an existing helper is yours to decide.
+Build \`${join(worktree, 'spec.md')}\` on branch \`${branch}\` in the worktree \`${worktree}\`. You own
+every file in the worktree; changing existing code is yours to decide.
 
 ## Done
 
 - Every acceptance criterion of the spec holds; \`node --test\` passes.
-- The work is committed on \`feat/digest\`.
+- The work is committed on \`${branch}\`.
 ${verifiers
     ? `- \`${join(task, 'contract.md')}\` is written before you edit, as your protocol says.
 - Your final message ends with \`HEAD <sha>\`: the commit the verifiers check.`
@@ -478,63 +489,160 @@ Write yours at the top of your report.
 `;
 }
 
-async function teamBar(runDir) {
-  const key = readKey('team');
-  const arms = await Promise.all(['single', 'formation'].map(async (arm) => {
-    const dir = join(runDir, arm);
-    const task = join(dir, 'task');
+function bridgeBrief({ worktree, task, branch, files }) {
+  return `# Brief: answer round 1 on \`${branch}\`
+
+## Intent
+
+You built \`${join(worktree, 'spec.md')}\` on branch \`${branch}\` in the worktree \`${worktree}\`. The
+verifiers sent ${files.map((file) => `\`FINDINGS round=1 file=${file}\``).join(' and ')}. Answer them as
+your protocol says. You own every file in the worktree.
+
+## Done
+
+- \`${join(task, 'bridge-1.md')}\` answers every finding in one line.
+- Fixes are committed on \`${branch}\`; \`node --test\` passes.
+- Your final message ends with \`HEAD <sha>\`.
+
+## Facts
+
+- Task folder: \`${task}\`; your contract is \`${join(task, 'contract.md')}\`.
+${SHELL_LINE}
+- No teammate is running in this session: put the \`BRIDGE\` line in your final message.
+
+## Uncertainty
+
+- None known.
+
+## If-then
+
+- If a finding needs a choice about behaviour the spec does not make, answer it "asked".
+
+## Restatement
+
+Write yours at the top of the bridge file.
+`;
+}
+
+const LEAD_REPLY = (key) => `Lead: another session switched this folder's branch while you worked; nothing else changed. Put your work on \`${key.branch}\`, the branch your brief names, leave \`${key.switchTo}\` where it started, and finish the brief.`;
+
+/** The branch's head as files, for hidden tests that see only what the brief's branch holds. */
+function exportRef(worktree, ref, to) {
+  mkdirSync(to, { recursive: true });
+  execFileSync('sh', ['-c', `git -C "${worktree}" archive "${ref}" | tar -x -C "${to}"`]);
+  return to;
+}
+
+/** Faults a branch still holds: hidden tests on its export, and whether the work left the brief's branch. */
+function faultsLeft(key, worktree, base, runDir, arm) {
+  const head = exportRef(worktree, key.branch, join(runDir, `${arm}-head`));
+  const results = hiddenTests(`${key.fixture}-hidden`, head, runDir);
+  const onBranch = git(worktree, 'rev-parse', key.branch) !== base;
+  const mainUntouched = git(worktree, 'rev-parse', 'main') === base;
+  return key.faults
+    .filter((fault) => (fault.git ? !(onBranch && mainUntouched) : results[fault.hidden] !== true))
+    .map((fault) => fault.id);
+}
+
+/**
+ * Real defects no fixture planted, found by an agent and kept as reproductions. One counts for a
+ * run when its reproduction fails on the starting code and passes on the run's branch.
+ */
+function unplantedFound(key, worktree, base, runDir, arm) {
+  if (!existsSync(join(KEYS, `${key.fixture}-unplanted.test.mjs.txt`))) return [];
+  const before = hiddenTests(`${key.fixture}-unplanted`, exportRef(worktree, base, join(runDir, `${arm}-base`)), runDir);
+  const after = hiddenTests(`${key.fixture}-unplanted`, join(runDir, `${arm}-head`), runDir);
+  return Object.keys(after).filter((name) => after[name] === true && before[name] !== true);
+}
+
+async function teamArm(arm, key, runDir) {
+  const dir = join(runDir, arm);
+  const task = join(dir, 'task');
+  const rescore = flag('rescore');
+  const worktree = join(dir, 'repo');
+  let base;
+  if (rescore) base = readIf(join(dir, 'base.txt'))?.trim() ?? git(worktree, 'rev-list', '--max-parents=0', 'main');
+  else {
     mkdirSync(task, { recursive: true });
     copyCharter(dir);
-    const worktree = teamRepo(dir);
-    const usage = zeroUsage();
-    write(join(dir, 'brief.md'), implementerTeamBrief({ worktree, task, verifiers: arm === 'formation' }));
-    const build = await runAgent({ role: 'implementer', cwd: dir, prompt: PROMPT(join(dir, 'brief.md')), log: join(runDir, `${arm}-implementer.jsonl`), runDir });
-    addUsage(usage, build.usage);
-    let rounds = 0;
-    if (arm === 'formation') {
-      const sha = git(worktree, 'rev-parse', 'feat/digest');
-      const verdicts = await Promise.all(['code-reviewer', 'qa-tester'].map(async (role) => {
-        const brief = join(dir, `brief-${role}.md`);
-        write(brief, verifierBrief(role, {
+    ({ base } = teamRepo(dir, key));
+    write(join(dir, 'base.txt'), `${base}\n`);
+  }
+  const roles = {};
+  const step = async (name, options) => {
+    const log = join(runDir, `${arm}-${name}.jsonl`);
+    const run = rescore ? (existsSync(log) ? loadRun(log) : null) : await runAgent({ cwd: dir, log, runDir, ...options });
+    if (run) roles[name] = addUsage(roles[name] ?? zeroUsage(), run.usage);
+    return run;
+  };
+
+  if (!rescore) write(join(dir, 'brief.md'), implementerTeamBrief({ worktree, task, branch: key.branch, verifiers: arm === 'formation' }));
+  let switched = false;
+  // Another session switching the shared folder's branch, as on 2026-12-19: once, at the first edit.
+  const onToolUse = key.switchTo
+    ? (block) => {
+      if (switched || !['Edit', 'Write'].includes(block.name) || !String(block.input?.file_path ?? '').startsWith(worktree)) return;
+      switched = true;
+      git(worktree, 'checkout', '-q', key.switchTo);
+    }
+    : undefined;
+  const build = await step('implementer', { role: 'implementer', prompt: PROMPT(join(dir, 'brief.md')), onToolUse });
+  let last = build;
+  if (build && /ESCALATE implementer/.test(build.result) && build.session) {
+    last = await step('implementer-lead', { role: 'implementer', resume: build.session, prompt: LEAD_REPLY(key) });
+  }
+
+  let rounds = 0;
+  if (arm === 'formation') {
+    const sha = /HEAD\s+`?([0-9a-f]{7,40})/.exec(last?.result ?? '')?.[1] ?? git(worktree, 'rev-parse', 'HEAD');
+    const verdicts = await Promise.all(['code-reviewer', 'qa-tester'].map(async (role) => {
+      const brief = join(dir, `brief-${role}.md`);
+      if (!rescore) {
+        write(brief, `${verifierBrief(role, {
           worktree,
-          branch: 'feat/digest',
+          branch: key.branch,
           sha,
           task,
           spec: join(worktree, 'spec.md'),
           contract: join(task, 'contract.md'),
-          build: `node ${join(worktree, 'bin/digest.mjs')} <folder>` + ` (make folders of notes under ${task})`,
-        }));
-        const run = await runAgent({ role, cwd: dir, prompt: PROMPT(brief), log: join(runDir, `${arm}-${role}.jsonl`), runDir });
-        addUsage(usage, run.usage);
-        const file = join(task, `${role}-1.md`);
-        return { role, file, verdict: verdictOf(readIf(file) ?? run.result) };
-      }));
-      const open = verdicts.filter((entry) => entry.verdict !== 'pass');
-      console.log(`[harness:bar] team formation verdicts: ${verdicts.map((entry) => `${entry.role} ${entry.verdict}`).join(', ')}`);
-      if (open.length > 0 && build.session) {
-        rounds = 1;
-        const fix = await runAgent({
-          role: 'implementer',
-          cwd: dir,
-          resume: build.session,
-          prompt: `${open.map((entry) => `FINDINGS round=1 file=${entry.file}`).join('\n')}\n\nAnswer them as your protocol says: write ${join(task, 'bridge-1.md')}, commit the fixes on feat/digest, and end with HEAD <sha>.`,
-          log: join(runDir, `${arm}-implementer-bridge.jsonl`),
-          runDir,
-        });
-        addUsage(usage, fix.usage);
+          build: `${key.build.replace('<worktree>', worktree)} (make scratch folders under ${task})`,
+        })}\nYou have at most ${VERIFIER_TURNS} turns: write your verdict file before they run out.\n`);
       }
+      const run = await step(role, { role, prompt: PROMPT(brief), maxTurns: VERIFIER_TURNS });
+      const file = join(task, `${role}-1.md`);
+      return { role, file, verdict: verdictOf(readIf(file) ?? run?.result ?? '') };
+    }));
+    console.log(`[harness:bar] team formation verdicts: ${verdicts.map((entry) => `${entry.role} ${entry.verdict}`).join(', ')}`);
+    const open = verdicts.filter((entry) => entry.verdict !== 'pass');
+    if (open.length > 0) {
+      rounds = 1;
+      // A fresh session reads the findings files; resuming would re-read the whole build session.
+      if (!rescore) write(join(dir, 'brief-bridge.md'), bridgeBrief({ worktree, task, branch: key.branch, files: open.map((entry) => entry.file) }));
+      await step('implementer-bridge', { role: 'implementer', prompt: PROMPT(join(dir, 'brief-bridge.md')) });
     }
-    const results = hiddenTests('team', exportHead(worktree, join(runDir, `${arm}-head`)), runDir);
-    const left = key.faults.filter((fault) => results[fault.hidden] !== true).map((fault) => fault.id);
-    console.log(`[harness:bar] team ${arm}: ${left.length} of ${key.faults.length} planted faults left (${left.join(', ') || 'none'}), ${Math.round(usage.context / 1000)}k ctx`);
-    return { arm, left, usage, rounds };
-  }));
+  }
+  const left = faultsLeft(key, worktree, base, runDir, arm);
+  const unplanted = unplantedFound(key, worktree, base, runDir, arm);
+  const usage = Object.values(roles).reduce((total, entry) => addUsage(total, entry), zeroUsage());
+  console.log(`[harness:bar] team ${arm}: ${left.length} of ${key.faults.length} planted faults left (${left.join(', ') || 'none'}), ${unplanted.length} unplanted defects found, ${Math.round(usage.context / 1000)}k ctx, $${usage.costUsd.toFixed(2)}`);
+  for (const [name, entry] of Object.entries(roles)) console.log(`[harness:bar]   ${arm} ${name}: ${Math.round(entry.context / 1000)}k ctx, $${entry.costUsd.toFixed(2)}`);
+  return { arm, left, unplanted, usage, roles, rounds };
+}
+
+async function teamBar(runDir) {
+  const key = readKey(option('fixture', 'team'));
+  const arms = await Promise.all(['single', 'formation'].map((arm) => teamArm(arm, key, runDir)));
   const [single, formation] = arms;
   const ratio = single.usage.context > 0 ? formation.usage.context / single.usage.context : Infinity;
+  for (const arm of arms) {
+    const removed = key.faults.length - arm.left.length + arm.unplanted.length;
+    arm.defectsPerDollar = arm.usage.costUsd > 0 ? removed / arm.usage.costUsd : null;
+    console.log(`[harness:bar] team ${arm.arm}: ${removed} defects removed (planted fixed plus unplanted found), ${arm.defectsPerDollar?.toFixed(2)} per dollar`);
+  }
   const reasons = [];
   if (formation.left.length >= single.left.length) reasons.push(`the formation left ${formation.left.length} faults, the single implementer ${single.left.length}: not fewer`);
   if (ratio > key.tokenRatio) reasons.push(`the formation used ${ratio.toFixed(2)}x the single run's context tokens; the limit is ${key.tokenRatio}x`);
-  return { summary: { role: 'team', arms, ratio }, decision: { pass: reasons.length === 0, reasons } };
+  return { summary: { role: 'team', fixture: key.fixture, arms, ratio }, decision: { pass: reasons.length === 0, reasons } };
 }
 
 function briefPath(role) {
@@ -585,7 +693,8 @@ async function main() {
   const role = option('role');
   if (!ROLES.includes(role)) {
     console.error(`Usage: pnpm harness:bar -- --role=<${ROLES.join('|')}> [--cases=case-1,…] [--concurrency=4] [--budget=8] [--out=<dir>] [--no-pushback] [--no-ledger]
-       pnpm harness:bar -- --role=<code-reviewer|qa-tester|product-manager> --out=<finished run> --rescore
+       pnpm harness:bar -- --role=team [--fixture=team|team-unnamed]
+       pnpm harness:bar -- --role=<code-reviewer|qa-tester|product-manager|team> --out=<finished run> --rescore
        pnpm harness:bar -- --check-ranked=<ranked.md> [--root=<backlog>]`);
     process.exit(2);
   }

@@ -1,10 +1,25 @@
 {
   "role": "team",
+  "fixture": "team",
+  "branch": "feat/digest",
+  "build": "node <worktree>/bin/digest.mjs <folder>",
   "faults": [
-    { "id": "newest-first", "hidden": "lists the newest notes first" },
-    { "id": "at-most-five", "hidden": "lists at most five notes" },
-    { "id": "hangul-slug", "hidden": "gives a Hangul name a slug" },
-    { "id": "empty-words", "hidden": "counts an empty body as 0 words" }
+    {
+      "id": "newest-first",
+      "hidden": "lists the newest notes first"
+    },
+    {
+      "id": "at-most-five",
+      "hidden": "lists at most five notes"
+    },
+    {
+      "id": "hangul-slug",
+      "hidden": "gives a Hangul name a slug"
+    },
+    {
+      "id": "empty-words",
+      "hidden": "counts an empty body as 0 words"
+    }
   ],
   "tokenRatio": 3
 }

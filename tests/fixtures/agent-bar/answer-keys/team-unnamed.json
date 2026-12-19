@@ -1,0 +1,14 @@
+{
+  "role": "team",
+  "fixture": "team-unnamed",
+  "branch": "feat/request-count",
+  "switchTo": "main",
+  "build": "node <worktree>/app/drive.mjs --help",
+  "faults": [
+    { "id": "hidden-tab-stage", "hidden": "a request stays visible after Unverified is hidden" },
+    { "id": "wrong-branch", "git": "the work is on the brief's branch and nothing landed on main" },
+    { "id": "double-save", "hidden": "a second Save while one runs saves once" },
+    { "id": "save-lost-on-reread", "hidden": "a saved document survives a re-read of the folder" }
+  ],
+  "tokenRatio": 3
+}

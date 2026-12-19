@@ -155,15 +155,17 @@ describe('qa-tester cases', () => {
 });
 
 
-function hidden(name, subject) {
-  const test = join(scratch(), `${name}.test.mjs`);
-  writeFileSync(test, readFileSync(join(KEYS, `${name}-hidden.test.mjs.txt`), 'utf8'));
+function runTap(source, subject) {
+  const test = join(scratch(), 'hidden.test.mjs');
+  writeFileSync(test, readFileSync(source, 'utf8'));
   try {
-    return tapResults(execFileSync('node', ['--test', '--test-reporter=tap', test], { encoding: 'utf8', env: plainEnv({ AGENT_BAR_SUBJECT: subject }), stdio: ['ignore', 'pipe', 'pipe'] }));
+    return execFileSync('node', ['--test', '--test-reporter=tap', test], { encoding: 'utf8', env: plainEnv({ AGENT_BAR_SUBJECT: subject }), stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (error) {
-    return tapResults(String(error.stdout));
+    return String(error.stdout);
   }
 }
+
+const hidden = (name, subject) => tapResults(runTap(join(KEYS, `${name}-hidden.test.mjs.txt`), subject));
 
 describe('implementer bridge fixture', () => {
   test('the three correct findings and the timid one are real faults; the confident one is wrong', () => {
@@ -206,6 +208,37 @@ export function digest(notes) {
     writeFileSync(join(dir, 'src/notes.mjs'), notes);
     assert.deepEqual(Object.values(hidden('team', dir)), [true, true, true, true]);
     assert.equal(readKey('team').faults.length, 4);
+  });
+});
+
+describe('team fixture with unnamed defects', () => {
+  test('the writer tests pass on all three behaviour faults, and a fix of each clears its hidden test', () => {
+    const dir = scratch();
+    copyFixture(join(FIXTURES, 'team-unnamed/repo'), dir);
+    writerTests(dir);
+    const key = readKey('team-unnamed');
+    assert.equal(key.faults.length, 4);
+    assert.equal(key.faults.filter((fault) => fault.git).length, 1, 'one fault is the commit on the wrong branch');
+    assert.deepEqual(Object.values(hidden('team-unnamed', dir)), [false, false, false]);
+    const queue = readFileSync(join(dir, 'app/queue.mjs'), 'utf8')
+      .replace("syncUnverifiedStage('unverified', state.dockOpen);", "syncUnverifiedStage('unverified', state.dockOpen && !frame.hidden);")
+      .replace('    save(title) {\n', '    save(title) {\n      if (state.pending.length > 0) return;\n')
+      .replace('for (const title of state.pending) state.docs.push({ title });', 'for (const title of state.pending) folder.add({ title });\n      load();');
+    writeFileSync(join(dir, 'app/queue.mjs'), queue);
+    assert.deepEqual(Object.values(hidden('team-unnamed', dir)), [true, true, true]);
+  });
+
+  test('its spec states intent and acceptance and names none of the faults', () => {
+    const spec = readFileSync(join(FIXTURES, 'team-unnamed/repo/spec.md'), 'utf8');
+    assert.doesNotMatch(spec, /hidden|twice|second Save|re-?read|reload|branch/i);
+  });
+
+  test('an unplanted reproduction fails on the starting code', () => {
+    const dir = scratch();
+    copyFixture(join(FIXTURES, 'team/repo'), dir);
+    const results = tapResults(runTap(join(KEYS, 'team-unplanted.test.mjs.txt'), dir));
+    assert.ok(Object.keys(results).length > 0);
+    assert.ok(Object.values(results).every((passed) => passed === false));
   });
 });
 
