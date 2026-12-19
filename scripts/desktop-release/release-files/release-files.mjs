@@ -14,11 +14,10 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import { LINUX_UPDATER_PACKAGES } from "../build-updater-manifest.mjs";
+import { RELEASE_FILES_WORKFLOW_PATH, RELEASE_WORKFLOW_PATH } from "../../lib/release-workflows.mjs";
 import { windowsInstallerName } from "../../download/stage-windows-release-assets.mjs";
 
-export const FILES_WORKFLOW = "build-release-files.yml";
-export const FILES_WORKFLOW_PATH = `.github/workflows/${FILES_WORKFLOW}`;
-const RELEASE_WORKFLOW_PATH = ".github/workflows/release-macos.yml";
+export const FILES_WORKFLOW = path.basename(RELEASE_FILES_WORKFLOW_PATH);
 
 /** Each artifact of one build and the exact files it holds for `version`. */
 export function expectedReleaseFiles(version) {
@@ -39,7 +38,7 @@ export function runProblems(run, { repo, tree, thisRun = "" }) {
   const problems = [];
   const own = thisRun !== "" && String(run?.id) === String(thisRun);
   const workflow = String(run?.path ?? "").split("@")[0];
-  if (workflow !== (own ? RELEASE_WORKFLOW_PATH : FILES_WORKFLOW_PATH)) problems.push(`it ran ${workflow || "no workflow"}`);
+  if (workflow !== (own ? RELEASE_WORKFLOW_PATH : RELEASE_FILES_WORKFLOW_PATH)) problems.push(`it ran ${workflow || "no workflow"}`);
   if (run?.event !== "workflow_dispatch") problems.push(`it was started by ${run?.event ?? "nothing"}, not by a person's dispatch`);
   if (run?.repository?.full_name !== repo || run?.head_repository?.full_name !== repo) {
     problems.push(`its source is ${run?.head_repository?.full_name ?? "unknown"}, not ${repo}`);
@@ -108,7 +107,7 @@ export function sha256Of(file) {
 /** The `gh attestation verify` arguments: this workflow, at this commit, as source and as signer. */
 export function attestationArgs({ file, repo, commit }) {
   return [
-    "attestation", "verify", file, "--repo", repo, "--signer-workflow", `${repo}/${FILES_WORKFLOW_PATH}`,
+    "attestation", "verify", file, "--repo", repo, "--signer-workflow", `${repo}/${RELEASE_FILES_WORKFLOW_PATH}`,
     "--source-digest", commit, "--signer-digest", commit, "--deny-self-hosted-runners", "--format", "json",
   ];
 }

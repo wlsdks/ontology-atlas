@@ -7,7 +7,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { chooseRun } from "./find-release-files.mjs";
-import { FILES_WORKFLOW_PATH, attestationArgs, expectedReleaseFiles, sha256Of } from "./release-files.mjs";
+import { RELEASE_FILES_WORKFLOW_PATH as FILES_WORKFLOW_PATH } from "../../lib/release-workflows.mjs";
+import { attestationArgs, expectedReleaseFiles, sha256Of } from "./release-files.mjs";
 import { judgeReleaseFiles, takenOutputs } from "./take-release-files.mjs";
 
 const repo = "wlsdks/ontology-atlas";
