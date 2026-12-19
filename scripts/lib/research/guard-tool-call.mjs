@@ -3,7 +3,8 @@
 
 import { readFileSync } from 'node:fs';
 
-import { refusedFetch, researcherProblem, setsOverrule } from './command-verdict.mjs';
+import { refusedFetch, setsOverrule } from './command-verdict.mjs';
+import { researcherProblem } from './researcher-shell.mjs';
 import { OVERRULE_VARIABLE, explainRefusal, judgeUrl, overruledPages } from './source-verdict.mjs';
 
 const SHELL_TOOLS = new Set(['Bash', 'Monitor', 'exec_command', 'functions.exec_command']);
@@ -19,7 +20,7 @@ function refusal(call, env = process.env) {
       return `${OVERRULE_VARIABLE} is the owner's own switch: it is set when a person starts the session, never by an agent.`;
     }
     if (call.agent_type === 'web-researcher') {
-      const problem = researcherProblem(command);
+      const problem = researcherProblem(command, { cwd: call.cwd ?? process.cwd() });
       if (problem) return `The web-researcher reads pages that may try to give orders, so it runs reading commands only: ${problem}.`;
     }
     const found = refusedFetch(command, { env });

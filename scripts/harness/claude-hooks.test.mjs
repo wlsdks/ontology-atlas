@@ -294,6 +294,8 @@ describe('source guard', () => {
     assert.match(ask(hook, shell('curl https://open.example/', 'web-researcher')).permissionDecisionReason, /reading commands only/);
     assert.equal(ask(hook, shell('curl https://open.example/', 'implementer')), null);
     assert.equal(ask(hook, shell('git log -3', 'web-researcher')), null);
+    assert.equal(ask(hook, { ...shell('git log -3', 'web-researcher'), cwd: process.cwd() }), null);
+    assert.match(ask(hook, { ...shell('git log -3', 'web-researcher'), cwd: tmpdir() }).permissionDecisionReason, /only in this repository/);
   });
 
   it('opens one page the owner named when the session started, and refuses an agent that sets the switch', () => {
