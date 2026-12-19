@@ -1,6 +1,7 @@
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 import type { ApplyHeldArgs, ApplyHeldReply, ToolsCloseArgs } from './agent-turn-protocol';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
  * The API-key agent's tools are the bundled MCP server's, run by the app for each conversation
@@ -21,5 +22,5 @@ export async function applyHeldWrite(args: ApplyHeldArgs): Promise<ApplyHeldRepl
 export async function closeVaultAgentTools(conversationId: string): Promise<void> {
   const invoke = nativeInvoke();
   const closing: ToolsCloseArgs = { conversationId };
-  if (invoke) await invoke('vault_agent_tools_close', closing).catch(() => undefined);
+  if (invoke) await invoke('vault_agent_tools_close', closing).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
 }

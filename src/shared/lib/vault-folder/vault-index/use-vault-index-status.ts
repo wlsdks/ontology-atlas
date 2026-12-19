@@ -11,7 +11,8 @@ import {
 export type IndexStatusRead = { kind: 'reading' } | { kind: 'failed' } | { kind: 'read'; status: VaultIndexStatus };
 
 const READING: IndexStatusRead = { kind: 'reading' };
-const readOf = (status: VaultIndexStatus | null): IndexStatusRead => (status ? { kind: 'read', status } : { kind: 'failed' });
+const FAILED: IndexStatusRead = { kind: 'failed' };
+const readOf = (status: VaultIndexStatus | null): IndexStatusRead => (status ? { kind: 'read', status } : FAILED);
 
 /**
  * A folder's index status: read once when shown and when the switch flips, then taken from each
@@ -48,8 +49,11 @@ export function useVaultIndexStatus(rootPath: string | null, active = true): {
         if (cancelled) return unlisten();
         stop = unlisten;
         // Read only once listening, so an update sent meanwhile is heard; one heard is newer.
-        const next = await vaultIndexStatus(rootPath).catch(() => null);
-        if (!cancelled && !heard) setRead(readOf(next));
+        const next = await vaultIndexStatus(rootPath).then(readOf, (error: unknown) => {
+          reportWebviewError('unhandledrejection', error);
+          return FAILED;
+        });
+        if (!cancelled && !heard) setRead(next);
       });
     return () => {
       cancelled = true;

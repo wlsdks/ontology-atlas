@@ -38,7 +38,7 @@ function takingParts(onMessage: (message: FolderMessage) => void): (message: Fol
     } finally {
       if (message.type === 'rows' || message.type === 'changed') {
         // A runtime without the command sends the rest unpaced after one wait.
-        invoke('open_vault_part_taken', { openId: message.openId }).catch(() => undefined);
+        void invoke('open_vault_part_taken', { openId: message.openId });
       }
     }
   };

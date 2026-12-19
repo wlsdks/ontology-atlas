@@ -160,7 +160,8 @@ let switchesInOrder: Promise<unknown> = Promise.resolve();
 
 function sendSwitch(command: string, args?: Record<string, unknown>): Promise<void> {
   if (!isWorkStatusAvailable()) return Promise.resolve();
-  const sent = switchesInOrder.catch(() => undefined).then(() => (args ? invoke(command, args) : invoke(command)));
+  const send = () => (args ? invoke(command, args) : invoke(command));
+  const sent = switchesInOrder.then(send, send);
   switchesInOrder = sent;
   return sent.then(() => undefined);
 }

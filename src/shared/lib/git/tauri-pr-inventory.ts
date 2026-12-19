@@ -73,7 +73,7 @@ export async function readPublicPulls(
   if (typeof window === 'undefined' || !isTauri()) return null;
   const identity: BriefingReceipt = { sourceRoot: data.sourceRoot, head: data.head, snapshot: data.snapshot };
   const requestId = await invoke<string>('llm_chat_prepare');
-  const cancel = () => { void invoke('llm_chat_cancel', { requestId }).catch(() => {}); };
+  const cancel = () => { void invoke('llm_chat_cancel', { requestId }); };
   if (signal.aborted) { cancel(); throw new DOMException('Aborted', 'AbortError'); }
   signal.addEventListener('abort', cancel, { once: true });
   try {

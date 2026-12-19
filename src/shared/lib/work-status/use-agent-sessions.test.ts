@@ -28,6 +28,20 @@ describe('useAgentSessions', () => {
     expect(native.setAgentSessionsRead.mock.calls).toEqual([[true]]);
   });
 
+  it('says the read failed, keeping its rows, when the runtime refuses an ask', async () => {
+    const { result } = renderHook(() => useAgentSessions('/repo', true));
+    await settle(0);
+    expect(result.current).toMatchObject({ status: 'read', rows: WAITING.rows });
+
+    native.readAgentSessions.mockRejectedValueOnce(new Error('runtime gone'));
+    await settle(SESSIONS_ASK_MS);
+    expect(result.current).toMatchObject({ status: 'failed', rows: WAITING.rows });
+
+    await settle(SESSIONS_ASK_MS);
+    expect(result.current.status).toBe('read');
+    expect(native.readAgentSessions).toHaveBeenLastCalledWith('/repo', null);
+  });
+
   it('asks nothing while the read is off, however long the screen stays open', async () => {
     const { result } = renderHook(() => useAgentSessions('/repo', false));
     await settle(SESSIONS_ASK_MS * 30);

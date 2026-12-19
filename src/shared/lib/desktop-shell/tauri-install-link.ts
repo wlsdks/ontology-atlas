@@ -1,4 +1,5 @@
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** Rust's word that a pressed "Add to Atlas" link is waiting (`src-tauri/src/app_shell/deep_link.rs`). */
 const INSTALL_LINK_EVENT = 'install-link-waiting';
@@ -14,7 +15,10 @@ export function followInstallLinks(open: (address: string) => void): () => void 
   let stopped = false;
   let unlisten: () => void = () => undefined;
   const takeWaiting = async () => {
-    const address = await invoke<string | null>('take_install_link').catch(() => null);
+    const address = await invoke<string | null>('take_install_link').catch((error: unknown) => {
+      reportWebviewError('unhandledrejection', error);
+      return null;
+    });
     // Taken means gone from Rust, so it is opened even when the listener has just been detached.
     if (address) open(address);
   };
