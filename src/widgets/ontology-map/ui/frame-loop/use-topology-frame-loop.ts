@@ -179,9 +179,9 @@ export function useTopologyFrameLoop(configuration: Configuration) {
     };
 
     const frame = (now: number) => {
-      drawFrame(now);
-      // A selection waiting for the map lands after the frame's stages, as a frame request did.
+      // A selection waiting for the map lands first, so this frame's stages move toward it.
       pendingFocusRef.current?.();
+      drawFrame(now);
     };
     const drawFrame = (now: number) => {
       const bumped = lastActiveMsRef.current !== gateActiveMs;

@@ -325,8 +325,8 @@ export function useTopologyFocusNavigation({
       return true;
     };
     /*
-     * The focus lands in the map's next frame, after the stages that frame runs (an overview refit
-     * among them), and again each frame while the map cannot frame it: the world, the viewport, the
+     * The focus lands at the start of the map's next frame, after the frames before it ran their
+     * stages (an overview refit among them), and is asked again each frame while the map cannot frame it: the world, the viewport, the
      * tokens or the realm entrance are not there yet, or a cover holds the map inert. The loop runs
      * on its own until all but the cover are ready; the cover's lifting wakes it.
      */
