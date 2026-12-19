@@ -14,6 +14,20 @@ export function parseAttributionMarker(commentText) {
   return match ? { url: match[1], license: match[2], holder: match[3] } : null;
 }
 
+/** The licence texts adapted code carries, by the marker's address: no installed package brings them. */
+export const ADAPTED_LICENSES = 'scripts/data/adapted-licenses';
+
+/** Adds each marker's licence text; throws naming the first marker that has none. */
+export function withLicenseTexts(root, markers) {
+  const folder = path.join(root, ADAPTED_LICENSES);
+  const files = JSON.parse(fs.readFileSync(path.join(folder, 'index.json'), 'utf8'));
+  return markers.map((marker) => {
+    const file = files[marker.url];
+    if (!file) throw new Error(`${marker.path}: ${ADAPTED_LICENSES}/index.json names no licence text for ${marker.url}; add the source's own, copyright line included`);
+    return { ...marker, licenseText: fs.readFileSync(path.join(folder, file), 'utf8') };
+  });
+}
+
 const sortKey = (marker) => `${marker.path}\0${marker.url ?? marker.malformed}`;
 const bySortKey = (a, b) => (sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0);
 

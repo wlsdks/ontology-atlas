@@ -14,7 +14,7 @@ export function useTopologyWorldState() {
 
   const worldRef = useRef<TopologyWorld | null>(null);
 
-  // Live force simulation (`model/layout/force-layout.ts`) — seeded off the concentric
+  // Live force simulation (`interaction/drag-relaxation/`) — seeded off the concentric
   // layout, ticked while warm (`heatRef > 0`) or while a node is pinned.
   const simRef = useRef<ForceSimulation | null>(null);
 

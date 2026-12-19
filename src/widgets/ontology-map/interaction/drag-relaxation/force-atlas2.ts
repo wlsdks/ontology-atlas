@@ -3,6 +3,7 @@
  * Layout Algorithm" (2014), and this repository's `map-layout` crate. Every pair repels exactly: at
  * the size `bounded-scope.ts` allows, a quadtree costs more than it saves.
  */
+// Adapted from https://github.com/graphology/graphology/tree/master/src/layout-forceatlas2 (MIT, © Guillaume Plique)
 
 export interface RelaxationRows {
   count: number;
