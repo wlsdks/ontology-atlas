@@ -1,6 +1,5 @@
 {
   "title": "レビュー",
-  "navLabel": "レビュー",
   "digestTitle": "マージ済みの変更",
   "tabs": {
     "recheck": "レビューするもの · {count}",

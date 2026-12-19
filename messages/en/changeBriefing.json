@@ -1,6 +1,5 @@
 {
   "title": "Review",
-  "navLabel": "Review",
   "digestTitle": "Merged",
   "tabs": {
     "recheck": "To review · {count}",

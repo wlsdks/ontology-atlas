@@ -1,6 +1,5 @@
 {
   "title": "审阅",
-  "navLabel": "审阅",
   "digestTitle": "已合并的变更",
   "tabs": {
     "recheck": "待审阅 · {count}",

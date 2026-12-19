@@ -1,6 +1,5 @@
 {
   "title": "검토",
-  "navLabel": "검토",
   "digestTitle": "머지된 변경",
   "tabs": {
     "recheck": "검토할 것 · {count}",
