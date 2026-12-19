@@ -46,13 +46,22 @@ export function useVaultIndexHits({
   useEffect(() => {
     if (!active || rootPath === null || trimmed === '') return;
     let cancelled = false;
-    const timer = setTimeout(async () => {
-      const next = await searchVaultIndex(rootPath, trimmed, limit).catch(() => null);
-      if (cancelled) return;
-      setSettledQuery(trimmed);
-      if (next === null) return;
-      showStatus(next.status);
-      setAnswer({ query: trimmed, hits: next.hits });
+    const timer = setTimeout(() => {
+      void searchVaultIndex(rootPath, trimmed, limit).then(
+        (next) => {
+          if (cancelled) return;
+          setSettledQuery(trimmed);
+          if (next === null) return;
+          showStatus(next.status);
+          setAnswer({ query: trimmed, hits: next.hits });
+        },
+        () => {
+          if (cancelled) return;
+          // The index did not answer this query: the hits of the one before are not its answer.
+          setSettledQuery(trimmed);
+          setAnswer(null);
+        },
+      );
     }, QUERY_SETTLE_MS);
     return () => {
       cancelled = true;

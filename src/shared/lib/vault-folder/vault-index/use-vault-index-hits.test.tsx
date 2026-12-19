@@ -51,6 +51,17 @@ describe('whether the index has answered the query as typed', () => {
     expect(result.current.hits).toBeUndefined();
   });
 
+  it('never answers a query with the hits of the one before when the index fails', async () => {
+    index.search.mockResolvedValueOnce({ hits: [{ path: 'a.md', rank: 0 }], status: null });
+    const { result, rerender } = render('ribbon');
+    await waitFor(() => expect(result.current.hits).toEqual([{ path: 'a.md', rank: 0 }]));
+
+    index.search.mockRejectedValueOnce(new Error('index closed'));
+    rerender({ query: 'ribbons' });
+    await waitFor(() => expect(result.current.settling).toBe(false));
+    expect(result.current).toMatchObject({ hits: undefined, answeredQuery: null });
+  });
+
   it('waits for nothing with no folder or no query', () => {
     expect(render('ribbon', null).result.current.settling).toBe(false);
     expect(render('  ').result.current.settling).toBe(false);
