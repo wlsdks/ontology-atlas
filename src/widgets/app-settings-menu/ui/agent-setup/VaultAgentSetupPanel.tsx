@@ -271,9 +271,9 @@ export function VaultAgentSetupPanel({
               validationSummary={validationSummary}
               canEditCurrent={canEditCurrent}
               repairBusy={agentSetupBusy}
-              /* The message is already on screen; this catch only stops an unhandled rejection
-                 from the re-throw that tells the per-tool buttons their write failed. */
-              onRepair={() => void handleEnsureAgentConfigs().catch(() => undefined)}
+              /* The message is already on screen; the re-throw that tells the per-tool buttons
+                 their write failed reaches the app log. */
+              onRepair={() => void handleEnsureAgentConfigs()}
               onOpenWorkflowGuide={onOpenWorkflowGuide}
               copyActions={copyActions}
             />

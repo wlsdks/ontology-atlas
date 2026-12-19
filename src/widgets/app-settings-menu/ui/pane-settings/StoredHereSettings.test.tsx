@@ -172,6 +172,26 @@ describe('StoredHereSettings', () => {
     );
   });
 
+  it('says the index size could not be read instead of "Nothing stored"', async () => {
+    bridge.status.mockRejectedValue(new Error('cache folder unreadable'));
+    renderSettings();
+    const row = screen.getByTestId('app-settings-vault-index-size');
+    await waitFor(() =>
+      expect(row).toHaveTextContent("Could not read the search index's size. Open Settings again to retry."),
+    );
+    expect(row).not.toHaveTextContent('Nothing stored');
+  });
+
+  it('says whether a model is stored could not be checked instead of leaving its row out', async () => {
+    bridge.status.mockResolvedValue(status(0, 0, 0));
+    vectors.probe.mockRejectedValue(new Error('probe refused'));
+    renderSettings();
+    expect(await screen.findByTestId('app-settings-vector-model')).toHaveTextContent(
+      'Could not check whether the model is stored. Open Settings again to retry.',
+    );
+    expect(screen.queryByTestId('app-settings-vector-model-delete')).toBeNull();
+  });
+
   it('leaves the model row out while the model holds nothing, and the folder row out with the index off', async () => {
     bridge.status.mockResolvedValue(status(76 * 1024 * 1024, 76 * 1024 * 1024, 1));
     const { unmount } = renderSettings();
