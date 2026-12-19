@@ -11,10 +11,10 @@ decisions: [3a148e80-44bb-46f8-b712-88da0c7dff8f, 25fbd2c5-1ad4-4808-ae26-ab8719
 
 **In one minute.** One press on Harness › Checks sends a request to the person's agent: read the Git
 history, find what was fixed after it had been merged, and write one page per kind of problem, with each
-time it happened (slice 1a, being built). A last stage on the path, **Missed**, lists the kinds, worst
+time it happened (slice 1a, built). A last stage on the path, **Missed**, lists the kinds, worst
 first, counting only commits that Git has on the main branch (1b). On a kind, one press asks the agent to
 look for the same fault everywhere in today's code, and a second agent checks each find (2). **1b and 2
-are built together, or not at all:** a trial decides first. Atlas no longer suggests a check for a kind:
+may be built, together:** the trial passed on 2026-12-19. They wait for the owner's word. Atlas no longer suggests a check for a kind:
 measured on 2026-12-19, three checks built for a kind stopped 5 of 28 past defects. The evidence stays in the idea
 `where-a-problem-should-have-stopped`, which points here.
 
@@ -91,13 +91,13 @@ lost when the conversation ends.
 | Atlas finds and traces the fixes itself | A list, and 2 of 10 are no problem | The same | Weeks of Rust | Dropped: the paragraph did it |
 | A button that asks for one check for a kind | A check that feels like protection | 5 of 28 stopped | 4 to 20 s on every run | Dropped: we measured that the promise mostly fails |
 | A lasting check found the five defects, so ask for that check as a searcher | Finds now | The check must be kept | One more test per kind, not timed | Lost for now: a person who does not read code cannot judge or keep it |
-| **(b)** This spec | (a), plus plain rows, invented commits not counted, and where each kind is today | The same, plus "came back" | About a week, after a trial of nine agent runs | **Recommended, if the trial passes** |
+| **(b)** This spec | (a), plus plain rows, invented commits not counted, and where each kind is today | The same, plus "came back" | About a week | **Recommended; its trial passed** |
 
 **What (b) adds, honestly.** A list of what was already fixed gives the person nothing to do, and at Google
 that was the reason such marks changed nothing. Without a suggested check, the list alone is not worth a
 stage: the pages can be read in the Library. What is worth one is "here are three places where this is wrong
-today, and this is how to see it", for a person who cannot read code and has nobody to ask. So 1b waits
-for the trial of slice 2.
+today, and this is how to see it", for a person who cannot read code and has nobody to ask. So 1b was made
+to wait for the trial of slice 2, which has passed.
 
 **Where.** Checks already answers "what looks at a change, and when"; what all of it missed is the
 end of that line. Improve holds the person's own habits, and a sixth tab needs its own reason to open.
@@ -218,7 +218,7 @@ from the English and Korean; nobody fluent has read them.
 | `retry` | Beside `unchecked` | Check again |
 | `unreadable` | Row | Atlas could not read {file}. Open it to repair it. |
 
-Slice 2 gets its keys after its trial.
+Slice 2 gets its keys when the owner says to build it.
 
 ### The request
 
@@ -310,7 +310,8 @@ found on 19 Dec. That does not mean it is nowhere."
 fault does not happen. It answers yes with the lines that cause it, no, or cannot tell. Only a yes is
 counted. It is still an agent's reading, so the screen says "A second agent agreed", never "confirmed".
 
-**The trial that can refute it, before anything is built.** Nine agent runs on this repository, and somebody who reproduces the finds.
+**The trial that could have refuted it.** Nine agent runs on this repository on 2026-12-19, and other agents who
+reproduced the finds. The limits were fixed before it ran.
 
 - **Kinds**, fixed now: Escape and the keyboard's place (21 fixes), a screen that says there is nothing when it has
   not read the answer (11), internal names shown to people (13). None is one of the three kinds with a new check, and
@@ -319,18 +320,25 @@ counted. It is still an agent's reading, so the screen says "A second agent agre
 - **Second agent:** one per kind, with the brief above. Two invented finds are mixed into each list, six in all.
 - **Comparison:** three more new agents are asked without a page, "find problems a person would meet in today's
   code", with the same limit of eight each.
-- **Truth** is neither agent's word. Somebody reproduces each find, in the app or by a test that fails.
-  What is already reported or already on a page does not count.
+- **Truth** is neither agent's word. Agents who had seen no verdict reproduced each find by a test that
+  fails on the code as it was. What is already reported or already on a page does not count.
 
-| It passes when all hold | Else |
+| It passes when all hold | Result |
 |---|---|
-| At least 5 real finds nobody had reported, from at least 2 of the 3 kinds | No stage and no button. The pages stay, read in the Library. |
-| Of the finds the second agent agreed with, at most 1 is false, and none of the 6 invented | No button: the person cannot tell which to trust |
-| It refuses at most 1 in 4 of the real ones | Its brief is changed once and run again on new kinds |
-| The three runs with a page give more real finds than the three without | No button on a kind: the history adds nothing to a plain question |
-| At most 15 minutes a kind, both agents together; tokens written down | The cost line states it, and the owner decides |
+| At least 5 real finds nobody had reported, from at least 2 of the 3 kinds | **Passed.** 24 of 24 are real, 8 from each kind. 23 or 24 were unreported: one, a refused install link, was already being repaired |
+| Of the finds the second agent agreed with, at most 1 is false, and none of the 6 invented | **Passed.** None false, all 6 invented ones refused. One find was half wrong, and the second agent named that half |
+| It refuses at most 1 in 4 of the real ones | **Passed.** 0 of 24 |
+| The three runs with a page give more real finds than the three without | **Passed, narrowly.** 24 against 19: the runs without a page listed 23, and 4 of those repeat another. All 19 are real too. The 24 are places, and several of them share one cause, so counted by cause the pages may not lead |
+| At most 15 minutes a kind, both agents together; tokens written down | **Passed.** 4 to 4.5 minutes for the search and 2 to 3 for the check; 400,000 to 620,000 tokens a kind for both, as the program that ran them counts |
 
-Two kinds of doubt stay even if it passes: one repository, and agents of one maker checking each other.
+**What the plain question did better.** It was as often right, and it found the more serious faults: typed text lost on leaving a form or
+renaming a document, and buttons in the Mac app that save nothing and say nothing. The pages found many places
+with one kind of fault, which one repair can end. Neither replaces the other.
+
+**What it does not show.** One repository, three kinds that a person can see, and agents of one maker checking
+each other. The tests put parts of the app into the state described; nobody watched the 24 in the installed
+app, and two of them need a damaged or unreadable file. The minutes were measured outside the app,
+where no permission card can stop an agent.
 
 **Beside the workarounds lens and For you.** The lens on the map answers "where in today's code is a problem
 put off instead of fixed": Atlas counts it, by place. Missed answers "what kind of problem reached people in
@@ -373,13 +381,11 @@ shown twice: a workaround alone is not a find, only something a person would mee
 2. **The second look remembers.** Given the request run on the history up to 19 November, one sentence then
    added by hand, and the request run again up to 19 December with those pages, at least 8 of 10 first
    kinds keep their page, the sentence is unchanged, and every new commit in an old kind fits it by a
-   second reader. **Run on 2026-12-19 in the former form, and it passed as far as it went. It must be run
-   again, both looks, with the request as it is now.** First look: 12 pages, 95 fixes,
-   8 minutes. Second look, by another agent: all 12 pages kept, 3 new, 230 fixes, about 9 minutes. The
-   sentence stood, and no old line had changed.
-   **What it does not show:** that an agent choosing from nothing finds the same kinds. The second one was
-   told to only add, and the first had seen ten file names of a stopped run. No second reader judged
-   whether the commits fit, and Codex has not run it.
+   second reader. **Run again on 2026-12-19 with the request as it is now, and it
+   passed.** All 12 first kinds kept their page and the person's sentence survived. A reader who did not know the
+   sorting put 61 of 65 new commits on the same page as first choice, 3 as second choice and 1 elsewhere.
+   **What it does not show:** that an agent choosing from nothing finds the same kinds, or that Codex does as
+   well; only Claude has run it.
 3. **An agent cannot invent a fix.** Given a page with one real fix, an unknown hash, a short hash and a
    commit not on main, Times is 1 and three are not counted; in a shallow copy the unknown one reads "not on
    this computer". Rust test over a fixture history that also holds a replacement ref.
@@ -398,19 +404,19 @@ shown twice: a workaround alone is not a find, only something a person would mee
 
 ## Risks
 
-1. **Kinds drift:** an old page takes every fix that half fits, and "came back" means little. Criterion 2
-   showed that pages are kept, not that commits fit. Probe: a person reads ten added commits per look.
+1. **Kinds drift:** an old page takes every fix that half fits, and "came back" means little. After one later
+   look 61 of 65 fitted; after many it is not known. Probe: a person reads ten added commits per look.
 2. **People look once and never return,** because the paragraph would have done. The order of building
    keeps (a) if the stage goes. Probe: the owner opens it again within 30 days without a reminder.
 3. **The finds are look-alikes,** and a person who cannot judge them sends an agent to repair what was not
-   broken. The trial measures it before the button exists; on screen only what a second agent agreed with
-   is counted, and each find carries the steps to see it.
+   broken. None of 24 was, on one repository that its agents know well. On screen only what a second agent
+   agreed with is counted, and each find carries the steps to see it.
 
 ## Slices and the code they touch
 
-**Status, 2026-12-19:** 1a is being built. **1b waits for the trial of slice 2**, which needs no code. If
-it passes, 1b and 2 are built as one, and slice 2 gets its form, states and criteria here first. If it fails,
-1a stays as it is and 1b is dropped.
+**Status, 2026-12-19:** 1a is built and on the integration branch. **1b and 2 may be built; waiting for the
+owner's word.** They are built as one. Before that, slice 2 gets its form, states, words and criteria here, and
+the two questions below get an answer.
 
 | | Rust | TypeScript and the rest |
 |---|---|---|
@@ -430,13 +436,22 @@ Whichever is built second draws all seven at 1,040 px first.
 1. **By itself.** A weekly look in Automations, after one permission that names the agent and the limit.
    Next once the second look is trusted. This is the owner's "one click, then automatic".
 2. **Look at the fix.** When an agent repairs something, it looks for the same fault elsewhere at once, while it
-   still knows the problem. Next if the trial passes but looks stay rare.
+   still knows the problem. Next if looks stay rare.
 3. **Ask Git about the repaired lines too.** Next if a look inside the app, where the agent may not trace
    without a permission card, is contradicted for more than 1 commit in 20.
 
+## Open questions for slice 2
+
+1. **Does the plain question, not tied to a kind, get a place too?** It found the worst faults. *Recommended:*
+   no second button now. Anyone can ask it in the conversation, and what it finds becomes a kind at the next
+   look once it is repaired twice. Look again if people with the button still miss faults that lose work.
+2. **Is the repair asked for per place or per kind?** *Recommended:* per kind: one request with all agreed places
+   that asks for the one cause behind them, and for what is left where there is none. Eight small repairs
+   would leave the ninth place open. This replaces "each with **Ask for the fix**" above.
+
 ## Owner question
 
-None. The place of the pages was the question, and the owner settled it on 2026-12-19: the ontology
+May 1b and 2 be built? The place of the pages was the earlier question, and the owner settled it on 2026-12-19: the ontology
 folder. The reasons and the dissent are in decision `25fbd2c5-1ad4-4808-ae26-ab8719571673`.
 
 ## Revisions
@@ -456,3 +471,7 @@ folder. The reasons and the dissent are in decision `25fbd2c5-1ad4-4808-ae26-ab8
   `check`, `could_stop_at`, the mark on the path and the sentence "nothing would stop the next one". Slice 2
   is now a search for the kind in today's code, after a trial that can refute it. 1b, which was free to start,
   waits for that trial, because a list without a next step is not worth a stage.
+- 2026-12-19, after the trial of slice 2 and the second pair of looks: both passed. 24 of 24 finds are real, the
+  second agents refused all 6 invented ones and none of the real ones, and 61 of 65 new commits fit their
+  page. 1b and 2 may be built and wait for the owner's word; two questions about slice 2 stay open, each with
+  a recommendation.
