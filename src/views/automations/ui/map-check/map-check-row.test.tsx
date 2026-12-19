@@ -41,7 +41,7 @@ const ended = (end: MapCheckRun['end'], detail: string | null = null): MapCheckR
 
 function runner(mapCheck: Partial<MapCheckRunnerValue>, overrides: Partial<SchedulesRunnerValue> = {}): SchedulesRunnerValue {
   return {
-    storeStatus: 'ok', state: { v: 1, rounds: [] }, rounds: [], ledger: [], running: null, agentReady: false, agentLabel: null, connectors: [], revision: 1,
+    storeStatus: 'ok', state: { v: 1, rounds: [] }, rounds: [], ledger: [], ledgerUnread: false, running: null, agentReady: false, agentLabel: null, connectors: [], revision: 1,
     notAllowedHere: new Set(), changedSinceAllowed: new Set(), unrecorded: new Map(), inRepository: true,
     allow: vi.fn(() => true), save: vi.fn(async () => ({ ok: true, startedNow: false })), update: vi.fn(async () => true), remove: vi.fn(async () => true),
     setEnabled: vi.fn(async () => true), runNow: vi.fn(), undoRecheck: vi.fn(async () => null), refresh: vi.fn(async () => undefined),
