@@ -14,6 +14,7 @@ import {
   summarizeNotes,
   type UpdatePhase,
 } from '../model/update-state';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
 
 /** Easy to ignore: no modal, no scrim, one-click dismissal. */
 export interface UpdateToastProps {
@@ -98,11 +99,11 @@ function usePhaseLayers(phase: UpdatePhase) {
   const leavingKind = layers?.leaving?.kind;
   useEffect(() => {
     if (!leavingKind) return;
-    const timer = window.setTimeout(
+    const timer = afterDelay(
       () => setLayers((state) => (state && state.leaving ? { ...state, leaving: null } : state)),
       FADE_OUT_MS,
     );
-    return () => window.clearTimeout(timer);
+    return () => timer();
   }, [leavingKind]);
   return layers;
 }
@@ -141,8 +142,8 @@ function UpdateCard({
   };
   const [landed, setLanded] = useState(false);
   useEffect(() => {
-    const timer = window.setTimeout(() => setLanded(true), CARD_LANDING_MS);
-    return () => window.clearTimeout(timer);
+    const timer = afterDelay(() => setLanded(true), CARD_LANDING_MS);
+    return () => timer();
   }, []);
   const actions = { onInstall, onRestart, onDismiss: putAway(onDismiss), onHide: putAway(onHide) };
 

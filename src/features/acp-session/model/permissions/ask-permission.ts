@@ -15,6 +15,7 @@ import { workReceipt } from '../work-receipts/work-receipt';
 import { isCodeFolderLookup } from './code-folder-read';
 import { organizationWriteDecision, type OrganizationWriteDecision, type OrganizationWriteJudge } from './organization-write-judge';
 import { REMOVALS_PER_TURN_WITHOUT_CARD, standingApproval } from './standing-approval';
+import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
 
 export interface PendingPermission {
   request: AcpPermissionRequest;
@@ -75,7 +76,7 @@ export interface PermissionAskSession {
   organizationJudge: OrganizationWriteJudge | null;
   approvedReceiptsRef: RefObject<Map<string, { toolCallId: string | null; receipt: AcpWorkReceipt }>>;
   pendingResolverRef: RefObject<((optionId: string | null) => void) | null>;
-  permissionDecisionTimerRef: RefObject<number | null>;
+  permissionDecisionTimerRef: RefObject<CancelDelay | null>;
   openAsksRef: RefObject<number>;
   askChainRef: RefObject<Promise<unknown>>;
   setPending: Dispatch<SetStateAction<PendingPermission | null>>;
@@ -262,7 +263,7 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       );
       setPending(null);
       if (settlesBeforeWrite) {
-        permissionDecisionTimerRef.current = window.setTimeout(() => {
+        permissionDecisionTimerRef.current = afterDelay(() => {
           permissionDecisionTimerRef.current = null;
           pendingResolverRef.current = null;
           resolve(optionId);

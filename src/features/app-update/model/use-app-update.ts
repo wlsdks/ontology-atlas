@@ -25,6 +25,7 @@ import {
   type SavedPackage,
   type UpdatePhase,
 } from './update-state';
+import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
 
 const FIRST_CHECK_DELAY_MS = 4_000;
 
@@ -110,15 +111,15 @@ function readPlatform(): string {
 
 async function fetchUpdate() {
   const { check } = await import('@tauri-apps/plugin-updater');
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: CancelDelay | undefined;
   // The plugin's own timeout covers the network; the race also covers a bridge that never answers.
   const unanswered = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('update check timed out')), CHECK_TIMEOUT_MS);
+    timer = afterDelay(() => reject(new Error('update check timed out')), CHECK_TIMEOUT_MS);
   });
   try {
     return await Promise.race([check({ timeout: CHECK_TIMEOUT_MS }), unanswered]);
   } finally {
-    clearTimeout(timer);
+    timer?.();
   }
 }
 
@@ -379,12 +380,12 @@ export function useAppUpdate() {
       if (document.visibilityState === 'visible') evaluate();
     };
     // A beat after entry, so it does not compete with the first screen.
-    const firstCheck = window.setTimeout(evaluate, FIRST_CHECK_DELAY_MS);
+    const firstCheck = afterDelay(evaluate, FIRST_CHECK_DELAY_MS);
     const tick = window.setInterval(evaluate, AUTO_CHECK_TICK_MS);
     document.addEventListener('visibilitychange', evaluateWhenShown);
     window.addEventListener('focus', evaluate);
     return () => {
-      window.clearTimeout(firstCheck);
+      firstCheck();
       window.clearInterval(tick);
       document.removeEventListener('visibilitychange', evaluateWhenShown);
       window.removeEventListener('focus', evaluate);

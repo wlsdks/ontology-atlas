@@ -5,6 +5,7 @@ import { checkOpenVault, resyncOpenVault, startOpenVault } from '@/shared/lib/op
 import { createMirrorMemory, mirrorOf, type FolderMirror } from './folder-mirror';
 import { FolderStream } from './folder-stream';
 import type { HeldLists } from './held-lists';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
 
 /** One revision of the open folder as the session holds it: the mirror and the files it names. */
 export interface HeldFolderState extends FolderMirror {
@@ -151,9 +152,9 @@ export class HeldOpen {
     const now = this.latest?.identity;
     if (now && (!before || now.openId !== before.openId || now.revision > before.revision)) return Promise.resolve();
     return new Promise((resolve) => {
-      const timer = setTimeout(done, timeoutMs);
+      const timer = afterDelay(done, timeoutMs);
       function done() {
-        clearTimeout(timer);
+        timer();
         resolve();
       }
       this.waiting.push(done);

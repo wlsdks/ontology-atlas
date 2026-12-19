@@ -1,9 +1,10 @@
+import type { CancelDelay } from '@/shared/lib/scheduling/sleep';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import type { PendingPermission } from './ask-permission';
 
 export interface OpenAskSlots {
-  permissionDecisionTimerRef: RefObject<number | null>;
+  permissionDecisionTimerRef: RefObject<CancelDelay | null>;
   pendingResolverRef: RefObject<((optionId: string | null) => void) | null>;
   setPending: Dispatch<SetStateAction<PendingPermission | null>>;
 }
@@ -15,7 +16,7 @@ export interface OpenAskSlots {
  */
 export function refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending }: OpenAskSlots): void {
   if (permissionDecisionTimerRef.current !== null) {
-    window.clearTimeout(permissionDecisionTimerRef.current);
+    permissionDecisionTimerRef.current();
     permissionDecisionTimerRef.current = null;
   }
   pendingResolverRef.current?.(null);

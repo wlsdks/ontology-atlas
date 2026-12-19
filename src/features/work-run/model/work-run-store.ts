@@ -69,6 +69,7 @@ import {
   type MappingRun,
   type MappingStopCause,
 } from './mapping-run';
+import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
 
 export type WorkRunDoor = 'results' | 'conversation';
 
@@ -138,7 +139,7 @@ let meaningDoor: ((kind: MeaningDoor) => void) | null = null;
 let progress: MeaningProgress | null = null;
 let pendingProgress: MeaningProgress | null = null;
 let progressAt = Number.NEGATIVE_INFINITY;
-let progressTimer: ReturnType<typeof setTimeout> | null = null;
+let progressTimer: CancelDelay | null = null;
 const progressListeners = new Set<() => void>();
 
 const checkKey = (id: number) => `check:${id}`;
@@ -206,7 +207,7 @@ function changeMeaning(key: string, update: (run: MeaningRun) => MeaningRun) {
 }
 
 function setProgress(next: MeaningProgress | null, at: number) {
-  if (progressTimer !== null) clearTimeout(progressTimer);
+  progressTimer?.();
   progressTimer = null;
   pendingProgress = null;
   progressAt = at;
@@ -226,7 +227,7 @@ function paceProgress(next: MeaningProgress, at: number) {
     return;
   }
   pendingProgress = next;
-  progressTimer ??= setTimeout(() => {
+  progressTimer ??= afterDelay(() => {
     progressTimer = null;
     if (pendingProgress) setProgress(pendingProgress, progressAt + MEANING_PROGRESS_INTERVAL_MS);
   }, wait);
@@ -616,7 +617,7 @@ export const workRuns = {
     scheduledStops.clear();
     meaningStop = null;
     meaningDoor = null;
-    if (progressTimer !== null) clearTimeout(progressTimer);
+    progressTimer?.();
     progressTimer = null;
     pendingProgress = null;
     progress = null;
